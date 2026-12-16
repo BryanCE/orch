@@ -8,7 +8,6 @@ import (
 	"slices"
 
 	"github.com/BryanCE/orch/packages/orch-go/internal/host"
-	"github.com/BryanCE/orch/packages/orch-go/internal/js"
 	"github.com/BryanCE/orch/packages/orch-go/internal/orchd"
 	"github.com/BryanCE/orch/packages/orch-go/internal/shared"
 	"github.com/BryanCE/orch/packages/orch-go/internal/types"
@@ -34,15 +33,15 @@ func scanJoinedAgent(scan scanRow) (joinedAgent, error) {
 	var agent AgentsRow
 	var endingAgent sql.NullString
 	var endedAt sql.NullInt64
-	var closedBy *string
+	var closedBy orchd.Optional[string]
 	err := scan(&agent.ID, column(&agent.SpawnedBy), &agent.RootAgentID, &agent.HarnessID, &agent.Name, column(&agent.Label), &agent.Kind,
-		column(&agent.SessionToken), column(&agent.ClaimedAt), &agent.CreatedAt, &endingAgent, &endedAt, &closedBy)
+		column(&agent.SessionToken), column(&agent.ClaimedAt), &agent.CreatedAt, &endingAgent, &endedAt, column(&closedBy))
 	if err != nil {
 		return joinedAgent{}, err
 	}
 	joined := joinedAgent{agent: agent}
 	if endingAgent.Valid {
-		joined.ending = &AgentEndingsRow{AgentID: endingAgent.String, EndedAt: endedAt.Int64, ClosedBy: orchd.OfPointer(closedBy)}
+		joined.ending = &AgentEndingsRow{AgentID: endingAgent.String, EndedAt: endedAt.Int64, ClosedBy: closedBy}
 	}
 	return joined, nil
 }
@@ -463,10 +462,8 @@ func setProject(ctx context.Context, q queryer, agentID, path string) error {
 
 // ProjectOf returns the project directory agentID was launched for. Absent for an agent orch did not launch.
 func (s *Store) ProjectOf(ctx context.Context, agentID string) (orchd.Optional[string], error) {
-	path, err := queryRecord(ctx, s.db, stmt("SELECT "+AgentProjectsColumns+" FROM "+AgentProjectsTable+" WHERE agent_id = ?", agentID), ScanAgentProjects, func(row AgentProjectsRow) (string, error) {
-		return row.Path, nil
-	})
-	return orchd.OfPointer(path), err
+	row, found, err := queryRow(ctx, s.db, stmt("SELECT "+AgentProjectsColumns+" FROM "+AgentProjectsTable+" WHERE agent_id = ?", agentID), ScanAgentProjects)
+	return orchd.Maybe(row.Path, found), err
 }
 
 // RenameAgent relabels an agent by its immutable id; names are intentionally non-unique. It answers whether the
@@ -641,7 +638,7 @@ func (s *Store) GetOrCreateSessionAgent(ctx context.Context, input types.Session
 			if err != nil {
 				return err
 			}
-			if open == nil || open.Host != process.Host || open.Pid != process.Pid || !js.SameOptional(open.StartToken.Pointer(), process.StartToken.Pointer()) {
+			if open == nil || open.Host != process.Host || open.Pid != process.Pid || open.StartToken != process.StartToken {
 				if err := recordCallerProcess(ctx, s.db, id, now, process); err != nil {
 					return err
 				}

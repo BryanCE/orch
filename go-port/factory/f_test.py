@@ -1,7 +1,8 @@
 """Tests of the factory rules. Run: python3 go-port/factory/f_test.py"""
-import hashlib
 import json
 import os
+import shutil
+import subprocess
 import threading
 import time
 import tempfile
@@ -130,106 +131,181 @@ class FastCheck(unittest.TestCase):
         self.assertEqual(env["GOMAXPROCS"], str(f.CONFIG["run_width"]))
 
 
+TODO = """subject: one
+
+### cause: one
+title: First
+covers: -
+point: the point
+proof: true
+
+### cause: two
+title: Second
+covers: -
+point: the point
+proof: true
+"""
+PASSES = {"findings": [], "ran": []}
+
+
+class Checkout(unittest.TestCase):
+    """The factory on a git repository below the temp dir that stands for the checkout: `one` is the subject, `two` is a second cause."""
+
+    def setUp(self):
+        root = Path(tempfile.mkdtemp())
+        self.addCleanup(shutil.rmtree, root, True)
+        self.repo, here = root / "repo", root / "here"
+        module = self.repo / "packages" / "orch-go"
+        module.mkdir(parents=True)
+        (here / "sites").mkdir(parents=True)
+        for name in ("one", "two"):
+            (here / "sites" / f"{name}.tsv").write_text("file\tsite\tdecision\towner\npackages/orch-go/a.go\tsite\tdecision\tfirst\n")
+        (here / "todo.md").write_text(TODO)
+        (module / "a.go").write_text("package a\n\nvar first = 1\n")
+        (module / "a_test.go").write_text("package a\n\nfunc TestOne(t *testing.T) {}\n\nfunc TestTwo(t *testing.T) {}\n")
+        (module / "habits-baseline.json").write_text(json.dumps(["internal/a any 3"]))
+        (self.repo / ".gitignore").write_text("state/\nworktrees/\n")
+        who = {f"GIT_{role}_{part}": value for role in ("AUTHOR", "COMMITTER") for part, value in (("NAME", "factory test"), ("EMAIL", "factory@test"))}
+        patches = (mock.patch.dict(os.environ, who),
+                   mock.patch.multiple(f, REPO=self.repo, HERE=here, DOC=here / "todo.md", STATE=self.repo / "state", LOGS=self.repo / "state" / "logs",
+                                       BASE=self.repo / "state" / "checkout.json", WORKTREES=self.repo / "worktrees", LEDGER=self.repo / "ledger.jsonl",
+                                       PAGE=self.repo / "report.html", CONFIG={**f.CONFIG, "install": ["true"]}, RECORDED=[],
+                                       check=lambda tree, log: PASSES, run_prunes=lambda tree: None),
+                   mock.patch("builtins.print"))
+        for patch in patches:
+            patch.start()
+            self.addCleanup(patch.stop)
+        self.git("init", "-q", "-b", "main")
+        self.commit("start")
+
+    def git(self, *arguments, tree=None):
+        return subprocess.run(["git", "-C", str(tree or self.repo), *arguments], capture_output=True, text=True, check=True).stdout.strip()
+
+    def commit(self, title):
+        self.git("add", "-A")
+        self.git("commit", "-q", "-m", title)
+
+    def cause(self, name):
+        return f.cause_named(name)
+
+    def last(self, event):
+        return [entry for entry in f.events() if entry["event"] == event][-1]
+
+
+class Change(Checkout):
+    def test_the_change_of_the_checkout_is_each_gated_file_that_git_names(self):
+        module = self.repo / "packages" / "orch-go"
+        (module / "a.go").write_text("package a\n\nvar first = 2\n")
+        (module / "b.go").write_text("package a\n")
+        (module / "a_test.go").unlink()
+        (self.repo / "notes.md").write_text("outside the gated folders")
+        self.assertEqual(f.changed_files(self.repo), ["packages/orch-go/a.go", "packages/orch-go/a_test.go", "packages/orch-go/b.go"])
+
+    def test_fewer_tests_than_the_commit_holds_refuse(self):
+        path = "packages/orch-go/a_test.go"
+        (self.repo / path).write_text("package a\n\nfunc TestOne(t *testing.T) {}\n")
+        self.assertIn("fewer tests: 2 before, 1 after", f.refusals_before_check(self.cause("one"), self.repo, [path], "HEAD")[0])
+
+    def test_a_baseline_above_the_one_of_the_commit_refuses(self):
+        path = "packages/orch-go/habits-baseline.json"
+        (self.repo / path).write_text(json.dumps(["internal/a any 4"]))
+        self.assertEqual(f.refusals_before_check(self.cause("one"), self.repo, [path], "HEAD"), [f"baseline grew: {path}"])
+        (self.repo / path).write_text(json.dumps(["internal/a any 2"]))
+        self.assertEqual(f.refusals_before_check(self.cause("one"), self.repo, [path], "HEAD"), [])
+
+
+class Gate(Checkout):
+    def test_the_subject_has_the_checkout_and_a_second_cause_has_none_before_its_worktree(self):
+        self.assertEqual(f.place_of("one"), self.repo)
+        self.assertIsNone(f.place_of("two"))
+        with self.assertRaises(SystemExit) as refused:
+            f.place(self.cause("two"))
+        self.assertIn("f.py cell two", str(refused.exception))
+
+    def test_a_round_that_passes_the_full_check_is_one_commit(self):
+        (self.repo / "packages" / "orch-go" / "a.go").write_text("package a\n\nvar first = 2\n")
+        f.gate(self.cause("one"), self.repo)
+        self.assertEqual(self.git("log", "-1", "--format=%s"), "Go port: one lands")
+        self.assertEqual(self.git("status", "--porcelain", "--", "packages"), "")
+        self.assertEqual(self.last("landed")["files"], ["packages/orch-go/a.go"])
+        self.assertTrue(self.last("committed")["commit"])
+        self.assertEqual(f.outcome(self.cause("one"))[0], 0)
+
+    def test_a_refused_round_commits_nothing_and_keeps_its_baselines(self):
+        baseline = self.repo / "packages" / "orch-go" / "habits-baseline.json"
+        (self.repo / "packages" / "orch-go" / "a.go").write_text("package a\n\nvar first = 2\n")
+        with mock.patch.multiple(f, check=lambda tree, log: {"findings": ["check:go/vet a.go: undefined: y"], "ran": []},
+                                 run_prunes=lambda tree: baseline.write_text(json.dumps(["internal/a any 1"]))):
+            f.gate(self.cause("one"), self.repo)
+        self.assertEqual(self.git("log", "-1", "--format=%s"), "start")
+        self.assertEqual(json.loads(baseline.read_text()), ["internal/a any 3"])
+        code, verdict = f.outcome(self.cause("one"))
+        self.assertEqual(code, 1)
+        self.assertIn("check:go/vet a.go: undefined: y", verdict)
+
+    def test_a_second_cause_works_in_a_worktree_and_lands_by_a_merge(self):
+        f.make_cell(self.cause("two"))
+        tree = f.place_of("two")
+        self.assertEqual(tree, self.repo / "worktrees" / "factory-two")
+        self.assertEqual(self.git("branch", "--show-current", tree=tree), "factory/two")
+        (tree / "packages" / "orch-go" / "a.go").write_text("package a\n\nvar first = 2\n")
+        (self.repo / "packages" / "orch-go" / "b.go").write_text("package a // the subject's edit, not committed\n")
+        f.gate(self.cause("two"), tree)
+        self.assertEqual(self.git("show", "HEAD:packages/orch-go/a.go"), "package a\n\nvar first = 2")
+        self.assertIn("Go port: two round", self.git("log", "--format=%s"))
+        self.assertNotIn("packages/orch-go/b.go", self.git("ls-files"))
+        self.assertTrue((self.repo / "packages" / "orch-go" / "b.go").exists())
+        self.assertFalse(tree.exists())
+        self.assertEqual(self.git("branch", "--list", "factory/two"), "")
+
+    def test_a_worktree_behind_the_checkout_is_refused_until_its_owner_merges_the_conflict(self):
+        f.make_cell(self.cause("two"))
+        tree, path = f.place_of("two"), "packages/orch-go/a.go"
+        (tree / path).write_text("package a\n\nvar first = 2\n")
+        (self.repo / path).write_text("package a\n\nvar first = 3\n")
+        self.commit("the subject lands")
+        f.gate(self.cause("two"), tree)
+        self.assertIn("f.py rebase two", self.last("refused")["reason"])
+        self.assertEqual(self.last("refused")["details"], [path])
+        self.assertFalse(f.rebase_stopped(tree))
+        with self.assertRaises(SystemExit) as stopped:
+            f.rebase(self.cause("two"))
+        self.assertIn(path, str(stopped.exception))
+        with self.assertRaises(SystemExit) as marked:
+            f.rebase(self.cause("two"))
+        self.assertIn("delete the markers", str(marked.exception))
+        (tree / path).write_text("package a\n\nvar first = 5\n")
+        f.rebase(self.cause("two"))
+        self.assertFalse(f.rebase_stopped(tree))
+        f.gate(self.cause("two"), tree)
+        self.assertEqual(self.git("show", f"HEAD:{path}"), "package a\n\nvar first = 5")
+
+
 class PreGate(unittest.TestCase):
     def landed(self, found):
-        """Land a fake cell whose pre-gate finds `found`. Returns the ticket, if one was written, and the recorded events."""
-        root = Path(tempfile.mkdtemp())
-        held, recorded = root / "held.json", []
-        held.write_text(json.dumps({"packages/orch-go/a.go": "old"}))
-        with mock.patch.multiple(f, QUEUE=root / "queue", cell_of=lambda cause: (root, held), snapshot=lambda tree: {"packages/orch-go/a.go": "new"},
+        """Land a cause whose pre-gate finds `found`. Returns how many times the gate ran, the recorded events and the exit."""
+        state, recorded, gated = Path(tempfile.mkdtemp()), [], []
+        with mock.patch.multiple(f, STATE=state, place=lambda cause: state, changed_files=lambda tree: ["packages/orch-go/a.go"],
                                  pre_gate=lambda *ignored: found, record=lambda event, cause, **facts: recorded.append((event, facts)),
-                                 await_verdict=lambda cause: (0, "LANDED any")):
+                                 gate=lambda cause, tree: gated.append(cause["id"]), outcome=lambda cause: (0, "LANDED any")), mock.patch("builtins.print"):
             with self.assertRaises(SystemExit) as ended:
-                f.land({"cell": "any", "proof": ""})
-        if found:
-            self.assertIn("NOT IN THE LINE", str(ended.exception.code))
-        return (root / "queue" / "any").exists(), recorded
+                f.land({"id": "any"})
+        return len(gated), recorded, ended.exception.code
 
-    def test_a_pre_gate_finding_stops_the_ticket(self):
-        ticket, recorded = self.landed(f.fast_findings([], [HABITS_ROSE]))
-        self.assertFalse(ticket)
+    def test_a_pre_gate_finding_stops_the_landing_before_the_gate(self):
+        gated, recorded, code = self.landed(f.fast_findings([], [HABITS_ROSE]))
+        self.assertEqual(gated, 0)
+        self.assertIn("NOT AT THE GATE", str(code))
         self.assertEqual(recorded[0][0], "prechecked")
         self.assertEqual(recorded[0][1]["count"], 1)
 
-    def test_a_count_that_fell_does_not_stop_the_ticket(self):
-        self.assertEqual(self.landed(f.fast_findings([], [FELL_ONLY])), (True, []))
-
-    def test_a_file_that_the_checkout_changed_below_the_cell_is_named_with_the_rebase(self):
-        repo = Path(tempfile.mkdtemp())
-        (repo / "packages").mkdir()
-        (repo / "packages" / "x.ts").write_text("landed by another cause")
-        with mock.patch.multiple(f, REPO=repo, base_of=lambda name: repo / "no-base", clean_since=lambda *ignored: None,
-                                 tier_findings=lambda *ignored: ["check:dupes FAIL a = b: the same code twice"]):
-            found = f.pre_gate({"cell": "any"}, repo, {"packages/x.ts": "the copy the cell started from"}, ["packages/x.ts"])
-        self.assertIn("packages/x.ts", found[0])
-        self.assertIn("f.py rebase any", found[0])
-        self.assertEqual(found[1], "check:dupes FAIL a = b: the same code twice")
-
-
-class ThreeWay(unittest.TestCase):
-    def sides(self, mine, base, theirs):
-        root = Path(tempfile.mkdtemp())
-        for name, text in (("mine", mine), ("base", base), ("theirs", theirs)):
-            (root / name).write_text(text)
-        return f.three_way(root / "mine", root / "base", root / "theirs")
-
-    def test_changes_to_different_lines_merge_cleanly(self):
-        merged = self.sides("a\nB\nc\nd\ne\n", "a\nb\nc\nd\ne\n", "a\nb\nc\nd\nE\n")
-        self.assertEqual(merged, b"a\nB\nc\nd\nE\n")
-
-    def test_changes_to_the_same_line_conflict(self):
-        self.assertIsNone(self.sides("a\nB\nc\n", "a\nb\nc\n", "a\nX\nc\n"))
-
-    def test_a_side_that_lacks_the_file_conflicts(self):
-        root = Path(tempfile.mkdtemp())
-        (root / "mine").write_text("a\n")
-        self.assertIsNone(f.three_way(root / "mine", root / "base", root / "theirs"))
-
-    def test_a_clean_merge_does_not_stop_the_pre_gate(self):
-        repo = Path(tempfile.mkdtemp())
-        for tree, text in (("cell", "a\nB\nc\nd\ne\n"), ("base", "a\nb\nc\nd\ne\n"), ("checkout", "a\nb\nc\nd\nE\n")):
-            (repo / tree / "packages").mkdir(parents=True)
-            (repo / tree / "packages" / "x.ts").write_text(text)
-        held = {"packages/x.ts": f.digest(repo / "base" / "packages" / "x.ts")}
-        with mock.patch.multiple(f, REPO=repo / "checkout", base_of=lambda name: repo / "base", clean_since=lambda *ignored: None, tier_findings=lambda *ignored: []):
-            self.assertEqual(f.pre_gate({"cell": "any"}, repo / "cell", held, ["packages/x.ts"]), [])
-
-
-class Runner(unittest.TestCase):
-    def line(self):
-        root = Path(tempfile.mkdtemp())
-        (root / "queue").mkdir()
-        (root / "queue" / "any").write_text("")
-        return root, mock.patch.multiple(f, ROOT=root, QUEUE=root / "queue", BATCH=root / "batch", outcome=lambda cause: (0, "LANDED any"),
-                                         CONFIG={**f.CONFIG, "line_said_s": 0})
-
-    def test_a_landing_runs_the_gate_when_no_one_does(self):
-        root, patched = self.line()
-        batches = []
-        with patched, mock.patch.object(f, "run_batch", lambda: (batches.append(1), (root / "queue" / "any").unlink())):
-            self.assertEqual(f.await_verdict({"cell": "any"}), (0, "LANDED any"))
-        self.assertEqual(batches, [1])
-
-    def test_a_landing_only_watches_while_another_runs_the_gate(self):
-        root, patched = self.line()
-        with patched, mock.patch.object(f, "run_batch", lambda: self.fail("a second runner")), f.one_at_a_time() as held:
-            self.assertTrue(held)
-            threading.Timer(1.2, (root / "queue" / "any").unlink).start()
-            with mock.patch("builtins.print") as said:
-                self.assertEqual(f.await_verdict({"cell": "any"}), (0, "LANDED any"))
-            self.assertIn("0 pieces before yours", said.call_args_list[0].args[0])
-
-    def test_the_gate_never_queues_behind_a_run(self):
-        root, patched = self.line()
-        with patched, mock.patch.object(f, "run_batch", lambda: self.fail("a second runner")), f.one_at_a_time():
-            with mock.patch("builtins.print") as said:
-                f.gate()
-            self.assertIn("in progress", said.call_args.args[0])
+    def test_a_count_that_fell_goes_to_the_gate(self):
+        self.assertEqual(self.landed(f.fast_findings([], [FELL_ONLY])), (1, [], 0))
 
 
 class Budget(unittest.TestCase):
     def test_a_command_waits_while_the_owner_cores_are_taken(self):
-        with mock.patch.multiple(f, ROOT=Path(tempfile.mkdtemp()), CONFIG={**f.CONFIG, "owner_cores": 3, "wait_said_s": 60}):
+        with mock.patch.multiple(f, STATE=Path(tempfile.mkdtemp()), CONFIG={**f.CONFIG, "owner_cores": 3, "wait_said_s": 60}):
             first = f.take_cores(2)
             second = threading.Thread(target=f.take_cores, args=(2,), daemon=True)
             second.start()
@@ -240,7 +316,7 @@ class Budget(unittest.TestCase):
             second.join(3)
             self.assertFalse(second.is_alive())
 
-    def test_a_clean_check_holds_until_a_file_of_the_cell_changes(self):
+    def test_a_clean_check_holds_until_a_file_of_the_place_changes(self):
         root = Path(tempfile.mkdtemp())
         (root / "cell" / "packages" / "orch-go").mkdir(parents=True)
         source = root / "cell" / "packages" / "orch-go" / "a.go"
@@ -249,8 +325,8 @@ class Budget(unittest.TestCase):
         os.utime(source, (old, old))
         os.utime(source.parent, (old, old))
         os.utime(source.parent.parent, (old, old))
-        with mock.patch.multiple(f, ROOT=root, fast_check=lambda *ignored: [], record=lambda *ignored, **facts: None):
-            cause = {"cell": "any"}
+        with mock.patch.multiple(f, STATE=root, fast_check=lambda *ignored: [], record=lambda *ignored, **facts: None):
+            cause = {"id": "any"}
             self.assertIsNone(f.clean_since(cause, root / "cell", ["."], "quick"))
             f.tier_findings(cause, root / "cell", ["."], "quick")
             self.assertIsNotNone(f.clean_since(cause, root / "cell", ["."], "quick"))
@@ -274,43 +350,6 @@ class Covers(unittest.TestCase):
         self.assertEqual(f.uncovered(counts, listed), [("lint:errcheck", 4), ("twins", 2)])
 
 
-class Rebase(unittest.TestCase):
-    def rebased(self, mine, base, theirs):
-        """Rebase a cell whose file x.go is `mine`, on a checkout where it is `theirs`; the cell took it as `base` (None: a cell with no base copy). Returns the cell."""
-        root = Path(tempfile.mkdtemp())
-        repo, cell = root / "repo", root / "cells" / "any"
-        for tree, text in ((repo, theirs), (cell, mine)):
-            (tree / "packages").mkdir(parents=True)
-            (tree / "packages" / "x.go").write_text(text)
-        held = root / "cells" / "any.json"
-        held.write_text(json.dumps({"packages/x.go": hashlib.sha1(base.encode()).hexdigest()}))
-        if base is not None and "with_base" in self._testMethodName:
-            (root / "bases" / "any" / "packages").mkdir(parents=True)
-            (root / "bases" / "any" / "packages" / "x.go").write_text(base)
-        with mock.patch.multiple(f, ROOT=root, REPO=repo, MAIN=root / "main", CELLS=root / "cells", cell_of=lambda cause: (cell, held)), \
-                mock.patch("builtins.print"):
-            f.rebase({"cell": "any"})
-        return cell / "packages"
-
-    def test_a_rebase_never_overwrites_an_edit_of_the_owner(self):
-        cell = self.rebased("a\nMINE\nc\n", "a\nb\nc\n", "a\nTHEIRS\nc\n")
-        self.assertEqual((cell / "x.go").read_text(), "a\nMINE\nc\n")
-        self.assertEqual((cell / "x.go.theirs").read_text(), "a\nTHEIRS\nc\n")
-
-    def test_a_rebase_with_base_merges_edits_on_other_lines(self):
-        cell = self.rebased("a\nMINE\nc\nd\ne\n", "a\nb\nc\nd\ne\n", "a\nb\nc\nd\nTHEIRS\n")
-        self.assertEqual((cell / "x.go").read_text(), "a\nMINE\nc\nd\nTHEIRS\n")
-
-    def test_a_rebase_with_base_takes_the_checkout_copy_of_an_unedited_file(self):
-        cell = self.rebased("a\nb\nc\n", "a\nb\nc\n", "a\nTHEIRS\nc\n")
-        self.assertEqual((cell / "x.go").read_text(), "a\nTHEIRS\nc\n")
-
-    def test_a_rebase_with_base_keeps_a_conflict_in_the_owner_copy(self):
-        cell = self.rebased("a\nMINE\nc\n", "a\nb\nc\n", "a\nTHEIRS\nc\n")
-        self.assertEqual((cell / "x.go").read_text(), "a\nMINE\nc\n")
-        self.assertTrue((cell / "x.go.theirs").exists())
-
-
 class HonestCount(unittest.TestCase):
     def doubt(self, checks, edited_after):
         root = Path(tempfile.mkdtemp())
@@ -324,7 +363,7 @@ class HonestCount(unittest.TestCase):
             source.write_text("package a // edited")
         history = [{"event": "checked", "cause": "optionals", "count": count, "at": time.strftime("%Y-%m-%d %H:%M:%S", time.localtime(time.time() - 300))}
                    for count in checks]
-        with mock.patch.object(f, "CELLS", root):
+        with mock.patch.object(f, "place_of", lambda name: root / name):
             return f.live_doubt({"id": "optionals"}, history)
 
     def test_a_work_copy_that_fails_its_check_is_not_counted(self):
@@ -337,6 +376,11 @@ class HonestCount(unittest.TestCase):
         self.assertIsNone(self.doubt([600, 0], False))
         self.assertEqual(self.doubt([], False), "work copy has no check yet")
 
+    def test_a_check_of_an_earlier_place_of_work_is_not_this_one(self):
+        earlier = {"event": "checked", "cause": "optionals", "count": 10, "at": "2026-12-15 16:03:03"}
+        with mock.patch.object(f, "place_of", lambda name: Path(tempfile.mkdtemp())):
+            self.assertEqual(f.live_doubt({"id": "optionals"}, [earlier, {"event": "cell", "cause": "optionals"}]), "work copy has no check yet")
+
     def test_the_row_says_why_its_work_copy_is_not_counted(self):
         row = {"from": 52, "to": 7, "now": 52, "live": 52, "doubt": "work copy changed after its last check"}
         self.assertEqual(f.counts_line(row), "committed: 0 of 45 · 45 to do · work copy changed after its last check")
@@ -344,18 +388,22 @@ class HonestCount(unittest.TestCase):
 
 class Method(unittest.TestCase):
     def cause(self, method, sites=120):
-        return {"id": "wide", "cell": "wide", "title": "", "point": "", "proof": "", "measure": None, "from": sites, "to": 0, "method": method}
+        return {"id": "wide", "title": "", "point": "", "proof": "", "measure": None, "from": sites, "to": 0, "method": method}
 
     def test_a_cause_with_many_sites_names_its_method(self):
         listed = [self.cause(""), self.cause("hand"), self.cause("hand one judgement per site"), self.cause("program bash run.sh"), self.cause("", sites=12)]
         self.assertEqual(f.without_program(listed), [("wide", 120), ("wide", 120)])
 
-    def test_a_cell_for_many_sites_with_no_program_is_refused(self):
+    def test_work_on_many_sites_with_no_program_does_not_start(self):
         here = Path(tempfile.mkdtemp())
         (here / "sites").mkdir()
-        (here / "sites" / "wide.tsv").write_text("files\tdecision\tshape\towner\n")
-        with self.assertRaises(SystemExit) as refused, mock.patch.multiple(f, HERE=here, CELLS=here / "cells"):
-            f.make_cell(self.cause(""))
+        with mock.patch.multiple(f, HERE=here, place_of=lambda name: None):
+            with self.assertRaises(SystemExit) as undecided:
+                f.make_cell(self.cause("program bash run.sh"))
+            self.assertIn("banned: work with no decided fix", str(undecided.exception))
+            (here / "sites" / "wide.tsv").write_text("files\tdecision\tshape\towner\n")
+            with self.assertRaises(SystemExit) as refused:
+                f.make_cell(self.cause(""))
         self.assertIn("NO PROGRAM: wide has 120 sites", str(refused.exception))
 
 
@@ -363,18 +411,17 @@ class Hooks(unittest.TestCase):
     def denied(self, tool, asked, cwd=REPO):
         return f.denial(tool, asked, cwd) is not None
 
-    def test_no_tool_edits_a_gated_file_in_the_checkout(self):
-        self.assertTrue(self.denied("Edit", {"file_path": f"{REPO}/packages/orch-go/internal/store/store.go"}))
-        self.assertTrue(self.denied("Write", {"file_path": "packages/orch/src/cli.ts"}))
-        self.assertTrue(self.denied("Edit", {"file_path": "internal/store/store.go"}, cwd=f"{REPO}/packages/orch-go"))
-
-    def test_a_cell_and_the_job_files_are_free(self):
-        self.assertFalse(self.denied("Edit", {"file_path": f"{f.CELLS}/compile/packages/orch-go/internal/store/store.go"}))
+    def test_the_checkout_a_worktree_and_the_job_files_are_free(self):
+        self.assertFalse(self.denied("Edit", {"file_path": f"{REPO}/packages/orch-go/internal/store/store.go"}))
+        self.assertFalse(self.denied("Edit", {"file_path": "internal/store/store.go"}, cwd=f"{REPO}/packages/orch-go"))
+        self.assertFalse(self.denied("Edit", {"file_path": f"{f.worktree_of('compile')}/packages/orch-go/internal/store/store.go"}))
         self.assertFalse(self.denied("Edit", {"file_path": f"{REPO}/go-port/todo.md"}))
         self.assertFalse(self.denied("Edit", {"file_path": f"{REPO}/go-port/factory/f.py"}))
+        self.assertFalse(self.denied("Bash", {"command": "sed -i s/a/b/ packages/orch-go/internal/store/store.go"}))
 
-    def test_the_ledger_has_one_writer(self):
+    def test_the_ledger_and_the_page_have_one_writer(self):
         self.assertTrue(self.denied("Write", {"file_path": "go-port/factory/ledger.jsonl"}))
+        self.assertTrue(self.denied("Edit", {"file_path": f"{REPO}/go-port/factory/report.html"}))
 
     def test_a_new_document_below_the_job_is_banned(self):
         self.assertTrue(self.denied("Write", {"file_path": "go-port/PLAN-not-there.md"}))
@@ -387,12 +434,10 @@ class Hooks(unittest.TestCase):
         for command in ("go build ./...", "go test ./internal/store/", "go run ./cmd/apigen", "python3 go-port/factory/f.py check any internal/store"):
             self.assertFalse(f.HEAVY.search(command), command)
 
-    def test_a_cell_per_piece_and_a_cell_with_no_decision_are_banned(self):
-        cause = {"id": "no-such-problem", "title": "", "point": "", "proof": ""}
-        for cell in ("no-such-problem.piece", "no-such-problem"):
-            with self.assertRaises(SystemExit) as refused:
-                f.make_cell({**cause, "cell": cell})
-            self.assertIn("banned", str(refused.exception))
+    def test_a_piece_is_no_cause(self):
+        with self.assertRaises(SystemExit) as refused:
+            f.cause_named("any.u3")
+        self.assertIn("no cause 'any.u3'", str(refused.exception))
 
     def test_a_sub_agent_names_an_allowed_model(self):
         self.assertTrue(self.denied("Agent", {"prompt": "x"}))
@@ -402,26 +447,6 @@ class Hooks(unittest.TestCase):
         self.assertFalse(self.denied("Task", {"prompt": "x", "model": "haiku"}))
         self.assertTrue(self.denied("Bash", {"command": "orch spawn a b --harness claude --model fable --with t.md"}))
         self.assertFalse(self.denied("Bash", {"command": "orch spawn a b --with t.md"}))
-
-    def test_a_shell_command_does_not_write_the_checkout(self):
-        for command in ("sed -i s/a/b/ packages/orch-go/internal/store/store.go",
-                        "rm packages/orch-go/internal/store/store.go",
-                        "git checkout -- packages/orch-go/internal/store",
-                        f"cp /tmp/x.go {REPO}/packages/orch-go/internal/store/x.go",
-                        "echo x > packages/orch/src/x.ts",
-                        "grep -n foo go.mod && cat a >> ./packages/orch-go/go.mod"):
-            self.assertTrue(self.denied("Bash", {"command": command}), command)
-
-    def test_a_shell_command_reads_the_checkout_and_writes_a_cell(self):
-        for command in ("grep -rn 'time.Now' packages/orch-go/internal | head -5",
-                        "sed -n 1,20p packages/orch-go/go.mod 2>&1",
-                        "cp packages/orch-go/go.mod /tmp/go.mod",
-                        f"sed -i s/a/b/ {f.CELLS}/compile/packages/orch-go/go.mod",
-                        "python3 go-port/factory/f.py run compile packages/orch-go go test ./internal/store/",
-                        "git diff HEAD --stat -- packages/orch-go | tail -3 > /tmp/stat.txt"):
-            self.assertFalse(self.denied("Bash", {"command": command}), command)
-        self.assertFalse(self.denied("Bash", {"command": "ls internal 2>&1"}, cwd=f"{REPO}/packages/orch-go"))
-
 
 
 class LivePage(unittest.TestCase):
@@ -442,6 +467,10 @@ class LivePage(unittest.TestCase):
             self.assertEqual([entry["event"] for entry in f.events()], ["cell"])
         finally:
             f.LEDGER = held
+
+    def test_the_page_has_a_file_url_for_a_browser_on_the_windows_side(self):
+        self.assertEqual(f.file_url("\\\\wsl.localhost\\Ubuntu-26.04\\home\\b\\orch\\report.html"), "file://wsl.localhost/Ubuntu-26.04/home/b/orch/report.html")
+        self.assertEqual(f.file_url("C:\\Users\\b c\\report.html"), "file:///C:/Users/b%20c/report.html")
 
 
 if __name__ == "__main__":

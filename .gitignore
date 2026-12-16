@@ -4,4 +4,5 @@ dist/
 .claude/.next-row
 .orch-worktrees/
 packages/orch/laws/*Facts.bend
-go-port/factory/report.html
+go-port/factory/state/
+__pycache__/

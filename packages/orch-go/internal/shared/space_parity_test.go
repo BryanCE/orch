@@ -13,7 +13,7 @@ func TestSpaceParity(t *testing.T) {
 			switch call.Fn {
 			case "spaceOfIn":
 				views := parity.Arg[map[string]orchd.AgentView](t, call, 0)
-				id := parity.Arg[*string](t, call, 1)
+				id := parity.Arg[string](t, call, 1)
 				parity.Same(t, call, SpaceOfIn(views)(id))
 			case "sameSpace":
 				a := parity.Arg[orchd.Optional[string]](t, call, 0)

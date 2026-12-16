@@ -4,20 +4,11 @@ package shared
 import "github.com/BryanCE/orch/packages/orch-go/internal/orchd"
 
 // spaceLookup resolves an id to its space.
-type spaceLookup func(id *string) *string
+type spaceLookup func(id string) orchd.Optional[string]
 
 // SpaceOfIn answers an agent's space from a fleet already in hand.
 func SpaceOfIn(views map[string]orchd.AgentView) spaceLookup {
-	return func(id *string) *string {
-		if id == nil {
-			return nil
-		}
-		view, ok := views[*id]
-		if !ok || !view.Environment.Space.Set {
-			return nil
-		}
-		return view.Environment.Space.Pointer()
-	}
+	return func(id string) orchd.Optional[string] { return views[id].Environment.Space }
 }
 
 // SpaceName returns the name the settings give a space id, or the id itself when it has none.
@@ -37,13 +28,13 @@ func WithinSpaceCeiling(agentSpace string, ceiling orchd.Optional[string]) bool 
 }
 
 // ScopeToSpace scopes items to the caller's space unless explicitly unscoped.
-func ScopeToSpace[T any](spaceOfKey spaceLookup, items []T, keyOf func(T) *string, currentSpace orchd.Optional[string], all bool) []T {
+func ScopeToSpace[T any](spaceOfKey spaceLookup, items []T, keyOf func(T) string, currentSpace orchd.Optional[string], all bool) []T {
 	if all || !currentSpace.Set {
 		return items
 	}
 	out := make([]T, 0, len(items))
 	for _, item := range items {
-		if SameSpace(orchd.OfPointer(spaceOfKey(keyOf(item))), currentSpace) {
+		if SameSpace(spaceOfKey(keyOf(item)), currentSpace) {
 			out = append(out, item)
 		}
 	}

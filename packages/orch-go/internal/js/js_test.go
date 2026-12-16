@@ -165,21 +165,3 @@ func TestConvert(t *testing.T) {
 		t.Fatalf("Convert(value) = %v, want %q", converted, "42")
 	}
 }
-
-func TestSameOptional(t *testing.T) {
-	value := "token"
-	same := "token"
-	other := "other"
-	if !SameOptional[string](nil, nil) {
-		t.Error("SameOptional(nil, nil) = false, want true")
-	}
-	if SameOptional[string](nil, &value) || SameOptional[string](&value, nil) {
-		t.Error("SameOptional(nil, value) = true, want false")
-	}
-	if !SameOptional(&value, &same) {
-		t.Error("SameOptional of equal values at different addresses = false, want true")
-	}
-	if SameOptional(&value, &other) {
-		t.Error("SameOptional of different values = true, want false")
-	}
-}

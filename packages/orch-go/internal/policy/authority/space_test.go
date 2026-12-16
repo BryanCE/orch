@@ -15,7 +15,7 @@ func TestRepoRootOfParity(t *testing.T) {
 			if err != nil {
 				t.Fatal(err)
 			}
-			parity.Same(t, call, got.Pointer())
+			parity.Same(t, call, got)
 		default:
 			t.Fatalf("unknown parity function %q", call.Fn)
 		}

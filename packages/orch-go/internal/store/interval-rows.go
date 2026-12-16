@@ -150,7 +150,7 @@ func recordCallerProcess(ctx context.Context, q queryer, agentID string, now int
 		}
 		return fmt.Errorf("process %d runs on host %s, but %s runs on %s", process.Pid, process.Host, agentID, where)
 	}
-	return openNext(ctx, q, AgentProcessesTable, AgentProcessesColumns, agentID, now, tuple(process.Pid, process.StartToken.Pointer()))
+	return openNext(ctx, q, AgentProcessesTable, AgentProcessesColumns, agentID, now, tuple(process.Pid, nullable(process.StartToken)))
 }
 
 // AgentLocation returns where an agent runs: its open agent_hosts row. It is nil only when the store holds

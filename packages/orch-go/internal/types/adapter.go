@@ -160,7 +160,7 @@ type settingsFileRole interface {
 
 // defaultModelRole reports the adapter's default model string.
 type defaultModelRole interface {
-	DefaultModelString() *string
+	DefaultModelString() orchd.Optional[string]
 }
 
 // ModelCatalogue stores model-listing answers and refreshes stale entries.

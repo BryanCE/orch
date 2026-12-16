@@ -47,17 +47,17 @@ func PatchSetOrKeep[T any](value *T) Patch[T] {
 	return PatchSet(*value)
 }
 
-// Apply is the value the field holds after the patch: previous when the patch leaves the field out,
-// nil when it resets the field, and a pointer to a copy of its value when it sets the field.
-func (p Patch[T]) Apply(previous *T) *T {
+// Patched is the optional after the patch: itself when the patch leaves the field out, absent when the
+// patch resets the field, and the patch's value when it sets the field.
+func (o Optional[T]) Patched(p Patch[T]) Optional[T] {
 	value, set := p.Value()
 	if set {
-		return &value
+		return Some(value)
 	}
 	if p.IsReset() {
-		return nil
+		return Optional[T]{}
 	}
-	return previous
+	return o
 }
 
 // Value is the value of a set field, and true. It is the zero value and false when the patch leaves
@@ -104,16 +104,15 @@ func (p *Patch[T]) UnmarshalJSON(data []byte) error {
 	return nil
 }
 
-// PatchPart is Apply for a column that holds one part of the patched value: kept gives previous,
-// reset gives nil, and set gives that part of the new value.
-func PatchPart[T any, U any](p Patch[T], previous *U, part func(T) U) *U {
+// PatchPart is Patched for a column that holds one part of the patched value: kept gives previous,
+// reset gives absent, and set gives that part of the new value.
+func PatchPart[T any, U Scalar](p Patch[T], previous Optional[U], part func(T) U) Optional[U] {
 	value, set := p.Value()
 	if set {
-		taken := part(value)
-		return &taken
+		return Some(part(value))
 	}
 	if p.IsReset() {
-		return nil
+		return Optional[U]{}
 	}
 	return previous
 }

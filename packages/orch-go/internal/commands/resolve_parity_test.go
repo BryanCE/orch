@@ -21,14 +21,14 @@ func TestResolveParity(t *testing.T) {
 				self := parity.Arg[CallerSelf](t, call, 0)
 				target := parity.Arg[string](t, call, 1)
 				resolved := parity.Arg[struct {
-					Holder     *string `json:"holder"`
-					CallerOwns bool    `json:"callerOwns"`
+					Holder     orchd.Optional[string] `json:"holder"`
+					CallerOwns bool                   `json:"callerOwns"`
 				}](t, call, 2)
 				override := false
 				if len(call.Args) > 3 {
 					override = parity.Arg[bool](t, call, 3)
 				}
-				parity.Same(t, call, RefuseForeignHolder(self, target, orchd.OfPointer(resolved.Holder), resolved.CallerOwns, override))
+				parity.Same(t, call, RefuseForeignHolder(self, target, resolved.Holder, resolved.CallerOwns, override))
 			default:
 				t.Fatalf("unknown parity function %q", call.Fn)
 			}

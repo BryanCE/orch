@@ -130,9 +130,9 @@ Shape: a sealed interface (an unexported marker method) with one type for each v
 ### cause: optionals
 title: An optional is not a pointer
 covers: habits:pointer-field
-method: program bash /tmp/claude-1000/s/256241897944/scratchpad/opttool/run.sh <module dir> -hand
+method: program bash go-port/factory/programs/optionals/run.sh <module dir> -hand
 point: Go owns its types: the copier copies values and data, never a type. internal/apigen loses each pass that writes a Go type; the six type files keep their names and are hand code that the guards skip. Then each pointer field of those files becomes an Optional by the program, and each conversion between an Optional and a pointer goes.
-opens: packages/orch-go/internal/apigen/*_test.go, packages/orch/test/store-schema-export.test.ts, packages/orch-go/tools/gate/pattern.go, packages/orch/scripts/check-parity.ts
+opens: packages/orch-go/internal/apigen/*_test.go, packages/orch-go/internal/js/js_test.go, packages/orch-go/internal/acp/entries_test.go, packages/orch-go/internal/adapters/model-catalogue_test.go, packages/orch/test/store-schema-export.test.ts, packages/orch-go/tools/gate/pattern.go, packages/orch/scripts/check-parity.ts
 proof: cd packages/orch-go && test "$(jq '[.[]|select(test(" pointer-field "))|split(" ")[2]|tonumber]|add // 0' habits-baseline.json)" -eq 0 && ! grep -rqE 'OfPointer\(|\.Pointer\(\)' internal cmd
 measure: jq '[.[]|select(test(" pointer-field "))|split(" ")[2]|tonumber]|add // 0' packages/orch-go/habits-baseline.json
 from: 669
@@ -158,7 +158,7 @@ proof: cd packages/orch-go && grep -qE 'sealedUnions: +true' internal/apigen/api
 ### cause: named-ids
 title: An id has its own type
 covers: habits:string-id
-method: program bash /tmp/claude-1000/s/256241897944/scratchpad/idtool/run.sh retype <rules>
+method: program bash go-port/factory/programs/named-ids/run.sh retype <rules>
 point: internal/apigen/apigen.go: the pass namedIds is written and off in wired. Switch it on and generate; hand code takes the named type from the generated field. 563 sites.
 proof: cd packages/orch-go && grep -qE 'namedIds: +true' internal/apigen/apigen.go && test "$(jq '[.[]|select(test(" string-id "))|split(" ")[2]|tonumber]|add // 0' habits-baseline.json)" -eq 0
 measure: jq '[.[]|select(test(" string-id "))|split(" ")[2]|tonumber]|add // 0' packages/orch-go/habits-baseline.json
@@ -280,7 +280,7 @@ to: 0
 ### cause: ireturn
 title: A constructor returns its concrete type
 covers: lint:ireturn
-method: program bash /tmp/claude-1000/s/256241897944/scratchpad/irettool/run.sh <module dir> (to write first: the result type becomes the one concrete type that each return gives)
+method: program bash go-port/factory/programs/ireturn/run.sh <module dir> (to write first: the result type becomes the one concrete type that each return gives)
 point: 218 functions that return an interface. Accept interfaces, return structs; a seam with one adapter goes away.
 proof: cd packages/orch-go && test "$(jq '[.[]|select(test(" ireturn "))|split(" ")[2]|tonumber]|add // 0' lint-baseline.json)" -eq 0
 measure: jq '[.[]|select(test(" ireturn "))|split(" ")[2]|tonumber]|add // 0' packages/orch-go/lint-baseline.json
@@ -290,7 +290,7 @@ to: 0
 ### cause: testpackage
 title: A test crosses the seam that callers cross
 covers: lint:testpackage
-method: program bash /tmp/claude-1000/s/256241897944/scratchpad/tptool/run.sh <module dir> (to write first: a test file that uses only exported names moves to the _test package)
+method: program bash go-port/factory/programs/testpackage/run.sh <module dir> (to write first: a test file that uses only exported names moves to the _test package)
 point: 734 test files in the package under test. A test uses the package's interface from the `_test` package; a need to test past the interface shows the wrong shape.
 proof: cd packages/orch-go && test "$(jq '[.[]|select(test(" testpackage "))|split(" ")[2]|tonumber]|add // 0' lint-baseline.json)" -eq 0
 measure: jq '[.[]|select(test(" testpackage "))|split(" ")[2]|tonumber]|add // 0' packages/orch-go/lint-baseline.json
@@ -300,7 +300,7 @@ to: 0
 ### cause: exported
 title: A package exports only what another package uses
 covers: exported
-method: program bash /tmp/claude-1000/s/256241897944/scratchpad/exptool/run.sh <module dir> (to write first: a name that no other package uses is renamed to its unexported form, with each reference)
+method: program bash go-port/factory/programs/exported/run.sh <module dir> (to write first: a name that no other package uses is renamed to its unexported form, with each reference)
 point: 1475 exported names with no user outside their package, in 77 packages.
 proof: cd packages/orch-go && test "$(jq '[.[]|split(" ")[1]|tonumber]|add // 0' exported-baseline.json)" -eq 0
 measure: jq '[.[]|split(" ")[1]|tonumber]|add // 0' packages/orch-go/exported-baseline.json
@@ -365,6 +365,7 @@ Proof of the spec:
 - No test stops one orchd and starts the other on the same orch dir.
 - `parity-baseline.json` holds two modules.
 - Not every verb is compared through both binaries.
+- `bun check` runs `scripts/parity-cases.ts` two times at one time: from `check:orch`, and from the Go check (`packages/orch-go/tools/check/main.go:51`). On 2026-12-15 the Go run failed on `scripts/parity/daemon/client/socket.ts` ("differs from what the script prints") while the TypeScript run of the same script passed; the Go check alone passes. One run of the script is the shape.
 
 Found in the run of 2026-12-15:
 - **The instant comes in.** No formatter reads the clock: the hosts table, the status table, the questions list and `formatHostOffline` take `now`, in TypeScript and in Go, and each verb reads the clock one time. Go `format.FormatAgeAt` owns the age text; `format.FormatAge(value, now)` stays for the format parity test.

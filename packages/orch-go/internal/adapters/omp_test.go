@@ -30,7 +30,7 @@ func TestOmpParity(t *testing.T) {
 	}
 }
 
-func ompSettingsModelInHome(t *testing.T, content *string) *string {
+func ompSettingsModelInHome(t *testing.T, content *string) orchd.Optional[string] {
 	t.Helper()
 	home := t.TempDir()
 	t.Setenv("HOME", home)

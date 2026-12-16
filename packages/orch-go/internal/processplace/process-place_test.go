@@ -46,8 +46,8 @@ type localProcessWire struct {
 }
 
 type pidWire struct {
-	Pid        int64   `json:"pid"`
-	StartToken *string `json:"startToken"`
+	Pid        int64                  `json:"pid"`
+	StartToken orchd.Optional[string] `json:"startToken"`
 }
 
 type linkedProcessWire struct {
@@ -76,7 +76,7 @@ func agentPlaceWire(place types.AgentPlace) any {
 func processPlaceWire(place types.ProcessPlace) any {
 	switch p := place.(type) {
 	case types.LocalProcessPlace:
-		return localProcessWire{Kind: "local", Process: pidWire{Pid: p.Process.Pid, StartToken: p.Process.StartToken.Pointer()}}
+		return localProcessWire{Kind: "local", Process: pidWire{Pid: p.Process.Pid, StartToken: p.Process.StartToken}}
 	case types.LinkedProcessPlace:
 		return linkedProcessWire{Kind: "linked", Host: p.Host, Process: p.Process}
 	case types.UnreachableProcessPlace:

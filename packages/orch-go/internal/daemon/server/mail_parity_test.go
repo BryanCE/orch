@@ -21,7 +21,7 @@ func TestMailParity(t *testing.T) {
 			case "leadOf":
 				id := parity.Arg[string](t, call, 0)
 				got, err := server.LeadOf(ctx, db, id)
-				parity.SameResult(t, call, got.Pointer(), err)
+				parity.SameResult(t, call, got, err)
 			case "peerEdge":
 				from := parity.Arg[string](t, call, 0)
 				target := parity.Arg[string](t, call, 1)

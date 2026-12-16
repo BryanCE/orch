@@ -134,20 +134,16 @@ func (fleet *Fleet) Build(ctx context.Context, caller orchd.Optional[string], la
 	if err != nil {
 		return orchd.FleetStatus{}, err
 	}
-	questionOf := func(agentID string) (*string, error) {
+	questionOf := func(agentID string) (orchd.Optional[string], error) {
 		pending, err := db.PendingQuestion(ctx, agentID)
 		if err != nil || pending == nil {
-			return nil, err
+			return orchd.Optional[string]{}, err
 		}
-		question := pending.Question
-		return &question, nil
+		return orchd.Some(pending.Question), nil
 	}
-	askedByOf := func(agentID string) *string {
+	askedByOf := func(agentID string) orchd.Optional[string] {
 		name, ok := asking[agentID]
-		if !ok {
-			return nil
-		}
-		return &name
+		return orchd.Maybe(name, ok)
 	}
 	rows := make([]orchd.StatusRow, 0, len(sorted))
 	for _, entity := range sorted {

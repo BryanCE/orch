@@ -148,9 +148,9 @@ func decodeAnswer(fields map[string]json.RawMessage, text func(string) (string, 
 	if err != nil {
 		return nil, err
 	}
-	var option *string
+	var option orchd.Optional[string]
 	if raw, present := fields["optionId"]; !present || json.Unmarshal(raw, &option) != nil {
 		return nil, fmt.Errorf("outbox answer payload has no optionId")
 	}
-	return answerPayload{Text: body, QuestionID: question, OptionID: orchd.OfPointer(option)}, nil
+	return answerPayload{Text: body, QuestionID: question, OptionID: option}, nil
 }

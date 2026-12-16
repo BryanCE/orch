@@ -45,7 +45,7 @@ func HarnessCatalogues(ctx context.Context, state *server.DaemonState, params wi
 			}
 			var suggested orchd.Optional[string]
 			if adapter.DefaultModel != nil {
-				suggested = orchd.OfPointer(adapter.DefaultModel.DefaultModelString())
+				suggested = adapter.DefaultModel.DefaultModelString()
 			}
 			compaction := adapter.Compaction != nil
 			signIn := adapter.Install.SignIn

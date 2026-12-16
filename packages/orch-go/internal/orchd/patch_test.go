@@ -58,20 +58,18 @@ func TestPatchEncodesLeftOutNullAndSet(t *testing.T) {
 }
 
 func TestPatchApplyEachState(t *testing.T) {
-	previous := "old"
-
-	if got := PatchKeep[string]().Apply(&previous); got != &previous {
-		t.Errorf("a kept field does not keep its previous value")
+	previous := Some("old")
+	if got := previous.Patched(PatchKeep[string]()); got != previous {
+		t.Errorf("a kept field gives %+v, want the previous value", got)
 	}
-	if got := PatchReset[string]().Apply(&previous); got != nil {
-		t.Errorf("a reset field is %v, want nil", *got)
+	if got := previous.Patched(PatchReset[string]()); got.Set {
+		t.Errorf("a reset field gives %+v, want absent", got)
 	}
-	got := PatchSet("new").Apply(&previous)
-	if got == nil || *got != "new" {
-		t.Fatalf("a set field is %v, want new", got)
+	if got := previous.Patched(PatchSet("new")); got != Some("new") {
+		t.Errorf("a set field gives %+v, want new", got)
 	}
-	if got == &previous {
-		t.Errorf("a set field points at the previous value, not at a copy")
+	if got := (Optional[string]{}).Patched(PatchKeep[string]()); got.Set {
+		t.Errorf("a kept field with no previous value gives %+v, want absent", got)
 	}
 }
 

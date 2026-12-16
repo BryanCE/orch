@@ -89,8 +89,8 @@ func deriveModelString(pres *orchd.PresenceEntry, sview *orchd.SessionView, adap
 		return policy.ModelSpec(launched.Model.Value, launched.Thinking)
 	}
 	if adapter != nil && adapter.DefaultModel != nil {
-		if adapterDefault := adapter.DefaultModel.DefaultModelString(); adapterDefault != nil && *adapterDefault != "" {
-			return *adapterDefault + " (default)"
+		if adapterDefault := adapter.DefaultModel.DefaultModelString(); adapterDefault.Set && adapterDefault.Value != "" {
+			return adapterDefault.Value + " (default)"
 		}
 	}
 	return "-"
@@ -171,7 +171,7 @@ func sessionViewFor(ent orchd.Entity, adapter *types.AgentAdapter) *orchd.Sessio
 }
 
 // deriveViewTask is the task a row shows: the question a waiting agent asks, else the task it reports, else its session's.
-func deriveViewTask(pres *orchd.PresenceEntry, sview *orchd.SessionView, questionOf func(agentID string) (*string, error), agentID string) (string, error) {
+func deriveViewTask(pres *orchd.PresenceEntry, sview *orchd.SessionView, questionOf func(agentID string) (orchd.Optional[string], error), agentID string) (string, error) {
 	var status *orchd.AgentStatusRow
 	if pres != nil {
 		status = pres.Status
@@ -182,8 +182,8 @@ func deriveViewTask(pres *orchd.PresenceEntry, sview *orchd.SessionView, questio
 		if err != nil {
 			return "", err
 		}
-		if asked != nil {
-			question = orchd.OfPointer(asked)
+		if asked.Set {
+			question = asked
 		} else {
 			question = status.BlockedMessage
 		}
@@ -229,23 +229,23 @@ func viewProvenance(view *orchd.AgentView) provenance {
 func FleetNames(rows []orchd.StatusRow, views map[string]orchd.AgentView, spaces map[string]string) types.FleetNames {
 	agents := map[string]string{}
 	spaceNames := map[string]string{}
-	nameAgent := func(id *string) {
-		if id == nil || *id == "" {
+	nameAgent := func(id string) {
+		if id == "" {
 			return
 		}
-		if _, named := agents[*id]; named {
+		if _, named := agents[id]; named {
 			return
 		}
-		if view, ok := views[*id]; ok && view.Name != "" {
-			agents[*id] = view.Name
+		if view, ok := views[id]; ok && view.Name != "" {
+			agents[id] = view.Name
 		}
 	}
 	for _, row := range rows {
-		nameAgent(row.SpawnedBy.Pointer())
-		nameAgent(row.RootAgentId.Ptr())
+		nameAgent(row.SpawnedBy.Value)
+		rootAgent, _ := row.RootAgentId.Value()
+		nameAgent(rootAgent)
 		if row.Lease != nil {
-			holder := row.Lease.HolderId
-			nameAgent(&holder)
+			nameAgent(row.Lease.HolderId)
 		}
 		space := orchd.Maybe(row.SpaceId.Value())
 		if space.Value == "" {
@@ -310,9 +310,9 @@ func statusRowFromEntity(
 	entity orchd.Entity,
 	views map[string]orchd.AgentView,
 	leaseFacts shared.LeaseFacts,
-	questionOf func(agentID string) (*string, error),
+	questionOf func(agentID string) (orchd.Optional[string], error),
 	processOf func(agentID string) (*rowProcess, error),
-	askedByOf func(agentID string) *string,
+	askedByOf func(agentID string) orchd.Optional[string],
 	caller orchd.Optional[string],
 ) (orchd.StatusRow, error) {
 	agentView := shared.ViewForKey(views, entity.Key)
@@ -346,7 +346,7 @@ func statusRowFromEntity(
 		Backend:       entity.Backend,
 		BackendStatus: entity.BackendStatus,
 		SpaceId:       entity.Space.PatchOrKeep(),
-		AskedBy:       orchd.OfPointer(askedByOf(key)),
+		AskedBy:       askedByOf(key),
 	}
 	if lease.Lease != nil {
 		row.Lease = &orchd.StatusRowLease{HolderAlive: lease.Lease.HolderAlive, HolderId: lease.Lease.HolderId}
@@ -377,7 +377,7 @@ func statusRowFromEntity(
 }
 
 // liveFacts sets what the agent's presence says now, or its session when it has reported nothing.
-func liveFacts(row *orchd.StatusRow, packageRoot string, book *presence.Book, entity orchd.Entity, agentView *orchd.AgentView, questionOf func(agentID string) (*string, error), hostOffline bool) error {
+func liveFacts(row *orchd.StatusRow, packageRoot string, book *presence.Book, entity orchd.Entity, agentView *orchd.AgentView, questionOf func(agentID string) (orchd.Optional[string], error), hostOffline bool) error {
 	pres := entity.Presence
 	harness := ""
 	if agentView != nil {

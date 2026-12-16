@@ -13,8 +13,8 @@ import (
 
 // optionsArg is the options object a recorded resolveBackend call carries.
 type optionsArg struct {
-	Explicit   string  `json:"explicit"`
-	Configured *string `json:"configured"`
+	Explicit   string                 `json:"explicit"`
+	Configured orchd.Optional[string] `json:"configured"`
 }
 
 // TestRegistryParity checks the backend registry against registry.ts, with the default backends registered.
@@ -38,7 +38,7 @@ func TestRegistryParity(t *testing.T) {
 			parity.Same(t, call, string(backend.ID()))
 		case "resolveBackend":
 			opts := parity.Arg[optionsArg](t, call, 0)
-			backend, err := r.ResolveBackend(ctx, ResolveBackendOptions{Explicit: opts.Explicit, Configured: orchd.OfPointer(opts.Configured)})
+			backend, err := r.ResolveBackend(ctx, ResolveBackendOptions{Explicit: opts.Explicit, Configured: opts.Configured})
 			if err != nil {
 				parity.Same(t, call, err)
 				continue

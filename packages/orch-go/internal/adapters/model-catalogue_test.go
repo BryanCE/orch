@@ -7,7 +7,6 @@ import (
 	"testing"
 	"time"
 
-	"github.com/BryanCE/orch/packages/orch-go/internal/js"
 	"github.com/BryanCE/orch/packages/orch-go/internal/orchd"
 	"github.com/BryanCE/orch/packages/orch-go/internal/run"
 )
@@ -52,25 +51,5 @@ func TestCatalogueRetryReattempts(t *testing.T) {
 	}
 	if got != "available" || attempts != 2 {
 		t.Fatalf("retry = %q after %d attempts", got, attempts)
-	}
-}
-
-func TestSameStringPointer(t *testing.T) {
-	left := "binary@1"
-	right := "binary@1"
-	other := "binary@2"
-	cases := []struct {
-		left, right *string
-		want        bool
-	}{
-		{nil, nil, true},
-		{&left, &right, true},
-		{&left, &other, false},
-		{nil, &left, false},
-	}
-	for _, test := range cases {
-		if got := js.SameOptional(test.left, test.right); got != test.want {
-			t.Errorf("SameOptional(%v, %v) = %v, want %v", test.left, test.right, got, test.want)
-		}
 	}
 }

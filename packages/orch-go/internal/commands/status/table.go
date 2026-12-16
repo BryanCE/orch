@@ -110,7 +110,7 @@ func environment(row statusRow) string {
 	return row.PaneId.Value
 }
 func localId(row statusRow) string {
-	id := value(orchd.OfPointer(row.AgentId.Ptr()), row.Key)
+	id := value(orchd.Maybe(row.AgentId.Value()), row.Key)
 	if row.Focused {
 		id += "*"
 	}
@@ -363,7 +363,7 @@ func FormatStatusTable(fleet FleetStatus, options statusTableOptions) string {
 func spaceCount(rows []statusRow) int {
 	found := map[string]bool{}
 	for _, row := range rows {
-		found[value(orchd.OfPointer(row.SpaceId.Ptr()), "-")] = true
+		found[value(orchd.Maybe(row.SpaceId.Value()), "-")] = true
 	}
 	return len(found)
 }

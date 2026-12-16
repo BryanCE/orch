@@ -333,13 +333,13 @@ func formatViewTokens(tokens *orchd.TokenTotals) string {
 	if tokens == nil {
 		return "in 0 / out 0 / cacheR 0 / cacheW 0"
 	}
-	count := func(value *float64) string {
-		if value == nil {
+	count := func(value orchd.Optional[float64]) string {
+		if !value.Set {
 			return "0"
 		}
-		return js.Number(*value)
+		return js.Number(value.Value)
 	}
-	return fmt.Sprintf("in %s / out %s / cacheR %s / cacheW %s", count(tokens.Input.Pointer()), count(tokens.Output.Pointer()), count(tokens.CacheRead.Pointer()), count(tokens.CacheWrite.Pointer()))
+	return fmt.Sprintf("in %s / out %s / cacheR %s / cacheW %s", count(tokens.Input), count(tokens.Output), count(tokens.CacheRead), count(tokens.CacheWrite))
 }
 
 // lastItems is `items.slice(-count)`.

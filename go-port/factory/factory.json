@@ -1,5 +1,13 @@
 {
-  "root": "/tmp/claude-1000/s/256241897944/scratchpad/factory",
+  "state": "go-port/factory/state",
+  "worktrees": ".orch-worktrees",
+  "branch_prefix": "factory/",
+  "open_page": [
+    "cmd.exe",
+    "/c",
+    "start",
+    "chrome"
+  ],
   "gated": [
     "packages"
   ],
@@ -8,11 +16,6 @@
     "node_modules",
     "target",
     ".turbo"
-  ],
-  "skipped": [
-    "*Facts.bend",
-    "*.mine",
-    "*.theirs"
   ],
   "frozen": [
     "packages/orch-go/tools/*",
@@ -36,7 +39,6 @@
     "fable"
   ],
   "spawn_models_banned": "fable|mythos|opus",
-  "powershell": "/mnt/c/Program Files/PowerShell/7/pwsh.exe",
   "prunes": [
     [
       "go",
@@ -105,8 +107,5 @@
       "./tools/typed"
     ]
   },
-  "line_said_s": 30,
-  "history_depth": 40,
-  "backups_kept": 3,
   "program_sites": 30
 }

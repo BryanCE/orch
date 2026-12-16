@@ -139,7 +139,7 @@ func (a *ompAdapter) DiagnoseShim(_ types.OrchDir, _ types.OrchSettings, _ types
 }
 
 // DefaultModelString reads omp's persisted default model from its agent folder's settings.json.
-func (a *ompAdapter) DefaultModelString() *string {
+func (a *ompAdapter) DefaultModelString() orchd.Optional[string] {
 	return settingsDefaultModel(ompAgentDir(os.Getenv))
 }
 

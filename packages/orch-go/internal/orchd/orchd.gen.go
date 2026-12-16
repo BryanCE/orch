@@ -9307,7 +9307,7 @@ type PeerView struct {
 	Visible []string `json:"visible"`
 
 	// Spaces The space of each visible agent, or null when it has none.
-	Spaces map[string]*string `json:"spaces"`
+	Spaces map[string]Optional[string] `json:"spaces"`
 
 	// Drive Who drives each visible agent.
 	Drive map[string]DriveState `json:"drive"`

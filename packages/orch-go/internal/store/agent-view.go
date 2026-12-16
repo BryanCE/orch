@@ -647,25 +647,22 @@ func (s *Store) currentEndings(ctx context.Context) (map[string]int64, error) {
 
 // environmentOf composes an agent's environment from the fleet's axes and its location.
 func (f *fleetFacts) environmentOf(agentID string) (orchd.AgentEnvironment, error) {
-	value := func(key types.EnvironmentAxisKey) *string {
+	value := func(key types.EnvironmentAxisKey) orchd.Optional[string] {
 		v, ok := f.axes[key][agentID]
-		if !ok {
-			return nil
-		}
-		return &v
+		return orchd.Maybe(v, ok)
 	}
 	location, ok := f.locations[agentID]
 	if !ok {
 		return orchd.AgentEnvironment{}, fmt.Errorf("orch: agent %s has no open host row: the store is corrupt. Reap the agent or rebuild the store.", agentID)
 	}
 	return orchd.AgentEnvironment{
-		Plexer:           orchd.OfPointer(value("plexer")),
-		Handle:           orchd.OfPointer(value("handle")),
-		Space:            orchd.OfPointer(value("space")),
-		Worktree:         orchd.OfPointer(value("worktree")),
-		Branch:           orchd.OfPointer(value("branch")),
-		WorktreeBase:     orchd.OfPointer(value("worktreeBase")),
-		WorktreeProvider: orchd.OfPointer(value("worktreeProvider")),
+		Plexer:           value("plexer"),
+		Handle:           value("handle"),
+		Space:            value("space"),
+		Worktree:         value("worktree"),
+		Branch:           value("branch"),
+		WorktreeBase:     value("worktreeBase"),
+		WorktreeProvider: value("worktreeProvider"),
 		Host:             location.Host,
 		Cwd:              location.Cwd,
 	}, nil

@@ -46,8 +46,7 @@ func PeerView(ctx context.Context, liveness *processplace.Liveness, db *store.St
 			}
 		}
 	} else {
-		currentSpace := ownKey
-		visible = shared.ScopeToSpace(spaceOf, candidates, func(key string) *string { return &key }, orchd.OfPointer(spaceOf(&currentSpace)), allSpaces)
+		visible = shared.ScopeToSpace(spaceOf, candidates, func(key string) string { return key }, spaceOf(ownKey), allSpaces)
 		if !allSpaces && callerProject != "" {
 			filtered := make([]string, 0, len(visible))
 			for _, key := range visible {
@@ -60,7 +59,7 @@ func PeerView(ctx context.Context, liveness *processplace.Liveness, db *store.St
 		}
 	}
 	peerList := make([]orchd.PeerViewPeer, 0, len(visible))
-	spaces := make(map[string]*string, len(visible))
+	spaces := make(map[string]orchd.Optional[string], len(visible))
 	drive := make(map[string]orchd.DriveState, len(visible))
 	linked, err := db.LinkedHosts(ctx)
 	if err != nil {
@@ -80,7 +79,7 @@ func PeerView(ctx context.Context, liveness *processplace.Liveness, db *store.St
 			}
 		}
 		peerList = append(peerList, orchd.PeerViewPeer{Key: key, Name: view.Name, Harness: string(view.HarnessId), SpawnedBy: view.SpawnedBy, SpawnedByName: view.SpawnedByName, Worktree: view.Environment.Worktree, Branch: view.Environment.Branch, Status: status, Result: result})
-		spaces[key] = spaceOf(&key)
+		spaces[key] = spaceOf(key)
 		state, err := driveState(key)
 		if err != nil {
 			return orchd.PeerView{}, err

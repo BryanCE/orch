@@ -141,12 +141,3 @@ func Convert[T, U any](value *T, convert func(T) U) *U {
 	converted := convert(*value)
 	return &converted
 }
-
-// SameOptional is `a === b` for two optional values: true when both are absent, or both are present and
-// hold equal values. Two present pointers compare by what they point at, never by address.
-func SameOptional[T comparable](a, b *T) bool {
-	if a == nil || b == nil {
-		return a == b
-	}
-	return *a == *b
-}

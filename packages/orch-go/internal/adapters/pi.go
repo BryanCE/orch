@@ -147,17 +147,17 @@ func parsePiModelsOutput(output string) []orchd.HarnessModel {
 }
 
 // settingsDefaultModel gives the `provider/model` a pi-flavour build launches on, or nothing when it names no model of its own.
-func settingsDefaultModel(agentDir string) *string {
+func settingsDefaultModel(agentDir string) orchd.Optional[string] {
 	raw, err := os.ReadFile(filepath.Join(agentDir, "settings.json"))
 	if err != nil {
-		return nil
+		return orchd.Optional[string]{}
 	}
 	settings, err := decodeLoose[struct {
 		DefaultModel    string          `json:"defaultModel"`
 		DefaultProvider json.RawMessage `json:"defaultProvider"`
 	}](raw)
 	if err != nil || settings.DefaultModel == "" {
-		return nil
+		return orchd.Optional[string]{}
 	}
 	provider := piDefaultProvider
 	if len(settings.DefaultProvider) > 0 && settings.DefaultProvider[0] == '"' {
@@ -165,8 +165,7 @@ func settingsDefaultModel(agentDir string) *string {
 			provider = decoded
 		}
 	}
-	spec := provider + "/" + settings.DefaultModel
-	return &spec
+	return orchd.Some(provider + "/" + settings.DefaultModel)
 }
 
 // piLaunchArgv builds one pi launch composition. Worker routes take the policy's tools and context;
@@ -652,7 +651,7 @@ func (a *piAdapter) PreTrustWorkspace(cwd string) error {
 }
 
 // DefaultModelString reads pi's persisted default model from its agent folder's settings.json.
-func (a *piAdapter) DefaultModelString() *string {
+func (a *piAdapter) DefaultModelString() orchd.Optional[string] {
 	return settingsDefaultModel(piAgentDir(os.Getenv))
 }
 

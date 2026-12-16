@@ -33,7 +33,7 @@ func TestPiParity(t *testing.T) {
 }
 
 // settingsDefaultModelInDir writes content, when present, as the settings.json of a fresh agent folder and reads its default model.
-func settingsDefaultModelInDir(t *testing.T, content *string) *string {
+func settingsDefaultModelInDir(t *testing.T, content *string) orchd.Optional[string] {
 	t.Helper()
 	dir := t.TempDir()
 	if content != nil {

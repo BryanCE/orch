@@ -17,9 +17,9 @@ func TestBuildFleetStatusParity(t *testing.T) {
 			switch call.Fn {
 			case "buildFleetStatus":
 				asked := parity.Arg[struct {
-					Caller *string `json:"caller"`
+					Caller orchd.Optional[string] `json:"caller"`
 				}](t, call, 1)
-				got, err := state.Fleet.Build(ctx, orchd.OfPointer(asked.Caller), func(string) {})
+				got, err := state.Fleet.Build(ctx, asked.Caller, func(string) {})
 				parity.SameResult(t, call, got, err)
 			default:
 				t.Fatalf("unknown parity function %q", call.Fn)

@@ -29,24 +29,6 @@ func Maybe[T Scalar](value T, ok bool) Optional[T] {
 // NonEmpty is text whose empty value means absent, as an optional: written as null when it is empty.
 func NonEmpty(text string) Optional[string] { return Maybe(text, text != "") }
 
-// OfPointer is the optional of a generated type's pointer field: absent when it is nil. It exists only
-// for the boundary to a generated type.
-func OfPointer[T Scalar](value *T) Optional[T] {
-	if value == nil {
-		return Optional[T]{}
-	}
-	return Some(*value)
-}
-
-// Pointer is the optional as a generated type's pointer field: nil when it is absent. It exists only
-// for the boundary to a generated type.
-func (o Optional[T]) Pointer() *T {
-	if !o.Set {
-		return nil
-	}
-	return &o.Value
-}
-
 // Else is the optional itself, or the fallback as a present value when the optional is absent.
 func (o Optional[T]) Else(fallback T) Optional[T] {
 	if o.Set {

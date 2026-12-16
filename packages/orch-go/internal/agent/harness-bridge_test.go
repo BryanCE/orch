@@ -1,14 +1,14 @@
-package agent
+package agent_test
 
 import (
 	"crypto/sha256"
 	"encoding/hex"
 	"encoding/json"
+	"github.com/BryanCE/orch/packages/orch-go/internal/agent"
 	"os"
 	"path/filepath"
 	"testing"
 
-	"github.com/BryanCE/orch/packages/orch-go/internal/log/logtest"
 	"github.com/BryanCE/orch/packages/orch-go/internal/orchd"
 	"github.com/BryanCE/orch/packages/orch-go/internal/types"
 )
@@ -54,11 +54,11 @@ func TestHashExtensionFileKeepsTwelveHexOfSha256(t *testing.T) {
 	}
 	sum := sha256.Sum256([]byte("export {}\n"))
 	want := hex.EncodeToString(sum[:])[:12]
-	got, err := hashExtensionFile(file)
+	got, err := agent.HashExtensionFile(file)
 	if err != nil || got != want {
 		t.Fatalf("hash = %q, err = %v, want %q", got, err, want)
 	}
-	if _, err := hashExtensionFile(filepath.Join(t.TempDir(), "missing.js")); err == nil {
+	if _, err := agent.HashExtensionFile(filepath.Join(t.TempDir(), "missing.js")); err == nil {
 		t.Fatal("a missing file hashed")
 	}
 }
@@ -66,7 +66,7 @@ func TestHashExtensionFileKeepsTwelveHexOfSha256(t *testing.T) {
 func TestCompactionSettingsReadsPointForHarnessAndModel(t *testing.T) {
 	var tuned orchd.TunedSettings
 	tuned.Workers.CompactAtTokens = map[string]map[string]int64{"pi": {"p/m": 1000}}
-	settings := compactionSettings{settings: bridgeSettings{tuned: tuned}}
+	settings := agent.NewCompactionSettings(bridgeSettings{tuned: tuned})
 	if got := settings.CompactAtTokens("pi", "p/m"); !got.Set || got.Value != 1000 {
 		t.Fatalf("point = %v", got)
 	}
@@ -82,7 +82,7 @@ func TestCompactionHarnessRegistersTurnEndAndCompacts(t *testing.T) {
 	harness := &bridgeHarness{handlers: map[string]types.HarnessEventHandler{}}
 	var tuned orchd.TunedSettings
 	tuned.Workers.CompactAtTokens = map[string]map[string]int64{"pi": {"p/m": 100}}
-	RegisterCompaction(compactionHarness{harness: harness}, "pi", compactionSettings{settings: bridgeSettings{tuned: tuned}}.CompactAtTokens)
+	agent.RegisterCompaction(agent.NewCompactionHarness(harness), "pi", agent.NewCompactionSettings(bridgeSettings{tuned: tuned}).CompactAtTokens)
 	handler := harness.handlers["turn_end"]
 	if handler == nil {
 		t.Fatal("no turn_end handler")
@@ -112,28 +112,16 @@ func TestCompactionHarnessRegistersTurnEndAndCompacts(t *testing.T) {
 }
 
 func TestCompactionContextReportsModelAndTokens(t *testing.T) {
-	empty := compactionContext{ctx: &bridgeContext{}}
+	empty := agent.NewCompactionContext(&bridgeContext{})
 	if empty.Model() != nil || empty.Tokens().Set || !empty.Compact() {
 		t.Fatal("a context with no model or usage reported one")
 	}
 	tokens := 7.0
-	full := compactionContext{ctx: &bridgeContext{model: &types.HarnessResolvedModel{Provider: "p", ID: "m"}, usage: &types.HarnessContextUsage{Tokens: orchd.Some(tokens)}}}
+	full := agent.NewCompactionContext(&bridgeContext{model: &types.HarnessResolvedModel{Provider: "p", ID: "m"}, usage: &types.HarnessContextUsage{Tokens: orchd.Some(tokens)}})
 	if model := full.Model(); model == nil || model.Provider != "p" || model.ID != "m" {
 		t.Fatalf("model = %#v", model)
 	}
 	if got := full.Tokens(); !got.Set || got.Value != 7 {
 		t.Fatalf("tokens = %v", got)
-	}
-}
-
-func TestHarnessBridgeOwnKeyIsNilUntilIdentified(t *testing.T) {
-	presence := createAgentPresence(presenceOptions{Logger: logtest.Discard{}})
-	bridge := harnessBridge{presence: presence, worker: true}
-	if bridge.OwnKey() != nil || !bridge.Worker() {
-		t.Fatal("a bridge with no key reported one")
-	}
-	presence.State.Key = "agent-1"
-	if key := bridge.OwnKey(); key == nil || *key != "agent-1" {
-		t.Fatalf("key = %v", key)
 	}
 }

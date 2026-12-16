@@ -1,8 +1,9 @@
-package agent
+package agent_test
 
 import (
 	"context"
 	"encoding/json"
+	"github.com/BryanCE/orch/packages/orch-go/internal/agent"
 	"testing"
 
 	"github.com/BryanCE/orch/packages/orch-go/internal/orchd"
@@ -46,9 +47,9 @@ func TestPeerParity(t *testing.T) {
 		switch recorded.Fn {
 		case "formatPeerLines":
 			peers := parity.Arg[[]types.PeerSummary](t, recorded, 0)
-			parity.Same(t, recorded, FormatPeerLines(peers))
+			parity.Same(t, recorded, agent.FormatPeerLines(peers))
 		case "toolResult":
-			parity.Same(t, recorded, ToolResult(parity.Arg[string](t, recorded, 0)))
+			parity.Same(t, recorded, agent.ToolResult(parity.Arg[string](t, recorded, 0)))
 		default:
 			t.Fatalf("unknown parity function %q", recorded.Fn)
 		}
@@ -63,7 +64,7 @@ func TestResolvePeerUsesDaemonLink(t *testing.T) {
 		t.Fatal(err)
 	}
 	fake := &peerDaemonFake{answer: view}
-	got, err := resolvePeer(context.Background(), fake, "worker", "self", false, func(string) string { return "" })
+	got, err := agent.ResolvePeer(context.Background(), fake, "worker", "self", false, func(string) string { return "" })
 	if err != nil {
 		t.Fatal(err)
 	}

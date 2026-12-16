@@ -5,7 +5,7 @@
   "internal/adapters ireturn 3",
   "internal/adapters testpackage 4",
   "internal/agent ireturn 1",
-  "internal/agent testpackage 16",
+  "internal/agent testpackage 3",
   "internal/backends/headless ireturn 2",
   "internal/backends/headless testpackage 1",
   "internal/backends/held ireturn 1",

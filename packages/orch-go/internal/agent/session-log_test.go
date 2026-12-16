@@ -1,6 +1,7 @@
-package agent
+package agent_test
 
 import (
+	"github.com/BryanCE/orch/packages/orch-go/internal/agent"
 	"os"
 	"path/filepath"
 	"testing"
@@ -12,7 +13,7 @@ import (
 func TestParseSessionLogParity(t *testing.T) {
 	for _, call := range parity.Calls(t, "scripts/parity/agent/session-log.ts") {
 		text := parity.Arg[string](t, call, 0)
-		entries, err := parseSessionLog(text)
+		entries, err := agent.ParseSessionLog(text)
 		if err != nil {
 			parity.SameError(t, call, err)
 		} else {
@@ -23,13 +24,13 @@ func TestParseSessionLogParity(t *testing.T) {
 
 func TestSessionLogFiles(t *testing.T) {
 	path := filepath.Join(t.TempDir(), "nested", "session.jsonl")
-	if err := OpenSessionLog(path); err != nil {
+	if err := agent.OpenSessionLog(path); err != nil {
 		t.Fatal(err)
 	}
 	if err := os.WriteFile(path, []byte("old"), 0o600); err != nil {
 		t.Fatal(err)
 	}
-	held, err := SetAsideSessionLog(path)
+	held, err := agent.SetAsideSessionLog(path)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -45,7 +46,7 @@ func TestSessionLogFiles(t *testing.T) {
 		t.Fatalf("restored log = %q, err=%v", data, err)
 	}
 	entry := orchd.SessionViewEntry{Role: "user"}
-	if err := AppendSessionEntries(path, []orchd.SessionViewEntry{entry}); err != nil {
+	if err := agent.AppendSessionEntries(path, []orchd.SessionViewEntry{entry}); err != nil {
 		t.Fatal(err)
 	}
 }

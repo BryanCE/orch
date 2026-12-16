@@ -1,6 +1,7 @@
-package agent
+package agent_test
 
 import (
+	"github.com/BryanCE/orch/packages/orch-go/internal/agent"
 	"testing"
 
 	"github.com/BryanCE/orch/packages/orch-go/internal/orchd"
@@ -17,8 +18,8 @@ func TestCompactionParity(t *testing.T) {
 			harness := &bridgeHarness{handlers: map[string]types.HarnessEventHandler{}}
 			var tuned orchd.TunedSettings
 			tuned.Workers.CompactAtTokens = map[string]map[string]int64{"pi": {"p/m": int64(point)}}
-			settings := compactionSettings{settings: bridgeSettings{tuned: tuned}}
-			RegisterCompaction(compactionHarness{harness: harness}, "pi", settings.CompactAtTokens)
+			settings := agent.NewCompactionSettings(bridgeSettings{tuned: tuned})
+			agent.RegisterCompaction(agent.NewCompactionHarness(harness), "pi", settings.CompactAtTokens)
 			handler := harness.handlers["turn_end"]
 			usage := types.HarnessContextUsage{Tokens: orchd.Some(tokens)}
 			ctx := &bridgeContext{model: &types.HarnessResolvedModel{Provider: "p", ID: "m"}, usage: &usage}

@@ -1,8 +1,9 @@
-package agent
+package agent_test
 
 import (
 	"context"
 	"encoding/json"
+	"github.com/BryanCE/orch/packages/orch-go/internal/agent"
 	"testing"
 
 	"github.com/BryanCE/orch/packages/orch-go/internal/orchd"
@@ -61,7 +62,7 @@ func TestRegisterPeerTools(t *testing.T) {
 		t.Run(test.name, func(t *testing.T) {
 			t.Setenv(orchd.LaunchEnv, test.credential)
 			harness := &peerToolHarnessFake{tools: map[string]types.HarnessTool{}, commands: map[string]types.HarnessCommandOptions{}}
-			if err := registerPeerTools(harness, peerToolsPresenceFake{}, peerToolsDaemonFake{view: view}); err != nil {
+			if err := agent.RegisterPeerTools(harness, peerToolsPresenceFake{}, peerToolsDaemonFake{view: view}); err != nil {
 				t.Fatal(err)
 			}
 			if len(harness.commands) != 2 {
@@ -83,7 +84,7 @@ func TestRegisterPeerTools(t *testing.T) {
 func checkRegisteredPeerTools(t *testing.T, harness *peerToolHarnessFake, ctx peerToolsContextFake, wantTools []string) {
 	t.Helper()
 	if len(harness.tools) != len(wantTools) {
-		t.Fatalf("registered tools %v, want %v", toolNames(harness.tools), wantTools)
+		t.Fatalf("registered tools %v, want %v", agent.ToolNames(harness.tools), wantTools)
 	}
 	for _, name := range wantTools {
 		tool, ok := harness.tools[name]
@@ -103,12 +104,4 @@ func checkRegisteredPeerTools(t *testing.T, harness *peerToolHarnessFake, ctx pe
 			t.Fatalf("%s result = %#v", name, got)
 		}
 	}
-}
-
-func toolNames(tools map[string]types.HarnessTool) []string {
-	names := make([]string, 0, len(tools))
-	for name := range tools {
-		names = append(names, name)
-	}
-	return names
 }

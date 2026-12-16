@@ -1,6 +1,7 @@
-package agent
+package agent_test
 
 import (
+	"github.com/BryanCE/orch/packages/orch-go/internal/agent"
 	"os"
 	"path/filepath"
 	"testing"
@@ -22,7 +23,7 @@ func TestDaemonClientParity(t *testing.T) {
 			}
 			fake := clienttest.Serve(t, dir, clienttest.ModeAccept, "unix")
 			manager := clienttest.DefaultSettings(t, dir)
-			daemon := CreateDaemonLink(types.OrchDir(dir), manager, logtest.Discard{})
+			daemon := agent.CreateDaemonLink(types.OrchDir(dir), manager, logtest.Discard{})
 			value, err := daemon.PostAck(t.Context(), "message-one")
 			sent := fake.Sent()
 			if err != nil {

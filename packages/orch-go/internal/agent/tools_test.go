@@ -126,3 +126,23 @@ func TestToolExecutionStartRecordsWrites(t *testing.T) {
 		t.Fatalf("current file = %v, want b.go", presence.State.CurrentFile)
 	}
 }
+
+func toolNames(tools map[string]types.HarnessTool) []string {
+	names := make([]string, 0, len(tools))
+	for name := range tools {
+		names = append(names, name)
+	}
+	return names
+}
+
+func TestHarnessBridgeOwnKeyIsNilUntilIdentified(t *testing.T) {
+	presence := createAgentPresence(presenceOptions{Logger: logtest.Discard{}})
+	bridge := harnessBridge{presence: presence, worker: true}
+	if bridge.OwnKey() != nil || !bridge.Worker() {
+		t.Fatal("a bridge with no key reported one")
+	}
+	presence.State.Key = "agent-1"
+	if key := bridge.OwnKey(); key == nil || *key != "agent-1" {
+		t.Fatalf("key = %v", key)
+	}
+}

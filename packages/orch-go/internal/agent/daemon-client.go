@@ -534,4 +534,7 @@ func (d *daemonLink) ReportResult(ctx context.Context, key string, result orchd.
 	return d.send(ctx, "report-result", params)
 }
 
-var _ types.DaemonLink = (*daemonLink)(nil)
+var (
+	_ types.DaemonLink       = (*daemonLink)(nil)
+	_ types.AgentToolsDaemon = (*daemonLink)(nil)
+)

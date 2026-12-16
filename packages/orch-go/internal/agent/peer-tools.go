@@ -50,7 +50,7 @@ func peerToolEnabled(flag bool) bool {
 }
 
 // registerPeerTools registers the commands and tools through which this agent reaches its peers.
-func registerPeerTools(harness types.HarnessApi, presence peerToolsPresence, daemon types.DaemonLink) error {
+func registerPeerTools(harness types.HarnessApi, presence peerToolsPresence, daemon types.DaemonAsker) error {
 	ctx := context.Background()
 	harness.RegisterCommand("peers", types.HarnessCommandOptions{
 		Description: orchd.Some("List live orch peer agents"),

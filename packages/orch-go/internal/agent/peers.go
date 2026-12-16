@@ -27,7 +27,7 @@ func peerProjectRoot(getenv func(string) string) string {
 	return util.ProjectRoot(getenv, cwd)
 }
 
-func peerViewFor(ctx context.Context, daemon types.DaemonLink, ownKey string, keys []string, allSpaces bool) (*orchd.PeerView, error) {
+func peerViewFor(ctx context.Context, daemon types.DaemonAsker, ownKey string, keys []string, allSpaces bool) (*orchd.PeerView, error) {
 	projectRoot := peerProjectRoot(os.Getenv)
 	params, err := json.Marshal(orchd.PeerViewRequest{OwnKey: ownKey, Keys: keys, AllSpaces: orchd.Some(allSpaces), ProjectRoot: projectRoot})
 	if err != nil {
@@ -47,7 +47,7 @@ func peerViewFor(ctx context.Context, daemon types.DaemonLink, ownKey string, ke
 	return &view, nil
 }
 
-func livePeers(ctx context.Context, daemon types.DaemonLink, ownKey string, allSpaces bool) ([]types.Peer, *orchd.PeerView, error) {
+func livePeers(ctx context.Context, daemon types.DaemonAsker, ownKey string, allSpaces bool) ([]types.Peer, *orchd.PeerView, error) {
 	view, err := peerViewFor(ctx, daemon, ownKey, []string{}, allSpaces)
 	if err != nil || view == nil {
 		return nil, view, err
@@ -70,7 +70,7 @@ type peerSpawner struct {
 	name types.Null[string]
 }
 
-func ownSpawner(ctx context.Context, daemon types.DaemonLink, getenv func(string) string) (*peerSpawner, error) {
+func ownSpawner(ctx context.Context, daemon types.DaemonAsker, getenv func(string) string) (*peerSpawner, error) {
 	caller, err := json.Marshal(identity.CallerCredential(getenv))
 	if err != nil {
 		return nil, err
@@ -102,7 +102,7 @@ func ownSpawner(ctx context.Context, daemon types.DaemonLink, getenv func(string
 	return &peerSpawner{key: response.View.SpawnedBy.Value, name: name}, nil
 }
 
-func liveSpawnerPeer(ctx context.Context, daemon types.DaemonLink, ownKey, key string) (*types.Peer, error) {
+func liveSpawnerPeer(ctx context.Context, daemon types.DaemonAsker, ownKey, key string) (*types.Peer, error) {
 	view, err := peerViewFor(ctx, daemon, ownKey, []string{key}, true)
 	if err != nil || view == nil || view.Peers == nil {
 		return nil, err
@@ -115,7 +115,7 @@ func liveSpawnerPeer(ctx context.Context, daemon types.DaemonLink, ownKey, key s
 	return nil, nil
 }
 
-func resolveSpawnerPeer(ctx context.Context, daemon types.DaemonLink, ownKey string, getenv func(string) string) (types.PeerResolution, error) {
+func resolveSpawnerPeer(ctx context.Context, daemon types.DaemonAsker, ownKey string, getenv func(string) string) (types.PeerResolution, error) {
 	spawner, err := ownSpawner(ctx, daemon, getenv)
 	if err != nil {
 		return nil, err
@@ -162,7 +162,7 @@ func peerCandidateLabels(peers []types.Peer) []string {
 }
 
 // resolvePeer resolves an exact key, unique key suffix, name, or the caller's spawner.
-func resolvePeer(ctx context.Context, daemon types.DaemonLink, target, ownKey string, allRequested bool, getenv func(string) string) (types.PeerResolution, error) {
+func resolvePeer(ctx context.Context, daemon types.DaemonAsker, target, ownKey string, allRequested bool, getenv func(string) string) (types.PeerResolution, error) {
 	if target == "spawner" {
 		return resolveSpawnerPeer(ctx, daemon, ownKey, getenv)
 	}
@@ -221,7 +221,7 @@ func summarizePeer(peer types.Peer, view *orchd.PeerView, spawnerKey orchd.Optio
 }
 
 // resolveLivePeer returns the resolved peer, or the resolution failure text.
-func resolveLivePeer(ctx context.Context, daemon types.DaemonLink, target, ownKey string, allSpaces bool, getenv func(string) string) (*types.Peer, string, error) {
+func resolveLivePeer(ctx context.Context, daemon types.DaemonAsker, target, ownKey string, allSpaces bool, getenv func(string) string) (*types.Peer, string, error) {
 	resolved, err := resolvePeer(ctx, daemon, target, ownKey, allSpaces, getenv)
 	if err != nil {
 		return nil, "", err
@@ -237,7 +237,7 @@ func resolveLivePeer(ctx context.Context, daemon types.DaemonLink, target, ownKe
 }
 
 // peerSummaries returns live peers and, when needed, the caller's hidden spawner.
-func peerSummaries(ctx context.Context, daemon types.DaemonLink, ownKey string, allSpaces bool, getenv func(string) string) ([]types.PeerSummary, error) {
+func peerSummaries(ctx context.Context, daemon types.DaemonAsker, ownKey string, allSpaces bool, getenv func(string) string) ([]types.PeerSummary, error) {
 	peers, view, err := livePeers(ctx, daemon, ownKey, allSpaces)
 	if err != nil {
 		return nil, err
@@ -279,7 +279,7 @@ func peerSummaries(ctx context.Context, daemon types.DaemonLink, ownKey string, 
 }
 
 // sendPeerMessage resolves a peer and sends its message through orchd.
-func sendPeerMessage(ctx context.Context, daemon types.DaemonLink, target, message, ownKey string, allSpaces bool, getenv func(string) string) (string, error) {
+func sendPeerMessage(ctx context.Context, daemon types.DaemonAsker, target, message, ownKey string, allSpaces bool, getenv func(string) string) (string, error) {
 	peer, failure, err := resolveLivePeer(ctx, daemon, target, ownKey, allSpaces, getenv)
 	if err != nil {
 		return "", err

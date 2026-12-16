@@ -60,7 +60,7 @@ type askToolParameters struct {
 // askTool is orch_ask: it asks the orchestrator a blocking question and waits for its answer.
 type askTool struct {
 	presence *agentPresence
-	daemon   types.DaemonLink
+	daemon   types.AgentToolsDaemon
 	notify   types.BridgeNotifier
 }
 

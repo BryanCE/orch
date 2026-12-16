@@ -214,12 +214,12 @@ type DriveStateOptions struct {
 
 // AgentToolsOptions configures the tools made available to an agent.
 type AgentToolsOptions struct {
-	Daemon        DaemonLink      `json:"-"`
-	Identity      HarnessIdentity `json:"identity"`
-	Notify        BridgeNotifier  `json:"-"`
-	RefreshLabels func() error    `json:"-"`
-	ReadOnly      *ReadOnlyGate   `json:"readOnly"`
-	Worker        bool            `json:"worker"`
+	Daemon        AgentToolsDaemon `json:"-"`
+	Identity      HarnessIdentity  `json:"identity"`
+	Notify        BridgeNotifier   `json:"-"`
+	RefreshLabels func() error     `json:"-"`
+	ReadOnly      *ReadOnlyGate    `json:"readOnly"`
+	Worker        bool             `json:"worker"`
 }
 
 // ControlOutcome is what an agent did with one control command.
@@ -248,17 +248,26 @@ type ControlOutcomeReport struct {
 	Key string `json:"key"`
 }
 
-// DaemonLink is the agent's live link to orchd.
+// DaemonAsker asks orchd one RPC over the agent's link.
+type DaemonAsker interface {
+	Ask(ctx context.Context, method RpcMethod, params json.RawMessage) (json.RawMessage, error)
+}
+
+// AgentToolsDaemon is what the agent's tools call on its link to orchd: an RPC, and a blocking question.
+type AgentToolsDaemon interface {
+	DaemonAsker
+	PostQuestion(ctx context.Context, notice AgentNotice) error
+}
+
+// DaemonLink is what the agent's presence calls on its live link to orchd.
 type DaemonLink interface {
+	DaemonAsker
 	IsAcked(id string) bool
 	MarkAcked(id string)
 	Identify(ctx context.Context, harness string, sessionToken orchd.Optional[string]) (orchd.Optional[string], error)
-	Ask(ctx context.Context, method RpcMethod, params json.RawMessage) (json.RawMessage, error)
 	Attach(key string, onDelivery func(BridgeDelivery), onUnknownKey func())
 	Detach()
-	Attached() bool
 	PostAck(ctx context.Context, id string) (bool, error)
-	PostQuestion(ctx context.Context, notice AgentNotice) error
 	PostControlOutcome(ctx context.Context, report ControlOutcomeReport) (bool, error)
 	ReportStatus(ctx context.Context, key string, patch StatusPatch) (bool, error)
 	ReportResult(ctx context.Context, key string, result ResultReport) (bool, error)

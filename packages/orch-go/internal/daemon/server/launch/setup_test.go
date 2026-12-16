@@ -17,17 +17,6 @@ import (
 	"github.com/BryanCE/orch/packages/orch-go/internal/util"
 )
 
-// stubShim is a shim role whose calls succeed; launch.PlanShimInstall only needs its presence.
-type stubShim struct{}
-
-func (stubShim) InstallShim(types.OrchDir, types.OrchSettings, types.Logger, *types.ShimInstallOpts) error {
-	return nil
-}
-
-func (stubShim) DiagnoseShim(types.OrchDir, types.OrchSettings, types.Logger) (types.CheckResult, error) {
-	return types.CheckResult{}, nil
-}
-
 func TestPresenceLine(t *testing.T) {
 	if got := launch.PresenceLine(true, "claude", "/bin/claude"); got != "  ok      claude  (/bin/claude)" {
 		t.Fatalf("found line %q", got)

@@ -56,7 +56,7 @@ func LaunchArgv(adapter types.AgentAdapter, launch types.LaunchPolicy, tuning La
 	worker := launch.Worker
 	workers := launch.Workers
 	opts := types.SpawnOpts{
-		Model: tuning.Model, Thinking: tuning.Thinking, PreferredModels: launch.PreferredModels,
+		Model: tuning.Model, Thinking: tuning.Thinking, AllowedModels: launch.AllowedModels,
 		Tools: launch.Tools, Workers: &workers, Worker: orchd.Some(worker), OrchDir: orchd.Some(dir),
 	}
 	if adapter.WorkerLaunch != nil {

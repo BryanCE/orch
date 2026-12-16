@@ -476,7 +476,7 @@ func (s *rpcServer) invoke(ctx context.Context, handlers types.RpcHandlers, requ
 
 // dispatchRequest runs a request's handler on its own goroutine, then answers it and runs afterReply.
 func (s *rpcServer) dispatchRequest(w *socketWriter, state *connectionState, request wire.Request, handlers types.RpcHandlers, emit types.RpcEventEmitter, transport string, afterReply func()) {
-	startedAt := time.Now()
+	startedAt := s.state.Clock()
 	state.mu.Lock()
 	requestContext := types.RpcRequestContext{Transport: transport, Peer: state.peer, Screens: state.screens, Once: request.Once}
 	state.mu.Unlock()
@@ -584,7 +584,7 @@ func (s *rpcServer) detachLink(key string, link types.AgentLink) {
 // attachRequest attaches a connection to an agent's bridge. It returns the notify to run after the
 // request is answered, and whether the attach was refused. A refused attach is answered on its socket here.
 func (s *rpcServer) attachRequest(w *socketWriter, state *connectionState, request wire.Request, transport string, onBridgeAttached func(string)) (func(), bool) {
-	startedAt := time.Now()
+	startedAt := s.state.Clock()
 	params, err := paramsOf[wire.AttachParams](request.Params)
 	if err != nil {
 		answer(w, state, wire.ErrorResponse(request.ID, "INVALID_PARAMS", err.Error()))
@@ -1025,7 +1025,7 @@ func (s *rpcServer) subscribeRequest(w *socketWriter, state *connectionState, re
 
 // identityRequest registers a session or claims an identity on its own goroutine, then answers it.
 func (s *rpcServer) identityRequest(w *socketWriter, state *connectionState, request wire.Request, transport string, daemonToken string) {
-	startedAt := time.Now()
+	startedAt := s.state.Clock()
 	go func() {
 		err := s.answerIdentity(w, state, request, daemonToken)
 		if err != nil {
@@ -1278,7 +1278,7 @@ func StartRpcServer(ctx context.Context, state *DaemonState, handlers types.RpcH
 	if err := util.EnsurePrivateDir(string(orchDir), units.PrivateDirMode); err != nil {
 		return nil, err
 	}
-	paths := client.EndpointPaths(os.Getenv, runtime.GOOS, os.TempDir(), os.Getenv("HOME"), orchDir)
+	paths := client.EndpointPaths(state.Getenv, runtime.GOOS, os.TempDir(), state.Getenv("HOME"), orchDir)
 	routing, err := envelopeRoutingOf(orchd.Routes)
 	if err != nil {
 		return nil, err

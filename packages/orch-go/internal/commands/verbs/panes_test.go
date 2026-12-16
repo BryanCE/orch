@@ -7,34 +7,30 @@ import (
 	"testing"
 
 	"github.com/BryanCE/orch/packages/orch-go/internal/cli"
-	"github.com/BryanCE/orch/packages/orch-go/internal/commands"
 	"github.com/BryanCE/orch/packages/orch-go/internal/orchd"
 	outputpkg "github.com/BryanCE/orch/packages/orch-go/internal/output"
 )
 
-func capture(t *testing.T) *strings.Builder {
+func capture(t *testing.T) (*strings.Builder, *outputpkg.Output) {
 	t.Helper()
-	var out strings.Builder
-	saved := commands.Stdout
-	commands.Stdout = outputpkg.New(&out)
-	t.Cleanup(func() { commands.Stdout = saved })
-	return &out
+	var buffer strings.Builder
+	return &buffer, outputpkg.New(&buffer)
 }
 
 func TestWriteEmptyOrJson(t *testing.T) {
-	out := capture(t)
-	if !verbs.WriteEmptyOrJson([]string{}, false, "none") || out.String() != "none\n" {
+	out, writer := capture(t)
+	if !verbs.WriteEmptyOrJson(writer, []string{}, false, "none") || out.String() != "none\n" {
 		t.Fatalf("empty text: %q", out.String())
 	}
 	out.Reset()
-	if !verbs.WriteEmptyOrJson([]string{}, true, "none") || out.String() != "[]\n" {
+	if !verbs.WriteEmptyOrJson(writer, []string{}, true, "none") || out.String() != "[]\n" {
 		t.Fatalf("empty json: %q", out.String())
 	}
 	out.Reset()
-	if verbs.WriteEmptyOrJson([]string{"a"}, false, "none") || out.String() != "" {
+	if verbs.WriteEmptyOrJson(writer, []string{"a"}, false, "none") || out.String() != "" {
 		t.Fatalf("rows, no json: %q", out.String())
 	}
-	if !verbs.WriteEmptyOrJson([]string{"a"}, true, "none") || out.String() != "[\n  \"a\"\n]\n" {
+	if !verbs.WriteEmptyOrJson(writer, []string{"a"}, true, "none") || out.String() != "[\n  \"a\"\n]\n" {
 		t.Fatalf("rows, json: %q", out.String())
 	}
 	out.Reset()
@@ -42,7 +38,7 @@ func TestWriteEmptyOrJson(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if !verbs.WriteEmptyOrJson([]string{"a"}, true, "none", jsonValue) || out.String() != "{\n  \"n\": 1\n}\n" {
+	if !verbs.WriteEmptyOrJson(writer, []string{"a"}, true, "none", jsonValue) || out.String() != "{\n  \"n\": 1\n}\n" {
 		t.Fatalf("rows, given json value: %q", out.String())
 	}
 }
@@ -121,9 +117,9 @@ func TestTabActionRequest(t *testing.T) {
 }
 
 func TestRenderPaneAnswer(t *testing.T) {
-	out := capture(t)
-	verbs.RenderPaneAnswer(verbs.PaneAnswer{Reason: "no-pane", Text: "no pane"}, false)
-	verbs.RenderPaneAnswer(verbs.PaneAnswer{Reason: "no-pane", Text: "no pane"}, true)
+	out, writer := capture(t)
+	verbs.RenderPaneAnswer(writer, verbs.PaneAnswer{Reason: "no-pane", Text: "no pane"}, false)
+	verbs.RenderPaneAnswer(writer, verbs.PaneAnswer{Reason: "no-pane", Text: "no pane"}, true)
 	want := "no pane\n" + `{"outcome":"answer","reason":"no-pane","text":"no pane"}` + "\n"
 	if out.String() != want {
 		t.Fatalf("got %q", out.String())

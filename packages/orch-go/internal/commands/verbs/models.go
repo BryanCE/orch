@@ -11,6 +11,7 @@ import (
 	"github.com/BryanCE/orch/packages/orch-go/internal/commands"
 	orchjson "github.com/BryanCE/orch/packages/orch-go/internal/json"
 	"github.com/BryanCE/orch/packages/orch-go/internal/orchd"
+	"github.com/BryanCE/orch/packages/orch-go/internal/output"
 	"github.com/BryanCE/orch/packages/orch-go/internal/policy"
 	"github.com/BryanCE/orch/packages/orch-go/internal/protocol/wire"
 	"github.com/BryanCE/orch/packages/orch-go/internal/refusal"
@@ -21,9 +22,8 @@ import (
 
 // `orch models` is what each installed harness says it can run.
 //
-// This is DISCOVERY, and it is why a quicklist can stay small: every model a harness offers is
-// listed here whether or not it is in `models.preferred` or `models.allowed`, so a model outside
-// the picker quicklist stays findable and stays launchable.
+// This is DISCOVERY: every model a harness offers is listed here, whether or not `models.allowed`
+// lets it launch.
 
 // readTargets is the harnesses to list: the one named by --harness, else every installed one in order.
 func readTargets(only orchd.Optional[string], enabled []types.AdapterId) ([]types.AdapterId, error) {
@@ -46,7 +46,7 @@ func readTargets(only orchd.Optional[string], enabled []types.AdapterId) ([]type
 
 // readCatalogues is what each targeted harness reports it can run, asked of orchd, which runs the adapters. One
 // that cannot enumerate lists nothing here rather than borrowing another harness's catalogue.
-func readCatalogues(ctx context.Context, services types.DaemonClient, targets []types.AdapterId) (types.CatalogueReader, error) {
+func readCatalogues(ctx context.Context, out *output.Output, services types.DaemonClient, targets []types.AdapterId) (types.CatalogueReader, error) {
 	settings, err := services.Settings.Current()
 	if err != nil {
 		return nil, err
@@ -59,36 +59,24 @@ func readCatalogues(ctx context.Context, services types.DaemonClient, targets []
 	byID := make(map[types.AdapterId][]types.HarnessModel)
 	for _, catalogue := range answer.Catalogues {
 		if catalogue.Error.Set {
-			commands.Stdout.Print(fmt.Sprintf("  %v: could not list models - %s\n", catalogue.Id, catalogue.Error.Value))
+			out.Print(fmt.Sprintf("  %v: could not list models - %s\n", catalogue.Id, catalogue.Error.Value))
 		}
 		byID[types.AdapterId(catalogue.Id)] = catalogue.Models
 	}
 	return func(id types.AdapterId) []types.HarnessModel { return byID[id] }, nil
 }
 
-// matchingModels keeps the rows the filters admit. No match is an empty result, never a fall back to the
+// matchingModels keeps the rows the search admits. No match is an empty result, never a fall back to the
 // whole catalogue. `models.allowed` is deliberately not consulted: it gates launches, not sight.
-func matchingModels(offered []types.HarnessModel, preferred []string, filters types.ModelFilters) []types.HarnessModel {
-	needle := strings.ToLower(filters.Search.Value)
+func matchingModels(offered []types.HarnessModel, search orchd.Optional[string]) []types.HarnessModel {
+	needle := strings.ToLower(search.Value)
 	kept := []types.HarnessModel{}
 	for _, model := range offered {
-		if filters.QuicklistOnly && !contains(preferred, model.Spec) {
-			continue
-		}
-		if !filters.Search.Set || strings.Contains(strings.ToLower(model.Spec), needle) || (model.Label != "" && strings.Contains(strings.ToLower(model.Label), needle)) {
+		if !search.Set || strings.Contains(strings.ToLower(model.Spec), needle) || (model.Label != "" && strings.Contains(strings.ToLower(model.Label), needle)) {
 			kept = append(kept, model)
 		}
 	}
 	return kept
-}
-
-func contains(items []string, item string) bool {
-	for _, candidate := range items {
-		if candidate == item {
-			return true
-		}
-	}
-	return false
 }
 
 // tuningSettings is the defaults the tuning resolver reads, from the settings.
@@ -105,44 +93,39 @@ func tuningSettings(settings types.OrchSettings) policy.TuningSettingsContainer 
 }
 
 // buildSection is one harness's section, numbered in display order so `--pick=<n>` names the row the user read.
-func buildSection(id types.AdapterId, settings types.OrchSettings, filters types.ModelFilters, read types.CatalogueReader) orchd.ModelsHarnessOutput {
-	preferred := settings.Models.Preferred[id]
+func buildSection(id types.AdapterId, settings types.OrchSettings, search orchd.Optional[string], read types.CatalogueReader) orchd.ModelsHarnessOutput {
 	configured := settings.Defaults.Models[id]
 	var defaultBare string
 	if tuning := policy.ResolveTuning(policy.TuningRequest{Model: configured, Harness: id, Settings: tuningSettings(settings)}); tuning != nil {
 		defaultBare = tuning.Model
 	}
-	shown := matchingModels(read(id), preferred, filters)
+	shown := matchingModels(read(id), search)
 	models := make([]orchd.ModelsRowOutput, len(shown))
 	for position, model := range shown {
-		row := orchd.ModelsRowOutput{Index: int64(position + 1), Spec: model.Spec, Default: defaultBare != "" && model.Spec == defaultBare, Preferred: contains(preferred, model.Spec)}
+		row := orchd.ModelsRowOutput{Index: int64(position + 1), Spec: model.Spec, Default: defaultBare != "" && model.Spec == defaultBare}
 		if model.Label != "" {
 			row.Label = model.Label
 		}
 		models[position] = row
 	}
-	return orchd.ModelsHarnessOutput{Id: id, Default: configured, Preferred: append([]string{}, preferred...), Models: models}
+	return orchd.ModelsHarnessOutput{Id: id, Default: configured, Models: models}
 }
 
 // buildSections is every targeted harness's catalogue, in configured order.
-func buildSections(targets []types.AdapterId, settings types.OrchSettings, filters types.ModelFilters, read types.CatalogueReader) []orchd.ModelsHarnessOutput {
+func buildSections(targets []types.AdapterId, settings types.OrchSettings, search orchd.Optional[string], read types.CatalogueReader) []orchd.ModelsHarnessOutput {
 	sections := make([]orchd.ModelsHarnessOutput, len(targets))
 	for i, id := range targets {
-		sections[i] = buildSection(id, settings, filters, read)
+		sections[i] = buildSection(id, settings, search, read)
 	}
 	return sections
 }
 
-// rowMarks is how a row is marked: what the harness launches on, what its own picker cycles.
+// rowMarks is how a row is marked: the model the harness launches on.
 func rowMarks(row orchd.ModelsRowOutput) string {
-	marks := []string{}
 	if row.Default {
-		marks = append(marks, "default")
+		return "default"
 	}
-	if row.Preferred {
-		marks = append(marks, "picker")
-	}
-	return strings.Join(marks, ",")
+	return ""
 }
 
 // renderSections is the human-readable listing: one titled table per harness.
@@ -153,11 +136,7 @@ func renderSections(sections []orchd.ModelsHarnessOutput) string {
 		if section.Default != "" {
 			defaultText = section.Default
 		}
-		picker := "none"
-		if len(section.Preferred) > 0 {
-			picker = strconv.Itoa(len(section.Preferred))
-		}
-		title := fmt.Sprintf("%v  (default %s, picker %s)", section.Id, defaultText, picker)
+		title := fmt.Sprintf("%v  (default %s)", section.Id, defaultText)
 		if len(section.Models) == 0 {
 			parts[i] = title + "\n  no models listed\n"
 			continue
@@ -215,18 +194,18 @@ func pickedSpec(sections []orchd.ModelsHarnessOutput, pick string) (string, erro
 }
 
 // writePickedSpec prints the one spec `--pick` resolves to, so another command can consume it verbatim.
-func writePickedSpec(sections []orchd.ModelsHarnessOutput, pick string) error {
+func writePickedSpec(out *output.Output, sections []orchd.ModelsHarnessOutput, pick string) error {
 	spec, err := pickedSpec(sections, pick)
 	if err != nil {
 		return refusal.Die(err.Error())
 	}
-	commands.Stdout.Print(spec + "\n")
+	out.Print(spec + "\n")
 	return nil
 }
 
 // CmdModels lists what each installed harness can run. It reads adapters only and writes nothing: neither
-// `--pick` nor a filter ever changes a recorded default, quicklist, or allowlist.
-func CmdModels(ctx context.Context, services types.Services, args []string) error {
+// `--pick` nor a filter ever changes a recorded default or allowlist.
+func CmdModels(ctx context.Context, out *output.Output, services types.Services, args []string) error {
 	invocation, err := commands.ParseCommand("models", args)
 	if err != nil {
 		return err
@@ -254,19 +233,19 @@ func CmdModels(ctx context.Context, services types.Services, args []string) erro
 	if err != nil {
 		return err
 	}
-	read, err := readCatalogues(ctx, commands.DaemonClientOf(services), targets)
+	read, err := readCatalogues(ctx, out, commands.DaemonClientOf(services), targets)
 	if err != nil {
 		return err
 	}
-	sections := buildSections(targets, settings, types.ModelFilters{QuicklistOnly: flags.Has("--preferred"), Search: search}, read)
+	sections := buildSections(targets, settings, search, read)
 	if pick.Set {
-		return writePickedSpec(sections, pick.Value)
+		return writePickedSpec(out, sections, pick.Value)
 	}
 	if asJSON {
 		output := orchd.ModelsOutput{Harnesses: sections}
-		commands.Stdout.Print(orchjson.Text(output, true) + "\n")
+		out.Print(orchjson.Text(output, true) + "\n")
 		return nil
 	}
-	commands.Stdout.Print(renderSections(sections))
+	out.Print(renderSections(sections))
 	return nil
 }

@@ -2,6 +2,7 @@ package held_test
 
 import (
 	"context"
+	"os"
 	"strings"
 	"testing"
 	"time"
@@ -87,7 +88,7 @@ func TestHeldPidReadsOnlyPositivePids(t *testing.T) {
 }
 
 func TestBackendOffersAndRefusesToSpawn(t *testing.T) {
-	backend := held.NewHeldBackend(nil)
+	backend := held.NewHeldBackend(nil, os.Environ)
 	checkHeldBackendOffers(t, backend)
 	checkHeldBackendRefusesSpawn(t, backend)
 	checkHeldBackendRoles(t, backend)
@@ -129,7 +130,7 @@ func checkHeldBackendRoles(t *testing.T, backend *held.HeldBackend) {
 
 func TestInputTypesIntoTheBoundPty(t *testing.T) {
 	ptys := &recordingPtys{known: 99}
-	input := *held.NewHeldBackend(ptys).Roles().AgentInput
+	input := *held.NewHeldBackend(ptys, os.Environ).Roles().AgentInput
 	ctx := context.Background()
 	if err := input.Submit(ctx, "99", "hello"); err != nil {
 		t.Fatal(err)
@@ -153,14 +154,14 @@ func TestInputTypesIntoTheBoundPty(t *testing.T) {
 }
 
 func TestInputWithoutBoundPtysSaysOnlyOrchdHoldsThem(t *testing.T) {
-	err := (*held.NewHeldBackend(nil).Roles().AgentInput).Submit(context.Background(), "5", "x")
+	err := (*held.NewHeldBackend(nil, os.Environ).Roles().AgentInput).Submit(context.Background(), "5", "x")
 	if err == nil || err.Error() != "only orchd holds PTYs, so only orchd can reach one" {
 		t.Fatalf("error = %v", err)
 	}
 }
 
 func TestRelaunchOfAnUnheldPidFails(t *testing.T) {
-	_, err := (*held.NewHeldBackend(&recordingPtys{known: 1}).Roles().Relaunching).Relaunch(context.Background(), "2", []string{"claude"}, types.BackendSpawnOpts{})
+	_, err := (*held.NewHeldBackend(&recordingPtys{known: 1}, os.Environ).Roles().Relaunching).Relaunch(context.Background(), "2", []string{"claude"}, types.BackendSpawnOpts{})
 	if err == nil || err.Error() != "no PTY held here runs pid 2" {
 		t.Fatalf("error = %v", err)
 	}
@@ -196,7 +197,7 @@ func TestHeldCwdIsTheOptionOrTheWorkingDirectory(t *testing.T) {
 
 func TestHeldLaunchEnvAddsExtraOverTheProcessEnvironment(t *testing.T) {
 	t.Setenv("ORCH_HELD_TEST_VARIABLE", "from-process")
-	env := held.HeldLaunchEnv(types.BackendSpawnOpts{}, map[string]string{"ORCH_HELD_TEST_EXTRA": "from-extra"})
+	env := held.HeldLaunchEnv(types.BackendSpawnOpts{}, map[string]string{"ORCH_HELD_TEST_EXTRA": "from-extra"}, os.Environ)
 	if env["ORCH_HELD_TEST_VARIABLE"] != "from-process" || env["ORCH_HELD_TEST_EXTRA"] != "from-extra" {
 		t.Fatalf("env = %v", env)
 	}
@@ -230,7 +231,7 @@ func TestStartHeldAgentKillsAnAgentItCannotRecord(t *testing.T) {
 	holder := &recordingHolder{pid: 4321}
 	cwd := t.TempDir()
 	program := held.HeldProgram{File: "sh", Args: []string{"-c", "true"}}
-	_, err = held.StartHeldAgent(context.Background(), nil, holder, types.AgentAdapter{Id: "claude"}, types.BackendSpawnOpts{Key: orchd.Some(id), Cwd: cwd}, held.HeldRecording("bogus"), &program, func() time.Time { return time.UnixMilli(0) })
+	_, err = held.StartHeldAgent(context.Background(), nil, holder, types.AgentAdapter{Id: "claude"}, types.BackendSpawnOpts{Key: orchd.Some(id), Cwd: cwd}, held.HeldRecording("bogus"), &program, os.Environ, func() time.Time { return time.UnixMilli(0) })
 	if err == nil || err.Error() != "unknown held recording bogus" {
 		t.Fatalf("error = %v", err)
 	}
@@ -245,7 +246,7 @@ func TestStartHeldAgentKillsAnAgentItCannotRecord(t *testing.T) {
 func TestStartHeldAgentChecksTheKeyBeforeStarting(t *testing.T) {
 	holder := &recordingHolder{}
 	program := held.HeldProgram{File: "sh"}
-	_, err := held.StartHeldAgent(context.Background(), nil, holder, types.AgentAdapter{Id: "claude"}, types.BackendSpawnOpts{}, held.HeldRecordingNewAgent, &program, func() time.Time { return time.UnixMilli(0) })
+	_, err := held.StartHeldAgent(context.Background(), nil, holder, types.AgentAdapter{Id: "claude"}, types.BackendSpawnOpts{}, held.HeldRecordingNewAgent, &program, os.Environ, func() time.Time { return time.UnixMilli(0) })
 	if err == nil || holder.started.File != "" {
 		t.Fatalf("started %+v after error %v", holder.started, err)
 	}

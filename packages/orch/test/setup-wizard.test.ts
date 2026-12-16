@@ -29,8 +29,6 @@ describe("setup model picker", () => {
   });
 });
 
-// ONE model list per harness: what it may spawn is also what its own picker cycles. Two
-// prompts asked the operator the same question twice and recorded the answer in two keys.
 describe("setup model list picker", () => {
   const offered = Array.from({ length: 16 }, (_, index) => ({ spec: `provider/model-${index}` }));
 
@@ -47,14 +45,13 @@ describe("setup model list picker", () => {
     expect(asked[0]!.message).toContain("16 available; type to search or browse");
   });
 
-  test("the prompt names both jobs the list does, and that an empty one forbids nothing", async () => {
+  test("the prompt names what the list does, and that an empty one forbids nothing", async () => {
     const { asked, ask } = capture();
 
     await selectAllowedModels(ask, "omp", [{ spec: "openai/gpt-5.4" }], []);
 
     expect(asked[0]!.kind).toBe("multiselect");
     expect(asked[0]!.message).toContain("may spawn");
-    expect(asked[0]!.message).toContain("cycle in its own picker");
     expect(asked[0]!.message).toContain("none = allow all");
   });
 

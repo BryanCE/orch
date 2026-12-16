@@ -2,6 +2,7 @@ package settings
 
 import (
 	"math"
+	"slices"
 	"sort"
 	"strings"
 
@@ -158,7 +159,7 @@ func refusalOfValue(kind types.SettingKind, value types.SettingValue) string {
 	case types.NumberValue:
 		return refusalOfNumber(kind, float64(held))
 	case types.ChoiceValue:
-		if !contains(kind.Choices, string(held)) {
+		if !slices.Contains(kind.Choices, string(held)) {
 			return refusalOf(kind)
 		}
 	case types.MultiValue:
@@ -194,7 +195,7 @@ func refusalOfNumber(kind types.SettingKind, number float64) string {
 
 func refusalOfMulti(kind types.SettingKind, values types.MultiValue) string {
 	for _, text := range values {
-		if !contains(kind.Choices, text) {
+		if !slices.Contains(kind.Choices, text) {
 			return "Values must be chosen from: " + strings.Join(kind.Choices, ", ")
 		}
 	}
@@ -206,7 +207,7 @@ func refusalOfSinks(kind types.SettingKind, sinks types.SinksValue) string {
 		return refusalOf(kind)
 	}
 	for _, entry := range sinks.Tree.Items {
-		if id := entry.Get("id"); entry.Kind != schema.Object || id == nil || id.Kind != schema.String || !contains(kind.Choices, id.Str) {
+		if id := entry.Get("id"); entry.Kind != schema.Object || id == nil || id.Kind != schema.String || !slices.Contains(kind.Choices, id.Str) {
 			return "Sinks must be chosen from: " + strings.Join(kind.Choices, ", ")
 		}
 	}
@@ -219,13 +220,4 @@ func refusalOfShape(kind types.SettingKind, value types.SettingValue) string {
 		return refusalOf(kind)
 	}
 	return ""
-}
-
-func contains(values []string, value string) bool {
-	for _, candidate := range values {
-		if candidate == value {
-			return true
-		}
-	}
-	return false
 }

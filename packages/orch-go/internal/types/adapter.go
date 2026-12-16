@@ -30,17 +30,17 @@ type ReadOnlyRole struct {
 
 // SpawnOpts are inputs shared by interactive and detached spawn commands.
 type SpawnOpts struct {
-	Key             orchd.Optional[string]              `json:"key,omitzero"`
-	Cwd             string                              `json:"cwd,omitempty"`
-	Model           orchd.Optional[string]              `json:"model,omitzero"`
-	Thinking        orchd.Optional[orchd.ThinkingLevel] `json:"thinking,omitzero"`
-	PreferredModels []string                            `json:"preferredModels,omitempty"`
-	OrchDir         orchd.Optional[OrchDir]             `json:"orchDir,omitzero"`
-	Env             map[string]string                   `json:"env,omitempty"`
-	Tools           orchd.Optional[string]              `json:"tools,omitzero"`
-	Workers         *WorkerPolicy                       `json:"workers,omitempty"`
-	Worker          orchd.Optional[bool]                `json:"worker,omitzero"`
-	Extension       orchd.Optional[string]              `json:"extension,omitzero"`
+	Key           orchd.Optional[string]              `json:"key,omitzero"`
+	Cwd           string                              `json:"cwd,omitempty"`
+	Model         orchd.Optional[string]              `json:"model,omitzero"`
+	Thinking      orchd.Optional[orchd.ThinkingLevel] `json:"thinking,omitzero"`
+	AllowedModels []string                            `json:"allowedModels,omitempty"`
+	OrchDir       orchd.Optional[OrchDir]             `json:"orchDir,omitzero"`
+	Env           map[string]string                   `json:"env,omitempty"`
+	Tools         orchd.Optional[string]              `json:"tools,omitzero"`
+	Workers       *WorkerPolicy                       `json:"workers,omitempty"`
+	Worker        orchd.Optional[bool]                `json:"worker,omitzero"`
+	Extension     orchd.Optional[string]              `json:"extension,omitzero"`
 }
 
 // StateDetectionInput is native process/session information an adapter may use to classify state.

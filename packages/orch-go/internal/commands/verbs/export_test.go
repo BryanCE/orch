@@ -3,15 +3,18 @@ package verbs
 import (
 	"encoding/json"
 	"github.com/BryanCE/orch/packages/orch-go/internal/orchd"
+	"github.com/BryanCE/orch/packages/orch-go/internal/output"
 )
 
-func WriteEmptyOrJson[T any](items []T, jsonOut bool, emptyText string, jsonValue ...json.RawMessage) bool {
-	return writeEmptyOrJson(items, jsonOut, emptyText, jsonValue...)
+func WriteEmptyOrJson[T any](out *output.Output, items []T, jsonOut bool, emptyText string, jsonValue ...json.RawMessage) bool {
+	return writeEmptyOrJson(out, items, jsonOut, emptyText, jsonValue...)
 }
 
 func LastItems[T any](items []T, count int64) []T { return lastItems(items, count) }
 
-func Emit[T any](value T, text string, asJSON bool) { emit(value, text, asJSON) }
+func Emit[T any](out *output.Output, value T, text string, asJSON bool) {
+	emit(out, value, text, asJSON)
+}
 
 var AuthorizeInstructions = authorizeInstructions
 var CommitCell = commitCell
@@ -30,7 +33,7 @@ var JsonEntry = jsonEntry
 var LastSeenCell = lastSeenCell
 var LinkCell = linkCell
 var MissingResult = missingResult
-var ModelListRow = modelListRow
+var AllowedModelsRow = allowedModelsRow
 var NamedTarget = namedTarget
 var NumberText = numberText
 var OrDash = orDash

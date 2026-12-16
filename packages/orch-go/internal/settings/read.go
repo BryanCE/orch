@@ -306,7 +306,7 @@ func settingsValues(root types.SettingsFile) (*schema.Value, error) {
 	withSection("defaults", map[string]func() *schema.Value{"models": newObject, "forms": newObject, "extensions": newObject})
 	withSection("fleet", map[string]func() *schema.Value{"max_agents_per_space": newObject})
 	withSection("workers", map[string]func() *schema.Value{"allow_tools": emptyList, "verify_commands": emptyList})
-	withSection("models", map[string]func() *schema.Value{"allowed": newObject, "preferred": newObject})
+	withSection("models", map[string]func() *schema.Value{"allowed": newObject})
 	return values, nil
 }
 

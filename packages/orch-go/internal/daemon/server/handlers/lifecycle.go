@@ -130,25 +130,23 @@ func SpawnHeadless(ctx context.Context, state *server.DaemonState, params wire.S
 		return wire.SpawnHeadlessResult{}, err
 	}
 	opts := types.BackendSpawnOpts{
-		Form:     form,
-		Key:      orchd.Some(key),
-		Name:     orchd.Some(params.Name),
-		Worktree: params.Worktree,
-		Env:      prepared.Env,
-		OrchDir:  directory,
-		Project:  params.Project,
-		Cwd:      params.Cwd,
-		Prompt:   prompt,
-		Model:    orchd.Some(model),
-		Thinking: orchd.Some(thinking),
-		// The quicklist the harness's own picker gets. It is NOT a second gate: the launch model
-		// was ruled on above, and a model outside this list stays launchable.
-		PreferredModels: prepared.PreferredModels,
-		Tools:           prepared.Tools,
-		Workers:         &prepared.Workers,
-		Extension:       orchd.Some(prepared.Extension),
-		Worker:          orchd.Some(prepared.Worker),
-		Lane:            spawnLane(params.Lane),
+		Form:          form,
+		Key:           orchd.Some(key),
+		Name:          orchd.Some(params.Name),
+		Worktree:      params.Worktree,
+		Env:           prepared.Env,
+		OrchDir:       directory,
+		Project:       params.Project,
+		Cwd:           params.Cwd,
+		Prompt:        prompt,
+		Model:         orchd.Some(model),
+		Thinking:      orchd.Some(thinking),
+		AllowedModels: prepared.AllowedModels,
+		Tools:         prepared.Tools,
+		Workers:       &prepared.Workers,
+		Extension:     orchd.Some(prepared.Extension),
+		Worker:        orchd.Some(prepared.Worker),
+		Lane:          spawnLane(params.Lane),
 	}
 	if peer.Set {
 		if err := admission.AssertHostAdmits(ctx, state.Store.Get(), state.Presence, settings, 1); err != nil {

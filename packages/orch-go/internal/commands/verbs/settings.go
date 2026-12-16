@@ -19,6 +19,7 @@ import (
 	"github.com/BryanCE/orch/packages/orch-go/internal/js"
 	orchjson "github.com/BryanCE/orch/packages/orch-go/internal/json"
 	"github.com/BryanCE/orch/packages/orch-go/internal/orchd"
+	"github.com/BryanCE/orch/packages/orch-go/internal/output"
 	"github.com/BryanCE/orch/packages/orch-go/internal/policy"
 	"github.com/BryanCE/orch/packages/orch-go/internal/protocol/wire"
 	"github.com/BryanCE/orch/packages/orch-go/internal/refusal"
@@ -109,13 +110,13 @@ func onHost(session *commands.SettingsSession) string {
 	return " on " + session.Host.Value
 }
 
-// modelListRow is one harness's model list as a settings row: its count and specs, or what empty means for it.
-func modelListRow(label, harness string, models []string, empty string) string {
-	shown := empty
+// allowedModelsRow is one harness's model allowlist as a settings row: its count and specs, or "(all offered)".
+func allowedModelsRow(harness string, models []string) string {
+	shown := "(all offered)"
 	if len(models) > 0 {
 		shown = fmt.Sprintf("%d: %s", len(models), strings.Join(models, ", "))
 	}
-	return fmt.Sprintf("  %s%s\n", padUTF16(label+" ("+harness+")", 20), shown)
+	return fmt.Sprintf("  %s%s\n", padUTF16("allowed ("+harness+")", 20), shown)
 }
 
 func nearestSettingKeys(reg *settings.Registry, key string) string {
@@ -218,7 +219,7 @@ func agentInput(current types.OrchSettings) policy.AgentSettingsInput {
 	return policy.AgentSettingsInput{Agents: policy.AgentSettings{WritableSettings: current.Agents.WritableSettings}}
 }
 
-func writeAgentWritable(ctx context.Context, session *commands.SettingsSession, keys []string) error {
+func writeAgentWritable(ctx context.Context, out *output.Output, session *commands.SettingsSession, keys []string) error {
 	if err := save(ctx, session, func() error {
 		return session.Registry.WriteRegisteredSetting(session.Global, policy.WritableSettingsKey, types.TextListValue(keys))
 	}); err != nil {
@@ -228,12 +229,12 @@ func writeAgentWritable(ctx context.Context, session *commands.SettingsSession, 
 	if len(keys) > 0 {
 		listed = strings.Join(keys, ", ")
 	}
-	commands.Stdout.Print(fmt.Sprintf("agents may write: %s\n", listed))
+	out.Print(fmt.Sprintf("agents may write: %s\n", listed))
 	return nil
 }
 
 // settingsAgentWritable is `orch settings allow|disallow <key>`: change gives the keys an agent may write after it.
-func settingsAgentWritable(ctx context.Context, session *commands.SettingsSession, invocation cli.Invocation, change func(policy.AgentSettingsInput, string) []string) error {
+func settingsAgentWritable(ctx context.Context, out *output.Output, session *commands.SettingsSession, invocation cli.Invocation, change func(policy.AgentSettingsInput, string) []string) error {
 	key, err := allowTarget(session.Registry, invocation)
 	if err != nil {
 		return err
@@ -242,7 +243,7 @@ func settingsAgentWritable(ctx context.Context, session *commands.SettingsSessio
 	if err != nil {
 		return err
 	}
-	return writeAgentWritable(ctx, session, change(agentInput(current), key))
+	return writeAgentWritable(ctx, out, session, change(agentInput(current), key))
 }
 
 // writeScopeOf is the writable key a set or a clear names, and the file it lands in, labelled.
@@ -272,7 +273,7 @@ func writeScope(session *commands.SettingsSession, key string, local bool) (writ
 	return writeScopeOf{spec: spec, target: target, where: fmt.Sprintf("%s %s%s", settings.LayerLabel(target), target.File(), onHost(session))}, nil
 }
 
-func setSingleSetting(ctx context.Context, services types.DaemonClient, session *commands.SettingsSession, key, input string, local bool) error {
+func setSingleSetting(ctx context.Context, out *output.Output, services types.DaemonClient, session *commands.SettingsSession, key, input string, local bool) error {
 	if key == settings.APPEND_SYSTEM_KEY {
 		var base orchd.Optional[string]
 		if !session.Host.Set {
@@ -290,7 +291,7 @@ func setSingleSetting(ctx context.Context, services types.DaemonClient, session 
 		if err != nil {
 			return err
 		}
-		commands.Stdout.Print(fmt.Sprintf("%s = %s%s\n", key, listed.File.Path, onHost(session)))
+		out.Print(fmt.Sprintf("%s = %s%s\n", key, listed.File.Path, onHost(session)))
 		return nil
 	}
 	scope, err := writeScope(session, key, local)
@@ -306,12 +307,12 @@ func setSingleSetting(ctx context.Context, services types.DaemonClient, session 
 	}); err != nil {
 		return err
 	}
-	commands.Stdout.Print(fmt.Sprintf("%s = %s in %s\n", key, settings.DisplaySetting(parsed.Value, scope.spec.Type), scope.where))
+	out.Print(fmt.Sprintf("%s = %s in %s\n", key, settings.DisplaySetting(parsed.Value, scope.spec.Type), scope.where))
 	return nil
 }
 
 // clearSingleSetting is `orch settings <key> --clear`: remove the key so it falls back to the next file, then the default.
-func clearSingleSetting(ctx context.Context, services types.DaemonClient, session *commands.SettingsSession, key string, local bool) error {
+func clearSingleSetting(ctx context.Context, out *output.Output, services types.DaemonClient, session *commands.SettingsSession, key string, local bool) error {
 	if key == settings.APPEND_SYSTEM_KEY {
 		change, err := orchd.NewPromptChangeClear(orchd.PromptChangeClear{})
 		if err != nil {
@@ -320,7 +321,7 @@ func clearSingleSetting(ctx context.Context, services types.DaemonClient, sessio
 		if _, err := promptChange(ctx, services, session, local, change); err != nil {
 			return err
 		}
-		commands.Stdout.Print(fmt.Sprintf("%s cleared%s\n", key, onHost(session)))
+		out.Print(fmt.Sprintf("%s cleared%s\n", key, onHost(session)))
 		return nil
 	}
 	scope, err := writeScope(session, key, local)
@@ -332,11 +333,11 @@ func clearSingleSetting(ctx context.Context, services types.DaemonClient, sessio
 	}); err != nil {
 		return err
 	}
-	commands.Stdout.Print(fmt.Sprintf("%s cleared in %s\n", key, scope.where))
+	out.Print(fmt.Sprintf("%s cleared in %s\n", key, scope.where))
 	return nil
 }
 
-func switchDefault(ctx context.Context, session *commands.SettingsSession, key, value string) error {
+func switchDefault(ctx context.Context, out *output.Output, session *commands.SettingsSession, key, value string) error {
 	if err := save(ctx, session, func() error {
 		if key == "adapter" {
 			checked, err := composition.ValidateSetupFlag(key, value, idStrings(orchd.AdapterIdValues))
@@ -353,14 +354,10 @@ func switchDefault(ctx context.Context, session *commands.SettingsSession, key, 
 	}); err != nil {
 		return err
 	}
-	commands.Stdout.Print(fmt.Sprintf("default %s = %s\n", key, value))
+	out.Print(fmt.Sprintf("default %s = %s\n", key, value))
 	return nil
 }
 
-// settingsModels re-runs the per-harness model pickers against the installed set and records the result.
-// Every harness names models in its own vocabulary, so this walks them one at a time: the
-// default it launches on, then the one list that is both what it may launch and what its
-// own picker cycles.
 // modelTargets are the harnesses to pick models for: the one --harness names, else every enabled one.
 func modelTargets(flags cli.ParsedFlags, enabled []types.AdapterId) ([]types.AdapterId, error) {
 	only, given := flags.Value("--harness")
@@ -374,7 +371,10 @@ func modelTargets(flags cli.ParsedFlags, enabled []types.AdapterId) ([]types.Ada
 	return []types.AdapterId{types.AdapterId(checked)}, nil
 }
 
-func settingsModels(ctx context.Context, services types.Services, prompter setup.Prompter, session *commands.SettingsSession, flags cli.ParsedFlags) error {
+// settingsModels re-runs the per-harness model pickers against the installed set and records the result.
+// Every harness names models in its own vocabulary, so this walks them one at a time: the
+// default it launches on, then the models it may launch.
+func settingsModels(ctx context.Context, out *output.Output, services types.Services, prompter setup.Prompter, session *commands.SettingsSession, flags cli.ParsedFlags) error {
 	current, err := currentSettings(session)
 	if err != nil {
 		return err
@@ -418,12 +418,12 @@ func settingsModels(ctx context.Context, services types.Services, prompter setup
 	}); err != nil {
 		return err
 	}
-	printHarnessModels(targets, *chosen)
+	printHarnessModels(out, targets, *chosen)
 	return nil
 }
 
 // printHarnessModels prints each harness's recorded default and model list, or why it is unchanged.
-func printHarnessModels(targets []types.AdapterId, chosen composition.ModelChoicesWithOffers) {
+func printHarnessModels(out *output.Output, targets []types.AdapterId, chosen composition.ModelChoicesWithOffers) {
 	for _, id := range targets {
 		recorded := chosen.Defaults[id]
 		if recorded == "" {
@@ -431,7 +431,7 @@ func printHarnessModels(targets []types.AdapterId, chosen composition.ModelChoic
 			if offer, ok := chosen.Offers[string(id)]; ok {
 				signIn = offer.SignIn
 			}
-			commands.Stdout.Print(fmt.Sprintf("  %s: unchanged - %s listed no models; %s\n", id, id, shared.SignedOutFix(id, signIn)))
+			out.Print(fmt.Sprintf("  %s: unchanged - %s listed no models; %s\n", id, id, shared.SignedOutFix(id, signIn)))
 			continue
 		}
 		allowed := settings.AllowlistWithDefault(chosen.Allowed[id], orchd.Some(recorded))
@@ -439,7 +439,7 @@ func printHarnessModels(targets []types.AdapterId, chosen composition.ModelChoic
 		if len(allowed) > 0 {
 			listed = strings.Join(allowed, ", ")
 		}
-		commands.Stdout.Print(fmt.Sprintf("  %s: default %s, models %s\n", id, recorded, listed))
+		out.Print(fmt.Sprintf("  %s: default %s, models %s\n", id, recorded, listed))
 	}
 }
 
@@ -517,11 +517,11 @@ func writeSkillsSettings(ctx context.Context, session *commands.SettingsSession,
 	return wanted, roots, nil
 }
 
-func printInstalledSkills(wanted bool, roots skillRoots, placed []string) {
-	commands.Stdout.Print(fmt.Sprintf("skills.install = %t\nskills.store   = %s\nskills.link    = %s\n", wanted, roots.store, strings.Join(roots.link, ", ")))
+func printInstalledSkills(out *output.Output, wanted bool, roots skillRoots, placed []string) {
+	out.Print(fmt.Sprintf("skills.install = %t\nskills.store   = %s\nskills.link    = %s\n", wanted, roots.store, strings.Join(roots.link, ", ")))
 	if wanted {
 		for _, line := range placed {
-			commands.Stdout.Print(fmt.Sprintf("  %s\n", line))
+			out.Print(fmt.Sprintf("  %s\n", line))
 		}
 	}
 }
@@ -530,7 +530,7 @@ func printInstalledSkills(wanted bool, roots skillRoots, placed []string) {
 // `--skills` writes every packaged skill straight away, so the setting and what is on
 // disk never disagree; `--no-skills` records the refusal and leaves whatever the user
 // has there alone, since those files are theirs to remove.
-func settingsSkills(ctx context.Context, services types.DaemonClient, session *commands.SettingsSession, invocation cli.Invocation) error {
+func settingsSkills(ctx context.Context, out *output.Output, services types.DaemonClient, session *commands.SettingsSession, invocation cli.Invocation) error {
 	flags, err := readSkillsFlags(invocation)
 	if err != nil {
 		return err
@@ -547,7 +547,7 @@ func settingsSkills(ctx context.Context, services types.DaemonClient, session *c
 		}
 		placed = installed.Placed
 	}
-	printInstalledSkills(wanted, roots, placed)
+	printInstalledSkills(out, wanted, roots, placed)
 	return nil
 }
 
@@ -641,7 +641,7 @@ func notifyEntryRow(entry types.NotifyEntry) string {
 	return fmt.Sprintf("  %s  %s  %s\n", padUTF16(string(entry.ID), 8), padUTF16(strings.Join(states, ","), 26), notifyEntryTarget(entry))
 }
 
-func printNotifyEntries(session *commands.SettingsSession, asJSON bool) error {
+func printNotifyEntries(out *output.Output, session *commands.SettingsSession, asJSON bool) error {
 	current, err := currentSettings(session)
 	if err != nil {
 		return err
@@ -651,17 +651,17 @@ func printNotifyEntries(session *commands.SettingsSession, asJSON bool) error {
 		configured = []types.NotifyEntry{}
 	}
 	if asJSON {
-		commands.Stdout.Print(fmt.Sprintf("%s\n", orchjson.TextIndent(configured, "")))
+		out.Print(fmt.Sprintf("%s\n", orchjson.TextIndent(configured, "")))
 		return nil
 	}
-	commands.Stdout.Print(fmt.Sprintf("notify  %s%s\n\n", session.Global.File(), onHost(session)))
+	out.Print(fmt.Sprintf("notify  %s%s\n\n", session.Global.File(), onHost(session)))
 	if len(configured) == 0 {
-		commands.Stdout.Print("  (none configured)\n")
+		out.Print("  (none configured)\n")
 		return nil
 	}
-	commands.Stdout.Print(fmt.Sprintf("  %s  %s  target\n", padUTF16("sink", 8), padUTF16("on", 26)))
+	out.Print(fmt.Sprintf("  %s  %s  target\n", padUTF16("sink", 8), padUTF16("on", 26)))
 	for _, entry := range configured {
-		commands.Stdout.Print(notifyEntryRow(entry))
+		out.Print(notifyEntryRow(entry))
 	}
 	return nil
 }
@@ -742,7 +742,7 @@ func withSink(entries []types.NotifyEntry, id types.NotifySinkId, replacement ty
 }
 
 // addNotifyEntry records one sink over whatever it already had, so a re-add changes only what the flags name.
-func addNotifyEntry(ctx context.Context, services types.Services, session *commands.SettingsSession, invocation cli.Invocation) error {
+func addNotifyEntry(ctx context.Context, out *output.Output, services types.Services, session *commands.SettingsSession, invocation cli.Invocation) error {
 	positional := invocation.Positional
 	if len(positional) != 1 {
 		return cli.UsageErrorFor(invocation.Command, invocation.Path, "")
@@ -775,14 +775,14 @@ func addNotifyEntry(ctx context.Context, services types.Services, session *comma
 	if err := WriteNotifyEntryEdit(ctx, session.Registry, session, session.Global, withSink(current.Notify, types.NotifySinkId(id), written[0]), false); err != nil {
 		return err
 	}
-	commands.Stdout.Print(fmt.Sprintf("notify  %s%s\n\n", session.Global.File(), onHost(session)))
+	out.Print(fmt.Sprintf("notify  %s%s\n\n", session.Global.File(), onHost(session)))
 	for _, entry := range written {
-		commands.Stdout.Print(notifyEntryRow(entry))
+		out.Print(notifyEntryRow(entry))
 	}
 	if !choice.Available {
-		commands.Stdout.Print(fmt.Sprintf("\n  %s\n", choice.Remediation))
+		out.Print(fmt.Sprintf("\n  %s\n", choice.Remediation))
 	}
-	commands.Stdout.Print("\nverify delivery with: orch doctor\n")
+	out.Print("\nverify delivery with: orch doctor\n")
 	return nil
 }
 
@@ -811,7 +811,7 @@ func NotifierFields(choice *orchd.NotifierChoice) []orchd.NotifierField {
 	return fields
 }
 
-func removeNotifyEntry(ctx context.Context, session *commands.SettingsSession, invocation cli.Invocation) error {
+func removeNotifyEntry(ctx context.Context, out *output.Output, session *commands.SettingsSession, invocation cli.Invocation) error {
 	if len(invocation.Positional) != 1 {
 		return cli.UsageErrorFor(invocation.Command, invocation.Path, "")
 	}
@@ -843,22 +843,22 @@ func removeNotifyEntry(ctx context.Context, session *commands.SettingsSession, i
 	if err := WriteNotifyEntryEdit(ctx, session.Registry, session, session.Global, kept, false); err != nil {
 		return err
 	}
-	commands.Stdout.Print(fmt.Sprintf("removed notify sink %s from %s%s\n", id, session.Global.File(), onHost(session)))
+	out.Print(fmt.Sprintf("removed notify sink %s from %s%s\n", id, session.Global.File(), onHost(session)))
 	return nil
 }
 
 // settingsNotify lists, adds, or removes the settings.json `notify` sinks the daemon delivers through.
-func settingsNotify(ctx context.Context, services types.Services, session *commands.SettingsSession, invocation cli.Invocation) error {
+func settingsNotify(ctx context.Context, out *output.Output, services types.Services, session *commands.SettingsSession, invocation cli.Invocation) error {
 	switch invocation.Command.Name {
 	case "add":
-		return addNotifyEntry(ctx, services, session, invocation)
+		return addNotifyEntry(ctx, out, services, session, invocation)
 	case "remove":
-		return removeNotifyEntry(ctx, session, invocation)
+		return removeNotifyEntry(ctx, out, session, invocation)
 	}
 	if len(invocation.Positional) > 0 {
 		return cli.UsageErrorFor(invocation.Command, invocation.Path, "")
 	}
-	return printNotifyEntries(session, invocation.Flags.Has("--json"))
+	return printNotifyEntries(out, session, invocation.Flags.Has("--json"))
 }
 
 // promptChange asks orchd to list or change one level's prompt entries: the global file, or with --local this project's.
@@ -876,18 +876,18 @@ func promptChange(ctx context.Context, services types.DaemonClient, session *com
 	return commands.WriteRpc(ctx, services, wire.PromptEntriesCall(wire.PromptEntriesParams{Host: session.Host, Project: project, Change: change}), types.WriteGovernance{}, nil)
 }
 
-func printPromptEntries(listed wire.PromptEntriesResult, layer string) {
+func printPromptEntries(out *output.Output, listed wire.PromptEntriesResult, layer string) {
 	where := ""
 	if listed.Host.Set {
 		where = " on " + listed.Host.Value
 	}
-	commands.Stdout.Print(fmt.Sprintf("prompt entries  %s%s (%s)\n\n", listed.File.Path, where, layer))
+	out.Print(fmt.Sprintf("prompt entries  %s%s (%s)\n\n", listed.File.Path, where, layer))
 	if len(listed.Entries) == 0 {
-		commands.Stdout.Print("  (none)\n")
+		out.Print("  (none)\n")
 		return
 	}
 	for index, entry := range listed.Entries {
-		commands.Stdout.Print(fmt.Sprintf("  %d. %s\n", index+1, strings.ReplaceAll(entry, "\n", "\n     ")))
+		out.Print(fmt.Sprintf("  %d. %s\n", index+1, strings.ReplaceAll(entry, "\n", "\n     ")))
 	}
 }
 
@@ -956,7 +956,7 @@ func promptChangeOf(invocation cli.Invocation) (orchd.PromptChange, error) {
 	}
 }
 
-func settingsPrompt(ctx context.Context, services types.DaemonClient, session *commands.SettingsSession, invocation cli.Invocation) error {
+func settingsPrompt(ctx context.Context, out *output.Output, services types.DaemonClient, session *commands.SettingsSession, invocation cli.Invocation) error {
 	local := invocation.Flags.Has("--local")
 	layer := "global"
 	if local {
@@ -970,7 +970,7 @@ func settingsPrompt(ctx context.Context, services types.DaemonClient, session *c
 	if err != nil {
 		return err
 	}
-	printPromptEntries(listed, layer)
+	printPromptEntries(out, listed, layer)
 	return nil
 }
 
@@ -1056,14 +1056,14 @@ func launchSettingsEditor(ctx context.Context, services types.Services, session 
 	return nil
 }
 
-func switchSettingsDefaults(ctx context.Context, session *commands.SettingsSession, harness, plexer orchd.Optional[string]) (bool, error) {
+func switchSettingsDefaults(ctx context.Context, out *output.Output, session *commands.SettingsSession, harness, plexer orchd.Optional[string]) (bool, error) {
 	if harness.Set {
-		if err := switchDefault(ctx, session, "adapter", harness.Value); err != nil {
+		if err := switchDefault(ctx, out, session, "adapter", harness.Value); err != nil {
 			return false, err
 		}
 	}
 	if plexer.Set {
-		if err := switchDefault(ctx, session, "backend", plexer.Value); err != nil {
+		if err := switchDefault(ctx, out, session, "backend", plexer.Value); err != nil {
 			return false, err
 		}
 	}
@@ -1146,17 +1146,17 @@ func collectSettingsProvenance(session *commands.SettingsSession, current types.
 // agentColumn is the last table column: who may write the row. Blank is the human alone.
 const agentColumn = "agent"
 
-func printSettingsJSON(current types.OrchSettings, provenance []provenanceRow, project types.ProjectSettings) {
+func printSettingsJSON(out *output.Output, current types.OrchSettings, provenance []provenanceRow, project types.ProjectSettings) {
 	enabledSet := len(current.Enabled.Adapters) > 0 || len(current.Enabled.Backends) > 0
 	out := orchjson.OrderedObject[orchd.SettingProvenance]{}
 	positions := map[string]int{}
 	put := func(key string, entry orchd.SettingProvenance) {
 		if position, present := positions[key]; present {
-			out[position].Value = entry
+			document[position].Value = entry
 			return
 		}
-		positions[key] = len(out)
-		out = append(out, orchjson.OrderedField[orchd.SettingProvenance]{Key: key, Value: entry})
+		positions[key] = len(document)
+		document = append(document, orchjson.OrderedField[orchd.SettingProvenance]{Key: key, Value: entry})
 	}
 	for _, row := range provenance {
 		put(row.key, orchd.SettingProvenance{Value: row.Value, Source: orchd.SettingProvenanceSource(row.Source), AgentWritable: row.agentWritable})
@@ -1170,47 +1170,47 @@ func printSettingsJSON(current types.OrchSettings, provenance []provenanceRow, p
 	if string(project.State.Kind) == "invalid" {
 		put("project_error", orchd.SettingProvenance{Value: project.State.Message, Source: "invalid"})
 	}
-	commands.Stdout.Print(orchjson.Text(out, true) + "\n")
+	out.Print(orchjson.Text(document, true) + "\n")
 }
 
 // printSettingsFiles prints the files the table reads: the global one, then the local one over it, and the local one's error.
-func printSettingsFiles(session *commands.SettingsSession, project types.ProjectSettings) {
-	commands.Stdout.Print(fmt.Sprintf("%s  %s%s\n", settings.SourceLabels[types.SettingSourceGlobal], session.Global.File(), onHost(session)))
+func printSettingsFiles(out *output.Output, session *commands.SettingsSession, project types.ProjectSettings) {
+	out.Print(fmt.Sprintf("%s  %s%s\n", settings.SourceLabels[types.SettingSourceGlobal], session.Global.File(), onHost(session)))
 	if project.File.Set {
 		none := ""
 		if string(project.State.Kind) == "none" {
 			none = " (none yet)"
 		}
-		commands.Stdout.Print(fmt.Sprintf("%s   %s%s\n", settings.SourceLabels[types.SettingSourceProject], project.File.Value, none))
+		out.Print(fmt.Sprintf("%s   %s%s\n", settings.SourceLabels[types.SettingSourceProject], project.File.Value, none))
 	}
 	if string(project.State.Kind) == "invalid" && project.State.Message.Set {
-		commands.Stdout.Print(fmt.Sprintf("\n  %s\n  The global settings apply until it is fixed, and a write to it is refused.\n", project.State.Message.Value))
+		out.Print(fmt.Sprintf("\n  %s\n  The global settings apply until it is fixed, and a write to it is refused.\n", project.State.Message.Value))
 	}
 }
 
 // printSettingsRows prints the settings table: the files, then each row with its value and source.
-func printSettingsRows(session *commands.SettingsSession, provenance []provenanceRow, project types.ProjectSettings) {
+func printSettingsRows(out *output.Output, session *commands.SettingsSession, provenance []provenanceRow, project types.ProjectSettings) {
 	width, valueWidth, sourceWidth := 0, 0, 0
 	for _, row := range provenance {
 		width = max(width, unitsOf(row.key))
 		valueWidth = max(valueWidth, unitsOf(row.display))
 		sourceWidth = max(sourceWidth, unitsOf(settings.SourceLabels[row.Source]))
 	}
-	printSettingsFiles(session, project)
-	commands.Stdout.Print("\n")
+	printSettingsFiles(out, session, project)
+	out.Print("\n")
 	for _, row := range provenance {
 		writable := ""
 		if row.agentWritable {
 			writable = agentColumn
 		}
-		commands.Stdout.Print(fmt.Sprintf("  %s  %s  %s  %s\n", padUTF16(row.key, width), padUTF16(row.display, valueWidth), padUTF16(settings.SourceLabels[row.Source], sourceWidth), writable))
+		out.Print(fmt.Sprintf("  %s  %s  %s  %s\n", padUTF16(row.key, width), padUTF16(row.display, valueWidth), padUTF16(settings.SourceLabels[row.Source], sourceWidth), writable))
 	}
-	commands.Stdout.Print(fmt.Sprintf("\n  %s: an agent may write that row. Change it: orch settings allow|disallow <key>\n", agentColumn))
+	out.Print(fmt.Sprintf("\n  %s: an agent may write that row. Change it: orch settings allow|disallow <key>\n", agentColumn))
 }
 
 // printInstallSummary prints the global summary under the table: what is enabled, each harness's model lists, and the counts.
-func printInstallSummary(current types.OrchSettings) {
-	commands.Stdout.Print("\n")
+func printInstallSummary(out *output.Output, current types.OrchSettings) {
+	out.Print("\n")
 	adapters, backends := "(none)", "(none)"
 	if len(current.Enabled.Adapters) > 0 {
 		adapters = strings.Join(idStrings(current.Enabled.Adapters), ", ")
@@ -1218,40 +1218,37 @@ func printInstallSummary(current types.OrchSettings) {
 	if len(current.Enabled.Backends) > 0 {
 		backends = strings.Join(idStrings(current.Enabled.Backends), ", ")
 	}
-	commands.Stdout.Print(fmt.Sprintf("  enabled.adapters  %s\n", adapters))
-	commands.Stdout.Print(fmt.Sprintf("  enabled.backends  %s\n", backends))
+	out.Print(fmt.Sprintf("  enabled.adapters  %s\n", adapters))
+	out.Print(fmt.Sprintf("  enabled.backends  %s\n", backends))
 	for _, harness := range current.Enabled.Adapters {
-		// Two lists, never conflated: the quicklist that harness's own picker shows, then the
-		// gate its spawns are held to. A model missing from the first is still launchable.
-		commands.Stdout.Print(modelListRow("picker", string(harness), current.Models.Preferred[harness], "(none)"))
-		commands.Stdout.Print(modelListRow("allowed", string(harness), settings.AllowedModelPatterns(current, harness), "(all offered)"))
+		out.Print(allowedModelsRow(string(harness), settings.AllowedModelPatterns(current, harness)))
 	}
-	commands.Stdout.Print(fmt.Sprintf("  hosts               %d\n", len(current.Hosts)))
-	commands.Stdout.Print(fmt.Sprintf("  spaces              %d\n", len(current.Spaces)))
-	commands.Stdout.Print(fmt.Sprintf("  notify              %d\n", len(current.Notify)))
+	out.Print(fmt.Sprintf("  hosts               %d\n", len(current.Hosts)))
+	out.Print(fmt.Sprintf("  spaces              %d\n", len(current.Spaces)))
+	out.Print(fmt.Sprintf("  notify              %d\n", len(current.Notify)))
 }
 
 // settingsKeyVerb clears one key with --clear, or sets one key to a value.
-func settingsKeyVerb(ctx context.Context, services types.DaemonClient, session *commands.SettingsSession, invocation cli.Invocation, local bool) error {
+func settingsKeyVerb(ctx context.Context, out *output.Output, services types.DaemonClient, session *commands.SettingsSession, invocation cli.Invocation, local bool) error {
 	positional := invocation.Positional
 	if invocation.Flags.Has("--clear") {
 		if len(positional) != 1 {
 			return cli.UsageErrorFor(invocation.Command, invocation.Path, "")
 		}
-		return clearSingleSetting(ctx, services, session, positional[0], local)
+		return clearSingleSetting(ctx, out, services, session, positional[0], local)
 	}
 	if len(positional) == 2 {
-		return setSingleSetting(ctx, services, session, positional[0], positional[1], local)
+		return setSingleSetting(ctx, out, services, session, positional[0], positional[1], local)
 	}
 	return cli.UsageErrorFor(invocation.Command, invocation.Path, "")
 }
 
 // settingsRoot prints each resolvable setting with its winning source, sets one, or switches the active default via --harness/--plexer.
-func settingsRoot(ctx context.Context, services types.DaemonClient, session *commands.SettingsSession, invocation cli.Invocation) error {
+func settingsRoot(ctx context.Context, out *output.Output, services types.DaemonClient, session *commands.SettingsSession, invocation cli.Invocation) error {
 	flags, positional := invocation.Flags, invocation.Positional
 	local := flags.Has("--local")
 	if flags.Has("--clear") || len(positional) > 0 {
-		return settingsKeyVerb(ctx, services, session, invocation, local)
+		return settingsKeyVerb(ctx, out, services, session, invocation, local)
 	}
 	project, err := projectFileOf(session)
 	if err != nil {
@@ -1260,7 +1257,7 @@ func settingsRoot(ctx context.Context, services types.DaemonClient, session *com
 	current := project.Settings
 	harness := orchd.Maybe(flags.Value("--harness"))
 	plexer := orchd.Maybe(flags.Value("--plexer"))
-	switched, err := switchSettingsDefaults(ctx, session, harness, plexer)
+	switched, err := switchSettingsDefaults(ctx, out, session, harness, plexer)
 	if err != nil || switched {
 		return err
 	}
@@ -1275,12 +1272,12 @@ func settingsRoot(ctx context.Context, services types.DaemonClient, session *com
 		}
 	}
 	if flags.Has("--json") {
-		printSettingsJSON(current, provenance, project)
+		printSettingsJSON(out, current, provenance, project)
 		return nil
 	}
-	printSettingsRows(session, provenance, project)
+	printSettingsRows(out, session, provenance, project)
 	if !local {
-		printInstallSummary(current)
+		printInstallSummary(out, current)
 	}
 	return nil
 }
@@ -1291,7 +1288,7 @@ func wantsLocal(invocation cli.Invocation, editing bool, mode shell.SaveModeKind
 }
 
 // CmdSettings is `orch settings` and every subcommand under it, then each harness file the settings build is brought in step.
-func CmdSettings(ctx context.Context, reg *settings.Registry, services types.Services, args []string, runner run.Runner, prompter setup.Prompter) error {
+func CmdSettings(ctx context.Context, out *output.Output, reg *settings.Registry, services types.Services, args []string, runner run.Runner, prompter setup.Prompter) error {
 	mode, editing := settingsEditorMode(args, util.IsTerminal(os.Stdin))
 	invocation, err := commands.ParseCommand("settings", args)
 	if err != nil {
@@ -1314,32 +1311,32 @@ func CmdSettings(ctx context.Context, reg *settings.Registry, services types.Ser
 	if editing {
 		return launchSettingsEditor(ctx, services, session, mode, runner)
 	}
-	return runSettingsVerb(ctx, services, client, prompter, session, invocation)
+	return runSettingsVerb(ctx, out, services, client, prompter, session, invocation)
 }
 
 // runSettingsVerb runs the settings subcommand the invocation names, or the root verb.
-func runSettingsVerb(ctx context.Context, services types.Services, client types.DaemonClient, prompter setup.Prompter, session *commands.SettingsSession, invocation cli.Invocation) error {
+func runSettingsVerb(ctx context.Context, out *output.Output, services types.Services, client types.DaemonClient, prompter setup.Prompter, session *commands.SettingsSession, invocation cli.Invocation) error {
 	subcommand := ""
 	if len(invocation.Path) > 1 {
 		subcommand = invocation.Path[1]
 	}
 	switch subcommand {
 	case "models":
-		return settingsModels(ctx, services, prompter, session, invocation.Flags)
+		return settingsModels(ctx, out, services, prompter, session, invocation.Flags)
 	case "thinking":
-		return settingsThinking(ctx, session, invocation)
+		return settingsThinking(ctx, out, session, invocation)
 	case "skills":
-		return settingsSkills(ctx, client, session, invocation)
+		return settingsSkills(ctx, out, client, session, invocation)
 	case "notify":
-		return settingsNotify(ctx, services, session, invocation)
+		return settingsNotify(ctx, out, services, session, invocation)
 	case "prompt":
-		return settingsPrompt(ctx, client, session, invocation)
+		return settingsPrompt(ctx, out, client, session, invocation)
 	case "allow":
-		return settingsAgentWritable(ctx, session, invocation, policy.AllowAgentSetting)
+		return settingsAgentWritable(ctx, out, session, invocation, policy.AllowAgentSetting)
 	case "disallow":
-		return settingsAgentWritable(ctx, session, invocation, policy.DisallowAgentSetting)
+		return settingsAgentWritable(ctx, out, session, invocation, policy.DisallowAgentSetting)
 	}
-	return settingsRoot(ctx, client, session, invocation)
+	return settingsRoot(ctx, out, client, session, invocation)
 }
 
 // settingsThinking sets the thinking effort a launch uses when nothing overrides it.
@@ -1348,7 +1345,7 @@ func runSettingsVerb(ctx context.Context, services types.Services, client types.
 // than by hand-editing settings.json, and it applies to any model and any harness.
 // A bare level sets the global default; `--harness <harness>` sets that harness's override,
 // and `--clear` with `--harness` removes it.
-func settingsThinking(ctx context.Context, session *commands.SettingsSession, invocation cli.Invocation) error {
+func settingsThinking(ctx context.Context, out *output.Output, session *commands.SettingsSession, invocation cli.Invocation) error {
 	flags, positional := invocation.Flags, invocation.Positional
 	harness, err := thinkingHarness(orchd.Maybe(flags.Value("--harness")))
 	if err != nil {
@@ -1358,16 +1355,16 @@ func settingsThinking(ctx context.Context, session *commands.SettingsSession, in
 		return cli.UsageErrorFor(invocation.Command, invocation.Path, "")
 	}
 	if flags.Has("--clear") {
-		return clearThinkingOverride(ctx, session, harness)
+		return clearThinkingOverride(ctx, out, session, harness)
 	}
 	if len(positional) == 0 {
-		return printThinking(session)
+		return printThinking(out, session)
 	}
 	level := positional[0]
 	if !policy.IsThinkingLevel(level) {
 		return fmt.Errorf("unknown thinking level %s; valid levels: %s", quoted(level), strings.Join(idStrings(orchd.ThinkingLevelValues), ", "))
 	}
-	return setThinking(ctx, session, harness, types.ThinkingLevel(level))
+	return setThinking(ctx, out, session, harness, types.ThinkingLevel(level))
 }
 
 // thinkingHarness is the harness a thinking setting names with --harness, refused unless orch knows it.
@@ -1383,7 +1380,7 @@ func thinkingHarness(flag orchd.Optional[string]) (*types.AdapterId, error) {
 }
 
 // clearThinkingOverride removes one harness's thinking override: the global default always has a value.
-func clearThinkingOverride(ctx context.Context, session *commands.SettingsSession, harness *types.AdapterId) error {
+func clearThinkingOverride(ctx context.Context, out *output.Output, session *commands.SettingsSession, harness *types.AdapterId) error {
 	if harness == nil {
 		return errors.New("--clear needs --harness <harness>: the global default always has a value")
 	}
@@ -1392,7 +1389,7 @@ func clearThinkingOverride(ctx context.Context, session *commands.SettingsSessio
 		return err
 	}
 	delete(byHarness, *harness)
-	return writeThinking(ctx, session, "defaults.thinking_by_harness", thinkingOverrides(byHarness), fmt.Sprintf("cleared the thinking override for %s\n", *harness))
+	return writeThinking(ctx, out, session, "defaults.thinking_by_harness", thinkingOverrides(byHarness), fmt.Sprintf("cleared the thinking override for %s\n", *harness))
 }
 
 // defaultThinking is the thinking level the settings default to.
@@ -1413,7 +1410,7 @@ func defaultThinking(reg *settings.Registry) string {
 }
 
 // printThinking prints the global thinking default and each harness's override.
-func printThinking(session *commands.SettingsSession) error {
+func printThinking(out *output.Output, session *commands.SettingsSession) error {
 	current, err := currentSettings(session)
 	if err != nil {
 		return err
@@ -1422,24 +1419,24 @@ func printThinking(session *commands.SettingsSession) error {
 	if level == "" {
 		level = defaultThinking(session.Registry)
 	}
-	commands.Stdout.Print(fmt.Sprintf("thinking  %s\n", level))
+	out.Print(fmt.Sprintf("thinking  %s\n", level))
 	for _, harness := range slices.Sorted(maps.Keys(current.Defaults.ThinkingByHarness)) {
-		commands.Stdout.Print(fmt.Sprintf("thinking (%s)  %s\n", harness, current.Defaults.ThinkingByHarness[harness]))
+		out.Print(fmt.Sprintf("thinking (%s)  %s\n", harness, current.Defaults.ThinkingByHarness[harness]))
 	}
 	return nil
 }
 
 // setThinking sets the global thinking default, or with a harness, that harness's override.
-func setThinking(ctx context.Context, session *commands.SettingsSession, harness *types.AdapterId, level types.ThinkingLevel) error {
+func setThinking(ctx context.Context, out *output.Output, session *commands.SettingsSession, harness *types.AdapterId, level types.ThinkingLevel) error {
 	if harness == nil {
-		return writeThinking(ctx, session, "defaults.thinking", types.ChoiceValue(level), fmt.Sprintf("thinking  %s\n", level))
+		return writeThinking(ctx, out, session, "defaults.thinking", types.ChoiceValue(level), fmt.Sprintf("thinking  %s\n", level))
 	}
 	byHarness, err := thinkingByHarness(session)
 	if err != nil {
 		return err
 	}
 	byHarness[*harness] = level
-	return writeThinking(ctx, session, "defaults.thinking_by_harness", thinkingOverrides(byHarness), fmt.Sprintf("thinking (%s)  %s\n", *harness, level))
+	return writeThinking(ctx, out, session, "defaults.thinking_by_harness", thinkingOverrides(byHarness), fmt.Sprintf("thinking (%s)  %s\n", *harness, level))
 }
 
 func thinkingByHarness(session *commands.SettingsSession) (map[types.AdapterId]types.ThinkingLevel, error) {
@@ -1463,12 +1460,12 @@ func thinkingOverrides(byHarness map[types.AdapterId]types.ThinkingLevel) types.
 	return types.ListValue{Tree: tree}
 }
 
-func writeThinking(ctx context.Context, session *commands.SettingsSession, key string, value types.SettingValue, output string) error {
+func writeThinking(ctx context.Context, out *output.Output, session *commands.SettingsSession, key string, value types.SettingValue, output string) error {
 	if err := save(ctx, session, func() error {
 		return session.Registry.WriteRegisteredSetting(session.Global, key, value)
 	}); err != nil {
 		return err
 	}
-	commands.Stdout.Print(output)
+	out.Print(output)
 	return nil
 }

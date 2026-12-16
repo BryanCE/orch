@@ -114,9 +114,9 @@ func SelectDefaultModel(p Prompter, harnessID types.AdapterId, offered []orchd.H
 	return orchd.Some(selected), nil
 }
 
-// SelectAllowedModels multi-selects the models a harness may launch, which is also the quicklist its own picker cycles. Empty means every model that harness offers stays allowed. A harness that enumerates nothing has nothing to choose from, so it is skipped. Nil on cancel.
+// SelectAllowedModels multi-selects the models a harness may launch. pi and omp also cycle them in their own picker. Empty means every model that harness offers stays allowed. A harness that enumerates nothing has nothing to choose from, so it is skipped. Nil on cancel.
 func SelectAllowedModels(p Prompter, harnessID types.AdapterId, offered []orchd.HarnessModel, already []string) ([]string, error) {
-	return pickFromCatalogue(p, harnessID, "Models "+string(harnessID)+" may spawn, and cycle in its own picker", "none = allow all", offered, already)
+	return pickFromCatalogue(p, harnessID, "Models "+string(harnessID)+" may spawn", "none = allow all", offered, already)
 }
 
 // SelectCouncilModels multi-selects the models of one harness that sit on a council, one member per model. The caller offers only what that harness may launch. Empty seats nobody from it. Nil on cancel.

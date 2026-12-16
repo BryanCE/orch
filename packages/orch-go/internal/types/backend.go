@@ -190,32 +190,6 @@ func (h PackHome) Key() (kind, id string) { return "pack", string(h.Root) }
 func (SpaceHome) homeSubject() {}
 func (PackHome) homeSubject()  {}
 
-// ParseHomeSubject reads the wire shape {"kind": "space"|"pack", "id": "..."}.
-func ParseHomeSubject(raw []byte) (HomeSubject, error) {
-	var head struct {
-		Kind string `json:"kind"`
-	}
-	if err := json.Unmarshal(raw, &head); err != nil {
-		return nil, err
-	}
-	switch head.Kind {
-	case "space":
-		var space struct {
-			ID SpaceId `json:"id"`
-		}
-		err := json.Unmarshal(raw, &space)
-		return SpaceHome{Space: space.ID}, err
-	case "pack":
-		var pack struct {
-			ID AgentId `json:"id"`
-		}
-		err := json.Unmarshal(raw, &pack)
-		return PackHome{Root: pack.ID}, err
-	default:
-		return nil, fmt.Errorf("home subject kind %q is not space or pack", head.Kind)
-	}
-}
-
 // SpaceHomeRole inventories and mutates homes for spaces and packs.
 type SpaceHomeRole[Handle BackendHandle] interface {
 	List(ctx context.Context) ([]PlexerHome, error)
@@ -278,31 +252,31 @@ type ProcessRole[Handle BackendHandle] interface {
 
 // BackendSpawnOpts configures a backend launch.
 type BackendSpawnOpts struct {
-	Form            FormId                                    `json:"form"`
-	Extension       orchd.Optional[string]                    `json:"extension,omitzero"`
-	Prompt          orchd.Optional[string]                    `json:"prompt,omitzero"`
-	Key             orchd.Optional[string]                    `json:"key,omitzero"`
-	Cwd             string                                    `json:"cwd,omitempty"`
-	Model           orchd.Optional[string]                    `json:"model,omitzero"`
-	Thinking        orchd.Optional[orchd.ThinkingLevel]       `json:"thinking,omitzero"`
-	PreferredModels []string                                  `json:"preferredModels,omitempty"`
-	OrchDir         OrchDir                                   `json:"orchDir"`
-	Project         string                                    `json:"project"`
-	Env             map[string]string                         `json:"env,omitempty"`
-	Spawner         orchd.Optional[string]                    `json:"spawner,omitzero"`
-	Origin          *AgentOrigin                              `json:"origin,omitempty"`
-	Worktree        *AgentWorktree                            `json:"worktree,omitempty"`
-	Lane            orchd.Optional[Lane]                      `json:"lane,omitzero"`
-	Worker          orchd.Optional[bool]                      `json:"worker,omitzero"`
-	Tools           orchd.Optional[string]                    `json:"tools,omitzero"`
-	Workers         *WorkerPolicy                             `json:"workers,omitempty"`
-	Program         []string                                  `json:"program,omitempty"`
-	Name            orchd.Optional[string]                    `json:"name,omitzero"`
-	Workspace       orchd.Optional[string]                    `json:"workspace,omitzero"`
-	Group           orchd.Optional[string]                    `json:"group,omitzero"`
-	Split           orchd.Optional[orchd.PaneActionMoveSplit] `json:"split,omitzero"`
-	TargetHandle    *BackendHandle                            `json:"targetHandle,omitempty"`
-	IntoHandle      *BackendHandle                            `json:"intoHandle,omitempty"`
+	Form          FormId                                    `json:"form"`
+	Extension     orchd.Optional[string]                    `json:"extension,omitzero"`
+	Prompt        orchd.Optional[string]                    `json:"prompt,omitzero"`
+	Key           orchd.Optional[string]                    `json:"key,omitzero"`
+	Cwd           string                                    `json:"cwd,omitempty"`
+	Model         orchd.Optional[string]                    `json:"model,omitzero"`
+	Thinking      orchd.Optional[orchd.ThinkingLevel]       `json:"thinking,omitzero"`
+	AllowedModels []string                                  `json:"allowedModels,omitempty"`
+	OrchDir       OrchDir                                   `json:"orchDir"`
+	Project       string                                    `json:"project"`
+	Env           map[string]string                         `json:"env,omitempty"`
+	Spawner       orchd.Optional[string]                    `json:"spawner,omitzero"`
+	Origin        *AgentOrigin                              `json:"origin,omitempty"`
+	Worktree      *AgentWorktree                            `json:"worktree,omitempty"`
+	Lane          orchd.Optional[Lane]                      `json:"lane,omitzero"`
+	Worker        orchd.Optional[bool]                      `json:"worker,omitzero"`
+	Tools         orchd.Optional[string]                    `json:"tools,omitzero"`
+	Workers       *WorkerPolicy                             `json:"workers,omitempty"`
+	Program       []string                                  `json:"program,omitempty"`
+	Name          orchd.Optional[string]                    `json:"name,omitzero"`
+	Workspace     orchd.Optional[string]                    `json:"workspace,omitzero"`
+	Group         orchd.Optional[string]                    `json:"group,omitzero"`
+	Split         orchd.Optional[orchd.PaneActionMoveSplit] `json:"split,omitzero"`
+	TargetHandle  *BackendHandle                            `json:"targetHandle,omitempty"`
+	IntoHandle    *BackendHandle                            `json:"intoHandle,omitempty"`
 }
 
 // SpawnOpts is the part of a backend's spawn options an adapter builds its launch command from:
@@ -316,7 +290,7 @@ func (o BackendSpawnOpts) SpawnOpts() SpawnOpts {
 // HeadlessOpts is the part a headless launch passes its adapter: no worker role and no extension.
 func (o BackendSpawnOpts) HeadlessOpts() SpawnOpts {
 	return SpawnOpts{
-		Key: o.Key, Cwd: o.Cwd, Model: o.Model, Thinking: o.Thinking, PreferredModels: o.PreferredModels,
+		Key: o.Key, Cwd: o.Cwd, Model: o.Model, Thinking: o.Thinking, AllowedModels: o.AllowedModels,
 		OrchDir: orchd.Some(o.OrchDir), Env: o.Env, Tools: o.Tools, Workers: o.Workers,
 	}
 }

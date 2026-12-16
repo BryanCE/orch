@@ -1,27 +1,16 @@
 package settings_test
 
 import (
-	"context"
+	"testing"
 
-	"github.com/BryanCE/orch/packages/orch-go/internal/orchd"
-
+	"github.com/BryanCE/orch/packages/orch-go/internal/settings"
 	"github.com/BryanCE/orch/packages/orch-go/internal/types"
 )
 
-type displayManager struct{ scope types.SettingsScope }
-
-func (m displayManager) File() types.SettingsFilePath              { return "" }
-func (m displayManager) Scope() types.SettingsScope                { return m.scope }
-func (displayManager) Current() (types.OrchSettings, error)        { return types.OrchSettings{}, nil }
-func (displayManager) CurrentOrNull() (*types.OrchSettings, error) { return nil, nil }
-func (displayManager) Effective() types.TunedSettings              { return types.TunedSettings{} }
-func (displayManager) Text() (orchd.Optional[string], error)       { return orchd.Optional[string]{}, nil }
-func (displayManager) Timeouts() (types.OrchSettingsTimeouts, error) {
-	return types.OrchSettingsTimeouts{}, nil
+// A whole number prints as orch prints it, never in Go's exponent form (B3).
+func TestDisplaySettingFormatsIntegerNumber(t *testing.T) {
+	got := settings.DisplaySetting(types.NumberValue(3600000), types.SettingKind{Kind: types.SettingKindNumber})
+	if got != "3600000" {
+		t.Fatalf("DisplaySetting() = %q, want %q", got, "3600000")
+	}
 }
-func (displayManager) Reload() (*types.OrchSettings, error) { return nil, nil }
-func (displayManager) Update(context.Context, func(current orchd.Optional[string]) (string, error)) error {
-	return nil
-}
-
-// A value of another kind than the setting's cannot be held, so it can only be shown as JSON.

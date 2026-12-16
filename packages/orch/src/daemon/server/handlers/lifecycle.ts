@@ -92,9 +92,7 @@ export async function spawnHeadless(state: DaemonState, params: ParamsOf<"spawn-
     ...(prompt === null ? {} : { prompt }),
     model,
     thinking,
-    // The quicklist the harness's own picker gets. It is NOT a second gate: the launch model
-    // was ruled on above, and a model outside this list stays launchable.
-    preferredModels: launch.preferredModels,
+    allowedModels: launch.allowedModels,
     tools: launch.tools,
     workers: launch.workers,
     extension: launch.extension,

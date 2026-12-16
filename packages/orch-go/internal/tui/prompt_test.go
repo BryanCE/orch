@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"io"
+	"slices"
 	"strings"
 	"testing"
 
@@ -104,7 +105,7 @@ func TestCursorMoveWrappedAndHolds(t *testing.T) {
 	if tui.Wrapped(0, -1, 3) != 2 || tui.Wrapped(2, 1, 3) != 0 || tui.Wrapped(0, 1, 0) != 0 {
 		t.Fatal("Wrapped")
 	}
-	if !tui.Holds([]string{"a"}, "a") || tui.Holds(nil, "a") {
+	if !slices.Contains([]string{"a"}, "a") || slices.Contains([]string(nil), "a") {
 		t.Fatal("Holds")
 	}
 }

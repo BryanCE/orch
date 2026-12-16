@@ -2,6 +2,7 @@
 package shared
 
 import (
+	"slices"
 	"strings"
 
 	"github.com/BryanCE/orch/packages/orch-go/internal/js"
@@ -23,12 +24,7 @@ func reportLines(output string) []string {
 
 // AuthorizedIn says whether the script got as far as putting orch's key in place.
 func AuthorizedIn(output string) bool {
-	for _, line := range reportLines(output) {
-		if line == AuthorizedReport {
-			return true
-		}
-	}
-	return false
+	return slices.Contains(reportLines(output), AuthorizedReport)
 }
 
 // ReportedOrch returns the orch a host reported, or nil when it found none.

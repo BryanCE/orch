@@ -40,7 +40,7 @@ export function launchArgv(
   tuning: { readonly model?: string; readonly thinking?: ThinkingLevel },
   orchDir: OrchDir,
 ): readonly string[] {
-  const opts = { ...tuning, preferredModels: launch.preferredModels, tools: launch.tools, workers: launch.workers, orchDir };
+  const opts = { ...tuning, allowedModels: launch.allowedModels, tools: launch.tools, workers: launch.workers, orchDir };
   return adapter.workerLaunch?.restrictedInteractiveArgv(opts) ?? adapter.interactiveArgv(opts);
 }
 

@@ -18,7 +18,6 @@ var XApproveSignedFor = approveSignedFor
 var XAwaitScreen = awaitScreen
 var XChallengeFor = challengeFor
 var XConfirmTextWrite = confirmTextWrite
-var XContainsString = containsString
 var XDbOf = dbOf
 var XDeliverWrite = deliverWrite
 var XDeliveryAck = deliveryAck

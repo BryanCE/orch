@@ -122,10 +122,9 @@ type OrchSettingsMail struct {
 }
 
 // OrchSettingsModels is the models settings with every default filled.
-// Per-harness model allowlists and preferred model quicklists.
+// Per-harness model allowlists.
 type OrchSettingsModels struct {
-	Allowed   map[AdapterId][]string `json:"allowed"`
-	Preferred map[AdapterId][]string `json:"preferred"`
+	Allowed map[AdapterId][]string `json:"allowed"`
 }
 
 // OrchSettingsWorkers is the workers settings with every default filled.

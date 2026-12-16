@@ -243,8 +243,7 @@ Each harness names its models in its own way, so each model setting is per harne
 | Setting | What it does |
 | --- | --- |
 | `defaults.models.<harness>` | The model a new agent starts on. |
-| `models.preferred.<harness>` | The short list the harness's own model picker cycles through. |
-| `models.allowed.<harness>` | Globs. A spawn on any other model is refused. Empty allows every model. |
+| `models.allowed.<harness>` | Globs. A spawn on any other model is refused. Empty allows every model. pi and omp also cycle this list in their own model picker. |
 
 ```sh
 orch models                               # every model each harness reports

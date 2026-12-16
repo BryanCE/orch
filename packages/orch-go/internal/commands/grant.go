@@ -12,6 +12,7 @@ import (
 	"github.com/BryanCE/orch/packages/orch-go/internal/cli"
 	orchlog "github.com/BryanCE/orch/packages/orch-go/internal/log"
 	"github.com/BryanCE/orch/packages/orch-go/internal/orchd"
+	"github.com/BryanCE/orch/packages/orch-go/internal/output"
 	"github.com/BryanCE/orch/packages/orch-go/internal/policy"
 	"github.com/BryanCE/orch/packages/orch-go/internal/protocol/wire"
 	"github.com/BryanCE/orch/packages/orch-go/internal/run"
@@ -45,12 +46,12 @@ type grantTerminal struct {
 }
 
 // ConfirmOn asks a yes or no question and reads one line from stdin.
-func ConfirmOn(stdin *os.File, message string, initialValue bool) (bool, error) {
+func ConfirmOn(out *output.Output, stdin *os.File, message string, initialValue bool) (bool, error) {
 	suffix := " [y/N] "
 	if initialValue {
 		suffix = " [Y/n] "
 	}
-	Stdout.Print(message + suffix)
+	out.Print(message + suffix)
 	line, err := bufio.NewReader(stdin).ReadString('\n')
 	if err != nil && line == "" {
 		return false, err
@@ -63,10 +64,10 @@ func ConfirmOn(stdin *os.File, message string, initialValue bool) (bool, error) 
 }
 
 // GrantTerminalOn is the terminal a grant is approved on, read from stdin.
-func GrantTerminalOn(stdin *os.File) grantTerminal {
+func GrantTerminalOn(out *output.Output, stdin *os.File) grantTerminal {
 	return grantTerminal{
 		IsTerminal: func() bool { return util.IsTerminal(stdin) },
-		Confirm:    func(message string, initialValue bool) (bool, error) { return ConfirmOn(stdin, message, initialValue) },
+		Confirm:    func(message string, initialValue bool) (bool, error) { return ConfirmOn(out, stdin, message, initialValue) },
 	}
 }
 
@@ -79,10 +80,10 @@ func shownRequest(request listedRequest) string {
 	return fmt.Sprintf("%s\n    %-10s %s", text, "on host", request.Host.Value)
 }
 
-func listRequests(requests []listedRequest) {
-	Stdout.Print(fmt.Sprintf("\n%s awaiting approval:\n\n", util.CountOf(float64(len(requests)), "request")))
+func listRequests(out *output.Output, requests []listedRequest) {
+	out.Print(fmt.Sprintf("\n%s awaiting approval:\n\n", util.CountOf(float64(len(requests)), "request")))
 	for _, request := range requests {
-		Stdout.Print(shownRequest(request) + "\n\n")
+		out.Print(shownRequest(request) + "\n\n")
 	}
 }
 
@@ -103,14 +104,14 @@ func approve(ctx context.Context, client types.DaemonClient, request listedReque
 	return orchd.Some(expiry), nil
 }
 
-func reviewRequest(ctx context.Context, client types.DaemonClient, terminal grantTerminal, request listedRequest, signed bool, clock func() time.Time) error {
-	Stdout.Print("\n" + shownRequest(request) + "\n\n")
+func reviewRequest(ctx context.Context, out *output.Output, client types.DaemonClient, terminal grantTerminal, request listedRequest, signed bool, clock func() time.Time) error {
+	out.Print("\n" + shownRequest(request) + "\n\n")
 	answer, err := terminal.Confirm("Approve this exact action?", false)
 	if err != nil || !answer {
 		if _, err := WriteRpc(ctx, client, wire.GrantCall(wire.GrantParams{Target: request.Id, Decision: orchd.GrantDecision("deny")}), types.WriteGovernance{}, nil); err != nil {
 			return err
 		}
-		Stdout.Print("denied " + request.Id + ".\n")
+		out.Print("denied " + request.Id + ".\n")
 		return nil
 	}
 	expiresAt, err := approve(ctx, client, request, signed)
@@ -122,7 +123,7 @@ func reviewRequest(ctx context.Context, client types.DaemonClient, terminal gran
 		expiresAt = orchd.Some(now)
 	}
 	minutes := int64(jsRound((expiresAt.Value - now) / units.MSPerMinute))
-	Stdout.Print(fmt.Sprintf("granted %s - one use, expires in %dm. The agent may now retry that exact command.\n", request.Id, minutes))
+	out.Print(fmt.Sprintf("granted %s - one use, expires in %dm. The agent may now retry that exact command.\n", request.Id, minutes))
 	return nil
 }
 
@@ -131,7 +132,7 @@ func askGrantTest(ctx context.Context, client types.DaemonClient, test orchd.Opt
 }
 
 // testSignature signs a request that approves nothing, then has orchd use it once as it uses a real grant.
-func testSignature(ctx context.Context, client types.DaemonClient, terminal grantTerminal) error {
+func testSignature(ctx context.Context, out *output.Output, client types.DaemonClient, terminal grantTerminal) error {
 	if !terminal.IsTerminal() {
 		return refusal.Die("orch grant test asks for your PIN: run it in your own terminal.")
 	}
@@ -139,11 +140,11 @@ func testSignature(ctx context.Context, client types.DaemonClient, terminal gran
 	if err != nil {
 		return err
 	}
-	Stdout.Print(fmt.Sprintf("Testing your %s signer. garm asks for your PIN; this approves nothing.\n", started.Signer))
+	out.Print(fmt.Sprintf("Testing your %s signer. garm asks for your PIN; this approves nothing.\n", started.Signer))
 	if _, err := signGrant(ctx, client, started.RequestId, run.Exec); err != nil {
 		return refusal.Die("✗ your signature was not accepted: " + err.Error())
 	}
-	Stdout.Print("✓ orchd checked your signature against your key\n")
+	out.Print("✓ orchd checked your signature against your key\n")
 	accepted, err := useGrantTest(ctx, client, started)
 	if err != nil {
 		return err
@@ -151,8 +152,8 @@ func testSignature(ctx context.Context, client types.DaemonClient, terminal gran
 	if !accepted {
 		return refusal.Die("✗ orchd took your signature but refused the approval when it came to use it: report this, it is a bug in orch.")
 	}
-	Stdout.Print("✓ the signed approval was used once, as a real grant is\n")
-	Stdout.Print(fmt.Sprintf("Your %s signer works.\n", started.Signer))
+	out.Print("✓ the signed approval was used once, as a real grant is\n")
+	out.Print(fmt.Sprintf("Your %s signer works.\n", started.Signer))
 	return nil
 }
 
@@ -210,9 +211,9 @@ func waitingRequests(ctx context.Context, client types.DaemonClient) ([]listedRe
 }
 
 // requestsToReview returns the requests to review on this terminal: the one named, or every one.
-func requestsToReview(terminal grantTerminal, requests []listedRequest, requested *string) ([]listedRequest, error) {
+func requestsToReview(out *output.Output, terminal grantTerminal, requests []listedRequest, requested *string) ([]listedRequest, error) {
 	if !terminal.IsTerminal() {
-		listRequests(requests)
+		listRequests(out, requests)
 		return nil, refusal.Die("approving needs a terminal: open one and run 'orch grant <id>' yourself. No flag answers this prompt.")
 	}
 	if requested == nil {
@@ -227,7 +228,7 @@ func requestsToReview(terminal grantTerminal, requests []listedRequest, requeste
 }
 
 // reviewRequests reviews each request in turn, signing each approval when a signer is set.
-func reviewRequests(ctx context.Context, client types.DaemonClient, terminal grantTerminal, requests []listedRequest, clock func() time.Time) error {
+func reviewRequests(ctx context.Context, out *output.Output, client types.DaemonClient, terminal grantTerminal, requests []listedRequest, clock func() time.Time) error {
 	signing, err := CurrentSigning(ctx, client)
 	if err != nil {
 		return refusal.Die(err.Error())
@@ -235,7 +236,7 @@ func reviewRequests(ctx context.Context, client types.DaemonClient, terminal gra
 	// Not chosen: orchd refuses the plain approval and says to choose.
 	signed := signing != nil && SigningKind(signing) != "orch"
 	for _, request := range requests {
-		if err := reviewRequest(ctx, client, terminal, request, signed, clock); err != nil {
+		if err := reviewRequest(ctx, out, client, terminal, request, signed, clock); err != nil {
 			return err
 		}
 	}
@@ -243,7 +244,7 @@ func reviewRequests(ctx context.Context, client types.DaemonClient, terminal gra
 }
 
 // CmdGrant approves, lists or tests the actions agents asked for and were refused.
-func CmdGrant(ctx context.Context, services types.Services, args []string, terminal grantTerminal) error {
+func CmdGrant(ctx context.Context, out *output.Output, services types.Services, args []string, terminal grantTerminal) error {
 	invocation, err := ParseCommand("grant", args)
 	if err != nil {
 		return err
@@ -256,7 +257,7 @@ func CmdGrant(ctx context.Context, services types.Services, args []string, termi
 		if len(positional) > 0 {
 			return usage
 		}
-		return testSignature(ctx, client, terminal)
+		return testSignature(ctx, out, client, terminal)
 	}
 	limit := 1
 	if name == "list" {
@@ -270,20 +271,20 @@ func CmdGrant(ctx context.Context, services types.Services, args []string, termi
 		return err
 	}
 	if len(requests) == 0 {
-		Stdout.Print("No requests are awaiting approval.\n")
+		out.Print("No requests are awaiting approval.\n")
 		return nil
 	}
 	if name == "list" {
-		listRequests(requests)
+		listRequests(out, requests)
 		return nil
 	}
 	var requested *string
 	if len(positional) > 0 {
 		requested = &positional[0]
 	}
-	toReview, err := requestsToReview(terminal, requests, requested)
+	toReview, err := requestsToReview(out, terminal, requests, requested)
 	if err != nil {
 		return err
 	}
-	return reviewRequests(ctx, client, terminal, toReview, services.Now)
+	return reviewRequests(ctx, out, client, terminal, toReview, services.Now)
 }

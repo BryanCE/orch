@@ -190,6 +190,7 @@ type DoctorContext struct {
 	Backends *registry.Registry
 	// Getenv, HostOS, TempDir and Home are what doctor reads of the machine.
 	Getenv  func(string) string
+	Environ func() []string
 	HostOS  string
 	TempDir string
 	Home    string
@@ -373,7 +374,7 @@ func RunDoctor(ctx context.Context, liveness *processplace.Liveness, services Do
 		if settings != nil {
 			grants = &settings.Grants
 		}
-		return checkGrantSigning(ctx, orchDir, grants, db, now, services.Getenv, os.Environ(), services.PackageRoot, runtime.GOOS, runtime.GOARCH, services.Runner), nil
+		return checkGrantSigning(ctx, orchDir, grants, db, now, services.Getenv, services.Environ(), services.PackageRoot, runtime.GOOS, runtime.GOARCH, services.Runner), nil
 	})
 	addSettingsDependent(current, "orch-release", "orch release", func(settings *types.OrchSettings) (types.CheckResult, error) {
 		var update *types.UpdateSettings

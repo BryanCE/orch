@@ -93,12 +93,12 @@ func TestQuotedAndIndentJSON(t *testing.T) {
 	}
 }
 
-func TestModelListRow(t *testing.T) {
-	if got := verbs.ModelListRow("picker", "pi", []string{"a", "b"}, "(none)"); got != "  picker (pi)         2: a, b\n" {
-		t.Fatalf("modelListRow = %q", got)
+func TestAllowedModelsRow(t *testing.T) {
+	if got := verbs.AllowedModelsRow("pi", []string{"a", "b"}); got != "  allowed (pi)        2: a, b\n" {
+		t.Fatalf("allowedModelsRow = %q", got)
 	}
-	if got := verbs.ModelListRow("allowed", "pi", nil, "(all offered)"); got != "  allowed (pi)        (all offered)\n" {
-		t.Fatalf("modelListRow = %q", got)
+	if got := verbs.AllowedModelsRow("pi", nil); got != "  allowed (pi)        (all offered)\n" {
+		t.Fatalf("allowedModelsRow = %q", got)
 	}
 }
 

@@ -36,6 +36,10 @@ func TestPiArgvBuilders(t *testing.T) {
 	if got := mustArgv(t)(adapter.RestrictedHeadlessCmd("go", worker)); got[len(got)-1] != "go" {
 		t.Fatalf("headless argv does not end with the prompt: %q", got)
 	}
+	allowed := types.SpawnOpts{Model: orchd.Some("m"), AllowedModels: []string{"anthropic/*", "openai/gpt-5"}}
+	if got := mustArgv(t)(adapter.InteractiveArgv(allowed)); !reflect.DeepEqual(got, []string{"pi", "--model", "m", "--models", "anthropic/*,openai/gpt-5"}) {
+		t.Fatalf("allowlist argv = %q", got)
+	}
 }
 
 func TestPiDeclaredAdapter(t *testing.T) {

@@ -3,6 +3,7 @@ package status
 import (
 	"context"
 	"errors"
+	"github.com/BryanCE/orch/packages/orch-go/internal/output"
 	"io"
 	"os"
 
@@ -62,8 +63,8 @@ func capacityLine(ctx context.Context, services types.Services, orchID orchd.Opt
 	}, nil
 }
 
-func resolveCaller(ctx context.Context, services types.Services) (callerScope, commands.CallerSelf, orchd.Optional[string], error) {
-	if err := client.EnsureDaemonOrWarn(ctx, services.Settings, os.Getenv, services.OrchDir, services.Logger, commands.Stdout); err != nil {
+func resolveCaller(ctx context.Context, out *output.Output, services types.Services) (callerScope, commands.CallerSelf, orchd.Optional[string], error) {
+	if err := client.EnsureDaemonOrWarn(ctx, services.Settings, os.Getenv, services.OrchDir, services.Logger, out); err != nil {
 		return callerScope{}, commands.CallerSelf{}, orchd.Optional[string]{}, err
 	}
 	if err := commands.RegisterCaller(ctx, commands.DaemonClientOf(services)); err != nil {
@@ -76,7 +77,7 @@ func resolveCaller(ctx context.Context, services types.Services) (callerScope, c
 	return callerScopeOf(self), self, self.Id, nil
 }
 
-func writeCapacityStatus(ctx context.Context, services types.Services, options statusOptions, orchID orchd.Optional[string]) error {
+func writeCapacityStatus(ctx context.Context, out *output.Output, services types.Services, options statusOptions, orchID orchd.Optional[string]) error {
 	settings, err := services.Settings.CurrentOrNull()
 	if err != nil {
 		return err
@@ -89,7 +90,7 @@ func writeCapacityStatus(ctx context.Context, services types.Services, options s
 		return err
 	}
 	if options.JSON {
-		return writeStdout(orchjson.Text(orchd.StatusCapacityOutput{
+		return writeStdout(out, orchjson.Text(orchd.StatusCapacityOutput{
 			Capacity: output.Capacity,
 			Memory: orchd.StatusMemory{
 				AvailableMb: float64(output.Memory.AvailableMb),
@@ -97,10 +98,10 @@ func writeCapacityStatus(ctx context.Context, services types.Services, options s
 			},
 		}, true) + "\n")
 	}
-	return writeStdout(output.line + "\n")
+	return writeStdout(out, output.line + "\n")
 }
 
-func writeStatusRows(ctx context.Context, services types.Services, options statusOptions, caller callerScope, orchID orchd.Optional[string]) error {
+func writeStatusRows(ctx context.Context, out *output.Output, services types.Services, options statusOptions, caller callerScope, orchID orchd.Optional[string]) error {
 	agent, err := resolveStatusAgent(ctx, commands.DaemonClientOf(services), options)
 	if err != nil {
 		return err
@@ -110,7 +111,7 @@ func writeStatusRows(ctx context.Context, services types.Services, options statu
 		return err
 	}
 	if options.JSON {
-		return writeStdout(statusJSONText(result.Names, result.Rows, options.Hide.Columns) + "\n")
+		return writeStdout(out, statusJSONText(result.Names, result.Rows, options.Hide.Columns) + "\n")
 	}
 	settings, err := services.Settings.CurrentOrNull()
 	if err != nil {
@@ -125,23 +126,23 @@ func writeStatusRows(ctx context.Context, services types.Services, options statu
 		footer = &output.line
 	}
 	if shouldShowNoRows(options, result.Rows, caller.ID) {
-		if err := writeStdout(formatNoRowsMessage(noRowsInfo{OtherLive: result.OtherLive, Roots: result.Roots})); err != nil {
+		if err := writeStdout(out, formatNoRowsMessage(noRowsInfo{OtherLive: result.OtherLive, Roots: result.Roots})); err != nil {
 			return err
 		}
 	} else {
 		table := formatStatusTable(result.FleetStatus, statusTableOptions{All: options.All, Host: result.host, CallerId: caller.ID, Human: options.Human, Columns: columnNames(options.Hide.Columns), Now: types.Millis(services.Now())})
-		if err := writeStdout(table + "\n"); err != nil {
+		if err := writeStdout(out, table + "\n"); err != nil {
 			return err
 		}
 	}
 	if footer != nil {
-		return writeStdout(*footer + "\n")
+		return writeStdout(out, *footer + "\n")
 	}
 	return nil
 }
 
-func writeStdout(text string) error {
-	written, err := commands.Stdout.Write([]byte(text))
+func writeStdout(out *output.Output, text string) error {
+	written, err := out.Write([]byte(text))
 	if err != nil {
 		return err
 	}
@@ -164,8 +165,8 @@ func shouldShowNoRows(options statusOptions, rows []statusRow, callerID orchd.Op
 }
 
 // cmdStatus prints the fleet's status, or its capacity.
-func cmdStatus(ctx context.Context, services types.Services, options statusOptions) error {
-	caller, self, orchID, err := resolveCaller(ctx, services)
+func cmdStatus(ctx context.Context, out *output.Output, services types.Services, options statusOptions) error {
+	caller, self, orchID, err := resolveCaller(ctx, out, services)
 	if err != nil {
 		return err
 	}
@@ -175,7 +176,7 @@ func cmdStatus(ctx context.Context, services types.Services, options statusOptio
 		}
 	}
 	if options.Capacity {
-		return writeCapacityStatus(ctx, services, options, orchID)
+		return writeCapacityStatus(ctx, out, services, options, orchID)
 	}
-	return writeStatusRows(ctx, services, options, caller, orchID)
+	return writeStatusRows(ctx, out, services, options, caller, orchID)
 }

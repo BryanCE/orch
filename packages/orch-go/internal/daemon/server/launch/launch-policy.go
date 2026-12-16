@@ -12,6 +12,7 @@ import (
 	"github.com/BryanCE/orch/packages/orch-go/internal/policy"
 	"github.com/BryanCE/orch/packages/orch-go/internal/presence"
 	"github.com/BryanCE/orch/packages/orch-go/internal/refusal"
+	"github.com/BryanCE/orch/packages/orch-go/internal/settings"
 	"github.com/BryanCE/orch/packages/orch-go/internal/shared"
 	"github.com/BryanCE/orch/packages/orch-go/internal/types"
 )
@@ -53,10 +54,10 @@ func launchPolicy(services types.DaemonServices, request types.LaunchRequest, re
 	if err != nil {
 		return types.LaunchPolicy{}, err
 	}
-	settings := projectSettings.Settings
-	base := policy.WorkerPolicyFrom(settings)
+	config := projectSettings.Settings
+	base := policy.WorkerPolicyFrom(config)
 	if readOnly != nil && hasReadOnlyRole(adapter) {
-		base = policy.ReadOnlyPolicy(settings, *readOnly, adapter.ReadOnly.Tools)
+		base = policy.ReadOnlyPolicy(config, *readOnly, adapter.ReadOnly.Tools)
 	}
 	offered, err := admission.OfferedModels(services.Models, packageRoot, book)
 	if err != nil {
@@ -64,8 +65,8 @@ func launchPolicy(services types.DaemonServices, request types.LaunchRequest, re
 	}
 	workers := policy.WithLaunchPoints(base, offered)
 	tools := policy.PolicyTools(workers)
-	env := make(map[string]string, len(settings.Agents.Env))
-	for key, value := range settings.Agents.Env {
+	env := make(map[string]string, len(config.Agents.Env))
+	for key, value := range config.Agents.Env {
 		env[key] = value
 	}
 	for key, value := range policy.PolicyEnv(adapter, request.Model, &workers) {
@@ -74,16 +75,15 @@ func launchPolicy(services types.DaemonServices, request types.LaunchRequest, re
 	for key, value := range policy.RoleEnv(!request.Worker) {
 		env[key] = value
 	}
-	preferredModels := settings.Models.Preferred[adapter.Id]
 	var chosen orchd.Optional[string]
-	if value, ok := settings.Defaults.Extensions[adapter.Id]; ok {
+	if value, ok := config.Defaults.Extensions[adapter.Id]; ok {
 		chosen = orchd.Some(value)
 	}
-	extension, err := shared.SpawnExtension(adapter, chosen, settings.Timeouts.AdapterCommandMS, refusal)
+	extension, err := shared.SpawnExtension(adapter, chosen, config.Timeouts.AdapterCommandMS, refusal)
 	if err != nil {
 		return types.LaunchPolicy{}, err
 	}
-	return types.LaunchPolicy{Workers: workers, Tools: tools, Env: env, PreferredModels: preferredModels, Extension: string(extension.Id), Worker: request.Worker}, nil
+	return types.LaunchPolicy{Workers: workers, Tools: tools, Env: env, AllowedModels: settings.AllowedModelPatterns(config, adapter.Id), Extension: string(extension.Id), Worker: request.Worker}, nil
 }
 
 // RefreshShim brings a harness's shim up to the global file's settings. A launch does it through PrepareLaunch;
@@ -160,7 +160,7 @@ func RestartOpts(ctx context.Context, state *server.DaemonState, agent types.Her
 	return types.BackendSpawnOpts{
 		Worktree: worktree, Form: types.FormId(form), Key: orchd.Some(view.Id), Name: orchd.Some(view.Name),
 		OrchDir: state.Directory, Project: project, Cwd: view.Environment.Cwd,
-		Model: model, Thinking: selectedThinking, PreferredModels: launch.PreferredModels,
+		Model: model, Thinking: selectedThinking, AllowedModels: launch.AllowedModels,
 		Workers: &launch.Workers, Tools: launch.Tools, Env: launch.Env, Extension: orchd.Some(launch.Extension), Worker: orchd.Some(launch.Worker),
 	}, nil
 }

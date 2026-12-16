@@ -90,20 +90,12 @@ func withoutEmptyLists(lists map[types.AdapterId][]string) map[types.AdapterId][
 	}
 	return kept
 }
-func writeModelPatterns(reg *Registry, ctx context.Context, manager types.SettingsManager, key string, patterns map[types.AdapterId][]string) error {
-	return updateSettingsFile(reg, ctx, manager, func(root *schema.Value) (*schema.Value, error) {
-		return writeWith(root, "models", writeWith(writeSection(root, "models"), key, listsValue(withoutEmptyLists(patterns)))), nil
-	})
-}
 
 // WriteSettingsAllowedModels records which models each harness may launch, replacing any previous set.
-func WriteSettingsAllowedModels(reg *Registry, ctx context.Context, settings types.SettingsManager, allowed map[types.AdapterId][]string) error {
-	return writeModelPatterns(reg, ctx, settings, "allowed", allowed)
-}
-
-// WriteSettingsPreferredModels records the preferred quicklist each harness exposes to its native picker.
-func WriteSettingsPreferredModels(reg *Registry, ctx context.Context, settings types.SettingsManager, preferred map[types.AdapterId][]string) error {
-	return writeModelPatterns(reg, ctx, settings, "preferred", preferred)
+func WriteSettingsAllowedModels(reg *Registry, ctx context.Context, manager types.SettingsManager, allowed map[types.AdapterId][]string) error {
+	return updateSettingsFile(reg, ctx, manager, func(root *schema.Value) (*schema.Value, error) {
+		return writeWith(root, "models", writeWith(writeSection(root, "models"), "allowed", listsValue(withoutEmptyLists(allowed)))), nil
+	})
 }
 
 // grownAllowlist is a harness's allowlist with its default model added, and whether adding it changed

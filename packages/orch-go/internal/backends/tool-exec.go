@@ -33,25 +33,10 @@ func RetryPolicyFor(retryable func(error) bool) types.RetryPolicy {
 
 // toolErrorRecord is the fixed set of details read from a tool failure.
 type toolErrorRecord struct {
-	Message  types.Null[string] `json:"message"`
-	Status   types.Null[int]    `json:"status"`
-	Stderr   types.Null[string] `json:"stderr"`
-	Stdout   types.Null[string] `json:"stdout"`
-	original json.RawMessage
-}
-
-// ToolErrorRecordFromJSON decodes the fixed tool error fields once.
-func ToolErrorRecordFromJSON(raw json.RawMessage) (toolErrorRecord, error) {
-	var record toolErrorRecord
-	if err := json.Unmarshal(raw, &record); err != nil {
-		var message string
-		if messageErr := json.Unmarshal(raw, &message); messageErr != nil {
-			return toolErrorRecord{}, fmt.Errorf("decode tool error record: %w", err)
-		}
-		record.Message = types.Null[string]{Set: true, Value: message}
-	}
-	record.original = raw
-	return record, nil
+	Message types.Null[string] `json:"message"`
+	Status  types.Null[int]    `json:"status"`
+	Stderr  types.Null[string] `json:"stderr"`
+	Stdout  types.Null[string] `json:"stdout"`
 }
 
 // ToolErrorDetail formats the useful detail of an external tool failure.
@@ -68,14 +53,11 @@ func ToolErrorDetail(record toolErrorRecord) string {
 	}
 	message := record.Message.Value
 	if !record.Message.Set {
-		message = string(record.original)
-		if message == "" {
-			encoded, err := json.Marshal(record)
-			if err != nil {
-				return ""
-			}
-			message = string(encoded)
+		encoded, err := json.Marshal(record)
+		if err != nil {
+			return ""
 		}
+		message = string(encoded)
 	}
 	if message != "" {
 		parts = append(parts, message)

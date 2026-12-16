@@ -21,7 +21,7 @@ function choicesFor(key: string, node: JsonSchemaNode): readonly string[] {
   return values.filter((value): value is string => typeof value === "string");
 }
 
-const MODEL_KEYS: readonly string[] = ["defaults.models", "models.allowed", "models.preferred"];
+const MODEL_KEYS: readonly string[] = ["defaults.models", "models.allowed"];
 
 /** The kinds a key declares by name, because its schema shape alone does not say how to edit it. */
 function namedKind(key: string): SettingKind | undefined {

@@ -98,7 +98,7 @@ function completeSettings(): Record<string, unknown> {
       cross_space: true,
     },
     mail: { to_spawner: "events", to_worker: "prompt", to_orch: "events" },
-    models: { allowed: { pi: ["openai/test"] }, preferred: { pi: ["openai/test"] } },
+    models: { allowed: { pi: ["openai/test"] } },
     workers: {
       builtin_tools: false,
       allow_tools: ["read"],
@@ -224,7 +224,7 @@ describe("settings registry", () => {
   });
 
   test("the model rows open the model picker and still parse JSON on the CLI", () => {
-    for (const key of ["defaults.models", "models.allowed", "models.preferred"]) {
+    for (const key of ["defaults.models", "models.allowed"]) {
       const spec = registered(key);
       expect(spec.type).toEqual({ kind: "models" });
       expect(parseSettingValue(spec, "{\"pi\":[\"openai-codex/gpt-6-luna\"]}").ok).toBe(true);

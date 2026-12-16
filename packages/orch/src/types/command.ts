@@ -33,21 +33,17 @@ export interface ModelRow {
   spec: string;
   label?: string;
   default: boolean;
-  preferred: boolean;
 }
 
-/** One harness section: what it launches on, what its own picker cycles, and its catalogue. */
+/** One harness section: what it launches on, and its catalogue. */
 export interface HarnessSection {
   id: AdapterId;
   default?: string;
-  preferred: string[];
   models: ModelRow[];
 }
 
-/** What the listing was narrowed to. Neither filter reads or writes settings. */
+/** What the listing was narrowed to. The filter reads and writes no settings. */
 export interface ModelFilters {
-  /** Show only the models in that harness's configured quicklist. */
-  quicklistOnly: boolean;
   /** Case-insensitive substring matched against both spec and label. */
   search?: string;
 }
@@ -63,10 +59,9 @@ export interface QueueScopeFlags {
   space?: string;
 }
 
-/** What each installed harness launches by default, offers in its own picker, and may launch at all. */
+/** What each installed harness launches by default, and may launch at all. */
 export interface HarnessModelChoices {
   defaults: Partial<Record<AdapterId, string>>;
-  preferred: Partial<Record<AdapterId, string[]>>;
   allowed: Partial<Record<AdapterId, string[]>>;
 }
 

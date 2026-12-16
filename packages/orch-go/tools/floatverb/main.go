@@ -1,6 +1,7 @@
-// Package floatverb holds one rule: no format call prints a float with %v. Go writes a large float as
-// 1.073008e+06, so a process id or a count that the protocol carries as a number prints wrong. The calls
-// that predate the gate live in floatverb-baseline.json, which only shrinks.
+// Package floatverb holds one rule: no format call prints a float with %v or passes a float to
+// fmt.Sprint. Go writes a large float as 1.073008e+06, so a process id or a count that the protocol
+// carries as a number prints wrong. The calls that predate the gate live in floatverb-baseline.json,
+// which only shrinks.
 package floatverb
 
 import (
@@ -12,8 +13,6 @@ import (
 	"slices"
 	"strconv"
 	"strings"
-
-	"golang.org/x/tools/go/packages"
 
 	"github.com/BryanCE/orch/packages/orch-go/tools/gate"
 	"github.com/BryanCE/orch/packages/orch-go/tools/loader"
@@ -38,7 +37,7 @@ func Check(module loader.Module, baselinePath string, prune bool, out io.Writer)
 	}, prune)
 }
 
-// floatsPrintedLoose is one finding for each float a format call of the shipped code prints with %v.
+// floatsPrintedLoose is one finding for each shipped-code float printed with %v or passed to fmt.Sprint.
 func floatsPrintedLoose(module loader.Module) ([]gate.Finding, error) {
 	found := []gate.Finding{}
 	for _, pkg := range module.Shipped() {
@@ -55,8 +54,8 @@ func floatsPrintedLoose(module loader.Module) ([]gate.Finding, error) {
 				if !isFunction || function.Body == nil {
 					continue
 				}
-				for _, printed := range looseFloats(pkg, function.Body) {
-					key := name + " " + function.Name.Name + ": %v of " + types.ExprString(printed)
+				for _, loose := range looseFloats(pkg.TypesInfo, function.Body) {
+					key := name + " " + function.Name.Name + ": " + loose
 					found = append(found, gate.Finding{Key: key, Message: key + "."})
 				}
 			}
@@ -66,36 +65,76 @@ func floatsPrintedLoose(module loader.Module) ([]gate.Finding, error) {
 	return slices.CompactFunc(found, func(a, b gate.Finding) bool { return a.Key == b.Key }), nil
 }
 
-// looseFloats is each argument of a fmt format call in body that is a float and meets a %v verb.
-func looseFloats(pkg *packages.Package, body *ast.BlockStmt) []ast.Expr {
-	var loose []ast.Expr
+// looseFloats names each float in body printed with %v or passed to fmt.Sprint and its kin.
+func looseFloats(info *types.Info, body *ast.BlockStmt) []string {
+	var loose []string
 	ast.Inspect(body, func(node ast.Node) bool {
-		call, isCall := node.(*ast.CallExpr)
-		if !isCall {
-			return true
-		}
-		format, arguments, isFormat := formatCall(pkg.TypesInfo, call)
-		if !isFormat {
-			return true
-		}
-		for _, each := range placedVerbs(format) {
-			if each.verb == 'v' && each.argument < len(arguments) && isFloat(pkg.TypesInfo.TypeOf(arguments[each.argument])) {
-				loose = append(loose, arguments[each.argument])
-			}
+		if call, isCall := node.(*ast.CallExpr); isCall {
+			loose = append(loose, looseInCall(info, call)...)
 		}
 		return true
 	})
 	return loose
 }
 
-// formatCall is the constant format of a call to a fmt format function, and the arguments after it.
-func formatCall(info *types.Info, call *ast.CallExpr) (string, []ast.Expr, bool) {
+// looseInCall names each float one fmt call prints loose.
+func looseInCall(info *types.Info, call *ast.CallExpr) []string {
+	var loose []string
+	for _, printed := range printedFloats(info, call) {
+		loose = append(loose, "a float passed to fmt.Sprint ("+types.ExprString(printed)+")")
+	}
+	format, arguments, isFormat := formatCall(info, call)
+	if !isFormat {
+		return loose
+	}
+	for _, each := range placedVerbs(format) {
+		if each.verb == 'v' && each.argument < len(arguments) && isFloat(info.TypeOf(arguments[each.argument])) {
+			loose = append(loose, "%v of "+types.ExprString(arguments[each.argument]))
+		}
+	}
+	return loose
+}
+
+// printedFloats is each float argument to a fmt printing function without a format string.
+func printedFloats(info *types.Info, call *ast.CallExpr) []ast.Expr {
+	callee, isFmt := fmtCallee(info, call)
+	if !isFmt {
+		return nil
+	}
+	start := 0
+	switch callee.Name() {
+	case "Sprint", "Sprintln", "Print", "Println":
+	case "Fprint", "Fprintln":
+		start = 1
+	default:
+		return nil
+	}
+	var floats []ast.Expr
+	for _, argument := range call.Args[min(start, len(call.Args)):] {
+		if isFloat(info.TypeOf(argument)) {
+			floats = append(floats, argument)
+		}
+	}
+	return floats
+}
+
+// fmtCallee is the fmt function call calls, when it calls one.
+func fmtCallee(info *types.Info, call *ast.CallExpr) (*types.Func, bool) {
 	selector, isSelector := call.Fun.(*ast.SelectorExpr)
 	if !isSelector {
-		return "", nil, false
+		return nil, false
 	}
 	callee, isFunction := info.Uses[selector.Sel].(*types.Func)
 	if !isFunction || callee.Pkg() == nil || callee.Pkg().Path() != "fmt" {
+		return nil, false
+	}
+	return callee, true
+}
+
+// formatCall is the constant format of a call to a fmt format function, and the arguments after it.
+func formatCall(info *types.Info, call *ast.CallExpr) (string, []ast.Expr, bool) {
+	callee, isFmt := fmtCallee(info, call)
+	if !isFmt {
 		return "", nil, false
 	}
 	at, takesFormat := formatIndex(callee.Name())

@@ -5,6 +5,7 @@ import (
 	jsonpkg "encoding/json"
 	"fmt"
 	"github.com/BryanCE/orch/packages/orch-go/internal/identity"
+	"github.com/BryanCE/orch/packages/orch-go/internal/output"
 	"github.com/BryanCE/orch/packages/orch-go/internal/refusal"
 	"os"
 	"strings"
@@ -83,28 +84,28 @@ type deliveryIdentity struct {
 	Action shared.DeliveryAction
 }
 
-func reportDelivery(identity deliveryIdentity, id string, ack types.DeliveryAck, json bool, suffix string) error {
+func reportDelivery(out *output.Output, identity deliveryIdentity, id string, ack types.DeliveryAck, json bool, suffix string) error {
 	if json {
 		switch identity.Action {
 		case shared.DeliveryActionDispatch:
-			return commands.PrintJSON(orchd.DispatchOutput{Target: identity.target, Name: identity.name, Action: orchd.DispatchOutputActionDispatch, Id: string(id), Ack: orchd.DeliveryAck(ack)}, false)
+			return commands.PrintJSON(out, orchd.DispatchOutput{Target: identity.target, Name: identity.name, Action: orchd.DispatchOutputActionDispatch, Id: string(id), Ack: orchd.DeliveryAck(ack)}, false)
 		case shared.DeliveryActionMessage, shared.DeliveryActionAnswer:
 			action := orchd.MessageSentOutputActionMessage
 			if identity.Action == shared.DeliveryActionAnswer {
 				action = orchd.MessageSentOutputActionAnswer
 			}
-			return commands.PrintJSON(orchd.MessageSentOutput{Target: identity.target, Name: identity.name, Action: action, Id: string(id), Ack: orchd.DeliveryAck(ack)}, false)
+			return commands.PrintJSON(out, orchd.MessageSentOutput{Target: identity.target, Name: identity.name, Action: action, Id: string(id), Ack: orchd.DeliveryAck(ack)}, false)
 		case shared.DeliveryActionPipe:
-			return commands.PrintJSON(orchd.PipeOutput{Target: identity.target, Name: identity.name, Action: orchd.Pipe, Id: string(id), Ack: orchd.DeliveryAck(ack)}, false)
+			return commands.PrintJSON(out, orchd.PipeOutput{Target: identity.target, Name: identity.name, Action: orchd.Pipe, Id: string(id), Ack: orchd.DeliveryAck(ack)}, false)
 		case shared.DeliveryActionTask:
 			return fmt.Errorf("unsupported delivery action %s", identity.Action)
 		}
 	}
-	return shared.WriteDelivery(commands.Stdout, orchd.DispatchOutput{Target: identity.target, Name: identity.name, Action: orchd.DispatchOutputAction(identity.Action), Id: id, Ack: ack}, shared.DeliveryOptions{JSON: false, Suffix: orchd.Some(suffix)})
+	return shared.WriteDelivery(out, orchd.DispatchOutput{Target: identity.target, Name: identity.name, Action: orchd.DispatchOutputAction(identity.Action), Id: id, Ack: ack}, shared.DeliveryOptions{JSON: false, Suffix: orchd.Some(suffix)})
 }
 
 // CmdPipe hands the first agent's result to the second.
-func CmdPipe(ctx context.Context, services types.DaemonClient, args []string) error {
+func CmdPipe(ctx context.Context, out *output.Output, services types.DaemonClient, args []string) error {
 	_, invocation, err := commands.CallerInvocation(ctx, services, "pipe", args)
 	if err != nil {
 		return err
@@ -154,10 +155,10 @@ func CmdPipe(ctx context.Context, services types.DaemonClient, args []string) er
 	if err != nil {
 		return err
 	}
-	return reportDelivery(deliveryIdentity{target: destinationKey, name: commands.TargetName(resolvedDestination), Action: shared.DeliveryActionPipe}, result.Id, types.DeliveryAck(result.Ack), json, " from "+sourceName)
+	return reportDelivery(out, deliveryIdentity{target: destinationKey, name: commands.TargetName(resolvedDestination), Action: shared.DeliveryActionPipe}, result.Id, types.DeliveryAck(result.Ack), json, " from "+sourceName)
 }
 
-func readMessage(ctx context.Context, services types.DaemonClient, invocation cli.Invocation) error {
+func readMessage(ctx context.Context, out *output.Output, services types.DaemonClient, invocation cli.Invocation) error {
 	if len(invocation.Positional) != 1 {
 		return cli.UsageErrorFor(invocation.Command, invocation.Path, "")
 	}
@@ -167,9 +168,9 @@ func readMessage(ctx context.Context, services types.DaemonClient, invocation cl
 		return err
 	}
 	if invocation.Flags.Has("--json") {
-		return commands.PrintJSON(mail, false)
+		return commands.PrintJSON(out, mail, false)
 	}
-	commands.Stdout.Print(fmt.Sprintf("%s\n", mail.Text))
+	out.Print(fmt.Sprintf("%s\n", mail.Text))
 	return nil
 }
 
@@ -265,13 +266,13 @@ func messageEach(ctx context.Context, services types.DaemonClient, targets []nam
 }
 
 // CmdMessage puts text in front of an agent: your worker, your lead, or a paired orch.
-func CmdMessage(ctx context.Context, services types.DaemonClient, args []string) error {
+func CmdMessage(ctx context.Context, out *output.Output, services types.DaemonClient, args []string) error {
 	invocation, err := commands.ParseCommand("message", args)
 	if err != nil {
 		return err
 	}
 	if invocation.Command.Name == "read" {
-		return readMessage(ctx, services, invocation)
+		return readMessage(ctx, out, services, invocation)
 	}
 	flags, positional := invocation.Flags, invocation.Positional
 	json := flags.Has("--json")
@@ -304,7 +305,7 @@ func CmdMessage(ctx context.Context, services types.DaemonClient, args []string)
 		return err
 	}
 	suffix := " " + util.ARROW + " " + text.Truncate(util.Collapse(body), 60)
-	return reportMessageOutcomes(services, outcomes, suffix, json)
+	return reportMessageOutcomes(out, services, outcomes, suffix, json)
 }
 
 // splitMessageArgs reads a message's positional args: the target names (the first arg, comma
@@ -320,47 +321,47 @@ func splitMessageArgs(positional []string, all bool) ([]string, string) {
 }
 
 // reportMessageOutcomes reports each target's outcome and fails the command when every target refused.
-func reportMessageOutcomes(services types.DaemonClient, outcomes []messageOutcome, suffix string, json bool) error {
+func reportMessageOutcomes(out *output.Output, services types.DaemonClient, outcomes []messageOutcome, suffix string, json bool) error {
 	allRefused := true
 	for _, outcome := range outcomes {
 		if outcome.sent {
 			allRefused = false
-			if err := reportSentMessage(outcome, suffix, json); err != nil {
+			if err := reportSentMessage(out, outcome, suffix, json); err != nil {
 				return err
 			}
 			continue
 		}
-		if err := reportRefusedMessage(services, outcome, json); err != nil {
+		if err := reportRefusedMessage(out, services, outcome, json); err != nil {
 			return err
 		}
 	}
 	if allRefused {
-		commands.ExitCode = orchd.ExitCodeFailure
+		return commands.ExitStatus(orchd.ExitCodeFailure)
 	}
 	return nil
 }
 
 // reportSentMessage reports a delivered message, as an answer when the agent answered it.
-func reportSentMessage(outcome messageOutcome, suffix string, json bool) error {
+func reportSentMessage(out *output.Output, outcome messageOutcome, suffix string, json bool) error {
 	action := shared.DeliveryActionMessage
 	if outcome.Result.Answered {
 		action = shared.DeliveryActionAnswer
 	}
-	return reportDelivery(deliveryIdentity{target: outcome.key, name: outcome.name, Action: action}, outcome.Result.Id, types.DeliveryAck(outcome.Result.Ack), json, suffix)
+	return reportDelivery(out, deliveryIdentity{target: outcome.key, name: outcome.name, Action: action}, outcome.Result.Id, types.DeliveryAck(outcome.Result.Ack), json, suffix)
 }
 
 // reportRefusedMessage logs and reports a target that refused the message.
-func reportRefusedMessage(services types.DaemonClient, outcome messageOutcome, json bool) error {
+func reportRefusedMessage(out *output.Output, services types.DaemonClient, outcome messageOutcome, json bool) error {
 	services.Logger.ForAgent(types.AgentId(outcome.key)).Warn("message.refused", orchlog.Text("reason", outcome.reason), orchlog.Text("target", outcome.key))
 	if json {
-		return commands.PrintJSON(orchd.MessageRefusedOutput{Target: outcome.key, Name: outcome.name, Refused: outcome.reason}, false)
+		return commands.PrintJSON(out, orchd.MessageRefusedOutput{Target: outcome.key, Name: outcome.name, Refused: outcome.reason}, false)
 	}
-	commands.Stdout.Print(fmt.Sprintf("Refused %s: %s\n", outcome.name, outcome.reason))
+	out.Print(fmt.Sprintf("Refused %s: %s\n", outcome.name, outcome.reason))
 	return nil
 }
 
 // CmdModel changes an agent's model.
-func CmdModel(ctx context.Context, services types.DaemonClient, args []string) error {
+func CmdModel(ctx context.Context, out *output.Output, services types.DaemonClient, args []string) error {
 	self, invocation, err := commands.CallerInvocation(ctx, services, "model", args)
 	if err != nil {
 		return err
@@ -387,17 +388,17 @@ func CmdModel(ctx context.Context, services types.DaemonClient, args []string) e
 		return err
 	}
 	if json {
-		return commands.PrintJSON(orchd.ModelOutput{Target: handle, Name: label, Requested: modelArg, Old: result.old, Now: result.now, Unchanged: result.unchanged}, false)
+		return commands.PrintJSON(out, orchd.ModelOutput{Target: handle, Name: label, Requested: modelArg, Old: result.old, Now: result.now, Unchanged: result.unchanged}, false)
 	}
 	if result.unchanged {
-		commands.Stdout.Print(fmt.Sprintf("Kept %s on %s; no change.\n", label, result.now))
+		out.Print(fmt.Sprintf("Kept %s on %s; no change.\n", label, result.now))
 		return nil
 	}
 	previous := "(unknown)"
 	if result.old.Set {
 		previous = result.old.Value
 	}
-	commands.Stdout.Print(fmt.Sprintf("Changed %s's model: %s %s %s.\n", label, previous, util.ARROW, result.now))
+	out.Print(fmt.Sprintf("Changed %s's model: %s %s %s.\n", label, previous, util.ARROW, result.now))
 	return nil
 }
 
@@ -535,12 +536,12 @@ func recordAdoptedAgent(ctx context.Context, services types.DaemonClient, self c
 }
 
 // renameBeforeDispatch is `dispatch --rename`: the same rename `orch rename` does, before the task is sent.
-func renameBeforeDispatch(ctx context.Context, services types.DaemonClient, settings dispatchSettings, currentName, newName string, gov types.WriteGovernance) error {
+func renameBeforeDispatch(ctx context.Context, out *output.Output, services types.DaemonClient, settings dispatchSettings, currentName, newName string, gov types.WriteGovernance) error {
 	resolved, err := commands.ResolveLifecycle(ctx, services, settings.ent.Key)
 	if err != nil {
 		return refusal.Die("orch dispatch: " + err.Error())
 	}
-	outcome, err := lifecycle.RenameAgent(ctx, services, resolved, newName, gov)
+	outcome, err := lifecycle.RenameAgent(ctx, out, services, resolved, newName, gov)
 	if err != nil {
 		return refusal.Die("orch dispatch: " + err.Error())
 	}
@@ -548,7 +549,7 @@ func renameBeforeDispatch(ctx context.Context, services types.DaemonClient, sett
 		return refusal.Die(fmt.Sprintf("Could not rename %s.", currentName))
 	}
 	if !settings.json {
-		commands.Stdout.Print(fmt.Sprintf("%s\n", lifecycle.RenamedLine(currentName, newName, *outcome)))
+		out.Print(fmt.Sprintf("%s\n", lifecycle.RenamedLine(currentName, newName, *outcome)))
 	}
 	return nil
 }
@@ -590,7 +591,7 @@ func admitDispatchTuning(ctx context.Context, services types.DaemonClient, setti
 
 // prepareSession gives new work a clean session unless the caller asked to keep the old one. The model
 // is pinned AFTER the clear, because a clear drops it.
-func prepareSession(ctx context.Context, services types.DaemonClient, settings dispatchSettings, admitted admittedTuning, key, name string, steal bool) (policy.Tuning, error) {
+func prepareSession(ctx context.Context, out *output.Output, services types.DaemonClient, settings dispatchSettings, admitted admittedTuning, key, name string, steal bool) (policy.Tuning, error) {
 	tuning := admitted.tuning
 	if !settings.keepContext {
 		if _, err := lifecycle.ClearSession(ctx, services, key, steal); err != nil {
@@ -601,15 +602,15 @@ func prepareSession(ctx context.Context, services types.DaemonClient, settings d
 		return tuning, nil
 	}
 	pin := spawn.ModelPin{Key: key, Handle: settings.Handle, Name: name, Model: tuning.Model, Thinking: types.ThinkingLevel(tuning.Thinking)}
-	warnings := spawn.PinModels(ctx, services, services.Logger, []spawn.ModelPin{pin})
+	warnings := spawn.PinModels(ctx, out, services, services.Logger, []spawn.ModelPin{pin})
 	if len(warnings) > 0 {
-		commands.ExitCode = orchd.ExitCodeFailure
+		return tuning, commands.ExitStatus(orchd.ExitCodeFailure)
 	}
 	return tuning, nil
 }
 
 // CmdDispatch sends a task onto a clean session. Durable.
-func CmdDispatch(ctx context.Context, services types.DaemonClient, args []string) error {
+func CmdDispatch(ctx context.Context, out *output.Output, services types.DaemonClient, args []string) error {
 	self, invocation, err := commands.CallerInvocation(ctx, services, "dispatch", args)
 	if err != nil {
 		return err
@@ -629,14 +630,14 @@ func CmdDispatch(ctx context.Context, services types.DaemonClient, args []string
 	if err != nil {
 		return err
 	}
-	if err := renameForDispatch(ctx, services, resolved, currentName, flags, gov); err != nil {
+	if err := renameForDispatch(ctx, out, services, resolved, currentName, flags, gov); err != nil {
 		return err
 	}
 	// Address the daemon by the one canonical identity, never the handle: a second registry row keyed by
 	// handle forks the agent and makes every later control target ambiguous (dispatch/message/reset all
 	// fail post-first-run).
 	key := resolved.ent.Key
-	tuning, err := prepareSession(ctx, services, resolved, admitted, key, effectiveName, gov.Steal)
+	tuning, err := prepareSession(ctx, out, services, resolved, admitted, key, effectiveName, gov.Steal)
 	if err != nil {
 		return err
 	}
@@ -656,15 +657,15 @@ func CmdDispatch(ctx context.Context, services types.DaemonClient, args []string
 	}
 	// The id names this dispatch in `orch status` (.dispatchId): matching the two proves the agent runs
 	// the prompt this command sent, not some other delivery.
-	return reportDelivery(deliveryIdentity{target: key, name: effectiveName, Action: shared.DeliveryActionDispatch}, string(result.ID), result.Ack, resolved.json, "")
+	return reportDelivery(out, deliveryIdentity{target: key, name: effectiveName, Action: shared.DeliveryActionDispatch}, string(result.ID), result.Ack, resolved.json, "")
 }
 
 // renameForDispatch renames the agent before the dispatch, when --rename was given.
-func renameForDispatch(ctx context.Context, services types.DaemonClient, resolved dispatchSettings, currentName string, flags dispatchFlagSet, gov types.WriteGovernance) error {
+func renameForDispatch(ctx context.Context, out *output.Output, services types.DaemonClient, resolved dispatchSettings, currentName string, flags dispatchFlagSet, gov types.WriteGovernance) error {
 	if !flags.Rename.Set {
 		return nil
 	}
-	return renameBeforeDispatch(ctx, services, resolved, currentName, flags.Rename.Value, gov)
+	return renameBeforeDispatch(ctx, out, services, resolved, currentName, flags.Rename.Value, gov)
 }
 
 // dispatchWorkerPlace is the checkout the dispatched worker runs in: the recorded view's, when the agent has one.

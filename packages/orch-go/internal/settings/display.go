@@ -4,6 +4,7 @@ import (
 	"fmt"
 	"strings"
 
+	"github.com/BryanCE/orch/packages/orch-go/internal/js"
 	"github.com/BryanCE/orch/packages/orch-go/internal/schema"
 	"github.com/BryanCE/orch/packages/orch-go/internal/types"
 )
@@ -37,7 +38,7 @@ func DisplayTree(tree *schema.Value) string {
 	case schema.Bool:
 		return fmt.Sprint(tree.Bool)
 	case schema.Number:
-		return fmt.Sprint(tree.Num)
+		return js.Number(tree.Num)
 	case schema.Array, schema.Object:
 		return string(schema.Encode(tree))
 	}
@@ -54,7 +55,7 @@ func DisplaySetting(value types.SettingValue, kind types.SettingKind) string {
 	case types.BooleanValue:
 		return fmt.Sprint(bool(held))
 	case types.NumberValue:
-		return fmt.Sprint(float64(held))
+		return js.Number(float64(held))
 	case types.ChoiceValue, types.CompactionValue, types.LineupValue, types.ListValue, types.ModelsValue, types.MultiValue, types.PromptValue, types.SignerValue, types.TextValue, types.UnsetValue:
 	}
 	tree, err := types.SettingValueTree(value)

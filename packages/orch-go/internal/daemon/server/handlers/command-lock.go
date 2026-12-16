@@ -4,6 +4,7 @@ import (
 	"context"
 	"fmt"
 	"math"
+	"slices"
 	"strings"
 	"time"
 
@@ -162,20 +163,11 @@ func wantedPatterns(ctx context.Context, db *store.Store, locked types.OrchSetti
 	}
 	wanted := []string{}
 	for _, pattern := range policy.MatchedPatterns(params.Command, locked.Commands) {
-		if !containsString(params.Held, pattern) {
+		if !slices.Contains(params.Held, pattern) {
 			wanted = append(wanted, pattern)
 		}
 	}
 	return wanted, nil
-}
-
-func containsString(list []string, value string) bool {
-	for _, item := range list {
-		if item == value {
-			return true
-		}
-	}
-	return false
 }
 
 // LockCommand answers `orch lock`. Without hold it returns the ruling as it stands now. With hold, while
@@ -332,12 +324,7 @@ func takeWantedLocks(ctx context.Context, state *server.DaemonState, db *store.S
 
 // holdsPattern reports whether one of the process's own rows holds pattern.
 func holdsPattern(rows []store.CommandLockRow, pattern string, own func(store.CommandLockRow) bool) bool {
-	for _, row := range rows {
-		if row.Pattern == pattern && own(row) {
-			return true
-		}
-	}
-	return false
+	return slices.ContainsFunc(rows, func(row store.CommandLockRow) bool { return row.Pattern == pattern && own(row) })
 }
 
 // resumeWaitingAgent moves an agent that waited on the lock back to working, saying what it got.

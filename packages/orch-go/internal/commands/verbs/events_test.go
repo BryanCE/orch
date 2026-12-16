@@ -7,6 +7,7 @@ import (
 
 	"github.com/BryanCE/orch/packages/orch-go/internal/cli"
 	"github.com/BryanCE/orch/packages/orch-go/internal/orchd"
+	"github.com/BryanCE/orch/packages/orch-go/internal/output"
 	"github.com/BryanCE/orch/packages/orch-go/internal/policy"
 )
 
@@ -92,20 +93,18 @@ func TestEventsScopeNotice(t *testing.T) {
 }
 
 func TestWriteEventsNotices(t *testing.T) {
-	var notices []string
-	ports := verbs.EventsLiveStreamPorts{
-		WriteNotice: func(line string) { notices = append(notices, line) },
-		ToTerminal:  orchd.Some(false),
+	var notices strings.Builder
+	out := output.New(&notices)
+	ports := verbs.EventsLiveStreamPorts{ToTerminal: orchd.Some(false)}
+	verbs.WriteEventsNotices(out, verbs.EventsOptions{}, policy.ResolvedCallerScope{Mine: true}, ports)
+	if !strings.HasPrefix(notices.String(), "orch events: you own no agents yet") {
+		t.Fatalf("notices %q", notices.String())
 	}
-	verbs.WriteEventsNotices(verbs.EventsOptions{}, policy.ResolvedCallerScope{Mine: true}, ports)
-	if len(notices) != 1 || !strings.HasPrefix(notices[0], "orch events: you own no agents yet") {
-		t.Fatalf("notices %q", notices)
-	}
-	notices = nil
+	notices.Reset()
 	ports.OwnedAgents = func() int { return 2 }
-	verbs.WriteEventsNotices(verbs.EventsOptions{}, policy.ResolvedCallerScope{Mine: true}, ports)
-	if len(notices) != 0 {
-		t.Fatalf("an owner is told nothing: %q", notices)
+	verbs.WriteEventsNotices(out, verbs.EventsOptions{}, policy.ResolvedCallerScope{Mine: true}, ports)
+	if notices.Len() != 0 {
+		t.Fatalf("an owner is told nothing: %q", notices.String())
 	}
 }
 

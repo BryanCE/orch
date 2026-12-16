@@ -84,9 +84,9 @@ function formatValue(value: unknown): string {
   return displayValue(value);
 }
 
-/** One harness's model list as a settings row: its count and specs, or what empty means for it. */
-function modelListRow(label: string, harness: string, models: readonly string[], empty: string): string {
-  return `  ${`${label} (${harness})`.padEnd(20)}${models.length ? `${models.length}: ${models.join(", ")}` : empty}\n`;
+/** One harness's model allowlist as a settings row: its count and specs, or "(all offered)". */
+function allowedModelsRow(harness: string, models: readonly string[]): string {
+  return `  ${`allowed (${harness})`.padEnd(20)}${models.length ? `${models.length}: ${models.join(", ")}` : "(all offered)"}\n`;
 }
 
 function nearestSettingKeys(key: string): string {
@@ -575,16 +575,13 @@ function printSettingsRows(session: SettingsSession, provenance: readonly Proven
   process.stdout.write(`\n  ${AGENT_COLUMN}: an agent may write that row. Change it: orch settings allow|disallow <key>\n`);
 }
 
-/** The global summary under the table: what is enabled, each harness's model lists, and the counts. */
+/** The global summary under the table: what is enabled, each harness's model allowlist, and the counts. */
 function printInstallSummary(settings: OrchSettings): void {
   process.stdout.write("\n");
   process.stdout.write(`  enabled.adapters  ${settings.enabled.adapters.join(", ") || "(none)"}\n`);
   process.stdout.write(`  enabled.backends  ${settings.enabled.backends.join(", ") || "(none)"}\n`);
   for (const harness of settings.enabled.adapters) {
-    // Two lists, never conflated: the quicklist that harness's own picker shows, then the
-    // gate its spawns are held to. A model missing from the first is still launchable.
-    process.stdout.write(modelListRow("picker", harness, settings.models.preferred[harness] ?? [], "(none)"));
-    process.stdout.write(modelListRow("allowed", harness, allowedModelPatterns(settings, harness), "(all offered)"));
+    process.stdout.write(allowedModelsRow(harness, allowedModelPatterns(settings, harness)));
   }
   process.stdout.write(`  hosts               ${Object.keys(settings.hosts).length}\n`);
   process.stdout.write(`  spaces              ${Object.keys(settings.spaces).length}\n`);

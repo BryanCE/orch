@@ -2,6 +2,7 @@
 package text
 
 import (
+	"slices"
 	"strings"
 	"unicode/utf16"
 
@@ -53,12 +54,7 @@ func truncated(text orchd.Optional[string], max int) orchd.Optional[string] {
 
 // IsNameUnderAny reports whether name is one of roots or nested under one using separator.
 func IsNameUnderAny(name string, roots []string, separator string) bool {
-	for _, root := range roots {
-		if name == root || strings.HasPrefix(name, root+separator) {
-			return true
-		}
-	}
-	return false
+	return slices.ContainsFunc(roots, func(root string) bool { return name == root || strings.HasPrefix(name, root+separator) })
 }
 
 // FirstNonEmptyText returns the first held, non-empty value, or an empty string.

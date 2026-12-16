@@ -195,7 +195,7 @@ func spawnOptsOf(orchDir types.OrchDir, spec types.TabSpawnSpec, key string, env
 	group := spec.Group
 	return types.BackendSpawnOpts{
 		Form: spec.Form, Key: orchd.Some(key), Env: env, Cwd: cwd, Name: orchd.Some(name), Workspace: spec.Workspace, Group: orchd.Some(group),
-		OrchDir: orchDir, Project: spec.Project, Model: orchd.Some(model), Thinking: orchd.Some(thinking), PreferredModels: spec.Launch.PreferredModels,
+		OrchDir: orchDir, Project: spec.Project, Model: orchd.Some(model), Thinking: orchd.Some(thinking), AllowedModels: spec.Launch.AllowedModels,
 		Tools: spec.Launch.Tools, Workers: &workers, Worker: orchd.Some(worker), Extension: orchd.Some(extension),
 	}
 }

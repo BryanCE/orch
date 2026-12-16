@@ -466,7 +466,7 @@ const MAINTENANCE: readonly CommandSpec[] = [
     subcommands: [
       {
         name: "models",
-        summary: "Re-pick, per harness: launch model, picker quicklist, and the launchable set.",
+        summary: "Re-pick, per harness: launch model and the launchable set.",
         flags: [
           { ...HARNESS, help: "One harness instead of every enabled one." },
           { ...MODEL, placeholder: "<harness>=<model[:thinking]>" },
@@ -528,7 +528,6 @@ const MAINTENANCE: readonly CommandSpec[] = [
     summary: "Every model each harness can run.",
     flags: [
       { ...HARNESS, help: "One harness instead of every enabled one." },
-      { name: "--preferred", arity: "none", help: "Only the quicklist." },
       { name: "--search", arity: "one", placeholder: "<text>", help: "Match against spec or label, case-insensitive." },
       { name: "--pick", arity: "one", placeholder: "<index|spec>", help: "Print one full spec for scripting." },
     ],

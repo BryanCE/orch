@@ -6,13 +6,14 @@ import (
 	"os"
 
 	"github.com/BryanCE/orch/packages/orch-go/internal/orchd"
+	"github.com/BryanCE/orch/packages/orch-go/internal/output"
 	"github.com/BryanCE/orch/packages/orch-go/internal/protocol/wire"
 	"github.com/BryanCE/orch/packages/orch-go/internal/types"
 	"github.com/BryanCE/orch/packages/orch-go/internal/util"
 )
 
 // CmdUpdate is orch update: what orch's release channel points at, and installing it. orchd checks, installs and restarts itself; this command asks, confirms what ends, and runs doctor's fixes after, as a fresh install does.
-func CmdUpdate(ctx context.Context, services types.Services, args []string) error {
+func CmdUpdate(ctx context.Context, out *output.Output, services types.Services, args []string) error {
 	invocation, err := ParseCommand("update", args)
 	if err != nil {
 		return err
@@ -30,12 +31,12 @@ func CmdUpdate(ctx context.Context, services types.Services, args []string) erro
 		return err
 	}
 	if !release.Newer {
-		Stdout.Print(fmt.Sprintf("orch %s is the newest %s release.\n", release.Installed, release.Channel))
+		out.Print(fmt.Sprintf("orch %s is the newest %s release.\n", release.Installed, release.Channel))
 		return nil
 	}
-	Stdout.Print(fmt.Sprintf("orch %s is out on the %s channel; you have %s.\n", release.Latest, release.Channel, release.Installed))
+	out.Print(fmt.Sprintf("orch %s is out on the %s channel; you have %s.\n", release.Latest, release.Channel, release.Installed))
 	if flags.Has("--check") {
-		Stdout.Print("Run orch update to install it.\n")
+		out.Print("Run orch update to install it.\n")
 		return nil
 	}
 	daemonSettings, err := services.Settings.Current()
@@ -50,14 +51,14 @@ func CmdUpdate(ctx context.Context, services types.Services, args []string) erro
 	if err := confirmEndsHeld("update", &held, flags.Has("--yes")); err != nil {
 		return err
 	}
-	Stdout.Print(fmt.Sprintf("Installing %s@%s. orchd restarts on it when it is in.\n", release.Name, release.Latest))
+	out.Print(fmt.Sprintf("Installing %s@%s. orchd restarts on it when it is in.\n", release.Name, release.Latest))
 	installMs := update.FetchTimeoutMs + update.InstallTimeoutMs
 	done, err := WriteRpc(ctx, client, wire.UpdateCall(wire.UpdateParams{Version: release.Latest}), types.WriteGovernance{}, &installMs)
 	if err != nil {
 		return err
 	}
 	if !done.Updated {
-		Stdout.Print(fmt.Sprintf("orch %s is already the newest %s release.\n", done.Installed, release.Channel))
+		out.Print(fmt.Sprintf("orch %s is already the newest %s release.\n", done.Installed, release.Channel))
 		return nil
 	}
 	startedAt := fmt.Sprint(before.StartedAt)
@@ -65,25 +66,25 @@ func CmdUpdate(ctx context.Context, services types.Services, args []string) erro
 	if err != nil {
 		return err
 	}
-	Stdout.Print(fmt.Sprintf("orch %s is installed; orchd restarted on it (pid %v).\n", done.Installed, after.Pid))
-	return reportDoctorAfterUpdate(ctx, client)
+	out.Print(fmt.Sprintf("orch %s is installed; orchd restarted on it (pid %v).\n", done.Installed, after.Pid))
+	return reportDoctorAfterUpdate(ctx, out, client)
 }
 
 // reportDoctorAfterUpdate runs doctor's fixes on the freshly installed orch, prints what it changed, and
 // sets the exit code when checks still fail.
-func reportDoctorAfterUpdate(ctx context.Context, client types.DaemonClient) error {
+func reportDoctorAfterUpdate(ctx context.Context, out *output.Output, client types.DaemonClient) error {
 	project := util.ProjectRoot(os.Getenv, currentDirectory())
 	doctor, err := AskDoctor(ctx, client, wire.DoctorParams{Fix: true, Project: project})
 	if err != nil {
 		return err
 	}
 	for _, change := range doctor.Changes {
-		Stdout.Print("  " + change + "\n")
+		out.Print("  " + change + "\n")
 	}
 	failed := countFailedChecks(doctor.Results)
 	if failed > 0 {
-		Stdout.Print(fmt.Sprintf("orch doctor still finds %d %s after the update; run orch doctor to see them.\n", failed, pluralProblem(failed)))
-		ExitCode = orchd.ExitCodeFailure
+		out.Print(fmt.Sprintf("orch doctor still finds %d %s after the update; run orch doctor to see them.\n", failed, pluralProblem(failed)))
+		return ExitStatus(orchd.ExitCodeFailure)
 	}
 	return nil
 }

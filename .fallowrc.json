@@ -8,6 +8,7 @@
 		"packages/orch/extensions/claude/mod.ts",
 		"packages/orch/extensions/claude/hooks.ts",
 		"packages/orch/test/smoke-seed.ts",
+		"packages/orch/test/cli-parity.ts",
 		"packages/web/src/router.tsx"
 	],
 	"ignorePatterns": [

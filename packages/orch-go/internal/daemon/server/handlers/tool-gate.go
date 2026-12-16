@@ -4,7 +4,6 @@ import (
 	"context"
 	"encoding/json"
 	"fmt"
-	"os"
 	"reflect"
 	"runtime"
 
@@ -91,7 +90,7 @@ func gatedRuling(ctx context.Context, state *server.DaemonState, settings types.
 		return nil, nil
 	}
 	key := call.request.Key
-	guard, err := registry.GuardFor(ctx, state.Directory, state.Store.Get(), settings.Grants, types.AgentId(key), state.Clock, os.Getenv, os.Environ(), state.PackageRoot(), runtime.GOOS, runtime.GOARCH, run.Exec)
+	guard, err := registry.GuardFor(ctx, state.Directory, state.Store.Get(), settings.Grants, types.AgentId(key), state.Clock, state.Getenv, state.Environ(), state.PackageRoot(), runtime.GOOS, runtime.GOARCH, run.Exec)
 	if err != nil {
 		return nil, err
 	}

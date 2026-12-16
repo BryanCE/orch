@@ -3,6 +3,7 @@ package spawn
 import (
 	"context"
 	"fmt"
+	"github.com/BryanCE/orch/packages/orch-go/internal/output"
 	"os"
 	"sync"
 
@@ -74,7 +75,7 @@ type ModelPin struct {
 // A pin is the last step of a launch whose agents already exist and are registered:
 // its failure is a warning the caller reads, never an exit code that tells an
 // automated caller to retry a spawn that already created agents.
-func PinModels(ctx context.Context, services types.DaemonClient, logger types.Logger, created []ModelPin) []string {
+func PinModels(ctx context.Context, out *output.Output, services types.DaemonClient, logger types.Logger, created []ModelPin) []string {
 	// The pin must carry the SAME thinking effort the launch resolved. Pinning the
 	// bare model re-set the harness's model and dropped the level, so the agent fell
 	// back to the harness's own default and the fleet silently ran at that effort
@@ -105,7 +106,7 @@ func PinModels(ctx context.Context, services types.DaemonClient, logger types.Lo
 	}
 	for _, warning := range warnings {
 		logger.Warn("spawn.model-pin-failed", orchlog.Text("warning", warning))
-		commands.Stdout.Print(fmt.Sprintf("warning: %s\n", warning))
+		out.Print(fmt.Sprintf("warning: %s\n", warning))
 	}
 	return warnings
 }

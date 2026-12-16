@@ -31,11 +31,6 @@ export function writeSettingsAllowedModels(settings: SettingsManager, allowed: P
   updateSettingsFile(settings, (root) => ({ ...root, models: { ...root.models, allowed: withoutEmptyLists(allowed) } }));
 }
 
-/** Record the preferred quicklist each harness exposes to its native picker. */
-export function writeSettingsPreferredModels(settings: SettingsManager, preferred: Partial<Record<AdapterId, string[]>>): void {
-  updateSettingsFile(settings, (root) => ({ ...root, models: { ...root.models, preferred: withoutEmptyLists(preferred) } }));
-}
-
 /** Each harness's default model joins its allowlist. An empty list already allows every model. */
 function withDefaultsAllowed(root: SettingsFile): SettingsFile {
   const allowed = { ...root.models?.allowed };

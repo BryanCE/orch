@@ -87,18 +87,6 @@ func TestWriteSettingsAllowedModels(t *testing.T) {
 	}
 }
 
-func TestWriteSettingsPreferredModels(t *testing.T) {
-	manager := newWriteTestManager()
-	preferred := map[types.AdapterId][]string{orchd.Claude: {"opus"}, orchd.Codex: {}, orchd.Omp: {}, orchd.Opencode: {}, orchd.Pi: {}}
-	if err := settings.WriteSettingsPreferredModels(settings.TestRegistry(t), context.Background(), manager, preferred); err != nil {
-		t.Fatal(err)
-	}
-	got := objectOf(t, manager.written(t)["models"])["preferred"]
-	if !reflect.DeepEqual(got, map[string]any{"claude": []any{"opus"}}) {
-		t.Fatalf("preferred = %v", got)
-	}
-}
-
 func TestWriteSettingsValueAndClear(t *testing.T) {
 	manager := newWriteTestManager()
 	if err := settings.WriteSettingsValue(settings.TestRegistry(t), context.Background(), manager, "queue.max_retries", 7); err != nil {

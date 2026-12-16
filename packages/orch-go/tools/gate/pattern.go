@@ -27,6 +27,7 @@ const (
 	HabitDiscard      Habit = "discard"
 	HabitForwarder    Habit = "forwarder"
 	HabitGetter       Habit = "getter"
+	HabitMembership   Habit = "membership"
 	HabitNolint       Habit = "nolint"
 	HabitPanic        Habit = "panic"
 	HabitPointerField Habit = "pointer-field"
@@ -74,7 +75,7 @@ func (Habit) sealed()  {}
 func (Linter) sealed() {}
 func (Check) sealed()  {}
 
-// Pattern is how the code fixes a finding of the habit.
+// Pattern is how the code fixes a finding of the habit. A string that names no habit has none.
 func (h Habit) Pattern() (Pattern, bool) {
 	switch h {
 	case HabitAny:
@@ -98,6 +99,12 @@ func (h Habit) Pattern() (Pattern, bool) {
 			Name:   "A table is data",
 			Shape:  "A function with no parameter that only returns a table is a package variable with a new name. Give the line the shape it had before the edit.",
 			NotFix: "a visitor over the table, a switch that restates the table.",
+		}, true
+	case HabitMembership:
+		return Pattern{
+			Name:   "The standard library owns membership",
+			Shape:  "slices.Contains for a value, slices.ContainsFunc for a field or a test. A domain query keeps its name and returns one of them.",
+			NotFix: "a range loop that returns true on a match and false after it, a helper that renames slices.Contains.",
 		}, true
 	case HabitNolint:
 		return Pattern{
@@ -125,9 +132,8 @@ func (h Habit) Pattern() (Pattern, bool) {
 			Shape:  "An id takes its named type from internal/types.",
 			NotFix: "a hand-written copy of a generated type.",
 		}, true
-	default:
-		return Pattern{}, false
 	}
+	return Pattern{}, false
 }
 
 // Pattern is how the code fixes a finding of the linter.

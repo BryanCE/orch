@@ -30,6 +30,12 @@ type DaemonState struct {
 	Registry *settings.Registry
 	// Clock is the one time source of this orchd. StartDaemon sets it; every site reads it from here.
 	Clock func() time.Time
+	// Getenv reads the process environment for this daemon.
+	Getenv func(string) string
+	// Environ lists the process environment for this daemon.
+	Environ func() []string
+	// Hostname returns the machine host name for this daemon.
+	Hostname func() (string, error)
 	// Store is the store connection orchd holds for its whole life. The TypeScript side finds it
 	// by Directory; a Go function reads it with Store.Get().
 	Store *store.Handle

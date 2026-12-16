@@ -1,15 +1,18 @@
 package verbs_test
 
 import (
+	"bytes"
 	"encoding/json"
-	"github.com/BryanCE/orch/packages/orch-go/internal/commands/verbs"
-	orchjson "github.com/BryanCE/orch/packages/orch-go/internal/json"
+	"errors"
 	"strings"
 	"testing"
 
 	"github.com/BryanCE/orch/packages/orch-go/internal/cli"
 	"github.com/BryanCE/orch/packages/orch-go/internal/commands"
+	"github.com/BryanCE/orch/packages/orch-go/internal/commands/verbs"
+	orchjson "github.com/BryanCE/orch/packages/orch-go/internal/json"
 	"github.com/BryanCE/orch/packages/orch-go/internal/orchd"
+	"github.com/BryanCE/orch/packages/orch-go/internal/output"
 	"github.com/BryanCE/orch/packages/orch-go/internal/types"
 )
 
@@ -79,21 +82,24 @@ func TestTailEntriesEmpty(t *testing.T) {
 }
 
 func TestPrintResults(t *testing.T) {
-	out := captureOut(t)
+	var buf bytes.Buffer
+	out := output.New(&buf)
 	var payload orchd.JsonValue
 	if err := json.Unmarshal([]byte(`"done"`), &payload); err != nil {
 		t.Fatal(err)
 	}
 	found := verbs.EntryOf(verbs.HostedResult{Lookup: types.FoundResultLookup{Source: types.ResultSourceHistory, Payload: payload}}, "a")
 	missing := verbs.EntryOf(verbs.MissingResult("gone"), "b")
-	if err := verbs.PrintResults([]verbs.ResultEntry{found, missing}, false); err != nil {
-		t.Fatal(err)
+	err := verbs.PrintResults(out, []verbs.ResultEntry{found, missing}, false)
+	var status commands.ExitStatus
+	if !errors.As(err, &status) || status != commands.ExitStatus(orchd.ExitCodeFailure) {
+		t.Fatalf("status: %v", err)
 	}
 	want := "== a\n(result from run history)\ndone\n== b\nerror: gone\n"
-	if out.String() != want || commands.ExitCode != 1 {
-		t.Fatalf("got %q code %d", out.String(), commands.ExitCode)
+	if buf.String() != want {
+		t.Fatalf("got %q", buf.String())
 	}
-	if err := verbs.PrintResults([]verbs.ResultEntry{missing}, false); err == nil || err.Error() != "gone" {
+	if err := verbs.PrintResults(out, []verbs.ResultEntry{missing}, false); err == nil || err.Error() != "gone" {
 		t.Fatalf("single missing: %v", err)
 	}
 }
@@ -120,11 +126,12 @@ func TestOrDashAndIsoTime(t *testing.T) {
 }
 
 func TestHeadlessSessionText(t *testing.T) {
-	out := captureOut(t)
-	verbs.WriteSessionText(orchd.Optional[string]{}, "/s", nil)
+	var buf bytes.Buffer
+	out := output.New(&buf)
+	verbs.WriteSessionText(out, orchd.Optional[string]{}, "/s", nil)
 	want := "path:    /s\nexists:  false\nentries: 0\nturns:   0\ncost:    $0.0000\ntokens:  in 0 / out 0 / cacheR 0 / cacheW 0\nmodel:   (none)\n"
-	if out.String() != want {
-		t.Fatalf("got %q", out.String())
+	if buf.String() != want {
+		t.Fatalf("got %q", buf.String())
 	}
 }
 

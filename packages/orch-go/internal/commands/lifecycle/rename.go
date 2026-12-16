@@ -6,6 +6,7 @@ import (
 	"fmt"
 	orchjson "github.com/BryanCE/orch/packages/orch-go/internal/json"
 	orchlog "github.com/BryanCE/orch/packages/orch-go/internal/log"
+	"github.com/BryanCE/orch/packages/orch-go/internal/output"
 
 	"github.com/BryanCE/orch/packages/orch-go/internal/commands"
 	"github.com/BryanCE/orch/packages/orch-go/internal/commands/verbs"
@@ -33,11 +34,11 @@ func RenamedLine(oldName, newName string, outcome orchd.RenameResult) string {
 // A name is ONE piece of display metadata: the border follows the name in the same verb, never
 // a second `--pane` invocation. orch's own name write commits FIRST and alone; a border that could
 // not follow is reported and never rewrites whether the rename happened.
-func RenameAgent(ctx context.Context, services types.DaemonClient, resolved commands.ResolvedLifecycle, name string, gov types.WriteGovernance) (*orchd.RenameResult, error) {
+func RenameAgent(ctx context.Context, out *output.Output, services types.DaemonClient, resolved commands.ResolvedLifecycle, name string, gov types.WriteGovernance) (*orchd.RenameResult, error) {
 	key := resolved.Key
 	if resolved.View == nil {
 		services.Logger.Error("rename.unmanaged-agent", orchlog.Text("target", key))
-		commands.Stdout.Print(fmt.Sprintf("orch rename: %s is not an orch-spawned agent; use --pane to relabel the pane.\n", key))
+		out.Print(fmt.Sprintf("orch rename: %s is not an orch-spawned agent; use --pane to relabel the pane.\n", key))
 		return nil, nil
 	}
 	hostTimeout, err := verbs.HostCallTimeoutMs(services)
@@ -53,28 +54,28 @@ func RenameAgent(ctx context.Context, services types.DaemonClient, resolved comm
 		if outcome.ChromeError.Set {
 			reason = outcome.ChromeError.Value
 		}
-		commands.Stdout.Print(fmt.Sprintf("orch rename: named \"%s\", but the pane border was not updated: %s\n", name, reason))
+		out.Print(fmt.Sprintf("orch rename: named \"%s\", but the pane border was not updated: %s\n", name, reason))
 	}
 	return &outcome, nil
 }
 
-func writeRenameOutput(targetName, handle, key, name string, paneLabel, asJSON bool, outcome orchd.RenameResult, view *orchd.AgentView) {
+func writeRenameOutput(out *output.Output, targetName, handle, key, name string, paneLabel, asJSON bool, outcome orchd.RenameResult, view *orchd.AgentView) {
 	chrome := ""
 	if outcome.Chrome == "failed" {
 		chrome = " (pane border NOT updated)"
 	}
 	switch {
 	case asJSON:
-		commands.Stdout.Print(orchjson.Text(orchd.RenameOutput{
+		out.Print(orchjson.Text(orchd.RenameOutput{
 			Target: handle, Key: key, Name: name, PaneLabel: paneLabel, Renamed: true,
 			Chrome: outcome.Chrome, ChromeError: outcome.ChromeError,
 		}, false) + "\n")
 	case !paneLabel && view != nil:
-		commands.Stdout.Print(fmt.Sprintf("%s\n", RenamedLine(targetName, name, outcome)))
+		out.Print(fmt.Sprintf("%s\n", RenamedLine(targetName, name, outcome)))
 	case paneLabel:
-		commands.Stdout.Print(fmt.Sprintf("Set %s's pane label to \"%s\"%s.\n", targetName, name, chrome))
+		out.Print(fmt.Sprintf("Set %s's pane label to \"%s\"%s.\n", targetName, name, chrome))
 	default:
-		commands.Stdout.Print(fmt.Sprintf("%s %s named \"%s\"%s.\n", handle, util.ARROW, name, chrome))
+		out.Print(fmt.Sprintf("%s %s named \"%s\"%s.\n", handle, util.ARROW, name, chrome))
 	}
 }
 
@@ -107,7 +108,7 @@ func labelPane(ctx context.Context, services types.DaemonClient, key, name strin
 }
 
 // CmdRename is `orch rename`.
-func CmdRename(ctx context.Context, services types.Services, args []string) error {
+func CmdRename(ctx context.Context, out *output.Output, services types.Services, args []string) error {
 	invocation, err := commands.ParseCommand("rename", args)
 	if err != nil {
 		return err
@@ -148,7 +149,7 @@ func CmdRename(ctx context.Context, services types.Services, args []string) erro
 		// orchd labels the pane where the agent runs.
 		outcome, err = labelPane(ctx, client, key, name, steal)
 	} else {
-		outcome, err = RenameAgent(ctx, client, resolved, name, types.WriteGovernance{Steal: steal})
+		outcome, err = RenameAgent(ctx, out, client, resolved, name, types.WriteGovernance{Steal: steal})
 	}
 	if err != nil {
 		return refusal.Die("orch rename: " + err.Error())
@@ -156,6 +157,6 @@ func CmdRename(ctx context.Context, services types.Services, args []string) erro
 	if outcome == nil {
 		return refusal.Die(fmt.Sprintf("Could not rename %s.", targetName))
 	}
-	writeRenameOutput(targetName, handle, key, name, paneLabel, asJSON, *outcome, resolved.View)
+	writeRenameOutput(out, targetName, handle, key, name, paneLabel, asJSON, *outcome, resolved.View)
 	return nil
 }

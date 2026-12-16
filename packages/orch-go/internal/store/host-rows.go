@@ -182,8 +182,8 @@ func (s *Store) CloseOrphanedHostLinks(ctx context.Context) error {
 	})
 }
 
-// EnsureHost records a host if it has not already been recorded.
-func (s *Store) EnsureHost(ctx context.Context, host orchd.HostIdentity, createdAt int64) error {
+// ensureHost records a host if it has not already been recorded.
+func (s *Store) ensureHost(ctx context.Context, host orchd.HostIdentity, createdAt int64) error {
 	return s.Atomically(ctx, func(ctx context.Context) error { return ensureHost(ctx, s.db, host, createdAt) })
 }
 

@@ -50,12 +50,12 @@ type CloseAuthority struct {
 	AgentID AgentId `json:"agentId,omitempty"`
 }
 type LaunchPolicy struct {
-	Workers         WorkerPolicy           `json:"workers"`
-	Tools           orchd.Optional[string] `json:"tools"`
-	Env             map[string]string      `json:"env"`
-	PreferredModels []string               `json:"preferredModels"`
-	Extension       string                 `json:"extension"`
-	Worker          bool                   `json:"worker"`
+	Workers       WorkerPolicy           `json:"workers"`
+	Tools         orchd.Optional[string] `json:"tools"`
+	Env           map[string]string      `json:"env"`
+	AllowedModels []string               `json:"allowedModels"`
+	Extension     string                 `json:"extension"`
+	Worker        bool                   `json:"worker"`
 }
 type LaunchRequest struct {
 	Adapter  AgentAdapter           `json:"adapter"`

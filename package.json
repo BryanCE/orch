@@ -7,11 +7,12 @@
     "packages/*"
   ],
   "scripts": {
-    "check": "bun run --parallel --no-exit-on-error check:orch check:web check:garm check:go fallow:dupes",
+    "check": "bun run --parallel --no-exit-on-error check:orch check:web check:garm check:go parity fallow:dupes",
     "check:orch": "bun --filter @bryance/orch check",
     "check:web": "bun --filter orch-web check",
     "check:garm": "bun --filter garm check",
     "check:go": "bun --filter orch-go check",
+    "parity": "bun packages/orch/test/cli-parity.ts",
     "check:go:changed": "bun --filter orch-go check:changed",
     "test": "bun run test:orch",
     "test:orch": "bun --filter @bryance/orch test",

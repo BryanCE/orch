@@ -12,6 +12,7 @@ import (
 	"github.com/BryanCE/orch/packages/orch-go/internal/identity/launch"
 	orchjson "github.com/BryanCE/orch/packages/orch-go/internal/json"
 	"github.com/BryanCE/orch/packages/orch-go/internal/orchd"
+	"github.com/BryanCE/orch/packages/orch-go/internal/output"
 	"github.com/BryanCE/orch/packages/orch-go/internal/policy"
 	"github.com/BryanCE/orch/packages/orch-go/internal/types"
 )
@@ -163,7 +164,7 @@ func whoamiJSON(self CallerSelf, caller orchd.Caller) (string, error) {
 }
 
 // CmdWhoami prints who orchd sees as the caller of this terminal.
-func CmdWhoami(ctx context.Context, services types.Services, args []string) error {
+func CmdWhoami(ctx context.Context, out *output.Output, services types.Services, args []string) error {
 	invocation, err := ParseCommand("whoami", args)
 	if err != nil {
 		return err
@@ -178,9 +179,9 @@ func CmdWhoami(ctx context.Context, services types.Services, args []string) erro
 		if err != nil {
 			return err
 		}
-		Stdout.Print(text)
+		out.Print(text)
 		return nil
 	}
-	Stdout.Print(whoamiText(self, caller) + "\n")
+	out.Print(whoamiText(self, caller) + "\n")
 	return nil
 }

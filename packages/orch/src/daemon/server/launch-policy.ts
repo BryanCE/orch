@@ -5,6 +5,7 @@ import { CommandRefusal } from "../../refusal.ts";
 import { readOnlyOf } from "../../store/read-only-rows.ts";
 import { worktreeOf } from "../../store/agent-rows.ts";
 import { isThinkingLevel } from "../../policy/thinking.ts";
+import { allowedModelPatterns } from "../../settings/read.ts";
 import type { BackendSpawnOpts } from "../../types/backend.ts";
 import type { FormId } from "../../types/form.ts";
 import type { AgentTuning, AgentView } from "../../protocol/shapes/fleet.ts";
@@ -46,7 +47,7 @@ export function launchPolicy(services: Pick<DaemonServices, "settingsFor" | "mod
     workers,
     tools: policyTools(workers),
     env: { ...settings.agents.env, ...policyEnv(request.adapter, request.model, workers), ...roleEnv(!request.worker) },
-    preferredModels: settings.models.preferred[request.adapter.id] ?? [],
+    allowedModels: allowedModelPatterns(settings, request.adapter.id),
     extension: spawnExtension(request.adapter, settings.defaults.extensions[request.adapter.id], settings.timeouts.adapter_command_ms, refusal).id,
     worker: request.worker,
   };
@@ -91,7 +92,7 @@ export function restartOpts(state: DaemonState, agent: HereAgent, view: AgentVie
     cwd: view.environment.cwd,
     ...(tuning.model === null ? {} : { model: tuning.model }),
     ...(isThinkingLevel(tuning.thinking) ? { thinking: tuning.thinking } : {}),
-    preferredModels: launch.preferredModels,
+    allowedModels: launch.allowedModels,
     workers: launch.workers,
     tools: launch.tools,
     env: launch.env,

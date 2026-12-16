@@ -6,6 +6,7 @@ import (
 	"path/filepath"
 	"regexp"
 	"runtime"
+	"slices"
 	"strconv"
 	"strings"
 
@@ -25,12 +26,7 @@ func linuxHasEnvironment(pid int, name, value string) bool {
 	if err != nil {
 		return false
 	}
-	for _, item := range strings.Split(string(data), "\x00") {
-		if item == name+"="+value {
-			return true
-		}
-	}
-	return false
+	return slices.Contains(strings.Split(string(data), "\x00"), name+"="+value)
 }
 
 var pidPattern = regexp.MustCompile(`^\d+$`)

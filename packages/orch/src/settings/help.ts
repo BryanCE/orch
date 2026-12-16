@@ -33,7 +33,6 @@ export const SETTINGS_HELP: Readonly<Record<string, string>> = {
   "mail.to_worker": `Where a message down lands: an ${term("orch")} to its worker. prompt types it into the worker's input, at its next tool-call boundary mid-turn; prompt-unless-focused does the same except while the human is in that pane (a plexer window shows it now) and the worker has orch monitor or orch events open; events publishes it as a MESSAGE line on orch monitor and orch events.`,
   "mail.to_orch": `Where a message between two paired leading ${term("orch")}s lands. prompt-unless-focused, the default, types it into the other ${term("orch")}'s input unless the human is in that pane (a plexer window shows it now) and it has orch monitor open, when it goes there as a MESSAGE line instead; prompt always types it in; events always goes to orch monitor.`,
   "models.allowed": "Model allowlist patterns by harness.",
-  "models.preferred": "Model quicklists by harness.",
   "workers.inherit_mcp": "Whether workers load the user's MCP servers and connectors. Off, the default, launches them with none, so no MCP tool definition costs tokens. A harness with no switch for it loads them anyway. The next worker launch takes a change.",
   "workers.inherit_skills": "Whether workers load the user's skills. Off, the default, launches them with no skill list in context, so no skill description costs tokens. A harness with no switch for it loads them anyway. The next worker launch takes a change.",
   "workers.builtin_tools": "Whether workers receive built-in tools.",

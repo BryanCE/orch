@@ -19,7 +19,7 @@ describe("launchPolicy", () => {
     return { services, project, request };
   }
   const refusal = (message: string) => new Error(message);
-  const projectPolicy = { workers: { compact_at_tokens: { claude: { haiku: 100000 } } }, models: { preferred: { claude: ["haiku"] } } };
+  const projectPolicy = { workers: { compact_at_tokens: { claude: { haiku: 100000 } } }, models: { allowed: { claude: ["haiku"] } } };
 
   test("an agent that is not read-only takes its project's policy, compaction point included", () => {
     const { services, project, request } = fixture();
@@ -28,7 +28,7 @@ describe("launchPolicy", () => {
     expect(policy.env).toEqual({ GIT_EDITOR: "true", GIT_SEQUENCE_EDITOR: "true", GIT_TERMINAL_PROMPT: "0", CLAUDE_CODE_AUTO_COMPACT_WINDOW: "100000" });
     expect(policy.workers.readOnly).toBeNull();
     expect(policy.workers.compactAtTokens.claude).toEqual({ haiku: 100000 });
-    expect(policy.preferredModels).toEqual(["haiku"]);
+    expect(policy.allowedModels).toEqual(["haiku"]);
   });
   test("default settings disable git editor and credential prompts", () => {
     const { services, request } = fixture();
@@ -40,7 +40,7 @@ describe("launchPolicy", () => {
     const { services, request } = fixture();
     const policy = launchPolicy(services, request, refusal);
     expect(policy.env).toEqual({ GIT_EDITOR: "true", GIT_SEQUENCE_EDITOR: "true", GIT_TERMINAL_PROMPT: "0" });
-    expect(policy.preferredModels).toEqual([]);
+    expect(policy.allowedModels).toEqual([]);
   });
   test("two projects give two policies", () => {
     const { services, project, request } = fixture();

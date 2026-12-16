@@ -9,7 +9,6 @@ import (
 	"os"
 	"path/filepath"
 	"regexp"
-	"strconv"
 	"strings"
 
 	"github.com/BryanCE/orch/packages/orch-go/internal/extensions/codex"
@@ -162,7 +161,7 @@ func codexAdapterValue() types.AgentAdapter {
 		Install:     types.Prerequisite{DocsUrl: orchd.Some("https://github.com/openai/codex"), SignIn: orchd.Some("codex login")},
 		SessionView: adapter, Shim: adapter, Models: adapter,
 		Compaction: shared.LaunchCompaction(func(tokens float64) types.CompactionLaunch {
-			return types.CompactionLaunch{Env: map[string]string{}, Args: []string{"-c", codexCompactKey + "=" + strconv.FormatFloat(tokens, 'f', -1, 64)}}
+			return types.CompactionLaunch{Env: map[string]string{}, Args: []string{"-c", codexCompactKey + "=" + js.Number(tokens)}}
 		}, []string{}),
 		Extensions: types.Extensions{{Id: "notify"}}, Acp: codexACP{adapter}, Resume: codexResume{adapter},
 		SessionEnvMarker: orchd.Some(marker), SessionPidEnv: orchd.Some(pid),

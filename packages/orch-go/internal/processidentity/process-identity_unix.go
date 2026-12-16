@@ -4,6 +4,7 @@ package processidentity
 
 import (
 	"runtime"
+	"slices"
 	"strconv"
 
 	"github.com/BryanCE/orch/packages/orch-go/internal/util"
@@ -27,17 +28,8 @@ func parentPid(pid int) (int, bool) {
 // AncestorPids returns pids above a process, nearest first.
 func AncestorPids(pid int) []int {
 	var chain []int
-	for parent, ok := parentPid(pid); ok && parent != pid && !contains(chain, parent); parent, ok = parentPid(parent) {
+	for parent, ok := parentPid(pid); ok && parent != pid && !slices.Contains(chain, parent); parent, ok = parentPid(parent) {
 		chain = append(chain, parent)
 	}
 	return chain
-}
-
-func contains(values []int, v int) bool {
-	for _, item := range values {
-		if item == v {
-			return true
-		}
-	}
-	return false
 }

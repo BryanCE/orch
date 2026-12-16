@@ -1,24 +1,10 @@
 package herdr_test
 
 import (
-	"encoding/json"
 	"testing"
 
 	"github.com/BryanCE/orch/packages/orch-go/internal/backends/herdr"
 )
-
-type parseResult[T any] struct {
-	Success bool `json:"success"`
-	Data    *T   `json:"data,omitempty"`
-}
-
-func parsed[T any](data json.RawMessage, parse func(json.RawMessage) (T, error)) parseResult[T] {
-	value, err := parse(data)
-	if err != nil {
-		return parseResult[T]{Success: false}
-	}
-	return parseResult[T]{Success: true, Data: &value}
-}
 
 func TestHerdrReplyUnwrapsResultEnvelope(t *testing.T) {
 	got, err := herdr.HerdrReply([]byte(`{"result":{"shown":true}}`))

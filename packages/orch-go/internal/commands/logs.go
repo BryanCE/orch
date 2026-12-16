@@ -10,6 +10,7 @@ import (
 	orchjson "github.com/BryanCE/orch/packages/orch-go/internal/json"
 	"github.com/BryanCE/orch/packages/orch-go/internal/log"
 	"github.com/BryanCE/orch/packages/orch-go/internal/orchd"
+	"github.com/BryanCE/orch/packages/orch-go/internal/output"
 	"github.com/BryanCE/orch/packages/orch-go/internal/types"
 )
 
@@ -106,7 +107,7 @@ func selectedRecords(ctx context.Context, services types.Services, options types
 }
 
 // CmdLogs prints the structured diagnosis records.
-func CmdLogs(ctx context.Context, services types.Services, args []string) error {
+func CmdLogs(ctx context.Context, out *output.Output, services types.Services, args []string) error {
 	options, err := parseLogOptions(args, types.Millis(services.Now()))
 	if err != nil {
 		return err
@@ -121,17 +122,17 @@ func CmdLogs(ctx context.Context, services types.Services, args []string) error 
 			if err != nil {
 				return err
 			}
-			Stdout.Print(line + "\n")
+			out.Print(line + "\n")
 		}
 		return nil
 	}
-	Stdout.Print(HostLine(host))
+	out.Print(HostLine(host))
 	for _, record := range records {
 		line, err := renderLogRecord(record)
 		if err != nil {
 			return err
 		}
-		Stdout.Print(line + "\n")
+		out.Print(line + "\n")
 	}
 	return nil
 }

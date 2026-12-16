@@ -37,12 +37,6 @@ func TestOfferReapMalformedRecordsWithNone(t *testing.T) {
 	}
 }
 
-func TestContains(t *testing.T) {
-	if !index.Contains([]string{"a", "b"}, "b") || index.Contains([]string{"a"}, "c") || index.Contains(nil, "a") {
-		t.Fatal("contains is wrong")
-	}
-}
-
 func TestPrintLinesAndGaps(t *testing.T) {
 	gaps := index.Integration{Gaps: []string{"one"}}
 	if len(gaps.Gaps) != 1 || gaps.SmokeBlocker.Set {

@@ -3,6 +3,7 @@ package lifecycle
 import (
 	"context"
 	"fmt"
+	"github.com/BryanCE/orch/packages/orch-go/internal/output"
 
 	"github.com/BryanCE/orch/packages/orch-go/internal/commands"
 	"github.com/BryanCE/orch/packages/orch-go/internal/commands/spawn"
@@ -137,7 +138,7 @@ func planResetTargets(ctx context.Context, services types.DaemonClient, required
 
 // clearResetSessions clears each planned session in order, prints a line per agent for a text run,
 // and returns the cleared agents with the model pins to re-apply.
-func clearResetSessions(ctx context.Context, services types.DaemonClient, plans []resetPlan, steal bool, asJSON bool) ([]clearedTuning, []spawn.ModelPin, error) {
+func clearResetSessions(ctx context.Context, out *output.Output, services types.DaemonClient, plans []resetPlan, steal bool, asJSON bool) ([]clearedTuning, []spawn.ModelPin, error) {
 	cleared := []clearedTuning{}
 	pins := []spawn.ModelPin{}
 	for _, plan := range plans {
@@ -151,14 +152,14 @@ func clearResetSessions(ctx context.Context, services types.DaemonClient, plans 
 			pins = append(pins, pinTarget(item))
 		}
 		if !asJSON {
-			commands.Stdout.Print(fmt.Sprintf("Cleared %s's session; ready.\n", agent.Name))
+			out.Print(fmt.Sprintf("Cleared %s's session; ready.\n", agent.Name))
 		}
 	}
 	return cleared, pins, nil
 }
 
 // CmdNew gives each target a fresh session; the same agent keeps the tuning it holds.
-func CmdNew(ctx context.Context, services types.DaemonClient, args []string) error {
+func CmdNew(ctx context.Context, out *output.Output, services types.DaemonClient, args []string) error {
 	lifecycleTargets, err := requireLifecycleTargets(ctx, services, "reset", args)
 	if err != nil {
 		return err
@@ -183,18 +184,22 @@ func CmdNew(ctx context.Context, services types.DaemonClient, args []string) err
 	}
 	// A reset that could not re-pin its model left the agent on the wrong one, and re-running reset is
 	// idempotent — unlike a spawn, nothing duplicates on retry.
-	if warnings := spawn.PinModels(ctx, services, services.Logger, pins); len(warnings) > 0 {
-		commands.ExitCode = orchd.ExitCodeFailure
-	}
+	warnings := spawn.PinModels(ctx, out, services, services.Logger, pins)
 	if lifecycleTargets.json {
 		output, err := resetResults(cleared)
 		if err != nil {
 			return err
 		}
-		return commands.PrintJSON(output, false)
+		if err := commands.PrintJSON(out, output, false); err != nil {
+			return err
+		}
+	} else {
+		for _, agent := range cleared {
+			out.Print(pinnedLine(agent))
+		}
 	}
-	for _, agent := range cleared {
-		commands.Stdout.Print(pinnedLine(agent))
+	if len(warnings) > 0 {
+		return commands.ExitStatus(orchd.ExitCodeFailure)
 	}
 	return nil
 }

@@ -5,6 +5,7 @@ import (
 	"fmt"
 	orchjson "github.com/BryanCE/orch/packages/orch-go/internal/json"
 	orchlog "github.com/BryanCE/orch/packages/orch-go/internal/log"
+	"github.com/BryanCE/orch/packages/orch-go/internal/output"
 
 	"github.com/BryanCE/orch/packages/orch-go/internal/commands"
 	"github.com/BryanCE/orch/packages/orch-go/internal/commands/spawn"
@@ -85,7 +86,7 @@ func reloadOne(ctx context.Context, services types.Services, self commands.Calle
 	return reloadResult{Handle: done.label, OK: false, Reason: orchd.Some(reason)}
 }
 
-func reportReloads(results []reloadResult, asJSON bool) {
+func reportReloads(out *output.Output, results []reloadResult, asJSON bool) error {
 	ok := 0
 	for _, result := range results {
 		if result.OK {
@@ -93,7 +94,7 @@ func reportReloads(results []reloadResult, asJSON bool) {
 		}
 	}
 	if asJSON {
-		commands.Stdout.Print(orchjson.Text(struct {
+		out.Print(orchjson.Text(struct {
 			Results  []reloadResult `json:"results"`
 			OK       int            `json:"ok"`
 			Total    int            `json:"total"`
@@ -103,23 +104,24 @@ func reportReloads(results []reloadResult, asJSON bool) {
 	} else {
 		for _, result := range results {
 			if result.OK {
-				commands.Stdout.Print("RELOADED " + result.Handle + "\n")
+				out.Print("RELOADED " + result.Handle + "\n")
 			} else {
-				commands.Stdout.Print("FAILED " + result.Handle + ": " + result.Reason.Else("reload failed").Value + "\n")
+				out.Print("FAILED " + result.Handle + ": " + result.Reason.Else("reload failed").Value + "\n")
 			}
 		}
-		commands.Stdout.Print("SIGNALED settings\n")
+		out.Print("SIGNALED settings\n")
 	}
 	// The exit code is set, never exited on: the json above is buffered, so
 	// exiting here truncates the very payload a caller reads to find out WHICH
 	// target failed.
 	if ok != len(results) {
-		commands.ExitCode = orchd.ExitCodeFailure
+		return commands.ExitStatus(orchd.ExitCodeFailure)
 	}
+	return nil
 }
 
 // CmdReload is `orch reload`: live-reload code after a rebuild.
-func CmdReload(ctx context.Context, services types.Services, args []string) error {
+func CmdReload(ctx context.Context, out *output.Output, services types.Services, args []string) error {
 	required, err := lifecycleCall(ctx, commands.DaemonClientOf(services), "reload", args)
 	if err != nil {
 		return err
@@ -134,8 +136,7 @@ func CmdReload(ctx context.Context, services types.Services, args []string) erro
 	if _, err := commands.AskDaemon(ctx, client, wire.SettingsReloadCall(), nil); err != nil {
 		return err
 	}
-	reportReloads(results, asJSON)
-	return nil
+	return reportReloads(out, results, asJSON)
 }
 
 // restartRequest is the restart request every target gets: the harness and model the caller named.
@@ -155,32 +156,32 @@ func restartLine(name string, outcome wire.LifecycleResult) string {
 }
 
 // restartOneTarget relaunches one target, prints its line for a text run, and reports whether it restarted.
-func restartOneTarget(ctx context.Context, services types.Services, required requiredTargets, target string, request orchd.LifecycleRequest) (reloadResult, bool) {
+func restartOneTarget(ctx context.Context, out *output.Output, services types.Services, required requiredTargets, target string, request orchd.LifecycleRequest) (reloadResult, bool) {
 	done, err := relaunch(ctx, services, required.self, target, required.steal, request)
 	if err != nil {
 		reason := err.Error()
 		if !required.json {
-			commands.Stdout.Print("FAILED " + target + ": " + reason + "\n")
+			out.Print("FAILED " + target + ": " + reason + "\n")
 		}
 		return reloadResult{Handle: target, OK: false, Reason: orchd.Some(reason)}, false
 	}
 	if !required.json && done.outcome.Command.Set {
-		commands.Stdout.Print(fmt.Sprintf("Restarting %s (%s)...\n", done.name, done.outcome.Command.Value))
+		out.Print(fmt.Sprintf("Restarting %s (%s)...\n", done.name, done.outcome.Command.Value))
 	}
 	if done.outcome.Ok {
 		if !required.json {
-			commands.Stdout.Print(restartLine(done.name, done.outcome))
+			out.Print(restartLine(done.name, done.outcome))
 		}
 		return reloadResult{Handle: target, OK: true}, true
 	}
 	reason := done.outcome.Reason.Else("restart failed").Value
 	services.Logger.Error("lifecycle.restart-failed", orchlog.Text("target", target), orchlog.Text("error", reason))
-	commands.Stdout.Print(done.name + ": " + reason + "\n")
+	out.Print(done.name + ": " + reason + "\n")
 	return reloadResult{Handle: target, OK: false, Reason: orchd.Some("restart failed")}, false
 }
 
 // CmdRestart is `orch restart`: relaunch the harness process.
-func CmdRestart(ctx context.Context, services types.Services, args []string) error {
+func CmdRestart(ctx context.Context, out *output.Output, services types.Services, args []string) error {
 	required, err := requireLifecycleTargets(ctx, commands.DaemonClientOf(services), "restart", args)
 	if err != nil {
 		return err
@@ -196,14 +197,14 @@ func CmdRestart(ctx context.Context, services types.Services, args []string) err
 	results := []reloadResult{}
 	ok := 0
 	for _, target := range required.Targets {
-		result, restarted := restartOneTarget(ctx, services, required, target, request)
+		result, restarted := restartOneTarget(ctx, out, services, required, target, request)
 		if restarted {
 			ok++
 		}
 		results = append(results, result)
 	}
 	if required.json {
-		commands.Stdout.Print(orchjson.Text(struct {
+		out.Print(orchjson.Text(struct {
 			Results []reloadResult `json:"results"`
 			Targets []string       `json:"targets"`
 			OK      int            `json:"ok"`
@@ -211,11 +212,11 @@ func CmdRestart(ctx context.Context, services types.Services, args []string) err
 			Hard    bool           `json:"hard"`
 		}{results, required.Targets, ok, len(required.Targets), true}, false) + "\n")
 	} else {
-		commands.Stdout.Print(fmt.Sprintf("%d/%d restarted.\n", ok, len(required.Targets)))
+		out.Print(fmt.Sprintf("%d/%d restarted.\n", ok, len(required.Targets)))
 	}
 	// The exit code is set, never exited on: same rule as reload above.
 	if ok != len(required.Targets) {
-		commands.ExitCode = orchd.ExitCodeFailure
+		return commands.ExitStatus(orchd.ExitCodeFailure)
 	}
 	return nil
 }

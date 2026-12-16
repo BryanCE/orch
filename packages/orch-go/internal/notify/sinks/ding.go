@@ -4,6 +4,7 @@ import (
 	"context"
 	"os"
 	"os/exec"
+	"slices"
 	"strings"
 
 	"github.com/BryanCE/orch/packages/orch-go/internal/host"
@@ -52,12 +53,9 @@ func SoundTierBinaries() []string {
 
 // SoundAvailable reports whether this host has a real sound player.
 func SoundAvailable(getenv func(string) string) bool {
-	for _, bin := range SoundTierBinaries() {
-		if util.BinaryOnPath(getenv, bin, string(host.HostOsCurrent())) {
-			return true
-		}
-	}
-	return false
+	return slices.ContainsFunc(SoundTierBinaries(), func(bin string) bool {
+		return util.BinaryOnPath(getenv, bin, string(host.HostOsCurrent()))
+	})
 }
 
 // PlayDing makes one notification sound, using the first available tier and falling back to the terminal bell.

@@ -11,6 +11,7 @@ import (
 	"github.com/BryanCE/orch/packages/orch-go/internal/cli"
 	"github.com/BryanCE/orch/packages/orch-go/internal/daemon/client"
 	"github.com/BryanCE/orch/packages/orch-go/internal/orchd"
+	"github.com/BryanCE/orch/packages/orch-go/internal/output"
 	"github.com/BryanCE/orch/packages/orch-go/internal/protocol"
 	"github.com/BryanCE/orch/packages/orch-go/internal/protocol/wire"
 	"github.com/BryanCE/orch/packages/orch-go/internal/shared"
@@ -19,9 +20,9 @@ import (
 )
 
 // renderQueueTasks prints the queue as a table, or says it is empty.
-func renderQueueTasks(tasks []types.TaskRec) {
+func renderQueueTasks(out *output.Output, tasks []types.TaskRec) {
 	if len(tasks) == 0 {
-		Stdout.Print("No queue tasks.\n")
+		out.Print("No queue tasks.\n")
 		return
 	}
 	headers := []string{"ID", "STATE", "LANE", "ATTEMPTS", "AGENT", "TASK", "ERROR"}
@@ -48,25 +49,25 @@ func renderQueueTasks(tasks []types.TaskRec) {
 		}
 		rows[i] = []string{task.Id, state, lane, strconv.Itoa(len(task.Attempts)), agent, task.Text, failure}
 	}
-	Stdout.Print(text.RenderTable(headers, rows, caps) + "\n")
+	out.Print(text.RenderTable(headers, rows, caps) + "\n")
 }
 
-func writeQueueTasks(tasks []types.TaskRec, jsonOut bool) {
+func writeQueueTasks(out *output.Output, tasks []types.TaskRec, jsonOut bool) {
 	if jsonOut {
 		if tasks == nil {
 			tasks = []types.TaskRec{}
 		}
-		Stdout.Print(orchjson.Text(tasks, true) + "\n")
+		out.Print(orchjson.Text(tasks, true) + "\n")
 	} else {
-		renderQueueTasks(tasks)
+		renderQueueTasks(out, tasks)
 	}
 }
 
-func writeQueueTask(task types.TaskRec, jsonOut bool, plainText string) {
+func writeQueueTask(out *output.Output, task types.TaskRec, jsonOut bool, plainText string) {
 	if jsonOut {
-		Stdout.Print(orchjson.Text(task, true) + "\n")
+		out.Print(orchjson.Text(task, true) + "\n")
 	} else {
-		Stdout.Print(plainText + "\n")
+		out.Print(plainText + "\n")
 	}
 }
 
@@ -187,7 +188,7 @@ func enqueueTexts(ctx context.Context, services types.DaemonClient, flags cli.Pa
 	return enqueued.Tasks, nil
 }
 
-func queueAdd(ctx context.Context, services types.DaemonClient, invocation cli.Invocation) error {
+func queueAdd(ctx context.Context, out *output.Output, services types.DaemonClient, invocation cli.Invocation) error {
 	text := strings.Join(invocation.Positional, " ")
 	if text == "" {
 		return usageError(invocation)
@@ -196,12 +197,12 @@ func queueAdd(ctx context.Context, services types.DaemonClient, invocation cli.I
 	if err != nil {
 		return err
 	}
-	writeQueueTask(tasks[0], invocation.Flags.Has("--json"), "Added task "+tasks[0].Id+".")
+	writeQueueTask(out, tasks[0], invocation.Flags.Has("--json"), "Added task "+tasks[0].Id+".")
 	return nil
 }
 
 // queueLoad is orch queue load <file>: every "## " section of a plan file, as one task each, in one call.
-func queueLoad(ctx context.Context, services types.DaemonClient, invocation cli.Invocation) error {
+func queueLoad(ctx context.Context, out *output.Output, services types.DaemonClient, invocation cli.Invocation) error {
 	file, err := onePositional(invocation)
 	if err != nil {
 		return err
@@ -218,11 +219,11 @@ func queueLoad(ctx context.Context, services types.DaemonClient, invocation cli.
 	if err != nil {
 		return err
 	}
-	writeQueueTasks(tasks, invocation.Flags.Has("--json"))
+	writeQueueTasks(out, tasks, invocation.Flags.Has("--json"))
 	return nil
 }
 
-func queueCollection(ctx context.Context, services types.DaemonClient, invocation cli.Invocation) error {
+func queueCollection(ctx context.Context, out *output.Output, services types.DaemonClient, invocation cli.Invocation) error {
 	if len(invocation.Positional) > 0 {
 		return usageError(invocation)
 	}
@@ -230,11 +231,11 @@ func queueCollection(ctx context.Context, services types.DaemonClient, invocatio
 	if err != nil {
 		return err
 	}
-	writeQueueTasks(listed.Tasks, invocation.Flags.Has("--json"))
+	writeQueueTasks(out, listed.Tasks, invocation.Flags.Has("--json"))
 	return nil
 }
 
-func queueEdit(ctx context.Context, services types.DaemonClient, invocation cli.Invocation) error {
+func queueEdit(ctx context.Context, out *output.Output, services types.DaemonClient, invocation cli.Invocation) error {
 	positional := invocation.Positional
 	if len(positional) == 0 || positional[0] == "" {
 		return usageError(invocation)
@@ -249,7 +250,7 @@ func queueEdit(ctx context.Context, services types.DaemonClient, invocation cli.
 		if err != nil {
 			return err
 		}
-		writeQueueTask(edited.Task, invocation.Flags.Has("--json"), "Edited task "+edited.Task.Id+".")
+		writeQueueTask(out, edited.Task, invocation.Flags.Has("--json"), "Edited task "+edited.Task.Id+".")
 		return nil
 	})
 }
@@ -263,7 +264,7 @@ func onePositional(invocation cli.Invocation) (string, error) {
 }
 
 // actOnTask runs one verb on the one task the invocation names, as the caller, and prints the task it leaves.
-func actOnTask(ctx context.Context, services types.DaemonClient, invocation cli.Invocation, done string, act func(id string, callerID types.AgentId) (types.TaskRec, error)) error {
+func actOnTask(ctx context.Context, out *output.Output, services types.DaemonClient, invocation cli.Invocation, done string, act func(id string, callerID types.AgentId) (types.TaskRec, error)) error {
 	id, err := onePositional(invocation)
 	if err != nil {
 		return err
@@ -273,14 +274,14 @@ func actOnTask(ctx context.Context, services types.DaemonClient, invocation cli.
 		if err != nil {
 			return err
 		}
-		writeQueueTask(task, invocation.Flags.Has("--json"), done+" task "+task.Id+".")
+		writeQueueTask(out, task, invocation.Flags.Has("--json"), done+" task "+task.Id+".")
 		return nil
 	})
 }
 
-func queueTakeOn(ctx context.Context, services types.DaemonClient, invocation cli.Invocation) error {
+func queueTakeOn(ctx context.Context, out *output.Output, services types.DaemonClient, invocation cli.Invocation) error {
 	agent, _ := invocation.Flags.Value("--agent")
-	return actOnTask(ctx, services, invocation, "Took on", func(id string, callerID types.AgentId) (types.TaskRec, error) {
+	return actOnTask(ctx, out, services, invocation, "Took on", func(id string, callerID types.AgentId) (types.TaskRec, error) {
 		taker := callerID
 		if agent != "" {
 			view, err := orchAgent(ctx, services, agent)
@@ -294,7 +295,7 @@ func queueTakeOn(ctx context.Context, services types.DaemonClient, invocation cl
 	})
 }
 
-func queueReap(ctx context.Context, services types.DaemonClient, invocation cli.Invocation) error {
+func queueReap(ctx context.Context, out *output.Output, services types.DaemonClient, invocation cli.Invocation) error {
 	id, err := onePositional(invocation)
 	if err != nil {
 		return err
@@ -305,16 +306,16 @@ func queueReap(ctx context.Context, services types.DaemonClient, invocation cli.
 		}
 		if invocation.Flags.Has("--json") {
 			output := orchd.QueueReapOutput{Id: id, State: orchd.Reaped}
-			Stdout.Print(orchjson.Text(output, false) + "\n")
+			out.Print(orchjson.Text(output, false) + "\n")
 		} else {
-			Stdout.Print("Reaped task " + id + ".\n")
+			out.Print("Reaped task " + id + ".\n")
 		}
 		return nil
 	})
 }
 
 // queueIntake is orch queue intake: the consuming half of space scope (Cq3). Publishing a task into a space is an offer; this is the pack saying it will take them.
-func queueIntake(ctx context.Context, services types.DaemonClient, invocation cli.Invocation) error {
+func queueIntake(ctx context.Context, out *output.Output, services types.DaemonClient, invocation cli.Invocation) error {
 	flags, positional := invocation.Flags, invocation.Positional
 	closing := flags.Has("--close")
 	if len(positional) > 1 {
@@ -337,7 +338,7 @@ func queueIntake(ctx context.Context, services types.DaemonClient, invocation cl
 		if err != nil {
 			return err
 		}
-		printIntakeList(flags.Has("--json"), answer.Intakes)
+		printIntakeList(out, flags.Has("--json"), answer.Intakes)
 		return nil
 	})
 }
@@ -359,16 +360,16 @@ func buildIntakeParams(ctx context.Context, services types.DaemonClient, caller 
 }
 
 // printIntakeList prints the queue intakes as JSON or as one "space state" line each.
-func printIntakeList(asJSON bool, intakes []orchd.PackIntake) {
+func printIntakeList(out *output.Output, asJSON bool, intakes []orchd.PackIntake) {
 	if asJSON {
 		if intakes == nil {
 			intakes = []orchd.PackIntake{}
 		}
-		Stdout.Print(orchjson.Text(intakes, true) + "\n")
+		out.Print(orchjson.Text(intakes, true) + "\n")
 		return
 	}
 	if len(intakes) == 0 {
-		Stdout.Print("No space intakes.\n")
+		out.Print("No space intakes.\n")
 		return
 	}
 	for _, intake := range intakes {
@@ -376,19 +377,19 @@ func printIntakeList(asJSON bool, intakes []orchd.PackIntake) {
 		if intake.Until.Set {
 			state = "closed"
 		}
-		Stdout.Print(intake.SpaceId + " " + state + "\n")
+		out.Print(intake.SpaceId + " " + state + "\n")
 	}
 }
 
-func queueCancel(ctx context.Context, services types.DaemonClient, invocation cli.Invocation) error {
-	return actOnTask(ctx, services, invocation, "Cancelled", func(id string, callerID types.AgentId) (types.TaskRec, error) {
+func queueCancel(ctx context.Context, out *output.Output, services types.DaemonClient, invocation cli.Invocation) error {
+	return actOnTask(ctx, out, services, invocation, "Cancelled", func(id string, callerID types.AgentId) (types.TaskRec, error) {
 		cancelled, err := CallDaemon(ctx, services, wire.QueueCancelCall(wire.QueueCancelParams{Target: id, By: string(callerID)}), types.WriteGovernance{}, nil)
 		return cancelled.Task, err
 	})
 }
 
 // queueVerb runs one orch queue subcommand.
-type queueVerb func(ctx context.Context, services types.DaemonClient, invocation cli.Invocation) error
+type queueVerb func(ctx context.Context, out *output.Output, services types.DaemonClient, invocation cli.Invocation) error
 
 // queueVerbOf is the function that runs an orch queue subcommand, and whether the name is one.
 func queueVerbOf(name string) (queueVerb, bool) {
@@ -414,7 +415,7 @@ func queueVerbOf(name string) (queueVerb, bool) {
 }
 
 // CmdQueue runs one orch queue subcommand.
-func CmdQueue(ctx context.Context, services types.Services, args []string) error {
+func CmdQueue(ctx context.Context, out *output.Output, services types.Services, args []string) error {
 	invocation, err := ParseCommand("queue", args)
 	if err != nil {
 		return err
@@ -423,5 +424,5 @@ func CmdQueue(ctx context.Context, services types.Services, args []string) error
 	if !ok {
 		return usageError(invocation)
 	}
-	return verb(ctx, DaemonClientOf(services), invocation)
+	return verb(ctx, out, DaemonClientOf(services), invocation)
 }

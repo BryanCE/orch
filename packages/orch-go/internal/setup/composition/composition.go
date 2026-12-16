@@ -5,6 +5,7 @@ import (
 	"fmt"
 	"maps"
 	"os"
+	"strconv"
 	"strings"
 
 	"github.com/BryanCE/orch/packages/orch-go/internal/orchd"
@@ -174,7 +175,7 @@ type ModelChoicesWithOffers struct {
 // Explicit `harness=model` entries target only that harness; a bare model is used only when exactly one
 // harness is selected. A nil result with no error is a cancel.
 func ResolveHarnessModels(ctx context.Context, p setup.Prompter, current *types.OrchSettings, offers HarnessOffers, flags []string, harnesses []types.AdapterId, interactive bool) (*ModelChoicesWithOffers, error) {
-	choices := types.HarnessModelChoices{Defaults: make(map[types.AdapterId]string), Preferred: make(map[types.AdapterId][]string), Allowed: make(map[types.AdapterId][]string)}
+	choices := types.HarnessModelChoices{Defaults: make(map[types.AdapterId]string), Allowed: make(map[types.AdapterId][]string)}
 	readOffers := map[string]HarnessOffer{}
 	listed := offers
 	if interactive {
@@ -199,7 +200,7 @@ func ResolveHarnessModels(ctx context.Context, p setup.Prompter, current *types.
 }
 
 // chooseHarnessModels records one harness's default model, and when the operator is picking, its allowed
-// list, which is also its quicklist. The bool is false on cancel.
+// list. The bool is false on cancel.
 func chooseHarnessModels(p setup.Prompter, current *types.OrchSettings, id types.AdapterId, offer HarnessOffer, assignments map[types.AdapterId]string, interactive bool, choices *types.HarnessModelChoices) (bool, error) {
 	flag, flagged := assignments[id]
 	targeted := orchd.Maybe(flag, flagged)
@@ -220,7 +221,6 @@ func chooseHarnessModels(p setup.Prompter, current *types.OrchSettings, id types
 	if !interactive || len(offer.Models) == 0 {
 		return true, nil
 	}
-	// ONE list per harness: the models it may spawn, which is also the quicklist its own picker cycles.
 	var held []string
 	if current != nil {
 		held = current.Models.Allowed[id]
@@ -233,7 +233,6 @@ func chooseHarnessModels(p setup.Prompter, current *types.OrchSettings, id types
 		return false, nil
 	}
 	choices.Allowed[id] = allowed
-	choices.Preferred[id] = allowed
 	return true, nil
 }
 
@@ -489,9 +488,6 @@ func RecordHarnessModels(ctx context.Context, reg *settings.Registry, manager ty
 	if err := settings.WriteSettingsModels(reg, ctx, manager, overlaid(current.Defaults.Models, chosen.Defaults)); err != nil {
 		return err
 	}
-	if err := settings.WriteSettingsPreferredModels(reg, ctx, manager, overlaid(current.Models.Preferred, chosen.Preferred)); err != nil {
-		return err
-	}
 	return settings.WriteSettingsAllowedModels(reg, ctx, manager, overlaid(current.Models.Allowed, chosen.Allowed))
 }
 
@@ -517,18 +513,12 @@ func resolveRuntime(flag orchd.Optional[string], interactive bool, pick func() (
 	return pick()
 }
 
-// modelListsNote is what each of a harness's two model lists was recorded as: the quicklist its own picker
-// shows, and the gate its spawns are held to. Neither is the other, so both are named.
-func modelListsNote(preferred []string, allowed []string) string {
-	quicklist := "none"
-	if len(preferred) > 0 {
-		quicklist = fmt.Sprint(len(preferred))
+// allowedModelsNote is how many models a harness's allowlist was recorded with, or "all offered" when it is empty.
+func allowedModelsNote(allowed []string) string {
+	if len(allowed) == 0 {
+		return "  allowed: all offered"
 	}
-	gate := "all offered"
-	if len(allowed) > 0 {
-		gate = fmt.Sprint(len(allowed))
-	}
-	return "  picker: " + quicklist + ", allowed: " + gate
+	return "  allowed: " + strconv.Itoa(len(allowed))
 }
 
 // RecordComposition persists the composition selections (runtime, installed sets, active defaults) to settings.json.
@@ -559,11 +549,6 @@ func persistComposition(ctx context.Context, reg *settings.Registry, manager typ
 	}
 	// Every launch path resolves its harness's model from here. An install without one fails at the first spawn.
 	if err := settings.WriteSettingsModels(reg, ctx, manager, models.Defaults); err != nil {
-		return err
-	}
-	// Two independent lists, two writers: the quicklist a harness shows in its own picker, and the gate its
-	// spawns are held to.
-	if err := settings.WriteSettingsPreferredModels(reg, ctx, manager, models.Preferred); err != nil {
 		return err
 	}
 	if err := settings.WriteSettingsAllowedModels(reg, ctx, manager, models.Allowed); err != nil {
@@ -600,7 +585,7 @@ func buildCompositionSummary(manager types.SettingsManager, runtime runtime.Orch
 		if !held {
 			model = "(none)"
 		}
-		note := modelListsNote(models.Preferred[id], settings.AllowlistWithDefault(models.Allowed[id], orchd.Maybe(model, held)))
+		note := allowedModelsNote(settings.AllowlistWithDefault(models.Allowed[id], orchd.Maybe(model, held)))
 		text.WriteString("  model (" + string(id) + ")" + strings.Repeat(" ", pad) + " = " + model + note + "\n")
 	}
 	return text.String()

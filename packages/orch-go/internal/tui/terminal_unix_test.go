@@ -17,7 +17,11 @@ func TestTerminalCallsRefuseAPlainFile(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	defer file.Close()
+	defer func() {
+		if err := file.Close(); err != nil {
+			t.Errorf("close plain file: %v", err)
+		}
+	}()
 	if restore, err := tui.SetRawMode(file); err == nil || restore != nil {
 		t.Fatalf("SetRawMode on a plain file = %v", err)
 	}

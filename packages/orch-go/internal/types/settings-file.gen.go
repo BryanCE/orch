@@ -150,10 +150,9 @@ type SettingsFileMail struct {
 }
 
 // SettingsFileModels is part of settings.json as it is written. A nil field is a key the file leaves out.
-// Per-harness model allowlists and preferred model quicklists.
+// Per-harness model allowlists.
 type SettingsFileModels struct {
-	Allowed   map[string][]string `json:"allowed,omitempty"`
-	Preferred map[string][]string `json:"preferred,omitempty"`
+	Allowed map[string][]string `json:"allowed,omitempty"`
 }
 
 // SettingsFileWorkers is part of settings.json as it is written. A nil field is a key the file leaves out.

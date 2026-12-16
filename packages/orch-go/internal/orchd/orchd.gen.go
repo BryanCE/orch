@@ -7809,9 +7809,6 @@ type ModelsHarnessOutput struct {
 	// Default The configured default model, when present.
 	Default string `json:"default,omitempty"`
 
-	// Preferred The harness's preferred model specifications.
-	Preferred []string `json:"preferred"`
-
 	// Models The models offered by the harness.
 	Models []ModelsRowOutput `json:"models"`
 }
@@ -7835,9 +7832,6 @@ type ModelsRowOutput struct {
 
 	// Default Whether this is the configured default model.
 	Default bool `json:"default"`
-
-	// Preferred Whether this model is on the preferred list.
-	Preferred bool `json:"preferred"`
 }
 
 // MonitorEntry One monitor line rendered for a watcher, and the event seq it came from.

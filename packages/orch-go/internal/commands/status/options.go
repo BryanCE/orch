@@ -2,6 +2,7 @@ package status
 
 import (
 	"fmt"
+	"slices"
 	"sort"
 	"strings"
 
@@ -129,12 +130,9 @@ func scopeFleetRows(rows []orchd.StatusRow, opts fleetScope) []orchd.StatusRow {
 
 // ownsLiveWorker is whether the caller holds a live agent other than itself.
 func ownsLiveWorker(rows []orchd.StatusRow, callerID orchd.Optional[string]) bool {
-	for _, row := range rows {
-		if row.Owned && !isCaller(row, callerID) && row.Alive && !row.Exited {
-			return true
-		}
-	}
-	return false
+	return slices.ContainsFunc(rows, func(row orchd.StatusRow) bool {
+		return row.Owned && !isCaller(row, callerID) && row.Alive && !row.Exited
+	})
 }
 
 // callerNameLabel marks the caller's own row.

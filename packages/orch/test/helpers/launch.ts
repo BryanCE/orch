@@ -5,9 +5,9 @@ import { SETTINGS_FILE_SCHEMA, SETTINGS_SCHEMA } from "../../src/settings/schema
 import { piAdapter } from "../../src/adapters/pi.ts";
 import type { LaunchPolicy } from "../../src/types/policy.ts";
 
-/** The default settings' launch policy for pi, with `preferredModels` as the harness's quicklist and no env. */
-export function testLaunch(preferredModels: readonly string[] = []): LaunchPolicy {
+/** The default settings' launch policy for pi, with `allowedModels` and no env. */
+export function testLaunch(allowedModels: readonly string[] = []): LaunchPolicy {
   const settings = settingsFromFile("settings.json", SETTINGS_FILE_SCHEMA.parse({ schemaVersion: SETTINGS_SCHEMA, runtime: "node" }));
   const workers = workerPolicyFrom(settings);
-  return { workers, tools: policyTools(workers), env: {}, preferredModels, extension: piAdapter.extensions[0].id, worker: false };
+  return { workers, tools: policyTools(workers), env: {}, allowedModels, extension: piAdapter.extensions[0].id, worker: false };
 }

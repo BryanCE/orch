@@ -49,16 +49,6 @@ func fieldsOf(t *testing.T, text string) map[string]json.RawMessage {
 	return fields
 }
 
-// containsKey reports whether key is one of keys.
-func containsKey(keys []string, key string) bool {
-	for _, candidate := range keys {
-		if candidate == key {
-			return true
-		}
-	}
-	return false
-}
-
 func TestStatusJSONKeyOrder(t *testing.T) {
 	rows := rowsOf(t, `[{"key":"a","spawnedBy":"b","spaceId":"s","alive":true},{"key":"b","lease":{"holderId":"a","holderAlive":true},"alive":false}]`)
 	fleet := orchd.FleetNames{Agents: map[string]string{"a": "Ay", "b": "Bee"}, Spaces: map[string]string{"s": "Space"}}

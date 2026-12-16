@@ -3,6 +3,7 @@ package status_test
 import (
 	"encoding/json"
 	"github.com/BryanCE/orch/packages/orch-go/internal/commands/status"
+	"slices"
 	"testing"
 
 	"github.com/BryanCE/orch/packages/orch-go/internal/cli"
@@ -138,7 +139,7 @@ func TestFilterRowKeys(t *testing.T) {
 			t.Fatalf("a hidden column's key stayed: %v", keys)
 		}
 	}
-	if !containsKey(keys, "alive") {
+	if !slices.Contains(keys, "alive") {
 		t.Fatalf("a shown key was dropped: %v", keys)
 	}
 }

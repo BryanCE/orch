@@ -14,7 +14,6 @@ import (
 	"path/filepath"
 	stdruntime "runtime"
 	"slices"
-	"strconv"
 	"strings"
 	"time"
 
@@ -839,7 +838,7 @@ func (a *claudeAdapter) declared() types.AgentAdapter {
 		ModelWarm:        a,
 		// Claude takes one compaction point per launch.
 		Compaction: shared.LaunchCompaction(func(tokens float64) types.CompactionLaunch {
-			return types.CompactionLaunch{Env: map[string]string{claudeCompactWindowEnv: strconv.FormatFloat(tokens, 'f', -1, 64)}, Args: []string{}}
+			return types.CompactionLaunch{Env: map[string]string{claudeCompactWindowEnv: js.Number(tokens)}, Args: []string{}}
 		}, []string{claudeCompactWindowEnv}),
 		Extensions: types.Extensions{
 			{

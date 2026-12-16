@@ -7,6 +7,7 @@ import (
 	"fmt"
 	"io"
 	"os"
+	"slices"
 	"strings"
 	"sync"
 	"time"
@@ -245,7 +246,7 @@ func optionHint(option PromptOption) string {
 func labelsOf(options []PromptOption, values []string) string {
 	labels := []string{}
 	for _, option := range options {
-		if tui.Holds(values, option.Value) {
+		if slices.Contains(values, option.Value) {
 			labels = append(labels, optionLabel(option))
 		}
 	}
@@ -372,7 +373,7 @@ func (p terminalPrompter[Term]) PromptMultiselect(message string, options []Prom
 				return answeredFrame(phase, message, labelsOf(options, selected))
 			}
 			return optionFrame(phase, message, options, func(i int, option PromptOption) string {
-				checked := tui.Holds(selected, option.Value)
+				checked := slices.Contains(selected, option.Value)
 				var line string
 				switch {
 				case disabled[i]:
@@ -421,7 +422,7 @@ func autocompleteFrame(phase tui.Phase, message string, options []PromptOption, 
 		focused := row == view.Cursor
 		frame.WriteString(cyan(markBar) + "  ")
 		switch {
-		case multiple && tui.Holds(view.Selected, option.Value):
+		case multiple && slices.Contains(view.Selected, option.Value):
 			frame.WriteString(green(markBoxOn) + " " + optionLabel(option))
 		case multiple && focused:
 			frame.WriteString(cyan(markBoxOff) + " " + optionLabel(option))

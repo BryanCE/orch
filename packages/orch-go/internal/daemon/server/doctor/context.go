@@ -3,8 +3,6 @@ package doctor
 import (
 	"github.com/BryanCE/orch/packages/orch-go/internal/orchd"
 	"net/http"
-	"os"
-	"time"
 
 	"github.com/BryanCE/orch/packages/orch-go/internal/daemon/server"
 	"github.com/BryanCE/orch/packages/orch-go/internal/host"
@@ -38,22 +36,23 @@ func ContextOf(state *server.DaemonState, project string, socket orchd.Optional[
 		Store:            db,
 		Presence:         state.Presence,
 		Backends:         state.Backends,
-		Getenv:           os.Getenv,
+		Getenv:           state.Getenv,
+		Environ:          state.Environ,
 		HostOS:           string(host.HostOsCurrent()),
 		TempDir:          os.TempDir(),
-		Home:             shared.HomeDir(os.Getenv),
+		Home:             shared.HomeDir(state.Getenv),
 		Alive:            func(pid int64) bool { return util.PIDAlive(int(pid)) },
-		Lookup:           lookupOnPath,
+		Lookup:           func(name string) *string { return lookupOnPath(state.Getenv, name) },
 		Runner:           run.Exec,
 		PackageRoot:      state.PackageRoot(),
 		CommandNames:     state.CommandNames,
-		Now:              time.Now,
+		Now:              state.Clock,
 	}
 }
 
 // lookupOnPath finds an executable on this machine's PATH.
-func lookupOnPath(name string) *string {
-	found, exists := util.BinaryPath(os.Getenv, name, string(host.HostOsCurrent()))
+func lookupOnPath(getenv func(string) string, name string) *string {
+	found, exists := util.BinaryPath(getenv, name, string(host.HostOsCurrent()))
 	if !exists {
 		return nil
 	}

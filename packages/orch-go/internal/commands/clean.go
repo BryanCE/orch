@@ -11,6 +11,7 @@ import (
 	"github.com/BryanCE/orch/packages/orch-go/internal/cli"
 	orchjson "github.com/BryanCE/orch/packages/orch-go/internal/json"
 	"github.com/BryanCE/orch/packages/orch-go/internal/orchd"
+	"github.com/BryanCE/orch/packages/orch-go/internal/output"
 	"github.com/BryanCE/orch/packages/orch-go/internal/protocol/wire"
 	"github.com/BryanCE/orch/packages/orch-go/internal/types"
 )
@@ -52,7 +53,7 @@ func worktreeLine(worktree orchd.WorktreeCleaned) (string, error) {
 
 // reportWorktrees prints the orphan worktrees orchd cleaned and returns how many orch made in the
 // repository. A failure is printed even under --json, as it always was.
-func reportWorktrees(worktrees orchd.WorktreesCleaned, json bool) (int64, error) {
+func reportWorktrees(out *output.Output, worktrees orchd.WorktreesCleaned, json bool) (int64, error) {
 	variant, err := worktrees.Variant()
 	if err != nil {
 		return 0, err
@@ -61,7 +62,7 @@ func reportWorktrees(worktrees orchd.WorktreesCleaned, json bool) (int64, error)
 	case orchd.WorktreesRefused:
 		return 0, refusal.Die(outcome.Refused)
 	case orchd.WorktreesCleanedDone:
-		if err := printCleanedWorktrees(outcome, json); err != nil {
+		if err := printCleanedWorktrees(out, outcome, json); err != nil {
 			return 0, err
 		}
 		return outcome.Found, nil
@@ -70,29 +71,29 @@ func reportWorktrees(worktrees orchd.WorktreesCleaned, json bool) (int64, error)
 }
 
 // printCleanedWorktrees prints each cleaned orphan worktree, or the empty notice when none was cleaned.
-func printCleanedWorktrees(cleaned orchd.WorktreesCleanedDone, json bool) error {
+func printCleanedWorktrees(out *output.Output, cleaned orchd.WorktreesCleanedDone, json bool) error {
 	for _, worktree := range cleaned.Cleaned {
 		if !json || string(worktree.Outcome) == "failed" {
 			line, err := worktreeLine(worktree)
 			if err != nil {
 				return err
 			}
-			Stdout.Print(line)
+			out.Print(line)
 		}
 	}
 	if len(cleaned.Cleaned) == 0 && !json {
-		Stdout.Print("No orphan worktrees to clean.\n")
+		out.Print("No orphan worktrees to clean.\n")
 	}
 	return nil
 }
 
 // removeMalformedAgentDirs prints malformed presence directories reaped by orchd.
-func removeMalformedAgentDirs(json bool, removed []string) []string {
+func removeMalformedAgentDirs(out *output.Output, json bool, removed []string) []string {
 	if !json {
 		if len(removed) > 0 {
-			Stdout.Print("Removed malformed agent dirs:\n" + indentLines(removed) + "\n")
+			out.Print("Removed malformed agent dirs:\n" + indentLines(removed) + "\n")
 		} else {
-			Stdout.Print("No malformed agent dirs.\n")
+			out.Print("No malformed agent dirs.\n")
 		}
 	}
 	return append([]string{}, removed...)
@@ -107,12 +108,12 @@ func indentLines(lines []string) string {
 }
 
 // closeDeadAgentWrites prints queued writes closed by orchd.
-func closeDeadAgentWrites(json bool, closed int64) int64 {
+func closeDeadAgentWrites(out *output.Output, json bool, closed int64) int64 {
 	if !json {
 		if closed != 0 {
-			Stdout.Print(fmt.Sprintf("Closed %d queued write(s) to dead agents.\n", closed))
+			out.Print(fmt.Sprintf("Closed %d queued write(s) to dead agents.\n", closed))
 		} else {
-			Stdout.Print("No queued writes to dead agents.\n")
+			out.Print("No queued writes to dead agents.\n")
 		}
 	}
 	return closed
@@ -132,16 +133,16 @@ func nothingToReapMessage(liveHolders []string) string {
 }
 
 // removeDeadAgentDirs prints the --all sweep performed by orchd.
-func removeDeadAgentDirs(json bool, swept wire.CleanResult) []string {
+func removeDeadAgentDirs(out *output.Output, json bool, swept wire.CleanResult) []string {
 	if !json {
 		if len(swept.Reaped) > 0 {
-			Stdout.Print("Reaped dead agents:\n" + indentLines(swept.Reaped) + "\n")
+			out.Print("Reaped dead agents:\n" + indentLines(swept.Reaped) + "\n")
 		}
 		if len(swept.Removed) > 0 {
-			Stdout.Print("Removed dead agent dirs:\n" + indentLines(swept.Removed) + "\n")
+			out.Print("Removed dead agent dirs:\n" + indentLines(swept.Removed) + "\n")
 		}
 		if len(swept.Reaped) == 0 && len(swept.Removed) == 0 {
-			Stdout.Print(nothingToReapMessage(swept.LiveHolders))
+			out.Print(nothingToReapMessage(swept.LiveHolders))
 		}
 	}
 	return append([]string{}, swept.Removed...)
@@ -149,7 +150,7 @@ func removeDeadAgentDirs(json bool, swept wire.CleanResult) []string {
 
 // CmdClean removes only what names no agent and closes writes nobody will read. Ended agents are
 // history; --all is the one way to reap them.
-func CmdClean(ctx context.Context, services types.DaemonClient, args []string) error {
+func CmdClean(ctx context.Context, out *output.Output, services types.DaemonClient, args []string) error {
 	// A sweep reaps records and worktrees the caller does not own, which is destructive maintenance:
 	// the user's or the pack orch's call, never a slave's. It refuses before reading anything, so
 	// nothing is mutated.
@@ -175,35 +176,35 @@ func CmdClean(ctx context.Context, services types.DaemonClient, args []string) e
 		}
 		worktreesIn = orchd.Some(cwd)
 	}
-	swept, err := WriteRpc(ctx, services, wire.CleanCall(wire.CleanParams{All: all, WorktreesIn: worktreesIn}), types.WriteGovernance{}, nil)
+	swept, err := WriteRpc(ctx, out, services, wire.CleanCall(wire.CleanParams{All: all, WorktreesIn: worktreesIn}), types.WriteGovernance{}, nil)
 	if err != nil {
 		return err
 	}
-	malformed := removeMalformedAgentDirs(json, swept.Malformed)
-	closed := closeDeadAgentWrites(json, int64(swept.Closed))
+	malformed := removeMalformedAgentDirs(out, json, swept.Malformed)
+	closed := closeDeadAgentWrites(out, json, int64(swept.Closed))
 	removed := []string{}
 	if all {
-		removed = removeDeadAgentDirs(json, swept)
+		removed = removeDeadAgentDirs(out, json, swept)
 	}
 	var worktrees int64
 	if swept.Worktrees != nil {
-		worktrees, err = reportWorktrees(*swept.Worktrees, json)
+		worktrees, err = reportWorktrees(out, *swept.Worktrees, json)
 		if err != nil {
 			return err
 		}
 	}
 	if json {
-		return PrintJSON(orchd.CleanOutput{Malformed: malformed, Closed: float64(closed), Removed: removed, Worktrees: float64(worktrees)}, false)
+		return PrintJSON(out, orchd.CleanOutput{Malformed: malformed, Closed: float64(closed), Removed: removed, Worktrees: float64(worktrees)}, false)
 	}
 	return nil
 }
 
 // PrintJSON writes one JSON value and a newline to stdout, indented by two spaces when indent is set.
-func PrintJSON[T any](value T, indent bool) error {
+func PrintJSON[T any](out *output.Output, value T, indent bool) error {
 	text, err := orchjson.Stringify(value, indent)
 	if err != nil {
 		return err
 	}
-	_, err = io.WriteString(Stdout, text+"\n")
+	_, err = io.WriteString(out, text+"\n")
 	return err
 }

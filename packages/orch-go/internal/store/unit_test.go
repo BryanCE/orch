@@ -213,7 +213,7 @@ func cacheStore(t *testing.T) *store.Store {
 	t.Helper()
 	s := openUnitStore(t, 5*time.Second)
 	ctx := t.Context()
-	if err := s.EnsureHost(ctx, testHostIdentity(), 1); err != nil {
+	if err := store.EnsureHost(ctx, s, testHostIdentity(), 1); err != nil {
 		t.Fatal(err)
 	}
 	if err := s.EnsureHarness(ctx, "pi", "pi", nil); err != nil {

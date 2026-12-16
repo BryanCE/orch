@@ -1,0 +1,18 @@
+Read first: packages/orch-go/internal/commands/exit.go, packages/orch-go/internal/output/output.go, packages/orch-go/internal/commands/daemon.go L26-30. Goal: P3.2, machine facts at the root, slice 1: no Go command writes through the global `commands.Stdout` or sets the global `commands.ExitCode`. Run Go commands from packages/orch-go.
+
+The contract, the same in every task. Other tasks change other packages at the same time and build against exactly this shape:
+1. Output: every `Cmd*` function, and every function under it that prints, takes `out *output.Output` (package `internal/output`) as the parameter right after `ctx` (first when there is no ctx). Example: `func CmdSettings(ctx context.Context, out *output.Output, reg *settings.Registry, services types.Services, args []string, runner run.Runner, prompter setup.Prompter) error`. Each `commands.Stdout.Print(x)` / `Stdout.Print(x)` becomes `out.Print(x)`; each `commands.Stdout` passed as a writer becomes `out`.
+2. Exit code: each `commands.ExitCode = orchd.ExitCodeFailure` (`ExitCode = ...` inside package commands) after a printed message becomes `return commands.ExitStatus(orchd.ExitCodeFailure)` (`ExitStatus(...)` inside package commands). A function that returns no error and sets it gains an `error` result, and its caller returns that error. A line that sets `ExitCodeSuccess` is deleted. A command whose result is a code (`CmdLock`) returns `ExitStatus(code)` when the code is not zero.
+3. Tests: a test that assigns `commands.Stdout` builds `out := output.New(&buf)` and passes it. A test that reads `commands.ExitCode` checks the returned error: `var status commands.ExitStatus; errors.As(err, &status)`.
+4. Do not delete `var Stdout` and `var ExitCode` in internal/commands/daemon.go: the last task deletes them. Do not edit a file of another task.
+Verify: `gofmt -l` on your files, then `go vet` and `go test` on your packages. A failure only in a package of another task is `pending`.
+Report: one line. "done: <files>, verify clean", "pending: <files>", or "blocked: <exact error>".
+
+## T5 The command line root: index, cmd/orch, setup/smoke
+Edit packages/orch-go/internal/commands/index (council.go, index.go, review.go, setup.go and tests):
+- `type handler func(ctx context.Context, out *output.Output, services types.Services, args []string) error`; `onDaemon`, `printVersion`, `printUsage`, `usage`, `runAsCaller` and every closure in `commandHandlers` take and pass `out` by the contract (each `Cmd*` call gains `out` after ctx).
+- `CommandLine` gains the field `Stdout *output.Output`. `func (c CommandLine) Run(ctx context.Context, argv []string) int` returns the exit code: `orchd.ExitCodeSuccess`; for an error `err`, `reportCommandFailure(logger, out, err) int` returns the `ExitStatus` code when `errors.As(err, &status)` (and prints nothing), else prints `err.Error()+"\n"` and returns `orchd.ExitCodeFailure`. `reportStartupFailure`, `answerHelpRequest`, `handleSetupGate`, `dispatchCommand` return or pass that code; none touches `commands.ExitCode`.
+Edit packages/orch-go/cmd/orch/main.go: `out := output.New(os.Stdout)`; pass `Stdout: out` and `Prompter: setup.TerminalPrompter(out)`; `code := index.CommandLine{...}.Run(context.Background(), os.Args[1:])`; then `if err := out.Err(); err != nil { fail(err) }`; `os.Exit(code)`.
+Edit packages/orch-go/internal/setup/smoke/smoke.go: its function that prints (L238, L263, L267) takes `out *output.Output` by the contract; its caller passes `out`. Update smoke_test.go.
+Do only this. If something does not fit, report it in one line and stop.
+Report: one line. "done: <files>, verify clean", "pending: <files>", or "blocked: <exact error>".

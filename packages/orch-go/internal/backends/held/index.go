@@ -158,6 +158,7 @@ func (heldInputRole) Focus(_ context.Context, handle heldHandle) error {
 type heldRelaunchRole struct {
 	heldPtys
 	process types.ProcessRole[heldHandle]
+	environ func() []string
 }
 
 func (r heldRelaunchRole) Relaunch(ctx context.Context, handle heldHandle, argv []string, opts types.BackendSpawnOpts) (types.RelaunchedProcess[heldHandle], error) {
@@ -167,7 +168,7 @@ func (r heldRelaunchRole) Relaunch(ctx context.Context, handle heldHandle, argv 
 	}
 	var relaunched *int64
 	err = r.withPtys(func(ptys types.HeldPtysByPid) (err error) {
-		relaunched, err = ptys.RelaunchPid(ctx, pid, shellRun(argv).Args, envPointers(heldLaunchEnv(opts, nil)))
+		relaunched, err = ptys.RelaunchPid(ctx, pid, shellRun(argv).Args, envPointers(heldLaunchEnv(opts, nil, r.environ)))
 		return err
 	})
 	if err != nil {
@@ -189,18 +190,20 @@ type heldBackend struct {
 	process     types.ProcessRole[heldHandle]
 	input       types.AgentInputRole[heldHandle]
 	relaunching types.RelaunchRole[heldHandle]
+	environ     func() []string
 }
 
 var _ types.Backend[heldHandle] = (*heldBackend)(nil)
 
 // NewHeldBackend builds the held backend over the PTYs orchd holds.
-func NewHeldBackend(ptys types.HeldPtysByPid) *heldBackend {
+func NewHeldBackend(ptys types.HeldPtysByPid, environ func() []string) *heldBackend {
 	held := heldPtys{ptys: ptys}
-	process := backends.NewLocalProcessRole[heldHandle](heldPid, backends.SystemOS{})
+	process := backends.NewLocalProcessRole[heldHandle](heldPid, backends.SystemOS{Environ: environ})
 	return &heldBackend{
 		process:     process,
 		input:       heldInputRole{held},
-		relaunching: heldRelaunchRole{heldPtys: held, process: process},
+		relaunching: heldRelaunchRole{heldPtys: held, process: process, environ: environ},
+		environ:     environ,
 	}
 }
 
@@ -290,9 +293,9 @@ func HeldCwd(opts types.BackendSpawnOpts) (string, error) {
 }
 
 // processEnvironment is this process's environment.
-func processEnvironment() map[string]*string {
+func processEnvironment(environ func() []string) map[string]*string {
 	env := map[string]*string{}
-	for _, entry := range os.Environ() {
+	for _, entry := range environ() {
 		name, value, found := strings.Cut(entry, "=")
 		if !found || name == "" {
 			continue
@@ -314,8 +317,8 @@ func envPointers(env map[string]string) map[string]*string {
 }
 
 // heldLaunchEnv is the environment a held process starts with: orchd's own, plus the agent's launch variables.
-func heldLaunchEnv(opts types.BackendSpawnOpts, extra map[string]string) map[string]string {
-	env := processEnvironment()
+func heldLaunchEnv(opts types.BackendSpawnOpts, extra map[string]string, environ func() []string) map[string]string {
+	env := processEnvironment(environ)
 	for name, value := range HeldAgentEnv(opts) {
 		held := value
 		env[name] = &held
@@ -411,7 +414,7 @@ type ptyLauncher interface {
 // StartHeldAgent starts one agent's interactive harness in a PTY the holder keeps, and records it
 // in this orch dir's store with the PTY program as its process. By default the command runs
 // through this host's shell, as a pane would run it; program runs another instead.
-func StartHeldAgent(ctx context.Context, records *types.AgentRecords, holder ptyLauncher, adapter types.AgentAdapter, opts types.BackendSpawnOpts, recording HeldRecording, program *HeldProgram, clock func() time.Time) (backends.LaunchedAgent, error) {
+func StartHeldAgent(ctx context.Context, records *types.AgentRecords, holder ptyLauncher, adapter types.AgentAdapter, opts types.BackendSpawnOpts, recording HeldRecording, program *HeldProgram, environ func() []string, clock func() time.Time) (backends.LaunchedAgent, error) {
 	var run HeldProgram
 	if program != nil {
 		run = *program
@@ -430,7 +433,7 @@ func StartHeldAgent(ctx context.Context, records *types.AgentRecords, holder pty
 	if err != nil {
 		return backends.LaunchedAgent{}, err
 	}
-	pid, err := holder.Start(ctx, key, types.HeldStartRequest{File: run.File, Args: run.Args, Cwd: cwd, Env: envPointers(heldLaunchEnv(opts, nil))})
+	pid, err := holder.Start(ctx, key, types.HeldStartRequest{File: run.File, Args: run.Args, Cwd: cwd, Env: envPointers(heldLaunchEnv(opts, nil, environ))})
 	if err != nil {
 		return backends.LaunchedAgent{}, err
 	}

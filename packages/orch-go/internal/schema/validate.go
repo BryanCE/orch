@@ -298,7 +298,7 @@ func (d *Document) checkHostID(input *Value) ([]Issue, *Value) {
 		return nil, input
 	}
 	failed := issue(d.checks["host-id"], valueField("code", text("custom")))
-	failed.halt = true
+	failed.flow = halts
 	return []Issue{failed}, input
 }
 
@@ -551,7 +551,7 @@ func lengthIssue(origin string, limit *Value, tooBig bool) Issue {
 		size = " to have " + compare + js.Number(limit.Num) + " " + unit
 	}
 	failed := issue(word+": expected "+origin+size, valueField("origin", text(origin)), valueField("code", text(code)), valueField(key, limit), valueField("inclusive", boolean(true)))
-	failed.proceed = true
+	failed.flow = proceeds
 	return failed
 }
 
@@ -580,13 +580,13 @@ func (d *Document) checkTextFormat(schema *Value, input *Value, issues []Issue) 
 			message = "Invalid string: must match pattern /" + pattern + "/"
 		}
 		failed := issue(message, valueField("origin", text("string")), valueField("code", text("invalid_format")), valueField("format", text("regex")), valueField("pattern", text("/"+pattern+"/")))
-		failed.proceed = true
+		failed.flow = proceeds
 		issues = append(issues, failed)
 	}
 	if schema.Text("format") == "uri" && !aborted(issues) {
 		if parsed, err := url.Parse(js.Trim(input.Str)); err != nil || parsed.Scheme == "" {
 			failed := issue("Invalid URL", valueField("code", text("invalid_format")), valueField("format", text("url")))
-			failed.proceed = true
+			failed.flow = proceeds
 			issues = append(issues, failed)
 		}
 	}
@@ -598,13 +598,13 @@ func (d *Document) checkCustomText(name string, input *Value, issues []Issue) []
 	for _, check := range d.custom[name] {
 		if !aborted(issues) && !check.OK(input.Str) {
 			failed := issue(check.Message, valueField("code", text("custom")))
-			failed.proceed = true
+			failed.flow = proceeds
 			issues = append(issues, failed)
 		}
 	}
 	if name == "non-blank" && !aborted(issues) && js.Trim(input.Str) == "" {
 		failed := issue(d.checks["non-blank"], valueField("code", text("custom")))
-		failed.proceed = true
+		failed.flow = proceeds
 		issues = append(issues, failed)
 	}
 	return issues
@@ -620,7 +620,7 @@ func numeric(schema *Value, integer bool, input *Value) []Issue {
 	}
 	if integer && input.Num != math.Trunc(input.Num) {
 		failed := issue("Invalid input: expected int, received number", valueField("expected", text("int")), valueField("format", text("safeint")), valueField("code", text("invalid_type")))
-		failed.halt = true
+		failed.flow = halts
 		return []Issue{failed}
 	}
 	var issues []Issue
@@ -637,7 +637,7 @@ func checkSafeInteger(input *Value) Issue {
 	if input.Num < 0 {
 		failed = issue("Too small: expected int to be >=-9007199254740991", valueField("code", text("too_small")), valueField("minimum", number(-js.MaxSafeInteger)), valueField("note", note), valueField("origin", text("int")), valueField("inclusive", boolean(true)))
 	}
-	failed.proceed = true
+	failed.flow = proceeds
 	return failed
 }
 
@@ -676,7 +676,7 @@ func checkNumberBound(num float64, limit *Value, tooBig, inclusive bool) (Issue,
 		sign += "="
 	}
 	failed := issue(word+": expected number to be "+sign+js.Number(limit.Num), valueField("origin", text("number")), valueField("code", text(code)), valueField(key, limit), valueField("inclusive", boolean(inclusive)))
-	failed.proceed = true
+	failed.flow = proceeds
 	return failed, true
 }
 
@@ -748,7 +748,7 @@ func unrecognized(keys []string) Issue {
 		word = "Unrecognized keys: "
 	}
 	failed := issue(word+strings.Join(quoted, ", "), valueField("code", text("unrecognized_keys")), valueField("keys", &Value{Kind: Array, Items: values}))
-	failed.proceed = true
+	failed.flow = proceeds
 	return failed
 }
 

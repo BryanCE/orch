@@ -2,6 +2,8 @@
 package workerprompt
 
 import (
+	"github.com/BryanCE/orch/packages/orch-go/internal/shared"
+	"slices"
 	"strings"
 
 	"github.com/BryanCE/orch/packages/orch-go/internal/orchd"
@@ -101,29 +103,18 @@ func appendedClause(entries []types.PromptEntry) string {
 	}
 	return "\n" + strings.Join(values, "\n")
 }
-func echoes(extension *types.ExtensionRole) bool {
-	if extension == nil || extension.Hooks == nil {
-		return false
-	}
-	for _, report := range extension.Hooks.Reports {
-		if report == types.HookReportPrompt {
-			return true
-		}
-	}
-	return false
-}
+
+// askClause is how a worker on extension asks the orch a question: through orch_ask, as its last line,
+// or not at all when its session can neither take an answer nor report a prompt.
 func askClause(extension *types.ExtensionRole) string {
-	if extension != nil && extension.Bridge != nil {
-		for _, take := range extension.Bridge.Takes {
-			if take == "answer" {
-				if extension.Bridge.Asks == types.BridgeAskModeTool {
-					return " For any decision you cannot make yourself, call orch_ask and wait for the orch. NEVER use ask-user/question tools."
-				}
-				return " For any decision you cannot make yourself, end your turn with the question as your last line, and the orch answers it as your next prompt. NEVER use ask-user/question tools."
-			}
-		}
+	if extension == nil {
+		return ""
 	}
-	if echoes(extension) {
+	answers := extension.Bridge != nil && slices.Contains(extension.Bridge.Takes, "answer")
+	switch {
+	case answers && extension.Bridge.Asks == types.BridgeAskModeTool:
+		return " For any decision you cannot make yourself, call orch_ask and wait for the orch. NEVER use ask-user/question tools."
+	case answers || shared.EchoesPrompts(*extension):
 		return " For any decision you cannot make yourself, end your turn with the question as your last line, and the orch answers it as your next prompt. NEVER use ask-user/question tools."
 	}
 	return ""

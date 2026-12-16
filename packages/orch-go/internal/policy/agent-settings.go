@@ -1,6 +1,7 @@
 package policy
 
 import (
+	"slices"
 	"strings"
 
 	"github.com/BryanCE/orch/packages/orch-go/internal/orchd"
@@ -33,15 +34,7 @@ type AgentSettingsInput struct {
 
 // AgentMayWriteSetting reports whether a spawned agent or harness session may write key.
 func AgentMayWriteSetting(settings AgentSettingsInput, key string) bool {
-	if isGuardSetting(key) {
-		return false
-	}
-	for _, allowed := range settings.Agents.WritableSettings {
-		if allowed == key {
-			return true
-		}
-	}
-	return false
+	return !isGuardSetting(key) && slices.Contains(settings.Agents.WritableSettings, key)
 }
 
 func agentWritableKeys(settings AgentSettingsInput) []string {

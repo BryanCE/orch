@@ -34,6 +34,15 @@ func shellWords() map[string]bool { return map[string]bool{"if": true} }
 func NewDeps() *Deps { return &Deps{} } //nolint:ireturn // a nolint comment is counted
 
 // nolinting in a sentence is no directive.
+
+func Has(names []string, name string) bool {
+	for _, each := range names {
+		if each == name {
+			return true
+		}
+	}
+	return false
+}
 `
 
 func writeModule(t *testing.T, text string) string {
@@ -66,12 +75,12 @@ func TestEachHabitIsCountedInHandWrittenFilesOnly(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	for _, line := range []string{"internal/sample any 2", "internal/sample assert 1", "internal/sample deps 2", "internal/sample discard 1", "internal/sample forwarder 1", "internal/sample getter 1", "internal/sample nolint 1", "internal/sample panic 1", "internal/sample pointer-field 3", "internal/sample recover 1", "internal/sample reshape 1", "internal/sample string-id 2"} {
+	for _, line := range []string{"internal/sample any 2", "internal/sample assert 1", "internal/sample deps 2", "internal/sample discard 1", "internal/sample forwarder 1", "internal/sample getter 1", "internal/sample membership 1", "internal/sample nolint 1", "internal/sample panic 1", "internal/sample pointer-field 3", "internal/sample recover 1", "internal/sample reshape 1", "internal/sample string-id 2"} {
 		if !strings.Contains(string(written), `"`+line+`"`) {
 			t.Errorf("baseline lacks %q: %s", line, written)
 		}
 	}
-	if code, out := run(t, root, false); code != 0 || !strings.Contains(out, "check:habits ok: any 2, assert 1, deps 2, discard 1, forwarder 1, getter 1, nolint 1, panic 1, pointer-field 3, recover 1, reshape 1, string-id 2") {
+	if code, out := run(t, root, false); code != 0 || !strings.Contains(out, "check:habits ok: any 2, assert 1, deps 2, discard 1, forwarder 1, getter 1, membership 1, nolint 1, panic 1, pointer-field 3, recover 1, reshape 1, string-id 2") {
 		t.Fatalf("the written baseline passes: %d %s", code, out)
 	}
 }

@@ -38,6 +38,7 @@ var habits = []habit{
 	{gate.HabitDiscard, blankDiscard},
 	{gate.HabitForwarder, forwarder},
 	{gate.HabitGetter, getter},
+	{gate.HabitMembership, membershipLoops},
 	{gate.HabitNolint, silencedLinters},
 	{gate.HabitPanic, callTo("panic")},
 	{gate.HabitPointerField, pointerFields},
@@ -114,11 +115,7 @@ func countPackages(root string) (habitCounts, error) {
 				return err
 			}
 			if byPackage[name] == nil {
-				byPackage[name] = map[gate.Habit]int{
-					gate.HabitAny: 0, gate.HabitAssert: 0, gate.HabitDeps: 0, gate.HabitDiscard: 0,
-					gate.HabitForwarder: 0, gate.HabitGetter: 0, gate.HabitNolint: 0, gate.HabitPanic: 0,
-					gate.HabitPointerField: 0, gate.HabitRecover: 0, gate.HabitReshape: 0, gate.HabitStringID: 0,
-				}
+				byPackage[name] = zeroCounts()
 			}
 			countFile(parsed, byPackage[name])
 			return nil
@@ -128,6 +125,15 @@ func countPackages(root string) (habitCounts, error) {
 		}
 	}
 	return byPackage, nil
+}
+
+// zeroCounts is a count of zero for each habit of the table.
+func zeroCounts() map[gate.Habit]int {
+	counts := make(map[gate.Habit]int, len(habits))
+	for _, each := range habits {
+		counts[each.name] = 0
+	}
+	return counts
 }
 
 // countFile adds each habit's count in file to counts. A type parameter list is skipped: `any` there is
@@ -243,6 +249,41 @@ func getter(node ast.Node) int {
 		return 0
 	}
 	return 1
+}
+
+// membershipLoops counts each range loop whose whole body is `if <match> { return true }` and that a
+// `return false` follows: a hand-written slices.Contains or slices.ContainsFunc.
+func membershipLoops(node ast.Node) int {
+	block, ok := node.(*ast.BlockStmt)
+	if !ok {
+		return 0
+	}
+	loops := 0
+	for i := 0; i+1 < len(block.List); i++ {
+		if loop, isRange := block.List[i].(*ast.RangeStmt); isRange && returnsTrueOnMatch(loop.Body) && returnsBool(block.List[i+1], "false") {
+			loops++
+		}
+	}
+	return loops
+}
+
+// returnsTrueOnMatch reports whether a loop body is one if, with no else, whose whole body is `return true`.
+func returnsTrueOnMatch(body *ast.BlockStmt) bool {
+	if len(body.List) != 1 {
+		return false
+	}
+	match, isIf := body.List[0].(*ast.IfStmt)
+	return isIf && match.Init == nil && match.Else == nil && len(match.Body.List) == 1 && returnsBool(match.Body.List[0], "true")
+}
+
+// returnsBool reports whether a statement is `return true` or `return false`, as name says.
+func returnsBool(statement ast.Stmt, name string) bool {
+	returned, isReturn := statement.(*ast.ReturnStmt)
+	if !isReturn || len(returned.Results) != 1 {
+		return false
+	}
+	literal, isName := returned.Results[0].(*ast.Ident)
+	return isName && literal.Name == name
 }
 
 // passedOn is the parameters a forwarder passes as arguments: all of them, or all but the first when the

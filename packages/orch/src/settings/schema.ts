@@ -196,12 +196,10 @@ export const SETTINGS_FILE_SCHEMA = z.strictObject({
   models: z.strictObject({
     /** The launch gate PER HARNESS: a spawn is refused unless its model matches one of
      *  these patterns. A pattern is written in that harness's own vocabulary, so one
-     *  shared list could only ever restrict one of them. Empty allows every offered model. */
+     *  shared list could only ever restrict one of them. Empty allows every offered model.
+     *  pi and omp also cycle this list in their own model picker. */
     allowed: z.partialRecord(ADAPTER_ID, z.array(z.string())).optional(),
-    /** The quicklist PER HARNESS, passed to that harness's native cycle/picker and nothing
-     *  else. It never gates a launch: a model outside it stays launchable. Empty passes none. */
-    preferred: z.partialRecord(ADAPTER_ID, z.array(z.string())).optional(),
-  }).describe("Per-harness model allowlists and preferred model quicklists.").optional(),
+  }).describe("Per-harness model allowlists.").optional(),
   /** What a spawned worker may use. Its extensions and plugins are the user's harness setup, untouched. */
   workers: z.strictObject({
     /** Load the user's MCP servers. Off saves the tokens their tool definitions cost each turn. */

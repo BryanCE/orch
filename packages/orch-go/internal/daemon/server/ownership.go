@@ -12,6 +12,7 @@ import (
 
 	"github.com/BryanCE/orch/packages/orch-go/internal/daemon/client"
 	"github.com/BryanCE/orch/packages/orch-go/internal/host"
+	"github.com/BryanCE/orch/packages/orch-go/internal/machine"
 	"github.com/BryanCE/orch/packages/orch-go/internal/orchd"
 	"github.com/BryanCE/orch/packages/orch-go/internal/processidentity"
 	"github.com/BryanCE/orch/packages/orch-go/internal/shared"
@@ -42,22 +43,22 @@ type daemonOwner struct {
 
 // NewDaemonOwner is the owner for this process, over the machine's own values: its environment, this process's
 // id, start token and executable, and the effects that start a replacement and end this process.
-func NewDaemonOwner(probe processidentity.InstanceProbe) daemonOwner {
+func NewDaemonOwner(probe processidentity.InstanceProbe, facts machine.Facts) daemonOwner {
 	executable, err := util.Executable()
 	if err != nil {
 		executable = os.Args[0]
 	}
 	return daemonOwner{
-		Getenv:      os.Getenv,
+		Getenv:      facts.Getenv,
 		HostOS:      string(host.HostOsCurrent()),
 		TempDir:     os.TempDir(),
-		Home:        shared.HomeDir(os.Getenv),
+		Home:        shared.HomeDir(facts.Getenv),
 		Pid:         int64(os.Getpid()),
 		StartToken:  probe.StartToken,
 		Probe:       probe,
 		Args:        os.Args[1:],
 		Executable:  executable,
-		Environment: os.Environ(),
+		Environment: facts.Environ(),
 		Start: func(executable string, args []string, env []string) error {
 			replacement := exec.Command(executable, args...)
 			replacement.Env = env

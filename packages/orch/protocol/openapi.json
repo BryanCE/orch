@@ -21284,13 +21284,6 @@
             "description": "The configured default model, when present.",
             "type": "string"
           },
-          "preferred": {
-            "type": "array",
-            "items": {
-              "type": "string"
-            },
-            "description": "The harness's preferred model specifications."
-          },
           "models": {
             "type": "array",
             "items": {
@@ -21301,7 +21294,6 @@
         },
         "required": [
           "id",
-          "preferred",
           "models"
         ],
         "additionalProperties": false,
@@ -21327,17 +21319,12 @@
           "default": {
             "type": "boolean",
             "description": "Whether this is the configured default model."
-          },
-          "preferred": {
-            "type": "boolean",
-            "description": "Whether this model is on the preferred list."
           }
         },
         "required": [
           "index",
           "spec",
-          "default",
-          "preferred"
+          "default"
         ],
         "additionalProperties": false,
         "description": "A model offered by one harness."
@@ -32167,7 +32154,7 @@
         "subcommands": [
           {
             "name": "models",
-            "summary": "Re-pick, per harness: launch model, picker quicklist, and the launchable set.",
+            "summary": "Re-pick, per harness: launch model and the launchable set.",
             "flags": [
               {
                 "name": "--harness",
@@ -32439,11 +32426,6 @@
             "arity": "one",
             "placeholder": "<harness>",
             "help": "One harness instead of every enabled one."
-          },
-          {
-            "name": "--preferred",
-            "arity": "none",
-            "help": "Only the quicklist."
           },
           {
             "name": "--search",

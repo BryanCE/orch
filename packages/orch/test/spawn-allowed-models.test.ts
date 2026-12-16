@@ -17,16 +17,14 @@ import type { RpcServer } from "../src/types/daemon.ts";
 import type { Services } from "../src/types/services.ts";
 
 import type { OrchDir } from "../src/types/core.ts";
-// Every launch route must hand the SAME per-harness quicklist to the adapter that builds the
-// command. A route that drops it launches an agent whose model picker is empty while every
-// other route's is full — the kind of difference nobody notices until they cycle models.
+// Every launch route hands the same per-harness model allowlist to the adapter that builds the command.
 
 const oldOrchDir = process.env.ORCH_DIR;
 const dirs: OrchDir[] = [];
 const servers: RpcServer[] = [];
 
 function makeTempOrchDir(): OrchDir {
-  const dir = tempOrchDir("orch-preferred-models-");
+  const dir = tempOrchDir("orch-allowed-models-");
   dirs.push(dir);
   process.env.ORCH_DIR = dir;
   return dir;
@@ -44,7 +42,7 @@ afterEach(async () => {
   else process.env.ORCH_DIR = oldOrchDir;
 });
 
-const QUICKLIST = ["anthropic/claude-sonnet-4.5", "openai/gpt-5.6"];
+const ALLOWED = ["anthropic/claude-sonnet-4.5", "openai/gpt-5.6"];
 const HEADLESS_BASE = { form: null, key: "agent-a", name: "agent-a", spawner: null, adapter: "pi", model: "openai/gpt-5.6", thinking: "medium", prompt: "go", project: "/repo", readOnly: null, role: "worker", lane: null };
 
 
@@ -75,7 +73,7 @@ function capturingPaneBackend(): { backend: Backend; seen: () => BackendSpawnOpt
   return { backend, seen: () => backend.seen(), allSeen: () => backend.allSeen() };
 }
 
-describe("the preferred quicklist reaches every launch route", () => {
+describe("the model allowlist reaches every launch route", () => {
   test("a pane spawn hands the exact array to the backend", async () => {
     // A space is user-created and never minted by a spawn (TASKS A7).
     const directory = makeTempOrchDir();
@@ -94,10 +92,10 @@ describe("the preferred quicklist reaches every launch route", () => {
       group: "tab1",
       model: "openai/gpt-5.6",
       thinking: "medium",
-      launch: testLaunch(QUICKLIST),
+      launch: testLaunch(ALLOWED),
     });
 
-    expect(seen()?.preferredModels).toEqual(QUICKLIST);
+    expect(seen()?.allowedModels).toEqual(ALLOWED);
   });
 
   test("two created agents retain their own model tuning", async () => {
@@ -120,7 +118,7 @@ describe("the preferred quicklist reaches every launch route", () => {
         group: "tab1",
         model,
         thinking,
-        launch: testLaunch(QUICKLIST),
+        launch: testLaunch(ALLOWED),
       });
     }
 
@@ -130,7 +128,7 @@ describe("the preferred quicklist reaches every launch route", () => {
     ]);
   });
 
-  test("an unconfigured quicklist stays empty rather than becoming a default one", async () => {
+  test("an unconfigured allowlist stays empty rather than becoming a default one", async () => {
     const directory = makeTempOrchDir();
     seedSpace(directory, "wsA");
     const { backend, seen } = capturingPaneBackend();
@@ -150,19 +148,19 @@ describe("the preferred quicklist reaches every launch route", () => {
       launch: testLaunch(),
     });
 
-    expect(seen()?.preferredModels).toEqual([]);
+    expect(seen()?.allowedModels).toEqual([]);
   });
 
-  test("a restart's argv carries the model and the quicklist", () => {
+  test("a restart's argv carries the model and the allowlist", () => {
     const directory = makeTempOrchDir();
-    const argv = launchArgv(piAdapter, testLaunch(QUICKLIST), { model: "openai/gpt-5.6" }, directory);
+    const argv = launchArgv(piAdapter, testLaunch(ALLOWED), { model: "openai/gpt-5.6" }, directory);
     expect(argv.join(" ")).toContain("--model openai/gpt-5.6");
-    expect(argv.join(" ")).toContain(`--models ${QUICKLIST.join(",")}`);
+    expect(argv.join(" ")).toContain(`--models ${ALLOWED.join(",")}`);
 
     expect(launchArgv(piAdapter, testLaunch(), { model: "openai/gpt-5.6" }, directory)).not.toContain("--models");
   });
 
-  test("a headless launch forwards the quicklist into the adapter's own options", async () => {
+  test("a headless launch forwards the allowlist into the adapter's own options", async () => {
     const directory = makeTempOrchDir();
     let captured: SpawnOpts | undefined;
     class CapturingPiAdapter extends PiAdapter {
@@ -185,10 +183,10 @@ describe("the preferred quicklist reaches every launch route", () => {
       orchDir: directory,
       prompt: "go",
       model: "openai/gpt-5.6",
-      preferredModels: QUICKLIST,
+      allowedModels: ALLOWED,
     });
 
-    expect(captured?.preferredModels).toEqual(QUICKLIST);
+    expect(captured?.allowedModels).toEqual(ALLOWED);
   });
 });
 
@@ -207,7 +205,7 @@ describe("the preferred quicklist reaches every launch route", () => {
     });
 
     test("a policy the asking host sends is refused: the launching host builds its own", () => {
-      expect(RPC_PARAMS["spawn-headless"].safeParse({ ...HEADLESS_BASE, preferredModels: QUICKLIST }).success).toBe(false);
+      expect(RPC_PARAMS["spawn-headless"].safeParse({ ...HEADLESS_BASE, allowedModels: ALLOWED }).success).toBe(false);
       expect(RPC_PARAMS["spawn-headless"].safeParse({ ...HEADLESS_BASE, env: { A: "1" } }).success).toBe(false);
     });
   });

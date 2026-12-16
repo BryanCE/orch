@@ -20,6 +20,7 @@ import (
 	"github.com/BryanCE/orch/packages/orch-go/internal/commands"
 	"github.com/BryanCE/orch/packages/orch-go/internal/commands/index"
 	"github.com/BryanCE/orch/packages/orch-go/internal/log/logtest"
+	"github.com/BryanCE/orch/packages/orch-go/internal/machine"
 	proto "github.com/BryanCE/orch/packages/orch-go/internal/orchd"
 	"github.com/BryanCE/orch/packages/orch-go/internal/services"
 	"github.com/BryanCE/orch/packages/orch-go/internal/settings"
@@ -87,7 +88,7 @@ func bootOrchd(t *testing.T) (context.Context, types.OrchDir) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	state, err := orchd.StartDaemon(ctx, reg, false, stay)
+	state, err := orchd.StartDaemon(ctx, machine.FromOS(), reg, false, stay)
 	if err != nil {
 		t.Fatal(err)
 	}

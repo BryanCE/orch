@@ -100,7 +100,11 @@ func TestHeldRequestKeepsNoOtherRequestWaiting(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	defer conn.Close()
+	defer func() {
+		if err := conn.Close(); err != nil {
+			t.Error(err)
+		}
+	}()
 	if _, err := fmt.Fprintln(conn, `{"id":1,"method":"daemon-status"}`+"\n"+`{"id":2,"method":"daemon-status"}`); err != nil {
 		t.Fatal(err)
 	}

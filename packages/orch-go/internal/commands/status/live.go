@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"github.com/BryanCE/orch/packages/orch-go/internal/output"
 	"github.com/BryanCE/orch/packages/orch-go/internal/refusal"
 	"os"
 	"strings"
@@ -124,14 +125,14 @@ func renderLiveStatus(fleet orchd.FleetStatus, options statusTableOptions, date 
 }
 
 // cmdStatusLive runs the terminal-bound live status view until the user quits or the process is signalled.
-func cmdStatusLive(ctx context.Context, services types.Services, options statusOptions) (err error) {
+func cmdStatusLive(ctx context.Context, out *output.Output, services types.Services, options statusOptions) (err error) {
 	if options.JSON {
 		return refusal.Die("--live renders a terminal table; drop --json")
 	}
 	if !util.IsTerminal(os.Stdout) || !util.IsTerminal(os.Stdin) {
 		return refusal.Die("--live needs a terminal")
 	}
-	view, err := openLiveView(ctx, services, options)
+	view, err := openLiveView(ctx, out, services, options)
 	if err != nil {
 		return err
 	}
@@ -139,10 +140,10 @@ func cmdStatusLive(ctx context.Context, services types.Services, options statusO
 	if err != nil {
 		return err
 	}
-	view.refresher = createRefreshController(func() { view.redraw(ctx) })
+	view.refresher = createRefreshController(func() { view.redraw(ctx, out) })
 
-	commands.Stdout.Print(tui.EnterAltScreen)
-	defer func() { commands.Stdout.Print(tui.ExitAltScreen) }()
+	out.Print(tui.EnterAltScreen)
+	defer func() { out.Print(tui.ExitAltScreen) }()
 	subscribed := client.SubscribeEvents(ctx, string(services.OrchDir), client.SubscribeOptions{Logger: services.Logger, TimeoutMs: settings.Daemon.RequestTimeoutMS, ReconnectBaseMs: settings.Daemon.ReconnectBaseMS, ReconnectCapMs: settings.Daemon.ReconnectCapMS}, func(types.NotifyEvent, int64) { view.refresh() }, client.IgnoreRefusal)
 	view.mu.Lock()
 	view.subscription = subscribed
@@ -171,7 +172,6 @@ func cmdStatusLive(ctx context.Context, services types.Services, options statusO
 	case <-ctx.Done():
 		view.stop()
 	}
-	commands.ExitCode = orchd.ExitCodeSuccess
 	return nil
 }
 
@@ -194,8 +194,8 @@ type liveView struct {
 
 // openLiveView reaches the daemon as a registered caller, checks the caller may use the options, and
 // names the agent the view follows.
-func openLiveView(ctx context.Context, services types.Services, options statusOptions) (*liveView, error) {
-	if err := client.EnsureDaemon(ctx, services.Settings, os.Getenv, services.OrchDir, services.Logger, commands.Stdout); err != nil {
+func openLiveView(ctx context.Context, out *output.Output, services types.Services, options statusOptions) (*liveView, error) {
+	if err := client.EnsureDaemon(ctx, services.Settings, os.Getenv, services.OrchDir, services.Logger, out); err != nil {
 		return nil, err
 	}
 	if err := commands.RegisterCaller(ctx, commands.DaemonClientOf(services)); err != nil {
@@ -237,7 +237,7 @@ func (v *liveView) refresh() { v.refresher.trigger() }
 
 // redraw reads the fleet and draws it, or draws the last fleet with a retry line when the daemon is
 // unreachable.
-func (v *liveView) redraw(ctx context.Context) {
+func (v *liveView) redraw(ctx context.Context, out *output.Output) {
 	if v.isStopped() {
 		return
 	}
@@ -250,14 +250,14 @@ func (v *liveView) redraw(ctx context.Context) {
 		frame := "daemon unreachable - retrying on next event"
 		rendered := renderLiveStatus(v.fleet, v.tableOptions(), v.services.Now(), &frame)
 		v.mu.Unlock()
-		commands.Stdout.Print(rendered)
+		out.Print(rendered)
 		return
 	}
 	v.fleet = result.FleetStatus
 	v.host = result.host
 	rendered := renderLiveStatus(v.fleet, v.tableOptions(), v.services.Now(), nil)
 	v.mu.Unlock()
-	commands.Stdout.Print(rendered)
+	out.Print(rendered)
 }
 
 // stop ends the view once: no more redraws, no subscription, and done closed.

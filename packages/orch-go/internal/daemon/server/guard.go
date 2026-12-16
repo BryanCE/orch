@@ -2,7 +2,6 @@ package server
 
 import (
 	"context"
-	"os"
 	"runtime"
 
 	"github.com/BryanCE/orch/packages/orch-go/internal/grants/registry"
@@ -14,5 +13,5 @@ import (
 // the registry's choice over this orchd's store, clock, environment, package root, OS, architecture and
 // process runner.
 func GuardOf(ctx context.Context, state *DaemonState, settings types.GrantSettings) (registry.ComposedGuard, error) {
-	return registry.GuardOf(ctx, state.Directory, state.Store.Get(), settings, state.Clock, os.Getenv, os.Environ(), state.PackageRoot(), runtime.GOOS, runtime.GOARCH, run.Exec)
+	return registry.GuardOf(ctx, state.Directory, state.Store.Get(), settings, state.Clock, state.Getenv, state.Environ(), state.PackageRoot(), runtime.GOOS, runtime.GOARCH, run.Exec)
 }

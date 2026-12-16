@@ -5,6 +5,7 @@ import (
 	"fmt"
 	orchlog "github.com/BryanCE/orch/packages/orch-go/internal/log"
 	"os"
+	"slices"
 	"strings"
 
 	"github.com/BryanCE/orch/packages/orch-go/internal/assets"
@@ -86,9 +87,9 @@ func offerSkills(
 	if err := settings.WriteSettingsSkills(reg, ctx, services.Settings, settings.SkillsUpdate{Install: install}); err != nil {
 		return err
 	}
-	commands.Stdout.Print("Skills:\n")
+	out.Print("Skills:\n")
 	if !install {
-		commands.Stdout.Print("  not installed - turn it back on with: orch settings skills --skills\n")
+		out.Print("  not installed - turn it back on with: orch settings skills --skills\n")
 		return nil
 	}
 	placements, err := setup.InstallSkills(os.Getenv, roots, assets.Files)
@@ -96,7 +97,7 @@ func offerSkills(
 		return err
 	}
 	for _, placed := range placements {
-		commands.Stdout.Print("  " + setup.DescribeSkillPlacement(placed) + "\n")
+		out.Print("  " + setup.DescribeSkillPlacement(placed) + "\n")
 	}
 	return nil
 }
@@ -124,7 +125,7 @@ func offerReapMalformedRecords(
 	for i, record := range records {
 		lines[i] = fmt.Sprintf("  - %s: %s", record.Path, record.Reason)
 	}
-	commands.Stdout.Print(fmt.Sprintf("Malformed presence records (%d):\n\n", len(records)) + strings.Join(lines, "\n"))
+	out.Print(fmt.Sprintf("Malformed presence records (%d):\n\n", len(records)) + strings.Join(lines, "\n"))
 	reap := false
 	if interactive {
 		answer, err := askConfirm(len(records))
@@ -134,7 +135,7 @@ func offerReapMalformedRecords(
 		reap = answer
 	}
 	if !reap {
-		commands.Stdout.Print("  kept - orch clean can reap them later\n")
+		out.Print("  kept - orch clean can reap them later\n")
 		return nil, nil
 	}
 	project := util.ProjectRoot(os.Getenv, workingDirectory())
@@ -142,7 +143,7 @@ func offerReapMalformedRecords(
 	if err != nil {
 		return nil, err
 	}
-	commands.Stdout.Print("  reaped " + util.CountOf(float64(len(records)), "record") + "\n")
+	out.Print("  reaped " + util.CountOf(float64(len(records)), "record") + "\n")
 	return after.Results, nil
 }
 
@@ -158,7 +159,7 @@ func workingDirectory() string {
 // printLines prints the lines orchd wrote for one setup step.
 func printLines(lines []string) {
 	for _, line := range lines {
-		commands.Stdout.Print(line + "\n")
+		out.Print(line + "\n")
 	}
 }
 
@@ -184,13 +185,13 @@ func initializeSetup(ctx context.Context, reg *settings.Registry, options compos
 	}
 	if repair != nil {
 		if err := repair.Apply(); err != nil {
-			commands.Stdout.Print("  could not repair settings.json: " + err.Error() + "\n")
+			out.Print("  could not repair settings.json: " + err.Error() + "\n")
 		} else {
 			var changes strings.Builder
 			for _, change := range repair.Changes {
 				changes.WriteString("    " + change + "\n")
 			}
-			commands.Stdout.Print("  repaired settings.json for this orch:\n" + changes.String())
+			out.Print("  repaired settings.json for this orch:\n" + changes.String())
 		}
 	}
 	reaped, err := settings.ReapUnreadableSettings(reg, services.OrchDir, unreadableSettingsSuffix)
@@ -198,14 +199,14 @@ func initializeSetup(ctx context.Context, reg *settings.Registry, options compos
 		return err
 	}
 	if reaped.Value != "" {
-		commands.Stdout.Print("  previous settings.json was unreadable (older schema or invalid values) - moved aside to " + reaped.Value + ", re-recording from scratch\n")
+		out.Print("  previous settings.json was unreadable (older schema or invalid values) - moved aside to " + reaped.Value + ", re-recording from scratch\n")
 	}
 	return nil
 }
 
 // installPrerequisites probes the selected providers' binaries in orchd, then has it install the chosen missing ones: all with --install, none with --no-install, else the multiselect on a TTY. It returns false only when that multiselect is cancelled, so the caller can abort.
 func installPrerequisites(ctx context.Context, reg *settings.Registry, services types.Services, selected composition.SetupComposition, options composition.SetupOptions, prompter setup.Prompter) (bool, error) {
-	commands.Stdout.Print("Prerequisites:\n")
+	out.Print("Prerequisites:\n")
 	client := commands.DaemonClientOf(services)
 	machineMs := commands.MachineMs(client)
 	probe, err := commands.AskDaemon(ctx, client, wire.SetupPrerequisitesCall(wire.SetupPrerequisitesParams{Adapters: selected.Adapters, Backends: selected.Backends}), &machineMs)
@@ -278,8 +279,8 @@ func pickInstalls(prompter setup.Prompter, missing []setup.InstallChoice) (bins 
 		return nil, false, nil
 	}
 	for _, entry := range missing {
-		if !contains(picked, entry.Bin) {
-			commands.Stdout.Print(fmt.Sprintf("  skipped %s - install later with: %s\n", entry.Bin, entry.Cmd))
+		if !slices.Contains(picked, entry.Bin) {
+			out.Print(fmt.Sprintf("  skipped %s - install later with: %s\n", entry.Bin, entry.Cmd))
 		}
 	}
 	return picked, true, nil
@@ -287,17 +288,8 @@ func pickInstalls(prompter setup.Prompter, missing []setup.InstallChoice) (bins 
 
 func printInstallHints(missing []setup.InstallChoice) {
 	for _, entry := range missing {
-		commands.Stdout.Print(fmt.Sprintf("  install %s: %s\n", entry.Bin, entry.Cmd))
+		out.Print(fmt.Sprintf("  install %s: %s\n", entry.Bin, entry.Cmd))
 	}
-}
-
-func contains(values []string, want string) bool {
-	for _, value := range values {
-		if value == want {
-			return true
-		}
-	}
-	return false
 }
 
 // integration is what integrating left undone: the gaps, and why a smoke cannot run here.
@@ -339,7 +331,7 @@ func installSetupComposition(ctx context.Context, reg *settings.Registry, servic
 }
 
 func runDoctorPass(ctx context.Context, services types.Services, interactive bool, prompter setup.Prompter) error {
-	commands.Stdout.Print("Running doctor checks...\n")
+	out.Print("Running doctor checks...\n")
 	project := util.ProjectRoot(os.Getenv, workingDirectory())
 	pass, err := commands.AskDoctor(ctx, commands.DaemonClientOf(services), wire.DoctorParams{Fix: false, Project: project})
 	if err != nil {
@@ -362,7 +354,7 @@ func runDoctorPass(ctx context.Context, services types.Services, interactive boo
 			passed++
 		}
 	}
-	commands.Stdout.Print(fmt.Sprintf("Doctor: %d/%d checks passed\n", passed, len(results)))
+	out.Print(fmt.Sprintf("Doctor: %d/%d checks passed\n", passed, len(results)))
 	return nil
 }
 
@@ -372,16 +364,16 @@ func finishSetup(ctx context.Context, services types.Services, options compositi
 		for i, gap := range integration.Gaps {
 			lines[i] = "  - " + gap
 		}
-		commands.Stdout.Print("Setup incomplete:\n" + strings.Join(lines, "\n") + "\n")
+		out.Print("Setup incomplete:\n" + strings.Join(lines, "\n") + "\n")
 		commands.ExitCode = orchd.ExitCodeFailure
 		return nil
 	}
 	// The smoke spawns a real agent and spends real tokens, so it runs only when asked for.
 	if options.Smoke {
 		if integration.SmokeBlocker.Set && integration.SmokeBlocker.Value != "" {
-			commands.Stdout.Print("Smoke test skipped - " + integration.SmokeBlocker.Value + ".\n")
+			out.Print("Smoke test skipped - " + integration.SmokeBlocker.Value + ".\n")
 		} else {
-			commands.Stdout.Print("Smoke test - verifying orch can deliver work (headless spawn on a prompt + result)...")
+			out.Print("Smoke test - verifying orch can deliver work (headless spawn on a prompt + result)...")
 			if _, err := smoke.RunSetupSmoke(ctx, os.Getenv, services, workingDirectory(), types.SmokeSteps{}); err != nil {
 				return err
 			}
@@ -389,11 +381,11 @@ func finishSetup(ctx context.Context, services types.Services, options compositi
 	}
 	doneMessage := "Done. Try: orch spawn <name>... --tab <tab>"
 	if options.Interactive {
-		if err := setup.SetupOutro(commands.Stdout, doneMessage); err != nil {
+		if err := setup.SetupOutro(out, doneMessage); err != nil {
 			return err
 		}
 	} else {
-		commands.Stdout.Print(doneMessage + "\n")
+		out.Print(doneMessage + "\n")
 	}
 	return nil
 }
@@ -514,7 +506,7 @@ func recordNotifierEntries(ctx context.Context, reg *settings.Registry, services
 	for _, failure := range built.Errors {
 		joined := strings.Join(failure.Missing, ", ")
 		services.Logger.Warn("setup.notifier-missing-fields", orchlog.Text("notifier", string(failure.ID)), orchlog.Text("missing", joined))
-		commands.Stdout.Print(fmt.Sprintf("  notifier %s: missing required fields - %s\n", failure.ID, joined))
+		out.Print(fmt.Sprintf("  notifier %s: missing required fields - %s\n", failure.ID, joined))
 	}
 	if len(built.Entries) > 0 {
 		if err := verbs.WriteNotifyEntryEdit(ctx, reg, nil, services.Settings, built.Entries, true); err != nil {
@@ -524,7 +516,7 @@ func recordNotifierEntries(ctx context.Context, reg *settings.Registry, services
 		for i, entry := range built.Entries {
 			ids[i] = string(entry.ID)
 		}
-		commands.Stdout.Print(fmt.Sprintf("  recorded %d notifier(s): %s\n", len(built.Entries), strings.Join(ids, ", ")))
+		out.Print(fmt.Sprintf("  recorded %d notifier(s): %s\n", len(built.Entries), strings.Join(ids, ", ")))
 	}
 	return nil
 }
@@ -554,7 +546,7 @@ func setupRequiredMessage(orchDir types.OrchDir) string {
 
 // runFirstTimeSetup walks the first run through the setup wizard, then dispatches the original command via the injected dispatcher.
 func runFirstTimeSetup(ctx context.Context, reg *settings.Registry, services types.Services, argv []string, dispatch func(argv []string), prompter setup.Prompter, stdinIsTTY bool) error {
-	commands.Stdout.Print("First run - no harness/backend recorded yet, walking through setup.\n\n")
+	out.Print("First run - no harness/backend recorded yet, walking through setup.\n\n")
 	if err := cmdSetup(ctx, reg, services, []string{}, prompter, stdinIsTTY); err != nil {
 		return err
 	}

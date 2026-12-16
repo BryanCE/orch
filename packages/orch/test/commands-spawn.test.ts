@@ -197,7 +197,6 @@ describe("commands/spawn", () => {
     settings: {
       enabled: { adapters: ["pi", "omp"], backends: ["headless"] },
       defaults: { adapter: "pi", backend: "headless", models: { pi: "openrouter/openai/gpt-5.6-luna", omp: "openrouter/anthropic/claude-sonnet-4.5" } },
-      models: { preferred: { omp: ["openrouter/anthropic/claude-sonnet-4.5"] } },
     },
   }).settings.current();
 

@@ -3,6 +3,7 @@ package server
 import (
 	"context"
 	"github.com/BryanCE/orch/packages/orch-go/internal/processplace"
+	"slices"
 
 	"github.com/BryanCE/orch/packages/orch-go/internal/agent"
 	"github.com/BryanCE/orch/packages/orch-go/internal/orchd"
@@ -58,7 +59,7 @@ func candidatePeerKeys(viewList []orchd.AgentView, presenceByID map[string]types
 		if view.Id == ownKey || (present && !types.NotDead(&entry)) {
 			continue
 		}
-		if len(keys) != 0 && !containsKey(keys, view.Id) {
+		if len(keys) != 0 && !slices.Contains(keys, view.Id) {
 			continue
 		}
 		candidates = append(candidates, view.Id)
@@ -119,13 +120,4 @@ func peerStatusOf(row *orchd.AgentStatusRow) *orchd.PeerStatus {
 		return nil
 	}
 	return &orchd.PeerStatus{State: row.State, Task: row.Task, LastText: row.LastText, ModelId: row.ModelId, Thinking: row.Thinking, ContextPercent: row.ContextPercent, SessionPath: row.SessionPath, Project: row.Project}
-}
-
-func containsKey(keys []string, key string) bool {
-	for _, candidate := range keys {
-		if candidate == key {
-			return true
-		}
-	}
-	return false
 }

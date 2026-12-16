@@ -7,6 +7,7 @@ import (
 	"io/fs"
 	"os"
 	"path/filepath"
+	"slices"
 	"strings"
 	"sync"
 	"syscall"
@@ -301,21 +302,11 @@ func reapLeafWave(ctx context.Context, db *store.Store, prompts *control.Prompts
 func withoutIDs(list, drop []string) []string {
 	remaining := []string{}
 	for _, id := range list {
-		if !contains(drop, id) {
+		if !slices.Contains(drop, id) {
 			remaining = append(remaining, id)
 		}
 	}
 	return remaining
-}
-
-// contains is whether list holds value.
-func contains(list []string, value string) bool {
-	for _, item := range list {
-		if item == value {
-			return true
-		}
-	}
-	return false
 }
 
 // CloseOutboxForDeadTargets closes every open write whose target is dead or gone, answering with how many rows

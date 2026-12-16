@@ -14,7 +14,7 @@
   "internal/shared/session gochecknoglobals 1",
   "internal/store gochecknoglobals 2",
   "internal/util gochecknoglobals 1",
-  "tools/check gochecknoglobals 3",
+  "tools/check gochecknoglobals 2",
   "tools/habits gochecknoglobals 3",
   "tools/layers gochecknoglobals 7",
   "tools/seams gochecknoglobals 2"

@@ -4,6 +4,7 @@ import (
 	"context"
 	"fmt"
 	"github.com/BryanCE/orch/packages/orch-go/internal/orchd"
+	"slices"
 	"strings"
 
 	"github.com/BryanCE/orch/packages/orch-go/internal/backends/registry"
@@ -17,13 +18,13 @@ func activeBackend(reports []types.DoctorBackendReport, configured orchd.Optiona
 		return configuredBackend(reports, configured.Value)
 	}
 	inSession := firstBackend(reports, func(report *types.DoctorBackendReport) bool {
-		return containsRole(report.Roles, "placementInventory") && backendDetected(report) && report.InsideSession && backendEnabled(report)
+		return slices.Contains(report.Roles, "placementInventory") && backendDetected(report) && report.InsideSession && backendEnabled(report)
 	})
 	if inSession != nil {
 		return inSession
 	}
 	return firstBackend(reports, func(report *types.DoctorBackendReport) bool {
-		return !containsRole(report.Roles, "placementInventory") && backendEnabled(report)
+		return !slices.Contains(report.Roles, "placementInventory") && backendEnabled(report)
 	})
 }
 
@@ -54,15 +55,6 @@ func backendEnabled(report *types.DoctorBackendReport) bool {
 // backendDetected reports whether a backend was detected on this host.
 func backendDetected(report *types.DoctorBackendReport) bool {
 	return report.Detected.Set && report.Detected.Value
-}
-
-func containsRole(roles []string, target string) bool {
-	for _, role := range roles {
-		if role == target {
-			return true
-		}
-	}
-	return false
 }
 
 func backendVerdict(id, label string, rows, failures, warnings []string, empty string, backends []types.DoctorBackendReport) types.CheckResult {

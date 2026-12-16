@@ -69,19 +69,14 @@ type modelFlags struct {
 	cycle string
 }
 
-// modelSelectionArgv gives the tokens that pick a launch model and, when configured, hand the harness the quicklist its
-// own picker cycles. Each harness names its two flags; the quicklist is one comma-separated argument. It is never a gate.
+// modelSelectionArgv gives the tokens that pick the launch model and give the harness its model allowlist to cycle in its own picker.
 func modelSelectionArgv(flags modelFlags, opts types.SpawnOpts) []string {
 	argv := []string{}
 	if opts.Model.Set && opts.Model.Value != "" {
 		argv = append(argv, flags.model, opts.Model.Value)
 	}
-	patterns := ""
-	if len(opts.PreferredModels) > 0 {
-		patterns = strings.Join(opts.PreferredModels, ",")
-	}
-	if patterns != "" {
-		argv = append(argv, flags.cycle, patterns)
+	if len(opts.AllowedModels) > 0 {
+		argv = append(argv, flags.cycle, strings.Join(opts.AllowedModels, ","))
 	}
 	return argv
 }

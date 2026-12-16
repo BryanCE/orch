@@ -128,7 +128,7 @@ async function resolveSpawnPlace(spec: TabSpawnSpec, env: Readonly<Record<string
 function spawnOptsOf(orchDir: OrchDir, spec: TabSpawnSpec, key: string, env: Readonly<Record<string, string>>, thinking: NonNullable<TabSpawnSpec["thinking"]>): BackendSpawnOpts {
   return {
     form: spec.form, key, env, cwd: spec.cwd, name: spec.name, workspace: spec.workspace, group: spec.group,
-    orchDir, project: spec.project, model: spec.model, thinking, preferredModels: spec.launch.preferredModels,
+    orchDir, project: spec.project, model: spec.model, thinking, allowedModels: spec.launch.allowedModels,
     tools: spec.launch.tools, workers: spec.launch.workers, worker: spec.launch.worker, extension: spec.launch.extension,
   };
 }

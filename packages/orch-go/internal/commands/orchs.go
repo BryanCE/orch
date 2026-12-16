@@ -9,10 +9,12 @@ import (
 	"github.com/BryanCE/orch/packages/orch-go/internal/refusal"
 	"os"
 	"path/filepath"
+	"slices"
 	"strings"
 
 	"github.com/BryanCE/orch/packages/orch-go/internal/cli"
 	"github.com/BryanCE/orch/packages/orch-go/internal/orchd"
+	"github.com/BryanCE/orch/packages/orch-go/internal/output"
 	"github.com/BryanCE/orch/packages/orch-go/internal/protocol/wire"
 	"github.com/BryanCE/orch/packages/orch-go/internal/text"
 	"github.com/BryanCE/orch/packages/orch-go/internal/types"
@@ -53,7 +55,7 @@ func orchRow(orch orchd.PeerOrch) []string {
 }
 
 // changePair is `orch orchs pair|unpair <orch> <orch>`: the human names two leading orchs, and orchd records or ends their pair.
-func changePair(ctx context.Context, services types.Services, verb string, invocation cli.Invocation) error {
+func changePair(ctx context.Context, out *output.Output, services types.Services, verb string, invocation cli.Invocation) error {
 	if len(invocation.Positional) != 2 {
 		return cli.UsageErrorFor(invocation.Command, invocation.Path, "")
 	}
@@ -84,19 +86,19 @@ func changePair(ctx context.Context, services types.Services, verb string, invoc
 		return err
 	}
 	done, _ := pairDone(verb)
-	Stdout.Print(done + " " + one.Name + " and " + other.Name + ".\n")
+	out.Print(done + " " + one.Name + " and " + other.Name + ".\n")
 	return nil
 }
 
 // CmdOrchs is `orch orchs`: list the leading orchs, or pair or unpair two of them.
-func CmdOrchs(ctx context.Context, services types.Services, args []string) error {
+func CmdOrchs(ctx context.Context, out *output.Output, services types.Services, args []string) error {
 	invocation, err := ParseCommand("orchs", args)
 	if err != nil {
 		return err
 	}
 	verb := invocation.Command.Name
 	if _, isPair := pairDone(verb); isPair {
-		return changePair(ctx, services, verb, invocation)
+		return changePair(ctx, out, services, verb, invocation)
 	}
 	asJSON := invocation.Flags.Has("--json")
 	orchs, err := ReadOrchs(ctx, services)
@@ -108,17 +110,17 @@ func CmdOrchs(ctx context.Context, services types.Services, args []string) error
 		if orchs == nil {
 			orchs = []orchd.PeerOrch{}
 		}
-		Stdout.Print(orchjson.Text(struct {
+		out.Print(orchjson.Text(struct {
 			Orchs []orchd.PeerOrch `json:"orchs"`
 		}{orchs}, false) + "\n")
 	case len(orchs) == 0:
-		Stdout.Print(noOrchs + "\n")
+		out.Print(noOrchs + "\n")
 	default:
 		rows := make([][]string, len(orchs))
 		for i, orch := range orchs {
 			rows[i] = orchRow(orch)
 		}
-		Stdout.Print(text.RenderTable([]string{"NAME", "HARNESS", "SPACE", "HOST", "PROJECT"}, rows, nil) + "\n")
+		out.Print(text.RenderTable([]string{"NAME", "HARNESS", "SPACE", "HOST", "PROJECT"}, rows, nil) + "\n")
 	}
 	return nil
 }
@@ -139,12 +141,9 @@ func worksIn(orch orchd.PeerOrch, target string) bool {
 	if err != nil {
 		resolved = target
 	}
-	for _, place := range []string{orch.Project, orch.Cwd} {
-		if place == target || place == resolved || baseName(place) == target {
-			return true
-		}
-	}
-	return false
+	return slices.ContainsFunc([]string{orch.Project, orch.Cwd}, func(place string) bool {
+		return place == target || place == resolved || baseName(place) == target
+	})
 }
 
 // MatchOrchs is the orchs a target names: by id, name or label first, else by the project or directory it works in.

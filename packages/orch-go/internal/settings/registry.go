@@ -56,7 +56,7 @@ func choicesFor(key string, node jsonSchemaNode) ([]string, error) {
 // isModelKey reports whether a dotted setting key holds model choices.
 func isModelKey(key string) bool {
 	switch key {
-	case "defaults.models", "models.allowed", "models.preferred":
+	case "defaults.models", "models.allowed":
 		return true
 	}
 	return false

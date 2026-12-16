@@ -3,6 +3,7 @@ package shell
 import (
 	"context"
 	"fmt"
+	"slices"
 	"strings"
 	"unicode/utf16"
 
@@ -185,20 +186,11 @@ func browseOnce(ctx context.Context, session *session) (string, error) {
 	if cancelled {
 		return string(browseQuit), nil
 	}
-	if containsIndex(visibleSettingsIndices(session.State.Settings, session.Filter), session.State.FocusedIndex) {
+	if slices.Contains(visibleSettingsIndices(session.State.Settings, session.Filter), session.State.FocusedIndex) {
 		return string(browseOpen), nil
 	}
 	session.Status = orchd.Some(fmt.Sprintf("no settings match %q", session.Filter))
 	return string(browseAgain), nil
-}
-
-func containsIndex(indices []int64, wanted int64) bool {
-	for _, index := range indices {
-		if index == wanted {
-			return true
-		}
-	}
-	return false
 }
 
 func visibleSettingsIndices(entries []types.EditorSetting, filter string) []int64 {

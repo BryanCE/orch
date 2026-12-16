@@ -47,20 +47,11 @@ func CreateNotifierRegistry(_ types.OrchDir, configured types.GlobalSettings, no
 		}
 	}
 	for _, notifier := range notifiers {
-		if contains(settings.NOTIFY_IDS, notifier.Id()) {
+		if slices.Contains(settings.NOTIFY_IDS, notifier.Id()) {
 			registry.notifiers[types.NotifySinkId(notifier.Id())] = notifier
 		}
 	}
 	return registry
-}
-
-func contains(values []string, target string) bool {
-	for _, value := range values {
-		if value == target {
-			return true
-		}
-	}
-	return false
 }
 
 func statesFor(entry types.NotifyEntry) []orchd.AgentState {

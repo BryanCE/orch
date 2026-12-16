@@ -3,6 +3,7 @@ package table_test
 import (
 	"context"
 	"encoding/json"
+	"strings"
 	"testing"
 	"time"
 
@@ -87,19 +88,10 @@ func TestNotifyEventLaysOrchdsFieldsOverTheReport(t *testing.T) {
 		t.Fatal(err)
 	}
 	for _, want := range []string{`"key":"agent-a"`, `"type":"asking"`, `"askCount":1`} {
-		if !contains(string(encoded), want) {
+		if !strings.Contains(string(encoded), want) {
 			t.Fatalf("event %s lacks %s", encoded, want)
 		}
 	}
-}
-
-func contains(text, part string) bool {
-	for index := 0; index+len(part) <= len(text); index++ {
-		if text[index:index+len(part)] == part {
-			return true
-		}
-	}
-	return false
 }
 
 func TestGovernedAsKeepsAMissingHandlerMissing(t *testing.T) {

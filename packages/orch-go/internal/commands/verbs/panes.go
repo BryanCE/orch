@@ -7,13 +7,14 @@ import (
 	orchjson "github.com/BryanCE/orch/packages/orch-go/internal/json"
 	"github.com/BryanCE/orch/packages/orch-go/internal/refusal"
 	"os"
-	"strconv"
 	"strings"
 
 	"github.com/BryanCE/orch/packages/orch-go/internal/cli"
 	"github.com/BryanCE/orch/packages/orch-go/internal/commands"
 	"github.com/BryanCE/orch/packages/orch-go/internal/commands/status"
+	"github.com/BryanCE/orch/packages/orch-go/internal/js"
 	"github.com/BryanCE/orch/packages/orch-go/internal/orchd"
+	"github.com/BryanCE/orch/packages/orch-go/internal/output"
 	"github.com/BryanCE/orch/packages/orch-go/internal/protocol/wire"
 	"github.com/BryanCE/orch/packages/orch-go/internal/shared"
 	"github.com/BryanCE/orch/packages/orch-go/internal/text"
@@ -50,21 +51,21 @@ type paneAnswer struct {
 	Text   string `json:"text"`
 }
 
-func renderPaneAnswer(answer paneAnswer, jsonOut bool) {
+func renderPaneAnswer(out *output.Output, answer paneAnswer, jsonOut bool) {
 	if jsonOut {
-		commands.Stdout.Print(orchjson.Text(orchd.PaneAnswerOutput{Outcome: orchd.PaneAnswerOutputOutcomeAnswer, Reason: orchd.PaneAnswerReason(answer.Reason), Text: answer.Text}, false) + "\n")
+		out.Print(orchjson.Text(orchd.PaneAnswerOutput{Outcome: orchd.PaneAnswerOutputOutcomeAnswer, Reason: orchd.PaneAnswerReason(answer.Reason), Text: answer.Text}, false) + "\n")
 	} else {
-		commands.Stdout.Print(answer.Text + "\n")
+		out.Print(answer.Text + "\n")
 	}
 }
 
 // writeEmptyOrJson prints the empty text, or the JSON of jsonValue (the items when none is given), and reports whether it wrote anything.
-func writeEmptyOrJson[T any](items []T, jsonOut bool, emptyText string, jsonValue ...json.RawMessage) bool {
+func writeEmptyOrJson[T any](out *output.Output, items []T, jsonOut bool, emptyText string, jsonValue ...json.RawMessage) bool {
 	if len(items) == 0 {
 		if jsonOut {
-			commands.Stdout.Print("[]\n")
+			out.Print("[]\n")
 		} else {
-			commands.Stdout.Print(emptyText + "\n")
+			out.Print(emptyText + "\n")
 		}
 		return true
 	}
@@ -72,9 +73,9 @@ func writeEmptyOrJson[T any](items []T, jsonOut bool, emptyText string, jsonValu
 		return false
 	}
 	if len(jsonValue) > 0 {
-		commands.Stdout.Print(orchjson.Text(jsonValue[0], true) + "\n")
+		out.Print(orchjson.Text(jsonValue[0], true) + "\n")
 	} else {
-		commands.Stdout.Print(orchjson.Text(items, true) + "\n")
+		out.Print(orchjson.Text(items, true) + "\n")
 	}
 	return true
 }
@@ -107,7 +108,7 @@ func paneInvocation(verb string, args []string) (cli.Invocation, paneOptions, er
 }
 
 // CmdPane is orch pane list: the raw panes, for scripts.
-func CmdPane(ctx context.Context, services types.Services, args []string) error {
+func CmdPane(ctx context.Context, out *output.Output, services types.Services, args []string) error {
 	invocation, err := commands.ParseCommand("pane", args)
 	if err != nil {
 		return err
@@ -115,7 +116,7 @@ func CmdPane(ctx context.Context, services types.Services, args []string) error 
 	if invocation.Command.Name != "list" || len(invocation.Positional) > 0 {
 		return usageError(invocation)
 	}
-	return listPanes(ctx, services, invocation.Flags)
+	return listPanes(ctx, out, services, invocation.Flags)
 }
 
 func paneText(value orchd.Optional[string], fallback string) string {
@@ -149,7 +150,7 @@ func paneListRows(entities []orchd.Entity, spaces map[string]string) orchd.PaneL
 	return rows
 }
 
-func listPanes(ctx context.Context, services types.Services, flags cli.ParsedFlags) error {
+func listPanes(ctx context.Context, out *output.Output, services types.Services, flags cli.ParsedFlags) error {
 	all := flags.Has("--all")
 	jsonOut := flags.Has("--json")
 	client := commands.DaemonClientOf(services)
@@ -167,7 +168,7 @@ func listPanes(ctx context.Context, services types.Services, flags cli.ParsedFla
 	}
 	spaces := current.Spaces
 	if jsonOut {
-		commands.Stdout.Print(orchjson.Text(paneListRows(entities, spaces), true) + "\n")
+		out.Print(orchjson.Text(paneListRows(entities, spaces), true) + "\n")
 		return nil
 	}
 	homes := map[string]bool{}
@@ -188,7 +189,7 @@ func listPanes(ctx context.Context, services types.Services, flags cli.ParsedFla
 			paneText(e.BackendStatus, paneText(presenceState(e), "-")),
 			paneText(e.SessionPath, "-"),
 		}
-		commands.Stdout.Print(strings.Join(parts, "\t") + "\n")
+		out.Print(strings.Join(parts, "\t") + "\n")
 	}
 	return nil
 }
@@ -209,7 +210,7 @@ type actedPane struct {
 }
 
 // actOnPane does a pane verb to an agent's pane where it runs, after the lease gate. An answer is printed here and comes back nil.
-func actOnPane(ctx context.Context, services types.Services, self commands.CallerSelf, options paneOptions, action orchd.PaneAction) (*actedPane, error) {
+func actOnPane(ctx context.Context, out *output.Output, services types.Services, self commands.CallerSelf, options paneOptions, action orchd.PaneAction) (*actedPane, error) {
 	client := commands.DaemonClientOf(services)
 	resolved, err := commands.ResolveLifecycle(ctx, client, options.target)
 	if err != nil {
@@ -228,7 +229,7 @@ func actOnPane(ctx context.Context, services types.Services, self commands.Calle
 	}
 	switch outcome := variant.(type) {
 	case orchd.PaneAnswer:
-		renderPaneAnswer(paneAnswer{Reason: string(outcome.Reason), Text: outcome.Text}, options.json)
+		renderPaneAnswer(out, paneAnswer{Reason: string(outcome.Reason), Text: outcome.Text}, options.json)
 		return nil, nil
 	case orchd.PaneOutcomeDone:
 		return &actedPane{name: commands.LifecycleTargetName(resolved), done: outcome}, nil
@@ -255,25 +256,25 @@ func countOr(services types.Services, invocation cli.Invocation, setting func(ty
 	return float64(setting(current.Counts)), nil
 }
 
-func runPaneAction[T any](ctx context.Context, services types.Services, options paneOptions, action orchd.PaneAction, report func(*actedPane) (T, string)) error {
+func runPaneAction[T any](ctx context.Context, out *output.Output, services types.Services, options paneOptions, action orchd.PaneAction, report func(*actedPane) (T, string)) error {
 	self, err := commands.WhoAmI(ctx, commands.DaemonClientOf(services))
 	if err != nil {
 		return err
 	}
-	acted, err := actOnPane(ctx, services, self, options, action)
+	acted, err := actOnPane(ctx, out, services, self, options, action)
 	if err != nil || acted == nil {
 		return err
 	}
 	value, line := report(acted)
 	if options.json {
-		commands.Stdout.Print(orchjson.Text(value, false) + "\n")
+		out.Print(orchjson.Text(value, false) + "\n")
 	} else {
-		commands.Stdout.Print(line)
+		out.Print(line)
 	}
 	return nil
 }
 
-func CmdKeys(ctx context.Context, services types.Services, args []string) error {
+func CmdKeys(ctx context.Context, out *output.Output, services types.Services, args []string) error {
 	invocation, options, err := paneInvocation("keys", args)
 	if err != nil {
 		return err
@@ -286,13 +287,13 @@ func CmdKeys(ctx context.Context, services types.Services, args []string) error 
 	if err != nil {
 		return err
 	}
-	return runPaneAction(ctx, services, options, action, func(acted *actedPane) (orchd.KeysOutput, string) {
+	return runPaneAction(ctx, out, services, options, action, func(acted *actedPane) (orchd.KeysOutput, string) {
 		return orchd.KeysOutput{Target: acted.done.Handle, Keys: keys, Sent: orchd.KeysOutputSentTrue}, "Sent keys to " + acted.name + ": " + strings.Join(keys, " ") + "\n"
 	})
 }
 
 // CmdPeek prints what an agent's screen shows.
-func CmdPeek(ctx context.Context, services types.Services, args []string) error {
+func CmdPeek(ctx context.Context, out *output.Output, services types.Services, args []string) error {
 	invocation, options, err := paneInvocation("peek", args)
 	if err != nil {
 		return err
@@ -324,20 +325,20 @@ func CmdPeek(ctx context.Context, services types.Services, args []string) error 
 		return err
 	}
 	if lookup.Kind == "answer" {
-		renderPaneAnswer(paneAnswer{Reason: lookup.Reason, Text: lookup.Text}, options.json)
+		renderPaneAnswer(out, paneAnswer{Reason: lookup.Reason, Text: lookup.Text}, options.json)
 		return nil
 	}
 	screen := lookup.Text
 	if options.json {
-		commands.Stdout.Print(orchjson.Text(orchd.PeekOutput{Target: options.target, Host: read.Host, Pane: lookup.Handle, Screen: screen, Lines: n}, false) + "\n")
+		out.Print(orchjson.Text(orchd.PeekOutput{Target: options.target, Host: read.Host, Pane: lookup.Handle, Screen: screen, Lines: n}, false) + "\n")
 		return nil
 	}
-	commands.Stdout.Print(commands.HostLine(read.Host))
-	commands.Stdout.Print("screen (eyeball only - status/result/tail are the truth channel)\n")
+	out.Print(commands.HostLine(read.Host))
+	out.Print("screen (eyeball only - status/result/tail are the truth channel)\n")
 	if strings.HasSuffix(screen, "\n") {
-		commands.Stdout.Print(screen)
+		out.Print(screen)
 	} else {
-		commands.Stdout.Print(screen + "\n")
+		out.Print(screen + "\n")
 	}
 	return nil
 }
@@ -366,7 +367,7 @@ func tabViewOf(result wire.TabResult) (tabView, error) {
 
 // tabVerb is one tab verb, done by orchd on the caller's plexer. An answer is printed here. An outcome
 // of the kind the verb expects goes to print, and any other outcome is dropped.
-func tabVerb(ctx context.Context, services types.Services, action orchd.TabAction, steal bool, jsonOut bool, kind string, printKind func(tabView) error) error {
+func tabVerb(ctx context.Context, out *output.Output, services types.Services, action orchd.TabAction, steal bool, jsonOut bool, kind string, printKind func(tabView) error) error {
 	gov := types.WriteGovernance{}
 	if steal {
 		gov.Steal = true
@@ -380,7 +381,7 @@ func tabVerb(ctx context.Context, services types.Services, action orchd.TabActio
 		return err
 	}
 	if outcome.Kind == "answer" {
-		renderPaneAnswer(paneAnswer{Reason: outcome.Reason, Text: outcome.Text}, jsonOut)
+		renderPaneAnswer(out, paneAnswer{Reason: outcome.Reason, Text: outcome.Text}, jsonOut)
 		return nil
 	}
 	if outcome.Kind != kind {
@@ -394,20 +395,20 @@ func numberText(value orchd.Optional[float64]) string {
 	if !value.Set {
 		return "-"
 	}
-	return strconv.FormatFloat(value.Value, 'f', -1, 64)
+	return js.Number(value.Value)
 }
 
 // listTabs is orch tab list.
-func listTabs(ctx context.Context, services types.Services, flags cli.ParsedFlags) error {
+func listTabs(ctx context.Context, out *output.Output, services types.Services, flags cli.ParsedFlags) error {
 	all := flags.Has("--all")
 	jsonOut := flags.Has("--json")
 	request, err := orchd.NewTabActionList(orchd.TabActionList{Kind: orchd.TabActionListKindList, All: all})
 	if err != nil {
 		return err
 	}
-	return tabVerb(ctx, services, request, false, jsonOut, "list", func(listed tabView) error {
+	return tabVerb(ctx, out, services, request, false, jsonOut, "list", func(listed tabView) error {
 		tabs := listed.Tabs
-		if writeEmptyOrJson(tabs, jsonOut, "No groups available.") {
+		if writeEmptyOrJson(out, tabs, jsonOut, "No groups available.") {
 			return nil
 		}
 		// The plexer coordinate each tab sits in: a space's home, in orch's words.
@@ -434,12 +435,12 @@ func listTabs(ctx context.Context, services types.Services, flags cli.ParsedFlag
 			}
 			rows[i] = row
 		}
-		commands.Stdout.Print(text.RenderTable(headers, rows, caps) + "\n")
+		out.Print(text.RenderTable(headers, rows, caps) + "\n")
 		return nil
 	})
 }
 
-func cmdTabNew(ctx context.Context, services types.Services, flags cli.ParsedFlags, jsonOut bool) error {
+func cmdTabNew(ctx context.Context, out *output.Output, services types.Services, flags cli.ParsedFlags, jsonOut bool) error {
 	label := orchd.Maybe(flags.Value("--label"))
 	space := orchd.Maybe(flags.Value("--space"))
 	cwd := ""
@@ -452,11 +453,11 @@ func cmdTabNew(ctx context.Context, services types.Services, flags cli.ParsedFla
 	if err != nil {
 		return err
 	}
-	return tabVerb(ctx, services, request, false, jsonOut, "created", func(created tabView) error {
+	return tabVerb(ctx, out, services, request, false, jsonOut, "created", func(created tabView) error {
 		if jsonOut {
-			commands.Stdout.Print(orchjson.Text(orchd.TabNewOutput{Group: created.Group, RootHandle: created.RootHandle}, false) + "\n")
+			out.Print(orchjson.Text(orchd.TabNewOutput{Group: created.Group, RootHandle: created.RootHandle}, false) + "\n")
 		} else {
-			commands.Stdout.Print(fmt.Sprintf("Created group %q.\n", created.Group.Label.Value))
+			out.Print(fmt.Sprintf("Created group %q.\n", created.Group.Label.Value))
 		}
 		return nil
 	})
@@ -484,32 +485,32 @@ func (action tabAction) request() (orchd.TabAction, error) {
 }
 
 // cmdTabAct renames, closes or focuses a tab. A foreign-owned agent in it refuses without --steal.
-func cmdTabAct(ctx context.Context, services types.Services, action tabAction, steal bool, jsonOut bool) error {
+func cmdTabAct(ctx context.Context, out *output.Output, services types.Services, action tabAction, steal bool, jsonOut bool) error {
 	request, err := action.request()
 	if err != nil {
 		return err
 	}
-	return tabVerb(ctx, services, request, steal, jsonOut, "done", func(done tabView) error {
+	return tabVerb(ctx, out, services, request, steal, jsonOut, "done", func(done tabView) error {
 		tab := done.Tab
 		label := tab.Label.Value
 		switch action.kind {
 		case "rename":
 			if jsonOut {
-				commands.Stdout.Print(orchjson.Text(orchd.TabRenameOutput{Tab: string(tab.Id), Label: action.label, Renamed: orchd.TabRenameOutputRenamedTrue}, false) + "\n")
+				out.Print(orchjson.Text(orchd.TabRenameOutput{Tab: string(tab.Id), Label: action.label, Renamed: orchd.TabRenameOutputRenamedTrue}, false) + "\n")
 			} else {
-				commands.Stdout.Print(fmt.Sprintf("Renamed group %q %s %q.\n", label, util.ARROW, action.label))
+				out.Print(fmt.Sprintf("Renamed group %q %s %q.\n", label, util.ARROW, action.label))
 			}
 		case "close":
 			if jsonOut {
-				commands.Stdout.Print(orchjson.Text(orchd.TabCloseOutput{Tab: string(tab.Id), Closed: orchd.TabCloseOutputClosedTrue}, false) + "\n")
+				out.Print(orchjson.Text(orchd.TabCloseOutput{Tab: string(tab.Id), Closed: orchd.TabCloseOutputClosedTrue}, false) + "\n")
 			} else {
-				commands.Stdout.Print(fmt.Sprintf("Closed group %q.\n", label))
+				out.Print(fmt.Sprintf("Closed group %q.\n", label))
 			}
 		case "focus":
 			if jsonOut {
-				commands.Stdout.Print(orchjson.Text(orchd.TabFocusOutput{Tab: string(tab.Id), Focused: orchd.TabFocusOutputFocusedTrue}, false) + "\n")
+				out.Print(orchjson.Text(orchd.TabFocusOutput{Tab: string(tab.Id), Focused: orchd.TabFocusOutputFocusedTrue}, false) + "\n")
 			} else {
-				commands.Stdout.Print(fmt.Sprintf("Focused group %q.\n", label))
+				out.Print(fmt.Sprintf("Focused group %q.\n", label))
 			}
 		default:
 			return fmt.Errorf("unknown tab verb %s", action.kind)
@@ -527,7 +528,7 @@ func requiredWord(invocation cli.Invocation, index int) (string, error) {
 }
 
 // CmdTab runs one orch tab subcommand.
-func CmdTab(ctx context.Context, services types.Services, args []string) error {
+func CmdTab(ctx context.Context, out *output.Output, services types.Services, args []string) error {
 	invocation, err := commands.ParseCommand("tab", args)
 	if err != nil {
 		return err
@@ -537,9 +538,9 @@ func CmdTab(ctx context.Context, services types.Services, args []string) error {
 	steal := flags.Has("--steal")
 	switch invocation.Command.Name {
 	case "list":
-		return listTabs(ctx, services, flags)
+		return listTabs(ctx, out, services, flags)
 	case "new":
-		return cmdTabNew(ctx, services, flags, jsonOut)
+		return cmdTabNew(ctx, out, services, flags, jsonOut)
 	case "rename":
 		target, err := requiredWord(invocation, 0)
 		if err != nil {
@@ -549,20 +550,20 @@ func CmdTab(ctx context.Context, services types.Services, args []string) error {
 		if err != nil {
 			return err
 		}
-		return cmdTabAct(ctx, services, tabAction{kind: "rename", target: target, label: label}, steal, jsonOut)
+		return cmdTabAct(ctx, out, services, tabAction{kind: "rename", target: target, label: label}, steal, jsonOut)
 	case "close", "focus":
 		target, err := requiredWord(invocation, 0)
 		if err != nil {
 			return err
 		}
-		return cmdTabAct(ctx, services, tabAction{kind: invocation.Command.Name, target: target}, steal, jsonOut)
+		return cmdTabAct(ctx, out, services, tabAction{kind: invocation.Command.Name, target: target}, steal, jsonOut)
 	default:
 		return usageError(invocation)
 	}
 }
 
 // CmdFocus focuses an agent's pane.
-func CmdFocus(ctx context.Context, services types.Services, args []string) error {
+func CmdFocus(ctx context.Context, out *output.Output, services types.Services, args []string) error {
 	_, options, err := paneInvocation("focus", args)
 	if err != nil {
 		return err
@@ -571,7 +572,7 @@ func CmdFocus(ctx context.Context, services types.Services, args []string) error
 	if err != nil {
 		return err
 	}
-	return runPaneAction(ctx, services, options, action, func(acted *actedPane) (orchd.FocusOutput, string) {
+	return runPaneAction(ctx, out, services, options, action, func(acted *actedPane) (orchd.FocusOutput, string) {
 		return orchd.FocusOutput{Target: acted.done.Handle, Focused: orchd.FocusOutputFocusedTrue}, "Focused " + acted.name + ".\n"
 	})
 }
@@ -593,7 +594,7 @@ func readZoomMode(invocation cli.Invocation) (types.BackendZoomMode, error) {
 }
 
 // CmdZoom zooms an agent's pane.
-func CmdZoom(ctx context.Context, services types.Services, args []string) error {
+func CmdZoom(ctx context.Context, out *output.Output, services types.Services, args []string) error {
 	invocation, options, err := paneInvocation("zoom", args)
 	if err != nil {
 		return err
@@ -606,7 +607,7 @@ func CmdZoom(ctx context.Context, services types.Services, args []string) error 
 	if err != nil {
 		return err
 	}
-	return runPaneAction(ctx, services, options, action, func(acted *actedPane) (orchd.ZoomOutput, string) {
+	return runPaneAction(ctx, out, services, options, action, func(acted *actedPane) (orchd.ZoomOutput, string) {
 		return orchd.ZoomOutput{Target: acted.done.Handle, Mode: zoomMode, Zoomed: orchd.ZoomOutputZoomedTrue}, fmt.Sprintf("Set zoom %s on %s.\n", zoomMode, acted.name)
 	})
 }
@@ -625,7 +626,7 @@ func readSplit(invocation cli.Invocation) (string, error) {
 }
 
 // CmdMove moves an agent's pane to a group.
-func CmdMove(ctx context.Context, services types.Services, args []string) error {
+func CmdMove(ctx context.Context, out *output.Output, services types.Services, args []string) error {
 	invocation, options, err := paneInvocation("move", args)
 	if err != nil {
 		return err
@@ -655,29 +656,29 @@ func CmdMove(ctx context.Context, services types.Services, args []string) error 
 	if err != nil {
 		return err
 	}
-	acted, err := actOnPane(ctx, services, self, options, action)
+	acted, err := actOnPane(ctx, out, services, self, options, action)
 	if err != nil {
 		return refusal.Die("move failed: " + err.Error())
 	}
 	if acted == nil {
 		return nil
 	}
-	printMoved(*acted, options.json, newTab)
+	printMoved(out, *acted, options.json, newTab)
 	return nil
 }
 
 // printMoved reports a done move: as JSON, or as the group it went to.
-func printMoved(acted actedPane, asJSON, newTab bool) {
+func printMoved(out *output.Output, acted actedPane, asJSON, newTab bool) {
 	switch {
 	case asJSON:
-		commands.Stdout.Print(orchjson.Text(orchd.MoveOutput{Target: acted.done.Handle, Moved: orchd.MoveOutputMovedTrue, NewTab: newTab, Tab: acted.done.Group}, false) + "\n")
+		out.Print(orchjson.Text(orchd.MoveOutput{Target: acted.done.Handle, Moved: orchd.MoveOutputMovedTrue, NewTab: newTab, Tab: acted.done.Group}, false) + "\n")
 	case newTab:
-		commands.Stdout.Print(fmt.Sprintf("Moved %sto a new group.\n", acted.name))
+		out.Print(fmt.Sprintf("Moved %sto a new group.\n", acted.name))
 	default:
 		groupID := "<nil>"
 		if acted.done.Group.Set {
 			groupID = acted.done.Group.Value
 		}
-		commands.Stdout.Print(fmt.Sprintf("Moved %sto group %s.\n", acted.name, groupID))
+		out.Print(fmt.Sprintf("Moved %sto group %s.\n", acted.name, groupID))
 	}
 }

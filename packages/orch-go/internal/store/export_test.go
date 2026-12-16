@@ -103,3 +103,8 @@ func (s *Store) OutboxMessageUnsent(ctx context.Context, id types.DeliveryId) (b
 }
 
 func (c *connection) PingContext(ctx context.Context) error { return c.pingContext(ctx) }
+
+// EnsureHost records a host row, as a session agent's registration does first.
+func EnsureHost(ctx context.Context, s *Store, host orchd.HostIdentity, createdAt int64) error {
+	return s.ensureHost(ctx, host, createdAt)
+}

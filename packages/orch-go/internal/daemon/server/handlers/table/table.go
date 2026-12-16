@@ -19,6 +19,7 @@ import (
 	spawnindex "github.com/BryanCE/orch/packages/orch-go/internal/daemon/server/spawn/index"
 	"github.com/BryanCE/orch/packages/orch-go/internal/daemon/server/tabs"
 	"github.com/BryanCE/orch/packages/orch-go/internal/hosts"
+	"github.com/BryanCE/orch/packages/orch-go/internal/machine"
 	"github.com/BryanCE/orch/packages/orch-go/internal/orchd"
 	"github.com/BryanCE/orch/packages/orch-go/internal/processidentity"
 	"github.com/BryanCE/orch/packages/orch-go/internal/protocol/wire"
@@ -82,7 +83,7 @@ func onceReply[R any](receipts *server.Receipts, id string, run func() (R, error
 // commands with, and the method's params to the signature the handler table takes.
 func withProcess[P, R any](state *server.DaemonState, handler func(ctx context.Context, state *server.DaemonState, process spawn.Process, params P) (R, error)) func(context.Context, P, types.RpcEventEmitter, types.RpcRequestContext) (R, error) {
 	return func(ctx context.Context, params P, _ types.RpcEventEmitter, _ types.RpcRequestContext) (R, error) {
-		process := spawn.Process{Getenv: os.Getenv, Exec: worktrees.RunWorktreeCommand(run.Exec), Runner: run.Exec}
+		process := spawn.Process{Getenv: state.Getenv, Exec: worktrees.RunWorktreeCommand(run.Exec), Runner: run.Exec}
 		return handler(ctx, state, process, params)
 	}
 }
@@ -308,7 +309,9 @@ func RpcHandlers(state *server.DaemonState, facts launch.HostFacts) (types.RpcHa
 		DropQuestion: withState(state, handlers.DropAgentQuestion),
 		Questions:    withState(state, handlers.ListPendingQuestions),
 		Reload: func(ctx context.Context, _ types.RpcEventEmitter, _ types.RpcRequestContext) (wire.ReloadResult, error) {
-			server.AfterReply(ctx, func() { server.NewDaemonOwner(state.Probe).Restart(state) })
+			server.AfterReply(ctx, func() {
+				server.NewDaemonOwner(state.Probe, machine.Facts{Getenv: state.Getenv, Environ: state.Environ, Now: state.Clock, Hostname: state.Hostname}).Restart(state)
+			})
 			return wire.ReloadResult{Ok: true}, nil
 		},
 	}
@@ -638,7 +641,9 @@ func fillUpdateHandlers(typed *wire.Handlers, state *server.DaemonState) {
 		}
 		update := server.UpdateParams{Version: params.Version, ActorIsOperator: params.ActorIsOperator.Set && params.ActorIsOperator.Value}
 		return server.UpdateOrch(ctx, install.Update, manifest, nil, update, run.Exec, func() {
-			server.AfterReply(ctx, func() { server.NewDaemonOwner(state.Probe).Restart(state) })
+			server.AfterReply(ctx, func() {
+				server.NewDaemonOwner(state.Probe, machine.Facts{Getenv: state.Getenv, Environ: state.Environ, Now: state.Clock, Hostname: state.Hostname}).Restart(state)
+			})
 		})
 	}
 }

@@ -1,4 +1,4 @@
-import { writeSettingsDefault, writeSettingsFullTree, writeSettingsModels, writeSettingsAllowedModels, writeSettingsPreferredModels, writeSettingsEnabled, writeSettingsRuntime } from "../settings/write.ts";
+import { writeSettingsDefault, writeSettingsFullTree, writeSettingsModels, writeSettingsAllowedModels, writeSettingsEnabled, writeSettingsRuntime } from "../settings/write.ts";
 import { DEFAULT_RUNTIME, ORCH_RUNTIMES, type OrchRuntime } from "../runtime.ts";
 import { signedOutFix } from "../shared/prerequisites.ts";
 import { assertModelListed, isAllowedModel, modelNames } from "../policy/model.ts";
@@ -92,7 +92,7 @@ export async function resolveHarnessModels(
   harnesses: readonly AdapterId[],
   interactive: boolean,
 ): Promise<(HarnessModelChoices & { readonly offers: Readonly<Record<string, HarnessOffer>> }) | null> {
-  const choices: HarnessModelChoices = { defaults: {}, preferred: {}, allowed: {} };
+  const choices: HarnessModelChoices = { defaults: {}, allowed: {} };
   const readOffers: Record<string, HarnessOffer> = {};
   const modelFlags = typeof flags === "string" ? [flags] : flags ?? [];
   const assignments = resolveModelAssignments(modelFlags, harnesses);
@@ -109,13 +109,11 @@ export async function resolveHarnessModels(
     if (chosen) choices.defaults[id] = chosen;
 
     if (!interactive || !offered.length) continue;
-    // ONE list per harness: the models it may spawn, which is also the quicklist its own
-    // picker cycles. Asking for both was asking the same question twice. A prompted harness
-    // records what it was given, empty included — that is how an operator clears a list.
+    // A prompted harness records what it was given, empty included: that is how an operator
+    // clears a list.
     const allowed = await selectAllowedModels(ask, id, offered, settings?.models.allowed[id] ?? []);
     if (allowed === null) return null;
     choices.allowed[id] = allowed;
-    choices.preferred[id] = allowed;
   }
   return { ...choices, offers: readOffers };
 }
@@ -246,7 +244,6 @@ async function resolveDefaultModel(
  *  the pick never asked about keeps every list it had. */
 export function recordHarnessModels(settings: SettingsManager, current: OrchSettings, chosen: HarnessModelChoices): void {
   writeSettingsModels(settings, { ...current.defaults.models, ...chosen.defaults });
-  writeSettingsPreferredModels(settings, { ...current.models.preferred, ...chosen.preferred });
   writeSettingsAllowedModels(settings, { ...current.models.allowed, ...chosen.allowed });
 }
 
@@ -263,12 +260,9 @@ export async function resolveRuntime(
   return pick();
 }
 
-/** What each of a harness's two model lists was recorded as: the quicklist its own picker
- *  shows, and the gate its spawns are held to. Neither is the other, so both are named. */
-function modelListsNote(preferred: readonly string[] | undefined, allowed: readonly string[] | undefined): string {
-  const quicklist = preferred?.length ?? 0;
-  const gate = allowed?.length ?? 0;
-  return `  picker: ${quicklist || "none"}, allowed: ${gate || "all offered"}`;
+/** How many models a harness's allowlist was recorded with, or "all offered" when it is empty. */
+function allowedModelsNote(allowed: readonly string[]): string {
+  return `  allowed: ${allowed.length || "all offered"}`;
 }
 
 /** Persist the composition selections (runtime, installed sets, active defaults) to settings.json. */
@@ -291,9 +285,6 @@ export function recordComposition(
   // Every launch path resolves its harness's model from here. Recording them is not
   // optional: an install without one fails at the first spawn, including setup's own smoke.
   writeSettingsModels(settings, models.defaults);
-  // Two independent lists, two writers: the quicklist a harness shows in its own picker,
-  // and the gate its spawns are held to. Neither may stand in for the other.
-  writeSettingsPreferredModels(settings, models.preferred);
   writeSettingsAllowedModels(settings, models.allowed);
   // Seed the complete live settings tree only after composition writes have landed.
   writeSettingsFullTree(settings);
@@ -304,7 +295,7 @@ export function recordComposition(
     `  default adapter   = ${defaultAdapter}\n` +
     `  backends          = ${backends.join(", ")}\n` +
     `  default backend   = ${defaultBackend}\n` +
-    adapters.map((id) => `  model (${id})${" ".repeat(Math.max(0, 11 - id.length))} = ${models.defaults[id] ?? "(none)"}${modelListsNote(models.preferred[id], allowlistWithDefault(models.allowed[id] ?? [], models.defaults[id]))}\n`).join(""),
+    adapters.map((id) => `  model (${id})${" ".repeat(Math.max(0, 11 - id.length))} = ${models.defaults[id] ?? "(none)"}${allowedModelsNote(allowlistWithDefault(models.allowed[id] ?? [], models.defaults[id]))}\n`).join(""),
   );
 }
 

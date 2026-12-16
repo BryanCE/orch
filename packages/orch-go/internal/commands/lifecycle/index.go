@@ -6,6 +6,7 @@ import (
 	"fmt"
 	"github.com/BryanCE/orch/packages/orch-go/internal/identity"
 	orchjson "github.com/BryanCE/orch/packages/orch-go/internal/json"
+	"github.com/BryanCE/orch/packages/orch-go/internal/output"
 	"github.com/BryanCE/orch/packages/orch-go/internal/refusal"
 	"os"
 	"strings"
@@ -59,7 +60,7 @@ func readWaitTimeout(services types.Services, invocation cli.Invocation) (float6
 }
 
 // CmdWait is `orch wait`: block until one agent reaches a state.
-func CmdWait(ctx context.Context, services types.Services, args []string) error {
+func CmdWait(ctx context.Context, out *output.Output, services types.Services, args []string) error {
 	invocation, err := commands.ParseCommand("wait", args)
 	if err != nil {
 		return err
@@ -101,13 +102,13 @@ func CmdWait(ctx context.Context, services types.Services, args []string) error 
 		return refusal.Die(fmt.Sprintf("wait for %s %s \"%s\" timed out; its last state is %s.", name, util.ARROW, status, last))
 	}
 	if asJSON {
-		commands.Stdout.Print(orchjson.Text(struct {
+		out.Print(orchjson.Text(struct {
 			Target  string `json:"target"`
 			Status  string `json:"status"`
 			Reached bool   `json:"reached"`
 		}{commands.PlaceLabel(resolved), status, true}, false) + "\n")
 	} else {
-		commands.Stdout.Print(fmt.Sprintf("%s reached \"%s\".\n", name, status))
+		out.Print(fmt.Sprintf("%s reached \"%s\".\n", name, status))
 	}
 	return nil
 }

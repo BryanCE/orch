@@ -614,7 +614,7 @@ func (s *Store) GetOrCreateSessionAgent(ctx context.Context, input types.Session
 	if err := s.EnsureHarness(ctx, string(input.HarnessID), string(input.HarnessID), &now); err != nil {
 		return sessionRegistration{}, err
 	}
-	if err := s.EnsureHost(ctx, input.Host, now); err != nil {
+	if err := s.ensureHost(ctx, input.Host, now); err != nil {
 		return sessionRegistration{}, err
 	}
 	if err := s.recordPlexer(ctx, input, now); err != nil {

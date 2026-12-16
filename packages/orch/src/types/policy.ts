@@ -117,8 +117,8 @@ export interface LaunchPolicy {
   readonly tools: string | undefined;
   /** The env the policy sets for this harness and model. */
   readonly env: Readonly<Record<string, string>>;
-  /** The quicklist the harness's own picker is given; never a launch gate. */
-  readonly preferredModels: readonly string[];
+  /** The harness's effective model allowlist, which pi and omp also cycle in their own picker. */
+  readonly allowedModels: readonly string[];
   /** The id of the extension the session runs. */
   readonly extension: string;
   /** True for a worker, as the launch request states it. */

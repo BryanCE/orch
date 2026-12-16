@@ -89,12 +89,9 @@ func topLevelNotify(lines []string) (int, string, bool) {
 
 // unclosedValue reports whether a TOML value opens a list or a string it does not close on its line.
 func unclosedValue(candidate string) bool {
-	for _, pair := range [][2]string{{"[", "]"}, {`"`, `"`}, {"'", "'"}} {
-		if strings.HasPrefix(candidate, pair[0]) && !strings.HasSuffix(candidate, pair[1]) {
-			return true
-		}
-	}
-	return false
+	return slices.ContainsFunc([][2]string{{"[", "]"}, {`"`, `"`}, {"'", "'"}}, func(pair [2]string) bool {
+		return strings.HasPrefix(candidate, pair[0]) && !strings.HasSuffix(candidate, pair[1])
+	})
 }
 
 func insertCodexNotifyLine(lines []string, desired string) string {

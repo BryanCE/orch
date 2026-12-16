@@ -221,8 +221,7 @@ func viewProvenance(view *orchd.AgentView) provenance {
 	if view == nil {
 		return provenance{}
 	}
-	cwd := view.Environment.Cwd
-	return provenance{spawnedBy: view.SpawnedBy, worktree: view.Environment.Worktree, branch: view.Environment.Branch, cwd: orchd.Some(cwd)}
+	return provenance{spawnedBy: view.SpawnedBy, worktree: view.Environment.Worktree, branch: view.Environment.Branch, cwd: orchd.NonEmpty(view.Environment.Cwd)}
 }
 
 // fleetNames resolves every id a row points at to its display name once.
@@ -345,7 +344,7 @@ func statusRowFromEntity(
 		Focused:       entity.Focused,
 		Backend:       entity.Backend,
 		BackendStatus: entity.BackendStatus,
-		SpaceId:       entity.Space.PatchOrKeep(),
+		SpaceId:       entity.Space.PatchOrReset(),
 		AskedBy:       askedByOf(types.AgentId(key)),
 	}
 	if lease.Lease != nil {

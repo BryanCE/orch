@@ -4,7 +4,6 @@ var CmdCouncil = cmdCouncil
 var CmdReview = cmdReview
 var CmdSetup = cmdSetup
 var CommandHandlers = commandHandlers
-var Contains = contains
 var ExemptFromSetupGate = exemptFromSetupGate
 var FindReviewItem = findReviewItem
 var MeanCell = meanCell

@@ -287,8 +287,8 @@ export interface BackendSpawnOpts {
   readonly model?: string;
   /** Independent thinking effort selected for this process. */
   readonly thinking?: ThinkingLevel;
-  /** Model patterns the adapter should expose in its native cycle/picker, when configured. */
-  readonly preferredModels?: readonly string[];
+  /** The model allowlist the adapter cycles in its own picker. Empty allows every model. */
+  readonly allowedModels?: readonly string[];
   /** ORCH_DIR for the adapter process. */
   readonly orchDir: OrchDir;
   /** The agent's project directory: its spawner's, else the directory the spawn was asked

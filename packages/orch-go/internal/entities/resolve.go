@@ -3,6 +3,7 @@ package entities
 import (
 	"context"
 	"errors"
+	"slices"
 	"strings"
 
 	selfid "github.com/BryanCE/orch/packages/orch-go/internal/identity/self"
@@ -134,12 +135,7 @@ func suffixEntityMatches(entities []orchd.Entity, target string) []orchd.Entity 
 
 // entityAddressMatchesSuffix reports whether the entity's key or pane handle matches target by suffix.
 func entityAddressMatchesSuffix(entity orchd.Entity, target string) bool {
-	for _, id := range []string{entity.Key, pointerString(entity.PaneId)} {
-		if idMatchesSuffix(id, target) {
-			return true
-		}
-	}
-	return false
+	return slices.ContainsFunc([]string{entity.Key, pointerString(entity.PaneId)}, func(id string) bool { return idMatchesSuffix(id, target) })
 }
 
 // idMatchesSuffix reports whether id is target, ends with it, or starts with it after its last ":".

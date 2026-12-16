@@ -175,14 +175,12 @@ describe("project writes", () => {
   test("a clear removes each section it leaves empty, and keeps a section that still holds a key", () => {
     const manager = install({});
     const dir = project();
-    writeProjectSettingsFixture(dir, { council: { models: { pi: ["a"] } }, models: { allowed: { pi: ["a"] }, preferred: { pi: ["a"] } } });
+    writeProjectSettingsFixture(dir, { council: { models: { pi: ["a"] } }, models: { allowed: { pi: ["a"] } } });
     const local = projectSettingsManager(dir, manager);
     clearRegisteredSetting(local, "council.models");
-    clearRegisteredSetting(local, "models.allowed");
     const parsed: unknown = JSON.parse(readFileSync(path.join(dir, ".orch", "settings.json"), "utf8"));
     expect(parsed).not.toHaveProperty("council");
-    expect(parsed).toMatchObject({ models: { preferred: { pi: ["a"] } } });
-    expect(parsed).not.toHaveProperty("models.allowed");
+    expect(parsed).toMatchObject({ models: { allowed: { pi: ["a"] } } });
   });
   test("any write to a project file drops its empty sections", () => {
     const manager = install({});

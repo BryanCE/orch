@@ -7,10 +7,10 @@ import (
 
 	"fmt"
 	"os"
-	"strconv"
 	"strings"
 	"sync"
 
+	"github.com/BryanCE/orch/packages/orch-go/internal/js"
 	orchlog "github.com/BryanCE/orch/packages/orch-go/internal/log"
 	"github.com/BryanCE/orch/packages/orch-go/internal/notify"
 	"github.com/BryanCE/orch/packages/orch-go/internal/notify/sinks"
@@ -70,7 +70,7 @@ func (e *events) isRepeatTransition(event types.NotifyEvent) bool {
 		task = head.Task
 		if head.Type == "asking" {
 			if head.AskCount.Set {
-				askCount = strconv.FormatFloat(head.AskCount.Value, 'f', -1, 64)
+				askCount = js.Number(head.AskCount.Value)
 			}
 			if head.GaveUp {
 				gaveUp = "gave-up"

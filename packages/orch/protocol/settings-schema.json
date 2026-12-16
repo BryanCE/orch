@@ -167,22 +167,10 @@
                 "type": "string"
               }
             }
-          },
-          "preferred": {
-            "type": "object",
-            "propertyNames": {
-              "$ref": "#/$defs/AdapterId"
-            },
-            "additionalProperties": {
-              "type": "array",
-              "items": {
-                "type": "string"
-              }
-            }
           }
         },
         "additionalProperties": false,
-        "description": "Per-harness model allowlists and preferred model quicklists."
+        "description": "Per-harness model allowlists."
       },
       "workers": {
         "type": "object",
@@ -1547,22 +1535,10 @@
                 "type": "string"
               }
             }
-          },
-          "preferred": {
-            "type": "object",
-            "propertyNames": {
-              "$ref": "#/$defs/AdapterId"
-            },
-            "additionalProperties": {
-              "type": "array",
-              "items": {
-                "type": "string"
-              }
-            }
           }
         },
         "additionalProperties": false,
-        "description": "Per-harness model allowlists and preferred model quicklists."
+        "description": "Per-harness model allowlists."
       },
       "workers": {
         "type": "object",

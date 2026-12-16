@@ -4,6 +4,7 @@ import (
 	"context"
 	"github.com/BryanCE/orch/packages/orch-go/internal/orchd"
 	"github.com/BryanCE/orch/packages/orch-go/internal/retry"
+	"slices"
 
 	"github.com/BryanCE/orch/packages/orch-go/internal/notify"
 	"github.com/BryanCE/orch/packages/orch-go/internal/types"
@@ -29,15 +30,7 @@ func (h herdrNotifier) Metadata() types.NotifierMetadata {
 	return types.NotifierMetadata{Description: orchd.Some(description), RequiredConfig: []orchd.NotifierField{}}
 }
 func herdrRunsAgents(settings *types.GlobalSettings) bool {
-	if settings == nil {
-		return false
-	}
-	for _, backend := range settings.Enabled.Backends {
-		if backend == "herdr" {
-			return true
-		}
-	}
-	return false
+	return settings != nil && slices.Contains(settings.Enabled.Backends, "herdr")
 }
 func (h herdrNotifier) Available(settings *types.GlobalSettings) (bool, error) {
 	if !herdrRunsAgents(settings) {

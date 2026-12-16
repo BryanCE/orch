@@ -2,6 +2,7 @@ package shared
 
 import (
 	"fmt"
+	"slices"
 	"strings"
 
 	"github.com/BryanCE/orch/packages/orch-go/internal/orchd"
@@ -48,12 +49,12 @@ func TakesModel(adapter types.AgentAdapter, extension types.ExtensionRole) bool 
 	if adapter.ModelControl != nil {
 		return true
 	}
-	return extension.Bridge != nil && contains(extension.Bridge.Takes, "model")
+	return extension.Bridge != nil && slices.Contains(extension.Bridge.Takes, "model")
 }
 
 // EchoesPrompts reports whether the session reports each prompt it takes.
 func EchoesPrompts(extension types.ExtensionRole) bool {
-	return extension.Hooks != nil && contains(extension.Hooks.Reports, types.HookReportPrompt)
+	return extension.Hooks != nil && slices.Contains(extension.Hooks.Reports, types.HookReportPrompt)
 }
 
 // offeredExtension returns the extension the harness offers under id, if it offers one.
@@ -109,12 +110,3 @@ func IsAdapterId(value string) bool { return types.AdapterId(value).Valid() }
 
 // isLifecycleVerb reports whether value names a declared session-lifecycle verb.
 func isLifecycleVerb(value string) bool { return types.LifecycleVerb(value).Valid() }
-
-func contains[T comparable](items []T, item T) bool {
-	for _, candidate := range items {
-		if candidate == item {
-			return true
-		}
-	}
-	return false
-}

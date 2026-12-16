@@ -4,7 +4,6 @@ import (
 	"context"
 	"errors"
 	"fmt"
-	"os"
 	"strings"
 
 	"github.com/BryanCE/orch/packages/orch-go/internal/daemon/server"
@@ -60,7 +59,7 @@ func HostKey(ctx context.Context, state *server.DaemonState, params wire.HostKey
 	if err != nil {
 		return wire.HostKeyResult{}, err
 	}
-	publicKey, err := hosts.OrchPublicKey(ctx, state.Directory, linksOf(settings), hostName, runner)
+	publicKey, err := hosts.OrchPublicKey(ctx, state.Directory, linksOf(settings), func() string { return hostName(state.Hostname) }, runner)
 	if err != nil {
 		return wire.HostKeyResult{}, err
 	}
@@ -95,9 +94,9 @@ func sshLinksOf(settings types.OrchSettings) hosts.LinkSshSettings {
 }
 
 // environOf is this process's environment, as a PTY start takes it.
-func environOf() map[string]*string {
+func environOf(environ []string) map[string]*string {
 	env := map[string]*string{}
-	for _, entry := range os.Environ() {
+	for _, entry := range environ {
 		if name, value, found := strings.Cut(entry, "="); found {
 			env[name] = &value
 		}
@@ -106,8 +105,8 @@ func environOf() map[string]*string {
 }
 
 // hostName is the name of this machine.
-func hostName() string {
-	name, err := os.Hostname()
+func hostName(hostname func() (string, error)) string {
+	name, err := hostname()
 	if err != nil {
 		return ""
 	}
@@ -137,7 +136,7 @@ func AuthorizeHostHandler(state *server.DaemonState) func(ctx context.Context, p
 		if err != nil {
 			return wire.HostAuthorizeResult{}, err
 		}
-		publicKey, err := hosts.OrchPublicKey(ctx, state.Directory, linksOf(settings), hostName, run.Exec)
+		publicKey, err := hosts.OrchPublicKey(ctx, state.Directory, linksOf(settings), func() string { return hostName(state.Hostname) }, run.Exec)
 		if err != nil {
 			return wire.HostAuthorizeResult{}, err
 		}
@@ -154,8 +153,8 @@ func AuthorizeHostHandler(state *server.DaemonState) func(ctx context.Context, p
 		if _, err := held.Start(ctx, key, types.HeldStartRequest{
 			File: settings.Links.SSHCommand,
 			Args: argv,
-			Cwd:  shared.HomeDir(os.Getenv),
-			Env:  environOf(),
+			Cwd:  shared.HomeDir(state.Getenv),
+			Env:  environOf(state.Environ()),
 		}); err != nil {
 			return wire.HostAuthorizeResult{}, err
 		}

@@ -2,6 +2,7 @@ package herdr_test
 
 import (
 	"github.com/BryanCE/orch/packages/orch-go/internal/backends/herdr"
+	"os"
 	"strings"
 	"testing"
 	"time"
@@ -12,7 +13,7 @@ import (
 
 func TestNewHerdrHud(t *testing.T) {
 	t.Setenv("HERDR_ENV", "1")
-	hud := herdr.NewHerdrHud(time.Now, func() float64 { return 0.5 }, func(types.ToolExecRecord) {}, logtest.Discard{})
+	hud := herdr.NewHerdrHud(os.Environ, time.Now, func() float64 { return 0.5 }, func(types.ToolExecRecord) {}, logtest.Discard{})
 	if hud == nil || !hud.HasExecutor() || !hud.HasState() {
 		t.Fatalf("NewHerdrHud = %#v", hud)
 	}

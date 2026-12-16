@@ -32,12 +32,6 @@ type LogOptions struct {
 	JSON     bool                   `json:"json"`
 }
 
-// ModelFilters describes what the listing was narrowed to.
-type ModelFilters struct {
-	QuicklistOnly bool                   `json:"quicklistOnly"`
-	Search        orchd.Optional[string] `json:"search,omitzero"`
-}
-
 // CatalogueReader asks one harness what it can run.
 type CatalogueReader func(id AdapterId) []HarnessModel
 
@@ -50,9 +44,8 @@ type QueueScopeFlags struct {
 
 // HarnessModelChoices describes each installed harness's model choices.
 type HarnessModelChoices struct {
-	Defaults  map[AdapterId]string   `json:"defaults"`
-	Preferred map[AdapterId][]string `json:"preferred"`
-	Allowed   map[AdapterId][]string `json:"allowed"`
+	Defaults map[AdapterId]string   `json:"defaults"`
+	Allowed  map[AdapterId][]string `json:"allowed"`
 }
 
 // ShimBoundaryAnswer is the boundary answer when the selected environment has no integration role.

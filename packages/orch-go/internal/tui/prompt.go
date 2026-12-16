@@ -5,6 +5,7 @@ import (
 	"errors"
 	"io"
 	"regexp"
+	"slices"
 	"strconv"
 	"strings"
 	"unicode/utf8"
@@ -171,16 +172,6 @@ func wrapped(cursor, delta, total int) int {
 	return ((cursor+delta)%total + total) % total
 }
 
-// Holds reports whether values holds value.
-func Holds(values []string, value string) bool {
-	for _, held := range values {
-		if held == value {
-			return true
-		}
-	}
-	return false
-}
-
 // without is values with value taken out.
 func without(values []string, value string) []string {
 	kept := make([]string, 0, len(values))
@@ -280,7 +271,7 @@ func multiSelectStep(key Key, choices []string, enabled func(int) bool, cursor i
 
 // toggleChoice checks choice when it is unchecked and unchecks it when it is checked.
 func toggleChoice(selected []string, choice string) []string {
-	if Holds(selected, choice) {
+	if slices.Contains(selected, choice) {
 		return without(selected, choice)
 	}
 	return append(selected, choice)
@@ -290,7 +281,7 @@ func toggleChoice(selected []string, choice string) []string {
 func checkAllOrNone(choices []string, enabled func(int) bool, selected []string) []string {
 	all := true
 	for i, choice := range choices {
-		all = all && (!enabled(i) || Holds(selected, choice))
+		all = all && (!enabled(i) || slices.Contains(selected, choice))
 	}
 	if all {
 		return []string{}
@@ -302,7 +293,7 @@ func checkAllOrNone(choices []string, enabled func(int) bool, selected []string)
 func invertChecks(choices []string, enabled func(int) bool, selected []string) []string {
 	inverted := []string{}
 	for i, choice := range choices {
-		if enabled(i) && !Holds(selected, choice) {
+		if enabled(i) && !slices.Contains(selected, choice) {
 			inverted = append(inverted, choice)
 		}
 	}
@@ -510,7 +501,7 @@ func (a *autocomplete) toggle() {
 	if value == nil {
 		return
 	}
-	if Holds(a.selected, *value) {
+	if slices.Contains(a.selected, *value) {
 		a.selected = without(a.selected, *value)
 		return
 	}

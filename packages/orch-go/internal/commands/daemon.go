@@ -115,14 +115,14 @@ func CallDaemon[R any](ctx context.Context, services types.DaemonClient, call wi
 
 // AskDaemon sends one call to this machine's orchd, starting it when it is not up, and words a
 // failure to reach it for a human.
-func AskDaemon[R any](ctx context.Context, services types.DaemonClient, call wire.Call[R], timeoutMs *int64) (R, error) {
+func AskDaemon[R any](ctx context.Context, out *output.Output, services types.DaemonClient, call wire.Call[R], timeoutMs *int64) (R, error) {
 	var zero R
 	directory := services.OrchDir
 	limit, err := requestTimeoutMs(services, timeoutMs)
 	if err != nil {
 		return zero, err
 	}
-	if err := client.EnsureDaemon(ctx, services.Settings, os.Getenv, directory, services.Logger, Stdout); err != nil {
+	if err := client.EnsureDaemon(ctx, services.Settings, os.Getenv, directory, services.Logger, out); err != nil {
 		return zero, client.TranslateDaemonError(services.Settings, os.Getenv, directory, err)
 	}
 	result, err := client.RpcCall(ctx, string(directory), call, limit)
@@ -133,7 +133,7 @@ func AskDaemon[R any](ctx context.Context, services types.DaemonClient, call wir
 }
 
 // WriteRpc is the daemon write whose failure ends the command.
-func WriteRpc[R any](ctx context.Context, services types.DaemonClient, call wire.Call[R], gov types.WriteGovernance, timeoutMs *int64) (R, error) {
+func WriteRpc[R any](ctx context.Context, out *output.Output, services types.DaemonClient, call wire.Call[R], gov types.WriteGovernance, timeoutMs *int64) (R, error) {
 	result, err := CallDaemon(ctx, services, call, gov, timeoutMs)
 	if err != nil {
 		var zero R
@@ -143,8 +143,8 @@ func WriteRpc[R any](ctx context.Context, services types.DaemonClient, call wire
 }
 
 // ReadRpc is the daemon read whose failure ends the command.
-func ReadRpc[R any](ctx context.Context, services types.DaemonClient, call wire.Call[R], timeoutMs *int64) (R, error) {
-	result, err := AskDaemon(ctx, services, call, timeoutMs)
+func ReadRpc[R any](ctx context.Context, out *output.Output, services types.DaemonClient, call wire.Call[R], timeoutMs *int64) (R, error) {
+	result, err := AskDaemon(ctx, out, services, call, timeoutMs)
 	if err != nil {
 		var zero R
 		return zero, refusal.Die(err.Error())
@@ -152,7 +152,7 @@ func ReadRpc[R any](ctx context.Context, services types.DaemonClient, call wire.
 	return result, nil
 }
 
-func startDaemon(ctx context.Context, source client.TimeoutsSource, orchDir types.OrchDir, logger types.Logger, foreground bool, timeouts types.OrchSettingsTimeouts, statusTimeoutMs int64, jsonOut bool) error {
+func startDaemon(ctx context.Context, out *output.Output, source client.TimeoutsSource, orchDir types.OrchDir, logger types.Logger, foreground bool, timeouts types.OrchSettingsTimeouts, statusTimeoutMs int64, jsonOut bool) error {
 	directory := orchDir
 	if err := refuseOtherGlobalDaemon(directory); err != nil {
 		return err
@@ -163,7 +163,7 @@ func startDaemon(ctx context.Context, source client.TimeoutsSource, orchDir type
 		return err
 	}
 	if probe == "answered" {
-		return reportDaemon(ctx, directory, statusTimeoutMs, jsonOut, false)
+		return reportDaemon(ctx, out, directory, statusTimeoutMs, jsonOut, false)
 	}
 	if probe == "unreachable" && livePid != nil {
 		silence, err := client.ProbeSilence(source)
@@ -172,7 +172,7 @@ func startDaemon(ctx context.Context, source client.TimeoutsSource, orchDir type
 		}
 		return refusal.Die(client.StarvedDaemonRefusal(directory, livePid, silence))
 	}
-	if err := clearDeadDaemon(ctx, directory, logger, livePid, probe, timeouts); err != nil {
+	if err := clearDeadDaemon(ctx, out, directory, logger, livePid, probe, timeouts); err != nil {
 		return err
 	}
 	entrypoint, err := client.DaemonEntrypoint(os.Getenv)
@@ -180,7 +180,10 @@ func startDaemon(ctx context.Context, source client.TimeoutsSource, orchDir type
 		return err
 	}
 	if foreground {
-		ExitCode = client.RunForeground(entrypoint, []string{}, os.Environ())
+		code := client.RunForeground(entrypoint, []string{}, os.Environ())
+		if code != 0 {
+			return ExitStatus(code)
+		}
 		return nil
 	}
 	if _, err := client.Daemonize(directory, entrypoint, []string{}, os.Environ()); err != nil {
@@ -192,7 +195,7 @@ func startDaemon(ctx context.Context, source client.TimeoutsSource, orchDir type
 	if err != nil {
 		return refusal.Die("orchd did not answer after start; see " + logpkg.LogFile(directory))
 	}
-	printDaemonStart(status.Pid, jsonOut, true)
+	printDaemonStart(out, status.Pid, jsonOut, true)
 	return nil
 }
 
@@ -223,33 +226,33 @@ func probeStartingDaemon(ctx context.Context, source client.TimeoutsSource, dire
 }
 
 // reportDaemon prints the running daemon's pid.
-func reportDaemon(ctx context.Context, directory types.OrchDir, statusTimeoutMs int64, jsonOut, started bool) error {
+func reportDaemon(ctx context.Context, out *output.Output, directory types.OrchDir, statusTimeoutMs int64, jsonOut, started bool) error {
 	status, err := FetchDaemonStatus(ctx, directory, statusTimeoutMs)
 	if err != nil {
 		return err
 	}
-	printDaemonStart(status.Pid, jsonOut, started)
+	printDaemonStart(out, status.Pid, jsonOut, started)
 	return nil
 }
 
 // printDaemonStart says the daemon runs with pid, and whether this command started it.
-func printDaemonStart(pid int64, jsonOut, started bool) {
+func printDaemonStart(out *output.Output, pid int64, jsonOut, started bool) {
 	switch {
 	case jsonOut:
-		Stdout.Print(orchjson.Text(orchd.DaemonStartOutput{Running: true, Pid: pid, Started: started}, false) + "\n")
+		out.Print(orchjson.Text(orchd.DaemonStartOutput{Running: true, Pid: pid, Started: started}, false) + "\n")
 	case started:
-		Stdout.Print(fmt.Sprintf("started (pid %v)\n", pid))
+		out.Print(fmt.Sprintf("started (pid %v)\n", pid))
 	default:
-		Stdout.Print(fmt.Sprintf("already running (pid %v)\n", pid))
+		out.Print(fmt.Sprintf("already running (pid %v)\n", pid))
 	}
 }
 
 // clearDeadDaemon clears what a daemon that does not answer left. A still-alive lock pid is wedged,
 // so it is terminated and a fresh instance can take the lock instead of being refused it forever.
 // With no live pid, a dial that timed out hit a departed daemon's endpoint files; they are reaped.
-func clearDeadDaemon(ctx context.Context, directory types.OrchDir, logger types.Logger, livePid *int64, probe string, timeouts types.OrchSettingsTimeouts) error {
+func clearDeadDaemon(ctx context.Context, out *output.Output, directory types.OrchDir, logger types.Logger, livePid *int64, probe string, timeouts types.OrchSettingsTimeouts) error {
 	if livePid != nil {
-		return client.TerminateWedgedDaemon(ctx, os.Getenv, directory, logger, *livePid, timeouts.DaemonWedgedExitMS, timeouts.ExitPollMS, Stdout)
+		return client.TerminateWedgedDaemon(ctx, os.Getenv, directory, logger, *livePid, timeouts.DaemonWedgedExitMS, timeouts.ExitPollMS, out)
 	}
 	if probe == "unreachable" {
 		_, err := client.ClearDaemonRuntime(directory)
@@ -299,14 +302,14 @@ func endedText(held *int64) string {
 	return fmt.Sprintf(", ended %d held agent%s", *held, plural(*held, "", "s"))
 }
 
-func stopDaemon(ctx context.Context, orchDir types.OrchDir, jsonOut bool, confirmed bool, timeouts types.OrchSettingsTimeouts, statusTimeoutMs int64) error {
+func stopDaemon(ctx context.Context, out *output.Output, orchDir types.OrchDir, jsonOut bool, confirmed bool, timeouts types.OrchSettingsTimeouts, statusTimeoutMs int64) error {
 	directory := orchDir
 	lockPid := client.DaemonLockPid(os.Getenv, directory)
 	if lockPid == nil || *lockPid == 0 || !util.PIDAlive(int(*lockPid)) {
 		if jsonOut {
-			Stdout.Print(orchjson.Text(orchd.DaemonStopOutput{Running: false, Stopped: false}, false) + "\n")
+			out.Print(orchjson.Text(orchd.DaemonStopOutput{Running: false, Stopped: false}, false) + "\n")
 		} else {
-			Stdout.Print("not running\n")
+			out.Print("not running\n")
 		}
 		return nil
 	}
@@ -330,52 +333,50 @@ func stopDaemon(ctx context.Context, orchDir types.OrchDir, jsonOut bool, confir
 		if held != nil {
 			heldOutput = orchd.PatchSet(int64(*held))
 		}
-		Stdout.Print(orchjson.Text(orchd.DaemonStopOutput{Running: false, Stopped: true, Pid: orchd.Some(stopped), Held: heldOutput}, false) + "\n")
+		out.Print(orchjson.Text(orchd.DaemonStopOutput{Running: false, Stopped: true, Pid: orchd.Some(stopped), Held: heldOutput}, false) + "\n")
 	} else {
-		Stdout.Print(fmt.Sprintf("stopped (pid %d%s)\n", *pid, endedText(held)))
+		out.Print(fmt.Sprintf("stopped (pid %d%s)\n", *pid, endedText(held)))
 	}
 	return nil
 }
 
 // reportDaemonDown reports a daemon that did not answer, in the shape the caller asked for. A --json caller gets JSON on this path too: a parse error is not a diagnosis.
-func reportDaemonDown(jsonOut bool, reason string) {
+func reportDaemonDown(out *output.Output, jsonOut bool, reason string) error {
 	if jsonOut {
-		Stdout.Print(orchjson.Text(orchd.DaemonDownOutput{Running: false, Reason: reason}, false) + "\n")
+		out.Print(orchjson.Text(orchd.DaemonDownOutput{Running: false, Reason: reason}, false) + "\n")
 	} else {
-		Stdout.Print(reason + "\n")
+		out.Print(reason + "\n")
 	}
-	ExitCode = orchd.ExitCodeFailure
+	return ExitStatus(orchd.ExitCodeFailure)
 }
 
-func statusDaemon(ctx context.Context, orchDir types.OrchDir, jsonOut bool, timeoutMs int64) error {
+func statusDaemon(ctx context.Context, out *output.Output, orchDir types.OrchDir, jsonOut bool, timeoutMs int64) error {
 	status, err := FetchDaemonStatus(ctx, orchDir, timeoutMs)
 	if err != nil {
 		// A starved daemon and a departed one both go silent; only its pid tells them apart.
 		var unreachable *client.DaemonUnreachableError
 		if errors.As(err, &unreachable) {
-			reportDaemonDown(jsonOut, client.UnreachableRefusal(os.Getenv, orchDir, unreachable.Silence))
-			return nil
+			return reportDaemonDown(out, jsonOut, client.UnreachableRefusal(os.Getenv, orchDir, unreachable.Silence))
 		}
 		var absent *client.DaemonAbsentError
 		if !errors.As(err, &absent) {
 			return err
 		}
-		reportDaemonDown(jsonOut, "not running")
-		return nil
+		return reportDaemonDown(out, jsonOut, "not running")
 	}
 	if jsonOut {
-		Stdout.Print(orchjson.Text(status, false) + "\n")
+		out.Print(orchjson.Text(status, false) + "\n")
 		return nil
 	}
 	tcp := ""
 	if status.TcpEndpoint != "" {
 		tcp = ", " + status.TcpEndpoint
 	}
-	Stdout.Print(fmt.Sprintf("running (pid %v, uptime %vs, hash %v, %v%s, %v held)\n", status.Pid, status.UptimeSec, status.CodeHash, status.Socket, tcp, status.Held))
+	out.Print(fmt.Sprintf("running (pid %v, uptime %vs, hash %v, %v%s, %v held)\n", status.Pid, status.UptimeSec, status.CodeHash, status.Socket, tcp, status.Held))
 	return nil
 }
 
-func reloadDaemon(ctx context.Context, source client.TimeoutsSource, orchDir types.OrchDir, jsonOut bool, confirmed bool, timeoutMs int64) error {
+func reloadDaemon(ctx context.Context, out *output.Output, source client.TimeoutsSource, orchDir types.OrchDir, jsonOut bool, confirmed bool, timeoutMs int64) error {
 	before, err := FetchDaemonStatus(ctx, orchDir, timeoutMs)
 	if err != nil {
 		return err
@@ -393,15 +394,15 @@ func reloadDaemon(ctx context.Context, source client.TimeoutsSource, orchDir typ
 		return err
 	}
 	if jsonOut {
-		Stdout.Print(orchjson.Text(orchd.DaemonReloadOutput{Reloaded: true, Pid: after.Pid, CodeHash: after.CodeHash, Held: int64(held)}, false) + "\n")
+		out.Print(orchjson.Text(orchd.DaemonReloadOutput{Reloaded: true, Pid: after.Pid, CodeHash: after.CodeHash, Held: int64(held)}, false) + "\n")
 	} else {
-		Stdout.Print(fmt.Sprintf("reloaded (pid %v, hash %v%s)\n", after.Pid, after.CodeHash, endedText(&held)))
+		out.Print(fmt.Sprintf("reloaded (pid %v, hash %v%s)\n", after.Pid, after.CodeHash, endedText(&held)))
 	}
 	return nil
 }
 
 // CmdDaemon runs orch daemon start, stop, status and reload.
-func CmdDaemon(ctx context.Context, services types.Services, args []string) error {
+func CmdDaemon(ctx context.Context, out *output.Output, services types.Services, args []string) error {
 	invocation, err := ParseCommand("daemon", args)
 	if err != nil {
 		return err
@@ -416,20 +417,20 @@ func CmdDaemon(ctx context.Context, services types.Services, args []string) erro
 	}
 	switch invocation.Command.Name {
 	case "start":
-		return startDaemon(ctx, services.Settings, services.OrchDir, services.Logger, invocation.Flags.Has("--fg"), current.Timeouts, current.Daemon.RequestTimeoutMS, jsonOut)
+		return startDaemon(ctx, out, services.Settings, services.OrchDir, services.Logger, invocation.Flags.Has("--fg"), current.Timeouts, current.Daemon.RequestTimeoutMS, jsonOut)
 	case "stop":
-		return stopDaemon(ctx, services.OrchDir, jsonOut, invocation.Flags.Has("--yes"), current.Timeouts, current.Daemon.RequestTimeoutMS)
+		return stopDaemon(ctx, out, services.OrchDir, jsonOut, invocation.Flags.Has("--yes"), current.Timeouts, current.Daemon.RequestTimeoutMS)
 	case "status":
-		return statusDaemon(ctx, services.OrchDir, jsonOut, current.Daemon.RequestTimeoutMS)
+		return statusDaemon(ctx, out, services.OrchDir, jsonOut, current.Daemon.RequestTimeoutMS)
 	case "reload":
-		return reloadDaemon(ctx, services.Settings, services.OrchDir, jsonOut, invocation.Flags.Has("--yes"), current.Daemon.RequestTimeoutMS)
+		return reloadDaemon(ctx, out, services.Settings, services.OrchDir, jsonOut, invocation.Flags.Has("--yes"), current.Daemon.RequestTimeoutMS)
 	default:
 		return usageError(invocation)
 	}
 }
 
 // CmdWork tells the user orchd is processing the queue.
-func CmdWork(ctx context.Context, services types.Services, args []string) error {
+func CmdWork(ctx context.Context, out *output.Output, services types.Services, args []string) error {
 	invocation, err := ParseCommand("work", args)
 	if err != nil {
 		return err
@@ -439,17 +440,17 @@ func CmdWork(ctx context.Context, services types.Services, args []string) error 
 	if len(invocation.Positional) > 0 {
 		return usageError(invocation)
 	}
-	if err := client.EnsureDaemon(ctx, services.Settings, os.Getenv, services.OrchDir, services.Logger, Stdout); err != nil {
+	if err := client.EnsureDaemon(ctx, services.Settings, os.Getenv, services.OrchDir, services.Logger, out); err != nil {
 		return err
 	}
 	if jsonOut {
-		Stdout.Print(orchjson.Text(struct {
+		out.Print(orchjson.Text(struct {
 			Pass     bool   `json:"pass"`
 			Accepted bool   `json:"accepted"`
 			Daemon   string `json:"daemon"`
 		}{pass, true, "orchd"}, false) + "\n")
 	} else {
-		Stdout.Print("orchd is processing the queue.\n")
+		out.Print("orchd is processing the queue.\n")
 	}
 	return nil
 }

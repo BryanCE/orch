@@ -1,6 +1,7 @@
 package schema
 
 import (
+	"slices"
 	"sort"
 	"strings"
 
@@ -26,11 +27,20 @@ type Issue struct {
 	fields []field
 	path   []*Value
 	text   string
-	// proceed is zod's `continue: true`: the issue does not stop the checks that follow it.
-	proceed bool
-	// halt is zod's `continue: false`: the issue stops even the checks that run after a failure.
-	halt bool
+	flow   continuation
 }
+
+// continuation is zod's `continue` on an issue. The zero value is an issue that leaves it unset.
+type continuation int
+
+const (
+	// stops leaves `continue` unset: the issue stops the checks that follow it.
+	stops continuation = iota
+	// proceeds is `continue: true`: the issue does not stop the checks that follow it.
+	proceeds
+	// halts is `continue: false`: the issue stops even the checks that run after a failure.
+	halts
+)
 
 // fieldContent is one of the value shapes an issue carries.
 type fieldContent interface {
@@ -102,7 +112,7 @@ func nestedIssuesField(key string, value [][]Issue) field {
 }
 
 func issue(message string, fields ...field) Issue {
-	return Issue{text: message, path: []*Value{}, fields: fields}
+	return Issue{text: message, path: []*Value{}, fields: fields, flow: stops}
 }
 
 // under puts every issue under one more path element, as zod's prefixIssues does.
@@ -115,22 +125,12 @@ func under(part *Value, issues []Issue) []Issue {
 
 // aborted is zod's util.aborted: whether any issue stops the checks that follow.
 func aborted(issues []Issue) bool {
-	for _, each := range issues {
-		if !each.proceed {
-			return true
-		}
-	}
-	return false
+	return slices.ContainsFunc(issues, func(each Issue) bool { return each.flow != proceeds })
 }
 
 // halted is zod's util.explicitlyAborted: whether any issue carries `continue: false`.
 func halted(issues []Issue) bool {
-	for _, each := range issues {
-		if each.halt {
-			return true
-		}
-	}
-	return false
+	return slices.ContainsFunc(issues, func(each Issue) bool { return each.flow == halts })
 }
 
 // issuesMessage is the text of zod's error.message for these issues: the list as JSON, indented by

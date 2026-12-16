@@ -4,6 +4,7 @@ import (
 	"context"
 	"os"
 	"path/filepath"
+	"slices"
 	"time"
 
 	"github.com/BryanCE/orch/packages/orch-go/internal/control"
@@ -24,12 +25,7 @@ func liveWorktreeOwner(worktreePath string, liveWorktrees []string) bool {
 	if err != nil {
 		return false
 	}
-	for _, live := range liveWorktrees {
-		if resolved == live {
-			return true
-		}
-	}
-	return false
+	return slices.Contains(liveWorktrees, resolved)
 }
 
 // CleanStore removes malformed and expired presence records and stale store rows, and optionally sweeps orphan worktrees.

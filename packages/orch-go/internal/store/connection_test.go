@@ -6,7 +6,6 @@ import (
 	"encoding/json"
 	"os"
 	"path/filepath"
-	"reflect"
 	"testing"
 	"time"
 
@@ -78,58 +77,6 @@ func nullableString(value sql.NullString) *string {
 		return nil
 	}
 	return &value.String
-}
-
-// schemaRows decodes schema rows, so two encodings of one row compare equal: JavaScript and Go
-// escape different characters in a JSON string.
-func schemaRows(t *testing.T, rows []json.RawMessage) []map[string]any {
-	t.Helper()
-	decoded := make([]map[string]any, 0, len(rows))
-	for _, row := range rows {
-		var fields map[string]any
-		if err := json.Unmarshal(row, &fields); err != nil {
-			t.Fatal(err)
-		}
-		decoded = append(decoded, fields)
-	}
-	return decoded
-}
-
-func assertSnapshots(t *testing.T, expectedSchema []json.RawMessage, expectedMigrations []migrationRecord, actualSchema []json.RawMessage, actualMigrations []migrationRecord) {
-	t.Helper()
-	if !reflect.DeepEqual(schemaRows(t, expectedSchema), schemaRows(t, actualSchema)) {
-		t.Fatalf("schema differs\nexpected: %s\nactual: %s", mustJSON(expectedSchema), mustJSON(actualSchema))
-	}
-	if len(expectedMigrations) != len(actualMigrations) {
-		t.Fatalf("migration count differs: %d != %d", len(expectedMigrations), len(actualMigrations))
-	}
-	for i, want := range expectedMigrations {
-		assertMigrationRecord(t, i, want, actualMigrations[i])
-	}
-}
-
-func assertMigrationRecord(t *testing.T, i int, want, got migrationRecord) {
-	if want.ID != got.ID || want.Hash != got.Hash || want.CreatedAt != got.CreatedAt || !reflect.DeepEqual(want.Name, got.Name) {
-		t.Errorf("migration %d differs: expected %#v, got %#v", i, want, got)
-	}
-	if want.AppliedAt == nil || got.AppliedAt == nil {
-		t.Errorf("migration %d applied_at is null", i)
-		return
-	}
-	checkMigrationAppliedAt(t, i, *want.AppliedAt, *got.AppliedAt)
-}
-
-func checkMigrationAppliedAt(t *testing.T, i int, wantAt, gotAt string) {
-	wantTime, wantErr := time.Parse(time.RFC3339Nano, wantAt)
-	gotTime, gotErr := time.Parse(time.RFC3339Nano, gotAt)
-	if wantErr != nil || gotErr != nil || wantTime.Location() != time.UTC || gotTime.Location() != time.UTC {
-		t.Errorf("migration %d applied_at is not an ISO UTC timestamp: %q, %q", i, wantAt, gotAt)
-	}
-}
-
-func mustJSON(value any) string {
-	encoded, _ := json.Marshal(value)
-	return string(encoded)
 }
 
 func TestStoreExists(t *testing.T) {

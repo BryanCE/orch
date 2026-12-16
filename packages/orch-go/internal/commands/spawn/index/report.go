@@ -6,6 +6,7 @@ import (
 	"context"
 	"fmt"
 	orchlog "github.com/BryanCE/orch/packages/orch-go/internal/log"
+	"github.com/BryanCE/orch/packages/orch-go/internal/output"
 	"os"
 
 	"github.com/BryanCE/orch/packages/orch-go/internal/commands"
@@ -27,14 +28,14 @@ type spawnedAgent = orchd.SpawnedAgent
 
 // awaitAgentsUp holds one agent-wait per agent until that agent comes up, all at once; it returns only the ones that
 // did. Each agent is printed when its own request answers.
-func awaitAgentsUp(ctx context.Context, services types.DaemonClient, created []spawnedAgent, startup orchd.StartupSignal, json bool) ([]spawnedAgent, error) {
+func awaitAgentsUp(ctx context.Context, out *output.Output, services types.DaemonClient, created []spawnedAgent, startup orchd.StartupSignal, json bool) ([]spawnedAgent, error) {
 	answers, err := util.MapWithLimit(ctx.Done(), created, max(1, len(created)), func(agent spawnedAgent) (bool, error) {
 		up, err := spawn.AgentCameUp(ctx, services, agent.Key, startup)
 		if err != nil {
 			return false, err
 		}
 		if up && !json {
-			commands.Stdout.Print(fmt.Sprintf("Spawned %s\n", agent.Name))
+			out.Print(fmt.Sprintf("Spawned %s\n", agent.Name))
 		}
 		return up, nil
 	})
@@ -42,6 +43,7 @@ func awaitAgentsUp(ctx context.Context, services types.DaemonClient, created []s
 		return nil, err
 	}
 	up := make([]spawnedAgent, 0, len(created))
+	stalled := false
 	for i, agent := range created {
 		if answers[i] {
 			up = append(up, agent)
@@ -51,39 +53,42 @@ func awaitAgentsUp(ctx context.Context, services types.DaemonClient, created []s
 		// on stdout while exiting 0 is what let a scripted fleet launch read as success and dispatch into
 		// agents that never came up.
 		shared.AgentLogger(services.Logger, agent.Key).Error("spawn.stalled", orchlog.Text("handle", agent.Handle), orchlog.Text("name", agent.Name))
-		commands.Stdout.Print(fmt.Sprintf("STALLED %s  %s - never came up; try: orch restart %s\n", agent.Handle, agent.Name, agent.Name))
-		commands.ExitCode = orchd.ExitCodeFailure
+		out.Print(fmt.Sprintf("STALLED %s  %s - never came up; try: orch restart %s\n", agent.Handle, agent.Name, agent.Name))
+		stalled = true
+	}
+	if stalled {
+		return nil, commands.ExitStatus(orchd.ExitCodeFailure)
 	}
 	return up, nil
 }
 
 // reportShortfall fails a launch that placed fewer agents than were asked for; a warning line and a
 // zero exit is how "spawn 3" quietly delivering 1 read as success.
-func reportShortfall(logger types.Logger, requested, placed int64) {
+func reportShortfall(out *output.Output, logger types.Logger, requested, placed int64) error {
 	if placed >= requested {
-		return
+		return nil
 	}
-	failLaunch(logger, "spawn.shortfall", []types.LogField{orchlog.Int("requested", requested), orchlog.Int("placed", placed)}, fmt.Sprintf("placed %d of %d requested agent(s)", placed, requested))
+	return failLaunch(out, logger, "spawn.shortfall", []types.LogField{orchlog.Int("requested", requested), orchlog.Int("placed", placed)}, fmt.Sprintf("placed %d of %d requested agent(s)", placed, requested))
 }
 
 // failLaunch records a launch that did not do what was asked: an error in the log, the line on stdout, and a
 // failing exit code.
-func failLaunch(logger types.Logger, event string, fields []types.LogField, line string) {
+func failLaunch(out *output.Output, logger types.Logger, event string, fields []types.LogField, line string) error {
 	logger.Error(event, fields...)
-	commands.Stdout.Print(line + "\n")
-	commands.ExitCode = orchd.ExitCodeFailure
+	out.Print(line + "\n")
+	return commands.ExitStatus(orchd.ExitCodeFailure)
 }
 
 // confirmAgentsCameUp says how many agents actually came up, and whether the harness could say. A
 // harness with no start-up presence signal leaves a launch unverifiable, and reporting an unverified
 // launch as a success is how a fleet of ghosts reads as a healthy one.
-func confirmAgentsCameUp(ctx context.Context, services types.DaemonClient, traits orchd.HarnessTraits, created []spawnedAgent, json bool) ([]spawnedAgent, bool, error) {
+func confirmAgentsCameUp(ctx context.Context, out *output.Output, services types.DaemonClient, traits orchd.HarnessTraits, created []spawnedAgent, json bool) ([]spawnedAgent, bool, error) {
 	if traits.Startup.Set {
-		up, err := awaitAgentsUp(ctx, services, created, traits.Startup.Value, json)
+		up, err := awaitAgentsUp(ctx, out, services, created, traits.Startup.Value, json)
 		return up, true, err
 	}
 	services.Logger.Warn("spawn.unverified", orchlog.Text("adapter", string(traits.Id)), orchlog.Int("count", int64(len(created))))
-	commands.Stdout.Print(fmt.Sprintf("warning: %s writes no presence record at session start - %d agent(s) UNVERIFIED; check 'orch status' before dispatching\n", traits.Id, len(created)))
+	out.Print(fmt.Sprintf("warning: %s writes no presence record at session start - %d agent(s) UNVERIFIED; check 'orch status' before dispatching\n", traits.Id, len(created)))
 	return nil, false, nil
 }
 
@@ -97,7 +102,7 @@ type harnessConfirmation struct {
 }
 
 // confirmFleetCameUp confirms each harness's agents by that harness's own start-up signal, all at once.
-func confirmFleetCameUp(ctx context.Context, services types.DaemonClient, spawned spawned, json bool) ([]harnessConfirmation, error) {
+func confirmFleetCameUp(ctx context.Context, out *output.Output, services types.DaemonClient, spawned spawned, json bool) ([]harnessConfirmation, error) {
 	groups := make(map[orchd.AdapterId][]spawnedAgent)
 	order := []orchd.AdapterId{}
 	for _, agent := range spawned.Agents {
@@ -118,7 +123,7 @@ func confirmFleetCameUp(ctx context.Context, services types.DaemonClient, spawne
 			return harnessConfirmation{}, fmt.Errorf("orchd named no traits for harness %s", id)
 		}
 		agents := groups[id]
-		up, known, err := confirmAgentsCameUp(ctx, services, *traits, agents, json)
+		up, known, err := confirmAgentsCameUp(ctx, out, services, *traits, agents, json)
 		if err != nil {
 			return harnessConfirmation{}, err
 		}
@@ -139,9 +144,9 @@ func registeredCount(confirmed []harnessConfirmation) *int {
 }
 
 // writeNotes prints what orchd reported while it launched: warnings and why a launch went headless.
-func writeNotes(notes []string) {
+func writeNotes(out *output.Output, notes []string) {
 	for _, note := range notes {
-		commands.Stdout.Print(fmt.Sprintf("%s\n", note))
+		out.Print(fmt.Sprintf("%s\n", note))
 	}
 }
 
@@ -149,7 +154,7 @@ func writeNotes(notes []string) {
 // without orchd are UNMANAGED: no message, model pin, or result reaches them, and printing "spawned N
 // agent(s)" over that silence is what sent an operator dispatching into a fleet that answered nothing.
 // It returns an empty string when orchd answers.
-func reportControlPlaneOutage(ctx context.Context, source client.TimeoutsSource, orchDir types.OrchDir, logger types.Logger, placementCount int) (string, error) {
+func reportControlPlaneOutage(ctx context.Context, out *output.Output, source client.TimeoutsSource, orchDir types.OrchDir, logger types.Logger, placementCount int) (string, error) {
 	found, err := client.DaemonOutage(ctx, source, os.Getenv, orchDir)
 	if err != nil {
 		return "", err
@@ -158,11 +163,13 @@ func reportControlPlaneOutage(ctx context.Context, source client.TimeoutsSource,
 		return "", nil
 	}
 	outage := *found
-	failLaunch(logger, "spawn.control-plane-unreachable", []types.LogField{orchlog.Int("panes", int64(placementCount)), orchlog.Text("error", outage)}, fmt.Sprintf("CONTROL PLANE UNREACHABLE - %d pane(s) are UNMANAGED: %s", placementCount, outage))
+	if err := failLaunch(out, logger, "spawn.control-plane-unreachable", []types.LogField{orchlog.Int("panes", int64(placementCount)), orchlog.Text("error", outage)}, fmt.Sprintf("CONTROL PLANE UNREACHABLE - %d pane(s) are UNMANAGED: %s", placementCount, outage)); err != nil {
+		return outage, err
+	}
 	return outage, nil
 }
 
-func warnUnregisteredAgents(logger types.Logger, created, registeredAgents []spawnedAgent) {
+func warnUnregisteredAgents(out *output.Output, logger types.Logger, created, registeredAgents []spawnedAgent) {
 	registeredKeys := map[string]bool{}
 	for _, agent := range registeredAgents {
 		registeredKeys[agent.Key] = true
@@ -170,7 +177,7 @@ func warnUnregisteredAgents(logger types.Logger, created, registeredAgents []spa
 	for _, agent := range created {
 		if !registeredKeys[agent.Key] {
 			shared.AgentLogger(logger, agent.Key).Warn("spawn.not-attached", orchlog.Text("name", agent.Name))
-			commands.Stdout.Print(fmt.Sprintf("not pinned: %s bridge not attached; try: orch model %s <model>\n", agent.Name, agent.Name))
+			out.Print(fmt.Sprintf("not pinned: %s bridge not attached; try: orch model %s <model>\n", agent.Name, agent.Name))
 		}
 	}
 }
@@ -181,7 +188,7 @@ type dispatchRecord = orchd.SpawnDispatchOutput
 // dispatchSpawnPrompts hands every launch prompt to orchd. The outbox holds a write whose bridge is
 // not attached yet and re-pushes it on attach, so a stalled agent still gets its prompt: skipping it
 // here is what turned a slow attach into a dropped dispatch.
-func dispatchSpawnPrompts(ctx context.Context, services types.DaemonClient, self commands.CallerSelf, request spawn.SpawnRequest, created []spawnedAgent) ([]dispatchRecord, error) {
+func dispatchSpawnPrompts(ctx context.Context, out *output.Output, services types.DaemonClient, self commands.CallerSelf, request spawn.SpawnRequest, created []spawnedAgent) ([]dispatchRecord, error) {
 	logger := services.Logger
 	settingsFile, err := services.Settings.Current()
 	if err != nil {
@@ -207,12 +214,12 @@ func dispatchSpawnPrompts(ctx context.Context, services types.DaemonClient, self
 		if err != nil {
 			message := err.Error()
 			shared.AgentLogger(logger, agent.Key).Error("spawn.dispatch-failed", orchlog.Text("name", agent.Name), orchlog.Text("error", message))
-			commands.Stdout.Print(fmt.Sprintf("warning: could not dispatch %s: %s\n", agent.Name, message))
+			out.Print(fmt.Sprintf("warning: could not dispatch %s: %s\n", agent.Name, message))
 			continue
 		}
 		dispatches = append(dispatches, dispatchRecord{Name: agent.Name, Key: agent.Key, Id: string(dispatched.ID), Ack: dispatched.Ack})
 		if !request.JSON {
-			if err := shared.WriteDelivery(commands.Stdout, orchd.DispatchOutput{Target: agent.Key, Name: agent.Name, Action: orchd.DispatchOutputActionDispatch, Id: string(dispatched.ID), Ack: dispatched.Ack}, shared.DeliveryOptions{}); err != nil {
+			if err := shared.WriteDelivery(out, orchd.DispatchOutput{Target: agent.Key, Name: agent.Name, Action: orchd.DispatchOutputActionDispatch, Id: string(dispatched.ID), Ack: dispatched.Ack}, shared.DeliveryOptions{}); err != nil {
 				return nil, err
 			}
 		}
@@ -253,10 +260,10 @@ func takesModelGroups(confirmed []harnessConfirmation) []harnessConfirmation {
 }
 
 // pinTargetsOf warns about unregistered agents and lists the model pin each group's agents need.
-func pinTargetsOf(logger types.Logger, groups []harnessConfirmation) []spawn.ModelPin {
+func pinTargetsOf(out *output.Output, logger types.Logger, groups []harnessConfirmation) []spawn.ModelPin {
 	pins := []spawn.ModelPin{}
 	for _, group := range groups {
-		warnUnregisteredAgents(logger, group.agents, group.Up)
+		warnUnregisteredAgents(out, logger, group.agents, group.Up)
 		pins = append(pins, pinTargets(group.Up, group.traits.Startup)...)
 	}
 	return pins
@@ -314,7 +321,7 @@ func reportSpawnResults(ctx context.Context, services types.DaemonClient, self c
 // reportHeadlessSpawn reports a headless fleet: the same gate the placed path uses, since returning
 // before an agent comes up hands the caller a key it cannot dispatch to yet. An agent on another host
 // comes up to that host's orchd, never this one, so nothing here watches for it.
-func reportHeadlessSpawn(ctx context.Context, services types.DaemonClient, request spawn.SpawnRequest, spawned spawned) error {
+func reportHeadlessSpawn(ctx context.Context, out *output.Output, services types.DaemonClient, request spawn.SpawnRequest, spawned spawned) error {
 	created := spawned.Agents
 	reportShortfall(services.Logger, spawned.Requested, int64(len(created)))
 	if spawned.Host.Set {
@@ -333,7 +340,7 @@ func reportHeadlessSpawn(ctx context.Context, services types.DaemonClient, reque
 					break
 				}
 			}
-			commands.Stdout.Print(fmt.Sprintf("%s  %s - started on %s.%s orch monitor follows it.\n", agent.Key, agent.Name, spawned.Host.Value, shown))
+			out.Print(fmt.Sprintf("%s  %s - started on %s.%s orch monitor follows it.\n", agent.Key, agent.Name, spawned.Host.Value, shown))
 		}
 		return nil
 	}

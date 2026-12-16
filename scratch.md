@@ -1,42 +1,47 @@
-What was rough
-- Monitor DONE events truncate mid-sentence, like "0 passed, 7 failed beca", so I had to read the diff or run orch result anyway. And orch result refused with "has not settled (done)" on an agent that orch status already showed as done. The summary line and the result command should agree.
-- A done state whose payload says pending: is two signals in one word. A distinct pending state would be greppable and would stop me from reading a blocked report as a landed one.
-- Luna medium does the literal thing. Two of four agents inlined constants or hardcoded ids where the deleted line used a constant. That is a spec gap on my side, but it means every mechanical spec needs an explicit "reuse the constant the old line used" sentence.
-- I dispatched a test-running wave before confirming the DB had the tables. The agents handled it, but the round was wasted. A one-line environment precheck before any wave that runs tests belongs in my loop.
+The change with the highest impact is P3.2, "Machine facts at the root" (review findings G3 and T4). Both builds get this change. Do P2.1, "CLI parity", first, because P3.2 changes the output path of every command.
 
-Suggestions
-- Widen or un-truncate the DONE event text, or make orch result work as soon as status says done.
-- Add a pending state so blocked-on-others is visible without reading the report.
-- I'll add a "preserve existing constants and locals" line to my task template so it stops recurring.
+Why P3.2
 
+It fixes the root cause of other findings. Each build reads the environment, the clock, processes and stdout from inside its logic, and does not get them from the root. I counted the sites again just now, and the review counts are correct:
 
+┌─────────────────────────────────────────────┬───────────────────────────┬───────────────────────────┐
+│                Ambient read                 │       Go internal/        │          TS src/          │
+├─────────────────────────────────────────────┼───────────────────────────┼───────────────────────────┤
+│ commands.Stdout / Stdout. (a global writer) │ 313 uses, 20 test patches │ n/a                       │
+├─────────────────────────────────────────────┼───────────────────────────┼───────────────────────────┤
+│ os.Getenv / Environ / Hostname              │ 27                        │ 51 process.env            │
+├─────────────────────────────────────────────┼───────────────────────────┼───────────────────────────┤
+│ time.Now()                                  │ 19                        │ 120 Date.now()            │
+├─────────────────────────────────────────────┼───────────────────────────┼───────────────────────────┤
+│ context.Background() below main             │ 66                        │ n/a                       │
+├─────────────────────────────────────────────┼───────────────────────────┼───────────────────────────┤
+│ exec.Command                                │ 17                        │ (in util.ts, dispatch.ts) │
+└─────────────────────────────────────────────┴───────────────────────────┴───────────────────────────┘
 
+internal/commands/daemon.go:27-30 holds var Stdout = output.New(os.Stdout) and var ExitCode int. The comments say that these copy process.stdout and process.exitCode. This is the TypeScript shape, not Go.
 
+A fix here also fixes other phases:
+- G7 (tests). The 20 global patches go, and so do the tests that use time.Sleep and patch Date.now, process.env and fetch (P6.2, P6.3). Tests get fakes through constructors.
+- G5 (callback bags). NewDaemonOwner fills 16 of its 17 fields from globals. presenceOptions and DoctorContext fill their fields from defaults in the same way. When the root supplies the dependencies, these become constructors with required parameters (P4.9).
+- G1 (lifetimes). Each of the 66 context.Background() sites becomes the context of its caller. Then the P3.3 lifecycle owner can cancel the work.
+- G8 (guards). The seams guard now makes commands.Stdout the required path, so the guard locks the bad pattern in place. The rewritten guard refuses the bad pattern.
 
-======================================
-The document is at docs/effect-v4.md. No code changed.
+The other candidates have less effect:
+- G2 (swallowed errors) is local work at each site.
+- G5 (dissolve types, the ID rename) is the largest job, but it changes names and places, not behaviour.
+- G6 (split rpc.go) affects one area only.
 
-What it holds:
-- Goal and done criteria. Long-lived processes (the seat, orchd) run on Effect v4. Short-lived processes cross at one boundary or stay plain.
-- Decisions in force. effect@4.0.0-rc.115 pinned exact. Core modules only, no effect/unstable/*, no @effect/platform-*, no @effect/vitest. Errors are Schema.TaggedError. Services are Context.Service with X.layer. The store stays synchronous. settings.json stays the config source. Agents are never fibers. Hook bundles never import effect. Tests stay on bun:test with one helper.
-- Phase 1. The seat to v4. A table of the 8 renames with the exact file and line for each.
-- Phase 2. orchd as one scoped program. A table that maps each timer, lock, loop, and signal to its Effect form.
-- Phase 3. The daemon client and the CLI boundary. One runPromiseExit in bin/orch.ts replaces the 34 process.exit sites. This phase is the largest and starts after phase 2 merges.
-- Not built. The synchronous read view, no streams over history files, no @effect/sql-*.
+The design, in short
 
-Two facts from the v4 guides that shaped the decisions:
-- v4 catch* renames: catchAll is now catch. catchTag and catchTags are unchanged.
-- v4 builds the process keep-alive into the core runtime. runMain from a platform package is not required. That is why the doc keeps @effect/platform-* out.
+cmd/orch, cmd/orchd, bin/orch.ts and orchd.ts each build one typed set of machine facts: env lookup, clock, output writer, command runner and host identity. Each consumer gets only the narrow function that it calls. Run takes a writer and returns an exit code. The commands.Stdout and commands.ExitCode globals are deleted. A guard refuses os.Getenv, time.Now, os.Stdout, exec.Command and context.Background outside cmd/ and the named shell files. A TypeScript guard does the same for Date.now and process.env.
 
-Commands for you, on Windows, when you want phase 0:
-git checkout -b effect-v4
-cd packages\orch
-bun add --exact effect@4.0.0-rc.115
+Why P2.1 comes first
 
-One open question for you: the doc scopes phase 3 (every command in src/commands/** becomes an Effect). Say the word if you want the CLI to stay plain and the branch to stop after phase 2.
+At the moment, no check compares Go with TypeScript (finding S1). P3.2 changes every write that a command makes. The CLI parity check does this:
+1. It seeds one ORCH_DIR.
+2. It runs each read-only command and each --json form with orch and with orch-go.
+3. It compares the two outputs.
 
-✻ Crunched for 4m 17s · done 10:03 AM
+This check is small. It finds output drift that P3.2 causes. It is also the gate for all the work in Phase 4.
 
-※ recap: We are planning an Effect v4 adoption for orch, and the direction document now exists at docs/effect-v4.md with no code changed. Next action: you run the phase 0 commands to make the effect-v4 branch and add effect@4.0.0-rc.115. (disable recaps in /config)
-                                                                                                                             copied 2194 chars to clipboard
-───────────────────────────────────────────────
+Should I start P2.1 (the CLI parity check) now, and then do P3.2 (machine facts at the root) in both builds?

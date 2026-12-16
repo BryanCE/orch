@@ -5,6 +5,7 @@ import (
 	"errors"
 	"fmt"
 	orchlog "github.com/BryanCE/orch/packages/orch-go/internal/log"
+	"slices"
 
 	"github.com/BryanCE/orch/packages/orch-go/internal/backends"
 	"github.com/BryanCE/orch/packages/orch-go/internal/backends/registry"
@@ -173,22 +174,14 @@ func PlanViewers(ctx context.Context, request ViewerPlanRequest) (*viewerPlan, e
 
 // anyAgentInOwnPane reports whether one of the agents sits in a pane of its own or has no screen to show.
 func anyAgentInOwnPane(agents []SpawnAgentPlan) bool {
-	for _, agent := range agents {
-		if agent.Backend.Roles().Placement != nil || !backendOffersOutput(agent.Backend) {
-			return true
-		}
-	}
-	return false
+	return slices.ContainsFunc(agents, func(agent SpawnAgentPlan) bool {
+		return agent.Backend.Roles().Placement != nil || !backendOffersOutput(agent.Backend)
+	})
 }
 
 // backendOffersOutput reports whether a backend offers any stdio a viewer can show.
 func backendOffersOutput(backend types.Backend[types.BackendHandle]) bool {
-	for _, stdio := range backend.Offers() {
-		if stdio != types.StdioKindNone {
-			return true
-		}
-	}
-	return false
+	return slices.ContainsFunc(backend.Offers(), func(stdio types.StdioKind) bool { return stdio != types.StdioKindNone })
 }
 
 // grantViewerHome asks whether the spawn's new space is granted, for the plexer that opens its home.

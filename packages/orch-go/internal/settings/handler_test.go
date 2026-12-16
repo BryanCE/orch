@@ -13,9 +13,6 @@ import (
 	"github.com/BryanCE/orch/packages/orch-go/internal/types"
 )
 
-// changeWait is how long a scenario waits for a change it caused before it records that none came.
-const changeWait = 5 * time.Second
-
 type handlerScene struct {
 	t       *testing.T
 	global  string
@@ -59,33 +56,6 @@ func (s handlerScene) forProject() types.ProjectSettings {
 		s.t.Fatal(err)
 	}
 	return value
-}
-
-// nextChange subscribes now and returns the wait for the change it hears, as a scenario records it.
-func (s handlerScene) nextChange() func() any {
-	heard := make(chan types.SettingsChange, 1)
-	unsubscribe := s.handler.Subscribe(func(change types.SettingsChange) {
-		select {
-		case heard <- change:
-		default:
-		}
-	})
-	return func() any {
-		defer unsubscribe()
-		select {
-		case change := <-heard:
-			if change.Kind == types.SettingsChangeGlobal {
-				return map[string]any{"kind": "global"}
-			}
-			directory := change.Directory
-			if absolute, _ := filepath.Abs(s.project); directory == absolute {
-				directory = "<project>"
-			}
-			return map[string]any{"kind": "project", "directory": directory}
-		case <-time.After(changeWait):
-			return nil
-		}
-	}
 }
 
 func runHandlerScenario(t *testing.T, global map[string]any, run func(handlerScene) []any) []any {

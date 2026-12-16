@@ -17,9 +17,8 @@ import type { z } from "zod";
 /**
  * `orch models` — what each installed harness says it can run.
  *
- * This is DISCOVERY, and it is why a quicklist can stay small: every model a harness offers is
- * listed here whether or not it is in `models.preferred` or `models.allowed`, so a model outside
- * the picker quicklist stays findable and stays launchable.
+ * This is DISCOVERY: every model a harness offers is listed here, whether or not `models.allowed`
+ * lets it launch.
  */
 
 /** The harnesses to list: the one named by --harness, else every installed one in order. */
@@ -42,14 +41,9 @@ async function readCatalogues(services: DaemonClient, targets: readonly AdapterI
 
 /** Keep the rows the filters admit. No match is an empty result, never a fall back to the
  *  whole catalogue. `models.allowed` is deliberately not consulted: it gates launches, not sight. */
-function matchingModels(
-  offered: readonly HarnessModel[],
-  preferred: readonly string[],
-  filters: ModelFilters,
-): readonly HarnessModel[] {
+function matchingModels(offered: readonly HarnessModel[], filters: ModelFilters): readonly HarnessModel[] {
   const needle = filters.search?.toLowerCase();
   return offered.filter((model) => {
-    if (filters.quicklistOnly && !preferred.includes(model.spec)) return false;
     if (needle === undefined) return true;
     return model.spec.toLowerCase().includes(needle) || (model.label?.toLowerCase().includes(needle) ?? false);
   });
@@ -57,17 +51,15 @@ function matchingModels(
 
 /** One harness's section, numbered in display order so `--pick=<n>` names the row the user read. */
 function buildSection(id: AdapterId, settings: OrchSettings, filters: ModelFilters, read: CatalogueReader): HarnessSection {
-  const preferred = settings.models.preferred[id] ?? [];
   const configuredDefault = settings.defaults.models[id];
   const defaultBare = resolveTuning({ model: configuredDefault, harness: id, settings })?.model;
-  const models = matchingModels(read(id), preferred, filters).map((model, position) => ({
+  const models = matchingModels(read(id), filters).map((model, position) => ({
     index: position + 1,
     spec: model.spec,
     ...(model.label ? { label: model.label } : {}),
     default: model.spec === defaultBare,
-    preferred: preferred.includes(model.spec),
   }));
-  return { id, ...(configuredDefault ? { default: configuredDefault } : {}), preferred: [...preferred], models };
+  return { id, ...(configuredDefault ? { default: configuredDefault } : {}), models };
 }
 
 /** Every targeted harness's catalogue, in configured order. */
@@ -80,15 +72,15 @@ export function buildSections(
   return targets.map((id) => buildSection(id, settings, filters, read));
 }
 
-/** How a row is marked: what the harness launches on, what its own picker cycles. */
+/** How a row is marked: the model the harness launches on. */
 function rowMarks(row: ModelRow): string {
-  return [row.default ? "default" : "", row.preferred ? "picker" : ""].filter(Boolean).join(",");
+  return row.default ? "default" : "";
 }
 
 /** The human-readable listing: one titled table per harness. */
 export function renderSections(sections: readonly HarnessSection[]): string {
   return sections.map((section) => {
-    const title = `${section.id}  (default ${section.default ?? "(none)"}, picker ${section.preferred.length || "none"})`;
+    const title = `${section.id}  (default ${section.default ?? "(none)"})`;
     if (!section.models.length) return `${title}\n  no models listed\n`;
     const rows = section.models.map((row) => [String(row.index), row.spec, row.label ?? "", rowMarks(row)]);
     return `${title}\n${renderTable(["#", "MODEL", "LABEL", "MARKS"], rows, [4, 48, 40, 14])}\n`;
@@ -123,7 +115,7 @@ function writePickedSpec(sections: readonly HarnessSection[], pick: string): voi
 
 /**
  * List what each installed harness can run. Reads adapters only; writes nothing — neither
- * `--pick` nor a filter ever changes a recorded default, quicklist, or allowlist.
+ * `--pick` nor a filter ever changes a recorded default or allowlist.
  */
 export async function cmdModels(services: Services, args: string[]): Promise<void> {
   const invocation = parseCommand("models", args);
@@ -141,10 +133,7 @@ export async function cmdModels(services: Services, args: string[]): Promise<voi
   }
   const search = flags.value("--search");
   const targets = readTargets(flags.value("--harness"), settings.enabled.adapters);
-  const sections = buildSections(targets, settings, {
-    quicklistOnly: flags.has("--preferred"),
-    ...(search === undefined ? {} : { search }),
-  }, await readCatalogues(services, targets));
+  const sections = buildSections(targets, settings, search === undefined ? {} : { search }, await readCatalogues(services, targets));
 
   if (pick !== undefined) {
     writePickedSpec(sections, pick);

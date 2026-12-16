@@ -6,6 +6,7 @@ package commands
 import (
 	"context"
 	"github.com/BryanCE/orch/packages/orch-go/internal/orchd"
+	"github.com/BryanCE/orch/packages/orch-go/internal/output"
 
 	"github.com/BryanCE/orch/packages/orch-go/internal/protocol/wire"
 	"github.com/BryanCE/orch/packages/orch-go/internal/settings"
@@ -63,7 +64,7 @@ func callTimeout(services types.DaemonClient, linked bool) (*int64, error) {
 }
 
 // writeChanged has orchd write each file's change, the global file first.
-func writeChanged(ctx context.Context, services types.DaemonClient, host orchd.Optional[string], files []heldFile) error {
+func writeChanged(ctx context.Context, out *output.Output, services types.DaemonClient, host orchd.Optional[string], files []heldFile) error {
 	for _, held := range files {
 		change := held.storage.Change()
 		if change == nil {
@@ -81,9 +82,9 @@ func writeChanged(ctx context.Context, services types.DaemonClient, host orchd.O
 		held.storage.Settle(orchd.Some(answer.Text))
 		for _, path := range answer.Rewrote {
 			if !host.Set {
-				Stdout.Print("rewrote " + path + "\n")
+				out.Print("rewrote " + path + "\n")
 			} else {
-				Stdout.Print("rewrote " + path + " on " + host.Value + "\n")
+				out.Print("rewrote " + path + " on " + host.Value + "\n")
 			}
 		}
 	}
@@ -91,9 +92,9 @@ func writeChanged(ctx context.Context, services types.DaemonClient, host orchd.O
 }
 
 // OpenSettingsSession reads the files from orchd: this machine's, or host's. project is the directory whose project file to read too, or nil for the global file alone.
-func OpenSettingsSession(ctx context.Context, reg *settings.Registry, services types.DaemonClient, host orchd.Optional[string], project *string) (SettingsSession, error) {
+func OpenSettingsSession(ctx context.Context, out *output.Output, reg *settings.Registry, services types.DaemonClient, host orchd.Optional[string], project *string) (SettingsSession, error) {
 	// orchd rules on who writes; it knows a raw terminal as the human only once it has a row.
-	if err := RegisterCaller(ctx, services); err != nil {
+	if err := RegisterCaller(ctx, out, services); err != nil {
 		return SettingsSession{}, err
 	}
 	timeout, err := callTimeout(services, host.Set)
@@ -143,7 +144,7 @@ func OpenSettingsSession(ctx context.Context, reg *settings.Registry, services t
 				}
 				return err
 			}
-			return writeChanged(ctx, services, read.Host, files)
+			return writeChanged(ctx, out, services, read.Host, files)
 		},
 	}, nil
 }

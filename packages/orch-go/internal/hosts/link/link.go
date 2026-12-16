@@ -768,12 +768,7 @@ func isNotFoundFailure(code *int64, stderr []string) bool {
 	if code != nil && *code == commandNotFound {
 		return true
 	}
-	for _, line := range stderr {
-		if orchNotFound.MatchString(line) {
-			return true
-		}
-	}
-	return false
+	return slices.ContainsFunc(stderr, orchNotFound.MatchString)
 }
 
 // stderrFailureReason names the refusal the last stderr line shows, or else quotes all of stderr. The caller

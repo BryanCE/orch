@@ -5,6 +5,7 @@ import (
 	"fmt"
 	"os"
 	"path/filepath"
+	"slices"
 	"strings"
 
 	orchlog "github.com/BryanCE/orch/packages/orch-go/internal/log"
@@ -56,16 +57,6 @@ func NewHostFacts() HostFacts {
 		Os:    hostOs,
 		nixOs: host.IsNixOs(hostOs, func(path string) bool { _, err := os.Stat(path); return err == nil }),
 	}
-}
-
-// containsString reports whether a list holds a value.
-func containsString(list []string, value string) bool {
-	for _, item := range list {
-		if item == value {
-			return true
-		}
-	}
-	return false
 }
 
 // installShell is the shell an install command is written for: PowerShell on Windows, sh elsewhere.
@@ -169,12 +160,7 @@ type installQueue struct {
 
 // hasMissing reports whether a bin is already queued.
 func (q *installQueue) hasMissing(bin string) bool {
-	for _, candidate := range q.missing {
-		if candidate.bin == bin {
-			return true
-		}
-	}
-	return false
+	return slices.ContainsFunc(q.missing, func(candidate missingPrerequisite) bool { return candidate.bin == bin })
 }
 
 // queueNeeds queues missing dependencies before the provider that needs them.
@@ -359,7 +345,7 @@ func SetupInstall(facts HostFacts, ctx context.Context, backends *registry.Regis
 		return wire.SetupInstallResult{}, err
 	}
 	for _, candidate := range probe.missing {
-		if !containsString(params.Bins, candidate.bin) {
+		if !slices.Contains(params.Bins, candidate.bin) {
 			continue
 		}
 		runInstall(facts, ctx, logger, candidate.bin, candidate.cmd, c.say, runner)

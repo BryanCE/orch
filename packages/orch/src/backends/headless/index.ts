@@ -184,7 +184,7 @@ export class HeadlessBackend implements Backend<HeadlessHandle> {
       cwd: opts.cwd,
       model: opts.model,
       thinking: opts.thinking,
-      preferredModels: opts.preferredModels,
+      allowedModels: opts.allowedModels,
       orchDir: directory,
       env: opts.env,
       tools: opts.tools,

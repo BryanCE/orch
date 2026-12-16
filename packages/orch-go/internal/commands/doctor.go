@@ -8,6 +8,7 @@ import (
 	"strings"
 
 	"github.com/BryanCE/orch/packages/orch-go/internal/orchd"
+	"github.com/BryanCE/orch/packages/orch-go/internal/output"
 	"github.com/BryanCE/orch/packages/orch-go/internal/protocol/wire"
 	"github.com/BryanCE/orch/packages/orch-go/internal/setup"
 	"github.com/BryanCE/orch/packages/orch-go/internal/text"
@@ -18,19 +19,19 @@ import (
 // failExit makes only a genuine failure exit non-zero. A warning names a situational condition
 // (outside a session, stale daemon code, a dead presence dir) that does not mean the install is
 // broken, so it is reported but never fails the command's exit code.
-func failExit(results []orchd.CheckFinding) {
+func failExit(results []orchd.CheckFinding) error {
 	for _, result := range results {
 		if string(result.Status) == "fail" {
-			ExitCode = orchd.ExitCodeFailure
-			return
+			return ExitStatus(orchd.ExitCodeFailure)
 		}
 	}
+	return nil
 }
 
 // AskDoctor runs doctor's checks in orchd, which checks itself and this machine; with fix, its fixes too.
-func AskDoctor(ctx context.Context, services types.DaemonClient, params wire.DoctorParams) (wire.DoctorResult, error) {
+func AskDoctor(ctx context.Context, out *output.Output, services types.DaemonClient, params wire.DoctorParams) (wire.DoctorResult, error) {
 	timeout := MachineMs(services)
-	return AskDaemon(ctx, services, wire.DoctorCall(params), &timeout)
+	return AskDaemon(ctx, out, services, wire.DoctorCall(params), &timeout)
 }
 
 // unreachedOrchd is the one check the CLI answers itself: whether it reached orchd, which runs every other.
@@ -46,9 +47,9 @@ func currentProjectRoot() (string, error) {
 	return util.ProjectRoot(os.Getenv, cwd), nil
 }
 
-func runInteractiveDoctor(ctx context.Context, initial []orchd.CheckFinding, services types.DaemonClient, prompter setup.Prompter) error {
+func runInteractiveDoctor(ctx context.Context, out *output.Output, initial []orchd.CheckFinding, services types.DaemonClient, prompter setup.Prompter) error {
 	results := initial
-	setup.RenderDoctorResults(Stdout, results)
+	setup.RenderDoctorResults(out, results)
 	selected, err := setup.PickFixes(prompter, fixableFindings(results))
 	if err != nil {
 		return err
@@ -58,14 +59,13 @@ func runInteractiveDoctor(ctx context.Context, initial []orchd.CheckFinding, ser
 		return nil
 	}
 	if len(selected) > 0 {
-		results, err = applyChosenFixes(ctx, services, results, selected)
+		results, err = applyChosenFixes(ctx, out, services, results, selected)
 		if err != nil {
 			return err
 		}
-		setup.RenderDoctorResults(Stdout, results)
+		setup.RenderDoctorResults(out, results)
 	}
-	failExit(results)
-	return nil
+	return failExit(results)
 }
 
 // isDestructive reports whether a fix destroys something and so is never applied from the menu.
@@ -85,7 +85,7 @@ func fixableFindings(results []orchd.CheckFinding) []setup.FixableFinding {
 }
 
 // applyChosenFixes applies the chosen fixes that are not destructive, and returns the findings after.
-func applyChosenFixes(ctx context.Context, services types.DaemonClient, results []orchd.CheckFinding, selected []string) ([]orchd.CheckFinding, error) {
+func applyChosenFixes(ctx context.Context, out *output.Output, services types.DaemonClient, results []orchd.CheckFinding, selected []string) ([]orchd.CheckFinding, error) {
 	toApply := []string{}
 	for _, r := range results {
 		if r.Fix != nil && !isDestructive(r.Fix) && slices.Contains(selected, r.Id) {
@@ -101,7 +101,7 @@ func applyChosenFixes(ctx context.Context, services types.DaemonClient, results 
 		return nil, err
 	}
 	answer, err := setup.WithSpinner(fmt.Sprintf("Applying %d fix%s...", len(toApply), plural), "fixes applied", func() (wire.DoctorResult, error) {
-		return AskDoctor(ctx, services, wire.DoctorParams{Fix: true, Only: toApply, Project: root})
+		return AskDoctor(ctx, out, services, wire.DoctorParams{Fix: true, Only: toApply, Project: root})
 	})
 	if err != nil {
 		return nil, err
@@ -116,7 +116,7 @@ type doctorReport struct {
 }
 
 // CmdDoctor checks the install and, on request, fixes it.
-func CmdDoctor(ctx context.Context, services types.DaemonClient, args []string, prompter setup.Prompter) error {
+func CmdDoctor(ctx context.Context, out *output.Output, services types.DaemonClient, args []string, prompter setup.Prompter) error {
 	invocation, err := parseNoPositionals("doctor", args)
 	if err != nil {
 		return err
@@ -133,32 +133,31 @@ func CmdDoctor(ctx context.Context, services types.DaemonClient, args []string, 
 	if err != nil {
 		return err
 	}
-	answer, err := AskDoctor(ctx, services, wire.DoctorParams{Fix: fix, Project: root})
+	answer, err := AskDoctor(ctx, out, services, wire.DoctorParams{Fix: fix, Project: root})
 	if err != nil {
 		answer = wire.DoctorResult{Results: []orchd.CheckFinding{unreachedOrchd(err)}, Changes: []string{}}
 	}
 	if interactive {
-		return runInteractiveDoctor(ctx, answer.Results, services, prompter)
+		return runInteractiveDoctor(ctx, out, answer.Results, services, prompter)
 	}
 	results, changes := answer.Results, answer.Changes
 	if json {
-		if err := PrintJSON(doctorReport{Results: results, Changes: changes}, true); err != nil {
+		if err := PrintJSON(out, doctorReport{Results: results, Changes: changes}, true); err != nil {
 			return err
 		}
 	} else {
-		printDoctorReport(results, changes)
+		printDoctorReport(out, results, changes)
 	}
-	failExit(results)
-	return nil
+	return failExit(results)
 }
 
 // printDoctorReport prints the findings as a table, then the changes the fixes made.
-func printDoctorReport(results []orchd.CheckFinding, changes []string) {
+func printDoctorReport(out *output.Output, results []orchd.CheckFinding, changes []string) {
 	rows := make([][]string, len(results))
 	for i, r := range results {
 		rows[i] = []string{strings.ToUpper(string(r.Status)), r.Label, r.Detail}
 	}
-	Stdout.Print(text.RenderTable([]string{"STATUS", "CHECK", "DETAIL"}, rows, []int{8, 24}) + "\n")
+	out.Print(text.RenderTable([]string{"STATUS", "CHECK", "DETAIL"}, rows, []int{8, 24}) + "\n")
 	if len(changes) == 0 {
 		return
 	}
@@ -166,5 +165,5 @@ func printDoctorReport(results []orchd.CheckFinding, changes []string) {
 	for i, c := range changes {
 		lines[i] = "  - " + c
 	}
-	Stdout.Print("Changes made:\n" + strings.Join(lines, "\n") + "\n")
+	out.Print("Changes made:\n" + strings.Join(lines, "\n") + "\n")
 }

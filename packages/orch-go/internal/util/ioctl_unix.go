@@ -10,7 +10,8 @@ import (
 
 // Winsize is the kernel's terminal size record.
 type Winsize struct {
-	Rows, Cols, XPixel, YPixel uint16
+	Rows, Cols uint16
+	_, _       uint16 // the pixel size, which the kernel fills and orch never reads
 }
 
 // Ioctl makes the ioctl system call on the descriptor fd with the request and argument given, and

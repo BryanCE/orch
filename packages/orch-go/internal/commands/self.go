@@ -10,6 +10,7 @@ import (
 	"github.com/BryanCE/orch/packages/orch-go/internal/daemon/client"
 	"github.com/BryanCE/orch/packages/orch-go/internal/identity"
 	"github.com/BryanCE/orch/packages/orch-go/internal/orchd"
+	"github.com/BryanCE/orch/packages/orch-go/internal/output"
 	"github.com/BryanCE/orch/packages/orch-go/internal/protocol/wire"
 	"github.com/BryanCE/orch/packages/orch-go/internal/types"
 )
@@ -44,7 +45,7 @@ func CallerInvocation(ctx context.Context, services types.DaemonClient, name str
 
 // RegisterCaller registers the caller when orchd has no row for it, and prints its unleased list.
 // A raw terminal registers like a harness session; a spawned agent already has its row.
-func RegisterCaller(ctx context.Context, services types.DaemonClient) error {
+func RegisterCaller(ctx context.Context, out *output.Output, services types.DaemonClient) error {
 	self, err := WhoAmI(ctx, services)
 	if err != nil {
 		return err
@@ -56,11 +57,11 @@ func RegisterCaller(ctx context.Context, services types.DaemonClient) error {
 	if err != nil {
 		return err
 	}
-	registered, err := client.RpcRegisterSession(ctx, services.Settings, os.Getenv, services.OrchDir, services.Logger, settings.Daemon.RequestTimeoutMS, "", Stdout)
+	registered, err := client.RpcRegisterSession(ctx, services.Settings, os.Getenv, services.OrchDir, services.Logger, settings.Daemon.RequestTimeoutMS, "", out)
 	if err != nil {
 		return err
 	}
-	client.AnnounceUnleasedAgents(registered, Stdout.Print)
+	client.AnnounceUnleasedAgents(registered, out.Print)
 	return nil
 }
 

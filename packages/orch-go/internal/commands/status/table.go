@@ -5,6 +5,7 @@ import (
 	"fmt"
 	"math"
 	"os"
+	"slices"
 	"strings"
 
 	"github.com/BryanCE/orch/packages/orch-go/internal/format"
@@ -50,14 +51,6 @@ func ownerLabel(row statusRow, names fleetNames) orchd.Optional[string] {
 	return orchd.Some(agentName(names.Agents, row.Lease.HolderId))
 }
 
-func has(columns []string, name string) bool {
-	for _, column := range columns {
-		if column == name {
-			return true
-		}
-	}
-	return false
-}
 func value(pointer orchd.Optional[string], fallback string) string {
 	if !pointer.Set {
 		return fallback
@@ -168,7 +161,7 @@ func lastText(row statusRow, now float64) string {
 }
 func provenance(row statusRow, names fleetNames, caller orchd.Optional[string], columns []string, now float64) string {
 	where := row.Host.Name
-	if !has(columns, "cwd") {
+	if !slices.Contains(columns, "cwd") {
 		where += ":" + value(row.Cwd, "-")
 	}
 	when := "creation unrecorded"
@@ -269,7 +262,7 @@ func visibleColumns(flags tableFlags, host bool, columns []string) ([]string, []
 	headers, caps := tableHeaders(flags, host)
 	visibleHeaders, visibleCaps, indexes := []string{}, []int{}, []int{}
 	for i, header := range headers {
-		if !has(columns, strings.ToLower(header)) {
+		if !slices.Contains(columns, strings.ToLower(header)) {
 			visibleHeaders = append(visibleHeaders, header)
 			visibleCaps = append(visibleCaps, caps[i])
 			indexes = append(indexes, i)
@@ -347,7 +340,7 @@ func sharedOwner(fleet fleetStatus, caller orchd.Optional[string]) orchd.Optiona
 // ownerFooter is the owner the OWNER column leaves out, when it is hidden or shared and an agent is not owned.
 func ownerFooter(fleet fleetStatus, flags tableFlags, columns []string, caller orchd.Optional[string]) orchd.Optional[string] {
 	shared := sharedOwner(fleet, caller)
-	if flags.ShowOwner || has(columns, "owner") || !shared.Set {
+	if flags.ShowOwner || slices.Contains(columns, "owner") || !shared.Set {
 		return orchd.Optional[string]{}
 	}
 	for _, row := range fleet.Rows {

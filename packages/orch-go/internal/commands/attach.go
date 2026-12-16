@@ -24,6 +24,7 @@ import (
 	"github.com/BryanCE/orch/packages/orch-go/internal/daemon/client"
 	"github.com/BryanCE/orch/packages/orch-go/internal/identity"
 	"github.com/BryanCE/orch/packages/orch-go/internal/orchd"
+	"github.com/BryanCE/orch/packages/orch-go/internal/output"
 	"github.com/BryanCE/orch/packages/orch-go/internal/protocol/wire"
 	"github.com/BryanCE/orch/packages/orch-go/internal/tui"
 	"github.com/BryanCE/orch/packages/orch-go/internal/types"
@@ -121,8 +122,8 @@ type ScreenSize struct {
 }
 
 // DialScreen dials this machine's orchd for one viewing connection.
-func DialScreen(ctx context.Context, services types.DaemonClient) (net.Conn, error) {
-	if err := client.EnsureDaemon(ctx, services.Settings, os.Getenv, services.OrchDir, services.Logger, Stdout); err != nil {
+func DialScreen(ctx context.Context, out *output.Output, services types.DaemonClient) (net.Conn, error) {
+	if err := client.EnsureDaemon(ctx, services.Settings, os.Getenv, services.OrchDir, services.Logger, out); err != nil {
 		return nil, client.TranslateDaemonError(services.Settings, os.Getenv, services.OrchDir, err)
 	}
 	settings, err := services.Settings.Current()
@@ -137,7 +138,7 @@ func DialScreen(ctx context.Context, services types.DaemonClient) (net.Conn, err
 }
 
 // CmdAttach attaches this terminal to an agent's live screen.
-func CmdAttach(ctx context.Context, services types.DaemonClient, args []string) error {
+func CmdAttach(ctx context.Context, out *output.Output, services types.DaemonClient, args []string) error {
 	invocation, err := ParseCommand("attach", args)
 	if err != nil {
 		return err
@@ -148,11 +149,11 @@ func CmdAttach(ctx context.Context, services types.DaemonClient, args []string) 
 	if !util.IsTerminal(os.Stdin) || !util.IsTerminal(os.Stdout) {
 		return refusal.Die("orch attach needs a terminal: run it in one")
 	}
-	return attachTerminal(ctx, services, invocation.Positional[0])
+	return attachTerminal(ctx, out, services, invocation.Positional[0])
 }
 
 // attachTerminal resolves an agent and holds the terminal on its live screen.
-func attachTerminal(ctx context.Context, services types.DaemonClient, target string) error {
+func attachTerminal(ctx context.Context, out *output.Output, services types.DaemonClient, target string) error {
 	settings, err := services.Settings.Current()
 	if err != nil {
 		return err
@@ -167,13 +168,13 @@ func attachTerminal(ctx context.Context, services types.DaemonClient, target str
 	}
 	key := resolved.Entity.Key
 	name := TargetName(resolved)
-	conn, err := DialScreen(ctx, services)
+	conn, err := DialScreen(ctx, out, services)
 	if err != nil {
 		return err
 	}
 	// The host the agent runs on, once orchd has said; linked when it is not orchd's own.
 	host, linked := "", false
-	end, err := ViewScreen(ctx, services, conn, detach, ScreenView{
+	end, err := ViewScreen(ctx, out, services, conn, detach, ScreenView{
 		Key:     key,
 		Replace: true,
 		Open: func(send ScreenSend, size ScreenSize) {
@@ -181,7 +182,7 @@ func attachTerminal(ctx context.Context, services types.DaemonClient, target str
 		},
 		Opened: func(result orchd.AttachScreenResult) {
 			host, linked = result.Host, result.Linked
-			Stdout.Print(attachTitle(name, host))
+			out.Print(attachTitle(name, host))
 		},
 	})
 	if err != nil {
@@ -195,9 +196,9 @@ func attachTerminal(ctx context.Context, services types.DaemonClient, target str
 		if linked {
 			where = " on " + host
 		}
-		Stdout.Print(fmt.Sprintf("Detached from %s. It keeps running%s.\n", name, where))
+		out.Print(fmt.Sprintf("Detached from %s. It keeps running%s.\n", name, where))
 	} else {
-		Stdout.Print(fmt.Sprintf("%s: %s.\n", name, end.Reason))
+		out.Print(fmt.Sprintf("%s: %s.\n", name, end.Reason))
 	}
 	return nil
 }
@@ -227,7 +228,7 @@ func decodeUTF8(pending, chunk []byte) (string, []byte) {
 }
 
 // ViewScreen holds the terminal on one screen orchd streams until the viewer detaches or the screen ends.
-func ViewScreen(ctx context.Context, services types.DaemonClient, conn net.Conn, detach byte, screen ScreenView) (screenEnd, error) {
+func ViewScreen(ctx context.Context, out *output.Output, services types.DaemonClient, conn net.Conn, detach byte, screen ScreenView) (screenEnd, error) {
 	if strings.TrimSpace(screen.Key) == "" {
 		return screenEnd{}, errors.New("empty screen key")
 	}
@@ -237,12 +238,12 @@ func ViewScreen(ctx context.Context, services types.DaemonClient, conn net.Conn,
 	}
 	fallback := ScreenSize{Cols: int(settings.Pty.Cols), Rows: int(settings.Pty.Rows)}
 	v := &screenViewer{
-		logger: services.Logger, conn: conn, screen: screen, nextID: attachID,
+		logger: services.Logger, conn: conn, screen: screen, out: out, nextID: attachID,
 		restoreTerminal: func() error { return nil }, done: make(chan screenEnd, 1), stop: make(chan struct{}),
 	}
 	go v.readLines()
 
-	Stdout.Print(pushTitle)
+	out.Print(pushTitle)
 	restore, err := tui.SetRawMode(os.Stdin)
 	if err != nil {
 		v.finish(screenEnd{Kind: "ended", Reason: "the terminal could not be put in raw mode: " + err.Error()})
@@ -269,6 +270,7 @@ type screenViewer struct {
 	logger types.Logger
 	conn   net.Conn
 	screen ScreenView
+	out    *output.Output
 	done   chan screenEnd
 	stop   chan struct{}
 
@@ -310,7 +312,7 @@ func (v *screenViewer) finish(end screenEnd) {
 	if err := restoreNow(); err != nil {
 		end.Message = strings.TrimPrefix(end.Message+"; restoring the terminal failed: "+err.Error(), "; ")
 	}
-	Stdout.Print(resetModes + popTitle + "\r\n")
+	v.out.Print(resetModes + popTitle + "\r\n")
 	if err := v.conn.Close(); err != nil && !errors.Is(err, net.ErrClosed) {
 		end.Message = strings.TrimPrefix(end.Message+"; closing the connection to orchd failed: "+err.Error(), "; ")
 	}
@@ -342,9 +344,9 @@ func (v *screenViewer) onScreen(chunk orchd.ScreenChunk) {
 		v.screen.Output(piece.data)
 	}
 	if v.screen.Replace {
-		Stdout.Print(screenOutput(chunk))
+		v.out.Print(screenOutput(chunk))
 	} else {
-		Stdout.Print(piece.data)
+		v.out.Print(piece.data)
 	}
 }
 

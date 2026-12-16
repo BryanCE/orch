@@ -1,7 +1,10 @@
 // Package types holds the shapes that orch's TypeScript types declare, one Go file per TypeScript file: this one is packages/orch/src/types/form.ts.
 package types
 
-import "github.com/BryanCE/orch/packages/orch-go/internal/orchd"
+import (
+	"github.com/BryanCE/orch/packages/orch-go/internal/orchd"
+	"slices"
+)
 
 // StdioKind is the stdio a harness process is started on.
 type StdioKind string
@@ -66,10 +69,5 @@ func NativeForm(offers []StdioKind) *FormId {
 
 // OffersForm reports whether a backend offering offers can hold a process in form.
 func OffersForm(offers []StdioKind, form FormId) bool {
-	for _, stdio := range offers {
-		if stdio == FormStdio(form) {
-			return true
-		}
-	}
-	return false
+	return slices.Contains(offers, FormStdio(form))
 }

@@ -3,6 +3,7 @@ package codex
 
 import (
 	"encoding/json"
+	"slices"
 
 	"github.com/BryanCE/orch/packages/orch-go/internal/js"
 	"github.com/BryanCE/orch/packages/orch-go/internal/orchd"
@@ -170,15 +171,7 @@ func appendRecords(records []*record, whole json.RawMessage) []*record {
 
 // hasEvent reports whether a record, or a record nested in it, names one of the events.
 func (r *record) hasEvent(matches func(string) bool) bool {
-	if matches(r.name) {
-		return true
-	}
-	for _, nested := range r.nested() {
-		if nested.hasEvent(matches) {
-			return true
-		}
-	}
-	return false
+	return matches(r.name) || anyRecordHas(r.nested(), matches)
 }
 
 // notifyReply is the final assistant field of a notify payload, found directly or in a nested record.
@@ -195,12 +188,9 @@ func (r *record) notifyReply() orchd.Optional[string] {
 }
 
 func (r *record) hasAssistantRole() bool {
-	for _, holder := range []*record{r, r.message, r.payload} {
-		if holder != nil && holder.role.Set && holder.role.Value == "assistant" {
-			return true
-		}
-	}
-	return false
+	return slices.ContainsFunc([]*record{r, r.message, r.payload}, func(holder *record) bool {
+		return holder != nil && holder.role.Set && holder.role.Value == "assistant"
+	})
 }
 
 // roleAssistantText is the content of a record whose role, or its message's or payload's role, is assistant.
@@ -308,12 +298,7 @@ func DetectCodexState(input types.StateDetectionInput) orchd.AgentState {
 
 // anyRecordHas reports whether any record has an event that matches.
 func anyRecordHas(records []*record, matches func(string) bool) bool {
-	for _, item := range records {
-		if item.hasEvent(matches) {
-			return true
-		}
-	}
-	return false
+	return slices.ContainsFunc(records, func(each *record) bool { return each.hasEvent(matches) })
 }
 
 // codexProcessFailed reports whether the Codex process was ended by a signal or exited non-zero.

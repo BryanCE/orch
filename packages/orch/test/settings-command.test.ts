@@ -160,21 +160,18 @@ describe("orch settings", () => {
     expect(rejected.message).toContain("enabled");
   });
 
-  test("reports each harness's picker quicklist and launch gate as separate rows", async () => {
+  test("reports each harness's model allowlist as one row", async () => {
     const directory = tempDir();
     writeSettingsFixture(directory, {
       enabled: { adapters: ["pi", "claude"], backends: ["headless"] },
       defaults: { adapter: "pi", backend: "headless" },
-      models: { preferred: { pi: ["openrouter/a", "openrouter/b"] }, allowed: { pi: ["openrouter/*"] } },
+      models: { allowed: { pi: ["openrouter/*"] } },
     });
 
     const printed = await runSettings(directory, {});
-    // The quicklist is never labelled "allowed": one is convenience, the other is permission.
-    expect(printed).toMatch(/picker \(pi\)\s+2: openrouter\/a, openrouter\/b/);
     expect(printed).toMatch(/allowed \(pi\)\s+1: openrouter\/\*/);
-    // A harness with neither list says what empty means for each.
-    expect(printed).toMatch(/picker \(claude\)\s+\(none\)/);
     expect(printed).toMatch(/allowed \(claude\)\s+\(all offered\)/);
+    expect(printed).not.toMatch(/picker \(/);
   });
 
   test("a load error surfaces loudly with no partial table", async () => {

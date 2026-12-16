@@ -120,6 +120,7 @@ func headlessPidOfRecorded(recorded string) orchd.Optional[int64] {
 // while close can only signal a registered process with matching presence ownership.
 type headlessBackend struct {
 	records      *types.AgentRecords
+	environ      func() []string
 	now          func() time.Time
 	onExit       func(error)
 	process      types.ProcessRole[types.HeadlessHandle]
@@ -131,9 +132,9 @@ var _ types.Backend[types.HeadlessHandle] = (*headlessBackend)(nil)
 
 // NewHeadlessBackend composes the headless backend on this operating system: records holds its
 // agents, and onExit is told of every child exit.
-func NewHeadlessBackend(records *types.AgentRecords, onExit func(error)) *headlessBackend {
-	b := &headlessBackend{records: records, now: time.Now, onExit: onExit}
-	b.process = backends.NewLocalProcessRole[types.HeadlessHandle](headlessPid, backends.SystemOS{})
+func NewHeadlessBackend(records *types.AgentRecords, onExit func(error), environ func() []string) *headlessBackend {
+	b := &headlessBackend{records: records, environ: environ, now: time.Now, onExit: onExit}
+	b.process = backends.NewLocalProcessRole[types.HeadlessHandle](headlessPid, backends.SystemOS{Environ: environ})
 	b.handleLookup = headlessHandleLookup{backend: b}
 	b.logPruning = b.pruneLogFiles
 	return b
@@ -261,10 +262,10 @@ type launchedHeadless struct {
 }
 
 // environmentWith returns the process environment with the entries of extra set over it.
-func environmentWith(extra map[string]string) []string {
+func environmentWith(environ func() []string, extra map[string]string) []string {
 	merged := map[string]string{}
 	order := []string{}
-	for _, entry := range os.Environ() {
+	for _, entry := range environ() {
 		name, value, _ := strings.Cut(entry, "=")
 		if _, seen := merged[name]; !seen {
 			order = append(order, name)
@@ -323,7 +324,7 @@ func (b *headlessBackend) launch(ctx context.Context, adapter types.AgentAdapter
 		}
 	}()
 
-	cmd, err := b.startDetachedHeadless(argv, opts, buildHeadlessLaunchEnv(opts, key, logPath), logFile)
+	cmd, err := b.startDetachedHeadless(argv, opts, buildHeadlessLaunchEnv(b.environ, opts, key, logPath), logFile)
 	if err != nil {
 		return launchedHeadless{}, err
 	}
@@ -370,7 +371,7 @@ func chooseHeadlessArgv(adapter types.AgentAdapter, prompt string, opts types.Ba
 
 // buildHeadlessLaunchEnv is the environment of a headless child: the launch environment for its key,
 // with the log path and the environment stamp set over it.
-func buildHeadlessLaunchEnv(opts types.BackendSpawnOpts, key string, logPath string) []string {
+func buildHeadlessLaunchEnv(environ func() []string, opts types.BackendSpawnOpts, key string, logPath string) []string {
 	// ORCH_AGENT_LOG mirrors the recorded log path (D3a) to the presence
 	// writer running inside the child, so its own status.json can stamp
 	// the same sessionPath as this backend's log.
@@ -383,7 +384,7 @@ func buildHeadlessLaunchEnv(opts types.BackendSpawnOpts, key string, logPath str
 	launchOpts := opts
 	launchOpts.Key = orchd.Some(key)
 	launchOpts.OrchDir = opts.OrchDir
-	return environmentWith(placement.AgentLaunchEnv(launchOpts, extra))
+	return environmentWith(environ, placement.AgentLaunchEnv(launchOpts, extra))
 }
 
 // startDetachedHeadless starts argv as a detached child with its output on logFile and env as its

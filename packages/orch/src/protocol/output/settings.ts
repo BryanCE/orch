@@ -28,12 +28,10 @@ const MODEL_ROW_OUTPUT = z.strictObject({
   spec: z.string().describe("The model specification."),
   label: z.string().optional().describe("The model label, when supplied."),
   default: z.boolean().describe("Whether this is the configured default model."),
-  preferred: z.boolean().describe("Whether this model is on the preferred list."),
 }).meta({ id: "ModelsRowOutput", description: "A model offered by one harness." });
 const MODEL_HARNESS_OUTPUT = z.strictObject({
   id: ADAPTER_ID.describe("The harness identifier."),
   default: z.string().optional().describe("The configured default model, when present."),
-  preferred: z.array(z.string()).describe("The harness's preferred model specifications."),
   models: z.array(MODEL_ROW_OUTPUT).describe("The models offered by the harness."),
 }).meta({ id: "ModelsHarnessOutput", description: "One harness and its available models." });
 export const MODELS_OUTPUT = z.strictObject({

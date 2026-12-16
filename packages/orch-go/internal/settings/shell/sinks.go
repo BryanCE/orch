@@ -83,7 +83,7 @@ func carriedValue(pick sinkPick, id types.NotifySinkId) string {
 }
 
 func checkSink(pick *sinkPick, id types.NotifySinkId) {
-	if !contains(pick.Checked, id) {
+	if !slices.Contains(pick.Checked, id) {
 		pick.Checked = append(pick.Checked, id)
 	}
 }
@@ -100,7 +100,7 @@ func uncheckSink(pick *sinkPick, id types.NotifySinkId) {
 
 // Toggling keeps the value, so turning a sink off and on does not retype its command.
 func toggleSink(pick *sinkPick, id types.NotifySinkId) {
-	if contains(pick.Checked, id) {
+	if slices.Contains(pick.Checked, id) {
 		uncheckSink(pick, id)
 	} else {
 		checkSink(pick, id)
@@ -305,13 +305,4 @@ func editSinks(ctx context.Context, session *session, editing types.EditingState
 			return commitAndFlush(ctx, session, editing, pickedSinks(kind, pick))
 		}
 	}
-}
-
-func contains(values []types.NotifySinkId, target types.NotifySinkId) bool {
-	for _, value := range values {
-		if value == target {
-			return true
-		}
-	}
-	return false
 }

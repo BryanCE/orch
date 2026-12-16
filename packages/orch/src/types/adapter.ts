@@ -38,8 +38,8 @@ export interface SpawnOpts {
   readonly model?: string;
   /** Independent thinking effort selected for the session, when supported. */
   readonly thinking?: ThinkingLevel;
-  /** Model patterns the harness should expose in its native cycle/picker, when configured. */
-  readonly preferredModels?: readonly string[];
+  /** The model allowlist the harness cycles in its own picker. Empty allows every model. */
+  readonly allowedModels?: readonly string[];
   /** Directory containing orch's presence protocol files. */
   readonly orchDir?: OrchDir;
   /** Additional environment values required by the adapter process. */

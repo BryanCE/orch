@@ -3,6 +3,7 @@ package policy
 import (
 	"encoding/json"
 	"path/filepath"
+	"slices"
 	"strings"
 
 	"github.com/BryanCE/orch/packages/orch-go/internal/js"
@@ -64,15 +65,6 @@ func ReadOnlyTools(vocabulary types.ToolVocabulary, readOnly ReadOnly) []string 
 	return tools
 }
 
-func contains(values []string, value string) bool {
-	for _, candidate := range values {
-		if candidate == value {
-			return true
-		}
-	}
-	return false
-}
-
 func writeTarget(tools types.ToolVocabulary, input json.RawMessage) *string {
 	var fields map[string]json.RawMessage
 	if json.Unmarshal(input, &fields) != nil {
@@ -95,7 +87,7 @@ func inside(directory, target string) bool {
 
 // ReadOnlyRefusal returns what the model is told when a tool call is refused, or nil when the call may run.
 func ReadOnlyRefusal(gate ReadOnlyGateData, toolName string, input json.RawMessage) *string {
-	if contains(gate.Tools.Reads, toolName) {
+	if slices.Contains(gate.Tools.Reads, toolName) {
 		return nil
 	}
 	if !gate.Out.Set {
@@ -103,7 +95,7 @@ func ReadOnlyRefusal(gate ReadOnlyGateData, toolName string, input json.RawMessa
 		return &message
 	}
 	var target *string
-	if contains(gate.Tools.Writes, toolName) {
+	if slices.Contains(gate.Tools.Writes, toolName) {
 		target = writeTarget(gate.Tools, input)
 	}
 	if target == nil {

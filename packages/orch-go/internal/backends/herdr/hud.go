@@ -4,7 +4,6 @@ import (
 	"context"
 	"encoding/json"
 	"fmt"
-	"os"
 	"strconv"
 	"strings"
 	"sync"
@@ -80,9 +79,9 @@ func createHerdrHud(cli herdrCLI, environment shared.PlexerEnv, now func() time.
 
 // NewHerdrHud builds the HUD over the real herdr binary and this process's environment, timed by now,
 // with observe told of every attempt to run herdr.
-func NewHerdrHud(now func() time.Time, random func() float64, observe func(types.ToolExecRecord), logger types.Logger) *HerdrHud {
+func NewHerdrHud(environ func() []string, now func() time.Time, random func() float64, observe func(types.ToolExecRecord), logger types.Logger) *HerdrHud {
 	environment := shared.PlexerEnv{}
-	for _, entry := range os.Environ() {
+	for _, entry := range environ() {
 		if name, value, ok := strings.Cut(entry, "="); ok {
 			environment[name] = value
 		}

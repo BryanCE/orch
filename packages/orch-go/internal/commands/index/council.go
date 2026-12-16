@@ -17,6 +17,7 @@ import (
 	spawnindex "github.com/BryanCE/orch/packages/orch-go/internal/commands/spawn/index"
 	"github.com/BryanCE/orch/packages/orch-go/internal/council"
 	"github.com/BryanCE/orch/packages/orch-go/internal/orchd"
+	"github.com/BryanCE/orch/packages/orch-go/internal/output"
 	"github.com/BryanCE/orch/packages/orch-go/internal/protocol/wire"
 	"github.com/BryanCE/orch/packages/orch-go/internal/settings"
 	"github.com/BryanCE/orch/packages/orch-go/internal/shared"
@@ -76,12 +77,12 @@ func sendCouncilRequest[R any](ctx context.Context, client types.DaemonClient, c
 }
 
 // sendRound sends a round and reports each member's delivery.
-func sendRound(ctx context.Context, client types.DaemonClient, params wire.CouncilRoundParams, asJSON bool) error {
+func sendRound(ctx context.Context, out *output.Output, client types.DaemonClient, params wire.CouncilRoundParams, asJSON bool) error {
 	sent, err := sendCouncilRequest(ctx, client, wire.CouncilRoundCall(params))
 	if err != nil {
 		return err
 	}
-	if err := printCouncilDeliveries(sent, sent.Deliveries, asJSON, shared.DeliveryActionDispatch); err != nil {
+	if err := printCouncilDeliveries(out, sent, sent.Deliveries, asJSON, shared.DeliveryActionDispatch); err != nil {
 		return err
 	}
 	if asJSON {
@@ -91,9 +92,9 @@ func sendRound(ctx context.Context, client types.DaemonClient, params wire.Counc
 	if err != nil {
 		return err
 	}
-	commands.Stdout.Print(fmt.Sprintf("Round %d of council %s went to %d of its members. The council stops %s.\n", sent.Round, params.Name, len(sent.Deliveries), council.StopRule(stop)))
+	out.Print(fmt.Sprintf("Round %d of council %s went to %d of its members. The council stops %s.\n", sent.Round, params.Name, len(sent.Deliveries), council.StopRule(stop)))
 	for _, refusal := range sent.Refused {
-		commands.Stdout.Print(fmt.Sprintf("Round %d did not reach %s: %s\n", sent.Round, refusal.Member, refusal.Reason))
+		out.Print(fmt.Sprintf("Round %d did not reach %s: %s\n", sent.Round, refusal.Member, refusal.Reason))
 	}
 	return nil
 }
@@ -168,7 +169,7 @@ func conveneRequestOf(invocation cli.Invocation, current types.OrchSettings, nam
 }
 
 // conveneOutcome answers a convene the daemon held as an answer, or reports the members it launched and sends them the round.
-func conveneOutcome(ctx context.Context, services types.Services, request spawn.SpawnRequest, name, subject string, convened orchd.CouncilConveneResult) error {
+func conveneOutcome(ctx context.Context, out *output.Output, services types.Services, request spawn.SpawnRequest, name, subject string, convened orchd.CouncilConveneResult) error {
 	variant, err := convened.Variant()
 	if err != nil {
 		return err
@@ -181,12 +182,12 @@ func conveneOutcome(ctx context.Context, services types.Services, request spawn.
 		if err := spawnindex.ReportSpawned(ctx, services, request, outcome.Spawned); err != nil {
 			return err
 		}
-		return sendRound(ctx, commands.DaemonClientOf(services), wire.CouncilRoundParams{Name: name, Cwd: request.Params.Cwd, Subject: subject}, request.JSON)
+		return sendRound(ctx, out, commands.DaemonClientOf(services), wire.CouncilRoundParams{Name: name, Cwd: request.Params.Cwd, Subject: subject}, request.JSON)
 	}
 	return fmt.Errorf("council-convene: unknown outcome %T", variant)
 }
 
-func convene(ctx context.Context, reg *settings.Registry, services types.Services, invocation cli.Invocation) error {
+func convene(ctx context.Context, out *output.Output, reg *settings.Registry, services types.Services, invocation cli.Invocation) error {
 	client := commands.DaemonClientOf(services)
 	if len(invocation.Positional) == 0 {
 		return usageError(invocation, "")
@@ -216,7 +217,7 @@ func convene(ctx context.Context, reg *settings.Registry, services types.Service
 	if err != nil {
 		return err
 	}
-	return conveneOutcome(ctx, services, request, name, subject, convened)
+	return conveneOutcome(ctx, out, services, request, name, subject, convened)
 }
 
 func councilTextRequest(invocation cli.Invocation) (name, cwd, text string, err error) {
@@ -231,7 +232,7 @@ func councilTextRequest(invocation cli.Invocation) (name, cwd, text string, err 
 	return name, cwd, strings.Join(invocation.Positional[1:], " "), nil
 }
 
-func round(ctx context.Context, services types.Services, invocation cli.Invocation) error {
+func round(ctx context.Context, out *output.Output, services types.Services, invocation cli.Invocation) error {
 	name, cwd, text, err := councilTextRequest(invocation)
 	if err != nil {
 		return err
@@ -240,11 +241,11 @@ func round(ctx context.Context, services types.Services, invocation cli.Invocati
 	if err != nil {
 		return err
 	}
-	return sendRound(ctx, commands.DaemonClientOf(services), wire.CouncilRoundParams{Name: name, Cwd: cwd, Subject: subject}, invocation.Flags.Has("--json"))
+	return sendRound(ctx, out, commands.DaemonClientOf(services), wire.CouncilRoundParams{Name: name, Cwd: cwd, Subject: subject}, invocation.Flags.Has("--json"))
 }
 
 // message sends `orch council message`: one message to every member still writing the current round.
-func message(ctx context.Context, services types.Services, invocation cli.Invocation) error {
+func message(ctx context.Context, out *output.Output, services types.Services, invocation cli.Invocation) error {
 	name, cwd, text, err := councilTextRequest(invocation)
 	if err != nil {
 		return err
@@ -254,17 +255,17 @@ func message(ctx context.Context, services types.Services, invocation cli.Invoca
 		return err
 	}
 	asJSON := invocation.Flags.Has("--json")
-	if err := printCouncilDeliveries(sent, sent.Deliveries, asJSON, shared.DeliveryActionMessage); err != nil {
+	if err := printCouncilDeliveries(out, sent, sent.Deliveries, asJSON, shared.DeliveryActionMessage); err != nil {
 		return err
 	}
 	if asJSON {
 		return nil
 	}
 	for _, refusal := range sent.Refused {
-		commands.Stdout.Print(fmt.Sprintf("The message did not reach %s: %s\n", refusal.Member, refusal.Reason))
+		out.Print(fmt.Sprintf("The message did not reach %s: %s\n", refusal.Member, refusal.Reason))
 	}
 	if len(sent.Finished) > 0 {
-		commands.Stdout.Print(fmt.Sprintf("Finished round %d already, so not messaged: %s. Say it to them in the text of the next round.\n", sent.Round, strings.Join(sent.Finished, ", ")))
+		out.Print(fmt.Sprintf("Finished round %d already, so not messaged: %s. Say it to them in the text of the next round.\n", sent.Round, strings.Join(sent.Finished, ", ")))
 	}
 	return nil
 }
@@ -436,7 +437,7 @@ func roundProblemLines(reviews []orchd.CouncilReview) []string {
 	return lines
 }
 
-func scoresCommand(ctx context.Context, services types.Services, invocation cli.Invocation) error {
+func scoresCommand(ctx context.Context, out *output.Output, services types.Services, invocation cli.Invocation) error {
 	if len(invocation.Positional) != 1 {
 		return usageError(invocation, "")
 	}
@@ -453,18 +454,18 @@ func scoresCommand(ctx context.Context, services types.Services, invocation cli.
 		if err != nil {
 			return err
 		}
-		commands.Stdout.Print(string(encoded) + "\n")
+		out.Print(string(encoded) + "\n")
 		return nil
 	}
 	text, err := renderScores(result)
 	if err != nil {
 		return err
 	}
-	commands.Stdout.Print(text + "\n")
+	out.Print(text + "\n")
 	return nil
 }
 
-func closeCommand(ctx context.Context, services types.Services, invocation cli.Invocation) error {
+func closeCommand(ctx context.Context, out *output.Output, services types.Services, invocation cli.Invocation) error {
 	if len(invocation.Positional) != 1 {
 		return usageError(invocation, "")
 	}
@@ -488,19 +489,19 @@ func closeCommand(ctx context.Context, services types.Services, invocation cli.I
 		}{Council: name, Closed: closed}, false)
 	}
 	if len(closed) == 0 {
-		commands.Stdout.Print(fmt.Sprintf("Closed council %s. No member was still running.\n", name))
+		out.Print(fmt.Sprintf("Closed council %s. No member was still running.\n", name))
 		return nil
 	}
-	commands.Stdout.Print(fmt.Sprintf("Closed council %s and its members: %s.\n", name, strings.Join(closed, ", ")))
+	out.Print(fmt.Sprintf("Closed council %s and its members: %s.\n", name, strings.Join(closed, ", ")))
 	return nil
 }
 
-func printCouncilDeliveries[T any](result T, deliveries []orchd.CouncilDelivery, asJSON bool, action shared.DeliveryAction) error {
+func printCouncilDeliveries[T any](out *output.Output, result T, deliveries []orchd.CouncilDelivery, asJSON bool, action shared.DeliveryAction) error {
 	if asJSON {
 		return commands.PrintJSON(result, false)
 	}
 	for _, delivery := range deliveries {
-		if err := shared.WriteDelivery(commands.Stdout, deliveryOf(delivery.Key, delivery.Member, delivery.Id, delivery.Ack, action), shared.DeliveryOptions{JSON: false}); err != nil {
+		if err := shared.WriteDelivery(out, deliveryOf(delivery.Key, delivery.Member, delivery.Id, delivery.Ack, action), shared.DeliveryOptions{JSON: false}); err != nil {
 			return err
 		}
 	}
@@ -508,14 +509,22 @@ func printCouncilDeliveries[T any](result T, deliveries []orchd.CouncilDelivery,
 }
 
 // cmdCouncil runs `orch council <convene|round|message|scores|close>`.
-func cmdCouncil(ctx context.Context, reg *settings.Registry, services types.Services, args []string) error {
+func cmdCouncil(ctx context.Context, out *output.Output, reg *settings.Registry, services types.Services, args []string) error {
 	return commands.RunSubcommand(ctx, services, "council", args, commands.Subcommands{
 		"convene": func(ctx context.Context, services types.Services, invocation cli.Invocation) error {
-			return convene(ctx, reg, services, invocation)
+			return convene(ctx, out, reg, services, invocation)
 		},
-		"round":   round,
-		"message": message,
-		"scores":  scoresCommand,
-		"close":   closeCommand,
+		"round": func(ctx context.Context, services types.Services, invocation cli.Invocation) error {
+			return round(ctx, out, services, invocation)
+		},
+		"message": func(ctx context.Context, services types.Services, invocation cli.Invocation) error {
+			return message(ctx, out, services, invocation)
+		},
+		"scores": func(ctx context.Context, services types.Services, invocation cli.Invocation) error {
+			return scoresCommand(ctx, out, services, invocation)
+		},
+		"close": func(ctx context.Context, services types.Services, invocation cli.Invocation) error {
+			return closeCommand(ctx, out, services, invocation)
+		},
 	})
 }

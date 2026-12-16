@@ -46,10 +46,10 @@ func TestWorktrunkSkipsWindowsTerminal(t *testing.T) {
 		}
 	}
 	ran := []ranCommand{}
-	if got := worktrees.WorktrunkWorktrees(onPath(windowsApps), config, fakeExec("", &ran)).Unavailable(); got == nil {
+	if got := worktrees.WorktrunkWorktrees(onPath(windowsApps), config, fakeExec(&ran)).Unavailable(); got == nil {
 		t.Fatal("wt in WindowsApps counted as worktrunk")
 	}
-	if got := worktrees.WorktrunkWorktrees(onPath(tools), config, fakeExec("", &ran)).Unavailable(); got != nil {
+	if got := worktrees.WorktrunkWorktrees(onPath(tools), config, fakeExec(&ran)).Unavailable(); got != nil {
 		t.Fatalf("wt in tools did not count as worktrunk: %s", *got)
 	}
 }

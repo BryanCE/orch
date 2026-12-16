@@ -67,7 +67,9 @@ func NewLocalProcessRole[Handle comparable](pidOf func(Handle) orchd.Optional[in
 }
 
 // SystemOS is the operating system this process runs on.
-type SystemOS struct{}
+type SystemOS struct {
+	Environ func() []string
+}
 
 // IsAlive reports whether the process is running.
 func (SystemOS) IsAlive(pid int64) bool { return util.PIDAlive(int(pid)) }
@@ -99,7 +101,7 @@ func (system SystemOS) Spawn(request types.StartRequest) (types.StartedProcess, 
 	if request.Cwd.Set {
 		cmd.Dir = request.Cwd.Value
 	}
-	cmd.Env = mergedEnvironment(request.Env)
+	cmd.Env = mergedEnvironment(system.Environ, request.Env)
 	cmd.Stdin, cmd.Stdout, cmd.Stderr = nil, nil, nil
 	if !request.Detached.Set || request.Detached.Value {
 		run.Detach(cmd)
@@ -122,8 +124,11 @@ func (system SystemOS) Spawn(request types.StartRequest) (types.StartedProcess, 
 	return types.StartedProcess{LocalProcess: types.LocalProcess{ProcessInstance: processInstance(pid, token)}, StartToken: token.Value}, nil
 }
 
-func mergedEnvironment(extra map[string]string) []string {
-	env := os.Environ()
+func mergedEnvironment(environ func() []string, extra map[string]string) []string {
+	var env []string
+	if environ != nil {
+		env = environ()
+	}
 	for key, value := range extra {
 		prefix := key + "="
 		replaced := false

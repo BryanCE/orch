@@ -8,6 +8,7 @@ import (
 	"net/url"
 	"os"
 	"regexp"
+	"slices"
 	"strconv"
 	"strings"
 
@@ -114,19 +115,9 @@ func (f *notifierFindings) check(ctx context.Context, notifierRegistry *sinks.No
 // includes done.
 func notifiesOnDone(entry types.NotifyEntry) bool {
 	if entry.On == nil {
-		for _, state := range settings.NOTIFY_DEFAULT_ON {
-			if state == "done" {
-				return true
-			}
-		}
-		return false
+		return slices.Contains(settings.NOTIFY_DEFAULT_ON, "done")
 	}
-	for _, state := range entry.On {
-		if string(state) == "done" {
-			return true
-		}
-	}
-	return false
+	return slices.Contains(entry.On, "done")
 }
 
 // missingFields is the setting line each validation error asks for.

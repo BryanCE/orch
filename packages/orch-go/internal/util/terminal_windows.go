@@ -1,12 +1,16 @@
 package util
 
-import "os"
+import (
+	"os"
+	"syscall"
+)
 
-// IsTerminal reports whether a file is a terminal: on Windows, a character device.
+// IsTerminal reports whether a file is a console. A character device is not enough: NUL is one, so the
+// console itself must answer.
 func IsTerminal(file *os.File) bool {
 	if file == nil {
 		return false
 	}
-	info, err := file.Stat()
-	return err == nil && info.Mode()&os.ModeCharDevice != 0
+	var mode uint32
+	return syscall.GetConsoleMode(syscall.Handle(file.Fd()), &mode) == nil
 }

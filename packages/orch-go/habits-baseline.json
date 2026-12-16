@@ -1,5 +1,4 @@
 [
   "internal/acp any 1",
-  "internal/parity any 5",
   "internal/store any 13"
 ]

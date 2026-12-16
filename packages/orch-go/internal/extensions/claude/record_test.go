@@ -26,21 +26,6 @@ func recordOf(t *testing.T, data string) *claude.Record {
 	return nil
 }
 
-// recordFromJSON reads data as a record, or nil when it is no object.
-func recordFromJSON(data []byte) (*claude.Record, bool) {
-	value, err := schema.Decode(data)
-	if err != nil {
-		return nil, false
-	}
-	switch record := claude.FromSchema(value).(type) {
-	case *claude.Record:
-		return record, true
-	case claude.NullValue, claude.BoolValue, claude.NumberValue, claude.TextValue, claude.ListValue, nil:
-		return nil, false
-	}
-	return nil, false
-}
-
 // payloadFrom reads data as a hook payload for a test.
 func payloadFrom(t *testing.T, data string) claude.HookPayload {
 	t.Helper()

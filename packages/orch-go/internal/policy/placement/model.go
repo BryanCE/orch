@@ -23,15 +23,7 @@ func ModelNames(model orchd.HarnessModel) []string {
 // IsAllowedModel reports whether the model passes its harness allowlist under any of its names.
 func IsAllowedModel(config types.OrchSettings, harness types.AdapterId, model orchd.HarnessModel) bool {
 	patterns := settings.AllowedModelPatterns(config, harness)
-	if len(patterns) == 0 {
-		return true
-	}
-	for _, name := range ModelNames(model) {
-		if settings.MatchesModelPattern(patterns, name) {
-			return true
-		}
-	}
-	return false
+	return len(patterns) == 0 || slices.ContainsFunc(ModelNames(model), func(name string) bool { return settings.MatchesModelPattern(patterns, name) })
 }
 
 // modelExpansion is the result of expanding a short model name against a harness catalogue.
@@ -66,7 +58,7 @@ func expandModelSpec(config types.OrchSettings, harness types.AdapterId, offered
 func matchingModels(allowed []orchd.HarnessModel, bare string) []orchd.HarnessModel {
 	exact := make([]orchd.HarnessModel, 0)
 	for _, model := range allowed {
-		if has(ModelNames(model), bare) {
+		if slices.Contains(ModelNames(model), bare) {
 			exact = append(exact, model)
 		}
 	}
@@ -212,15 +204,6 @@ func requireAllowed(config types.OrchSettings, harness types.AdapterId, offered 
 		return nil
 	}
 	return allowlistRefusal(config, harness, offered, fmt.Sprintf("model %s is not in", spec))
-}
-
-func has(values []string, value string) bool {
-	for _, candidate := range values {
-		if candidate == value {
-			return true
-		}
-	}
-	return false
 }
 
 func stringPointer(value string) *string { return &value }

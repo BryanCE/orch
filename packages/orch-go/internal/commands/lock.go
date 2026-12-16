@@ -16,6 +16,7 @@ import (
 	"github.com/BryanCE/orch/packages/orch-go/internal/host"
 	"github.com/BryanCE/orch/packages/orch-go/internal/js"
 	"github.com/BryanCE/orch/packages/orch-go/internal/orchd"
+	"github.com/BryanCE/orch/packages/orch-go/internal/output"
 	"github.com/BryanCE/orch/packages/orch-go/internal/policy"
 	"github.com/BryanCE/orch/packages/orch-go/internal/protocol/wire"
 	"github.com/BryanCE/orch/packages/orch-go/internal/types"
@@ -59,10 +60,10 @@ func decodeLockVerdict(result wire.CommandLockResult) (lockVerdict, error) {
 func jsRound(value float64) float64 { return math.Floor(value + 0.5) }
 
 // settleLock ends the command when orchd's reply is final, else names what orchd answered; it returns the patterns this process now holds.
-func settleLock(verdict lockVerdict) ([]string, error) {
+func settleLock(out *output.Output, verdict lockVerdict) ([]string, error) {
 	if verdict.Verdict == "run" {
 		if len(verdict.Patterns) > 0 {
-			Stdout.Print(fmt.Sprintf("orch lock: holding \"%s\".\n", strings.Join(verdict.Patterns, "\", \"")))
+			out.Print(fmt.Sprintf("orch lock: holding \"%s\".\n", strings.Join(verdict.Patterns, "\", \"")))
 		}
 		return verdict.Patterns, nil
 	}
@@ -73,7 +74,7 @@ func settleLock(verdict lockVerdict) ([]string, error) {
 }
 
 // awaitLock asks orchd once; on a wait, it holds one request until the command may run or the wait limit has passed. It returns the patterns this process now holds.
-func awaitLock(ctx context.Context, services types.DaemonClient, params wire.CommandLockParams) ([]string, error) {
+func awaitLock(ctx context.Context, out *output.Output, services types.DaemonClient, params wire.CommandLockParams) ([]string, error) {
 	params.Hold = false
 	answer, err := ReadRpc(ctx, services, wire.CommandLockCall(params), nil)
 	if err != nil {
@@ -84,9 +85,9 @@ func awaitLock(ctx context.Context, services types.DaemonClient, params wire.Com
 		return nil, err
 	}
 	if verdict.Verdict != "wait" {
-		return settleLock(verdict)
+		return settleLock(out, verdict)
 	}
-	Stdout.Print(fmt.Sprintf("orch lock: waiting for \"%s\", held by %s.\n", verdict.Pattern, verdict.Holder))
+	out.Print(fmt.Sprintf("orch lock: waiting for \"%s\", held by %s.\n", verdict.Pattern, verdict.Holder))
 	settings, err := services.Settings.Current()
 	if err != nil {
 		return nil, err
@@ -101,7 +102,7 @@ func awaitLock(ctx context.Context, services types.DaemonClient, params wire.Com
 	if err != nil {
 		return nil, err
 	}
-	return settleLock(held)
+	return settleLock(out, held)
 }
 
 func shellPath() string {
@@ -115,7 +116,7 @@ func shellPath() string {
 }
 
 // shellRunner runs the command under the caller's shell and returns its exit code.
-type shellRunner func(ctx context.Context, command string, held []string) int
+type shellRunner func(ctx context.Context, out *output.Output, command string, held []string) int
 
 // shellStarter builds the process a shell runner runs under the shell: exec.CommandContext, or a test's
 // stand-in that starts no real shell.
@@ -123,14 +124,14 @@ type shellStarter func(ctx context.Context, name string, args ...string) *exec.C
 
 // ShellOn is the shell runner that builds its process with start: it runs the command under the
 // caller's shell, passing signals through, and returns its exit code.
-func ShellOn(start shellStarter) func(ctx context.Context, command string, held []string) int {
-	return func(ctx context.Context, command string, held []string) int {
-		return runShell(ctx, start, command, held)
+func ShellOn(start shellStarter) shellRunner {
+	return func(ctx context.Context, out *output.Output, command string, held []string) int {
+		return runShell(ctx, out, start, command, held)
 	}
 }
 
 // runShell runs the command under the caller's shell, passing signals through; it returns its exit code.
-func runShell(ctx context.Context, start shellStarter, command string, held []string) int {
+func runShell(ctx context.Context, out *output.Output, start shellStarter, command string, held []string) int {
 	child := start(ctx, shellPath(), "-c", command)
 	child.Stdin, child.Stdout, child.Stderr = os.Stdin, os.Stdout, os.Stderr
 	child.Env = append(os.Environ(), policy.HeldLocksEnv+"="+strings.Join(held, "\n"))
@@ -138,7 +139,7 @@ func runShell(ctx context.Context, start shellStarter, command string, held []st
 	signal.Notify(signals, syscall.SIGINT, syscall.SIGTERM)
 	defer signal.Stop(signals)
 	if err := child.Start(); err != nil {
-		Stdout.Print(fmt.Sprintf("orch lock: %s\n", err.Error()))
+		out.Print(fmt.Sprintf("orch lock: %s\n", err.Error()))
 		return exitCommandNotFound
 	}
 	done := make(chan struct{})
@@ -147,7 +148,7 @@ func runShell(ctx context.Context, start shellStarter, command string, held []st
 			select {
 			case received := <-signals:
 				if err := child.Process.Signal(received); err != nil && !errors.Is(err, os.ErrProcessDone) {
-					Stdout.Print(fmt.Sprintf("orch lock: forward %s: %s\n", received, err.Error()))
+					out.Print(fmt.Sprintf("orch lock: forward %s: %s\n", received, err.Error()))
 				}
 			case <-done:
 				return
@@ -180,7 +181,7 @@ func environMap() map[string]string {
 }
 
 // CmdLock parses only what precedes `--`; everything after it is the command, verbatim. It returns the command's exit code.
-func CmdLock(ctx context.Context, services types.Services, args []string, runShell shellRunner) (code int, retErr error) {
+func CmdLock(ctx context.Context, out *output.Output, services types.Services, args []string, runShell shellRunner) (retErr error) {
 	separator := -1
 	for i, arg := range args {
 		if arg == "--" {
@@ -212,7 +213,7 @@ func CmdLock(ctx context.Context, services types.Services, args []string, runShe
 		return 0, err
 	}
 	pid := os.Getpid()
-	taken, err := awaitLock(ctx, client, wire.CommandLockParams{Command: command, Cwd: cwd, Pid: int64(pid), Agent: self.Id, Held: held, WaitingSince: types.Millis(services.Now())})
+	taken, err := awaitLock(ctx, out, client, wire.CommandLockParams{Command: command, Cwd: cwd, Pid: int64(pid), Agent: self.Id, Held: held, WaitingSince: types.Millis(services.Now())})
 	if err != nil {
 		return 0, err
 	}
@@ -224,5 +225,8 @@ func CmdLock(ctx context.Context, services types.Services, args []string, runShe
 			}
 		}
 	}()
-	return runShell(ctx, command, append(append([]string{}, held...), taken...)), nil
+	if code := runShell(ctx, out, command, append(append([]string{}, held...), taken...)); code != 0 {
+		return ExitStatus(code)
+	}
+	return nil
 }

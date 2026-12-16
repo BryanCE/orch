@@ -7,6 +7,7 @@ import (
 	"context"
 	"fmt"
 	orchjson "github.com/BryanCE/orch/packages/orch-go/internal/json"
+	"github.com/BryanCE/orch/packages/orch-go/internal/output"
 	"os"
 	"unicode/utf16"
 
@@ -25,17 +26,17 @@ func daemonClientOf(services types.Services) types.DaemonClient {
 
 // AnswerNoEnvironmentRole says that an environment without the role a command needs cannot do it.
 // That is an ANSWER with exit 0, never an error and never a silent empty result.
-func AnswerNoEnvironmentRole(asJSON bool, text string) {
+func AnswerNoEnvironmentRole(out *output.Output, asJSON bool, text string) {
 	answer := struct {
 		Outcome string `json:"outcome"`
 		Reason  string `json:"reason"`
 		Text    string `json:"text"`
 	}{"answer", "no-environment-role", text}
 	if asJSON {
-		commands.Stdout.Print(orchjson.Text(answer, false) + "\n")
+		out.Print(orchjson.Text(answer, false) + "\n")
 		return
 	}
-	commands.Stdout.Print(fmt.Sprintf("%s\n", answer.Text))
+	out.Print(fmt.Sprintf("%s\n", answer.Text))
 }
 
 // LaunchBudgetMs is how long orchd may take to launch: each agent's harness command, and its worktree when asked.
@@ -132,10 +133,10 @@ func padEnd(text string, width int) string {
 func utf16Length(text string) int { return len(utf16.Encode([]rune(text))) }
 
 // reportTiled reports the tiled agent, and the tab's tiling when a person reads it.
-func reportTiled(asJSON bool, tiled orchd.TileResultTiled) {
+func reportTiled(out *output.Output, asJSON bool, tiled orchd.TileResultTiled) {
 	agent := tiled.Agent
 	if asJSON {
-		commands.Stdout.Print(orchjson.Text(struct {
+		out.Print(orchjson.Text(struct {
 			Handle string `json:"handle"`
 			Key    string `json:"key"`
 			Name   string `json:"name"`
@@ -144,15 +145,15 @@ func reportTiled(asJSON bool, tiled orchd.TileResultTiled) {
 		}{agent.Handle, agent.Key, agent.Name, tiled.Tab, true}, false) + "\n")
 		return
 	}
-	commands.Stdout.Print(fmt.Sprintf("Added %s (%s) to group %s running %s.\n", agent.Handle, agent.Name, tiled.Tab, agent.Harness))
-	commands.Stdout.Print("\nFinal tiling:\n")
+	out.Print(fmt.Sprintf("Added %s (%s) to group %s running %s.\n", agent.Handle, agent.Name, tiled.Tab, agent.Harness))
+	out.Print("\nFinal tiling:\n")
 	first, second := 4, 4
 	for _, row := range tiled.Layout {
 		first = max(first, utf16Length(row.Handle))
 		second = max(second, utf16Length(row.Name))
 	}
 	for _, row := range tiled.Layout {
-		commands.Stdout.Print(fmt.Sprintf("  %s  %s  %s\n", padEnd(row.Handle, first), padEnd(row.Name, second), row.Size))
+		out.Print(fmt.Sprintf("  %s  %s  %s\n", padEnd(row.Handle, first), padEnd(row.Name, second), row.Size))
 	}
 }
 

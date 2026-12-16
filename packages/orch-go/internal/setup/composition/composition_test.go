@@ -87,11 +87,11 @@ func TestResolveModelAssignments(t *testing.T) {
 	}
 }
 
-func TestModelListsNote(t *testing.T) {
-	if got := composition.ModelListsNote(nil, nil); got != "  picker: none, allowed: all offered" {
+func TestAllowedModelsNote(t *testing.T) {
+	if got := composition.AllowedModelsNote(nil); got != "  allowed: all offered" {
 		t.Fatalf("note = %q", got)
 	}
-	if got := composition.ModelListsNote([]string{"a"}, []string{"a", "b"}); got != "  picker: 1, allowed: 2" {
+	if got := composition.AllowedModelsNote([]string{"a", "b"}); got != "  allowed: 2" {
 		t.Fatalf("note = %q", got)
 	}
 }

@@ -10,6 +10,7 @@ import (
 	"github.com/BryanCE/orch/packages/orch-go/internal/cli"
 	"github.com/BryanCE/orch/packages/orch-go/internal/commands"
 	"github.com/BryanCE/orch/packages/orch-go/internal/orchd"
+	"github.com/BryanCE/orch/packages/orch-go/internal/output"
 	"github.com/BryanCE/orch/packages/orch-go/internal/protocol/wire"
 	"github.com/BryanCE/orch/packages/orch-go/internal/types"
 )
@@ -27,15 +28,15 @@ import (
 // Only `focus` genuinely needs the home, so only `focus` can be answered with an
 // absence, and that answer names the space and the verb (E14) and exits zero.
 
-func emit[T any](value T, text string, asJSON bool) {
+func emit[T any](out *output.Output, value T, text string, asJSON bool) {
 	if asJSON {
-		commands.Stdout.Print(orchjson.Text(value, false) + "\n")
+		out.Print(orchjson.Text(value, false) + "\n")
 		return
 	}
-	commands.Stdout.Print(text + "\n")
+	out.Print(text + "\n")
 }
 
-func listSpaces(ctx context.Context, services types.DaemonClient, asJSON bool) error {
+func listSpaces(ctx context.Context, out *output.Output, services types.DaemonClient, asJSON bool) error {
 	listed, err := commands.AskDaemon(ctx, services, wire.SpacesCall(), nil)
 	if err != nil {
 		return err
@@ -46,20 +47,20 @@ func listSpaces(ctx context.Context, services types.DaemonClient, asJSON bool) e
 	}
 	if asJSON {
 		output := orchd.SpaceListOutput{Spaces: spaces}
-		commands.Stdout.Print(orchjson.Text(output, true) + "\n")
+		out.Print(orchjson.Text(output, true) + "\n")
 		return nil
 	}
 	if len(spaces) == 0 {
-		commands.Stdout.Print("No spaces.\n")
+		out.Print("No spaces.\n")
 		return nil
 	}
 	for _, space := range spaces {
-		commands.Stdout.Print(space.Name + "\n")
+		out.Print(space.Name + "\n")
 	}
 	return nil
 }
 
-func createSpace(ctx context.Context, services types.DaemonClient, name string, asJSON bool) error {
+func createSpace(ctx context.Context, out *output.Output, services types.DaemonClient, name string, asJSON bool) error {
 	cwd, err := os.Getwd()
 	if err != nil {
 		return err
@@ -69,32 +70,32 @@ func createSpace(ctx context.Context, services types.DaemonClient, name string, 
 		return err
 	}
 	output := orchd.SpaceCreateOutput{Space: orchd.SpaceRow{Id: created.Id, Name: created.Name}, Home: created.Home}
-	emit(output, `Created space "`+name+`".`, asJSON)
+	emit(out, output, `Created space "`+name+`".`, asJSON)
 	return nil
 }
 
-func renameSpace(ctx context.Context, services types.DaemonClient, target, name string, asJSON bool) error {
+func renameSpace(ctx context.Context, out *output.Output, services types.DaemonClient, target, name string, asJSON bool) error {
 	renamed, err := commands.CallDaemon(ctx, services, wire.SpaceRenameCall(wire.SpaceRenameParams{Target: target, Name: name}), types.WriteGovernance{}, nil)
 	if err != nil {
 		return err
 	}
 	output := orchd.SpaceRenameOutput{Space: orchd.SpaceRow{Id: renamed.Id, Name: name}, Renamed: orchd.SpaceRenameOutputRenamedTrue, Home: renamed.Home}
-	emit(output, `Renamed space "`+renamed.PreviousName+`" to "`+name+`".`, asJSON)
+	emit(out, output, `Renamed space "`+renamed.PreviousName+`" to "`+name+`".`, asJSON)
 	return nil
 }
 
-func deleteSpace(ctx context.Context, services types.DaemonClient, target string, asJSON bool) error {
+func deleteSpace(ctx context.Context, out *output.Output, services types.DaemonClient, target string, asJSON bool) error {
 	// orchd refuses an occupied space before any plexer window closes.
 	deleted, err := commands.CallDaemon(ctx, services, wire.SpaceDeleteCall(wire.SpaceDeleteParams{Target: target}), types.WriteGovernance{}, nil)
 	if err != nil {
 		return err
 	}
 	output := orchd.SpaceDeleteOutput{Space: orchd.SpaceRow{Id: deleted.Id, Name: deleted.Name}, Deleted: orchd.SpaceDeleteOutputDeletedTrue, Home: deleted.Home}
-	emit(output, `Deleted space "`+deleted.Name+`".`, asJSON)
+	emit(out, output, `Deleted space "`+deleted.Name+`".`, asJSON)
 	return nil
 }
 
-func focusSpace(ctx context.Context, services types.DaemonClient, target string, asJSON bool) error {
+func focusSpace(ctx context.Context, out *output.Output, services types.DaemonClient, target string, asJSON bool) error {
 	result, err := commands.AskDaemon(ctx, services, wire.SpaceFocusCall(wire.SpaceFocusParams{Target: target}), nil)
 	if err != nil {
 		return err
@@ -106,11 +107,11 @@ func focusSpace(ctx context.Context, services types.DaemonClient, target string,
 	switch outcome := variant.(type) {
 	case orchd.EnvironmentAnswer:
 		// An absence is an answer to whoever asked, never a failure (E14).
-		emit(result, outcome.Text, asJSON)
+		emit(out, result, outcome.Text, asJSON)
 		return nil
 	case orchd.SpaceFocusResultFocused:
 		output := orchd.SpaceFocusOutput{Space: orchd.SpaceRow{Id: outcome.Space.Id, Name: outcome.Space.Name}, Focused: orchd.SpaceFocusOutputFocusedTrue}
-		emit(output, `Focused space "`+outcome.Space.Name+`".`, asJSON)
+		emit(out, output, `Focused space "`+outcome.Space.Name+`".`, asJSON)
 		return nil
 	}
 	return fmt.Errorf("space-focus outcome is not answer or focused")
@@ -118,7 +119,7 @@ func focusSpace(ctx context.Context, services types.DaemonClient, target string,
 
 // runSpace runs one `orch space` subcommand. Refusals are returned; CmdSpace is the single place that
 // turns one into an exit code.
-func runSpace(ctx context.Context, services types.DaemonClient, args []string) error {
+func runSpace(ctx context.Context, out *output.Output, services types.DaemonClient, args []string) error {
 	invocation, asJSON, err := commands.ParseCommandJson("space", args)
 	if err != nil {
 		return err
@@ -131,29 +132,29 @@ func runSpace(ctx context.Context, services types.DaemonClient, args []string) e
 		}
 		switch invocation.Command.Name {
 		case "create":
-			return createSpace(ctx, services, first, asJSON)
+			return createSpace(ctx, out, services, first, asJSON)
 		case "rename":
 			second, err := requiredWord(invocation, 1)
 			if err != nil {
 				return err
 			}
-			return renameSpace(ctx, services, first, second, asJSON)
+			return renameSpace(ctx, out, services, first, second, asJSON)
 		case "delete":
-			return deleteSpace(ctx, services, first, asJSON)
+			return deleteSpace(ctx, out, services, first, asJSON)
 		default:
-			return focusSpace(ctx, services, first, asJSON)
+			return focusSpace(ctx, out, services, first, asJSON)
 		}
 	default:
 		if len(invocation.Positional) > 0 {
 			return cli.UsageErrorFor(invocation.Command, invocation.Path, "")
 		}
-		return listSpaces(ctx, services, asJSON)
+		return listSpaces(ctx, out, services, asJSON)
 	}
 }
 
 // CmdSpace is `orch space`.
-func CmdSpace(ctx context.Context, services types.Services, args []string) error {
-	if err := runSpace(ctx, commands.DaemonClientOf(services), args); err != nil {
+func CmdSpace(ctx context.Context, out *output.Output, services types.Services, args []string) error {
+	if err := runSpace(ctx, out, commands.DaemonClientOf(services), args); err != nil {
 		return refusal.Die(err.Error())
 	}
 	return nil

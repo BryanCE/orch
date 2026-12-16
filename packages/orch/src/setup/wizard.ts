@@ -116,12 +116,12 @@ function howToPick(offered: readonly HarnessModel[]): string {
   return offered.length > MODEL_PICKER_MAX_ITEMS ? `${offered.length} available; type to search or browse` : "space to toggle";
 }
 
-/** Multi-select the models a harness may launch, which is also the quicklist its own picker
- *  cycles. Empty means every model that harness offers stays allowed — orch ships no built-in
+/** Multi-select the models a harness may launch. pi and omp also cycle them in their own picker.
+ *  Empty means every model that harness offers stays allowed — orch ships no built-in
  *  restriction. A harness that enumerates nothing has nothing to choose from, so it is
  *  skipped. Null on cancel. */
 export function selectAllowedModels(ask: Prompter, harnessId: string, offered: readonly HarnessModel[], already: readonly string[]): Promise<string[] | null> {
-  return pickFromCatalogue(ask, harnessId, `Models ${harnessId} may spawn, and cycle in its own picker (${howToPick(offered)}, none = allow all)`, offered, already);
+  return pickFromCatalogue(ask, harnessId, `Models ${harnessId} may spawn (${howToPick(offered)}, none = allow all)`, offered, already);
 }
 
 /** Multi-select the models of one harness that sit on a council, one member per model. The

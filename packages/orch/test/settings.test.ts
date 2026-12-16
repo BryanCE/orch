@@ -5,7 +5,7 @@ import { afterEach, describe, expect, test } from "bun:test";
 import { SETTINGS_DEFAULTS, SETTINGS_SCHEMA } from "../src/settings/schema.ts";
 import { allowedModelPatterns, declaredRuntime, reapUnreadableSettings, resolveSetting, resolveWithSource } from "../src/settings/read.ts";
 import { fileSettingsManager } from "../src/settings/manager.ts";
-import { writeSettingsAllowedModels, writeSettingsDefault, writeSettingsFullTree, writeSettingsEnabled, writeSettingsModels, writeSettingsPreferredModels, writeSettingsRuntime } from "../src/settings/write.ts";
+import { writeSettingsAllowedModels, writeSettingsDefault, writeSettingsFullTree, writeSettingsEnabled, writeSettingsModels, writeSettingsRuntime } from "../src/settings/write.ts";
 import { writeSettingsFixture } from "./helpers/settings.ts";
 import { removeTempDir, tempOrchDir } from "./helpers/tempdir.ts";
 import { isRecord } from "../src/util.ts";
@@ -84,7 +84,7 @@ describe("loadSettings", () => {
       enabled: { adapters: ["pi", "claude"], backends: ["headless"] },
       defaults: { adapter: "claude", backend: "headless", models: { claude: "sonnet" }, worktree: true },
       fleet: { max_agents_total: 12, max_agents_per_space: { wD: 4 }, worker_peer_tools: true, cross_space: true, max_depth: 2 },
-      models: { allowed: { claude: ["sonnet", "opus"] }, preferred: { claude: ["sonnet"] } },
+      models: { allowed: { claude: ["sonnet", "opus"] } },
       workers: { builtin_tools: true, allow_tools: [], verify_commands: [] },
       agents: { ...SETTINGS_DEFAULTS.agents, writable_settings: ["workers.verify_commands"] },
       queue: { max_retries: 3, dispatch_concurrency: 6 },
@@ -120,7 +120,7 @@ describe("loadSettings", () => {
       },
       fleet: { max_agents_total: 12, max_agents_per_pack: 10, max_agents_per_tab: 4, max_depth: 2, max_agents_per_space: { wD: 4 }, min_free_memory_mb: 2048, worker_peer_tools: true, cross_space: true },
       mail: { to_spawner: "prompt-unless-focused", to_worker: "prompt", to_orch: "prompt-unless-focused" },
-      models: { allowed: { claude: ["sonnet", "opus"] }, preferred: { claude: ["sonnet"] } },
+      models: { allowed: { claude: ["sonnet", "opus"] } },
       workers: { inherit_mcp: false, inherit_skills: false, builtin_tools: true, allow_tools: [], verify_commands: [], compact_at_tokens: {} },
       orchs: { append_system_prompt: "APPEND_SYSTEM.md" },
       agents: { ...SETTINGS_DEFAULTS.agents, writable_settings: ["workers.verify_commands"] },
@@ -242,7 +242,7 @@ describe("loadSettings", () => {
       defaults: { forms: {}, extensions: {}, models: {}, thinking: "medium", thinking_by_harness: {}, worktree: false },
       fleet: { max_agents_total: undefined, max_agents_per_pack: 10, max_agents_per_tab: 4, max_depth: 1, max_agents_per_space: {}, min_free_memory_mb: 2048, worker_peer_tools: false, cross_space: false },
       mail: { to_spawner: "prompt-unless-focused", to_worker: "prompt", to_orch: "prompt-unless-focused" },
-      models: { allowed: {}, preferred: {} },
+      models: { allowed: {} },
       workers: { inherit_mcp: false, inherit_skills: false, builtin_tools: true, allow_tools: [], verify_commands: [], compact_at_tokens: {} },
       orchs: { append_system_prompt: "APPEND_SYSTEM.md" },
       agents: { ...SETTINGS_DEFAULTS.agents, writable_settings: ["workers.verify_commands", "locked_commands.commands"] },
@@ -550,43 +550,7 @@ describe("resolveWithSource", () => {
   });
 });
 
-// models.preferred is the quicklist a harness's own picker cycles; models.allowed is the launch
-// gate. They are stored, written, and read independently — merging them is what let a
-// convenience list silently forbid every model an operator had not put in the picker.
-describe("models.preferred and models.allowed are independent", () => {
-  test("loadSettings parses a per-harness preferred quicklist", () => {
-    const directory = tempDir();
-    writeSettingsFixture(directory, { models: { preferred: { pi: ["openrouter/a", "openrouter/b"] } } });
-
-    expect(fileSettingsManager(directory).current().models.preferred.pi).toEqual(["openrouter/a", "openrouter/b"]);
-  });
-
-  test("an absent preferred map normalizes to an empty map, not to allowed", () => {
-    const directory = tempDir();
-    writeSettingsFixture(directory, { models: { allowed: { pi: ["openrouter/a"] } } });
-
-    const settings = fileSettingsManager(directory).current();
-    expect(settings.models.preferred).toEqual({});
-    expect(settings.models.allowed.pi).toEqual(["openrouter/a"]);
-  });
-
-  test("writing one list leaves the other byte-for-value intact", () => {
-    const directory = tempDir();
-    writeSettingsFixture(directory, { enabled: { adapters: ["pi", "claude"], backends: [] } });
-
-    writeSettingsAllowedModels(fileSettingsManager(directory), { pi: ["openrouter/a"] });
-    writeSettingsPreferredModels(fileSettingsManager(directory), { pi: ["openrouter/b", "openrouter/c"] });
-    const settings = fileSettingsManager(directory).current();
-    expect(settings.models.allowed.pi).toEqual(["openrouter/a"]);
-    expect(settings.models.preferred.pi).toEqual(["openrouter/b", "openrouter/c"]);
-
-    writeSettingsAllowedModels(fileSettingsManager(directory), { pi: ["openrouter/a", "openrouter/z"] });
-    expect(fileSettingsManager(directory).current().models.preferred.pi).toEqual(["openrouter/b", "openrouter/c"]);
-
-    writeSettingsPreferredModels(fileSettingsManager(directory), { claude: ["sonnet"] });
-    expect(fileSettingsManager(directory).current().models.allowed.pi).toEqual(["openrouter/a", "openrouter/z"]);
-  });
-
+describe("models.allowed", () => {
   test("a default model always joins its harness's allowlist", () => {
     const directory = tempDir();
     writeSettingsFixture(directory, { enabled: { adapters: ["pi", "claude"], backends: [] } });
@@ -603,35 +567,34 @@ describe("models.preferred and models.allowed are independent", () => {
     expect(fileSettingsManager(directory).current().models.allowed).toEqual({});
   });
 
-  test("an empty list is recorded as no list at all, so a cleared picker really clears", () => {
+  test("an empty list is recorded as no list at all, so a cleared allowlist really clears", () => {
     const directory = tempDir();
     writeSettingsFixture(directory, { enabled: { adapters: ["pi"], backends: [] } });
 
-    writeSettingsPreferredModels(fileSettingsManager(directory), { pi: ["openrouter/a"] });
-    writeSettingsPreferredModels(fileSettingsManager(directory), { pi: [] });
-    expect(fileSettingsManager(directory).current().models.preferred).toEqual({});
+    writeSettingsAllowedModels(fileSettingsManager(directory), { pi: ["openrouter/a"] });
+    writeSettingsAllowedModels(fileSettingsManager(directory), { pi: [] });
+    expect(fileSettingsManager(directory).current().models.allowed).toEqual({});
   });
 
-  test("the full tree seeds both maps when absent and preserves both when present", () => {
+  test("the full tree seeds the map when absent and preserves it when present", () => {
     const seeded = tempDir();
     writeSettingsFixture(seeded, { enabled: { adapters: ["pi"], backends: [] } });
     writeSettingsFullTree(fileSettingsManager(seeded));
-    expect(fileSettingsManager(seeded).current().models).toEqual({ allowed: {}, preferred: {} });
+    expect(fileSettingsManager(seeded).current().models).toEqual({ allowed: {} });
 
     const filled = tempDir();
     writeSettingsFixture(filled, {
       enabled: { adapters: ["pi"], backends: [] },
-      models: { allowed: { pi: ["openrouter/a"] }, preferred: { pi: ["openrouter/b"] } },
+      models: { allowed: { pi: ["openrouter/a"] } },
     });
     writeSettingsFullTree(fileSettingsManager(filled));
-    expect(fileSettingsManager(filled).current().models).toEqual({ allowed: { pi: ["openrouter/a"] }, preferred: { pi: ["openrouter/b"] } });
+    expect(fileSettingsManager(filled).current().models).toEqual({ allowed: { pi: ["openrouter/a"] } });
   });
 
-  test("the allowlist gate reads models.allowed only", () => {
+  test("no allowed patterns gives an empty allowlist, which allows every offered model", () => {
     const directory = tempDir();
-    writeSettingsFixture(directory, { models: { preferred: { pi: ["openrouter/b"] } } });
+    writeSettingsFixture(directory, {});
 
-    // A preferred quicklist restricts nothing: with no allowed patterns every offered model passes.
     expect(allowedModelPatterns(fileSettingsManager(directory).current(), "pi")).toEqual([]);
   });
 });

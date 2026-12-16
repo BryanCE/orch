@@ -20,6 +20,7 @@ import (
 	"github.com/BryanCE/orch/packages/orch-go/internal/identity"
 	"github.com/BryanCE/orch/packages/orch-go/internal/js"
 	"github.com/BryanCE/orch/packages/orch-go/internal/orchd"
+	"github.com/BryanCE/orch/packages/orch-go/internal/output"
 	"github.com/BryanCE/orch/packages/orch-go/internal/protocol/wire"
 	"github.com/BryanCE/orch/packages/orch-go/internal/refusal"
 	"github.com/BryanCE/orch/packages/orch-go/internal/shared/session"
@@ -119,24 +120,24 @@ type resultEntry struct {
 	Target string
 }
 
-func printHumanBody(entry resultEntry) {
+func printHumanBody(out *output.Output, entry resultEntry) {
 	switch lookup := entry.Lookup.(type) {
 	case types.MissingResultLookup:
-		commands.Stdout.Print("error: " + lookup.Reason + "\n")
+		out.Print("error: " + lookup.Reason + "\n")
 	case types.FoundResultLookup:
-		commands.Stdout.Print(commands.HostLine(entry.host))
+		out.Print(commands.HostLine(entry.host))
 		if lookup.Source == types.ResultSourceHistory {
-			commands.Stdout.Print("(result from run history)\n")
+			out.Print("(result from run history)\n")
 		}
 		if lookup.Source == types.ResultSourceSession {
-			commands.Stdout.Print("(no reported result - read from the harness session)\n")
+			out.Print("(no reported result - read from the harness session)\n")
 		}
 		payload, err := json.Marshal(lookup.Payload)
 		if err != nil {
-			commands.Stdout.Print(orchjson.Text(lookup.Payload, false) + "\n")
+			out.Print(orchjson.Text(lookup.Payload, false) + "\n")
 			return
 		}
-		commands.Stdout.Print(HumanResult(payload) + "\n")
+		out.Print(HumanResult(payload) + "\n")
 	}
 }
 
@@ -160,7 +161,7 @@ func jsonEntry(entry resultEntry) (json.RawMessage, error) {
 	}
 }
 
-func printResults(entries []resultEntry, asJSON bool) error {
+func printResults(out *output.Output, entries []resultEntry, asJSON bool) error {
 	if len(entries) == 1 {
 		switch lookup := entries[0].Lookup.(type) {
 		case types.MissingResultLookup:
@@ -177,20 +178,19 @@ func printResults(entries []resultEntry, asJSON bool) error {
 			}
 			items[i] = item
 		}
-		commands.Stdout.Print(orchjson.Text(items, true) + "\n")
+		out.Print(orchjson.Text(items, true) + "\n")
 	} else {
 		for _, entry := range entries {
 			if len(entries) > 1 {
-				commands.Stdout.Print("== " + entry.Target + "\n")
+				out.Print("== " + entry.Target + "\n")
 			}
-			printHumanBody(entry)
+			printHumanBody(out, entry)
 		}
 	}
 	if len(entries) > 1 {
 		for _, entry := range entries {
 			if entry.Lookup.Kind() == orchd.AgentResultLookupKindMissing {
-				commands.ExitCode = orchd.ExitCodeFailure
-				break
+				return commands.ExitStatus(orchd.ExitCodeFailure)
 			}
 		}
 	}
@@ -198,7 +198,7 @@ func printResults(entries []resultEntry, asJSON bool) error {
 }
 
 // CmdResult is `orch result`: each target's result.
-func CmdResult(ctx context.Context, services types.Services, args []string) error {
+func CmdResult(ctx context.Context, out *output.Output, services types.Services, args []string) error {
 	invocation, err := commands.ParseCommand("result", args)
 	if err != nil {
 		return err
@@ -229,13 +229,13 @@ func CmdResult(ctx context.Context, services types.Services, args []string) erro
 			return err
 		}
 	}
-	return printResults(entries, flags.Has("--json"))
+	return printResults(out, entries, flags.Has("--json"))
 }
 
 type questionOptions struct{ all, json bool }
 
 // CmdQuestions is `orch questions`: the agents blocked on a question.
-func CmdQuestions(ctx context.Context, services types.Services, args []string) error {
+func CmdQuestions(ctx context.Context, out *output.Output, services types.Services, args []string) error {
 	invocation, err := commands.ParseCommand("questions", args)
 	if err != nil {
 		return err
@@ -251,7 +251,7 @@ func CmdQuestions(ctx context.Context, services types.Services, args []string) e
 			return err
 		}
 	}
-	return writeQuestions(ctx, client, options, types.Millis(services.Now()))
+	return writeQuestions(ctx, out, client, options, types.Millis(services.Now()))
 }
 
 func orDash(value orchd.Optional[string]) string {
@@ -265,7 +265,7 @@ func isoTime(millis float64) string {
 	return time.UnixMilli(int64(millis)).UTC().Format("2006-01-02T15:04:05.000Z")
 }
 
-func writeQuestions(ctx context.Context, services types.DaemonClient, options questionOptions, now float64) error {
+func writeQuestions(ctx context.Context, out *output.Output, services types.DaemonClient, options questionOptions, now float64) error {
 	// Pending questions come from orchd; the daemon owns their answerable state.
 	answer, err := commands.ReadRpc(ctx, services, wire.QuestionsCall(wire.QuestionsParams{Caller: identity.CallerCredential(os.Getenv), All: orchd.Some(options.all)}), nil)
 	if err != nil {
@@ -280,7 +280,7 @@ func writeQuestions(ctx context.Context, services types.DaemonClient, options qu
 		}
 	}
 	if len(pending) == 0 {
-		writeEmptyOrJson(pending, options.json, "No pending questions.")
+		writeEmptyOrJson(out, pending, options.json, "No pending questions.")
 		return nil
 	}
 	if options.json {
@@ -288,7 +288,7 @@ func writeQuestions(ctx context.Context, services types.DaemonClient, options qu
 		if err != nil {
 			return err
 		}
-		commands.Stdout.Print(orchjson.Text(json.RawMessage(encoded), true) + "\n")
+		out.Print(orchjson.Text(json.RawMessage(encoded), true) + "\n")
 		return nil
 	}
 	spaces := map[string]bool{}
@@ -309,7 +309,7 @@ func writeQuestions(ctx context.Context, services types.DaemonClient, options qu
 		}
 		blocks[i] = strings.Join(lines, "\n")
 	}
-	commands.Stdout.Print(strings.Join(blocks, "\n\n") + "\n")
+	out.Print(strings.Join(blocks, "\n\n") + "\n")
 	return nil
 }
 
@@ -409,8 +409,8 @@ func readTail(ctx context.Context, services types.DaemonClient, key string, line
 	return orchd.Optional[string]{}, orchd.Optional[string]{}, orchd.SessionView{}, fmt.Errorf("unknown tail lookup")
 }
 
-func writeTailJSON(target string, host, sessionPath orchd.Optional[string], view orchd.SessionView) {
-	commands.Stdout.Print(orchjson.Text(struct {
+func writeTailJSON(out *output.Output, target string, host, sessionPath orchd.Optional[string], view orchd.SessionView) {
+	out.Print(orchjson.Text(struct {
 		Target      string                   `json:"target"`
 		Host        orchd.Optional[string]   `json:"host"`
 		SessionPath orchd.Optional[string]   `json:"sessionPath"`
@@ -439,22 +439,22 @@ func costOf(cost orchd.Optional[float64]) float64 {
 	return cost.Value
 }
 
-func writeTailText(host, sessionPath orchd.Optional[string], view orchd.SessionView, lines int64) {
+func writeTailText(out *output.Output, host, sessionPath orchd.Optional[string], view orchd.SessionView, lines int64) {
 	path := sessionPath.Else("null").Value
 	turns := "0"
 	if view.Turns.Set {
 		turns = js.Number(float64(view.Turns.Value))
 	}
-	commands.Stdout.Print(fmt.Sprintf("%ssession: %s\nmodel: %s   cost: $%.4f   turns: %s\n\n", commands.HostLine(host), path, formatViewModel(view, "-"), costOf(view.Cost), turns))
+	out.Print(fmt.Sprintf("%ssession: %s\nmodel: %s   cost: $%.4f   turns: %s\n\n", commands.HostLine(host), path, formatViewModel(view, "-"), costOf(view.Cost), turns))
 	if len(view.Entries) > 0 {
-		commands.Stdout.Print(tailEntries(view.Entries, lines) + "\n")
+		out.Print(tailEntries(view.Entries, lines) + "\n")
 	} else {
-		commands.Stdout.Print(tailLastText(view, lines) + "\n")
+		out.Print(tailLastText(view, lines) + "\n")
 	}
 }
 
 // CmdTail is `orch tail`: the last session entries.
-func CmdTail(ctx context.Context, services types.Services, args []string) error {
+func CmdTail(ctx context.Context, out *output.Output, services types.Services, args []string) error {
 	invocation, target, err := sessionInvocation("tail", args)
 	if err != nil {
 		return err
@@ -474,9 +474,9 @@ func CmdTail(ctx context.Context, services types.Services, args []string) error 
 		return err
 	}
 	if invocation.Flags.Has("--json") {
-		writeTailJSON(target, host, sessionPath, view)
+		writeTailJSON(out, target, host, sessionPath, view)
 	} else {
-		writeTailText(host, sessionPath, view, lines)
+		writeTailText(out, host, sessionPath, view, lines)
 	}
 	return nil
 }
@@ -500,7 +500,7 @@ func entryCount(view *orchd.SessionView) int {
 	return len(view.Entries)
 }
 
-func writeSessionJSON(host orchd.Optional[string], sessionPath string, view *orchd.SessionView) {
+func writeSessionJSON(out *output.Output, host orchd.Optional[string], sessionPath string, view *orchd.SessionView) {
 	turns, cost := 0.0, 0.0
 	var shown orchd.SessionView
 	if view != nil {
@@ -512,7 +512,7 @@ func writeSessionJSON(host orchd.Optional[string], sessionPath string, view *orc
 	if shown.Cost.Set {
 		cost = shown.Cost.Value
 	}
-	commands.Stdout.Print(orchjson.Text(struct {
+	out.Print(orchjson.Text(struct {
 		Host     orchd.Optional[string] `json:"host"`
 		Path     string                 `json:"path"`
 		Exists   bool                   `json:"exists"`
@@ -529,7 +529,7 @@ func writeSessionJSON(host orchd.Optional[string], sessionPath string, view *orc
 	}, true) + "\n")
 }
 
-func writeSessionText(host orchd.Optional[string], sessionPath string, view *orchd.SessionView) {
+func writeSessionText(out *output.Output, host orchd.Optional[string], sessionPath string, view *orchd.SessionView) {
 	turns, cost := "0", 0.0
 	var tokens *orchd.TokenTotals
 	model := "(none)"
@@ -548,11 +548,11 @@ func writeSessionText(host orchd.Optional[string], sessionPath string, view *orc
 		"tokens:  " + formatViewTokens(tokens),
 		"model:   " + model,
 	}
-	commands.Stdout.Print(commands.HostLine(host) + strings.Join(lines, "\n") + "\n")
+	out.Print(commands.HostLine(host) + strings.Join(lines, "\n") + "\n")
 }
 
 // CmdSession is `orch session`: the session path and stats.
-func CmdSession(ctx context.Context, services types.Services, args []string) error {
+func CmdSession(ctx context.Context, out *output.Output, services types.Services, args []string) error {
 	invocation, err := commands.ParseCommand("session", args)
 	if err != nil {
 		return err
@@ -583,9 +583,9 @@ func CmdSession(ctx context.Context, services types.Services, args []string) err
 		return refusal.Die(found.Reason)
 	case types.FoundSessionLookup:
 		if invocation.Flags.Has("--json") {
-			writeSessionJSON(reading.Host, found.SessionPath, found.View)
+			writeSessionJSON(out, reading.Host, found.SessionPath, found.View)
 		} else {
-			writeSessionText(reading.Host, found.SessionPath, found.View)
+			writeSessionText(out, reading.Host, found.SessionPath, found.View)
 		}
 	}
 	return nil

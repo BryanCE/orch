@@ -2,6 +2,7 @@
 package settings
 
 import (
+	"github.com/BryanCE/orch/packages/orch-go/internal/text"
 	"path/filepath"
 	"strconv"
 	"strings"
@@ -61,12 +62,7 @@ func notifySimpleIDs() []string {
 // isGlobalOnlyKey reports whether key, a dotted settings path, may live only in the global file: it is a
 // global-only section or a global-only setting, as globalOnlyKeys lists them, or under one of them.
 func (r *Registry) isGlobalOnlyKey(key string) bool {
-	for _, root := range globalOnlyKeys(r.specs, r.globalOnlyOrder) {
-		if key == root || strings.HasPrefix(key, root+".") {
-			return true
-		}
-	}
-	return false
+	return text.IsNameUnderAny(key, globalOnlyKeys(r.specs, r.globalOnlyOrder), ".")
 }
 
 // SettingsPath returns the path of an orch dir's settings.json.

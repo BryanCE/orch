@@ -451,18 +451,6 @@ func (s *Store) PaneOf(ctx context.Context, agent types.HereAgent) (AgentPane, e
 	return AgentPane{Plexer: environment.Plexer, Handle: environment.Handle}, nil
 }
 
-// HolderOf returns the orch that holds an agent, or nil when no orch holds it.
-func (s *Store) HolderOf(ctx context.Context, agentID types.AgentId) (*agentHolder, error) {
-	var holder *agentHolder
-	err := s.withFleet(ctx, func(facts *fleetFacts) error {
-		if held, ok := facts.holders[string(agentID)]; ok {
-			holder = &held
-		}
-		return nil
-	})
-	return holder, err
-}
-
 // loadFleet reads the whole fleet, one query per table, and composes every agent's view.
 func loadFleet(ctx context.Context, s *Store) (*fleetFacts, error) {
 	hubs, err := queryRows(ctx, s.db, stmt("SELECT "+AgentsColumns+" FROM "+AgentsTable+" ORDER BY created_at ASC, id ASC"), ScanAgents)

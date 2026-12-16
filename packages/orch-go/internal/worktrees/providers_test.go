@@ -1,9 +1,6 @@
 package worktrees_test
 
 import (
-	"fmt"
-	"os"
-
 	"github.com/BryanCE/orch/packages/orch-go/internal/types"
 )
 
@@ -14,35 +11,10 @@ type ranCommand struct {
 	TimeoutMs *int64   `json:"timeoutMs"`
 }
 
-// providerRun is what a parity case of a provider method returns: the value the method returned and the
-// commands it ran.
-type providerRun struct {
-	Value    any          `json:"value"`
-	Commands []ranCommand `json:"commands"`
-}
-
-// fakeExec answers every command with reply and records each command in ran. The reply THROW fails each
-// command, as a tool that exits non-zero does.
-func fakeExec(reply string, ran *[]ranCommand) types.WorktreeExec {
+// fakeExec records each command and reports a successful empty response.
+func fakeExec(ran *[]ranCommand) types.WorktreeExec {
 	return func(file string, args []string, timeoutMs *int64) (string, error) {
 		*ran = append(*ran, ranCommand{File: file, Args: args, TimeoutMs: timeoutMs})
-		if reply == "THROW" {
-			return "", fmt.Errorf("%s failed", file)
-		}
-		return reply, nil
-	}
-}
-
-// envWith returns an environment whose WORKTRUNK_BIN is override, or unset when override is nil, and whose
-// other variables are the process's.
-func envWith(override *string) func(string) string {
-	return func(key string) string {
-		if key != "WORKTRUNK_BIN" {
-			return os.Getenv(key)
-		}
-		if override == nil {
-			return ""
-		}
-		return *override
+		return "", nil
 	}
 }

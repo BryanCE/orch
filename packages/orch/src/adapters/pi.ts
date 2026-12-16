@@ -47,18 +47,13 @@ function piExtensionDir(): string {
 /** pi's shipped bundle, built from extensions/pi/. */
 const PI_EXTENSION: ExtensionName = "pi-bridge";
 
-/**
- * The tokens that pick a launch model and, when configured, hand the harness the quicklist its
- * own picker cycles. Each harness names its two flags; the quicklist is one comma-separated
- * argument. It is never a gate — the launch model was ruled on long before a command is built,
- * and a model outside the quicklist stays launchable.
- */
+/** The tokens that pick the launch model and give the harness its model allowlist to cycle in its own picker. */
 function modelSelectionArgv(
   flags: { model: string; cycle: string },
   opts: SpawnOpts,
 ): string[] {
   const argv = opts.model ? [flags.model, opts.model] : [];
-  const patterns = opts.preferredModels?.length ? opts.preferredModels.join(",") : "";
+  const patterns = opts.allowedModels?.length ? opts.allowedModels.join(",") : "";
   if (patterns) argv.push(flags.cycle, patterns);
   return argv;
 }

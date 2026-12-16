@@ -29,12 +29,6 @@ func TestSeconds(t *testing.T) {
 	}
 }
 
-func TestContainsString(t *testing.T) {
-	if !handlers.XContainsString([]string{"a", "b"}, "b") || handlers.XContainsString(nil, "a") {
-		t.Fatal("containsString is wrong")
-	}
-}
-
 func TestHeldBy(t *testing.T) {
 	process := orchd.HostedProcess{Host: "h", Pid: 4}
 	own := handlers.XHeldBy(handlers.LockRequest{Process: process})

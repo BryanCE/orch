@@ -11,7 +11,9 @@ import (
 
 	"github.com/BryanCE/orch/packages/orch-go/internal/cli"
 	"github.com/BryanCE/orch/packages/orch-go/internal/format"
+	"github.com/BryanCE/orch/packages/orch-go/internal/js"
 	"github.com/BryanCE/orch/packages/orch-go/internal/orchd"
+	"github.com/BryanCE/orch/packages/orch-go/internal/output"
 	"github.com/BryanCE/orch/packages/orch-go/internal/protocol/wire"
 	"github.com/BryanCE/orch/packages/orch-go/internal/text"
 	"github.com/BryanCE/orch/packages/orch-go/internal/types"
@@ -64,7 +66,7 @@ func formatCount(value orchd.Optional[float64]) string {
 	if !value.Set {
 		return "0"
 	}
-	return strconv.FormatFloat(value.Value, 'f', -1, 64)
+	return js.Number(value.Value)
 }
 
 func formatTokens(run orchd.RunRecord) string {
@@ -104,7 +106,7 @@ func renderRuns(runs []orchd.RunRecord) string {
 }
 
 // CmdRuns lists durable dispatch history, optionally narrowed to one resolved agent.
-func CmdRuns(ctx context.Context, services types.DaemonClient, args []string) error {
+func CmdRuns(ctx context.Context, out *output.Output, services types.DaemonClient, args []string) error {
 	invocation, err := ParseCommand("runs", args)
 	if err != nil {
 		return err
@@ -135,8 +137,8 @@ func CmdRuns(ctx context.Context, services types.DaemonClient, args []string) er
 		if runs == nil {
 			runs = []orchd.RunRecord{}
 		}
-		return PrintJSON(runs, true)
+		return PrintJSON(out, runs, true)
 	}
-	Stdout.Print(renderRuns(answer.Runs) + "\n")
+	out.Print(renderRuns(answer.Runs) + "\n")
 	return nil
 }

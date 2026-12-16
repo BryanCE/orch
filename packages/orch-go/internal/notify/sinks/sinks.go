@@ -7,6 +7,7 @@ import (
 	"github.com/BryanCE/orch/packages/orch-go/internal/orchd"
 	"os"
 	"path/filepath"
+	"slices"
 	"strings"
 	"time"
 
@@ -152,12 +153,7 @@ func deliverDesktop(ctx context.Context, event types.NotifyEvent, titleChars int
 		return false
 	}
 	text := notify.NotificationText(view, false, int(titleChars))
-	for _, tier := range tiers {
-		if tier.Available() && tier.Deliver(ctx, text.Title, text.Body) {
-			return true
-		}
-	}
-	return false
+	return slices.ContainsFunc(tiers, func(tier desktopTier) bool { return tier.Available() && tier.Deliver(ctx, text.Title, text.Body) })
 }
 
 // commandAvailable reports whether a configured command can be executed.

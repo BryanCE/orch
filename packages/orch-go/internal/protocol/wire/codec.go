@@ -5,6 +5,7 @@ import (
 	"bytes"
 	"encoding/json"
 	"fmt"
+	"slices"
 
 	"github.com/BryanCE/orch/packages/orch-go/internal/js"
 	orchjson "github.com/BryanCE/orch/packages/orch-go/internal/json"
@@ -145,12 +146,7 @@ func EncodeRequest(id int64, method string, params json.RawMessage, once orchd.O
 
 // isRPCMethod reports whether method names an RPC method.
 func isRPCMethodName(method string) bool {
-	for _, route := range orchd.Routes {
-		if string(route.Method) == method {
-			return true
-		}
-	}
-	return false
+	return slices.ContainsFunc(orchd.Routes, func(route orchd.Route) bool { return string(route.Method) == method })
 }
 
 // Request is one parsed request line; Params is the method's params as its schema outputs them.

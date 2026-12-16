@@ -7,6 +7,7 @@ import (
 	"github.com/BryanCE/orch/packages/orch-go/internal/identity"
 	orchjson "github.com/BryanCE/orch/packages/orch-go/internal/json"
 	orchlog "github.com/BryanCE/orch/packages/orch-go/internal/log"
+	"github.com/BryanCE/orch/packages/orch-go/internal/output"
 	"os"
 	"strings"
 
@@ -63,7 +64,7 @@ type closeSweep struct {
 // Prose on stderr is not something a caller
 // can act on, and a payload carrying only the successes cannot tell a full
 // sweep from a half one. A target named twice is closed once.
-func closeEachTarget(ctx context.Context, services closeServices, targets []closeTargetWire, asJSON bool) closeSweep {
+func closeEachTarget(ctx context.Context, out *output.Output, services closeServices, targets []closeTargetWire, asJSON bool) closeSweep {
 	logger := services.Logger
 	sweep := closeSweep{results: []closeOutcome{}, closed: []string{}}
 	seen := map[string]struct{}{}
@@ -80,7 +81,7 @@ func closeEachTarget(ctx context.Context, services closeServices, targets []clos
 			logger.Error("close.failed", orchlog.Text("target", target.Key), orchlog.TextOrNull("handle", handle), orchlog.Text("error", failure))
 			sweep.results = append(sweep.results, closeOutcome{Target: target.Key, Handle: handle, Outcome: "error", Error: orchd.Some(failure)})
 			if !asJSON {
-				commands.Stdout.Print(fmt.Sprintf("Could not close %s: %s\n", name, failure))
+				out.Print(fmt.Sprintf("Could not close %s: %s\n", name, failure))
 			}
 			continue
 		}
@@ -91,7 +92,7 @@ func closeEachTarget(ctx context.Context, services closeServices, targets []clos
 			if result.stopped {
 				ending = "."
 			}
-			commands.Stdout.Print(fmt.Sprintf("Closed %s%s\n", name, ending))
+			out.Print(fmt.Sprintf("Closed %s%s\n", name, ending))
 		}
 	}
 	sweep.ok = len(sweep.closed)
@@ -106,10 +107,10 @@ type closeFlags struct {
 }
 
 // reportClose says what the whole close did, and sets the exit code from it.
-func reportClose(ctx context.Context, services closeServices, outcome closeSweep, flags closeFlags) error {
+func reportClose(ctx context.Context, out *output.Output, services closeServices, outcome closeSweep, flags closeFlags) error {
 	requested := len(outcome.results)
 	if flags.all && requested == 0 && !flags.json {
-		commands.Stdout.Print("No fleet agents to close.\n")
+		out.Print("No fleet agents to close.\n")
 	}
 	if flags.stream {
 		// orchd knows every stream subscribed to it, and ends each one.
@@ -119,27 +120,27 @@ func reportClose(ctx context.Context, services closeServices, outcome closeSweep
 		}
 		if !flags.json {
 			if answer.Ended != 0 {
-				commands.Stdout.Print(fmt.Sprintf("Killed %v orch stream process(es).\n", answer.Ended))
+				out.Print(fmt.Sprintf("Killed %v orch stream process(es).\n", answer.Ended))
 			} else {
-				commands.Stdout.Print("No orch monitor or events stream running.\n")
+				out.Print("No orch monitor or events stream running.\n")
 			}
 		}
 	}
 	if flags.json {
-		commands.Stdout.Print(orchjson.Text(orchd.CloseOutput{
+		out.Print(orchjson.Text(orchd.CloseOutput{
 			Closed: outcome.closed, Results: outcome.results, Requested: float64(requested), Ok: float64(outcome.ok), Stream: flags.stream,
 		}, false) + "\n")
 	}
 	// The exit code is set, never exited on: the JSON above is buffered, and exiting here
 	// truncates the very payload a caller reads to find out WHICH target failed.
 	if requested > 0 && outcome.ok != requested {
-		commands.ExitCode = orchd.ExitCodeFailure
+		return commands.ExitStatus(orchd.ExitCodeFailure)
 	}
 	return nil
 }
 
 // CloseAgentQuietly closes one agent as another command's step: refused or failed ends that command.
-func CloseAgentQuietly(ctx context.Context, services types.Services, target string) error {
+func CloseAgentQuietly(ctx context.Context, out *output.Output, services types.Services, target string) error {
 	client := commands.DaemonClientOf(services)
 	answer, err := commands.ReadRpc(ctx, client, wire.CloseTargetsCall(wire.CloseTargetsParams{Caller: identity.CallerCredential(os.Getenv), Targets: []string{target}, All: false}), nil)
 	if err != nil {
@@ -148,7 +149,7 @@ func CloseAgentQuietly(ctx context.Context, services types.Services, target stri
 	if answer.Refusal.Set {
 		return refusal.Die(answer.Refusal.Value)
 	}
-	sweep := closeEachTarget(ctx, client, answer.Targets, true)
+	sweep := closeEachTarget(ctx, out, client, answer.Targets, true)
 	if sweep.ok != len(sweep.results) {
 		reasons := make([]string, len(sweep.results))
 		for index, result := range sweep.results {
@@ -162,7 +163,7 @@ func CloseAgentQuietly(ctx context.Context, services types.Services, target stri
 }
 
 // CmdClose is `orch close`.
-func CmdClose(ctx context.Context, services types.Services, args []string) error {
+func CmdClose(ctx context.Context, out *output.Output, services types.Services, args []string) error {
 	invocation, err := commands.ParseCommand("close", args)
 	if err != nil {
 		return err
@@ -180,11 +181,11 @@ func CmdClose(ctx context.Context, services types.Services, args []string) error
 	if answer.Refusal.Set {
 		return refusal.Die(answer.Refusal.Value)
 	}
-	return reportClose(ctx, client, closeEachTarget(ctx, client, answer.Targets, shape.json), shape)
+	return reportClose(ctx, out, client, closeEachTarget(ctx, out, client, answer.Targets, shape.json), shape)
 }
 
 // CmdAbort is `orch abort`.
-func CmdAbort(ctx context.Context, services types.Services, args []string) error {
+func CmdAbort(ctx context.Context, out *output.Output, services types.Services, args []string) error {
 	invocation, asJSON, err := commands.ParseCommandJson("abort", args)
 	if err != nil {
 		return err
@@ -211,7 +212,7 @@ func CmdAbort(ctx context.Context, services types.Services, args []string) error
 	if err != nil {
 		return err
 	}
-	answered, err := printAbortOutcome(result, resolved, asJSON)
+	answered, err := printAbortOutcome(out, result, resolved, asJSON)
 	if err != nil || answered {
 		return err
 	}
@@ -221,46 +222,46 @@ func CmdAbort(ctx context.Context, services types.Services, args []string) error
 		if asJSON {
 			message = append(message, "--json")
 		}
-		return control.CmdMessage(ctx, client, message)
+		return control.CmdMessage(ctx, out, client, message)
 	}
 	return nil
 }
 
 // printAbortOutcome prints the daemon's abort outcome: the answer it returned, or the aborted target.
 // answered reports that the outcome was an answer, which ends the abort without a follow-up message.
-func printAbortOutcome(result wire.AbortResult, resolved commands.ResolvedLifecycle, asJSON bool) (answered bool, err error) {
+func printAbortOutcome(out *output.Output, result wire.AbortResult, resolved commands.ResolvedLifecycle, asJSON bool) (answered bool, err error) {
 	variant, err := result.Variant()
 	if err != nil {
 		return false, err
 	}
 	switch outcome := variant.(type) {
 	case orchd.AbortedAnswer:
-		return true, printAbortAnswer(result, outcome, asJSON)
+		return true, printAbortAnswer(out, result, outcome, asJSON)
 	case orchd.AbortedAborted:
-		printAbortedTarget(resolved, asJSON)
+		printAbortedTarget(out, resolved, asJSON)
 	}
 	return false, nil
 }
 
 // printAbortAnswer prints the abort answer, as JSON of the whole result when asJSON is set.
-func printAbortAnswer(result wire.AbortResult, answer orchd.AbortedAnswer, asJSON bool) error {
+func printAbortAnswer(out *output.Output, result wire.AbortResult, answer orchd.AbortedAnswer, asJSON bool) error {
 	if !asJSON {
-		commands.Stdout.Print(fmt.Sprintf("%s\n", answer.Text))
+		out.Print(fmt.Sprintf("%s\n", answer.Text))
 		return nil
 	}
 	raw, err := json.Marshal(result)
 	if err != nil {
 		return err
 	}
-	commands.Stdout.Print(fmt.Sprintf("%s\n", raw))
+	out.Print(fmt.Sprintf("%s\n", raw))
 	return nil
 }
 
 // printAbortedTarget reports that the target was aborted, as JSON when asJSON is set.
-func printAbortedTarget(resolved commands.ResolvedLifecycle, asJSON bool) {
+func printAbortedTarget(out *output.Output, resolved commands.ResolvedLifecycle, asJSON bool) {
 	if asJSON {
-		commands.Stdout.Print(orchjson.Text(orchd.AbortOutput{Target: resolved.Key, Aborted: true}, false) + "\n")
+		out.Print(orchjson.Text(orchd.AbortOutput{Target: resolved.Key, Aborted: true}, false) + "\n")
 		return
 	}
-	commands.Stdout.Print(fmt.Sprintf("Aborted %s.\n", commands.LifecycleTargetName(resolved)))
+	out.Print(fmt.Sprintf("Aborted %s.\n", commands.LifecycleTargetName(resolved)))
 }

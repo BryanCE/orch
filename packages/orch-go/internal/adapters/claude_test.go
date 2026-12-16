@@ -12,31 +12,37 @@ import (
 )
 
 func TestClaudePluginParity(t *testing.T) {
+	answers := claudePluginAnswers()
 	for _, c := range parity.LiveCalls(t, "scripts/parity/adapters/claude-plugin.ts") {
-		switch c.Fn {
-		case "ClaudeSettingsPath":
-			parity.Same(t, c, claudeSettingsPath(parity.Arg[types.OrchDir](t, c, 0)))
-		case "ClaudeWorkerSettingsPath":
-			parity.Same(t, c, claudeWorkerSettingsPath(parity.Arg[string](t, c, 0), parity.Arg[string](t, c, 1)))
-		case "ClaudePluginDir":
-			parity.Same(t, c, claudePluginDir(parity.Arg[types.OrchDir](t, c, 0)))
-		case "ClaudeMarketplaceDir":
-			parity.Same(t, c, claudeMarketplaceDir(parity.Arg[types.OrchDir](t, c, 0)))
-		case "ClaudeMarketplaceFile":
-			parity.Same(t, c, claudeMarketplaceFile(parity.Arg[types.OrchDir](t, c, 0)))
-		case "ClaudeMarketplaceText":
-			parity.Same(t, c, claudeMarketplaceText)
-		case "ClaudeUserSettingsPath":
-			parity.Same(t, c, claudeUserSettingsPath(os.Getenv))
-		case "WithLeadPlugin":
-			parity.Same(t, c, withLeadPlugin(parity.Arg[UserSettings](t, c, 0), parity.Arg[types.OrchDir](t, c, 1)))
-		case "ClaudeModBundlePath":
-			parity.Same(t, c, claudeModBundlePath(parity.Arg[string](t, c, 0)))
-		case "ClaudePluginFiles":
-			parity.Same(t, c, claudePluginFiles(parity.Arg[types.OrchDir](t, c, 0), parity.Arg[types.OrchSettings](t, c, 1), parity.Arg[string](t, c, 2), parity.Arg[string](t, c, 3)))
-		default:
+		answer, known := answers[c.Fn]
+		if !known {
 			t.Fatalf("unknown parity function %s", c.Fn)
 		}
+		parity.Same(t, c, answer(t, c))
+	}
+}
+
+// claudePluginAnswers maps each TypeScript function the parity script calls to the Go answer for one call.
+func claudePluginAnswers() map[string]func(*testing.T, parity.Call) any {
+	return map[string]func(*testing.T, parity.Call) any{
+		"ClaudeSettingsPath": func(t *testing.T, c parity.Call) any { return claudeSettingsPath(parity.Arg[types.OrchDir](t, c, 0)) },
+		"ClaudeWorkerSettingsPath": func(t *testing.T, c parity.Call) any {
+			return claudeWorkerSettingsPath(parity.Arg[string](t, c, 0), parity.Arg[string](t, c, 1))
+		},
+		"ClaudePluginDir":      func(t *testing.T, c parity.Call) any { return claudePluginDir(parity.Arg[types.OrchDir](t, c, 0)) },
+		"ClaudeMarketplaceDir": func(t *testing.T, c parity.Call) any { return claudeMarketplaceDir(parity.Arg[types.OrchDir](t, c, 0)) },
+		"ClaudeMarketplaceFile": func(t *testing.T, c parity.Call) any {
+			return claudeMarketplaceFile(parity.Arg[types.OrchDir](t, c, 0))
+		},
+		"ClaudeMarketplaceText":  func(t *testing.T, c parity.Call) any { return claudeMarketplaceText },
+		"ClaudeUserSettingsPath": func(t *testing.T, c parity.Call) any { return claudeUserSettingsPath(os.Getenv) },
+		"WithLeadPlugin": func(t *testing.T, c parity.Call) any {
+			return withLeadPlugin(parity.Arg[UserSettings](t, c, 0), parity.Arg[types.OrchDir](t, c, 1))
+		},
+		"ClaudeModBundlePath": func(t *testing.T, c parity.Call) any { return claudeModBundlePath(parity.Arg[string](t, c, 0)) },
+		"ClaudePluginFiles": func(t *testing.T, c parity.Call) any {
+			return claudePluginFiles(parity.Arg[types.OrchDir](t, c, 0), parity.Arg[types.OrchSettings](t, c, 1), parity.Arg[string](t, c, 2), parity.Arg[string](t, c, 3))
+		},
 	}
 }
 

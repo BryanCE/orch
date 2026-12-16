@@ -21,22 +21,7 @@ func TestReadParity(t *testing.T) {
 				options := parity.Arg[ResolveOptions](t, call, 0)
 				parity.Same(t, call, ResolveSetting(options))
 			case "logLevelFor":
-				// An undefined environment value is left out of the recorded arguments.
-				var env *string
-				settingsIndex := 0
-				if len(call.Args) == 2 {
-					value := parity.Arg[string](t, call, 0)
-					env = &value
-					settingsIndex = 1
-				}
-				settings := parity.Arg[LogSettings](t, call, settingsIndex)
-				getenv := func(string) string {
-					if env == nil {
-						return ""
-					}
-					return *env
-				}
-				parity.Same(t, call, LogLevelFor(getenv, settings))
+				parity.Same(t, call, logLevelAnswer(t, call))
 			case "absentSettingsMessage":
 				parity.Same(t, call, AbsentSettingsMessage(parity.Arg[string](t, call, 0)))
 			case "allowlistWithDefault":
@@ -54,4 +39,15 @@ func TestReadParity(t *testing.T) {
 			}
 		})
 	}
+}
+
+// logLevelAnswer is LogLevelFor's answer for one call. An undefined environment value is left out of
+// the recorded arguments, so a call with two arguments carries the value first.
+func logLevelAnswer(t *testing.T, call parity.Call) types.LogLevel {
+	env, settingsIndex := "", 0
+	if len(call.Args) == 2 {
+		env, settingsIndex = parity.Arg[string](t, call, 0), 1
+	}
+	settings := parity.Arg[LogSettings](t, call, settingsIndex)
+	return LogLevelFor(func(string) string { return env }, settings)
 }

@@ -109,6 +109,14 @@ func TestInstallCodexNotifyShimNamesTheReinstallWhenTheBinaryIsMissing(t *testin
 	}
 }
 
+// checkDiagnosis checks a diagnosis has the status and detail, and offers a fix exactly when fixable.
+func checkDiagnosis(t *testing.T, what string, got types.CheckResult, status types.CheckStatus, detail string, fixable bool) {
+	t.Helper()
+	if got.Status != status || got.Detail != detail || (got.Fix != nil) != fixable {
+		t.Fatalf("%s diagnosed as %+v", what, got)
+	}
+}
+
 func TestDiagnoseCodexNotifyShimReadsWhatInstallWrote(t *testing.T) {
 	getenv, configPath, shim := codexInstall(t)
 	writeTestFile(t, shim, "")
@@ -124,17 +132,11 @@ func TestDiagnoseCodexNotifyShimReadsWhatInstallWrote(t *testing.T) {
 		return check
 	}
 	missing := diagnosed()
-	if missing.Status != types.CheckStatusWarn || missing.Detail != "missing "+configPath || missing.Fix == nil {
-		t.Fatalf("no config file diagnosed as %+v", missing)
-	}
+	checkDiagnosis(t, "no config file", missing, types.CheckStatusWarn, "missing "+configPath, true)
 	writeTestFile(t, configPath, "model = \"o3\"\n")
-	if keyless := diagnosed(); keyless.Status != types.CheckStatusWarn || keyless.Detail != "missing notify in "+configPath || keyless.Fix == nil {
-		t.Fatalf("a config with no notify key diagnosed as %+v", keyless)
-	}
+	checkDiagnosis(t, "a config with no notify key", diagnosed(), types.CheckStatusWarn, "missing notify in "+configPath, true)
 	writeTestFile(t, configPath, "  notify = [\"terminal-notifier\"]\n")
-	if foreign := diagnosed(); foreign.Status != types.CheckStatusWarn || foreign.Detail != "foreign notify in "+configPath+"; orch notify is disabled" || foreign.Fix != nil {
-		t.Fatalf("a foreign notify diagnosed as %+v", foreign)
-	}
+	checkDiagnosis(t, "a foreign notify", diagnosed(), types.CheckStatusWarn, "foreign notify in "+configPath+"; orch notify is disabled", false)
 	if err := os.Remove(configPath); err != nil {
 		t.Fatal(err)
 	}

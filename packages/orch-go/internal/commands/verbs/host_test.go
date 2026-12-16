@@ -151,23 +151,30 @@ func invocationWith(singles map[string]string) cli.Invocation {
 
 func TestHostFromFlags(t *testing.T) {
 	host, err := hostFromFlags(invocationWith(map[string]string{"--dest": "me@box", "--port": "2222", "--shell": "wsl"}), nil)
-	if err != nil || host.Dest != "me@box" || !host.Port.Set || host.Port.Value != 2222 || types.HostShell(host.Shell) != types.HostShellWsl {
+	if err != nil || host.Dest != "me@box" || host.Port != orchd.Some(int64(2222)) || types.HostShell(host.Shell) != types.HostShellWsl {
 		t.Errorf("fresh host = %+v, %v", host, err)
 	}
-	port := int64(22)
-	saved := types.HostSettings{Dest: "old@box", Port: orchd.Some(port)}
+	saved := types.HostSettings{Dest: "old@box", Port: orchd.Some(int64(22))}
 	kept, err := hostFromFlags(invocationWith(map[string]string{}), &saved)
-	if err != nil || kept.Dest != "old@box" || !kept.Port.Set || kept.Port.Value != 22 {
+	if err != nil || kept.Dest != "old@box" || kept.Port != orchd.Some(int64(22)) {
 		t.Errorf("kept host = %+v, %v", kept, err)
 	}
+}
+
+func TestHostFromFlagsRefuses(t *testing.T) {
 	if _, err := hostFromFlags(invocationWith(map[string]string{}), nil); err == nil {
 		t.Error("a host with no destination is a usage error")
 	}
-	if _, err := hostFromFlags(invocationWith(map[string]string{"--dest": "a@b", "--port": "0x"}), nil); err == nil || err.Error() != "--port 0x is not a port number" {
-		t.Errorf("bad port = %v", err)
-	}
-	if _, err := hostFromFlags(invocationWith(map[string]string{"--dest": "a@b", "--shell": "fish"}), nil); err == nil || err.Error() != "--shell fish is not one of posix, wsl, windows" {
-		t.Errorf("bad shell = %v", err)
+	for _, refused := range []struct {
+		flags map[string]string
+		want  string
+	}{
+		{map[string]string{"--dest": "a@b", "--port": "0x"}, "--port 0x is not a port number"},
+		{map[string]string{"--dest": "a@b", "--shell": "fish"}, "--shell fish is not one of posix, wsl, windows"},
+	} {
+		if _, err := hostFromFlags(invocationWith(refused.flags), nil); err == nil || err.Error() != refused.want {
+			t.Errorf("%v: %v, want %q", refused.flags, err, refused.want)
+		}
 	}
 }
 

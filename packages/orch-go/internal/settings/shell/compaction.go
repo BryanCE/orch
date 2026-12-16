@@ -192,6 +192,28 @@ func parseTokens(typed string) (*float64, error) {
 	return &number, nil
 }
 
+// pickCompactingHarness asks which enabled harness that takes a compaction point to edit. A nil
+// harness means the edit was cancelled, with the reason already shown.
+func pickCompactingHarness(ctx context.Context, session *Session, offers composition.HarnessOffers, enabled []types.AdapterId, editing types.EditingState) (*types.AdapterId, error) {
+	listed, err := offers(ctx, enabled)
+	if err != nil {
+		return nil, err
+	}
+	harnesses := compactingHarnesses(listed)
+	if len(harnesses) == 0 {
+		cancelWith(session, editing, "no enabled harness takes a compaction point")
+		return nil, nil
+	}
+	id, err := pickHarness(ctx, session, harnesses)
+	if err != nil {
+		return nil, err
+	}
+	if id == nil {
+		CancelEdit(session, editing, orchd.Optional[string]{})
+	}
+	return id, nil
+}
+
 // editCompaction picks a harness that takes a compaction point, one of its models, then the token
 // count. An empty count drops the pair, so that model launches on the harness's own default.
 func editCompaction(ctx context.Context, session *Session, offers composition.HarnessOffers, editing types.EditingState) error {
@@ -200,23 +222,9 @@ func editCompaction(ctx context.Context, session *Session, offers composition.Ha
 		return err
 	}
 	table := current.Workers.CompactAtTokens
-	enabled := current.Enabled.Adapters
-	listed, err := offers(ctx, enabled)
-	if err != nil {
+	id, err := pickCompactingHarness(ctx, session, offers, current.Enabled.Adapters, editing)
+	if err != nil || id == nil {
 		return err
-	}
-	harnesses := compactingHarnesses(listed)
-	if len(harnesses) == 0 {
-		cancelWith(session, editing, "no enabled harness takes a compaction point")
-		return nil
-	}
-	id, err := pickHarness(ctx, session, harnesses)
-	if err != nil {
-		return err
-	}
-	if id == nil {
-		CancelEdit(session, editing, orchd.Optional[string]{})
-		return nil
 	}
 	recorded := table[string(*id)]
 	models, err := concreteModels(ctx, *id, offers)

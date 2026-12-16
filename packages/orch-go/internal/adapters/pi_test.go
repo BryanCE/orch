@@ -117,27 +117,17 @@ func TestPiExtensionLinkLifecycle(t *testing.T) {
 	extensionDir := filepath.Join(t.TempDir(), "extensions")
 	destination := filepath.Join(extensionDir, "pi-bridge.js")
 
-	missing := diagnoseTestLink(t, root, extensionDir)
-	if missing.Status != types.CheckStatusFail || missing.Fix == nil {
-		t.Fatalf("missing link = %+v", missing)
-	}
+	wantLink(t, "missing link", diagnoseTestLink(t, root, extensionDir), types.CheckStatusFail)
 
-	copied := true
-	if err := installExtensionLink(root, "pi", extensionDir, piExtension, &types.ShimInstallOpts{Copy: orchd.Some(copied)}); err != nil {
-		t.Fatal(err)
-	}
+	mustInstallLink(t, root, extensionDir, &types.ShimInstallOpts{Copy: orchd.Some(true)})
 	if info, err := os.Lstat(destination); err != nil || info.Mode()&fs.ModeSymlink != 0 {
 		t.Fatalf("copy mode left a symlink or no file: %v", err)
 	}
-	if got := diagnoseTestLink(t, root, extensionDir); got.Status != types.CheckStatusOk {
-		t.Fatalf("fresh copy = %+v", got)
-	}
+	wantLink(t, "fresh copy", diagnoseTestLink(t, root, extensionDir), types.CheckStatusOk)
 
 	writeTestFile(t, bundle, "bundle v2")
 	stale := diagnoseTestLink(t, root, extensionDir)
-	if stale.Status != types.CheckStatusFail || stale.Fix == nil {
-		t.Fatalf("stale copy = %+v", stale)
-	}
+	wantLink(t, "stale copy", stale, types.CheckStatusFail)
 	if err := stale.Apply(); err != nil {
 		t.Fatal(err)
 	}
@@ -145,25 +135,35 @@ func TestPiExtensionLinkLifecycle(t *testing.T) {
 		t.Fatalf("redeploy left %q", data)
 	}
 
-	if err := installExtensionLink(root, "pi", extensionDir, piExtension, nil); err != nil {
-		t.Fatal(err)
-	}
+	mustInstallLink(t, root, extensionDir, nil)
 	if target, err := os.Readlink(destination); err != nil || target != bundle {
 		t.Fatalf("symlink target = %q, err %v", target, err)
 	}
-	if got := diagnoseTestLink(t, root, extensionDir); got.Status != types.CheckStatusOk {
-		t.Fatalf("fresh symlink = %+v", got)
-	}
+	wantLink(t, "fresh symlink", diagnoseTestLink(t, root, extensionDir), types.CheckStatusOk)
 
 	if err := os.Remove(bundle); err != nil {
 		t.Fatal(err)
 	}
-	if got := diagnoseTestLink(t, root, extensionDir); got.Status != types.CheckStatusWarn {
-		t.Fatalf("missing bundle = %+v", got)
-	}
+	wantLink(t, "missing bundle", diagnoseTestLink(t, root, extensionDir), types.CheckStatusWarn)
 	err := installExtensionLink(root, "pi", extensionDir, piExtension, nil)
 	if err == nil || !bytes.Contains([]byte(err.Error()), []byte("shipped extension bundle is missing from the install")) {
 		t.Fatalf("install without a bundle: %v", err)
+	}
+}
+
+// mustInstallLink installs the pi extension link and fails the test when it cannot.
+func mustInstallLink(t *testing.T, root, extensionDir string, opts *types.ShimInstallOpts) {
+	t.Helper()
+	if err := installExtensionLink(root, "pi", extensionDir, piExtension, opts); err != nil {
+		t.Fatal(err)
+	}
+}
+
+// wantLink checks a link diagnosis has the status, and that a failing one offers a fix.
+func wantLink(t *testing.T, what string, got types.CheckResult, status types.CheckStatus) {
+	t.Helper()
+	if got.Status != status || (status == types.CheckStatusFail && got.Fix == nil) {
+		t.Fatalf("%s = %+v", what, got)
 	}
 }
 

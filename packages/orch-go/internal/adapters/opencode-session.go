@@ -515,10 +515,7 @@ func (s *sessionLink) onEvent(raw serverEvent) {
 	case textEnded:
 		s.sayText(event)
 	case toolInputStarted:
-		id, name := text.TextString(event.ID), text.TextString(event.Name)
-		if id.Set && name.Set {
-			s.toolNames[id.Value] = name.Value
-		}
+		s.rememberToolName(event)
 	case toolCalled:
 		key := js.Trim(event.ID)
 		calls := []orchd.SessionToolCall{{Arg: toolArgument(event.Input), Name: s.toolName(key)}}
@@ -531,6 +528,14 @@ func (s *sessionLink) onEvent(raw serverEvent) {
 		s.settleAsk(event.RequestID)
 	case executionEnded:
 		s.endTurn(event.state, executionFailure(event))
+	}
+}
+
+// rememberToolName keeps the name a tool call starts with, for the call's later events.
+func (s *sessionLink) rememberToolName(event toolInputStarted) {
+	id, name := text.TextString(event.ID), text.TextString(event.Name)
+	if id.Set && name.Set {
+		s.toolNames[id.Value] = name.Value
 	}
 }
 

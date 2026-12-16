@@ -14,6 +14,33 @@ import (
 	"github.com/BryanCE/orch/packages/orch-go/internal/types"
 )
 
+// registerAsOperator registers this test process as a session agent labelled operator.
+func registerAsOperator(ctx context.Context, t *testing.T, db *store.Store) {
+	t.Helper()
+	host, err := hosts.HostIdentity()
+	if err != nil {
+		t.Fatal(err)
+	}
+	startToken, ok := processidentity.ProcessStartToken(os.Getpid())
+	if !ok {
+		t.Fatal("cannot identify the test process")
+	}
+	if _, err := db.GetOrCreateSessionAgent(ctx, types.SessionAgentInput{
+		Pid: int64(os.Getpid()), StartToken: startToken, HarnessID: "cli",
+		Cwd: "/tmp", Label: "operator", Host: host, Now: 4,
+	}); err != nil {
+		t.Fatal(err)
+	}
+}
+
+// ownProcess gives a credential that names no launch and no session this test process's pid.
+func ownProcess(credential orchd.Caller) orchd.Caller {
+	if !credential.Launch.Set && credential.Session == nil {
+		credential.Pid = int64(os.Getpid())
+	}
+	return credential
+}
+
 func TestCallerParity(t *testing.T) {
 	ctx := context.Background()
 	dir := t.TempDir()
@@ -30,26 +57,7 @@ func TestCallerParity(t *testing.T) {
 	// The script registered its own process as the operator, and that process has exited. A credential that
 	// names only a pid names the process that makes the call, so register this test process the same way and
 	// let such a credential carry its pid.
-	host, err := hosts.HostIdentity()
-	if err != nil {
-		t.Fatal(err)
-	}
-	startToken, ok := processidentity.ProcessStartToken(os.Getpid())
-	if !ok {
-		t.Fatal("cannot identify the test process")
-	}
-	if _, err := db.GetOrCreateSessionAgent(ctx, types.SessionAgentInput{
-		Pid: int64(os.Getpid()), StartToken: startToken, HarnessID: "cli",
-		Cwd: "/tmp", Label: "operator", Host: host, Now: 4,
-	}); err != nil {
-		t.Fatal(err)
-	}
-	ownProcess := func(credential orchd.Caller) orchd.Caller {
-		if !credential.Launch.Set && credential.Session == nil {
-			credential.Pid = int64(os.Getpid())
-		}
-		return credential
-	}
+	registerAsOperator(ctx, t, db)
 	for _, call := range calls {
 		switch call.Fn {
 		case "callerKindOf":

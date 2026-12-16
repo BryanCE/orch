@@ -147,7 +147,7 @@ func TestParseStatusOptions(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if !options.JSON || options.Live || !options.Agent.Set || options.Agent.Value != "ctx" || !options.Space.Set || options.Space.Value != "s1" {
+	if !options.JSON || options.Live || options.Agent != orchd.Some("ctx") || options.Space != orchd.Some("s1") {
 		t.Fatalf("options = %+v", options)
 	}
 	if _, kept := options.Only["done"]; !kept || len(options.Only) != 2 {
@@ -159,6 +159,9 @@ func TestParseStatusOptions(t *testing.T) {
 	if _, state := options.Hide.States["idle"]; !state {
 		t.Fatalf("Hide = %+v", options.Hide)
 	}
+}
+
+func TestParseStatusOptionsRefusesBadArguments(t *testing.T) {
 	if _, err := ParseStatusOptions([]string{"extra"}); err == nil {
 		t.Fatal("a positional was accepted")
 	}

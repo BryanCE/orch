@@ -355,6 +355,13 @@ func TestOpenAcpSessionNew(t *testing.T) {
 	if !offer.ModelOption.Set || offer.ModelOption.Value != "model" {
 		t.Errorf("model option = %v, want model", offer.ModelOption)
 	}
+	checkInitialize(t, agent)
+	checkSessionNew(t, agent)
+}
+
+// checkInitialize checks the agent was initialized with protocol 1 by orch 1.0.0.
+func checkInitialize(t *testing.T, agent *fakeAgent) {
+	t.Helper()
 	initialize := paramsOf(t, agent.requestsOf("initialize")[0])
 	if initialize["protocolVersion"] != float64(1) {
 		t.Errorf("initialize protocolVersion = %v, want 1", initialize["protocolVersion"])
@@ -362,6 +369,11 @@ func TestOpenAcpSessionNew(t *testing.T) {
 	if info, _ := initialize["clientInfo"].(map[string]any); info["name"] != "orch" || info["version"] != "1.0.0" {
 		t.Errorf("initialize clientInfo = %v, want orch 1.0.0", initialize["clientInfo"])
 	}
+}
+
+// checkSessionNew checks the conversation was opened in /work with no MCP servers.
+func checkSessionNew(t *testing.T, agent *fakeAgent) {
+	t.Helper()
 	created := paramsOf(t, agent.requestsOf("session/new")[0])
 	if created["cwd"] != "/work" {
 		t.Errorf("session/new cwd = %v, want /work", created["cwd"])
@@ -497,7 +509,7 @@ func TestOpenAcpSessionDeliversUpdatesThatArriveBeforeTheSessionId(t *testing.T)
 	}
 }
 
-func TestAcpSessionSetModelAndThinking(t *testing.T) {
+func TestAcpSessionSetModel(t *testing.T) {
 	agent, session := openTestSession(t, newAgentConfig(), &recordingHandlers{}, AcpOpenNew{Cwd: "/work"})
 	if err := session.SetModel(t.Context(), "deep"); err != nil {
 		t.Fatalf("SetModel: %v", err)
@@ -516,6 +528,10 @@ func TestAcpSessionSetModelAndThinking(t *testing.T) {
 	if err == nil || err.Error() != "Agent offers no model bogus; it offers fast, deep" {
 		t.Errorf("SetModel(bogus) error = %v", err)
 	}
+}
+
+func TestAcpSessionSetThinking(t *testing.T) {
+	agent, session := openTestSession(t, newAgentConfig(), &recordingHandlers{}, AcpOpenNew{Cwd: "/work"})
 	applied, err := session.SetThinking(t.Context(), "high")
 	if err != nil || !applied {
 		t.Fatalf("SetThinking(high) = %v, %v, want true", applied, err)
@@ -524,7 +540,7 @@ func TestAcpSessionSetModelAndThinking(t *testing.T) {
 	if err != nil || applied {
 		t.Fatalf("SetThinking(max) = %v, %v, want false", applied, err)
 	}
-	if len(agent.requestsOf("session/set_config_option")) != 2 {
+	if len(agent.requestsOf("session/set_config_option")) != 1 {
 		t.Error("an unoffered thinking level sent a request")
 	}
 }
@@ -789,16 +805,21 @@ func TestAcpSessionRenewCarriesTheOptionsModelFirst(t *testing.T) {
 	if len(set) != 4 {
 		t.Fatalf("got %d set requests, want 2 before and 2 after the renewal", len(set))
 	}
-	first, second := paramsOf(t, set[2]), paramsOf(t, set[3])
-	if first["configId"] != "model" || first["value"] != "deep" || first["sessionId"] != "s2" {
-		t.Errorf("first carried option = %v, want the model on s2", first)
-	}
-	if second["configId"] != "effort" || second["value"] != "high" || second["sessionId"] != "s2" {
-		t.Errorf("second carried option = %v, want the thinking level on s2", second)
-	}
+	checkSetOption(t, paramsOf(t, set[2]), map[string]any{"configId": "model", "value": "deep", "sessionId": "s2"})
+	checkSetOption(t, paramsOf(t, set[3]), map[string]any{"configId": "effort", "value": "high", "sessionId": "s2"})
 	closed := agent.requestsOf("session/close")
 	if len(closed) != 1 || paramsOf(t, closed[0])["sessionId"] != "s1" {
 		t.Errorf("close requests = %v, want one for s1", closed)
+	}
+}
+
+// checkSetOption checks a set_config_option request carried each wanted parameter.
+func checkSetOption(t *testing.T, params map[string]any, want map[string]any) {
+	t.Helper()
+	for key, value := range want {
+		if params[key] != value {
+			t.Errorf("set option %s = %v, want %v, in %v", key, params[key], value, params)
+		}
 	}
 }
 

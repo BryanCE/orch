@@ -18,6 +18,32 @@ linters:
     - unparam
     - unused
   settings:
+    # A function that picks a variant returns the sum; a function that returns its own type parameter returns no interface.
+    ireturn:
+      allow:
+        - anon
+        - error
+        - empty
+        - stdlib
+        - generic
+        - types\.SettingValue$
+        - types\.OutboxPayload$
+        - types\.ScreenLookup$
+        - types\.ControlBoundaryOutcome$
+        - types\.PeerResolution$
+        - types\.SessionOpen$
+        - types\.AgentPlace$
+        - types\.ProcessPlace$
+        - types\.ReviewOutcome$
+        - types\.BackendHandle$
+        - client\.PresenceSession$
+        - client\.requestAnswer$
+        - wire\.Line$
+        - claude\.HookOutput$
+        - claude\.CallRuling$
+        - claude\.Value$
+        - sinks\.Reachability$
+        - acp-go\.SessionUpdate$
     cyclop:
       max-complexity: 12
     depguard:

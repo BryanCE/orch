@@ -76,7 +76,7 @@ func TestWireParity(t *testing.T) {
 			failure := ResponseError(parity.Arg[orchd.ServerLineError](t, call, 0))
 			sameScrubbed(t, call, base, errorRecord{Name: "RpcError", Code: string(failure.Code), Message: failure.Message})
 		case "DaemonAbsentError":
-			lastEventValue := orchd.OfPointer(parity.Arg[*string](t, call, 1))
+			lastEventValue := parity.Arg[orchd.Optional[string]](t, call, 1)
 			lastEvent := types.Null[string]{}
 			if lastEventValue.Set {
 				lastEvent = types.Null[string]{Set: true, Value: lastEventValue.Value}

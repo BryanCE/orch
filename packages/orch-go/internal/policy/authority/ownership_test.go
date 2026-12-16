@@ -21,7 +21,7 @@ func TestCallerOwnsParity(t *testing.T) {
 	for _, call := range parity.Calls(t, "scripts/parity/policy/ownership.ts", dir) {
 		credential := parity.Arg[orchd.Caller](t, call, 0)
 		agentID := parity.Arg[string](t, call, 1)
-		holder := orchd.OfPointer(parity.Arg[*string](t, call, 2))
+		holder := parity.Arg[orchd.Optional[string]](t, call, 2)
 		got, err := CallerOwns(ctx, db, credential, agentID, holder)
 		if err != nil {
 			t.Fatal(err)

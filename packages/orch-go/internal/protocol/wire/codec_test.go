@@ -81,7 +81,7 @@ func TestDecodeReplyIdShapes(t *testing.T) {
 	switch line := DecodeLine(`{"kind":"reply","id":7,"result":{"ok":true}}`).(type) {
 	case ReplyLine:
 		if !line.Id.Set || line.Id.Value != 7 {
-			t.Fatalf("a numeric reply id decoded as %v, want 7", line.Id.Pointer())
+			t.Fatalf("a numeric reply id decoded as %v, want 7", line.Id)
 		}
 	default:
 		t.Fatalf("a reply with a numeric id did not decode")

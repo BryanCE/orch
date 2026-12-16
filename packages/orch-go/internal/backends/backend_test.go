@@ -15,7 +15,7 @@ func TestBackendParity(t *testing.T) {
 			// An undefined requested label is left out of the recorded arguments.
 			var requested orchd.Optional[string]
 			if len(call.Args) > 1 {
-				requested = orchd.OfPointer(parity.Arg[*string](t, call, 1))
+				requested = parity.Arg[orchd.Optional[string]](t, call, 1)
 			}
 			parity.Same(t, call, HomeLabel(parity.Arg[HomeSubject](t, call, 0), requested))
 		case "launchProgram":

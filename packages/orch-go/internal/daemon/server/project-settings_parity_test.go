@@ -32,7 +32,7 @@ func TestProjectSettingsParity(t *testing.T) {
 				got, err := state.Services.GlobalSettings()
 				parity.SameResult(t, call, got, err)
 			case "lockRulingSettings":
-				agent := orchd.OfPointer(parity.Arg[*string](t, call, 0))
+				agent := parity.Arg[orchd.Optional[string]](t, call, 0)
 				cwd := parity.Arg[string](t, call, 1)
 				got, err := server.LockRulingSettings(ctx, state, agent, cwd)
 				parity.SameResult(t, call, got, err)

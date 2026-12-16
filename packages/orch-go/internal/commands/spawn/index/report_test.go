@@ -268,7 +268,7 @@ func TestTwoAgentsOneReachedAndOneNotCountsTheOne(t *testing.T) {
 		t.Fatalf("the report is not JSON: %v, in %q", err, out)
 	}
 	if !report.Registered.Set || report.Registered.Value != 1 {
-		t.Errorf("registered = %v, want 1", report.Registered.Pointer())
+		t.Errorf("registered = %v, want 1", report.Registered)
 	}
 	if report.Created != 2 {
 		t.Errorf("created = %v, want 2", report.Created)

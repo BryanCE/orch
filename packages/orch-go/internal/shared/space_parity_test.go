@@ -16,8 +16,8 @@ func TestSpaceParity(t *testing.T) {
 				id := parity.Arg[*string](t, call, 1)
 				parity.Same(t, call, SpaceOfIn(views)(id))
 			case "sameSpace":
-				a := orchd.OfPointer(parity.Arg[*string](t, call, 0))
-				b := orchd.OfPointer(parity.Arg[*string](t, call, 1))
+				a := parity.Arg[orchd.Optional[string]](t, call, 0)
+				b := parity.Arg[orchd.Optional[string]](t, call, 1)
 				parity.Same(t, call, SameSpace(a, b))
 			case "withinSpaceCeiling":
 				agentSpace := parity.Arg[string](t, call, 0)

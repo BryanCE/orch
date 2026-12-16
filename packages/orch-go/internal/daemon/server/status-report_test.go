@@ -107,7 +107,7 @@ func TestWaitingRunAndRunIsOpen(t *testing.T) {
 	}
 	waiting := &orchd.AgentStatusRow{DispatchId: orchd.Some("d1")}
 	if got := waitingRun(waiting); !got.Set || got.Value != "d1" {
-		t.Fatalf("waiting run = %v", got.Pointer())
+		t.Fatalf("waiting run = %v", got)
 	}
 	started := &orchd.AgentStatusRow{DispatchId: orchd.Some("d1"), StartedAt: orchd.Some[float64](1)}
 	if waitingRun(started).Set {

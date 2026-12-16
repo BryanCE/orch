@@ -159,7 +159,7 @@ func registeredKind(harnessID string, spawnedBy orchd.Optional[string]) (types.C
 
 // insertAgentRow writes one agent row, with every column the row holds.
 func insertAgentRow(ctx context.Context, q queryer, row AgentsRow) error {
-	_, err := q.Exec(ctx, stmt("INSERT INTO "+AgentsTable+" ("+AgentsColumns+") VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)", row.ID, row.SpawnedBy.Pointer(), row.RootAgentID, row.HarnessID, row.Name, row.Label.Pointer(), row.Kind, row.SessionToken.Pointer(), row.ClaimedAt.Pointer(), row.CreatedAt))
+	_, err := q.Exec(ctx, stmt("INSERT INTO "+AgentsTable+" ("+AgentsColumns+") VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)", row.ID, nullable(row.SpawnedBy), row.RootAgentID, row.HarnessID, row.Name, nullable(row.Label), row.Kind, nullable(row.SessionToken), nullable(row.ClaimedAt), row.CreatedAt))
 	return err
 }
 

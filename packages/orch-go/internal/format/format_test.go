@@ -33,7 +33,7 @@ func TestFormatParity(t *testing.T) {
 			}
 			parity.Same(t, call, FormatTimestamp(parity.Arg[float64](t, call, 0), precision))
 		case "formatHostOffline":
-			parity.Same(t, call, FormatHostOffline(parity.Arg[string](t, call, 0), orchd.OfPointer(parity.Arg[*float64](t, call, 1)), parity.Arg[float64](t, call, 2)))
+			parity.Same(t, call, FormatHostOffline(parity.Arg[string](t, call, 0), parity.Arg[orchd.Optional[float64]](t, call, 1), parity.Arg[float64](t, call, 2)))
 		case "formatAge":
 			parity.Same(t, call, formatAgeOf(parity.Arg[any](t, call, 0), parity.Arg[float64](t, call, 1)))
 		default:

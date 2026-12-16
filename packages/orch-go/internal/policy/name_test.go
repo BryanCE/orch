@@ -17,7 +17,7 @@ func TestNameParity(t *testing.T) {
 				views := parity.Arg[map[string]orchd.AgentView](t, call, 0)
 				presence := parity.Arg[map[string]*orchd.PresenceEntry](t, call, 1)
 				name := parity.Arg[string](t, call, 2)
-				space := orchd.OfPointer(parity.Arg[*string](t, call, 3))
+				space := parity.Arg[orchd.Optional[string]](t, call, 3)
 				parity.Same(t, call, AssertNameFree(views, presence, name, space))
 			default:
 				t.Fatalf("unknown parity function %q", call.Fn)

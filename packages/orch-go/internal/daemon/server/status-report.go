@@ -40,34 +40,34 @@ func NewStatusLog() *StatusLog {
 // loggedFields is the row fields a history line can hold, each in its JSON text. The agent id and the
 // update time are not among them: the line's `ts` and its directory already say them.
 func loggedFields(row orchd.AgentStatusRow) (map[string]json.RawMessage, error) {
-	texts := map[string]*string{
-		"state":          &row.State,
-		"lastError":      row.LastError.Pointer(),
-		"modelProvider":  row.ModelProvider.Pointer(),
-		"modelId":        row.ModelId.Pointer(),
-		"thinking":       row.Thinking.Pointer(),
-		"task":           row.Task.Pointer(),
-		"dispatchId":     row.DispatchId.Pointer(),
-		"lastText":       row.LastText.Pointer(),
-		"currentFile":    row.CurrentFile.Pointer(),
-		"filesTouched":   row.FilesTouched.Pointer(),
-		"sessionPath":    row.SessionPath.Pointer(),
-		"sessionId":      row.SessionId.Pointer(),
-		"project":        row.Project.Pointer(),
-		"extensionHash":  row.ExtensionHash.Pointer(),
-		"blockedMessage": row.BlockedMessage.Pointer(),
+	texts := map[string]orchd.Optional[string]{
+		"state":          orchd.Some(row.State),
+		"lastError":      row.LastError,
+		"modelProvider":  row.ModelProvider,
+		"modelId":        row.ModelId,
+		"thinking":       row.Thinking,
+		"task":           row.Task,
+		"dispatchId":     row.DispatchId,
+		"lastText":       row.LastText,
+		"currentFile":    row.CurrentFile,
+		"filesTouched":   row.FilesTouched,
+		"sessionPath":    row.SessionPath,
+		"sessionId":      row.SessionId,
+		"project":        row.Project,
+		"extensionHash":  row.ExtensionHash,
+		"blockedMessage": row.BlockedMessage,
 	}
-	numbers := map[string]*float64{
-		"tokensIn":       row.TokensIn.Pointer(),
-		"tokensOut":      row.TokensOut.Pointer(),
-		"cacheRead":      row.CacheRead.Pointer(),
-		"cacheWrite":     row.CacheWrite.Pointer(),
-		"cost":           row.Cost.Pointer(),
-		"contextTokens":  row.ContextTokens.Pointer(),
-		"contextPercent": row.ContextPercent.Pointer(),
-		"turns":          row.Turns.Pointer(),
-		"startedAt":      row.StartedAt.Pointer(),
-		"finishedAt":     row.FinishedAt.Pointer(),
+	numbers := map[string]orchd.Optional[float64]{
+		"tokensIn":       row.TokensIn,
+		"tokensOut":      row.TokensOut,
+		"cacheRead":      row.CacheRead,
+		"cacheWrite":     row.CacheWrite,
+		"cost":           row.Cost,
+		"contextTokens":  row.ContextTokens,
+		"contextPercent": row.ContextPercent,
+		"turns":          row.Turns,
+		"startedAt":      row.StartedAt,
+		"finishedAt":     row.FinishedAt,
 	}
 	fields := make(map[string]json.RawMessage, len(texts)+len(numbers))
 	if err := encodeFields(fields, texts); err != nil {
@@ -80,7 +80,7 @@ func loggedFields(row orchd.AgentStatusRow) (map[string]json.RawMessage, error) 
 }
 
 // encodeFields writes the JSON text of each value into fields, under the value's name.
-func encodeFields[T string | float64](fields map[string]json.RawMessage, values map[string]*T) error {
+func encodeFields[T string | float64](fields map[string]json.RawMessage, values map[string]orchd.Optional[T]) error {
 	for name, value := range values {
 		encoded, err := json.Marshal(value)
 		if err != nil {

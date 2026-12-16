@@ -108,18 +108,15 @@ func (a *ompAdapter) Declared() types.AgentAdapter    { return a.declared() }
 func (a *piAdapter) Declared() types.AgentAdapter     { return a.declared() }
 func (a *claudeAdapter) Declared() types.AgentAdapter { return a.declared() }
 
-type XcatalogueQuery = catalogueQuery
-type XcodexACP = codexACP
 var XlaunchOf = launchOf
-type XmodelCatalogue = modelCatalogue
-type XopencodeConnection = opencodeConnection
+
 type XopencodeServer = opencodeServer
 
 var XlendServer = lendServer
 var XopencodeServerDriver = opencodeServerDriver
-type XopencodeTerminalSession = opencodeTerminalSession
+
 const XpasswordEnv = passwordEnv
-type XrunningOpencodeServer = runningOpencodeServer
+
 var XserverIdentity = serverIdentity
 var XsessionOpenCwd = sessionOpenCwd
 var XterminalArgv = terminalArgv
@@ -161,4 +158,3 @@ func (s opencodeTerminalSession) SessionID() types.SessionId { return s.sessionI
 func NewRunningOpencodeServer(url, authorization string, reconnect time.Duration) *runningOpencodeServer {
 	return &runningOpencodeServer{url: url, authorization: authorization, exited: make(chan struct{}), listeners: make(map[serverListener]struct{}), reconnect: reconnect}
 }
-

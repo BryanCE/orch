@@ -1,8 +1,8 @@
 package adapters_test
 
 import (
-	"github.com/BryanCE/orch/packages/orch-go/internal/adapters"
 	"context"
+	"github.com/BryanCE/orch/packages/orch-go/internal/adapters"
 	"testing"
 
 	"github.com/BryanCE/orch/packages/orch-go/internal/parity"

@@ -1,8 +1,7 @@
 package close
 
-type CloseFlags = closeFlags
 type CloseOutcome = closeOutcome
-type CloseSweep = closeSweep
+
 var ReportClose = reportClose
 
 // NewCloseSweep builds the sweep of one close: its outcomes and the agents it closed.

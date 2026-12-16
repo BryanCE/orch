@@ -2,10 +2,12 @@ package headless
 
 import (
 	"context"
-	
+
 	"github.com/BryanCE/orch/packages/orch-go/internal/types"
 )
+
 type HeadlessBackend = headlessBackend
+
 var HeadlessLogKey = headlessLogKey
 var HeadlessPid = headlessPid
 var HeadlessPidOfRecorded = headlessPidOfRecorded

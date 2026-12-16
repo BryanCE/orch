@@ -9,8 +9,6 @@ var CloseByPane = closeByPane
 type CloseTarget = closeTarget
 type NoRecordedProcess = noRecordedProcess
 
-type LinkDetachedError = linkDetachedError
-
 // HoldLinks builds a registry that holds links, attached in order.
 func HoldLinks(order []string, links map[string]types.AgentLink) *Held {
 	return &Held{links: links, order: order}

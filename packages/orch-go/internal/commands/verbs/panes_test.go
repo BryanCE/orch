@@ -1,8 +1,8 @@
 package verbs_test
 
 import (
-	"github.com/BryanCE/orch/packages/orch-go/internal/commands/verbs"
 	"encoding/json"
+	"github.com/BryanCE/orch/packages/orch-go/internal/commands/verbs"
 	"strings"
 	"testing"
 
@@ -105,14 +105,14 @@ func TestNumberTextAndTabParams(t *testing.T) {
 	case orchd.TabActionClose, orchd.TabActionFocus, orchd.TabActionList, orchd.TabActionNew:
 		t.Fatalf("got %+v, want a rename", variant)
 	}
-	closing, err := verbs.NewTabAction("close", "t", \"\").Request()
+	closing, err := verbs.NewTabAction("close", "t", "").Request()
 	if err != nil {
 		t.Fatal(err)
 	}
 	if kind, err := closing.Kind(); err != nil || kind != orchd.TabActionKindClose {
 		t.Fatalf("close is %q, %v", kind, err)
 	}
-	if _, err := verbs.NewTabAction("other", \"\", \"\").Request(); err == nil {
+	if _, err := verbs.NewTabAction("other", "", "").Request(); err == nil {
 		t.Fatal("an unknown tab verb must refuse")
 	}
 }

@@ -1,10 +1,10 @@
 package tmux_test
 
 import (
-	"github.com/BryanCE/orch/packages/orch-go/internal/backends/tmux"
 	"context"
 	"encoding/json"
 	"errors"
+	"github.com/BryanCE/orch/packages/orch-go/internal/backends/tmux"
 	"testing"
 
 	"github.com/BryanCE/orch/packages/orch-go/internal/backends"

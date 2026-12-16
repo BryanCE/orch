@@ -17,9 +17,13 @@ func (c *cli) Terminals(worktree orchd.Optional[string]) ([]orcaTerminal, error)
 }
 
 var NewOrcaCli = newOrcaCli
+
 type OrcaBackend = orcaBackend
+
 var OrcaBackendOf = orcaBackendOf
+
 type OrcaHandle = orcaHandle
+
 const OrcaPaneKey = orcaPaneKey
 
 // SetCli replaces the backend's CLI.

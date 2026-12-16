@@ -72,15 +72,6 @@ type SettingsLayers struct {
 	Prompts func(ctx context.Context, change orchd.PromptChange) (wire.PromptEntriesResult, error)
 }
 
-// shownManager is the manager whose reads give the settings in force here: the project's merge, or
-// the global file's.
-func shownManager(layers SettingsLayers) types.SettingsManager {
-	if layers.Project != nil {
-		return layers.Project
-	}
-	return layers.Global
-}
-
 // SaveModeKind is which file every edit writes.
 type SaveModeKind string
 
@@ -125,7 +116,12 @@ func loadEntries(layers SettingsLayers) ([]types.EditorSetting, error) {
 	if err != nil {
 		return nil, err
 	}
-	current, err := shownManager(layers).Current()
+	// The shown settings are the project's merge, or the global file's when there is no project.
+	shown := layers.Global
+	if layers.Project != nil {
+		shown = layers.Project
+	}
+	current, err := shown.Current()
 	if err != nil {
 		return nil, err
 	}
@@ -218,6 +214,8 @@ type session struct {
 	queued orchd.Optional[queuedWrite]
 	Layers SettingsLayers
 	Save   SaveMode
+	// Edit is the file every edit, clear and allow writes, and whose values an edit starts from.
+	Edit types.SettingsManager
 	// terminal is the keyboard and the screen the prompts run on.
 	Terminal terminal
 }
@@ -228,17 +226,11 @@ func openSession(layers SettingsLayers, save SaveMode, terminal terminal) (*sess
 	if err != nil {
 		return nil, err
 	}
-	return &session{State: settings.CreateEditorState(entries), Layers: layers, Save: save, Terminal: terminal}, nil
-}
-
-// editTarget is the file every edit, clear and allow writes, and whose values an edit starts from.
-func editTarget(session *session) types.SettingsManager {
-	switch local := session.Save.(type) {
-	case LocalSaveMode:
-		return local.Local
-	default:
-		return session.Layers.Global
+	edit := layers.Global
+	if local, ok := save.(LocalSaveMode); ok {
+		edit = local.Local
 	}
+	return &session{State: settings.CreateEditorState(entries), Layers: layers, Save: save, Edit: edit, Terminal: terminal}, nil
 }
 
 // localRefusal is why the local editor refuses to write spec: a global-only key has no place in a
@@ -410,7 +402,7 @@ func resetFocused(ctx context.Context, session *session) error {
 	if entry == nil {
 		return nil
 	}
-	target := editTarget(session)
+	target := session.Edit
 	cleared := "global value cleared, the default applies"
 	if target.Scope().Kind() == types.SettingsScopeKindProject {
 		cleared = "local value cleared, the global value applies"
@@ -468,7 +460,7 @@ func toggleAgentWritable(ctx context.Context, session *session) error {
 		session.Status = refusal
 		return nil
 	}
-	holder := editTarget(session)
+	holder := session.Edit
 	held, err := holder.Current()
 	if err != nil {
 		return err
@@ -500,7 +492,7 @@ func cancelEdit(session *session, editing types.EditingState, status orchd.Optio
 // writeCommitted writes a committed edit's values to this editor's file, says which file took
 // them, and re-reads the files.
 func writeCommitted(ctx context.Context, session *session, committed types.BrowsingState, key string) error {
-	target := editTarget(session)
+	target := session.Edit
 	write := func() error {
 		for _, pending := range committed.PendingWrites {
 			if err := session.Layers.Registry.WriteRegisteredSetting(target, pending.Key, pending.Value); err != nil {

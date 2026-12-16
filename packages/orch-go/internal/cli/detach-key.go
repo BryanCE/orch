@@ -8,10 +8,10 @@ import (
 	"strings"
 )
 
-// DetachKeyPattern is a control chord as the attach.detach_key setting spells it.
-const DetachKeyPattern = `(?i)^ctrl-[a-z@[\\\]^_]$`
+// detachKeySource is a control chord as the attach.detach_key setting spells it.
+const detachKeySource = `(?i)^ctrl-[a-z@[\\\]^_]$`
 
-var detachKeyPattern = regexp.MustCompile(DetachKeyPattern)
+var detachKeyPattern = regexp.MustCompile(detachKeySource)
 
 // DetachByte maps a control chord to the byte a raw terminal sends.
 func DetachByte(chord string) (byte, error) {

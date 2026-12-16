@@ -1,6 +1,7 @@
 package sinks
 
 type SoundTier = soundTier
+
 var TiersFor = tiersFor
 
 // Tiers are the players the host tries, in order.

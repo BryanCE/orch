@@ -11,7 +11,7 @@ import (
 // editLineup picks the council's members harness by harness, from the models each one lists and may launch, so the row never takes a model models.allowed would refuse.
 func editLineup(ctx context.Context, session *session, offers composition.HarnessOffers, editing types.EditingState) error {
 	clearScreen(session.Terminal)
-	current, err := editTarget(session).Current()
+	current, err := session.Edit.Current()
 	if err != nil {
 		return err
 	}

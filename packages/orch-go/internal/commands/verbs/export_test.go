@@ -61,7 +61,6 @@ var RunSpace = runSpace
 var SinkFieldValue = sinkFieldValue
 var SkewWarning = skewWarning
 
-type SkillRoots = skillRoots
 type TabAction = tabAction
 
 var TailEntries = tailEntries
@@ -83,6 +82,7 @@ var SettingsEditorMode = settingsEditorMode
 var WriteEventsNotices = writeEventsNotices
 
 type PaneAnswer = paneAnswer
+
 var PrintPromptEntries = printPromptEntries
 var RenderPaneAnswer = renderPaneAnswer
 
@@ -95,4 +95,6 @@ func NewTabAction(kind, target, label string) tabAction {
 func (action tabAction) Request() (orchd.TabAction, error) { return action.request() }
 
 // NewSkillRoots builds the skill store and the linked roots.
-func NewSkillRoots(store string, link []string) skillRoots { return skillRoots{store: store, link: link} }
+func NewSkillRoots(store string, link []string) skillRoots {
+	return skillRoots{store: store, link: link}
+}

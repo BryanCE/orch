@@ -217,7 +217,7 @@ func pickCompactingHarness(ctx context.Context, session *session, offers composi
 // editCompaction picks a harness that takes a compaction point, one of its models, then the token
 // count. An empty count drops the pair, so that model launches on the harness's own default.
 func editCompaction(ctx context.Context, session *session, offers composition.HarnessOffers, editing types.EditingState) error {
-	current, err := editTarget(session).Current()
+	current, err := session.Edit.Current()
 	if err != nil {
 		return err
 	}

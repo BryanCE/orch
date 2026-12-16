@@ -5,6 +5,7 @@ import (
 
 	"github.com/BryanCE/orch/packages/orch-go/internal/orchd"
 )
+
 type HookPayload = hookPayload
 type ToolCall = toolCall
 type CallRefused = callRefused
@@ -32,14 +33,20 @@ type Record = record
 func (r *record) JSON() []byte { return r.json() }
 
 type BoolValue = boolValue
+
 var CliEvent = cliEvent
 var EventName = eventName
 var FromSchema = fromSchema
+
 type ListValue = listValue
+
 var NewRecord = newRecord
+
 type NullValue = nullValue
 type NumberValue = numberValue
+
 var PayloadOf = payloadOf
+
 type TextValue = textValue
 
 // Model is the model the payload names, or nil when it names none.

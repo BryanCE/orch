@@ -21,8 +21,8 @@ func RoleEnv(leads bool) map[string]string {
 	return map[string]string{workerEnv: "1"}
 }
 
-// OrchTools are every tool orch itself registers in a worker.
-var OrchTools = []string{"orch_ask", "orch_agents", "orch_send", "orch_read"}
+// orchToolNames are every tool orch itself registers in a worker.
+var orchToolNames = []string{"orch_ask", "orch_agents", "orch_send", "orch_read"}
 
 func orchTools(settings types.OrchSettings) []string {
 	tools := []string{"orch_ask"}

@@ -1,9 +1,9 @@
 package adapters_test
 
 import (
-	"github.com/BryanCE/orch/packages/orch-go/internal/adapters"
 	"context"
 	"errors"
+	"github.com/BryanCE/orch/packages/orch-go/internal/adapters"
 	"reflect"
 	"testing"
 	"time"

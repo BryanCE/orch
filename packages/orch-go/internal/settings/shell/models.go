@@ -16,7 +16,7 @@ import (
 // the same picker orch settings models runs, so a model row never takes a name no harness knows.
 func editModels(ctx context.Context, session *session, offers composition.HarnessOffers, editing types.EditingState) error {
 	clearScreen(session.Terminal)
-	target := editTarget(session)
+	target := session.Edit
 	current, err := target.Current()
 	if err != nil {
 		return err

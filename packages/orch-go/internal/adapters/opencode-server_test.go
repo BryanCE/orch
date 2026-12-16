@@ -1,11 +1,11 @@
 package adapters_test
 
 import (
-	"github.com/BryanCE/orch/packages/orch-go/internal/adapters"
 	"context"
 	"encoding/base64"
 	"encoding/json"
 	"fmt"
+	"github.com/BryanCE/orch/packages/orch-go/internal/adapters"
 	"net/http"
 	"net/http/httptest"
 	"testing"
@@ -67,11 +67,11 @@ type identityServer struct {
 	response string
 }
 
-func (server identityServer) URL() string                  { return "http://example.test" }
-func (server identityServer) Pid() int                     { return 1 }
-func (server identityServer) ClientEnv() map[string]string { return map[string]string{} }
-func (server identityServer) Exited() <-chan struct{}      { return make(chan struct{}) }
-func (server identityServer) OnStderr(func(string))        {}
+func (server identityServer) URL() string                            { return "http://example.test" }
+func (server identityServer) Pid() int                               { return 1 }
+func (server identityServer) ClientEnv() map[string]string           { return map[string]string{} }
+func (server identityServer) Exited() <-chan struct{}                { return make(chan struct{}) }
+func (server identityServer) OnStderr(func(string))                  {}
 func (server identityServer) Listen(adapters.XserverListener) func() { return func() {} }
 func (server identityServer) Call(context.Context, string, string, adapters.XrequestBody) (json.RawMessage, error) {
 	return json.RawMessage(server.response), nil
@@ -115,5 +115,5 @@ func TestOpencodeListenStreamsEventsAndStops(t *testing.T) {
 type eventTestListener struct{ events chan<- adapters.XserverEvent }
 
 func (l eventTestListener) Event(event adapters.XserverEvent) { l.events <- event }
-func (eventTestListener) Resync()                   {}
-func (eventTestListener) Lost(error)                {}
+func (eventTestListener) Resync()                             {}
+func (eventTestListener) Lost(error)                          {}

@@ -1,9 +1,9 @@
 package tmux
 
 import (
-	"time"
 	"github.com/BryanCE/orch/packages/orch-go/internal/run"
 	"github.com/BryanCE/orch/packages/orch-go/internal/types"
+	"time"
 )
 
 var TmuxBackendOf = tmuxBackendOf
@@ -16,7 +16,9 @@ var InsideTmux = insideTmux
 var BestEffortTmux = bestEffortTmux
 var ExecTmux = execTmux
 var NoServerDetail = noServerDetail
+
 type TmuxHandle = tmuxHandle
+
 var WindowPaneRects = windowPaneRects
 
 func (b *tmuxBackend) Runner() run.Runner { return b.runner }

@@ -3,9 +3,9 @@ package herdr
 import (
 	"encoding/json"
 
-	"github.com/BryanCE/orch/packages/orch-go/internal/types"
-	"github.com/BryanCE/orch/packages/orch-go/internal/shared"
 	"github.com/BryanCE/orch/packages/orch-go/internal/orchd"
+	"github.com/BryanCE/orch/packages/orch-go/internal/shared"
+	"github.com/BryanCE/orch/packages/orch-go/internal/types"
 )
 
 func (c *herdrCLI) JSON(args []string) (json.RawMessage, error) { return c.json(args) }
@@ -46,12 +46,15 @@ var IsNotificationShown = isNotificationShown
 var ReadNotificationAnswer = readNotificationAnswer
 
 const CustomStatusMax = customStatusMax
+
 type HerdrCommandError = herdrCommandError
 
 var CurrentCustomStatus = currentCustomStatus
 var FindHerdrPane = findHerdrPane
+
 type HerdrBackend = herdrBackend
 type HerdrPane = herdrPane
+
 var IsGoneHandleCode = isGoneHandleCode
 var PaneName = paneName
 

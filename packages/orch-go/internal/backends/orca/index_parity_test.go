@@ -1,9 +1,9 @@
 package orca_test
 
 import (
-	"github.com/BryanCE/orch/packages/orch-go/internal/backends/orca"
 	"context"
 	"encoding/json"
+	"github.com/BryanCE/orch/packages/orch-go/internal/backends/orca"
 	"testing"
 
 	"github.com/BryanCE/orch/packages/orch-go/internal/orchd"

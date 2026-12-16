@@ -1,9 +1,9 @@
 package verbs_test
 
 import (
-	"github.com/BryanCE/orch/packages/orch-go/internal/commands/verbs"
 	"encoding/json"
 	"errors"
+	"github.com/BryanCE/orch/packages/orch-go/internal/commands/verbs"
 	"os"
 	"reflect"
 	"testing"

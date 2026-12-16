@@ -176,7 +176,7 @@ func (r *Registry) GetBackendOffering(stdio types.StdioKind) (*registeredBackend
 	for _, backend := range r.AllBackends() {
 		for _, offer := range backend.Offers() {
 			if offer == stdio {
-				return backend, true
+				return r.GetBackend(backend.ID())
 			}
 		}
 	}
@@ -259,7 +259,7 @@ func (r *Registry) ResolveBackend(ctx context.Context, opts ResolveBackendOption
 			return nil, err
 		}
 		if available {
-			return backend, nil
+			return r.validateBackend(string(backend.ID()))
 		}
 	}
 	return r.Backend(types.BackendIdHeadless)

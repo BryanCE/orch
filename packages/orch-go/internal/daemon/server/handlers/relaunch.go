@@ -601,7 +601,7 @@ func ApplyLifecycle(ctx context.Context, state *server.DaemonState, params wire.
 			if err != nil {
 				return orchd.LifecycleOutcome{}, err
 			}
-			lifecycle, err := orchd.ExpectVariant[orchd.PeerDriveResultLifecycle](driven)
+			lifecycle, err := orchd.ExpectPeerDriveResult[orchd.PeerDriveResultLifecycle](driven)
 			if err != nil {
 				return orchd.LifecycleOutcome{}, err
 			}

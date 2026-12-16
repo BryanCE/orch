@@ -191,22 +191,12 @@ func projectFileOf(session *commands.SettingsSession) (types.ProjectSettings, er
 	return settings.GlobalOnlySettings(session.Global)
 }
 
-func requiredLocalManager(session *commands.SettingsSession) (types.SettingsManager, error) {
+// requireLocal refuses when this directory holds only the global file, which has no local file.
+func requireLocal(session *commands.SettingsSession) error {
 	if session.Local == nil {
-		return nil, refusal.Die("This directory holds the global file, so it has no local file. Drop --local.")
+		return refusal.Die("This directory holds the global file, so it has no local file. Drop --local.")
 	}
-	return session.Local, nil
-}
-
-// settingsTarget is the file a write of spec lands in: the global file, or with `--local` this project's file.
-func settingsTarget(session *commands.SettingsSession, spec types.SettingSpec, local bool) (types.SettingsManager, error) {
-	if !local {
-		return session.Global, nil
-	}
-	if spec.Scope == types.SettingScopeGlobal {
-		return nil, refusal.Die(spec.Key + " is global only: it spans every project, so a project file cannot hold it. Drop --local.")
-	}
-	return requiredLocalManager(session)
+	return nil
 }
 
 // allowTarget is the one key allow or disallow names: registered, writable, and not the allow list itself.
@@ -268,9 +258,16 @@ func writeScope(session *commands.SettingsSession, key string, local bool) (writ
 	if err != nil {
 		return writeScopeOf{}, err
 	}
-	target, err := settingsTarget(session, spec, local)
-	if err != nil {
-		return writeScopeOf{}, err
+	// The file a write of spec lands in: the global file, or with `--local` this project's file.
+	target := session.Global
+	if local {
+		if spec.Scope == types.SettingScopeGlobal {
+			return writeScopeOf{}, refusal.Die(spec.Key + " is global only: it spans every project, so a project file cannot hold it. Drop --local.")
+		}
+		if err := requireLocal(session); err != nil {
+			return writeScopeOf{}, err
+		}
+		target = session.Local
 	}
 	return writeScopeOf{spec: spec, target: target, where: fmt.Sprintf("%s %s%s", settings.LayerLabel(target), target.File(), onHost(session))}, nil
 }
@@ -868,11 +865,10 @@ func settingsNotify(ctx context.Context, services types.Services, session *comma
 func promptChange(ctx context.Context, services types.DaemonClient, session *commands.SettingsSession, local bool, change orchd.PromptChange) (wire.PromptEntriesResult, error) {
 	var project orchd.Optional[string]
 	if local {
-		manager, err := requiredLocalManager(session)
-		if err != nil {
+		if err := requireLocal(session); err != nil {
 			return wire.PromptEntriesResult{}, err
 		}
-		if scope, ok := projectScopeOf(manager); ok {
+		if scope, ok := projectScopeOf(session.Local); ok {
 			directory := scope.Directory
 			project = orchd.Some(directory)
 		}
@@ -1012,12 +1008,11 @@ func launchSettingsEditor(ctx context.Context, services types.Services, session 
 	var saveMode shell.SaveMode = shell.GlobalSaveMode{}
 	var project orchd.Optional[string]
 	if mode == shell.SaveModeKindLocal {
-		local, err := requiredLocalManager(session)
-		if err != nil {
+		if err := requireLocal(session); err != nil {
 			return err
 		}
-		saveMode = shell.LocalSaveMode{Local: local}
-		if scope, ok := projectScopeOf(local); ok {
+		saveMode = shell.LocalSaveMode{Local: session.Local}
+		if scope, ok := projectScopeOf(session.Local); ok {
 			directory := scope.Directory
 			project = orchd.Some(directory)
 		}

@@ -85,7 +85,7 @@ func AbortAnywhere(ctx context.Context, state *server.DaemonState, params wire.A
 			if err != nil {
 				return wire.AbortResult{}, err
 			}
-			abort, err := orchd.ExpectVariant[orchd.PeerDriveResultAbort](answer)
+			abort, err := orchd.ExpectPeerDriveResult[orchd.PeerDriveResultAbort](answer)
 			if err != nil {
 				return wire.AbortResult{}, err
 			}
@@ -203,7 +203,7 @@ func CloseAnywhere(ctx context.Context, state *server.DaemonState, params wire.A
 			if err != nil {
 				return wire.AgentClosedResult{}, err
 			}
-			closed, err := orchd.ExpectVariant[orchd.PeerDriveResultClose](answer)
+			closed, err := orchd.ExpectPeerDriveResult[orchd.PeerDriveResultClose](answer)
 			if err != nil {
 				return wire.AgentClosedResult{}, err
 			}

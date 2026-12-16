@@ -302,7 +302,7 @@ func openFocused(session *session) *types.EditingState {
 	}
 	refusal := localRefusal(session, reduced.Focused.Spec)
 	if !refusal.Set {
-		current, err := editTarget(session).Current()
+		current, err := session.Edit.Current()
 		if err != nil {
 			editing := editingState(reduced)
 			cancelEdit(session, editing, orchd.Some(err.Error()))

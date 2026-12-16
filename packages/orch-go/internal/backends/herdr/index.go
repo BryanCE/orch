@@ -186,8 +186,12 @@ func placedHandleOf(handle *types.BackendHandle) (herdrHandle, bool) {
 	if handle == nil {
 		return "", false
 	}
-	placed, ok := (*handle).(types.PlacedHandle)
-	return placed, ok
+	switch held := (*handle).(type) {
+	case types.PlacedHandle:
+		return held, true
+	case types.HeadlessHandle:
+	}
+	return "", false
 }
 
 // herdrEnv is the caller's environment as the herdr helpers read it: HERDR_ENV and HERDR_PANE_ID, when set.

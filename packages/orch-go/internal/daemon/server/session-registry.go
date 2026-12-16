@@ -44,24 +44,16 @@ func verifiedSessionProcess(ctx context.Context, db *store.Store, claim orchd.Se
 	if err != nil {
 		return verifiedProcess{}, err
 	}
-	switch place.Kind() {
-	case types.ProcessPlaceLocal:
-		local, ok := place.(types.LocalProcessPlace)
-		if !ok {
-			return verifiedProcess{}, client.NewRpcError("IDENTITY_UNAVAILABLE", fmt.Sprintf("process place of kind %v is not a local process place", place.Kind()))
-		}
+	switch local := place.(type) {
+	case types.LocalProcessPlace:
 		startToken, ok := processidentity.FreshStartToken(int(local.Process.Pid))
 		if !ok {
 			return verifiedProcess{}, client.NewRpcError("IDENTITY_UNAVAILABLE", "session registration could not verify the caller's session process")
 		}
 		return verifiedProcess{Process: orchd.HostedProcess{Host: here.Id, Pid: local.Process.Pid, StartToken: orchd.Some(startToken)}}, nil
-	case types.ProcessPlaceLinked:
-		linked, ok := place.(types.LinkedProcessPlace)
-		if !ok {
-			return verifiedProcess{}, client.NewRpcError("IDENTITY_UNAVAILABLE", fmt.Sprintf("process place of kind %v is not a linked process place", place.Kind()))
-		}
-		return verifiedProcess{}, client.NewRpcError("IDENTITY_UNAVAILABLE", "a session on host "+linked.Host.Name+" registers with the orchd on that host, not this one")
-	case types.ProcessPlaceUnreachable:
+	case types.LinkedProcessPlace:
+		return verifiedProcess{}, client.NewRpcError("IDENTITY_UNAVAILABLE", "a session on host "+local.Host.Name+" registers with the orchd on that host, not this one")
+	case types.UnreachableProcessPlace:
 	}
 	return verifiedProcess{}, client.NewRpcError("IDENTITY_UNAVAILABLE", fmt.Sprintf("host %s is not this machine, so its process %d cannot be verified", here.Name, claim.Pid))
 }
@@ -116,11 +108,7 @@ func plexerRegistrationWarning(backends *registry.Registry, plexerID, plexerVers
 	if !found {
 		return ""
 	}
-	versioned, ok := backend.Unwrap().(interface{ VersionInfo() *types.VersionRole })
-	if !ok {
-		return ""
-	}
-	role := versioned.VersionInfo()
+	role := backend.VersionInfo()
 	if role == nil || *role == nil {
 		return ""
 	}

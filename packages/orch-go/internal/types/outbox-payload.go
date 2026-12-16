@@ -47,6 +47,16 @@ func (answerPayload) isOutboxPayload()   {}
 func (ModelPayload) isOutboxPayload()    {}
 func (AbortPayload) isOutboxPayload()    {}
 
+// MessageOf is the message a payload carries, and false for every other payload.
+func MessageOf(payload OutboxPayload) (MessagePayload, bool) {
+	switch held := payload.(type) {
+	case MessagePayload:
+		return held, true
+	case DispatchPayload, answerPayload, ModelPayload, AbortPayload:
+	}
+	return MessagePayload{}, false
+}
+
 func (DispatchPayload) OutboxAction() string { return "dispatch" }
 func (MessagePayload) OutboxAction() string  { return "message" }
 func (answerPayload) OutboxAction() string   { return "answer" }

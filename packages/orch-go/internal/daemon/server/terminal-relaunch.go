@@ -99,11 +99,12 @@ type placedForeground struct {
 
 // Read reads what runs in the place the handle names.
 func (foreground placedForeground) Read(ctx context.Context, handle types.BackendHandle) (types.ForegroundProcesses, error) {
-	placed, ok := handle.(types.PlacedHandle)
-	if !ok {
-		return types.ForegroundProcesses{}, fmt.Errorf("handle %v is not a placed handle", handle)
+	switch held := handle.(type) {
+	case types.PlacedHandle:
+		return foreground.role.Read(ctx, held)
+	case types.HeadlessHandle:
 	}
-	return foreground.role.Read(ctx, placed)
+	return types.ForegroundProcesses{}, fmt.Errorf("handle %v is not a placed handle", handle)
 }
 
 // Foreground is the backend's foreground role, or nil when it has none.

@@ -494,3 +494,7 @@
 {"at": "2026-12-16 12:39:04", "event": "progress", "cause": null, "percent": 98.0}
 {"at": "2026-12-16 12:40:30", "event": "committed", "cause": null, "commit": "25de4283", "title": "Go port: the work so far, baselines at their real counts", "failed": ""}
 {"at": "2026-12-16 12:40:37", "event": "progress", "cause": null, "percent": 98.0}
+{"at": "2026-12-16 12:41:01", "event": "proved", "cause": "errors", "proved": true}
+{"at": "2026-12-16 12:41:05", "event": "proved", "cause": "sum-types", "proved": true}
+{"at": "2026-12-16 12:41:05", "event": "proved", "cause": "globals", "proved": true}
+{"at": "2026-12-16 12:41:06", "event": "proved", "cause": "twins", "proved": true}

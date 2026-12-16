@@ -12,17 +12,6 @@ func NotDead(entry *orchd.PresenceEntry) bool { return entry != nil && entry.Liv
 // PresenceRecord is a presence protocol record.
 type PresenceRecord = JsonRecord
 
-// machineStatusField names status fields describing the machine an agent runs on.
-type machineStatusField string
-
-const (
-	MachineStatusFieldSessionPath   machineStatusField = "sessionPath"
-	MachineStatusFieldCurrentFile   machineStatusField = "currentFile"
-	MachineStatusFieldFilesTouched  machineStatusField = "filesTouched"
-	MachineStatusFieldProject       machineStatusField = "project"
-	MachineStatusFieldExtensionHash machineStatusField = "extensionHash"
-)
-
 // ResultReport is a result report carried by the protocol.
 type ResultReport = orchd.ResultReport
 

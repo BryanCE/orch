@@ -8,6 +8,3 @@ const (
 	ShellDialectPosix ShellDialect = "posix"
 	ShellDialectCmd   ShellDialect = "cmd"
 )
-
-// Valid reports whether the shell dialect is declared.
-func (v ShellDialect) Valid() bool { return v == ShellDialectPosix || v == ShellDialectCmd }

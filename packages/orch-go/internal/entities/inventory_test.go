@@ -178,9 +178,19 @@ func assertPresenceOnlyFields(t *testing.T, entity orchd.Entity) {
 	if !entity.PresenceOnly || !entity.Managed || entity.Ended || entity.Key != "a1" {
 		t.Fatalf("entity = %+v", entity)
 	}
+	assertPresenceAgentFields(t, entity)
+	assertPresencePlaceFields(t, entity)
+}
+
+func assertPresenceAgentFields(t *testing.T, entity orchd.Entity) {
+	t.Helper()
 	if !entity.Agent.Set || entity.Agent.Value != "claude" || !entity.SessionPath.Set || entity.SessionPath.Value != "/s" {
 		t.Fatalf("agent or session path wrong: %+v", entity)
 	}
+}
+
+func assertPresencePlaceFields(t *testing.T, entity orchd.Entity) {
+	t.Helper()
 	if !entity.PaneId.Set || entity.PaneId.Value != "%5" || !entity.Space.Set || entity.Space.Value != "alpha" {
 		t.Fatalf("pane or space wrong: %+v", entity)
 	}

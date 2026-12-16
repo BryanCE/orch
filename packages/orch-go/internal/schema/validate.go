@@ -522,29 +522,37 @@ func lengths(schema *Value, minimumKey, maximumKey string, input *Value, issues 
 // checkLengthBound is zod's too_small or too_big issue when a length breaks one bound, and false when it passes.
 func checkLengthBound(input *Value, origin string, length float64, limit *Value, tooBig bool) (Issue, bool) {
 	if origin == "string" {
-		// zod counts code points once the code units are close enough to the bound to matter.
-		if (!tooBig && length >= limit.Num && length < limit.Num*2) || (tooBig && length > limit.Num) {
-			length = float64(utf8.RuneCountInString(input.Str))
-		}
+		length = codePointLength(input, length, limit.Num, tooBig)
 	}
 	if (!tooBig && length >= limit.Num) || (tooBig && length <= limit.Num) {
 		return Issue{}, false
 	}
+	return lengthIssue(origin, limit, tooBig), true
+}
+
+// codePointLength is the code point count once the code units are close enough to the bound to matter.
+func codePointLength(input *Value, length float64, bound float64, tooBig bool) float64 {
+	if (!tooBig && length >= bound && length < bound*2) || (tooBig && length > bound) {
+		return float64(utf8.RuneCountInString(input.Str))
+	}
+	return length
+}
+
+// lengthIssue is the too_small or too_big issue that names the broken bound.
+func lengthIssue(origin string, limit *Value, tooBig bool) Issue {
 	compare := ">="
+	code, word, key := "too_small", "Too small", "minimum"
 	if tooBig {
 		compare = "<="
+		code, word, key = "too_big", "Too big", "maximum"
 	}
 	size := " to be " + compare + js.Number(limit.Num)
 	if unit, sized := sizes[origin]; sized {
 		size = " to have " + compare + js.Number(limit.Num) + " " + unit
 	}
-	code, word, key := "too_small", "Too small", "minimum"
-	if tooBig {
-		code, word, key = "too_big", "Too big", "maximum"
-	}
 	failed := issue(word+": expected "+origin+size, valueField("origin", text(origin)), valueField("code", text(code)), valueField(key, limit), valueField("inclusive", boolean(true)))
 	failed.proceed = true
-	return failed, true
+	return failed
 }
 
 // text is z.string() with its checks.

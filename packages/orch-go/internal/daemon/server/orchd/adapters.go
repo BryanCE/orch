@@ -1,7 +1,6 @@
 package orchd
 
 import (
-	"io"
 	"strings"
 
 	"github.com/BryanCE/orch/packages/orch-go/internal/orchd"
@@ -10,7 +9,9 @@ import (
 )
 
 // discardInput is the input of a program that never started: what is written to it is dropped.
-type discardInput struct{ io.Writer }
+type discardInput struct{}
+
+func (discardInput) Write(data []byte) (int, error) { return len(data), nil }
 
 func (discardInput) Close() error { return nil }
 
@@ -28,7 +29,7 @@ func (provider nodePipesProvider) Spawn(request types.PipesSpawn) types.PipesPro
 	exited <- types.PipesExit{Signal: orchd.Some(reason)}
 	close(exited)
 	return types.PipesProcess{
-		Input:    discardInput{io.Discard},
+		Input:    discardInput{},
 		Output:   strings.NewReader(""),
 		OnStderr: func(listener func(text string)) { listener(reason) },
 		Exited:   exited,

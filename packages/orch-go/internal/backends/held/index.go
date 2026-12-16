@@ -386,8 +386,8 @@ const (
 	heldRecordingExistingAgent HeldRecording = "existing-agent"
 )
 
-// Valid reports whether the recording is one of the two.
-func (v HeldRecording) Valid() bool {
+// valid reports whether the recording is one of the two.
+func (v HeldRecording) valid() bool {
 	return v == heldRecordingNewAgent || v == heldRecordingExistingAgent
 }
 

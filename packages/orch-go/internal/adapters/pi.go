@@ -605,8 +605,8 @@ func newPiAdapter(packageRoot string, book *presence.Book) *piAdapter {
 	return adapter
 }
 
-// Declared is pi's capabilities as the adapter registry reads them; each role is this adapter.
-func (a *piAdapter) Declared() types.AgentAdapter {
+// declared is pi's capabilities as the adapter registry reads them; each role is this adapter.
+func (a *piAdapter) declared() types.AgentAdapter {
 	install := "bun add -g @earendil-works/pi-coding-agent"
 	installCommands := types.InstallCommands{types.HostOsLinux: install, types.HostOsDarwin: install, types.HostOsWindows: install}
 	marker, sessionID := piSessionEnv()

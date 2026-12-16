@@ -67,7 +67,7 @@ func TestRegisterAgentToolsOrchAsk(t *testing.T) {
 	harness := newAgentToolsHarness()
 	daemon := &agentToolsDaemonFake{}
 	identity := types.HarnessIdentity{AgentID: "agent"}
-	presence := createAgentPresence(presenceOptions{Logger: logtest.Discard{}, Identity: identity, Daemon: daemon})
+	presence := createAgentPresence(presenceOptions{logger: logtest.Discard{}, Identity: identity, Daemon: daemon})
 	daemon.presence = presence
 	var notified []orchd.NotifyRequest
 	if err := registerAgentTools(harness, presence, types.AgentToolsOptions{
@@ -106,7 +106,7 @@ func TestRegisterAgentToolsOrchAsk(t *testing.T) {
 func TestToolExecutionStartRecordsWrites(t *testing.T) {
 	harness := newAgentToolsHarness()
 	identity := types.HarnessIdentity{AgentID: "agent"}
-	presence := createAgentPresence(presenceOptions{Logger: logtest.Discard{}, Identity: identity, Daemon: &agentToolsDaemonFake{}})
+	presence := createAgentPresence(presenceOptions{logger: logtest.Discard{}, Identity: identity, Daemon: &agentToolsDaemonFake{}})
 	if err := registerAgentTools(harness, presence, types.AgentToolsOptions{Daemon: &agentToolsDaemonFake{}, Identity: identity}, nil); err != nil {
 		t.Fatal(err)
 	}
@@ -136,7 +136,7 @@ func toolNames(tools map[string]types.HarnessTool) []string {
 }
 
 func TestHarnessBridgeOwnKeyIsNilUntilIdentified(t *testing.T) {
-	presence := createAgentPresence(presenceOptions{Logger: logtest.Discard{}})
+	presence := createAgentPresence(presenceOptions{logger: logtest.Discard{}})
 	bridge := harnessBridge{presence: presence, worker: true}
 	if bridge.ownKey() != nil || !bridge.Worker() {
 		t.Fatal("a bridge with no key reported one")

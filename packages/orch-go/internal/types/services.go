@@ -21,11 +21,6 @@ const (
 	SettingsScopeKindView    SettingsScopeKind = "view"
 )
 
-// Valid reports whether the settings-scope kind is declared.
-func (v SettingsScopeKind) Valid() bool {
-	return v == settingsScopeKindGlobal || v == SettingsScopeKindProject || v == SettingsScopeKindView
-}
-
 // GlobalSettingsScope writes the global settings file.
 type GlobalSettingsScope struct{}
 

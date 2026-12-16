@@ -51,7 +51,7 @@ func componentsSource(data []byte, imports []string, write func(body *bytes.Buff
 	}
 	var out bytes.Buffer
 	out.WriteString(header)
-	fmt.Fprintf(&out, "package %s\n\n", Package)
+	fmt.Fprintf(&out, "package %s\n\n", packageName)
 	if len(imports) == 1 && body.Len() > 0 {
 		fmt.Fprintf(&out, "import %q\n\n", imports[0])
 	} else if len(imports) > 1 && body.Len() > 0 {

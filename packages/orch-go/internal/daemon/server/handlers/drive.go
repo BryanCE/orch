@@ -72,7 +72,7 @@ func abortHere(ctx context.Context, state *server.DaemonState, agent types.HereA
 // AbortAnywhere answers `abort`: cancel an agent's turn where it runs. Never gated by a lease.
 func AbortAnywhere(ctx context.Context, state *server.DaemonState, params wire.AbortParams) (wire.AbortResult, error) {
 	key := params.Target
-	return AtAgentHost(ctx, state, key, agentHostActs[wire.AbortResult]{
+	return atAgentHost(ctx, state, key, agentHostActs[wire.AbortResult]{
 		Here: func(ctx context.Context, agent types.HereAgent) (wire.AbortResult, error) {
 			return abortHere(ctx, state, agent)
 		},
@@ -186,7 +186,7 @@ func recordClose(ctx context.Context, state *server.DaemonState, agent types.Her
 // linked host is ended by that host's orchd first, over the link; this host then records it. Never
 // gated.
 func CloseAnywhere(ctx context.Context, state *server.DaemonState, params wire.AgentClosedParams) (wire.AgentClosedResult, error) {
-	return AtAgentHost(ctx, state, params.Key, agentHostActs[wire.AgentClosedResult]{
+	return atAgentHost(ctx, state, params.Key, agentHostActs[wire.AgentClosedResult]{
 		Here: func(ctx context.Context, agent types.HereAgent) (wire.AgentClosedResult, error) {
 			outcome, err := closeHere(ctx, state, agent, params.Actor)
 			if err != nil {

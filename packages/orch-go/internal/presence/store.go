@@ -526,6 +526,32 @@ func (book *Book) heldPresenceOf(ctx context.Context, db *store.Store) (*heldPre
 	if current := book.heldIfLoaded(db); current != nil {
 		return current, nil
 	}
+	current, err := book.readHeldPresence(ctx, db)
+	if err != nil {
+		return nil, err
+	}
+	book.heldMu.Lock()
+	if existing, ok := book.held[db]; ok {
+		book.heldMu.Unlock()
+		return existing, nil
+	}
+	book.held[db] = current
+	book.heldMu.Unlock()
+	db.OnAgentRefreshed(func(agentID string) {
+		if err := book.refreshProcess(context.Background(), db, agentID); err != nil {
+			book.reportFailure(err)
+		}
+	})
+	db.OnRunUpserted(func(s *store.Store, run orchd.RunRecord) {
+		if err := book.applyRun(context.Background(), s, run); err != nil {
+			book.reportFailure(err)
+		}
+	})
+	return current, nil
+}
+
+// readHeldPresence reads the presence a store holds from the store.
+func (book *Book) readHeldPresence(ctx context.Context, db *store.Store) (*heldPresence, error) {
 	linked, err := db.LinkedHosts(ctx)
 	if err != nil {
 		return nil, err
@@ -563,23 +589,6 @@ func (book *Book) heldPresenceOf(ctx context.Context, db *store.Store) (*heldPre
 			return nil, err
 		}
 	}
-	book.heldMu.Lock()
-	if existing, ok := book.held[db]; ok {
-		book.heldMu.Unlock()
-		return existing, nil
-	}
-	book.held[db] = current
-	book.heldMu.Unlock()
-	db.OnAgentRefreshed(func(agentID string) {
-		if err := book.refreshProcess(context.Background(), db, agentID); err != nil {
-			book.reportFailure(err)
-		}
-	})
-	db.OnRunUpserted(func(s *store.Store, run orchd.RunRecord) {
-		if err := book.applyRun(context.Background(), s, run); err != nil {
-			book.reportFailure(err)
-		}
-	})
 	return current, nil
 }
 

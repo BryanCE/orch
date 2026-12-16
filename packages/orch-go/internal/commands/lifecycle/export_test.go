@@ -1,5 +1,7 @@
 package lifecycle
 
+import "github.com/BryanCE/orch/packages/orch-go/internal/policy"
+
 var OwnedAgentKeys = ownedAgentKeys
 var StateUntil = stateUntil
 var ReportReloads = reportReloads
@@ -12,5 +14,10 @@ var PinTarget = pinTarget
 
 type ReloadResult = reloadResult
 type ClearedTuning = clearedTuning
+type ClearedAgent = clearedAgent
+
+func NewClearedTuning(agent ClearedAgent, tuning policy.Tuning) ClearedTuning {
+	return clearedTuning{clearedAgent: agent, Tuning: tuning}
+}
 
 var LifecycleTargets = lifecycleTargets

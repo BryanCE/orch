@@ -25,7 +25,7 @@ func registerCompaction(harness compactionHarness, agentID types.AgentId, compac
 			return
 		}
 		point := compactAt(string(agentID), model.Provider+"/"+model.ID)
-		tokens := ctx.Tokens()
+		tokens := ctx.tokens()
 		if !point.Set || !tokens.Set || tokens.Value < point.Value {
 			return
 		}

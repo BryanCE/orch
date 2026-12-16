@@ -7,7 +7,6 @@ type OrchRuntime = orchd.OrchRuntime
 
 const (
 	orchRuntimeNode OrchRuntime = orchd.Node
-	OrchRuntimeDeno OrchRuntime = orchd.Deno
 	OrchRuntimeBun  OrchRuntime = orchd.Bun
 	DefaultRuntime  OrchRuntime = orchRuntimeNode
 )

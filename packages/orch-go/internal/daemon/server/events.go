@@ -53,8 +53,8 @@ func headOf(event types.NotifyEvent) (eventHead, error) {
 	return head, json.Unmarshal(encoded, &head)
 }
 
-// IsRepeatTransition reports whether this event is the same transition as the last one published for its agent, with no other event of that agent between them.
-func (e *events) IsRepeatTransition(event types.NotifyEvent) bool {
+// isRepeatTransition reports whether this event is the same transition as the last one published for its agent, with no other event of that agent between them.
+func (e *events) isRepeatTransition(event types.NotifyEvent) bool {
 	head, err := headOf(event)
 	if err != nil {
 		return false
@@ -243,7 +243,7 @@ func RingBell(device string) (err error) {
 
 // emitAndNotify publishes one event to the RPC stream and every configured sink.
 func emitAndNotify(state *DaemonState, emit func(types.NotifyEvent), entries []types.NotifyEntry, event types.NotifyEvent, orchDir *types.OrchDir, settings types.GlobalSettingsManager, logger types.Logger) {
-	if state.Events.IsRepeatTransition(event) {
+	if state.Events.isRepeatTransition(event) {
 		return
 	}
 	deliverEvent(state, emit, entries, event, orchDir, settings, logger)

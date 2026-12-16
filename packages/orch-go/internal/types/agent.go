@@ -41,11 +41,6 @@ const (
 	HarnessNoticeLevelError   HarnessNoticeLevel = "error"
 )
 
-// Valid reports whether the notification level is declared.
-func (v HarnessNoticeLevel) Valid() bool {
-	return v == HarnessNoticeLevelInfo || v == harnessNoticeLevelWarning || v == HarnessNoticeLevelError
-}
-
 // harnessEventBus is the shared event bus the plexer HUD may subscribe to.
 type harnessEventBus interface {
 	On(channel string, handler func(json.RawMessage)) json.RawMessage
@@ -116,11 +111,6 @@ const (
 	HarnessDeliveryModeSteer    harnessDeliveryMode = "steer"
 	harnessDeliveryModeFollowUp harnessDeliveryMode = "followUp"
 )
-
-// Valid reports whether the delivery mode is declared.
-func (v harnessDeliveryMode) Valid() bool {
-	return v == HarnessDeliveryModeSteer || v == harnessDeliveryModeFollowUp
-}
 
 // HarnessIdentity identifies one harness build and its settle signal.
 type HarnessIdentity struct {

@@ -1,5 +1,12 @@
 package server
 
+import (
+	"context"
+
+	"github.com/BryanCE/orch/packages/orch-go/internal/orchd"
+	"github.com/BryanCE/orch/packages/orch-go/internal/types"
+)
+
 var EndsAgent = endsAgent
 var ActivityPatch = activityPatch
 var StateThere = stateThere
@@ -89,3 +96,23 @@ var SweepExpiredRows = sweepExpiredRows
 var WakeOutbox = wakeOutbox
 
 type Fleet = fleet
+
+func (e *events) IsRepeatTransition(event types.NotifyEvent) bool { return e.isRepeatTransition(event) }
+
+func (f *fleet) Build(ctx context.Context, caller orchd.Optional[string], lap func(phase string)) (orchd.FleetStatus, error) {
+	return f.build(ctx, caller, lap)
+}
+
+func (v MessageEdge) Valid() bool { return v.valid() }
+
+func (b *replayBuffer) Place(ctx context.Context) (orchd.EventLogPlace, error) { return b.place(ctx) }
+
+func (b *replayBuffer) Resume(ctx context.Context, place orchd.EventLogPlace, origin orchd.Optional[orchd.HostId]) ([]types.BufferedEvent, bool, error) {
+	return b.resume(ctx, place, origin)
+}
+
+func (p *phaseClock) Phases() map[string]float64 { return p.phases() }
+
+func (h *ptyHold) OpenScreen(key string, size types.PtyScreenSize) (*heldWriter, error) {
+	return h.openScreen(key, size)
+}

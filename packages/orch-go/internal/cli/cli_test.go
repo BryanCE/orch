@@ -13,17 +13,13 @@ import (
 func TestDurationParity(t *testing.T) {
 	for _, c := range parity.Calls(t, "scripts/parity/cli/duration.ts") {
 		text, now := parity.Arg[string](t, c, 0), parity.Arg[float64](t, c, 1)
-		var got any
-		var err error
 		if c.Fn == "durationInstant" {
-			got, err = cli.DurationInstant(text, now)
+			got, err := cli.DurationInstant(text, now)
+			parity.SameResult(t, c, got, err)
 		} else {
-			got, err = cli.DurationSpan(text, now)
+			got, err := cli.DurationSpan(text, now)
+			parity.SameResult(t, c, got, err)
 		}
-		if err != nil {
-			got = err
-		}
-		parity.Same(t, c, got)
 	}
 }
 func TestUsageParity(t *testing.T) {

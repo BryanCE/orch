@@ -34,9 +34,9 @@ type agentHostActs[T any] struct {
 	There func(ctx context.Context, hostLink *link.HostLink, host types.LinkedHost) (T, error)
 }
 
-// AtAgentHost acts on an agent where it runs: here, or over its host's link once that link is up. An
+// atAgentHost acts on an agent where it runs: here, or over its host's link once that link is up. An
 // offline host refuses with when it was last seen; a host orch has no link to refuses by name.
-func AtAgentHost[T any](ctx context.Context, state *server.DaemonState, key string, act agentHostActs[T]) (T, error) {
+func atAgentHost[T any](ctx context.Context, state *server.DaemonState, key string, act agentHostActs[T]) (T, error) {
 	var zero T
 	db := state.Store.Get()
 	linked, err := db.LinkedHosts(ctx)
@@ -191,7 +191,7 @@ func ReadAgentAnywhere(ctx context.Context, state *server.DaemonState, params wi
 	if !mayResolve {
 		return wire.AgentReadResult{}, entities.RefuseForeignTarget(params.Key)
 	}
-	return AtAgentHost(ctx, state, params.Key, agentHostActs[wire.AgentReadResult]{
+	return atAgentHost(ctx, state, params.Key, agentHostActs[wire.AgentReadResult]{
 		Here: func(ctx context.Context, here types.HereAgent) (wire.AgentReadResult, error) {
 			reading, err := agent.ReadAgent(ctx, AgentReaderOf(state), here, params.Read)
 			if err != nil {

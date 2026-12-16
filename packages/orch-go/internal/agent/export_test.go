@@ -1,6 +1,9 @@
 package agent
 
-import "github.com/BryanCE/orch/packages/orch-go/internal/types"
+import (
+	"github.com/BryanCE/orch/packages/orch-go/internal/orchd"
+	"github.com/BryanCE/orch/packages/orch-go/internal/types"
+)
 
 func NewCompactionSettings(settings types.SettingsManager) compactionSettings {
 	return compactionSettings{settings: settings}
@@ -45,3 +48,9 @@ var RecipientFromStatus = recipientFromStatus
 var RecipientLabel = recipientLabel
 var RegisterCompaction = registerCompaction
 var ToolResult = toolResult
+
+func (c compactionContext) Tokens() orchd.Optional[float64] { return c.tokens() }
+
+func (s compactionSettings) CompactAtTokens(agentID, model string) orchd.Optional[float64] {
+	return s.compactAtTokens(agentID, model)
+}

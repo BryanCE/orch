@@ -90,7 +90,7 @@ func processLookup(
 // logs what each phase of the build spent.
 func (fleet *fleet) Status(ctx context.Context, caller orchd.Optional[string]) (orchd.FleetStatus, error) {
 	clock := NewPhaseClock(fleet.now)
-	built, err := fleet.Build(ctx, caller, clock.Lap)
+	built, err := fleet.build(ctx, caller, clock.Lap)
 	if err != nil {
 		return orchd.FleetStatus{}, err
 	}
@@ -104,9 +104,9 @@ func (fleet *fleet) Status(ctx context.Context, caller orchd.Optional[string]) (
 	return orchd.FleetStatus{Names: built.Names, Rows: rows}, nil
 }
 
-// Build is the fleet status for caller: one row per agent, with the names every id a row points at
+// build is the fleet status for caller: one row per agent, with the names every id a row points at
 // resolves to. lap marks the end of each phase.
-func (fleet *fleet) Build(ctx context.Context, caller orchd.Optional[string], lap func(phase string)) (orchd.FleetStatus, error) {
+func (fleet *fleet) build(ctx context.Context, caller orchd.Optional[string], lap func(phase string)) (orchd.FleetStatus, error) {
 	db := fleet.handle.Get()
 	settings, err := fleet.settings()
 	if err != nil {

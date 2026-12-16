@@ -27,10 +27,6 @@ const (
 	processPlaceUnreachable processPlaceKind = "unreachable"
 )
 
-func (v processPlaceKind) Valid() bool {
-	return v == processPlaceLocal || v == processPlaceLinked || v == processPlaceUnreachable
-}
-
 // ProcessPlace is a local process, a linked-host process, or an unreachable process.
 type ProcessPlace interface{ Kind() processPlaceKind }
 

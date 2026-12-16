@@ -186,8 +186,7 @@ func (c *cli) serverStatus() (orcaServerStatus, error) {
 	}
 	return orcaServerStatus{Running: true, Version: rawString(row["appVersion"])}, nil
 }
-func (c *cli) Reachable() (bool, error) { status, err := c.serverStatus(); return status.Running, err }
-func (c *cli) Terminals(worktree orchd.Optional[string]) ([]orcaTerminal, error) {
+func (c *cli) terminals(worktree orchd.Optional[string]) ([]orcaTerminal, error) {
 	args := []string{"terminal", "list"}
 	if worktree.Set {
 		args = append(args, "--worktree", worktree.Value)

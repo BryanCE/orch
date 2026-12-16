@@ -174,8 +174,8 @@ func (s *Store) RecordProcess(ctx context.Context, agent types.HereAgent, now in
 	})
 }
 
-// EndProcess ends the open process of an agent this orchd runs.
-func (s *Store) EndProcess(ctx context.Context, agent types.HereAgent, now int64) error {
+// endProcess ends the open process of an agent this orchd runs.
+func (s *Store) endProcess(ctx context.Context, agent types.HereAgent, now int64) error {
 	agentID := string(agent.ID)
 	return s.writeAgent(ctx, agentID, func(ctx context.Context) error {
 		_, err := closeOpen(ctx, s.db, AgentProcessesTable, agentID, now)
@@ -209,8 +209,8 @@ func setSpace(ctx context.Context, q queryer, agentID string, now int64, spaceID
 	return openNext(ctx, q, AgentSpacesTable, AgentSpacesColumns, agentID, now, tuple(spaceID))
 }
 
-// ClearSpace takes an agent out of its space from now on.
-func (s *Store) ClearSpace(ctx context.Context, agentID string, now int64) error {
+// clearSpace takes an agent out of its space from now on.
+func (s *Store) clearSpace(ctx context.Context, agentID string, now int64) error {
 	return s.writeAgent(ctx, agentID, func(ctx context.Context) error {
 		_, err := closeOpen(ctx, s.db, AgentSpacesTable, agentID, now)
 		return err
@@ -337,8 +337,8 @@ func tuningRowOf(row AgentTuningsRow) tuningRow {
 	return tuningRow{AgentID: row.AgentID, Since: row.Since, Until: row.Until, Model: row.Model, Thinking: row.Thinking}
 }
 
-// CurrentHandle returns agentID's open handle, or nil when it has none.
-func (s *Store) CurrentHandle(ctx context.Context, agentID string) (*handleRow, error) {
+// currentHandle returns agentID's open handle, or nil when it has none.
+func (s *Store) currentHandle(ctx context.Context, agentID string) (*handleRow, error) {
 	return openInterval(ctx, s, AgentHandlesColumns, AgentHandlesTable, agentID, ScanAgentHandles, handleRowOf)
 }
 

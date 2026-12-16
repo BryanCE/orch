@@ -218,9 +218,6 @@ const (
 	HookReportPrompt HookReport = "prompt"
 )
 
-// Valid reports whether the hook report is declared.
-func (v HookReport) Valid() bool { return v == HookReportStart || v == HookReportPrompt }
-
 // HookReportRole describes the presence reports a harness makes from its hooks.
 type HookReportRole struct {
 	Reports []HookReport `json:"reports"`

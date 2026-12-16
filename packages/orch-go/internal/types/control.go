@@ -71,11 +71,6 @@ const (
 	ControlAckNone     ControlAck = "none"
 )
 
-// Valid reports whether the acknowledgement mode is valid.
-func (v ControlAck) Valid() bool {
-	return v == ControlAckExpected || v == ControlAckEcho || v == ControlAckNone
-}
-
 // WriteAck describes the acknowledgement or queued status of one write.
 type WriteAck string
 
@@ -85,11 +80,6 @@ const (
 	WriteAckNone     WriteAck = "none"
 	WriteAckQueued   WriteAck = "queued"
 )
-
-// Valid reports whether the write acknowledgement is valid.
-func (v WriteAck) Valid() bool {
-	return v == WriteAckExpected || v == WriteAckEcho || v == WriteAckNone || v == WriteAckQueued
-}
 
 // DeliveryAck describes what the sender of one write learns.
 type DeliveryAck = orchd.DeliveryAck

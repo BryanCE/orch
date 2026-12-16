@@ -141,7 +141,7 @@ func actOnWorktree(ctx context.Context, state *server.DaemonState, key, action s
 		return worktreeActedOn{}, err
 	}
 	config := settings.Worktrees
-	return AtAgentHost(ctx, state, key, agentHostActs[worktreeActedOn]{
+	return atAgentHost(ctx, state, key, agentHostActs[worktreeActedOn]{
 		Here: func(ctx context.Context, agent types.HereAgent) (worktreeActedOn, error) {
 			acted, err := actOnWorktreeHere(ctx, state.Store.Get(), config, agent, action, runner)
 			return worktreeActedOn{Acted: acted}, err

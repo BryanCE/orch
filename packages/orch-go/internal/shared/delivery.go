@@ -29,11 +29,6 @@ const (
 	DeliveryActionTask     DeliveryAction = "task"
 )
 
-// Valid reports whether the delivery action is declared.
-func (action DeliveryAction) Valid() bool {
-	return action == DeliveryActionDispatch || action == DeliveryActionMessage || action == DeliveryActionAnswer || action == DeliveryActionPipe || action == DeliveryActionTask
-}
-
 // DeliveryOptions selects the delivery output format.
 type DeliveryOptions struct {
 	JSON   bool

@@ -31,7 +31,7 @@ type toolCall struct {
 // read-only env of its launch. The command is the call's command for a shell, and null for any other tool.
 func gateRequest(key, cwd string, env map[string]string, call toolCall) (orchd.ToolGateRequest, error) {
 	var input orchd.JsonValue
-	if err := input.UnmarshalJSON(call.Input.JSON()); err != nil {
+	if err := input.UnmarshalJSON(call.Input.json()); err != nil {
 		return orchd.ToolGateRequest{}, err
 	}
 	var command orchd.Optional[string]
@@ -160,7 +160,7 @@ func preToolUseOutput(call toolCall, ruling *orchd.ToolGateResult) (hookOutput, 
 		return nil, nil
 	case callRewritten:
 		updated := ruled.Call.Input.clone()
-		updated.Delete("tool")
+		updated.delete("tool")
 		return rewriteOutput{rewrite{HookEventName: "PreToolUse", UpdatedInput: updated}}, nil
 	default:
 		return nil, fmt.Errorf("claude: call ruling %T is not handled", ruled)

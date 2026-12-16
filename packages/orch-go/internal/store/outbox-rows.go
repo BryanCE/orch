@@ -89,8 +89,8 @@ func (s *Store) OutboxMessageState(ctx context.Context, id string) (*types.Outbo
 	return &value, nil
 }
 
-// OutboxMessageUnsent reports whether no channel has taken this write.
-func (s *Store) OutboxMessageUnsent(ctx context.Context, id string) (bool, error) {
+// outboxMessageUnsent reports whether no channel has taken this write.
+func (s *Store) outboxMessageUnsent(ctx context.Context, id string) (bool, error) {
 	_, found, err := queryRow(ctx, s.db, stmt("SELECT 1 FROM outbox WHERE id = ? AND state = 'pending' LIMIT 1", id), scanValue[int])
 	return found, err
 }

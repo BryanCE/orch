@@ -38,13 +38,7 @@ func TestIOParity(t *testing.T) {
 			value := parity.Arg[string](t, c, 0)
 			options := parity.Arg[[]string](t, c, 1)
 			_, err := setup.ValidatePromptSelection(value, options)
-			var got any
-			if err != nil {
-				got = err
-			} else {
-				got = value
-			}
-			parity.Same(t, c, got)
+			parity.SameResult(t, c, value, err)
 		case "ValidatePromptSelections":
 			values := parity.Arg[[]string](t, c, 0)
 			options := parity.Arg[[]string](t, c, 1)

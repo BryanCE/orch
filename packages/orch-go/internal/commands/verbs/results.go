@@ -27,35 +27,35 @@ import (
 	"github.com/BryanCE/orch/packages/orch-go/internal/util"
 )
 
-// HostedResult is a result lookup, and the linked host it came from: nil when the agent runs here.
-type HostedResult struct {
+// hostedResult is a result lookup, and the linked host it came from: nil when the agent runs here.
+type hostedResult struct {
 	Host   orchd.Optional[string]
 	Lookup types.ResultLookup
 }
 
 // readResult is the agent's result, read by the orchd whose store holds it.
-func readResult(ctx context.Context, services types.DaemonClient, key string) (HostedResult, error) {
+func readResult(ctx context.Context, services types.DaemonClient, key string) (hostedResult, error) {
 	read, err := orchd.NewAgentReadResultVariant(orchd.AgentReadResultVariant{Kind: orchd.AgentReadResultVariantKindResult})
 	if err != nil {
-		return HostedResult{}, err
+		return hostedResult{}, err
 	}
 	reading, err := commands.ReadAgentThroughOrchd(ctx, services, key, read)
 	if err != nil {
-		return HostedResult{}, err
+		return hostedResult{}, err
 	}
 	lookup, err := types.ParseResultLookup(reading.Lookup)
 	if err != nil {
-		return HostedResult{}, err
+		return hostedResult{}, err
 	}
-	return HostedResult{Host: reading.Host, Lookup: lookup}, nil
+	return hostedResult{Host: reading.Host, Lookup: lookup}, nil
 }
 
-func missingResult(reason string) HostedResult {
-	return HostedResult{Lookup: types.MissingResultLookup{Reason: reason}}
+func missingResult(reason string) hostedResult {
+	return hostedResult{Lookup: types.MissingResultLookup{Reason: reason}}
 }
 
 // resolveResultTarget resolves the target to an entity, or, when the target is refused, to what run history holds of it.
-func resolveResultTarget(ctx context.Context, services types.DaemonClient, target string) (*commands.ResolvedTarget, *HostedResult, error) {
+func resolveResultTarget(ctx context.Context, services types.DaemonClient, target string) (*commands.ResolvedTarget, *hostedResult, error) {
 	resolved, err := commands.ResolveEntity(ctx, services, target, commands.ResolveOptions{})
 	if err == nil {
 		return &resolved, nil, nil
@@ -68,28 +68,28 @@ func resolveResultTarget(ctx context.Context, services types.DaemonClient, targe
 	runs, runsErr := commands.ReadRpc(ctx, services, wire.RunsCall(wire.RunsParams{Caller: identity.CallerCredential(os.Getenv), Target: target, Limit: orchd.Some(limit)}), nil)
 	if runsErr == nil && len(runs.Runs) > 0 && runs.Runs[0].Result.Ptr() != nil {
 		services.Logger.Info("result.history-fallback", orchlog.Text("target", target))
-		return nil, &HostedResult{Lookup: types.FoundResultLookup{Source: types.ResultSourceHistory, Payload: *runs.Runs[0].Result.Ptr()}}, nil
+		return nil, &hostedResult{Lookup: types.FoundResultLookup{Source: types.ResultSourceHistory, Payload: *runs.Runs[0].Result.Ptr()}}, nil
 	}
 	missing := missingResult(refused.Message)
 	return nil, &missing, nil
 }
 
-func lookupResultBody(ctx context.Context, services types.DaemonClient, self commands.CallerSelf, target string, steal bool) (HostedResult, error) {
+func lookupResultBody(ctx context.Context, services types.DaemonClient, self commands.CallerSelf, target string, steal bool) (hostedResult, error) {
 	entity, hosted, err := resolveResultTarget(ctx, services, target)
 	if err != nil {
-		return HostedResult{}, err
+		return hostedResult{}, err
 	}
 	if hosted != nil {
 		return *hosted, nil
 	}
 	if _, err := commands.ResolveOwnedTarget(ctx, services, self, target, commands.ResolveOwnedOptions{Override: steal}); err != nil {
-		return HostedResult{}, err
+		return hostedResult{}, err
 	}
 	return readResult(ctx, services, entity.Entity.Key)
 }
 
 // lookupResult resolves one target without writing output. Refusals become data for multi-target callers.
-func lookupResult(ctx context.Context, services types.DaemonClient, self commands.CallerSelf, target string, steal bool) (HostedResult, error) {
+func lookupResult(ctx context.Context, services types.DaemonClient, self commands.CallerSelf, target string, steal bool) (hostedResult, error) {
 	hosted, err := lookupResultBody(ctx, services, self, target, steal)
 	var refused refusal.CommandRefusal
 	if err != nil && errors.As(err, &refused) {
@@ -115,7 +115,7 @@ func HumanResult(payload json.RawMessage) string {
 
 // resultEntry is one target's result.
 type resultEntry struct {
-	HostedResult
+	hostedResult
 	Target string
 }
 
@@ -222,7 +222,7 @@ func CmdResult(ctx context.Context, services types.Services, args []string) erro
 			cancel()
 			return resultEntry{}, err
 		}
-		return resultEntry{HostedResult: hosted, Target: target}, nil
+		return resultEntry{hostedResult: hosted, Target: target}, nil
 	})
 	for _, err := range errs {
 		if err != nil {

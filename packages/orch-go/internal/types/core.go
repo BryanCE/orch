@@ -93,11 +93,6 @@ const (
 	ContextReferenceDirectory contextReferenceKind = "directory"
 )
 
-// Valid reports whether the context reference kind is declared.
-func (v contextReferenceKind) Valid() bool {
-	return v == ContextReferenceFile || v == ContextReferenceDirectory
-}
-
 // ExtensionName is the name of an extension.
 type ExtensionName string
 

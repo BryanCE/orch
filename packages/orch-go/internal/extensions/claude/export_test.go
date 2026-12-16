@@ -26,3 +26,6 @@ var TranscriptUsage = transcriptUsage
 
 type CallRuling = callRuling
 type Record = record
+
+// JSON is the record as JSON.stringify writes it.
+func (r *record) JSON() []byte { return r.json() }

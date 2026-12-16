@@ -260,7 +260,7 @@ func routesSource(data []byte) ([]byte, error) {
 	}
 	var out bytes.Buffer
 	out.WriteString(header)
-	fmt.Fprintf(&out, "package %s\n\n", Package)
+	fmt.Fprintf(&out, "package %s\n\n", packageName)
 	out.WriteString("// RPCMethod is the name of one RPC method.\ntype RPCMethod string\n\n")
 	if len(routes) > 0 {
 		out.WriteString("const (\n")

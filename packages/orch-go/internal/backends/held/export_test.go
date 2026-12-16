@@ -9,3 +9,5 @@ const HeldRecordingExistingAgent = heldRecordingExistingAgent
 const HeldRecordingNewAgent = heldRecordingNewAgent
 
 var HeldLaunchEnv = heldLaunchEnv
+
+func (v HeldRecording) Valid() bool { return v.valid() }

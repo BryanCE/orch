@@ -111,10 +111,10 @@ func (w *heldWriter) Write(text string) {
 	}
 }
 
-func (w *heldWriter) Close() { w.entry.close() }
+func (w *heldWriter) close() { w.entry.close() }
 
-// OpenScreen opens a screen whose transcript orchd writes instead of a PTY.
-func (h *ptyHold) OpenScreen(key string, size types.PtyScreenSize) (*heldWriter, error) {
+// openScreen opens a screen whose transcript orchd writes instead of a PTY.
+func (h *ptyHold) openScreen(key string, size types.PtyScreenSize) (*heldWriter, error) {
 	h.mu.Lock()
 	_, held := h.entries[key]
 	_, starting := h.starting[key]

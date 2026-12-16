@@ -40,6 +40,15 @@ func TestAgentRowsParity(t *testing.T) {
 // checkAgentRowsCall runs the Go reader or writer that one recorded call names, and compares its result with the call.
 func checkAgentRowsCall(t *testing.T, s *store.Store, call parity.Call) {
 	t.Helper()
+	if checkAgentLookup(t, s, call) || checkAgentHostLookup(t, s, call) || checkAgentWrite(t, s, call) {
+		return
+	}
+	t.Fatalf("unknown parity function %q", call.Fn)
+}
+
+// checkAgentLookup runs a recorded read of one agent or of a set of agents, and reports whether it named one.
+func checkAgentLookup(t *testing.T, s *store.Store, call parity.Call) bool {
+	t.Helper()
 	ctx := t.Context()
 	switch call.Fn {
 	case "hostIdentity":
@@ -68,6 +77,17 @@ func checkAgentRowsCall(t *testing.T, s *store.Store, call parity.Call) {
 	case "liveAgents":
 		rows, err := s.LiveAgents(ctx)
 		sameOrError(t, call, rows, err)
+	default:
+		return false
+	}
+	return true
+}
+
+// checkAgentHostLookup runs a recorded read by host, process or identity, and reports whether it named one.
+func checkAgentHostLookup(t *testing.T, s *store.Store, call parity.Call) bool {
+	t.Helper()
+	ctx := t.Context()
+	switch call.Fn {
 	case "askingHostNames":
 		names, err := s.AskingHostNames(ctx)
 		sameOrError(t, call, names, err)
@@ -89,6 +109,17 @@ func checkAgentRowsCall(t *testing.T, s *store.Store, call parity.Call) {
 	case "isLiveAgentIdentity":
 		live, err := s.IsLiveAgentIdentity(ctx, parity.Arg[json.RawMessage](t, call, 0))
 		sameOrError(t, call, live, err)
+	default:
+		return false
+	}
+	return true
+}
+
+// checkAgentWrite runs a recorded writer of agent rows, and reports whether it named one.
+func checkAgentWrite(t *testing.T, s *store.Store, call parity.Call) bool {
+	t.Helper()
+	ctx := t.Context()
+	switch call.Fn {
 	case "insertAgent":
 		row, err := s.InsertAgent(ctx, parity.Arg[types.AgentInput](t, call, 0))
 		sameOrError(t, call, row, err)
@@ -106,8 +137,9 @@ func checkAgentRowsCall(t *testing.T, s *store.Store, call parity.Call) {
 		registration, err := s.GetOrCreateSessionAgent(ctx, parity.Arg[types.SessionAgentInput](t, call, 0))
 		sameOrError(t, call, registration, err)
 	default:
-		t.Fatalf("unknown parity function %q", call.Fn)
+		return false
 	}
+	return true
 }
 
 // replayAgentRowsOverGo writes the seed through the Go writers into a fresh store, and checks that the script's

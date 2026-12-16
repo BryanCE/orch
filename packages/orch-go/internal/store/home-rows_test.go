@@ -70,41 +70,35 @@ func writeHomeFixture(t *testing.T, dir string) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	host := orchd.HostIdentity{Id: "host-a", Name: "alpha", Os: "linux"}
-	if err := goStore.InsertSpace(ctx, "space-a", "alpha", "", 1); err != nil {
-		t.Fatal(err)
-	}
-	if err := goStore.InsertSpace(ctx, "space-b", "beta", "", 2); err != nil {
-		t.Fatal(err)
-	}
-	if err := goStore.InsertSpace(ctx, "espace-é", "café", "", 3); err != nil {
-		t.Fatal(err)
-	}
-	if err := goStore.EnsureHarness(ctx, "claude", "claude", nil); err != nil {
-		t.Fatal(err)
-	}
-	if _, err := goStore.InsertAgent(ctx, types.AgentInput{ID: "pack-a", HarnessID: "claude", Host: host, Cwd: "/work/a", Name: "pack-a", CreatedAt: 4}); err != nil {
-		t.Fatal(err)
-	}
-	if err := goStore.RecordHome(ctx, homeSpace("space-a"), "tmux", "h-1", 10); err != nil {
-		t.Fatal(err)
-	}
-	if err := goStore.RecordHome(ctx, homeSpace("space-b"), "zellij", "z-1", 11); err != nil {
-		t.Fatal(err)
-	}
-	if err := goStore.RecordHome(ctx, homePack("pack-a"), "tmux", "p-1", 12); err != nil {
-		t.Fatal(err)
-	}
-	if err := goStore.RecordHome(ctx, homeSpace("espace-é"), "tmux", "h-2", 13); err != nil {
-		t.Fatal(err)
-	}
-	if err := goStore.ClearHome(ctx, homeSpace("space-b")); err != nil {
-		t.Fatal(err)
-	}
-	if err := goStore.RecordHome(ctx, homeSpace("space-b"), "tmux", "h-3", 14); err != nil {
-		t.Fatal(err)
-	}
+	seedHomeFixture(t, goStore)
 	if err := goStore.Close(); err != nil {
 		t.Fatal(err)
+	}
+}
+
+func seedHomeFixture(t *testing.T, goStore *store.Store) {
+	t.Helper()
+	ctx := t.Context()
+	host := orchd.HostIdentity{Id: "host-a", Name: "alpha", Os: "linux"}
+	steps := []func() error{
+		func() error { return goStore.InsertSpace(ctx, "space-a", "alpha", "", 1) },
+		func() error { return goStore.InsertSpace(ctx, "space-b", "beta", "", 2) },
+		func() error { return goStore.InsertSpace(ctx, "espace-é", "café", "", 3) },
+		func() error { return goStore.EnsureHarness(ctx, "claude", "claude", nil) },
+		func() error {
+			_, err := goStore.InsertAgent(ctx, types.AgentInput{ID: "pack-a", HarnessID: "claude", Host: host, Cwd: "/work/a", Name: "pack-a", CreatedAt: 4})
+			return err
+		},
+		func() error { return goStore.RecordHome(ctx, homeSpace("space-a"), "tmux", "h-1", 10) },
+		func() error { return goStore.RecordHome(ctx, homeSpace("space-b"), "zellij", "z-1", 11) },
+		func() error { return goStore.RecordHome(ctx, homePack("pack-a"), "tmux", "p-1", 12) },
+		func() error { return goStore.RecordHome(ctx, homeSpace("espace-é"), "tmux", "h-2", 13) },
+		func() error { return goStore.ClearHome(ctx, homeSpace("space-b")) },
+		func() error { return goStore.RecordHome(ctx, homeSpace("space-b"), "tmux", "h-3", 14) },
+	}
+	for _, step := range steps {
+		if err := step(); err != nil {
+			t.Fatal(err)
+		}
 	}
 }

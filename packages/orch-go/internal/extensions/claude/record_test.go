@@ -53,7 +53,7 @@ func pointerTo(text string) *string {
 
 func TestStringifyKeyOrder(t *testing.T) {
 	record := recordOf(t, `{"b":1,"2":"x","a":true,"1":null,"c":[1.5,"q"]}`)
-	got := string(record.JSON())
+	got := string(record.json())
 	if want := `{"1":null,"2":"x","b":1,"a":true,"c":[1.5,"q"]}`; got != want {
 		t.Fatalf("Stringify = %s, want %s", got, want)
 	}
@@ -86,9 +86,9 @@ func TestRecordSetDeleteKeepsPlaces(t *testing.T) {
 	record.Set("a", numberValue(1))
 	record.Set("b", numberValue(2))
 	record.Set("a", numberValue(3))
-	record.Delete("b")
+	record.delete("b")
 	record.Set("c", nullValue{})
-	got := string(record.JSON())
+	got := string(record.json())
 	if want := `{"a":3,"c":null}`; got != want {
 		t.Fatalf("Stringify = %s, want %s", got, want)
 	}

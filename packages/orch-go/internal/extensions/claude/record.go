@@ -127,8 +127,8 @@ func listOf(value value) listValue {
 	return nil
 }
 
-// Delete removes key and its value.
-func (r *record) Delete(key string) {
+// delete removes key and its value.
+func (r *record) delete(key string) {
 	if _, ok := r.values[key]; !ok {
 		return
 	}
@@ -220,8 +220,8 @@ func fromSchema(value *schema.Value) value {
 	return nullValue{}
 }
 
-// JSON is r as JSON.stringify writes it.
-func (r *record) JSON() []byte {
+// json is r as JSON.stringify writes it.
+func (r *record) json() []byte {
 	var b strings.Builder
 	r.writeJSON(&b)
 	return []byte(b.String())
@@ -229,7 +229,7 @@ func (r *record) JSON() []byte {
 
 // MarshalJSON writes r as JSON.stringify would.
 func (r *record) MarshalJSON() ([]byte, error) {
-	return r.JSON(), nil
+	return r.json(), nil
 }
 
 // UnmarshalJSON reads a JSON object into r.

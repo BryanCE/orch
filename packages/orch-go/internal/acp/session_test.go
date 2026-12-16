@@ -350,7 +350,7 @@ func TestOpenAcpSessionNew(t *testing.T) {
 		t.Errorf("SessionID = %q, want s1", session.SessionID())
 	}
 	offer := session.Offer()
-	if !offer.Load || !offer.Resume || !offer.Close {
+	if !offer.Load || !offer.Resume || !offer.Close() {
 		t.Errorf("offer = %+v, want load, resume and close", offer)
 	}
 	if !offer.ModelOption.Set || offer.ModelOption.Value != "model" {
@@ -448,7 +448,7 @@ func TestOpenAcpSessionExistingResumesWhenLoadIsNotOffered(t *testing.T) {
 	if len(agent.requestsOf("session/load")) != 0 || handlers.loads != 0 {
 		t.Error("a resume loaded the session")
 	}
-	if session.Offer().Close {
+	if session.Offer().Close() {
 		t.Error("the agent did not offer close")
 	}
 }

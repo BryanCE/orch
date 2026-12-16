@@ -400,7 +400,7 @@ func StartSessionAgent(ctx context.Context, state *DaemonState, adapter types.Ag
 	var screen *heldWriter
 	launched, err := held.RecordHeld(ctx, state.Records(), recording, adapter, opts, key, process.Pid, state.Clock)
 	if err == nil {
-		screen, err = state.Held.OpenScreen(key, types.PtyScreenSize{Cols: cols, Rows: rows})
+		screen, err = state.Held.openScreen(key, types.PtyScreenSize{Cols: cols, Rows: rows})
 	}
 	if err != nil {
 		process.Release()
@@ -498,7 +498,7 @@ func (e *heldEnding) finish() {
 		return nil
 	})
 	e.step("screen", func() error {
-		e.screen.Close()
+		e.screen.close()
 		return nil
 	})
 }

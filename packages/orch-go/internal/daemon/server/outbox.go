@@ -18,7 +18,7 @@ import (
 // inFlight is the outbox rows a delivery attempt holds, by key, so a row is attempted once at a time.
 // The zero value holds none.
 type inFlight struct {
-	sync.Mutex
+	mu   sync.Mutex
 	keys map[string]struct{}
 }
 
@@ -117,8 +117,8 @@ func (o Outbox) attempt(ctx context.Context, message types.OutboxMessage) (attem
 // claimOutboxAttempt takes the in-flight key for a row, or reports why the row is not attempted now. claimed is
 // true only when the key was taken.
 func claimOutboxAttempt(ctx context.Context, state *DaemonState, db *store.Store, key string, id string) (attemptResult, bool, error) {
-	state.outboxInFlight.Lock()
-	defer state.outboxInFlight.Unlock()
+	state.outboxInFlight.mu.Lock()
+	defer state.outboxInFlight.mu.Unlock()
 	if _, ok := state.outboxInFlight.keys[key]; ok {
 		return attemptInFlight, false, nil
 	}
@@ -138,9 +138,9 @@ func claimOutboxAttempt(ctx context.Context, state *DaemonState, db *store.Store
 
 // releaseOutboxAttempt frees the in-flight key a finished attempt held.
 func releaseOutboxAttempt(state *DaemonState, key string) {
-	state.outboxInFlight.Lock()
+	state.outboxInFlight.mu.Lock()
 	delete(state.outboxInFlight.keys, key)
-	state.outboxInFlight.Unlock()
+	state.outboxInFlight.mu.Unlock()
 }
 
 // classifyOutboxDelivery turns a send's outcome and error into the row outcome, and the reason a retry is logged with.

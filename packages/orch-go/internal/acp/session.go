@@ -137,8 +137,8 @@ type acpOffer struct {
 	Load bool
 	// Resume is whether the agent offers `session/resume`.
 	Resume bool
-	// Close is whether the agent offers `session/close`.
-	Close bool
+	// close is whether the agent offers `session/close`.
+	close bool
 	// ModelOption is the id of the option that selects the model, or nil when there is none.
 	ModelOption types.Null[string]
 }
@@ -478,7 +478,7 @@ func (s *acpSession) start(ctx context.Context, open AcpOpen, info AcpClientInfo
 	if option, ok := s.optionOf(modelCategory); ok {
 		modelOption = types.Null[string]{Set: true, Value: string(option.ID)}
 	}
-	s.offer = acpOffer{Load: offers.load, Resume: offers.resume, Close: offers.closing, ModelOption: modelOption}
+	s.offer = acpOffer{Load: offers.load, Resume: offers.resume, close: offers.closing, ModelOption: modelOption}
 	return nil
 }
 
@@ -606,8 +606,8 @@ func (s *acpSession) selectOption(ctx context.Context, option acpgo.SessionConfi
 	return nil
 }
 
-// Prompt sends one prompt and returns why the turn stopped.
-func (s *acpSession) Prompt(ctx context.Context, text string) (acpgo.StopReason, error) {
+// prompt sends one prompt and returns why the turn stopped.
+func (s *acpSession) prompt(ctx context.Context, text string) (acpgo.StopReason, error) {
 	s.mu.Lock()
 	if s.prompting {
 		s.mu.Unlock()
@@ -629,14 +629,14 @@ func (s *acpSession) Prompt(ctx context.Context, text string) (acpgo.StopReason,
 	return result.StopReason, nil
 }
 
-// Cancel cancels the running turn and every open permission ask.
-func (s *acpSession) Cancel(ctx context.Context) error {
+// cancel cancels the running turn and every open permission ask.
+func (s *acpSession) cancel(ctx context.Context) error {
 	s.cancelAsks()
 	return s.conn.Notify(ctx, acpgo.MethodSessionCancel, acpgo.CancelNotification{SessionID: acpgo.SessionId(s.currentID())})
 }
 
-// SetMode selects a session mode.
-func (s *acpSession) SetMode(ctx context.Context, modeID string) error {
+// setMode selects a session mode.
+func (s *acpSession) setMode(ctx context.Context, modeID string) error {
 	request := acpgo.SetSessionModeRequest{SessionID: acpgo.SessionId(s.currentID()), ModeID: acpgo.SessionModeId(modeID)}
 	return s.conn.Call(ctx, acpgo.MethodSessionSetMode, request, nil)
 }
@@ -662,9 +662,9 @@ func (s *acpSession) SetThinking(ctx context.Context, level string) (bool, error
 	return true, nil
 }
 
-// Renew starts a fresh conversation on the same connection, carrying over every selected option,
+// renew starts a fresh conversation on the same connection, carrying over every selected option,
 // model first. It closes the old one when the agent offers close.
-func (s *acpSession) Renew(ctx context.Context) (string, error) {
+func (s *acpSession) renew(ctx context.Context) (string, error) {
 	kept, previous, err := s.carriedOptions()
 	if err != nil {
 		return "", err
@@ -681,7 +681,7 @@ func (s *acpSession) Renew(ctx context.Context) (string, error) {
 	if err := s.reselect(ctx, kept); err != nil {
 		return "", err
 	}
-	if s.offer.Close {
+	if s.offer.close {
 		if err := s.conn.Call(ctx, acpgo.MethodSessionClose, acpgo.CloseSessionRequest{SessionID: acpgo.SessionId(previous)}, nil); err != nil {
 			return "", err
 		}
@@ -735,11 +735,11 @@ func (s *acpSession) optionByID(id string) (acpgo.SessionConfigOption, bool) {
 	return acpgo.SessionConfigOption{}, false
 }
 
-// Close closes the session when the agent offers close, and ends the connection.
-func (s *acpSession) Close(ctx context.Context) error {
+// close closes the session when the agent offers close, and ends the connection.
+func (s *acpSession) close(ctx context.Context) error {
 	s.cancelAsks()
 	var err error
-	if s.offer.Close {
+	if s.offer.close {
 		err = s.conn.Call(ctx, acpgo.MethodSessionClose, acpgo.CloseSessionRequest{SessionID: acpgo.SessionId(s.currentID())}, nil)
 	}
 	closeErr := s.conn.Close()

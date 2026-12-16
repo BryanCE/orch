@@ -69,7 +69,6 @@ type CouncilStopMode = orchd.CouncilStopKind
 // Values of CouncilStopMode.
 const (
 	CouncilStopModeRounds = orchd.CouncilStopKindRounds
-	CouncilStopModeScore  = orchd.CouncilStopKindScore
 )
 
 // CouncilContext controls whether a member keeps its conversation between rounds, declared once in orchd.

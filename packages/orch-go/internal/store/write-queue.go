@@ -110,7 +110,7 @@ func (c *connection) Exec(ctx context.Context, query statement) (sql.Result, err
 	return target.ExecContext(ctx, query.text, query.args...)
 }
 
-func (c *connection) PingContext(ctx context.Context) error { return c.raw.PingContext(ctx) }
+func (c *connection) pingContext(ctx context.Context) error { return c.raw.PingContext(ctx) }
 
 // direct runs statements on a database or transaction with no unit of work in between: a drain's
 // transaction, or the database while it migrates.

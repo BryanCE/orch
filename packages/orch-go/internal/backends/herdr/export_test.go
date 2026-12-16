@@ -1,5 +1,19 @@
 package herdr
 
+import (
+	"encoding/json"
+
+	"github.com/BryanCE/orch/packages/orch-go/internal/types"
+)
+
+func (c *herdrCLI) JSON(args []string) (json.RawMessage, error) { return c.json(args) }
+
+func (c *herdrCLI) StartAgent(args []string, agentArgs []string) error {
+	return c.startAgent(args, agentArgs)
+}
+
+func (c *herdrCLI) Names() (map[types.PlacedHandle]string, error) { return c.names() }
+
 var InputRetry = inputRetry
 var NewHerdrCli = newHerdrCli
 var CreateHerdrHud = createHerdrHud

@@ -46,3 +46,6 @@ var DaemonOwnershipFiles = daemonOwnershipFiles
 var LineResponse = lineResponse
 var ReadPortFile = readPortFile
 var WriteEncodedLine = writeEncodedLine
+
+// Valid forwards to valid for the external test.
+func (v daemonProbe) Valid() bool { return v.valid() }

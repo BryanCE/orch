@@ -169,6 +169,7 @@ func TestRunDoctorWithNoSettingsReportsEveryCheckItCanRun(t *testing.T) {
 		OrchDir: types.OrchDir(dir), SettingsFor: handler.ForProject, Project: t.TempDir(), Store: db, Presence: presence.NewBook(handle, types.OrchDir(dir), processplace.NewLiveness(testprobe.Process{}, handle), func(error) {}), Backends: registry.NewRegistryOf(), Lookup: none, HostOS: "linux",
 		Getenv: func(string) string { return "" }, TempDir: t.TempDir(), Home: t.TempDir(),
 		Alive: func(int64) bool { return false }, Now: time.Now,
+		CommandNames: func() ([]string, error) { return nil, nil },
 	}, reg)
 	results, err := doctor.RunDoctor(ctx, processplace.NewLiveness(testprobe.Process{}, handle), services)
 	if err != nil {

@@ -530,7 +530,7 @@ func Dispatch(ctx context.Context, state *server.DaemonState, params wire.Dispat
 	target, text := params.Target, params.Text
 	key := placedKey(ctx, state, target)
 	governance := governanceOfDispatch(params)
-	return AtAgentHost(ctx, state, key, agentHostActs[accepted]{
+	return atAgentHost(ctx, state, key, agentHostActs[accepted]{
 		Here: func(_ context.Context, agent types.HereAgent) (accepted, error) {
 			body := text
 			if params.Worker != nil {
@@ -671,7 +671,7 @@ func Message(ctx context.Context, state *server.DaemonState, params wire.Message
 		return messageSent{}, err
 	}
 	text := params.Text
-	return AtAgentHost(ctx, state, key, agentHostActs[messageSent]{
+	return atAgentHost(ctx, state, key, agentHostActs[messageSent]{
 		Here: func(_ context.Context, agent types.HereAgent) (messageSent, error) {
 			return messageHere(ctx, state, agent, messageBody{From: from, Sender: sender, Text: text}, down, params.QuestionId)
 		},

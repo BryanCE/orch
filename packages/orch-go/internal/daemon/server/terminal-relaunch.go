@@ -20,7 +20,7 @@ import (
 
 // inputPane is the pane an agent sits in, when its environment takes typed input.
 type inputPane struct {
-	Backend types.Backend[types.PlacedHandle]
+	backend types.Backend[types.PlacedHandle]
 	Input   types.AgentInputRole[types.PlacedHandle]
 	Handle  types.PlacedHandle
 }
@@ -35,7 +35,7 @@ func InputPaneOf(ctx context.Context, state *DaemonState, agent types.HereAgent)
 	if input == nil || *input == nil {
 		return nil, nil
 	}
-	return &inputPane{Backend: route.Backend, Input: *input, Handle: route.Handle}, nil
+	return &inputPane{backend: route.Backend, Input: *input, Handle: route.Handle}, nil
 }
 
 // pollReady polls until probe holds, for as long as a reset waits on an agent. It reports whether
@@ -134,7 +134,7 @@ func QuitToShell(ctx context.Context, state *DaemonState, pane inputPane, quitTe
 		return false, err
 	}
 	return pollReady(state, "await shell prompt", func() (bool, error) {
-		foreground, err := backends.ForegroundOf(ctx, foregroundSource{backend: pane.Backend}, pane.Handle)
+		foreground, err := backends.ForegroundOf(ctx, foregroundSource{backend: pane.backend}, pane.Handle)
 		if err != nil {
 			return false, err
 		}

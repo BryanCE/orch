@@ -15,8 +15,8 @@ import (
 	"github.com/BryanCE/orch/packages/orch-go/internal/util"
 )
 
-// ClearedAgent is one agent whose session orchd cleared.
-type ClearedAgent struct {
+// clearedAgent is one agent whose session orchd cleared.
+type clearedAgent struct {
 	Key    string `json:"key"`
 	Handle string `json:"handle"`
 	Name   string `json:"name"`
@@ -24,33 +24,33 @@ type ClearedAgent struct {
 
 // ClearSession clears one agent's session and waits for it to come back ready. orchd does both where
 // the agent runs: here, or through its host's orchd, which clears and waits on its own agent.
-func ClearSession(ctx context.Context, services types.DaemonClient, target string, steal bool) (ClearedAgent, error) {
+func ClearSession(ctx context.Context, services types.DaemonClient, target string, steal bool) (clearedAgent, error) {
 	self, err := commands.WhoAmI(ctx, services)
 	if err != nil {
-		return ClearedAgent{}, err
+		return clearedAgent{}, err
 	}
 	resolved, err := commands.ResolveOwnedLifecycle(ctx, services, self, target, steal)
 	if err != nil {
-		return ClearedAgent{}, err
+		return clearedAgent{}, err
 	}
 	settings, err := services.Settings.Current()
 	if err != nil {
-		return ClearedAgent{}, err
+		return clearedAgent{}, err
 	}
 	hostWait, err := verbs.HostCallTimeoutMs(services)
 	if err != nil {
-		return ClearedAgent{}, err
+		return clearedAgent{}, err
 	}
 	waitMs := settings.Timeouts.ResetReadyMS + hostWait
 	if _, err := commands.WriteRpc(ctx, services, wire.ClearSessionCall(wire.ClearSessionParams{Target: resolved.Key}), types.WriteGovernance{Steal: steal}, &waitMs); err != nil {
-		return ClearedAgent{}, err
+		return clearedAgent{}, err
 	}
-	return ClearedAgent{Key: resolved.Key, Handle: commands.PlaceLabel(resolved), Name: commands.LifecycleTargetName(resolved)}, nil
+	return clearedAgent{Key: resolved.Key, Handle: commands.PlaceLabel(resolved), Name: commands.LifecycleTargetName(resolved)}, nil
 }
 
 // clearedTuning is a cleared agent with the tuning it runs on.
 type clearedTuning struct {
-	ClearedAgent
+	clearedAgent
 	Tuning policy.Tuning
 }
 
@@ -145,7 +145,7 @@ func clearResetSessions(ctx context.Context, services types.DaemonClient, plans 
 		if err != nil {
 			return nil, nil, err
 		}
-		item := clearedTuning{ClearedAgent: agent, Tuning: plan.Tuning}
+		item := clearedTuning{clearedAgent: agent, Tuning: plan.Tuning}
 		cleared = append(cleared, item)
 		if plan.Pinnable {
 			pins = append(pins, pinTarget(item))

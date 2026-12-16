@@ -28,8 +28,8 @@ func (p *phaseClock) Lap(phase string) {
 	p.last = at
 }
 
-// Phases returns milliseconds spent in each named phase.
-func (p *phaseClock) Phases() map[string]float64 {
+// phases returns milliseconds spent in each named phase.
+func (p *phaseClock) phases() map[string]float64 {
 	result := make(map[string]float64, len(p.spent))
 	for key, value := range p.spent {
 		result[key] = value

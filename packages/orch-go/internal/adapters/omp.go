@@ -94,8 +94,8 @@ func newOmpAdapter(packageRoot string, book *presence.Book) *ompAdapter {
 	return adapter
 }
 
-// Declared is omp's capabilities as the adapter registry reads them; each role is this adapter.
-func (a *ompAdapter) Declared() types.AgentAdapter {
+// declared is omp's capabilities as the adapter registry reads them; each role is this adapter.
+func (a *ompAdapter) declared() types.AgentAdapter {
 	install := "bun add -g @oh-my-pi/pi-coding-agent"
 	installCommands := types.InstallCommands{types.HostOsLinux: install, types.HostOsDarwin: install, types.HostOsWindows: install}
 	var marker, sessionID orchd.Optional[string]

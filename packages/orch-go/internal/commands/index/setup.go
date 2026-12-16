@@ -251,29 +251,43 @@ func linkPrerequisiteSkills(reg *settings.Registry, services types.Services, ski
 func chooseInstallBins(prompter setup.Prompter, options composition.SetupOptions, missing []setup.InstallChoice) (bins []string, proceed bool, err error) {
 	switch {
 	case options.Install.Set && options.Install.Value:
-		for _, entry := range missing {
-			bins = append(bins, entry.Bin)
-		}
-		return bins, true, nil
+		return missingBins(missing), true, nil
 	case len(missing) > 0 && !options.Install.Set && options.Interactive:
-		picked, err := setup.ChooseInstalls(prompter, missing)
-		if err != nil {
-			return nil, false, err
-		}
-		if picked == nil {
-			return nil, false, nil
-		}
-		for _, entry := range missing {
-			if !contains(picked, entry.Bin) {
-				commands.Stdout.Print(fmt.Sprintf("  skipped %s - install later with: %s\n", entry.Bin, entry.Cmd))
-			}
-		}
-		return picked, true, nil
+		return pickInstalls(prompter, missing)
 	default:
-		for _, entry := range missing {
-			commands.Stdout.Print(fmt.Sprintf("  install %s: %s\n", entry.Bin, entry.Cmd))
-		}
+		printInstallHints(missing)
 		return nil, true, nil
+	}
+}
+
+func missingBins(missing []setup.InstallChoice) []string {
+	var bins []string
+	for _, entry := range missing {
+		bins = append(bins, entry.Bin)
+	}
+	return bins
+}
+
+// pickInstalls asks which missing binaries to install and notes each one skipped. proceed is false when the multiselect is cancelled.
+func pickInstalls(prompter setup.Prompter, missing []setup.InstallChoice) (bins []string, proceed bool, err error) {
+	picked, err := setup.ChooseInstalls(prompter, missing)
+	if err != nil {
+		return nil, false, err
+	}
+	if picked == nil {
+		return nil, false, nil
+	}
+	for _, entry := range missing {
+		if !contains(picked, entry.Bin) {
+			commands.Stdout.Print(fmt.Sprintf("  skipped %s - install later with: %s\n", entry.Bin, entry.Cmd))
+		}
+	}
+	return picked, true, nil
+}
+
+func printInstallHints(missing []setup.InstallChoice) {
+	for _, entry := range missing {
+		commands.Stdout.Print(fmt.Sprintf("  install %s: %s\n", entry.Bin, entry.Cmd))
 	}
 }
 

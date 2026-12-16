@@ -192,8 +192,8 @@ func ensureHost(ctx context.Context, q queryer, host orchd.HostIdentity, created
 	return err
 }
 
-// EnsureHostPlexer records the currently installed version for one host/plexer pair. Upgrading closes the old interval before opening exactly one new row.
-func (s *Store) EnsureHostPlexer(ctx context.Context, hostID orchd.HostId, plexerID, version string, since int64) error {
+// ensureHostPlexer records the currently installed version for one host/plexer pair. Upgrading closes the old interval before opening exactly one new row.
+func (s *Store) ensureHostPlexer(ctx context.Context, hostID orchd.HostId, plexerID, version string, since int64) error {
 	normalized := js.Trim(version)
 	if normalized == "" {
 		return fmt.Errorf("host plexer version must not be empty")
@@ -232,8 +232,8 @@ func (s *Store) EnsureHostPlexer(ctx context.Context, hostID orchd.HostId, plexe
 	})
 }
 
-// HostPlexers returns host plexer history, or only the current open row when requested.
-func (s *Store) HostPlexers(ctx context.Context, hostID *orchd.HostId, plexerID *string) ([]hostPlexerRecord, error) {
+// hostPlexers returns host plexer history, or only the current open row when requested.
+func (s *Store) hostPlexers(ctx context.Context, hostID *orchd.HostId, plexerID *string) ([]hostPlexerRecord, error) {
 	query := stmt("SELECT " + HostPlexersColumns + " FROM host_plexers")
 	var conditions []statement
 	if hostID != nil {

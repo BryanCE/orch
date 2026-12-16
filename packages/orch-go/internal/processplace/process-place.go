@@ -276,8 +276,8 @@ func (liveness *Liveness) AgentIsLive(ctx context.Context, agentID types.AgentId
 	return row != nil && row.Ending == nil, nil
 }
 
-// Agent is whether a placed agent is alive, read from here: here, its recorded process, and none is dead.
-func (liveness *Liveness) Agent(ctx context.Context, place types.AgentPlace, linked map[orchd.HostId]store.LinkedHost) (orchd.Liveness, error) {
+// agent is whether a placed agent is alive, read from here: here, its recorded process, and none is dead.
+func (liveness *Liveness) agent(ctx context.Context, place types.AgentPlace, linked map[orchd.HostId]store.LinkedHost) (orchd.Liveness, error) {
 	var process *store.StoredProcess
 	if here := HereOrNull(place); here != nil {
 		current, err := liveness.handle.Get().CurrentProcess(ctx, *here)
@@ -296,7 +296,7 @@ func (liveness *Liveness) HereIsLive(ctx context.Context, agent types.HereAgent)
 	if err != nil {
 		return false, err
 	}
-	state, err := liveness.Agent(ctx, types.HereAgentPlace{Agent: agent}, linked)
+	state, err := liveness.agent(ctx, types.HereAgentPlace{Agent: agent}, linked)
 	if err != nil {
 		return false, err
 	}

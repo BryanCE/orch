@@ -95,10 +95,10 @@ func closeLease(ctx context.Context, tx queryer, agentID string, orchID *string,
 	return execOne(ctx, tx, query, refusal)
 }
 
-// OpenLeaseID returns the fencing token of the open lease on agentID, or nil when the agent is unleased.
+// openLeaseID returns the fencing token of the open lease on agentID, or nil when the agent is unleased.
 // Every holding is an INSERT and ids only grow, so the id a holder was handed at acquire time identifies
 // that holding and no later one.
-func (s *Store) OpenLeaseID(ctx context.Context, agentID string) (*int64, error) {
+func (s *Store) openLeaseID(ctx context.Context, agentID string) (*int64, error) {
 	return openLeaseID(ctx, s.db, agentID)
 }
 
@@ -145,9 +145,9 @@ func (s *Store) ExpireLease(ctx context.Context, agentID string, until int64) er
 	})
 }
 
-// HandoffLease closes from's open lease on agentID at since, as handed off, and opens one for to from the
+// handoffLease closes from's open lease on agentID at since, as handed off, and opens one for to from the
 // same instant. It answers the new lease's id. A non-nil fence must be the open lease's id.
-func (s *Store) HandoffLease(ctx context.Context, agentID, from, to string, since int64, fence *int64) (int64, error) {
+func (s *Store) handoffLease(ctx context.Context, agentID, from, to string, since int64, fence *int64) (int64, error) {
 	var id int64
 	err := s.writeAgent(ctx, agentID, func(ctx context.Context) error {
 		if err := closeLease(ctx, s.db, agentID, &from, since, types.LeaseReleaseReasonHandoff, fence); err != nil {
@@ -208,9 +208,9 @@ func (s *Store) HoldsLease(ctx context.Context, agentID, holder string) (bool, e
 	return lease != nil && lease.OrchID == holder, nil
 }
 
-// LeaseHistory returns every lease agentID has ever had, oldest first. History is read from the lease
+// leaseHistory returns every lease agentID has ever had, oldest first. History is read from the lease
 // trail, never inferred from whoever holds the agent now.
-func (s *Store) LeaseHistory(ctx context.Context, agentID string) ([]types.Lease, error) {
+func (s *Store) leaseHistory(ctx context.Context, agentID string) ([]types.Lease, error) {
 	return queryRecords(ctx, s.db, stmt("SELECT "+AgentLeasesColumns+" FROM "+AgentLeasesTable+" WHERE agent_id = ? ORDER BY id ASC", agentID), ScanAgentLeases, leaseOf)
 }
 

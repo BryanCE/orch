@@ -87,35 +87,6 @@ type DaemonRegistrationResult struct {
 // SocketProbe checks a socket answer synchronously.
 type SocketProbe func(socketPath string) bool
 
-// OsExecutor starts, checks and stops a process on one OS side.
-type OsExecutor interface {
-	OsSide() HostOs
-	Start(entrypoint string, args []string, orchDir *OrchDir) (int64, error)
-	IsAlive(pid int64, startToken *string) bool
-}
-
-// OsSideExecution is an execution on one OS side, or an answer that nothing can run there.
-type OsSideExecution[T any] interface {
-	Kind() osSideExecutionKind
-	Value() (T, error)
-	Answer() *osSideAnswer
-}
-
-// osSideExecutionKind identifies an execution result shape.
-type osSideExecutionKind string
-
-const (
-	OsSideExecutionRan    osSideExecutionKind = "ran"
-	OsSideExecutionAnswer osSideExecutionKind = "answer"
-)
-
-// osSideAnswer describes an unavailable execution side.
-type osSideAnswer struct {
-	Reason   string `json:"reason"`
-	ExitCode int64  `json:"exitCode"`
-	Text     string `json:"text"`
-}
-
 // FleetNames maps every display name the rows point at by id.
 type FleetNames struct {
 	Agents map[string]string `json:"agents"`
@@ -131,11 +102,6 @@ const (
 	OutboxDeliveryFailed OutboxDelivery = "failed"
 	OutboxDeliveryGone   OutboxDelivery = "gone"
 )
-
-// Valid reports whether the outbox delivery is valid.
-func (v OutboxDelivery) Valid() bool {
-	return v == OutboxDeliveryAcked || v == OutboxDeliveryQueued || v == OutboxDeliveryFailed || v == OutboxDeliveryGone
-}
 
 // DaemonDiscoveryFiles lists daemon discovery files.
 type DaemonDiscoveryFiles struct {

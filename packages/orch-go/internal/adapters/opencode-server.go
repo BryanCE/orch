@@ -75,20 +75,6 @@ func (o *opencodeServerOwner) ClientEnv() map[string]string {
 	return map[string]string{passwordEnv: o.password}
 }
 
-// Shutdown closes the owner's server, whoever borrows it.
-func (o *opencodeServerOwner) Shutdown() {
-	o.mu.Lock()
-	defer o.mu.Unlock()
-	if o.idle != nil {
-		o.idle.Stop()
-		o.idle = nil
-	}
-	if o.current != nil {
-		o.current.close()
-		o.current = nil
-	}
-}
-
 // decodeLoose decodes raw and keeps every field that fits: a field of the wrong JSON type stays zero.
 func decodeLoose[T any](raw []byte) (T, error) {
 	var decoded T

@@ -253,7 +253,7 @@ func (b *orcaBackend) split(handle orcaHandle, split orchd.Optional[types.Backen
 
 // terminal is the listed terminal with the handle. A terminal Orca does not list is gone.
 func (b *orcaBackend) terminal(handle orcaHandle) (orcaTerminal, error) {
-	rows, err := b.cli.Terminals(orchd.Optional[string]{})
+	rows, err := b.cli.terminals(orchd.Optional[string]{})
 	if err != nil {
 		return orcaTerminal{}, err
 	}
@@ -267,7 +267,7 @@ func (b *orcaBackend) terminal(handle orcaHandle) (orcaTerminal, error) {
 
 // tabTerminal is the first listed terminal on the tab. A tab Orca does not list is gone.
 func (b *orcaBackend) tabTerminal(tab string) (orcaTerminal, error) {
-	rows, err := b.cli.Terminals(orchd.Optional[string]{})
+	rows, err := b.cli.terminals(orchd.Optional[string]{})
 	if err != nil {
 		return orcaTerminal{}, err
 	}
@@ -281,7 +281,7 @@ func (b *orcaBackend) tabTerminal(tab string) (orcaTerminal, error) {
 
 // terminalsOnTab is every listed terminal on the tab.
 func (b *orcaBackend) terminalsOnTab(tab string) ([]orcaTerminal, error) {
-	rows, err := b.cli.Terminals(orchd.Optional[string]{})
+	rows, err := b.cli.terminals(orchd.Optional[string]{})
 	if err != nil {
 		return nil, err
 	}
@@ -594,7 +594,7 @@ func (b *orcaBackend) readTerminals(ctx context.Context) ([]orcaTerminal, error)
 	if err := ctx.Err(); err != nil {
 		return nil, err
 	}
-	return b.cli.Terminals(orchd.Optional[string]{})
+	return b.cli.terminals(orchd.Optional[string]{})
 }
 
 // orcaPlacementInventory lists the terminals and the caller's own terminal.
@@ -640,7 +640,7 @@ func (r orcaPlacementInventory) CoordinateOf(ctx context.Context, handle orcaHan
 	if err := ctx.Err(); err != nil {
 		return orchd.Optional[string]{}, err
 	}
-	rows, err := r.orca.cli.Terminals(orchd.Optional[string]{})
+	rows, err := r.orca.cli.terminals(orchd.Optional[string]{})
 	if err != nil {
 		return orchd.Optional[string]{}, err
 	}

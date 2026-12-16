@@ -589,7 +589,7 @@ func ApplyLifecycle(ctx context.Context, state *server.DaemonState, params wire.
 	if err := governWrite(ctx, state, target, governanceOfLifecycle(params), state.Services.Logger); err != nil {
 		return orchd.LifecycleOutcome{}, err
 	}
-	return AtAgentHost(ctx, state, target, agentHostActs[orchd.LifecycleOutcome]{
+	return atAgentHost(ctx, state, target, agentHostActs[orchd.LifecycleOutcome]{
 		Here: func(_ context.Context, agent types.HereAgent) (orchd.LifecycleOutcome, error) {
 			outcome, err := lifecycleHere(ctx, state, agent, request)
 			if err != nil {

@@ -505,7 +505,7 @@ func Rename(ctx context.Context, state *server.DaemonState, params wire.RenamePa
 	if err != nil {
 		return wire.RenameResult{}, err
 	}
-	chrome, err := AtAgentHost(ctx, state, renamed.Id, agentHostActs[chromeOutcome]{
+	chrome, err := atAgentHost(ctx, state, renamed.Id, agentHostActs[chromeOutcome]{
 		Here: func(ctx context.Context, here types.HereAgent) (chromeOutcome, error) {
 			return showName(ctx, state, here, renamed.Name)
 		},
@@ -589,7 +589,7 @@ func reapAnywhere(ctx context.Context, state *server.DaemonState, target string,
 	if err != nil {
 		return orchd.LeaseResult{}, err
 	}
-	return AtAgentHost(ctx, state, row.ID, agentHostActs[orchd.LeaseResult]{
+	return atAgentHost(ctx, state, row.ID, agentHostActs[orchd.LeaseResult]{
 		Here: func(ctx context.Context, _ types.HereAgent) (orchd.LeaseResult, error) {
 			return reapAgent(ctx, state.Liveness, db, state.Control, row.ID)
 		},

@@ -177,7 +177,7 @@ type presenceOptions struct {
 	SetModel         func(types.HarnessResolvedModel) error
 	SetThinkingLevel func(types.ThinkingLevel)
 	FindModel        findRegistryModel
-	Logger           types.Logger
+	logger           types.Logger
 }
 
 type presenceAnswer struct {
@@ -235,7 +235,7 @@ func createAgentPresence(options presenceOptions) *agentPresence {
 // has no caller to return the error to, and the next lifecycle event tries again.
 func (p *agentPresence) report(event string, err error) {
 	if err != nil {
-		p.options.Logger.Warn(event, log.Err(err))
+		p.options.logger.Warn(event, log.Err(err))
 	}
 }
 

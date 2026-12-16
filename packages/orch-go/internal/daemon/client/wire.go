@@ -42,16 +42,6 @@ const (
 	daemonSilenceStageResponse daemonSilenceStage = "response" // orchd holds the request and may have acted on it
 )
 
-// Valid reports whether the stage is one of the declared stages.
-func (s daemonSilenceStage) Valid() bool {
-	switch s {
-	case daemonSilenceStageConnect, daemonSilenceStageResponse:
-		return true
-	default:
-		return false
-	}
-}
-
 // daemonSilence is how far a request got before its budget ran out. At response orchd holds the request and may have
 // acted on it; at connect it never saw it.
 type daemonSilence struct {

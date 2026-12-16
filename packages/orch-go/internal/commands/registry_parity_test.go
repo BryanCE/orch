@@ -38,52 +38,72 @@ func runRegistryCall(t *testing.T, call parity.Call) {
 		word := parity.Arg[string](t, call, 0)
 		parity.Same(t, call, specOf(t, word))
 	case "parseCommandWithoutPositionals":
-		name := parity.Arg[string](t, call, 0)
-		args := parity.Arg[[]string](t, call, 1)
-		invocation, _, err := commands.ParseCommandWithoutPositionals(name, args)
-		if err != nil {
-			parity.SameError(t, call, err)
-			return
-		}
-		parity.Same(t, call, invocationView(invocation))
+		checkParseWithoutPositionals(t, call)
 	case "parseCommand":
-		name := parity.Arg[string](t, call, 0)
-		args := parity.Arg[[]string](t, call, 1)
-		invocation, err := commands.ParseCommand(name, args)
-		if err != nil {
-			parity.SameError(t, call, err)
-			return
-		}
-		parity.Same(t, call, invocationView(invocation))
+		checkParseCommand(t, call)
 	case "parseCommandJson":
-		name := parity.Arg[string](t, call, 0)
-		args := parity.Arg[[]string](t, call, 1)
-		invocation, jsonOut, err := commands.ParseCommandJson(name, args)
-		if err != nil {
-			parity.SameError(t, call, err)
-			return
-		}
-		parity.Same(t, call, struct {
-			Invocation invocationParityView `json:"invocation"`
-			JSON       bool                 `json:"json"`
-		}{invocationView(invocation), jsonOut})
+		checkParseCommandJSON(t, call)
 	case "twoWords":
-		invocation := parity.Arg[cli.Invocation](t, call, 0)
-		first, second, err := commands.TwoWords(invocation)
-		if err != nil {
-			parity.SameError(t, call, err)
-			return
-		}
-		parity.Same(t, call, []string{first, second})
+		checkTwoWords(t, call)
 	case "firstPositional":
-		invocation := parity.Arg[cli.Invocation](t, call, 0)
-		word, err := commands.FirstPositional(invocation)
-		if err != nil {
-			parity.SameError(t, call, err)
-			return
-		}
-		parity.Same(t, call, word)
+		checkFirstPositional(t, call)
 	default:
 		t.Fatalf("unknown parity function %q", call.Fn)
 	}
+}
+
+func checkParseWithoutPositionals(t *testing.T, call parity.Call) {
+	name := parity.Arg[string](t, call, 0)
+	args := parity.Arg[[]string](t, call, 1)
+	invocation, _, err := commands.ParseCommandWithoutPositionals(name, args)
+	if err != nil {
+		parity.SameError(t, call, err)
+		return
+	}
+	parity.Same(t, call, invocationView(invocation))
+}
+
+func checkParseCommand(t *testing.T, call parity.Call) {
+	name := parity.Arg[string](t, call, 0)
+	args := parity.Arg[[]string](t, call, 1)
+	invocation, err := commands.ParseCommand(name, args)
+	if err != nil {
+		parity.SameError(t, call, err)
+		return
+	}
+	parity.Same(t, call, invocationView(invocation))
+}
+
+func checkParseCommandJSON(t *testing.T, call parity.Call) {
+	name := parity.Arg[string](t, call, 0)
+	args := parity.Arg[[]string](t, call, 1)
+	invocation, jsonOut, err := commands.ParseCommandJson(name, args)
+	if err != nil {
+		parity.SameError(t, call, err)
+		return
+	}
+	parity.Same(t, call, struct {
+		Invocation invocationParityView `json:"invocation"`
+		JSON       bool                 `json:"json"`
+	}{invocationView(invocation), jsonOut})
+}
+
+func checkTwoWords(t *testing.T, call parity.Call) {
+	invocation := parity.Arg[cli.Invocation](t, call, 0)
+	first, second, err := commands.TwoWords(invocation)
+	if err != nil {
+		parity.SameError(t, call, err)
+		return
+	}
+	parity.Same(t, call, []string{first, second})
+}
+
+func checkFirstPositional(t *testing.T, call parity.Call) {
+	invocation := parity.Arg[cli.Invocation](t, call, 0)
+	word, err := commands.FirstPositional(invocation)
+	if err != nil {
+		parity.SameError(t, call, err)
+		return
+	}
+	parity.Same(t, call, word)
 }

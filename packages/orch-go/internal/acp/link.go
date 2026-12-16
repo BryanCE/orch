@@ -182,7 +182,7 @@ func (l *acpLink) turn(prompt queuedPrompt) {
 // runPrompt sends the prompt and reports how the turn ended.
 func (l *acpLink) runPrompt(prompt queuedPrompt) {
 	var outcome types.TurnOutcome
-	stop, err := l.session.Prompt(l.ctx, prompt.text)
+	stop, err := l.session.prompt(l.ctx, prompt.text)
 	if err != nil {
 		failure := l.reportError(err).Error()
 		outcome = types.TurnOutcome{State: orchd.AgentState("error"), Error: orchd.Some(failure)}
@@ -320,7 +320,7 @@ func (l *acpLink) applyModel(ctx context.Context, bare string, thinking orchd.Op
 func (l *acpLink) Abort() func() {
 	return func() {
 		go func() {
-			if err := l.session.Cancel(l.ctx); err != nil {
+			if err := l.session.cancel(l.ctx); err != nil {
 				l.reportError(err)
 			}
 		}()
@@ -339,7 +339,7 @@ func (l *acpLink) Reset() func() error {
 		l.prompts = nil
 		l.mu.Unlock()
 		l.dropAsks()
-		sessionID, err := l.session.Renew(l.ctx)
+		sessionID, err := l.session.renew(l.ctx)
 		if err != nil {
 			return err
 		}
@@ -356,7 +356,7 @@ func (l *acpLink) Close() {
 	l.mu.Unlock()
 	l.dropAsks()
 	go func() {
-		if err := l.session.Close(l.ctx); err != nil {
+		if err := l.session.close(l.ctx); err != nil {
 			l.reportError(err)
 		}
 	}()

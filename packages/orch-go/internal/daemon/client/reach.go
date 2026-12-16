@@ -61,8 +61,8 @@ const (
 	daemonProbeUnreachable  daemonProbe = "unreachable"
 )
 
-// Valid reports whether the probe verdict is one of the declared verdicts.
-func (v daemonProbe) Valid() bool {
+// valid reports whether the probe verdict is one of the declared verdicts.
+func (v daemonProbe) valid() bool {
 	return v == daemonProbeAnswered || v == daemonProbeNotListening || v == daemonProbeUnreachable
 }
 

@@ -57,8 +57,8 @@ func (b *replayBuffer) Push(ctx context.Context, event types.NotifyEvent) (types
 	return types.BufferedEvent{Event: event, Seq: stored.Seq}, nil
 }
 
-// Place is this log's current position.
-func (b *replayBuffer) Place(ctx context.Context) (orchd.EventLogPlace, error) {
+// place is this log's current position.
+func (b *replayBuffer) place(ctx context.Context) (orchd.EventLogPlace, error) {
 	seq, err := b.db.NewestEventSeq(ctx)
 	if err != nil {
 		return orchd.EventLogPlace{}, err
@@ -70,11 +70,11 @@ func (b *replayBuffer) Place(ctx context.Context) (orchd.EventLogPlace, error) {
 	return orchd.EventLogPlace{Seq: seq, Log: log}, nil
 }
 
-// Resume is what a linked host's orchd missed since the place it holds: the events about the agents
+// resume is what a linked host's orchd missed since the place it holds: the events about the agents
 // it asked this host to run. The bool is false when that place does not continue here: it was read
 // from another log, this log never issued it, events after it were pruned, or more wait than one
 // replay carries. That host then reloads the state of its agents here instead.
-func (b *replayBuffer) Resume(ctx context.Context, place orchd.EventLogPlace, origin orchd.Optional[orchd.HostId]) ([]types.BufferedEvent, bool, error) {
+func (b *replayBuffer) resume(ctx context.Context, place orchd.EventLogPlace, origin orchd.Optional[orchd.HostId]) ([]types.BufferedEvent, bool, error) {
 	log, err := EventLogID(ctx, b.db, b.bootCodeHash, b.clock())
 	if err != nil {
 		return nil, false, err

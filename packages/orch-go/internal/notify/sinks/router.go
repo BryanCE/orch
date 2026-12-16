@@ -5,7 +5,6 @@ import (
 	"fmt"
 	"slices"
 	"strings"
-	"sync"
 	"time"
 
 	"github.com/BryanCE/orch/packages/orch-go/internal/js"
@@ -209,27 +208,6 @@ func (r *NotifierRegistry) Reachable(ctx context.Context, entry types.NotifyEntr
 		return Unreachable{Reason: "host integration unavailable"}, nil
 	}
 	return Dormant{Reason: *dormant}, nil
-}
-
-// DeliverAll sends entries concurrently and returns results in entry order.
-func (r *NotifierRegistry) DeliverAll(ctx context.Context, entries []types.NotifyEntry, event types.NotifyEvent, getenv func(string) string) ([]bool, error) {
-	results := make([]bool, len(entries))
-	errors := make([]error, len(entries))
-	var group sync.WaitGroup
-	for i := range entries {
-		group.Add(1)
-		go func(index int) {
-			defer group.Done()
-			results[index], errors[index] = r.Deliver(ctx, entries[index], event, getenv)
-		}(i)
-	}
-	group.Wait()
-	for _, err := range errors {
-		if err != nil {
-			return nil, err
-		}
-	}
-	return results, nil
 }
 
 // Notify starts delivery of each entry whose state matches the event.

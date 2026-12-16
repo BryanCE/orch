@@ -50,8 +50,8 @@ func (c *Census) watchRefreshes(db *store.Store) {
 	}
 }
 
-// EnabledBackends are the plexers the settings enable; setup and doctor settled whether they exist.
-func (c *Census) EnabledBackends(settings types.OrchSettings) []registry.Backend {
+// enabledBackends are the plexers the settings enable; setup and doctor settled whether they exist.
+func (c *Census) enabledBackends(settings types.OrchSettings) []registry.Backend {
 	var backends []registry.Backend
 	for _, backend := range c.backends.AllBackends() {
 		if slices.Contains(settings.Enabled.Backends, backend.ID()) {
@@ -89,7 +89,7 @@ func (c *Census) plexersInUse(settings types.OrchSettings, views map[string]orch
 		}
 	}
 	var inUse []registry.Backend
-	for _, backend := range c.EnabledBackends(settings) {
+	for _, backend := range c.enabledBackends(settings) {
 		if used[string(backend.ID())] {
 			inUse = append(inUse, backend)
 		}
@@ -110,9 +110,9 @@ func (c *Census) hold(id string, panes map[string]types.BackendTarget[types.Back
 	c.held[id] = panes
 }
 
-// HeldCensus is the census as orch holds it: listed once per plexer in use, trusted until an agent record changes.
+// heldCensus is the census as orch holds it: listed once per plexer in use, trusted until an agent record changes.
 // The store is the one whose agent refreshes end that trust; nil watches none.
-func (c *Census) HeldCensus(ctx context.Context, db *store.Store, settings types.OrchSettings, views map[string]orchd.AgentView) (censusSnapshot, error) {
+func (c *Census) heldCensus(ctx context.Context, db *store.Store, settings types.OrchSettings, views map[string]orchd.AgentView) (censusSnapshot, error) {
 	c.watchRefreshes(db)
 	census := censusSnapshot{}
 	for _, backend := range c.plexersInUse(settings, views) {

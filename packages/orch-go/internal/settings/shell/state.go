@@ -89,9 +89,6 @@ const (
 	SaveModeKindLocal  SaveModeKind = "local"
 )
 
-// Valid reports whether the kind is declared.
-func (v SaveModeKind) Valid() bool { return v == SaveModeKindGlobal || v == SaveModeKindLocal }
-
 // SaveMode is which file every edit writes: the global file (`orch settings`), or the local file
 // (`orch settings --local`).
 type SaveMode interface{ Kind() SaveModeKind }
@@ -204,9 +201,6 @@ const (
 	queuedWriteReset queuedWrite = "reset"
 	queuedWriteAgent queuedWrite = "agent"
 )
-
-// Valid reports whether the write is declared.
-func (v queuedWrite) Valid() bool { return v == queuedWriteReset || v == queuedWriteAgent }
 
 // session is everything one editor run carries between prompts. Key handlers change it mid-render.
 type session struct {

@@ -84,8 +84,8 @@ func TestPrintResults(t *testing.T) {
 	if err := json.Unmarshal([]byte(`"done"`), &payload); err != nil {
 		t.Fatal(err)
 	}
-	found := verbs.ResultEntry{HostedResult: verbs.HostedResult{Lookup: types.FoundResultLookup{Source: types.ResultSourceHistory, Payload: payload}}, Target: "a"}
-	missing := verbs.ResultEntry{HostedResult: verbs.MissingResult("gone"), Target: "b"}
+	found := verbs.EntryOf(verbs.HostedResult{Lookup: types.FoundResultLookup{Source: types.ResultSourceHistory, Payload: payload}}, "a")
+	missing := verbs.EntryOf(verbs.MissingResult("gone"), "b")
 	if err := verbs.PrintResults([]verbs.ResultEntry{found, missing}, false); err != nil {
 		t.Fatal(err)
 	}
@@ -99,7 +99,7 @@ func TestPrintResults(t *testing.T) {
 }
 
 func TestJSONEntry(t *testing.T) {
-	missing := verbs.ResultEntry{HostedResult: verbs.MissingResult("gone"), Target: "b"}
+	missing := verbs.EntryOf(verbs.MissingResult("gone"), "b")
 	encoded, err := verbs.JsonEntry(missing)
 	if err != nil {
 		t.Fatal(err)

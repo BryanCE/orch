@@ -346,7 +346,7 @@ func SetModel(ctx context.Context, state *server.DaemonState, params wire.SetMod
 	if err := governLifecycle(ctx, state, target, params.Caller, params.Actor, params.ActorSpace, params.ActorIsOperator, params.Steal, params.CrossSpace); err != nil {
 		return wire.SetModelResult{}, err
 	}
-	return AtAgentHost(ctx, state, target, agentHostActs[wire.SetModelResult]{
+	return atAgentHost(ctx, state, target, agentHostActs[wire.SetModelResult]{
 		Here: func(_ context.Context, agent types.HereAgent) (wire.SetModelResult, error) {
 			return applyModel(ctx, state, agent, model)
 		},
@@ -478,7 +478,7 @@ func ClearSession(ctx context.Context, state *server.DaemonState, params wire.Cl
 	if err := governLifecycle(ctx, state, target, params.Caller, params.Actor, params.ActorSpace, params.ActorIsOperator, params.Steal, params.CrossSpace); err != nil {
 		return wire.ClearSessionResult{}, err
 	}
-	return AtAgentHost(ctx, state, target, agentHostActs[wire.ClearSessionResult]{
+	return atAgentHost(ctx, state, target, agentHostActs[wire.ClearSessionResult]{
 		Here: func(_ context.Context, agent types.HereAgent) (wire.ClearSessionResult, error) {
 			return clearHere(ctx, state, agent)
 		},

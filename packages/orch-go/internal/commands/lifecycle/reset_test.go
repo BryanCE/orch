@@ -10,7 +10,7 @@ import (
 )
 
 func clearedFixture(handle, name, model string) lifecycle.ClearedTuning {
-	return lifecycle.ClearedTuning{ClearedAgent: lifecycle.ClearedAgent{Key: "k-" + name, Handle: handle, Name: name}, Tuning: policy.Tuning{Model: model, Thinking: "high"}}
+	return lifecycle.NewClearedTuning(lifecycle.ClearedAgent{Key: "k-" + name, Handle: handle, Name: name}, policy.Tuning{Model: model, Thinking: "high"})
 }
 
 func TestResetResults(t *testing.T) {

@@ -51,10 +51,7 @@ type TaskState = orchd.TaskState
 
 const (
 	TaskStateQueued     TaskState = orchd.TaskStateQueued
-	TaskStateClaimed    TaskState = orchd.TaskStateClaimed
-	TaskStateDone       TaskState = orchd.TaskStateDone
 	TaskStateFailed     TaskState = orchd.TaskStateFailed
-	TaskStateCancelled  TaskState = orchd.TaskStateCancelled
 	TaskStateUnrunnable TaskState = orchd.TaskStateUnrunnable
 )
 

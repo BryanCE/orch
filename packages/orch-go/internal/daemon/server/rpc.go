@@ -669,7 +669,7 @@ func (s *rpcServer) startWatch(w *socketWriter, state *connectionState, watch *w
 // is false when there is nothing to replay: the read failed and is logged, or place is older than
 // the buffer and the connection has been told to take a snapshot.
 func (s *rpcServer) missedSince(w *socketWriter, place orchd.EventLogPlace, origin orchd.Optional[orchd.HostId]) ([]types.BufferedEvent, bool) {
-	missed, ok, err := s.shared.replayBuffer.Resume(s.ctx, place, origin)
+	missed, ok, err := s.shared.replayBuffer.resume(s.ctx, place, origin)
 	if err != nil {
 		s.logger.Warn("rpc.replay-failed", orchlog.Text("error", err.Error()))
 		return nil, false
@@ -682,7 +682,7 @@ func (s *rpcServer) missedSince(w *socketWriter, place orchd.EventLogPlace, orig
 }
 
 func (s *rpcServer) replayPlace(w *socketWriter, state *connectionState, request wire.Request) (orchd.EventLogPlace, bool) {
-	place, err := s.shared.replayBuffer.Place(s.ctx)
+	place, err := s.shared.replayBuffer.place(s.ctx)
 	if err != nil {
 		answer(w, state, wire.ErrorResponse(request.ID, "HANDLER_ERROR", err.Error()))
 		return orchd.EventLogPlace{}, false
@@ -928,7 +928,7 @@ func (s *rpcServer) watchAwaitedPushes(w *socketWriter, state *connectionState, 
 		state.mu.Unlock()
 	})
 	if watch.Place != nil {
-		if replay, ok, err := s.shared.replayBuffer.Resume(s.ctx, *watch.Place, orchd.Optional[orchd.HostId]{}); err != nil {
+		if replay, ok, err := s.shared.replayBuffer.resume(s.ctx, *watch.Place, orchd.Optional[orchd.HostId]{}); err != nil {
 			s.logger.Warn("rpc.replay-failed", orchlog.Text("error", err.Error()))
 		} else if ok {
 			for _, buffered := range replay {

@@ -493,8 +493,8 @@ func (s *Store) LiveAgents(ctx context.Context) ([]types.AgentRow, error) {
 	return s.agentRowsWhere(ctx, stmt(" WHERE "+AgentEndingsTable+".agent_id IS NULL ORDER BY "+AgentsTable+".id"))
 }
 
-// PackMembers returns every agent under one root, ended or not, ordered by id.
-func (s *Store) PackMembers(ctx context.Context, rootAgentID string) ([]types.AgentRow, error) {
+// packMembers returns every agent under one root, ended or not, ordered by id.
+func (s *Store) packMembers(ctx context.Context, rootAgentID string) ([]types.AgentRow, error) {
 	return s.agentRowsWhere(ctx, stmt(" WHERE "+AgentsTable+".root_agent_id = ? ORDER BY "+AgentsTable+".id", rootAgentID))
 }
 
@@ -503,9 +503,9 @@ func (s *Store) ChildrenOf(ctx context.Context, spawnedBy string) ([]types.Agent
 	return s.agentRowsWhere(ctx, stmt(" WHERE "+AgentsTable+".spawned_by = ? ORDER BY "+AgentsTable+".id", spawnedBy))
 }
 
-// IsLiveAgentIdentity reports whether raw JSON has the shape of a session identity and names an agent that has not
+// isLiveAgentIdentity reports whether raw JSON has the shape of a session identity and names an agent that has not
 // ended. The identity is decoded at this boundary.
-func (s *Store) IsLiveAgentIdentity(ctx context.Context, raw json.RawMessage) (bool, error) {
+func (s *Store) isLiveAgentIdentity(ctx context.Context, raw json.RawMessage) (bool, error) {
 	var identity struct {
 		ID   types.AgentId `json:"id"`
 		Kind string        `json:"kind"`
@@ -600,7 +600,7 @@ func (s *Store) recordPlexer(ctx context.Context, input types.SessionAgentInput,
 	if !input.PlexerVersion.Set || input.PlexerVersion.Value == "" {
 		return nil
 	}
-	return s.EnsureHostPlexer(ctx, input.Host.Id, input.PlexerID.Value, input.PlexerVersion.Value, now)
+	return s.ensureHostPlexer(ctx, input.Host.Id, input.PlexerID.Value, input.PlexerVersion.Value, now)
 }
 
 // GetOrCreateSessionAgent registers a caller as an agent. Continuity comes from the harness's own session token

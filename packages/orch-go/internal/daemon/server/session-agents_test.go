@@ -72,11 +72,8 @@ func TestSessionAgentsParity(t *testing.T) {
 			parity.Same(t, call, SessionDriver(adapter, parity.Arg[types.FormId](t, call, 1)) != nil)
 		case "requireSessionDriver":
 			adapter := parityAdapter(t, parity.Arg[string](t, call, 0), parity.Arg[bool](t, call, 2), parity.Arg[bool](t, call, 3))
-			var got any = true
-			if _, err := requireSessionDriver(adapter, parity.Arg[types.FormId](t, call, 1)); err != nil {
-				got = err
-			}
-			parity.Same(t, call, got)
+			_, err := requireSessionDriver(adapter, parity.Arg[types.FormId](t, call, 1))
+			parity.SameResult(t, call, true, err)
 		case "terminalAttach":
 			adapter := parityAdapter(t, parity.Arg[string](t, call, 0), parity.Arg[bool](t, call, 1), parity.Arg[bool](t, call, 2))
 			parity.Same(t, call, TerminalAttach(adapter) != nil)

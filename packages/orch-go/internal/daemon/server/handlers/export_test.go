@@ -1,5 +1,11 @@
 package handlers
 
+import (
+	"context"
+
+	"github.com/BryanCE/orch/packages/orch-go/internal/daemon/server"
+)
+
 var XAbortHint = abortHint
 var XAcceptTextWrite = acceptTextWrite
 var XActOnWorktreeHere = actOnWorktreeHere
@@ -89,3 +95,7 @@ var RequirePeer = requirePeer
 var RestartPipes = restartPipes
 
 type Accepted = accepted
+
+func AtAgentHost[T any](ctx context.Context, state *server.DaemonState, key string, act agentHostActs[T]) (T, error) {
+	return atAgentHost(ctx, state, key, act)
+}

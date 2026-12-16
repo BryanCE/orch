@@ -182,8 +182,6 @@ const (
 	HomeSubjectPack  homeSubjectKind = "pack"
 )
 
-func (v homeSubjectKind) Valid() bool { return v == HomeSubjectSpace || v == HomeSubjectPack }
-
 // SpaceHomeRole inventories and mutates homes for spaces and packs.
 type SpaceHomeRole[Handle BackendHandle] interface {
 	List(ctx context.Context) ([]PlexerHome, error)
@@ -443,10 +441,6 @@ const (
 	ProcessStateDead     ProcessState = "dead"
 	ProcessStateReplaced ProcessState = "replaced"
 )
-
-func (v ProcessState) Valid() bool {
-	return v == ProcessStateAlive || v == ProcessStateDead || v == ProcessStateReplaced
-}
 
 // ForegroundProcesses describes processes one agent is running now.
 type ForegroundProcesses struct {

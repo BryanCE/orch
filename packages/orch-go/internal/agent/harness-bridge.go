@@ -70,8 +70,8 @@ func (c compactionContext) Model() *Model {
 // Compact is true: a harness context can always be asked to compact.
 func (c compactionContext) Compact() bool { return true }
 
-// Tokens is the size of the session's context now, or absent when unknown.
-func (c compactionContext) Tokens() orchd.Optional[float64] {
+// tokens is the size of the session's context now, or absent when unknown.
+func (c compactionContext) tokens() orchd.Optional[float64] {
 	usage := c.ctx.GetContextUsage()
 	if usage == nil {
 		return orchd.Optional[float64]{}
@@ -87,8 +87,8 @@ func (c compactionContext) requestCompact(onSettle func()) {
 // compactionSettings reads the compaction point of a harness and model from the effective settings.
 type compactionSettings struct{ settings types.SettingsManager }
 
-// CompactAtTokens is the point for the agent's harness and the concrete model, or absent to keep the harness default.
-func (s compactionSettings) CompactAtTokens(agentID, model string) orchd.Optional[float64] {
+// compactAtTokens is the point for the agent's harness and the concrete model, or absent to keep the harness default.
+func (s compactionSettings) compactAtTokens(agentID, model string) orchd.Optional[float64] {
 	point, ok := s.settings.Effective().Workers.CompactAtTokens[agentID][model]
 	return orchd.Maybe(float64(point), ok)
 }

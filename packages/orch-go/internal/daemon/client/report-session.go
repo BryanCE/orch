@@ -17,11 +17,6 @@ const (
 	presenceSessionKindOK      presenceSessionKind = "ok"
 )
 
-// Valid reports whether a presence-session kind is declared.
-func (kind presenceSessionKind) Valid() bool {
-	return kind == presenceSessionKindNotOrch || kind == presenceSessionKindOK
-}
-
 // presenceSession is the reporting session's identity, orch root and settings, or that it is not orch.
 type presenceSession interface {
 	Kind() presenceSessionKind

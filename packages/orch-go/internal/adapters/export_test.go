@@ -1,6 +1,10 @@
 package adapters
 
-import "encoding/json"
+import (
+	"encoding/json"
+
+	"github.com/BryanCE/orch/packages/orch-go/internal/types"
+)
 
 var XbridgeModelArgv = bridgeModelArgv
 
@@ -96,3 +100,7 @@ var NewClaudeAdapter = newClaudeAdapter
 var NewOmpAdapter = newOmpAdapter
 var NewPiAdapter = newPiAdapter
 var ParseSession = parseSession
+
+func (a *ompAdapter) Declared() types.AgentAdapter    { return a.declared() }
+func (a *piAdapter) Declared() types.AgentAdapter     { return a.declared() }
+func (a *claudeAdapter) Declared() types.AgentAdapter { return a.declared() }

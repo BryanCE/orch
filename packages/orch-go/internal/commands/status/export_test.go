@@ -49,3 +49,7 @@ var ParseStatusOptions = parseStatusOptions
 var RenderStatusTable = renderStatusTable
 var RowCounts = rowCounts
 var ScopeFleetRows = scopeFleetRows
+
+func (v refreshState) Valid() bool { return v.valid() }
+
+func (c *refreshController) Trigger() { c.trigger() }

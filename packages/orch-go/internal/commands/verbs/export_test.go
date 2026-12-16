@@ -48,6 +48,11 @@ var RejectUndeclaredFlags = rejectUndeclaredFlags
 var RequiredWord = requiredWord
 
 type ResultEntry = resultEntry
+type HostedResult = hostedResult
+
+func EntryOf(hosted hostedResult, target string) resultEntry {
+	return resultEntry{hostedResult: hosted, Target: target}
+}
 
 var RunSpace = runSpace
 var SinkFieldValue = sinkFieldValue

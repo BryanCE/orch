@@ -136,7 +136,7 @@ func WaitAnywhere(ctx context.Context, state *server.DaemonState, params wire.Ag
 	if !mayResolve {
 		return wire.AgentWaitResult{}, entities.RefuseForeignTarget(key)
 	}
-	return AtAgentHost(ctx, state, key, agentHostActs[wire.AgentWaitResult]{
+	return atAgentHost(ctx, state, key, agentHostActs[wire.AgentWaitResult]{
 		Here: func(ctx context.Context, _ types.HereAgent) (wire.AgentWaitResult, error) {
 			return waitHere(ctx, state, key, until, timeoutMs)
 		},

@@ -14,10 +14,10 @@ import (
 // allAdapters returns every registered agent adapter in registration order.
 func allAdapters(packageRoot string, book *presence.Book) []types.AgentAdapter {
 	return []types.AgentAdapter{
-		newPiAdapter(packageRoot, book).Declared(),
-		newOmpAdapter(packageRoot, book).Declared(),
+		newPiAdapter(packageRoot, book).declared(),
+		newOmpAdapter(packageRoot, book).declared(),
 		CodexAdapterValue(),
-		newClaudeAdapter(packageRoot, book).Declared(),
+		newClaudeAdapter(packageRoot, book).declared(),
 		OpencodeAdapterValue(),
 	}
 }

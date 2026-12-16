@@ -333,7 +333,7 @@ func BuildEntities(ctx context.Context, db *store.Store, book *presence.Book, se
 	held := shared.IndexPresenceByID(entries)
 	// The map holds no order of its own, so the presence is read in key order.
 	keys := slices.Sorted(maps.Keys(held))
-	census, err := censusOwner.HeldCensus(ctx, db, settings, views)
+	census, err := censusOwner.heldCensus(ctx, db, settings, views)
 	if err != nil {
 		return nil, err
 	}
@@ -341,7 +341,7 @@ func BuildEntities(ctx context.Context, db *store.Store, book *presence.Book, se
 	usedPresence := map[string]struct{}{}
 	backendEntities := make([]orchd.Entity, 0)
 	if !skipBackends {
-		for _, backend := range censusOwner.EnabledBackends(settings) {
+		for _, backend := range censusOwner.enabledBackends(settings) {
 			fromBackend, err := entitiesFromBackend(backend, f, usedPresence)
 			if err != nil {
 				return nil, err

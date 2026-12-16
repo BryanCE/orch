@@ -24,7 +24,7 @@ func currentOrcaTerminal(cli *cli, env shared.PlexerEnv) *orcaTerminal {
 	if !key.Set {
 		return nil
 	}
-	terminals, err := cli.Terminals(orchd.Optional[string]{})
+	terminals, err := cli.terminals(orchd.Optional[string]{})
 	if err != nil {
 		return nil
 	}

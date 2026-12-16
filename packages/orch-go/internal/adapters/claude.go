@@ -820,8 +820,8 @@ func claudeSessionEnv() (marker, sessionID, sessionPID orchd.Optional[string]) {
 	return orchd.Optional[string]{}, orchd.Optional[string]{}, orchd.Optional[string]{}
 }
 
-// Declared is Claude's capabilities as the adapter registry reads them.
-func (a *claudeAdapter) Declared() types.AgentAdapter {
+// declared is Claude's capabilities as the adapter registry reads them.
+func (a *claudeAdapter) declared() types.AgentAdapter {
 	marker, sessionID, sessionPID := claudeSessionEnv()
 	install := "curl -fsSL https://claude.ai/install.sh | bash"
 	installCommands := types.InstallCommands{types.HostOsLinux: install, types.HostOsDarwin: install, types.HostOsWindows: "irm https://claude.ai/install.ps1 | iex"}
@@ -909,7 +909,7 @@ func claudeLaunchFlags(a *claudeAdapter, opts types.SpawnOpts) ([]string, error)
 	}
 	flags := append(settingsFlags, pluginFlags...)
 	flags = append(flags, policy.ContextArgv(types.ContextSwitches{MCP: []string{"--strict-mcp-config"}, Skills: []string{"--disallowedTools=Skill"}, Lead: []string{"--disallowedTools=Monitor"}}, opts)...)
-	flags = append(flags, readOnlyArgv(opts, a.Declared().ReadOnly.Tools)...)
+	flags = append(flags, readOnlyArgv(opts, a.declared().ReadOnly.Tools)...)
 	if opts.Thinking.Set {
 		flags = append(flags, a.LaunchArgs(opts.Thinking.Value)...)
 	}

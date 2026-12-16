@@ -41,8 +41,8 @@ const (
 	refreshStateRunningWithPending refreshState = "running-with-pending"
 )
 
-// Valid reports whether the refresh state is declared.
-func (v refreshState) Valid() bool {
+// valid reports whether the refresh state is declared.
+func (v refreshState) valid() bool {
 	return v == refreshStateIdle || v == refreshStateRunning || v == refreshStateRunningWithPending
 }
 
@@ -89,7 +89,8 @@ func (c *refreshController) State() refreshState {
 	return c.state
 }
 
-func (c *refreshController) Trigger() {
+// trigger starts a read, or queues one follow-up when a read is running.
+func (c *refreshController) trigger() {
 	c.mu.Lock()
 	defer c.mu.Unlock()
 	if c.stopped {
@@ -235,7 +236,7 @@ func (v *liveView) isStopped() bool {
 }
 
 // refresh asks for a redraw.
-func (v *liveView) refresh() { v.refresher.Trigger() }
+func (v *liveView) refresh() { v.refresher.trigger() }
 
 // redraw reads the fleet and draws it, or draws the last fleet with a retry line when the daemon is
 // unreachable.

@@ -204,8 +204,8 @@ func (role *localProcessRole[Handle]) Kill(ctx context.Context, process types.Lo
 	return role.system.Signal(process, signal)
 }
 
-// PlacedShellPid reads the shell process of a handle from its foreground role.
-func PlacedShellPid[Handle any](handle Handle, foreground func(Handle) (int64, error)) (orchd.Optional[int64], error) {
+// placedShellPid reads the shell process of a handle from its foreground role.
+func placedShellPid[Handle any](handle Handle, foreground func(Handle) (int64, error)) (orchd.Optional[int64], error) {
 	pid, err := foreground(handle)
 	if err != nil {
 		return orchd.Optional[int64]{}, err

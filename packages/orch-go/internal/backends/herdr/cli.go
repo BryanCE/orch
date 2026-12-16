@@ -106,7 +106,7 @@ func (c *herdrCLI) herdrOutput(args []string, timeoutMs *int, policy types.Retry
 	return output, nil
 }
 
-func (c *herdrCLI) JSON(args []string) (json.RawMessage, error) {
+func (c *herdrCLI) json(args []string) (json.RawMessage, error) {
 	output, err := c.herdrOutput(args, nil, types.RetryPolicy{Retryable: retry.EachError})
 	if err != nil {
 		return nil, err
@@ -129,7 +129,7 @@ func (c *herdrCLI) ack(args []string, policy *types.RetryPolicy) error {
 func (c *herdrCLI) Answer(args []string, timeoutMs *int) (string, error) {
 	return c.herdrOutput(args, timeoutMs, types.RetryPolicy{Retryable: retry.EachError})
 }
-func (c *herdrCLI) StartAgent(args []string, agentArgs []string) error {
+func (c *herdrCLI) startAgent(args []string, agentArgs []string) error {
 	fullArgs := append([]string{}, args...)
 	fullArgs = append(fullArgs, "--timeout", fmt.Sprint(backends.PlexerAgentStartMs))
 	if len(agentArgs) > 0 {
@@ -177,7 +177,7 @@ func (c *herdrCLI) panes() ([]herdrPane, error) {
 	}
 	return value.Panes, nil
 }
-func (c *herdrCLI) Names() (map[types.PlacedHandle]string, error) {
+func (c *herdrCLI) names() (map[types.PlacedHandle]string, error) {
 	value, err := list(c, []string{"agent", "list"}, func(v agentListReply) bool { return v.Agents != nil })
 	if err != nil {
 		return nil, err

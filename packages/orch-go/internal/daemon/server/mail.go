@@ -49,8 +49,8 @@ const (
 	MessageEdgeDown   MessageEdge = "down"
 )
 
-// Valid reports whether the edge is one of the declared edges.
-func (v MessageEdge) Valid() bool {
+// valid reports whether the edge is one of the declared edges.
+func (v MessageEdge) valid() bool {
 	return v == messageEdgeAcross || v == messageEdgeUp || v == MessageEdgeDown
 }
 

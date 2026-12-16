@@ -2,14 +2,6 @@ package types
 
 import "github.com/BryanCE/orch/packages/orch-go/internal/orchd"
 
-type callerScopeChoice string
-
-const (
-	CallerScopeChoiceAuto callerScopeChoice = "auto"
-	CallerScopeChoiceMine callerScopeChoice = "mine"
-	CallerScopeChoiceAny  callerScopeChoice = "any"
-)
-
 type ResolvedCallerScope struct {
 	Mine    bool                   `json:"mine"`
 	Address orchd.Optional[string] `json:"address"`

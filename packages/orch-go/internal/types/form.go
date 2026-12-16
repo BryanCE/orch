@@ -12,11 +12,6 @@ const (
 	StdioKindNone     StdioKind = "none"
 )
 
-// Valid reports whether the stdio kind is declared.
-func (v StdioKind) Valid() bool {
-	return v == StdioKindTerminal || v == StdioKindPipes || v == StdioKindNone
-}
-
 // FormId is one way a harness runs, declared once in orchd.
 type FormId = orchd.FormId
 

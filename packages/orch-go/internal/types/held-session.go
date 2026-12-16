@@ -47,11 +47,6 @@ const (
 	sessionOpenKindExisting sessionOpenKind = "existing"
 )
 
-// Valid reports whether the session-open kind is declared.
-func (v sessionOpenKind) Valid() bool {
-	return v == sessionOpenKindNew || v == sessionOpenKindExisting
-}
-
 // SessionOpen is a tagged session-open request.
 type SessionOpen interface {
 	Kind() sessionOpenKind

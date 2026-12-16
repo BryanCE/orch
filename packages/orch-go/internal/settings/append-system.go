@@ -208,39 +208,38 @@ func AppendedEntries(reg *Registry, project types.ProjectSettings, globalFile st
 }
 
 func managedPromptLevel(reg *Registry, manager types.SettingsManager) (promptLevel, error) {
-	scope := manager.Scope()
-	switch scope.Kind() {
-	case types.SettingsScopeKindGlobal, types.SettingsScopeKindView:
+	switch scope := manager.Scope().(type) {
+	case types.GlobalSettingsScope, *types.GlobalSettingsScope, types.ViewSettingsScope, *types.ViewSettingsScope:
 		global := GlobalManagerOf(manager)
 		project, err := GlobalOnlySettings(global)
 		if err != nil {
 			return promptLevel{}, err
 		}
 		return globalPromptLevel(reg, project, string(global.File())), nil
-	case types.SettingsScopeKindProject:
-		projectScope, ok := scope.(types.ProjectSettingsScope)
-		if !ok {
-			if pointer, yes := scope.(*types.ProjectSettingsScope); yes {
-				projectScope = *pointer
-			} else {
-				return promptLevel{}, fmt.Errorf("unexpected project settings scope %T", scope)
-			}
-		}
-		project, err := ManagedProjectSettings(reg, manager, projectScope)
-		if err != nil {
-			return promptLevel{}, err
-		}
-		level, err := projectPromptLevel(reg, project)
-		if err != nil {
-			return promptLevel{}, err
-		}
-		if level != nil {
-			return *level, nil
-		}
-		return globalPromptLevel(reg, project, string(projectScope.Global.File())), nil
+	case types.ProjectSettingsScope:
+		return projectManagedPromptLevel(reg, manager, scope)
+	case *types.ProjectSettingsScope:
+		return projectManagedPromptLevel(reg, manager, *scope)
 	default:
-		return promptLevel{}, fmt.Errorf("unknown settings scope %q", scope.Kind())
+		return promptLevel{}, fmt.Errorf("unknown settings scope %T", scope)
 	}
+}
+
+// projectManagedPromptLevel is the prompt level of a manager that writes a project file: the project's
+// own level, or its global file's when the project holds none.
+func projectManagedPromptLevel(reg *Registry, manager types.SettingsManager, scope types.ProjectSettingsScope) (promptLevel, error) {
+	project, err := ManagedProjectSettings(reg, manager, scope)
+	if err != nil {
+		return promptLevel{}, err
+	}
+	level, err := projectPromptLevel(reg, project)
+	if err != nil {
+		return promptLevel{}, err
+	}
+	if level != nil {
+		return *level, nil
+	}
+	return globalPromptLevel(reg, project, string(scope.Global.File())), nil
 }
 
 // PromptEntriesFor returns this level's file and its entries.

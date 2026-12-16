@@ -83,6 +83,11 @@ linters:
     paths:
       - \.gen\.go$
       - ^tools/.*/testdata/
+    rules:
+      # export_test.go gives a package's external test its unexported names: an alias is no package state.
+      - path: export_test\.go$
+        linters:
+          - gochecknoglobals
 issues:
   max-issues-per-linter: 0
   max-same-issues: 0

@@ -15,7 +15,7 @@ func TestResolveSpawnNamesParity(t *testing.T) {
 		}
 		got, err := ResolveSpawnNames(parity.Arg[cli.CommandAt](t, testCall, 0), parity.Arg[[]string](t, testCall, 1))
 		if err != nil {
-			parity.Same(t, testCall, err)
+			parity.SameError(t, testCall, err)
 		} else {
 			parity.Same(t, testCall, got)
 		}

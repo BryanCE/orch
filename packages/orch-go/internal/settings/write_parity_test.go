@@ -55,12 +55,12 @@ func TestSettingsWriteParity(t *testing.T) {
 				t.Fatalf("unknown parity function %q", call.Fn)
 			}
 			if err != nil {
-				parity.Same(t, call, err)
+				parity.SameError(t, call, err)
 				return
 			}
 			text, err := manager.Text()
 			if err != nil {
-				parity.Same(t, call, err)
+				parity.SameError(t, call, err)
 				return
 			}
 			if !text.Set {

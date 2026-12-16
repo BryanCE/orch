@@ -54,7 +54,7 @@ func TestSettingsStorageParity(t *testing.T) {
 					return next, nil
 				})
 				if err != nil {
-					parity.Same(t, call, err)
+					parity.SameError(t, call, err)
 					return
 				}
 				after, err := store.Read()

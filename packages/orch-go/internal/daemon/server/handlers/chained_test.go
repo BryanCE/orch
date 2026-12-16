@@ -24,7 +24,7 @@ func TestRefuseChainedParity(t *testing.T) {
 			context := types.RpcRequestContext{Transport: recorded.Transport, Peer: recorded.Peer}
 			got := RefuseChained(context, parity.Arg[string](t, call, 1))
 			if got != nil {
-				parity.Same(t, call, got)
+				parity.SameError(t, call, got)
 			} else {
 				parity.Same(t, call, json.RawMessage("null"))
 			}

@@ -24,14 +24,14 @@ func TestStatusEventsParity(t *testing.T) {
 			case "eventHost":
 				host, err := EventHost(ctx, db, key)
 				if err != nil {
-					parity.Same(t, call, err)
+					parity.SameError(t, call, err)
 				} else {
 					parity.Same(t, call, host)
 				}
 			case "heldAgentHost":
 				host, err := HeldAgentHost(ctx, db, key)
 				if err != nil {
-					parity.Same(t, call, err)
+					parity.SameError(t, call, err)
 				} else {
 					parity.Same(t, call, host)
 				}
@@ -40,7 +40,7 @@ func TestStatusEventsParity(t *testing.T) {
 				summaryChars := parity.Arg[int](t, call, 3)
 				event, err := HarnessEventFromReport(ctx, db, key, reported, summaryChars)
 				if err != nil {
-					parity.Same(t, call, err)
+					parity.SameError(t, call, err)
 				} else {
 					parity.Same(t, call, event)
 				}

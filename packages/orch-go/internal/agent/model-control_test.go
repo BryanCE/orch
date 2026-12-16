@@ -44,7 +44,7 @@ func TestModelControlParity(t *testing.T) {
 		}
 		model, thinking, err := resolveRegistryModelJSON(requested, find, types.RetryPolicy{Attempts: 1, Retryable: retry.EachError})
 		if err != nil {
-			parity.Same(t, c, err)
+			parity.SameError(t, c, err)
 			continue
 		}
 		result := struct {

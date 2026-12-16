@@ -16,7 +16,7 @@ func TestOpencodeDriverParity(t *testing.T) {
 		case "Reopens":
 			got, err := OpencodeDriver(newOpencodeServerOwner()).Reopens(context.Background(), nil, types.OrchSettings{})
 			if err != nil {
-				parity.Same(t, recorded, err)
+				parity.SameError(t, recorded, err)
 			} else {
 				parity.Same(t, recorded, got)
 			}

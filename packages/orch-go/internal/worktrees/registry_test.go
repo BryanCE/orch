@@ -28,12 +28,12 @@ func TestWorktreeProviderParity(t *testing.T) {
 		ran := []ranCommand{}
 		provider, err := WorktreeProvider(os.Getenv, id, config, fakeExec(reply, &ran))
 		if err != nil {
-			parity.Same(t, call, err)
+			parity.SameError(t, call, err)
 			continue
 		}
 		path, err := provider.Create(types.WorktreeCreateRequest{From: "/repo/checkout", Root: "/repo", Name: name, Branch: "orch/" + name, Base: "main"})
 		if err != nil {
-			parity.Same(t, call, err)
+			parity.SameError(t, call, err)
 			continue
 		}
 		parity.Same(t, call, registryDescription{

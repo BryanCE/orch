@@ -16,7 +16,7 @@ func TestCompositionParity(t *testing.T) {
 				harnesses := parity.Arg[[]types.AdapterId](t, call, 1)
 				got, err := ResolveModelAssignments(flags, harnesses)
 				if err != nil {
-					parity.Same(t, call, err)
+					parity.SameError(t, call, err)
 					return
 				}
 				parity.Same(t, call, got)

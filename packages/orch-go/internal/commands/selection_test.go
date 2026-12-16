@@ -28,7 +28,7 @@ func TestSelectionParity(t *testing.T) {
 		case "adapterIdOrDie":
 			adapter, err := AdapterIdOrDie(parity.Arg[string](t, call, 0))
 			if err != nil {
-				parity.Same(t, call, err)
+				parity.SameError(t, call, err)
 			} else {
 				parity.Same(t, call, adapter)
 			}
@@ -42,7 +42,7 @@ func TestSelectionParity(t *testing.T) {
 			settings := defaultAdapterSettings(defaultAdapter)
 			adapter, err := PickAdapter(flags, settings)
 			if err != nil {
-				parity.Same(t, call, err)
+				parity.SameError(t, call, err)
 			} else {
 				parity.Same(t, call, adapter)
 			}
@@ -52,7 +52,7 @@ func TestSelectionParity(t *testing.T) {
 			recorded := parity.Arg[orchd.Optional[string]](t, call, 2)
 			adapter, err := AgentAdapter(flags, settings, recorded)
 			if err != nil {
-				parity.Same(t, call, err)
+				parity.SameError(t, call, err)
 			} else {
 				parity.Same(t, call, adapter)
 			}

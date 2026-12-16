@@ -13,7 +13,7 @@ func TestCallAnswerParity(t *testing.T) {
 			response := parity.Arg[callResponse](t, call, 0)
 			answer, err := CallAnswer(response)
 			if err != nil {
-				parity.Same(t, call, err)
+				parity.SameError(t, call, err)
 				continue
 			}
 			parity.Same(t, call, answer)

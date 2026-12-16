@@ -28,7 +28,7 @@ func TestOpenCodeServerParity(t *testing.T) {
 			}
 			got, err := dataRecord[map[string]string](response, parity.Arg[string](t, recorded, 1))
 			if err != nil {
-				parity.Same(t, recorded, err)
+				parity.SameError(t, recorded, err)
 			} else {
 				parity.Same(t, recorded, got)
 			}

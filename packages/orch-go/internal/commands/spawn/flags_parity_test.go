@@ -48,7 +48,7 @@ func TestSpawnFlagsParity(t *testing.T) {
 				at := cli.CommandAt{Command: invocation.Command, Path: invocation.Path}
 				got, err := ResolveWorktreeIntent(at, WorktreeFlags{Wanted: input.Wanted, Provider: input.Provider}, settings)
 				if err != nil {
-					parity.Same(t, call, err)
+					parity.SameError(t, call, err)
 				} else {
 					parity.Same(t, call, got)
 				}
@@ -56,12 +56,12 @@ func TestSpawnFlagsParity(t *testing.T) {
 				args := parity.Arg[[]string](t, call, 0)
 				invocation, err := commands.ParseCommand("spawn", args)
 				if err != nil {
-					parity.Same(t, call, err)
+					parity.SameError(t, call, err)
 					return
 				}
 				got, err := FormFlag(invocation)
 				if err != nil {
-					parity.Same(t, call, err)
+					parity.SameError(t, call, err)
 				} else {
 					parity.Same(t, call, got)
 				}
@@ -70,7 +70,7 @@ func TestSpawnFlagsParity(t *testing.T) {
 				settings := parity.Arg[types.OrchSettings](t, call, 1)
 				got, err := ResolveLaunchAgent(flags, settings)
 				if err != nil {
-					parity.Same(t, call, err)
+					parity.SameError(t, call, err)
 				} else {
 					parity.Same(t, call, got)
 				}

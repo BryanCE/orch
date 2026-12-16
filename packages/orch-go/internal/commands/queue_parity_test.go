@@ -23,7 +23,7 @@ func TestScopeFromFlagsParity(t *testing.T) {
 			services := types.DaemonClient{OrchDir: types.OrchDir(dir), Settings: clienttest.DefaultSettings(t, dir)}
 			got, err := scopeFromFlags(t.Context(), services, flags)
 			if err != nil {
-				parity.Same(t, call, err)
+				parity.SameError(t, call, err)
 			} else {
 				parity.Same(t, call, got)
 			}

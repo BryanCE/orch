@@ -85,7 +85,7 @@ func checkRouteMatcher(t *testing.T, call parity.Call) {
 	table := parity.Arg[map[string]Route](t, call, 0)
 	matcher, err := RouteMatcher(table)
 	if err != nil {
-		parity.Same(t, call, err)
+		parity.SameError(t, call, err)
 		return
 	}
 	parity.Same(t, call, matcher(parity.Arg[string](t, call, 1), parity.Arg[string](t, call, 2)))

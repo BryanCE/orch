@@ -19,7 +19,7 @@ func TestModelParity(t *testing.T) {
 			parity.Same(t, call, ExpandModelSpec(parity.Arg[types.OrchSettings](t, call, 0), parity.Arg[types.AdapterId](t, call, 1), parity.Arg[[]orchd.HarnessModel](t, call, 2), parity.Arg[string](t, call, 3)))
 		case "assertModelListed":
 			err := AssertModelListed(parity.Arg[types.AdapterId](t, call, 0), parity.Arg[[]orchd.HarnessModel](t, call, 1), parity.Arg[string](t, call, 2))
-			parity.Same(t, call, err)
+			parity.SameError(t, call, err)
 		default:
 			t.Fatalf("unknown parity function %s", call.Fn)
 		}

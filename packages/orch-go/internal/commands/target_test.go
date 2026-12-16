@@ -14,7 +14,7 @@ func TestTargetParity(t *testing.T) {
 		case "resultText":
 			parity.Same(t, call, ResultText(parity.Arg[json.RawMessage](t, call, 0)))
 		case "die":
-			parity.Same(t, call, refusal.Die(parity.Arg[string](t, call, 0)))
+			parity.SameError(t, call, refusal.Die(parity.Arg[string](t, call, 0)))
 		default:
 			t.Errorf("unknown parity function %q", call.Fn)
 		}

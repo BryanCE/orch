@@ -16,7 +16,7 @@ func TestHeldKeyOfParity(t *testing.T) {
 				opts := parity.Arg[types.BackendSpawnOpts](t, call, 1)
 				key, err := HeldKeyOf(adapter, opts)
 				if err != nil {
-					parity.Same(t, call, err)
+					parity.SameError(t, call, err)
 				} else {
 					parity.Same(t, call, key)
 				}

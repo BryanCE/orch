@@ -123,8 +123,8 @@ func Arg[T any](t *testing.T, call Call, index int) T {
 	return value
 }
 
-// Same checks that got, marshalled to JSON, equals the result the TypeScript function returned. A Go
-// error is compared as {"error": <its text>}. A difference fails the test.
+// Same checks that got, marshalled to JSON, equals the result the TypeScript function returned. A
+// difference fails the test. An error goes to SameError.
 func Same[T any](t *testing.T, call Call, got T) {
 	t.Helper()
 	if report := mismatch(call, got); report != "" {
@@ -132,12 +132,34 @@ func Same[T any](t *testing.T, call Call, got T) {
 	}
 }
 
+// SameError checks that err equals the error the TypeScript function threw, recorded as
+// {"error": <its text>}. A nil err is compared as null. A difference fails the test.
+func SameError(t *testing.T, call Call, err error) {
+	t.Helper()
+	if report := mismatch(call, errorResultOf(err)); report != "" {
+		t.Error(report)
+	}
+}
+
+// errorResult is a Go error as the JSON a TypeScript throw is recorded as.
+type errorResult struct {
+	Error string `json:"error"`
+}
+
+// errorResultOf is err as its recorded JSON, or nil, which encodes as null, for no error.
+func errorResultOf(err error) *errorResult {
+	if err == nil {
+		return nil
+	}
+	return &errorResult{Error: err.Error()}
+}
+
 // SameResult is Same for a function that returns a value and an error: the error is compared when
 // there is one, the value otherwise.
 func SameResult[T any](t *testing.T, call Call, got T, err error) {
 	t.Helper()
 	if err != nil {
-		Same(t, call, err)
+		SameError(t, call, err)
 		return
 	}
 	Same(t, call, got)
@@ -147,7 +169,7 @@ func SameResult[T any](t *testing.T, call Call, got T, err error) {
 // two are equal. It is the comparison Same runs, kept apart so a test can check it without a failing
 // sub-test, which would fail the parent test too.
 func mismatch[T any](call Call, got T) string {
-	gotRaw, err := resultJSON(got)
+	gotRaw, err := json.Marshal(got)
 	if err != nil {
 		return fmt.Sprintf("%s: marshal the Go result: %v", call.Fn, err)
 	}
@@ -167,14 +189,6 @@ func mismatch[T any](call Call, got T) string {
 		return fmt.Sprintf("%s: marshal the args: %v", call.Fn, err)
 	}
 	return fmt.Sprintf("%s(%s)\n got: %s\nwant: %s", call.Fn, args, have, want)
-}
-
-// resultJSON is got as the JSON a TypeScript result is compared with: a Go error as {"error": <its text>}.
-func resultJSON[T any](got T) ([]byte, error) {
-	if err, ok := any(got).(error); ok {
-		return json.Marshal(map[string]string{"error": err.Error()})
-	}
-	return json.Marshal(got)
 }
 
 // canonical is JSON in the one form two equal results share, indented for a failure report: numbers

@@ -20,7 +20,7 @@ func TestReopenReplacedStoreParity(t *testing.T) {
 			switch call.Fn {
 			case "reopenReplacedStore":
 				orchDir := parity.Arg[types.OrchDir](t, call, 0)
-				parity.Same(t, call, ReopenReplacedStore(ctx, handle, orchDir, logtest.Discard{}))
+				parity.SameError(t, call, ReopenReplacedStore(ctx, handle, orchDir, logtest.Discard{}))
 			default:
 				t.Fatalf("unknown parity function %q", call.Fn)
 			}

@@ -18,21 +18,21 @@ func TestSshParity(t *testing.T) {
 		case "remoteOrchCommand":
 			got, err := RemoteOrchCommand(parity.Arg[orchd.Host](t, call, 0), parity.Arg[[]string](t, call, 1))
 			if err != nil {
-				parity.Same(t, call, err)
+				parity.SameError(t, call, err)
 			} else {
 				parity.Same(t, call, got)
 			}
 		case "sshArgv":
 			got, err := SshArgv(parity.Arg[types.OrchDir](t, call, 0), parity.Arg[orchd.Host](t, call, 1), parity.Arg[LinkSshSettings](t, call, 2), parity.Arg[[]string](t, call, 3))
 			if err != nil {
-				parity.Same(t, call, err)
+				parity.SameError(t, call, err)
 			} else {
 				parity.Same(t, call, got)
 			}
 		case "authorizedKeysLine":
 			got, err := AuthorizedKeysLine(parity.Arg[orchd.Host](t, call, 0), parity.Arg[string](t, call, 1), parity.Arg[orchd.HostId](t, call, 2))
 			if err != nil {
-				parity.Same(t, call, err)
+				parity.SameError(t, call, err)
 			} else {
 				parity.Same(t, call, got)
 			}

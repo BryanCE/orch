@@ -56,7 +56,7 @@ func comparePairCalls(t *testing.T, s *Store, calls []parity.Call) {
 			first, second := parity.Arg[string](t, call, 0), parity.Arg[string](t, call, 1)
 			got, err := OrchPair(first, second)
 			if err != nil {
-				parity.Same(t, call, err)
+				parity.SameError(t, call, err)
 			} else {
 				parity.Same(t, call, got)
 			}

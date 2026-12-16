@@ -72,7 +72,7 @@ func TestOptionsParity(t *testing.T) {
 				flag := parity.Arg[string](t, call, 1)
 				names, err := ReadNameList(at, flag, parity.Arg[orchd.Optional[string]](t, call, 2))
 				if err != nil {
-					parity.Same(t, call, err)
+					parity.SameError(t, call, err)
 				} else {
 					parity.Same(t, call, names)
 				}
@@ -82,7 +82,7 @@ func TestOptionsParity(t *testing.T) {
 			case "parseStatusOptions":
 				options, err := ParseStatusOptions(parity.Arg[[]string](t, call, 0))
 				if err != nil {
-					parity.Same(t, call, err)
+					parity.SameError(t, call, err)
 				} else {
 					columns := sortedSetValues(options.Hide.Columns)
 					states := sortedSetValues(options.Hide.States)

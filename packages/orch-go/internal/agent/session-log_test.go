@@ -14,7 +14,7 @@ func TestParseSessionLogParity(t *testing.T) {
 		text := parity.Arg[string](t, call, 0)
 		entries, err := parseSessionLog(text)
 		if err != nil {
-			parity.Same(t, call, err)
+			parity.SameError(t, call, err)
 		} else {
 			parity.Same(t, call, entries)
 		}

@@ -34,7 +34,7 @@ func TestRegistryParity(t *testing.T) {
 				args := parity.Arg[[]string](t, call, 1)
 				invocation, _, err := ParseCommandWithoutPositionals(name, args)
 				if err != nil {
-					parity.Same(t, call, err)
+					parity.SameError(t, call, err)
 					return
 				}
 				parity.Same(t, call, invocationView(invocation))
@@ -43,7 +43,7 @@ func TestRegistryParity(t *testing.T) {
 				args := parity.Arg[[]string](t, call, 1)
 				invocation, err := ParseCommand(name, args)
 				if err != nil {
-					parity.Same(t, call, err)
+					parity.SameError(t, call, err)
 					return
 				}
 				parity.Same(t, call, invocationView(invocation))
@@ -52,7 +52,7 @@ func TestRegistryParity(t *testing.T) {
 				args := parity.Arg[[]string](t, call, 1)
 				invocation, jsonOut, err := ParseCommandJson(name, args)
 				if err != nil {
-					parity.Same(t, call, err)
+					parity.SameError(t, call, err)
 					return
 				}
 				parity.Same(t, call, struct {
@@ -63,7 +63,7 @@ func TestRegistryParity(t *testing.T) {
 				invocation := parity.Arg[cli.Invocation](t, call, 0)
 				first, second, err := TwoWords(invocation)
 				if err != nil {
-					parity.Same(t, call, err)
+					parity.SameError(t, call, err)
 					return
 				}
 				parity.Same(t, call, []string{first, second})
@@ -71,7 +71,7 @@ func TestRegistryParity(t *testing.T) {
 				invocation := parity.Arg[cli.Invocation](t, call, 0)
 				word, err := FirstPositional(invocation)
 				if err != nil {
-					parity.Same(t, call, err)
+					parity.SameError(t, call, err)
 					return
 				}
 				parity.Same(t, call, word)

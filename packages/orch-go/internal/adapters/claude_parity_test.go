@@ -36,7 +36,7 @@ func sameArgv(t *testing.T, call parity.Call) func([]string, error) {
 	return func(argv []string, err error) {
 		t.Helper()
 		if err != nil {
-			parity.Same(t, call, err)
+			parity.SameError(t, call, err)
 			return
 		}
 		parity.Same(t, call, argv)

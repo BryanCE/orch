@@ -47,7 +47,7 @@ func TestTabLabelParity(t *testing.T) {
 			}
 			label, err := FreeTabLabel(taken, random)
 			if err != nil {
-				parity.Same(t, c, err)
+				parity.SameError(t, c, err)
 			} else {
 				parity.Same(t, c, label)
 			}

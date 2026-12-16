@@ -40,7 +40,7 @@ func TestRegistryParity(t *testing.T) {
 			opts := parity.Arg[optionsArg](t, call, 0)
 			backend, err := r.ResolveBackend(ctx, ResolveBackendOptions{Explicit: opts.Explicit, Configured: opts.Configured})
 			if err != nil {
-				parity.Same(t, call, err)
+				parity.SameError(t, call, err)
 				continue
 			}
 			parity.Same(t, call, string(backend.ID()))

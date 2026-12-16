@@ -16,7 +16,7 @@ func TestHostGreetingParity(t *testing.T) {
 		case "hostGreeting":
 			got, err := HostGreeting()
 			if err != nil {
-				parity.Same(t, call, err)
+				parity.SameError(t, call, err)
 			} else {
 				parity.Same(t, call, got)
 			}

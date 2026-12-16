@@ -36,7 +36,7 @@ func TestSharedCliParity(t *testing.T) {
 				return map[string]string{"value": text}, nil
 			})
 			if err != nil {
-				parity.Same(t, call, err)
+				parity.SameError(t, call, err)
 			} else {
 				parity.Same(t, call, parsed)
 			}

@@ -214,7 +214,7 @@ func checkPreToolUseOutput(t *testing.T, c parity.Call) {
 	}
 	output, err := PreToolUseOutput(callFromRecord(parity.Arg[*Record](t, c, 0)), ruling)
 	if err != nil {
-		parity.Same(t, c, err)
+		parity.SameError(t, c, err)
 		return
 	}
 	parity.Same(t, c, output)
@@ -224,7 +224,7 @@ func checkRuledCall(t *testing.T, c parity.Call) {
 	call := callFromRecord(parity.Arg[*Record](t, c, 0))
 	result, err := RuledCall(call, parity.Arg[orchd.ToolGateResult](t, c, 1))
 	if err != nil {
-		parity.Same(t, c, err)
+		parity.SameError(t, c, err)
 		return
 	}
 	parity.Same(t, c, ruledJSON(call, result))

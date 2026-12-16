@@ -27,7 +27,7 @@ func TestOutboxParity(t *testing.T) {
 			case "deliverOutboxMessage":
 				id := parity.Arg[string](t, call, 0)
 				err := outbox.Deliver(ctx, id)
-				parity.Same(t, call, err)
+				parity.SameError(t, call, err)
 			case "selectOutboxMessage":
 				id := parity.Arg[string](t, call, 0)
 				got, err := db.SelectOutboxMessage(ctx, id)

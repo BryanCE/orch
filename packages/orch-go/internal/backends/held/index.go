@@ -403,10 +403,16 @@ func RecordHeld(ctx context.Context, records types.AgentRecords, recording HeldR
 	}
 }
 
+// PtyLauncher starts a held PTY under an id and kills it by that id.
+type PtyLauncher interface {
+	Start(ctx context.Context, id string, request types.HeldStartRequest) (int64, error)
+	Kill(id string) error
+}
+
 // StartHeldAgent starts one agent's interactive harness in a PTY the holder keeps, and records it
 // in this orch dir's store with the PTY program as its process. By default the command runs
 // through this host's shell, as a pane would run it; program runs another instead.
-func StartHeldAgent(ctx context.Context, records types.AgentRecords, holder types.PtyHolder, adapter types.AgentAdapter, opts types.BackendSpawnOpts, recording HeldRecording, program *HeldProgram, clock func() time.Time) (backends.LaunchedAgent, error) {
+func StartHeldAgent(ctx context.Context, records types.AgentRecords, holder PtyLauncher, adapter types.AgentAdapter, opts types.BackendSpawnOpts, recording HeldRecording, program *HeldProgram, clock func() time.Time) (backends.LaunchedAgent, error) {
 	var run HeldProgram
 	if program != nil {
 		run = *program

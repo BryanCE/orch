@@ -58,19 +58,26 @@ func TestPickedSpec(t *testing.T) {
 	if got, err := PickedSpec(sections, "2"); err != nil || got != "a/two" {
 		t.Fatalf("index: %q %v", got, err)
 	}
-	if _, err := PickedSpec(sections, "9"); err == nil || !strings.Contains(err.Error(), "out of range") {
-		t.Fatalf("range: %v", err)
-	}
 	if got, err := PickedSpec(sections, "a/one"); err != nil || got != "a/one" {
 		t.Fatalf("spec: %q %v", got, err)
 	}
-	if _, err := PickedSpec(sections, "zzz"); err == nil || err.Error() != "--pick=zzz matched no listed model" {
-		t.Fatalf("none: %v", err)
-	}
-	if _, err := PickedSpec(append(sections, sections...), "1"); err == nil || !strings.Contains(err.Error(), "ambiguous across 2 harnesses") {
-		t.Fatalf("ambiguous: %v", err)
-	}
-	if _, err := PickedSpec(append(sections, sections...), "a/one"); err == nil || !strings.Contains(err.Error(), "is offered by pi, pi") {
-		t.Fatalf("offered: %v", err)
+}
+
+func TestPickedSpecRefuses(t *testing.T) {
+	sections := fixtureSections()
+	doubled := append(sections, sections...)
+	for _, refused := range []struct {
+		sections []orchd.ModelsHarnessOutput
+		pick     string
+		want     string
+	}{
+		{sections, "9", "out of range"},
+		{sections, "zzz", "--pick=zzz matched no listed model"},
+		{doubled, "1", "ambiguous across 2 harnesses"},
+		{doubled, "a/one", "is offered by pi, pi"},
+	} {
+		if _, err := PickedSpec(refused.sections, refused.pick); err == nil || !strings.Contains(err.Error(), refused.want) {
+			t.Errorf("%s: %v, want %q", refused.pick, err, refused.want)
+		}
 	}
 }

@@ -551,7 +551,7 @@ func adoptTerminal(ctx context.Context, state *DaemonState, adapter types.AgentA
 		}
 	}
 	terminal := terminalControl{state: state, adapter: adapter, key: key, quit: quit, opts: opts}
-	opened, err := session.Open(ctx, newSessionLinkEvents(state, key, nil, &setAsideSlot{}), terminal)
+	opened, err := session.Open(ctx, newSessionLinkEvents(state, key, nil, &setAsideSlot{}), terminal.Relaunch)
 	if err != nil {
 		session.Release()
 		return err

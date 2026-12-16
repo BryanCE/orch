@@ -98,17 +98,15 @@ type SessionConnection interface {
 	Open(ctx context.Context, open SessionOpen, events SessionLinkEvents) (HeldSession, error)
 }
 
-// TerminalControl controls the agent's terminal.
-type TerminalControl interface {
-	Relaunch(ctx context.Context, argv []string) error
-}
+// TerminalRelaunch starts the agent's terminal program argv on a fresh session.
+type TerminalRelaunch func(ctx context.Context, argv []string) error
 
 // TerminalSession is one agent's session on a harness server.
 type TerminalSession interface {
 	Argv() []string
 	Env() map[string]string
 	SessionId() string
-	Open(ctx context.Context, events SessionLinkEvents, terminal TerminalControl) (HeldSession, error)
+	Open(ctx context.Context, events SessionLinkEvents, relaunch TerminalRelaunch) (HeldSession, error)
 	Release()
 }
 

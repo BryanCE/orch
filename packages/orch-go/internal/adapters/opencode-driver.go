@@ -158,9 +158,9 @@ func (s opencodeTerminalSession) Env() map[string]string { return s.server.Clien
 func (s opencodeTerminalSession) SessionId() string { return s.sessionID }
 
 // Open drives the session; a session that restarts moves the terminal program to the fresh one.
-func (s opencodeTerminalSession) Open(ctx context.Context, events types.SessionLinkEvents, terminal types.TerminalControl) (types.HeldSession, error) {
+func (s opencodeTerminalSession) Open(ctx context.Context, events types.SessionLinkEvents, relaunch types.TerminalRelaunch) (types.HeldSession, error) {
 	follow := func(next string) error {
-		return terminal.Relaunch(ctx, terminalArgv(s.server, next, s.cwd))
+		return relaunch(ctx, terminalArgv(s.server, next, s.cwd))
 	}
 	return driveSession(s.server, s.sessionID, s.cwd, s.launch, follow, events, s.openContext), nil
 }

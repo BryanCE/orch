@@ -2,11 +2,12 @@ package processidentity_test
 
 import (
 	"encoding/json"
-	"github.com/BryanCE/orch/packages/orch-go/internal/processidentity"
 	"os"
-	"os/exec"
 	"strconv"
 	"testing"
+
+	"github.com/BryanCE/orch/packages/orch-go/internal/processidentity"
+	"github.com/BryanCE/orch/packages/orch-go/internal/processidentity/processtest"
 
 	"github.com/BryanCE/orch/packages/orch-go/internal/parity"
 	"github.com/BryanCE/orch/packages/orch-go/internal/types"
@@ -49,14 +50,8 @@ func TestProcessIdentityParity(t *testing.T) {
 }
 
 func TestRecordedInstanceIsLiveChild(t *testing.T) {
-	if os.Getenv("ORCH_PROCESS_IDENTITY_CHILD") == "1" {
-		select {}
-	}
-	child := exec.Command(os.Args[0], "-test.run=^TestRecordedInstanceIsLiveChild$")
-	child.Env = append(os.Environ(), "ORCH_PROCESS_IDENTITY_CHILD=1")
-	if err := child.Start(); err != nil {
-		t.Fatal(err)
-	}
+	processtest.HoldChild()
+	child := processtest.StartChild(t, "TestRecordedInstanceIsLiveChild")
 	process := types.LocalProcess{ProcessInstance: types.ProcessInstance{Pid: int64(child.Process.Pid)}}
 	if !processidentity.RecordedInstanceIsLive(process, processidentity.OSProbe{}) {
 		t.Fatal("started child was not live")

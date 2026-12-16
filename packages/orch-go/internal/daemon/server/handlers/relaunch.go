@@ -204,7 +204,7 @@ func relaunchTarget(ctx context.Context, state *server.DaemonState, view orchd.A
 	}
 	var switched *types.AgentAdapter
 	if request.Harness.Set {
-		named, err := admission.ResolveAdapterOrDie(request.Harness.Value, state.PackageRoot(), state.Presence)
+		named, err := admission.ResolveAdapterOrDie(types.AdapterId(request.Harness.Value), state.PackageRoot(), state.Presence)
 		if err != nil {
 			return relaunchPlan{}, err
 		}

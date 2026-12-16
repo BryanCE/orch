@@ -1,8 +1,5 @@
 [
   "internal/acp any 1",
-  "internal/adapters string-id 1",
-  "internal/daemon/server/spawn/index string-id 1",
   "internal/parity any 5",
-  "internal/store any 13",
-  "internal/types string-id 1"
+  "internal/store any 13"
 ]

@@ -26,6 +26,9 @@ type providerID string
 // modelID identifies an OpenCode model.
 type modelID string
 
+// variantID identifies a model variant: a thinking level the model offers.
+type variantID string
+
 // messageID identifies an OpenCode message.
 type messageID string
 
@@ -46,7 +49,7 @@ type sessionLaunch struct {
 type modelRef struct {
 	ProviderID providerID `json:"providerID"`
 	ID         modelID    `json:"id"`
-	Variant    string     `json:"variant,omitempty"`
+	Variant    variantID  `json:"variant,omitempty"`
 }
 
 // requestBody is a body orch sends to opencode's server.
@@ -97,11 +100,11 @@ func idleOutcomeState(outcome string) (orchd.AgentState, bool) {
 	return "", false
 }
 
-func variantName(level types.ThinkingLevel) string {
+func variantName(level types.ThinkingLevel) variantID {
 	if level == types.ThinkingLevelOff {
 		return "none"
 	}
-	return string(level)
+	return variantID(level)
 }
 
 func parseModel(spec string) (modelRef, error) {
@@ -116,7 +119,7 @@ type serverModel struct {
 	ProviderID providerID `json:"providerID"`
 	ID         modelID    `json:"id"`
 	Variants   []struct {
-		ID string `json:"id"`
+		ID variantID `json:"id"`
 	} `json:"variants"`
 }
 
@@ -194,17 +197,17 @@ func withThinking(ref modelRef, model serverModel, spec string, thinking orchd.O
 	if !thinking.Set {
 		return ref
 	}
-	var variants []string
+	offered := make([]string, 0, len(model.Variants))
 	for _, variant := range model.Variants {
-		variants = append(variants, variant.ID)
+		offered = append(offered, string(variant.ID))
 	}
 	variant := variantName(thinking.Value)
-	if slices.Contains(variants, variant) {
+	if slices.Contains(offered, string(variant)) {
 		ref.Variant = variant
 		return ref
 	}
 	if logger != nil {
-		logger.Warn("opencode.thinking-not-offered", orchlog.Text("model", spec), orchlog.Text("thinking", string(thinking.Value)), orchlog.Text("variants", strings.Join(variants, ", ")))
+		logger.Warn("opencode.thinking-not-offered", orchlog.Text("model", spec), orchlog.Text("thinking", string(thinking.Value)), orchlog.Text("variants", strings.Join(offered, ", ")))
 	}
 	return ref
 }

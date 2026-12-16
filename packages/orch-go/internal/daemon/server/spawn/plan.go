@@ -207,7 +207,7 @@ func planSpawnAgent(backends *registry.Registry, params wire.SpawnParams, settin
 		plan.Form = orchd.Optional[orchd.FormId]{}
 		return plan, nil
 	}
-	adapter, err := admission.ResolveAdapterOrDie(string(agent.Harness), packageRoot, book)
+	adapter, err := admission.ResolveAdapterOrDie(agent.Harness, packageRoot, book)
 	if err != nil {
 		return SpawnAgentPlan{}, err
 	}

@@ -401,7 +401,7 @@ type PlacementOf struct {
 // its launch was prepared with.
 func placeAgent(ctx context.Context, proc Process, packageRoot string, db *store.Store, book *presence.Book, agents *server.Waiters, services types.DaemonContext, settings SpawnSettings, plan LocalSpawnAgentPlan, launch types.LaunchPolicy, place PlacementOf, backend types.Backend[types.BackendHandle], self admission.CallerSelf, role types.GroupLayoutRole[types.BackendHandle], prepareTerminal types.TerminalPreparer) (orchd.SpawnCreatedAgent, error) {
 	name := plan.Name
-	adapter, err := admission.ResolveAdapterOrDie(string(plan.Adapter), packageRoot, book)
+	adapter, err := admission.ResolveAdapterOrDie(plan.Adapter, packageRoot, book)
 	if err != nil {
 		return orchd.SpawnCreatedAgent{}, err
 	}

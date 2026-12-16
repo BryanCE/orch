@@ -32,7 +32,7 @@ func TestResolveAdapterOrDieRefusesUnknown(t *testing.T) {
 }
 
 func TestResolveAdapterOrDieKnown(t *testing.T) {
-	adapter, err := admission.ResolveAdapterOrDie(string(orchd.AdapterIdValues[0]), t.TempDir(), nil)
+	adapter, err := admission.ResolveAdapterOrDie(orchd.AdapterIdValues[0], t.TempDir(), nil)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -42,7 +42,7 @@ func TestResolveAdapterOrDieKnown(t *testing.T) {
 }
 
 func TestLaunchArgvFallsBackToInteractive(t *testing.T) {
-	adapter, err := admission.ResolveAdapterOrDie(string(orchd.AdapterIdValues[0]), t.TempDir(), nil)
+	adapter, err := admission.ResolveAdapterOrDie(orchd.AdapterIdValues[0], t.TempDir(), nil)
 	if err != nil {
 		t.Fatal(err)
 	}

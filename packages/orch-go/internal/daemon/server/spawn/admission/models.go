@@ -35,8 +35,8 @@ func OfferedModels(catalogue types.ModelCatalogue, packageRoot string, book *pre
 }
 
 // ResolveAdapterOrDie returns the adapter for a harness id, or a refusal naming the supported ones.
-func ResolveAdapterOrDie(id string, packageRoot string, book *presence.Book) (types.AgentAdapter, error) {
-	adapter, err := adapters.ResolveAdapter(types.AdapterId(id), packageRoot, book)
+func ResolveAdapterOrDie(id types.AdapterId, packageRoot string, book *presence.Book) (types.AgentAdapter, error) {
+	adapter, err := adapters.ResolveAdapter(id, packageRoot, book)
 	if err != nil {
 		return types.AgentAdapter{}, refusal.NewSpawnRefusalError(err.Error())
 	}
@@ -71,7 +71,7 @@ func LaunchArgv(adapter types.AgentAdapter, launch types.LaunchPolicy, tuning La
 // AdmitLaunchModel enforces orch's model policy at the launch's side-effect gate and returns the
 // spec the launch runs on: a short name comes back expanded, a full spec comes back as is.
 func AdmitLaunchModel(settings types.OrchSettings, adapterID types.AdapterId, catalogue types.ModelCatalogue, model string, packageRoot string, book *presence.Book) (string, error) {
-	adapter, err := ResolveAdapterOrDie(string(adapterID), packageRoot, book)
+	adapter, err := ResolveAdapterOrDie(adapterID, packageRoot, book)
 	if err != nil {
 		return "", err
 	}
@@ -102,7 +102,7 @@ func otherHarnessFor(settings types.OrchSettings, catalogue types.ModelCatalogue
 		if harness == current {
 			continue
 		}
-		adapter, err := ResolveAdapterOrDie(string(harness), packageRoot, book)
+		adapter, err := ResolveAdapterOrDie(harness, packageRoot, book)
 		if err != nil {
 			continue
 		}
@@ -118,7 +118,7 @@ func otherHarnessFor(settings types.OrchSettings, catalogue types.ModelCatalogue
 // admitAgentModel admits a model for a running agent, which keeps its harness. A refusal names the
 // harness that offers it.
 func admitAgentModel(settings types.OrchSettings, adapterID types.AdapterId, catalogue types.ModelCatalogue, model, name string, packageRoot string, book *presence.Book) (string, error) {
-	adapter, err := ResolveAdapterOrDie(string(adapterID), packageRoot, book)
+	adapter, err := ResolveAdapterOrDie(adapterID, packageRoot, book)
 	if err != nil {
 		return "", err
 	}
@@ -166,7 +166,7 @@ func AdmitModelFor(ctx context.Context, state *server.DaemonState, packageRoot s
 			return wire.AdmitModelResult{}, err
 		}
 	}
-	adapter, err := ResolveAdapterOrDie(string(params.Harness), packageRoot, state.Presence)
+	adapter, err := ResolveAdapterOrDie(params.Harness, packageRoot, state.Presence)
 	if err != nil {
 		return wire.AdmitModelResult{}, err
 	}

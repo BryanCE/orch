@@ -191,7 +191,7 @@ func harnessTraitsOf(ctx context.Context, state *server.DaemonState, order []typ
 	harnesses := make([]orchd.HarnessTraits, 0, len(order))
 	for _, id := range order {
 		launched := launches[id]
-		adapter, err := admission.ResolveAdapterOrDie(string(id), state.PackageRoot(), state.Presence)
+		adapter, err := admission.ResolveAdapterOrDie(id, state.PackageRoot(), state.Presence)
 		if err != nil {
 			return nil, err
 		}
@@ -381,7 +381,7 @@ func prepareHeadlessAgent(state *server.DaemonState, process spawn.Process, sett
 	}
 	cwd, worktree := settings.Cwd, (*types.AgentWorktree)(nil)
 	if plan.Form.Set {
-		adapter, err := admission.ResolveAdapterOrDie(string(plan.Adapter), state.PackageRoot(), state.Presence)
+		adapter, err := admission.ResolveAdapterOrDie(plan.Adapter, state.PackageRoot(), state.Presence)
 		if err != nil {
 			return spawn.SpawnAgentPlan{}, "", nil, err
 		}
@@ -522,7 +522,7 @@ func prepareAgents(ctx context.Context, state *server.DaemonState, process spawn
 		if err != nil {
 			return fail(err)
 		}
-		launched, adapter, err := preparePlanLaunch(ctx, state, settings, projectDir, name, string(plan.Adapter), plan.Model, plan.ReadOnly)
+		launched, adapter, err := preparePlanLaunch(ctx, state, settings, projectDir, name, plan.Adapter, plan.Model, plan.ReadOnly)
 		if err != nil {
 			return fail(err)
 		}
@@ -543,7 +543,7 @@ func prepareAgents(ctx context.Context, state *server.DaemonState, process spawn
 }
 
 // preparePlanLaunch resolves an agent's adapter and prepares its launch policy.
-func preparePlanLaunch(ctx context.Context, state *server.DaemonState, settings spawn.SpawnSettings, projectDir, name, adapterID, model string, readOnly *types.ReadOnly) (types.LaunchPolicy, types.AgentAdapter, error) {
+func preparePlanLaunch(ctx context.Context, state *server.DaemonState, settings spawn.SpawnSettings, projectDir, name string, adapterID types.AdapterId, model string, readOnly *types.ReadOnly) (types.LaunchPolicy, types.AgentAdapter, error) {
 	adapter, err := admission.ResolveAdapterOrDie(adapterID, state.PackageRoot(), state.Presence)
 	if err != nil {
 		return types.LaunchPolicy{}, types.AgentAdapter{}, err
@@ -672,7 +672,7 @@ func launchPrepared(ctx context.Context, state *server.DaemonState, prepared []t
 
 // launchOne launches one prepared agent into the place that opened for it.
 func launchOne(ctx context.Context, state *server.DaemonState, item types.PreparedAgent, plan spawn.LocalSpawnAgentPlan, where launchContext) (orchd.SpawnCreatedAgent, error) {
-	adapter, err := admission.ResolveAdapterOrDie(string(plan.Adapter), state.PackageRoot(), state.Presence)
+	adapter, err := admission.ResolveAdapterOrDie(plan.Adapter, state.PackageRoot(), state.Presence)
 	if err != nil {
 		return orchd.SpawnCreatedAgent{}, err
 	}
@@ -1068,7 +1068,7 @@ func growExistingTab(ctx context.Context, state *server.DaemonState, process spa
 		if err != nil {
 			return spawnResult{}, err
 		}
-		launched, _, err := preparePlanLaunch(ctx, state, settings, projectDir, name, string(plan.Adapter), plan.Model, plan.ReadOnly)
+		launched, _, err := preparePlanLaunch(ctx, state, settings, projectDir, name, plan.Adapter, plan.Model, plan.ReadOnly)
 		if err != nil {
 			return spawnResult{}, err
 		}
@@ -1144,7 +1144,7 @@ type tileTarget struct {
 // caller's capacity and the tab's.
 func resolveTileTarget(ctx context.Context, state *server.DaemonState, params wire.TileParams, caller admission.CallerSelf, settingsFile types.OrchSettings, backend types.Backend[types.BackendHandle], groupHome types.GroupHomeRole[types.BackendHandle], groupLayout types.GroupLayoutRole[types.BackendHandle]) (tileTarget, error) {
 	agent := params.Agent
-	adapter, err := admission.ResolveAdapterOrDie(string(agent.Harness), state.PackageRoot(), state.Presence)
+	adapter, err := admission.ResolveAdapterOrDie(agent.Harness, state.PackageRoot(), state.Presence)
 	if err != nil {
 		return tileTarget{}, err
 	}

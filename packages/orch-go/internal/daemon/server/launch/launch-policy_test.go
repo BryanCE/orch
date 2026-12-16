@@ -2,8 +2,10 @@ package launch_test
 
 import (
 	"errors"
-	"github.com/BryanCE/orch/packages/orch-go/internal/daemon/server/launch"
 	"testing"
+
+	"github.com/BryanCE/orch/packages/orch-go/internal/daemon/server/launch"
+	"github.com/BryanCE/orch/packages/orch-go/internal/types"
 
 	"github.com/BryanCE/orch/packages/orch-go/internal/daemon/server/spawn/admission"
 	"github.com/BryanCE/orch/packages/orch-go/internal/parity"
@@ -16,7 +18,7 @@ func TestRequireReadOnlyAbleParity(t *testing.T) {
 		if call.Fn != "requireReadOnlyAble" {
 			t.Fatalf("unknown parity function %q", call.Fn)
 		}
-		id := parity.Arg[string](t, call, 0)
+		id := parity.Arg[types.AdapterId](t, call, 0)
 		name := parity.Arg[string](t, call, 1)
 		readOnly := parity.Arg[*policy.ReadOnly](t, call, 2)
 		adapter, err := admission.ResolveAdapterOrDie(id, packageRoot, nil)

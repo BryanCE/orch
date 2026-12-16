@@ -27,7 +27,7 @@ func RequireReadOnlyAble(adapter types.AgentAdapter, name string, readOnly *poli
 	}
 	able := make([]string, 0, len(orchd.AdapterIdValues))
 	for _, id := range orchd.AdapterIdValues {
-		candidate, err := admission.ResolveAdapterOrDie(string(id), packageRoot, book)
+		candidate, err := admission.ResolveAdapterOrDie(id, packageRoot, book)
 		if err != nil {
 			return err
 		}

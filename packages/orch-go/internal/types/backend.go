@@ -192,20 +192,27 @@ func (PackHome) homeSubject()  {}
 
 // ParseHomeSubject reads the wire shape {"kind": "space"|"pack", "id": "..."}.
 func ParseHomeSubject(raw []byte) (HomeSubject, error) {
-	var wire struct {
+	var head struct {
 		Kind string `json:"kind"`
-		ID   string `json:"id"`
 	}
-	if err := json.Unmarshal(raw, &wire); err != nil {
+	if err := json.Unmarshal(raw, &head); err != nil {
 		return nil, err
 	}
-	switch wire.Kind {
+	switch head.Kind {
 	case "space":
-		return SpaceHome{Space: SpaceId(wire.ID)}, nil
+		var space struct {
+			ID SpaceId `json:"id"`
+		}
+		err := json.Unmarshal(raw, &space)
+		return SpaceHome{Space: space.ID}, err
 	case "pack":
-		return PackHome{Root: AgentId(wire.ID)}, nil
+		var pack struct {
+			ID AgentId `json:"id"`
+		}
+		err := json.Unmarshal(raw, &pack)
+		return PackHome{Root: pack.ID}, err
 	default:
-		return nil, fmt.Errorf("home subject kind %q is not space or pack", wire.Kind)
+		return nil, fmt.Errorf("home subject kind %q is not space or pack", head.Kind)
 	}
 }
 

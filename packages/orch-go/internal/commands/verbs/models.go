@@ -171,21 +171,26 @@ func RenderSections(sections []orchd.ModelsHarnessOutput) string {
 	return strings.Join(parts, "\n")
 }
 
+// pickedByIndex is the spec at a displayed index, which needs exactly one harness section.
+func pickedByIndex(sections []orchd.ModelsHarnessOutput, pick string, wanted float64) (string, error) {
+	if len(sections) != 1 {
+		return "", fmt.Errorf("--pick=%s is ambiguous across %d harnesses - name one with --harness <harness>", pick, len(sections))
+	}
+	section := sections[0]
+	for _, candidate := range section.Models {
+		if float64(candidate.Index) == wanted {
+			return candidate.Spec, nil
+		}
+	}
+	return "", fmt.Errorf("--pick=%s is out of range - %v listed %d model(s)", pick, section.Id, len(section.Models))
+}
+
 // PickedSpec is the one spec a `--pick` names; it returns an error naming why it named none. A numeric pick reads the
 // displayed index, so it needs exactly one harness section to be unambiguous.
 func PickedSpec(sections []orchd.ModelsHarnessOutput, pick string) (string, error) {
 	wanted, numeric := wire.QueryNumber(pick)
 	if numeric && !math.IsInf(wanted, 0) && math.Trunc(wanted) == wanted {
-		if len(sections) != 1 {
-			return "", fmt.Errorf("--pick=%s is ambiguous across %d harnesses - name one with --harness <harness>", pick, len(sections))
-		}
-		section := sections[0]
-		for _, candidate := range section.Models {
-			if float64(candidate.Index) == wanted {
-				return candidate.Spec, nil
-			}
-		}
-		return "", fmt.Errorf("--pick=%s is out of range - %v listed %d model(s)", pick, section.Id, len(section.Models))
+		return pickedByIndex(sections, pick, wanted)
 	}
 	matches := []orchd.ModelsHarnessOutput{}
 	for _, section := range sections {

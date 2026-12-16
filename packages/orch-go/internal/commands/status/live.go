@@ -192,7 +192,7 @@ func cmdStatusLive(ctx context.Context, services types.Services, options statusO
 		commands.Print(rendered)
 	})
 	refresh := func() { refreshController.Trigger() }
-	var subscription types.EventSubscription
+	var subscription *client.Subscription
 	stop := func() {
 		mu.Lock()
 		if stopped {

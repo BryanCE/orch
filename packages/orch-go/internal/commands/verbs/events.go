@@ -642,7 +642,7 @@ type eventsTransport struct {
 	done         chan struct{}
 	mu           sync.Mutex
 	closed       bool
-	subscription types.EventSubscription
+	subscription *client.Subscription
 }
 
 func (transport *eventsTransport) Done() <-chan struct{} { return transport.done }

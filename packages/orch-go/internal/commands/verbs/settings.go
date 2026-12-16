@@ -363,6 +363,19 @@ func switchDefault(ctx context.Context, session *commands.SettingsSession, key, 
 // Every harness names models in its own vocabulary, so this walks them one at a time: the
 // default it launches on, then the one list that is both what it may launch and what its
 // own picker cycles.
+// modelTargets are the harnesses to pick models for: the one --harness names, else every enabled one.
+func modelTargets(flags cli.ParsedFlags, enabled []types.AdapterId) ([]types.AdapterId, error) {
+	only, given := flags.Value("--harness")
+	if !given {
+		return enabled, nil
+	}
+	checked, err := composition.ValidateSetupFlag("harness", only, idStrings(enabled))
+	if err != nil {
+		return nil, err
+	}
+	return []types.AdapterId{types.AdapterId(checked)}, nil
+}
+
 func settingsModels(ctx context.Context, services types.Services, prompter setup.Prompter, session *commands.SettingsSession, flags cli.ParsedFlags) error {
 	current, err := currentSettings(session)
 	if err != nil {
@@ -372,13 +385,9 @@ func settingsModels(ctx context.Context, services types.Services, prompter setup
 	if len(enabled) == 0 {
 		return refusal.Die("no harnesses are installed - run: orch setup")
 	}
-	targets := enabled
-	if only, given := flags.Value("--harness"); given {
-		checked, err := composition.ValidateSetupFlag("harness", only, idStrings(enabled))
-		if err != nil {
-			return err
-		}
-		targets = []types.AdapterId{types.AdapterId(checked)}
+	targets, err := modelTargets(flags, enabled)
+	if err != nil {
+		return err
 	}
 	interactive := util.IsTerminal(os.Stdout)
 	model, modelGiven := flags.Value("--model")
@@ -443,6 +452,17 @@ type skillsFlags struct {
 	link      []string
 }
 
+// linkRoots are the non-empty directories of a comma-separated --link.
+func linkRoots(text string) []string {
+	link := []string{}
+	for _, root := range strings.Split(text, ",") {
+		if root = js.Trim(root); root != "" {
+			link = append(link, root)
+		}
+	}
+	return link
+}
+
 func readSkillsFlags(invocation cli.Invocation) (skillsFlags, error) {
 	flags := invocation.Flags
 	storeFlag := orchd.Maybe(flags.Value("--store"))
@@ -455,12 +475,7 @@ func readSkillsFlags(invocation cli.Invocation) (skillsFlags, error) {
 	}
 	var link []string
 	if linkGiven {
-		link = []string{}
-		for _, root := range strings.Split(linkText, ",") {
-			if root = js.Trim(root); root != "" {
-				link = append(link, root)
-			}
-		}
+		link = linkRoots(linkText)
 	}
 	if !install.Set && !storeFlag.Set && link == nil {
 		return skillsFlags{}, cli.UsageErrorFor(invocation.Command, invocation.Path, "")
@@ -928,42 +943,45 @@ func readEntry(invocation cli.Invocation, words []string) (settings.PromptEntry,
 }
 
 // settingsPrompt lists, adds, removes or clears the entries orch puts in the header of every task.
+// promptChangeOf is the prompt change the subcommand asks for: add, remove, clear, or list.
+func promptChangeOf(invocation cli.Invocation) (orchd.PromptChange, error) {
+	positional := invocation.Positional
+	switch invocation.Command.Name {
+	case "add":
+		entry, err := readEntry(invocation, positional)
+		if err != nil {
+			return orchd.PromptChange{}, err
+		}
+		return orchd.NewPromptChangeAdd(orchd.PromptChangeAdd{Entry: string(entry)})
+	case "remove":
+		if len(positional) != 1 {
+			return orchd.PromptChange{}, cli.UsageErrorFor(invocation.Command, invocation.Path, "")
+		}
+		position, err := readEntryNumber(invocation, positional[0])
+		if err != nil {
+			return orchd.PromptChange{}, err
+		}
+		return orchd.NewPromptChangeRemove(orchd.PromptChangeRemove{Position: int64(position)})
+	case "clear":
+		if len(positional) > 0 {
+			return orchd.PromptChange{}, cli.UsageErrorFor(invocation.Command, invocation.Path, "")
+		}
+		return orchd.NewPromptChangeClear(orchd.PromptChangeClear{})
+	default:
+		if len(positional) > 0 {
+			return orchd.PromptChange{}, cli.UsageErrorFor(invocation.Command, invocation.Path, "")
+		}
+		return orchd.NewPromptChangeList(orchd.PromptChangeList{})
+	}
+}
+
 func settingsPrompt(ctx context.Context, services types.DaemonClient, session *commands.SettingsSession, invocation cli.Invocation) error {
 	local := invocation.Flags.Has("--local")
-	positional := invocation.Positional
 	layer := "global"
 	if local {
 		layer = "local"
 	}
-	var change orchd.PromptChange
-	var err error
-	switch invocation.Command.Name {
-	case "add":
-		entry, entryErr := readEntry(invocation, positional)
-		if entryErr != nil {
-			return entryErr
-		}
-		change, err = orchd.NewPromptChangeAdd(orchd.PromptChangeAdd{Entry: string(entry)})
-	case "remove":
-		if len(positional) != 1 {
-			return cli.UsageErrorFor(invocation.Command, invocation.Path, "")
-		}
-		position, positionErr := readEntryNumber(invocation, positional[0])
-		if positionErr != nil {
-			return positionErr
-		}
-		change, err = orchd.NewPromptChangeRemove(orchd.PromptChangeRemove{Position: int64(position)})
-	case "clear":
-		if len(positional) > 0 {
-			return cli.UsageErrorFor(invocation.Command, invocation.Path, "")
-		}
-		change, err = orchd.NewPromptChangeClear(orchd.PromptChangeClear{})
-	default:
-		if len(positional) > 0 {
-			return cli.UsageErrorFor(invocation.Command, invocation.Path, "")
-		}
-		change, err = orchd.NewPromptChangeList(orchd.PromptChangeList{})
-	}
+	change, err := promptChangeOf(invocation)
 	if err != nil {
 		return err
 	}

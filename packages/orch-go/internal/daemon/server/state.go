@@ -36,6 +36,8 @@ type DaemonState struct {
 	Work     context.Context
 	StopWork context.CancelFunc
 	Wake     *WakeSignal
+	// Waits holds the requests that wait on a change open, until it comes.
+	Waits Waits
 	// Hosts is the SSH links to every host settings names.
 	Hosts *link.HostLinks
 	// Receipts is what this orchd answered to requests linked hosts sent to be done once.

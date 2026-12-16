@@ -59,7 +59,7 @@ func readCatalogues(ctx context.Context, services types.DaemonClient, targets []
 	byID := make(map[types.AdapterId][]types.HarnessModel)
 	for _, catalogue := range answer.Catalogues {
 		if catalogue.Error.Set {
-			commands.Print(fmt.Sprintf("  %v: could not list models - %s\n", catalogue.Id, catalogue.Error.Value))
+			commands.Stdout.Print(fmt.Sprintf("  %v: could not list models - %s\n", catalogue.Id, catalogue.Error.Value))
 		}
 		byID[types.AdapterId(catalogue.Id)] = catalogue.Models
 	}
@@ -220,7 +220,7 @@ func writePickedSpec(sections []orchd.ModelsHarnessOutput, pick string) error {
 	if err != nil {
 		return refusal.Die(err.Error())
 	}
-	commands.Print(spec + "\n")
+	commands.Stdout.Print(spec + "\n")
 	return nil
 }
 
@@ -264,9 +264,9 @@ func CmdModels(ctx context.Context, services types.Services, args []string) erro
 	}
 	if asJSON {
 		output := orchd.ModelsOutput{Harnesses: sections}
-		commands.Print(orchjson.Text(output, true) + "\n")
+		commands.Stdout.Print(orchjson.Text(output, true) + "\n")
 		return nil
 	}
-	commands.Print(RenderSections(sections))
+	commands.Stdout.Print(RenderSections(sections))
 	return nil
 }

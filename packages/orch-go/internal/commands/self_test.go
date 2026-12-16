@@ -40,7 +40,7 @@ func TestPrint(t *testing.T) {
 	previous := Stdout
 	Stdout = outputpkg.New(&buffer)
 	defer func() { Stdout = previous }()
-	Print("hi")
+	Stdout.Print("hi")
 	if buffer.String() != "hi" {
 		t.Fatalf("got %q", buffer.String())
 	}

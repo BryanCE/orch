@@ -507,8 +507,8 @@ func (s *Store) ChildrenOf(ctx context.Context, spawnedBy string) ([]types.Agent
 // ended. The identity is decoded at this boundary.
 func (s *Store) IsLiveAgentIdentity(ctx context.Context, raw json.RawMessage) (bool, error) {
 	var identity struct {
-		ID   string `json:"id"`
-		Kind string `json:"kind"`
+		ID   types.AgentId `json:"id"`
+		Kind string        `json:"kind"`
 	}
 	if err := json.Unmarshal(raw, &identity); err != nil {
 		return false, nil
@@ -516,7 +516,7 @@ func (s *Store) IsLiveAgentIdentity(ctx context.Context, raw json.RawMessage) (b
 	if identity.ID == "" || identity.Kind != sessionAgentKind {
 		return false, nil
 	}
-	live, err := liveAgentID(ctx, s.db, stmt(AgentsTable+".id = ?", identity.ID))
+	live, err := liveAgentID(ctx, s.db, stmt(AgentsTable+".id = ?", string(identity.ID)))
 	if err != nil {
 		return false, err
 	}
@@ -555,7 +555,7 @@ func (s *Store) AgentIDBySessionToken(ctx context.Context, sessionToken string) 
 // sessionAgent is the agent a session registered as. Its kind is always "session", which only the
 // JSON form carries.
 type sessionAgent struct {
-	ID    string
+	ID    types.AgentId
 	Label string
 }
 
@@ -573,9 +573,9 @@ type sessionRegistration struct {
 // repointed, and the same identity again under agent.
 func (r sessionRegistration) MarshalJSON() ([]byte, error) {
 	type identity struct {
-		ID    string `json:"id"`
-		Label string `json:"label"`
-		Kind  string `json:"kind"`
+		ID    types.AgentId `json:"id"`
+		Label string        `json:"label"`
+		Kind  string        `json:"kind"`
 	}
 	agent := identity{ID: r.ID, Label: r.Label, Kind: sessionAgentKind}
 	return json.Marshal(struct {
@@ -670,7 +670,7 @@ func (s *Store) GetOrCreateSessionAgent(ctx context.Context, input types.Session
 					return err
 				}
 			}
-			identity = sessionAgent{ID: id, Label: input.Label}
+			identity = sessionAgent{ID: types.AgentId(id), Label: input.Label}
 			return nil
 		}
 
@@ -721,13 +721,13 @@ func (s *Store) GetOrCreateSessionAgent(ctx context.Context, input types.Session
 				return err
 			}
 		}
-		identity = sessionAgent{ID: id, Label: input.Label}
+		identity = sessionAgent{ID: types.AgentId(id), Label: input.Label}
 		return nil
 	})
 	if err != nil {
 		return sessionRegistration{}, err
 	}
-	if err := s.RefreshAgent(ctx, identity.ID); err != nil {
+	if err := s.RefreshAgent(ctx, string(identity.ID)); err != nil {
 		return sessionRegistration{}, err
 	}
 	return sessionRegistration{sessionAgent: identity, Repointed: repointed}, nil

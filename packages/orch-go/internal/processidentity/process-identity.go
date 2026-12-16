@@ -84,10 +84,6 @@ func LinuxTtyOf(pid int) orchd.Optional[string] {
 	return orchd.Some(path)
 }
 
-// ProcessStartToken reads the identity token of a process, if the OS allows it. It is read each time:
-// a pid can be reused, and a remembered token would then name the process that held the pid before.
-func ProcessStartToken(pid int) (string, bool) { return OSProbe{}.StartToken(pid) }
-
 // RecordedInstanceIsLive tests liveness and, when available, the recorded start token.
 func RecordedInstanceIsLive(process types.LocalProcess, probe InstanceProbe) bool {
 	pid := int(process.Pid)

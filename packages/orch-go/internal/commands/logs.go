@@ -115,17 +115,17 @@ func CmdLogs(ctx context.Context, services types.Services, args []string) error 
 			if err != nil {
 				return err
 			}
-			Print(line + "\n")
+			Stdout.Print(line + "\n")
 		}
 		return nil
 	}
-	Print(HostLine(host))
+	Stdout.Print(HostLine(host))
 	for _, record := range records {
 		line, err := renderLogRecord(record)
 		if err != nil {
 			return err
 		}
-		Print(line + "\n")
+		Stdout.Print(line + "\n")
 	}
 	return nil
 }

@@ -29,10 +29,10 @@ import (
 
 func emit[T any](value T, text string, asJSON bool) {
 	if asJSON {
-		commands.Print(orchjson.Text(value, false) + "\n")
+		commands.Stdout.Print(orchjson.Text(value, false) + "\n")
 		return
 	}
-	commands.Print(text + "\n")
+	commands.Stdout.Print(text + "\n")
 }
 
 func listSpaces(ctx context.Context, services types.DaemonClient, asJSON bool) error {
@@ -46,15 +46,15 @@ func listSpaces(ctx context.Context, services types.DaemonClient, asJSON bool) e
 	}
 	if asJSON {
 		output := orchd.SpaceListOutput{Spaces: spaces}
-		commands.Print(orchjson.Text(output, true) + "\n")
+		commands.Stdout.Print(orchjson.Text(output, true) + "\n")
 		return nil
 	}
 	if len(spaces) == 0 {
-		commands.Print("No spaces.\n")
+		commands.Stdout.Print("No spaces.\n")
 		return nil
 	}
 	for _, space := range spaces {
-		commands.Print(space.Name + "\n")
+		commands.Stdout.Print(space.Name + "\n")
 	}
 	return nil
 }

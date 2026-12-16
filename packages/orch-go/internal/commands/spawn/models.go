@@ -105,7 +105,7 @@ func PinModels(ctx context.Context, services types.DaemonClient, logger types.Lo
 	}
 	for _, warning := range warnings {
 		logger.Warn("spawn.model-pin-failed", orchlog.Text("warning", warning))
-		commands.Print(fmt.Sprintf("warning: %s\n", warning))
+		commands.Stdout.Print(fmt.Sprintf("warning: %s\n", warning))
 	}
 	return warnings
 }

@@ -60,7 +60,7 @@ func RegisterCaller(ctx context.Context, services types.DaemonClient) error {
 	if err != nil {
 		return err
 	}
-	client.AnnounceUnleasedAgents(registered, Print)
+	client.AnnounceUnleasedAgents(registered, Stdout.Print)
 	return nil
 }
 

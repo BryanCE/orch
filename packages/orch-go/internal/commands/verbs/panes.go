@@ -52,9 +52,9 @@ type paneAnswer struct {
 
 func renderPaneAnswer(answer paneAnswer, jsonOut bool) {
 	if jsonOut {
-		commands.Print(orchjson.Text(orchd.PaneAnswerOutput{Outcome: orchd.PaneAnswerOutputOutcomeAnswer, Reason: orchd.PaneAnswerReason(answer.Reason), Text: answer.Text}, false) + "\n")
+		commands.Stdout.Print(orchjson.Text(orchd.PaneAnswerOutput{Outcome: orchd.PaneAnswerOutputOutcomeAnswer, Reason: orchd.PaneAnswerReason(answer.Reason), Text: answer.Text}, false) + "\n")
 	} else {
-		commands.Print(answer.Text + "\n")
+		commands.Stdout.Print(answer.Text + "\n")
 	}
 }
 
@@ -62,9 +62,9 @@ func renderPaneAnswer(answer paneAnswer, jsonOut bool) {
 func writeEmptyOrJson[T any](items []T, jsonOut bool, emptyText string, jsonValue ...json.RawMessage) bool {
 	if len(items) == 0 {
 		if jsonOut {
-			commands.Print("[]\n")
+			commands.Stdout.Print("[]\n")
 		} else {
-			commands.Print(emptyText + "\n")
+			commands.Stdout.Print(emptyText + "\n")
 		}
 		return true
 	}
@@ -72,9 +72,9 @@ func writeEmptyOrJson[T any](items []T, jsonOut bool, emptyText string, jsonValu
 		return false
 	}
 	if len(jsonValue) > 0 {
-		commands.Print(orchjson.Text(jsonValue[0], true) + "\n")
+		commands.Stdout.Print(orchjson.Text(jsonValue[0], true) + "\n")
 	} else {
-		commands.Print(orchjson.Text(items, true) + "\n")
+		commands.Stdout.Print(orchjson.Text(items, true) + "\n")
 	}
 	return true
 }
@@ -167,7 +167,7 @@ func listPanes(ctx context.Context, services types.Services, flags cli.ParsedFla
 	}
 	spaces := current.Spaces
 	if jsonOut {
-		commands.Print(orchjson.Text(paneListRows(entities, spaces), true) + "\n")
+		commands.Stdout.Print(orchjson.Text(paneListRows(entities, spaces), true) + "\n")
 		return nil
 	}
 	homes := map[string]bool{}
@@ -188,7 +188,7 @@ func listPanes(ctx context.Context, services types.Services, flags cli.ParsedFla
 			paneText(e.BackendStatus, paneText(presenceState(e), "-")),
 			paneText(e.SessionPath, "-"),
 		}
-		commands.Print(strings.Join(parts, "\t") + "\n")
+		commands.Stdout.Print(strings.Join(parts, "\t") + "\n")
 	}
 	return nil
 }
@@ -275,9 +275,9 @@ func runPaneAction[T any](ctx context.Context, services types.Services, options 
 	}
 	value, line := report(acted)
 	if options.json {
-		commands.Print(orchjson.Text(value, false) + "\n")
+		commands.Stdout.Print(orchjson.Text(value, false) + "\n")
 	} else {
-		commands.Print(line)
+		commands.Stdout.Print(line)
 	}
 	return nil
 }
@@ -338,15 +338,15 @@ func CmdPeek(ctx context.Context, services types.Services, args []string) error 
 	}
 	screen := lookup.Text
 	if options.json {
-		commands.Print(orchjson.Text(orchd.PeekOutput{Target: options.target, Host: read.Host, Pane: lookup.Handle, Screen: screen, Lines: n}, false) + "\n")
+		commands.Stdout.Print(orchjson.Text(orchd.PeekOutput{Target: options.target, Host: read.Host, Pane: lookup.Handle, Screen: screen, Lines: n}, false) + "\n")
 		return nil
 	}
-	commands.Print(commands.HostLine(read.Host))
-	commands.Print("screen (eyeball only - status/result/tail are the truth channel)\n")
+	commands.Stdout.Print(commands.HostLine(read.Host))
+	commands.Stdout.Print("screen (eyeball only - status/result/tail are the truth channel)\n")
 	if strings.HasSuffix(screen, "\n") {
-		commands.Print(screen)
+		commands.Stdout.Print(screen)
 	} else {
-		commands.Print(screen + "\n")
+		commands.Stdout.Print(screen + "\n")
 	}
 	return nil
 }
@@ -460,7 +460,7 @@ func listTabs(ctx context.Context, services types.Services, flags cli.ParsedFlag
 			}
 			rows[i] = row
 		}
-		commands.Print(text.RenderTable(headers, rows, caps) + "\n")
+		commands.Stdout.Print(text.RenderTable(headers, rows, caps) + "\n")
 		return nil
 	})
 }
@@ -480,9 +480,9 @@ func cmdTabNew(ctx context.Context, services types.Services, flags cli.ParsedFla
 	}
 	return tabVerb(ctx, services, request, false, jsonOut, "created", func(created tabView) error {
 		if jsonOut {
-			commands.Print(orchjson.Text(orchd.TabNewOutput{Group: created.Group, RootHandle: created.RootHandle}, false) + "\n")
+			commands.Stdout.Print(orchjson.Text(orchd.TabNewOutput{Group: created.Group, RootHandle: created.RootHandle}, false) + "\n")
 		} else {
-			commands.Print(fmt.Sprintf("Created group %q.\n", created.Group.Label.Value))
+			commands.Stdout.Print(fmt.Sprintf("Created group %q.\n", created.Group.Label.Value))
 		}
 		return nil
 	})
@@ -521,21 +521,21 @@ func cmdTabAct(ctx context.Context, services types.Services, action tabAction, s
 		switch action.kind {
 		case "rename":
 			if jsonOut {
-				commands.Print(orchjson.Text(orchd.TabRenameOutput{Tab: tab.Id, Label: action.label, Renamed: orchd.TabRenameOutputRenamedTrue}, false) + "\n")
+				commands.Stdout.Print(orchjson.Text(orchd.TabRenameOutput{Tab: tab.Id, Label: action.label, Renamed: orchd.TabRenameOutputRenamedTrue}, false) + "\n")
 			} else {
-				commands.Print(fmt.Sprintf("Renamed group %q %s %q.\n", label, util.ARROW, action.label))
+				commands.Stdout.Print(fmt.Sprintf("Renamed group %q %s %q.\n", label, util.ARROW, action.label))
 			}
 		case "close":
 			if jsonOut {
-				commands.Print(orchjson.Text(orchd.TabCloseOutput{Tab: tab.Id, Closed: orchd.TabCloseOutputClosedTrue}, false) + "\n")
+				commands.Stdout.Print(orchjson.Text(orchd.TabCloseOutput{Tab: tab.Id, Closed: orchd.TabCloseOutputClosedTrue}, false) + "\n")
 			} else {
-				commands.Print(fmt.Sprintf("Closed group %q.\n", label))
+				commands.Stdout.Print(fmt.Sprintf("Closed group %q.\n", label))
 			}
 		case "focus":
 			if jsonOut {
-				commands.Print(orchjson.Text(orchd.TabFocusOutput{Tab: tab.Id, Focused: orchd.TabFocusOutputFocusedTrue}, false) + "\n")
+				commands.Stdout.Print(orchjson.Text(orchd.TabFocusOutput{Tab: tab.Id, Focused: orchd.TabFocusOutputFocusedTrue}, false) + "\n")
 			} else {
-				commands.Print(fmt.Sprintf("Focused group %q.\n", label))
+				commands.Stdout.Print(fmt.Sprintf("Focused group %q.\n", label))
 			}
 		default:
 			return fmt.Errorf("unknown tab verb %s", action.kind)
@@ -696,14 +696,14 @@ func CmdMove(ctx context.Context, services types.Services, args []string) error 
 func printMoved(acted actedPane, asJSON, newTab bool) {
 	switch {
 	case asJSON:
-		commands.Print(orchjson.Text(orchd.MoveOutput{Target: acted.done.Handle, Moved: orchd.MoveOutputMovedTrue, NewTab: newTab, Tab: acted.done.Group}, false) + "\n")
+		commands.Stdout.Print(orchjson.Text(orchd.MoveOutput{Target: acted.done.Handle, Moved: orchd.MoveOutputMovedTrue, NewTab: newTab, Tab: acted.done.Group}, false) + "\n")
 	case newTab:
-		commands.Print(fmt.Sprintf("Moved %sto a new group.\n", acted.name))
+		commands.Stdout.Print(fmt.Sprintf("Moved %sto a new group.\n", acted.name))
 	default:
 		groupID := "<nil>"
 		if acted.done.Group.Set {
 			groupID = acted.done.Group.Value
 		}
-		commands.Print(fmt.Sprintf("Moved %sto group %s.\n", acted.name, groupID))
+		commands.Stdout.Print(fmt.Sprintf("Moved %sto group %s.\n", acted.name, groupID))
 	}
 }

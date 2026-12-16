@@ -46,7 +46,7 @@ func verifiedSessionProcess(ctx context.Context, db *store.Store, claim orchd.Se
 	}
 	switch local := place.(type) {
 	case types.LocalProcessPlace:
-		startToken, ok := processidentity.ProcessStartToken(int(local.Process.Pid))
+		startToken, ok := processidentity.OSProbe{}.StartToken(int(local.Process.Pid))
 		if !ok {
 			return verifiedProcess{}, client.NewRpcError("IDENTITY_UNAVAILABLE", "session registration could not verify the caller's session process")
 		}
@@ -200,11 +200,11 @@ func RegisterSession(ctx context.Context, state *DaemonState, params orchd.Sessi
 	if err != nil {
 		return orchd.RegisteredSession{}, err
 	}
-	if err := registration.PlaceSession(ctx, db, identityResult.ID, input); err != nil {
+	if err := registration.PlaceSession(ctx, db, string(identityResult.ID), input); err != nil {
 		return orchd.RegisteredSession{}, err
 	}
 	if identityResult.Repointed && logger != nil {
-		logger.Info("session.repointed", orchlog.Text("agentId", identityResult.ID), orchlog.Text("harnessId", facts.harness))
+		logger.Info("session.repointed", orchlog.Text("agentId", string(identityResult.ID)), orchlog.Text("harnessId", facts.harness))
 	}
 	warning := plexerRegistrationWarning(state.Backends, facts.environment.plexerID, facts.environment.plexerVersion)
 	unleased := []orchd.Orphan{}
@@ -218,7 +218,7 @@ func RegisterSession(ctx context.Context, state *DaemonState, params orchd.Sessi
 		}
 	}
 	return orchd.RegisteredSession{
-		Id: identityResult.ID, Label: identityResult.Label, Kind: orchd.RegisteredSessionKindSession,
+		Id: string(identityResult.ID), Label: identityResult.Label, Kind: orchd.RegisteredSessionKindSession,
 		RegistrationWarning: warning, Unleased: unleased,
 	}, nil
 }

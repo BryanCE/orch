@@ -12,7 +12,7 @@ import (
 // processOfCaller returns the caller's process as this host's OS sees it. A caller only ever dials its own host's
 // orchd, so its pid is this host's and orchd reads the start token itself.
 func processOfCaller(credential orchd.Caller) (orchd.HostedProcess, error) {
-	token, ok := processidentity.ProcessStartToken(int(credential.Pid))
+	token, ok := processidentity.OSProbe{}.StartToken(int(credential.Pid))
 	var startToken orchd.Optional[string]
 	if ok {
 		startToken = orchd.Some(token)

@@ -237,7 +237,7 @@ func writeAgentWritable(ctx context.Context, session *commands.SettingsSession, 
 	if len(keys) > 0 {
 		listed = strings.Join(keys, ", ")
 	}
-	commands.Print(fmt.Sprintf("agents may write: %s\n", listed))
+	commands.Stdout.Print(fmt.Sprintf("agents may write: %s\n", listed))
 	return nil
 }
 
@@ -292,7 +292,7 @@ func setSingleSetting(ctx context.Context, services types.DaemonClient, session 
 		if err != nil {
 			return err
 		}
-		commands.Print(fmt.Sprintf("%s = %s%s\n", key, listed.File.Path, onHost(session)))
+		commands.Stdout.Print(fmt.Sprintf("%s = %s%s\n", key, listed.File.Path, onHost(session)))
 		return nil
 	}
 	scope, err := writeScope(session, key, local)
@@ -308,7 +308,7 @@ func setSingleSetting(ctx context.Context, services types.DaemonClient, session 
 	}); err != nil {
 		return err
 	}
-	commands.Print(fmt.Sprintf("%s = %s in %s\n", key, settings.DisplaySetting(parsed.Value, scope.spec.Type), scope.where))
+	commands.Stdout.Print(fmt.Sprintf("%s = %s in %s\n", key, settings.DisplaySetting(parsed.Value, scope.spec.Type), scope.where))
 	return nil
 }
 
@@ -322,7 +322,7 @@ func clearSingleSetting(ctx context.Context, services types.DaemonClient, sessio
 		if _, err := promptChange(ctx, services, session, local, change); err != nil {
 			return err
 		}
-		commands.Print(fmt.Sprintf("%s cleared%s\n", key, onHost(session)))
+		commands.Stdout.Print(fmt.Sprintf("%s cleared%s\n", key, onHost(session)))
 		return nil
 	}
 	scope, err := writeScope(session, key, local)
@@ -334,7 +334,7 @@ func clearSingleSetting(ctx context.Context, services types.DaemonClient, sessio
 	}); err != nil {
 		return err
 	}
-	commands.Print(fmt.Sprintf("%s cleared in %s\n", key, scope.where))
+	commands.Stdout.Print(fmt.Sprintf("%s cleared in %s\n", key, scope.where))
 	return nil
 }
 
@@ -355,7 +355,7 @@ func switchDefault(ctx context.Context, session *commands.SettingsSession, key, 
 	}); err != nil {
 		return err
 	}
-	commands.Print(fmt.Sprintf("default %s = %s\n", key, value))
+	commands.Stdout.Print(fmt.Sprintf("default %s = %s\n", key, value))
 	return nil
 }
 
@@ -433,7 +433,7 @@ func printHarnessModels(targets []types.AdapterId, chosen composition.ModelChoic
 			if offer, ok := chosen.Offers[string(id)]; ok {
 				signIn = offer.SignIn
 			}
-			commands.Print(fmt.Sprintf("  %s: unchanged - %s listed no models; %s\n", id, id, shared.SignedOutFix(string(id), signIn)))
+			commands.Stdout.Print(fmt.Sprintf("  %s: unchanged - %s listed no models; %s\n", id, id, shared.SignedOutFix(string(id), signIn)))
 			continue
 		}
 		allowed := settings.AllowlistWithDefault(chosen.Allowed[id], orchd.Some(recorded))
@@ -441,7 +441,7 @@ func printHarnessModels(targets []types.AdapterId, chosen composition.ModelChoic
 		if len(allowed) > 0 {
 			listed = strings.Join(allowed, ", ")
 		}
-		commands.Print(fmt.Sprintf("  %s: default %s, models %s\n", id, recorded, listed))
+		commands.Stdout.Print(fmt.Sprintf("  %s: default %s, models %s\n", id, recorded, listed))
 	}
 }
 
@@ -531,10 +531,10 @@ func writeSkillsSettings(ctx context.Context, session *commands.SettingsSession,
 }
 
 func printInstalledSkills(wanted bool, roots skillRoots, placed []string) {
-	commands.Print(fmt.Sprintf("skills.install = %t\nskills.store   = %s\nskills.link    = %s\n", wanted, roots.store, strings.Join(roots.link, ", ")))
+	commands.Stdout.Print(fmt.Sprintf("skills.install = %t\nskills.store   = %s\nskills.link    = %s\n", wanted, roots.store, strings.Join(roots.link, ", ")))
 	if wanted {
 		for _, line := range placed {
-			commands.Print(fmt.Sprintf("  %s\n", line))
+			commands.Stdout.Print(fmt.Sprintf("  %s\n", line))
 		}
 	}
 }
@@ -669,17 +669,17 @@ func printNotifyEntries(session *commands.SettingsSession, asJSON bool) error {
 		configured = []types.NotifyEntry{}
 	}
 	if asJSON {
-		commands.Print(fmt.Sprintf("%s\n", orchjson.TextIndent(configured, "")))
+		commands.Stdout.Print(fmt.Sprintf("%s\n", orchjson.TextIndent(configured, "")))
 		return nil
 	}
-	commands.Print(fmt.Sprintf("notify  %s%s\n\n", session.Global.File(), onHost(session)))
+	commands.Stdout.Print(fmt.Sprintf("notify  %s%s\n\n", session.Global.File(), onHost(session)))
 	if len(configured) == 0 {
-		commands.Print("  (none configured)\n")
+		commands.Stdout.Print("  (none configured)\n")
 		return nil
 	}
-	commands.Print(fmt.Sprintf("  %s  %s  target\n", padUTF16("sink", 8), padUTF16("on", 26)))
+	commands.Stdout.Print(fmt.Sprintf("  %s  %s  target\n", padUTF16("sink", 8), padUTF16("on", 26)))
 	for _, entry := range configured {
-		commands.Print(notifyEntryRow(entry))
+		commands.Stdout.Print(notifyEntryRow(entry))
 	}
 	return nil
 }
@@ -793,14 +793,14 @@ func addNotifyEntry(ctx context.Context, services types.Services, session *comma
 	if err := WriteNotifyEntryEdit(ctx, session.Registry, session, session.Global, withSink(current.Notify, id, written[0]), false); err != nil {
 		return err
 	}
-	commands.Print(fmt.Sprintf("notify  %s%s\n\n", session.Global.File(), onHost(session)))
+	commands.Stdout.Print(fmt.Sprintf("notify  %s%s\n\n", session.Global.File(), onHost(session)))
 	for _, entry := range written {
-		commands.Print(notifyEntryRow(entry))
+		commands.Stdout.Print(notifyEntryRow(entry))
 	}
 	if !choice.Available {
-		commands.Print(fmt.Sprintf("\n  %s\n", choice.Remediation))
+		commands.Stdout.Print(fmt.Sprintf("\n  %s\n", choice.Remediation))
 	}
-	commands.Print("\nverify delivery with: orch doctor\n")
+	commands.Stdout.Print("\nverify delivery with: orch doctor\n")
 	return nil
 }
 
@@ -861,7 +861,7 @@ func removeNotifyEntry(ctx context.Context, session *commands.SettingsSession, i
 	if err := WriteNotifyEntryEdit(ctx, session.Registry, session, session.Global, kept, false); err != nil {
 		return err
 	}
-	commands.Print(fmt.Sprintf("removed notify sink %s from %s%s\n", id, session.Global.File(), onHost(session)))
+	commands.Stdout.Print(fmt.Sprintf("removed notify sink %s from %s%s\n", id, session.Global.File(), onHost(session)))
 	return nil
 }
 
@@ -900,13 +900,13 @@ func printPromptEntries(listed wire.PromptEntriesResult, layer string) {
 	if listed.Host.Set {
 		where = " on " + listed.Host.Value
 	}
-	commands.Print(fmt.Sprintf("prompt entries  %s%s (%s)\n\n", listed.File.Path, where, layer))
+	commands.Stdout.Print(fmt.Sprintf("prompt entries  %s%s (%s)\n\n", listed.File.Path, where, layer))
 	if len(listed.Entries) == 0 {
-		commands.Print("  (none)\n")
+		commands.Stdout.Print("  (none)\n")
 		return
 	}
 	for index, entry := range listed.Entries {
-		commands.Print(fmt.Sprintf("  %d. %s\n", index+1, strings.ReplaceAll(entry, "\n", "\n     ")))
+		commands.Stdout.Print(fmt.Sprintf("  %d. %s\n", index+1, strings.ReplaceAll(entry, "\n", "\n     ")))
 	}
 }
 
@@ -1188,21 +1188,21 @@ func printSettingsJSON(current types.OrchSettings, provenance []provenanceRow, p
 	if string(project.State.Kind) == "invalid" {
 		put("project_error", orchd.SettingProvenance{Value: project.State.Message, Source: "invalid"})
 	}
-	commands.Print(orchjson.Text(out, true) + "\n")
+	commands.Stdout.Print(orchjson.Text(out, true) + "\n")
 }
 
 // printSettingsFiles prints the files the table reads: the global one, then the local one over it, and the local one's error.
 func printSettingsFiles(session *commands.SettingsSession, project types.ProjectSettings) {
-	commands.Print(fmt.Sprintf("%s  %s%s\n", settings.SourceLabels[types.SettingSourceGlobal], session.Global.File(), onHost(session)))
+	commands.Stdout.Print(fmt.Sprintf("%s  %s%s\n", settings.SourceLabels[types.SettingSourceGlobal], session.Global.File(), onHost(session)))
 	if project.File.Set {
 		none := ""
 		if string(project.State.Kind) == "none" {
 			none = " (none yet)"
 		}
-		commands.Print(fmt.Sprintf("%s   %s%s\n", settings.SourceLabels[types.SettingSourceProject], project.File.Value, none))
+		commands.Stdout.Print(fmt.Sprintf("%s   %s%s\n", settings.SourceLabels[types.SettingSourceProject], project.File.Value, none))
 	}
 	if string(project.State.Kind) == "invalid" && project.State.Message.Set {
-		commands.Print(fmt.Sprintf("\n  %s\n  The global settings apply until it is fixed, and a write to it is refused.\n", project.State.Message.Value))
+		commands.Stdout.Print(fmt.Sprintf("\n  %s\n  The global settings apply until it is fixed, and a write to it is refused.\n", project.State.Message.Value))
 	}
 }
 
@@ -1215,20 +1215,20 @@ func printSettingsRows(session *commands.SettingsSession, provenance []provenanc
 		sourceWidth = max(sourceWidth, unitsOf(settings.SourceLabels[row.Source]))
 	}
 	printSettingsFiles(session, project)
-	commands.Print("\n")
+	commands.Stdout.Print("\n")
 	for _, row := range provenance {
 		writable := ""
 		if row.AgentWritable {
 			writable = agentColumn
 		}
-		commands.Print(fmt.Sprintf("  %s  %s  %s  %s\n", padUTF16(row.Key, width), padUTF16(row.Display, valueWidth), padUTF16(settings.SourceLabels[row.Source], sourceWidth), writable))
+		commands.Stdout.Print(fmt.Sprintf("  %s  %s  %s  %s\n", padUTF16(row.Key, width), padUTF16(row.Display, valueWidth), padUTF16(settings.SourceLabels[row.Source], sourceWidth), writable))
 	}
-	commands.Print(fmt.Sprintf("\n  %s: an agent may write that row. Change it: orch settings allow|disallow <key>\n", agentColumn))
+	commands.Stdout.Print(fmt.Sprintf("\n  %s: an agent may write that row. Change it: orch settings allow|disallow <key>\n", agentColumn))
 }
 
 // printInstallSummary prints the global summary under the table: what is enabled, each harness's model lists, and the counts.
 func printInstallSummary(current types.OrchSettings) {
-	commands.Print("\n")
+	commands.Stdout.Print("\n")
 	adapters, backends := "(none)", "(none)"
 	if len(current.Enabled.Adapters) > 0 {
 		adapters = strings.Join(idStrings(current.Enabled.Adapters), ", ")
@@ -1236,17 +1236,17 @@ func printInstallSummary(current types.OrchSettings) {
 	if len(current.Enabled.Backends) > 0 {
 		backends = strings.Join(idStrings(current.Enabled.Backends), ", ")
 	}
-	commands.Print(fmt.Sprintf("  enabled.adapters  %s\n", adapters))
-	commands.Print(fmt.Sprintf("  enabled.backends  %s\n", backends))
+	commands.Stdout.Print(fmt.Sprintf("  enabled.adapters  %s\n", adapters))
+	commands.Stdout.Print(fmt.Sprintf("  enabled.backends  %s\n", backends))
 	for _, harness := range current.Enabled.Adapters {
 		// Two lists, never conflated: the quicklist that harness's own picker shows, then the
 		// gate its spawns are held to. A model missing from the first is still launchable.
-		commands.Print(modelListRow("picker", string(harness), current.Models.Preferred[harness], "(none)"))
-		commands.Print(modelListRow("allowed", string(harness), settings.AllowedModelPatterns(current, harness), "(all offered)"))
+		commands.Stdout.Print(modelListRow("picker", string(harness), current.Models.Preferred[harness], "(none)"))
+		commands.Stdout.Print(modelListRow("allowed", string(harness), settings.AllowedModelPatterns(current, harness), "(all offered)"))
 	}
-	commands.Print(fmt.Sprintf("  hosts               %d\n", len(current.Hosts)))
-	commands.Print(fmt.Sprintf("  spaces              %d\n", len(current.Spaces)))
-	commands.Print(fmt.Sprintf("  notify              %d\n", len(current.Notify)))
+	commands.Stdout.Print(fmt.Sprintf("  hosts               %d\n", len(current.Hosts)))
+	commands.Stdout.Print(fmt.Sprintf("  spaces              %d\n", len(current.Spaces)))
+	commands.Stdout.Print(fmt.Sprintf("  notify              %d\n", len(current.Notify)))
 }
 
 // settingsKeyVerb clears one key with --clear, or sets one key to a value.
@@ -1440,9 +1440,9 @@ func printThinking(session *commands.SettingsSession) error {
 	if level == "" {
 		level = defaultThinking(session.Registry)
 	}
-	commands.Print(fmt.Sprintf("thinking  %s\n", level))
+	commands.Stdout.Print(fmt.Sprintf("thinking  %s\n", level))
 	for _, harness := range slices.Sorted(maps.Keys(current.Defaults.ThinkingByHarness)) {
-		commands.Print(fmt.Sprintf("thinking (%s)  %s\n", harness, current.Defaults.ThinkingByHarness[harness]))
+		commands.Stdout.Print(fmt.Sprintf("thinking (%s)  %s\n", harness, current.Defaults.ThinkingByHarness[harness]))
 	}
 	return nil
 }
@@ -1487,6 +1487,6 @@ func writeThinking(ctx context.Context, session *commands.SettingsSession, key s
 	}); err != nil {
 		return err
 	}
-	commands.Print(output)
+	commands.Stdout.Print(output)
 	return nil
 }

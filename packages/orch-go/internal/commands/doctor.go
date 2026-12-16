@@ -158,7 +158,7 @@ func printDoctorReport(results []orchd.CheckFinding, changes []string) {
 	for i, r := range results {
 		rows[i] = []string{strings.ToUpper(string(r.Status)), r.Label, r.Detail}
 	}
-	Print(text.RenderTable([]string{"STATUS", "CHECK", "DETAIL"}, rows, []int{8, 24}) + "\n")
+	Stdout.Print(text.RenderTable([]string{"STATUS", "CHECK", "DETAIL"}, rows, []int{8, 24}) + "\n")
 	if len(changes) == 0 {
 		return
 	}
@@ -166,5 +166,5 @@ func printDoctorReport(results []orchd.CheckFinding, changes []string) {
 	for i, c := range changes {
 		lines[i] = "  - " + c
 	}
-	Print("Changes made:\n" + strings.Join(lines, "\n") + "\n")
+	Stdout.Print("Changes made:\n" + strings.Join(lines, "\n") + "\n")
 }

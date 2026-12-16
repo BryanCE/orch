@@ -194,7 +194,7 @@ func attachTerminal(ctx context.Context, services types.DaemonClient, target str
 		},
 		Opened: func(result orchd.AttachScreenResult) {
 			host, linked = result.Host, result.Linked
-			Print(AttachTitle(name, host))
+			Stdout.Print(AttachTitle(name, host))
 		},
 	})
 	if err != nil {
@@ -208,9 +208,9 @@ func attachTerminal(ctx context.Context, services types.DaemonClient, target str
 		if linked {
 			where = " on " + host
 		}
-		Print(fmt.Sprintf("Detached from %s. It keeps running%s.\n", name, where))
+		Stdout.Print(fmt.Sprintf("Detached from %s. It keeps running%s.\n", name, where))
 	} else {
-		Print(fmt.Sprintf("%s: %s.\n", name, end.Reason))
+		Stdout.Print(fmt.Sprintf("%s: %s.\n", name, end.Reason))
 	}
 	return nil
 }
@@ -255,7 +255,7 @@ func ViewScreen(ctx context.Context, services types.DaemonClient, conn net.Conn,
 	}
 	go v.readLines()
 
-	Print(pushTitle)
+	Stdout.Print(pushTitle)
 	restore, err := tui.SetRawMode(os.Stdin)
 	if err != nil {
 		v.finish(screenEnd{Kind: "ended", Reason: "the terminal could not be put in raw mode: " + err.Error()})
@@ -323,7 +323,7 @@ func (v *screenViewer) finish(end screenEnd) {
 	if err := restoreNow(); err != nil {
 		end.Message = strings.TrimPrefix(end.Message+"; restoring the terminal failed: "+err.Error(), "; ")
 	}
-	Print(resetModes + popTitle + "\r\n")
+	Stdout.Print(resetModes + popTitle + "\r\n")
 	if err := v.conn.Close(); err != nil && !errors.Is(err, net.ErrClosed) {
 		end.Message = strings.TrimPrefix(end.Message+"; closing the connection to orchd failed: "+err.Error(), "; ")
 	}
@@ -355,9 +355,9 @@ func (v *screenViewer) onScreen(chunk orchd.ScreenChunk) {
 		v.screen.Output(piece.Data)
 	}
 	if v.screen.Replace {
-		Print(ScreenOutput(chunk))
+		Stdout.Print(ScreenOutput(chunk))
 	} else {
-		Print(piece.Data)
+		Stdout.Print(piece.Data)
 	}
 }
 

@@ -293,7 +293,7 @@ func CmdNotify(ctx context.Context, services types.Services, args []string) erro
 	}
 	if len(settings.Notify) == 0 {
 		services.Logger.Error("notify.no-sinks", orchlog.Int("sinkCount", 0))
-		commands.Print("notify test: no sinks configured\n")
+		commands.Stdout.Print("notify test: no sinks configured\n")
 		commands.ExitCode = orchd.ExitCodeFailure
 		return nil
 	}
@@ -304,10 +304,10 @@ func CmdNotify(ctx context.Context, services types.Services, args []string) erro
 		return err
 	}
 	if asJSON {
-		commands.Print(orchjson.Text(tested.Results, false) + "\n")
+		commands.Stdout.Print(orchjson.Text(tested.Results, false) + "\n")
 	} else {
 		for _, result := range tested.Results {
-			commands.Print(fmt.Sprintf("notify %v: %s\n", result.Sink, map[bool]string{true: "ok", false: "fail"}[result.Ok]))
+			commands.Stdout.Print(fmt.Sprintf("notify %v: %s\n", result.Sink, map[bool]string{true: "ok", false: "fail"}[result.Ok]))
 		}
 	}
 	if slices.ContainsFunc(tested.Results, func(result orchd.NotifySinkOutcome) bool { return !result.Ok }) {
@@ -613,7 +613,7 @@ func eventWriter(options EventsOptions, shows func(orchd.NotifyEvent) bool, summ
 		if !shows(event) {
 			return false
 		}
-		commands.Print(RenderEvent(event, options.JSON, streamSeq, summaryChars) + "\n")
+		commands.Stdout.Print(RenderEvent(event, options.JSON, streamSeq, summaryChars) + "\n")
 		return true
 	}
 }
@@ -717,7 +717,7 @@ func startEventsTransport(ctx context.Context, eventsContext EventsContext, serv
 				go transport.Close()
 			}
 		}, func(refusal string) {
-			commands.Print(refusal + "\n")
+			commands.Stdout.Print(refusal + "\n")
 			go transport.Close()
 		})
 	}

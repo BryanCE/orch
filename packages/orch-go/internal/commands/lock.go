@@ -74,7 +74,7 @@ func jsRound(value float64) float64 { return math.Floor(value + 0.5) }
 func settleLock(verdict lockVerdict) ([]string, error) {
 	if verdict.Verdict == "run" {
 		if len(verdict.Patterns) > 0 {
-			Print(fmt.Sprintf("orch lock: holding \"%s\".\n", strings.Join(verdict.Patterns, "\", \"")))
+			Stdout.Print(fmt.Sprintf("orch lock: holding \"%s\".\n", strings.Join(verdict.Patterns, "\", \"")))
 		}
 		return verdict.Patterns, nil
 	}
@@ -98,7 +98,7 @@ func awaitLock(ctx context.Context, services types.DaemonClient, params wire.Com
 	if verdict.Verdict != "wait" {
 		return settleLock(verdict)
 	}
-	Print(fmt.Sprintf("orch lock: waiting for \"%s\", held by %s.\n", verdict.Pattern, verdict.Holder))
+	Stdout.Print(fmt.Sprintf("orch lock: waiting for \"%s\", held by %s.\n", verdict.Pattern, verdict.Holder))
 	settings, err := services.Settings.Current()
 	if err != nil {
 		return nil, err
@@ -150,7 +150,7 @@ func runShell(ctx context.Context, start shellStarter, command string, held []st
 	signal.Notify(signals, syscall.SIGINT, syscall.SIGTERM)
 	defer signal.Stop(signals)
 	if err := child.Start(); err != nil {
-		Print(fmt.Sprintf("orch lock: %s\n", err.Error()))
+		Stdout.Print(fmt.Sprintf("orch lock: %s\n", err.Error()))
 		return exitCommandNotFound
 	}
 	done := make(chan struct{})
@@ -159,7 +159,7 @@ func runShell(ctx context.Context, start shellStarter, command string, held []st
 			select {
 			case received := <-signals:
 				if err := child.Process.Signal(received); err != nil && !errors.Is(err, os.ErrProcessDone) {
-					Print(fmt.Sprintf("orch lock: forward %s: %s\n", received, err.Error()))
+					Stdout.Print(fmt.Sprintf("orch lock: forward %s: %s\n", received, err.Error()))
 				}
 			case <-done:
 				return

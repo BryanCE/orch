@@ -178,9 +178,9 @@ func CmdWhoami(ctx context.Context, services types.Services, args []string) erro
 		if err != nil {
 			return err
 		}
-		Print(text)
+		Stdout.Print(text)
 		return nil
 	}
-	Print(whoamiText(self, caller) + "\n")
+	Stdout.Print(whoamiText(self, caller) + "\n")
 	return nil
 }

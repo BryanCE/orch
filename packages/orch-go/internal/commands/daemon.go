@@ -29,9 +29,6 @@ var Stdout = output.New(os.Stdout)
 // ExitCode is what TypeScript keeps in process.exitCode: zero until a command sets it.
 var ExitCode int
 
-// Print writes text to Stdout. A failed write is kept on Stdout, and the command line reports it.
-func Print(text string) { Stdout.Print(text) }
-
 // usageError is the one refusal for a malformed invocation.
 func usageError(invocation cli.Invocation, reason ...string) error {
 	if len(reason) > 0 {
@@ -239,11 +236,11 @@ func reportDaemon(ctx context.Context, directory types.OrchDir, statusTimeoutMs 
 func printDaemonStart(pid int64, jsonOut, started bool) {
 	switch {
 	case jsonOut:
-		Print(orchjson.Text(orchd.DaemonStartOutput{Running: true, Pid: pid, Started: started}, false) + "\n")
+		Stdout.Print(orchjson.Text(orchd.DaemonStartOutput{Running: true, Pid: pid, Started: started}, false) + "\n")
 	case started:
-		Print(fmt.Sprintf("started (pid %v)\n", pid))
+		Stdout.Print(fmt.Sprintf("started (pid %v)\n", pid))
 	default:
-		Print(fmt.Sprintf("already running (pid %v)\n", pid))
+		Stdout.Print(fmt.Sprintf("already running (pid %v)\n", pid))
 	}
 }
 
@@ -307,9 +304,9 @@ func stopDaemon(ctx context.Context, orchDir types.OrchDir, jsonOut bool, confir
 	lockPid := client.DaemonLockPid(os.Getenv, directory)
 	if lockPid == nil || *lockPid == 0 || !util.PIDAlive(int(*lockPid)) {
 		if jsonOut {
-			Print(orchjson.Text(orchd.DaemonStopOutput{Running: false, Stopped: false}, false) + "\n")
+			Stdout.Print(orchjson.Text(orchd.DaemonStopOutput{Running: false, Stopped: false}, false) + "\n")
 		} else {
-			Print("not running\n")
+			Stdout.Print("not running\n")
 		}
 		return nil
 	}
@@ -333,9 +330,9 @@ func stopDaemon(ctx context.Context, orchDir types.OrchDir, jsonOut bool, confir
 		if held != nil {
 			heldOutput = orchd.PatchSet(int64(*held))
 		}
-		Print(orchjson.Text(orchd.DaemonStopOutput{Running: false, Stopped: true, Pid: orchd.Some(stopped), Held: heldOutput}, false) + "\n")
+		Stdout.Print(orchjson.Text(orchd.DaemonStopOutput{Running: false, Stopped: true, Pid: orchd.Some(stopped), Held: heldOutput}, false) + "\n")
 	} else {
-		Print(fmt.Sprintf("stopped (pid %d%s)\n", *pid, endedText(held)))
+		Stdout.Print(fmt.Sprintf("stopped (pid %d%s)\n", *pid, endedText(held)))
 	}
 	return nil
 }
@@ -343,9 +340,9 @@ func stopDaemon(ctx context.Context, orchDir types.OrchDir, jsonOut bool, confir
 // reportDaemonDown reports a daemon that did not answer, in the shape the caller asked for. A --json caller gets JSON on this path too: a parse error is not a diagnosis.
 func reportDaemonDown(jsonOut bool, reason string) {
 	if jsonOut {
-		Print(orchjson.Text(orchd.DaemonDownOutput{Running: false, Reason: reason}, false) + "\n")
+		Stdout.Print(orchjson.Text(orchd.DaemonDownOutput{Running: false, Reason: reason}, false) + "\n")
 	} else {
-		Print(reason + "\n")
+		Stdout.Print(reason + "\n")
 	}
 	ExitCode = orchd.ExitCodeFailure
 }
@@ -367,14 +364,14 @@ func statusDaemon(ctx context.Context, orchDir types.OrchDir, jsonOut bool, time
 		return nil
 	}
 	if jsonOut {
-		Print(orchjson.Text(status, false) + "\n")
+		Stdout.Print(orchjson.Text(status, false) + "\n")
 		return nil
 	}
 	tcp := ""
 	if status.TcpEndpoint != "" {
 		tcp = ", " + status.TcpEndpoint
 	}
-	Print(fmt.Sprintf("running (pid %v, uptime %vs, hash %v, %v%s, %v held)\n", status.Pid, status.UptimeSec, status.CodeHash, status.Socket, tcp, status.Held))
+	Stdout.Print(fmt.Sprintf("running (pid %v, uptime %vs, hash %v, %v%s, %v held)\n", status.Pid, status.UptimeSec, status.CodeHash, status.Socket, tcp, status.Held))
 	return nil
 }
 
@@ -396,9 +393,9 @@ func reloadDaemon(ctx context.Context, source client.TimeoutsSource, orchDir typ
 		return err
 	}
 	if jsonOut {
-		Print(orchjson.Text(orchd.DaemonReloadOutput{Reloaded: true, Pid: after.Pid, CodeHash: after.CodeHash, Held: int64(held)}, false) + "\n")
+		Stdout.Print(orchjson.Text(orchd.DaemonReloadOutput{Reloaded: true, Pid: after.Pid, CodeHash: after.CodeHash, Held: int64(held)}, false) + "\n")
 	} else {
-		Print(fmt.Sprintf("reloaded (pid %v, hash %v%s)\n", after.Pid, after.CodeHash, endedText(&held)))
+		Stdout.Print(fmt.Sprintf("reloaded (pid %v, hash %v%s)\n", after.Pid, after.CodeHash, endedText(&held)))
 	}
 	return nil
 }
@@ -446,13 +443,13 @@ func CmdWork(ctx context.Context, services types.Services, args []string) error 
 		return err
 	}
 	if jsonOut {
-		Print(orchjson.Text(struct {
+		Stdout.Print(orchjson.Text(struct {
 			Pass     bool   `json:"pass"`
 			Accepted bool   `json:"accepted"`
 			Daemon   string `json:"daemon"`
 		}{pass, true, "orchd"}, false) + "\n")
 	} else {
-		Print("orchd is processing the queue.\n")
+		Stdout.Print("orchd is processing the queue.\n")
 	}
 	return nil
 }

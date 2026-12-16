@@ -29,7 +29,7 @@ func EnclosingAgent(ctx context.Context, s *store.Store, process orchd.HostedPro
 		if _, ok := set[int64(ancestor)]; !ok {
 			continue
 		}
-		token, ok := processidentity.ProcessStartToken(ancestor)
+		token, ok := processidentity.OSProbe{}.StartToken(ancestor)
 		if !ok {
 			continue
 		}

@@ -35,7 +35,7 @@ func usage() error {
 	if err != nil {
 		return err
 	}
-	commands.Print(cli.RenderMap(catalogue.Commands))
+	commands.Stdout.Print(cli.RenderMap(catalogue.Commands))
 	return nil
 }
 
@@ -175,13 +175,13 @@ type Handler func(ctx context.Context, services types.Services, args []string) e
 // and unexpected failures follow the same boundary behavior.
 func reportCommandFailure(logger types.Logger, err error) {
 	logger.Error("command.failed", orchlog.Text("error", err.Error()))
-	commands.Print(err.Error() + "\n")
+	commands.Stdout.Print(err.Error() + "\n")
 	commands.ExitCode = orchd.ExitCodeFailure
 }
 
 func printVersion(version string) Handler {
 	return func(_ context.Context, _ types.Services, _ []string) error {
-		commands.Print("orch " + version + "\n")
+		commands.Stdout.Print("orch " + version + "\n")
 		return nil
 	}
 }
@@ -315,24 +315,24 @@ func (c CommandLine) Run(ctx context.Context, argv []string) {
 	// Help must never require setup, a daemon, or a current install to read.
 	topic, err := requestedHelpTopic(c.Files, cmd, rest)
 	if err != nil {
-		commands.Print(err.Error() + "\n")
+		commands.Stdout.Print(err.Error() + "\n")
 		commands.ExitCode = orchd.ExitCodeFailure
 		return
 	}
 	if topic != nil {
-		commands.Print(*topic)
+		commands.Stdout.Print(*topic)
 		return
 	}
 	// No logger exists before the orch dir is known, so a bad ORCH_DIR is printed and nothing else.
 	orchDir, err := orchdir.EnvOrchDir(c.Getenv)
 	if err != nil {
-		commands.Print(err.Error() + "\n")
+		commands.Stdout.Print(err.Error() + "\n")
 		commands.ExitCode = orchd.ExitCodeFailure
 		return
 	}
 	reg, err := settings.LoadRegistry()
 	if err != nil {
-		commands.Print(err.Error() + "\n")
+		commands.Stdout.Print(err.Error() + "\n")
 		commands.ExitCode = orchd.ExitCodeFailure
 		return
 	}
@@ -342,7 +342,7 @@ func (c CommandLine) Run(ctx context.Context, argv []string) {
 		Settings: settings.ProjectViewSettingsManager(reg, util.ProjectRoot(c.Getenv, c.Cwd), installed),
 	})
 	if err != nil {
-		commands.Print(err.Error() + "\n")
+		commands.Stdout.Print(err.Error() + "\n")
 		commands.ExitCode = orchd.ExitCodeFailure
 		return
 	}
@@ -406,7 +406,7 @@ func (c CommandLine) Run(ctx context.Context, argv []string) {
 		return
 	}
 	created.Logger.Error("command.unknown", orchlog.Text("command", *cmd))
-	commands.Print("Unknown command: " + *cmd + "\n\n")
+	commands.Stdout.Print("Unknown command: " + *cmd + "\n\n")
 	if err := usage(); err != nil {
 		reportCommandFailure(created.Logger, err)
 		return

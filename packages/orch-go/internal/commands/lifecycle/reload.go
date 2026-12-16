@@ -93,7 +93,7 @@ func reportReloads(results []reloadResult, asJSON bool) {
 		}
 	}
 	if asJSON {
-		commands.Print(orchjson.Text(struct {
+		commands.Stdout.Print(orchjson.Text(struct {
 			Results  []reloadResult `json:"results"`
 			OK       int            `json:"ok"`
 			Total    int            `json:"total"`
@@ -103,12 +103,12 @@ func reportReloads(results []reloadResult, asJSON bool) {
 	} else {
 		for _, result := range results {
 			if result.OK {
-				commands.Print("RELOADED " + result.Handle + "\n")
+				commands.Stdout.Print("RELOADED " + result.Handle + "\n")
 			} else {
-				commands.Print("FAILED " + result.Handle + ": " + result.Reason.Else("reload failed").Value + "\n")
+				commands.Stdout.Print("FAILED " + result.Handle + ": " + result.Reason.Else("reload failed").Value + "\n")
 			}
 		}
-		commands.Print("SIGNALED settings\n")
+		commands.Stdout.Print("SIGNALED settings\n")
 	}
 	// The exit code is set, never exited on: the JSON above is buffered, so
 	// exiting here truncates the very payload a caller reads to find out WHICH
@@ -176,18 +176,18 @@ func CmdRestart(ctx context.Context, services types.Services, args []string) err
 			reason := err.Error()
 			results = append(results, reloadResult{Handle: target, OK: false, Reason: orchd.Some(reason)})
 			if !required.JSON {
-				commands.Print("FAILED " + target + ": " + reason + "\n")
+				commands.Stdout.Print("FAILED " + target + ": " + reason + "\n")
 			}
 			continue
 		}
 		if !required.JSON && done.outcome.Command.Set {
-			commands.Print(fmt.Sprintf("Restarting %s (%s)...\n", done.name, done.outcome.Command.Value))
+			commands.Stdout.Print(fmt.Sprintf("Restarting %s (%s)...\n", done.name, done.outcome.Command.Value))
 		}
 		if done.outcome.Ok {
 			ok++
 			results = append(results, reloadResult{Handle: target, OK: true})
 			if !required.JSON {
-				commands.Print(restartLine(done.name, done.outcome))
+				commands.Stdout.Print(restartLine(done.name, done.outcome))
 			}
 			continue
 		}
@@ -195,10 +195,10 @@ func CmdRestart(ctx context.Context, services types.Services, args []string) err
 		services.Logger.Error("lifecycle.restart-failed", orchlog.Text("target", target), orchlog.Text("error", reason))
 		failed := "restart failed"
 		results = append(results, reloadResult{Handle: target, OK: false, Reason: orchd.Some(failed)})
-		commands.Print(done.name + ": " + reason + "\n")
+		commands.Stdout.Print(done.name + ": " + reason + "\n")
 	}
 	if required.JSON {
-		commands.Print(orchjson.Text(struct {
+		commands.Stdout.Print(orchjson.Text(struct {
 			Results []reloadResult `json:"results"`
 			Targets []string       `json:"targets"`
 			OK      int            `json:"ok"`
@@ -206,7 +206,7 @@ func CmdRestart(ctx context.Context, services types.Services, args []string) err
 			Hard    bool           `json:"hard"`
 		}{results, required.Targets, ok, len(required.Targets), true}, false) + "\n")
 	} else {
-		commands.Print(fmt.Sprintf("%d/%d restarted.\n", ok, len(required.Targets)))
+		commands.Stdout.Print(fmt.Sprintf("%d/%d restarted.\n", ok, len(required.Targets)))
 	}
 	// The exit code is set, never exited on: same rule as reload above.
 	if ok != len(required.Targets) {

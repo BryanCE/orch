@@ -79,9 +79,9 @@ func writeChanged(ctx context.Context, services types.DaemonClient, host orchd.O
 		held.storage.Settle(orchd.Some(answer.Text))
 		for _, path := range answer.Rewrote {
 			if !host.Set {
-				Print("rewrote " + path + "\n")
+				Stdout.Print("rewrote " + path + "\n")
 			} else {
-				Print("rewrote " + path + " on " + host.Value + "\n")
+				Stdout.Print("rewrote " + path + " on " + host.Value + "\n")
 			}
 		}
 	}

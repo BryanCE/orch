@@ -142,7 +142,7 @@ func seedAgentRows(t *testing.T, s *Store, local orchd.HostIdentity) {
 		t.Helper()
 		registration, err := s.GetOrCreateSessionAgent(ctx, input)
 		must(err)
-		return registration.ID
+		return string(registration.ID)
 	}
 
 	must(s.EnsureHarness(ctx, "pi", "pi", int64Ptr(1)))

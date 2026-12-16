@@ -142,8 +142,8 @@ func cmdStatusLive(ctx context.Context, services types.Services, options statusO
 	}
 	view.refresher = createRefreshController(func() { view.redraw(ctx) })
 
-	commands.Print(tui.EnterAltScreen)
-	defer func() { commands.Print(tui.ExitAltScreen) }()
+	commands.Stdout.Print(tui.EnterAltScreen)
+	defer func() { commands.Stdout.Print(tui.ExitAltScreen) }()
 	subscribed := client.SubscribeEvents(ctx, string(services.OrchDir), client.SubscribeOptions{Logger: services.Logger, TimeoutMs: settings.Daemon.RequestTimeoutMS, ReconnectBaseMs: settings.Daemon.ReconnectBaseMS, ReconnectCapMs: settings.Daemon.ReconnectCapMS}, func(types.NotifyEvent, int64) { view.refresh() }, client.IgnoreRefusal)
 	view.mu.Lock()
 	view.subscription = subscribed
@@ -252,14 +252,14 @@ func (v *liveView) redraw(ctx context.Context) {
 		frame := "daemon unreachable - retrying on next event"
 		rendered := renderLiveStatus(v.fleet, v.tableOptions(), v.services.Now(), &frame)
 		v.mu.Unlock()
-		commands.Print(rendered)
+		commands.Stdout.Print(rendered)
 		return
 	}
 	v.fleet = result.FleetStatus
 	v.host = result.Host
 	rendered := renderLiveStatus(v.fleet, v.tableOptions(), v.services.Now(), nil)
 	v.mu.Unlock()
-	commands.Print(rendered)
+	commands.Stdout.Print(rendered)
 }
 
 // stop ends the view once: no more redraws, no subscription, and done closed.

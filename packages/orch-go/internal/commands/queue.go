@@ -21,7 +21,7 @@ import (
 // RenderQueueTasks prints the queue as a table, or says it is empty.
 func RenderQueueTasks(tasks []types.TaskRec) {
 	if len(tasks) == 0 {
-		Print("No queue tasks.\n")
+		Stdout.Print("No queue tasks.\n")
 		return
 	}
 	headers := []string{"ID", "STATE", "LANE", "ATTEMPTS", "AGENT", "TASK", "ERROR"}
@@ -48,7 +48,7 @@ func RenderQueueTasks(tasks []types.TaskRec) {
 		}
 		rows[i] = []string{task.Id, state, lane, strconv.Itoa(len(task.Attempts)), agent, task.Text, failure}
 	}
-	Print(text.RenderTable(headers, rows, caps) + "\n")
+	Stdout.Print(text.RenderTable(headers, rows, caps) + "\n")
 }
 
 func writeQueueTasks(tasks []types.TaskRec, jsonOut bool) {
@@ -56,7 +56,7 @@ func writeQueueTasks(tasks []types.TaskRec, jsonOut bool) {
 		if tasks == nil {
 			tasks = []types.TaskRec{}
 		}
-		Print(orchjson.Text(tasks, true) + "\n")
+		Stdout.Print(orchjson.Text(tasks, true) + "\n")
 	} else {
 		RenderQueueTasks(tasks)
 	}
@@ -64,9 +64,9 @@ func writeQueueTasks(tasks []types.TaskRec, jsonOut bool) {
 
 func writeQueueTask(task types.TaskRec, jsonOut bool, plainText string) {
 	if jsonOut {
-		Print(orchjson.Text(task, true) + "\n")
+		Stdout.Print(orchjson.Text(task, true) + "\n")
 	} else {
-		Print(plainText + "\n")
+		Stdout.Print(plainText + "\n")
 	}
 }
 
@@ -305,9 +305,9 @@ func queueReap(ctx context.Context, services types.DaemonClient, invocation cli.
 		}
 		if invocation.Flags.Has("--json") {
 			output := orchd.QueueReapOutput{Id: id, State: orchd.Reaped}
-			Print(orchjson.Text(output, false) + "\n")
+			Stdout.Print(orchjson.Text(output, false) + "\n")
 		} else {
-			Print("Reaped task " + id + ".\n")
+			Stdout.Print("Reaped task " + id + ".\n")
 		}
 		return nil
 	})
@@ -349,16 +349,16 @@ func queueIntake(ctx context.Context, services types.DaemonClient, invocation cl
 			if intakes == nil {
 				intakes = []orchd.PackIntake{}
 			}
-			Print(orchjson.Text(intakes, true) + "\n")
+			Stdout.Print(orchjson.Text(intakes, true) + "\n")
 		} else if len(answer.Intakes) == 0 {
-			Print("No space intakes.\n")
+			Stdout.Print("No space intakes.\n")
 		} else {
 			for _, intake := range answer.Intakes {
 				state := "open"
 				if intake.Until.Set {
 					state = "closed"
 				}
-				Print(intake.SpaceId + " " + state + "\n")
+				Stdout.Print(intake.SpaceId + " " + state + "\n")
 			}
 		}
 		return nil

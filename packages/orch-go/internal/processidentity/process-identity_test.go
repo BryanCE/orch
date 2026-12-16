@@ -24,14 +24,14 @@ func TestProcessIdentityParity(t *testing.T) {
 		case "linuxTtyOf":
 			parity.Same(t, call, LinuxTtyOf(pid))
 		case "processStartToken":
-			token, ok := ProcessStartToken(pid)
+			token, ok := OSProbe{}.StartToken(pid)
 			if ok {
 				parity.Same(t, call, token)
 			} else {
 				parity.Same(t, call, json.RawMessage("null"))
 			}
 		case "freshStartToken":
-			token, ok := ProcessStartToken(pid)
+			token, ok := OSProbe{}.StartToken(pid)
 			if ok {
 				parity.Same(t, call, token)
 			} else {

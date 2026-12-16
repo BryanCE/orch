@@ -122,21 +122,21 @@ type resultEntry struct {
 func printHumanBody(entry resultEntry) {
 	switch lookup := entry.Lookup.(type) {
 	case types.MissingResultLookup:
-		commands.Print("error: " + lookup.Reason + "\n")
+		commands.Stdout.Print("error: " + lookup.Reason + "\n")
 	case types.FoundResultLookup:
-		commands.Print(commands.HostLine(entry.Host))
+		commands.Stdout.Print(commands.HostLine(entry.Host))
 		if lookup.Source == types.ResultSourceHistory {
-			commands.Print("(result from run history)\n")
+			commands.Stdout.Print("(result from run history)\n")
 		}
 		if lookup.Source == types.ResultSourceSession {
-			commands.Print("(no reported result - read from the harness session)\n")
+			commands.Stdout.Print("(no reported result - read from the harness session)\n")
 		}
 		payload, err := json.Marshal(lookup.Payload)
 		if err != nil {
-			commands.Print(orchjson.Text(lookup.Payload, false) + "\n")
+			commands.Stdout.Print(orchjson.Text(lookup.Payload, false) + "\n")
 			return
 		}
-		commands.Print(HumanResult(payload) + "\n")
+		commands.Stdout.Print(HumanResult(payload) + "\n")
 	}
 }
 
@@ -176,11 +176,11 @@ func printResults(entries []resultEntry, asJSON bool) error {
 			}
 			items[i] = item
 		}
-		commands.Print(orchjson.Text(items, true) + "\n")
+		commands.Stdout.Print(orchjson.Text(items, true) + "\n")
 	} else {
 		for _, entry := range entries {
 			if len(entries) > 1 {
-				commands.Print("== " + entry.Target + "\n")
+				commands.Stdout.Print("== " + entry.Target + "\n")
 			}
 			printHumanBody(entry)
 		}
@@ -287,7 +287,7 @@ func writeQuestions(ctx context.Context, services types.DaemonClient, options qu
 		if err != nil {
 			return err
 		}
-		commands.Print(orchjson.Text(json.RawMessage(encoded), true) + "\n")
+		commands.Stdout.Print(orchjson.Text(json.RawMessage(encoded), true) + "\n")
 		return nil
 	}
 	spaces := map[string]bool{}
@@ -308,7 +308,7 @@ func writeQuestions(ctx context.Context, services types.DaemonClient, options qu
 		}
 		blocks[i] = strings.Join(lines, "\n")
 	}
-	commands.Print(strings.Join(blocks, "\n\n") + "\n")
+	commands.Stdout.Print(strings.Join(blocks, "\n\n") + "\n")
 	return nil
 }
 
@@ -409,7 +409,7 @@ func readTail(ctx context.Context, services types.DaemonClient, key string, line
 }
 
 func writeTailJSON(target string, host, sessionPath orchd.Optional[string], view orchd.SessionView) {
-	commands.Print(orchjson.Text(struct {
+	commands.Stdout.Print(orchjson.Text(struct {
 		Target      string                   `json:"target"`
 		Host        orchd.Optional[string]   `json:"host"`
 		SessionPath orchd.Optional[string]   `json:"sessionPath"`
@@ -444,11 +444,11 @@ func writeTailText(host, sessionPath orchd.Optional[string], view orchd.SessionV
 	if view.Turns.Set {
 		turns = js.Number(float64(view.Turns.Value))
 	}
-	commands.Print(fmt.Sprintf("%ssession: %s\nmodel: %s   cost: $%.4f   turns: %s\n\n", commands.HostLine(host), path, formatViewModel(view, "-"), costOf(view.Cost), turns))
+	commands.Stdout.Print(fmt.Sprintf("%ssession: %s\nmodel: %s   cost: $%.4f   turns: %s\n\n", commands.HostLine(host), path, formatViewModel(view, "-"), costOf(view.Cost), turns))
 	if len(view.Entries) > 0 {
-		commands.Print(tailEntries(view.Entries, lines) + "\n")
+		commands.Stdout.Print(tailEntries(view.Entries, lines) + "\n")
 	} else {
-		commands.Print(tailLastText(view, lines) + "\n")
+		commands.Stdout.Print(tailLastText(view, lines) + "\n")
 	}
 }
 
@@ -511,7 +511,7 @@ func writeSessionJSON(host orchd.Optional[string], sessionPath string, view *orc
 	if shown.Cost.Set {
 		cost = shown.Cost.Value
 	}
-	commands.Print(orchjson.Text(struct {
+	commands.Stdout.Print(orchjson.Text(struct {
 		Host     orchd.Optional[string] `json:"host"`
 		Path     string                 `json:"path"`
 		Exists   bool                   `json:"exists"`
@@ -547,7 +547,7 @@ func writeSessionText(host orchd.Optional[string], sessionPath string, view *orc
 		"tokens:  " + formatViewTokens(tokens),
 		"model:   " + model,
 	}
-	commands.Print(commands.HostLine(host) + strings.Join(lines, "\n") + "\n")
+	commands.Stdout.Print(commands.HostLine(host) + strings.Join(lines, "\n") + "\n")
 }
 
 // CmdSession is `orch session`: the session path and stats.

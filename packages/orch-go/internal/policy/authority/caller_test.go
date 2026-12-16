@@ -21,7 +21,7 @@ func registerAsOperator(ctx context.Context, t *testing.T, db *store.Store) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	startToken, ok := processidentity.ProcessStartToken(os.Getpid())
+	startToken, ok := processidentity.OSProbe{}.StartToken(os.Getpid())
 	if !ok {
 		t.Fatal("cannot identify the test process")
 	}

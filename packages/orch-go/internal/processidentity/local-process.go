@@ -47,7 +47,7 @@ func HostedHere(pid int64, startToken orchd.Optional[string]) (orchd.HostedProce
 // orchd reads the rest from the operating system.
 func HostedPid(pid int64) (orchd.HostedProcess, error) {
 	var token orchd.Optional[string]
-	if value, ok := ProcessStartToken(int(pid)); ok {
+	if value, ok := (OSProbe{}).StartToken(int(pid)); ok {
 		token = orchd.Some(value)
 	}
 	return HostedHere(pid, token)

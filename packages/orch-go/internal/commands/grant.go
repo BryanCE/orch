@@ -50,7 +50,7 @@ func ConfirmOn(stdin *os.File, message string, initialValue bool) (bool, error) 
 	if initialValue {
 		suffix = " [Y/n] "
 	}
-	Print(message + suffix)
+	Stdout.Print(message + suffix)
 	line, err := bufio.NewReader(stdin).ReadString('\n')
 	if err != nil && line == "" {
 		return false, err
@@ -80,9 +80,9 @@ func shownRequest(request listedRequest) string {
 }
 
 func listRequests(requests []listedRequest) {
-	Print(fmt.Sprintf("\n%s awaiting approval:\n\n", util.CountOf(float64(len(requests)), "request")))
+	Stdout.Print(fmt.Sprintf("\n%s awaiting approval:\n\n", util.CountOf(float64(len(requests)), "request")))
 	for _, request := range requests {
-		Print(shownRequest(request) + "\n\n")
+		Stdout.Print(shownRequest(request) + "\n\n")
 	}
 }
 
@@ -104,13 +104,13 @@ func approve(ctx context.Context, client types.DaemonClient, request listedReque
 }
 
 func reviewRequest(ctx context.Context, client types.DaemonClient, terminal grantTerminal, request listedRequest, signed bool, clock func() time.Time) error {
-	Print("\n" + shownRequest(request) + "\n\n")
+	Stdout.Print("\n" + shownRequest(request) + "\n\n")
 	answer, err := terminal.Confirm("Approve this exact action?", false)
 	if err != nil || !answer {
 		if _, err := WriteRpc(ctx, client, wire.GrantCall(wire.GrantParams{Target: request.Id, Decision: orchd.GrantDecision("deny")}), types.WriteGovernance{}, nil); err != nil {
 			return err
 		}
-		Print("denied " + request.Id + ".\n")
+		Stdout.Print("denied " + request.Id + ".\n")
 		return nil
 	}
 	expiresAt, err := approve(ctx, client, request, signed)
@@ -122,7 +122,7 @@ func reviewRequest(ctx context.Context, client types.DaemonClient, terminal gran
 		expiresAt = orchd.Some(now)
 	}
 	minutes := int64(jsRound((expiresAt.Value - now) / units.MSPerMinute))
-	Print(fmt.Sprintf("granted %s - one use, expires in %dm. The agent may now retry that exact command.\n", request.Id, minutes))
+	Stdout.Print(fmt.Sprintf("granted %s - one use, expires in %dm. The agent may now retry that exact command.\n", request.Id, minutes))
 	return nil
 }
 
@@ -152,11 +152,11 @@ func testSignature(ctx context.Context, client types.DaemonClient, terminal gran
 	if err != nil {
 		return err
 	}
-	Print(fmt.Sprintf("Testing your %s signer. garm asks for your PIN; this approves nothing.\n", started.Signer))
+	Stdout.Print(fmt.Sprintf("Testing your %s signer. garm asks for your PIN; this approves nothing.\n", started.Signer))
 	if _, err := signGrant(ctx, client, started.RequestId, run.Exec); err != nil {
 		return refusal.Die("✗ your signature was not accepted: " + err.Error())
 	}
-	Print("✓ orchd checked your signature against your key\n")
+	Stdout.Print("✓ orchd checked your signature against your key\n")
 	usedAnswer, err := askGrantTest(ctx, client, orchd.Some(started.Test))
 	if err != nil {
 		return err
@@ -179,8 +179,8 @@ func testSignature(ctx context.Context, client types.DaemonClient, terminal gran
 	if !accepted {
 		return refusal.Die("✗ orchd took your signature but refused the approval when it came to use it: report this, it is a bug in orch.")
 	}
-	Print("✓ the signed approval was used once, as a real grant is\n")
-	Print(fmt.Sprintf("Your %s signer works.\n", started.Signer))
+	Stdout.Print("✓ the signed approval was used once, as a real grant is\n")
+	Stdout.Print(fmt.Sprintf("Your %s signer works.\n", started.Signer))
 	return nil
 }
 
@@ -261,7 +261,7 @@ func CmdGrant(ctx context.Context, services types.Services, args []string, termi
 		return err
 	}
 	if len(requests) == 0 {
-		Print("No requests are awaiting approval.\n")
+		Stdout.Print("No requests are awaiting approval.\n")
 		return nil
 	}
 	if name == "list" {

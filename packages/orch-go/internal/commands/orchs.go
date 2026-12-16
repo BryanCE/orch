@@ -84,7 +84,7 @@ func changePair(ctx context.Context, services types.Services, verb string, invoc
 		return err
 	}
 	done, _ := pairDone(verb)
-	Print(done + " " + one.Name + " and " + other.Name + ".\n")
+	Stdout.Print(done + " " + one.Name + " and " + other.Name + ".\n")
 	return nil
 }
 
@@ -108,17 +108,17 @@ func CmdOrchs(ctx context.Context, services types.Services, args []string) error
 		if orchs == nil {
 			orchs = []orchd.PeerOrch{}
 		}
-		Print(orchjson.Text(struct {
+		Stdout.Print(orchjson.Text(struct {
 			Orchs []orchd.PeerOrch `json:"orchs"`
 		}{orchs}, false) + "\n")
 	case len(orchs) == 0:
-		Print(noOrchs + "\n")
+		Stdout.Print(noOrchs + "\n")
 	default:
 		rows := make([][]string, len(orchs))
 		for i, orch := range orchs {
 			rows[i] = orchRow(orch)
 		}
-		Print(text.RenderTable([]string{"NAME", "HARNESS", "SPACE", "HOST", "PROJECT"}, rows, nil) + "\n")
+		Stdout.Print(text.RenderTable([]string{"NAME", "HARNESS", "SPACE", "HOST", "PROJECT"}, rows, nil) + "\n")
 	}
 	return nil
 }

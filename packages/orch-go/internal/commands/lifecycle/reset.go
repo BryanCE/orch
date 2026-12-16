@@ -158,7 +158,7 @@ func CmdNew(ctx context.Context, services types.DaemonClient, args []string) err
 			pins = append(pins, pinTarget(item))
 		}
 		if !json {
-			commands.Print(fmt.Sprintf("Cleared %s's session; ready.\n", agent.Name))
+			commands.Stdout.Print(fmt.Sprintf("Cleared %s's session; ready.\n", agent.Name))
 		}
 	}
 	// A reset that could not re-pin its model left the agent on the wrong one, and re-running reset is
@@ -174,7 +174,7 @@ func CmdNew(ctx context.Context, services types.DaemonClient, args []string) err
 		return commands.PrintJSON(output, false)
 	}
 	for _, agent := range cleared {
-		commands.Print(pinnedLine(agent))
+		commands.Stdout.Print(pinnedLine(agent))
 	}
 	return nil
 }

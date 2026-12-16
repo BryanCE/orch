@@ -51,14 +51,14 @@ func reviewList(ctx context.Context, services types.Services, invocation cli.Inv
 		return commands.PrintJSON(items, true)
 	}
 	if len(items) == 0 {
-		commands.Print("No worktree reviews pending.\n")
+		commands.Stdout.Print("No worktree reviews pending.\n")
 		return nil
 	}
 	rows := make([][]string, len(items))
 	for i, item := range items {
 		rows[i] = []string{item.Target, item.Branch, fmt.Sprint(item.CommitsAhead), item.Task, item.Summary}
 	}
-	commands.Print(text.RenderTable([]string{"TARGET", "BRANCH", "AHEAD", "TASK", "SUMMARY"}, rows, []int{20, 24, 5, 40, 60}) + "\n")
+	commands.Stdout.Print(text.RenderTable([]string{"TARGET", "BRANCH", "AHEAD", "TASK", "SUMMARY"}, rows, []int{20, 24, 5, 40, 60}) + "\n")
 	return nil
 }
 
@@ -110,7 +110,7 @@ func reviewApprove(ctx context.Context, services types.Services, invocation cli.
 	if flags.Has("--json") {
 		return commands.PrintJSON(orchd.ReviewApproveOutput{Target: item.Target, Approved: orchd.ReviewApproveOutputApprovedTrue, Strategy: land.Strategy}, false)
 	}
-	commands.Print(fmt.Sprintf("Approved %s: landed on %s (%s), closed the agent and removed the worktree.\n", item.Target, base, land.Strategy))
+	commands.Stdout.Print(fmt.Sprintf("Approved %s: landed on %s (%s), closed the agent and removed the worktree.\n", item.Target, base, land.Strategy))
 	return nil
 }
 
@@ -148,13 +148,13 @@ func reviewReject(ctx context.Context, services types.Services, invocation cli.I
 	if flags.Has("--json") {
 		return commands.PrintJSON(rejectedReport{Target: item.Target, Rejected: true}, false)
 	}
-	commands.Print(fmt.Sprintf("Rejected %s; feedback re-dispatched in the same worktree.\n", item.Target))
+	commands.Stdout.Print(fmt.Sprintf("Rejected %s; feedback re-dispatched in the same worktree.\n", item.Target))
 	return nil
 }
 
 // question writes a prompt and reads one line the way a readline interface does.
 func question(reader *bufio.Reader, prompt string) (string, error) {
-	commands.Print(prompt)
+	commands.Stdout.Print(prompt)
 	line, err := reader.ReadString('\n')
 	if err != nil && !(err == io.EOF && line != "") {
 		return "", err
@@ -168,17 +168,17 @@ func reviewInteractive(ctx context.Context, services types.Services) error {
 		return err
 	}
 	if len(items) == 0 {
-		commands.Print("No worktree reviews pending.\n")
+		commands.Stdout.Print("No worktree reviews pending.\n")
 		return nil
 	}
 	reader := bufio.NewReader(os.Stdin)
 	for _, item := range items {
-		commands.Print(fmt.Sprintf("\n=== %s: %s vs %s ===\n", item.Target, item.Branch, item.Base))
+		commands.Stdout.Print(fmt.Sprintf("\n=== %s: %s vs %s ===\n", item.Target, item.Branch, item.Base))
 		if item.Task != "" {
-			commands.Print(fmt.Sprintf("Task: %s\n", item.Task))
+			commands.Stdout.Print(fmt.Sprintf("Task: %s\n", item.Task))
 		}
 		if item.Summary != "" {
-			commands.Print(fmt.Sprintf("Summary: %s\n", item.Summary))
+			commands.Stdout.Print(fmt.Sprintf("Summary: %s\n", item.Summary))
 		}
 		diff := item.Diff
 		if diff == "" {
@@ -188,7 +188,7 @@ func reviewInteractive(ctx context.Context, services types.Services) error {
 		if strings.HasSuffix(item.Diff, "\n") {
 			ending = ""
 		}
-		commands.Print("\n" + diff + ending)
+		commands.Stdout.Print("\n" + diff + ending)
 
 		action := ""
 		for action != "a" && action != "r" && action != "s" {

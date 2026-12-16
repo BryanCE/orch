@@ -80,7 +80,7 @@ func closeEachTarget(ctx context.Context, services closeServices, targets []clos
 			logger.Error("close.failed", orchlog.Text("target", target.Key), orchlog.TextOrNull("handle", handle), orchlog.Text("error", failure))
 			sweep.results = append(sweep.results, closeOutcome{Target: target.Key, Handle: handle, Outcome: "error", Error: orchd.Some(failure)})
 			if !asJSON {
-				commands.Print(fmt.Sprintf("Could not close %s: %s\n", name, failure))
+				commands.Stdout.Print(fmt.Sprintf("Could not close %s: %s\n", name, failure))
 			}
 			continue
 		}
@@ -91,7 +91,7 @@ func closeEachTarget(ctx context.Context, services closeServices, targets []clos
 			if result.Stopped {
 				ending = "."
 			}
-			commands.Print(fmt.Sprintf("Closed %s%s\n", name, ending))
+			commands.Stdout.Print(fmt.Sprintf("Closed %s%s\n", name, ending))
 		}
 	}
 	sweep.ok = len(sweep.closed)
@@ -109,7 +109,7 @@ type closeFlags struct {
 func reportClose(ctx context.Context, services closeServices, outcome closeSweep, flags closeFlags) error {
 	requested := len(outcome.results)
 	if flags.all && requested == 0 && !flags.json {
-		commands.Print("No fleet agents to close.\n")
+		commands.Stdout.Print("No fleet agents to close.\n")
 	}
 	if flags.stream {
 		// orchd knows every stream subscribed to it, and ends each one.
@@ -119,14 +119,14 @@ func reportClose(ctx context.Context, services closeServices, outcome closeSweep
 		}
 		if !flags.json {
 			if answer.Ended != 0 {
-				commands.Print(fmt.Sprintf("Killed %v orch stream process(es).\n", answer.Ended))
+				commands.Stdout.Print(fmt.Sprintf("Killed %v orch stream process(es).\n", answer.Ended))
 			} else {
-				commands.Print("No orch monitor or events stream running.\n")
+				commands.Stdout.Print("No orch monitor or events stream running.\n")
 			}
 		}
 	}
 	if flags.json {
-		commands.Print(orchjson.Text(orchd.CloseOutput{
+		commands.Stdout.Print(orchjson.Text(orchd.CloseOutput{
 			Closed: outcome.closed, Results: outcome.results, Requested: float64(requested), Ok: float64(outcome.ok), Stream: flags.stream,
 		}, false) + "\n")
 	}
@@ -226,16 +226,16 @@ func CmdAbort(ctx context.Context, services types.Services, args []string) error
 			if err != nil {
 				return err
 			}
-			commands.Print(fmt.Sprintf("%s\n", raw))
+			commands.Stdout.Print(fmt.Sprintf("%s\n", raw))
 		} else {
-			commands.Print(fmt.Sprintf("%s\n", answer.Text))
+			commands.Stdout.Print(fmt.Sprintf("%s\n", answer.Text))
 		}
 		return nil
 	case orchd.AbortedKindAborted:
 		if asJSON {
-			commands.Print(orchjson.Text(orchd.AbortOutput{Target: resolved.Key, Aborted: true}, false) + "\n")
+			commands.Stdout.Print(orchjson.Text(orchd.AbortOutput{Target: resolved.Key, Aborted: true}, false) + "\n")
 		} else {
-			commands.Print(fmt.Sprintf("Aborted %s.\n", commands.LifecycleTargetName(resolved)))
+			commands.Stdout.Print(fmt.Sprintf("Aborted %s.\n", commands.LifecycleTargetName(resolved)))
 		}
 	default:
 		return fmt.Errorf("abort: unknown outcome kind %q", kind)

@@ -149,7 +149,7 @@ func listHosts(ctx context.Context, services types.DaemonClient, json bool, cloc
 	if err != nil {
 		return err
 	}
-	commands.Print(FormatHostsTable(answer.Hosts, local, types.Millis(clock())) + "\n")
+	commands.Stdout.Print(FormatHostsTable(answer.Hosts, local, types.Millis(clock())) + "\n")
 	return nil
 }
 
@@ -167,16 +167,16 @@ func checkHost(ctx context.Context, services types.DaemonClient, name string, js
 	}
 	greeting := view.Greeting
 	if greeting == nil {
-		commands.Print(fmt.Sprintf("%s: %s\n", view.Name, view.State))
+		commands.Stdout.Print(fmt.Sprintf("%s: %s\n", view.Name, view.State))
 		return nil
 	}
-	commands.Print(fmt.Sprintf("%s: up. Host %s, %s, id %s. orch %s, built from %s.\n", view.Name, greeting.Host.Name, greeting.Host.Os, greeting.Host.Id, greeting.Version, commitCell(greeting.Commit)))
+	commands.Stdout.Print(fmt.Sprintf("%s: up. Host %s, %s, id %s. orch %s, built from %s.\n", view.Name, greeting.Host.Name, greeting.Host.Os, greeting.Host.Id, greeting.Version, commitCell(greeting.Commit)))
 	local, err := localBuild()
 	if err != nil {
 		return err
 	}
 	if warning := skewWarning(view.Name, *greeting, local); warning != nil {
-		commands.Print(fmt.Sprintf("%s\n", *warning))
+		commands.Stdout.Print(fmt.Sprintf("%s\n", *warning))
 	}
 	return nil
 }
@@ -189,7 +189,7 @@ func forgetHost(ctx context.Context, services types.DaemonClient, name string, j
 	if json {
 		return commands.PrintJSON(result, false)
 	}
-	commands.Print(fmt.Sprintf("Forgot which machine %s was. The next host to answer on its route takes the name.\n", name))
+	commands.Stdout.Print(fmt.Sprintf("Forgot which machine %s was. The next host to answer on its route takes the name.\n", name))
 	return nil
 }
 
@@ -431,7 +431,7 @@ func confirmKeys(name string, stated types.HostSettings, scan wire.HostScanResul
 	for i, key := range scan.Keys {
 		fingerprints[i] = "  " + key.Fingerprint
 	}
-	commands.Print(fmt.Sprintf("\n%s presents:\n\n%s\n\n", stated.Dest, strings.Join(fingerprints, "\n")))
+	commands.Stdout.Print(fmt.Sprintf("\n%s presents:\n\n%s\n\n", stated.Dest, strings.Join(fingerprints, "\n")))
 	trusted, err := commands.ConfirmOn(os.Stdin, "Trust these keys for "+name+"?", false)
 	if err != nil {
 		return err
@@ -468,7 +468,7 @@ func saveHost(ctx context.Context, reg *settings.Registry, services types.Daemon
 // installAndCheck logs in once to install orch's key, or prints how to do it by hand, then checks
 // the orch the link will run.
 func installAndCheck(ctx context.Context, services types.DaemonClient, name string, host types.HostSettings) error {
-	commands.Print(fmt.Sprintf("\nLogging in to %s once, as %s, to install orch's key. Type that account's password if ssh asks.\n\n", name, host.Dest))
+	commands.Stdout.Print(fmt.Sprintf("\nLogging in to %s once, as %s, to install orch's key. Type that account's password if ssh asks.\n\n", name, host.Dest))
 	output, err := installKey(ctx, services, host)
 	if err != nil {
 		return err
@@ -478,7 +478,7 @@ func installAndCheck(ctx context.Context, services types.DaemonClient, name stri
 		if err != nil {
 			return err
 		}
-		commands.Print(fmt.Sprintf("\nThat login did not install it. Do it by hand instead:\n\n%s", authorizeInstructions(name, step)))
+		commands.Stdout.Print(fmt.Sprintf("\nThat login did not install it. Do it by hand instead:\n\n%s", authorizeInstructions(name, step)))
 		return nil
 	}
 	orch := shared.ReportedOrch(*output)
@@ -489,7 +489,7 @@ func installAndCheck(ctx context.Context, services types.DaemonClient, name stri
 	if orch != nil {
 		reported = *orch
 	}
-	commands.Print(fmt.Sprintf("\nThe link will run %s %s.\n\nChecking the link...\n\n", reported, placeOn(name, host)))
+	commands.Stdout.Print(fmt.Sprintf("\nThe link will run %s %s.\n\nChecking the link...\n\n", reported, placeOn(name, host)))
 	return checkHost(ctx, services, name, false)
 }
 
@@ -507,7 +507,7 @@ func printHostKey(ctx context.Context, services types.DaemonClient, name string)
 	if err != nil {
 		return err
 	}
-	commands.Print(authorizeInstructions(name, step))
+	commands.Stdout.Print(authorizeInstructions(name, step))
 	return nil
 }
 

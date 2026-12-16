@@ -118,3 +118,42 @@ type XrunningOpencodeServer = runningOpencodeServer
 var XserverIdentity = serverIdentity
 var XsessionOpenCwd = sessionOpenCwd
 var XterminalArgv = terminalArgv
+
+// NewCodexACP builds the Codex ACP launcher of one adapter.
+func NewCodexACP(adapter *codexAdapter) codexACP { return codexACP{adapter} }
+
+// WithCatalogueSleep returns deps with the retry pause replaced.
+func WithCatalogueSleep(deps CatalogueDependencies, sleep func(context.Context, time.Duration) error) CatalogueDependencies {
+	deps.sleep = sleep
+	return deps
+}
+
+func (c *modelCatalogue) Query(bin string, argv []string, stdin orchd.Optional[string]) catalogueQuery {
+	return c.query(bin, argv, stdin)
+}
+
+func (c *modelCatalogue) Execute(ctx context.Context, query catalogueQuery) (string, error) {
+	return c.execute(ctx, query)
+}
+
+func (c *modelCatalogue) Retry(ctx context.Context, query catalogueQuery) (string, error) {
+	return c.retry(ctx, query)
+}
+
+// NewOpencodeConnection builds a shared-server connection around server.
+func NewOpencodeConnection(server opencodeServer, release func()) opencodeConnection {
+	return opencodeConnection{server: server, release: release}
+}
+
+// NewOpencodeTerminalSession builds the terminal session of one agent on server.
+func NewOpencodeTerminalSession(server opencodeServer, release func(), sessionID types.SessionId, cwd string) opencodeTerminalSession {
+	return opencodeTerminalSession{server: server, release: release, sessionID: sessionID, cwd: cwd}
+}
+
+func (s opencodeTerminalSession) SessionID() types.SessionId { return s.sessionId() }
+
+// NewRunningOpencodeServer builds a server record at url that has no listeners yet.
+func NewRunningOpencodeServer(url, authorization string, reconnect time.Duration) *runningOpencodeServer {
+	return &runningOpencodeServer{url: url, authorization: authorization, exited: make(chan struct{}), listeners: make(map[serverListener]struct{}), reconnect: reconnect}
+}
+

@@ -394,10 +394,28 @@ func (g client) Deny(ctx context.Context, id string) error {
 // Challenge returns the challenge the signer signs to approve request id: the nonce, the exact
 // action it signs, when it expires, and the signer that signs it.
 func (g client) Challenge(ctx context.Context, id string) (types.GuardChallenge, error) {
-	challenge, err := ask[orchd.GrantChallengeResult](ctx, g, challengeRequest{ID: requestID(id), Op: "challenge", TTLMS: g.settings.ChallengeTTLMS})
+	answer, err := ask[map[string]json.RawMessage](ctx, g, challengeRequest{ID: requestID(id), Op: "challenge", TTLMS: g.settings.ChallengeTTLMS})
 	if err != nil {
 		return types.GuardChallenge{}, err
 	}
+	var challenge orchd.GrantChallengeResult
+	if err := json.Unmarshal(answer["nonce"], &challenge.Nonce); err != nil {
+		return types.GuardChallenge{}, fmt.Errorf("garm answered an unexpected shape: %w", err)
+	}
+	if err := json.Unmarshal(answer["action"], &challenge.Action); err != nil {
+		return types.GuardChallenge{}, fmt.Errorf("garm answered an unexpected shape: %w", err)
+	}
+	if err := json.Unmarshal(answer["expires"], &challenge.ExpiresAt); err != nil {
+		return types.GuardChallenge{}, fmt.Errorf("garm answered an unexpected shape: %w", err)
+	}
+	var signer struct {
+		Kind    orchd.SignerKind `json:"signer"`
+		KeyName string           `json:"key_name"`
+	}
+	if err := json.Unmarshal(answer["signer"], &signer); err != nil {
+		return types.GuardChallenge{}, fmt.Errorf("garm answered an unexpected shape: %w", err)
+	}
+	challenge.Signer = orchd.SignerView{Kind: signer.Kind, KeyName: signer.KeyName}
 	issued := types.GuardChallenge{
 		Id:        id,
 		Nonce:     challenge.Nonce,

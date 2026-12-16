@@ -669,46 +669,37 @@ func printNotifyEntries(session *commands.SettingsSession, asJSON bool) error {
 	return nil
 }
 
-// addNotifyEntry records one sink over whatever it already had, so a re-add changes only what the flags name.
-func addNotifyEntry(ctx context.Context, services types.Services, session *commands.SettingsSession, invocation cli.Invocation) error {
-	flags, positional := invocation.Flags, invocation.Positional
-	if len(positional) != 1 {
-		return cli.UsageErrorFor(invocation.Command, invocation.Path, "")
-	}
-	id := positional[0]
+// notifierChoice is the sink named id among those the session's host offers.
+func notifierChoice(ctx context.Context, services types.Services, session *commands.SettingsSession, id string) (*orchd.NotifierChoice, error) {
 	client := settingsDaemon(services)
 	machineMs := commands.MachineMs(client)
 	probe, err := commands.AskDaemon(ctx, client, wire.NotifierProbeCall(wire.NotifierProbeParams{Host: session.Host}), &machineMs)
 	if err != nil {
-		return err
+		return nil, err
 	}
-	var choice *orchd.NotifierChoice
 	known := make([]string, len(probe.Choices))
 	for index := range probe.Choices {
 		known[index] = probe.Choices[index].Id
 		if probe.Choices[index].Id == id {
-			choice = &probe.Choices[index]
+			return &probe.Choices[index], nil
 		}
 	}
-	if choice == nil {
-		return refusal.Die(fmt.Sprintf("Unknown notify sink \"%s\". Supported: %s.", id, strings.Join(known, ", ")))
-	}
-	names := fieldNames(choice.RequiredFields)
-	if err := rejectUndeclaredFlags(invocation.Undeclared, names); err != nil {
-		return err
-	}
+	return nil, refusal.Die(fmt.Sprintf("Unknown notify sink \"%s\". Supported: %s.", id, strings.Join(known, ", ")))
+}
 
-	current, err := currentSettings(session)
-	if err != nil {
-		return err
-	}
-	var recorded types.NotifyEntry
-	for _, entry := range current.Notify {
+// recordedSink is the entry already recorded for the sink id, or an empty one.
+func recordedSink(entries []types.NotifyEntry, id string) types.NotifyEntry {
+	for _, entry := range entries {
 		if entry.ID == id {
-			recorded = entry
-			break
+			return entry
 		}
 	}
+	return types.NotifyEntry{}
+}
+
+// sinkConfig is the sink's answers: each field from its flag, else as recorded, and the states from
+// --only, else as recorded.
+func sinkConfig(invocation cli.Invocation, recorded types.NotifyEntry, names []string) (setup.NotifierConfig, error) {
 	config := setup.NotifierConfig{Fields: map[string]setup.FieldAnswer{}, On: recorded.On}
 	for _, name := range names {
 		if held, found := sinkFieldValue(invocation.Undeclared, name); found {
@@ -717,32 +708,29 @@ func addNotifyEntry(ctx context.Context, services types.Services, session *comma
 			config.Fields[name] = answer
 		}
 	}
-	onlyText, onlyGiven := flags.Value("--only")
+	onlyText, onlyGiven := invocation.Flags.Value("--only")
 	states, err := readNotifyStates(onlyText, onlyGiven)
 	if err != nil {
-		return err
+		return config, err
 	}
 	if states != nil {
 		config.On = states
 	}
+	return config, nil
+}
 
-	requiredFields := NotifierFields(choice)
-	built := setup.BuildSelectedNotifyEntries([]setup.NotifierSelection{{ID: id, RequiredFields: requiredFields, Config: config}})
-	written := built.Entries
-	if len(built.Errors) > 0 {
-		missing := built.Errors[0].Missing
-		flagsMissing := make([]string, len(missing))
-		for index, field := range missing {
-			flagsMissing[index] = "--" + field + "=<value>"
-		}
-		return refusal.Die(fmt.Sprintf("%s needs %s.", id, strings.Join(flagsMissing, " ")))
+// missingFieldsRefusal names the flags a sink still needs.
+func missingFieldsRefusal(id string, missing []string) error {
+	flagsMissing := make([]string, len(missing))
+	for index, field := range missing {
+		flagsMissing[index] = "--" + field + "=<value>"
 	}
+	return refusal.Die(fmt.Sprintf("%s needs %s.", id, strings.Join(flagsMissing, " ")))
+}
 
-	if len(written) == 0 {
-		return refusal.Die(id + " produced no settings entry.")
-	}
-	replacement := written[0]
-	merged := append([]types.NotifyEntry{}, current.Notify...)
+// withSink is a copy of entries with replacement in place of every entry for the sink id, or added.
+func withSink(entries []types.NotifyEntry, id string, replacement types.NotifyEntry) []types.NotifyEntry {
+	merged := append([]types.NotifyEntry{}, entries...)
 	replaced := false
 	for index, entry := range merged {
 		if entry.ID == id {
@@ -753,7 +741,41 @@ func addNotifyEntry(ctx context.Context, services types.Services, session *comma
 	if !replaced {
 		merged = append(merged, replacement)
 	}
-	if err := WriteNotifyEntryEdit(ctx, session.Registry, session, session.Global, merged, false); err != nil {
+	return merged
+}
+
+// addNotifyEntry records one sink over whatever it already had, so a re-add changes only what the flags name.
+func addNotifyEntry(ctx context.Context, services types.Services, session *commands.SettingsSession, invocation cli.Invocation) error {
+	positional := invocation.Positional
+	if len(positional) != 1 {
+		return cli.UsageErrorFor(invocation.Command, invocation.Path, "")
+	}
+	id := positional[0]
+	choice, err := notifierChoice(ctx, services, session, id)
+	if err != nil {
+		return err
+	}
+	names := fieldNames(choice.RequiredFields)
+	if err := rejectUndeclaredFlags(invocation.Undeclared, names); err != nil {
+		return err
+	}
+	current, err := currentSettings(session)
+	if err != nil {
+		return err
+	}
+	config, err := sinkConfig(invocation, recordedSink(current.Notify, id), names)
+	if err != nil {
+		return err
+	}
+	built := setup.BuildSelectedNotifyEntries([]setup.NotifierSelection{{ID: id, RequiredFields: NotifierFields(choice), Config: config}})
+	written := built.Entries
+	if len(built.Errors) > 0 {
+		return missingFieldsRefusal(id, built.Errors[0].Missing)
+	}
+	if len(written) == 0 {
+		return refusal.Die(id + " produced no settings entry.")
+	}
+	if err := WriteNotifyEntryEdit(ctx, session.Registry, session, session.Global, withSink(current.Notify, id, written[0]), false); err != nil {
 		return err
 	}
 	commands.Print(fmt.Sprintf("notify  %s%s\n\n", session.Global.File(), onHost(session)))

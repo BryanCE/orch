@@ -4,6 +4,7 @@ package pty
 import (
 	"errors"
 	"fmt"
+	"io"
 	"os"
 	"os/exec"
 	"sync"
@@ -20,81 +21,114 @@ func NodePipes(request types.PipesSpawn, logger types.Logger) (types.PipesProces
 	}
 	cmd := exec.Command(request.Argv[0], request.Argv[1:]...)
 	cmd.Dir, cmd.Env = request.Cwd, environment(request.Env)
-	input, err := cmd.StdinPipe()
+	streams, err := startPiped(cmd, request)
 	if err != nil {
 		return types.PipesProcess{}, err
 	}
-	output, outputWriter, err := os.Pipe()
-	if err != nil {
-		return types.PipesProcess{}, errors.Join(err, input.Close())
-	}
-	stderr, stderrWriter, err := os.Pipe()
-	if err != nil {
-		return types.PipesProcess{}, errors.Join(err, input.Close(), output.Close(), outputWriter.Close())
-	}
-	cmd.Stdout, cmd.Stderr = outputWriter, stderrWriter
-	if err := cmd.Start(); err != nil {
-		return types.PipesProcess{}, errors.Join(err, input.Close(), output.Close(), outputWriter.Close(), stderr.Close(), stderrWriter.Close())
-	}
-	if cmd.Process == nil {
-		return types.PipesProcess{}, errors.Join(
-			fmt.Errorf("could not start %s in %s", request.Argv[0], request.Cwd),
-			input.Close(), output.Close(), outputWriter.Close(), stderr.Close(), stderrWriter.Close(),
-		)
-	}
-	closeErr := errors.Join(outputWriter.Close(), stderrWriter.Close())
-	if closeErr != nil {
-		return types.PipesProcess{}, errors.Join(closeErr, cmd.Process.Kill(), cmd.Wait(), input.Close(), output.Close(), stderr.Close())
-	}
-	listeners := make([]func(string), 0)
-	var mu sync.Mutex
-	go func() {
-		defer func() {
-			if err := stderr.Close(); err != nil {
-				logger.Warn("pipes.stderr-close-failed", orchlog.Text("error", err.Error()))
-			}
-		}()
-		buf := make([]byte, 4096)
-		for {
-			n, readErr := stderr.Read(buf)
-			if n > 0 {
-				mu.Lock()
-				copyListeners := append([]func(string){}, listeners...)
-				mu.Unlock()
-				for _, listener := range copyListeners {
-					listener(string(buf[:n]))
-				}
-			}
-			if readErr != nil {
-				return
-			}
-		}
-	}()
+	fanout := &stderrFanout{}
+	go fanout.pump(streams.stderr, logger)
 	exited := make(chan types.PipesExit, 1)
 	go func() {
-		err := cmd.Wait()
-		exit := types.PipesExit{}
-		if state := cmd.ProcessState; state != nil {
-			if code := state.ExitCode(); code >= 0 {
-				value := int64(code)
-				exit.Code = orchd.Some(value)
-			}
-		}
-		if err != nil && !exit.Code.Set {
-			text := err.Error()
-			exit.Signal = orchd.Some(text)
-		}
-		exited <- exit
+		exited <- waitExit(cmd)
 		close(exited)
 	}()
-	return types.PipesProcess{PID: int64(cmd.Process.Pid), Input: input, Output: output,
-		OnStderr: func(listener func(string)) { mu.Lock(); listeners = append(listeners, listener); mu.Unlock() },
+	return types.PipesProcess{PID: int64(cmd.Process.Pid), Input: streams.input, Output: streams.output,
+		OnStderr: fanout.add,
 		Exited:   exited, Kill: func() error {
 			if err := cmd.Process.Kill(); !errors.Is(err, os.ErrProcessDone) {
 				return err
 			}
 			return nil
 		}}, nil
+}
+
+// pipedStreams are the parent's ends of a started program's standard streams.
+type pipedStreams struct {
+	input  io.WriteCloser
+	output *os.File
+	stderr *os.File
+}
+
+// startPiped wires cmd's standard streams to pipes and starts it, closing every pipe when it cannot.
+func startPiped(cmd *exec.Cmd, request types.PipesSpawn) (pipedStreams, error) {
+	input, err := cmd.StdinPipe()
+	if err != nil {
+		return pipedStreams{}, err
+	}
+	output, outputWriter, err := os.Pipe()
+	if err != nil {
+		return pipedStreams{}, errors.Join(err, input.Close())
+	}
+	stderr, stderrWriter, err := os.Pipe()
+	if err != nil {
+		return pipedStreams{}, errors.Join(err, input.Close(), output.Close(), outputWriter.Close())
+	}
+	cmd.Stdout, cmd.Stderr = outputWriter, stderrWriter
+	if err := cmd.Start(); err != nil {
+		return pipedStreams{}, errors.Join(err, input.Close(), output.Close(), outputWriter.Close(), stderr.Close(), stderrWriter.Close())
+	}
+	if cmd.Process == nil {
+		return pipedStreams{}, errors.Join(
+			fmt.Errorf("could not start %s in %s", request.Argv[0], request.Cwd),
+			input.Close(), output.Close(), outputWriter.Close(), stderr.Close(), stderrWriter.Close(),
+		)
+	}
+	if closeErr := errors.Join(outputWriter.Close(), stderrWriter.Close()); closeErr != nil {
+		return pipedStreams{}, errors.Join(closeErr, cmd.Process.Kill(), cmd.Wait(), input.Close(), output.Close(), stderr.Close())
+	}
+	return pipedStreams{input: input, output: output, stderr: stderr}, nil
+}
+
+// stderrFanout hands each chunk a program writes to standard error to every listener added so far.
+type stderrFanout struct {
+	mu        sync.Mutex
+	listeners []func(string)
+}
+
+// add registers a listener for the chunks still to come.
+func (fanout *stderrFanout) add(listener func(string)) {
+	fanout.mu.Lock()
+	fanout.listeners = append(fanout.listeners, listener)
+	fanout.mu.Unlock()
+}
+
+// pump reads stderr until it ends, handing each chunk to the listeners, then closes it.
+func (fanout *stderrFanout) pump(stderr *os.File, logger types.Logger) {
+	defer func() {
+		if err := stderr.Close(); err != nil {
+			logger.Warn("pipes.stderr-close-failed", orchlog.Text("error", err.Error()))
+		}
+	}()
+	buf := make([]byte, 4096)
+	for {
+		n, readErr := stderr.Read(buf)
+		if n > 0 {
+			fanout.mu.Lock()
+			listeners := append([]func(string){}, fanout.listeners...)
+			fanout.mu.Unlock()
+			for _, listener := range listeners {
+				listener(string(buf[:n]))
+			}
+		}
+		if readErr != nil {
+			return
+		}
+	}
+}
+
+// waitExit waits for cmd and says how it ended: its exit code, or the wait error as the signal.
+func waitExit(cmd *exec.Cmd) types.PipesExit {
+	err := cmd.Wait()
+	exit := types.PipesExit{}
+	if state := cmd.ProcessState; state != nil {
+		if code := state.ExitCode(); code >= 0 {
+			exit.Code = orchd.Some(int64(code))
+		}
+	}
+	if err != nil && !exit.Code.Set {
+		exit.Signal = orchd.Some(err.Error())
+	}
+	return exit
 }
 
 func environment(env map[string]string) []string {

@@ -273,11 +273,11 @@ func (events *sessionLinkEvents) OnTurnEnded(outcome types.TurnOutcome, text str
 // OnAsk records a tool call waiting for permission as a question, and reports the agent asking. It returns
 // the question's id.
 func (events *sessionLinkEvents) OnAsk(ask types.SessionAsk) string {
-	id := util.RandomUUID()
+	id := types.QuestionId(util.RandomUUID())
 	events.guarded("question", func() error {
 		if err := events.state.Store.Get().RecordQuestion(context.Background(), store.QuestionInput{
 			ID:       id,
-			AgentID:  events.key,
+			AgentID:  types.AgentId(events.key),
 			Question: ask.Title,
 			AskedAt:  events.state.Clock().UnixMilli(),
 			Options:  ask.Options,
@@ -290,7 +290,7 @@ func (events *sessionLinkEvents) OnAsk(ask types.SessionAsk) string {
 	asking := orchd.AgentStateAsking
 	title := ask.Title
 	events.report(types.StatusPatch{State: asking, BlockedMessage: orchd.PatchSet(title)})
-	return id
+	return string(id)
 }
 
 // OnAsksSettled reports the agent working again once no question waits.
@@ -313,7 +313,7 @@ func (events *sessionLinkEvents) OnAskDropped(questionID types.QuestionId) {
 // OnApplied acknowledges the outbox row a delivery came from.
 func (events *sessionLinkEvents) OnApplied(deliveryID types.DeliveryId) {
 	events.guarded("ack", func() error {
-		_, err := AckOutboxRow(context.Background(), events.state, string(deliveryID))
+		_, err := AckOutboxRow(context.Background(), events.state, deliveryID)
 		return err
 	})
 }

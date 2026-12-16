@@ -168,19 +168,46 @@ type CreatedHome[Handle BackendHandle] struct {
 	RootHandle Handle `json:"rootHandle"`
 }
 
-// HomeSubject identifies the space or pack a home is opened for.
-type HomeSubject struct {
-	Kind homeSubjectKind `json:"kind"`
-	ID   string          `json:"id"`
+// HomeSubject is the space or the pack a home is opened for: a SpaceHome or a PackHome.
+type HomeSubject interface {
+	// Key is the subject's kind ("space" or "pack") and its id, as a home label and a home row write them.
+	Key() (kind, id string)
+	homeSubject()
 }
 
-// homeSubjectKind identifies a home subject.
-type homeSubjectKind string
+// SpaceHome is the home of a space.
+type SpaceHome struct{ Space SpaceId }
 
-const (
-	HomeSubjectSpace homeSubjectKind = "space"
-	HomeSubjectPack  homeSubjectKind = "pack"
-)
+// PackHome is the home of a pack, which its root agent names.
+type PackHome struct{ Root AgentId }
+
+// Key is "space" and the space id.
+func (h SpaceHome) Key() (kind, id string) { return "space", string(h.Space) }
+
+// Key is "pack" and the root agent id.
+func (h PackHome) Key() (kind, id string) { return "pack", string(h.Root) }
+
+func (SpaceHome) homeSubject() {}
+func (PackHome) homeSubject()  {}
+
+// ParseHomeSubject reads the wire shape {"kind": "space"|"pack", "id": "..."}.
+func ParseHomeSubject(raw []byte) (HomeSubject, error) {
+	var wire struct {
+		Kind string `json:"kind"`
+		ID   string `json:"id"`
+	}
+	if err := json.Unmarshal(raw, &wire); err != nil {
+		return nil, err
+	}
+	switch wire.Kind {
+	case "space":
+		return SpaceHome{Space: SpaceId(wire.ID)}, nil
+	case "pack":
+		return PackHome{Root: AgentId(wire.ID)}, nil
+	default:
+		return nil, fmt.Errorf("home subject kind %q is not space or pack", wire.Kind)
+	}
+}
 
 // SpaceHomeRole inventories and mutates homes for spaces and packs.
 type SpaceHomeRole[Handle BackendHandle] interface {

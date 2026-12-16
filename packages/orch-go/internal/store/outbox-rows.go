@@ -101,7 +101,7 @@ func (s *Store) OutboxMessageOpen(ctx context.Context, id types.DeliveryId) (boo
 	return found, err
 }
 
-func (s *Store) settleOutbox(ctx context.Context, id, state string) error {
+func (s *Store) settleOutbox(ctx context.Context, id types.DeliveryId, state string) error {
 	_, err := s.db.Exec(ctx, stmt("UPDATE outbox SET state = ? WHERE id = ? AND state IN ('pending', 'awaiting')", state, id))
 	return err
 }

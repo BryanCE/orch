@@ -26,7 +26,7 @@ export type AgentEnvironment = z.infer<typeof AGENT_ENVIRONMENT>;
 export const AGENT_HOLDER = z.strictObject({
   orchId: z.string().describe("The id of the orch that holds the agent."),
   since: z.number().describe("When the holder took the agent, as a Unix time in milliseconds."),
-});
+}).meta({ id: "AgentHolder", description: "Who holds an agent right now, and since when." });
 /** Who holds an agent right now, and since when. `null` is unheld — and an
  *  unheld agent is not a dead one (Rule 11: work survives its spawner). */
 export type AgentHolder = z.infer<typeof AGENT_HOLDER>;

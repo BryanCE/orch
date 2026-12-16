@@ -24,6 +24,7 @@ const modulePath = "github.com/BryanCE/orch/packages/orch-go/"
 
 var importPaths = map[string]string{
 	"orchd": modulePath + "internal/orchd",
+	"types": modulePath + "internal/types",
 }
 
 type rule struct{ scope, name, pkg, typ string }

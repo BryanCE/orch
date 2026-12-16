@@ -144,7 +144,7 @@ func AdmitModelFor(ctx context.Context, state *server.DaemonState, packageRoot s
 	if !params.Agent.Set {
 		current, err = state.Services.GlobalSettings()
 	} else {
-		current, err = server.AgentSettings(ctx, state, params.Agent.Value)
+		current, err = server.AgentSettings(ctx, state, types.AgentId(params.Agent.Value))
 	}
 	if err != nil {
 		return wire.AdmitModelResult{}, err
@@ -193,5 +193,5 @@ func pinnedExtension(ctx context.Context, state *server.DaemonState, settings ty
 	if err != nil {
 		return types.ExtensionRole{}, err
 	}
-	return db.AgentExtension(ctx, id, adapter)
+	return db.AgentExtension(ctx, types.AgentId(id), adapter)
 }

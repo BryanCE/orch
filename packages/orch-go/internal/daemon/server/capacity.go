@@ -29,7 +29,7 @@ type capacityCache struct {
 // NewCapacityCache creates a capacity cache invalidated whenever the store refreshes an agent.
 func NewCapacityCache(orchDir types.OrchDir, db *store.Store, book *presence.Book) *capacityCache {
 	cache := &capacityCache{orchDir: orchDir, db: db, book: book}
-	db.OnAgentRefreshed(func(agentID string) { cache.ForgetCapacity(orchDir) })
+	db.OnAgentRefreshed(func(agentID types.AgentId) { cache.ForgetCapacity(orchDir) })
 	return cache
 }
 

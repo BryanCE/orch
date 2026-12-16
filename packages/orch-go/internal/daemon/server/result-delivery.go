@@ -16,11 +16,11 @@ import (
 
 // deliverTaskResult sends a settled task's result to its enqueuer, not its runner.
 func deliverTaskResult(ctx context.Context, wake *wakeSignal, db *store.Store, install *types.GlobalSettings, taskID types.TaskId, at time.Time, logger types.Logger) error {
-	task, err := db.TaskByID(ctx, string(taskID))
+	task, err := db.TaskByID(ctx, taskID)
 	if err != nil || task == nil {
 		return err
 	}
-	attempts, err := db.AttemptsOf(ctx, string(taskID))
+	attempts, err := db.AttemptsOf(ctx, taskID)
 	if err != nil {
 		return err
 	}
@@ -28,7 +28,7 @@ func deliverTaskResult(ctx context.Context, wake *wakeSignal, db *store.Store, i
 	if settled == nil || settled.AgentId == task.EnqueuedBy {
 		return nil
 	}
-	runner, err := db.AgentByID(ctx, settled.AgentId)
+	runner, err := db.AgentByID(ctx, types.AgentId(settled.AgentId))
 	if err != nil {
 		return err
 	}

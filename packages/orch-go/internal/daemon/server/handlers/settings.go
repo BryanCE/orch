@@ -122,7 +122,7 @@ func ReadSettings(ctx context.Context, state *server.DaemonState, params wire.Se
 func ruleOnAgent(ctx context.Context, state *server.DaemonState, governance orchd.Governance, project orchd.Optional[string], keys []string) error {
 	var directory orchd.Optional[string]
 	if governance.Actor != "" {
-		found, err := server.AgentProjectDirectory(ctx, state, governance.Actor)
+		found, err := server.AgentProjectDirectory(ctx, state, types.AgentId(governance.Actor))
 		if err != nil {
 			return err
 		}

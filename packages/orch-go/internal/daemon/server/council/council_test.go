@@ -56,7 +56,7 @@ func TestSendToEachKeepsOneRefusalFromHidingTheOthers(t *testing.T) {
 		if seat.Member.Name == "b" {
 			return council.Accepted{}, errors.New("b is busy")
 		}
-		return council.Accepted{ID: "write-" + seat.Member.Name, Ack: orchd.DeliveryAckSent}, nil
+		return council.Accepted{ID: types.DispatchId("write-" + seat.Member.Name), Ack: orchd.DeliveryAckSent}, nil
 	})
 	if len(sent.Deliveries) != 2 || sent.Deliveries[0].Member != "a" || sent.Deliveries[0].Key != "id-a" || sent.Deliveries[0].Id != "write-a" || sent.Deliveries[1].Member != "c" {
 		t.Fatalf("deliveries = %+v", sent.Deliveries)

@@ -20,7 +20,7 @@ func NormalizeControlTarget(ctx context.Context, db *store.Store, book *presence
 		encoded, _ := json.Marshal(target)
 		return "", fmt.Errorf("control target must be a non-empty string: %s", encoded)
 	}
-	view, err := db.AgentView(ctx, target)
+	view, err := db.AgentView(ctx, types.AgentId(target))
 	if err != nil {
 		return "", err
 	}

@@ -184,7 +184,7 @@ func sweptCloseTargets(ctx context.Context, backends *registry.Registry, db *sto
 
 // CloseTargetOfAgent returns an agent this host runs as a close target; nil when it has no row or has already ended.
 func CloseTargetOfAgent(ctx context.Context, backends *registry.Registry, db *store.Store, book *presence.Book, agent types.HereAgent, warn closeWarn) (*orchd.CloseTarget, error) {
-	view, err := db.AgentView(ctx, string(agent.ID))
+	view, err := db.AgentView(ctx, agent.ID)
 	if err != nil || view == nil || view.EndedAt.Set {
 		return nil, err
 	}
@@ -286,7 +286,7 @@ func CloseTargetsFor(ctx context.Context, backends *registry.Registry, db *store
 // findNamedRefusal returns the first refusal the caller's authority gives for a named target; unset when none refuses.
 func findNamedRefusal(ctx context.Context, db *store.Store, callerAuthority types.CloseAuthority, named []orchd.CloseTarget) (orchd.Optional[string], error) {
 	for _, target := range named {
-		refusal, err := authority.RefuseClose(ctx, db, callerAuthority, target.Key)
+		refusal, err := authority.RefuseClose(ctx, db, callerAuthority, types.AgentId(target.Key))
 		if err != nil {
 			return orchd.Optional[string]{}, err
 		}
@@ -305,7 +305,7 @@ func collectSweptTargets(ctx context.Context, backends *registry.Registry, db *s
 	}
 	swept := []orchd.CloseTarget{}
 	for _, candidate := range candidates {
-		include, err := authority.Sweeps(ctx, db, string(self.ID), candidate.Key)
+		include, err := authority.Sweeps(ctx, db, self.ID, types.AgentId(candidate.Key))
 		if err != nil {
 			return nil, err
 		}

@@ -4,13 +4,14 @@ import (
 	"strconv"
 
 	"github.com/BryanCE/orch/packages/orch-go/internal/orchd"
+	"github.com/BryanCE/orch/packages/orch-go/internal/types"
 )
 
 // HarnessSessionEnvs returns every harness's session variables, in the order a caller's session is looked for.
 func HarnessSessionEnvs() []sessionEnvironment {
 	out := make([]sessionEnvironment, 0, len(orchd.SessionEnvs))
 	for _, env := range orchd.SessionEnvs {
-		out = append(out, sessionEnvironment{ID: env.Harness, Marker: orchd.NonEmpty(env.Marker), SessionID: orchd.NonEmpty(env.SessionID), SessionPID: orchd.NonEmpty(env.SessionPID)})
+		out = append(out, sessionEnvironment{ID: types.AdapterId(env.Harness), Marker: orchd.NonEmpty(env.Marker), SessionID: orchd.NonEmpty(env.SessionID), SessionPID: orchd.NonEmpty(env.SessionPID)})
 	}
 	return out
 }
@@ -64,7 +65,7 @@ func shimEnvVars() []string {
 }
 
 type sessionEnvironment struct {
-	ID         string                 `json:"id"`
+	ID         types.AdapterId        `json:"id"`
 	Marker     orchd.Optional[string] `json:"marker,omitzero"`
 	SessionID  orchd.Optional[string] `json:"sessionId,omitzero"`
 	SessionPID orchd.Optional[string] `json:"sessionPid,omitzero"`

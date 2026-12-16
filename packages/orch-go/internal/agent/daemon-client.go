@@ -129,12 +129,12 @@ func (d *daemonLink) registerHarnessSession(ctx context.Context, session *client
 		return orchd.Optional[string]{}, err
 	}
 	var registered struct {
-		ID string `json:"id"`
+		ID types.AgentId `json:"id"`
 	}
 	if err := json.Unmarshal(result, &registered); err != nil {
 		return orchd.Optional[string]{}, err
 	}
-	return orchd.Some(registered.ID), nil
+	return orchd.Some(string(registered.ID)), nil
 }
 
 // stageLaunchClaim keeps the session claim, carrying the launch credential and session token, for attach.
@@ -363,10 +363,10 @@ func (d *daemonLink) sendLaunchClaim(ctx context.Context, connected client.JsonL
 		return
 	}
 	var expected struct {
-		ID string `json:"id"`
+		ID types.AgentId `json:"id"`
 	}
 	var actual struct {
-		ID string `json:"id"`
+		ID types.AgentId `json:"id"`
 	}
 	if json.Unmarshal(claim, &expected) != nil || json.Unmarshal(answer.result, &actual) != nil || actual.ID != expected.ID {
 		d.Detach()
@@ -528,9 +528,9 @@ func (d *daemonLink) send(ctx context.Context, method types.RpcMethod, params js
 }
 
 // PostAck posts an acknowledgement to orchd.
-func (d *daemonLink) PostAck(ctx context.Context, id string) (bool, error) {
+func (d *daemonLink) PostAck(ctx context.Context, id types.DeliveryId) (bool, error) {
 	params, err := json.Marshal(struct {
-		ID string `json:"id"`
+		ID types.DeliveryId `json:"id"`
 	}{ID: id})
 	if err != nil {
 		return false, err

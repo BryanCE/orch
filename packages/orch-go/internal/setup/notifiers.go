@@ -66,15 +66,15 @@ func (c NotifierConfig) MarshalJSON() ([]byte, error) {
 
 // NotifierSelection is one notifier picked for settings.json.
 type NotifierSelection struct {
-	ID             string                `json:"id"`
+	ID             types.NotifySinkId    `json:"id"`
 	RequiredFields []orchd.NotifierField `json:"requiredFields"`
 	Config         NotifierConfig        `json:"config"`
 }
 
 // notifierMissing names the required fields one selection left unanswered.
 type notifierMissing struct {
-	ID      string   `json:"id"`
-	Missing []string `json:"missing"`
+	ID      types.NotifySinkId `json:"id"`
+	Missing []string           `json:"missing"`
 }
 
 // notifyBuild is the entries a set of selections rendered and the selections that lacked fields.
@@ -99,9 +99,9 @@ func collectRequiredConfig(fields []orchd.NotifierField, provided NotifierConfig
 }
 
 // renderNotifyEntry renders one selected notifier as a strict settings.json notify entry.
-func renderNotifyEntry(id string, config NotifierConfig) (types.NotifyEntry, error) {
-	entry := types.NotifyEntry{ID: types.NotifySinkId(id)}
-	if err := setNotifyTarget(&entry, id, config); err != nil {
+func renderNotifyEntry(id types.NotifySinkId, config NotifierConfig) (types.NotifyEntry, error) {
+	entry := types.NotifyEntry{ID: id}
+	if err := setNotifyTarget(&entry, string(id), config); err != nil {
 		return types.NotifyEntry{}, err
 	}
 	if err := checkNotifyOn(config); err != nil {

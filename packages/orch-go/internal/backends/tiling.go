@@ -9,13 +9,13 @@ import (
 )
 
 // ReadGroupLayout reports group geometry, or nil when the backend cannot report it.
-func ReadGroupLayout(ctx context.Context, role types.GroupLayoutRole[types.BackendHandle], group string) (types.BackendGroupLayout[types.BackendHandle], error) {
-	return role.Read(ctx, group)
+func ReadGroupLayout(ctx context.Context, role types.GroupLayoutRole[types.BackendHandle], group types.GroupId) (types.BackendGroupLayout[types.BackendHandle], error) {
+	return role.Read(ctx, string(group))
 }
 
 // NextTilePlacement places the next agent in a group, falling back to the opening split.
-func NextTilePlacement(ctx context.Context, role types.GroupLayoutRole[types.BackendHandle], group string, policy types.TileFirstSplit) (types.TilePlacement, error) {
-	layout, err := role.Read(ctx, group)
+func NextTilePlacement(ctx context.Context, role types.GroupLayoutRole[types.BackendHandle], group types.GroupId, policy types.TileFirstSplit) (types.TilePlacement, error) {
+	layout, err := role.Read(ctx, string(group))
 	if err != nil {
 		return types.TilePlacement{}, err
 	}

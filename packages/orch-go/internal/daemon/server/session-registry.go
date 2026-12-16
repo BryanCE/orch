@@ -149,7 +149,7 @@ func getCallerFacts(ctx context.Context, backends *registry.Registry, db *store.
 }
 
 func enclosingIdentity(ctx context.Context, db *store.Store, id string) (orchd.RegisteredSession, error) {
-	row, err := db.AgentByID(ctx, id)
+	row, err := db.AgentByID(ctx, types.AgentId(id))
 	if err != nil {
 		return orchd.RegisteredSession{}, err
 	}
@@ -258,7 +258,7 @@ func claimIdentity(ctx context.Context, state *DaemonState, params wire.ClaimIde
 	if !token.Set {
 		return orchd.ClaimIdentityResult{}, client.NewRpcError("IDENTITY_REQUIRED", "claim-identity requires a session token")
 	}
-	result, err := db.ClaimAgent(ctx, id, token.Value, state.Clock().UnixMilli())
+	result, err := db.ClaimAgent(ctx, types.AgentId(id), token.Value, state.Clock().UnixMilli())
 	if err != nil {
 		return orchd.ClaimIdentityResult{}, err
 	}

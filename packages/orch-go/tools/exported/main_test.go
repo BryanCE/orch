@@ -37,7 +37,7 @@ func TestEachClassIsFound(t *testing.T) {
 
 func TestUsedNamesAreNotListed(t *testing.T) {
 	_, text := run(t, filepath.Join(t.TempDir(), "baseline.json"), false)
-	for _, unwanted := range []string{" UsedFunc", " Square.Area", " Square.Side", " Shape", " Measure", " Square\n", "Shape.Area"} {
+	for _, unwanted := range []string{" UsedFunc", " Square.Area", " Square.Side", " Shape", " Measure", " Square\n", "Shape.Area", "box.Value", "Fixture"} {
 		if strings.Contains(text, unwanted) {
 			t.Errorf("output lists %q, which another package uses:\n%s", unwanted, text)
 		}

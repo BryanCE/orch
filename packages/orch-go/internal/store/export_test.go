@@ -55,7 +55,7 @@ func (s *Store) AfterUnit(ctx context.Context, run func(ctx context.Context) err
 	return s.afterUnit(ctx, run)
 }
 
-func (s *Store) PackMembers(ctx context.Context, rootAgentID string) ([]types.AgentRow, error) {
+func (s *Store) PackMembers(ctx context.Context, rootAgentID types.AgentId) ([]types.AgentRow, error) {
 	return s.packMembers(ctx, rootAgentID)
 }
 
@@ -63,11 +63,11 @@ func (s *Store) IsLiveAgentIdentity(ctx context.Context, raw json.RawMessage) (b
 	return s.isLiveAgentIdentity(ctx, raw)
 }
 
-func (s *Store) EnsureHostPlexer(ctx context.Context, hostID orchd.HostId, plexerID, version string, since int64) error {
+func (s *Store) EnsureHostPlexer(ctx context.Context, hostID orchd.HostId, plexerID types.BackendId, version string, since int64) error {
 	return s.ensureHostPlexer(ctx, hostID, plexerID, version, since)
 }
 
-func (s *Store) HostPlexers(ctx context.Context, hostID *orchd.HostId, plexerID *string) ([]hostPlexerRecord, error) {
+func (s *Store) HostPlexers(ctx context.Context, hostID *orchd.HostId, plexerID *types.BackendId) ([]hostPlexerRecord, error) {
 	return s.hostPlexers(ctx, hostID, plexerID)
 }
 
@@ -75,27 +75,27 @@ func (s *Store) EndProcess(ctx context.Context, agent types.HereAgent, now int64
 	return s.endProcess(ctx, agent, now)
 }
 
-func (s *Store) ClearSpace(ctx context.Context, agentID string, now int64) error {
+func (s *Store) ClearSpace(ctx context.Context, agentID types.AgentId, now int64) error {
 	return s.clearSpace(ctx, agentID, now)
 }
 
-func (s *Store) CurrentHandle(ctx context.Context, agentID string) (*handleRow, error) {
+func (s *Store) CurrentHandle(ctx context.Context, agentID types.AgentId) (*handleRow, error) {
 	return s.currentHandle(ctx, agentID)
 }
 
-func (s *Store) OpenLeaseID(ctx context.Context, agentID string) (*int64, error) {
+func (s *Store) OpenLeaseID(ctx context.Context, agentID types.AgentId) (*int64, error) {
 	return s.openLeaseID(ctx, agentID)
 }
 
-func (s *Store) HandoffLease(ctx context.Context, agentID, from, to string, since int64, fence *int64) (int64, error) {
+func (s *Store) HandoffLease(ctx context.Context, agentID types.AgentId, from types.OrchId, to types.OrchId, since int64, fence *int64) (int64, error) {
 	return s.handoffLease(ctx, agentID, from, to, since, fence)
 }
 
-func (s *Store) LeaseHistory(ctx context.Context, agentID string) ([]types.Lease, error) {
+func (s *Store) LeaseHistory(ctx context.Context, agentID types.AgentId) ([]types.Lease, error) {
 	return s.leaseHistory(ctx, agentID)
 }
 
-func (s *Store) OutboxMessageUnsent(ctx context.Context, id string) (bool, error) {
+func (s *Store) OutboxMessageUnsent(ctx context.Context, id types.DeliveryId) (bool, error) {
 	return s.outboxMessageUnsent(ctx, id)
 }
 

@@ -6,8 +6,8 @@ import (
 	"unsafe"
 )
 
-// ProcessCreated is when Windows created the process, read from the kernel.
-func ProcessCreated(pid int) (time.Time, bool) {
+// processCreated is when Windows created the process, read from the kernel.
+func processCreated(pid int) (time.Time, bool) {
 	handle, err := syscall.OpenProcess(processQueryLimitedInformation, false, uint32(pid))
 	if err != nil {
 		return time.Time{}, false

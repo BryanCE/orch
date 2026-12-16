@@ -219,42 +219,42 @@ func (b *heldBackend) Process() types.ProcessRole[heldHandle] { return b.process
 func (*heldBackend) Identity() *types.EnvironmentIdentityRole { return nil }
 
 // handleLookup is nil: the recorded handle is the pid, which is the one address of the held process.
-func (*heldBackend) handleLookup() *types.HandleLookupRole[heldHandle] { return nil }
+func (*heldBackend) HandleLookup() *types.HandleLookupRole[heldHandle] { return nil }
 
 // logPruning is nil: the harness keeps its own session; orchd writes no log for a held agent.
-func (*heldBackend) logPruning() *types.LogPruningRole { return nil }
+func (*heldBackend) LogPruning() *types.LogPruningRole { return nil }
 
-func (*heldBackend) versionInfo() *types.VersionRole { return nil }
+func (*heldBackend) VersionInfo() *types.VersionRole { return nil }
 
-func (*heldBackend) serverInfo() *types.ServerInfoRole { return nil }
+func (*heldBackend) ServerInfo() *types.ServerInfoRole { return nil }
 
 // placement is nil: the screen lives in orchd's memory and reaches a viewer through its attach
 // stream, not through a role another process could read synchronously.
-func (*heldBackend) placement() *types.PlacementRole[heldHandle] { return nil }
+func (*heldBackend) Placement() *types.PlacementRole[heldHandle] { return nil }
 
-func (*heldBackend) commandPlacement() *types.CommandPlacementRole[heldHandle] { return nil }
+func (*heldBackend) CommandPlacement() *types.CommandPlacementRole[heldHandle] { return nil }
 
-func (*heldBackend) placementInventory() *types.PlacementInventoryRole[heldHandle] { return nil }
+func (*heldBackend) PlacementInventory() *types.PlacementInventoryRole[heldHandle] { return nil }
 
-func (b *heldBackend) agentInput() *types.AgentInputRole[heldHandle] { return &b.input }
+func (b *heldBackend) AgentInput() *types.AgentInputRole[heldHandle] { return &b.input }
 
 func (*heldBackend) Foreground() *types.ForegroundRole[heldHandle] { return nil }
 
 func (b *heldBackend) Relaunching() *types.RelaunchRole[heldHandle] { return &b.relaunching }
 
-func (*heldBackend) screen() *types.ScreenRole[heldHandle] { return nil }
+func (*heldBackend) Screen() *types.ScreenRole[heldHandle] { return nil }
 
-func (*heldBackend) zooming() *types.ZoomRole[heldHandle] { return nil }
+func (*heldBackend) Zooming() *types.ZoomRole[heldHandle] { return nil }
 
-func (*heldBackend) labeling() *types.LabelRole[heldHandle] { return nil }
+func (*heldBackend) Labeling() *types.LabelRole[heldHandle] { return nil }
 
-func (*heldBackend) agentNaming() *types.AgentNamingRole[heldHandle] { return nil }
+func (*heldBackend) AgentNaming() *types.AgentNamingRole[heldHandle] { return nil }
 
-func (*heldBackend) groupHome() *types.GroupHomeRole[heldHandle] { return nil }
+func (*heldBackend) GroupHome() *types.GroupHomeRole[heldHandle] { return nil }
 
-func (*heldBackend) groupLayout() *types.GroupLayoutRole[heldHandle] { return nil }
+func (*heldBackend) GroupLayout() *types.GroupLayoutRole[heldHandle] { return nil }
 
-func (*heldBackend) spaceHome() *types.SpaceHomeRole[heldHandle] { return nil }
+func (*heldBackend) SpaceHome() *types.SpaceHomeRole[heldHandle] { return nil }
 
 // IsAvailable is false: a held agent is never chosen for a spawn, orchd starts held agents itself.
 func (*heldBackend) IsAvailable(context.Context) (bool, error) { return false, nil }
@@ -444,24 +444,4 @@ func StartHeldAgent(ctx context.Context, records *types.AgentRecords, holder pty
 }
 
 // Roles is each capability this backend has beyond spawning.
-func (b *heldBackend) Roles() types.BackendRoles[heldHandle] {
-	return types.BackendRoles[heldHandle]{
-		HandleLookup:       b.handleLookup(),
-		LogPruning:         b.logPruning(),
-		VersionInfo:        b.versionInfo(),
-		ServerInfo:         b.serverInfo(),
-		Placement:          b.placement(),
-		CommandPlacement:   b.commandPlacement(),
-		PlacementInventory: b.placementInventory(),
-		AgentInput:         b.agentInput(),
-		Foreground:         b.Foreground(),
-		Relaunching:        b.Relaunching(),
-		Screen:             b.screen(),
-		Zooming:            b.zooming(),
-		Labeling:           b.labeling(),
-		AgentNaming:        b.agentNaming(),
-		GroupHome:          b.groupHome(),
-		GroupLayout:        b.groupLayout(),
-		SpaceHome:          b.spaceHome(),
-	}
-}
+func (b *heldBackend) Roles() types.BackendRoles[heldHandle] { return backends.RolesOf[heldHandle](b) }

@@ -28,6 +28,14 @@ func storeExists(orchDir types.OrchDir) bool {
 	return err == nil
 }
 
+func openReadOnlyStore(file string) (*sql.DB, error) {
+	address, err := storeAddress(file, readOnly)
+	if err != nil {
+		return nil, err
+	}
+	return sql.Open("sqlite", address)
+}
+
 // storeFiles returns the store and its WAL and shared-memory siblings.
 func storeFiles(orchDir types.OrchDir) []string {
 	file := DatabasePath(orchDir)
@@ -197,11 +205,7 @@ type liveHolders struct {
 func LivePresenceHolders(orchDir types.OrchDir, probe processidentity.InstanceProbe) (holders liveHolders, err error) {
 	result := liveHolders{Workers: []string{}, Registered: []string{}}
 	path := filepath.Join(string(orchDir), orchd.StoreFilesDatabase)
-	address, err := storeAddress(path, readOnly)
-	if err != nil {
-		return result, err
-	}
-	db, err := sql.Open("sqlite", address)
+	db, err := openReadOnlyStore(path)
 	if err != nil {
 		return result, err
 	}
@@ -211,8 +215,8 @@ func LivePresenceHolders(orchDir types.OrchDir, probe processidentity.InstancePr
 		}
 	}()
 	type presenceRow struct {
-		AgentID    string
-		HostID     string
+		AgentID    types.AgentId
+		HostID     orchd.HostId
 		Pid        int64
 		StartToken sql.NullString
 		Kind       string
@@ -233,9 +237,9 @@ func LivePresenceHolders(orchDir types.OrchDir, probe processidentity.InstancePr
 			}
 		}
 		if row.Kind == "agent" {
-			result.Workers = append(result.Workers, row.AgentID)
+			result.Workers = append(result.Workers, string(row.AgentID))
 		} else {
-			result.Registered = append(result.Registered, row.AgentID)
+			result.Registered = append(result.Registered, string(row.AgentID))
 		}
 	}
 	return result, nil

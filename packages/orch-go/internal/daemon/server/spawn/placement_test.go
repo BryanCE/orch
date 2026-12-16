@@ -26,7 +26,7 @@ type fakeBackend struct {
 func (f fakeBackend) GroupHome() *types.GroupHomeRole[types.BackendHandle] { return f.home }
 
 func TestHomeName(t *testing.T) {
-	subject := types.HomeSubject{Kind: types.HomeSubjectPack, ID: "root1"}
+	subject := types.PackHome{Root: "root1"}
 	if got := spawn.HomeName("/work/orch", subject); got != "orch" {
 		t.Fatalf("spawn.HomeName = %q", got)
 	}

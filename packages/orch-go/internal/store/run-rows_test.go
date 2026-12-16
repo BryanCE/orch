@@ -9,6 +9,7 @@ import (
 	"time"
 
 	"github.com/BryanCE/orch/packages/orch-go/internal/parity"
+	"github.com/BryanCE/orch/packages/orch-go/internal/types"
 )
 
 func TestRunRowsParity(t *testing.T) {
@@ -56,7 +57,7 @@ func replayRunCall(t *testing.T, s *store.Store, c parity.Call) {
 	t.Helper()
 	switch c.Fn {
 	case "selectRun":
-		got, err := s.SelectRun(context.Background(), parity.Arg[string](t, c, 0))
+		got, err := s.SelectRun(context.Background(), parity.Arg[types.DispatchId](t, c, 0))
 		if err != nil {
 			t.Fatal(err)
 		}

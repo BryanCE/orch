@@ -11,8 +11,8 @@ import (
 	"github.com/BryanCE/orch/packages/orch-go/internal/types"
 )
 
-func claimedTask(since float64, dispatchID string) orchd.Task {
-	return orchd.Task{Id: "task-1", State: orchd.TaskStateClaimed, Attempts: []orchd.TaskAttempt{{Since: since, AgentId: "agent-1", DispatchId: dispatchID}}}
+func claimedTask(since float64, dispatchID types.DispatchId) orchd.Task {
+	return orchd.Task{Id: "task-1", State: orchd.TaskStateClaimed, Attempts: []orchd.TaskAttempt{{Since: since, AgentId: "agent-1", DispatchId: string(dispatchID)}}}
 }
 
 func TestStatusSpeaksForTaskNeedsAStatus(t *testing.T) {
@@ -23,13 +23,13 @@ func TestStatusSpeaksForTaskNeedsAStatus(t *testing.T) {
 
 func TestStatusSpeaksForTaskWhenTheIdsMatchOrNoneIsReported(t *testing.T) {
 	task := claimedTask(10, "d1")
-	if !server.StatusSpeaksForTask(&server.StatusStamp{DispatchId: orchd.Some("d1")}, task) {
+	if !server.StatusSpeaksForTask(&server.StatusStamp{DispatchId: orchd.Some(types.DispatchId("d1"))}, task) {
 		t.Error("a status with this dispatch id speaks for the task")
 	}
 	if !server.StatusSpeaksForTask(&server.StatusStamp{}, task) {
 		t.Error("a status with no dispatch id speaks for the task")
 	}
-	if server.StatusSpeaksForTask(&server.StatusStamp{DispatchId: orchd.Some("other")}, task) {
+	if server.StatusSpeaksForTask(&server.StatusStamp{DispatchId: orchd.Some(types.DispatchId("other"))}, task) {
 		t.Error("a status with another dispatch id is another prompt's")
 	}
 }
@@ -49,7 +49,7 @@ func TestStatusSpeaksForTaskOfATaskWithoutAnAttemptNeedsNoId(t *testing.T) {
 	if !server.StatusSpeaksForTask(&server.StatusStamp{}, task) {
 		t.Error("an unattributed status speaks for a task with no attempt")
 	}
-	if server.StatusSpeaksForTask(&server.StatusStamp{DispatchId: orchd.Some("d1")}, task) {
+	if server.StatusSpeaksForTask(&server.StatusStamp{DispatchId: orchd.Some(types.DispatchId("d1"))}, task) {
 		t.Error("an attributed status cannot match a task with no attempt")
 	}
 }
@@ -77,7 +77,7 @@ func TestReaskQuestionsAsksAgainOnceTheIntervalPasses(t *testing.T) {
 			Limit:      3,
 			State:      state,
 			Emit: func(row store.PendingQuestionRow, askCount int64, gaveUp bool) {
-				asked = append(asked, reasked{row.ID, askCount, gaveUp})
+				asked = append(asked, reasked{string(row.ID), askCount, gaveUp})
 			},
 		})
 	}

@@ -25,13 +25,13 @@ func TestTilingParity(t *testing.T) {
 		ctx := context.Background()
 		switch call.Fn {
 		case "readGroupLayout":
-			got, err := backends.ReadGroupLayout(ctx, role, parity.Arg[string](t, call, 1))
+			got, err := backends.ReadGroupLayout(ctx, role, types.GroupId(parity.Arg[string](t, call, 1)))
 			if err != nil {
 				t.Fatal(err)
 			}
 			parity.Same(t, call, got)
 		case "nextTilePlacement":
-			got, err := backends.NextTilePlacement(ctx, role, parity.Arg[string](t, call, 1), types.TileFirstSplit(parity.Arg[string](t, call, 2)))
+			got, err := backends.NextTilePlacement(ctx, role, types.GroupId(parity.Arg[string](t, call, 1)), types.TileFirstSplit(parity.Arg[string](t, call, 2)))
 			if err != nil {
 				t.Fatal(err)
 			}

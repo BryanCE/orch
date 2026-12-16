@@ -6,6 +6,7 @@ import (
 
 	"github.com/BryanCE/orch/packages/orch-go/internal/orchd"
 	"github.com/BryanCE/orch/packages/orch-go/internal/output"
+	"github.com/BryanCE/orch/packages/orch-go/internal/types"
 )
 
 // RenderDoctorResults prints one colored line per check: green ok, yellow warn, red fail, dim skip.
@@ -29,15 +30,15 @@ func PickFixes(p Prompter, fixable []FixableFinding) ([]string, error) {
 			checked = false
 		}
 		hint := finding.Description
-		options[i] = PromptOption{Value: finding.ID, Label: label, Hint: orchd.Some(hint), Checked: orchd.Some(checked)}
+		options[i] = PromptOption{Value: string(finding.ID), Label: label, Hint: orchd.Some(hint), Checked: orchd.Some(checked)}
 	}
 	return PromptMultiselect(p, "Select fixes to apply (destructive ones are unchecked - review before selecting)", options)
 }
 
 // FixableFinding is a doctor finding that offers a selectable fix.
 type FixableFinding struct {
-	ID          string `json:"id"`
-	Label       string `json:"label"`
-	Description string `json:"description"`
-	Destructive bool   `json:"destructive,omitempty"`
+	ID          types.CheckId `json:"id"`
+	Label       string        `json:"label"`
+	Description string        `json:"description"`
+	Destructive bool          `json:"destructive,omitempty"`
 }

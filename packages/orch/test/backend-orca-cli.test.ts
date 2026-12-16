@@ -38,7 +38,7 @@ describe("Orca CLI", () => {
     const { cli, calls } = fakeCli({ terminals: [terminal] });
 
     expect(cli.terminals()).toEqual([terminal]);
-    expect(calls[0]).toEqual({ command: orcaBinary(), args: ["terminal", "list", "--json"] });
+    expect(calls[0]).toEqual({ command: orcaBinary(hostOs()), args: ["terminal", "list", "--json"] });
   });
 
   test("terminals passes a worktree selector", () => {
@@ -91,6 +91,8 @@ describe("Orca CLI", () => {
   });
 
   test("uses the Orca IDE binary on Linux", () => {
-    expect(orcaBinary()).toBe(hostOs() === "linux" ? "orca-ide" : "orca");
+    expect(orcaBinary("linux")).toBe("orca-ide");
+    expect(orcaBinary("windows")).toBe("orca");
+    expect(orcaBinary("darwin")).toBe("orca");
   });
 });

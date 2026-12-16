@@ -19,6 +19,7 @@ import (
 	"github.com/BryanCE/orch/packages/orch-go/internal/daemon/server/spawn/admission"
 	"github.com/BryanCE/orch/packages/orch-go/internal/daemon/server/spawn/project"
 	"github.com/BryanCE/orch/packages/orch-go/internal/daemon/server/tabs"
+	"github.com/BryanCE/orch/packages/orch-go/internal/entities"
 	orchlog "github.com/BryanCE/orch/packages/orch-go/internal/log"
 	"github.com/BryanCE/orch/packages/orch-go/internal/orchd"
 	"github.com/BryanCE/orch/packages/orch-go/internal/policy/placement"
@@ -194,7 +195,7 @@ func harnessTraitsOf(ctx context.Context, state *server.DaemonState, order []typ
 		if err != nil {
 			return nil, err
 		}
-		extension, err := state.Store.Get().AgentExtension(ctx, launched.key, adapter)
+		extension, err := state.Store.Get().AgentExtension(ctx, types.AgentId(launched.key), adapter)
 		if err != nil {
 			return nil, err
 		}
@@ -346,7 +347,7 @@ func executeHeadlessSpawn(ctx context.Context, state *server.DaemonState, proces
 	maySpawn := placement.MaySpawnBelow(caller.Depth, settingsFile.Fleet.MaxDepth)
 	viewers, err := spawn.PlanViewers(ctx, spawn.ViewerPlanRequest{Services: services, Backends: state.Backends, Store: db, Settings: settings, Environment: environment, Actor: caller.Id, Guard: guardOf(state)})
 	if err != nil {
-		return spawnResult{}, err
+		return entities.ErrorValue[spawnResult](err)
 	}
 	names, err := claimNames(fleet, settings.Agents, space)
 	if err != nil {
@@ -521,11 +522,7 @@ func prepareAgents(ctx context.Context, state *server.DaemonState, process spawn
 		if err != nil {
 			return fail(err)
 		}
-		adapter, err := admission.ResolveAdapterOrDie(string(plan.Adapter), state.PackageRoot(), state.Presence)
-		if err != nil {
-			return fail(err)
-		}
-		launched, err := launch.PrepareLaunch(ctx, state, launchRequest(adapter, projectDir, plan.Model, name, plan.ReadOnly, settings.Worker), refusal.NewSpawnRefusalError)
+		launched, adapter, err := preparePlanLaunch(ctx, state, settings, projectDir, name, string(plan.Adapter), plan.Model, plan.ReadOnly)
 		if err != nil {
 			return fail(err)
 		}
@@ -543,6 +540,16 @@ func prepareAgents(ctx context.Context, state *server.DaemonState, process spawn
 		prepared = append(prepared, types.PreparedAgent{Name: name, Cwd: workspace.Cwd, Key: key, Launch: launched, Env: env, Worktree: workspace.Worktree})
 	}
 	return prepared, nil
+}
+
+// preparePlanLaunch resolves an agent's adapter and prepares its launch policy.
+func preparePlanLaunch(ctx context.Context, state *server.DaemonState, settings spawn.SpawnSettings, projectDir, name, adapterID, model string, readOnly *types.ReadOnly) (types.LaunchPolicy, types.AgentAdapter, error) {
+	adapter, err := admission.ResolveAdapterOrDie(adapterID, state.PackageRoot(), state.Presence)
+	if err != nil {
+		return types.LaunchPolicy{}, types.AgentAdapter{}, err
+	}
+	launched, err := launch.PrepareLaunch(ctx, state, launchRequest(adapter, projectDir, model, name, readOnly, settings.Worker), refusal.NewSpawnRefusalError)
+	return launched, adapter, err
 }
 
 // launchRequest builds the request a launch is prepared from.
@@ -564,7 +571,7 @@ func createSpawnGroup(ctx context.Context, groupHome types.GroupHomeRole[types.B
 
 // groupPlace is where the remaining agents of a fleet land.
 type groupPlace struct {
-	groupID    string
+	groupID    types.GroupId
 	workspace  orchd.Optional[string]
 	firstSplit types.TileFirstSplit
 }
@@ -616,7 +623,7 @@ func placeOne(ctx context.Context, backend types.Backend[types.BackendHandle], i
 		return nil, false, errors.New("environment cannot place an agent")
 	}
 	group := place.groupID
-	opened, err := (*placement).Open(ctx, types.PlacementRequest[types.BackendHandle]{Cwd: item.Cwd, Workspace: place.workspace, Group: orchd.Some(group), Split: orchd.Some(tile.Split), TargetHandle: tile.TargetHandle, Env: item.Env})
+	opened, err := (*placement).Open(ctx, types.PlacementRequest[types.BackendHandle]{Cwd: item.Cwd, Workspace: place.workspace, Group: orchd.Some(string(group)), Split: orchd.Some(tile.Split), TargetHandle: tile.TargetHandle, Env: item.Env})
 	if err != nil {
 		return nil, false, err
 	}
@@ -630,7 +637,7 @@ type launchContext struct {
 	backend   types.Backend[types.BackendHandle]
 	space     orchd.Optional[string]
 	workspace orchd.Optional[string]
-	groupID   string
+	groupID   types.GroupId
 	self      admission.CallerSelf
 }
 
@@ -678,7 +685,7 @@ func launchOne(ctx context.Context, state *server.DaemonState, item types.Prepar
 	key := item.Key
 	return spawn.SpawnOneIntoTab(ctx, state.Store.Get(), state.Presence, &state.Waits.Agent, daemonContext(state), types.TabSpawnSpec{
 		PrepareTerminal: server.TerminalPreparer(state),
-		Backend:         where.backend, Adapter: adapter, AdapterId: plan.Adapter, Name: item.Name, Cwd: item.Cwd, Space: where.space, Workspace: where.workspace, Group: group,
+		Backend:         where.backend, Adapter: adapter, AdapterId: plan.Adapter, Name: item.Name, Cwd: item.Cwd, Space: where.space, Workspace: where.workspace, Group: string(group),
 		Project: projectDir,
 		Form:    plan.Form, Model: plan.Model, Thinking: orchd.Some(thinking), Launch: item.Launch,
 		Worktree: item.Worktree, Lane: where.settings.Lane,
@@ -799,8 +806,8 @@ func spawnIntoNewTab(ctx context.Context, state *server.DaemonState, process spa
 	if err != nil {
 		return spawnResult{}, err
 	}
-	placeFailures := placeRemainingAgents(ctx, state, seat.backend, prepared, groupPlace{groupID: group.Id, workspace: workspace, firstSplit: settings.Tiling.FirstSplit}, notes)
-	created, failures, err := launchPrepared(ctx, state, prepared, launchContext{settings: settings, backend: seat.backend, space: seat.placement.Space, workspace: workspace, groupID: group.Id, self: seat.self}, notes)
+	placeFailures := placeRemainingAgents(ctx, state, seat.backend, prepared, groupPlace{groupID: types.GroupId(group.Id), workspace: workspace, firstSplit: settings.Tiling.FirstSplit}, notes)
+	created, failures, err := launchPrepared(ctx, state, prepared, launchContext{settings: settings, backend: seat.backend, space: seat.placement.Space, workspace: workspace, groupID: types.GroupId(group.Id), self: seat.self}, notes)
 	if err != nil {
 		return spawnResult{}, err
 	}
@@ -1027,7 +1034,7 @@ func spawnPartition(ctx context.Context, state *server.DaemonState, process spaw
 	space := placement.Space
 	fleet, err := admission.LiveFleetOf(ctx, db, state.Presence)
 	if err != nil {
-		return spawnResult{}, err
+		return entities.ErrorValue[spawnResult](err)
 	}
 	names, err := claimNames(fleet, settings.Agents, space)
 	if err != nil {
@@ -1061,17 +1068,13 @@ func growExistingTab(ctx context.Context, state *server.DaemonState, process spa
 		if err != nil {
 			return spawnResult{}, err
 		}
-		adapter, err := admission.ResolveAdapterOrDie(string(plan.Adapter), state.PackageRoot(), state.Presence)
-		if err != nil {
-			return spawnResult{}, err
-		}
-		launched, err := launch.PrepareLaunch(ctx, state, launchRequest(adapter, projectDir, plan.Model, name, plan.ReadOnly, settings.Worker), refusal.NewSpawnRefusalError)
+		launched, _, err := preparePlanLaunch(ctx, state, settings, projectDir, name, string(plan.Adapter), plan.Model, plan.ReadOnly)
 		if err != nil {
 			return spawnResult{}, err
 		}
 		launches[name] = launched
 	}
-	layout, err := backends.ReadGroupLayout(ctx, groupLayout, existing.Id)
+	layout, err := backends.ReadGroupLayout(ctx, groupLayout, types.GroupId(existing.Id))
 	if err != nil {
 		return spawnResult{}, err
 	}
@@ -1085,7 +1088,7 @@ func growExistingTab(ctx context.Context, state *server.DaemonState, process spa
 
 // tabLayout returns the tab's tiling as it reads now: each place, the name the plexer shows for it,
 // and its size.
-func tabLayout(ctx context.Context, backend types.Backend[types.BackendHandle], role types.GroupLayoutRole[types.BackendHandle], group string) ([]tileLayoutPlace, error) {
+func tabLayout(ctx context.Context, backend types.Backend[types.BackendHandle], role types.GroupLayoutRole[types.BackendHandle], group types.GroupId) ([]tileLayoutPlace, error) {
 	targets, err := spawn.InventoryTargets(ctx, backend)
 	if err != nil {
 		return nil, err
@@ -1157,7 +1160,7 @@ func resolveTileTarget(ctx context.Context, state *server.DaemonState, params wi
 	if err != nil {
 		return tileTarget{}, err
 	}
-	layout, err := backends.ReadGroupLayout(ctx, groupLayout, tab.Id)
+	layout, err := backends.ReadGroupLayout(ctx, groupLayout, types.GroupId(tab.Id))
 	if err != nil {
 		return tileTarget{}, err
 	}
@@ -1197,7 +1200,7 @@ func spawnTileAgent(ctx context.Context, state *server.DaemonState, process spaw
 		return orchd.SpawnCreatedAgent{}, types.TabSpawnSpec{}, err
 	}
 	// Same planner `spawn` uses, off the same tab-wide geometry.
-	slot, err := backends.NextTilePlacement(ctx, groupLayout, target.tab.Id, settingsFile.Tiling.FirstSplit)
+	slot, err := backends.NextTilePlacement(ctx, groupLayout, types.GroupId(target.tab.Id), settingsFile.Tiling.FirstSplit)
 	if err != nil {
 		return orchd.SpawnCreatedAgent{}, types.TabSpawnSpec{}, err
 	}
@@ -1226,11 +1229,11 @@ func spawnTileAgent(ctx context.Context, state *server.DaemonState, process spaw
 // tiledAnswer is the answer to `tile`: the agent placed, its harness, and the tab's layout as it reads now.
 func tiledAnswer(ctx context.Context, state *server.DaemonState, params wire.TileParams, backend types.Backend[types.BackendHandle], groupLayout types.GroupLayoutRole[types.BackendHandle], target tileTarget, created orchd.SpawnCreatedAgent, spec types.TabSpawnSpec) (wire.TileResult, error) {
 	agent := params.Agent
-	extension, err := state.Store.Get().AgentExtension(ctx, created.Key, target.adapter)
+	extension, err := state.Store.Get().AgentExtension(ctx, types.AgentId(created.Key), target.adapter)
 	if err != nil {
 		return wire.TileResult{}, err
 	}
-	places, err := tabLayout(ctx, backend, groupLayout, target.tab.Id)
+	places, err := tabLayout(ctx, backend, groupLayout, types.GroupId(target.tab.Id))
 	if err != nil {
 		return wire.TileResult{}, err
 	}

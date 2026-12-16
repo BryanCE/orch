@@ -51,6 +51,6 @@ var ToolResult = toolResult
 
 func (c compactionContext) Tokens() orchd.Optional[float64] { return c.tokens() }
 
-func (s compactionSettings) CompactAtTokens(agentID, model string) orchd.Optional[float64] {
+func (s compactionSettings) CompactAtTokens(agentID types.AgentId, model string) orchd.Optional[float64] {
 	return s.compactAtTokens(agentID, model)
 }

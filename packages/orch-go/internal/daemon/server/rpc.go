@@ -552,7 +552,7 @@ func (s *rpcServer) bridgeLink(key string, push func(orchd.BridgeDelivery), clos
 	}
 	takes := []types.BridgeAction{}
 	if adapter != nil {
-		role, err := s.database().AgentExtension(s.ctx, agentID, *adapter)
+		role, err := s.database().AgentExtension(s.ctx, types.AgentId(agentID), *adapter)
 		if err != nil {
 			return nil, err
 		}
@@ -1259,7 +1259,7 @@ func (s *rpcServer) originHost(event types.NotifyEvent) *orchd.HostId {
 	if err != nil {
 		return nil
 	}
-	origin, err := s.database().OriginOf(s.ctx, head.Key)
+	origin, err := s.database().OriginOf(s.ctx, types.AgentId(head.Key))
 	if err != nil || origin == nil {
 		return nil
 	}

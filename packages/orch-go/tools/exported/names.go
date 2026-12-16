@@ -86,8 +86,13 @@ func classified(module loader.Module) ([]declared, error) {
 	declarations := declarationsOf(whole, absolute)
 	references := referencesOf(loaded)
 	satisfied := interfaceReach(whole, absolute, references)
+	production := productionImported(loaded)
 	for index, declaration := range declarations {
-		declarations[index].name.class = classify(loaded[0].Fset, declaration, references, satisfied)
+		reached := classify(loaded[0].Fset, declaration, references, satisfied)
+		if reached == testOnly && !production[declaration.object.Pkg().Path()] {
+			reached = used
+		}
+		declarations[index].name.class = reached
 		_, declarations[index].implements = satisfied[declaration.key]
 	}
 	return declarations, nil

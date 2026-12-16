@@ -8,6 +8,7 @@ import (
 
 	"github.com/BryanCE/orch/packages/orch-go/internal/orchd"
 	"github.com/BryanCE/orch/packages/orch-go/internal/parity"
+	"github.com/BryanCE/orch/packages/orch-go/internal/types"
 )
 
 func TestHostRowsParity(t *testing.T) {
@@ -103,13 +104,13 @@ func replayHostLookupCall(t *testing.T, ctx context.Context, s *store.Store, cal
 func replayHostPlexersCall(t *testing.T, ctx context.Context, s *store.Store, call parity.Call) {
 	t.Helper()
 	var hostID *orchd.HostId
-	var plexerID *string
+	var plexerID *types.BackendId
 	if len(call.Args) > 0 && string(call.Args[0]) != "null" {
 		value := orchd.HostId(parity.Arg[string](t, call, 0))
 		hostID = &value
 	}
 	if len(call.Args) > 1 && string(call.Args[1]) != "null" {
-		value := parity.Arg[string](t, call, 1)
+		value := types.BackendId(parity.Arg[string](t, call, 1))
 		plexerID = &value
 	}
 	got, err := s.HostPlexers(ctx, hostID, plexerID)

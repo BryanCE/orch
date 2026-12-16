@@ -22,7 +22,7 @@ import (
 
 // recordAbortedTurn ends the turn of an agent orchd aborted through a channel nothing reports from.
 func recordAbortedTurn(ctx context.Context, state *server.DaemonState, agentID types.AgentId) error {
-	key := string(agentID)
+	key := agentID
 	status, err := dbOf(state).SelectAgentStatus(ctx, key)
 	if err != nil {
 		return err
@@ -31,7 +31,7 @@ func recordAbortedTurn(ctx context.Context, state *server.DaemonState, agentID t
 		return nil
 	}
 	finishedAt := types.Millis(state.Clock())
-	_, err = server.AcceptStatusReport(state, ctx, state.Directory, dbOf(state), state.Control, key, orchd.StatusPatch{State: orchd.AgentStateAborted, FinishedAt: orchd.PatchSet(finishedAt)}, func(event orchd.NotifyEvent) {
+	_, err = server.AcceptStatusReport(state, ctx, state.Directory, dbOf(state), state.Control, string(key), orchd.StatusPatch{State: orchd.AgentStateAborted, FinishedAt: orchd.PatchSet(finishedAt)}, func(event orchd.NotifyEvent) {
 		server.PublishFromOrchd(state, types.NotifyEvent(event))
 	}, state.Clock().UnixMilli())
 	return err
@@ -97,7 +97,7 @@ func AbortAnywhere(ctx context.Context, state *server.DaemonState, params wire.A
 // releaseWorktree removes a closed agent's worktree when it holds no work. A failure keeps the
 // worktree and is logged: the close itself stands.
 func releaseWorktree(ctx context.Context, state *server.DaemonState, agent types.HereAgent) {
-	settings, err := server.AgentSettings(ctx, state, string(agent.ID))
+	settings, err := server.AgentSettings(ctx, state, agent.ID)
 	if err == nil {
 		var outcome string
 		outcome, err = removeEmptyWorktreeHere(ctx, dbOf(state), settings.Worktrees, agent, run.Exec)
@@ -276,7 +276,7 @@ func PeerDrive(ctx context.Context, state *server.DaemonState, params wire.PeerD
 	if err != nil {
 		return wire.PeerDriveResult{}, err
 	}
-	peer, err := requireOriginPeer(ctx, dbOf(state), request, head.Key)
+	peer, err := requireOriginPeer(ctx, dbOf(state), request, types.AgentId(head.Key))
 	if err != nil {
 		return wire.PeerDriveResult{}, err
 	}
@@ -306,7 +306,7 @@ func driveDispatchHere(ctx context.Context, state *server.DaemonState, params wi
 	if err != nil {
 		return wire.PeerDriveResult{}, err
 	}
-	key := string(agent.ID)
+	key := agent.ID
 	text := variant.Text
 	if variant.Worker != nil {
 		projectSettings, err := server.AgentProjectSettings(ctx, state, key)
@@ -318,7 +318,7 @@ func driveDispatchHere(ctx context.Context, state *server.DaemonState, params wi
 			return wire.PeerDriveResult{}, err
 		}
 	}
-	accepted, err := confirmTextWrite(ctx, state, agent, types.DispatchPayload{Text: text}, func(context.Context, string) error { return nil })
+	accepted, err := confirmTextWrite(ctx, state, agent, types.DispatchPayload{Text: text}, func(context.Context, types.CorrelationId) error { return nil })
 	if err != nil {
 		return wire.PeerDriveResult{}, err
 	}
@@ -331,7 +331,7 @@ func driveMessageHere(ctx context.Context, state *server.DaemonState, params wir
 	if err != nil {
 		return wire.PeerDriveResult{}, err
 	}
-	sent, err := messageHere(ctx, state, agent, messageBody{From: variant.From, Sender: variant.Sender, Text: variant.Text}, variant.Down, variant.QuestionId.Value)
+	sent, err := messageHere(ctx, state, agent, messageBody{From: variant.From, Sender: variant.Sender, Text: variant.Text}, variant.Down, types.QuestionId(variant.QuestionId.Value))
 	if err != nil {
 		return wire.PeerDriveResult{}, err
 	}

@@ -245,22 +245,26 @@ func presenceEventOf(event proto.NotifyEvent) (presenceEvent, error) {
 	}
 }
 
-// readTransitionPresence reads the presence fields of a transition event.
-func readTransitionPresence(event proto.NotifyEvent) (presenceEvent, error) {
-	variant, err := event.AsTransition()
+func readPresence[T any](event proto.NotifyEvent, decode func(proto.NotifyEvent) (T, error), fields func(T) presenceEvent) (presenceEvent, error) {
+	variant, err := decode(event)
 	if err != nil {
 		return presenceEvent{}, err
 	}
-	return presenceEvent{Key: variant.Key, Type: string(variant.Type), NewState: string(variant.NewState), Cost: variant.Cost, Task: variant.Task}, nil
+	return fields(variant), nil
+}
+
+// readTransitionPresence reads the presence fields of a transition event.
+func readTransitionPresence(event proto.NotifyEvent) (presenceEvent, error) {
+	return readPresence(event, proto.NotifyEvent.AsTransition, func(variant proto.NotifyEventTransition) presenceEvent {
+		return presenceEvent{Key: variant.Key, Type: string(variant.Type), NewState: string(variant.NewState), Cost: variant.Cost, Task: variant.Task}
+	})
 }
 
 // readAskingPresence reads the presence fields of an asking event.
 func readAskingPresence(event proto.NotifyEvent) (presenceEvent, error) {
-	variant, err := event.AsAsking()
-	if err != nil {
-		return presenceEvent{}, err
-	}
-	return presenceEvent{Key: variant.Key, Type: string(variant.Type), NewState: string(variant.NewState), Cost: variant.Cost, Task: variant.Task}, nil
+	return readPresence(event, proto.NotifyEvent.AsAsking, func(variant proto.NotifyEventAsking) presenceEvent {
+		return presenceEvent{Key: variant.Key, Type: string(variant.Type), NewState: string(variant.NewState), Cost: variant.Cost, Task: variant.Task}
+	})
 }
 
 // readMessagePresence reads the presence fields of a message event.
@@ -618,7 +622,7 @@ func startDaemonLoops(ctx context.Context, state *server.DaemonState, logger typ
 
 	paintByString := server.CreatePanePainter(ctx, state.Backends, state.Store.Get(), state.Presence)
 	paintPane := func(agent types.AgentId, snapshot types.PaneStatusSnapshot) error {
-		return paintByString(string(agent), snapshot)
+		return paintByString(agent, snapshot)
 	}
 	publishPresenceEvent := makePresencePublisher(ctx, state, paintPane)
 	// A settings file that does not read stops the start here, before any loop reads it.

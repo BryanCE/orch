@@ -47,7 +47,7 @@ func holderName(ctx context.Context, db *store.Store, row store.CommandLockRow) 
 	if !row.AgentID.Set {
 		return fmt.Sprintf("pid %d", row.Pid), nil
 	}
-	view, err := db.AgentView(ctx, row.AgentID.Value)
+	view, err := db.AgentView(ctx, types.AgentId(row.AgentID.Value))
 	if err != nil {
 		return "", err
 	}
@@ -61,7 +61,7 @@ func seconds(ms int64) string {
 	return fmt.Sprintf("%ds", int64(math.Round(float64(ms)/float64(units.MSPerSecond))))
 }
 
-func lockStateOf(ctx context.Context, book *presence.Book, agent string) (*orchd.AgentState, error) {
+func lockStateOf(ctx context.Context, book *presence.Book, agent types.AgentId) (*orchd.AgentState, error) {
 	entry, err := book.PresenceEntry(ctx, agent)
 	if err != nil {
 		return nil, err
@@ -74,7 +74,7 @@ func lockStateOf(ctx context.Context, book *presence.Book, agent string) (*orchd
 }
 
 // moveAgent records the agent's lock state and publishes the move, with why in `reason`.
-func moveAgent(state *server.DaemonState, ctx context.Context, db *store.Store, agent string, from orchd.AgentState, to orchd.AgentState, reason string, publish lockPublish) error {
+func moveAgent(state *server.DaemonState, ctx context.Context, db *store.Store, agent types.AgentId, from orchd.AgentState, to orchd.AgentState, reason string, publish lockPublish) error {
 	now := state.Clock()
 	write, err := server.WriteAgentState(state, ctx, db, agent, types.PlaceFreeStatusPatch{State: to}, now.UnixMilli())
 	if err != nil {
@@ -121,7 +121,7 @@ func blockedVerdict(state *server.DaemonState, ctx context.Context, db *store.St
 	}
 	if waitedMs >= limitMs {
 		if agent.Set {
-			if err := moveAgent(state, ctx, db, agent.Value, orchd.AgentStateWaiting, orchd.AgentStateWorking, fmt.Sprintf(`gave up on "%s" after %s, held by %s`, blocking.Pattern, seconds(waitedMs), holder), publish); err != nil {
+			if err := moveAgent(state, ctx, db, types.AgentId(agent.Value), orchd.AgentStateWaiting, orchd.AgentStateWorking, fmt.Sprintf(`gave up on "%s" after %s, held by %s`, blocking.Pattern, seconds(waitedMs), holder), publish); err != nil {
 				return wire.CommandLockResult{}, err
 			}
 		}
@@ -129,13 +129,13 @@ func blockedVerdict(state *server.DaemonState, ctx context.Context, db *store.St
 	}
 	var lockState *orchd.AgentState
 	if agent.Set {
-		lockState, err = lockStateOf(ctx, book, agent.Value)
+		lockState, err = lockStateOf(ctx, book, types.AgentId(agent.Value))
 		if err != nil {
 			return wire.CommandLockResult{}, err
 		}
 	}
 	if agent.Set && lockState != nil && *lockState != orchd.AgentStateWaiting {
-		if err := moveAgent(state, ctx, db, agent.Value, *lockState, orchd.AgentStateWaiting, fmt.Sprintf(`waiting for "%s", held by %s`, blocking.Pattern, holder), publish); err != nil {
+		if err := moveAgent(state, ctx, db, types.AgentId(agent.Value), *lockState, orchd.AgentStateWaiting, fmt.Sprintf(`waiting for "%s", held by %s`, blocking.Pattern, holder), publish); err != nil {
 			return wire.CommandLockResult{}, err
 		}
 	}
@@ -266,7 +266,7 @@ func knownLockAgent(ctx context.Context, db *store.Store, params LockRequest) (o
 	if !params.Agent.Set {
 		return agent, nil
 	}
-	view, err := db.AgentView(ctx, params.Agent.Value)
+	view, err := db.AgentView(ctx, types.AgentId(params.Agent.Value))
 	if err != nil {
 		return agent, err
 	}
@@ -306,7 +306,7 @@ func takeWantedLocks(ctx context.Context, state *server.DaemonState, db *store.S
 	taken := []store.CommandLockRow{}
 	for _, pattern := range wanted {
 		if !holdsPattern(rows, pattern, own) {
-			taken = append(taken, store.CommandLockRow{Pattern: pattern, HostID: string(params.Process.Host), Pid: params.Process.Pid, StartToken: params.Process.StartToken, AgentID: agent, Command: params.Command, AcquiredAt: acquiredAt})
+			taken = append(taken, store.CommandLockRow{Pattern: pattern, HostID: params.Process.Host, Pid: params.Process.Pid, StartToken: params.Process.StartToken, AgentID: agent, Command: params.Command, AcquiredAt: acquiredAt})
 		}
 	}
 	stale := []string{}
@@ -330,7 +330,7 @@ func holdsPattern(rows []store.CommandLockRow, pattern string, own func(store.Co
 
 // resumeWaitingAgent moves an agent that waited on the lock back to working, saying what it got.
 func resumeWaitingAgent(state *server.DaemonState, ctx context.Context, db *store.Store, book *presence.Book, agentID types.AgentId, wanted []string, waitedMs int64, publish lockPublish) error {
-	lockState, err := lockStateOf(ctx, book, string(agentID))
+	lockState, err := lockStateOf(ctx, book, agentID)
 	if err != nil {
 		return err
 	}
@@ -338,7 +338,7 @@ func resumeWaitingAgent(state *server.DaemonState, ctx context.Context, db *stor
 		return nil
 	}
 	joined := strings.Join(wanted, `", "`)
-	return moveAgent(state, ctx, db, string(agentID), orchd.AgentStateWaiting, orchd.AgentStateWorking, fmt.Sprintf(`got "%s" after %s`, joined, seconds(waitedMs)), publish)
+	return moveAgent(state, ctx, db, agentID, orchd.AgentStateWaiting, orchd.AgentStateWorking, fmt.Sprintf(`got "%s" after %s`, joined, seconds(waitedMs)), publish)
 }
 
 // UnlockCommand releases every lock a process holds, and wakes the requests waiting on locks for each

@@ -27,7 +27,7 @@ func ResolveTuningOrDie(flags types.AgentFlags, settings types.OrchSettings, har
 	}
 	tuning := policy.ResolveTuning(request)
 	if tuning == nil {
-		return policy.Tuning{}, refusal.Die(fmt.Sprintf("no model selected for %s - pass --model <model[:thinking]>, or record one with: %s", harness, shared.RepickCommand(string(harness))))
+		return policy.Tuning{}, refusal.Die(fmt.Sprintf("no model selected for %s - pass --model <model[:thinking]>, or record one with: %s", harness, shared.RepickCommand(harness)))
 	}
 	return *tuning, nil
 }

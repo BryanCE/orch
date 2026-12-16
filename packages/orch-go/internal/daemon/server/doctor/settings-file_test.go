@@ -21,7 +21,7 @@ func TestSettingsFilePureChecksMatchTypeScript(t *testing.T) {
 			for _, id := range gated {
 				allowed[id] = true
 			}
-			parity.Same(t, call, doctor.CheckCommandLocks(context.Background(), configured, func(id string) bool { return allowed[id] }))
+			parity.Same(t, call, doctor.CheckCommandLocks(context.Background(), configured, func(id types.AdapterId) bool { return allowed[string(id)] }))
 		case "checkProjectSettings":
 			parity.Same(t, call, doctor.CheckProjectSettings(context.Background(), parity.Arg[*types.ProjectSettings](t, call, 0)))
 		case "isDrvFsPath":

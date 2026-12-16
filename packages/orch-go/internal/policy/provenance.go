@@ -1,6 +1,9 @@
 package policy
 
-import "github.com/BryanCE/orch/packages/orch-go/internal/orchd"
+import (
+	"github.com/BryanCE/orch/packages/orch-go/internal/orchd"
+	"github.com/BryanCE/orch/packages/orch-go/internal/types"
+)
 
 // ProvenanceNode contains the parent of one agent in the provenance tree.
 type ProvenanceNode struct {
@@ -42,9 +45,9 @@ func ancestorsOf(lookup map[string]ProvenanceNode, id string) []string {
 func DepthOf(lookup map[string]ProvenanceNode, id string) int { return len(ancestorsOf(lookup, id)) }
 
 // IsDescendantOf reports whether ancestorId appears above id.
-func IsDescendantOf(lookup map[string]ProvenanceNode, id, ancestorID string) bool {
+func IsDescendantOf(lookup map[string]ProvenanceNode, id string, ancestorID types.AgentId) bool {
 	for _, ancestor := range ancestorsOf(lookup, id) {
-		if ancestor == ancestorID {
+		if ancestor == string(ancestorID) {
 			return true
 		}
 	}

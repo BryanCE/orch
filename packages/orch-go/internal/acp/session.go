@@ -16,6 +16,9 @@ import (
 	"github.com/BryanCE/orch/packages/orch-go/internal/types"
 )
 
+// modeID identifies an ACP session mode.
+type modeID string
+
 // AcpStreams are the agent process's stdin and stdout.
 type AcpStreams struct {
 	// Input is the agent's stdin: what the client writes.
@@ -61,7 +64,7 @@ type AcpOpenExisting struct {
 	// Cwd is the session's working directory.
 	Cwd string `json:"cwd"`
 	// SessionId is the recorded session.
-	SessionId string `json:"sessionId"`
+	SessionId types.SessionId `json:"sessionId"`
 }
 
 // acpOpenLoad loads a recorded session.
@@ -69,7 +72,7 @@ type acpOpenLoad struct {
 	// Cwd is the session's working directory.
 	Cwd string `json:"cwd"`
 	// SessionId is the recorded session.
-	SessionId string `json:"sessionId"`
+	SessionId types.SessionId `json:"sessionId"`
 }
 
 // acpOpenResume resumes a recorded session.
@@ -77,7 +80,7 @@ type acpOpenResume struct {
 	// Cwd is the session's working directory.
 	Cwd string `json:"cwd"`
 	// SessionId is the recorded session.
-	SessionId string `json:"sessionId"`
+	SessionId types.SessionId `json:"sessionId"`
 }
 
 // Kind identifies this as a new conversation.
@@ -111,11 +114,11 @@ func openCwd(open AcpOpen) string {
 func openSessionID(open AcpOpen) (string, bool) {
 	switch o := open.(type) {
 	case AcpOpenExisting:
-		return o.SessionId, true
+		return string(o.SessionId), true
 	case acpOpenLoad:
-		return o.SessionId, true
+		return string(o.SessionId), true
 	case acpOpenResume:
-		return o.SessionId, true
+		return string(o.SessionId), true
 	}
 	return "", false
 }
@@ -636,8 +639,8 @@ func (s *acpSession) cancel(ctx context.Context) error {
 }
 
 // setMode selects a session mode.
-func (s *acpSession) setMode(ctx context.Context, modeID string) error {
-	request := acpgo.SetSessionModeRequest{SessionID: acpgo.SessionId(s.currentID()), ModeID: acpgo.SessionModeId(modeID)}
+func (s *acpSession) setMode(ctx context.Context, mode modeID) error {
+	request := acpgo.SetSessionModeRequest{SessionID: acpgo.SessionId(s.currentID()), ModeID: acpgo.SessionModeId(mode)}
 	return s.conn.Call(ctx, acpgo.MethodSessionSetMode, request, nil)
 }
 

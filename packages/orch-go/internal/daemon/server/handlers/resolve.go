@@ -15,7 +15,7 @@ import (
 )
 
 // ownershipOf is the holder of a key and whether the caller owns it.
-func ownershipOf(ctx context.Context, db *store.Store, credential orchd.Caller, key string) (orchd.Optional[string], bool, error) {
+func ownershipOf(ctx context.Context, db *store.Store, credential orchd.Caller, key types.AgentId) (orchd.Optional[string], bool, error) {
 	lease, err := db.CurrentLease(ctx, key)
 	if err != nil {
 		return orchd.Optional[string]{}, false, err
@@ -49,11 +49,11 @@ func ResolveTargetEntity(ctx context.Context, state *server.DaemonState, params 
 	if err != nil {
 		return wire.ResolveTargetResult{}, err
 	}
-	view, err := db.AgentView(ctx, entity.Key)
+	view, err := db.AgentView(ctx, types.AgentId(entity.Key))
 	if err != nil {
 		return wire.ResolveTargetResult{}, err
 	}
-	holder, owns, err := ownershipOf(ctx, db, params.Caller, entity.Key)
+	holder, owns, err := ownershipOf(ctx, db, params.Caller, types.AgentId(entity.Key))
 	if err != nil {
 		return wire.ResolveTargetResult{}, err
 	}
@@ -124,7 +124,7 @@ func ResolveLifecycleEntity(ctx context.Context, state *server.DaemonState, para
 	if err != nil {
 		return wire.ResolveLifecycleResult{}, err
 	}
-	holder, owns, err := ownershipOf(ctx, db, params.Caller, resolution.Key)
+	holder, owns, err := ownershipOf(ctx, db, params.Caller, types.AgentId(resolution.Key))
 	if err != nil {
 		return wire.ResolveLifecycleResult{}, err
 	}

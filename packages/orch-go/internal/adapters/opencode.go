@@ -90,7 +90,7 @@ func (a *opencodeAdapter) ExtractResult(_ context.Context, input types.ResultExt
 		if !body.Set {
 			continue
 		}
-		parts = append(parts, opencodeTextPart{message: js.Trim(record.Part.MessageID), text: body.Value})
+		parts = append(parts, opencodeTextPart{message: js.Trim(string(record.Part.MessageID)), text: body.Value})
 	}
 	if len(parts) == 0 {
 		if !input.Output.Set {
@@ -116,8 +116,8 @@ type opencodeTextPart struct {
 type opencodeRunRecord struct {
 	Type string `json:"type"`
 	Part struct {
-		Text      string `json:"text"`
-		MessageID string `json:"messageID"`
+		Text      string    `json:"text"`
+		MessageID messageID `json:"messageID"`
 	} `json:"part"`
 }
 

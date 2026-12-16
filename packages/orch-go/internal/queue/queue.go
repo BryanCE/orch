@@ -19,7 +19,7 @@ const stale_task_age_ms int64 = 24 * 60 * 60 * 1000
 
 // RequireTask returns the task with this id, or an error when it is unknown.
 func RequireTask(ctx context.Context, s *store.Store, now time.Time, id string) (orchd.Task, error) {
-	row, err := s.TaskByID(ctx, id)
+	row, err := s.TaskByID(ctx, types.TaskId(id))
 	if err != nil {
 		return orchd.Task{}, err
 	}
@@ -38,7 +38,7 @@ func mapTask(ctx context.Context, s *store.Store, now time.Time, row types.TaskR
 	if err := json.Unmarshal(row.Opts, &opts); err != nil {
 		return orchd.Task{}, fmt.Errorf("Malformed task options for task %s", row.Id)
 	}
-	attempts, err := s.AttemptsOf(ctx, string(row.Id))
+	attempts, err := s.AttemptsOf(ctx, row.Id)
 	if err != nil {
 		return orchd.Task{}, err
 	}
@@ -55,7 +55,7 @@ func mapTask(ctx context.Context, s *store.Store, now time.Time, row types.TaskR
 	if knownState != nil {
 		state = *knownState
 	} else {
-		known, err := s.TaskState(ctx, string(row.Id))
+		known, err := s.TaskState(ctx, row.Id)
 		if err != nil {
 			return orchd.Task{}, err
 		}
@@ -75,7 +75,7 @@ func mapTask(ctx context.Context, s *store.Store, now time.Time, row types.TaskR
 }
 
 // PackIntakes returns every intake a pack has recorded, open and closed, oldest first.
-func PackIntakes(ctx context.Context, s *store.Store, packID string) ([]orchd.PackIntake, error) {
+func PackIntakes(ctx context.Context, s *store.Store, packID types.PackId) ([]orchd.PackIntake, error) {
 	rows, err := s.IntakesOf(ctx, packID)
 	if err != nil {
 		return nil, err
@@ -85,12 +85,12 @@ func PackIntakes(ctx context.Context, s *store.Store, packID string) ([]orchd.Pa
 
 func packsOpenTo(ctx context.Context, s *store.Store, enqueuer types.AgentRow) (map[string]struct{}, error) {
 	packs := map[string]struct{}{string(enqueuer.RootAgentID): {}}
-	leases, err := s.LeasesByOrch(ctx, string(enqueuer.ID))
+	leases, err := s.LeasesByOrch(ctx, types.OrchId(enqueuer.ID))
 	if err != nil {
 		return nil, err
 	}
 	for _, lease := range leases {
-		held, err := s.AgentByID(ctx, string(lease.AgentID))
+		held, err := s.AgentByID(ctx, lease.AgentID)
 		if err != nil {
 			return nil, err
 		}
@@ -102,15 +102,16 @@ func packsOpenTo(ctx context.Context, s *store.Store, enqueuer types.AgentRow) (
 }
 
 func spaceOf(ctx context.Context, s *store.Store, agentID types.AgentId) (*string, error) {
-	space, err := s.CurrentSpace(ctx, string(agentID))
+	space, err := s.CurrentSpace(ctx, agentID)
 	if err != nil || space == nil {
 		return nil, err
 	}
-	return &space.SpaceID, nil
+	value := string(space.SpaceID)
+	return &value, nil
 }
 
 func selectedScope(ctx context.Context, s *store.Store, enqueuedBy types.AgentId, selection types.TaskScopeSelection) (types.TaskScope, error) {
-	enqueuer, err := s.AgentByID(ctx, string(enqueuedBy))
+	enqueuer, err := s.AgentByID(ctx, enqueuedBy)
 	if err != nil {
 		return types.TaskScope{}, err
 	}
@@ -121,7 +122,7 @@ func selectedScope(ctx context.Context, s *store.Store, enqueuedBy types.AgentId
 		return types.TaskScope{}, err
 	}
 	if selection.AgentId != "" {
-		return agentScopeFor(ctx, s, enqueuedBy, types.AgentId(selection.AgentId))
+		return agentScopeFor(ctx, s, enqueuedBy, selection.AgentId)
 	}
 	if selection.PackId != "" {
 		return packScopeFor(ctx, s, *enqueuer, types.AgentId(selection.PackId))
@@ -151,7 +152,7 @@ type spaceID string
 
 // agentScopeFor returns an agent scope when the enqueuer is that agent or holds its lease.
 func agentScopeFor(ctx context.Context, s *store.Store, enqueuedBy types.AgentId, agentID types.AgentId) (types.TaskScope, error) {
-	lease, err := s.CurrentLease(ctx, string(agentID))
+	lease, err := s.CurrentLease(ctx, agentID)
 	if err != nil {
 		return types.TaskScope{}, err
 	}
@@ -186,7 +187,7 @@ func spaceScopeFor(ctx context.Context, s *store.Store, enqueuedBy types.AgentId
 }
 
 func requirePackRight(ctx context.Context, s *store.Store, packID, byAgentID types.AgentId) error {
-	actor, err := s.AgentByID(ctx, string(byAgentID))
+	actor, err := s.AgentByID(ctx, byAgentID)
 	if err != nil {
 		return err
 	}
@@ -204,8 +205,8 @@ func requirePackRight(ctx context.Context, s *store.Store, packID, byAgentID typ
 }
 
 // OpenPackIntake records that a pack accepts tasks from a space.
-func OpenPackIntake(ctx context.Context, s *store.Store, now time.Time, packID, spaceID, byAgentID string) ([]orchd.PackIntake, error) {
-	if err := requirePackRight(ctx, s, types.AgentId(packID), types.AgentId(byAgentID)); err != nil {
+func OpenPackIntake(ctx context.Context, s *store.Store, now time.Time, packID types.PackId, spaceID types.SpaceId, byAgentID types.AgentId) ([]orchd.PackIntake, error) {
+	if err := requirePackRight(ctx, s, types.AgentId(packID), byAgentID); err != nil {
 		return nil, err
 	}
 	at := now.UnixMilli()
@@ -216,8 +217,8 @@ func OpenPackIntake(ctx context.Context, s *store.Store, now time.Time, packID, 
 }
 
 // ClosePackIntake withdraws a pack's consent to consume tasks from a space.
-func ClosePackIntake(ctx context.Context, s *store.Store, now time.Time, packID, spaceID, byAgentID string) ([]orchd.PackIntake, error) {
-	if err := requirePackRight(ctx, s, types.AgentId(packID), types.AgentId(byAgentID)); err != nil {
+func ClosePackIntake(ctx context.Context, s *store.Store, now time.Time, packID types.PackId, spaceID types.SpaceId, byAgentID types.AgentId) ([]orchd.PackIntake, error) {
+	if err := requirePackRight(ctx, s, types.AgentId(packID), byAgentID); err != nil {
 		return nil, err
 	}
 	intakes, err := PackIntakes(ctx, s, packID)
@@ -226,7 +227,7 @@ func ClosePackIntake(ctx context.Context, s *store.Store, now time.Time, packID,
 	}
 	var since *int64
 	for _, intake := range intakes {
-		if intake.SpaceId == spaceID && !intake.Until.Set {
+		if intake.SpaceId == string(spaceID) && !intake.Until.Set {
 			value := int64(intake.Since)
 			since = &value
 			break

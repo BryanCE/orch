@@ -222,6 +222,12 @@ type LifecycleResolution struct {
 	Handle    string                 `json:"handle"`
 }
 
+// ErrorValue returns a zero result with the supplied error.
+func ErrorValue[T any](err error) (T, error) {
+	var zero T
+	return zero, err
+}
+
 // LifecycleResolutionFor resolves a lifecycle target from inventory, presence and caller authority.
 func LifecycleResolutionFor(ctx context.Context, backends *registry.Registry, db *store.Store, book *presence.Book, settings types.OrchSettings, credential orchd.Caller, target string) (LifecycleResolution, error) {
 	allViews, err := presence.SpawnedRecords(ctx, db)

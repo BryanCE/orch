@@ -14,7 +14,7 @@ type Model struct {
 
 // registerCompaction compacts once a turn ends at or past the configured point, which compactAt reads for
 // a harness and model.
-func registerCompaction(harness compactionHarness, agentID types.AgentId, compactAt func(agentID, model string) orchd.Optional[float64]) {
+func registerCompaction(harness compactionHarness, agentID types.AgentId, compactAt func(agentID types.AgentId, model string) orchd.Optional[float64]) {
 	compacting := false
 	harness.onTurnEnd(func(ctx compactionContext) {
 		if compacting || !ctx.Compact() {
@@ -24,7 +24,7 @@ func registerCompaction(harness compactionHarness, agentID types.AgentId, compac
 		if model == nil {
 			return
 		}
-		point := compactAt(string(agentID), model.Provider+"/"+string(model.ID))
+		point := compactAt(agentID, model.Provider+"/"+string(model.ID))
 		tokens := ctx.tokens()
 		if !point.Set || !tokens.Set || tokens.Value < point.Value {
 			return

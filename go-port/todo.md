@@ -8,7 +8,7 @@ This is the one work doc. `python3 go-port/factory/f.py` reads the causes from t
 
 `go-port/SYSTEM.md` is three steps: the list, the work, the mark. This file is the list.
 
-subject: middle-men
+subject: named-ids
 
 ## Causes
 
@@ -158,22 +158,13 @@ proof: cd packages/orch-go && grep -qE 'sealedUnions: +true' internal/apigen/api
 ### cause: named-ids
 title: An id has its own type
 covers: habits:string-id
+opens: packages/orch-go/tools/dupes/*, packages/orch-go/tools/exported/*, packages/orch-go/.golangci.yml
 method: program bash go-port/factory/programs/named-ids/run.sh retype <rules>
-point: internal/apigen/apigen.go: the pass namedIds is written and off in wired. Switch it on and generate; hand code takes the named type from the generated field. 563 sites.
-proof: cd packages/orch-go && grep -qE 'namedIds: +true' internal/apigen/apigen.go && test "$(jq '[.[]|select(test(" string-id "))|split(" ")[2]|tonumber]|add // 0' habits-baseline.json)" -eq 0
+point: Each field, parameter and result that holds an id takes its named type from internal/types/ids.go (AgentId, TaskId, DispatchId, SpaceId, PackId, OrchId, QuestionId, SessionId, DeliveryId, CorrelationId, RequestId, CouncilId, AdapterId, BackendId, NotifySinkId) or orchd.HostId. An id of an outside system (herdr, tmux, orca, garm, opencode, acp) takes an unexported named type of its own package; an orch pane is types.PlacedHandle. `string(id)` only at a text edge: SQL, fmt, env, the generated wire structs. Rules: `go-port/factory/programs/named-ids/ids.rules`. Sites: `run.sh sites`.
+proof: cd packages/orch-go && test "$(jq '[.[]|select(test(" string-id "))|split(" ")[2]|tonumber]|add // 0' habits-baseline.json)" -eq 0
 measure: jq '[.[]|select(test(" string-id "))|split(" ")[2]|tonumber]|add // 0' packages/orch-go/habits-baseline.json
 from: 563
 to: 0
-
-Gap: the pass needs the mark `x-orch-id` on each id of the API description; the TypeScript protocol shapes write no mark, and only `HostId` has a schema. The mark is built first, in the TypeScript shapes.
-
-Shape:
-1. Each id of the protocol is one zod schema in `packages/orch/src/protocol/shapes/` with `.meta({ id: "<Name>", type: "string", "x-orch-id": true })`, as `HOST_ID` has in `host.ts`. Each wire field of that id uses the schema in place of `z.string()`.
-2. In the cell, `bun run protocol` in `packages/orch` writes `protocol/openapi.json`. Then `go run ./cmd/apigen` in `packages/orch-go`, with `namedIds: true` in `wired`, writes `type <Name> string`.
-3. Hand code takes the type from the generated field. One type per id: a hand type of the same id (`types.HostId`, `types.AgentId`, `types.TaskId`) becomes the generated type, and the hand copy is deleted.
-4. Pieces: `named-ids` marks `HostId` and proves the path. Then one piece per id, by count of fields: agent, dispatch, session, question, harness, space, pack, request.
-
-### From the handoff of 2026-12-15
 
 ### cause: settings-registry
 title: The settings registry is a value that the root builds

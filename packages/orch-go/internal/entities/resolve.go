@@ -67,7 +67,7 @@ func CallerMayResolveFor(ctx context.Context, db *store.Store, credential orchd.
 	if err != nil || caller == nil {
 		return false, err
 	}
-	holds, err := db.HoldsLease(ctx, entity.Key, string(caller.ID))
+	holds, err := db.HoldsLease(ctx, types.AgentId(entity.Key), string(caller.ID))
 	if err != nil {
 		return false, nil
 	}

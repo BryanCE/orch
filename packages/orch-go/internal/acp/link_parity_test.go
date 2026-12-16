@@ -10,7 +10,7 @@ import (
 )
 
 type linkParityResult struct {
-	SessionID string               `json:"sessionId"`
+	SessionID types.SessionId      `json:"sessionId"`
 	Takes     []types.BridgeAction `json:"takes"`
 	Written   []string             `json:"written"`
 	Events    []string             `json:"events"`
@@ -47,7 +47,7 @@ func TestAcpLinkParity(t *testing.T) {
 				}
 				events.mu.Unlock()
 				got := linkParityResult{
-					SessionID: link.Session.SessionID(),
+					SessionID: types.SessionId(link.Session.SessionID()),
 					Takes:     link.Link.Takes(),
 					Written:   methods,
 					Events:    errors,

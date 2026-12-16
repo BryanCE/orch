@@ -37,18 +37,18 @@ func CallerSelf(ctx context.Context, db *store.Store, book *presence.Book, param
 		return orchd.SelfResult{}, err
 	}
 	result.Space = space
-	result.View, err = db.AgentView(ctx, string(self.ID))
+	result.View, err = db.AgentView(ctx, self.ID)
 	if err != nil {
 		return orchd.SelfResult{}, err
 	}
 	if result.View != nil {
-		depth, depthErr := agentDepthOf(ctx, db, types.AgentId(self.ID))
+		depth, depthErr := agentDepthOf(ctx, db, self.ID)
 		if depthErr != nil {
 			return orchd.SelfResult{}, depthErr
 		}
 		result.Depth = depth
 	}
-	stored, err := storedIdentityOf(ctx, db, book, types.AgentId(self.ID))
+	stored, err := storedIdentityOf(ctx, db, book, self.ID)
 	if err != nil {
 		return orchd.SelfResult{}, err
 	}
@@ -71,7 +71,7 @@ func agentDepthOf(ctx context.Context, db *store.Store, agentID types.AgentId) (
 
 // storedIdentityOf reads the agent's stored session, claim time and process. It is nil when the agent row is gone.
 func storedIdentityOf(ctx context.Context, db *store.Store, book *presence.Book, agentID types.AgentId) (*orchd.StoredIdentity, error) {
-	row, err := db.AgentByID(ctx, string(agentID))
+	row, err := db.AgentByID(ctx, agentID)
 	if err != nil || row == nil {
 		return nil, err
 	}
@@ -79,7 +79,7 @@ func storedIdentityOf(ctx context.Context, db *store.Store, book *presence.Book,
 	if row.ClaimedAt.Set {
 		stored.ClaimedAt = orchd.Some(row.ClaimedAt.Value)
 	}
-	storedProcess, err := db.CallerProcess(ctx, string(agentID))
+	storedProcess, err := db.CallerProcess(ctx, agentID)
 	if err != nil {
 		return nil, err
 	}
@@ -100,7 +100,7 @@ func storedProcessOf(ctx context.Context, db *store.Store, book *presence.Book, 
 	if err != nil {
 		return nil, err
 	}
-	entry, err := book.PresenceEntry(ctx, string(agentID))
+	entry, err := book.PresenceEntry(ctx, agentID)
 	if err != nil {
 		return nil, err
 	}

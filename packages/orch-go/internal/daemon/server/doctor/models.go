@@ -29,7 +29,7 @@ func checkHarnessModels(settings *types.OrchSettings, harness types.AdapterId, c
 
 	offered := adapter.Models.ListModels(catalogue)
 	if len(offered) == 0 {
-		return types.CheckResult{CheckFinding: orchd.CheckFinding{Id: id, Label: label, Status: types.CheckStatusWarn, Detail: string(harness) + " lists no models - " + shared.SignedOutFix(string(harness), adapter.Install.SignIn)}}
+		return types.CheckResult{CheckFinding: orchd.CheckFinding{Id: id, Label: label, Status: types.CheckStatusWarn, Detail: string(harness) + " lists no models - " + shared.SignedOutFix(harness, adapter.Install.SignIn)}}
 	}
 
 	var recorded string
@@ -37,7 +37,7 @@ func checkHarnessModels(settings *types.OrchSettings, harness types.AdapterId, c
 		recorded = settings.Defaults.Models[harness]
 	}
 	if recorded == "" {
-		return types.CheckResult{CheckFinding: orchd.CheckFinding{Id: id, Label: label, Status: types.CheckStatusWarn, Detail: string(harness) + " offers " + strconv.Itoa(len(offered)) + " models but orch records no default - run: " + shared.RepickCommand(string(harness))}}
+		return types.CheckResult{CheckFinding: orchd.CheckFinding{Id: id, Label: label, Status: types.CheckStatusWarn, Detail: string(harness) + " offers " + strconv.Itoa(len(offered)) + " models but orch records no default - run: " + shared.RepickCommand(harness)}}
 	}
 
 	bare := policy.SplitThinkingSuffix(recorded).Bare
@@ -46,5 +46,5 @@ func checkHarnessModels(settings *types.OrchSettings, harness types.AdapterId, c
 			return types.CheckResult{CheckFinding: orchd.CheckFinding{Id: id, Label: label, Status: types.CheckStatusOk, Detail: "default " + recorded + ", " + strconv.Itoa(len(offered)) + " offered"}}
 		}
 	}
-	return types.CheckResult{CheckFinding: orchd.CheckFinding{Id: id, Label: label, Status: types.CheckStatusFail, Detail: "recorded default " + bare + " is not among the " + strconv.Itoa(len(offered)) + " models " + string(harness) + " now offers - run: " + shared.RepickCommand(string(harness))}}
+	return types.CheckResult{CheckFinding: orchd.CheckFinding{Id: id, Label: label, Status: types.CheckStatusFail, Detail: "recorded default " + bare + " is not among the " + strconv.Itoa(len(offered)) + " models " + string(harness) + " now offers - run: " + shared.RepickCommand(harness)}}
 }

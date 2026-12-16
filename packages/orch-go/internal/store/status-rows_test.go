@@ -9,6 +9,7 @@ import (
 
 	"github.com/BryanCE/orch/packages/orch-go/internal/orchd"
 	"github.com/BryanCE/orch/packages/orch-go/internal/parity"
+	"github.com/BryanCE/orch/packages/orch-go/internal/types"
 )
 
 func TestStatusRowsParity(t *testing.T) {
@@ -26,7 +27,7 @@ func TestStatusRowsParity(t *testing.T) {
 	for _, c := range calls {
 		switch c.Fn {
 		case "selectAgentStatus":
-			got, err := s.SelectAgentStatus(context.Background(), parity.Arg[string](t, c, 0))
+			got, err := s.SelectAgentStatus(context.Background(), parity.Arg[types.AgentId](t, c, 0))
 			if err != nil {
 				t.Fatal(err)
 			}

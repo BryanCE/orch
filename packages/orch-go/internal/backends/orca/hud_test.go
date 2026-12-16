@@ -41,7 +41,7 @@ func TestFrameFor(t *testing.T) {
 
 func TestOrcaHudReporterNoMatchingPane(t *testing.T) {
 	writes := 0
-	hud := orca.CreateOrcaHud(func(context.Context, string) (orchd.Optional[int64], error) {
+	hud := orca.CreateOrcaHud(func(context.Context, types.PlacedHandle) (orchd.Optional[int64], error) {
 		t.Fatal("ShellPIDOf called for a missing agent identity")
 		return orchd.Optional[int64]{}, nil
 	}, func(int) orchd.Optional[string] {

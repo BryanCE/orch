@@ -231,7 +231,7 @@ func chooseHarnessModels(p setup.Prompter, current *types.OrchSettings, id types
 	if current != nil {
 		held = current.Models.Allowed[id]
 	}
-	allowed, err := setup.SelectAllowedModels(p, string(id), offer.Models, held)
+	allowed, err := setup.SelectAllowedModels(p, id, offer.Models, held)
 	if err != nil {
 		return false, err
 	}
@@ -254,10 +254,10 @@ type councilPickers struct {
 func CouncilPickersOn(p setup.Prompter) councilPickers {
 	return councilPickers{
 		Models: func(_ context.Context, harness types.AdapterId, launchable []orchd.HarnessModel, recorded []string) ([]string, error) {
-			return setup.SelectCouncilModels(p, string(harness), launchable, recorded)
+			return setup.SelectCouncilModels(p, harness, launchable, recorded)
 		},
 		Thinking: func(_ context.Context, harness types.AdapterId, spec string, initial string) (*string, error) {
-			return setup.SelectMemberThinking(p, string(harness), spec, initial)
+			return setup.SelectMemberThinking(p, harness, spec, initial)
 		},
 	}
 }
@@ -387,7 +387,7 @@ func resolveStartingThinking(current types.OrchSettings, id types.AdapterId, suf
 
 // emptyCatalogueHint tells the operator how to make an installed-but-signed-out harness usable, and what
 // to run afterwards. Skipping the model prompt is silent otherwise: an empty list looks like orch forgot to ask.
-func emptyCatalogueHint(harnessID string, signIn orchd.Optional[string]) string {
+func emptyCatalogueHint(harnessID types.AdapterId, signIn orchd.Optional[string]) string {
 	return strings.Join([]string{
 		fmt.Sprintf("Hey - %s is installed but lists no models, so it has nothing to spawn with.", harnessID),
 		"It is not signed in yet, not configured, or its login went stale. No model was recorded for it.",
@@ -409,7 +409,7 @@ func Announced(offers HarnessOffers, p setup.Prompter) HarnessOffers {
 			if len(offer.Models) > 0 {
 				p.LogStep(fmt.Sprintf("%s lists %d models", offer.Id, len(offer.Models)))
 			} else {
-				p.LogWarning(emptyCatalogueHint(string(offer.Id), offer.SignIn))
+				p.LogWarning(emptyCatalogueHint(offer.Id, offer.SignIn))
 			}
 		}
 		return listed, nil
@@ -473,7 +473,7 @@ func chooseDefaultModel(p setup.Prompter, request defaultModelRequest) (string, 
 		if !opening.Set {
 			opening = request.suggested
 		}
-		picked, err := setup.SelectDefaultModel(p, string(request.harnessID), request.offered, opening)
+		picked, err := setup.SelectDefaultModel(p, request.harnessID, request.offered, opening)
 		if err != nil {
 			return "", false, err
 		}

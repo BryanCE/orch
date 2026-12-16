@@ -100,7 +100,7 @@ func (a *ompAdapter) declared() types.AgentAdapter {
 	installCommands := types.InstallCommands{types.HostOsLinux: install, types.HostOsDarwin: install, types.HostOsWindows: install}
 	var marker, sessionID orchd.Optional[string]
 	for _, env := range sessionenv.HarnessSessionEnvs() {
-		if env.ID == string(orchd.Omp) {
+		if env.ID == orchd.Omp {
 			marker, sessionID = env.Marker, env.SessionID
 			break
 		}

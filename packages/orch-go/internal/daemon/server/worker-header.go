@@ -11,7 +11,7 @@ import (
 )
 
 // WorkerText wraps work with the caller context, stored agent context, and project rules.
-func WorkerText(getenv func(string) string, ctx context.Context, state *DaemonState, agentID string, project types.ProjectSettings, text string, worker orchd.WorkerRequest, extra types.WorkerHeaderContext, launching *types.ExtensionRole) (string, error) {
+func WorkerText(getenv func(string) string, ctx context.Context, state *DaemonState, agentID types.AgentId, project types.ProjectSettings, text string, worker orchd.WorkerRequest, extra types.WorkerHeaderContext, launching *types.ExtensionRole) (string, error) {
 	var adapter *types.AgentAdapter
 	if worker.Harness.Set {
 		foundAdapter, found := adapters.GetAdapter(worker.Harness.Value, state.PackageRoot(), state.Presence)

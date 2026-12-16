@@ -14,25 +14,28 @@ import (
 	"github.com/BryanCE/orch/packages/orch-go/internal/util"
 )
 
+// windowID is a tmux window id.
+type windowID string
+
 // tmuxPane is one tmux pane row from the shared inventory query (D1).
 type tmuxPane struct {
-	PaneID          string `json:"paneId"`
-	Session         string `json:"session"`
-	WindowID        string `json:"windowId"`
-	WindowIndex     string `json:"windowIndex"`
-	WindowName      string `json:"windowName"`
-	PaneTitle       string `json:"paneTitle"`
-	PaneActive      bool   `json:"paneActive"`
-	WindowActive    bool   `json:"windowActive"`
-	SessionAttached bool   `json:"sessionAttached"`
-	AgentKey        string `json:"agentKey"`
-	Agent           string `json:"agent"`
-	AgentName       string `json:"agentName"`
+	PaneID          types.PlacedHandle `json:"paneId"`
+	Session         string             `json:"session"`
+	WindowID        windowID           `json:"windowId"`
+	WindowIndex     string             `json:"windowIndex"`
+	WindowName      string             `json:"windowName"`
+	PaneTitle       string             `json:"paneTitle"`
+	PaneActive      bool               `json:"paneActive"`
+	WindowActive    bool               `json:"windowActive"`
+	SessionAttached bool               `json:"sessionAttached"`
+	AgentKey        string             `json:"agentKey"`
+	Agent           string             `json:"agent"`
+	AgentName       string             `json:"agentName"`
 }
 
 // tmuxPaneRect is one pane's id and cell geometry, for layout planning.
 type tmuxPaneRect struct {
-	PaneID string `json:"paneId"`
+	PaneID types.PlacedHandle `json:"paneId"`
 	Rect   struct {
 		Width  int `json:"width"`
 		Height int `json:"height"`
@@ -78,7 +81,7 @@ func parsePaneRow(line string) *tmuxPane {
 		}
 		return ""
 	}
-	return &tmuxPane{PaneID: value(0), Session: value(1), WindowID: value(2), WindowIndex: value(3), WindowName: value(4), PaneTitle: value(5), PaneActive: value(6) == "1", WindowActive: value(7) == "1", SessionAttached: value(8) == "1", AgentKey: value(9), Agent: value(10), AgentName: value(11)}
+	return &tmuxPane{PaneID: types.PlacedHandle(value(0)), Session: value(1), WindowID: windowID(value(2)), WindowIndex: value(3), WindowName: value(4), PaneTitle: value(5), PaneActive: value(6) == "1", WindowActive: value(7) == "1", SessionAttached: value(8) == "1", AgentKey: value(9), Agent: value(10), AgentName: value(11)}
 }
 
 // orchPanes returns panes stamped with an orch presence key.
@@ -112,7 +115,7 @@ func windowPaneRects(ctx context.Context, runner run.Runner, observe func(types.
 			continue
 		}
 		var pane tmuxPaneRect
-		pane.PaneID = fields[0]
+		pane.PaneID = types.PlacedHandle(fields[0])
 		for index, target := range []*int{&pane.Rect.Width, &pane.Rect.Height, &pane.Rect.X, &pane.Rect.Y} {
 			field := index + 1
 			if len(fields) <= field {

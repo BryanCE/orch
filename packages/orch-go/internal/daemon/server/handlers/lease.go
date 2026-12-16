@@ -54,7 +54,7 @@ func actorOrDie(actor string) (string, error) {
 // unique name resolves, and several matches is a lookup that found more than one agent and asks which id
 // was meant.
 func resolveTarget(ctx context.Context, db *store.Store, target string) (types.AgentRow, error) {
-	exact, err := db.AgentByID(ctx, target)
+	exact, err := db.AgentByID(ctx, types.AgentId(target))
 	if err != nil {
 		return types.AgentRow{}, err
 	}
@@ -69,7 +69,7 @@ func resolveTarget(ctx context.Context, db *store.Store, target string) (types.A
 		return types.AgentRow{}, fmt.Errorf("Ambiguous target \"%s\": %d agents share that name (%s). Which id did you mean?", target, len(ids), strings.Join(ids, ", "))
 	}
 	if len(ids) == 1 {
-		row, err := db.AgentByID(ctx, ids[0])
+		row, err := db.AgentByID(ctx, types.AgentId(ids[0]))
 		if err != nil {
 			return types.AgentRow{}, err
 		}
@@ -88,7 +88,7 @@ func displayName(row types.AgentRow) string {
 }
 
 func liveDescendants(ctx context.Context, db *store.Store, parentID types.AgentId, result []types.AgentRow) ([]types.AgentRow, error) {
-	children, err := db.ChildrenOf(ctx, parentID)
+	children, err := db.ChildrenOf(ctx, string(parentID))
 	if err != nil {
 		return nil, err
 	}
@@ -105,7 +105,7 @@ func liveDescendants(ctx context.Context, db *store.Store, parentID types.AgentI
 }
 
 func allDescendants(ctx context.Context, db *store.Store, parentID types.AgentId, result []types.AgentRow) ([]types.AgentRow, error) {
-	children, err := db.ChildrenOf(ctx, parentID)
+	children, err := db.ChildrenOf(ctx, string(parentID))
 	if err != nil {
 		return nil, err
 	}
@@ -169,7 +169,7 @@ func detachAgent(ctx context.Context, liveness *processplace.Liveness, db *store
 		}
 		return wire.DetachResult{Id: string(row.ID), Name: displayName(row), Released: true}, nil
 	}
-	if err := db.ReleaseLease(ctx, row.ID, string(orchID), now, nil); err != nil {
+	if err := db.ReleaseLease(ctx, row.ID, orchID, now, nil); err != nil {
 		return wire.DetachResult{}, err
 	}
 	return wire.DetachResult{Id: string(row.ID), Name: displayName(row), Released: true}, nil
@@ -178,7 +178,7 @@ func detachAgent(ctx context.Context, liveness *processplace.Liveness, db *store
 // adoptAgent adopts an unleased agent, one whose holder is no longer alive, or - with --steal - one a
 // live orch still holds. C5: this writes lease rows and nothing else, so the agent is not reset, not
 // re-attached, and loses no context.
-func adoptAgent(ctx context.Context, liveness *processplace.Liveness, db *store.Store, target string, orchID types.AgentId, opts types.LeaseOptions) (adoptedAgent, error) {
+func adoptAgent(ctx context.Context, liveness *processplace.Liveness, db *store.Store, target string, orchID types.OrchId, opts types.LeaseOptions) (adoptedAgent, error) {
 	now := opts.Now
 	row, err := resolveTarget(ctx, db, target)
 	if err != nil {
@@ -187,7 +187,7 @@ func adoptAgent(ctx context.Context, liveness *processplace.Liveness, db *store.
 	if row.Ending != nil {
 		return adoptedAgent{}, fmt.Errorf("%s has ended and cannot be adopted.", displayName(row))
 	}
-	if row.ID == orchID {
+	if row.ID == types.AgentId(orchID) {
 		return adoptedAgent{}, fmt.Errorf("Cannot adopt the calling orch agent %s.", displayName(row))
 	}
 	if !row.SpawnedBy.Set {
@@ -205,7 +205,7 @@ func adoptAgent(ctx context.Context, liveness *processplace.Liveness, db *store.
 			return adoptedAgent{}, err
 		}
 	}
-	if _, err := db.AdoptLease(ctx, row.ID, string(orchID), now); err != nil {
+	if _, err := db.AdoptLease(ctx, row.ID, orchID, now); err != nil {
 		return adoptedAgent{}, err
 	}
 	return adoptedAgent{Id: string(row.ID), Name: displayName(row), Adopted: true}, nil
@@ -267,7 +267,7 @@ func assertNameFreeFor(ctx context.Context, db *store.Store, book *presence.Book
 		entry := entry
 		held[key] = &entry
 	}
-	view, err := db.AgentView(ctx, string(agentID))
+	view, err := db.AgentView(ctx, agentID)
 	if err != nil {
 		return err
 	}
@@ -447,7 +447,7 @@ func adoptNamedTargets(ctx context.Context, state *server.DaemonState, params wi
 	}
 	results := []adoptedAgent{}
 	for _, target := range params.Targets {
-		adopted, err := adoptAgent(ctx, state.Liveness, state.Store.Get(), target, orchID, types.LeaseOptions{Now: state.Clock().UnixMilli(), Steal: params.Steal})
+		adopted, err := adoptAgent(ctx, state.Liveness, state.Store.Get(), target, types.OrchId(orchID), types.LeaseOptions{Now: state.Clock().UnixMilli(), Steal: params.Steal})
 		if err != nil {
 			return nil, err
 		}
@@ -475,7 +475,7 @@ func adoptAllOrphans(ctx context.Context, state *server.DaemonState, orchID type
 		if !orphan {
 			continue
 		}
-		adopted, err := adoptAgent(ctx, state.Liveness, db, row.ID, orchID, types.LeaseOptions{Now: state.Clock().UnixMilli()})
+		adopted, err := adoptAgent(ctx, state.Liveness, db, string(row.ID), types.OrchId(orchID), types.LeaseOptions{Now: state.Clock().UnixMilli()})
 		if err != nil {
 			return nil, err
 		}
@@ -526,7 +526,7 @@ func renameHere(ctx context.Context, state *server.DaemonState, here types.HereA
 	if err := policy.AssertValidAgentName(name); err != nil {
 		return chromeOutcome{}, err
 	}
-	renamed, err := state.Store.Get().RenameAgent(ctx, string(here.ID), name)
+	renamed, err := state.Store.Get().RenameAgent(ctx, here.ID, name)
 	if err != nil {
 		return chromeOutcome{}, err
 	}
@@ -609,7 +609,7 @@ func reapAnywhere(ctx context.Context, state *server.DaemonState, target string,
 // reapForPeer reaps an agent this host runs, for a linked host's orchd that asked for it. One already
 // gone from this store is nothing to reap.
 func reapForPeer(ctx context.Context, liveness *processplace.Liveness, db *store.Store, prompts *control.Prompts, key string) ([]orchd.LeaseResult, error) {
-	row, err := db.AgentByID(ctx, key)
+	row, err := db.AgentByID(ctx, types.AgentId(key))
 	if err != nil {
 		return nil, err
 	}

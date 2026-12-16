@@ -14,7 +14,7 @@ type Delivery struct {
 	Target string            `json:"target"`
 	Name   string            `json:"name"`
 	Action DeliveryAction    `json:"action"`
-	ID     string            `json:"id"`
+	ID     types.DeliveryId  `json:"id"`
 	Ack    types.DeliveryAck `json:"ack"`
 }
 

@@ -18,10 +18,14 @@ func TestBackendParity(t *testing.T) {
 			if len(call.Args) > 1 {
 				requested = parity.Arg[orchd.Optional[string]](t, call, 1)
 			}
-			parity.Same(t, call, backends.HomeLabel(parity.Arg[backends.HomeSubject](t, call, 0), requested))
+			subject, err := types.ParseHomeSubject(call.Args[0])
+			if err != nil {
+				t.Fatal(err)
+			}
+			parity.Same(t, call, backends.HomeLabel(subject, requested))
 		case "launchProgram":
 			launch := parity.Arg[launchArgs](t, call, 0)
-			adapter := types.AgentAdapter{Id: types.AdapterId(launch.ID), Harness: launchHarness{argv: launch.LaunchArgv}}
+			adapter := types.AgentAdapter{Id: launch.ID, Harness: launchHarness{argv: launch.LaunchArgv}}
 			if launch.WorkerLaunch != nil {
 				adapter.WorkerLaunch = launchWorker{argv: launch.WorkerLaunch.RestrictedArgv}
 			}
@@ -40,7 +44,7 @@ func TestBackendParity(t *testing.T) {
 // launchArgs is the adapter the parity script records for launchProgram: the argv each launch
 // method returns.
 type launchArgs struct {
-	ID           string `json:"id"`
+	ID           types.AdapterId `json:"id"`
 	WorkerLaunch *struct {
 		RestrictedArgv []string `json:"restrictedArgvData"`
 	} `json:"workerLaunch"`

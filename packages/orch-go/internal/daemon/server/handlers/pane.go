@@ -112,7 +112,7 @@ func onPane[T any](ctx context.Context, state *server.DaemonState, agent types.H
 		pane = &paneTarget[T]{Role: role, Handle: route.Handle, backend: route.Backend}
 	}
 	placed := route != nil && (need == paneNeedInput || route.Backend.Roles().PlacementInventory != nil)
-	view, err := db.AgentView(ctx, string(agent.ID))
+	view, err := db.AgentView(ctx, agent.ID)
 	if err != nil {
 		return orchd.PaneOutcome{}, err
 	}
@@ -241,6 +241,12 @@ func movePane(ctx context.Context, state *server.DaemonState, agent types.HereAg
 	return group, nil
 }
 
+func onPaneInput(ctx context.Context, state *server.DaemonState, agent types.HereAgent, command string, need paneNeed, action func(types.AgentInputRole[types.PlacedHandle], types.PlacedHandle) error) (orchd.PaneOutcome, error) {
+	return onPane(ctx, state, agent, command, need, paneInputRole, func(input types.AgentInputRole[types.PlacedHandle], handle types.PlacedHandle, _ types.Backend[types.PlacedHandle]) (orchd.Optional[string], error) {
+		return orchd.Optional[string]{}, action(input, handle)
+	})
+}
+
 // PaneHere works the pane of an agent this orchd runs.
 func PaneHere(ctx context.Context, state *server.DaemonState, agent types.HereAgent, action orchd.PaneAction) (orchd.PaneOutcome, error) {
 	kind, err := action.Kind()
@@ -251,8 +257,8 @@ func PaneHere(ctx context.Context, state *server.DaemonState, agent types.HereAg
 	case orchd.PaneActionKindKeys:
 		return paneKeys(ctx, state, agent, action)
 	case orchd.PaneActionKindFocus:
-		return onPane(ctx, state, agent, "focus", paneNeedPane, paneInputRole, func(input types.AgentInputRole[types.PlacedHandle], handle types.PlacedHandle, _ types.Backend[types.PlacedHandle]) (orchd.Optional[string], error) {
-			return orchd.Optional[string]{}, input.Focus(ctx, handle)
+		return onPaneInput(ctx, state, agent, "focus", paneNeedPane, func(input types.AgentInputRole[types.PlacedHandle], handle types.PlacedHandle) error {
+			return input.Focus(ctx, handle)
 		})
 	case orchd.PaneActionKindZoom:
 		return paneZoom(ctx, state, agent, action)
@@ -274,8 +280,8 @@ func paneKeys(ctx context.Context, state *server.DaemonState, agent types.HereAg
 	if err != nil {
 		return orchd.PaneOutcome{}, err
 	}
-	return onPane(ctx, state, agent, "keys", paneNeedInput, paneInputRole, func(input types.AgentInputRole[types.PlacedHandle], handle types.PlacedHandle, _ types.Backend[types.PlacedHandle]) (orchd.Optional[string], error) {
-		return orchd.Optional[string]{}, input.SendKeys(ctx, handle, keys.Keys)
+	return onPaneInput(ctx, state, agent, "keys", paneNeedInput, func(input types.AgentInputRole[types.PlacedHandle], handle types.PlacedHandle) error {
+		return input.SendKeys(ctx, handle, keys.Keys)
 	})
 }
 

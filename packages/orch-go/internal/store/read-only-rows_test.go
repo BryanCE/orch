@@ -25,7 +25,7 @@ func TestReadOnlyRowsParity(t *testing.T) {
 		if call.Fn != "readOnlyOf" {
 			t.Fatalf("unknown parity function %q", call.Fn)
 		}
-		got, err := s.ReadOnlyOf(ctx, parity.Arg[string](t, call, 0))
+		got, err := s.ReadOnlyOf(ctx, parity.Arg[types.AgentId](t, call, 0))
 		sameOrError(t, call, got, err)
 	}
 	if err := s.Close(); err != nil {

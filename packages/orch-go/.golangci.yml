@@ -52,6 +52,10 @@ linters:
         - acp\.AcpOpen$
         - settings\.promptFile$
         - links\.recordedWhere$
+        - types\.HomeSubject$
+        - store\.sqlRunner$
+        # A function that binds the logging port returns the port, as the port's own ForAgent does.
+        - types\.Logger$
     cyclop:
       max-complexity: 12
     depguard:

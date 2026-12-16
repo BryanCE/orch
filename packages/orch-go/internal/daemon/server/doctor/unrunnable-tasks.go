@@ -53,7 +53,7 @@ func taskMissingScope(ctx context.Context, s *store.Store, row types.TaskRow) (*
 		if !ref.id.Set {
 			continue
 		}
-		agent, err := s.AgentByID(ctx, ref.id.Value)
+		agent, err := s.AgentByID(ctx, types.AgentId(ref.id.Value))
 		if err != nil {
 			return nil, err
 		}

@@ -15,7 +15,7 @@ import (
 func TestAcceptTextWriteReturnsWhileAWriteIsQueued(t *testing.T) {
 	ctx, state := servertest.IdleState(t, t.TempDir())
 	db := handlers.XDbOf(state)
-	gate := func(ctx context.Context, _ string) error {
+	gate := func(ctx context.Context, _ types.CorrelationId) error {
 		if err := db.InsertOutboxMessage(ctx, types.OutboxMessageInput{ID: "queued", Target: "nobody", Payload: types.AbortPayload{}}); err != nil {
 			return err
 		}

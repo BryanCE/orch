@@ -24,7 +24,7 @@ func requirePeer(request types.RpcRequestContext) (orchd.HostId, error) {
 
 // requireOriginPeer is the peer asking, refused unless its host is the one that asked this host to
 // run `key`.
-func requireOriginPeer(ctx context.Context, db *store.Store, request types.RpcRequestContext, key string) (orchd.HostId, error) {
+func requireOriginPeer(ctx context.Context, db *store.Store, request types.RpcRequestContext, key types.AgentId) (orchd.HostId, error) {
 	peer, err := requirePeer(request)
 	if err != nil {
 		return "", err
@@ -73,7 +73,7 @@ func NewPeerHandlers(here func() orchd.HostIdentity, reader agent.AgentReader, p
 			return answerPeerAlive(here, probe, params, request)
 		},
 		PeerRead: func(ctx context.Context, params wire.PeerReadParams, _ types.RpcEventEmitter, request types.RpcRequestContext) (wire.PeerReadResult, error) {
-			if _, err := requireOriginPeer(ctx, reader.Store, request, params.Key); err != nil {
+			if _, err := requireOriginPeer(ctx, reader.Store, request, types.AgentId(params.Key)); err != nil {
 				return wire.PeerReadResult{}, err
 			}
 			placed, err := processplace.PlaceHere(ctx, reader.Store, params.Key)

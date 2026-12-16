@@ -1,6 +1,7 @@
 import { type ExecFileSyncOptionsWithStringEncoding } from "node:child_process";
 import { z } from "zod";
 import { hostOs } from "../../host.ts";
+import type { HostOs } from "../../types/host.ts";
 import { isRecord } from "../../util.ts";
 import { extractVersion } from "../../shared/versions.ts";
 import { buildCommandFailure, cachedRead, parseCliJson, type CliCacheEntry } from "../shared-cli.ts";
@@ -137,15 +138,15 @@ function withJson(args: string[]): string[] {
   return [...args.filter((arg) => arg !== "--json"), "--json"];
 }
 
-export function orcaBinary(): string {
-  return hostOs() === "linux" ? "orca-ide" : "orca";
+export function orcaBinary(os: HostOs): string {
+  return os === "linux" ? "orca-ide" : "orca";
 }
 
 export function createOrcaCli(executor: OrcaExecutor = defaultOrcaExecutor): OrcaCli {
   const listCache = new Map<string, CliCacheEntry>();
   const read = (args: string[], policy?: RetryPolicy): unknown => cachedRead(listCache, args, () => {
     try {
-      const output = executor(orcaBinary(), withJson(args), plexerExecOptions(PLEXER_TIMEOUTS.listMs), policy);
+      const output = executor(orcaBinary(hostOs()), withJson(args), plexerExecOptions(PLEXER_TIMEOUTS.listMs), policy);
       return unwrapEnvelope(output);
     } catch (error: unknown) {
       throw wrapOrcaFailure(error, args);
@@ -154,7 +155,7 @@ export function createOrcaCli(executor: OrcaExecutor = defaultOrcaExecutor): Orc
   const mutation = (args: string[], timeoutMs: number = PLEXER_TIMEOUTS.commandMs, policy?: RetryPolicy): unknown => {
     listCache.clear();
     try {
-      const output = executor(orcaBinary(), withJson(args), plexerExecOptions(timeoutMs), policy);
+      const output = executor(orcaBinary(hostOs()), withJson(args), plexerExecOptions(timeoutMs), policy);
       return unwrapEnvelope(output);
     } catch (error: unknown) {
       throw wrapOrcaFailure(error, args);
@@ -188,7 +189,7 @@ export function createOrcaCli(executor: OrcaExecutor = defaultOrcaExecutor): Orc
       return result.terminals.filter(isOrcaTerminal);
     },
     exec: (args, options = plexerExecOptions()) => {
-      try { return executor(orcaBinary(), args, options); }
+      try { return executor(orcaBinary(hostOs()), args, options); }
       catch (error: unknown) {
         throw wrapOrcaFailure(error, args);
       }

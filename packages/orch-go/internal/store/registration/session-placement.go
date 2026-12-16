@@ -34,7 +34,7 @@ func writePlacedPane(ctx context.Context, s *store.Store, here types.HereAgent, 
 		return err
 	}
 	if input.PlexerID.Set && !pane.Plexer.Set {
-		if err := s.SetAgentPlexer(ctx, here, input.PlexerID.Value); err != nil {
+		if err := s.SetAgentPlexer(ctx, here, types.BackendId(input.PlexerID.Value)); err != nil {
 			return err
 		}
 	}
@@ -51,12 +51,12 @@ func writeSessionSpace(ctx context.Context, s *store.Store, agentID types.AgentI
 	if !input.Space.Set {
 		return nil
 	}
-	environment, err := s.EnvironmentOf(ctx, string(agentID))
+	environment, err := s.EnvironmentOf(ctx, agentID)
 	if err != nil {
 		return err
 	}
 	if environment.Space != input.Space {
-		return s.SetSpace(ctx, string(agentID), int64(input.Now), input.Space.Value)
+		return s.SetSpace(ctx, agentID, int64(input.Now), types.SpaceId(input.Space.Value))
 	}
 	return nil
 }

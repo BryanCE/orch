@@ -43,14 +43,14 @@ func processLookup(
 	db *store.Store,
 	views map[string]orchd.AgentView,
 	linked map[orchd.HostId]store.LinkedHost,
-) func(agentID string) (*rowProcess, error) {
+) func(agentID types.AgentId) (*rowProcess, error) {
 	var processes map[string]store.StoredProcess
 	processesRead := false
-	return func(agentID string) (*rowProcess, error) {
-		if _, ok := views[agentID]; !ok {
+	return func(agentID types.AgentId) (*rowProcess, error) {
+		if _, ok := views[string(agentID)]; !ok {
 			return nil, nil
 		}
-		place, err := processplace.PlaceAgentIfAny(ctx, db, agentID, linked)
+		place, err := processplace.PlaceAgentIfAny(ctx, db, string(agentID), linked)
 		if err != nil || place == nil {
 			return nil, err
 		}
@@ -78,7 +78,7 @@ func processLookup(
 			processesRead = true
 		}
 		process := &rowProcess{}
-		if stored, ok := processes[agentID]; ok {
+		if stored, ok := processes[string(agentID)]; ok {
 			pid := int64(stored.Pid)
 			process.Pid = orchd.Some(pid)
 		}
@@ -135,15 +135,15 @@ func (fleet *fleet) build(ctx context.Context, caller orchd.Optional[string], la
 	if err != nil {
 		return orchd.FleetStatus{}, err
 	}
-	questionOf := func(agentID string) (orchd.Optional[string], error) {
+	questionOf := func(agentID types.AgentId) (orchd.Optional[string], error) {
 		pending, err := db.PendingQuestion(ctx, agentID)
 		if err != nil || pending == nil {
 			return orchd.Optional[string]{}, err
 		}
 		return orchd.Some(pending.Question), nil
 	}
-	askedByOf := func(agentID string) orchd.Optional[string] {
-		name, ok := asking[agentID]
+	askedByOf := func(agentID types.AgentId) orchd.Optional[string] {
+		name, ok := asking[string(agentID)]
 		return orchd.Maybe(name, ok)
 	}
 	rows := make([]orchd.StatusRow, 0, len(sorted))

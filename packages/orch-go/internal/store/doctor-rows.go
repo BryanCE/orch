@@ -4,24 +4,25 @@ import (
 	"context"
 	"database/sql"
 	"github.com/BryanCE/orch/packages/orch-go/internal/orchd"
+	"github.com/BryanCE/orch/packages/orch-go/internal/types"
 )
 
 // leaseRow is one open lease: the agent it is on and the orch that holds it.
 type leaseRow struct {
-	AgentID  string
-	HolderID string
+	AgentID  types.AgentId
+	HolderID types.AgentId
 }
 
 // environmentRow is the plexer an agent is recorded in and the handle it is recorded at.
 type environmentRow struct {
-	AgentID  string
-	PlexerID string
+	AgentID  types.AgentId
+	PlexerID types.BackendId
 	Handle   string
 }
 
 // orphanRow is a live agent with no lease, and the agent that spawned it.
 type orphanRow struct {
-	AgentID   string
+	AgentID   types.AgentId
 	SpawnerID orchd.Optional[string]
 }
 

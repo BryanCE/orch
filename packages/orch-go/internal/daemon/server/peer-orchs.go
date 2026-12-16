@@ -11,6 +11,7 @@ import (
 	"github.com/BryanCE/orch/packages/orch-go/internal/policy"
 	"github.com/BryanCE/orch/packages/orch-go/internal/policy/authority"
 	"github.com/BryanCE/orch/packages/orch-go/internal/processplace"
+	"github.com/BryanCE/orch/packages/orch-go/internal/shared"
 	"github.com/BryanCE/orch/packages/orch-go/internal/store"
 	"github.com/BryanCE/orch/packages/orch-go/internal/types"
 )
@@ -23,7 +24,7 @@ func IsLeadingOrch(ctx context.Context, s *store.Store, row types.AgentRow) (boo
 	if !row.SpawnedBy.Set {
 		return true, nil
 	}
-	spawner, err := s.AgentByID(ctx, row.SpawnedBy.Value)
+	spawner, err := s.AgentByID(ctx, types.AgentId(row.SpawnedBy.Value))
 	if err != nil {
 		return false, err
 	}
@@ -32,11 +33,11 @@ func IsLeadingOrch(ctx context.Context, s *store.Store, row types.AgentRow) (boo
 
 // joinsLeadingOrchs is whether both ends of a mail are leading orchs.
 func joinsLeadingOrchs(ctx context.Context, s *store.Store, from, target string) (bool, error) {
-	sender, err := s.AgentByID(ctx, from)
+	sender, err := s.AgentByID(ctx, types.AgentId(from))
 	if err != nil || sender == nil {
 		return false, err
 	}
-	recipient, err := s.AgentByID(ctx, target)
+	recipient, err := s.AgentByID(ctx, types.AgentId(target))
 	if err != nil || recipient == nil {
 		return false, err
 	}
@@ -58,7 +59,7 @@ func requirePaired(ctx context.Context, s *store.Store, from, target string) err
 			return nil
 		}
 	}
-	view, err := s.AgentView(ctx, target)
+	view, err := s.AgentView(ctx, types.AgentId(target))
 	if err != nil {
 		return err
 	}
@@ -77,7 +78,7 @@ func leadingCallerID(ctx context.Context, s *store.Store, credential orchd.Calle
 	if self == nil {
 		return "", fmt.Errorf("only a leading %s, a harness session a human started, may reach other %ss", policy.Term("orch"), policy.Term("orch"))
 	}
-	row, err := s.AgentByID(ctx, string(self.ID))
+	row, err := s.AgentByID(ctx, self.ID)
 	if err != nil {
 		return "", err
 	}
@@ -95,7 +96,7 @@ func leadingCallerID(ctx context.Context, s *store.Store, credential orchd.Calle
 }
 
 func peerOrchOf(ctx context.Context, s *store.Store, id string) (*orchd.PeerOrch, error) {
-	view, err := s.AgentView(ctx, id)
+	view, err := s.AgentView(ctx, types.AgentId(id))
 	if err != nil || view == nil {
 		return nil, err
 	}
@@ -136,17 +137,9 @@ func PeerOrchs(ctx context.Context, liveness *processplace.Liveness, s *store.St
 	if err != nil {
 		return nil, err
 	}
-	peers := make([]orchd.PeerOrch, 0)
-	for _, row := range rows {
-		peer, err := findVisiblePeer(ctx, liveness, s, row, linked, seen)
-		if err != nil {
-			return nil, err
-		}
-		if peer != nil {
-			peers = append(peers, *peer)
-		}
-	}
-	return peers, nil
+	return shared.CollectNonNil(rows, func(row types.AgentRow) (*orchd.PeerOrch, error) {
+		return findVisiblePeer(ctx, liveness, s, row, linked, seen)
+	})
 }
 
 // collectPairedOrchs is the set of orch ids paired with the leading orch the caller speaks for.
@@ -207,7 +200,7 @@ func operatorPair(ctx context.Context, s *store.Store, caller orchd.Caller, orch
 		return store.Pair{}, err
 	}
 	for _, id := range ids {
-		row, err := s.AgentByID(ctx, id)
+		row, err := s.AgentByID(ctx, types.AgentId(id))
 		if err != nil {
 			return store.Pair{}, err
 		}

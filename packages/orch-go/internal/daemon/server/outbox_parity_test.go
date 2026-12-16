@@ -17,7 +17,7 @@ func TestOutboxParity(t *testing.T) {
 	calls := parity.Calls(t, "scripts/parity/daemon/server/outbox.ts", dir)
 	ctx, state := servertest.IdleState(t, dir)
 	db := state.Store.Get()
-	send := func(string, json.RawMessage, string) (types.OutboxDelivery, error) {
+	send := func(string, json.RawMessage, types.DeliveryId) (types.OutboxDelivery, error) {
 		return types.OutboxDeliveryAcked, nil
 	}
 	outbox := server.NewOutbox(state, send, func() time.Time { return time.UnixMilli(1000) }, 3, logtest.Discard{})
@@ -26,11 +26,11 @@ func TestOutboxParity(t *testing.T) {
 			switch call.Fn {
 			case "deliverOutboxMessage":
 				id := parity.Arg[string](t, call, 0)
-				err := outbox.Deliver(ctx, id)
+				err := outbox.Deliver(ctx, types.DeliveryId(id))
 				parity.SameError(t, call, err)
 			case "selectOutboxMessage":
 				id := parity.Arg[string](t, call, 0)
-				got, err := db.SelectOutboxMessage(ctx, id)
+				got, err := db.SelectOutboxMessage(ctx, types.DeliveryId(id))
 				parity.SameResult(t, call, got, err)
 			case "drainOutbox":
 				got, err := outbox.Drain(ctx)

@@ -72,7 +72,7 @@ func replayIntervalReadCall(t *testing.T, ctx context.Context, s *store.Store, c
 	t.Helper()
 	switch call.Fn {
 	case "agentLocation":
-		location, err := s.AgentLocation(ctx, parity.Arg[string](t, call, 0))
+		location, err := s.AgentLocation(ctx, parity.Arg[types.AgentId](t, call, 0))
 		sameOrError(t, call, location, err)
 	case "agentLocations":
 		locations, err := s.AgentLocations(ctx)
@@ -81,19 +81,19 @@ func replayIntervalReadCall(t *testing.T, ctx context.Context, s *store.Store, c
 		process, err := s.CurrentProcess(ctx, types.HereAgent{ID: types.AgentId(parity.Arg[string](t, call, 0))})
 		sameOrError(t, call, process, err)
 	case "callerProcess":
-		process, err := s.CallerProcess(ctx, parity.Arg[string](t, call, 0))
+		process, err := s.CallerProcess(ctx, parity.Arg[types.AgentId](t, call, 0))
 		sameOrError(t, call, process, err)
 	case "currentProcesses":
 		processes, err := s.CurrentProcesses(ctx)
 		sameOrError(t, call, processes, err)
 	case "currentHandle":
-		handle, err := s.CurrentHandle(ctx, parity.Arg[string](t, call, 0))
+		handle, err := s.CurrentHandle(ctx, parity.Arg[types.AgentId](t, call, 0))
 		sameOrError(t, call, handle, err)
 	case "currentSpace":
-		space, err := s.CurrentSpace(ctx, parity.Arg[string](t, call, 0))
+		space, err := s.CurrentSpace(ctx, parity.Arg[types.AgentId](t, call, 0))
 		sameOrError(t, call, space, err)
 	case "currentTuning":
-		tuning, err := s.CurrentTuning(ctx, parity.Arg[string](t, call, 0))
+		tuning, err := s.CurrentTuning(ctx, parity.Arg[types.AgentId](t, call, 0))
 		sameOrError(t, call, tuning, err)
 	default:
 		t.Fatalf("unknown parity function %q", call.Fn)
@@ -105,11 +105,11 @@ func replayIntervalWriteCall(t *testing.T, ctx context.Context, s *store.Store, 
 	t.Helper()
 	switch call.Fn {
 	case "setAgentPlexer":
-		err := s.SetAgentPlexer(ctx, types.HereAgent{ID: types.AgentId(parity.Arg[string](t, call, 0))}, parity.Arg[string](t, call, 1))
+		err := s.SetAgentPlexer(ctx, types.HereAgent{ID: types.AgentId(parity.Arg[types.BackendId](t, call, 0))}, parity.Arg[types.BackendId](t, call, 1))
 		sameOrError(t, call, nil, err)
 	case "recordCallerProcessIn":
 		err := s.Atomically(ctx, func(ctx context.Context) error {
-			return store.RecordCallerProcess(ctx, s.DB(), parity.Arg[string](t, call, 0), 30, orchd.HostedProcess{
+			return store.RecordCallerProcess(ctx, s.DB(), parity.Arg[types.AgentId](t, call, 0), 30, orchd.HostedProcess{
 				Host: orchd.HostId(parity.Arg[string](t, call, 1)),
 				Pid:  parity.Arg[int64](t, call, 2),
 			})
@@ -144,7 +144,7 @@ func seedIntervalRows(t *testing.T, s *store.Store, local orchd.HostIdentity) {
 		must(s.EnsureHost(ctx, host, createdAt))
 		exec("INSERT INTO agents (id, spawned_by, root_agent_id, harness_id, name, label, kind, session_token, claimed_at, created_at) VALUES (?, ?, 'lead', 'pi', ?, NULL, 'agent', NULL, NULL, ?)", id, spawnedBy, id, createdAt)
 		must(s.Atomically(ctx, func(ctx context.Context) error {
-			return store.OpenLocation(ctx, s.DB(), id, createdAt, host.Id, cwd)
+			return store.OpenLocation(ctx, s.DB(), types.AgentId(id), createdAt, host.Id, cwd)
 		}))
 	}
 	agent("lead", nil, local, "/work/lead", 1)

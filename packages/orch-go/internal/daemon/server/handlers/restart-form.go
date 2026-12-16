@@ -113,12 +113,12 @@ func endHeldProcess(ctx context.Context, state *server.DaemonState, agent types.
 // since the relaunched harness claims the row afresh; a switch opens the next form row before it
 // starts.
 func swapProcess(ctx context.Context, state *server.DaemonState, agent types.HereAgent, form *types.FormId, start func() error) error {
-	key := string(agent.ID)
+	key := agent.ID
 	return state.Presence.WhileSwappingProcess(ctx, key, func() error {
 		if err := endHeldProcess(ctx, state, agent); err != nil {
 			return err
 		}
-		if err := reclaimAgent(ctx, state, key, nil); err != nil {
+		if err := reclaimAgent(ctx, state, string(key), nil); err != nil {
 			return err
 		}
 		if err := start(); err != nil {
@@ -132,7 +132,7 @@ func swapProcess(ctx context.Context, state *server.DaemonState, agent types.Her
 }
 
 func viewOf(ctx context.Context, state *server.DaemonState, agent types.HereAgent) (orchd.AgentView, error) {
-	view, err := dbOf(state).AgentView(ctx, string(agent.ID))
+	view, err := dbOf(state).AgentView(ctx, agent.ID)
 	if err != nil {
 		return orchd.AgentView{}, err
 	}
@@ -143,7 +143,7 @@ func viewOf(ctx context.Context, state *server.DaemonState, agent types.HereAgen
 }
 
 func recordedSessionID(ctx context.Context, state *server.DaemonState, agentID types.AgentId) (orchd.Optional[string], error) {
-	status, err := dbOf(state).SelectAgentStatus(ctx, string(agentID))
+	status, err := dbOf(state).SelectAgentStatus(ctx, agentID)
 	if err != nil {
 		return orchd.Optional[string]{}, err
 	}
@@ -235,7 +235,7 @@ func planSwitch(ctx context.Context, state *server.DaemonState, view orchd.Agent
 			return switchPlan{}, err
 		}
 	}
-	return switchPlan{target: *target, sessionID: sessionID.Value}, nil
+	return switchPlan{target: *target, sessionID: types.SessionId(sessionID.Value)}, nil
 }
 
 // requireBackendForm refuses a switch to a form the agent's backend does not run.
@@ -299,7 +299,7 @@ func switchForm(ctx context.Context, state *server.DaemonState, agent types.Here
 	switch target.Stdio {
 	case formStdioPipes:
 		err := swapProcess(ctx, state, agent, &form, func() error {
-			_, err := server.StartSessionAgent(ctx, state, adapter, opts, orchd.Some(sessionID), existingAgent)
+			_, err := server.StartSessionAgent(ctx, state, adapter, opts, orchd.Some(string(sessionID)), existingAgent)
 			return err
 		})
 		if err != nil {
@@ -310,7 +310,7 @@ func switchForm(ctx context.Context, state *server.DaemonState, agent types.Here
 		if target.Attach != nil {
 			attach := target.Attach
 			err := swapProcess(ctx, state, agent, &form, func() error {
-				_, err := server.StartAttachedTerminal(ctx, state, adapter, attach, opts, orchd.Some(sessionID), existingAgent)
+				_, err := server.StartAttachedTerminal(ctx, state, adapter, attach, opts, orchd.Some(string(sessionID)), existingAgent)
 				return err
 			})
 			if err != nil {
@@ -333,7 +333,7 @@ func switchForm(ctx context.Context, state *server.DaemonState, agent types.Here
 			if err != nil {
 				return formRestart{}, err
 			}
-			extension, err := dbOf(state).AgentExtension(ctx, string(agent.ID), adapter)
+			extension, err := dbOf(state).AgentExtension(ctx, agent.ID, adapter)
 			if err != nil {
 				return formRestart{}, err
 			}

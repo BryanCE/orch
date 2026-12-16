@@ -49,9 +49,9 @@ func callerWords(self CallerSelf, caller orchd.Caller) string {
 
 func roleOfView(view orchd.AgentView) string {
 	return policy.RoleOf(struct {
-		ID          string `json:"id"`
-		RootAgentID string `json:"rootAgentId"`
-	}{ID: view.Id, RootAgentID: view.RootAgentId})
+		ID          types.AgentId `json:"id"`
+		RootAgentID types.AgentId `json:"rootAgentId"`
+	}{ID: types.AgentId(view.Id), RootAgentID: types.AgentId(view.RootAgentId)})
 }
 
 // rowLines is the row: identity, provenance, lease, environment, tuning, ending.

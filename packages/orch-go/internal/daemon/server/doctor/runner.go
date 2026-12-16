@@ -76,7 +76,7 @@ func (p driverProbe) Probe(ctx context.Context, open types.SessionOpenContext) (
 func DoctorAdaptersOf(resolved []types.AgentAdapter) []doctorAdapter {
 	doctors := make([]doctorAdapter, 0, len(resolved))
 	for _, adapter := range resolved {
-		doctor := doctorAdapter{ID: string(adapter.Id)}
+		doctor := doctorAdapter{ID: adapter.Id}
 		if adapter.Acp != nil {
 			doctor.Binding = &bindingDefinition{Argv: adapter.Acp.Argv(types.SpawnOpts{}), Value: adapter.Acp}
 		}
@@ -96,7 +96,10 @@ func checkLiveFleetPairs(ctx context.Context, backends *registry.Registry, orchD
 	}
 	// The map holds no order of its own, so the presence is read in key order.
 	keys := slices.Sorted(maps.Keys(held))
-	type pairKey struct{ adapter, backend string }
+	type pairKey struct {
+		adapter types.AdapterId
+		backend types.BackendId
+	}
 	seen := map[pairKey]struct{}{}
 	pairs := make([]pairKey, 0)
 	for _, key := range keys {
@@ -104,7 +107,7 @@ func checkLiveFleetPairs(ctx context.Context, backends *registry.Registry, orchD
 		if entry.Liveness != "alive" {
 			continue
 		}
-		view, err := db.AgentView(ctx, entry.Key)
+		view, err := db.AgentView(ctx, types.AgentId(entry.Key))
 		if err != nil {
 			return nil, err
 		}
@@ -116,11 +119,11 @@ func checkLiveFleetPairs(ctx context.Context, backends *registry.Registry, orchD
 		if adapter == launch.OperatorHarnessId {
 			continue
 		}
-		backend := ""
+		backend := types.BackendId("")
 		if view.Environment.Plexer.Set {
-			backend = view.Environment.Plexer.Value
+			backend = types.BackendId(view.Environment.Plexer.Value)
 		}
-		pair := pairKey{adapter: adapter, backend: backend}
+		pair := pairKey{adapter: types.AdapterId(adapter), backend: backend}
 		if _, known := seen[pair]; adapter != "" && backend != "" && !known {
 			seen[pair] = struct{}{}
 			pairs = append(pairs, pair)
@@ -139,17 +142,17 @@ func checkLiveFleetPairs(ctx context.Context, backends *registry.Registry, orchD
 	return results, nil
 }
 
-func checkLivePair(backends *registry.Registry, orchDir types.OrchDir, book *presence.Book, packageRoot string, current types.OrchSettings, logger types.Logger, adapterID string, backendID string) types.CheckResult {
-	id := "fleet-pair-" + adapterID + "-" + backendID
-	label := adapterID + " + " + backendID + " live pair"
-	adapter, err := adapters.ResolveAdapter(types.AdapterId(adapterID), packageRoot, book)
+func checkLivePair(backends *registry.Registry, orchDir types.OrchDir, book *presence.Book, packageRoot string, current types.OrchSettings, logger types.Logger, adapterID types.AdapterId, backendID types.BackendId) types.CheckResult {
+	id := "fleet-pair-" + string(adapterID) + "-" + string(backendID)
+	label := string(adapterID) + " + " + string(backendID) + " live pair"
+	adapter, err := adapters.ResolveAdapter(adapterID, packageRoot, book)
 	if err != nil {
 		return runnerFailure(id, label, err.Error())
 	}
 	if _, found := backends.GetBackend(types.BackendId(backendID)); !found {
-		return runnerFailure(id, label, "unknown backend "+js.Quote(backendID))
+		return runnerFailure(id, label, "unknown backend "+js.Quote(string(backendID)))
 	}
-	diagnosis := types.CheckResult{CheckFinding: orchd.CheckFinding{Id: "shim-" + adapterID, Label: adapterID + " integration", Status: types.CheckStatusSkip, Detail: adapterID + " declares no integration shim"}}
+	diagnosis := types.CheckResult{CheckFinding: orchd.CheckFinding{Id: "shim-" + string(adapterID), Label: string(adapterID) + " integration", Status: types.CheckStatusSkip, Detail: string(adapterID) + " declares no integration shim"}}
 	if adapter.Shim != nil {
 		diagnosis, err = adapter.Shim.DiagnoseShim(orchDir, current, logger)
 		if err != nil {
@@ -157,7 +160,7 @@ func checkLivePair(backends *registry.Registry, orchDir types.OrchDir, book *pre
 		}
 	}
 	diagnosis.Id, diagnosis.Label = id, label
-	diagnosis.Detail = adapterID + "/" + backendID + ": " + diagnosis.Detail
+	diagnosis.Detail = string(adapterID) + "/" + string(backendID) + ": " + diagnosis.Detail
 	return diagnosis
 }
 
@@ -355,8 +358,8 @@ func RunDoctor(ctx context.Context, liveness *processplace.Liveness, services Do
 	})
 	addSettingsDependent(merged, "command-locks", "Command locks", func(settings *types.OrchSettings) (types.CheckResult, error) {
 		var unresolved error
-		result := checkCommandLocks(ctx, settings, func(id string) bool {
-			adapter, err := adapters.ResolveAdapter(types.AdapterId(id), services.PackageRoot, services.Presence)
+		result := checkCommandLocks(ctx, settings, func(id types.AdapterId) bool {
+			adapter, err := adapters.ResolveAdapter(id, services.PackageRoot, services.Presence)
 			if err != nil {
 				unresolved = err
 				return false

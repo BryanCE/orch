@@ -14803,22 +14803,7 @@
           "heldBy": {
             "anyOf": [
               {
-                "type": "object",
-                "properties": {
-                  "orchId": {
-                    "type": "string",
-                    "description": "The id of the orch that holds the agent."
-                  },
-                  "since": {
-                    "type": "number",
-                    "description": "When the holder took the agent, as a Unix time in milliseconds."
-                  }
-                },
-                "required": [
-                  "orchId",
-                  "since"
-                ],
-                "additionalProperties": false
+                "$ref": "#/components/schemas/AgentHolder"
               },
               {
                 "type": "null"
@@ -14891,6 +14876,25 @@
         ],
         "additionalProperties": false,
         "description": "One agent, with its identity, holder, environment and tuning kept as separate facts."
+      },
+      "AgentHolder": {
+        "type": "object",
+        "properties": {
+          "orchId": {
+            "type": "string",
+            "description": "The id of the orch that holds the agent."
+          },
+          "since": {
+            "type": "number",
+            "description": "When the holder took the agent, as a Unix time in milliseconds."
+          }
+        },
+        "required": [
+          "orchId",
+          "since"
+        ],
+        "additionalProperties": false,
+        "description": "Who holds an agent right now, and since when."
       },
       "AgentEnvironment": {
         "type": "object",

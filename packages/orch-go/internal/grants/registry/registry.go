@@ -38,7 +38,7 @@ func GuardOf(ctx context.Context, orchDir types.OrchDir, db *store.Store, settin
 }
 
 // GuardFor returns the grants of the host that asked for agent's work, when another host did; otherwise this host's own.
-func GuardFor(ctx context.Context, orchDir types.OrchDir, db *store.Store, settings types.GrantSettings, agent string, now func() time.Time, getenv func(string) string, environment []string, packageRoot, goos, goarch string, runner run.Runner) (types.Guard, error) {
+func GuardFor(ctx context.Context, orchDir types.OrchDir, db *store.Store, settings types.GrantSettings, agent types.AgentId, now func() time.Time, getenv func(string) string, environment []string, packageRoot, goos, goarch string, runner run.Runner) (types.Guard, error) {
 	origin, err := db.OriginOf(ctx, agent)
 	if err != nil {
 		return nil, err

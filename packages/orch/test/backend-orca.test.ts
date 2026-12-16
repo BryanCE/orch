@@ -1,6 +1,7 @@
 import { afterAll, afterEach, describe, expect, test } from "bun:test";
 import { OrcaBackend } from "../src/backends/orca/index.ts";
 import { orcaBinary, type OrcaExecutor, type OrcaTerminal } from "../src/backends/orca/cli.ts";
+import { hostOs } from "../src/host.ts";
 import { AgentGoneError } from "../src/control/agent-gone.ts";
 import { LAUNCH_ENV } from "../src/identity/launch.ts";
 import { mintAgentId } from "../src/shared/agent-id.ts";
@@ -128,7 +129,7 @@ describe("OrcaBackend", () => {
     });
 
     expect(backend.placement.open({ cwd: "/x", env: {} })).toEqual({ handle: "term-9" });
-    expect(calls).toEqual([{ command: orcaBinary(), args: ["terminal", "create", "--worktree", "path:/x", "--json"] }]);
+    expect(calls).toEqual([{ command: orcaBinary(hostOs()), args: ["terminal", "create", "--worktree", "path:/x", "--json"] }]);
   });
 
   test("placement.open selects a worktree by id", () => {

@@ -12,12 +12,11 @@ import (
 func TestUnplacedRegistrationParity(t *testing.T) {
 	for _, call := range parity.LiveCalls(t, "scripts/parity/backends/registration.ts") {
 		var backend struct {
-			ID string `json:"id"`
+			ID types.BackendId `json:"id"`
 		}
 		if err := json.Unmarshal(call.Args[0], &backend); err != nil {
 			t.Fatal(err)
 		}
-		harness := parity.Arg[string](t, call, 1)
 		key := parity.Arg[string](t, call, 2)
 		opts := parity.Arg[types.BackendSpawnOpts](t, call, 3)
 		launched := parity.Arg[backends.LaunchedAgent](t, call, 4)
@@ -28,7 +27,7 @@ func TestUnplacedRegistrationParity(t *testing.T) {
 		if err := json.Unmarshal(call.Result, &expected); err != nil {
 			t.Fatal(err)
 		}
-		got := backends.UnplacedRegistration(expected.Cwd, expected.Now, types.BackendId(backend.ID), types.AdapterId(harness), key, opts, launched)
+		got := backends.UnplacedRegistration(expected.Cwd, expected.Now, backend.ID, parity.Arg[types.AdapterId](t, call, 1), key, opts, launched)
 		parity.Same(t, call, got)
 	}
 }

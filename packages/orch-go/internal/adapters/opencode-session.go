@@ -20,6 +20,21 @@ import (
 	"github.com/BryanCE/orch/packages/orch-go/internal/types"
 )
 
+// providerID identifies an OpenCode provider.
+type providerID string
+
+// modelID identifies an OpenCode model.
+type modelID string
+
+// messageID identifies an OpenCode message.
+type messageID string
+
+// permissionID identifies an OpenCode permission request.
+type permissionID string
+
+// inboxID identifies an OpenCode inbox entry.
+type inboxID string
+
 // sessionLaunch is what a launch asks of the session: its model and thinking level, and the variables its tools run with.
 type sessionLaunch struct {
 	Model    orchd.Optional[string]              `json:"model,omitzero"`
@@ -29,9 +44,9 @@ type sessionLaunch struct {
 
 // ModelRef is a model as opencode's API takes it.
 type modelRef struct {
-	ProviderID string `json:"providerID"`
-	ID         string `json:"id"`
-	Variant    string `json:"variant,omitempty"`
+	ProviderID providerID `json:"providerID"`
+	ID         modelID    `json:"id"`
+	Variant    string     `json:"variant,omitempty"`
 }
 
 // requestBody is a body orch sends to opencode's server.
@@ -94,12 +109,12 @@ func parseModel(spec string) (modelRef, error) {
 	if slash <= 0 || slash == len(spec)-1 {
 		return modelRef{}, fmt.Errorf("opencode names a model provider/model; %s is not one", spec)
 	}
-	return modelRef{ProviderID: spec[:slash], ID: spec[slash+1:]}, nil
+	return modelRef{ProviderID: providerID(spec[:slash]), ID: modelID(spec[slash+1:])}, nil
 }
 
 type serverModel struct {
-	ProviderID string `json:"providerID"`
-	ID         string `json:"id"`
+	ProviderID providerID `json:"providerID"`
+	ID         modelID    `json:"id"`
 	Variants   []struct {
 		ID string `json:"id"`
 	} `json:"variants"`
@@ -115,7 +130,7 @@ type contentPart struct {
 }
 
 type sessionMessage struct {
-	ID      string        `json:"id"`
+	ID      messageID     `json:"id"`
 	Type    string        `json:"type"`
 	Outcome string        `json:"outcome"`
 	Error   errorRecord   `json:"error"`
@@ -123,14 +138,14 @@ type sessionMessage struct {
 }
 
 type permissionRequest struct {
-	ID        string   `json:"id"`
-	Message   string   `json:"message"`
-	Action    string   `json:"action"`
-	Resources []string `json:"resources"`
+	ID        permissionID `json:"id"`
+	Message   string       `json:"message"`
+	Action    string       `json:"action"`
+	Resources []string     `json:"resources"`
 }
 
 type idRecord struct {
-	ID string `json:"id"`
+	ID types.SessionId `json:"id"`
 }
 
 type toolInput struct {
@@ -216,7 +231,7 @@ func launchModel(ctx context.Context, server opencodeServer, spec string, thinki
 		if !time.Now().Before(deadline) {
 			offered := make([]string, 0, len(models))
 			for _, model := range models {
-				offered = append(offered, model.ProviderID+"/"+model.ID)
+				offered = append(offered, string(model.ProviderID)+"/"+string(model.ID))
 			}
 			return modelRef{}, fmt.Errorf("opencode offers no model %s; it offers %s", spec, strings.Join(offered, ", "))
 		}
@@ -248,7 +263,7 @@ func openSessionID(ctx context.Context, server opencodeServer, open types.Sessio
 		if err != nil {
 			return "", err
 		}
-		id := text.TextString(data.ID)
+		id := text.TextString(string(data.ID))
 		if !id.Set {
 			return "", fmt.Errorf("opencode created a session without an id")
 		}
@@ -296,7 +311,7 @@ func followNothing(types.SessionId) error { return nil }
 
 type sessionPending struct {
 	deliveryID types.DeliveryId
-	inboxID    string
+	inbox      inboxID
 }
 type streamNotice struct {
 	event  *serverEvent
@@ -425,29 +440,29 @@ func eventSessionID(data json.RawMessage) types.SessionId {
 }
 
 type toolFinished struct {
-	ID      string        `json:"id"`
-	Content []contentPart `json:"content"`
-	Error   errorRecord   `json:"error"`
+	ID      types.ToolCallId `json:"id"`
+	Content []contentPart    `json:"content"`
+	Error   errorRecord      `json:"error"`
 	failed  bool
 }
 type executionStarted struct{}
 type inboxDelivered struct {
-	InboxID string `json:"inboxID"`
+	InboxID inboxID `json:"inboxID"`
 }
 type textEnded struct {
-	Text               string `json:"text"`
-	AssistantMessageID string `json:"assistantMessageID"`
+	Text               string    `json:"text"`
+	AssistantMessageID messageID `json:"assistantMessageID"`
 }
 type toolInputStarted struct {
-	ID   string `json:"id"`
-	Name string `json:"name"`
+	ID   types.ToolCallId `json:"id"`
+	Name string           `json:"name"`
 }
 type toolCalled struct {
-	ID    string          `json:"id"`
-	Input json.RawMessage `json:"input"`
+	ID    types.ToolCallId `json:"id"`
+	Input json.RawMessage  `json:"input"`
 }
 type permissionReplied struct {
-	RequestID string `json:"requestID"`
+	RequestID types.RequestId `json:"requestID"`
 }
 type executionEnded struct {
 	state orchd.AgentState
@@ -521,7 +536,7 @@ func (s *sessionLink) onEvent(raw serverEvent) {
 	case toolInputStarted:
 		s.rememberToolName(event)
 	case toolCalled:
-		key := js.Trim(event.ID)
+		key := js.Trim(string(event.ID))
 		calls := []orchd.SessionToolCall{{Arg: toolArgument(event.Input), Name: s.toolName(key)}}
 		s.emit(orchd.SessionViewEntry{Role: orchd.SessionViewEntryRole("assistant"), ToolCalls: calls})
 	case toolFinished:
@@ -529,7 +544,7 @@ func (s *sessionLink) onEvent(raw serverEvent) {
 	case permissionRequest:
 		s.ask(event)
 	case permissionReplied:
-		s.settleAsk(event.RequestID)
+		s.settleAsk(string(event.RequestID))
 	case executionEnded:
 		s.endTurn(event.state, executionFailure(event))
 	}
@@ -537,7 +552,7 @@ func (s *sessionLink) onEvent(raw serverEvent) {
 
 // rememberToolName keeps the name a tool call starts with, for the call's later events.
 func (s *sessionLink) rememberToolName(event toolInputStarted) {
-	id, name := text.TextString(event.ID), text.TextString(event.Name)
+	id, name := text.TextString(string(event.ID)), text.TextString(event.Name)
 	if id.Set && name.Set {
 		s.toolNames[id.Value] = name.Value
 	}
@@ -546,7 +561,7 @@ func (s *sessionLink) rememberToolName(event toolInputStarted) {
 // dropPending forgets the pending delivery the inbox delivered.
 func (s *sessionLink) dropPending(delivered inboxDelivered) {
 	for i, p := range s.pending {
-		if delivered.InboxID != "" && p.inboxID == delivered.InboxID {
+		if delivered.InboxID != "" && p.inbox == delivered.InboxID {
 			s.pending = append(s.pending[:i], s.pending[i+1:]...)
 			return
 		}
@@ -556,7 +571,7 @@ func (s *sessionLink) dropPending(delivered inboxDelivered) {
 // sayText shows a finished text, joining it to the turn's text when it continues the same message.
 func (s *sessionLink) sayText(event textEnded) {
 	said := js.Trim(event.Text)
-	message := js.Trim(event.AssistantMessageID)
+	message := js.Trim(string(event.AssistantMessageID))
 	if message != "" && message == s.turnMessage && s.turnText != "" {
 		s.turnText += "\n" + said
 	} else {
@@ -568,7 +583,7 @@ func (s *sessionLink) sayText(event textEnded) {
 
 // finishTool shows a finished tool call's output, or its failure, and forgets its name.
 func (s *sessionLink) finishTool(event toolFinished) {
-	key := js.Trim(event.ID)
+	key := js.Trim(string(event.ID))
 	tool := s.toolName(key)
 	delete(s.toolNames, key)
 	said := contentText(event.Content)
@@ -586,7 +601,7 @@ func executionFailure(ended executionEnded) orchd.Optional[string] {
 }
 
 func (s *sessionLink) ask(request permissionRequest) {
-	id := text.TextString(request.ID)
+	id := text.TextString(string(request.ID))
 	if !id.Set {
 		return
 	}
@@ -671,7 +686,7 @@ func (s *sessionLink) shiftPending() types.DeliveryId {
 // takeDelivered drops each pending delivery opencode took in the gap, and starts the turn of one taken while idle.
 func (s *sessionLink) takeDelivered(messages []sessionMessage) {
 	for _, message := range messages {
-		index := slices.IndexFunc(s.pending, func(entry sessionPending) bool { return entry.inboxID != "" && message.ID == entry.inboxID })
+		index := slices.IndexFunc(s.pending, func(entry sessionPending) bool { return entry.inbox != "" && string(message.ID) == string(entry.inbox) })
 		if index < 0 {
 			continue
 		}
@@ -691,7 +706,7 @@ func sessionActive(response json.RawMessage, id types.SessionId) bool {
 	}
 	switch active[0] {
 	case '[':
-		return slices.ContainsFunc(dataRecords[idRecord](response), func(session idRecord) bool { return session.ID == string(id) })
+		return slices.ContainsFunc(dataRecords[idRecord](response), func(session idRecord) bool { return session.ID == id })
 	case '{':
 		sessions, err := decodeLoose[map[string]json.RawMessage](active)
 		_, listed := sessions[string(id)]
@@ -738,7 +753,7 @@ func (s *sessionLink) endIdleTurn(messages []sessionMessage, lastIdle int) {
 // settleClosedAsks settles each ask opencode no longer holds open.
 func (s *sessionLink) settleClosedAsks(open []permissionRequest) {
 	for _, requestID := range slices.Collect(maps.Values(s.asks)) {
-		if !slices.ContainsFunc(open, func(request permissionRequest) bool { return request.ID == requestID }) {
+		if !slices.ContainsFunc(open, func(request permissionRequest) bool { return string(request.ID) == requestID }) {
 			s.settleAsk(requestID)
 		}
 	}
@@ -854,9 +869,9 @@ func (s *sessionLink) prompt(d orchd.BridgeDelivery, value, mode string) {
 		return
 	}
 	data, _ := dataRecord[idRecord](response, "prompt")
-	inboxID := text.TextString(data.ID).Value
+	inbox := inboxID(text.TextString(string(data.ID)).Value)
 	s.mu.Lock()
-	s.pending = append(s.pending, sessionPending{deliveryID: types.DeliveryId(d.Id), inboxID: inboxID})
+	s.pending = append(s.pending, sessionPending{deliveryID: types.DeliveryId(d.Id), inbox: inbox})
 	s.mu.Unlock()
 	v := value
 	s.events.OnEntries([]orchd.SessionViewEntry{{Role: orchd.SessionViewEntryRole("user"), Text: v}})

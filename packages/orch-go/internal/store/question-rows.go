@@ -5,12 +5,13 @@ import (
 	"database/sql"
 
 	"github.com/BryanCE/orch/packages/orch-go/internal/orchd"
+	"github.com/BryanCE/orch/packages/orch-go/internal/types"
 )
 
 // QuestionRow is one question record as stored.
 type QuestionRow struct {
-	ID         string                 `json:"id"`
-	AgentID    string                 `json:"agentId"`
+	ID         types.QuestionId       `json:"id"`
+	AgentID    types.AgentId          `json:"agentId"`
 	Question   string                 `json:"question"`
 	AskedAt    int64                  `json:"askedAt"`
 	AnsweredAt orchd.Optional[int64]  `json:"answeredAt"`
@@ -24,8 +25,8 @@ type PendingQuestionRow struct {
 }
 
 type QuestionInput struct {
-	ID       string
-	AgentID  string
+	ID       types.QuestionId
+	AgentID  types.AgentId
 	Question string
 	AskedAt  int64
 	Options  []orchd.QuestionOption
@@ -97,7 +98,7 @@ func (s *Store) QuestionByID(ctx context.Context, id string) (*QuestionRow, erro
 }
 
 // PendingQuestion returns the oldest question this agent has open.
-func (s *Store) PendingQuestion(ctx context.Context, agentID string) (*QuestionRow, error) {
+func (s *Store) PendingQuestion(ctx context.Context, agentID types.AgentId) (*QuestionRow, error) {
 	return queryRecord(ctx, s.db, stmt("SELECT "+QuestionsColumns+" FROM questions WHERE agent_id = ? AND answered_at IS NULL ORDER BY asked_at ASC, id ASC LIMIT 1", agentID), ScanQuestions, func(row QuestionsRow) (QuestionRow, error) {
 		return *questionRow(row), nil
 	})
@@ -144,7 +145,7 @@ func (s *Store) PendingQuestions(ctx context.Context) ([]PendingQuestionRow, err
 const questionsColumnsQualified = "q.id, q.agent_id, q.question, q.asked_at, q.answered_at, q.answer"
 
 // QuestionOptionsOf returns the options a question was asked with, in the order the agent offered them.
-func (s *Store) QuestionOptionsOf(ctx context.Context, questionID string) ([]orchd.QuestionOption, error) {
+func (s *Store) QuestionOptionsOf(ctx context.Context, questionID types.QuestionId) ([]orchd.QuestionOption, error) {
 	rows, err := queryRows(ctx, s.db, stmt("SELECT "+QuestionOptionsColumns+" FROM question_options WHERE question_id = ? ORDER BY position ASC", questionID), ScanQuestionOptions)
 	if err != nil {
 		return nil, err
@@ -159,5 +160,5 @@ func (s *Store) QuestionOptionsOf(ctx context.Context, questionID string) ([]orc
 }
 
 func questionRow(row QuestionsRow) *QuestionRow {
-	return &QuestionRow{ID: row.ID, AgentID: row.AgentID, Question: row.Question, AskedAt: row.AskedAt, AnsweredAt: row.AnsweredAt, Answer: row.Answer}
+	return &QuestionRow{ID: types.QuestionId(row.ID), AgentID: types.AgentId(row.AgentID), Question: row.Question, AskedAt: row.AskedAt, AnsweredAt: row.AnsweredAt, Answer: row.Answer}
 }

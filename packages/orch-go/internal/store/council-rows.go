@@ -81,7 +81,7 @@ func (s *Store) LastRound(ctx context.Context, councilID types.CouncilId) (int64
 
 // AskReview records that a round's prompt went to a member.
 type ReviewRequest struct {
-	DispatchID string
+	DispatchID types.DispatchId
 	CouncilID  types.CouncilId
 	Round      int64
 	Member     string
@@ -100,7 +100,7 @@ type waitingReviewRecord struct {
 }
 
 // WaitingReview returns the unscored review a dispatch asked for, with its council.
-func (s *Store) WaitingReview(ctx context.Context, dispatchID string) (*waitingReviewRecord, error) {
+func (s *Store) WaitingReview(ctx context.Context, dispatchID types.DispatchId) (*waitingReviewRecord, error) {
 	return queryRecord(ctx, s.db, stmt("SELECT r.dispatch_id, r.council_id, r.round, r.member, r.asked_at, r.score, r.problem, r.scored_at, c.id, c.name, c.directory, c.convened_by, c.scale, c.convened_at, c.closed_at FROM council_reviews r INNER JOIN councils c ON c.id = r.council_id WHERE r.dispatch_id = ? AND r.scored_at IS NULL", dispatchID), func(scan scanRow) (waitingReviewRecord, error) {
 		var value waitingReviewRecord
 		var verdict reviewVerdict
@@ -113,7 +113,7 @@ func (s *Store) WaitingReview(ctx context.Context, dispatchID string) (*waitingR
 }
 
 // ScoreReview settles a waiting review once.
-func (s *Store) ScoreReview(ctx context.Context, dispatchID string, now int64, outcome types.ReviewOutcome) error {
+func (s *Store) ScoreReview(ctx context.Context, dispatchID types.DispatchId, now int64, outcome types.ReviewOutcome) error {
 	var score orchd.Optional[float64]
 	var problem orchd.Optional[string]
 	switch value := outcome.(type) {

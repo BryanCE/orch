@@ -50,6 +50,26 @@ func referencesOf(loaded []*packages.Package) map[string]reference {
 	return references
 }
 
+// productionImported is each package that a non-test file imports. A package no production file imports
+// is test support: a test use is the use it exists for.
+func productionImported(loaded []*packages.Package) map[string]bool {
+	imported := map[string]bool{}
+	for _, pkg := range loaded {
+		if strings.HasSuffix(pkg.PkgPath, ".test") {
+			continue
+		}
+		for _, file := range pkg.Syntax {
+			if loader.IsTest(pkg.Fset.Position(file.Pos()).Filename) {
+				continue
+			}
+			for _, spec := range file.Imports {
+				imported[strings.Trim(spec.Path.Value, `"`)] = true
+			}
+		}
+	}
+	return imported
+}
+
 // originOf is the declaration an instantiated method or field comes from.
 func originOf(object types.Object) types.Object {
 	switch typed := object.(type) {
@@ -61,10 +81,12 @@ func originOf(object types.Object) types.Object {
 	return object
 }
 
-// candidate is an interface and how far each of its methods is called.
+// candidate is an interface, how far each of its methods is called, and the key of each method declared
+// in the module.
 type candidate struct {
 	shape   *types.Interface
 	methods map[string]class
+	keys    map[string]string
 }
 
 // interfaceReach is, for each method key of a concrete type, the class its best interface reaches: the
@@ -90,7 +112,7 @@ func interfaceReach(whole []*packages.Package, root string, references map[strin
 			}
 			for index := range named.NumMethods() {
 				method := named.Method(index)
-				if best, ok := bestInterface(named, method.Name(), byMethod); ok {
+				if best, ok := bestInterface(named, method, byMethod, reach); ok {
 					reach[positionKey(pkg.Fset, method)] = best
 				}
 			}
@@ -99,12 +121,18 @@ func interfaceReach(whole []*packages.Package, root string, references map[strin
 	return reach
 }
 
-// bestInterface is the best class among the interfaces named, or a pointer to it, implements that have a method called method.
-func bestInterface(named *types.Named, method string, byMethod map[string][]candidate) (class, bool) {
+// bestInterface is the best class among the interfaces named, or a pointer to it, implements that have
+// method's name. Each such interface method that named implements from another package is used outside:
+// Go needs it exported for that, so it goes in reach as used.
+func bestInterface(named *types.Named, method *types.Func, byMethod map[string][]candidate, reach map[string]class) (class, bool) {
 	best, found := unusedOutside, false
-	for _, shape := range byMethod[method] {
-		if types.Implements(named, shape.shape) || types.Implements(types.NewPointer(named), shape.shape) {
-			best, found = min(best, shape.methods[method]), true
+	for _, shape := range byMethod[method.Name()] {
+		if !types.Implements(named, shape.shape) && !types.Implements(types.NewPointer(named), shape.shape) {
+			continue
+		}
+		best, found = min(best, shape.methods[method.Name()]), true
+		if key, ok := shape.keys[method.Name()]; ok && method.Pkg() != shape.origin(method.Name()) {
+			reach[key] = used
 		}
 	}
 	return best, found
@@ -120,25 +148,8 @@ func interfacesOf(whole []*packages.Package, root string, references map[string]
 			return
 		}
 		seen[pkg.PkgPath] = true
-		scope := pkg.Types.Scope()
-		for _, scoped := range scope.Names() {
-			typeName, ok := scope.Lookup(scoped).(*types.TypeName)
-			if !ok {
-				continue
-			}
-			if shape, ok := typeName.Type().Underlying().(*types.Interface); ok && shape.NumMethods() > 0 {
-				shapes = append(shapes, candidateOf(pkg.Fset, shape, root, references))
-			}
-		}
-		for _, file := range pkg.Syntax {
-			ast.Inspect(file, func(node ast.Node) bool {
-				if literal, ok := node.(*ast.InterfaceType); ok {
-					if shape, ok := pkg.TypesInfo.TypeOf(literal).(*types.Interface); ok && shape.NumMethods() > 0 {
-						shapes = append(shapes, candidateOf(pkg.Fset, shape, root, references))
-					}
-				}
-				return true
-			})
+		for _, shape := range append(declaredInterfaces(pkg), usedInterfaces(pkg)...) {
+			shapes = append(shapes, candidateOf(pkg.Fset, shape, root, references))
 		}
 	})
 	if shape, ok := types.Universe.Lookup("error").Type().Underlying().(*types.Interface); ok {
@@ -147,20 +158,89 @@ func interfacesOf(whole []*packages.Package, root string, references map[string]
 	return shapes
 }
 
+// declaredInterfaces is each named interface type with methods that pkg declares.
+func declaredInterfaces(pkg *packages.Package) []*types.Interface {
+	var shapes []*types.Interface
+	scope := pkg.Types.Scope()
+	for _, scoped := range scope.Names() {
+		typeName, ok := scope.Lookup(scoped).(*types.TypeName)
+		if !ok {
+			continue
+		}
+		if shape, ok := typeName.Type().Underlying().(*types.Interface); ok && shape.NumMethods() > 0 {
+			shapes = append(shapes, shape)
+		}
+	}
+	return shapes
+}
+
+// usedInterfaces is each interface with methods that pkg's code makes: an instantiation of a generic
+// interface, or an interface literal. A package loaded without syntax has none.
+func usedInterfaces(pkg *packages.Package) []*types.Interface {
+	if pkg.TypesInfo == nil {
+		return nil
+	}
+	var shapes []*types.Interface
+	for _, instance := range pkg.TypesInfo.Instances {
+		shapes = append(shapes, instantiatedInterfaces(instance.Type)...)
+	}
+	for _, file := range pkg.Syntax {
+		ast.Inspect(file, func(node ast.Node) bool {
+			if literal, ok := node.(*ast.InterfaceType); ok {
+				if shape, ok := pkg.TypesInfo.TypeOf(literal).(*types.Interface); ok && shape.NumMethods() > 0 {
+					shapes = append(shapes, shape)
+				}
+			}
+			return true
+		})
+	}
+	return shapes
+}
+
+// instantiatedInterfaces is each interface an instantiation makes: the instance itself, or a parameter of
+// an instantiated function. A generic interface matches no concrete type until it has type arguments.
+func instantiatedInterfaces(instance types.Type) []*types.Interface {
+	var shapes []*types.Interface
+	switch typed := instance.(type) {
+	case *types.Signature:
+		for param := range typed.Params().Variables() {
+			if shape, ok := param.Type().Underlying().(*types.Interface); ok && shape.NumMethods() > 0 {
+				shapes = append(shapes, shape)
+			}
+		}
+	case *types.Named:
+		if shape, ok := typed.Underlying().(*types.Interface); ok && shape.NumMethods() > 0 {
+			shapes = append(shapes, shape)
+		}
+	}
+	return shapes
+}
+
+// origin is the package that declares the interface's method called method.
+func (c candidate) origin(method string) *types.Package {
+	for index := range c.shape.NumMethods() {
+		if declared := c.shape.Method(index); declared.Name() == method {
+			return declared.Pkg()
+		}
+	}
+	return nil
+}
+
 // candidateOf is shape with how far each of its methods is called.
 func candidateOf(fset *token.FileSet, shape *types.Interface, root string, references map[string]reference) candidate {
-	methods := map[string]class{}
+	methods, keys := map[string]class{}, map[string]string{}
 	for index := range shape.NumMethods() {
 		method := shape.Method(index)
 		methods[method.Name()] = used
 		if inModule(fset, method, root) {
+			keys[method.Name()] = positionKey(fset, method)
 			methods[method.Name()] = unusedOutside
 			if held, ok := references[positionKey(fset, method)]; ok {
 				methods[method.Name()] = held.anywhere
 			}
 		}
 	}
-	return candidate{shape: shape, methods: methods}
+	return candidate{shape: shape, methods: methods, keys: keys}
 }
 
 // inModule reports whether object is declared in a file under root.

@@ -232,7 +232,7 @@ func resolveViewerTab(ctx context.Context, roles *viewerRoles, workspace orchd.O
 		}
 		return viewerTab{Label: tabLabel}, nil
 	}
-	layout, err := backends.ReadGroupLayout(ctx, roles.groupLayout, existing.Id)
+	layout, err := backends.ReadGroupLayout(ctx, roles.groupLayout, types.GroupId(existing.Id))
 	if err != nil {
 		return viewerTab{}, err
 	}
@@ -317,7 +317,7 @@ func openViewer(ctx context.Context, plan viewerPlan, group *orchd.Optional[stri
 		*group = orchd.Some(created.Group.Id)
 		return fmt.Sprint(opened.Handle), nil
 	}
-	tile, err := backends.NextTilePlacement(ctx, plan.GroupLayout, group.Value, plan.FirstSplit)
+	tile, err := backends.NextTilePlacement(ctx, plan.GroupLayout, types.GroupId(group.Value), plan.FirstSplit)
 	if err != nil {
 		return "", err
 	}
@@ -351,7 +351,7 @@ func LiveTabLabelsOf(ctx context.Context, backend types.Backend[types.BackendHan
 		if view.Environment.Handle.Set {
 			handle = view.Environment.Handle.Value
 		}
-		views = append(views, project.AgentView{ID: view.Id, Handle: handle, Plexer: plexer})
+		views = append(views, project.AgentView{ID: types.AgentId(view.Id), Handle: handle, Plexer: plexer})
 	}
 	states := make(map[string]string, len(fleet.Presence))
 	for id, entry := range fleet.Presence {

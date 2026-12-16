@@ -83,10 +83,12 @@ func InstallCommand(entry *types.Prerequisite, nixos bool, os types.HostOs) *str
 }
 
 // RepickCommand builds the command that re-picks a harness's default and allowlist.
-func RepickCommand(harnessID string) string { return "orch settings models --harness=" + harnessID }
+func RepickCommand(harnessID types.AdapterId) string {
+	return "orch settings models --harness=" + string(harnessID)
+}
 
 // SignedOutFix builds the fix orch offers a harness that enumerates nothing.
-func SignedOutFix(harnessID string, signIn orchd.Optional[string]) string {
+func SignedOutFix(harnessID types.AdapterId, signIn orchd.Optional[string]) string {
 	first := fmt.Sprintf("finish setting up your %s install", harnessID)
 	if signIn.Set && signIn.Value != "" {
 		first = fmt.Sprintf("sign %s in (%s)", harnessID, signIn.Value)

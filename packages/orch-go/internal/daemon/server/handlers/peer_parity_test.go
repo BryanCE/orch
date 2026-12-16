@@ -35,7 +35,7 @@ func TestPeerParity(t *testing.T) {
 			case "requireOriginPeer":
 				request := parity.Arg[peerContext](t, call, 1)
 				key := parity.Arg[string](t, call, 2)
-				got, err := handlers.RequireOriginPeer(ctx, state.Store.Get(), request.request(), key)
+				got, err := handlers.RequireOriginPeer(ctx, state.Store.Get(), request.request(), types.AgentId(key))
 				parity.SameResult(t, call, got, err)
 			default:
 				t.Fatalf("unknown parity function %q", call.Fn)

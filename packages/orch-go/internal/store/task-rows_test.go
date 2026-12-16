@@ -126,15 +126,15 @@ func compareTaskCalls(t *testing.T, s *store.Store, calls []parity.Call) {
 		switch call.Fn {
 		case "taskState":
 			compareParityCall(t, call, func() (*types.TaskState, error) {
-				return s.TaskState(ctx, parity.Arg[string](t, call, 0))
+				return s.TaskState(ctx, parity.Arg[types.TaskId](t, call, 0))
 			})
 		case "taskById":
 			compareParityCall(t, call, func() (*types.TaskRow, error) {
-				return s.TaskByID(ctx, parity.Arg[string](t, call, 0))
+				return s.TaskByID(ctx, parity.Arg[types.TaskId](t, call, 0))
 			})
 		case "agentsInTaskScope":
 			compareParityCall(t, call, func() ([]string, error) {
-				return s.AgentsInTaskScope(ctx, parity.Arg[string](t, call, 0))
+				return s.AgentsInTaskScope(ctx, parity.Arg[types.TaskId](t, call, 0))
 			})
 		case "allTasks":
 			compareParityCall(t, call, func() ([]store.TaskWithState, error) {
@@ -142,7 +142,7 @@ func compareTaskCalls(t *testing.T, s *store.Store, calls []parity.Call) {
 			})
 		case "attemptsOf":
 			compareParityCall(t, call, func() ([]store.TaskAttemptRow, error) {
-				return s.AttemptsOf(ctx, parity.Arg[string](t, call, 0))
+				return s.AttemptsOf(ctx, parity.Arg[types.TaskId](t, call, 0))
 			})
 		case "openTasksInScope":
 			compareParityCall(t, call, func() ([]types.TaskRow, error) {
@@ -150,7 +150,7 @@ func compareTaskCalls(t *testing.T, s *store.Store, calls []parity.Call) {
 			})
 		case "intakesOf":
 			compareParityCall(t, call, func() ([]orchd.PackIntake, error) {
-				return s.IntakesOf(ctx, parity.Arg[string](t, call, 0))
+				return s.IntakesOf(ctx, parity.Arg[types.PackId](t, call, 0))
 			})
 		default:
 			t.Fatalf("unknown parity function %q", call.Fn)

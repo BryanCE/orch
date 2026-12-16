@@ -8,6 +8,7 @@ import (
 
 	"github.com/BryanCE/orch/packages/orch-go/internal/orchd"
 	"github.com/BryanCE/orch/packages/orch-go/internal/store"
+	"github.com/BryanCE/orch/packages/orch-go/internal/types"
 )
 
 func TestProjectDirectoryFallback(t *testing.T) {
@@ -25,7 +26,7 @@ func TestProjectDirectoryFallback(t *testing.T) {
 	if got, err := project.ProjectDirectory(ctx, db, orchd.Some(missing), "/fallback"); err != nil || got != "/fallback" {
 		t.Fatalf("ProjectDirectory(missing) = %q, %v", got, err)
 	}
-	if got, err := project.RecordedProject(ctx, db, missing); err != nil || got.Set {
+	if got, err := project.RecordedProject(ctx, db, types.AgentId(missing)); err != nil || got.Set {
 		t.Fatalf("RecordedProject(missing) = %v, %v", got, err)
 	}
 }

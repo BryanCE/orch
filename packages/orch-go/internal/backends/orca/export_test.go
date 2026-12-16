@@ -4,7 +4,9 @@ import "github.com/BryanCE/orch/packages/orch-go/internal/orchd"
 
 var InputRetry = inputRetry
 var CreateOrcaCli = createOrcaCli
+
 var CreateOrcaHud = createOrcaHud
+
 var FrameFor = frameFor
 
 var CallerOrcaPaneKey = callerOrcaPaneKey

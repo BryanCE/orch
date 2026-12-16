@@ -149,14 +149,14 @@ func mapped[Row, Item any](rows []Row, item func(Row) Item) []Item {
 
 // homeOfWorkspace is the home a herdr workspace is listed as.
 func homeOfWorkspace(workspace herdrWorkspace) types.PlexerHome {
-	return types.PlexerHome{Coordinate: workspace.WorkspaceID, Label: workspace.Label}
+	return types.PlexerHome{Coordinate: string(workspace.WorkspaceID), Label: workspace.Label}
 }
 
 func groupFromTab(tab herdrTab) orchd.BackendGroup {
 	return orchd.BackendGroup{
-		Id:             tab.TabID,
+		Id:             string(tab.TabID),
 		Label:          tab.Label,
-		Workspace:      tab.WorkspaceID,
+		Workspace:      orchd.Optional[string]{Set: tab.WorkspaceID.Set, Value: string(tab.WorkspaceID.Value)},
 		Focused:        tab.Focused.Set && tab.Focused.Value,
 		Number:         tab.Number,
 		PlacementCount: tab.PaneCount,
@@ -590,7 +590,7 @@ func (r herdrSpaceHome) List(ctx context.Context) ([]types.PlexerHome, error) {
 // label herdr names the workspace itself, and the pack inside it reads as random agents beside the
 // human's own panes (E8).
 func (r herdrSpaceHome) Create(ctx context.Context, subject types.HomeSubject, request types.CreateHomeRequest) (types.CreatedHome[herdrHandle], error) {
-	label := backends.HomeLabel(backends.HomeSubject{Kind: string(subject.Kind), ID: subject.ID}, request.Label)
+	label := backends.HomeLabel(subject, request.Label)
 	return r.herdr.openWorkspace(request.Cwd, label, request.Env)
 }
 
@@ -734,18 +734,18 @@ func (b *herdrBackend) Identity() *types.EnvironmentIdentityRole {
 }
 
 // handleLookup is nil: a pane is addressed by its own handle here.
-func (b *herdrBackend) handleLookup() *types.HandleLookupRole[herdrHandle] { return nil }
+func (b *herdrBackend) HandleLookup() *types.HandleLookupRole[herdrHandle] { return nil }
 
 // logPruning is nil: herdr keeps no logs orch owns.
-func (b *herdrBackend) logPruning() *types.LogPruningRole { return nil }
+func (b *herdrBackend) LogPruning() *types.LogPruningRole { return nil }
 
 // versionInfo is the installed herdr's version and the version this integration supports.
-func (b *herdrBackend) versionInfo() *types.VersionRole {
+func (b *herdrBackend) VersionInfo() *types.VersionRole {
 	return types.RoleOf[types.VersionRole](herdrVersion{cli: b.cli})
 }
 
 // serverInfo is herdr's running server.
-func (b *herdrBackend) serverInfo() *types.ServerInfoRole {
+func (b *herdrBackend) ServerInfo() *types.ServerInfoRole {
 	return types.RoleOf[types.ServerInfoRole](herdrServer{cli: b.cli})
 }
 
@@ -753,17 +753,17 @@ func (b *herdrBackend) serverInfo() *types.ServerInfoRole {
 func (b *herdrBackend) Placement() *types.PlacementRole[herdrHandle] { return b.placementRole() }
 
 // commandPlacement opens panes that run a command.
-func (b *herdrBackend) commandPlacement() *types.CommandPlacementRole[herdrHandle] {
+func (b *herdrBackend) CommandPlacement() *types.CommandPlacementRole[herdrHandle] {
 	return types.RoleOf[types.CommandPlacementRole[herdrHandle]](herdrCommandPlacement{herdr: b})
 }
 
 // placementInventory lists the herdr panes and the caller's own pane.
-func (b *herdrBackend) placementInventory() *types.PlacementInventoryRole[herdrHandle] {
+func (b *herdrBackend) PlacementInventory() *types.PlacementInventoryRole[herdrHandle] {
 	return types.RoleOf[types.PlacementInventoryRole[herdrHandle]](herdrPlacementInventory{herdr: b})
 }
 
 // agentInput sends input to a pane.
-func (b *herdrBackend) agentInput() *types.AgentInputRole[herdrHandle] {
+func (b *herdrBackend) AgentInput() *types.AgentInputRole[herdrHandle] {
 	return types.RoleOf[types.AgentInputRole[herdrHandle]](herdrAgentInput{herdr: b})
 }
 
@@ -773,40 +773,40 @@ func (b *herdrBackend) Foreground() *types.ForegroundRole[herdrHandle] {
 }
 
 // relaunching is nil: a shell sits under the harness in its place, so a relaunch is typed at it.
-func (b *herdrBackend) relaunching() *types.RelaunchRole[herdrHandle] { return nil }
+func (b *herdrBackend) Relaunching() *types.RelaunchRole[herdrHandle] { return nil }
 
 // screen reads a pane's screen.
-func (b *herdrBackend) screen() *types.ScreenRole[herdrHandle] {
+func (b *herdrBackend) Screen() *types.ScreenRole[herdrHandle] {
 	return types.RoleOf[types.ScreenRole[herdrHandle]](herdrScreen{herdr: b})
 }
 
 // zooming sets a pane's zoom state.
-func (b *herdrBackend) zooming() *types.ZoomRole[herdrHandle] {
+func (b *herdrBackend) Zooming() *types.ZoomRole[herdrHandle] {
 	return types.RoleOf[types.ZoomRole[herdrHandle]](herdrZoom{herdr: b})
 }
 
 // labeling sets a pane's label.
-func (b *herdrBackend) labeling() *types.LabelRole[herdrHandle] {
+func (b *herdrBackend) Labeling() *types.LabelRole[herdrHandle] {
 	return types.RoleOf[types.LabelRole[herdrHandle]](herdrLabel{herdr: b})
 }
 
 // agentNaming renames the agent in a pane.
-func (b *herdrBackend) agentNaming() *types.AgentNamingRole[herdrHandle] {
+func (b *herdrBackend) AgentNaming() *types.AgentNamingRole[herdrHandle] {
 	return types.RoleOf[types.AgentNamingRole[herdrHandle]](herdrAgentNaming{herdr: b})
 }
 
 // groupHome inventories and changes herdr tabs.
-func (b *herdrBackend) groupHome() *types.GroupHomeRole[herdrHandle] {
+func (b *herdrBackend) GroupHome() *types.GroupHomeRole[herdrHandle] {
 	return types.RoleOf[types.GroupHomeRole[herdrHandle]](herdrGroupHome{herdr: b})
 }
 
 // groupLayout reads a tab's pane geometry.
-func (b *herdrBackend) groupLayout() *types.GroupLayoutRole[herdrHandle] {
+func (b *herdrBackend) GroupLayout() *types.GroupLayoutRole[herdrHandle] {
 	return types.RoleOf[types.GroupLayoutRole[herdrHandle]](herdrGroupLayout{herdr: b})
 }
 
 // spaceHome inventories and changes herdr workspaces.
-func (b *herdrBackend) spaceHome() *types.SpaceHomeRole[herdrHandle] {
+func (b *herdrBackend) SpaceHome() *types.SpaceHomeRole[herdrHandle] {
 	return types.RoleOf[types.SpaceHomeRole[herdrHandle]](herdrSpaceHome{herdr: b})
 }
 
@@ -934,7 +934,7 @@ func (b *herdrBackend) panesWithMetadata() ([]types.BackendTarget[herdrHandle], 
 	return mapped(panes, func(pane herdrPane) types.BackendTarget[herdrHandle] {
 		var groupLabel orchd.Optional[string]
 		if pane.TabID.Set && pane.TabID.Value != "" {
-			if tab, ok := tabs[pane.TabID.Value]; ok {
+			if tab, ok := tabs[tabID(pane.TabID.Value)]; ok {
 				groupLabel = tab.Label
 			}
 		}
@@ -962,12 +962,12 @@ func (b *herdrBackend) tabs() ([]herdrTab, error) {
 }
 
 // tabsByID is every tab keyed by its id.
-func (b *herdrBackend) tabsByID() (map[string]herdrTab, error) {
+func (b *herdrBackend) tabsByID() (map[tabID]herdrTab, error) {
 	listed, err := b.tabs()
 	if err != nil {
 		return nil, err
 	}
-	tabs := make(map[string]herdrTab, len(listed))
+	tabs := make(map[tabID]herdrTab, len(listed))
 	for _, tab := range listed {
 		tabs[tab.TabID] = tab
 	}
@@ -1011,7 +1011,7 @@ func (b *herdrBackend) tabLayoutOf(handle types.PlacedHandle) (types.BackendGrou
 		return types.BackendGroupLayout[herdrHandle]{}, err
 	}
 	layout := result.Layout
-	return types.LayoutOf(layout.TabID, layout.Panes, func(_ int, pane layoutPane) (herdrHandle, types.BackendRect) {
+	return types.LayoutOf(string(layout.TabID), layout.Panes, func(_ int, pane layoutPane) (herdrHandle, types.BackendRect) {
 		return herdrHandle(pane.PaneID), pane.Rect.backendRect()
 	}), nil
 }
@@ -1029,7 +1029,7 @@ func (b *herdrBackend) openWorkspace(cwd string, label string, env map[string]st
 	coordinate, rootGroup := "", ""
 	var rootHandle types.PlacedHandle
 	if result.Workspace != nil {
-		coordinate = result.Workspace.WorkspaceID
+		coordinate = string(result.Workspace.WorkspaceID)
 	}
 	if result.RootPane != nil {
 		if result.RootPane.TabID.Set {
@@ -1049,23 +1049,5 @@ func (b *herdrBackend) openWorkspace(cwd string, label string, env map[string]st
 
 // roles is each capability this backend has beyond spawning.
 func (b *herdrBackend) Roles() types.BackendRoles[herdrHandle] {
-	return types.BackendRoles[herdrHandle]{
-		HandleLookup:       b.handleLookup(),
-		LogPruning:         b.logPruning(),
-		VersionInfo:        b.versionInfo(),
-		ServerInfo:         b.serverInfo(),
-		Placement:          b.Placement(),
-		CommandPlacement:   b.commandPlacement(),
-		PlacementInventory: b.placementInventory(),
-		AgentInput:         b.agentInput(),
-		Foreground:         b.Foreground(),
-		Relaunching:        b.relaunching(),
-		Screen:             b.screen(),
-		Zooming:            b.zooming(),
-		Labeling:           b.labeling(),
-		AgentNaming:        b.agentNaming(),
-		GroupHome:          b.groupHome(),
-		GroupLayout:        b.groupLayout(),
-		SpaceHome:          b.spaceHome(),
-	}
+	return backends.RolesOf[herdrHandle](b)
 }

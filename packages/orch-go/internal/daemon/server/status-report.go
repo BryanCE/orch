@@ -166,7 +166,7 @@ func openQuestionOf(ctx context.Context, db *store.Store, row orchd.AgentStatusR
 	if row.State != "asking" {
 		return nil, nil
 	}
-	pending, err := db.PendingQuestion(ctx, row.AgentId)
+	pending, err := db.PendingQuestion(ctx, types.AgentId(row.AgentId))
 	if err != nil {
 		return nil, err
 	}
@@ -178,7 +178,7 @@ func openQuestionOf(ctx context.Context, db *store.Store, row orchd.AgentStatusR
 
 // recordAdapter gives a run the harness its agent runs on.
 func recordAdapter(ctx context.Context, db *store.Store, run *orchd.RunRecord) error {
-	view, err := db.AgentView(ctx, run.AgentKey)
+	view, err := db.AgentView(ctx, types.AgentId(run.AgentKey))
 	if err != nil {
 		return err
 	}
@@ -250,7 +250,7 @@ func lockWaitKept(ctx context.Context, db *store.Store, key string, patch types.
 	if patch.State == "" || string(patch.State) != "working" {
 		return patch, nil
 	}
-	held, err := db.SelectAgentStatus(ctx, key)
+	held, err := db.SelectAgentStatus(ctx, types.AgentId(key))
 	if err != nil {
 		return patch, err
 	}
@@ -264,7 +264,7 @@ func lockWaitKept(ctx context.Context, db *store.Store, key string, patch types.
 
 // requireAgentExists reports an error naming the key when no such agent exists.
 func requireAgentExists(ctx context.Context, db *store.Store, key string) error {
-	view, err := db.AgentView(ctx, key)
+	view, err := db.AgentView(ctx, types.AgentId(key))
 	if err != nil {
 		return err
 	}
@@ -287,12 +287,12 @@ func writeAgentStatus(state *DaemonState, ctx context.Context, agent types.HereA
 
 // WriteAgentState records a status that names no machine, as Book.RecordAgentState does, and then
 // wakes the waiters on the agent's status.
-func WriteAgentState(state *DaemonState, ctx context.Context, db *store.Store, agentID string, patch types.PlaceFreeStatusPatch, now int64) (presence.StatusWrite, error) {
+func WriteAgentState(state *DaemonState, ctx context.Context, db *store.Store, agentID types.AgentId, patch types.PlaceFreeStatusPatch, now int64) (presence.StatusWrite, error) {
 	write, err := state.Presence.RecordAgentState(ctx, agentID, patch, now)
 	if err != nil {
 		return presence.StatusWrite{}, err
 	}
-	AgentStatusChanged(state, agentID)
+	AgentStatusChanged(state, string(agentID))
 	return write, nil
 }
 
@@ -308,7 +308,7 @@ func reportIsLate(ctx context.Context, db *store.Store, book *presence.Book, key
 	if err := requireAgentExists(ctx, db, key); err != nil {
 		return false, err
 	}
-	entry, err := book.PresenceEntry(ctx, key)
+	entry, err := book.PresenceEntry(ctx, types.AgentId(key))
 	if err != nil {
 		return false, err
 	}
@@ -320,7 +320,7 @@ func reportIsLate(ctx context.Context, db *store.Store, book *presence.Book, key
 func AcceptStatusReport(state *DaemonState, ctx context.Context, orchDir types.OrchDir, db *store.Store, prompts *control.Prompts, key string, patch types.StatusPatch, publish func(orchd.NotifyEvent), now int64) (reportAccepted, error) {
 	late, err := reportIsLate(ctx, db, state.Presence, key)
 	if err != nil {
-		return reportAccepted{}, err
+		return entities.ErrorValue[reportAccepted](err)
 	}
 	if late {
 		return reportAccepted{Ok: true}, nil
@@ -366,7 +366,7 @@ func upsertReportRun(ctx context.Context, state *DaemonState, db *store.Store, r
 	if err != nil || run == nil {
 		return
 	}
-	settled, err := state.Presence.RunIsSettled(ctx, run.DispatchId)
+	settled, err := state.Presence.RunIsSettled(ctx, types.DispatchId(run.DispatchId))
 	if err != nil || settled {
 		return
 	}
@@ -401,7 +401,7 @@ type PromptDeliveryValue = struct {
 	Action orchd.ReportPromptBodyDeliveryAction `json:"action"`
 
 	// Id The id of the delivery that carried the prompt.
-	Id string `json:"id"`
+	Id types.DeliveryId `json:"id"`
 }
 
 // PromptDelivery is the delivery that carried a prompt, or nil when the prompt came from somewhere else.
@@ -420,7 +420,7 @@ func runIsOpen(ctx context.Context, db *store.Store, row *orchd.AgentStatusRow) 
 	if row == nil || !row.DispatchId.Set || !row.StartedAt.Set {
 		return false, nil
 	}
-	run, err := db.SelectRun(ctx, row.DispatchId.Value)
+	run, err := db.SelectRun(ctx, types.DispatchId(row.DispatchId.Value))
 	if err != nil {
 		return false, err
 	}
@@ -432,7 +432,7 @@ func runIsOpen(ctx context.Context, db *store.Store, row *orchd.AgentStatusRow) 
 // other prompt starts the launch run still waiting, else a run that is no dispatch of orch's. A prompt the
 // agent takes clears the lock wait it was in, and a new run clears the last text, the finish and the lock wait.
 func promptStatus(ctx context.Context, db *store.Store, key string, prompt string, delivery PromptDelivery, now int64) (types.StatusPatch, error) {
-	row, err := db.SelectAgentStatus(ctx, key)
+	row, err := db.SelectAgentStatus(ctx, types.AgentId(key))
 	if err != nil {
 		return types.StatusPatch{}, err
 	}
@@ -451,8 +451,7 @@ func promptStatus(ctx context.Context, db *store.Store, key string, prompt strin
 	task := workerprompt.PrepareWorkerTask(prompt)
 	dispatchID := waitingRun(row)
 	if delivery != nil {
-		id := delivery.Id
-		dispatchID = orchd.Some(id)
+		dispatchID = orchd.Some(string(delivery.Id))
 	}
 	startedAt := float64(now)
 	return types.StatusPatch{
@@ -504,11 +503,11 @@ func requireOwnDispatch(ctx context.Context, db *store.Store, key string, delive
 	if delivery.Action != "dispatch" {
 		return nil
 	}
-	row, err := db.SelectOutboxMessage(ctx, delivery.Id)
+	row, err := db.SelectOutboxMessage(ctx, types.DeliveryId(delivery.Id))
 	if err != nil {
 		return err
 	}
-	run, err := db.SelectRun(ctx, delivery.Id)
+	run, err := db.SelectRun(ctx, types.DispatchId(delivery.Id))
 	if err != nil {
 		return err
 	}
@@ -551,7 +550,7 @@ func AcceptResultReport(state *DaemonState, ctx context.Context, orchDir types.O
 	// A harness that never saw the dispatch id reports the result of the run its status row holds.
 	dispatchID := result.DispatchId
 	if dispatchID.Ptr() == nil {
-		held, err := db.SelectAgentStatus(ctx, key)
+		held, err := db.SelectAgentStatus(ctx, types.AgentId(key))
 		if err != nil {
 			return reportAccepted{}, err
 		}
@@ -563,7 +562,7 @@ func AcceptResultReport(state *DaemonState, ctx context.Context, orchDir types.O
 		return reportAccepted{Ok: true}, nil
 	}
 	// History is a bystander: a failed run write cannot reject a report.
-	if run, err := runFromResult(ctx, db, *dispatchID.Ptr(), key, result, now); err == nil {
+	if run, err := runFromResult(ctx, db, types.DispatchId(*dispatchID.Ptr()), key, result, now); err == nil {
 		if err := db.UpsertRun(ctx, run); err != nil {
 			reportRunWriteFailure(state, err)
 		}
@@ -615,7 +614,7 @@ func resultRecord(key string, result types.ResultReport, now int64) (types.Prese
 
 // runFromResult is the settled run one result report describes, on top of what the run's status reports
 // recorded: a field the result does not carry keeps the value the working run had.
-func runFromResult(ctx context.Context, db *store.Store, dispatchID string, key string, result types.ResultReport, now int64) (orchd.RunRecord, error) {
+func runFromResult(ctx context.Context, db *store.Store, dispatchID types.DispatchId, key string, result types.ResultReport, now int64) (orchd.RunRecord, error) {
 	recorded, err := db.SelectRun(ctx, dispatchID)
 	if err != nil {
 		return orchd.RunRecord{}, err
@@ -630,7 +629,7 @@ func runFromResult(ctx context.Context, db *store.Store, dispatchID string, key 
 	if err := value.FromJsonValue3(result.Text); err != nil {
 		return orchd.RunRecord{}, err
 	}
-	run.DispatchId, run.AgentKey, run.State, run.StartedAt, run.Result = dispatchID, key, "done", startedAt, orchd.PatchSet(value)
+	run.DispatchId, run.AgentKey, run.State, run.StartedAt, run.Result = string(dispatchID), key, "done", startedAt, orchd.PatchSet(value)
 	if err := recordAdapter(ctx, db, &run); err != nil {
 		return orchd.RunRecord{}, err
 	}
@@ -799,7 +798,7 @@ func exitDeadAgents(ctx context.Context, state *DaemonState, db *store.Store, he
 		}
 		now := state.Clock().UnixMilli()
 		exitedState, finishedAt := orchd.AgentState("exited"), float64(now)
-		written, err := WriteAgentState(state, ctx, db, row.AgentId, types.PlaceFreeStatusPatch{State: exitedState, FinishedAt: orchd.PatchSet(finishedAt)}, now)
+		written, err := WriteAgentState(state, ctx, db, types.AgentId(row.AgentId), types.PlaceFreeStatusPatch{State: exitedState, FinishedAt: orchd.PatchSet(finishedAt)}, now)
 		if err != nil {
 			return exited, err
 		}

@@ -44,7 +44,7 @@ func replayCouncilCall(t *testing.T, s *store.Store, call parity.Call) {
 		got, err := s.LastRound(ctx, parity.Arg[types.CouncilId](t, call, 0))
 		sameOrError(t, call, got, err)
 	case "waitingReview":
-		got, err := s.WaitingReview(ctx, parity.Arg[string](t, call, 0))
+		got, err := s.WaitingReview(ctx, parity.Arg[types.DispatchId](t, call, 0))
 		sameOrError(t, call, got, err)
 	case "councilReviewsOf":
 		got, err := s.CouncilReviewsOf(ctx, parity.Arg[types.CouncilId](t, call, 0))

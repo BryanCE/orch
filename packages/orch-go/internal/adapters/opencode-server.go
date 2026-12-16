@@ -19,6 +19,7 @@ import (
 	"github.com/BryanCE/orch/packages/orch-go/internal/js"
 	orchlog "github.com/BryanCE/orch/packages/orch-go/internal/log"
 	"github.com/BryanCE/orch/packages/orch-go/internal/orchd"
+	"github.com/BryanCE/orch/packages/orch-go/internal/shared"
 	"github.com/BryanCE/orch/packages/orch-go/internal/types"
 )
 
@@ -183,7 +184,7 @@ func (s *runningOpencodeServer) Call(ctx context.Context, method, path string, b
 	if err != nil {
 		return nil, err
 	}
-	defer func() { err = errors.Join(err, response.Body.Close()) }()
+	defer func() { err = shared.CloseWithError(err, response.Body) }()
 	data, err := io.ReadAll(response.Body)
 	if err != nil {
 		return nil, err

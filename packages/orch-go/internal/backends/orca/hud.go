@@ -20,7 +20,7 @@ const (
 // OrcaHud is Orca's HUD provider.
 type OrcaHud struct {
 	backends.HudPaneRoleSet
-	shellPIDOf func(context.Context, string) (orchd.Optional[int64], error)
+	shellPIDOf func(context.Context, types.PlacedHandle) (orchd.Optional[int64], error)
 	ttyOf      func(int) orchd.Optional[string]
 	writeTTY   func(string, string) error
 }
@@ -61,7 +61,7 @@ func frameFor(snapshot types.PaneStatusSnapshot) orchd.Optional[string] {
 	return orchd.Some(frame)
 }
 
-func createPaneStatusReporterInternal(ctx context.Context, records *types.AgentRecords, shellPIDOf func(context.Context, string) (orchd.Optional[int64], error), ttyOf func(int) orchd.Optional[string], writeTTY func(string, string) error, id *string, paneID orchd.Optional[string]) func(types.PaneStatusSnapshot) {
+func createPaneStatusReporterInternal(ctx context.Context, records *types.AgentRecords, shellPIDOf func(context.Context, types.PlacedHandle) (orchd.Optional[int64], error), ttyOf func(int) orchd.Optional[string], writeTTY func(string, string) error, id *string, paneID orchd.Optional[string]) func(types.PaneStatusSnapshot) {
 	var mu sync.Mutex
 	var lastFrame orchd.Optional[string]
 	var tty orchd.Optional[string]
@@ -77,7 +77,7 @@ func createPaneStatusReporterInternal(ctx context.Context, records *types.AgentR
 			return
 		}
 		if !tty.Set {
-			shellPID, err := shellPIDOf(ctx, pane.Value)
+			shellPID, err := shellPIDOf(ctx, types.PlacedHandle(pane.Value))
 			if err != nil || !shellPID.Set {
 				return
 			}
@@ -96,7 +96,7 @@ func createPaneStatusReporterInternal(ctx context.Context, records *types.AgentR
 }
 
 // createOrcaHud builds the Orca HUD provider with its machine operations.
-func createOrcaHud(shellPIDOf func(context.Context, string) (orchd.Optional[int64], error), ttyOf func(int) orchd.Optional[string], writeTTY func(string, string) error) *OrcaHud {
+func createOrcaHud(shellPIDOf func(context.Context, types.PlacedHandle) (orchd.Optional[int64], error), ttyOf func(int) orchd.Optional[string], writeTTY func(string, string) error) *OrcaHud {
 	return &OrcaHud{HudPaneRoleSet: backends.HudPaneRoles(types.BackendIdOrca), shellPIDOf: shellPIDOf, ttyOf: ttyOf, writeTTY: writeTTY}
 }
 
@@ -118,12 +118,12 @@ func (h *OrcaHud) ReadLabels(ctx context.Context, apply func(orchd.PaneLabels)) 
 
 // NewOrcaHud is Orca's HUD provider over the Orca backend it reads a pane's shell through.
 func NewOrcaHud(backend *orcaBackend) *OrcaHud {
-	return createOrcaHud(func(ctx context.Context, paneID string) (orchd.Optional[int64], error) {
+	return createOrcaHud(func(ctx context.Context, paneID types.PlacedHandle) (orchd.Optional[int64], error) {
 		foreground := backend.Roles().Foreground
 		if foreground == nil || *foreground == nil {
 			return orchd.Optional[int64]{}, nil
 		}
-		processes, err := (*foreground).Read(ctx, types.PlacedHandle(paneID))
+		processes, err := (*foreground).Read(ctx, paneID)
 		if err != nil {
 			return orchd.Optional[int64]{}, err
 		}

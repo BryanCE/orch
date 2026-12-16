@@ -80,10 +80,7 @@ func TestEventFromRow(t *testing.T) {
 	spawnedByName := "parent"
 	view := orchd.AgentView{
 		Id: "agent-child", Name: "child", SpawnedBy: orchd.Some(spawnedBy), SpawnedByName: orchd.Some(spawnedByName),
-		HeldBy: &struct {
-			OrchId string  `json:"orchId"`
-			Since  float64 `json:"since"`
-		}{OrchId: "orch-holder"},
+		HeldBy: &orchd.AgentHolder{OrchId: "orch-holder"},
 	}
 	view.Environment.Host = orchd.HostIdentity{Id: "host-1", Name: "remote", Os: orchd.HostOsLinux}
 	view.Environment.Space = orchd.Some(space)

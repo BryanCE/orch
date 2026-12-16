@@ -29,7 +29,7 @@ func TestAgentViewParity(t *testing.T) {
 	t.Cleanup(func() { _ = s.Close() })
 
 	var heard []string
-	s.OnAgentRefreshed(func(agentID string) { heard = append(heard, agentID) })
+	s.OnAgentRefreshed(func(agentID types.AgentId) { heard = append(heard, string(agentID)) })
 
 	for _, call := range calls {
 		checkAgentViewCall(t, s, &heard, call)
@@ -52,7 +52,7 @@ func checkAgentViewCall(t *testing.T, s *store.Store, heard *[]string, call pari
 		views, err := s.LiveAgentViews(ctx)
 		sameOrError(t, call, views, err)
 	case "agentView":
-		view, err := s.AgentView(ctx, parity.Arg[string](t, call, 0))
+		view, err := s.AgentView(ctx, parity.Arg[types.AgentId](t, call, 0))
 		sameOrError(t, call, view, err)
 	case "agentViewIndex":
 		index, err := s.AgentViewIndex(ctx)
@@ -60,17 +60,17 @@ func checkAgentViewCall(t *testing.T, s *store.Store, heard *[]string, call pari
 	case "liveViews":
 		sameOrError(t, call, store.LiveViews(parity.Arg[map[string]orchd.AgentView](t, call, 0)), nil)
 	case "environmentOf":
-		environment, err := s.EnvironmentOf(ctx, parity.Arg[string](t, call, 0))
+		environment, err := s.EnvironmentOf(ctx, parity.Arg[types.AgentId](t, call, 0))
 		sameOrError(t, call, environment, err)
 	case "paneOf":
 		pane, err := s.PaneOf(ctx, types.HereAgent{ID: types.AgentId(parity.Arg[string](t, call, 0))})
 		sameOrError(t, call, pane, err)
 	case "holderOf":
-		holder, err := s.HolderOf(ctx, parity.Arg[string](t, call, 0))
+		holder, err := s.HolderOf(ctx, parity.Arg[types.AgentId](t, call, 0))
 		sameOrError(t, call, holder, err)
 	case "refreshAgent":
 		*heard = []string{}
-		err := s.RefreshAgent(ctx, parity.Arg[string](t, call, 0))
+		err := s.RefreshAgent(ctx, parity.Arg[types.AgentId](t, call, 0))
 		sameOrError(t, call, *heard, err)
 	default:
 		t.Fatalf("unknown parity function %q", call.Fn)

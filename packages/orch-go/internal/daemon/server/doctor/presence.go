@@ -137,7 +137,7 @@ func checkDeadAgents(ctx context.Context, db *store.Store, book *presence.Book, 
 	}
 	lines := make([]string, 0, len(dead))
 	for _, entry := range dead {
-		view, err := db.AgentView(ctx, entry.Key)
+		view, err := db.AgentView(ctx, types.AgentId(entry.Key))
 		if err != nil {
 			return types.CheckResult{}, err
 		}

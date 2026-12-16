@@ -18,7 +18,7 @@ func TestResolveRegistryModel(t *testing.T) {
 	got, level, err := agent.ResolveRegistryModel("provider/model:high", func(provider, id string) *agent.ResolvedModel {
 		calls++
 		if provider == "provider" && id == "model" {
-			return &agent.ResolvedModel{Provider: provider, ID: id}
+			return &agent.ResolvedModel{Provider: provider, ID: types.ModelId(id)}
 		}
 		return nil
 	}, types.RetryPolicy{Attempts: 2, Retryable: retry.EachError})
@@ -37,7 +37,7 @@ func TestModelControlParity(t *testing.T) {
 		models := parity.Arg[[]agent.ResolvedModel](t, c, 1)
 		find := func(provider, id string) *agent.ResolvedModel {
 			for i := range models {
-				if models[i].Provider == provider && models[i].ID == id {
+				if models[i].Provider == provider && string(models[i].ID) == id {
 					return &models[i]
 				}
 			}
@@ -61,7 +61,7 @@ func TestCreateModelControlReportsAppliedModel(t *testing.T) {
 	var outcome orchd.ControlOutcomeBody
 	control := agent.CreateModelControl(
 		func(provider, id string) *agent.ResolvedModel {
-			return &agent.ResolvedModel{Provider: provider, ID: id}
+			return &agent.ResolvedModel{Provider: provider, ID: types.ModelId(id)}
 		},
 		func(agent.ResolvedModel) error { return nil },
 		func() *agent.ThinkingLevel { return &level },

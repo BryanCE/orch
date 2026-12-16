@@ -88,7 +88,7 @@ func (c compactionContext) requestCompact(onSettle func()) {
 type compactionSettings struct{ settings types.SettingsManager }
 
 // compactAtTokens is the point for the agent's harness and the concrete model, or absent to keep the harness default.
-func (s compactionSettings) compactAtTokens(agentID, model string) orchd.Optional[float64] {
-	point, ok := s.settings.Effective().Workers.CompactAtTokens[agentID][model]
+func (s compactionSettings) compactAtTokens(agentID types.AgentId, model string) orchd.Optional[float64] {
+	point, ok := s.settings.Effective().Workers.CompactAtTokens[string(agentID)][model]
 	return orchd.Maybe(float64(point), ok)
 }

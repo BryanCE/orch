@@ -11,6 +11,7 @@ import (
 	"github.com/BryanCE/orch/packages/orch-go/internal/policy"
 	"github.com/BryanCE/orch/packages/orch-go/internal/store"
 	"github.com/BryanCE/orch/packages/orch-go/internal/text"
+	"github.com/BryanCE/orch/packages/orch-go/internal/types"
 	"github.com/BryanCE/orch/packages/orch-go/internal/util"
 	"github.com/BryanCE/orch/packages/orch-go/internal/workerprompt"
 )
@@ -24,7 +25,7 @@ type ReportedHarnessEvent struct {
 
 // eventHost returns the host the agent named by key runs on, or nil when no agent with that id is held in the store.
 func eventHost(ctx context.Context, db *store.Store, key string) (*orchd.HostIdentity, error) {
-	view, err := db.AgentView(ctx, key)
+	view, err := db.AgentView(ctx, types.AgentId(key))
 	if err != nil || view == nil {
 		return nil, err
 	}
@@ -93,7 +94,7 @@ type agentBaseIdentity struct {
 
 // resolveBaseIdentity reads the agent's identity from its view, or from the held-agent host when the view is gone.
 func resolveBaseIdentity(ctx context.Context, db *store.Store, key string) (agentBaseIdentity, error) {
-	view, err := db.AgentView(ctx, key)
+	view, err := db.AgentView(ctx, types.AgentId(key))
 	if err != nil {
 		return agentBaseIdentity{}, err
 	}
@@ -122,7 +123,7 @@ func resolveBaseIdentity(ctx context.Context, db *store.Store, key string) (agen
 func pendingOrBlockedQuestion(ctx context.Context, db *store.Store, row orchd.AgentStatusRow, state orchd.AgentState) (orchd.Optional[string], error) {
 	var question orchd.Optional[string]
 	if state == orchd.AgentState("asking") {
-		pending, err := db.PendingQuestion(ctx, row.AgentId)
+		pending, err := db.PendingQuestion(ctx, types.AgentId(row.AgentId))
 		if err != nil {
 			return orchd.Optional[string]{}, err
 		}
@@ -258,7 +259,7 @@ func askingEventFromRow(ctx context.Context, db *store.Store, row orchd.AgentSta
 
 // HarnessEventFromReport returns the event orchd publishes for one event a harness's extension reported, its summary cut at summaryChars.
 func HarnessEventFromReport(ctx context.Context, db *store.Store, key string, reported ReportedHarnessEvent, summaryChars int) (orchd.NotifyEvent, error) {
-	view, err := db.AgentView(ctx, key)
+	view, err := db.AgentView(ctx, types.AgentId(key))
 	if err != nil {
 		return orchd.NotifyEvent{}, err
 	}

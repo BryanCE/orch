@@ -62,17 +62,17 @@ type messageBody struct {
 }
 
 // writeGate rules on one write inside the transaction that records it, by its correlation id.
-type writeGate func(ctx context.Context, correlationID string) error
+type writeGate func(ctx context.Context, correlationID types.CorrelationId) error
 
 // sessionMessageEvent builds the event carrying mail for a live session with no bridge route.
 func sessionMessageEvent(ctx context.Context, state *server.DaemonState, agent types.HereAgent, id string, mail sessionMail) (orchd.NotifyEvent, error) {
 	db := dbOf(state)
 	key := string(agent.ID)
-	view, err := db.AgentView(ctx, key)
+	view, err := db.AgentView(ctx, agent.ID)
 	if err != nil {
 		return orchd.NotifyEvent{}, err
 	}
-	lease, err := db.CurrentLease(ctx, key)
+	lease, err := db.CurrentLease(ctx, agent.ID)
 	if err != nil {
 		return orchd.NotifyEvent{}, err
 	}
@@ -252,7 +252,7 @@ func mailLandsInStream(ctx context.Context, state *server.DaemonState, write tex
 
 // agentKindOf is the kind the agent's row records, or nil when the store holds no row for it.
 func agentKindOf(ctx context.Context, db *store.Store, key string) (*string, error) {
-	view, err := db.AgentView(ctx, key)
+	view, err := db.AgentView(ctx, types.AgentId(key))
 	if err != nil || view == nil {
 		return nil, err
 	}
@@ -323,7 +323,7 @@ func deliverControlledWrite(ctx context.Context, state *server.DaemonState, agen
 // clock, with the attempts the settings give now.
 func Outbox(state *server.DaemonState) server.Outbox {
 	// The outbox's send takes no context: a delivery runs on its own.
-	send := func(target string, payload json.RawMessage, id string) (types.OutboxDelivery, error) {
+	send := func(target string, payload json.RawMessage, id types.DeliveryId) (types.OutboxDelivery, error) {
 		return deliverOutboxWrite(context.Background(), state, target, payload, types.DeliveryId(id))
 	}
 	return server.NewOutbox(state, send, state.Clock, state.Services.Settings.Effective().Daemon.OutboxMaxAttempts, state.Services.Logger)
@@ -351,13 +351,13 @@ func governWrite(ctx context.Context, state *server.DaemonState, target string, 
 	if err := authority.SpaceWall(ctx, db, actor, target, cross); err != nil {
 		return err
 	}
-	lease, err := db.CurrentLease(ctx, target)
+	lease, err := db.CurrentLease(ctx, types.AgentId(target))
 	if err != nil {
 		return err
 	}
 	holderAlive := false
 	if lease != nil {
-		holderAlive, err = server.LeaseHolderIsAlive(ctx, state.Liveness, db, string(lease.OrchID))
+		holderAlive, err = server.LeaseHolderIsAlive(ctx, state.Liveness, db, types.AgentId(lease.OrchID))
 		if err != nil {
 			return err
 		}
@@ -436,7 +436,7 @@ func writeAck(ctx context.Context, state *server.DaemonState, id string, target 
 	if current == types.OutboxStateDelivered {
 		log.Info("dispatch.delivered", orchlog.Text("target", target), orchlog.Text("action", action))
 	}
-	if state.Control.EchoAwaited(id) {
+	if state.Control.EchoAwaited(types.DeliveryId(id)) {
 		return types.WriteAckEcho, nil
 	}
 	return types.WriteAckNone, nil
@@ -451,13 +451,13 @@ func deliveryAck(ack types.WriteAck) types.DeliveryAck {
 	return types.DeliveryAckSent
 }
 
-func acceptTextWrite(ctx context.Context, state *server.DaemonState, target string, payload types.OutboxPayload, id string, gate writeGate) (types.WriteAck, error) {
+func acceptTextWrite(ctx context.Context, state *server.DaemonState, target string, payload types.OutboxPayload, id types.DeliveryId, gate writeGate) (types.WriteAck, error) {
 	db := dbOf(state)
 	err := db.Atomically(ctx, func(ctx context.Context) error {
-		if err := gate(ctx, id); err != nil {
+		if err := gate(ctx, types.CorrelationId(id)); err != nil {
 			return err
 		}
-		return db.InsertOutboxMessage(ctx, types.OutboxMessageInput{ID: types.DeliveryId(id), Target: target, Payload: payload, CreatedAt: types.Millis(state.Clock())})
+		return db.InsertOutboxMessage(ctx, types.OutboxMessageInput{ID: id, Target: target, Payload: payload, CreatedAt: types.Millis(state.Clock())})
 	})
 	if err != nil {
 		return "", err
@@ -467,7 +467,7 @@ func acceptTextWrite(ctx context.Context, state *server.DaemonState, target stri
 	if err := Outbox(state).Deliver(ctx, id); err != nil {
 		return "", err
 	}
-	return writeAck(ctx, state, id, target, payload.OutboxAction())
+	return writeAck(ctx, state, string(id), target, payload.OutboxAction())
 }
 
 // DeliverTaskPrompt records a queued task's prompt as a dispatch in its agent's outbox, under the
@@ -475,7 +475,7 @@ func acceptTextWrite(ctx context.Context, state *server.DaemonState, target stri
 // row, and the prompt it reports binds the run to that id. The task was ruled on when it was
 // queued, so its gate rules on nothing here.
 func DeliverTaskPrompt(ctx context.Context, state *server.DaemonState, key string, text string, id string) (types.DeliveryAck, error) {
-	ack, err := acceptTextWrite(ctx, state, key, types.DispatchPayload{Text: text}, id, func(context.Context, string) error { return nil })
+	ack, err := acceptTextWrite(ctx, state, key, types.DispatchPayload{Text: text}, types.DeliveryId(id), func(context.Context, types.CorrelationId) error { return nil })
 	if err != nil {
 		return "", err
 	}
@@ -487,7 +487,7 @@ func DeliverTaskPrompt(ctx context.Context, state *server.DaemonState, key strin
 func confirmTextWrite(ctx context.Context, state *server.DaemonState, agent types.HereAgent, payload types.OutboxPayload, gate writeGate) (accepted, error) {
 	id := util.RandomUUID()
 	return confirmWrite(id, func() (types.WriteAck, error) {
-		return acceptTextWrite(ctx, state, string(agent.ID), payload, id, gate)
+		return acceptTextWrite(ctx, state, string(agent.ID), payload, types.DeliveryId(id), gate)
 	})
 }
 
@@ -534,16 +534,16 @@ func Dispatch(ctx context.Context, state *server.DaemonState, params wire.Dispat
 		Here: func(_ context.Context, agent types.HereAgent) (accepted, error) {
 			body := text
 			if params.Worker != nil {
-				projectSettings, err := server.AgentProjectSettings(ctx, state, string(agent.ID))
+				projectSettings, err := server.AgentProjectSettings(ctx, state, agent.ID)
 				if err != nil {
 					return accepted{}, err
 				}
-				body, err = server.WorkerText(os.Getenv, ctx, state, string(agent.ID), projectSettings, text, *params.Worker, types.WorkerHeaderContext{}, nil)
+				body, err = server.WorkerText(os.Getenv, ctx, state, agent.ID, projectSettings, text, *params.Worker, types.WorkerHeaderContext{}, nil)
 				if err != nil {
 					return accepted{}, err
 				}
 			}
-			return confirmTextWrite(ctx, state, agent, types.DispatchPayload{Text: body}, func(ctx context.Context, id string) error {
+			return confirmTextWrite(ctx, state, agent, types.DispatchPayload{Text: body}, func(ctx context.Context, id types.CorrelationId) error {
 				return governWrite(ctx, state, target, governance, state.Services.Logger.ForCorrelation(types.CorrelationId(id)))
 			})
 		},
@@ -561,7 +561,7 @@ func Dispatch(ctx context.Context, state *server.DaemonState, params wire.Dispat
 }
 
 func senderName(ctx context.Context, state *server.DaemonState, from string) (string, error) {
-	view, err := dbOf(state).AgentView(ctx, from)
+	view, err := dbOf(state).AgentView(ctx, types.AgentId(from))
 	if err != nil {
 		return "", err
 	}
@@ -598,7 +598,7 @@ func messageHeader(ctx context.Context, db *store.Store, row textPayload, target
 }
 
 func replyHint(ctx context.Context, db *store.Store, row textPayload, target string, watched bool, peerTools bool) (string, error) {
-	worker, err := db.IsWorkerAgent(ctx, target)
+	worker, err := db.IsWorkerAgent(ctx, types.AgentId(target))
 	if err != nil {
 		return "", err
 	}
@@ -615,7 +615,7 @@ func replyHint(ctx context.Context, db *store.Store, row textPayload, target str
 		}
 		return "", nil
 	}
-	recipient, err := db.AgentByID(ctx, target)
+	recipient, err := db.AgentByID(ctx, types.AgentId(target))
 	if err != nil {
 		return "", err
 	}
@@ -673,7 +673,7 @@ func Message(ctx context.Context, state *server.DaemonState, params wire.Message
 	text := params.Text
 	return atAgentHost(ctx, state, key, agentHostActs[messageSent]{
 		Here: func(_ context.Context, agent types.HereAgent) (messageSent, error) {
-			return messageHere(ctx, state, agent, messageBody{From: from, Sender: sender, Text: text}, down, params.QuestionId)
+			return messageHere(ctx, state, agent, messageBody{From: from, Sender: sender, Text: text}, down, types.QuestionId(params.QuestionId))
 		},
 		There: driveThere(state, func() (orchd.PeerDrive, error) {
 			return orchd.NewPeerDriveMessage(orchd.PeerDriveMessage{Action: orchd.PeerDriveMessageActionMessage, Actor: orchd.Some(from), Down: down, From: from, Key: key, QuestionId: orchd.NonEmpty(params.QuestionId), Sender: sender, Text: text})
@@ -686,9 +686,9 @@ func Message(ctx context.Context, state *server.DaemonState, params wire.Message
 // messageHere is one message to an agent this orchd runs, its edge ruled on already. Down the tree
 // to an agent that is asking, it is the answer. Anything else goes to the agent's outbox and lands
 // as its route says. `questionID`, when given, must name the question pending.
-func messageHere(ctx context.Context, state *server.DaemonState, agent types.HereAgent, row messageBody, down bool, questionID string) (messageSent, error) {
+func messageHere(ctx context.Context, state *server.DaemonState, agent types.HereAgent, row messageBody, down bool, questionID types.QuestionId) (messageSent, error) {
 	db := dbOf(state)
-	pending, err := db.PendingQuestion(ctx, string(agent.ID))
+	pending, err := db.PendingQuestion(ctx, agent.ID)
 	if err != nil {
 		return messageSent{}, err
 	}
@@ -702,7 +702,7 @@ func messageHere(ctx context.Context, state *server.DaemonState, agent types.Her
 	if questionID != "" {
 		return messageSent{}, fmt.Errorf("%s is not asking question %s", agent.ID, questionID)
 	}
-	accepted, err := confirmTextWrite(ctx, state, agent, types.MessagePayload{From: row.From, Sender: row.Sender, Text: row.Text}, func(context.Context, string) error { return nil })
+	accepted, err := confirmTextWrite(ctx, state, agent, types.MessagePayload{From: row.From, Sender: row.Sender, Text: row.Text}, func(context.Context, types.CorrelationId) error { return nil })
 	if err != nil {
 		return messageSent{}, err
 	}
@@ -713,7 +713,7 @@ var allDigits = regexp.MustCompile(`^\d+$`)
 
 // answerHere answers the question an agent this orchd runs is asking: deliver the answer, then
 // settle the question. `questionID`, when given, must name the pending one.
-func answerHere(ctx context.Context, state *server.DaemonState, agent types.HereAgent, text string, questionID string) (accepted, error) {
+func answerHere(ctx context.Context, state *server.DaemonState, agent types.HereAgent, text string, questionID types.QuestionId) (accepted, error) {
 	db := dbOf(state)
 	current, err := pendingQuestionOf(ctx, db, agent, questionID)
 	if err != nil {
@@ -736,7 +736,7 @@ func answerHere(ctx context.Context, state *server.DaemonState, agent types.Here
 	if err != nil {
 		return accepted{}, err
 	}
-	settled, err := db.SettleQuestion(ctx, current.ID, text, state.Clock().UnixMilli())
+	settled, err := db.SettleQuestion(ctx, string(current.ID), text, state.Clock().UnixMilli())
 	if err != nil {
 		return accepted{}, err
 	}
@@ -748,8 +748,8 @@ func answerHere(ctx context.Context, state *server.DaemonState, agent types.Here
 }
 
 // pendingQuestionOf is the question an agent is asking, which must be questionID when that is given.
-func pendingQuestionOf(ctx context.Context, db *store.Store, agent types.HereAgent, questionID string) (*store.QuestionRow, error) {
-	current, err := db.PendingQuestion(ctx, string(agent.ID))
+func pendingQuestionOf(ctx context.Context, db *store.Store, agent types.HereAgent, questionID types.QuestionId) (*store.QuestionRow, error) {
+	current, err := db.PendingQuestion(ctx, agent.ID)
 	if err != nil {
 		return nil, err
 	}

@@ -54,22 +54,22 @@ func checkAgentLookup(t *testing.T, s *store.Store, call parity.Call) bool {
 	case "hostIdentity":
 		// The machine's own identity. The second direction takes it from this call and writes it itself.
 	case "agentById":
-		row, err := s.AgentByID(ctx, parity.Arg[string](t, call, 0))
+		row, err := s.AgentByID(ctx, parity.Arg[types.AgentId](t, call, 0))
 		sameOrError(t, call, row, err)
 	case "agentHost":
-		location, err := s.AgentHost(ctx, parity.Arg[string](t, call, 0))
+		location, err := s.AgentHost(ctx, parity.Arg[types.AgentId](t, call, 0))
 		sameOrError(t, call, location, err)
 	case "originOf":
-		origin, err := s.OriginOf(ctx, parity.Arg[string](t, call, 0))
+		origin, err := s.OriginOf(ctx, parity.Arg[types.AgentId](t, call, 0))
 		sameOrError(t, call, origin, err)
 	case "projectOf":
-		project, err := s.ProjectOf(ctx, parity.Arg[string](t, call, 0))
+		project, err := s.ProjectOf(ctx, parity.Arg[types.AgentId](t, call, 0))
 		sameOrError(t, call, project, err)
 	case "childrenOf":
 		rows, err := s.ChildrenOf(ctx, parity.Arg[string](t, call, 0))
 		sameOrError(t, call, rows, err)
 	case "packMembers":
-		rows, err := s.PackMembers(ctx, parity.Arg[string](t, call, 0))
+		rows, err := s.PackMembers(ctx, parity.Arg[types.AgentId](t, call, 0))
 		sameOrError(t, call, rows, err)
 	case "worktreeOf":
 		worktree, err := s.WorktreeOf(ctx, parity.Arg[types.HereAgent](t, call, 0))
@@ -124,14 +124,14 @@ func checkAgentWrite(t *testing.T, s *store.Store, call parity.Call) bool {
 		row, err := s.InsertAgent(ctx, parity.Arg[types.AgentInput](t, call, 0))
 		sameOrError(t, call, row, err)
 	case "claimAgent":
-		claim, err := s.ClaimAgent(ctx, parity.Arg[string](t, call, 0), parity.Arg[string](t, call, 1), parity.Arg[int64](t, call, 2))
+		claim, err := s.ClaimAgent(ctx, parity.Arg[types.AgentId](t, call, 0), parity.Arg[string](t, call, 1), parity.Arg[int64](t, call, 2))
 		sameOrError(t, call, claim, err)
 	case "reclaimAgent":
-		sameOrError(t, call, nil, s.ReclaimAgent(ctx, parity.Arg[string](t, call, 0)))
+		sameOrError(t, call, nil, s.ReclaimAgent(ctx, parity.Arg[types.AgentId](t, call, 0)))
 	case "setHarness":
-		sameOrError(t, call, nil, s.SetHarness(ctx, parity.Arg[string](t, call, 0), parity.Arg[string](t, call, 1), parity.Arg[int64](t, call, 2)))
+		sameOrError(t, call, nil, s.SetHarness(ctx, parity.Arg[types.AgentId](t, call, 0), parity.Arg[types.AdapterId](t, call, 1), parity.Arg[int64](t, call, 2)))
 	case "renameAgent":
-		renamed, err := s.RenameAgent(ctx, parity.Arg[string](t, call, 0), parity.Arg[string](t, call, 1))
+		renamed, err := s.RenameAgent(ctx, parity.Arg[types.AgentId](t, call, 0), parity.Arg[string](t, call, 1))
 		sameOrError(t, call, renamed, err)
 	case "getOrCreateSessionAgent":
 		registration, err := s.GetOrCreateSessionAgent(ctx, parity.Arg[types.SessionAgentInput](t, call, 0))
@@ -223,7 +223,7 @@ func seedAgentRows(t *testing.T, s *store.Store, local orchd.HostIdentity) {
 	register(types.SessionAgentInput{Pid: 7, StartToken: "start-r", SessionToken: orchd.Some("sess-2"), HarnessID: "pi", Cwd: "/srv/session", Label: "Session 3", Host: agentRowsFar, Now: 33})
 	bare := register(types.SessionAgentInput{Pid: 200, StartToken: "start-200", HarnessID: "pi", Cwd: "/work/bare", Label: "Bare", Host: local, Now: 34})
 	operator := register(types.SessionAgentInput{Pid: 300, StartToken: "start-300", HarnessID: "cli", Cwd: "/work/op", Label: "Operator", Host: local, Now: 35})
-	must(s.EndAgent(ctx, first, 40, ""))
-	must(s.EndAgent(ctx, bare, 41, ""))
-	must(s.EndAgent(ctx, operator, 42, ""))
+	must(s.EndAgent(ctx, types.AgentId(first), 40, ""))
+	must(s.EndAgent(ctx, types.AgentId(bare), 41, ""))
+	must(s.EndAgent(ctx, types.AgentId(operator), 42, ""))
 }

@@ -28,7 +28,7 @@ func checkSessionPlacementCall(t *testing.T, ctx context.Context, s *store.Store
 	switch call.Fn {
 	case "environmentOf":
 		id := parity.Arg[string](t, call, 0)
-		got, err := s.EnvironmentOf(ctx, id)
+		got, err := s.EnvironmentOf(ctx, types.AgentId(id))
 		if err != nil {
 			t.Fatal(err)
 		}

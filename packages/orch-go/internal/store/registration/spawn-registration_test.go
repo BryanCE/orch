@@ -19,19 +19,19 @@ func readSpawnRegistrationFact(t *testing.T, ctx context.Context, s *store.Store
 	id := parity.Arg[string](t, call, 0)
 	switch call.Fn {
 	case "environmentOf":
-		return s.EnvironmentOf(ctx, id)
+		return s.EnvironmentOf(ctx, types.AgentId(id))
 	case "originOf":
-		return s.OriginOf(ctx, id)
+		return s.OriginOf(ctx, types.AgentId(id))
 	case "projectOf":
-		return s.ProjectOf(ctx, id)
+		return s.ProjectOf(ctx, types.AgentId(id))
 	case "laneOf":
-		return s.LaneOf(ctx, id)
+		return s.LaneOf(ctx, types.AgentId(id))
 	case "isWorkerAgent":
-		return s.IsWorkerAgent(ctx, id)
+		return s.IsWorkerAgent(ctx, types.AgentId(id))
 	case "readOnlyOf":
-		return s.ReadOnlyOf(ctx, id)
+		return s.ReadOnlyOf(ctx, types.AgentId(id))
 	case "holderOf":
-		return s.HolderOf(ctx, id)
+		return s.HolderOf(ctx, types.AgentId(id))
 	case "worktreeOf":
 		here, err := processplace.PlaceHere(ctx, s, id)
 		if err != nil {

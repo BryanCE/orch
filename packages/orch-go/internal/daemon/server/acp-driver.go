@@ -95,7 +95,7 @@ func acpOpenOf(open types.SessionOpen) (acp.AcpOpen, error) {
 	case types.SessionOpenNew:
 		return acp.AcpOpenNew{Cwd: o.Cwd}, nil
 	case types.SessionOpenExisting:
-		return acp.AcpOpenExisting{Cwd: o.Cwd, SessionId: string(o.SessionId)}, nil
+		return acp.AcpOpenExisting{Cwd: o.Cwd, SessionId: o.SessionId}, nil
 	}
 	return nil, fmt.Errorf("unknown session open %T", open)
 }

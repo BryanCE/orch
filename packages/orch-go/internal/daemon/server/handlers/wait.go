@@ -19,7 +19,7 @@ import (
 
 // reportedState is the state an agent this orchd runs last reported, or nil when it reported none orch knows.
 func reportedState(ctx context.Context, state *server.DaemonState, key string) (orchd.Optional[orchd.AgentState], error) {
-	row, err := state.Store.Get().SelectAgentStatus(ctx, key)
+	row, err := state.Store.Get().SelectAgentStatus(ctx, types.AgentId(key))
 	if err != nil || row == nil {
 		return orchd.Optional[orchd.AgentState]{}, err
 	}
@@ -50,7 +50,7 @@ func upHolds(ctx context.Context, state *server.DaemonState, key string, startup
 
 // resultStored reports whether a result of the agent is stored: the run acceptResultReport writes and then wakes this wait on.
 func resultStored(ctx context.Context, state *server.DaemonState, key string) (bool, error) {
-	entry, err := state.Presence.PresenceEntry(ctx, key)
+	entry, err := state.Presence.PresenceEntry(ctx, types.AgentId(key))
 	if err != nil {
 		return false, err
 	}
@@ -83,7 +83,7 @@ func holdsNow(ctx context.Context, state *server.DaemonState, key string, until 
 	case orchd.WaitUntilKindResult:
 		return resultStored(ctx, state, key)
 	case orchd.WaitUntilKindRegistered:
-		view, err := state.Store.Get().AgentView(ctx, key)
+		view, err := state.Store.Get().AgentView(ctx, types.AgentId(key))
 		if err != nil {
 			return false, err
 		}

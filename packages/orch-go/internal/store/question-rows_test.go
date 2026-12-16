@@ -9,6 +9,7 @@ import (
 
 	"github.com/BryanCE/orch/packages/orch-go/internal/orchd"
 	"github.com/BryanCE/orch/packages/orch-go/internal/parity"
+	"github.com/BryanCE/orch/packages/orch-go/internal/types"
 )
 
 func TestQuestionRowsParity(t *testing.T) {
@@ -71,7 +72,7 @@ func compareQuestionCalls(t *testing.T, s *store.Store, calls []parity.Call) {
 			}
 			parity.Same(t, call, got)
 		case "pendingQuestion":
-			got, err := s.PendingQuestion(context.Background(), parity.Arg[string](t, call, 0))
+			got, err := s.PendingQuestion(context.Background(), parity.Arg[types.AgentId](t, call, 0))
 			if err != nil {
 				t.Fatal(err)
 			}
@@ -83,7 +84,7 @@ func compareQuestionCalls(t *testing.T, s *store.Store, calls []parity.Call) {
 			}
 			parity.Same(t, call, got)
 		case "questionOptionsOf":
-			got, err := s.QuestionOptionsOf(context.Background(), parity.Arg[string](t, call, 0))
+			got, err := s.QuestionOptionsOf(context.Background(), parity.Arg[types.QuestionId](t, call, 0))
 			if err != nil {
 				t.Fatal(err)
 			}

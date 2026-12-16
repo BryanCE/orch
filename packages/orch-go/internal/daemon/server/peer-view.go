@@ -41,7 +41,7 @@ func PeerView(ctx context.Context, liveness *processplace.Liveness, db *store.St
 		entry, hasPresence := presenceByID[key]
 		peerList = append(peerList, peerViewPeerFor(key, views[key], entry, hasPresence))
 		spaces[key] = spaceOf(key)
-		state, err := driveState(key)
+		state, err := driveState(types.AgentId(key))
 		if err != nil {
 			return orchd.PeerView{}, err
 		}
@@ -83,7 +83,7 @@ func visiblePeerKeys(candidates []string, provenance map[string]policy.Provenanc
 func lineagePeerKeys(candidates []string, provenance map[string]policy.ProvenanceNode, ownKey string) []string {
 	visible := make([]string, 0, len(candidates))
 	for _, key := range candidates {
-		if policy.IsDescendantOf(provenance, key, ownKey) || policy.IsDescendantOf(provenance, ownKey, key) {
+		if policy.IsDescendantOf(provenance, key, types.AgentId(ownKey)) || policy.IsDescendantOf(provenance, ownKey, types.AgentId(key)) {
 			visible = append(visible, key)
 		}
 	}

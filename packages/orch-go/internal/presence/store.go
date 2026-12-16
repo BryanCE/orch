@@ -76,7 +76,7 @@ func SpawnedRecords(ctx context.Context, db *store.Store) (map[string]orchd.Agen
 // open writes: a reaped agent reads nothing, so a write left open would retry on every drain tick forever. The
 // store holds only running state, so its settled tasks go too. Its grants stay in garm's history. Its history
 // under the presence directory is untouched; that ages out on its own.
-func ReapAgentRecord(ctx context.Context, db *store.Store, prompts *control.Prompts, agentID string) error {
+func ReapAgentRecord(ctx context.Context, db *store.Store, prompts *control.Prompts, agentID types.AgentId) error {
 	if err := db.DeleteSettledTasksOf(ctx, agentID); err != nil {
 		return err
 	}
@@ -86,10 +86,10 @@ func ReapAgentRecord(ctx context.Context, db *store.Store, prompts *control.Prom
 	if err := db.RefreshAgent(ctx, agentID); err != nil {
 		return err
 	}
-	if _, err := db.CloseOutboxForTarget(ctx, agentID); err != nil {
+	if _, err := db.CloseOutboxForTarget(ctx, string(agentID)); err != nil {
 		return err
 	}
-	prompts.ForgetEchoes(agentID)
+	prompts.ForgetEchoes(string(agentID))
 	return nil
 }
 
@@ -115,18 +115,18 @@ func spawnerIDs(ctx context.Context, db *store.Store) (map[string]struct{}, erro
 }
 
 // placeAgentIfAny is where an agent runs, or nil when the store holds no such agent.
-func placeAgentIfAny(ctx context.Context, db *store.Store, agentID string) (types.AgentPlace, error) {
+func placeAgentIfAny(ctx context.Context, db *store.Store, agentID types.AgentId) (types.AgentPlace, error) {
 	linked, err := db.LinkedHosts(ctx)
 	if err != nil {
 		return nil, err
 	}
-	return processplace.PlaceAgentIfAny(ctx, db, agentID, linked)
+	return processplace.PlaceAgentIfAny(ctx, db, string(agentID), linked)
 }
 
 // reapedHere is whether this orchd alone decides when an agent's rows go: only an agent that runs here. Another
 // host follows an agent that runs there (this row is its reference) and an agent it asked this host to run (its
 // run records are read from here), so those rows stay after the agent ends, until a reap.
-func reapedHere(ctx context.Context, db *store.Store, agentID string) (bool, error) {
+func reapedHere(ctx context.Context, db *store.Store, agentID types.AgentId) (bool, error) {
 	origin, err := db.OriginOf(ctx, agentID)
 	if err != nil {
 		return false, err
@@ -177,7 +177,7 @@ func (book *Book) EndDeadAgents(ctx context.Context, now int64) ([]string, error
 	}
 	ended := []string{}
 	for _, entry := range dead {
-		view, err := db.AgentView(ctx, entry.Key)
+		view, err := db.AgentView(ctx, types.AgentId(entry.Key))
 		if err != nil {
 			return nil, err
 		}
@@ -186,7 +186,7 @@ func (book *Book) EndDeadAgents(ctx context.Context, now int64) ([]string, error
 		}
 		owned := false
 		for _, id := range running {
-			swept, err := authority.Sweeps(ctx, db, entry.Key, id)
+			swept, err := authority.Sweeps(ctx, db, types.AgentId(entry.Key), types.AgentId(id))
 			if err != nil {
 				return nil, err
 			}
@@ -198,7 +198,7 @@ func (book *Book) EndDeadAgents(ctx context.Context, now int64) ([]string, error
 		if owned {
 			continue
 		}
-		if err := db.EndAgent(ctx, entry.Key, now, ""); err != nil {
+		if err := db.EndAgent(ctx, types.AgentId(entry.Key), now, ""); err != nil {
 			return nil, err
 		}
 		ended = append(ended, entry.Key)
@@ -208,7 +208,7 @@ func (book *Book) EndDeadAgents(ctx context.Context, now int64) ([]string, error
 
 // keptAfterEnding is whether an agent that ended is still inside keepMs of its ending, so `orch status` and
 // `orch result` still name it.
-func keptAfterEnding(ctx context.Context, db *store.Store, agentID string, keepMs, now int64) (bool, error) {
+func keptAfterEnding(ctx context.Context, db *store.Store, agentID types.AgentId, keepMs, now int64) (bool, error) {
 	view, err := db.AgentView(ctx, agentID)
 	if err != nil {
 		return false, err
@@ -253,14 +253,14 @@ func (book *Book) deadAgentsToReap(ctx context.Context, db *store.Store, keepMs,
 	_, deadPresence := partitionPresenceRows(presence)
 	dead := []string{}
 	for _, entry := range deadPresence {
-		here, err := reapedHere(ctx, db, entry.Key)
+		here, err := reapedHere(ctx, db, types.AgentId(entry.Key))
 		if err != nil {
 			return nil, err
 		}
 		if !here {
 			continue
 		}
-		kept, err := keptAfterEnding(ctx, db, entry.Key, keepMs, now)
+		kept, err := keptAfterEnding(ctx, db, types.AgentId(entry.Key), keepMs, now)
 		if err != nil {
 			return nil, err
 		}
@@ -286,7 +286,7 @@ func reapLeafWave(ctx context.Context, db *store.Store, prompts *control.Prompts
 	}
 	removed := []string{}
 	for _, id := range leaves {
-		if err := ReapAgentRecord(ctx, db, prompts, id); err != nil {
+		if err := ReapAgentRecord(ctx, db, prompts, types.AgentId(id)); err != nil {
 			if !isForeignKeyRefusal(err) {
 				return nil, nil, err
 			}
@@ -479,9 +479,9 @@ func (book *Book) heldIfLoaded(db *store.Store) *heldPresence {
 }
 
 // livenessOf is whether an agent's process is alive, dead or unknown. An agent being swapped is unknown.
-func (book *Book) livenessOf(ctx context.Context, db *store.Store, agentID string, place types.AgentPlace, process *store.StoredProcess, linked map[orchd.HostId]store.LinkedHost) (orchd.Liveness, error) {
+func (book *Book) livenessOf(ctx context.Context, db *store.Store, agentID types.AgentId, place types.AgentPlace, process *store.StoredProcess, linked map[orchd.HostId]store.LinkedHost) (orchd.Liveness, error) {
 	book.heldMu.Lock()
-	_, swapped := book.swapping[db][agentID]
+	_, swapped := book.swapping[db][string(agentID)]
 	book.heldMu.Unlock()
 	if swapped {
 		return orchd.LivenessUnknown, nil
@@ -492,7 +492,7 @@ func (book *Book) livenessOf(ctx context.Context, db *store.Store, agentID strin
 // WhileSwappingProcess swaps an agent's program: swap ends the old process and records the new one. Until it
 // settles the agent's liveness is unknown, which is never dead, so no liveness tick ends it, reaps it or closes
 // its writes in the gap.
-func (book *Book) WhileSwappingProcess(ctx context.Context, agentID string, swap func() error) (err error) {
+func (book *Book) WhileSwappingProcess(ctx context.Context, agentID types.AgentId, swap func() error) (err error) {
 	db := book.db()
 	book.heldMu.Lock()
 	ids := book.swapping[db]
@@ -500,12 +500,12 @@ func (book *Book) WhileSwappingProcess(ctx context.Context, agentID string, swap
 		ids = map[string]struct{}{}
 		book.swapping[db] = ids
 	}
-	ids[agentID] = struct{}{}
+	ids[string(agentID)] = struct{}{}
 	book.heldMu.Unlock()
 	defer func() {
 		book.heldMu.Lock()
 		if open := book.swapping[db]; open != nil {
-			delete(open, agentID)
+			delete(open, string(agentID))
 			if len(open) == 0 {
 				delete(book.swapping, db)
 			}
@@ -537,7 +537,7 @@ func (book *Book) heldPresenceOf(ctx context.Context, db *store.Store) (*heldPre
 	}
 	book.held[db] = current
 	book.heldMu.Unlock()
-	db.OnAgentRefreshed(func(agentID string) {
+	db.OnAgentRefreshed(func(agentID types.AgentId) {
 		if err := book.refreshProcess(context.Background(), db, agentID); err != nil {
 			book.reportFailure(err)
 		}
@@ -617,7 +617,7 @@ func (book *Book) placeHeldAgent(ctx context.Context, db *store.Store, current *
 		}
 	case types.LinkedAgentPlace, types.UnreachableAgentPlace:
 	}
-	liveness, err := book.livenessOf(ctx, db, string(agentID), place, process, linked)
+	liveness, err := book.livenessOf(ctx, db, agentID, place, process, linked)
 	if err != nil {
 		return err
 	}
@@ -668,7 +668,7 @@ func (book *Book) entryFor(ctx context.Context, db *store.Store, view orchd.Agen
 	_, placed := current.liveness[view.Id]
 	current.mu.Unlock()
 	if !view.EndedAt.Set && !placed {
-		if err := book.refreshProcess(ctx, db, view.Id); err != nil {
+		if err := book.refreshProcess(ctx, db, types.AgentId(view.Id)); err != nil {
 			return types.PresenceEntry{}, err
 		}
 	}
@@ -729,7 +729,7 @@ func (book *Book) LoadPresence(ctx context.Context) (map[string]types.PresenceEn
 }
 
 // PresenceEntry is one agent's presence, or nil for an id the fleet does not hold.
-func (book *Book) PresenceEntry(ctx context.Context, agentID string) (*types.PresenceEntry, error) {
+func (book *Book) PresenceEntry(ctx context.Context, agentID types.AgentId) (*types.PresenceEntry, error) {
 	db := book.db()
 	view, err := db.AgentView(ctx, agentID)
 	if err != nil {
@@ -751,23 +751,23 @@ func (book *Book) PresenceEntry(ctx context.Context, agentID string) (*types.Pre
 
 // RecordAgentStatus records a status an agent here reported about itself, machine fields included.
 func (book *Book) RecordAgentStatus(ctx context.Context, agent types.HereAgent, patch types.StatusPatch, now int64) (StatusWrite, error) {
-	return book.writeStatus(ctx, book.db(), string(agent.ID), patch, now)
+	return book.writeStatus(ctx, book.db(), agent.ID, patch, now)
 }
 
 // RecordAgentState records a status that names no machine, for an agent wherever it runs.
-func (book *Book) RecordAgentState(ctx context.Context, agentID string, patch types.PlaceFreeStatusPatch, now int64) (StatusWrite, error) {
+func (book *Book) RecordAgentState(ctx context.Context, agentID types.AgentId, patch types.PlaceFreeStatusPatch, now int64) (StatusWrite, error) {
 	return book.writeStatus(ctx, book.db(), agentID, patch, now)
 }
 
 // writeStatus merges a patch into an agent's status and holds the row the merge leaves.
-func (book *Book) writeStatus(ctx context.Context, db *store.Store, agentID string, patch orchd.StatusPatch, now int64) (StatusWrite, error) {
+func (book *Book) writeStatus(ctx context.Context, db *store.Store, agentID types.AgentId, patch orchd.StatusPatch, now int64) (StatusWrite, error) {
 	current, err := book.heldPresenceOf(ctx, db)
 	if err != nil {
 		return StatusWrite{}, err
 	}
 	current.mu.Lock()
 	var previous *orchd.AgentStatusRow
-	if row, ok := current.statuses[agentID]; ok {
+	if row, ok := current.statuses[string(agentID)]; ok {
 		previous = &row
 	}
 	current.mu.Unlock()
@@ -794,20 +794,20 @@ func (book *Book) patchStatus(db *store.Store, row orchd.AgentStatusRow) {
 }
 
 // RunIsSettled is whether a dispatch has a result.
-func (book *Book) RunIsSettled(ctx context.Context, dispatchID string) (bool, error) {
+func (book *Book) RunIsSettled(ctx context.Context, dispatchID types.DispatchId) (bool, error) {
 	current, err := book.heldPresenceOf(ctx, book.db())
 	if err != nil {
 		return false, err
 	}
 	current.mu.Lock()
 	defer current.mu.Unlock()
-	_, settled := current.settled[dispatchID]
+	_, settled := current.settled[string(dispatchID)]
 	return settled, nil
 }
 
 // refreshProcess re-reads one agent's place and open process from the store, and its liveness, when this store
 // holds a presence. An agent with no place is forgotten.
-func (book *Book) refreshProcess(ctx context.Context, db *store.Store, agentID string) error {
+func (book *Book) refreshProcess(ctx context.Context, db *store.Store, agentID types.AgentId) error {
 	current := book.heldIfLoaded(db)
 	if current == nil {
 		return nil
@@ -825,11 +825,11 @@ func (book *Book) refreshProcess(ctx context.Context, db *store.Store, agentID s
 	}
 	if place == nil {
 		current.mu.Lock()
-		delete(current.statuses, agentID)
-		delete(current.results, agentID)
-		delete(current.places, agentID)
-		delete(current.processes, agentID)
-		delete(current.liveness, agentID)
+		delete(current.statuses, string(agentID))
+		delete(current.results, string(agentID))
+		delete(current.places, string(agentID))
+		delete(current.processes, string(agentID))
+		delete(current.liveness, string(agentID))
 		current.mu.Unlock()
 		return nil
 	}
@@ -853,13 +853,13 @@ func (book *Book) refreshProcess(ctx context.Context, db *store.Store, agentID s
 	}
 	current.mu.Lock()
 	defer current.mu.Unlock()
-	current.places[agentID] = place
+	current.places[string(agentID)] = place
 	if process == nil {
-		delete(current.processes, agentID)
+		delete(current.processes, string(agentID))
 	} else {
-		current.processes[agentID] = *process
+		current.processes[string(agentID)] = *process
 	}
-	current.liveness[agentID] = liveness
+	current.liveness[string(agentID)] = liveness
 	return nil
 }
 
@@ -891,15 +891,15 @@ func (book *Book) ProbeAllProcesses(ctx context.Context) (bool, error) {
 		if found, ok := processes[agentID]; ok {
 			process = &found
 		}
-		liveness, err := book.livenessOf(ctx, db, agentID, place, process, linked)
+		liveness, err := book.livenessOf(ctx, db, types.AgentId(agentID), place, process, linked)
 		if err != nil {
 			return changed, err
 		}
 		current.mu.Lock()
-		if current.liveness[agentID] != liveness {
+		if current.liveness[string(agentID)] != liveness {
 			changed = true
 		}
-		current.liveness[agentID] = liveness
+		current.liveness[string(agentID)] = liveness
 		current.mu.Unlock()
 	}
 	return changed, nil

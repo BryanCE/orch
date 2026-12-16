@@ -19,7 +19,7 @@ import (
 // listingOf is a space with the home coordinate ONE plexer holds for it: a home recorded in
 // another plexer is not the caller's to drive, so it reads as none.
 func listingOf(ctx context.Context, db *store.Store, space orchd.SpaceRow, plexerID types.BackendId) (orchd.SpaceListing, error) {
-	home, err := db.HomeHandle(ctx, types.HomeSubject{Kind: types.HomeSubjectSpace, ID: space.Id}, string(plexerID))
+	home, err := db.HomeHandle(ctx, types.SpaceHome{Space: types.SpaceId(space.Id)}, plexerID)
 	if err != nil {
 		return orchd.SpaceListing{}, err
 	}
@@ -102,7 +102,7 @@ func CreateSpace(ctx context.Context, state *server.DaemonState, params wire.Spa
 	if err != nil {
 		return wire.SpaceCreateResult{}, err
 	}
-	if err := db.InsertSpace(ctx, id, params.Name, params.Actor, state.Clock().UnixMilli()); err != nil {
+	if err := db.InsertSpace(ctx, id, params.Name, types.AgentId(params.Actor), state.Clock().UnixMilli()); err != nil {
 		return wire.SpaceCreateResult{}, err
 	}
 	plexerID, home, err := homePlexer(state)
@@ -114,7 +114,7 @@ func CreateSpace(ctx context.Context, state *server.DaemonState, params wire.Spa
 	}
 	_, err = server.OpenHome(ctx, state, types.OpenHomeRequest{
 		Services: types.DaemonContext{OrchDir: state.Directory, Settings: state.Services.Settings, Logger: state.Services.Logger, Now: state.Clock},
-		Subject:  types.HomeSubject{Kind: types.HomeSubjectSpace, ID: id},
+		Subject:  types.SpaceHome{Space: types.SpaceId(id)},
 		PlexerId: plexerID,
 		Home:     home,
 		Cwd:      params.Cwd,
@@ -136,7 +136,7 @@ func RenameSpace(ctx context.Context, state *server.DaemonState, params wire.Spa
 	if err != nil {
 		return wire.SpaceRenameResult{}, err
 	}
-	exceptID := space.Id
+	exceptID := types.SpaceId(space.Id)
 	taken, err := db.SpaceNameTaken(ctx, params.Name, &exceptID)
 	if err != nil {
 		return wire.SpaceRenameResult{}, err
@@ -188,7 +188,7 @@ func DeleteSpace(ctx context.Context, state *server.DaemonState, params wire.Spa
 	if occupied {
 		return wire.SpaceDeleteResult{}, fmt.Errorf("Space %q is not empty; move its agents out first.", space.Name)
 	}
-	if err := db.ClearHome(ctx, types.HomeSubject{Kind: types.HomeSubjectSpace, ID: space.Id}); err != nil {
+	if err := db.ClearHome(ctx, types.SpaceHome{Space: types.SpaceId(space.Id)}); err != nil {
 		return wire.SpaceDeleteResult{}, err
 	}
 	if err := db.DeleteSpaceRow(ctx, space.Id); err != nil {

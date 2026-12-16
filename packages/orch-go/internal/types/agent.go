@@ -231,7 +231,7 @@ type DaemonLink interface {
 	Identify(ctx context.Context, harness string, sessionToken orchd.Optional[string]) (orchd.Optional[string], error)
 	Attach(key string, onDelivery func(BridgeDelivery), onUnknownKey func())
 	Detach()
-	PostAck(ctx context.Context, id string) (bool, error)
+	PostAck(ctx context.Context, id DeliveryId) (bool, error)
 	PostControlOutcome(ctx context.Context, report ControlOutcomeReport) (bool, error)
 	ReportStatus(ctx context.Context, key string, patch StatusPatch) (bool, error)
 	ReportResult(ctx context.Context, key string, result ResultReport) (bool, error)

@@ -16,7 +16,7 @@ func unleasedBy(reason string) orchd.DriveState {
 }
 
 // driveStateFrom answers who drives the agent this id addresses.
-func driveStateFrom(agentID string, facts shared.LeaseFacts, currentOrchID orchd.Optional[string]) (orchd.DriveState, error) {
+func driveStateFrom(agentID types.AgentId, facts shared.LeaseFacts, currentOrchID orchd.Optional[string]) (orchd.DriveState, error) {
 	view, err := facts.ViewOf(agentID)
 	if err != nil {
 		return orchd.DriveState{}, err
@@ -24,7 +24,7 @@ func driveStateFrom(agentID string, facts shared.LeaseFacts, currentOrchID orchd
 	if view == nil || view.HeldBy == nil {
 		return unleasedBy(shared.NoOrchDriver), nil
 	}
-	alive, err := facts.HolderAlive(view.HeldBy.OrchId)
+	alive, err := facts.HolderAlive(types.AgentId(view.HeldBy.OrchId))
 	if err != nil {
 		return orchd.DriveState{}, err
 	}
@@ -32,7 +32,7 @@ func driveStateFrom(agentID string, facts shared.LeaseFacts, currentOrchID orchd
 		return unleasedBy(shared.DeadHolderDriver), nil
 	}
 	owner := view.HeldBy.OrchId
-	if holder, err := facts.ViewOf(view.HeldBy.OrchId); err != nil {
+	if holder, err := facts.ViewOf(types.AgentId(view.HeldBy.OrchId)); err != nil {
 		return orchd.DriveState{}, err
 	} else if holder != nil {
 		owner = holder.Name
@@ -44,18 +44,18 @@ func driveStateFrom(agentID string, facts shared.LeaseFacts, currentOrchID orchd
 // storeLeaseFacts returns lease facts for one agent, read from the store on demand.
 func storeLeaseFacts(ctx context.Context, liveness *processplace.Liveness, s *store.Store, linked map[orchd.HostId]store.LinkedHost) shared.LeaseFacts {
 	return shared.LeaseFacts{
-		ViewOf: func(agentID string) (*orchd.AgentView, error) {
+		ViewOf: func(agentID types.AgentId) (*orchd.AgentView, error) {
 			return s.AgentView(ctx, agentID)
 		},
-		HolderAlive: func(holderID string) (bool, error) {
-			return liveness.AgentIsLive(ctx, types.AgentId(holderID), linked)
+		HolderAlive: func(holderID types.AgentId) (bool, error) {
+			return liveness.AgentIsLive(ctx, holderID, linked)
 		},
 	}
 }
 
 // DeriveDriveState is one agent's drive state, read from the store on demand. An unreadable store
 // means orch cannot name a driver, and "no orch driving it" is the honest answer.
-func DeriveDriveState(ctx context.Context, liveness *processplace.Liveness, agentID string, options types.DriveStateOptions, s *store.Store, linked map[orchd.HostId]store.LinkedHost) orchd.DriveState {
+func DeriveDriveState(ctx context.Context, liveness *processplace.Liveness, agentID types.AgentId, options types.DriveStateOptions, s *store.Store, linked map[orchd.HostId]store.LinkedHost) orchd.DriveState {
 	state, err := driveStateFrom(agentID, storeLeaseFacts(ctx, liveness, s, linked), options.CurrentOrchID)
 	if err != nil {
 		return unleasedBy(shared.NoOrchDriver)
@@ -69,10 +69,10 @@ func FleetLeaseFacts(ctx context.Context, liveness *processplace.Liveness, s *st
 	processes := map[string]store.StoredProcess(nil)
 	processesRead := false
 	processReadErr := error(nil)
-	aliveOf := map[string]bool{}
+	aliveOf := map[types.AgentId]bool{}
 	return shared.LeaseFacts{
 		ViewOf: shared.ViewLookup(views),
-		HolderAlive: func(holderID string) (bool, error) {
+		HolderAlive: func(holderID types.AgentId) (bool, error) {
 			if alive, asked := aliveOf[holderID]; asked {
 				return alive, nil
 			}
@@ -86,7 +86,7 @@ func FleetLeaseFacts(ctx context.Context, liveness *processplace.Liveness, s *st
 			if processReadErr != nil {
 				return false, processReadErr
 			}
-			process, exists := processes[holderID]
+			process, exists := processes[string(holderID)]
 			alive := false
 			if exists {
 				state, err := liveness.Process(process.HostedProcess, linked)
@@ -102,8 +102,8 @@ func FleetLeaseFacts(ctx context.Context, liveness *processplace.Liveness, s *st
 }
 
 // FleetDriveStates returns the whole fleet's drive states off lease facts already read.
-func FleetDriveStates(facts shared.LeaseFacts, currentOrchID orchd.Optional[string]) func(agentID string) (orchd.DriveState, error) {
-	return func(agentID string) (orchd.DriveState, error) {
+func FleetDriveStates(facts shared.LeaseFacts, currentOrchID orchd.Optional[string]) func(agentID types.AgentId) (orchd.DriveState, error) {
+	return func(agentID types.AgentId) (orchd.DriveState, error) {
 		return driveStateFrom(agentID, facts, currentOrchID)
 	}
 }

@@ -66,12 +66,12 @@ func writeFormsPlain(row handlers.XTextPayload) (handlers.XSessionMail, string, 
 }
 
 func TestExportedWriteHandlersHaveTheirSignatures(t *testing.T) {
-	var _ func(context.Context, *server.DaemonState, types.HereAgent, json.RawMessage, string) (types.OutboxDelivery, error) = handlers.XDeliverWrite
+	var _ func(context.Context, *server.DaemonState, types.HereAgent, json.RawMessage, types.DeliveryId) (types.OutboxDelivery, error) = handlers.XDeliverWrite
 	var _ func(*server.DaemonState) server.Outbox = handlers.Outbox
 	var _ func(context.Context, *server.DaemonState, string, orchd.Governance, types.Logger) error = handlers.GovernWrite
 	var _ func(context.Context, *server.DaemonState, string, string, string) (types.DeliveryAck, error) = handlers.DeliverTaskPrompt
 	var _ func(context.Context, *server.DaemonState, types.HereAgent, types.OutboxPayload, handlers.XWriteGate) (handlers.Accepted, error) = handlers.XConfirmTextWrite
 	var _ func(context.Context, *server.DaemonState, wire.DispatchParams) (handlers.Accepted, error) = handlers.Dispatch
 	var _ func(context.Context, *server.DaemonState, wire.MessageParams) (handlers.XMessageSent, error) = handlers.Message
-	var _ func(context.Context, *server.DaemonState, types.HereAgent, handlers.XMessageBody, bool, string) (handlers.XMessageSent, error) = handlers.XMessageHere
+	var _ func(context.Context, *server.DaemonState, types.HereAgent, handlers.XMessageBody, bool, types.QuestionId) (handlers.XMessageSent, error) = handlers.XMessageHere
 }

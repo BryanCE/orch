@@ -40,7 +40,7 @@ func RegisterSpawnedAgent(ctx context.Context, s *store.Store, input types.Spawn
 	if err != nil {
 		return "", err
 	}
-	if err := s.RefreshAgent(ctx, key); err != nil {
+	if err := s.RefreshAgent(ctx, types.AgentId(key)); err != nil {
 		return "", err
 	}
 	return key, nil
@@ -59,18 +59,18 @@ func RegisterHostedAgent(ctx context.Context, s *store.Store, input types.Hosted
 		if err != nil {
 			return err
 		}
-		if err := s.SetForm(ctx, input.Key, now, input.Form); err != nil {
+		if err := s.SetForm(ctx, types.AgentId(input.Key), now, input.Form); err != nil {
 			return err
 		}
-		if err := s.SetTuning(ctx, input.Key, now, types.TuningValues{Model: input.Model, Thinking: thinkingOf(input.Thinking)}); err != nil {
+		if err := s.SetTuning(ctx, types.AgentId(input.Key), now, types.TuningValues{Model: input.Model, Thinking: thinkingOf(input.Thinking)}); err != nil {
 			return err
 		}
-		return holdSpawned(ctx, s, input.Key, spawnerID, now)
+		return holdSpawned(ctx, s, types.AgentId(input.Key), types.AgentId(spawnerID), now)
 	})
 	if err != nil {
 		return "", err
 	}
-	if err := s.RefreshAgent(ctx, input.Key); err != nil {
+	if err := s.RefreshAgent(ctx, types.AgentId(input.Key)); err != nil {
 		return "", err
 	}
 	return input.Key, nil
@@ -78,7 +78,7 @@ func RegisterHostedAgent(ctx context.Context, s *store.Store, input types.Hosted
 
 // writeSpawnedAgent writes one placed spawn's agent model in one unit of s.
 func writeSpawnedAgent(ctx context.Context, s *store.Store, input types.SpawnRegistration) (string, error) {
-	agentID := input.Key
+	agentID := types.AgentId(input.Key)
 	now, err := nowOf(input.Now)
 	if err != nil {
 		return "", err
@@ -94,13 +94,13 @@ func writeSpawnedAgent(ctx context.Context, s *store.Store, input types.SpawnReg
 	if err != nil {
 		return "", err
 	}
-	if err := writeSpawnOrigin(ctx, s, types.AgentId(agentID), types.AgentId(spawnerID), input.Origin); err != nil {
+	if err := writeSpawnOrigin(ctx, s, agentID, types.AgentId(spawnerID), input.Origin); err != nil {
 		return "", err
 	}
 	if err := s.SetForm(ctx, agentID, now, input.Form); err != nil {
 		return "", err
 	}
-	agent, err := processplace.PlaceHere(ctx, s, agentID)
+	agent, err := processplace.PlaceHere(ctx, s, string(agentID))
 	if err != nil {
 		return "", err
 	}
@@ -111,10 +111,10 @@ func writeSpawnedAgent(ctx context.Context, s *store.Store, input types.SpawnReg
 	if owner == "" {
 		owner = spawnerID
 	}
-	if err := holdSpawned(ctx, s, agentID, owner, now); err != nil {
+	if err := holdSpawned(ctx, s, agentID, types.AgentId(owner), now); err != nil {
 		return "", err
 	}
-	return agentID, nil
+	return string(agentID), nil
 }
 
 // checkSpawnRegistration refuses a spawn that states something orch cannot record before anything is written, and
@@ -136,7 +136,7 @@ func checkSpawnRegistration(ctx context.Context, s *store.Store, input types.Spa
 	// A space is USER-CREATED: a spawn naming one that does not exist is a refusal, never a licence to conjure the
 	// place.
 	if input.Space != "" {
-		exists, err := s.SpaceExists(ctx, input.Space)
+		exists, err := s.SpaceExists(ctx, types.SpaceId(input.Space))
 		if err != nil {
 			return orchd.HostIdentity{}, err
 		}
@@ -162,7 +162,7 @@ func ensureSpawnPlexer(ctx context.Context, s *store.Store, input types.SpawnReg
 func writeSpawnOrigin(ctx context.Context, s *store.Store, agentID types.AgentId, spawnerID types.AgentId, stated *types.AgentOrigin) error {
 	origin := stated
 	if origin == nil && spawnerID != "" {
-		inherited, err := s.OriginOf(ctx, string(spawnerID))
+		inherited, err := s.OriginOf(ctx, spawnerID)
 		if err != nil {
 			return err
 		}
@@ -171,7 +171,7 @@ func writeSpawnOrigin(ctx context.Context, s *store.Store, agentID types.AgentId
 	if origin == nil {
 		return nil
 	}
-	return s.SetOrigin(ctx, string(agentID), *origin)
+	return s.SetOrigin(ctx, agentID, *origin)
 }
 
 // insertSpawnedAgentRow builds the common spawn row from the registration fields and writes it.
@@ -186,7 +186,7 @@ func insertSpawnedRow(ctx context.Context, s *store.Store, row spawnRow, host or
 	var spawnedBy orchd.Optional[string]
 	spawnerID := ""
 	if row.Spawner.Set {
-		spawner, err := s.AgentByID(ctx, row.Spawner.Value)
+		spawner, err := s.AgentByID(ctx, types.AgentId(row.Spawner.Value))
 		if err != nil {
 			return "", err
 		}
@@ -204,7 +204,7 @@ func insertSpawnedRow(ctx context.Context, s *store.Store, row spawnRow, host or
 		return "", err
 	}
 	if row.Project != "" {
-		if err := s.SetProject(ctx, string(row.Key), row.Project); err != nil {
+		if err := s.SetProject(ctx, row.Key, row.Project); err != nil {
 			return "", err
 		}
 	}
@@ -214,7 +214,7 @@ func insertSpawnedRow(ctx context.Context, s *store.Store, row spawnRow, host or
 // holdSpawned makes holder the agent's lease holder. Ownership is the last word: holder is who holds the agent now,
 // the spawner only the fallback for a launch that named nobody else. An agent never holds its own lease, and a holder
 // is an agent orch already registered; orch never conjures one.
-func holdSpawned(ctx context.Context, s *store.Store, agentID string, holder string, now int64) error {
+func holdSpawned(ctx context.Context, s *store.Store, agentID types.AgentId, holder types.AgentId, now int64) error {
 	if holder == "" || holder == agentID {
 		return nil
 	}
@@ -225,7 +225,7 @@ func holdSpawned(ctx context.Context, s *store.Store, agentID string, holder str
 	if holderRow == nil {
 		return fmt.Errorf("orch: holder %s is not a registered agent", holder)
 	}
-	_, err = s.AcquireLease(ctx, agentID, holder, now)
+	_, err = s.AcquireLease(ctx, agentID, types.OrchId(holder), now)
 	return err
 }
 
@@ -253,7 +253,7 @@ func writeEnvironment(ctx context.Context, s *store.Store, agent types.HereAgent
 // writeRunPlace writes where the agent runs: the plexer and handle it has in the pane, and the process it runs as.
 func writeRunPlace(ctx context.Context, s *store.Store, agent types.HereAgent, now int64, input types.SpawnRegistration) error {
 	if input.BackendID.Set {
-		if err := s.SetAgentPlexer(ctx, agent, input.BackendID.Value); err != nil {
+		if err := s.SetAgentPlexer(ctx, agent, types.BackendId(input.BackendID.Value)); err != nil {
 			return err
 		}
 	}
@@ -268,20 +268,20 @@ func writeRunPlace(ctx context.Context, s *store.Store, agent types.HereAgent, n
 // writeAgentSettings writes the space the agent is in, its tuning, its read-only policy and whether it is a worker.
 func writeAgentSettings(ctx context.Context, s *store.Store, agentID types.AgentId, now int64, input types.SpawnRegistration) error {
 	if input.Space != "" {
-		if err := s.SetSpace(ctx, string(agentID), now, input.Space); err != nil {
+		if err := s.SetSpace(ctx, agentID, now, types.SpaceId(input.Space)); err != nil {
 			return err
 		}
 	}
-	if err := s.SetTuning(ctx, string(agentID), now, types.TuningValues{Model: input.Model, Thinking: thinkingOf(input.Thinking)}); err != nil {
+	if err := s.SetTuning(ctx, agentID, now, types.TuningValues{Model: input.Model, Thinking: thinkingOf(input.Thinking)}); err != nil {
 		return err
 	}
 	if input.ReadOnly != nil {
-		if err := s.SetReadOnly(ctx, string(agentID), now, policy.ReadOnly(*input.ReadOnly)); err != nil {
+		if err := s.SetReadOnly(ctx, agentID, now, policy.ReadOnly(*input.ReadOnly)); err != nil {
 			return err
 		}
 	}
 	if input.Worker {
-		return s.SetWorker(ctx, string(agentID), now)
+		return s.SetWorker(ctx, agentID, now)
 	}
 	return nil
 }
@@ -289,12 +289,12 @@ func writeAgentSettings(ctx context.Context, s *store.Store, agentID types.Agent
 // writeLaneAndExtension writes the lane and the extension the agent was launched with, where a spawn states them.
 func writeLaneAndExtension(ctx context.Context, s *store.Store, agentID types.AgentId, now int64, input types.SpawnRegistration) error {
 	if input.Lane.Set {
-		if err := s.SetLane(ctx, string(agentID), now, string(input.Lane.Value)); err != nil {
+		if err := s.SetLane(ctx, agentID, now, string(input.Lane.Value)); err != nil {
 			return err
 		}
 	}
 	if input.Extension.Set {
-		return s.SetExtension(ctx, string(agentID), now, types.ExtensionName(input.Extension.Value))
+		return s.SetExtension(ctx, agentID, now, types.ExtensionName(input.Extension.Value))
 	}
 	return nil
 }

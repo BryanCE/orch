@@ -34,7 +34,7 @@ const (
 // refuses a worktree with uncommitted changes; removing discards, because a landed branch holds nothing
 // to lose and `git branch -d` judges it against the root's HEAD, not its base.
 func actOnWorktreeHere(ctx context.Context, db *store.Store, config types.WorktreeConfig, agent types.HereAgent, action string, runner run.Runner) (orchd.WorktreeActed, error) {
-	view, err := db.AgentView(ctx, string(agent.ID))
+	view, err := db.AgentView(ctx, agent.ID)
 	if err != nil {
 		return orchd.WorktreeActed{}, err
 	}
@@ -136,7 +136,7 @@ type worktreeActedOn struct {
 }
 
 func actOnWorktree(ctx context.Context, state *server.DaemonState, key, action string, runner run.Runner) (worktreeActedOn, error) {
-	settings, err := server.AgentSettings(ctx, state, key)
+	settings, err := server.AgentSettings(ctx, state, types.AgentId(key))
 	if err != nil {
 		return worktreeActedOn{}, err
 	}
@@ -178,15 +178,11 @@ func ReviewsOf(ctx context.Context, state *server.DaemonState, runner run.Runner
 	if err != nil {
 		return wire.ReviewsResult{}, err
 	}
-	reviews := []orchd.ReviewItem{}
-	for _, view := range views {
-		item, err := reviewOfAgent(ctx, state, db, runner, view, byID)
-		if err != nil {
-			return wire.ReviewsResult{}, err
-		}
-		if item != nil {
-			reviews = append(reviews, *item)
-		}
+	reviews, err := shared.CollectNonNil(views, func(view orchd.AgentView) (*orchd.ReviewItem, error) {
+		return reviewOfAgent(ctx, state, db, runner, view, byID)
+	})
+	if err != nil {
+		return wire.ReviewsResult{}, err
 	}
 	return wire.ReviewsResult{Reviews: reviews}, nil
 }
@@ -194,7 +190,7 @@ func ReviewsOf(ctx context.Context, state *server.DaemonState, runner run.Runner
 // reviewOfAgent is the review item of one agent's branch, or nil when the agent is not finished, has no
 // worktree here, or its branch is not ahead.
 func reviewOfAgent(ctx context.Context, state *server.DaemonState, db *store.Store, runner run.Runner, view orchd.AgentView, byID map[string]orchd.PresenceEntry) (*orchd.ReviewItem, error) {
-	settings, err := server.AgentSettings(ctx, state, view.Id)
+	settings, err := server.AgentSettings(ctx, state, types.AgentId(view.Id))
 	if err != nil {
 		return nil, err
 	}
@@ -288,10 +284,10 @@ func AgentWorktree(ctx context.Context, state *server.DaemonState, params wire.A
 func PeerWorktreeHandler(state *server.DaemonState, runner run.Runner) func(ctx context.Context, params wire.PeerWorktreeParams, emit types.RpcEventEmitter, request types.RpcRequestContext) (wire.PeerWorktreeResult, error) {
 	return func(ctx context.Context, params wire.PeerWorktreeParams, _ types.RpcEventEmitter, request types.RpcRequestContext) (wire.PeerWorktreeResult, error) {
 		db := state.Store.Get()
-		if _, err := requireOriginPeer(ctx, db, request, params.Key); err != nil {
+		if _, err := requireOriginPeer(ctx, db, request, types.AgentId(params.Key)); err != nil {
 			return wire.PeerWorktreeResult{}, err
 		}
-		settings, err := server.AgentSettings(ctx, state, params.Key)
+		settings, err := server.AgentSettings(ctx, state, types.AgentId(params.Key))
 		if err != nil {
 			return wire.PeerWorktreeResult{}, err
 		}

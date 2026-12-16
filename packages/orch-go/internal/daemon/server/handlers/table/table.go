@@ -42,7 +42,7 @@ func waking[P, R any](state *server.DaemonState, handler func(ctx context.Contex
 // harnessReportIgnored reports whether a harness report about `key` is ignored: orchd owns the state of
 // an agent whose form it reports itself.
 func harnessReportIgnored(ctx context.Context, db *store.Store, key string) (bool, error) {
-	view, err := db.AgentView(ctx, key)
+	view, err := db.AgentView(ctx, types.AgentId(key))
 	if err != nil {
 		return false, err
 	}
@@ -269,7 +269,7 @@ func RpcHandlers(state *server.DaemonState, facts launch.HostFacts) (types.RpcHa
 			return handlers.EditQueued(ctx, db, handlers.EditQueuedParams{Target: params.Target, By: params.By, Text: params.Text}, now)
 		}),
 		QueueTakeOn: withStoreAt(state, func(ctx context.Context, db *store.Store, params wire.QueueTakeOnParams, now time.Time) (wire.QueueTakeOnResult, error) {
-			return handlers.TakeOnQueued(ctx, db, handlers.TakeOnQueuedParams{Target: params.Target, Taker: params.Taker}, now)
+			return handlers.TakeOnQueued(ctx, db, handlers.TakeOnQueuedParams{Target: params.Target, Taker: types.AgentId(params.Taker)}, now)
 		}),
 		QueueReap: withStore(state, func(ctx context.Context, db *store.Store, params wire.QueueReapParams) (wire.QueueReapResult, error) {
 			return handlers.ReapQueued(ctx, db, handlers.ReapQueuedParams{Target: params.Target, By: params.By})
@@ -416,7 +416,7 @@ func fillDaemonHandlers(typed *wire.Handlers, state *server.DaemonState) {
 		if err != nil {
 			return wire.MailTextResult{}, err
 		}
-		return wire.MailTextResult{Id: mail.ID, Text: mail.Text}, nil
+		return wire.MailTextResult{Id: string(mail.ID), Text: mail.Text}, nil
 	})
 	typed.Attach = func(ctx context.Context, params wire.AttachParams, _ types.RpcEventEmitter, _ types.RpcRequestContext) (wire.AttachResult, error) {
 		open, err := state.Store.Get().SelectOpenOutboxForTarget(ctx, params.Key)
@@ -492,7 +492,7 @@ func fillReportStatusHandlers(typed *wire.Handlers, state *server.DaemonState) {
 		defer state.Wake.Wake()
 		var delivery server.PromptDelivery
 		if params.Delivery != nil {
-			delivery = &server.PromptDeliveryValue{Action: orchd.ReportPromptBodyDeliveryAction(params.Delivery.Action), Id: params.Delivery.Id}
+			delivery = &server.PromptDeliveryValue{Action: orchd.ReportPromptBodyDeliveryAction(params.Delivery.Action), Id: types.DeliveryId(params.Delivery.Id)}
 		}
 		accepted, err := server.AcceptPromptReport(state, ctx, directory, state.Store.Get(), state.Control, params.Key, params.Prompt, delivery, publish, state.Clock().UnixMilli())
 		return wire.ReportPromptResult{Ok: orchd.OkOk(accepted.Ok)}, err
@@ -596,7 +596,7 @@ func fillCommandHandlers(typed *wire.Handlers, state *server.DaemonState) {
 		return handlers.CleanStore(ctx, directory, state.Store.Get(), state.Probe, state.Presence, state.Control, install.Worktrees, services.Logger, orchd.CleanBody{All: params.All, WorktreesIn: params.WorktreesIn}, state.Clock(), run.Exec)
 	}
 	typed.Ack = withState(state, func(ctx context.Context, state *server.DaemonState, params wire.AckParams) (wire.AckResult, error) {
-		acked, err := server.AckOutboxRow(ctx, state, params.Id)
+		acked, err := server.AckOutboxRow(ctx, state, types.DeliveryId(params.Id))
 		if err != nil {
 			return wire.AckResult{}, err
 		}

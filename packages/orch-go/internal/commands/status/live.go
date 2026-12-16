@@ -6,10 +6,8 @@ import (
 	"fmt"
 	"github.com/BryanCE/orch/packages/orch-go/internal/refusal"
 	"os"
-	"os/signal"
 	"strings"
 	"sync"
-	"syscall"
 	"time"
 
 	"github.com/BryanCE/orch/packages/orch-go/internal/commands"
@@ -158,9 +156,8 @@ func cmdStatusLive(ctx context.Context, services types.Services, options statusO
 	go view.watchKeys()
 	stopResize := tui.OnResize(view.refresh)
 	defer stopResize()
-	signals := make(chan os.Signal, 1)
-	signal.Notify(signals, os.Interrupt, syscall.SIGTERM)
-	defer signal.Stop(signals)
+	signals, stopSignals := commands.TerminationSignals()
+	defer stopSignals()
 	go func() {
 		select {
 		case <-signals:

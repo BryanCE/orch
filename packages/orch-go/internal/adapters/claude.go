@@ -807,13 +807,13 @@ func (a *claudeAdapter) presenceOf(ctx context.Context, key orchd.Optional[strin
 	if !key.Set {
 		return nil, nil
 	}
-	return a.book.PresenceEntry(ctx, key.Value)
+	return a.book.PresenceEntry(ctx, types.AgentId(key.Value))
 }
 
 // claudeSessionEnv is the session variables Claude Code exports: its marker, its per-session UUID and its pid.
 func claudeSessionEnv() (marker, sessionID, sessionPID orchd.Optional[string]) {
 	for _, env := range sessionenv.HarnessSessionEnvs() {
-		if env.ID == string(orchd.Claude) {
+		if env.ID == orchd.Claude {
 			return env.Marker, env.SessionID, env.SessionPID
 		}
 	}

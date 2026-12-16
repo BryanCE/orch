@@ -19,7 +19,7 @@ func CallerKindOf(ctx context.Context, db *store.Store, credential orchd.Caller)
 	session := credential.Session
 	id := credential.Launch
 	if id.Set {
-		claimed, err := launchClaimedBy(ctx, db, id.Value, session)
+		claimed, err := launchClaimedBy(ctx, db, types.AgentId(id.Value), session)
 		if err != nil {
 			return "", err
 		}
@@ -34,7 +34,7 @@ func CallerKindOf(ctx context.Context, db *store.Store, credential orchd.Caller)
 }
 
 // launchClaimedBy reports whether the agent launched as id has claimed its row with this session.
-func launchClaimedBy(ctx context.Context, db *store.Store, id string, session *orchd.CallerSession) (bool, error) {
+func launchClaimedBy(ctx context.Context, db *store.Store, id types.AgentId, session *orchd.CallerSession) (bool, error) {
 	row, err := db.AgentByID(ctx, id)
 	if err != nil {
 		return false, err
@@ -52,7 +52,7 @@ func selfKindOf(ctx context.Context, db *store.Store, credential orchd.Caller) (
 	if self == nil {
 		return orchd.CallerKindSession, nil
 	}
-	row, err := db.AgentByID(ctx, string(self.ID))
+	row, err := db.AgentByID(ctx, self.ID)
 	if err != nil {
 		return "", err
 	}

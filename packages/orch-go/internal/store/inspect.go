@@ -2,7 +2,6 @@ package store
 
 import (
 	"context"
-	"database/sql"
 	"errors"
 	"fmt"
 )
@@ -20,11 +19,7 @@ type storeInspection struct {
 
 // InspectStoreFile reads the tables of a store file and the migrations it records, read-only.
 func InspectStoreFile(file string) (inspection storeInspection, err error) {
-	address, err := storeAddress(file, readOnly)
-	if err != nil {
-		return storeInspection{}, err
-	}
-	db, err := sql.Open("sqlite", address)
+	db, err := openReadOnlyStore(file)
 	if err != nil {
 		return storeInspection{}, err
 	}

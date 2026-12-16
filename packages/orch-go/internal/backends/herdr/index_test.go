@@ -125,7 +125,7 @@ func TestGroupHomeCreateReadsTabAndRootPane(t *testing.T) {
 
 func TestSpaceHomeCreateLabelsWorkspaceForSubject(t *testing.T) {
 	backend, recorder := newTestBackend(replyWith(`{"workspace":{"workspace_id":"w1"},"root_pane":{"tab_id":"t1","pane_id":"p1"}}`))
-	subject := types.HomeSubject{Kind: types.HomeSubjectSpace, ID: "Alpha Team"}
+	subject := types.SpaceHome{Space: "Alpha Team"}
 	got, err := (*backend.Roles().SpaceHome).Create(context.Background(), subject, types.CreateHomeRequest{Cwd: "/w"})
 	if err != nil {
 		t.Fatal(err)

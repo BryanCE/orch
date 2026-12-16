@@ -210,9 +210,9 @@ func dispatchSpawnPrompts(ctx context.Context, services types.DaemonClient, self
 			commands.Stdout.Print(fmt.Sprintf("warning: could not dispatch %s: %s\n", agent.Name, message))
 			continue
 		}
-		dispatches = append(dispatches, dispatchRecord{Name: agent.Name, Key: agent.Key, Id: dispatched.ID, Ack: dispatched.Ack})
+		dispatches = append(dispatches, dispatchRecord{Name: agent.Name, Key: agent.Key, Id: string(dispatched.ID), Ack: dispatched.Ack})
 		if !request.JSON {
-			if err := shared.WriteDelivery(commands.Stdout, shared.Delivery{Target: agent.Key, Name: agent.Name, Action: shared.DeliveryActionDispatch, ID: dispatched.ID, Ack: dispatched.Ack}, shared.DeliveryOptions{}); err != nil {
+			if err := shared.WriteDelivery(commands.Stdout, shared.Delivery{Target: agent.Key, Name: agent.Name, Action: shared.DeliveryActionDispatch, ID: types.DeliveryId(dispatched.ID), Ack: dispatched.Ack}, shared.DeliveryOptions{}); err != nil {
 				return nil, err
 			}
 		}

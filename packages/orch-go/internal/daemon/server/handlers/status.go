@@ -147,7 +147,7 @@ func PeerStatus(ctx context.Context, state *server.DaemonState, request types.Rp
 	}
 	rows := []orchd.StatusRow{}
 	for _, row := range fleet.Rows {
-		origin, err := db.OriginOf(ctx, row.Key)
+		origin, err := db.OriginOf(ctx, types.AgentId(row.Key))
 		if err != nil {
 			return wire.PeerStatusResult{}, err
 		}

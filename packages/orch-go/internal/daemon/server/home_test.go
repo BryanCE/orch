@@ -53,8 +53,8 @@ func TestListedHomeHandle(t *testing.T) {
 		t.Fatal(err)
 	}
 	defer db.Close()
-	subject := types.HomeSubject{Kind: types.HomeSubjectSpace, ID: "space-1"}
-	if err := db.InsertSpace(ctx, subject.ID, "work", "", 1); err != nil {
+	subject := types.SpaceHome{Space: "space-1"}
+	if err := db.InsertSpace(ctx, string(subject.Space), "work", "", 1); err != nil {
 		t.Fatal(err)
 	}
 	expectListedHandle(ctx, t, db, subject, nil, orchd.Optional[string]{}, "with no home recorded")
@@ -83,8 +83,8 @@ func TestRecordSubjectHomeRefusesASpentApproval(t *testing.T) {
 		t.Fatal(err)
 	}
 	defer db.Close()
-	subject := types.HomeSubject{Kind: types.HomeSubjectSpace, ID: "space-1"}
-	if err := db.InsertSpace(ctx, subject.ID, "work", "", 1); err != nil {
+	subject := types.SpaceHome{Space: "space-1"}
+	if err := db.InsertSpace(ctx, string(subject.Space), "work", "", 1); err != nil {
 		t.Fatal(err)
 	}
 	grant := types.GrantAction{Kind: types.GrantKind("open-home"), Params: map[string]string{}}

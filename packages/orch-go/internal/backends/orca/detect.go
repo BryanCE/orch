@@ -29,7 +29,7 @@ func currentOrcaTerminal(cli *cli, env shared.PlexerEnv) *orcaTerminal {
 		return nil
 	}
 	for _, row := range terminals {
-		if row.TabID+":"+row.LeafID == key.Value {
+		if string(row.TabID)+":"+string(row.LeafID) == key.Value {
 			return &row
 		}
 	}

@@ -26,7 +26,7 @@ func TestStoredHeaderContextParity(t *testing.T) {
 	for _, call := range calls {
 		switch call.Fn {
 		case "StoredHeaderContext":
-			got, err := server.StoredHeaderContext(context.Background(), parity.Arg[string](t, call, 0), db)
+			got, err := server.StoredHeaderContext(context.Background(), types.AgentId(parity.Arg[string](t, call, 0)), db)
 			if err != nil {
 				t.Fatalf("%s: %v", call.Fn, err)
 			}
@@ -35,7 +35,7 @@ func TestStoredHeaderContextParity(t *testing.T) {
 				ReadOnly *types.ReadOnly `json:"readOnly,omitempty"`
 			}{got.ReadOnly})
 		case "ReadOnlyOf":
-			got, err := db.ReadOnlyOf(context.Background(), parity.Arg[string](t, call, 0))
+			got, err := db.ReadOnlyOf(context.Background(), types.AgentId(parity.Arg[string](t, call, 0)))
 			if err != nil {
 				t.Fatalf("%s: %v", call.Fn, err)
 			}

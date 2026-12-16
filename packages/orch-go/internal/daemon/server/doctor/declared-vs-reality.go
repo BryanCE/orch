@@ -19,8 +19,10 @@ func defaultDependencies(ctx context.Context, liveness *processplace.Liveness, b
 		ProcessAlive: func(_ types.OrchDir, process orchd.HostedProcess) bool {
 			return defaultProcessAlive(ctx, liveness, db, process)
 		},
-		PlexerInventory: func(plexerID string) []types.PlexerInventoryEntry { return defaultInventory(ctx, backends, plexerID) },
-		AgentStatus: func(_ types.OrchDir, agentID string) *orchd.AgentStatusRow {
+		PlexerInventory: func(plexerID types.BackendId) []types.PlexerInventoryEntry {
+			return defaultInventory(ctx, backends, plexerID)
+		},
+		AgentStatus: func(_ types.OrchDir, agentID types.AgentId) *orchd.AgentStatusRow {
 			status, err := db.SelectAgentStatus(ctx, agentID)
 			if err != nil {
 				return nil
@@ -44,8 +46,8 @@ func defaultProcessAlive(ctx context.Context, liveness *processplace.Liveness, d
 	return state != orchd.LivenessDead
 }
 
-func defaultInventory(ctx context.Context, backends *registry.Registry, plexerID string) []types.PlexerInventoryEntry {
-	backend, found := backends.GetBackend(types.BackendId(plexerID))
+func defaultInventory(ctx context.Context, backends *registry.Registry, plexerID types.BackendId) []types.PlexerInventoryEntry {
+	backend, found := backends.GetBackend(plexerID)
 	if !found {
 		return []types.PlexerInventoryEntry{}
 	}
@@ -62,12 +64,12 @@ func defaultInventory(ctx context.Context, backends *registry.Registry, plexerID
 
 // recordedProcessAlive asks through injected processAlive so a check can be run against a stated
 // reality, which is the whole point of comparing declared to real.
-func recordedProcessAlive(ctx context.Context, orchDir types.OrchDir, db *store.Store, agentID string, dependencies types.DeclaredVsRealityDependencies) (bool, error) {
+func recordedProcessAlive(ctx context.Context, orchDir types.OrchDir, db *store.Store, agentID types.AgentId, dependencies types.DeclaredVsRealityDependencies) (bool, error) {
 	linked, err := db.LinkedHosts(ctx)
 	if err != nil {
 		return false, err
 	}
-	place, err := processplace.PlaceAgentIfAny(ctx, db, agentID, linked)
+	place, err := processplace.PlaceAgentIfAny(ctx, db, string(agentID), linked)
 	if err != nil {
 		return false, err
 	}
@@ -102,7 +104,7 @@ func leaseFindings(ctx context.Context, orchDir types.OrchDir, db *store.Store, 
 			return nil, err
 		}
 		if !alive {
-			findings = append(findings, "lease row agent="+row.AgentID+" holder="+row.HolderID+": recorded holder process is not alive; real process is absent or dead. Fix: release or adopt the lease deliberately, then renew it with a live holder")
+			findings = append(findings, "lease row agent="+string(row.AgentID)+" holder="+string(row.HolderID)+": recorded holder process is not alive; real process is absent or dead. Fix: release or adopt the lease deliberately, then renew it with a live holder")
 		}
 	}
 	return findings, nil
@@ -127,7 +129,7 @@ func environmentFindings(ctx context.Context, db *store.Store, dependencies type
 			}
 		}
 		if !found {
-			findings = append(findings, "environment row agent="+row.AgentID+": recorded plexer="+row.PlexerID+" handle="+row.Handle+", but the real plexer has no such handle. Fix: inspect the plexer and record the agent's current environment or close the ended agent")
+			findings = append(findings, "environment row agent="+string(row.AgentID)+": recorded plexer="+string(row.PlexerID)+" handle="+row.Handle+", but the real plexer has no such handle. Fix: inspect the plexer and record the agent's current environment or close the ended agent")
 		}
 	}
 	return findings, nil
@@ -150,12 +152,12 @@ func orphanFindings(ctx context.Context, orchDir types.OrchDir, db *store.Store,
 		if !agentAlive {
 			continue
 		}
-		spawnerAlive, err := recordedProcessAlive(ctx, orchDir, db, row.SpawnerID.Value, dependencies)
+		spawnerAlive, err := recordedProcessAlive(ctx, orchDir, db, types.AgentId(row.SpawnerID.Value), dependencies)
 		if err != nil {
 			return nil, err
 		}
 		if !spawnerAlive {
-			findings = append(findings, "orphan row agent="+row.AgentID+" spawner="+row.SpawnerID.Value+": recorded agent is live with no lease, but the real spawner process is not alive. Fix: adopt the agent deliberately or close it; do not wait for an automatic reap")
+			findings = append(findings, "orphan row agent="+string(row.AgentID)+" spawner="+row.SpawnerID.Value+": recorded agent is live with no lease, but the real spawner process is not alive. Fix: adopt the agent deliberately or close it; do not wait for an automatic reap")
 		}
 	}
 	return findings, nil
@@ -168,11 +170,12 @@ func tuningFindings(ctx context.Context, orchDir types.OrchDir, db *store.Store,
 	}
 	findings := make([]string, 0)
 	for _, agent := range views {
-		tuning, err := db.CurrentTuning(ctx, agent.Id)
+		agentID := types.AgentId(agent.Id)
+		tuning, err := db.CurrentTuning(ctx, agentID)
 		if err != nil {
 			return nil, err
 		}
-		status := dependencies.AgentStatus(orchDir, agent.Id)
+		status := dependencies.AgentStatus(orchDir, agentID)
 		if tuning == nil || status == nil {
 			continue
 		}

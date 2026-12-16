@@ -43,7 +43,7 @@ func OpenHome(ctx context.Context, state *DaemonState, request types.OpenHomeReq
 		return types.CreatedHome[types.BackendHandle]{}, err
 	}
 	err = recordSubjectHome(ctx, state.Store.Get(), guard, subjectHomeRecord{
-		subject: request.Subject, plexerID: string(request.PlexerId), handle: created.Coordinate, grant: request.Grant, actor: request.Actor,
+		subject: request.Subject, plexerID: request.PlexerId, handle: created.Coordinate, grant: request.Grant, actor: request.Actor,
 		at: state.Clock(),
 	})
 	if err != nil {
@@ -55,7 +55,7 @@ func OpenHome(ctx context.Context, state *DaemonState, request types.OpenHomeReq
 // ListedHomeHandle is the recorded home coordinate the plexer still lists. A home the human closed
 // from the plexer side leaves its row open; that row is dropped here so the
 // subject is owed a fresh home instead of a spawn into a coordinate that is gone.
-func ListedHomeHandle(ctx context.Context, db *store.Store, subject types.HomeSubject, plexerID string, role types.SpaceHomeRole[types.BackendHandle]) (orchd.Optional[string], error) {
+func ListedHomeHandle(ctx context.Context, db *store.Store, subject types.HomeSubject, plexerID types.BackendId, role types.SpaceHomeRole[types.BackendHandle]) (orchd.Optional[string], error) {
 	handle, err := db.HomeHandle(ctx, subject, plexerID)
 	if err != nil || !handle.Set {
 		return orchd.Optional[string]{}, err
@@ -78,7 +78,7 @@ func ListedHomeHandle(ctx context.Context, db *store.Store, subject types.HomeSu
 // subjectHomeRecord is a home the caller's plexer opened, and the approval it opened on.
 type subjectHomeRecord struct {
 	subject  types.HomeSubject
-	plexerID string
+	plexerID types.BackendId
 	handle   string
 	grant    *types.GrantAction
 	actor    orchd.Optional[string]

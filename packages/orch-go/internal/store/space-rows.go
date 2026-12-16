@@ -6,6 +6,7 @@ import (
 	"strings"
 
 	"github.com/BryanCE/orch/packages/orch-go/internal/orchd"
+	"github.com/BryanCE/orch/packages/orch-go/internal/types"
 )
 
 // ListSpaces returns every space, by name then id.
@@ -47,7 +48,7 @@ func (s *Store) FindSpace(ctx context.Context, target string) (orchd.SpaceRow, e
 }
 
 // SpaceNameTaken reports whether a space has name, except for exceptID when provided.
-func (s *Store) SpaceNameTaken(ctx context.Context, name string, exceptID *string) (bool, error) {
+func (s *Store) SpaceNameTaken(ctx context.Context, name string, exceptID *types.SpaceId) (bool, error) {
 	query := "SELECT EXISTS (SELECT 1 FROM spaces WHERE name = ? AND (? IS NULL OR id <> ?))"
 	var taken bool
 	err := s.db.QueryRow(ctx, stmt(query, name, exceptID, exceptID))(&taken)
@@ -55,7 +56,7 @@ func (s *Store) SpaceNameTaken(ctx context.Context, name string, exceptID *strin
 }
 
 // InsertSpace inserts a space and records actorID only while that agent exists. An empty actorID is no actor.
-func (s *Store) InsertSpace(ctx context.Context, id, name string, actorID string, now int64) error {
+func (s *Store) InsertSpace(ctx context.Context, id, name string, actorID types.AgentId, now int64) error {
 	var createdBy *string
 	if actorID != "" {
 		var present int
@@ -63,7 +64,8 @@ func (s *Store) InsertSpace(ctx context.Context, id, name string, actorID string
 			return err
 		}
 		if present != 0 {
-			createdBy = &actorID
+			actor := string(actorID)
+			createdBy = &actor
 		}
 	}
 	_, err := s.db.Exec(ctx, stmt("INSERT INTO spaces (id, name, created_by, created_at) VALUES (?, ?, ?, ?)", id, name, createdBy, now))
@@ -90,11 +92,11 @@ func (s *Store) SpaceOccupied(ctx context.Context, id string) (bool, error) {
 }
 
 // SpaceExists reports whether the store holds a space with this id.
-func (s *Store) SpaceExists(ctx context.Context, spaceID string) (bool, error) {
+func (s *Store) SpaceExists(ctx context.Context, spaceID types.SpaceId) (bool, error) {
 	return spaceExists(ctx, s.db, spaceID)
 }
 
 // spaceExists reports whether the store holds a space with this id.
-func spaceExists(ctx context.Context, q queryer, spaceID string) (bool, error) {
-	return rowExists(ctx, q, SpacesTable, spaceID)
+func spaceExists(ctx context.Context, q queryer, spaceID types.SpaceId) (bool, error) {
+	return rowExists(ctx, q, SpacesTable, string(spaceID))
 }

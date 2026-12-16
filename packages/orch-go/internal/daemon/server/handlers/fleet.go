@@ -14,6 +14,7 @@ import (
 	"github.com/BryanCE/orch/packages/orch-go/internal/presence"
 	"github.com/BryanCE/orch/packages/orch-go/internal/protocol/wire"
 	"github.com/BryanCE/orch/packages/orch-go/internal/store"
+	"github.com/BryanCE/orch/packages/orch-go/internal/types"
 )
 
 // FleetSnapshot serves the fleet whole: the agent views, the presence entries and the entities.
@@ -55,7 +56,7 @@ func reapedExactKey(ctx context.Context, db *store.Store, book *presence.Book, c
 	if kind != orchd.CallerKindOperator {
 		return false, nil
 	}
-	entry, err := book.PresenceEntry(ctx, target)
+	entry, err := book.PresenceEntry(ctx, types.AgentId(target))
 	if err != nil || entry != nil {
 		return false, err
 	}
@@ -115,18 +116,18 @@ func RunsOf(ctx context.Context, state *server.DaemonState, params wire.RunsPara
 
 // RunOf reads one dispatch's run, or null when it has none.
 func RunOf(ctx context.Context, db *store.Store, params wire.RunParams) (wire.RunResult, error) {
-	run, err := db.SelectRun(ctx, params.DispatchId)
+	run, err := db.SelectRun(ctx, types.DispatchId(params.DispatchId))
 	return wire.RunResult{Run: run}, err
 }
 
 // AgentStatusOf reads the latest status an agent reported, or null when it reported none.
 func AgentStatusOf(ctx context.Context, db *store.Store, params wire.AgentStatusParams) (wire.AgentStatusResult, error) {
-	status, err := db.SelectAgentStatus(ctx, params.Target)
+	status, err := db.SelectAgentStatus(ctx, types.AgentId(params.Target))
 	return wire.AgentStatusResult{Status: status}, err
 }
 
 // ProcessLive reports whether the process recorded for an agent is alive.
 func ProcessLive(ctx context.Context, liveness *processplace.Liveness, db *store.Store, params wire.ProcessLiveParams) (wire.ProcessLiveResult, error) {
-	live, err := liveRecordedProcess(ctx, liveness, db, params.Target)
+	live, err := liveRecordedProcess(ctx, liveness, db, types.AgentId(params.Target))
 	return wire.ProcessLiveResult{Live: live}, err
 }

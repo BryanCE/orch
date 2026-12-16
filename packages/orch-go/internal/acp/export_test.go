@@ -29,8 +29,8 @@ func (s *acpSession) Prompt(ctx context.Context, text string) (acpgo.StopReason,
 
 func (s *acpSession) Cancel(ctx context.Context) error { return s.cancel(ctx) }
 
-func (s *acpSession) SetMode(ctx context.Context, modeID string) error {
-	return s.setMode(ctx, modeID)
+func (s *acpSession) SetMode(ctx context.Context, mode modeID) error {
+	return s.setMode(ctx, mode)
 }
 
 func (s *acpSession) Renew(ctx context.Context) (string, error) { return s.renew(ctx) }

@@ -105,7 +105,7 @@ type TaskChanges struct {
 }
 
 // UpdateTask changes a queued task owned by its enqueuer.
-func (s *Store) UpdateTask(ctx context.Context, taskID, byAgentID string, changes TaskChanges) error {
+func (s *Store) UpdateTask(ctx context.Context, taskID types.TaskId, byAgentID types.AgentId, changes TaskChanges) error {
 	var sets []statement
 	if changes.Text.Set {
 		sets = append(sets, stmt("text = ?", changes.Text.Value))
@@ -134,18 +134,18 @@ func (s *Store) UpdateTask(ctx context.Context, taskID, byAgentID string, change
 }
 
 // RescopeTask re-scopes an unrunnable task to a live taker's pack.
-func (s *Store) RescopeTask(ctx context.Context, taskID, packID string) error {
+func (s *Store) RescopeTask(ctx context.Context, taskID types.TaskId, packID types.PackId) error {
 	return s.changeUnrunnable(ctx, stmt("UPDATE tasks SET scope_agent_id = NULL, scope_pack_id = ?, scope_space_id = NULL WHERE id = ? AND id IN ", packID, taskID))
 }
 
 // DeleteUnrunnableTask explicitly removes an unrunnable task.
-func (s *Store) DeleteUnrunnableTask(ctx context.Context, taskID string) (bool, error) {
+func (s *Store) DeleteUnrunnableTask(ctx context.Context, taskID types.TaskId) (bool, error) {
 	err := s.changeUnrunnable(ctx, stmt("DELETE FROM tasks WHERE id = ? AND id IN ", taskID))
 	return err == nil, err
 }
 
 // InsertAttempt records a task attempt.
-func (s *Store) InsertAttempt(ctx context.Context, taskID, agentID, dispatchID string, since int64) error {
+func (s *Store) InsertAttempt(ctx context.Context, taskID types.TaskId, agentID types.AgentId, dispatchID types.DispatchId, since int64) error {
 	_, err := s.db.Exec(ctx, stmt("INSERT INTO task_attempts (task_id, since, agent_id, dispatch_id) VALUES (?, ?, ?, ?)", taskID, since, agentID, dispatchID))
 	return err
 }
@@ -157,7 +157,7 @@ type AttemptSettlement struct {
 }
 
 // SettleAttempt closes an open task attempt.
-func (s *Store) SettleAttempt(ctx context.Context, taskID string, since, until int64, outcome types.TaskAttemptOutcome, values AttemptSettlement) error {
+func (s *Store) SettleAttempt(ctx context.Context, taskID types.TaskId, since, until int64, outcome types.TaskAttemptOutcome, values AttemptSettlement) error {
 	var resultText *string
 	if outcome == types.TaskAttemptOutcomeDone && values.Result != nil {
 		encoded, err := encodeTaskJSON(values.Result)
@@ -174,13 +174,13 @@ func (s *Store) SettleAttempt(ctx context.Context, taskID string, since, until i
 }
 
 // InsertCancellation records task cancellation.
-func (s *Store) InsertCancellation(ctx context.Context, taskID, cancelledBy string, cancelledAt int64) error {
+func (s *Store) InsertCancellation(ctx context.Context, taskID types.TaskId, cancelledBy string, cancelledAt int64) error {
 	_, err := s.db.Exec(ctx, stmt("INSERT INTO task_cancellations (task_id, cancelled_at, cancelled_by) VALUES (?, ?, ?)", taskID, cancelledAt, cancelledBy))
 	return err
 }
 
 // TaskState returns a task's state, or nil when it has no state row.
-func (s *Store) TaskState(ctx context.Context, taskID string) (*types.TaskState, error) {
+func (s *Store) TaskState(ctx context.Context, taskID types.TaskId) (*types.TaskState, error) {
 	state, found, err := queryRow(ctx, s.db, stmt("SELECT state FROM task_states WHERE task_id = ?", taskID), scanValue[sql.NullString])
 	if err == nil && (!found || !state.Valid) {
 		return nil, nil
@@ -198,12 +198,12 @@ func (s *Store) TaskState(ctx context.Context, taskID string) (*types.TaskState,
 }
 
 // TaskByID returns one task by id.
-func (s *Store) TaskByID(ctx context.Context, taskID string) (*types.TaskRow, error) {
+func (s *Store) TaskByID(ctx context.Context, taskID types.TaskId) (*types.TaskRow, error) {
 	return queryRecord(ctx, s.db, stmt("SELECT "+TasksColumns+" FROM tasks WHERE id = ?", taskID), ScanTasks, taskRecord)
 }
 
 // AgentsInTaskScope returns agents currently targeted by a task's scope.
-func (s *Store) AgentsInTaskScope(ctx context.Context, taskID string) ([]string, error) {
+func (s *Store) AgentsInTaskScope(ctx context.Context, taskID types.TaskId) ([]string, error) {
 	task, err := s.TaskByID(ctx, taskID)
 	if err != nil || task == nil {
 		return []string{}, err
@@ -264,13 +264,13 @@ func (s *Store) DeleteSettledTasksBefore(ctx context.Context, cutoff int64) (int
 }
 
 // DeleteSettledTasksOf deletes settled tasks that name a gone agent.
-func (s *Store) DeleteSettledTasksOf(ctx context.Context, agentID string) error {
+func (s *Store) DeleteSettledTasksOf(ctx context.Context, agentID types.AgentId) error {
 	_, err := s.db.Exec(ctx, stmt("DELETE FROM tasks WHERE (enqueued_by = ? OR scope_agent_id = ? OR scope_pack_id = ? OR id IN (SELECT task_id FROM task_attempts WHERE agent_id = ?) OR id IN (SELECT task_id FROM task_cancellations WHERE cancelled_by = ?)) AND id IN (SELECT task_id FROM task_states WHERE state IN ('done','failed','cancelled'))", agentID, agentID, agentID, agentID, agentID))
 	return err
 }
 
 // AttemptsOf returns a task's attempts in since order.
-func (s *Store) AttemptsOf(ctx context.Context, taskID string) ([]TaskAttemptRow, error) {
+func (s *Store) AttemptsOf(ctx context.Context, taskID types.TaskId) ([]TaskAttemptRow, error) {
 	return queryRows(ctx, s.db, stmt("SELECT "+TaskAttemptsColumns+" FROM task_attempts WHERE task_id = ? ORDER BY since ASC", taskID), func(scan scanRow) (TaskAttemptRow, error) {
 		row, err := ScanTaskAttempts(scan)
 		if err != nil {
@@ -280,7 +280,7 @@ func (s *Store) AttemptsOf(ctx context.Context, taskID string) ([]TaskAttemptRow
 	})
 }
 
-func (s *Store) intakeSpaces(ctx context.Context, packID string) ([]string, error) {
+func (s *Store) intakeSpaces(ctx context.Context, packID types.PackId) ([]string, error) {
 	return queryRows(ctx, s.db, stmt("SELECT space_id FROM pack_intakes WHERE pack_id = ? AND until IS NULL", packID), scanValue[string])
 }
 
@@ -315,7 +315,7 @@ func (s *Store) buildTaskScope(ctx context.Context, query types.ScopeQuery) (sta
 		}
 		scope := stmt("scope_agent_id = ?", query.AgentId.Value)
 		if root.Valid {
-			spaces, err := s.intakeSpaces(ctx, root.String)
+			spaces, err := s.intakeSpaces(ctx, types.PackId(root.String))
 			if err != nil {
 				return statement{}, err
 			}
@@ -323,7 +323,7 @@ func (s *Store) buildTaskScope(ctx context.Context, query types.ScopeQuery) (sta
 		}
 		return scope, nil
 	case query.PackId.Set:
-		spaces, err := s.intakeSpaces(ctx, query.PackId.Value)
+		spaces, err := s.intakeSpaces(ctx, types.PackId(query.PackId.Value))
 		if err != nil {
 			return statement{}, err
 		}
@@ -347,7 +347,7 @@ func (s *Store) OpenTasksInScope(ctx context.Context, query types.ScopeQuery) ([
 	}
 	result := []types.TaskRow{}
 	for _, row := range candidates {
-		state, err := s.TaskState(ctx, row.ID)
+		state, err := s.TaskState(ctx, types.TaskId(row.ID))
 		if err != nil {
 			return nil, err
 		}
@@ -363,19 +363,19 @@ func (s *Store) OpenTasksInScope(ctx context.Context, query types.ScopeQuery) ([
 }
 
 // OpenIntake records that a pack has taken a space.
-func (s *Store) OpenIntake(ctx context.Context, packID, spaceID string, since int64) error {
+func (s *Store) OpenIntake(ctx context.Context, packID types.PackId, spaceID types.SpaceId, since int64) error {
 	_, err := s.db.Exec(ctx, stmt("INSERT INTO pack_intakes (pack_id, space_id, since) VALUES (?, ?, ?)", packID, spaceID, since))
 	return err
 }
 
 // CloseIntake records that a pack stopped taking a space.
-func (s *Store) CloseIntake(ctx context.Context, packID, spaceID string, until int64) error {
+func (s *Store) CloseIntake(ctx context.Context, packID types.PackId, spaceID types.SpaceId, until int64) error {
 	_, err := s.db.Exec(ctx, stmt("UPDATE pack_intakes SET until = ? WHERE pack_id = ? AND space_id = ? AND until IS NULL", until, packID, spaceID))
 	return err
 }
 
 // IntakesOf returns a pack's intake history ordered by opening time.
-func (s *Store) IntakesOf(ctx context.Context, packID string) ([]orchd.PackIntake, error) {
+func (s *Store) IntakesOf(ctx context.Context, packID types.PackId) ([]orchd.PackIntake, error) {
 	return queryRows(ctx, s.db, stmt("SELECT "+PackIntakesColumns+" FROM pack_intakes WHERE pack_id = ? ORDER BY since ASC", packID), func(scan scanRow) (orchd.PackIntake, error) {
 		row, err := ScanPackIntakes(scan)
 		if err != nil {

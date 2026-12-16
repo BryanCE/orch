@@ -5,13 +5,14 @@ import (
 	"strings"
 
 	"github.com/BryanCE/orch/packages/orch-go/internal/js"
+	"github.com/BryanCE/orch/packages/orch-go/internal/types"
 )
 
 // TypedPrompt is a prompt orchd typed into a harness's input, held until the harness reports taking it.
 type TypedPrompt struct {
-	ID   string `json:"id"`
-	Kind string `json:"kind"`
-	Text string `json:"text"`
+	ID   types.DeliveryId `json:"id"`
+	Kind string           `json:"kind"`
+	Text string           `json:"text"`
 }
 
 // ExpectEcho holds a prompt about to be typed into the target's input.
@@ -52,7 +53,7 @@ func (prompts *Prompts) TakeEcho(target, submitted string) *TypedPrompt {
 }
 
 // EchoAwaited reports whether a typed prompt still waits for its echo.
-func (prompts *Prompts) EchoAwaited(id string) bool {
+func (prompts *Prompts) EchoAwaited(id types.DeliveryId) bool {
 	prompts.mu.Lock()
 	defer prompts.mu.Unlock()
 	for _, held := range prompts.typed {

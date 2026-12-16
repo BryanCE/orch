@@ -434,7 +434,7 @@ func printHarnessModels(targets []types.AdapterId, chosen composition.ModelChoic
 			if offer, ok := chosen.Offers[string(id)]; ok {
 				signIn = offer.SignIn
 			}
-			commands.Stdout.Print(fmt.Sprintf("  %s: unchanged - %s listed no models; %s\n", id, id, shared.SignedOutFix(string(id), signIn)))
+			commands.Stdout.Print(fmt.Sprintf("  %s: unchanged - %s listed no models; %s\n", id, id, shared.SignedOutFix(id, signIn)))
 			continue
 		}
 		allowed := settings.AllowlistWithDefault(chosen.Allowed[id], orchd.Some(recorded))
@@ -453,15 +453,15 @@ type skillsFlags struct {
 	link      []string
 }
 
-// linkRoots are the non-empty directories of a comma-separated --link.
-func linkRoots(text string) []string {
-	link := []string{}
-	for _, root := range strings.Split(text, ",") {
-		if root = js.Trim(root); root != "" {
-			link = append(link, root)
+// commaValues are the non-empty, trimmed values of a comma-separated flag.
+func commaValues(text string) []string {
+	values := []string{}
+	for _, value := range strings.Split(text, ",") {
+		if value = js.Trim(value); value != "" {
+			values = append(values, value)
 		}
 	}
-	return link
+	return values
 }
 
 func readSkillsFlags(invocation cli.Invocation) (skillsFlags, error) {
@@ -476,7 +476,7 @@ func readSkillsFlags(invocation cli.Invocation) (skillsFlags, error) {
 	}
 	var link []string
 	if linkGiven {
-		link = linkRoots(linkText)
+		link = commaValues(linkText)
 	}
 	if !install.Set && !storeFlag.Set && link == nil {
 		return skillsFlags{}, cli.UsageErrorFor(invocation.Command, invocation.Path, "")
@@ -604,12 +604,7 @@ func readNotifyStates(flag string, given bool) ([]orchd.AgentState, error) {
 	if !given {
 		return nil, nil
 	}
-	states := []string{}
-	for _, state := range strings.Split(flag, ",") {
-		if state = js.Trim(state); state != "" {
-			states = append(states, state)
-		}
-	}
+	states := commaValues(flag)
 	valid := []orchd.AgentState{}
 	unsupported := false
 	for _, state := range states {
@@ -783,7 +778,7 @@ func addNotifyEntry(ctx context.Context, services types.Services, session *comma
 	if err != nil {
 		return err
 	}
-	built := setup.BuildSelectedNotifyEntries([]setup.NotifierSelection{{ID: id, RequiredFields: NotifierFields(choice), Config: config}})
+	built := setup.BuildSelectedNotifyEntries([]setup.NotifierSelection{{ID: types.NotifySinkId(id), RequiredFields: NotifierFields(choice), Config: config}})
 	written := built.Entries
 	if len(built.Errors) > 0 {
 		return missingFieldsRefusal(id, built.Errors[0].Missing)

@@ -18,7 +18,7 @@ func TestOrcaHudParity(t *testing.T) {
 			paneID := parity.Arg[orchd.Optional[string]](t, call, 1)
 			state := parity.Arg[string](t, call, 2)
 			asked := []string{}
-			hud := orca.CreateOrcaHud(func(context.Context, string) (orchd.Optional[int64], error) {
+			hud := orca.CreateOrcaHud(func(context.Context, types.PlacedHandle) (orchd.Optional[int64], error) {
 				asked = append(asked, "shell")
 				return orchd.Some(int64(42)), nil
 			}, func(int) orchd.Optional[string] {

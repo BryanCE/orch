@@ -3,6 +3,7 @@ package shell
 import (
 	"context"
 	"fmt"
+	"slices"
 	"strings"
 
 	"github.com/BryanCE/orch/packages/orch-go/internal/js"
@@ -19,20 +20,20 @@ type sinksKind = types.SettingKind
 // sinkPick is which sinks are on, what each carrying sink holds, which states each fires on, and where the cursor is.
 // Checked order is the order the sinks are recorded in. A sink absent from States fires on the kind's default states.
 type sinkPick struct {
-	Checked []string
-	Values  map[string]string
-	States  map[string][]string
+	Checked []types.NotifySinkId
+	Values  map[types.NotifySinkId]string
+	States  map[types.NotifySinkId][]string
 	Cursor  int
 }
 
 // pickOutcome is one pass of the sink picker: save, cancel, edit a value, or edit its states.
 type pickOutcome struct {
 	Done string
-	ID   string
+	ID   types.NotifySinkId
 }
 
 func initialPick(kind sinksKind, draft types.SettingValue) sinkPick {
-	pick := sinkPick{Checked: []string{}, Values: map[string]string{}, States: map[string][]string{}, Cursor: 0}
+	pick := sinkPick{Checked: []types.NotifySinkId{}, Values: map[types.NotifySinkId]string{}, States: map[types.NotifySinkId][]string{}, Cursor: 0}
 	var entries []*schema.Value
 	switch held := draft.(type) {
 	case types.SinksValue:
@@ -43,12 +44,12 @@ func initialPick(kind sinksKind, draft types.SettingValue) sinkPick {
 	}
 	for _, row := range entries {
 		name := row.Get("id")
-		if name == nil || name.Kind != schema.String || !contains(kind.Choices, name.Str) {
+		if name == nil || name.Kind != schema.String || !slices.Contains(kind.Choices, name.Str) {
 			continue
 		}
-		id := name.Str
+		id := types.NotifySinkId(name.Str)
 		pick.Checked = append(pick.Checked, id)
-		field, exists := kind.Fields[id]
+		field, exists := kind.Fields[string(id)]
 		if carried := row.Get(field.Name); exists && carried != nil {
 			pick.Values[id] = settingsroot.DisplayTree(carried)
 		}
@@ -70,25 +71,25 @@ func stringItems(array *schema.Value) []string {
 	return texts
 }
 
-func firesOn(kind sinksKind, pick sinkPick, id string) []string {
+func firesOn(kind sinksKind, pick sinkPick, id types.NotifySinkId) []string {
 	if states, ok := pick.States[id]; ok {
 		return states
 	}
 	return kind.DefaultStates
 }
 
-func carriedValue(pick sinkPick, id string) string {
+func carriedValue(pick sinkPick, id types.NotifySinkId) string {
 	return js.Trim(pick.Values[id])
 }
 
-func checkSink(pick *sinkPick, id string) {
+func checkSink(pick *sinkPick, id types.NotifySinkId) {
 	if !contains(pick.Checked, id) {
 		pick.Checked = append(pick.Checked, id)
 	}
 }
 
-func uncheckSink(pick *sinkPick, id string) {
-	checked := make([]string, 0, len(pick.Checked))
+func uncheckSink(pick *sinkPick, id types.NotifySinkId) {
+	checked := make([]types.NotifySinkId, 0, len(pick.Checked))
 	for _, value := range pick.Checked {
 		if value != id {
 			checked = append(checked, value)
@@ -98,7 +99,7 @@ func uncheckSink(pick *sinkPick, id string) {
 }
 
 // Toggling keeps the value, so turning a sink off and on does not retype its command.
-func toggleSink(pick *sinkPick, id string) {
+func toggleSink(pick *sinkPick, id types.NotifySinkId) {
 	if contains(pick.Checked, id) {
 		uncheckSink(pick, id)
 	} else {
@@ -111,8 +112,8 @@ func pickedSinks(kind sinksKind, pick sinkPick) types.SinksValue {
 	picked := &schema.Value{Kind: schema.Array}
 	for _, id := range pick.Checked {
 		entry := &schema.Value{Kind: schema.Object}
-		entry.Set("id", &schema.Value{Kind: schema.String, Str: id})
-		if field, ok := kind.Fields[id]; ok {
+		entry.Set("id", &schema.Value{Kind: schema.String, Str: string(id)})
+		if field, ok := kind.Fields[string(id)]; ok {
 			entry.Set(field.Name, &schema.Value{Kind: schema.String, Str: carriedValue(pick, id)})
 		}
 		if _, ok := pick.States[id]; ok {
@@ -126,8 +127,9 @@ func pickedSinks(kind sinksKind, pick sinkPick) types.SinksValue {
 // SinkNotes returns what each sink carries and when it fires, shown beside its checkbox.
 func sinkNotes(kind sinksKind, pick sinkPick) map[string]string {
 	notes := make(map[string]string, len(kind.Choices))
-	for _, id := range kind.Choices {
-		field, exists := kind.Fields[id]
+	for _, choice := range kind.Choices {
+		id := types.NotifySinkId(choice)
+		field, exists := kind.Fields[string(id)]
 		carried := ""
 		if exists {
 			carried = carriedValue(pick, id)
@@ -139,7 +141,7 @@ func sinkNotes(kind sinksKind, pick sinkPick) map[string]string {
 		if carried != "" {
 			spacing = "  "
 		}
-		notes[id] = carried + spacing + "on " + strings.Join(firesOn(kind, pick, id), ",")
+		notes[string(id)] = carried + spacing + "on " + strings.Join(firesOn(kind, pick, id), ",")
 	}
 	return notes
 }
@@ -158,7 +160,7 @@ func sinkKey(kind sinksKind, pick *sinkPick, key Key, outcome *pickOutcome) prom
 	if pick.Cursor < 0 || pick.Cursor >= len(kind.Choices) {
 		return promptContinue
 	}
-	id := kind.Choices[pick.Cursor]
+	id := types.NotifySinkId(kind.Choices[pick.Cursor])
 	if key.Char == " " || key.Name == "space" {
 		toggleSink(pick, id)
 		return promptContinue
@@ -178,8 +180,12 @@ func pickSinks(ctx context.Context, session *session, kind sinksKind, pick *sink
 	clearScreen(session.Terminal)
 	outcome := pickOutcome{Done: "save"}
 	drawer := &frameDrawer{session: session, keybar: settingsroot.SinksKeybar}
+	checked := make([]string, len(pick.Checked))
+	for i, id := range pick.Checked {
+		checked[i] = string(id)
+	}
 	cancelled, err := runObservedPrompt(ctx, session.Terminal, func() string {
-		return drawer.frame(settingsroot.MultiOverlay(kind.Choices, pick.Cursor, pick.Checked, sinkNotes(kind, *pick)))
+		return drawer.frame(settingsroot.MultiOverlay(kind.Choices, pick.Cursor, checked, sinkNotes(kind, *pick)))
 	}, tui.IgnoreKey, func(key Key) promptAction {
 		if key.Name == "return" {
 			return promptSubmit
@@ -200,14 +206,14 @@ func pickSinks(ctx context.Context, session *session, kind sinksKind, pick *sink
 }
 
 // EditSinkValue asks for one sink's value and records it, checking the sink. False when the ask was cancelled.
-func editSinkValue(ctx context.Context, session *session, kind sinksKind, pick *sinkPick, id string) (bool, error) {
-	field, exists := kind.Fields[id]
+func editSinkValue(ctx context.Context, session *session, kind sinksKind, pick *sinkPick, id types.NotifySinkId) (bool, error) {
+	field, exists := kind.Fields[string(id)]
 	if !exists {
 		session.Status = orchd.Some(fmt.Sprintf("%s carries no value - space turns it on", id))
 		return true, nil
 	}
-	label := id
-	if field.Name != id {
+	label := string(id)
+	if field.Name != string(id) {
 		label += " " + field.Name
 	}
 	value, err := askValue(ctx, session, label, pick.Values[id], field.Suggestion, blankRefusal(label))
@@ -223,7 +229,7 @@ func editSinkValue(ctx context.Context, session *session, kind sinksKind, pick *
 }
 
 // EditSinkStates chooses which states one sink fires on, checking the sink. A sink that fires on nothing is refused.
-func editSinkStates(ctx context.Context, session *session, kind sinksKind, pick *sinkPick, id string) error {
+func editSinkStates(ctx context.Context, session *session, kind sinksKind, pick *sinkPick, id types.NotifySinkId) error {
 	chosen, err := askMulti(ctx, session, kind.States, firesOn(kind, *pick, id))
 	if err != nil {
 		return err
@@ -242,9 +248,9 @@ func editSinkStates(ctx context.Context, session *session, kind sinksKind, pick 
 
 // FillCheckedSinks asks for every checked sink still missing its value. A sink left unanswered is unchecked.
 func fillCheckedSinks(ctx context.Context, session *session, kind sinksKind, pick *sinkPick) (bool, error) {
-	missing := make([]string, 0)
+	missing := make([]types.NotifySinkId, 0)
 	for _, id := range pick.Checked {
-		if _, exists := kind.Fields[id]; exists && carriedValue(*pick, id) == "" {
+		if _, exists := kind.Fields[string(id)]; exists && carriedValue(*pick, id) == "" {
 			missing = append(missing, id)
 		}
 	}
@@ -258,7 +264,7 @@ func fillCheckedSinks(ctx context.Context, session *session, kind sinksKind, pic
 			continue
 		}
 		uncheckSink(pick, id)
-		field := kind.Fields[id]
+		field := kind.Fields[string(id)]
 		session.Status = orchd.Some(fmt.Sprintf("%s left off - it needs a %s", id, field.Name))
 		complete = false
 	}
@@ -301,7 +307,7 @@ func editSinks(ctx context.Context, session *session, editing types.EditingState
 	}
 }
 
-func contains(values []string, target string) bool {
+func contains(values []types.NotifySinkId, target types.NotifySinkId) bool {
 	for _, value := range values {
 		if value == target {
 			return true

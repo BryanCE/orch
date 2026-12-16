@@ -4,6 +4,7 @@ import (
 	"bytes"
 	"context"
 	"github.com/BryanCE/orch/packages/orch-go/internal/store"
+	"github.com/BryanCE/orch/packages/orch-go/internal/types"
 	"testing"
 	"time"
 
@@ -73,19 +74,19 @@ func replayLeaseReadCall(t *testing.T, ctx context.Context, s *store.Store, call
 	t.Helper()
 	switch call.Fn {
 	case "openLeaseId":
-		id, err := s.OpenLeaseID(ctx, parity.Arg[string](t, call, 0))
+		id, err := s.OpenLeaseID(ctx, parity.Arg[types.AgentId](t, call, 0))
 		sameOrError(t, call, id, err)
 	case "currentLease":
-		lease, err := s.CurrentLease(ctx, parity.Arg[string](t, call, 0))
+		lease, err := s.CurrentLease(ctx, parity.Arg[types.AgentId](t, call, 0))
 		sameOrError(t, call, lease, err)
 	case "leaseHistory":
-		leases, err := s.LeaseHistory(ctx, parity.Arg[string](t, call, 0))
+		leases, err := s.LeaseHistory(ctx, parity.Arg[types.AgentId](t, call, 0))
 		sameOrError(t, call, leases, err)
 	case "leasesByOrch":
-		leases, err := s.LeasesByOrch(ctx, parity.Arg[string](t, call, 0))
+		leases, err := s.LeasesByOrch(ctx, parity.Arg[types.OrchId](t, call, 0))
 		sameOrError(t, call, leases, err)
 	case "holdsLease":
-		held, err := s.HoldsLease(ctx, parity.Arg[string](t, call, 0), parity.Arg[string](t, call, 1))
+		held, err := s.HoldsLease(ctx, parity.Arg[types.AgentId](t, call, 0), parity.Arg[string](t, call, 1))
 		sameOrError(t, call, held, err)
 	}
 }
@@ -95,19 +96,19 @@ func replayLeaseWriteCall(t *testing.T, ctx context.Context, s *store.Store, cal
 	t.Helper()
 	switch call.Fn {
 	case "acquireLease":
-		id, err := s.AcquireLease(ctx, parity.Arg[string](t, call, 0), parity.Arg[string](t, call, 1), parity.Arg[int64](t, call, 2))
+		id, err := s.AcquireLease(ctx, parity.Arg[types.AgentId](t, call, 0), types.OrchId(parity.Arg[string](t, call, 1)), parity.Arg[int64](t, call, 2))
 		sameOrError(t, call, id, err)
 	case "releaseLease":
-		err := s.ReleaseLease(ctx, parity.Arg[string](t, call, 0), parity.Arg[string](t, call, 1), parity.Arg[int64](t, call, 2), optionalArg[int64](t, call, 3))
+		err := s.ReleaseLease(ctx, parity.Arg[types.AgentId](t, call, 0), types.OrchId(parity.Arg[string](t, call, 1)), parity.Arg[int64](t, call, 2), optionalArg[int64](t, call, 3))
 		sameOrError(t, call, nil, err)
 	case "expireLease":
-		err := s.ExpireLease(ctx, parity.Arg[string](t, call, 0), parity.Arg[int64](t, call, 1))
+		err := s.ExpireLease(ctx, parity.Arg[types.AgentId](t, call, 0), parity.Arg[int64](t, call, 1))
 		sameOrError(t, call, nil, err)
 	case "handoffLease":
-		id, err := s.HandoffLease(ctx, parity.Arg[string](t, call, 0), parity.Arg[string](t, call, 1), parity.Arg[string](t, call, 2), parity.Arg[int64](t, call, 3), optionalArg[int64](t, call, 4))
+		id, err := s.HandoffLease(ctx, parity.Arg[types.AgentId](t, call, 0), types.OrchId(parity.Arg[string](t, call, 1)), types.OrchId(parity.Arg[string](t, call, 2)), parity.Arg[int64](t, call, 3), optionalArg[int64](t, call, 4))
 		sameOrError(t, call, id, err)
 	case "adoptLease":
-		id, err := s.AdoptLease(ctx, parity.Arg[string](t, call, 0), parity.Arg[string](t, call, 1), parity.Arg[int64](t, call, 2))
+		id, err := s.AdoptLease(ctx, parity.Arg[types.AgentId](t, call, 0), types.OrchId(parity.Arg[string](t, call, 1)), parity.Arg[int64](t, call, 2))
 		sameOrError(t, call, id, err)
 	}
 }
@@ -146,14 +147,14 @@ func seedLeaseRows(t *testing.T, s *store.Store) {
 		t.Helper()
 		exec("INSERT INTO agents (id, spawned_by, root_agent_id, harness_id, name, label, kind, session_token, claimed_at, created_at) VALUES (?, ?, 'lead', 'pi', ?, NULL, 'agent', NULL, NULL, ?)", id, spawnedBy, id, createdAt)
 		must(s.Atomically(ctx, func(ctx context.Context) error {
-			return store.OpenLocation(ctx, s.DB(), id, createdAt, leaseHost.Id, "/work/"+id)
+			return store.OpenLocation(ctx, s.DB(), types.AgentId(id), createdAt, leaseHost.Id, "/work/"+id)
 		}))
 	}
 	agent("lead", nil, 1)
 	agent("worker-a", "lead", 2)
 	agent("worker-b", "lead", 3)
 
-	acquire := func(agentID, orchID string, since int64) {
+	acquire := func(agentID types.AgentId, orchID types.OrchId, since int64) {
 		t.Helper()
 		_, err := s.AcquireLease(ctx, agentID, orchID, since)
 		must(err)

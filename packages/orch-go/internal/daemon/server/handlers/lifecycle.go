@@ -216,7 +216,7 @@ func firstPrompt(ctx context.Context, state *server.DaemonState, params wire.Spa
 		return orchd.Optional[string]{}, err
 	}
 	header := types.WorkerHeaderContext{ReadOnly: params.ReadOnly}
-	text, err := server.WorkerText(os.Getenv, ctx, state, params.Key, project, params.Prompt.Value, *params.Worker, header, &extension)
+	text, err := server.WorkerText(os.Getenv, ctx, state, types.AgentId(params.Key), project, params.Prompt.Value, *params.Worker, header, &extension)
 	if err != nil {
 		return orchd.Optional[string]{}, err
 	}
@@ -370,7 +370,7 @@ func SetModel(ctx context.Context, state *server.DaemonState, params wire.SetMod
 
 // deliverAgentControl delivers one action through the control boundary.
 func deliverAgentControl(ctx context.Context, state *server.DaemonState, agent types.HereAgent, action types.ControlAction) (types.ControlBoundaryOutcome, error) {
-	settings, err := server.AgentSettings(ctx, state, string(agent.ID))
+	settings, err := server.AgentSettings(ctx, state, agent.ID)
 	if err != nil {
 		return nil, err
 	}
@@ -400,7 +400,7 @@ func applyModel(ctx context.Context, state *server.DaemonState, agent types.Here
 func closeAgent(ctx context.Context, state *server.DaemonState, params wire.AgentClosedParams) error {
 	db := state.Store.Get()
 	key := params.Key
-	view, err := db.AgentView(ctx, key)
+	view, err := db.AgentView(ctx, types.AgentId(key))
 	if err != nil {
 		return err
 	}
@@ -424,7 +424,7 @@ func closeAgent(ctx context.Context, state *server.DaemonState, params wire.Agen
 	if err != nil {
 		return err
 	}
-	if err := db.EndAgent(ctx, key, state.Clock().UnixMilli(), closedBy); err != nil {
+	if err := db.EndAgent(ctx, types.AgentId(key), state.Clock().UnixMilli(), closedBy); err != nil {
 		return err
 	}
 	// The event is the TypeScript notify object, published as the notify union the server carries.
@@ -448,7 +448,7 @@ func closeAgent(ctx context.Context, state *server.DaemonState, params wire.Agen
 
 // stateBeforeClose is the state the agent's status row carries, or exited when it carries none orch knows.
 func stateBeforeClose(ctx context.Context, state *server.DaemonState, key string) (orchd.AgentState, error) {
-	entry, err := state.Presence.PresenceEntry(ctx, key)
+	entry, err := state.Presence.PresenceEntry(ctx, types.AgentId(key))
 	if err != nil {
 		return "", err
 	}
@@ -463,7 +463,7 @@ func knownCloser(ctx context.Context, db *store.Store, actor string) (string, er
 	if actor == "" {
 		return "", nil
 	}
-	view, err := db.AgentView(ctx, actor)
+	view, err := db.AgentView(ctx, types.AgentId(actor))
 	if err != nil || view == nil {
 		return "", err
 	}
@@ -515,7 +515,7 @@ func clearHere(ctx context.Context, state *server.DaemonState, agent types.HereA
 	if err != nil {
 		return wire.ClearSessionResult{}, err
 	}
-	before, err := db.SelectAgentStatus(ctx, key)
+	before, err := db.SelectAgentStatus(ctx, types.AgentId(key))
 	if err != nil {
 		return wire.ClearSessionResult{}, err
 	}
@@ -524,7 +524,7 @@ func clearHere(ctx context.Context, state *server.DaemonState, agent types.HereA
 		return wire.ClearSessionResult{}, fmt.Errorf("%s is mid-turn (working), so its session cannot be cleared. %s", name, abortHint(name))
 	}
 	sentAt := state.Clock().UnixMilli()
-	if err := db.ReclaimAgent(ctx, key); err != nil {
+	if err := db.ReclaimAgent(ctx, types.AgentId(key)); err != nil {
 		return wire.ClearSessionResult{}, err
 	}
 	if err := applyVerb(ctx, state, agent, types.LifecycleVerbReset); err != nil {
@@ -538,7 +538,7 @@ func clearHere(ctx context.Context, state *server.DaemonState, agent types.HereA
 
 // agentNameOr is the agent's name, or its key when the store holds no row for it.
 func agentNameOr(ctx context.Context, db *store.Store, key string) (string, error) {
-	view, err := db.AgentView(ctx, key)
+	view, err := db.AgentView(ctx, types.AgentId(key))
 	if err != nil || view == nil {
 		return key, err
 	}
@@ -555,7 +555,7 @@ func awaitClearedIdle(ctx context.Context, state *server.DaemonState, key, name 
 	}
 	readyMs, pollMs := current.Timeouts.ResetReadyMS, current.Timeouts.ResetPollMS
 	idleAfterClear := func() (bool, error) {
-		status, err := db.SelectAgentStatus(ctx, key)
+		status, err := db.SelectAgentStatus(ctx, types.AgentId(key))
 		if err != nil {
 			return false, err
 		}
@@ -569,7 +569,7 @@ func awaitClearedIdle(ctx context.Context, state *server.DaemonState, key, name 
 		return err
 	}
 	last := "unknown"
-	status, err := db.SelectAgentStatus(ctx, key)
+	status, err := db.SelectAgentStatus(ctx, types.AgentId(key))
 	if err != nil {
 		return err
 	}
@@ -596,19 +596,19 @@ func applyVerb(ctx context.Context, state *server.DaemonState, agent types.HereA
 
 // Reclaim lets an agent's row be claimed afresh, and records the relaunch it is about to make.
 func Reclaim(ctx context.Context, db *store.Store, params wire.ReclaimParams, now time.Time) (wire.ReclaimResult, error) {
-	if err := db.ReclaimAgent(ctx, params.Target); err != nil {
+	if err := db.ReclaimAgent(ctx, types.AgentId(params.Target)); err != nil {
 		return wire.ReclaimResult{}, err
 	}
 	if relaunch := params.Relaunch; relaunch != nil {
 		at := now.UnixMilli()
-		if err := db.SetHarness(ctx, params.Target, relaunch.HarnessId, at); err != nil {
+		if err := db.SetHarness(ctx, types.AgentId(params.Target), types.AdapterId(relaunch.HarnessId), at); err != nil {
 			return wire.ReclaimResult{}, err
 		}
-		if err := db.SetExtension(ctx, params.Target, at, types.ExtensionName(relaunch.Extension)); err != nil {
+		if err := db.SetExtension(ctx, types.AgentId(params.Target), at, types.ExtensionName(relaunch.Extension)); err != nil {
 			return wire.ReclaimResult{}, err
 		}
 		thinking := string(relaunch.Thinking)
-		if err := db.SetTuning(ctx, params.Target, at, types.TuningValues{Model: relaunch.Model, Thinking: orchd.Some(thinking)}); err != nil {
+		if err := db.SetTuning(ctx, types.AgentId(params.Target), at, types.TuningValues{Model: relaunch.Model, Thinking: orchd.Some(thinking)}); err != nil {
 			return wire.ReclaimResult{}, err
 		}
 	}
@@ -624,7 +624,7 @@ func reclaimAgent(ctx context.Context, state *server.DaemonState, key string, re
 // MoveHandle records that the pane moved; the agent did not become a different agent. The handle
 // is an interval on its own axis, so the old one closes and a new one opens.
 func MoveHandle(ctx context.Context, db *store.Store, params wire.SetHandleParams, now time.Time) (wire.SetHandleResult, error) {
-	view, err := db.AgentView(ctx, params.Target)
+	view, err := db.AgentView(ctx, types.AgentId(params.Target))
 	if err != nil {
 		return wire.SetHandleResult{}, err
 	}
@@ -643,7 +643,7 @@ func MoveHandle(ctx context.Context, db *store.Store, params wire.SetHandleParam
 }
 
 // changeQuestion runs one change to an agent's question and tells the waiters.
-func changeQuestion(ctx context.Context, state *server.DaemonState, agentID string, change func(db *store.Store) error) error {
+func changeQuestion(ctx context.Context, state *server.DaemonState, agentID types.AgentId, change func(db *store.Store) error) error {
 	db := state.Store.Get()
 	agent, err := db.AgentByID(ctx, agentID)
 	if err != nil {
@@ -655,7 +655,7 @@ func changeQuestion(ctx context.Context, state *server.DaemonState, agentID stri
 	if err := change(db); err != nil {
 		return err
 	}
-	state.Waits.Question.Changed(agentID)
+	state.Waits.Question.Changed(string(agentID))
 	return nil
 }
 
@@ -665,8 +665,8 @@ func RecordAgentQuestion(ctx context.Context, state *server.DaemonState, params 
 	if params.Options != nil {
 		options = params.Options
 	}
-	err := changeQuestion(ctx, state, params.AgentId, func(db *store.Store) error {
-		return db.RecordQuestion(ctx, store.QuestionInput{ID: params.QuestionId, AgentID: params.AgentId, Question: params.Question, AskedAt: int64(params.AskedAt), Options: options}, true)
+	err := changeQuestion(ctx, state, types.AgentId(params.AgentId), func(db *store.Store) error {
+		return db.RecordQuestion(ctx, store.QuestionInput{ID: types.QuestionId(params.QuestionId), AgentID: types.AgentId(params.AgentId), Question: params.Question, AskedAt: int64(params.AskedAt), Options: options}, true)
 	})
 	if err != nil {
 		return wire.QuestionResult{}, err
@@ -676,7 +676,7 @@ func RecordAgentQuestion(ctx context.Context, state *server.DaemonState, params 
 
 // DropAgentQuestion drops a question an agent asked.
 func DropAgentQuestion(ctx context.Context, state *server.DaemonState, params wire.DropQuestionParams) (wire.DropQuestionResult, error) {
-	err := changeQuestion(ctx, state, params.AgentId, func(db *store.Store) error {
+	err := changeQuestion(ctx, state, types.AgentId(params.AgentId), func(db *store.Store) error {
 		return db.DropQuestion(ctx, params.QuestionId, state.Clock().UnixMilli())
 	})
 	if err != nil {
@@ -694,7 +694,7 @@ func AwaitAnswer(ctx context.Context, state *server.DaemonState, params wire.Awa
 		if err != nil {
 			return false, err
 		}
-		if row == nil || row.AgentID != params.AgentId {
+		if row == nil || row.AgentID != types.AgentId(params.AgentId) {
 			return false, fmt.Errorf("question %s is not a question of %s", params.QuestionId, params.AgentId)
 		}
 		if !row.AnsweredAt.Set {
@@ -729,23 +729,23 @@ func AwaitAnswer(ctx context.Context, state *server.DaemonState, params wire.Awa
 }
 
 // questionVisibleTo is what an operator sees, every question; anyone else sees only the agents it holds.
-func questionVisibleTo(ctx context.Context, db *store.Store, credential orchd.Caller) (func(agentID string) (bool, error), error) {
+func questionVisibleTo(ctx context.Context, db *store.Store, credential orchd.Caller) (func(agentID types.AgentId) (bool, error), error) {
 	kind, err := authority.CallerKindOf(ctx, db, credential)
 	if err != nil {
 		return nil, err
 	}
 	if kind == orchd.CallerKindOperator {
-		return func(string) (bool, error) { return true, nil }, nil
+		return func(types.AgentId) (bool, error) { return true, nil }, nil
 	}
 	self, err := selfid.SelfIdentityOf(ctx, db, credential)
 	if err != nil {
 		return nil, err
 	}
 	if self == nil {
-		return func(string) (bool, error) { return false, nil }, nil
+		return func(types.AgentId) (bool, error) { return false, nil }, nil
 	}
 	caller := self.ID
-	return func(agentID string) (bool, error) { return db.HoldsLease(ctx, agentID, string(caller)) }, nil
+	return func(agentID types.AgentId) (bool, error) { return db.HoldsLease(ctx, agentID, string(caller)) }, nil
 }
 
 // questionView is one pending question as every reader sees it, from the store of the host its
@@ -759,18 +759,18 @@ func questionView(ctx context.Context, db *store.Store, row store.PendingQuestio
 	if agent != nil {
 		name = orchd.Some(agent.Name)
 	}
-	host, err := server.HeldAgentHost(ctx, db, row.AgentID)
+	host, err := server.HeldAgentHost(ctx, db, string(row.AgentID))
 	if err != nil {
 		return orchd.PendingQuestion{}, err
 	}
-	space, err := selfid.SpaceOfAgent(ctx, db, row.AgentID)
+	space, err := selfid.SpaceOfAgent(ctx, db, string(row.AgentID))
 	if err != nil {
 		return orchd.PendingQuestion{}, err
 	}
 	return orchd.PendingQuestion{
-		QuestionId: row.ID,
-		AgentId:    row.AgentID,
-		Key:        row.AgentID,
+		QuestionId: string(row.ID),
+		AgentId:    string(row.AgentID),
+		Key:        string(row.AgentID),
 		Name:       name,
 		Host:       host,
 		Space:      space,
@@ -904,7 +904,7 @@ func ListPendingQuestions(ctx context.Context, state *server.DaemonState, params
 		return wire.QuestionsResult{}, err
 	}
 	for _, view := range there {
-		ok, err := visible(view.AgentId)
+		ok, err := visible(types.AgentId(view.AgentId))
 		if err != nil {
 			return wire.QuestionsResult{}, err
 		}

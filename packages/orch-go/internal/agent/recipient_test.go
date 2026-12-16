@@ -15,7 +15,7 @@ func TestRecipientParity(t *testing.T) {
 			parity.Same(t, call, agent.RecipientLabel(parity.Arg[types.Recipient](t, call, 0)))
 		case "recipientFromStatus":
 			parity.Same(t, call, agent.RecipientFromStatus(
-				parity.Arg[string](t, call, 0),
+				types.AgentId(parity.Arg[string](t, call, 0)),
 				parity.Arg[string](t, call, 1),
 				parity.Arg[agent.RecipientStatus](t, call, 2),
 			))

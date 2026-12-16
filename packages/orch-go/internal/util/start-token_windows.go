@@ -11,7 +11,7 @@ const (
 
 // StartToken reads the start token of a process from the kernel.
 func StartToken(pid int) (string, bool) {
-	created, ok := ProcessCreated(pid)
+	created, ok := processCreated(pid)
 	if !ok {
 		return "", false
 	}

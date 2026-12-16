@@ -9,6 +9,7 @@ import { pidStampedWith } from "../../process-identity.ts";
 import { LocalProcessRole, placedShellPid } from "../process.ts";
 import { binaryOnPath, shellLine, shellQuote } from "../../util.ts";
 import { isAgentId } from "../../shared/agent-id.ts";
+import { hostOs } from "../../host.ts";
 import { OrcaCommandError, GONE_HANDLE_CODES, ORCA_INPUT_RETRY, createOrcaCli, orcaBinary, type OrcaCli, type OrcaExecutor, type OrcaTerminal } from "./cli.ts";
 import { launchProgram } from "../backend.ts";
 import { shellCommand } from "../../shared/shell.ts";
@@ -241,7 +242,7 @@ export class OrcaBackend implements Backend<OrcaHandle> {
   readonly spaceHome: SpaceHomeRole<OrcaHandle> | null = null;
 
   isAvailable(): boolean {
-    return binaryOnPath(orcaBinary());
+    return binaryOnPath(orcaBinary(hostOs()));
   }
 
   isInsideSession(): boolean {

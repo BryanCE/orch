@@ -20,11 +20,11 @@ func CallerAuthority(kind types.CallerKind, self *types.SelfIdentity) *types.Clo
 }
 
 // OwnsAgent reports whether ownerId owns agentId: itself, a provenance descendant at any depth, or an agent it holds an open lease on.
-func OwnsAgent(ctx context.Context, db *store.Store, ownerId, agentId string) (bool, error) {
+func OwnsAgent(ctx context.Context, db *store.Store, ownerId types.AgentId, agentId types.AgentId) (bool, error) {
 	if ownerId == agentId {
 		return true, nil
 	}
-	seen := map[string]bool{}
+	seen := map[types.AgentId]bool{}
 	current := agentId
 	for current != "" && !seen[current] {
 		seen[current] = true
@@ -35,16 +35,16 @@ func OwnsAgent(ctx context.Context, db *store.Store, ownerId, agentId string) (b
 		if view == nil || !view.SpawnedBy.Set {
 			break
 		}
-		if view.SpawnedBy.Value == ownerId {
+		if types.AgentId(view.SpawnedBy.Value) == ownerId {
 			return true, nil
 		}
-		current = view.SpawnedBy.Value
+		current = types.AgentId(view.SpawnedBy.Value)
 	}
-	return db.HoldsLease(ctx, agentId, ownerId)
+	return db.HoldsLease(ctx, agentId, string(ownerId))
 }
 
 // Sweeps reports whether a close --all from callerId takes agentId: the caller's own tree, never the caller.
-func Sweeps(ctx context.Context, db *store.Store, callerId, agentId string) (bool, error) {
+func Sweeps(ctx context.Context, db *store.Store, callerId types.AgentId, agentId types.AgentId) (bool, error) {
 	if callerId == agentId {
 		return false, nil
 	}
@@ -52,11 +52,11 @@ func Sweeps(ctx context.Context, db *store.Store, callerId, agentId string) (boo
 }
 
 // RefuseClose returns nil when the caller may end this agent; otherwise it returns the refusal to print.
-func RefuseClose(ctx context.Context, db *store.Store, authority types.CloseAuthority, agentId string) (orchd.Optional[string], error) {
+func RefuseClose(ctx context.Context, db *store.Store, authority types.CloseAuthority, agentId types.AgentId) (orchd.Optional[string], error) {
 	if authority.Kind == "human" {
 		return orchd.Optional[string]{}, nil
 	}
-	owns, err := OwnsAgent(ctx, db, string(authority.AgentID), agentId)
+	owns, err := OwnsAgent(ctx, db, authority.AgentID, agentId)
 	if err != nil {
 		return orchd.Optional[string]{}, err
 	}
@@ -67,7 +67,7 @@ func RefuseClose(ctx context.Context, db *store.Store, authority types.CloseAuth
 	if err != nil {
 		return orchd.Optional[string]{}, err
 	}
-	name := agentId
+	name := string(agentId)
 	var owner orchd.Optional[string]
 	if view != nil {
 		if view.Name != "" {

@@ -29,7 +29,7 @@ type bindingIdentity struct {
 
 // doctorAdapter contains the adapter facts the binary checks consume.
 type doctorAdapter struct {
-	ID      string
+	ID      types.AdapterId
 	Binding *bindingDefinition
 	Server  serverProbe
 }
@@ -184,10 +184,10 @@ func checkServerAnswers(ctx context.Context, adapters []doctorAdapter, session t
 		wait.Add(1)
 		go func() {
 			defer wait.Done()
-			id, label := "server-"+adapter.ID, adapter.ID+" server"
+			id, label := "server-"+string(adapter.ID), string(adapter.ID)+" server"
 			identity, err := adapter.Server.Probe(ctx, session)
 			if err != nil {
-				results[resultIndex] = types.CheckResult{CheckFinding: orchd.CheckFinding{Id: id, Label: label, Status: types.CheckStatusFail, Detail: "orchd could not start " + adapter.ID + "'s server: " + err.Error()}}
+				results[resultIndex] = types.CheckResult{CheckFinding: orchd.CheckFinding{Id: id, Label: label, Status: types.CheckStatusFail, Detail: "orchd could not start " + string(adapter.ID) + "'s server: " + err.Error()}}
 				return
 			}
 			name, version := "", ""

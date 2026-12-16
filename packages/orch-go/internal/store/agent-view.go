@@ -30,8 +30,8 @@ import (
 // agentHolder is the orch that holds an agent and when it took the agent. It has the shape of the
 // heldBy field of orchd.AgentView, which orchd declares inline rather than by name.
 type agentHolder = struct {
-	OrchId string  `json:"orchId"`
-	Since  float64 `json:"since"`
+	OrchId types.OrchId `json:"orchId"`
+	Since  float64      `json:"since"`
 }
 
 // AgentPane is an agent's pane on this machine: its plexer and that plexer's native handle.
@@ -44,7 +44,7 @@ type AgentPane struct {
 type fleetCache struct {
 	mu        sync.Mutex
 	facts     *fleetFacts
-	listeners []func(agentID string)
+	listeners []func(agentID types.AgentId)
 }
 
 // fleetFacts is the whole fleet as the store holds it, kept current by RefreshAgent.
@@ -67,23 +67,23 @@ type viewIndex struct {
 	byID  map[string]orchd.AgentView
 }
 
-func (v *viewIndex) set(agentID string, view orchd.AgentView) {
+func (v *viewIndex) set(agentID types.AgentId, view orchd.AgentView) {
 	if v.byID == nil {
 		v.byID = map[string]orchd.AgentView{}
 	}
-	if _, held := v.byID[agentID]; !held {
-		v.order = append(v.order, agentID)
+	if _, held := v.byID[string(agentID)]; !held {
+		v.order = append(v.order, string(agentID))
 	}
-	v.byID[agentID] = view
+	v.byID[string(agentID)] = view
 }
 
-func (v *viewIndex) remove(agentID string) {
-	if _, held := v.byID[agentID]; !held {
+func (v *viewIndex) remove(agentID types.AgentId) {
+	if _, held := v.byID[string(agentID)]; !held {
 		return
 	}
-	delete(v.byID, agentID)
+	delete(v.byID, string(agentID))
 	for i, id := range v.order {
-		if id == agentID {
+		if id == string(agentID) {
 			v.order = append(v.order[:i], v.order[i+1:]...)
 			return
 		}
@@ -111,7 +111,7 @@ func ViewsByID(views []orchd.AgentView) map[string]orchd.AgentView {
 type environmentAxis struct {
 	key   types.EnvironmentAxisKey
 	fleet func(ctx context.Context, s *Store) (map[string]string, error)
-	one   func(ctx context.Context, s *Store, agentID string) (string, bool, error)
+	one   func(ctx context.Context, s *Store, agentID types.AgentId) (string, bool, error)
 }
 
 // satelliteAxis is an axis whose satellite table holds one value per agent. pair returns the agent a
@@ -128,7 +128,7 @@ func satelliteAxis[T any](key types.EnvironmentAxisKey, table, columns string, o
 		fleet: func(ctx context.Context, s *Store) (map[string]string, error) {
 			return queryMap(ctx, s.db, stmt(fleetQuery), scan, pair)
 		},
-		one: func(ctx context.Context, s *Store, agentID string) (string, bool, error) {
+		one: func(ctx context.Context, s *Store, agentID types.AgentId) (string, bool, error) {
 			row, found, err := queryRow(ctx, s.db, stmt(oneQuery, agentID), scan)
 			if err != nil || !found {
 				return "", false, err
@@ -264,7 +264,7 @@ func scanValue[T any](scan scanRow) (T, error) {
 
 // OnAgentRefreshed registers a listener that RefreshAgent calls with the agent's id, after it has
 // refreshed that agent. Registering the same function twice calls it twice.
-func (s *Store) OnAgentRefreshed(listener func(agentID string)) {
+func (s *Store) OnAgentRefreshed(listener func(agentID types.AgentId)) {
 	s.fleet.mu.Lock()
 	defer s.fleet.mu.Unlock()
 	s.fleet.listeners = append(s.fleet.listeners, listener)
@@ -275,13 +275,13 @@ func (s *Store) OnAgentRefreshed(listener func(agentID string)) {
 // Inside a unit of work the refresh lands in the unit's own copy of the fleet, so reads in the unit see the
 // unit's writes and no other reader sees them before the commit. The refresh listeners are called after the
 // refresh, and for a unit after its outermost commit; a unit that rolls back calls none.
-func (s *Store) RefreshAgent(ctx context.Context, agentID string) error {
+func (s *Store) RefreshAgent(ctx context.Context, agentID types.AgentId) error {
 	if err := s.refreshHeld(ctx, agentID); err != nil {
 		return err
 	}
 	return s.afterUnit(ctx, func(context.Context) error {
 		s.fleet.mu.Lock()
-		listeners := append([]func(agentID string){}, s.fleet.listeners...)
+		listeners := append([]func(agentID types.AgentId){}, s.fleet.listeners...)
 		s.fleet.mu.Unlock()
 		for _, listener := range listeners {
 			listener(agentID)
@@ -290,7 +290,7 @@ func (s *Store) RefreshAgent(ctx context.Context, agentID string) error {
 	})
 }
 
-func (s *Store) refreshHeld(ctx context.Context, agentID string) error {
+func (s *Store) refreshHeld(ctx context.Context, agentID types.AgentId) error {
 	open, err := s.fleetGate(ctx)
 	if err != nil {
 		return err
@@ -371,10 +371,10 @@ func (s *Store) readInUnit(ctx context.Context, open *unit, read func(facts *fle
 }
 
 // AgentView returns one agent's view, or nil when the store holds no such agent.
-func (s *Store) AgentView(ctx context.Context, agentID string) (*orchd.AgentView, error) {
+func (s *Store) AgentView(ctx context.Context, agentID types.AgentId) (*orchd.AgentView, error) {
 	var found *orchd.AgentView
 	err := s.withFleet(ctx, func(facts *fleetFacts) error {
-		if view, ok := facts.views.byID[agentID]; ok {
+		if view, ok := facts.views.byID[string(agentID)]; ok {
 			found = &view
 		}
 		return nil
@@ -432,7 +432,7 @@ func LiveViews(index map[string]orchd.AgentView) map[string]orchd.AgentView {
 
 // EnvironmentOf returns where an agent runs. An agent with no open agent_hosts row is an error: the
 // store is corrupt, and the agent must be reaped or the store rebuilt.
-func (s *Store) EnvironmentOf(ctx context.Context, agentID string) (orchd.AgentEnvironment, error) {
+func (s *Store) EnvironmentOf(ctx context.Context, agentID types.AgentId) (orchd.AgentEnvironment, error) {
 	var environment orchd.AgentEnvironment
 	err := s.withFleet(ctx, func(facts *fleetFacts) error {
 		composed, err := facts.environmentOf(agentID)
@@ -444,7 +444,7 @@ func (s *Store) EnvironmentOf(ctx context.Context, agentID string) (orchd.AgentE
 
 // PaneOf returns an agent's pane on this machine: its plexer and that plexer's native handle.
 func (s *Store) PaneOf(ctx context.Context, agent types.HereAgent) (AgentPane, error) {
-	environment, err := s.EnvironmentOf(ctx, string(agent.ID))
+	environment, err := s.EnvironmentOf(ctx, agent.ID)
 	if err != nil {
 		return AgentPane{}, err
 	}
@@ -452,10 +452,10 @@ func (s *Store) PaneOf(ctx context.Context, agent types.HereAgent) (AgentPane, e
 }
 
 // HolderOf returns the orch that holds an agent, or nil when no orch holds it.
-func (s *Store) HolderOf(ctx context.Context, agentID string) (*agentHolder, error) {
+func (s *Store) HolderOf(ctx context.Context, agentID types.AgentId) (*agentHolder, error) {
 	var holder *agentHolder
 	err := s.withFleet(ctx, func(facts *fleetFacts) error {
-		if held, ok := facts.holders[agentID]; ok {
+		if held, ok := facts.holders[string(agentID)]; ok {
 			holder = &held
 		}
 		return nil
@@ -515,13 +515,13 @@ func loadFleet(ctx context.Context, s *Store) (*fleetFacts, error) {
 		if err != nil {
 			return nil, err
 		}
-		facts.views.set(hub.ID, view)
+		facts.views.set(types.AgentId(hub.ID), view)
 	}
 	return facts, nil
 }
 
 // agentRow reads one agent row, and reports whether the store holds that agent.
-func (s *Store) agentRow(ctx context.Context, agentID string) (AgentsRow, bool, error) {
+func (s *Store) agentRow(ctx context.Context, agentID types.AgentId) (AgentsRow, bool, error) {
 	return queryRow(ctx, s.db, stmt("SELECT "+AgentsColumns+" FROM "+AgentsTable+" WHERE id = ?", agentID), ScanAgents)
 }
 
@@ -538,7 +538,7 @@ func (s *Store) spawnerNames(ctx context.Context, hubs []AgentsRow) (map[string]
 		if _, known := names[hub.SpawnedBy.Value]; known {
 			continue
 		}
-		spawner, found, err := s.agentRow(ctx, hub.SpawnedBy.Value)
+		spawner, found, err := s.agentRow(ctx, types.AgentId(hub.SpawnedBy.Value))
 		if err != nil {
 			return nil, err
 		}
@@ -550,7 +550,7 @@ func (s *Store) spawnerNames(ctx context.Context, hubs []AgentsRow) (map[string]
 }
 
 func leaseHolder(row AgentLeasesRow) agentHolder {
-	return agentHolder{OrchId: row.OrchID, Since: float64(row.Since)}
+	return agentHolder{OrchId: types.OrchId(row.OrchID), Since: float64(row.Since)}
 }
 
 // currentHolders returns the orch holding each held agent.
@@ -575,7 +575,7 @@ func (s *Store) readAxes(ctx context.Context) (map[types.EnvironmentAxisKey]map[
 
 // readLocations returns each agent's open agent_hosts row with its host's identity. agentID narrows
 // the read to one agent. An agent whose host row is missing has no location, as a join would drop it.
-func (s *Store) readLocations(ctx context.Context, agentID *string) (map[string]types.AgentLocationAxes, error) {
+func (s *Store) readLocations(ctx context.Context, agentID *types.AgentId) (map[string]types.AgentLocationAxes, error) {
 	query := stmt("SELECT " + AgentHostsColumns + " FROM " + AgentHostsTable + " WHERE until IS NULL")
 	if agentID != nil {
 		query = query.and(" AND agent_id = ?", *agentID)
@@ -644,12 +644,12 @@ func (s *Store) currentEndings(ctx context.Context) (map[string]int64, error) {
 }
 
 // environmentOf composes an agent's environment from the fleet's axes and its location.
-func (f *fleetFacts) environmentOf(agentID string) (orchd.AgentEnvironment, error) {
+func (f *fleetFacts) environmentOf(agentID types.AgentId) (orchd.AgentEnvironment, error) {
 	value := func(key types.EnvironmentAxisKey) orchd.Optional[string] {
-		v, ok := f.axes[key][agentID]
+		v, ok := f.axes[key][string(agentID)]
 		return orchd.Maybe(v, ok)
 	}
-	location, ok := f.locations[agentID]
+	location, ok := f.locations[string(agentID)]
 	if !ok {
 		return orchd.AgentEnvironment{}, fmt.Errorf("orch: agent %s has no open host row: the store is corrupt. Reap the agent or rebuild the store.", agentID)
 	}
@@ -668,7 +668,7 @@ func (f *fleetFacts) environmentOf(agentID string) (orchd.AgentEnvironment, erro
 
 // composeView builds one agent's view from its own row and the fleet's facts about it.
 func (f *fleetFacts) composeView(hub AgentsRow) (orchd.AgentView, error) {
-	environment, err := f.environmentOf(hub.ID)
+	environment, err := f.environmentOf(types.AgentId(hub.ID))
 	if err != nil {
 		return orchd.AgentView{}, err
 	}
@@ -688,7 +688,7 @@ func (f *fleetFacts) composeView(hub AgentsRow) (orchd.AgentView, error) {
 		}
 	}
 	if holder, ok := f.holders[hub.ID]; ok {
-		view.HeldBy = &holder
+		view.HeldBy = &orchd.AgentHolder{OrchId: string(holder.OrchId), Since: holder.Since}
 	}
 	view.Environment.Plexer = environment.Plexer
 	view.Environment.Handle = environment.Handle
@@ -716,38 +716,38 @@ func (f *fleetFacts) composeView(hub AgentsRow) (orchd.AgentView, error) {
 }
 
 // recomposeChildren recomposes the view of every agent spawned by agentID.
-func (f *fleetFacts) recomposeChildren(agentID string) error {
+func (f *fleetFacts) recomposeChildren(agentID types.AgentId) error {
 	for _, child := range f.hubs {
-		if !child.SpawnedBy.Set || child.SpawnedBy.Value != agentID {
+		if !child.SpawnedBy.Set || child.SpawnedBy.Value != string(agentID) {
 			continue
 		}
 		view, err := f.composeView(child)
 		if err != nil {
 			return err
 		}
-		f.views.set(child.ID, view)
+		f.views.set(types.AgentId(child.ID), view)
 	}
 	return nil
 }
 
 // drop removes an agent that the store no longer holds from every fact, and recomposes its children.
-func (f *fleetFacts) drop(agentID string) error {
-	delete(f.hubs, agentID)
-	delete(f.names, agentID)
-	delete(f.holders, agentID)
-	delete(f.tunings, agentID)
-	delete(f.forms, agentID)
-	delete(f.endings, agentID)
-	delete(f.locations, agentID)
+func (f *fleetFacts) drop(agentID types.AgentId) error {
+	delete(f.hubs, string(agentID))
+	delete(f.names, string(agentID))
+	delete(f.holders, string(agentID))
+	delete(f.tunings, string(agentID))
+	delete(f.forms, string(agentID))
+	delete(f.endings, string(agentID))
+	delete(f.locations, string(agentID))
 	for _, values := range f.axes {
-		delete(values, agentID)
+		delete(values, string(agentID))
 	}
 	f.views.remove(agentID)
 	return f.recomposeChildren(agentID)
 }
 
 // refreshHub re-reads one agent's row, and reports whether the store still holds that agent.
-func (s *Store) refreshHub(ctx context.Context, facts *fleetFacts, agentID string) (bool, error) {
+func (s *Store) refreshHub(ctx context.Context, facts *fleetFacts, agentID types.AgentId) (bool, error) {
 	hub, found, err := s.agentRow(ctx, agentID)
 	if err != nil {
 		return false, err
@@ -755,11 +755,11 @@ func (s *Store) refreshHub(ctx context.Context, facts *fleetFacts, agentID strin
 	if !found {
 		return false, facts.drop(agentID)
 	}
-	facts.hubs[agentID] = hub
-	facts.names[agentID] = hub.Name
+	facts.hubs[string(agentID)] = hub
+	facts.names[string(agentID)] = hub.Name
 	if hub.SpawnedBy.Set {
 		if _, known := facts.names[hub.SpawnedBy.Value]; !known {
-			spawner, found, err := s.agentRow(ctx, hub.SpawnedBy.Value)
+			spawner, found, err := s.agentRow(ctx, types.AgentId(hub.SpawnedBy.Value))
 			if err != nil {
 				return false, err
 			}
@@ -780,44 +780,53 @@ func (s *Store) refreshHub(ctx context.Context, facts *fleetFacts, agentID strin
 }
 
 // refreshSatellites re-reads every fact one agent has in a satellite table, and the location.
-func (s *Store) refreshSatellites(ctx context.Context, facts *fleetFacts, agentID string) error {
-	if err := s.refreshLeaseFact(ctx, facts, types.AgentId(agentID)); err != nil {
+func (s *Store) refreshSatellites(ctx context.Context, facts *fleetFacts, agentID types.AgentId) error {
+	if err := s.refreshLeaseFact(ctx, facts, agentID); err != nil {
 		return err
 	}
-	if err := s.refreshLocationFact(ctx, facts, types.AgentId(agentID)); err != nil {
+	if err := s.refreshLocationFact(ctx, facts, agentID); err != nil {
 		return err
 	}
-	if err := s.refreshAxisFacts(ctx, facts, types.AgentId(agentID)); err != nil {
+	if err := s.refreshAxisFacts(ctx, facts, agentID); err != nil {
 		return err
 	}
-	if err := s.refreshTuningFact(ctx, facts, types.AgentId(agentID)); err != nil {
+	if err := s.refreshTuningFact(ctx, facts, agentID); err != nil {
 		return err
 	}
-	if err := s.refreshFormFact(ctx, facts, types.AgentId(agentID)); err != nil {
+	if err := s.refreshFormFact(ctx, facts, agentID); err != nil {
 		return err
 	}
-	return s.refreshEndingFact(ctx, facts, types.AgentId(agentID))
+	return s.refreshEndingFact(ctx, facts, agentID)
 }
 
-// refreshLeaseFact re-reads the open lease holder of one agent.
-func (s *Store) refreshLeaseFact(ctx context.Context, facts *fleetFacts, agent types.AgentId) error {
-	agentID := string(agent)
-	holder, found, err := queryRow(ctx, s.db, stmt("SELECT "+AgentLeasesColumns+" FROM "+AgentLeasesTable+" WHERE agent_id = ? AND until IS NULL", agentID), ScanAgentLeases)
+// refreshFact re-reads one satellite fact and updates its index.
+func refreshFact[T any, V any](ctx context.Context, s *Store, facts map[string]V, agentID types.AgentId, query statement, scan rowReader[T], value func(T) (V, bool)) error {
+	row, found, err := queryRow(ctx, s.db, query, scan)
 	if err != nil {
 		return err
 	}
 	if found {
-		facts.holders[agentID] = leaseHolder(holder)
-	} else {
-		delete(facts.holders, agentID)
+		fact, keep := value(row)
+		if keep {
+			facts[string(agentID)] = fact
+			return nil
+		}
 	}
+	delete(facts, string(agentID))
 	return nil
+}
+
+// refreshLeaseFact re-reads the open lease holder of one agent.
+func (s *Store) refreshLeaseFact(ctx context.Context, facts *fleetFacts, agent types.AgentId) error {
+	return refreshFact(ctx, s, facts.holders, agent, stmt("SELECT "+AgentLeasesColumns+" FROM "+AgentLeasesTable+" WHERE agent_id = ? AND until IS NULL", agent), ScanAgentLeases, func(row AgentLeasesRow) (agentHolder, bool) {
+		return leaseHolder(row), true
+	})
 }
 
 // refreshLocationFact re-reads the location of one agent.
 func (s *Store) refreshLocationFact(ctx context.Context, facts *fleetFacts, agent types.AgentId) error {
 	agentID := string(agent)
-	locations, err := s.readLocations(ctx, &agentID)
+	locations, err := s.readLocations(ctx, (*types.AgentId)(&agentID))
 	if err != nil {
 		return err
 	}
@@ -833,7 +842,7 @@ func (s *Store) refreshLocationFact(ctx context.Context, facts *fleetFacts, agen
 func (s *Store) refreshAxisFacts(ctx context.Context, facts *fleetFacts, agent types.AgentId) error {
 	agentID := string(agent)
 	for _, axis := range environmentAxes {
-		value, found, err := axis.one(ctx, s, agentID)
+		value, found, err := axis.one(ctx, s, types.AgentId(agentID))
 		if err != nil {
 			return err
 		}
@@ -848,47 +857,24 @@ func (s *Store) refreshAxisFacts(ctx context.Context, facts *fleetFacts, agent t
 
 // refreshTuningFact re-reads the open tuning of one agent.
 func (s *Store) refreshTuningFact(ctx context.Context, facts *fleetFacts, agent types.AgentId) error {
-	agentID := string(agent)
-	tuning, found, err := queryRow(ctx, s.db, stmt("SELECT "+AgentTuningsColumns+" FROM "+AgentTuningsTable+" WHERE agent_id = ? AND until IS NULL", agentID), ScanAgentTunings)
-	if err != nil {
-		return err
-	}
-	if found {
-		facts.tunings[agentID] = tuningOf(tuning)
-	} else {
-		delete(facts.tunings, agentID)
-	}
-	return nil
+	return refreshFact(ctx, s, facts.tunings, agent, stmt("SELECT "+AgentTuningsColumns+" FROM "+AgentTuningsTable+" WHERE agent_id = ? AND until IS NULL", agent), ScanAgentTunings, func(row AgentTuningsRow) (policy.AgentTuning, bool) {
+		return tuningOf(row), true
+	})
 }
 
 // refreshFormFact re-reads the open form of one agent.
 func (s *Store) refreshFormFact(ctx context.Context, facts *fleetFacts, agent types.AgentId) error {
-	agentID := string(agent)
-	form, found, err := queryRow(ctx, s.db, stmt("SELECT "+AgentFormsColumns+" FROM "+AgentFormsTable+" WHERE agent_id = ? AND until IS NULL", agentID), ScanAgentForms)
-	if err != nil {
-		return err
-	}
-	if formID := orchd.FormId(form.Form); found && formID.Valid() {
-		facts.forms[agentID] = formID
-	} else {
-		delete(facts.forms, agentID)
-	}
-	return nil
+	return refreshFact(ctx, s, facts.forms, agent, stmt("SELECT "+AgentFormsColumns+" FROM "+AgentFormsTable+" WHERE agent_id = ? AND until IS NULL", agent), ScanAgentForms, func(row AgentFormsRow) (orchd.FormId, bool) {
+		form := orchd.FormId(row.Form)
+		return form, form.Valid()
+	})
 }
 
 // refreshEndingFact re-reads the ending of one agent.
 func (s *Store) refreshEndingFact(ctx context.Context, facts *fleetFacts, agent types.AgentId) error {
-	agentID := string(agent)
-	ending, found, err := queryRow(ctx, s.db, stmt("SELECT "+AgentEndingsColumns+" FROM "+AgentEndingsTable+" WHERE agent_id = ?", agentID), ScanAgentEndings)
-	if err != nil {
-		return err
-	}
-	if found {
-		facts.endings[agentID] = ending.EndedAt
-	} else {
-		delete(facts.endings, agentID)
-	}
-	return nil
+	return refreshFact(ctx, s, facts.endings, agent, stmt("SELECT "+AgentEndingsColumns+" FROM "+AgentEndingsTable+" WHERE agent_id = ?", agent), ScanAgentEndings, func(row AgentEndingsRow) (int64, bool) {
+		return row.EndedAt, true
+	})
 }
 
 // clone is a copy of the fleet whose maps can change without changing f's.

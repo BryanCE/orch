@@ -11,11 +11,11 @@ import (
 )
 
 func homeSpace(id string) types.HomeSubject {
-	return types.HomeSubject{Kind: types.HomeSubjectSpace, ID: id}
+	return types.SpaceHome{Space: types.SpaceId(id)}
 }
 
 func homePack(id string) types.HomeSubject {
-	return types.HomeSubject{Kind: types.HomeSubjectPack, ID: id}
+	return types.PackHome{Root: types.AgentId(id)}
 }
 
 func TestHomeRowsParity(t *testing.T) {
@@ -52,8 +52,11 @@ func replayHomeCall(t *testing.T, s *store.Store, call parity.Call) {
 	ctx := t.Context()
 	switch call.Fn {
 	case "homeHandle":
-		subject := parity.Arg[types.HomeSubject](t, call, 0)
-		plexerID := parity.Arg[string](t, call, 1)
+		subject, err := types.ParseHomeSubject(call.Args[0])
+		if err != nil {
+			t.Fatal(err)
+		}
+		plexerID := types.BackendId(parity.Arg[string](t, call, 1))
 		got, err := s.HomeHandle(ctx, subject, plexerID)
 		if err != nil {
 			t.Fatal(err)

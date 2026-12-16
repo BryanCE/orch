@@ -38,8 +38,8 @@ type consoleScreenBufferInfo struct {
 	maximumWindowSize consoleCoord
 }
 
-// ErrWindowsTerminal is returned when a Windows console operation fails.
-var ErrWindowsTerminal = errors.New("Windows console operation failed")
+// errWindowsTerminal is returned when a Windows console operation fails.
+var errWindowsTerminal = errors.New("Windows console operation failed")
 
 // SetRawMode disables line processing and echo while preserving the original console mode.
 func SetRawMode(file *os.File) (func() error, error) {
@@ -86,7 +86,7 @@ func OnResize(_ func()) (stop func()) { return func() {} }
 
 func windowsConsoleError(name string, err error) error {
 	if err == syscall.Errno(0) {
-		return fmt.Errorf("%s: %w", name, ErrWindowsTerminal)
+		return fmt.Errorf("%s: %w", name, errWindowsTerminal)
 	}
-	return fmt.Errorf("%s: %w: %v", name, ErrWindowsTerminal, err)
+	return fmt.Errorf("%s: %w: %v", name, errWindowsTerminal, err)
 }

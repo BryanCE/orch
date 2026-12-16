@@ -46,7 +46,7 @@ func (c *Census) watchRefreshes(db *store.Store) {
 	c.watchedByID[db] = true
 	c.mu.Unlock()
 	if !already {
-		db.OnAgentRefreshed(func(string) { c.clearHeld() })
+		db.OnAgentRefreshed(func(agentID types.AgentId) { c.clearHeld() })
 	}
 }
 

@@ -107,7 +107,7 @@ func PrepareLaunch(ctx context.Context, state *server.DaemonState, request types
 }
 
 func relaunchProject(ctx context.Context, state *server.DaemonState, view orchd.AgentView) (string, error) {
-	project, err := server.AgentProjectDirectory(ctx, state, view.Id)
+	project, err := server.AgentProjectDirectory(ctx, state, types.AgentId(view.Id))
 	return project.Else(view.Environment.Cwd).Value, err
 }
 
@@ -119,11 +119,11 @@ func PrepareRelaunch(ctx context.Context, state *server.DaemonState, view orchd.
 		return types.LaunchPolicy{}, err
 	}
 	db := state.Store.Get()
-	readOnly, err := db.ReadOnlyOf(ctx, view.Id)
+	readOnly, err := db.ReadOnlyOf(ctx, types.AgentId(view.Id))
 	if err != nil {
 		return types.LaunchPolicy{}, err
 	}
-	worker, err := db.IsWorkerAgent(ctx, view.Id)
+	worker, err := db.IsWorkerAgent(ctx, types.AgentId(view.Id))
 	if err != nil {
 		return types.LaunchPolicy{}, err
 	}
@@ -133,7 +133,7 @@ func PrepareRelaunch(ctx context.Context, state *server.DaemonState, view orchd.
 		return types.LaunchPolicy{}, err
 	}
 	if string(view.HarnessId) == string(adapter.Id) {
-		extension, err := db.AgentExtension(ctx, view.Id, adapter)
+		extension, err := db.AgentExtension(ctx, types.AgentId(view.Id), adapter)
 		if err != nil {
 			return types.LaunchPolicy{}, err
 		}

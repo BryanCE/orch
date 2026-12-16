@@ -44,13 +44,13 @@ func activityPatch(event orchd.NotifyEvent) (types.PlaceFreeStatusPatch, error) 
 		if err != nil {
 			return types.PlaceFreeStatusPatch{}, err
 		}
-		return reportedRun{state: orchd.AgentState(value.NewState), dispatchID: value.DispatchId, task: value.Task, lastText: value.LastText, lastError: value.LastError, cost: value.Cost, tokens: value.Tokens}.patch(), nil
+		return reportedRun{state: orchd.AgentState(value.NewState), dispatchID: types.DispatchId(value.DispatchId), task: value.Task, lastText: value.LastText, lastError: value.LastError, cost: value.Cost, tokens: value.Tokens}.patch(), nil
 	case orchd.NotifyEventKindAsking:
 		value, err := event.AsAsking()
 		if err != nil {
 			return types.PlaceFreeStatusPatch{}, err
 		}
-		return reportedRun{state: orchd.AgentState(value.NewState), dispatchID: value.DispatchId, task: value.Task, lastText: value.LastText, lastError: value.LastError, cost: value.Cost, tokens: value.Tokens}.patch(), nil
+		return reportedRun{state: orchd.AgentState(value.NewState), dispatchID: types.DispatchId(value.DispatchId), task: value.Task, lastText: value.LastText, lastError: value.LastError, cost: value.Cost, tokens: value.Tokens}.patch(), nil
 	case orchd.NotifyEventKindMessage, orchd.NotifyEventKindClosed, orchd.NotifyEventKindHarness, orchd.NotifyEventKindTask:
 	}
 	return types.PlaceFreeStatusPatch{}, fmt.Errorf("event type %q has no activity", kind)
@@ -58,10 +58,13 @@ func activityPatch(event orchd.NotifyEvent) (types.PlaceFreeStatusPatch, error) 
 
 // reportedRun is what a transition or an asking event says of the agent's run; an empty text says nothing.
 type reportedRun struct {
-	state                                 orchd.AgentState
-	dispatchID, task, lastText, lastError string
-	cost                                  orchd.Optional[float64]
-	tokens                                *orchd.TokenTotals
+	state      orchd.AgentState
+	dispatchID types.DispatchId
+	task       string
+	lastText   string
+	lastError  string
+	cost       orchd.Optional[float64]
+	tokens     *orchd.TokenTotals
 }
 
 // patch is the status change the report makes: each thing the event does not say is kept.
@@ -74,7 +77,7 @@ func (run reportedRun) patch() types.PlaceFreeStatusPatch {
 		}
 	}
 	return types.PlaceFreeStatusPatch{
-		State: run.state, DispatchId: orchd.NonEmpty(run.dispatchID).PatchOrKeep(), Task: orchd.NonEmpty(run.task).PatchOrKeep(),
+		State: run.state, DispatchId: orchd.NonEmpty(string(run.dispatchID)).PatchOrKeep(), Task: orchd.NonEmpty(run.task).PatchOrKeep(),
 		Cost: run.cost.PatchOrKeep(), LastText: orchd.NonEmpty(run.lastText).PatchOrKeep(),
 		LastError: orchd.NonEmpty(run.lastError).PatchOrKeep(), Tokens: orchd.PatchSetOrKeep(tokens),
 	}
@@ -93,7 +96,7 @@ func stringPointer(value string) *string { return &value }
 // ApplyHostEvent applies an event a linked host's orchd sent about an agent this host asked it to run.
 func ApplyHostEvent(ctx context.Context, state *DaemonState, host types.LinkedHost, event orchd.NotifyEvent, now time.Time) error {
 	db := state.Store.Get()
-	location, err := db.AgentLocation(ctx, eventKey(event))
+	location, err := db.AgentLocation(ctx, types.AgentId(eventKey(event)))
 	if err != nil {
 		return err
 	}
@@ -138,18 +141,18 @@ func writeAgentActivity(ctx context.Context, state *DaemonState, db *store.Store
 	if err != nil {
 		return err
 	}
-	_, err = WriteAgentState(state, ctx, db, eventKey(event), patch, at)
+	_, err = WriteAgentState(state, ctx, db, types.AgentId(eventKey(event)), patch, at)
 	return err
 }
 
 // endHostAgent ends the agent in this host's store when it is still open, and puts its end on this host's screen.
 func endHostAgent(ctx context.Context, state *DaemonState, db *store.Store, host types.LinkedHost, event orchd.NotifyEvent, at int64) error {
-	view, err := db.AgentView(ctx, eventKey(event))
+	view, err := db.AgentView(ctx, types.AgentId(eventKey(event)))
 	if err != nil {
 		return err
 	}
 	if view != nil && !view.EndedAt.Set {
-		if err := db.EndAgent(ctx, eventKey(event), at, ""); err != nil {
+		if err := db.EndAgent(ctx, types.AgentId(eventKey(event)), at, ""); err != nil {
 			return err
 		}
 	}
@@ -172,7 +175,7 @@ func endHostAgent(ctx context.Context, state *DaemonState, db *store.Store, host
 // relayedEvent returns a linked host's event as this host publishes it: what that host said, with the agent's
 // spawner and holder as this host's store has them.
 func relayedEvent(ctx context.Context, db *store.Store, event orchd.NotifyEvent) (orchd.NotifyEvent, error) {
-	view, err := db.AgentView(ctx, eventKey(event))
+	view, err := db.AgentView(ctx, types.AgentId(eventKey(event)))
 	if err != nil {
 		return orchd.NotifyEvent{}, err
 	}
@@ -223,82 +226,57 @@ func eventRelayer(kind orchd.NotifyEventKind) (func(orchd.NotifyEvent, agentOwne
 	return nil, false
 }
 
-func relayTransitionEvent(event orchd.NotifyEvent, owners agentOwners) (orchd.NotifyEvent, error) {
-	value, err := event.AsTransition()
+func relayOwners(spawnedBy, spawnedByLabel, holder *string, owners agentOwners) {
+	*spawnedBy, *spawnedByLabel, *holder = owners.spawnedBy, owners.spawnedByLabel, owners.holder
+}
+
+func relayEvent[T any](event orchd.NotifyEvent, owners agentOwners, decode func(orchd.NotifyEvent) (T, error), setOwners func(*T, agentOwners), encode func(*orchd.NotifyEvent, T) error) (orchd.NotifyEvent, error) {
+	value, err := decode(event)
 	if err != nil {
 		return orchd.NotifyEvent{}, err
 	}
-	value.SpawnedBy, value.SpawnedByLabel, value.Holder = owners.spawnedBy, owners.spawnedByLabel, owners.holder
+	setOwners(&value, owners)
 	var relayed orchd.NotifyEvent
-	if err := relayed.FromNotifyEventTransition(value); err != nil {
+	if err := encode(&relayed, value); err != nil {
 		return orchd.NotifyEvent{}, err
 	}
 	return relayed, nil
+}
+
+func relayTransitionEvent(event orchd.NotifyEvent, owners agentOwners) (orchd.NotifyEvent, error) {
+	return relayEvent(event, owners, orchd.NotifyEvent.AsTransition, func(v *orchd.NotifyEventTransition, o agentOwners) {
+		relayOwners(&v.SpawnedBy, &v.SpawnedByLabel, &v.Holder, o)
+	}, (*orchd.NotifyEvent).FromNotifyEventTransition)
 }
 
 func relayAskingEvent(event orchd.NotifyEvent, owners agentOwners) (orchd.NotifyEvent, error) {
-	value, err := event.AsAsking()
-	if err != nil {
-		return orchd.NotifyEvent{}, err
-	}
-	value.SpawnedBy, value.SpawnedByLabel, value.Holder = owners.spawnedBy, owners.spawnedByLabel, owners.holder
-	var relayed orchd.NotifyEvent
-	if err := relayed.FromNotifyEventAsking(value); err != nil {
-		return orchd.NotifyEvent{}, err
-	}
-	return relayed, nil
+	return relayEvent(event, owners, orchd.NotifyEvent.AsAsking, func(v *orchd.NotifyEventAsking, o agentOwners) {
+		relayOwners(&v.SpawnedBy, &v.SpawnedByLabel, &v.Holder, o)
+	}, (*orchd.NotifyEvent).FromNotifyEventAsking)
 }
 
 func relayMessageEvent(event orchd.NotifyEvent, owners agentOwners) (orchd.NotifyEvent, error) {
-	value, err := event.AsMessage()
-	if err != nil {
-		return orchd.NotifyEvent{}, err
-	}
-	value.SpawnedBy, value.SpawnedByLabel, value.Holder = owners.spawnedBy, owners.spawnedByLabel, owners.holder
-	var relayed orchd.NotifyEvent
-	if err := relayed.FromNotifyEventMessage(value); err != nil {
-		return orchd.NotifyEvent{}, err
-	}
-	return relayed, nil
+	return relayEvent(event, owners, orchd.NotifyEvent.AsMessage, func(v *orchd.NotifyEventMessage, o agentOwners) {
+		relayOwners(&v.SpawnedBy, &v.SpawnedByLabel, &v.Holder, o)
+	}, (*orchd.NotifyEvent).FromNotifyEventMessage)
 }
 
 func relayClosedEvent(event orchd.NotifyEvent, owners agentOwners) (orchd.NotifyEvent, error) {
-	value, err := event.AsClosed()
-	if err != nil {
-		return orchd.NotifyEvent{}, err
-	}
-	value.SpawnedBy, value.SpawnedByLabel, value.Holder = owners.spawnedBy, owners.spawnedByLabel, owners.holder
-	var relayed orchd.NotifyEvent
-	if err := relayed.FromNotifyEventClosed(value); err != nil {
-		return orchd.NotifyEvent{}, err
-	}
-	return relayed, nil
+	return relayEvent(event, owners, orchd.NotifyEvent.AsClosed, func(v *orchd.NotifyEventClosed, o agentOwners) {
+		relayOwners(&v.SpawnedBy, &v.SpawnedByLabel, &v.Holder, o)
+	}, (*orchd.NotifyEvent).FromNotifyEventClosed)
 }
 
 func relayHarnessEvent(event orchd.NotifyEvent, owners agentOwners) (orchd.NotifyEvent, error) {
-	value, err := event.AsHarness()
-	if err != nil {
-		return orchd.NotifyEvent{}, err
-	}
-	value.SpawnedBy, value.SpawnedByLabel, value.Holder = owners.spawnedBy, owners.spawnedByLabel, owners.holder
-	var relayed orchd.NotifyEvent
-	if err := relayed.FromNotifyEventHarness(value); err != nil {
-		return orchd.NotifyEvent{}, err
-	}
-	return relayed, nil
+	return relayEvent(event, owners, orchd.NotifyEvent.AsHarness, func(v *orchd.NotifyEventHarness, o agentOwners) {
+		relayOwners(&v.SpawnedBy, &v.SpawnedByLabel, &v.Holder, o)
+	}, (*orchd.NotifyEvent).FromNotifyEventHarness)
 }
 
 func relayTaskEvent(event orchd.NotifyEvent, owners agentOwners) (orchd.NotifyEvent, error) {
-	value, err := event.AsTask()
-	if err != nil {
-		return orchd.NotifyEvent{}, err
-	}
-	value.SpawnedBy, value.SpawnedByLabel, value.Holder = owners.spawnedBy, owners.spawnedByLabel, owners.holder
-	var relayed orchd.NotifyEvent
-	if err := relayed.FromNotifyEventTask(value); err != nil {
-		return orchd.NotifyEvent{}, err
-	}
-	return relayed, nil
+	return relayEvent(event, owners, orchd.NotifyEvent.AsTask, func(v *orchd.NotifyEventTask, o agentOwners) {
+		relayOwners(&v.SpawnedBy, &v.SpawnedByLabel, &v.Holder, o)
+	}, (*orchd.NotifyEvent).FromNotifyEventTask)
 }
 
 // ReconcileHostAgents brings this host's references level with what a linked host's orchd holds now of the agents
@@ -336,7 +314,7 @@ func ReconcileHostAgents(ctx context.Context, state *DaemonState, host types.Lin
 // reconcileHostAgent moves this host's reference to one agent to the state the linked host's row for it shows, when
 // that differs from the state this host has, and applies the transition that host would have sent.
 func reconcileHostAgent(ctx context.Context, state *DaemonState, host types.LinkedHost, view orchd.AgentView, rowPtr *orchd.StatusRow, now time.Time) error {
-	entry, err := state.Presence.PresenceEntry(ctx, view.Id)
+	entry, err := state.Presence.PresenceEntry(ctx, types.AgentId(view.Id))
 	if err != nil {
 		return err
 	}

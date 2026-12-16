@@ -24,7 +24,7 @@ func EndHeldAgents(ctx context.Context, state *DaemonState, why string, now func
 	db := state.Store.Get()
 	for _, id := range state.Held.ids() {
 		// A login terminal is held too, and is no agent.
-		view, err := db.AgentView(ctx, id)
+		view, err := db.AgentView(ctx, types.AgentId(id))
 		if err != nil {
 			return err
 		}
@@ -51,7 +51,7 @@ func EndHeldAgents(ctx context.Context, state *DaemonState, why string, now func
 		if err := publishHeldEvent(state, event); err != nil {
 			return err
 		}
-		if err := db.EndAgent(ctx, id, at.UnixMilli(), ""); err != nil {
+		if err := db.EndAgent(ctx, types.AgentId(id), at.UnixMilli(), ""); err != nil {
 			return err
 		}
 	}

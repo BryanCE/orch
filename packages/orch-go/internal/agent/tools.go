@@ -108,10 +108,11 @@ func (tool askTool) Execute(_ types.ToolCallId, raw json.RawMessage, _ json.RawM
 	if err != nil || key == "" {
 		return tool.timedOut()
 	}
-	questionID, err := shared.MintRandomID(questionIDLength, base36Digits)
+	questionIDText, err := shared.MintRandomID(questionIDLength, base36Digits)
 	if err != nil {
 		return tool.timedOut()
 	}
+	questionID := types.QuestionId(questionIDText)
 	now := presence.options.Now()
 	askedAt := float64(now.UnixMilli())
 	ts := now.UTC().Format(isoMilliLayout)
@@ -122,7 +123,7 @@ func (tool askTool) Execute(_ types.ToolCallId, raw json.RawMessage, _ json.RawM
 		Notice:     orchd.AgentNoticeNoticeQuestion,
 		Options:    []orchd.QuestionOption{},
 		Question:   question,
-		QuestionId: questionID,
+		QuestionId: string(questionID),
 	}); err != nil {
 		return tool.timedOut()
 	}

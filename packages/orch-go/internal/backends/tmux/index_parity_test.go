@@ -40,7 +40,10 @@ func TestTmuxBackendParity(t *testing.T) {
 			case "createHome":
 				reply := parity.Arg[string](t, call, 0)
 				failure := parity.Arg[*string](t, call, 1)
-				subject := parity.Arg[types.HomeSubject](t, call, 2)
+				subject, err := types.ParseHomeSubject(call.Args[2])
+				if err != nil {
+					t.Fatal(err)
+				}
 				request := parity.Arg[types.CreateHomeRequest](t, call, 3)
 				var argv [][]string
 				home, err := (*homeReplying(reply, failure, &argv).Roles().SpaceHome).Create(ctx, subject, request)

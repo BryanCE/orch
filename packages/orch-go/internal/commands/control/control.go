@@ -57,9 +57,14 @@ type dispatchSettings struct {
 	KeepContext bool
 }
 
-// resolveDriveTarget is a target a drive verb may take from a live holder with --steal.
-func resolveDriveTarget(ctx context.Context, services types.DaemonClient, self commands.CallerSelf, target string, gov types.WriteGovernance) (commands.ResolvedTarget, error) {
-	return commands.ResolveOwnedTarget(ctx, services, self, target, commands.ResolveOwnedOptions{ResolveOptions: commands.ResolveOptions{CrossSpace: gov.CrossSpace}, Override: gov.Steal})
+// resolveDriveTarget is a target a drive verb may take from a live holder with --steal, and the handle that
+// reaches it: its pane, else its key.
+func resolveDriveTarget(ctx context.Context, services types.DaemonClient, self commands.CallerSelf, target string, gov types.WriteGovernance) (commands.ResolvedTarget, string, error) {
+	resolved, err := commands.ResolveOwnedTarget(ctx, services, self, target, commands.ResolveOwnedOptions{ResolveOptions: commands.ResolveOptions{CrossSpace: gov.CrossSpace}, Override: gov.Steal})
+	if err != nil {
+		return resolved, "", err
+	}
+	return resolved, resolved.Entity.PaneId.Else(resolved.Entity.Key).Value, nil
 }
 
 // pipedText is the text the second agent of a pipe receives.
@@ -82,20 +87,20 @@ func reportDelivery(identity deliveryIdentity, id string, ack types.DeliveryAck,
 	if json {
 		switch identity.Action {
 		case shared.DeliveryActionDispatch:
-			return commands.PrintJSON(orchd.DispatchOutput{Target: identity.Target, Name: identity.Name, Action: orchd.DispatchOutputActionDispatch, Id: id, Ack: orchd.DeliveryAck(ack)}, false)
+			return commands.PrintJSON(orchd.DispatchOutput{Target: identity.Target, Name: identity.Name, Action: orchd.DispatchOutputActionDispatch, Id: string(id), Ack: orchd.DeliveryAck(ack)}, false)
 		case shared.DeliveryActionMessage, shared.DeliveryActionAnswer:
 			action := orchd.MessageSentOutputActionMessage
 			if identity.Action == shared.DeliveryActionAnswer {
 				action = orchd.MessageSentOutputActionAnswer
 			}
-			return commands.PrintJSON(orchd.MessageSentOutput{Target: identity.Target, Name: identity.Name, Action: action, Id: id, Ack: orchd.DeliveryAck(ack)}, false)
+			return commands.PrintJSON(orchd.MessageSentOutput{Target: identity.Target, Name: identity.Name, Action: action, Id: string(id), Ack: orchd.DeliveryAck(ack)}, false)
 		case shared.DeliveryActionPipe:
-			return commands.PrintJSON(orchd.PipeOutput{Target: identity.Target, Name: identity.Name, Action: orchd.Pipe, Id: id, Ack: orchd.DeliveryAck(ack)}, false)
+			return commands.PrintJSON(orchd.PipeOutput{Target: identity.Target, Name: identity.Name, Action: orchd.Pipe, Id: string(id), Ack: orchd.DeliveryAck(ack)}, false)
 		case shared.DeliveryActionTask:
 			return fmt.Errorf("unsupported delivery action %s", identity.Action)
 		}
 	}
-	return shared.WriteDelivery(commands.Stdout, shared.Delivery{Target: identity.Target, Name: identity.Name, Action: identity.Action, ID: id, Ack: ack}, shared.DeliveryOptions{JSON: false, Suffix: orchd.Some(suffix)})
+	return shared.WriteDelivery(commands.Stdout, shared.Delivery{Target: identity.Target, Name: identity.Name, Action: identity.Action, ID: types.DeliveryId(id), Ack: ack}, shared.DeliveryOptions{JSON: false, Suffix: orchd.Some(suffix)})
 }
 
 // CmdPipe hands the first agent's result to the second.
@@ -378,15 +383,11 @@ func CmdModel(ctx context.Context, services types.DaemonClient, args []string) e
 	if err != nil {
 		return err
 	}
-	resolved, err := resolveDriveTarget(ctx, services, self, target, gov)
+	resolved, handle, err := resolveDriveTarget(ctx, services, self, target, gov)
 	if err != nil {
 		return err
 	}
 	ent := resolved.Entity
-	handle := ent.Key
-	if ent.PaneId.Set {
-		handle = ent.PaneId.Value
-	}
 	spec, err := modelSpecFor(ctx, services, resolved, target, modelArg)
 	if err != nil {
 		return err
@@ -479,7 +480,7 @@ func setAgentModel(ctx context.Context, services types.DaemonClient, agentKey, m
 // dispatched is what orchd accepted for one dispatch.
 type dispatched struct {
 	Accepted bool
-	ID       string
+	ID       types.DispatchId
 	Ack      types.DeliveryAck
 }
 
@@ -512,7 +513,7 @@ func DispatchToAgent(ctx context.Context, services types.DaemonClient, logger ty
 	// the CLI can name the dispatch it just made — without this record half the system writes nothing
 	// anywhere, ever.
 	logger.ForCorrelation(types.CorrelationId(delivered.Id)).ForAgent(types.AgentId(key)).Info("dispatch.cli-accepted", orchlog.Text("target", key))
-	return dispatched{Accepted: true, ID: delivered.Id, Ack: types.DeliveryAck(delivered.Ack)}, nil
+	return dispatched{Accepted: true, ID: types.DispatchId(delivered.Id), Ack: types.DeliveryAck(delivered.Ack)}, nil
 }
 
 // recordAdoptedAgent records the row for an agent this dispatch just adopted. A spawned agent already
@@ -666,7 +667,7 @@ func CmdDispatch(ctx context.Context, services types.DaemonClient, args []string
 	}
 	// The id names this dispatch in `orch status` (.dispatchId): matching the two proves the agent runs
 	// the prompt this command sent, not some other delivery.
-	return reportDelivery(deliveryIdentity{Target: key, Name: effectiveName, Action: shared.DeliveryActionDispatch}, result.ID, result.Ack, resolved.JSON, "")
+	return reportDelivery(deliveryIdentity{Target: key, Name: effectiveName, Action: shared.DeliveryActionDispatch}, string(result.ID), result.Ack, resolved.JSON, "")
 }
 
 // renameForDispatch renames the agent before the dispatch, when --rename was given.
@@ -727,15 +728,11 @@ func resolveDispatchSettings(ctx context.Context, services types.DaemonClient, s
 	if err != nil {
 		return dispatchSettings{}, err
 	}
-	resolved, err := resolveDriveTarget(ctx, services, self, target, gov)
+	resolved, handle, err := resolveDriveTarget(ctx, services, self, target, gov)
 	if err != nil {
 		return dispatchSettings{}, err
 	}
 	ent := resolved.Entity
-	handle := ent.Key
-	if ent.PaneId.Set {
-		handle = ent.PaneId.Value
-	}
 	recorded := ent.Agent
 	if resolved.View != nil && resolved.View.HarnessId != "" {
 		recorded = orchd.Some(resolved.View.HarnessId)

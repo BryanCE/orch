@@ -16,19 +16,19 @@ type paneSink func(snapshot types.PaneStatusSnapshot)
 
 // CreatePanePainter paints one agent's pane with its current state. Each sink suppresses an unchanged
 // status line, so it is retained by agent and pane; an agent that moves gets a sink for its new pane.
-func CreatePanePainter(ctx context.Context, backends *registry.Registry, db *store.Store, book *presence.Book) func(agentID string, snapshot types.PaneStatusSnapshot) error {
+func CreatePanePainter(ctx context.Context, backends *registry.Registry, db *store.Store, book *presence.Book) func(agentID types.AgentId, snapshot types.PaneStatusSnapshot) error {
 	var mu sync.Mutex
 	sinks := make(map[string]paneSink)
-	return func(agentID string, snapshot types.PaneStatusSnapshot) error {
+	return func(agentID types.AgentId, snapshot types.PaneStatusSnapshot) error {
 		pane := paneHere(ctx, db, agentID)
 		if !pane.Set {
 			return nil
 		}
-		sinkKey := agentID + " " + pane.Value
+		sinkKey := string(agentID) + " " + pane.Value
 		mu.Lock()
 		sink := sinks[sinkKey]
 		if sink == nil {
-			hud := backends.ActivePaneHud(ctx, book.Records(), &agentID)
+			hud := backends.ActivePaneHud(ctx, book.Records(), (*string)(&agentID))
 			sink = hud.StatusReporter(pane)
 			sinks[sinkKey] = sink
 		}
@@ -39,8 +39,8 @@ func CreatePanePainter(ctx context.Context, backends *registry.Registry, db *sto
 }
 
 // paneHere is the pane an agent sits in on this machine; an agent on another host has none here to paint.
-func paneHere(ctx context.Context, db *store.Store, agentID string) orchd.Optional[string] {
-	agent, err := processplace.HereAgentIfAny(ctx, db, agentID)
+func paneHere(ctx context.Context, db *store.Store, agentID types.AgentId) orchd.Optional[string] {
+	agent, err := processplace.HereAgentIfAny(ctx, db, string(agentID))
 	if err != nil || agent == nil {
 		return orchd.Optional[string]{}
 	}

@@ -4405,7 +4405,7 @@ type AdoptBody struct {
 	CrossSpace Optional[bool] `json:"crossSpace,omitzero"`
 
 	// Targets The agents to adopt, by target, when some are named.
-	Targets []string `json:"targets,omitempty"`
+	Targets []string `json:"targets,omitzero"`
 
 	// All Whether to adopt every agent found on this machine, rather than the named targets.
 	All Optional[bool] `json:"all,omitzero"`
@@ -4444,7 +4444,7 @@ type AdoptRequest struct {
 	CrossSpace Optional[bool] `json:"crossSpace,omitzero"`
 
 	// Targets The agents to adopt, by target, when some are named.
-	Targets []string `json:"targets,omitempty"`
+	Targets []string `json:"targets,omitzero"`
 
 	// All Whether to adopt every agent found on this machine, rather than the named targets.
 	All Optional[bool] `json:"all,omitzero"`
@@ -4921,6 +4921,15 @@ type AgentTailLookupFound struct {
 // AgentTailLookupFoundKind Discriminator: Marks a lookup that found the session.
 type AgentTailLookupFoundKind string
 
+// AgentHolder Who holds an agent right now, and since when.
+type AgentHolder struct {
+	// OrchId The id of the orch that holds the agent.
+	OrchId string `json:"orchId"`
+
+	// Since When the holder took the agent, as a Unix time in milliseconds.
+	Since float64 `json:"since"`
+}
+
 // AgentView One agent, with its identity, holder, environment and tuning kept as separate facts.
 type AgentView struct {
 	// Id The id of the agent.
@@ -4951,13 +4960,7 @@ type AgentView struct {
 	RootAgentId string `json:"rootAgentId"`
 
 	// HeldBy Who holds the agent now, or null when it is unheld.
-	HeldBy *struct {
-		// OrchId The id of the orch that holds the agent.
-		OrchId string `json:"orchId"`
-
-		// Since When the holder took the agent, as a Unix time in milliseconds.
-		Since float64 `json:"since"`
-	} `json:"heldBy"`
+	HeldBy *AgentHolder `json:"heldBy"`
 
 	// Environment Where the agent runs: its plexer, place, worktree, branch and host.
 	Environment AgentEnvironment `json:"environment"`
@@ -5409,10 +5412,10 @@ type CheckFinding struct {
 	Fix *CheckFix `json:"fix,omitempty"`
 
 	// Backends The backends the check looked at, one report each.
-	Backends []CheckBackend `json:"backends,omitempty"`
+	Backends []CheckBackend `json:"backends,omitzero"`
 
 	// IgnoredRecords Malformed records the check found and skipped, each with its path and reason.
-	IgnoredRecords []IgnoredRecord `json:"ignoredRecords,omitempty"`
+	IgnoredRecords []IgnoredRecord `json:"ignoredRecords,omitzero"`
 }
 
 // CheckFix The fix a check offers, described and never carried.
@@ -5740,7 +5743,7 @@ type CommandSpec struct {
 	Name string `json:"name"`
 
 	// Aliases Other command spellings accepted by the CLI.
-	Aliases []string `json:"aliases,omitempty"`
+	Aliases []string `json:"aliases,omitzero"`
 
 	// Section A section of the orch help map.
 	Section HelpSection `json:"section,omitempty"`
@@ -5755,7 +5758,7 @@ type CommandSpec struct {
 	Flags []FlagSpec `json:"flags"`
 
 	// Subcommands The commands nested under this command.
-	Subcommands []CommandSpec `json:"subcommands,omitempty"`
+	Subcommands []CommandSpec `json:"subcommands,omitzero"`
 
 	// OpenFlags Whether undeclared flags are accepted for this command.
 	OpenFlags Optional[CommandSpecOpenFlags] `json:"openFlags,omitzero"`
@@ -6443,7 +6446,7 @@ type DoctorRequest struct {
 	Fix bool `json:"fix"`
 
 	// Only The checks whose fixes are applied, when the run is narrowed to some.
-	Only []string `json:"only,omitempty"`
+	Only []string `json:"only,omitzero"`
 
 	// Project The CLI's project directory: doctor checks its project file, never orchd's own directory.
 	Project string `json:"project"`
@@ -6663,7 +6666,7 @@ type FlagSpec struct {
 	Name string `json:"name"`
 
 	// Aliases Other spellings of the flag, including their dashes.
-	Aliases []string `json:"aliases,omitempty"`
+	Aliases []string `json:"aliases,omitzero"`
 
 	// Arity The number of values a flag takes: none, one, or many.
 	Arity FlagArity `json:"arity"`
@@ -8031,7 +8034,7 @@ type NotifyEventAsking struct {
 	Tokens *TokenTotals `json:"tokens,omitempty"`
 
 	// FilesTouched The files the agent has touched.
-	FilesTouched []string `json:"filesTouched,omitempty"`
+	FilesTouched []string `json:"filesTouched,omitzero"`
 
 	// Type Discriminator: the agent is asking a question.
 	Type NotifyEventAskingType `json:"type"`
@@ -8358,7 +8361,7 @@ type NotifyEventTransition struct {
 	Tokens *TokenTotals `json:"tokens,omitempty"`
 
 	// FilesTouched The files the agent has touched.
-	FilesTouched []string `json:"filesTouched,omitempty"`
+	FilesTouched []string `json:"filesTouched,omitzero"`
 
 	// Type Discriminator: the agent changed state.
 	Type NotifyEventTransitionType `json:"type"`
@@ -9347,7 +9350,7 @@ type PeerViewRequest struct {
 	OwnKey string `json:"ownKey"`
 
 	// Keys The keys of the agents to view, when some are named.
-	Keys []string `json:"keys,omitempty"`
+	Keys []string `json:"keys,omitzero"`
 
 	// AllSpaces Whether the view covers every space, not only the caller's.
 	AllSpaces Optional[bool] `json:"allSpaces,omitzero"`
@@ -10935,7 +10938,7 @@ type SessionView struct {
 	Turns Optional[float64] `json:"turns,omitzero"`
 
 	// Entries The renderable turns of the session, in order.
-	Entries []SessionViewEntry `json:"entries,omitempty"`
+	Entries []SessionViewEntry `json:"entries,omitzero"`
 }
 
 // SessionViewEntry One content-bearing turn of a session view, normalized across harnesses.
@@ -10947,7 +10950,7 @@ type SessionViewEntry struct {
 	Text string `json:"text,omitempty"`
 
 	// ToolCalls The tool calls the turn made, in order.
-	ToolCalls []SessionToolCall `json:"toolCalls,omitempty"`
+	ToolCalls []SessionToolCall `json:"toolCalls,omitzero"`
 
 	// Tool The name of the tool a tool turn ran.
 	Tool string `json:"tool,omitempty"`
@@ -11076,7 +11079,7 @@ type SettingsNotifyCommandOutput struct {
 	Id SettingsNotifyCommandOutputId `json:"id"`
 
 	// On The agent states that trigger this notification sink, when configured.
-	On []AgentState `json:"on,omitempty"`
+	On []AgentState `json:"on,omitzero"`
 
 	// Command The command run for each event: one shell line, or a program followed by its arguments.
 	Command SettingsNotifyCommandOutput_Command `json:"command"`
@@ -11102,7 +11105,7 @@ type SettingsNotifyDesktopOutput struct {
 	Id SettingsNotifyDesktopOutputId `json:"id"`
 
 	// On The agent states that trigger this notification sink, when configured.
-	On []AgentState `json:"on,omitempty"`
+	On []AgentState `json:"on,omitzero"`
 }
 
 // SettingsNotifyDesktopOutputId The notification sink identifier: desktop.
@@ -11114,7 +11117,7 @@ type SettingsNotifyHerdrOutput struct {
 	Id SettingsNotifyHerdrOutputId `json:"id"`
 
 	// On The agent states that trigger this notification sink, when configured.
-	On []AgentState `json:"on,omitempty"`
+	On []AgentState `json:"on,omitzero"`
 }
 
 // SettingsNotifyHerdrOutputId The notification sink identifier: herdr.
@@ -11126,7 +11129,7 @@ type SettingsNotifyOrcaOutput struct {
 	Id SettingsNotifyOrcaOutputId `json:"id"`
 
 	// On The agent states that trigger this notification sink, when configured.
-	On []AgentState `json:"on,omitempty"`
+	On []AgentState `json:"on,omitzero"`
 }
 
 // SettingsNotifyOrcaOutputId The notification sink identifier: orca.
@@ -11146,7 +11149,7 @@ type SettingsNotifySoundOutput struct {
 	Id SettingsNotifySoundOutputId `json:"id"`
 
 	// On The agent states that trigger this notification sink, when configured.
-	On []AgentState `json:"on,omitempty"`
+	On []AgentState `json:"on,omitzero"`
 }
 
 // SettingsNotifySoundOutputId The notification sink identifier: sound.
@@ -11158,7 +11161,7 @@ type SettingsNotifyTmuxOutput struct {
 	Id SettingsNotifyTmuxOutputId `json:"id"`
 
 	// On The agent states that trigger this notification sink, when configured.
-	On []AgentState `json:"on,omitempty"`
+	On []AgentState `json:"on,omitzero"`
 }
 
 // SettingsNotifyTmuxOutputId The notification sink identifier: tmux.
@@ -11170,7 +11173,7 @@ type SettingsNotifyWebhookOutput struct {
 	Id SettingsNotifyWebhookOutputId `json:"id"`
 
 	// On The agent states that trigger this notification sink, when configured.
-	On []AgentState `json:"on,omitempty"`
+	On []AgentState `json:"on,omitzero"`
 
 	// Url The http or https URL each event is posted to.
 	Url string `json:"url"`

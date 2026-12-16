@@ -25,6 +25,16 @@ import (
 type tabResult = wire.TabResult
 
 // credentialOf returns the credential a tab verb acts for.
+func decodeTabAction[T any](decode func() (T, error), caller *orchd.Caller) (T, orchd.Caller, error) {
+	action, err := decode()
+	if err != nil {
+		var zero T
+		return zero, orchd.Caller{}, err
+	}
+	credential, err := credentialOf(caller)
+	return action, credential, err
+}
+
 func credentialOf(caller *orchd.Caller) (orchd.Caller, error) {
 	if caller == nil {
 		return orchd.Caller{}, fmt.Errorf("a tab verb names its caller; this request carried no credential")
@@ -45,7 +55,7 @@ func selfSpace(ctx context.Context, db *store.Store, caller orchd.Caller) (types
 		return "", kind, orchd.Optional[string]{}, nil
 	}
 	space, err := selfid.SpaceOfAgent(ctx, db, string(self.ID))
-	return types.AgentId(self.ID), kind, space, err
+	return self.ID, kind, space, err
 }
 
 // CallerCoordinate returns the plexer coordinate holding the caller's recorded place, or null for a caller in no place this plexer still lists.
@@ -54,7 +64,7 @@ func callerCoordinate(ctx context.Context, state *server.DaemonState, backend ty
 	if err != nil || id == "" {
 		return orchd.Optional[string]{}, err
 	}
-	view, err := state.Store.Get().AgentView(ctx, string(id))
+	view, err := state.Store.Get().AgentView(ctx, id)
 	if err != nil || view == nil || !view.Environment.Plexer.Set || string(backend.ID()) != view.Environment.Plexer.Value || !view.Environment.Handle.Set {
 		return orchd.Optional[string]{}, err
 	}
@@ -245,7 +255,7 @@ func newTab(ctx context.Context, state *server.DaemonState, backend types.Backen
 		}
 		coordinate = value
 	} else {
-		listed, err := handlers.SpaceListing(ctx, state.Store.Get(), action.Space.Value, string(backend.ID()))
+		listed, err := handlers.SpaceListing(ctx, state.Store.Get(), action.Space.Value, backend.ID())
 		if err != nil {
 			return tabResult{}, err
 		}
@@ -303,11 +313,7 @@ func TabVerb(ctx context.Context, state *server.DaemonState, params wire.TabPara
 
 // runListTabs runs the list verb: the tabs in the caller's home, narrowed to its space unless all is asked.
 func runListTabs(ctx context.Context, state *server.DaemonState, backend types.Backend[types.BackendHandle], home types.GroupHomeRole[types.BackendHandle], params wire.TabParams) (tabResult, error) {
-	listAction, err := params.Action.AsList()
-	if err != nil {
-		return tabResult{}, err
-	}
-	credential, err := credentialOf(params.Caller)
+	listAction, credential, err := decodeTabAction(params.Action.AsList, params.Caller)
 	if err != nil {
 		return tabResult{}, err
 	}
@@ -316,11 +322,7 @@ func runListTabs(ctx context.Context, state *server.DaemonState, backend types.B
 
 // runNewTab runs the new verb: a tab opened in the caller's space, or in the space the verb names.
 func runNewTab(ctx context.Context, state *server.DaemonState, backend types.Backend[types.BackendHandle], home types.GroupHomeRole[types.BackendHandle], params wire.TabParams) (tabResult, error) {
-	newAction, err := params.Action.AsNew()
-	if err != nil {
-		return tabResult{}, err
-	}
-	credential, err := credentialOf(params.Caller)
+	newAction, credential, err := decodeTabAction(params.Action.AsNew, params.Caller)
 	if err != nil {
 		return tabResult{}, err
 	}

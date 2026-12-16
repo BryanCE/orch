@@ -14,7 +14,7 @@ func TestPtyParity(t *testing.T) {
 			var shape struct {
 				Kind  string           `json:"kind"`
 				Agent *types.HereAgent `json:"agent"`
-				ID    *string          `json:"id"`
+				ID    *types.HeldId    `json:"id"`
 			}
 			if err := json.Unmarshal(c.Args[0], &shape); err != nil {
 				t.Fatal(err)
@@ -23,7 +23,7 @@ func TestPtyParity(t *testing.T) {
 			if shape.Kind == "agent" {
 				terminal = types.AgentHeldTerminal{Agent: *shape.Agent}
 			} else {
-				terminal = types.LoginHeldTerminal{ID: types.HeldId(*shape.ID)}
+				terminal = types.LoginHeldTerminal{ID: *shape.ID}
 			}
 			parity.Same(t, c, terminal.HeldId())
 		default:

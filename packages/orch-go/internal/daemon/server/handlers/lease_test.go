@@ -89,7 +89,7 @@ func TestRenameTarget(t *testing.T) {
 	db := state.Store.Get()
 	leaseTestAgent(t, ctx, db, "agent-a", orchd.Optional[string]{})
 	caller := "agent-a"
-	got, err := handlers.XRenameTarget(ctx, state.Liveness, db, state.Presence, "agent-a", caller, "renamed")
+	got, err := handlers.XRenameTarget(ctx, state.Liveness, db, state.Presence, "agent-a", types.AgentId(caller), "renamed")
 	if err != nil || got.Id != "agent-a" || got.Name != "renamed" {
 		t.Fatalf("RenameTarget = %+v, %v", got, err)
 	}

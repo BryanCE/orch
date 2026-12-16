@@ -71,10 +71,10 @@ func writeQueueTask(task types.TaskRec, jsonOut bool, plainText string) {
 }
 
 // withQueueCaller runs a queue verb against the daemon as the registered caller; any failure is a refusal.
-func withQueueCaller(ctx context.Context, services types.DaemonClient, run func(callerID string) error) error {
+func withQueueCaller(ctx context.Context, services types.DaemonClient, run func(callerID types.AgentId) error) error {
 	callerID, err := callerId(ctx, services)
 	if err == nil {
-		err = run(callerID)
+		err = run(types.AgentId(callerID))
 	}
 	if err != nil {
 		return refusal.Die(err.Error())
@@ -244,8 +244,8 @@ func queueEdit(ctx context.Context, services types.DaemonClient, invocation cli.
 	if text == "" {
 		return usageError(invocation)
 	}
-	return withQueueCaller(ctx, services, func(callerID string) error {
-		edited, err := CallDaemon(ctx, services, wire.QueueEditCall(wire.QueueEditParams{Target: id, By: callerID, Text: text}), types.WriteGovernance{}, nil)
+	return withQueueCaller(ctx, services, func(callerID types.AgentId) error {
+		edited, err := CallDaemon(ctx, services, wire.QueueEditCall(wire.QueueEditParams{Target: id, By: string(callerID), Text: text}), types.WriteGovernance{}, nil)
 		if err != nil {
 			return err
 		}
@@ -263,12 +263,12 @@ func onePositional(invocation cli.Invocation) (string, error) {
 }
 
 // actOnTask runs one verb on the one task the invocation names, as the caller, and prints the task it leaves.
-func actOnTask(ctx context.Context, services types.DaemonClient, invocation cli.Invocation, done string, act func(id, callerID string) (types.TaskRec, error)) error {
+func actOnTask(ctx context.Context, services types.DaemonClient, invocation cli.Invocation, done string, act func(id string, callerID types.AgentId) (types.TaskRec, error)) error {
 	id, err := onePositional(invocation)
 	if err != nil {
 		return err
 	}
-	return withQueueCaller(ctx, services, func(callerID string) error {
+	return withQueueCaller(ctx, services, func(callerID types.AgentId) error {
 		task, err := act(id, callerID)
 		if err != nil {
 			return err
@@ -280,16 +280,16 @@ func actOnTask(ctx context.Context, services types.DaemonClient, invocation cli.
 
 func queueTakeOn(ctx context.Context, services types.DaemonClient, invocation cli.Invocation) error {
 	agent, _ := invocation.Flags.Value("--agent")
-	return actOnTask(ctx, services, invocation, "Took on", func(id, callerID string) (types.TaskRec, error) {
+	return actOnTask(ctx, services, invocation, "Took on", func(id string, callerID types.AgentId) (types.TaskRec, error) {
 		taker := callerID
 		if agent != "" {
 			view, err := orchAgent(ctx, services, agent)
 			if err != nil {
 				return types.TaskRec{}, err
 			}
-			taker = view.Id
+			taker = types.AgentId(view.Id)
 		}
-		taken, err := CallDaemon(ctx, services, wire.QueueTakeOnCall(wire.QueueTakeOnParams{Target: id, Taker: taker}), types.WriteGovernance{}, nil)
+		taken, err := CallDaemon(ctx, services, wire.QueueTakeOnCall(wire.QueueTakeOnParams{Target: id, Taker: string(taker)}), types.WriteGovernance{}, nil)
 		return taken.Task, err
 	})
 }
@@ -299,8 +299,8 @@ func queueReap(ctx context.Context, services types.DaemonClient, invocation cli.
 	if err != nil {
 		return err
 	}
-	return withQueueCaller(ctx, services, func(callerID string) error {
-		if _, err := CallDaemon(ctx, services, wire.QueueReapCall(wire.QueueReapParams{Target: id, By: callerID}), types.WriteGovernance{}, nil); err != nil {
+	return withQueueCaller(ctx, services, func(callerID types.AgentId) error {
+		if _, err := CallDaemon(ctx, services, wire.QueueReapCall(wire.QueueReapParams{Target: id, By: string(callerID)}), types.WriteGovernance{}, nil); err != nil {
 			return err
 		}
 		if invocation.Flags.Has("--json") {
@@ -328,8 +328,8 @@ func queueIntake(ctx context.Context, services types.DaemonClient, invocation cl
 		return usageError(invocation, "--close needs the <space> it closes")
 	}
 	agent, _ := flags.Value("--agent")
-	return withQueueCaller(ctx, services, func(callerID string) error {
-		params, err := buildIntakeParams(ctx, services, types.AgentId(callerID), closing, agent, positional)
+	return withQueueCaller(ctx, services, func(callerID types.AgentId) error {
+		params, err := buildIntakeParams(ctx, services, callerID, closing, agent, positional)
 		if err != nil {
 			return err
 		}
@@ -381,8 +381,8 @@ func printIntakeList(asJSON bool, intakes []orchd.PackIntake) {
 }
 
 func queueCancel(ctx context.Context, services types.DaemonClient, invocation cli.Invocation) error {
-	return actOnTask(ctx, services, invocation, "Cancelled", func(id, callerID string) (types.TaskRec, error) {
-		cancelled, err := CallDaemon(ctx, services, wire.QueueCancelCall(wire.QueueCancelParams{Target: id, By: callerID}), types.WriteGovernance{}, nil)
+	return actOnTask(ctx, services, invocation, "Cancelled", func(id string, callerID types.AgentId) (types.TaskRec, error) {
+		cancelled, err := CallDaemon(ctx, services, wire.QueueCancelCall(wire.QueueCancelParams{Target: id, By: string(callerID)}), types.WriteGovernance{}, nil)
 		return cancelled.Task, err
 	})
 }

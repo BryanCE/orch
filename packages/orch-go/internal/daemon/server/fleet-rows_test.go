@@ -6,12 +6,13 @@ import (
 
 	"github.com/BryanCE/orch/packages/orch-go/internal/orchd"
 	"github.com/BryanCE/orch/packages/orch-go/internal/shared"
+	"github.com/BryanCE/orch/packages/orch-go/internal/types"
 )
 
 func TestLeasePayloadFromUnknownAgent(t *testing.T) {
 	facts := shared.LeaseFacts{
-		ViewOf:      func(string) (*orchd.AgentView, error) { return nil, nil },
-		HolderAlive: func(string) (bool, error) { return false, nil },
+		ViewOf:      func(types.AgentId) (*orchd.AgentView, error) { return nil, nil },
+		HolderAlive: func(types.AgentId) (bool, error) { return false, nil },
 	}
 	payload, err := server.LeasePayloadFrom("a1", facts)
 	if err != nil {

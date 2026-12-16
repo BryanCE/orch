@@ -23,7 +23,7 @@ func queueParityCases() map[string]queueParityCase {
 			parity.SameError(t, call, err)
 		},
 		"packIntakes": func(ctx context.Context, t *testing.T, s *store.Store, call parity.Call) {
-			got, err := queue.PackIntakes(ctx, s, parity.Arg[string](t, call, 0))
+			got, err := queue.PackIntakes(ctx, s, types.PackId(parity.Arg[string](t, call, 0)))
 			if err != nil {
 				t.Fatal(err)
 			}
@@ -64,7 +64,7 @@ func queueParityCases() map[string]queueParityCase {
 			parity.SameError(t, call, err)
 		},
 		"takeOnTask": func(ctx context.Context, t *testing.T, s *store.Store, call parity.Call) {
-			_, err := queue.TakeOnTask(ctx, s, time.UnixMilli(0), parity.Arg[string](t, call, 0), parity.Arg[string](t, call, 1))
+			_, err := queue.TakeOnTask(ctx, s, time.UnixMilli(0), parity.Arg[string](t, call, 0), types.AgentId(parity.Arg[string](t, call, 1)))
 			parity.SameError(t, call, err)
 		},
 		"reapTask": func(ctx context.Context, t *testing.T, s *store.Store, call parity.Call) {
@@ -76,11 +76,11 @@ func queueParityCases() map[string]queueParityCase {
 			}
 		},
 		"claimTask": func(ctx context.Context, t *testing.T, s *store.Store, call parity.Call) {
-			_, err := queue.ClaimTask(ctx, s, time.UnixMilli(0), parity.Arg[string](t, call, 0), parity.Arg[string](t, call, 1), parity.Arg[string](t, call, 2))
+			_, err := queue.ClaimTask(ctx, s, time.UnixMilli(0), parity.Arg[string](t, call, 0), types.AgentId(parity.Arg[string](t, call, 1)), types.DispatchId(parity.Arg[string](t, call, 2)))
 			parity.SameError(t, call, err)
 		},
 		"nextQueuedTask": func(ctx context.Context, t *testing.T, s *store.Store, call parity.Call) {
-			got, err := queue.NextQueuedTask(ctx, s, time.UnixMilli(0), parity.Arg[string](t, call, 0), parity.Arg[int](t, call, 1))
+			got, err := queue.NextQueuedTask(ctx, s, time.UnixMilli(0), types.AgentId(parity.Arg[string](t, call, 0)), parity.Arg[int](t, call, 1))
 			if err != nil {
 				t.Fatal(err)
 			}

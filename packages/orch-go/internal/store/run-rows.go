@@ -7,6 +7,7 @@ import (
 	"fmt"
 
 	"github.com/BryanCE/orch/packages/orch-go/internal/orchd"
+	"github.com/BryanCE/orch/packages/orch-go/internal/types"
 )
 
 // OnRunUpserted registers a listener called whenever a run is recorded.
@@ -116,7 +117,7 @@ func (s *Store) SettledDispatchIds(ctx context.Context) (map[string]struct{}, er
 }
 
 // SelectRun returns the one run named by a dispatch id.
-func (s *Store) SelectRun(ctx context.Context, dispatchID string) (*orchd.RunRecord, error) {
+func (s *Store) SelectRun(ctx context.Context, dispatchID types.DispatchId) (*orchd.RunRecord, error) {
 	return queryRecord(ctx, s.db, stmt("SELECT "+RunsColumns+" FROM runs WHERE dispatch_id = ? LIMIT 1", dispatchID), ScanRuns, runFromRow)
 }
 

@@ -74,7 +74,7 @@ func runStatusReportCall(ctx context.Context, t *testing.T, call parity.Call, st
 		patch := parity.Arg[types.PlaceFreeStatusPatch](t, call, 1)
 		now := parity.Arg[int64](t, call, 2)
 		var written any
-		written, err = server.WriteAgentState(state, ctx, db, key, patch, now)
+		written, err = server.WriteAgentState(state, ctx, db, types.AgentId(key), patch, now)
 		if err == nil {
 			got = map[string]any{"written": written, "read": statusReportEffects(t, ctx, db, key)["status"]}
 		}
@@ -117,14 +117,14 @@ func runStatusReportCall(ctx context.Context, t *testing.T, call parity.Call, st
 
 func statusReportEffects(t *testing.T, ctx context.Context, db *store.Store, key string) map[string]any {
 	t.Helper()
-	row, err := db.SelectAgentStatus(ctx, key)
+	row, err := db.SelectAgentStatus(ctx, types.AgentId(key))
 	if err != nil {
 		t.Fatal(err)
 	}
 	var status any = row
 	var run any
 	if row != nil && row.DispatchId.Set {
-		run, err = db.SelectRun(ctx, row.DispatchId.Value)
+		run, err = db.SelectRun(ctx, types.DispatchId(row.DispatchId.Value))
 		if err != nil {
 			t.Fatal(err)
 		}

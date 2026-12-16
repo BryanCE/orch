@@ -16,7 +16,7 @@ func TestOrcaCliParity(t *testing.T) {
 	for _, call := range parity.Calls(t, "scripts/parity/backends/orca/cli.ts") {
 		switch call.Fn {
 		case "orcaBinary":
-			parity.Same(t, call, orca.OrcaBinary())
+			parity.Same(t, call, orca.OrcaBinary(parity.Arg[orchd.HostOs](t, call, 0)))
 		case "GONE_HANDLE_CODES":
 			parity.Same(t, call, []string{"terminal_gone", "terminal_handle_stale", "terminal_not_found"})
 		case "ORCA_INPUT_RETRY":

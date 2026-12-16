@@ -7,6 +7,7 @@ import (
 	"github.com/BryanCE/orch/packages/orch-go/internal/daemon/server/servertest"
 	"github.com/BryanCE/orch/packages/orch-go/internal/orchd"
 	"github.com/BryanCE/orch/packages/orch-go/internal/parity"
+	"github.com/BryanCE/orch/packages/orch-go/internal/types"
 )
 
 func TestProjectSettingsParity(t *testing.T) {
@@ -18,15 +19,15 @@ func TestProjectSettingsParity(t *testing.T) {
 			switch call.Fn {
 			case "agentProjectDirectory":
 				agentID := parity.Arg[string](t, call, 0)
-				got, err := server.AgentProjectDirectory(ctx, state, agentID)
+				got, err := server.AgentProjectDirectory(ctx, state, types.AgentId(agentID))
 				parity.SameResult(t, call, got, err)
 			case "agentProjectSettings":
 				agentID := parity.Arg[string](t, call, 0)
-				got, err := server.AgentProjectSettings(ctx, state, agentID)
+				got, err := server.AgentProjectSettings(ctx, state, types.AgentId(agentID))
 				parity.SameResult(t, call, got, err)
 			case "agentSettings":
 				agentID := parity.Arg[string](t, call, 0)
-				got, err := server.AgentSettings(ctx, state, agentID)
+				got, err := server.AgentSettings(ctx, state, types.AgentId(agentID))
 				parity.SameResult(t, call, got, err)
 			case "globalSettings":
 				got, err := state.Services.GlobalSettings()

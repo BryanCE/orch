@@ -10,5 +10,5 @@ export GOFLAGS=-mod=mod GOPROXY=off
 case "$1" in
   check) go -C "$T" build -o "$T/bin/check" ./check && "$T/bin/check" "$C" > "$T/errors.txt" || true; wc -l < "$T/errors.txt" ;;
   retype) go -C "$T" build -o "$T/bin/retype" ./retype && "$T/bin/retype" "$C" "$2" ;;
-  sites) bash "$T/sites.sh" ;;
+  sites) go -C "$T" run ./sites "$C" ;;
 esac

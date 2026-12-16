@@ -354,6 +354,20 @@ func editShaped(ctx context.Context, session *session, offers composition.Harnes
 	return fmt.Errorf("unknown setting kind %q", kind.Kind)
 }
 
+// pickOf is whether a value was picked, since an unset value is a cancelled pick, and the boolean it holds:
+// false when it holds none.
+func pickOf(value types.SettingValue) (picked bool, boolean types.BooleanValue) {
+	switch typed := value.(type) {
+	case types.UnsetValue:
+		return false, false
+	case types.BooleanValue:
+		return true, typed
+	case types.NumberValue, types.ChoiceValue, types.MultiValue, types.TextValue, types.PromptValue, types.SignerValue, types.SinksValue, types.ModelsValue, types.CompactionValue, types.LineupValue, types.ListValue:
+		return true, false
+	}
+	return true, false
+}
+
 // editFocused opens the focused setting and runs the edit interaction its declared kind calls for.
 func editFocused(ctx context.Context, session *session, offers composition.HarnessOffers) error {
 	opened := openFocused(session)
@@ -363,12 +377,7 @@ func editFocused(ctx context.Context, session *session, offers composition.Harne
 	kind := opened.Focused.Spec.Type
 	switch kind.Kind {
 	case types.SettingKindBoolean:
-		checked := types.BooleanValue(false)
-		switch draft := opened.Draft.(type) {
-		case types.BooleanValue:
-			checked = draft
-		case types.UnsetValue, types.NumberValue, types.ChoiceValue, types.MultiValue, types.TextValue, types.PromptValue, types.SignerValue, types.SinksValue, types.ModelsValue, types.CompactionValue, types.LineupValue, types.ListValue:
-		}
+		_, checked := pickOf(opened.Draft)
 		return commitAndFlush(ctx, session, *opened, !checked)
 	case types.SettingKindChoice:
 		return editChoice(ctx, session, *opened, kind.Choices)

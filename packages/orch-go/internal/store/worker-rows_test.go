@@ -7,6 +7,7 @@ import (
 	"time"
 
 	"github.com/BryanCE/orch/packages/orch-go/internal/parity"
+	"github.com/BryanCE/orch/packages/orch-go/internal/types"
 )
 
 func TestWorkerRowsParity(t *testing.T) {
@@ -20,7 +21,7 @@ func TestWorkerRowsParity(t *testing.T) {
 		if call.Fn != "isWorkerAgent" {
 			t.Fatalf("unknown function %q", call.Fn)
 		}
-		got, err := s.IsWorkerAgent(context.Background(), parity.Arg[string](t, call, 0))
+		got, err := s.IsWorkerAgent(context.Background(), parity.Arg[types.AgentId](t, call, 0))
 		if err != nil {
 			t.Fatal(err)
 		}

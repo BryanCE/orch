@@ -8,6 +8,7 @@ import (
 	"github.com/BryanCE/orch/packages/orch-go/internal/orchd"
 	"github.com/BryanCE/orch/packages/orch-go/internal/queue"
 	"github.com/BryanCE/orch/packages/orch-go/internal/store"
+	"github.com/BryanCE/orch/packages/orch-go/internal/types"
 )
 
 // ListQueued returns queued tasks, or includes completed tasks when history is requested.
@@ -37,8 +38,8 @@ type EditQueuedParams struct {
 
 // TakeOnQueuedParams names the task and the agent taking it on.
 type TakeOnQueuedParams struct {
-	Target string `json:"target"`
-	Taker  string `json:"taker"`
+	Target string        `json:"target"`
+	Taker  types.AgentId `json:"taker"`
 }
 
 // ReapQueuedParams names the task to reap and who asks.
@@ -90,9 +91,9 @@ func ReapQueued(ctx context.Context, s *store.Store, params ReapQueuedParams) (o
 
 // IntakeQueued lists or changes intake consent for the caller's pack.
 func IntakeQueued(ctx context.Context, s *store.Store, params orchd.QueueIntakeBody, now time.Time) (orchd.QueueIntakeResult, error) {
-	agentID := params.By
+	agentID := types.AgentId(params.By)
 	if params.Agent != "" {
-		agentID = params.Agent
+		agentID = types.AgentId(params.Agent)
 	}
 	agent, err := s.AgentByID(ctx, agentID)
 	if err != nil {
@@ -103,14 +104,14 @@ func IntakeQueued(ctx context.Context, s *store.Store, params orchd.QueueIntakeB
 	}
 	pack := agent.RootAgentID
 	if params.Space == "" {
-		intakes, err := queue.PackIntakes(ctx, s, string(pack))
+		intakes, err := queue.PackIntakes(ctx, s, types.PackId(pack))
 		return orchd.QueueIntakeResult{Intakes: intakes}, err
 	}
 	var intakes []orchd.PackIntake
 	if params.Close {
-		intakes, err = queue.ClosePackIntake(ctx, s, now, string(pack), params.Space, params.By)
+		intakes, err = queue.ClosePackIntake(ctx, s, now, types.PackId(pack), types.SpaceId(params.Space), types.AgentId(params.By))
 	} else {
-		intakes, err = queue.OpenPackIntake(ctx, s, now, string(pack), params.Space, params.By)
+		intakes, err = queue.OpenPackIntake(ctx, s, now, types.PackId(pack), types.SpaceId(params.Space), types.AgentId(params.By))
 	}
 	return orchd.QueueIntakeResult{Intakes: intakes}, err
 }

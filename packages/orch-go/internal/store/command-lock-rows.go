@@ -9,7 +9,7 @@ import (
 // CommandLockRow is one held command pattern.
 type CommandLockRow struct {
 	Pattern    string                 `json:"pattern"`
-	HostID     string                 `json:"hostId"`
+	HostID     orchd.HostId           `json:"hostId"`
 	Pid        int64                  `json:"pid"`
 	StartToken orchd.Optional[string] `json:"startToken"`
 	AgentID    orchd.Optional[string] `json:"agentId"`
@@ -39,7 +39,7 @@ func (s *Store) selectCommandLockRows(ctx context.Context, query statement) ([]C
 	}
 	result := []CommandLockRow{}
 	for _, row := range rows {
-		result = append(result, CommandLockRow{Pattern: row.Pattern, HostID: row.HostID, Pid: row.Pid, StartToken: row.StartToken, AgentID: row.AgentID, Command: row.Command, AcquiredAt: row.AcquiredAt})
+		result = append(result, CommandLockRow{Pattern: row.Pattern, HostID: orchd.HostId(row.HostID), Pid: row.Pid, StartToken: row.StartToken, AgentID: row.AgentID, Command: row.Command, AcquiredAt: row.AcquiredAt})
 	}
 	return result, nil
 }

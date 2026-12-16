@@ -8,6 +8,7 @@ import (
 	"time"
 
 	"github.com/BryanCE/orch/packages/orch-go/internal/parity"
+	"github.com/BryanCE/orch/packages/orch-go/internal/types"
 )
 
 func TestLaneRowsParity(t *testing.T) {
@@ -20,7 +21,7 @@ func TestLaneRowsParity(t *testing.T) {
 	for _, call := range calls {
 		switch call.Fn {
 		case "laneOf":
-			got, err := s.LaneOf(context.Background(), parity.Arg[string](t, call, 0))
+			got, err := s.LaneOf(context.Background(), parity.Arg[types.AgentId](t, call, 0))
 			if err != nil {
 				t.Fatal(err)
 			}

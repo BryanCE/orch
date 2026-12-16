@@ -11,7 +11,7 @@ import (
 // AgentProjectDirectory is the project directory agentID belongs to: the one on record, else,
 // for an agent orch did not launch and that has not reported yet, its spawner's or its directory.
 // Null for an agent orch has no row for.
-func AgentProjectDirectory(ctx context.Context, state *DaemonState, agentID string) (orchd.Optional[string], error) {
+func AgentProjectDirectory(ctx context.Context, state *DaemonState, agentID types.AgentId) (orchd.Optional[string], error) {
 	db := state.Store.Get()
 	recorded, err := project.RecordedProject(ctx, db, agentID)
 	if err != nil || recorded.Set {
@@ -31,7 +31,7 @@ func AgentProjectDirectory(ctx context.Context, state *DaemonState, agentID stri
 
 // AgentProjectSettings returns the settings of the project agentID belongs to, read now. An agent
 // orch has no row for reads the global file alone.
-func AgentProjectSettings(ctx context.Context, state *DaemonState, agentID string) (types.ProjectSettings, error) {
+func AgentProjectSettings(ctx context.Context, state *DaemonState, agentID types.AgentId) (types.ProjectSettings, error) {
 	directory, err := AgentProjectDirectory(ctx, state, agentID)
 	if err != nil {
 		return types.ProjectSettings{}, err
@@ -41,7 +41,7 @@ func AgentProjectSettings(ctx context.Context, state *DaemonState, agentID strin
 
 // AgentSettings returns the merged settings of agentID's project. An invalid project file leaves
 // the global file's.
-func AgentSettings(ctx context.Context, state *DaemonState, agentID string) (types.OrchSettings, error) {
+func AgentSettings(ctx context.Context, state *DaemonState, agentID types.AgentId) (types.OrchSettings, error) {
 	settings, err := AgentProjectSettings(ctx, state, agentID)
 	if err != nil {
 		return types.OrchSettings{}, err
@@ -56,7 +56,7 @@ func LockRulingSettings(ctx context.Context, state *DaemonState, agent orchd.Opt
 	var directory orchd.Optional[string]
 	if agent.Set {
 		var err error
-		directory, err = AgentProjectDirectory(ctx, state, agent.Value)
+		directory, err = AgentProjectDirectory(ctx, state, types.AgentId(agent.Value))
 		if err != nil {
 			return types.OrchSettings{}, err
 		}

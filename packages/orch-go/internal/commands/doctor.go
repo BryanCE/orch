@@ -78,7 +78,7 @@ func fixableFindings(results []orchd.CheckFinding) []setup.FixableFinding {
 	fixable := []setup.FixableFinding{}
 	for _, r := range results {
 		if r.Fix != nil {
-			fixable = append(fixable, setup.FixableFinding{ID: r.Id, Label: r.Label, Description: r.Fix.Description, Destructive: isDestructive(r.Fix)})
+			fixable = append(fixable, setup.FixableFinding{ID: types.CheckId(r.Id), Label: r.Label, Description: r.Fix.Description, Destructive: isDestructive(r.Fix)})
 		}
 	}
 	return fixable

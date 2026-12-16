@@ -8,6 +8,7 @@ import (
 
 	"github.com/BryanCE/orch/packages/orch-go/internal/js"
 	"github.com/BryanCE/orch/packages/orch-go/internal/orchd"
+	"github.com/BryanCE/orch/packages/orch-go/internal/types"
 )
 
 // hostBinding is what binding a settings name to the host that answered on its route decided.
@@ -31,7 +32,7 @@ type hostOffline struct {
 // hostPlexerRecord is one host's installed plexer version over an interval.
 type hostPlexerRecord struct {
 	HostID   orchd.HostId          `json:"hostId"`
-	PlexerID string                `json:"plexerId"`
+	PlexerID types.BackendId       `json:"plexerId"`
 	Since    int64                 `json:"since"`
 	Until    orchd.Optional[int64] `json:"until"`
 	Version  string                `json:"version"`
@@ -193,7 +194,7 @@ func ensureHost(ctx context.Context, q queryer, host orchd.HostIdentity, created
 }
 
 // ensureHostPlexer records the currently installed version for one host/plexer pair. Upgrading closes the old interval before opening exactly one new row.
-func (s *Store) ensureHostPlexer(ctx context.Context, hostID orchd.HostId, plexerID, version string, since int64) error {
+func (s *Store) ensureHostPlexer(ctx context.Context, hostID orchd.HostId, plexerID types.BackendId, version string, since int64) error {
 	normalized := js.Trim(version)
 	if normalized == "" {
 		return fmt.Errorf("host plexer version must not be empty")
@@ -233,7 +234,7 @@ func (s *Store) ensureHostPlexer(ctx context.Context, hostID orchd.HostId, plexe
 }
 
 // hostPlexers returns host plexer history, or only the current open row when requested.
-func (s *Store) hostPlexers(ctx context.Context, hostID *orchd.HostId, plexerID *string) ([]hostPlexerRecord, error) {
+func (s *Store) hostPlexers(ctx context.Context, hostID *orchd.HostId, plexerID *types.BackendId) ([]hostPlexerRecord, error) {
 	query := stmt("SELECT " + HostPlexersColumns + " FROM host_plexers")
 	var conditions []statement
 	if hostID != nil {
@@ -248,7 +249,7 @@ func (s *Store) hostPlexers(ctx context.Context, hostID *orchd.HostId, plexerID 
 	}
 	query = query.and(" ORDER BY host_id, plexer_id, since")
 	return queryRecords(ctx, s.db, query, ScanHostPlexers, func(row HostPlexersRow) (hostPlexerRecord, error) {
-		return hostPlexerRecord{HostID: orchd.HostId(row.HostID), PlexerID: row.PlexerID, Since: row.Since, Until: row.Until, Version: row.Version}, nil
+		return hostPlexerRecord{HostID: orchd.HostId(row.HostID), PlexerID: types.BackendId(row.PlexerID), Since: row.Since, Until: row.Until, Version: row.Version}, nil
 	})
 }
 

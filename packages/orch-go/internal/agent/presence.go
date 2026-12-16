@@ -151,9 +151,9 @@ type presenceContext struct {
 
 // presenceQuestion is a question awaiting an answer.
 type presenceQuestion struct {
-	Question string `json:"question"`
-	ID       string `json:"id"`
-	TS       string `json:"ts"`
+	Question string           `json:"question"`
+	ID       types.QuestionId `json:"id"`
+	TS       string           `json:"ts"`
 }
 
 // presenceOptions supplies the harness, daemon, and machine operations used by presence.
@@ -181,8 +181,8 @@ type presenceOptions struct {
 }
 
 type presenceAnswer struct {
-	questionID string
-	deliveryID string
+	questionID types.QuestionId
+	deliveryID types.DeliveryId
 	text       string
 	done       chan struct{}
 	err        error
@@ -567,25 +567,25 @@ func (p *agentPresence) routeDelivery(ctx context.Context, delivery types.Bridge
 		return nil
 	}
 	if p.options.Daemon.IsAcked(delivery.Id) {
-		_, err := p.options.Daemon.PostAck(ctx, delivery.Id)
+		_, err := p.options.Daemon.PostAck(ctx, types.DeliveryId(delivery.Id))
 		return err
 	}
 	switch message.Action {
 	case "dispatch", "message":
-		p.deliverUserMessage(delivery.Id, message.Text)
+		p.deliverUserMessage(types.DeliveryId(delivery.Id), message.Text)
 	case "model":
 		if err := p.ModelControl.ApplyControlCommand(message.Model, delivery.Id); err != nil {
 			return err
 		}
 	case "answer":
-		if !p.settleAnswer(delivery.Id, message.QuestionID, message.Text) {
+		if !p.settleAnswer(types.DeliveryId(delivery.Id), message.QuestionID, message.Text) {
 			return nil
 		}
 	default:
 		return nil
 	}
 	p.options.Daemon.MarkAcked(delivery.Id)
-	_, err = p.options.Daemon.PostAck(ctx, delivery.Id)
+	_, err = p.options.Daemon.PostAck(ctx, types.DeliveryId(delivery.Id))
 	if err != nil {
 		return err
 	}
@@ -594,10 +594,10 @@ func (p *agentPresence) routeDelivery(ctx context.Context, delivery types.Bridge
 
 // deliveryPayload is the action carried by one bridge message.
 type deliveryPayload struct {
-	Action     string `json:"action"`
-	Text       string `json:"text"`
-	Model      string `json:"model"`
-	QuestionID string `json:"questionId"`
+	Action     string           `json:"action"`
+	Text       string           `json:"text"`
+	Model      string           `json:"model"`
+	QuestionID types.QuestionId `json:"questionId"`
 }
 
 // decodeDeliveryPayload reads the action fields out of a bridge message.
@@ -614,9 +614,9 @@ func decodeDeliveryPayload(raw orchd.BridgeMessage) (deliveryPayload, error) {
 }
 
 // deliverUserMessage records a delivered user message and sends it to the harness.
-func (p *agentPresence) deliverUserMessage(deliveryID, text string) {
+func (p *agentPresence) deliverUserMessage(deliveryID types.DeliveryId, text string) {
 	p.mu.Lock()
-	p.DeliveredID = orchd.Some(deliveryID)
+	p.DeliveredID = orchd.Some(string(deliveryID))
 	p.DeliveredText = orchd.Some(text)
 	p.State.MessagesReceived++
 	harnessCtx := p.LastCtx
@@ -636,7 +636,7 @@ func (p *agentPresence) deliverUserMessage(deliveryID, text string) {
 }
 
 // settleAnswer resolves the waiter when the answer matches its question.
-func (p *agentPresence) settleAnswer(deliveryID string, questionID, answer string) bool {
+func (p *agentPresence) settleAnswer(deliveryID types.DeliveryId, questionID types.QuestionId, answer string) bool {
 	p.mu.Lock()
 	defer p.mu.Unlock()
 	waiter := p.PendingAnswer
@@ -650,7 +650,7 @@ func (p *agentPresence) settleAnswer(deliveryID string, questionID, answer strin
 }
 
 // waitAnswer waits for the answer to questionID or for ctx to be cancelled.
-func (p *agentPresence) waitAnswer(ctx context.Context, questionID string) (string, string, error) {
+func (p *agentPresence) waitAnswer(ctx context.Context, questionID types.QuestionId) (string, string, error) {
 	waiter := &presenceAnswer{questionID: questionID, done: make(chan struct{})}
 	p.mu.Lock()
 	if p.PendingAnswer != nil {
@@ -668,6 +668,6 @@ func (p *agentPresence) waitAnswer(ctx context.Context, questionID string) (stri
 		p.mu.Unlock()
 		return "", "", ctx.Err()
 	case <-waiter.done:
-		return waiter.deliveryID, waiter.text, waiter.err
+		return string(waiter.deliveryID), waiter.text, waiter.err
 	}
 }

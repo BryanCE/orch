@@ -21,16 +21,16 @@ func TestInitialPickFiltersAndDisplaysDraftEntries(t *testing.T) {
 		t.Fatal(err)
 	}
 	pick := shell.XInitialPick(kind, types.SinksValue{Tree: entries})
-	if !reflect.DeepEqual(pick.Checked, []string{"mail"}) {
+	if !reflect.DeepEqual(pick.Checked, []types.NotifySinkId{"mail"}) {
 		t.Fatalf("checked = %#v", pick.Checked)
 	}
-	if pick.Values["mail"] != "  a@example.test  " {
+	if pick.Values[types.NotifySinkId("mail")] != "  a@example.test  " {
 		t.Fatalf("carried value = %q", pick.Values["mail"])
 	}
-	if !reflect.DeepEqual(pick.States["mail"], []string{"done", "error"}) {
+	if !reflect.DeepEqual(pick.States[types.NotifySinkId("mail")], []string{"done", "error"}) {
 		t.Fatalf("states = %#v", pick.States["mail"])
 	}
-	if !reflect.DeepEqual(shell.XFiresOn(kind, pick, "hook"), kind.DefaultStates) {
+	if !reflect.DeepEqual(shell.XFiresOn(kind, pick, types.NotifySinkId("hook")), kind.DefaultStates) {
 		t.Fatalf("default states = %#v", shell.XFiresOn(kind, pick, "hook"))
 	}
 }
@@ -45,9 +45,9 @@ func TestPickedSinksAndSinkNotesPreserveOrderAndOverrides(t *testing.T) {
 		DefaultStates: []string{"done"},
 	}
 	pick := shell.XSinkPick{
-		Checked: []string{"hook", "mail"},
-		Values:  map[string]string{"hook": "  run-hook  ", "mail": "  a@example.test  "},
-		States:  map[string][]string{"mail": {"error", "done"}},
+		Checked: []types.NotifySinkId{"hook", "mail"},
+		Values:  map[types.NotifySinkId]string{"hook": "  run-hook  ", "mail": "  a@example.test  "},
+		States:  map[types.NotifySinkId][]string{"mail": {"error", "done"}},
 	}
 	got := shell.XPickedSinks(kind, pick)
 	want := `[{"id":"hook","command":"run-hook"},{"id":"mail","address":"a@example.test","on":["error","done"]}]`
@@ -64,13 +64,13 @@ func TestPickedSinksAndSinkNotesPreserveOrderAndOverrides(t *testing.T) {
 }
 
 func TestToggleSinkKeepsValueAndRechecksAtEnd(t *testing.T) {
-	pick := shell.XSinkPick{Checked: []string{"mail", "hook"}, Values: map[string]string{"mail": "stored"}}
-	shell.XToggleSink(&pick, "mail")
-	if !reflect.DeepEqual(pick.Checked, []string{"hook"}) || pick.Values["mail"] != "stored" {
+	pick := shell.XSinkPick{Checked: []types.NotifySinkId{"mail", "hook"}, Values: map[types.NotifySinkId]string{"mail": "stored"}}
+	shell.XToggleSink(&pick, types.NotifySinkId("mail"))
+	if !reflect.DeepEqual(pick.Checked, []types.NotifySinkId{"hook"}) || pick.Values[types.NotifySinkId("mail")] != "stored" {
 		t.Fatalf("unchecked pick = %#v", pick)
 	}
-	shell.XToggleSink(&pick, "mail")
-	if !reflect.DeepEqual(pick.Checked, []string{"hook", "mail"}) || pick.Values["mail"] != "stored" {
+	shell.XToggleSink(&pick, types.NotifySinkId("mail"))
+	if !reflect.DeepEqual(pick.Checked, []types.NotifySinkId{"hook", "mail"}) || pick.Values[types.NotifySinkId("mail")] != "stored" {
 		t.Fatalf("rechecked pick = %#v", pick)
 	}
 }

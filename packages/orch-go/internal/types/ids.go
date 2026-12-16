@@ -41,3 +41,9 @@ type NotifySinkId string
 
 // HeldId identifies a process the PTY holder keeps.
 type HeldId string
+
+// GroupId identifies a plexer group: a tab or a workspace that holds panes.
+type GroupId string
+
+// CheckId identifies a doctor check, such as "stale-link".
+type CheckId string

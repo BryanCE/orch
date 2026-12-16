@@ -73,7 +73,7 @@ func processIdentityOf(ctx context.Context, s *store.Store, credential orchd.Cal
 // SpaceOfAgent returns the space one agent is composed into. A missing row is a real answer: an agent in no space is
 // unscoped, and inventing a place for it is exactly what produced the fictional "local".
 func SpaceOfAgent(ctx context.Context, s *store.Store, id string) (orchd.Optional[string], error) {
-	environment, err := s.EnvironmentOf(ctx, id)
+	environment, err := s.EnvironmentOf(ctx, types.AgentId(id))
 	if err != nil {
 		return orchd.Optional[string]{}, nil
 	}

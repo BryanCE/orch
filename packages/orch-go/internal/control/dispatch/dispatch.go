@@ -42,7 +42,7 @@ type TargetRoute struct {
 // ResolveTargetAdapter resolves the adapter recorded for a target via presence status, then the spawn
 // registry. It returns nil when the target records no harness.
 func ResolveTargetAdapter(ctx context.Context, db *store.Store, book *presence.Book, packageRoot string, agent types.AgentId) (*types.AgentAdapter, error) {
-	view, err := db.AgentView(ctx, string(agent))
+	view, err := db.AgentView(ctx, agent)
 	if err != nil {
 		return nil, err
 	}
@@ -133,7 +133,7 @@ func refuseMessageWhileAsking(ctx context.Context, book *presence.Book, target t
 	if action.kind != types.ControlActionMessage {
 		return nil
 	}
-	entry, err := book.PresenceEntry(ctx, string(target))
+	entry, err := book.PresenceEntry(ctx, target)
 	if err != nil {
 		return err
 	}
@@ -157,12 +157,12 @@ func takesLinkAction(held *links.Held, agent types.HereAgent, extension types.Ex
 // drivenExtension is the extension orch counts on in an agent's session: the one it launched. A session
 // the human started holds a link only when its own extension opens one, so nothing waits for one there.
 func drivenExtension(ctx context.Context, db *store.Store, agent types.HereAgent, adapter types.AgentAdapter) (types.ExtensionRole, error) {
-	view, err := db.AgentView(ctx, string(agent.ID))
+	view, err := db.AgentView(ctx, agent.ID)
 	if err != nil {
 		return types.ExtensionRole{}, err
 	}
 	if view != nil && string(view.Kind) == "agent" {
-		return db.AgentExtension(ctx, string(agent.ID), adapter)
+		return db.AgentExtension(ctx, agent.ID, adapter)
 	}
 	return types.ExtensionRole{Id: "none"}, nil
 }
@@ -232,7 +232,7 @@ func deliverPrompt(ctx context.Context, held *links.Held, liveness *processplace
 		}
 		return invoke(types.ControlAckNone), nil
 	}
-	return typePrompt(ctx, backends, db, prompts, agent, extension, control.TypedPrompt{ID: string(action.id), Kind: string(action.kind), Text: action.text})
+	return typePrompt(ctx, backends, db, prompts, agent, extension, control.TypedPrompt{ID: action.id, Kind: string(action.kind), Text: action.text})
 }
 
 // typePrompt types the text into the agent's input. A session that reports each prompt it takes acks it that way.
@@ -297,7 +297,7 @@ func deliverAnswer(ctx context.Context, held *links.Held, liveness *processplace
 	if err := requireLiveAgent(ctx, liveness, agent, adapter, "answer"); err != nil {
 		return nil, err
 	}
-	question, err := db.PendingQuestion(ctx, string(agent.ID))
+	question, err := db.PendingQuestion(ctx, agent.ID)
 	if err != nil {
 		return nil, err
 	}
@@ -305,9 +305,9 @@ func deliverAnswer(ctx context.Context, held *links.Held, liveness *processplace
 		return answer("not-asking", fmt.Sprintf("%s is not asking a question", agent.ID)), nil
 	}
 	if !bridged {
-		return typePrompt(ctx, backends, db, prompts, agent, extension, control.TypedPrompt{ID: string(action.Id), Kind: "answer", Text: action.Text})
+		return typePrompt(ctx, backends, db, prompts, agent, extension, control.TypedPrompt{ID: action.Id, Kind: "answer", Text: action.Text})
 	}
-	delivery, err := bridgeDelivery(action.Id, orchd.BridgeMessageAnswer{Action: orchd.BridgeMessageAnswerActionAnswer, Text: action.Text, QuestionId: question.ID, OptionId: action.OptionId}, (*orchd.BridgeMessage).FromBridgeMessageAnswer)
+	delivery, err := bridgeDelivery(action.Id, orchd.BridgeMessageAnswer{Action: orchd.BridgeMessageAnswerActionAnswer, Text: action.Text, QuestionId: string(question.ID), OptionId: action.OptionId}, (*orchd.BridgeMessage).FromBridgeMessageAnswer)
 	if err != nil {
 		return nil, err
 	}
@@ -350,7 +350,7 @@ func deliverModel(ctx context.Context, held *links.Held, liveness *processplace.
 	if err != nil {
 		return nil, err
 	}
-	if err := db.SetTuning(ctx, string(agent.ID), now().UnixMilli(), tuning); err != nil {
+	if err := db.SetTuning(ctx, agent.ID, now().UnixMilli(), tuning); err != nil {
 		return nil, err
 	}
 	return invoke(types.ControlAckNone), nil
@@ -500,7 +500,7 @@ func deliverAbort(ctx context.Context, held *links.Held, backends *registry.Regi
 		}
 	}
 	name := string(agent.ID)
-	view, err := db.AgentView(ctx, string(agent.ID))
+	view, err := db.AgentView(ctx, agent.ID)
 	if err != nil {
 		return nil, err
 	}

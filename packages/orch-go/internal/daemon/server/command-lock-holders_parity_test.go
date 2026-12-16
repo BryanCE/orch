@@ -64,7 +64,7 @@ func TestCommandLockHoldersParity(t *testing.T) {
 			// The row is built here, not read from the store, because the script's release already deleted it.
 			dead, err := server.HolderIsDead(processplace.NewLiveness(processidentity.OSProbe{}, nil), nil, store.CommandLockRow{
 				Pattern:    pattern,
-				HostID:     string(own.Host),
+				HostID:     own.Host,
 				Pid:        goneHolderPid,
 				Command:    "test",
 				AcquiredAt: 2,
@@ -90,8 +90,8 @@ func releaseLeftLocked(t *testing.T, live orchd.HostedProcess) []string {
 	handle := storetest.Handle(t, t.TempDir())
 	seeded := handle.Get()
 	if err := seeded.TakeCommandLocks(ctx, []store.CommandLockRow{
-		{Pattern: liveHolderPattern, HostID: string(live.Host), Pid: live.Pid, StartToken: live.StartToken, Command: "test", AcquiredAt: 1},
-		{Pattern: deadHolderPattern, HostID: string(live.Host), Pid: goneHolderPid, Command: "test", AcquiredAt: 2},
+		{Pattern: liveHolderPattern, HostID: live.Host, Pid: live.Pid, StartToken: live.StartToken, Command: "test", AcquiredAt: 1},
+		{Pattern: deadHolderPattern, HostID: live.Host, Pid: goneHolderPid, Command: "test", AcquiredAt: 2},
 	}, nil); err != nil {
 		t.Fatal(err)
 	}

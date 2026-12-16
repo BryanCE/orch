@@ -794,8 +794,8 @@ def commit(title, bullets, only=None):
     done = sum(state_of(cause["id"], history) == "done" for cause in causes())
     lines = [title[:70], "", *[f"- {bullet}" for bullet in bullets], f"- {done} of {len(causes())} causes done ({done * 100 // len(causes())}%)"]
     paths = ["--", *(str(path) for path in only)] if only else []
-    git(REPO, "add", *(paths or ["-A"]))
-    made = git(REPO, "commit", "-F", "-", *paths, message="\n".join(lines) + "\n")
+    added = git(REPO, "add", *(paths or ["-A"]))
+    made = added if added.returncode else git(REPO, "commit", "-F", "-", *paths, message="\n".join(lines) + "\n")
     commit_id = checkout_commit()[:8] if made.returncode == 0 else ""
     record("committed", None, commit=commit_id, title=title[:70], failed="" if commit_id else (made.stdout + made.stderr).strip()[-300:])
     return commit_id
@@ -843,11 +843,11 @@ def gate(cause, tree):
     whole_check = cause["proof"].split() == CONFIG["check"]
     proved = whole_check or subprocess.run(["bash", "-c", cause["proof"]], cwd=tree, capture_output=True).returncode == 0
     record("landed", name, files=changed[:60], file_count=len(changed), proved=proved)
-    history = events()
-    whole = list(progress(history))
+    whole, _ = report(events())
     record("progress", None, percent=sum(row["landed"] for row in whole) // len(whole), counts={row["id"]: row["now"] for row in whole if row["now"] is not None})
-    report(history, whole)
-    commit(landing_title(cause), [f"{name}: {cause['title']} ({len(changed)} files)"], None if tree == REPO else [LEDGER, PAGE])
+    if not commit(landing_title(cause), [f"{name}: {cause['title']} ({len(changed)} files)"], None if tree == REPO else [LEDGER, PAGE]):
+        failed = [entry for entry in events() if entry["event"] == "committed"][-1]["failed"]
+        return refuse(cause, "the full check passes, but git made no commit", failed.splitlines())
     if proved and tree != REPO:
         remove_worktree(name)
 
@@ -1042,7 +1042,12 @@ def live_doubt(cause, history):
     return "work copy changed after its last check" if changed else None
 
 
-def progress(history):
+def place_changes():
+    """Each place of work by its cause, with the files it changed. One read of git per place."""
+    return {name: (tree, changed_files(tree)) for name, tree in places().items()}
+
+
+def progress(history, changes):
     """Each cause with its count in the checkout's baselines (`now`, `landed`) and in its place of work (`live`, `percent`). A cause without a count is 0 or 100 by its proof."""
     for cause in causes():
         done = state_of(cause["id"], history) == "done"
@@ -1050,9 +1055,8 @@ def progress(history):
             yield {**cause, "now": None, "live": None, "landed": 100 if done else 0, "percent": 100 if done else 0}
             continue
         now, span = count_now(cause), cause["from"] - cause["to"]
-        tree = place_of(cause["id"])
         # A place that holds no change counts what the checkout counts.
-        worked = tree is not None and bool(changed_files(tree))
+        worked = bool(changes.get(cause["id"], (None, []))[1])
         doubt = live_doubt(cause, history) if worked else None
         live = count_live(cause) if worked and not doubt else None
         live = now if live is None else min(now, live)
@@ -1060,19 +1064,19 @@ def progress(history):
         yield {**cause, "now": now, "live": live, "landed": share(now), "percent": share(live), "doubt": doubt}
 
 
-def activity():
+def activity(changes):
     """Each place of work that is edited now: how many files it changed, and how long ago the last edit was."""
     rows = []
-    for name, tree in places().items():
-        stamps = [(tree / path).lstat().st_mtime for path in changed_files(tree) if (tree / path).exists()]
+    for name, (tree, changed) in changes.items():
+        stamps = [(tree / path).lstat().st_mtime for path in changed if (tree / path).exists()]
         if stamps and time.time() - max(stamps) < 1800:
             rows.append((name, len(stamps), int(time.time() - max(stamps))))
     return sorted(rows, key=lambda row: row[2])
 
 
-def moving():
+def moving(active):
     rows = "".join(f"<div class='task {'ok' if idle < 90 else 'wait'}'><b>{html.escape(name)}</b>{edited} files changed<span style='color:#aaa'>last edit {idle}s ago</span></div>"
-                   for name, edited, idle in activity())
+                   for name, edited, idle in active)
     return ("<h2>Places of work that owners edit now (the checkout for the subject; a git worktree for a second problem)</h2>"
             f"<div class='tasks'>{rows or 'no place of work was edited in the last 30 minutes'}</div>")
 
@@ -1157,22 +1161,6 @@ def board():
     return f"<div class='board'>{columns}</div>"
 
 
-def trend_points(history):
-    """The count of findings after each measure and each landing. A landing of the gate as it is now leaves none."""
-    points = [entry["findings"] if entry["event"] == "measured" else entry.get("left", 0)
-              for entry in history if entry["event"] in ("measured", "landed")]
-    return [count for count in points if count < 200]
-
-
-def sparkline(points):
-    if len(points) < 2:
-        return ""
-    top, width, height = max(points) or 1, 260, 54
-    step = width / (len(points) - 1)
-    path = " ".join(f"{index * step:.0f},{height - 4 - (count / top) * (height - 8):.0f}" for index, count in enumerate(points))
-    return f"<svg width='{width}' height='{height}'><polyline points='{path}' fill='none' stroke='#6c6' stroke-width='2'/></svg>"
-
-
 def headline(found, history):
     counts = dict(habit_counts())
     done = sum(state_of(cause["id"], history) == "done" for cause in causes())
@@ -1180,7 +1168,7 @@ def headline(found, history):
              ("any", counts.get("any", 0), "chunk 2, baseline"), ("pointer fields", counts.get("pointer-field", 0), "chunk 3, baseline"),
              ("plain string ids", counts.get("string-id", 0), "named ids, baseline"), ("panics", counts.get("panic", 0), "baseline"))
     body = "".join(f"<div class='tile'><b>{html.escape(str(number))}</b><span>{name}</span><i>{note}</i></div>" for name, number, note in tiles)
-    return f"<div class='tiles'>{body}<div class='tile wide'>{sparkline(trend_points(history))}<span>findings over time</span></div></div>"
+    return f"<div class='tiles'>{body}</div>"
 
 
 STYLE = """body{font:14px system-ui;margin:20px;background:#111;color:#ddd}h1{margin:0 0 4px}h3{margin:0 0 8px;font-size:13px}
@@ -1207,8 +1195,10 @@ h2{font-size:15px;margin:14px 0 4px}.missing{background:#3a1010;border:2px solid
 SHOWN_STATE = {"cell": "in work"}
 
 
-def report(history, listed):
-    """Write the page from the ledger and the progress of each cause."""
+def report(history):
+    """Write the page from the ledger and the progress of each cause. Returns the progress rows and the places edited now."""
+    changes = place_changes()
+    listed, active = list(progress(history, changes)), activity(changes)
     found = json.loads(BASE.read_text())["findings"] if BASE.exists() else []
     causes_table = table(("State", "Cause", "Title", "Landed", "Refused", "Last", "Proof"),
                          [[SHOWN_STATE.get(row["state"], row["state"]), *(row[key] for key in ("id", "title", "landed", "refused", "last", "proof"))] for row in rows()])
@@ -1217,7 +1207,7 @@ def report(history, listed):
                            json.dumps({key: entry[key] for key in entry if key not in ("at", "event", "cause")})[:600]] for entry in reversed(history)])
     page = f"""<!doctype html><meta charset="utf-8"><meta http-equiv="refresh" content="5"><title>Factory</title><style>{STYLE}</style>
 <h1>Factory: Go port</h1><p>Written {time.strftime('%H:%M:%S')}. Each owner command rewrites it; <code>bun factory</code> in your terminal keeps it live too.</p>
-{bars(listed)}{headline(found, history)}{moving()}{loops(listed)}{board()}
+{bars(listed)}{headline(found, history)}{moving(active)}{loops(listed)}{board()}
 <details open><summary>Findings of bun check on the checkout ({len(found)})</summary><pre>{html.escape(chr(10).join(found))}</pre></details>
 <details><summary>Causes and proofs</summary>{causes_table}</details>
 <details><summary>Habit sites in the baseline of the checkout</summary>{table(("Habit", "Sites"), habit_counts())}</details>
@@ -1225,6 +1215,7 @@ def report(history, listed):
     fresh = PAGE.with_name("report.html.new")
     fresh.write_text(page)
     fresh.replace(PAGE)
+    return listed, active
 
 
 def page_fresh():
@@ -1251,19 +1242,16 @@ def write_page():
         except BlockingIOError:
             return
         if not page_fresh():
-            history = events()
-            report(history, list(progress(history)))
+            report(events())
 
 
 def page_cycle():
     """One cycle of the live page: write the page and return the status line."""
-    history = events()
-    listed = list(progress(history))
-    report(history, listed)
+    listed, active = report(events())
     done = sum(row["percent"] for row in listed) // max(len(listed), 1)
     landed = sum(row["landed"] for row in listed) // max(len(listed), 1)
     found = len(json.loads(BASE.read_text())["findings"]) if BASE.exists() else 0
-    editing = ", ".join(name for name, _, idle in activity() if idle < 120) or "none"
+    editing = ", ".join(name for name, _, idle in active if idle < 120) or "none"
     return f"{done}% live  {landed}% committed  {found} findings  owners that edit now: {editing}"
 
 
@@ -1330,13 +1318,9 @@ def show_report():
     mark = STATE / "watch.pid"
     mark.parent.mkdir(parents=True, exist_ok=True)
     mark.write_text(str(os.getpid()))
-    try:
-        first = page_cycle()
-    except Exception as error:
-        first = f"page not written yet: {error!r}"[:300]
     url = open_page()
     print(f"factory page: {PAGE}\n" + (f"opened in the browser: {url}\n" if url else "no browser command on this machine: open the file yourself\n")
-          + f"{time.strftime('%H:%M:%S')}  {first}\nLive while this command runs, one line each 5 seconds. Ctrl+C stops it.", flush=True)
+          + "Live while this command runs, one line each 5 seconds. Ctrl+C stops it.", flush=True)
     try:
         keep_live(page_cycle, lambda: page_held(mark), 5, lambda line: print(line, flush=True))
         print("A newer `bun factory` keeps the page live now. This one stops.")

@@ -228,7 +228,7 @@ func piPresenceEntry(ctx context.Context, book *presence.Book, key orchd.Optiona
 	if !key.Set || key.Value == "" {
 		return nil, nil
 	}
-	return book.PresenceEntry(ctx, key.Value)
+	return book.PresenceEntry(ctx, types.AgentId(key.Value))
 }
 
 // DetectState gives the presence state the bridge last wrote for the input's presence key.
@@ -580,7 +580,7 @@ func (piThinking) Set(types.ThinkingLevel) {}
 // piSessionEnv gives the marker and session-id variables pi exports into every subprocess of an interactive session.
 func piSessionEnv() (marker, sessionID orchd.Optional[string]) {
 	for _, env := range sessionenv.HarnessSessionEnvs() {
-		if env.ID == string(orchd.Pi) {
+		if env.ID == orchd.Pi {
 			return env.Marker, env.SessionID
 		}
 	}

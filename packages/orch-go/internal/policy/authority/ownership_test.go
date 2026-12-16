@@ -9,6 +9,7 @@ import (
 	"github.com/BryanCE/orch/packages/orch-go/internal/orchd"
 	"github.com/BryanCE/orch/packages/orch-go/internal/parity"
 	"github.com/BryanCE/orch/packages/orch-go/internal/store"
+	"github.com/BryanCE/orch/packages/orch-go/internal/types"
 )
 
 func TestCallerOwnsParity(t *testing.T) {
@@ -23,7 +24,7 @@ func TestCallerOwnsParity(t *testing.T) {
 		credential := parity.Arg[orchd.Caller](t, call, 0)
 		agentID := parity.Arg[string](t, call, 1)
 		holder := parity.Arg[orchd.Optional[string]](t, call, 2)
-		got, err := authority.CallerOwns(ctx, db, credential, agentID, holder)
+		got, err := authority.CallerOwns(ctx, db, credential, types.AgentId(agentID), holder)
 		if err != nil {
 			t.Fatal(err)
 		}

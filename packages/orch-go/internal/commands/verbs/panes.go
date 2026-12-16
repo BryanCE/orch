@@ -39,7 +39,7 @@ type tabView struct {
 	Group      orchd.BackendGroup   `json:"group"`
 	RootHandle string               `json:"rootHandle"`
 	Tab        struct {
-		Id    string                 `json:"id"`
+		Id    types.GroupId          `json:"id"`
 		Label orchd.Optional[string] `json:"label"`
 	} `json:"tab"`
 }
@@ -382,7 +382,7 @@ func tabViewOf(result wire.TabResult) (tabView, error) {
 			return tabView{}, err
 		}
 		view := tabView{Kind: string(kind)}
-		view.Tab.Id = done.Tab.Id
+		view.Tab.Id = types.GroupId(done.Tab.Id)
 		view.Tab.Label = done.Tab.Label
 		return view, nil
 	default:
@@ -521,19 +521,19 @@ func cmdTabAct(ctx context.Context, services types.Services, action tabAction, s
 		switch action.kind {
 		case "rename":
 			if jsonOut {
-				commands.Stdout.Print(orchjson.Text(orchd.TabRenameOutput{Tab: tab.Id, Label: action.label, Renamed: orchd.TabRenameOutputRenamedTrue}, false) + "\n")
+				commands.Stdout.Print(orchjson.Text(orchd.TabRenameOutput{Tab: string(tab.Id), Label: action.label, Renamed: orchd.TabRenameOutputRenamedTrue}, false) + "\n")
 			} else {
 				commands.Stdout.Print(fmt.Sprintf("Renamed group %q %s %q.\n", label, util.ARROW, action.label))
 			}
 		case "close":
 			if jsonOut {
-				commands.Stdout.Print(orchjson.Text(orchd.TabCloseOutput{Tab: tab.Id, Closed: orchd.TabCloseOutputClosedTrue}, false) + "\n")
+				commands.Stdout.Print(orchjson.Text(orchd.TabCloseOutput{Tab: string(tab.Id), Closed: orchd.TabCloseOutputClosedTrue}, false) + "\n")
 			} else {
 				commands.Stdout.Print(fmt.Sprintf("Closed group %q.\n", label))
 			}
 		case "focus":
 			if jsonOut {
-				commands.Stdout.Print(orchjson.Text(orchd.TabFocusOutput{Tab: tab.Id, Focused: orchd.TabFocusOutputFocusedTrue}, false) + "\n")
+				commands.Stdout.Print(orchjson.Text(orchd.TabFocusOutput{Tab: string(tab.Id), Focused: orchd.TabFocusOutputFocusedTrue}, false) + "\n")
 			} else {
 				commands.Stdout.Print(fmt.Sprintf("Focused group %q.\n", label))
 			}

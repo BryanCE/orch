@@ -113,11 +113,15 @@ func liveWorktreePaths(ctx context.Context, db *store.Store, book *presence.Book
 	}
 	ids := []types.AgentId{}
 	for _, agent := range agents {
-		if entry, ok := entries[agent.ID]; ok && entry.Liveness != orchd.LivenessDead {
+		if entry, ok := entries[string(agent.ID)]; ok && entry.Liveness != orchd.LivenessDead {
 			ids = append(ids, agent.ID)
 		}
 	}
-	here, err := processplace.HereAgents(ctx, db, ids)
+	stringIDs := make([]string, len(ids))
+	for i, id := range ids {
+		stringIDs[i] = string(id)
+	}
+	here, err := processplace.HereAgents(ctx, db, stringIDs)
 	if err != nil {
 		return nil, err
 	}

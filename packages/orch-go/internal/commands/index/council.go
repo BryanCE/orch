@@ -76,7 +76,7 @@ func stopOf(stop orchd.CouncilStop) (council.CouncilStopResult, error) {
 }
 
 func deliveryOf(key, member, id string, ack orchd.DeliveryAck, action shared.DeliveryAction) shared.Delivery {
-	return shared.Delivery{Target: key, Name: member, Action: action, ID: id, Ack: types.DeliveryAck(ack)}
+	return shared.Delivery{Target: key, Name: member, Action: action, ID: types.DeliveryId(id), Ack: types.DeliveryAck(ack)}
 }
 
 func sendCouncilRequest[R any](ctx context.Context, client types.DaemonClient, call wire.Call[R]) (R, error) {

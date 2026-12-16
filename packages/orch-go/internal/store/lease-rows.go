@@ -9,7 +9,7 @@ import (
 )
 
 // writeAgent runs body in one transaction, then refreshes the agent that body changed.
-func (s *Store) writeAgent(ctx context.Context, agentID string, body func(ctx context.Context) error) error {
+func (s *Store) writeAgent(ctx context.Context, agentID types.AgentId, body func(ctx context.Context) error) error {
 	if err := s.Atomically(ctx, body); err != nil {
 		return err
 	}
@@ -44,7 +44,7 @@ func validLeaseReleaseReason(reason types.LeaseReleaseReason) bool {
 }
 
 // openLeaseRow reads the open lease row of agentID, and reports whether the agent holds one.
-func openLeaseRow(ctx context.Context, q queryer, agentID string) (AgentLeasesRow, bool, error) {
+func openLeaseRow(ctx context.Context, q queryer, agentID types.AgentId) (AgentLeasesRow, bool, error) {
 	row, found, err := queryRow(ctx, q, stmt("SELECT "+AgentLeasesColumns+" FROM "+AgentLeasesTable+" WHERE agent_id = ? AND until IS NULL", agentID), ScanAgentLeases)
 	if err != nil || !found {
 		return AgentLeasesRow{}, found, err
@@ -56,7 +56,7 @@ func openLeaseRow(ctx context.Context, q queryer, agentID string) (AgentLeasesRo
 }
 
 // openLeaseID returns the fencing token of agentID's open lease, or nil when the agent is unleased.
-func openLeaseID(ctx context.Context, q queryer, agentID string) (*int64, error) {
+func openLeaseID(ctx context.Context, q queryer, agentID types.AgentId) (*int64, error) {
 	row, found, err := openLeaseRow(ctx, q, agentID)
 	if err != nil || !found {
 		return nil, err
@@ -65,7 +65,7 @@ func openLeaseID(ctx context.Context, q queryer, agentID string) (*int64, error)
 }
 
 // insertLease opens a lease for orchID on agentID since the instant given, and answers its id.
-func insertLease(ctx context.Context, tx queryer, agentID, orchID string, since int64) (int64, error) {
+func insertLease(ctx context.Context, tx queryer, agentID types.AgentId, orchID types.OrchId, since int64) (int64, error) {
 	var id int64
 	err := tx.QueryRow(ctx, stmt("INSERT INTO "+AgentLeasesTable+" (agent_id, orch_id, since) VALUES (?, ?, ?) RETURNING id", agentID, orchID, since))(&id)
 	return id, err
@@ -74,7 +74,7 @@ func insertLease(ctx context.Context, tx queryer, agentID, orchID string, since 
 // closeLease closes the open lease of agentID at until, with reason. A nil orchID closes whoever holds
 // it, which is expiry, and nobody asserts that. A non-nil fence must be the open lease's id: a holder that
 // carries an id superseded by a later holding is refused before any row changes.
-func closeLease(ctx context.Context, tx queryer, agentID string, orchID *string, until int64, reason types.LeaseReleaseReason, fence *int64) error {
+func closeLease(ctx context.Context, tx queryer, agentID types.AgentId, orchID *types.OrchId, until int64, reason types.LeaseReleaseReason, fence *int64) error {
 	if fence != nil {
 		current, err := openLeaseID(ctx, tx, agentID)
 		if err != nil {
@@ -98,13 +98,13 @@ func closeLease(ctx context.Context, tx queryer, agentID string, orchID *string,
 // openLeaseID returns the fencing token of the open lease on agentID, or nil when the agent is unleased.
 // Every holding is an INSERT and ids only grow, so the id a holder was handed at acquire time identifies
 // that holding and no later one.
-func (s *Store) openLeaseID(ctx context.Context, agentID string) (*int64, error) {
+func (s *Store) openLeaseID(ctx context.Context, agentID types.AgentId) (*int64, error) {
 	return openLeaseID(ctx, s.db, agentID)
 }
 
 // acquireLease opens a lease on agentID for orchID since the instant given,, and answers its id.
 // It refuses when the agent already has an open lease.
-func acquireLease(ctx context.Context, q queryer, agentID, orchID string, since int64) (int64, error) {
+func acquireLease(ctx context.Context, q queryer, agentID types.AgentId, orchID types.OrchId, since int64) (int64, error) {
 	_, found, err := openLeaseRow(ctx, q, agentID)
 	if err != nil {
 		return 0, err
@@ -117,7 +117,7 @@ func acquireLease(ctx context.Context, q queryer, agentID, orchID string, since 
 
 // AcquireLease opens a lease on agentID for orchID since the instant given, and answers its id. It refuses
 // when the agent already has an open lease.
-func (s *Store) AcquireLease(ctx context.Context, agentID, orchID string, since int64) (int64, error) {
+func (s *Store) AcquireLease(ctx context.Context, agentID types.AgentId, orchID types.OrchId, since int64) (int64, error) {
 	var id int64
 	err := s.writeAgent(ctx, agentID, func(ctx context.Context) error {
 		var err error
@@ -132,14 +132,14 @@ func (s *Store) AcquireLease(ctx context.Context, agentID, orchID string, since 
 
 // ReleaseLease closes orchID's open lease on agentID at until, as released. A non-nil fence must be the
 // open lease's id.
-func (s *Store) ReleaseLease(ctx context.Context, agentID, orchID string, until int64, fence *int64) error {
+func (s *Store) ReleaseLease(ctx context.Context, agentID types.AgentId, orchID types.OrchId, until int64, fence *int64) error {
 	return s.writeAgent(ctx, agentID, func(ctx context.Context) error {
 		return closeLease(ctx, s.db, agentID, &orchID, until, types.LeaseReleaseReasonReleased, fence)
 	})
 }
 
 // ExpireLease closes whoever holds the open lease on agentID at until, as expired.
-func (s *Store) ExpireLease(ctx context.Context, agentID string, until int64) error {
+func (s *Store) ExpireLease(ctx context.Context, agentID types.AgentId, until int64) error {
 	return s.writeAgent(ctx, agentID, func(ctx context.Context) error {
 		return closeLease(ctx, s.db, agentID, nil, until, types.LeaseReleaseReasonExpired, nil)
 	})
@@ -147,7 +147,7 @@ func (s *Store) ExpireLease(ctx context.Context, agentID string, until int64) er
 
 // handoffLease closes from's open lease on agentID at since, as handed off, and opens one for to from the
 // same instant. It answers the new lease's id. A non-nil fence must be the open lease's id.
-func (s *Store) handoffLease(ctx context.Context, agentID, from, to string, since int64, fence *int64) (int64, error) {
+func (s *Store) handoffLease(ctx context.Context, agentID types.AgentId, from types.OrchId, to types.OrchId, since int64, fence *int64) (int64, error) {
 	var id int64
 	err := s.writeAgent(ctx, agentID, func(ctx context.Context) error {
 		if err := closeLease(ctx, s.db, agentID, &from, since, types.LeaseReleaseReasonHandoff, fence); err != nil {
@@ -165,7 +165,7 @@ func (s *Store) handoffLease(ctx context.Context, agentID, from, to string, sinc
 
 // AdoptLease gives orchID the lease on agentID since the instant given. An open lease held by anyone else
 // closes as adopted first, and the new lease's id is answered.
-func (s *Store) AdoptLease(ctx context.Context, agentID, orchID string, since int64) (int64, error) {
+func (s *Store) AdoptLease(ctx context.Context, agentID types.AgentId, orchID types.OrchId, since int64) (int64, error) {
 	var id int64
 	err := s.writeAgent(ctx, agentID, func(ctx context.Context) error {
 		_, found, err := openLeaseRow(ctx, s.db, agentID)
@@ -187,7 +187,7 @@ func (s *Store) AdoptLease(ctx context.Context, agentID, orchID string, since in
 }
 
 // CurrentLease returns the open lease on agentID, or nil when the agent is unleased.
-func (s *Store) CurrentLease(ctx context.Context, agentID string) (*types.Lease, error) {
+func (s *Store) CurrentLease(ctx context.Context, agentID types.AgentId) (*types.Lease, error) {
 	row, found, err := openLeaseRow(ctx, s.db, agentID)
 	if err != nil || !found {
 		return nil, err
@@ -200,7 +200,7 @@ func (s *Store) CurrentLease(ctx context.Context, agentID string) (*types.Lease,
 }
 
 // HoldsLease reports whether holder holds the open lease on agentID.
-func (s *Store) HoldsLease(ctx context.Context, agentID, holder string) (bool, error) {
+func (s *Store) HoldsLease(ctx context.Context, agentID types.AgentId, holder string) (bool, error) {
 	lease, err := s.CurrentLease(ctx, agentID)
 	if err != nil {
 		return false, err
@@ -210,11 +210,11 @@ func (s *Store) HoldsLease(ctx context.Context, agentID, holder string) (bool, e
 
 // leaseHistory returns every lease agentID has ever had, oldest first. History is read from the lease
 // trail, never inferred from whoever holds the agent now.
-func (s *Store) leaseHistory(ctx context.Context, agentID string) ([]types.Lease, error) {
+func (s *Store) leaseHistory(ctx context.Context, agentID types.AgentId) ([]types.Lease, error) {
 	return queryRecords(ctx, s.db, stmt("SELECT "+AgentLeasesColumns+" FROM "+AgentLeasesTable+" WHERE agent_id = ? ORDER BY id ASC", agentID), ScanAgentLeases, leaseOf)
 }
 
 // LeasesByOrch returns the open leases orchID holds, oldest first.
-func (s *Store) LeasesByOrch(ctx context.Context, orchID string) ([]types.Lease, error) {
+func (s *Store) LeasesByOrch(ctx context.Context, orchID types.OrchId) ([]types.Lease, error) {
 	return queryRecords(ctx, s.db, stmt("SELECT "+AgentLeasesColumns+" FROM "+AgentLeasesTable+" WHERE orch_id = ? AND until IS NULL ORDER BY id ASC", orchID), ScanAgentLeases, leaseOf)
 }

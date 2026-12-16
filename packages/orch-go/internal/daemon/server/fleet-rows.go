@@ -25,7 +25,7 @@ type provenance struct {
 }
 
 // leasePayloadFrom is the lease facts from the composed view, never from presence or ownership files.
-func leasePayloadFrom(key string, facts shared.LeaseFacts) (types.LeaseStatusPayload, error) {
+func leasePayloadFrom(key types.AgentId, facts shared.LeaseFacts) (types.LeaseStatusPayload, error) {
 	// An agent key IS its minted id (A1); a key that is not one names no agent and
 	// stays unknown rather than being guessed at.
 	view, err := facts.ViewOf(key)
@@ -39,7 +39,7 @@ func leasePayloadFrom(key string, facts shared.LeaseFacts) (types.LeaseStatusPay
 	if lease == nil {
 		return types.LeaseStatusPayload{Lease: nil, LeaseKnown: true}, nil
 	}
-	alive, err := facts.HolderAlive(lease.OrchId)
+	alive, err := facts.HolderAlive(types.AgentId(lease.OrchId))
 	if err != nil {
 		return types.LeaseStatusPayload{}, err
 	}
@@ -171,7 +171,7 @@ func sessionViewFor(ent orchd.Entity, adapter *types.AgentAdapter) *orchd.Sessio
 }
 
 // deriveViewTask is the task a row shows: the question a waiting agent asks, else the task it reports, else its session's.
-func deriveViewTask(pres *orchd.PresenceEntry, sview *orchd.SessionView, questionOf func(agentID string) (orchd.Optional[string], error), agentID string) (string, error) {
+func deriveViewTask(pres *orchd.PresenceEntry, sview *orchd.SessionView, questionOf func(agentID types.AgentId) (orchd.Optional[string], error), agentID types.AgentId) (string, error) {
 	var status *orchd.AgentStatusRow
 	if pres != nil {
 		status = pres.Status
@@ -310,24 +310,24 @@ func statusRowFromEntity(
 	entity orchd.Entity,
 	views map[string]orchd.AgentView,
 	leaseFacts shared.LeaseFacts,
-	questionOf func(agentID string) (orchd.Optional[string], error),
-	processOf func(agentID string) (*rowProcess, error),
-	askedByOf func(agentID string) orchd.Optional[string],
+	questionOf func(agentID types.AgentId) (orchd.Optional[string], error),
+	processOf func(agentID types.AgentId) (*rowProcess, error),
+	askedByOf func(agentID types.AgentId) orchd.Optional[string],
 	caller orchd.Optional[string],
 ) (orchd.StatusRow, error) {
 	agentView := shared.ViewForKey(views, entity.Key)
-	process, err := processOf(entity.Key)
+	process, err := processOf(types.AgentId(entity.Key))
 	if err != nil {
 		return orchd.StatusRow{}, err
 	}
 	owned := entity.Managed
 	if caller.Set {
-		owned, err = authority.OwnsAgent(ctx, db, caller.Value, entity.Key)
+		owned, err = authority.OwnsAgent(ctx, db, types.AgentId(caller.Value), types.AgentId(entity.Key))
 		if err != nil {
 			return orchd.StatusRow{}, err
 		}
 	}
-	lease, err := leasePayloadFrom(entity.Key, leaseFacts)
+	lease, err := leasePayloadFrom(types.AgentId(entity.Key), leaseFacts)
 	if err != nil {
 		return orchd.StatusRow{}, err
 	}
@@ -346,7 +346,7 @@ func statusRowFromEntity(
 		Backend:       entity.Backend,
 		BackendStatus: entity.BackendStatus,
 		SpaceId:       entity.Space.PatchOrKeep(),
-		AskedBy:       askedByOf(key),
+		AskedBy:       askedByOf(types.AgentId(key)),
 	}
 	if lease.Lease != nil {
 		row.Lease = &orchd.StatusRowLease{HolderAlive: lease.Lease.HolderAlive, HolderId: string(lease.Lease.HolderId)}
@@ -377,7 +377,7 @@ func statusRowFromEntity(
 }
 
 // liveFacts sets what the agent's presence says now, or its session when it has reported nothing.
-func liveFacts(row *orchd.StatusRow, packageRoot string, book *presence.Book, entity orchd.Entity, agentView *orchd.AgentView, questionOf func(agentID string) (orchd.Optional[string], error), hostOffline bool) error {
+func liveFacts(row *orchd.StatusRow, packageRoot string, book *presence.Book, entity orchd.Entity, agentView *orchd.AgentView, questionOf func(agentID types.AgentId) (orchd.Optional[string], error), hostOffline bool) error {
 	pres := entity.Presence
 	adapter, _ := adapters.GetAdapter(types.AdapterId(resolveAgentHarness(entity, agentView)), packageRoot, book)
 	var sview *orchd.SessionView
@@ -386,7 +386,7 @@ func liveFacts(row *orchd.StatusRow, packageRoot string, book *presence.Book, en
 	}
 	derived := deriveState(pres, entity, sview, hostOffline)
 	alive := types.NotDead(pres)
-	task, err := deriveViewTask(pres, sview, questionOf, entity.Key)
+	task, err := deriveViewTask(pres, sview, questionOf, types.AgentId(entity.Key))
 	if err != nil {
 		return err
 	}

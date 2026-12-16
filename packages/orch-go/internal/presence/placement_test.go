@@ -28,7 +28,7 @@ func TestAReaderBetweenCommitAndPlacementGetsThePresence(t *testing.T) {
 	var read *types.PresenceEntry
 	var readErr error
 	// Registered before the presence loads, this listener runs before the presence's own: inside the gap.
-	db.OnAgentRefreshed(func(agentID string) {
+	db.OnAgentRefreshed(func(agentID types.AgentId) {
 		if read == nil && readErr == nil {
 			read, readErr = book.PresenceEntry(ctx, agentID)
 		}

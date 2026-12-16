@@ -196,7 +196,7 @@ func requireBuildWindowGroup(t *testing.T, group orchd.BackendGroup) {
 
 func TestSpaceHomeCreateNamesSessionFromSubject(t *testing.T) {
 	backend, recorder := newTestBackend(replyWith("orch-space-alpha-team\t@3\t%4\n"))
-	subject := types.HomeSubject{Kind: types.HomeSubjectSpace, ID: "Alpha Team"}
+	subject := types.SpaceHome{Space: "Alpha Team"}
 	got, err := (*backend.Roles().SpaceHome).Create(context.Background(), subject, types.CreateHomeRequest{Cwd: "/w"})
 	if err != nil {
 		t.Fatal(err)

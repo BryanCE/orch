@@ -181,7 +181,7 @@ func heldScreenHandlers(state *server.DaemonState, holder func() HeldPtys, queue
 	return heldScreenHandlerSet{
 		PeerAttachScreen: func(ctx context.Context, params wire.PeerAttachScreenParams, _ types.RpcEventEmitter, request types.RpcRequestContext) (wire.PeerAttachScreenResult, error) {
 			db := state.Store.Get()
-			if _, err := requireOriginPeer(ctx, db, request, params.Key); err != nil {
+			if _, err := requireOriginPeer(ctx, db, request, types.AgentId(params.Key)); err != nil {
 				return wire.PeerAttachScreenResult{}, err
 			}
 			agent, err := processplace.PlaceHere(ctx, db, params.Key)

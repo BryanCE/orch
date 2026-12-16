@@ -8,7 +8,7 @@ import (
 )
 
 // storedHeaderContext reports what a worker header says about an agent that only the store knows.
-func storedHeaderContext(ctx context.Context, agentID string, db *store.Store) (types.WorkerHeaderContext, error) {
+func storedHeaderContext(ctx context.Context, agentID types.AgentId, db *store.Store) (types.WorkerHeaderContext, error) {
 	readOnly, err := db.ReadOnlyOf(ctx, agentID)
 	if err != nil {
 		return types.WorkerHeaderContext{}, err

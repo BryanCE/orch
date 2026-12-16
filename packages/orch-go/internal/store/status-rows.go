@@ -5,10 +5,11 @@ import (
 	"encoding/json"
 
 	"github.com/BryanCE/orch/packages/orch-go/internal/orchd"
+	"github.com/BryanCE/orch/packages/orch-go/internal/types"
 )
 
 // SelectAgentStatus returns one agent's latest status row.
-func (s *Store) SelectAgentStatus(ctx context.Context, agentID string) (*orchd.AgentStatusRow, error) {
+func (s *Store) SelectAgentStatus(ctx context.Context, agentID types.AgentId) (*orchd.AgentStatusRow, error) {
 	return queryRecord(ctx, s.db, stmt("SELECT "+AgentStatusColumns+" FROM agent_status WHERE agent_id = ? LIMIT 1", agentID), ScanAgentStatus, func(row AgentStatusRow) (orchd.AgentStatusRow, error) {
 		return *statusRecord(row), nil
 	})
@@ -37,7 +38,7 @@ func floatInt(value orchd.Optional[float64]) orchd.Optional[int64] {
 }
 
 // MergeAgentStatus applies a status patch, writes the row, and returns the merged status.
-func (s *Store) MergeAgentStatus(ctx context.Context, agentID string, previous *orchd.AgentStatusRow, patch orchd.StatusPatch, now float64) (*orchd.AgentStatusRow, error) {
+func (s *Store) MergeAgentStatus(ctx context.Context, agentID types.AgentId, previous *orchd.AgentStatusRow, patch orchd.StatusPatch, now float64) (*orchd.AgentStatusRow, error) {
 	state := "idle"
 	if previous != nil {
 		state = previous.State
@@ -75,7 +76,7 @@ func (s *Store) MergeAgentStatus(ctx context.Context, agentID string, previous *
 	} else if patch.FilesTouched.IsReset() {
 		filesTouched = orchd.Optional[string]{}
 	}
-	row := AgentStatusRow{AgentID: agentID, State: state, LastError: before.LastError.Patched(patch.LastError), ModelProvider: modelProvider, ModelID: modelID, Thinking: before.Thinking.Patched(patch.Thinking), Task: before.Task.Patched(patch.Task), DispatchID: before.DispatchId.Patched(patch.DispatchId), LastText: before.LastText.Patched(patch.LastText), CurrentFile: before.CurrentFile.Patched(patch.CurrentFile), FilesTouched: filesTouched, TokensIn: floatInt(tokensIn), TokensOut: floatInt(tokensOut), CacheRead: floatInt(cacheRead), CacheWrite: floatInt(cacheWrite), Cost: before.Cost.Patched(patch.Cost), ContextTokens: floatInt(contextTokens), ContextPercent: contextPercent, Turns: floatInt(before.Turns.Patched(patch.Turns)), SessionPath: before.SessionPath.Patched(patch.SessionPath), SessionID: before.SessionId.Patched(patch.SessionId), Project: before.Project.Patched(patch.Project), ExtensionHash: before.ExtensionHash.Patched(patch.ExtensionHash), StartedAt: floatInt(before.StartedAt.Patched(patch.StartedAt)), FinishedAt: floatInt(before.FinishedAt.Patched(patch.FinishedAt)), UpdatedAt: int64(now), BlockedMessage: before.BlockedMessage.Patched(patch.BlockedMessage)}
+	row := AgentStatusRow{AgentID: string(agentID), State: state, LastError: before.LastError.Patched(patch.LastError), ModelProvider: modelProvider, ModelID: modelID, Thinking: before.Thinking.Patched(patch.Thinking), Task: before.Task.Patched(patch.Task), DispatchID: before.DispatchId.Patched(patch.DispatchId), LastText: before.LastText.Patched(patch.LastText), CurrentFile: before.CurrentFile.Patched(patch.CurrentFile), FilesTouched: filesTouched, TokensIn: floatInt(tokensIn), TokensOut: floatInt(tokensOut), CacheRead: floatInt(cacheRead), CacheWrite: floatInt(cacheWrite), Cost: before.Cost.Patched(patch.Cost), ContextTokens: floatInt(contextTokens), ContextPercent: contextPercent, Turns: floatInt(before.Turns.Patched(patch.Turns)), SessionPath: before.SessionPath.Patched(patch.SessionPath), SessionID: before.SessionId.Patched(patch.SessionId), Project: before.Project.Patched(patch.Project), ExtensionHash: before.ExtensionHash.Patched(patch.ExtensionHash), StartedAt: floatInt(before.StartedAt.Patched(patch.StartedAt)), FinishedAt: floatInt(before.FinishedAt.Patched(patch.FinishedAt)), UpdatedAt: int64(now), BlockedMessage: before.BlockedMessage.Patched(patch.BlockedMessage)}
 	if err := s.queueWrite(ctx, func(ctx context.Context, q queryer) error {
 		_, err := q.Exec(ctx, stmt("INSERT INTO agent_status ("+AgentStatusColumns+") VALUES ("+placeholders(27)+") ON CONFLICT(agent_id) DO UPDATE SET state=excluded.state, last_error=excluded.last_error, model_provider=excluded.model_provider, model_id=excluded.model_id, thinking=excluded.thinking, task=excluded.task, dispatch_id=excluded.dispatch_id, last_text=excluded.last_text, current_file=excluded.current_file, files_touched=excluded.files_touched, tokens_in=excluded.tokens_in, tokens_out=excluded.tokens_out, cache_read=excluded.cache_read, cache_write=excluded.cache_write, cost=excluded.cost, context_tokens=excluded.context_tokens, context_percent=excluded.context_percent, turns=excluded.turns, session_path=excluded.session_path, session_id=excluded.session_id, project=excluded.project, extension_hash=excluded.extension_hash, started_at=excluded.started_at, finished_at=excluded.finished_at, updated_at=excluded.updated_at, blocked_message=excluded.blocked_message", row.AgentID, row.State, nullable(row.LastError), nullable(row.ModelProvider), nullable(row.ModelID), nullable(row.Thinking), nullable(row.Task), nullable(row.DispatchID), nullable(row.LastText), nullable(row.CurrentFile), nullable(row.FilesTouched), nullable(row.TokensIn), nullable(row.TokensOut), nullable(row.CacheRead), nullable(row.CacheWrite), nullable(row.Cost), nullable(row.ContextTokens), nullable(row.ContextPercent), nullable(row.Turns), nullable(row.SessionPath), nullable(row.SessionID), nullable(row.Project), nullable(row.ExtensionHash), nullable(row.StartedAt), nullable(row.FinishedAt), row.UpdatedAt, nullable(row.BlockedMessage)))
 		return err

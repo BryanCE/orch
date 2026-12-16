@@ -21,14 +21,14 @@ func CancelTask(ctx context.Context, s *store.Store, now time.Time, id, cancelle
 	if err != nil {
 		return orchd.Task{}, err
 	}
-	targeted, err := s.AgentsInTaskScope(ctx, id)
+	targeted, err := s.AgentsInTaskScope(ctx, types.TaskId(id))
 	if err != nil {
 		return orchd.Task{}, err
 	}
 	permitted := len(human) > 0 && human[0] || task.EnqueuedBy == cancelledBy
 	if !permitted {
 		for _, agentID := range targeted {
-			holds, err := s.HoldsLease(ctx, agentID, cancelledBy)
+			holds, err := s.HoldsLease(ctx, types.AgentId(agentID), cancelledBy)
 			if err != nil {
 				return orchd.Task{}, err
 			}
@@ -45,7 +45,7 @@ func CancelTask(ctx context.Context, s *store.Store, now time.Time, id, cancelle
 	if task.State == orchd.TaskStateCancelled {
 		return task, nil
 	}
-	if err := s.InsertCancellation(ctx, id, cancelledBy, now.UnixMilli()); err != nil {
+	if err := s.InsertCancellation(ctx, types.TaskId(id), cancelledBy, now.UnixMilli()); err != nil {
 		return orchd.Task{}, err
 	}
 	return RequireTask(ctx, s, now, id)
@@ -57,7 +57,7 @@ func EditTask(ctx context.Context, s *store.Store, now time.Time, id, editedBy s
 	if err != nil {
 		return orchd.Task{}, err
 	}
-	if err := s.UpdateTask(ctx, id, editedBy, changes); err != nil {
+	if err := s.UpdateTask(ctx, types.TaskId(id), types.AgentId(editedBy), changes); err != nil {
 		task.Error = err.Error()
 		return task, nil
 	}
@@ -65,7 +65,7 @@ func EditTask(ctx context.Context, s *store.Store, now time.Time, id, editedBy s
 }
 
 // TakeOnTask takes an orphaned task onto the taker's existing pack.
-func TakeOnTask(ctx context.Context, s *store.Store, now time.Time, id, takerID string) (orchd.Task, error) {
+func TakeOnTask(ctx context.Context, s *store.Store, now time.Time, id string, takerID types.AgentId) (orchd.Task, error) {
 	taker, err := s.AgentByID(ctx, takerID)
 	if err != nil {
 		return orchd.Task{}, err
@@ -73,7 +73,7 @@ func TakeOnTask(ctx context.Context, s *store.Store, now time.Time, id, takerID 
 	if taker == nil || taker.Ending != nil {
 		return orchd.Task{}, fmt.Errorf("Unknown live task taker: %s", takerID)
 	}
-	if err := s.RescopeTask(ctx, id, string(taker.RootAgentID)); err != nil {
+	if err := s.RescopeTask(ctx, types.TaskId(id), types.PackId(taker.RootAgentID)); err != nil {
 		return orchd.Task{}, err
 	}
 	return RequireTask(ctx, s, now, id)
@@ -81,7 +81,7 @@ func TakeOnTask(ctx context.Context, s *store.Store, now time.Time, id, takerID 
 
 // Reap explicitly removes an unrunnable task.
 func ReapTask(ctx context.Context, s *store.Store, id string, _ ...string) (bool, error) {
-	return s.DeleteUnrunnableTask(ctx, id)
+	return s.DeleteUnrunnableTask(ctx, types.TaskId(id))
 }
 
 func agentMayClaim(task orchd.Task, agentID types.AgentId) bool {
@@ -93,7 +93,7 @@ func fitsAgent(ctx context.Context, s *store.Store, task orchd.Task, agentID typ
 	if err != nil || !laneOK {
 		return false, err
 	}
-	agent, err := s.AgentByID(ctx, string(agentID))
+	agent, err := s.AgentByID(ctx, agentID)
 	if err != nil {
 		return false, err
 	}
@@ -105,7 +105,7 @@ func fitsAgent(ctx context.Context, s *store.Store, task orchd.Task, agentID typ
 
 // checkAgentLane reports whether the agent's lane matches the task's lane option.
 func checkAgentLane(ctx context.Context, s *store.Store, task orchd.Task, agentID types.AgentId) (bool, error) {
-	lane, err := s.LaneOf(ctx, string(agentID))
+	lane, err := s.LaneOf(ctx, agentID)
 	if err != nil {
 		return false, err
 	}
@@ -120,7 +120,7 @@ func checkAgentModel(ctx context.Context, s *store.Store, task orchd.Task, agent
 	if task.Opts.Model == "" {
 		return true, nil
 	}
-	tuning, err := s.CurrentTuning(ctx, string(agentID))
+	tuning, err := s.CurrentTuning(ctx, agentID)
 	if err != nil {
 		return false, err
 	}
@@ -135,8 +135,8 @@ func valueOrEmpty(value *string) string {
 }
 
 // ClaimTask records an attempt when an agent can claim the task.
-func ClaimTask(ctx context.Context, s *store.Store, now time.Time, id, agentID, dispatchID string) (bool, error) {
-	agent := types.AgentId(agentID)
+func ClaimTask(ctx context.Context, s *store.Store, now time.Time, id string, agentID types.AgentId, dispatchID types.DispatchId) (bool, error) {
+	agent := agentID
 	task, err := RequireTask(ctx, s, now, id)
 	if err != nil {
 		return false, err
@@ -153,7 +153,7 @@ func ClaimTask(ctx context.Context, s *store.Store, now time.Time, id, agentID, 
 		return false, err
 	}
 	since := pickAttemptSince(now, task)
-	if err := s.InsertAttempt(ctx, id, agentID, dispatchID, since); err != nil {
+	if err := s.InsertAttempt(ctx, types.TaskId(id), agentID, dispatchID, since); err != nil {
 		if isOpenAttemptConflict(err) {
 			return false, nil
 		}
@@ -190,7 +190,7 @@ func isOpenAttemptConflict(err error) bool {
 }
 
 func scopeIncludesAgent(ctx context.Context, s *store.Store, task orchd.Task, agentID types.AgentId) (bool, error) {
-	agent, err := s.AgentByID(ctx, string(agentID))
+	agent, err := s.AgentByID(ctx, agentID)
 	if err != nil {
 		return false, err
 	}
@@ -224,13 +224,13 @@ func inOpenScope(ctx context.Context, s *store.Store, agentID types.AgentId, id 
 }
 
 // NextQueuedTask selects the oldest task this agent can claim under the retry policy.
-func NextQueuedTask(ctx context.Context, s *store.Store, now time.Time, agentID string, maxRetries int, knownTasks ...[]orchd.Task) (*orchd.Task, error) {
+func NextQueuedTask(ctx context.Context, s *store.Store, now time.Time, agentID types.AgentId, maxRetries int, knownTasks ...[]orchd.Task) (*orchd.Task, error) {
 	tasks, err := loadQueueTasks(ctx, s, now, knownTasks)
 	if err != nil {
 		return nil, err
 	}
 	eligible := []orchd.Task{}
-	agent := types.AgentId(agentID)
+	agent := agentID
 	for _, task := range tasks {
 		if task.State != orchd.TaskStateQueued && task.State != orchd.TaskStateFailed {
 			continue
@@ -296,7 +296,7 @@ func settleTaskAttempt(ctx context.Context, s *store.Store, now time.Time, id st
 	if until <= int64(attempt.Since) {
 		until = int64(attempt.Since) + 1
 	}
-	if err := s.SettleAttempt(ctx, id, int64(attempt.Since), until, outcome, values); err != nil {
+	if err := s.SettleAttempt(ctx, types.TaskId(id), int64(attempt.Since), until, outcome, values); err != nil {
 		return orchd.Task{}, err
 	}
 	return RequireTask(ctx, s, now, id)

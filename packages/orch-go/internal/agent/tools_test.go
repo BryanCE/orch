@@ -52,7 +52,7 @@ func (fake *agentToolsDaemonFake) ReportStatus(context.Context, string, types.St
 func (fake *agentToolsDaemonFake) PostQuestion(_ context.Context, notice types.AgentNotice) error {
 	fake.notice = notice
 	go func() {
-		for !fake.presence.settleAnswer("delivery", notice.QuestionId, "answer text") {
+		for !fake.presence.settleAnswer(types.DeliveryId("delivery"), types.QuestionId(notice.QuestionId), "answer text") {
 			runtime.Gosched()
 		}
 	}()

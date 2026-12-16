@@ -70,7 +70,7 @@ func (f *farSide) closeMidCall() {
 }
 
 // run writes the greeting, then answers each request the link sends.
-func (f *farSide) run(hostID string) {
+func (f *farSide) run(hostID orchd.HostId) {
 	go func() {
 		greeting := fmt.Sprintf(`{"kind":"reply","id":0,"result":{"version":"test","commit":null,"host":{"id":%q,"name":"far","os":"linux"}}}`+"\n", hostID)
 		if _, err := io.WriteString(f.stdoutW, greeting); err != nil {

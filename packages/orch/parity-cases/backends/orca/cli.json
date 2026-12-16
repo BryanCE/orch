@@ -2,8 +2,24 @@
   "calls": [
     {
       "fn": "orcaBinary",
-      "args": [],
+      "args": [
+        "linux"
+      ],
       "result": "orca-ide"
+    },
+    {
+      "fn": "orcaBinary",
+      "args": [
+        "windows"
+      ],
+      "result": "orca"
+    },
+    {
+      "fn": "orcaBinary",
+      "args": [
+        "darwin"
+      ],
+      "result": "orca"
     },
     {
       "fn": "GONE_HANDLE_CODES",

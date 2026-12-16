@@ -3,6 +3,7 @@ package policy_test
 import (
 	"github.com/BryanCE/orch/packages/orch-go/internal/parity"
 	"github.com/BryanCE/orch/packages/orch-go/internal/policy"
+	"github.com/BryanCE/orch/packages/orch-go/internal/types"
 	"testing"
 )
 
@@ -16,7 +17,7 @@ func TestProvenanceParity(t *testing.T) {
 		case "depthOf":
 			parity.Same(t, call, policy.DepthOf(lookup, id))
 		case "isDescendantOf":
-			parity.Same(t, call, policy.IsDescendantOf(lookup, id, parity.Arg[string](t, call, 2)))
+			parity.Same(t, call, policy.IsDescendantOf(lookup, id, types.AgentId(parity.Arg[string](t, call, 2))))
 		default:
 			t.Fatalf("unknown function %q", call.Fn)
 		}

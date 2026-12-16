@@ -11,6 +11,15 @@ import (
 
 type HerdrHandle string
 
+// tabID is a herdr tab id.
+type tabID string
+
+// workspaceID is a herdr workspace id.
+type workspaceID string
+
+// requestID is a herdr request id.
+type requestID string
+
 type rect struct {
 	Width  float64 `json:"width"`
 	Height float64 `json:"height"`
@@ -39,13 +48,13 @@ type herdrPane struct {
 	Rect         *rect                  `json:"rect,omitempty"`
 }
 type herdrTab struct {
-	Label       orchd.Optional[string]  `json:"label,omitzero"`
-	Focused     orchd.Optional[bool]    `json:"focused,omitzero"`
-	AgentStatus orchd.Optional[string]  `json:"agent_status,omitzero"`
-	Number      orchd.Optional[float64] `json:"number,omitzero"`
-	PaneCount   orchd.Optional[float64] `json:"pane_count,omitzero"`
-	TabID       string                  `json:"tab_id"`
-	WorkspaceID orchd.Optional[string]  `json:"workspace_id,omitzero"`
+	Label       orchd.Optional[string]      `json:"label,omitzero"`
+	Focused     orchd.Optional[bool]        `json:"focused,omitzero"`
+	AgentStatus orchd.Optional[string]      `json:"agent_status,omitzero"`
+	Number      orchd.Optional[float64]     `json:"number,omitzero"`
+	PaneCount   orchd.Optional[float64]     `json:"pane_count,omitzero"`
+	TabID       tabID                       `json:"tab_id"`
+	WorkspaceID orchd.Optional[workspaceID] `json:"workspace_id,omitzero"`
 }
 type herdrWorkspace struct {
 	Label       orchd.Optional[string]  `json:"label,omitzero"`
@@ -53,7 +62,7 @@ type herdrWorkspace struct {
 	AgentStatus orchd.Optional[string]  `json:"agent_status,omitzero"`
 	Number      orchd.Optional[float64] `json:"number,omitzero"`
 	PaneCount   orchd.Optional[float64] `json:"pane_count,omitzero"`
-	WorkspaceID string                  `json:"workspace_id"`
+	WorkspaceID workspaceID             `json:"workspace_id"`
 	TabCount    orchd.Optional[float64] `json:"tab_count,omitzero"`
 }
 type herdrAgent struct {
@@ -106,7 +115,7 @@ type layoutPane struct {
 	Rect   rect               `json:"rect"`
 }
 type layout struct {
-	TabID string       `json:"tab_id"`
+	TabID tabID        `json:"tab_id"`
 	Panes []layoutPane `json:"panes"`
 }
 type layoutReply struct {
@@ -121,11 +130,11 @@ type workspaceListReply struct {
 }
 type snapshot struct {
 	Workspaces []struct {
-		WorkspaceID string                 `json:"workspace_id"`
-		ActiveTabID orchd.Optional[string] `json:"active_tab_id,omitzero"`
+		WorkspaceID workspaceID           `json:"workspace_id"`
+		ActiveTabID orchd.Optional[tabID] `json:"active_tab_id,omitzero"`
 	} `json:"workspaces"`
 	Layouts []struct {
-		TabID         string                             `json:"tab_id"`
+		TabID         tabID                              `json:"tab_id"`
 		FocusedPaneID orchd.Optional[types.PlacedHandle] `json:"focused_pane_id,omitzero"`
 	} `json:"layouts"`
 }

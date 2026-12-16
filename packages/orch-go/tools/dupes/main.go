@@ -233,19 +233,59 @@ func collectDeclaredFunctions(path string, parsed *ast.File) []function {
 func scanSourceTokens(source []byte, file *token.File) ([]string, []token.Pos) {
 	var lexer scanner.Scanner
 	lexer.Init(file, source, nil, 0)
-	var tokens []string
+	var tokens, literals []string
 	var positions []token.Pos
 	previous := token.ILLEGAL
 	for {
-		position, kind, _ := lexer.Scan()
+		position, kind, literal := lexer.Scan()
 		if kind == token.EOF {
 			break
 		}
 		tokens = append(tokens, normalized(kind, previous, source, file, position))
+		literals = append(literals, literal)
 		positions = append(positions, position)
 		previous = kind
 	}
-	return tokens, positions
+	return foldErrorChecks(tokens, literals, positions)
+}
+
+// foldErrorChecks turns each `if err != nil { return ... }` block into one token. The error check is Go's
+// idiom, so a chain of them is no shared meaning; the calls between the checks still count.
+func foldErrorChecks(tokens, literals []string, positions []token.Pos) ([]string, []token.Pos) {
+	var keptTokens []string
+	var keptPositions []token.Pos
+	for i := 0; i < len(tokens); i++ {
+		if end, ok := errorCheckEnd(tokens, literals, i); ok {
+			keptTokens = append(keptTokens, "errcheck")
+			keptPositions = append(keptPositions, positions[i])
+			i = end
+			continue
+		}
+		keptTokens = append(keptTokens, tokens[i])
+		keptPositions = append(keptPositions, positions[i])
+	}
+	return keptTokens, keptPositions
+}
+
+// errorCheckEnd is the index of the brace that closes the error check starting at i.
+func errorCheckEnd(tokens, literals []string, i int) (int, bool) {
+	head := []string{"if", "name", "!=", "name", "{", "return"}
+	if i+len(head) > len(tokens) || !slices.Equal(tokens[i:i+len(head)], head) || literals[i+1] != "err" || literals[i+3] != "nil" {
+		return 0, false
+	}
+	depth := 0
+	for j := i + 4; j < len(tokens); j++ {
+		switch tokens[j] {
+		case "{":
+			depth++
+		case "}":
+			depth--
+			if depth == 0 {
+				return j, true
+			}
+		}
+	}
+	return 0, false
 }
 
 // recordSharedWindows records each window of body under fn, once per function, with the line it starts on.

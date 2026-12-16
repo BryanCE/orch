@@ -38,7 +38,7 @@ type eventHead struct {
 	Space      orchd.Optional[string]  `json:"space"`
 	OldState   string                  `json:"oldState"`
 	NewState   string                  `json:"newState"`
-	DispatchID string                  `json:"dispatchId"`
+	DispatchID types.DispatchId        `json:"dispatchId"`
 	Task       string                  `json:"task"`
 	AskCount   orchd.Optional[float64] `json:"askCount"`
 	GaveUp     bool                    `json:"gaveUp"`
@@ -60,7 +60,7 @@ func (e *events) isRepeatTransition(event types.NotifyEvent) bool {
 		return false
 	}
 	oldState := head.OldState
-	dispatchID := ""
+	dispatchID := types.DispatchId("")
 	task := ""
 	askCount := ""
 	gaveUp := ""

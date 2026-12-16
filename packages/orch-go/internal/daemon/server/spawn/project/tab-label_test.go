@@ -8,6 +8,7 @@ import (
 
 	"github.com/BryanCE/orch/packages/orch-go/internal/orchd"
 	"github.com/BryanCE/orch/packages/orch-go/internal/parity"
+	"github.com/BryanCE/orch/packages/orch-go/internal/types"
 )
 
 func TestTabLabelParity(t *testing.T) {
@@ -82,7 +83,7 @@ func checkLiveTabLabels(t *testing.T, c parity.Call) {
 // liveTabViewsOf decodes the agent views of a project.LiveTabLabels call.
 func liveTabViewsOf(t *testing.T, raw json.RawMessage) []project.AgentView {
 	var views []struct {
-		ID          string `json:"id"`
+		ID          types.AgentId `json:"id"`
 		Environment struct {
 			Plexer string `json:"plexer"`
 			Handle string `json:"handle"`

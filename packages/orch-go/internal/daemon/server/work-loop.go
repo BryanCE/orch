@@ -11,6 +11,7 @@ import (
 	"time"
 
 	"github.com/BryanCE/orch/packages/orch-go/internal/adapters"
+	"github.com/BryanCE/orch/packages/orch-go/internal/entities"
 	"github.com/BryanCE/orch/packages/orch-go/internal/hosts"
 	orchlog "github.com/BryanCE/orch/packages/orch-go/internal/log"
 	"github.com/BryanCE/orch/packages/orch-go/internal/notify"
@@ -43,7 +44,7 @@ func agentIdle(entry orchd.PresenceEntry) bool {
 // idleRunner is one idle process, and the agent orch minted for it.
 type idleRunner struct {
 	entry   orchd.PresenceEntry
-	agentID string
+	agentID types.AgentId
 }
 
 // runnerOf is the agent behind an idle process, or nil when orch has no live row for it. A
@@ -52,14 +53,14 @@ func runnerOf(ctx context.Context, db *store.Store, entry orchd.PresenceEntry) (
 	if !shared.IsAgentId(entry.Key) {
 		return nil, nil
 	}
-	view, err := db.AgentView(ctx, entry.Key)
+	view, err := db.AgentView(ctx, types.AgentId(entry.Key))
 	if err != nil {
 		return nil, err
 	}
 	if view == nil || view.EndedAt.Set {
 		return nil, nil
 	}
-	return &idleRunner{entry: entry, agentID: entry.Key}, nil
+	return &idleRunner{entry: entry, agentID: types.AgentId(entry.Key)}, nil
 }
 
 // sortedPresence is every presence entry, in the order of their keys.
@@ -81,7 +82,7 @@ func runnersByAgent(ctx context.Context, db *store.Store, presenceByKey map[stri
 			return nil, err
 		}
 		if runner != nil {
-			runners[runner.agentID] = *runner
+			runners[string(runner.agentID)] = *runner
 		}
 	}
 	return runners, nil
@@ -97,7 +98,7 @@ func currentAttempt(task orchd.Task) *orchd.TaskAttempt {
 
 // statusStamp is what an agent's reported status says about the dispatch it answers.
 type statusStamp struct {
-	DispatchId orchd.Optional[string]
+	DispatchId orchd.Optional[types.DispatchId]
 	UpdatedAt  orchd.Optional[float64]
 }
 
@@ -106,7 +107,7 @@ func stampOf(entry orchd.PresenceEntry) *statusStamp {
 		return nil
 	}
 	updatedAt := entry.Status.UpdatedAt
-	return &statusStamp{DispatchId: entry.Status.DispatchId, UpdatedAt: orchd.Some(updatedAt)}
+	return &statusStamp{DispatchId: orchd.Maybe(types.DispatchId(entry.Status.DispatchId.Value), entry.Status.DispatchId.Set), UpdatedAt: orchd.Some(updatedAt)}
 }
 
 // statusSpeaksForTask is true when the agent's reported status speaks for THIS task's dispatch:
@@ -125,7 +126,7 @@ func statusSpeaksForTask(status *statusStamp, task orchd.Task) bool {
 	if !status.DispatchId.Set {
 		return true
 	}
-	return attempt != nil && status.DispatchId.Value == attempt.DispatchId
+	return attempt != nil && status.DispatchId.Value == types.DispatchId(attempt.DispatchId)
 }
 
 func buildTaskHeader(ctx context.Context, state *DaemonState, view *orchd.AgentView, options types.WorkOptions, runnerID *types.AgentId) (string, error) {
@@ -166,7 +167,7 @@ func spawnerCanReply(ctx context.Context, state *DaemonState, view *orchd.AgentV
 func applyWorkerRules(ctx context.Context, state *DaemonState, options types.WorkOptions, runnerID *types.AgentId, headerContext *types.WorkerHeaderContext) error {
 	var directory orchd.Optional[string]
 	if runnerID != nil {
-		found, err := AgentProjectDirectory(ctx, state, string(*runnerID))
+		found, err := AgentProjectDirectory(ctx, state, *runnerID)
 		if err != nil {
 			return err
 		}
@@ -193,7 +194,7 @@ func agentExtensionFor(ctx context.Context, db *store.Store, state *DaemonState,
 	if !found {
 		return nil, nil
 	}
-	role, err := db.AgentExtension(ctx, view.Id, *adapter)
+	role, err := db.AgentExtension(ctx, types.AgentId(view.Id), *adapter)
 	if err != nil {
 		return nil, err
 	}
@@ -213,7 +214,7 @@ func applyViewEnvironment(view *orchd.AgentView, headerContext *types.WorkerHead
 
 // applyStoredReadOnly copies the stored read-only flag of the runner into the header.
 func applyStoredReadOnly(ctx context.Context, db *store.Store, runnerID types.AgentId, headerContext *types.WorkerHeaderContext) error {
-	stored, err := storedHeaderContext(ctx, string(runnerID), db)
+	stored, err := storedHeaderContext(ctx, runnerID, db)
 	if err != nil {
 		return err
 	}
@@ -224,7 +225,7 @@ func applyStoredReadOnly(ctx context.Context, db *store.Store, runnerID types.Ag
 // taskDispatch is a prompt ready to go to an agent, the id it travels under, and the log of its dispatch.
 type taskDispatch struct {
 	prompt     string
-	dispatchID string
+	dispatchID types.DispatchId
 	log        types.Logger
 }
 
@@ -241,7 +242,7 @@ func prepareTaskDispatch(ctx context.Context, state *DaemonState, options types.
 	}
 	var view *orchd.AgentView
 	if runnerID != nil {
-		found, err := storeOf(state).AgentView(ctx, string(*runnerID))
+		found, err := storeOf(state).AgentView(ctx, *runnerID)
 		if err != nil {
 			return taskDispatch{}, err
 		}
@@ -255,11 +256,11 @@ func prepareTaskDispatch(ctx context.Context, state *DaemonState, options types.
 	// The claim's dispatch id rides every attempt: the bridge acks per id, so a
 	// retry of the same id can never deliver the prompt twice, and the agent's
 	// status/result echo the id the settle path verifies against.
-	var dispatchID string
+	var dispatchID types.DispatchId
 	if attempt := currentAttempt(task); attempt != nil {
-		dispatchID = attempt.DispatchId
+		dispatchID = types.DispatchId(attempt.DispatchId)
 	} else {
-		dispatchID = util.RandomUUID()
+		dispatchID = types.DispatchId(util.RandomUUID())
 	}
 	correlated := options.Logger.ForCorrelation(types.CorrelationId(dispatchID))
 	log := correlated
@@ -271,7 +272,7 @@ func prepareTaskDispatch(ctx context.Context, state *DaemonState, options types.
 
 // reportTaskDelivery says where the task's prompt went: the agent's outbox or its input. Its status reports say the rest.
 func reportTaskDelivery(ctx context.Context, state *DaemonState, options types.WorkOptions, entry orchd.PresenceEntry, task orchd.Task, ack types.DeliveryAck) error {
-	view, err := storeOf(state).AgentView(ctx, entry.Key)
+	view, err := storeOf(state).AgentView(ctx, types.AgentId(entry.Key))
 	if err != nil {
 		return err
 	}
@@ -283,7 +284,7 @@ func reportTaskDelivery(ctx context.Context, state *DaemonState, options types.W
 		Target: entry.Key,
 		Name:   shared.DisplayName(name, entry.Key),
 		Action: shared.DeliveryAction("task"),
-		ID:     task.Id,
+		ID:     types.DeliveryId(task.Id),
 		Ack:    ack,
 	}, shared.DeliveryOptions{JSON: options.JSON.Set && options.JSON.Value})
 }
@@ -296,7 +297,7 @@ func dispatchTask(ctx context.Context, state *DaemonState, options types.WorkOpt
 		return err
 	}
 	prepared.log.Info("dispatch.delivering", orchlog.Text("target", entry.Key), orchlog.Text("handle", entry.Key))
-	ack, err := options.Deliver(entry.Key, prepared.prompt, prepared.dispatchID)
+	ack, err := options.Deliver(entry.Key, prepared.prompt, string(prepared.dispatchID))
 	if err != nil {
 		return err
 	}
@@ -326,7 +327,7 @@ func emitTaskEvent(ctx context.Context, db *store.Store, entry orchd.PresenceEnt
 }
 
 func taskEvent(ctx context.Context, db *store.Store, entry orchd.PresenceEntry, task orchd.Task, oldState, newState orchd.TaskState, lastError orchd.Optional[string]) (orchd.NotifyEvent, error) {
-	view, err := db.AgentView(ctx, entry.Key)
+	view, err := db.AgentView(ctx, types.AgentId(entry.Key))
 	if err != nil {
 		return orchd.NotifyEvent{}, err
 	}
@@ -489,7 +490,7 @@ type reaskQuestionsOptions struct {
 func reaskQuestions(options reaskQuestionsOptions) {
 	pending := map[string]bool{}
 	for _, question := range options.Questions {
-		pending[question.ID] = true
+		pending[string(question.ID)] = true
 	}
 	for id := range options.State {
 		if !pending[id] {
@@ -497,17 +498,17 @@ func reaskQuestions(options reaskQuestionsOptions) {
 		}
 	}
 	for _, question := range options.Questions {
-		current, known := options.State[question.ID]
+		current, known := options.State[string(question.ID)]
 		if !known {
 			current = questionReaskState{LastAskedAt: question.AskedAt, AskCount: 1, GaveUp: false}
 		}
-		options.State[question.ID] = current
+		options.State[string(question.ID)] = current
 		if current.GaveUp || options.NowMs-current.LastAskedAt < options.IntervalMs {
 			continue
 		}
 		askCount := min(current.AskCount+1, options.Limit)
 		gaveUp := askCount >= options.Limit
-		options.State[question.ID] = questionReaskState{LastAskedAt: options.NowMs, AskCount: askCount, GaveUp: gaveUp}
+		options.State[string(question.ID)] = questionReaskState{LastAskedAt: options.NowMs, AskCount: askCount, GaveUp: gaveUp}
 		options.Emit(question, askCount, gaveUp)
 	}
 }
@@ -719,7 +720,7 @@ func runOnePass(ctx context.Context, state *DaemonState, options types.WorkOptio
 	db := storeOf(state)
 	presenceByKey, err := state.Presence.LoadPresence(ctx)
 	if err != nil {
-		return workPass{}, err
+		return entities.ErrorValue[workPass](err)
 	}
 	if err := settleClaimedTasks(ctx, state, install, emit, options.Logger); err != nil {
 		return workPass{}, err
@@ -762,7 +763,7 @@ func idleRunnersFor(ctx context.Context, db *store.Store, presenceByKey map[stri
 		if err != nil {
 			return nil, err
 		}
-		if runner != nil && !holding[runner.agentID] {
+		if runner != nil && !holding[string(runner.agentID)] {
 			idle = append(idle, *runner)
 		}
 	}
@@ -780,7 +781,7 @@ func claimIdleRunners(ctx context.Context, state *DaemonState, options types.Wor
 		if err != nil {
 			return nil, err
 		}
-		dispatchID := util.RandomUUID()
+		dispatchID := types.DispatchId(util.RandomUUID())
 		if task == nil {
 			continue
 		}

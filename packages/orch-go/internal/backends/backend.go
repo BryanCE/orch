@@ -11,24 +11,19 @@ import (
 	"github.com/BryanCE/orch/packages/orch-go/internal/types"
 )
 
-// HomeSubject identifies the space or pack for which a home is opened.
-type HomeSubject struct {
-	Kind string `json:"kind"`
-	ID   string `json:"id"`
-}
-
 // HomeLabel is the label a home is opened with.
-func HomeLabel(subject HomeSubject, requested orchd.Optional[string]) string {
+func HomeLabel(subject types.HomeSubject, requested orchd.Optional[string]) string {
+	kind, id := subject.Key()
 	if requested.Value != "" {
 		return requested.Value
 	}
-	id := strings.ToLower(subject.ID)
+	id = strings.ToLower(id)
 	id = regexp.MustCompile(`[^a-z0-9_-]+`).ReplaceAllString(id, "-")
 	id = strings.Trim(id, "-")
 	if id == "" {
-		id = subject.Kind
+		id = kind
 	}
-	return "orch-" + subject.Kind + "-" + id
+	return "orch-" + kind + "-" + id
 }
 
 // LaunchProgram is the argv a launch runs: a given program, else the harness's worker launch, else

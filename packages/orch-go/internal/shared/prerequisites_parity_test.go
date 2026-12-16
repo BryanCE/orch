@@ -26,11 +26,11 @@ func TestPrerequisitesParity(t *testing.T) {
 				parity.Same(t, call, shared.InstallCommand(entry, nixos, os))
 			case "repickCommand":
 				harnessID := parity.Arg[string](t, call, 0)
-				parity.Same(t, call, shared.RepickCommand(harnessID))
+				parity.Same(t, call, shared.RepickCommand(types.AdapterId(harnessID)))
 			case "signedOutFix":
 				harnessID := parity.Arg[string](t, call, 0)
 				signIn := parity.Arg[orchd.Optional[string]](t, call, 1)
-				parity.Same(t, call, shared.SignedOutFix(harnessID, signIn))
+				parity.Same(t, call, shared.SignedOutFix(types.AdapterId(harnessID), signIn))
 			default:
 				t.Fatalf("unknown parity function %q", call.Fn)
 			}

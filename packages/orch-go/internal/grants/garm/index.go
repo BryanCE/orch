@@ -23,6 +23,9 @@ import (
 	"github.com/BryanCE/orch/packages/orch-go/internal/types"
 )
 
+// requestID is the id garm gives a grant request.
+type requestID string
+
 // garmOff is garm's state with no signer. TypeScript's GarmSigning names it kind "off".
 const garmOff types.SignerKind = "off"
 
@@ -67,7 +70,7 @@ type wireAction struct {
 
 // wireRequest is a request as garm holds it.
 type wireRequest struct {
-	ID     string             `json:"id"`
+	ID     requestID          `json:"id"`
 	Action wireAction         `json:"action"`
 	By     types.Null[string] `json:"by"`
 	At     float64            `json:"at"`
@@ -131,16 +134,16 @@ type spendReply struct {
 }
 
 type decidedReply struct {
-	ID      string  `json:"id"`
-	Expires float64 `json:"expires"`
+	ID      requestID `json:"id"`
+	Expires float64   `json:"expires"`
 }
 
 type deniedReply struct {
-	ID string `json:"id"`
+	ID requestID `json:"id"`
 }
 
 type challengeReply struct {
-	ID      string        `json:"id"`
+	ID      requestID     `json:"id"`
 	Nonce   string        `json:"nonce"`
 	Action  wireAction    `json:"action"`
 	Expires float64       `json:"expires"`
@@ -185,28 +188,28 @@ type spendRequest struct {
 }
 
 type approveRequest struct {
-	ID    string `json:"id"`
-	Op    string `json:"op"`
-	TTLMS int64  `json:"ttl_ms"`
+	ID    requestID `json:"id"`
+	Op    string    `json:"op"`
+	TTLMS int64     `json:"ttl_ms"`
 }
 
 type denyRequest struct {
-	ID string `json:"id"`
-	Op string `json:"op"`
+	ID requestID `json:"id"`
+	Op string    `json:"op"`
 }
 
 type challengeRequest struct {
-	ID    string `json:"id"`
-	Op    string `json:"op"`
-	TTLMS int64  `json:"ttl_ms"`
+	ID    requestID `json:"id"`
+	Op    string    `json:"op"`
+	TTLMS int64     `json:"ttl_ms"`
 }
 
 type approveSignedRequest struct {
-	ID        string `json:"id"`
-	Nonce     string `json:"nonce"`
-	Op        string `json:"op"`
-	Signature string `json:"signature"`
-	TTLMS     int64  `json:"ttl_ms"`
+	ID        requestID `json:"id"`
+	Nonce     string    `json:"nonce"`
+	Op        string    `json:"op"`
+	Signature string    `json:"signature"`
+	TTLMS     int64     `json:"ttl_ms"`
 }
 
 type setSigningRequest struct {
@@ -306,7 +309,7 @@ func signerWithoutKey(kind types.SignerKind) error {
 // requestOf is a request garm holds, as orch reads it.
 func requestOf(request wireRequest) orchd.GrantRequest {
 	return orchd.GrantRequest{
-		Id:          request.ID,
+		Id:          string(request.ID),
 		Kind:        orchd.GrantKind(request.Action.Kind),
 		Params:      request.Action.Params,
 		RequestedBy: stringPointer(request.By),
@@ -346,7 +349,7 @@ func (g client) Request(ctx context.Context, action types.GrantAction, by orchd.
 		return orchd.GrantRequest{}, err
 	}
 	return orchd.GrantRequest{
-		Id:          asked.Request.ID,
+		Id:          string(asked.Request.ID),
 		Kind:        orchd.GrantKind(action.Kind),
 		Params:      asked.Request.Action.Params,
 		RequestedBy: stringPointer(asked.Request.By),
@@ -383,7 +386,7 @@ func (g client) Spend(ctx context.Context, action types.GrantAction, by orchd.Op
 // Approve has garm approve request id with the human's answer, for the approval's time to live. It
 // returns when the approval expires.
 func (g client) Approve(ctx context.Context, id string) (float64, error) {
-	decided, err := ask[decidedReply](ctx, g, approveRequest{ID: id, Op: "approve", TTLMS: g.settings.ApprovalTTLMS})
+	decided, err := ask[decidedReply](ctx, g, approveRequest{ID: requestID(id), Op: "approve", TTLMS: g.settings.ApprovalTTLMS})
 	if err != nil {
 		return 0, err
 	}
@@ -392,14 +395,14 @@ func (g client) Approve(ctx context.Context, id string) (float64, error) {
 
 // Deny has garm deny request id.
 func (g client) Deny(ctx context.Context, id string) error {
-	_, err := ask[deniedReply](ctx, g, denyRequest{ID: id, Op: "deny"})
+	_, err := ask[deniedReply](ctx, g, denyRequest{ID: requestID(id), Op: "deny"})
 	return err
 }
 
 // Challenge returns the challenge the signer signs to approve request id: the nonce, the exact
 // action it signs, when it expires, and the signer that signs it.
 func (g client) Challenge(ctx context.Context, id string) (types.GuardChallenge, error) {
-	challenge, err := ask[challengeReply](ctx, g, challengeRequest{ID: id, Op: "challenge", TTLMS: g.settings.ChallengeTTLMS})
+	challenge, err := ask[challengeReply](ctx, g, challengeRequest{ID: requestID(id), Op: "challenge", TTLMS: g.settings.ChallengeTTLMS})
 	if err != nil {
 		return types.GuardChallenge{}, err
 	}
@@ -417,7 +420,7 @@ func (g client) Challenge(ctx context.Context, id string) (types.GuardChallenge,
 // ApproveSigned has garm approve request id with the signer's signature over the challenge nonce.
 // It returns when the approval expires.
 func (g client) ApproveSigned(ctx context.Context, id, nonce, signature string) (float64, error) {
-	decided, err := ask[decidedReply](ctx, g, approveSignedRequest{ID: id, Nonce: nonce, Op: "approve-signed", Signature: signature, TTLMS: g.settings.ApprovalTTLMS})
+	decided, err := ask[decidedReply](ctx, g, approveSignedRequest{ID: requestID(id), Nonce: nonce, Op: "approve-signed", Signature: signature, TTLMS: g.settings.ApprovalTTLMS})
 	if err != nil {
 		return 0, err
 	}

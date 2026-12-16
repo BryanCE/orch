@@ -26,7 +26,7 @@ func TestWorkerTextParity(t *testing.T) {
 				agentID := parity.Arg[string](t, call, 0)
 				text := parity.Arg[string](t, call, 1)
 				worker := parity.Arg[orchd.WorkerRequest](t, call, 2)
-				got, err := server.WorkerText(os.Getenv, ctx, state, agentID, project, text, worker, types.WorkerHeaderContext{}, nil)
+				got, err := server.WorkerText(os.Getenv, ctx, state, types.AgentId(agentID), project, text, worker, types.WorkerHeaderContext{}, nil)
 				parity.SameResult(t, call, got, err)
 			default:
 				t.Fatalf("unknown parity function %q", call.Fn)

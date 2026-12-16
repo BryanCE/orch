@@ -505,7 +505,7 @@ func promptNotifierSelection(prompter setup.Prompter, id string, choice *orchd.N
 		// Keep command strings in settings; the notifier router normalizes them at delivery time.
 		config.Fields[field.Name] = setup.FieldAnswer{Line: answer.Value}
 	}
-	return setup.NotifierSelection{ID: id, RequiredFields: fields, Config: config}, false, nil
+	return setup.NotifierSelection{ID: types.NotifySinkId(id), RequiredFields: fields, Config: config}, false, nil
 }
 
 // recordNotifierEntries builds the notify entries from the selections, warns about any missing required fields, and writes the complete ones to settings.json.
@@ -513,7 +513,7 @@ func recordNotifierEntries(ctx context.Context, reg *settings.Registry, services
 	built := setup.BuildSelectedNotifyEntries(selections)
 	for _, failure := range built.Errors {
 		joined := strings.Join(failure.Missing, ", ")
-		services.Logger.Warn("setup.notifier-missing-fields", orchlog.Text("notifier", failure.ID), orchlog.Text("missing", joined))
+		services.Logger.Warn("setup.notifier-missing-fields", orchlog.Text("notifier", string(failure.ID)), orchlog.Text("missing", joined))
 		commands.Stdout.Print(fmt.Sprintf("  notifier %s: missing required fields - %s\n", failure.ID, joined))
 	}
 	if len(built.Entries) > 0 {

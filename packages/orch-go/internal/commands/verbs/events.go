@@ -8,11 +8,9 @@ import (
 	orchjson "github.com/BryanCE/orch/packages/orch-go/internal/json"
 	orchlog "github.com/BryanCE/orch/packages/orch-go/internal/log"
 	"os"
-	"os/signal"
 	"slices"
 	"strings"
 	"sync"
-	"syscall"
 	"time"
 
 	"github.com/BryanCE/orch/packages/orch-go/internal/agentstate"
@@ -259,9 +257,8 @@ func streamEvents(ctx context.Context, services types.Services, verb orchd.Strea
 		},
 		OwnedAgents: func() int { return ownedAgentCount(scope, fleet.Views) },
 	})
-	signals := make(chan os.Signal, 1)
-	signal.Notify(signals, os.Interrupt, syscall.SIGTERM)
-	defer signal.Stop(signals)
+	signals, stopSignals := commands.TerminationSignals()
+	defer stopSignals()
 	go func() {
 		select {
 		case <-signals:

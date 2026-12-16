@@ -5,11 +5,12 @@ import (
 
 	"github.com/BryanCE/orch/packages/orch-go/internal/orchd"
 	"github.com/BryanCE/orch/packages/orch-go/internal/store"
+	"github.com/BryanCE/orch/packages/orch-go/internal/types"
 )
 
 // RecordedProject is the project directory agentId has on record: the one its launch decided, else the one it
 // reported, which is how an agent orch did not launch says it. Null when it has neither yet.
-func RecordedProject(ctx context.Context, db *store.Store, agentID string) (orchd.Optional[string], error) {
+func RecordedProject(ctx context.Context, db *store.Store, agentID types.AgentId) (orchd.Optional[string], error) {
 	project, err := db.ProjectOf(ctx, agentID)
 	if err != nil || project.Set {
 		return project, err
@@ -28,6 +29,6 @@ func ProjectDirectory(ctx context.Context, db *store.Store, agent orchd.Optional
 	if !agent.Set {
 		return fallback, nil
 	}
-	project, err := RecordedProject(ctx, db, agent.Value)
+	project, err := RecordedProject(ctx, db, types.AgentId(agent.Value))
 	return project.Else(fallback).Value, err
 }

@@ -83,7 +83,7 @@ func HereOrNull(place types.AgentPlace) *types.HereAgent {
 // PlaceAgent places an agent, from its open host row. Total for every agent the store holds; an unknown id is an
 // error.
 func PlaceAgent(ctx context.Context, s *store.Store, id string, linked map[orchd.HostId]store.LinkedHost) (types.AgentPlace, error) {
-	location, err := s.AgentHost(ctx, id)
+	location, err := s.AgentHost(ctx, types.AgentId(id))
 	if err != nil {
 		return nil, err
 	}
@@ -109,7 +109,7 @@ func placeHere(ctx context.Context, reader *store.Store, id string) (types.HereA
 	if err != nil {
 		return types.HereAgent{}, err
 	}
-	location, err := reader.AgentHost(ctx, id)
+	location, err := reader.AgentHost(ctx, types.AgentId(id))
 	if err != nil {
 		return types.HereAgent{}, err
 	}
@@ -137,12 +137,12 @@ func placeHere(ctx context.Context, reader *store.Store, id string) (types.HereA
 
 // PlaceAgentIfAny places an agent, or returns nil when the store holds no agent with this id.
 func PlaceAgentIfAny(ctx context.Context, s *store.Store, id string, linked map[orchd.HostId]store.LinkedHost) (types.AgentPlace, error) {
-	location, err := s.AgentLocation(ctx, id)
+	location, err := s.AgentLocation(ctx, types.AgentId(id))
 	if err != nil {
 		return nil, err
 	}
 	if location == nil {
-		row, err := s.AgentByID(ctx, id)
+		row, err := s.AgentByID(ctx, types.AgentId(id))
 		if err != nil {
 			return nil, err
 		}
@@ -269,7 +269,7 @@ func (liveness *Liveness) AgentIsLive(ctx context.Context, agentID types.AgentId
 	if here := HereOrNull(place); here != nil {
 		return liveness.HereIsLive(ctx, *here)
 	}
-	row, err := db.AgentByID(ctx, string(agentID))
+	row, err := db.AgentByID(ctx, agentID)
 	if err != nil {
 		return false, err
 	}

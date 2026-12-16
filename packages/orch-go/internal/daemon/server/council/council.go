@@ -52,7 +52,7 @@ type councilRef struct {
 
 // accepted is the write that carried a text to a member.
 type accepted struct {
-	ID  string            `json:"id"`
+	ID  types.DispatchId  `json:"id"`
 	Ack orchd.DeliveryAck `json:"ack"`
 }
 
@@ -81,7 +81,7 @@ func sendToEach(ctx context.Context, members []sittingMember, send func(ctx cont
 		if err != nil {
 			return orchd.CouncilDelivery{}, err
 		}
-		return orchd.CouncilDelivery{Member: member.Name, Key: string(member.AgentId), Id: taken.ID, Ack: taken.Ack}, nil
+		return orchd.CouncilDelivery{Member: member.Name, Key: string(member.AgentId), Id: string(taken.ID), Ack: taken.Ack}, nil
 	})
 	sent := councilSent{Deliveries: []orchd.CouncilDelivery{}, Refused: []orchd.CouncilRefusal{}}
 	for index, delivery := range deliveries {
@@ -127,7 +127,7 @@ func sittingMembers(ctx context.Context, db *store.Store, council types.CouncilR
 	}
 	sitting := []sittingMember{}
 	for _, member := range members {
-		view, err := db.AgentView(ctx, string(member.AgentId))
+		view, err := db.AgentView(ctx, member.AgentId)
 		if err != nil {
 			return nil, err
 		}
@@ -220,6 +220,10 @@ func unseat(ctx context.Context, state *server.DaemonState, by orchd.Governance,
 // members sit in the council's tab, and in numbered tabs after it when they outnumber
 // `fleet.max_agents_per_tab`. A launch that fails closes the members already seated and records
 // no council.
+func governanceOf(caller *orchd.Caller, actor, actorSpace string, actorIsOperator, steal, crossSpace orchd.Optional[bool]) orchd.Governance {
+	return orchd.Governance{Caller: caller, Actor: actor, ActorSpace: actorSpace, ActorIsOperator: actorIsOperator, Steal: steal, CrossSpace: crossSpace}
+}
+
 func ConveneCouncil(ctx context.Context, state *server.DaemonState, process spawn.Process, params wire.CouncilConveneParams) (wire.CouncilConveneResult, error) {
 	var none wire.CouncilConveneResult
 	project, err := state.Services.SettingsFor(orchd.Some(params.Cwd))
@@ -236,7 +240,7 @@ func ConveneCouncil(ctx context.Context, state *server.DaemonState, process spaw
 	if err := refuseNamedCouncil(ctx, db, params.Name, directory); err != nil {
 		return none, err
 	}
-	by := orchd.Governance{Caller: params.Caller, Actor: params.Actor, ActorSpace: params.ActorSpace, ActorIsOperator: params.ActorIsOperator, Steal: params.Steal, CrossSpace: params.CrossSpace}
+	by := governanceOf(params.Caller, params.Actor, params.ActorSpace, params.ActorIsOperator, params.Steal, params.CrossSpace)
 	if params.Actor == "" {
 		return none, refusal.Die("a council names its convener, and this request carried no caller")
 	}
@@ -461,7 +465,7 @@ func (r roundDispatch) dispatchTo(ctx context.Context, seat sittingMember) (acce
 	if err != nil {
 		return accepted{}, err
 	}
-	result := accepted{ID: taken.Id, Ack: taken.Ack}
+	result := accepted{ID: types.DispatchId(taken.Id), Ack: taken.Ack}
 	if err := r.db.AskReview(ctx, store.ReviewRequest{DispatchID: result.ID, CouncilID: r.council.Id, Round: r.round, Member: member.Name, AskedAt: r.state.Clock().UnixMilli()}); err != nil {
 		return accepted{}, err
 	}
@@ -531,7 +535,7 @@ func CouncilMessage(ctx context.Context, state *server.DaemonState, params wire.
 		if err != nil {
 			return accepted{}, err
 		}
-		return accepted{ID: sentMessage.Id, Ack: sentMessage.Ack}, nil
+		return accepted{ID: types.DispatchId(sentMessage.Id), Ack: sentMessage.Ack}, nil
 	})
 	return orchd.CouncilMessageResult{Round: round, Deliveries: sent.Deliveries, Refused: sent.Refused, Finished: finished}, nil
 }
@@ -568,7 +572,7 @@ func CouncilScores(ctx context.Context, state *server.DaemonState, params wire.C
 	}
 	reviews := make([]orchd.CouncilReview, len(records))
 	for index, review := range records {
-		run, err := db.SelectRun(ctx, string(review.DispatchId))
+		run, err := db.SelectRun(ctx, review.DispatchId)
 		if err != nil {
 			return none, err
 		}
@@ -616,7 +620,7 @@ func CloseCouncilNamed(ctx context.Context, state *server.DaemonState, params wi
 	if err != nil {
 		return none, err
 	}
-	by := orchd.Governance{Caller: params.Caller, Actor: params.Actor, ActorSpace: params.ActorSpace, ActorIsOperator: params.ActorIsOperator, Steal: params.Steal, CrossSpace: params.CrossSpace}
+	by := governanceOf(params.Caller, params.Actor, params.ActorSpace, params.ActorIsOperator, params.Steal, params.CrossSpace)
 	closed := []string{}
 	for _, seat := range sitting {
 		if _, err := handlers.CloseAnywhere(ctx, state, closingBy(by, string(seat.Member.AgentId))); err != nil {
@@ -637,8 +641,8 @@ func problemOutcome(problem string) types.ReviewOutcomeProblemValue {
 }
 
 // reviewOutcome is what a finished member's round file comes to. The file is on the host the member runs on.
-func reviewOutcome(ctx context.Context, db *store.Store, agentID string, review types.ReviewRecord, council types.CouncilRecord) (types.ReviewOutcome, error) {
-	here, err := processplace.HereAgentIfAny(ctx, db, agentID)
+func reviewOutcome(ctx context.Context, db *store.Store, agentID types.AgentId, review types.ReviewRecord, council types.CouncilRecord) (types.ReviewOutcome, error) {
+	here, err := processplace.HereAgentIfAny(ctx, db, string(agentID))
 	if err != nil {
 		return nil, err
 	}
@@ -663,7 +667,7 @@ func ScoreFinishedRun(ctx context.Context, db *store.Store, book *presence.Book,
 	if run.State != "done" && !run.FinishedAt.Set {
 		return nil
 	}
-	waiting, err := db.WaitingReview(ctx, run.DispatchId)
+	waiting, err := db.WaitingReview(ctx, types.DispatchId(run.DispatchId))
 	if err != nil {
 		return err
 	}
@@ -673,7 +677,7 @@ func ScoreFinishedRun(ctx context.Context, db *store.Store, book *presence.Book,
 	review, council := waiting.Review, waiting.Council
 	var outcome types.ReviewOutcome
 	if run.State == "done" {
-		outcome, err = reviewOutcome(ctx, db, run.AgentKey, review, council)
+		outcome, err = reviewOutcome(ctx, db, types.AgentId(run.AgentKey), review, council)
 		if err != nil {
 			return err
 		}
@@ -681,7 +685,7 @@ func ScoreFinishedRun(ctx context.Context, db *store.Store, book *presence.Book,
 		outcome = problemOutcome(fmt.Sprintf("the member's run ended %s", run.State))
 	}
 	at := now.UnixMilli()
-	if err := db.ScoreReview(ctx, run.DispatchId, at, outcome); err != nil {
+	if err := db.ScoreReview(ctx, types.DispatchId(run.DispatchId), at, outcome); err != nil {
 		return err
 	}
 	record, err := scoreRecord(outcome, run, council.Name, review, at)

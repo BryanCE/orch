@@ -190,12 +190,12 @@ func (c *herdrCLI) names() (map[types.PlacedHandle]string, error) {
 	}
 	return result, nil
 }
-func (c *herdrCLI) tabs() (map[string]herdrTab, error) {
+func (c *herdrCLI) tabs() (map[tabID]herdrTab, error) {
 	value, err := list(c, []string{"tab", "list"}, func(v tabListReply) bool { return v.Tabs != nil })
 	if err != nil {
 		return nil, err
 	}
-	result := make(map[string]herdrTab)
+	result := make(map[tabID]herdrTab)
 	for _, tab := range value.Tabs {
 		result[tab.TabID] = tab
 	}
@@ -206,7 +206,7 @@ func (c *herdrCLI) shownPanes() ([]types.PlacedHandle, error) {
 	if err != nil {
 		return nil, err
 	}
-	active := make(map[string]bool)
+	active := make(map[tabID]bool)
 	for _, workspace := range value.Snapshot.Workspaces {
 		if workspace.ActiveTabID.Set {
 			active[workspace.ActiveTabID.Value] = true

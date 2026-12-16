@@ -2,10 +2,11 @@ package control_test
 
 import (
 	"encoding/json"
-	"github.com/BryanCE/orch/packages/orch-go/internal/control"
 	"testing"
 
+	"github.com/BryanCE/orch/packages/orch-go/internal/control"
 	"github.com/BryanCE/orch/packages/orch-go/internal/parity"
+	"github.com/BryanCE/orch/packages/orch-go/internal/types"
 )
 
 func TestEchoParity(t *testing.T) {
@@ -18,7 +19,7 @@ func TestEchoParity(t *testing.T) {
 		case "takeEcho":
 			parity.Same(t, call, prompts.TakeEcho(parity.Arg[string](t, call, 0), parity.Arg[string](t, call, 1)))
 		case "echoAwaited":
-			parity.Same(t, call, prompts.EchoAwaited(parity.Arg[string](t, call, 0)))
+			parity.Same(t, call, prompts.EchoAwaited(parity.Arg[types.DeliveryId](t, call, 0)))
 		case "heldPrompts":
 			parity.Same(t, call, prompts.HeldPrompts(parity.Arg[string](t, call, 0)))
 		case "forgetEchoes":

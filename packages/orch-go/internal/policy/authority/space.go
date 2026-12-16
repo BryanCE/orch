@@ -9,6 +9,7 @@ import (
 	"github.com/BryanCE/orch/packages/orch-go/internal/orchd"
 	"github.com/BryanCE/orch/packages/orch-go/internal/processplace"
 	"github.com/BryanCE/orch/packages/orch-go/internal/store"
+	"github.com/BryanCE/orch/packages/orch-go/internal/types"
 	"github.com/BryanCE/orch/packages/orch-go/internal/worktrees"
 )
 
@@ -17,7 +18,7 @@ func SpaceOf(ctx context.Context, db *store.Store, id string) (orchd.Optional[st
 	if id == "" {
 		return orchd.Optional[string]{}, nil
 	}
-	view, err := db.AgentView(ctx, id)
+	view, err := db.AgentView(ctx, types.AgentId(id))
 	if err != nil || view == nil {
 		return orchd.Optional[string]{}, err
 	}
@@ -60,7 +61,7 @@ func repoRootFor(ctx context.Context, db *store.Store, key string) (orchd.Option
 	if err != nil || here == nil {
 		return orchd.Optional[string]{}, err
 	}
-	location, err := db.AgentLocation(ctx, string(here.ID))
+	location, err := db.AgentLocation(ctx, here.ID)
 	if err != nil || location == nil {
 		return orchd.Optional[string]{}, err
 	}

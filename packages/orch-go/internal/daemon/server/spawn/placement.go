@@ -45,8 +45,9 @@ type Process struct {
 // workspace called `orch/orch` says which repo is inside it; the fleet's first slice name, which this
 // used to take, said only what the first agent was doing at the time.
 func homeName(directory string, subject types.HomeSubject) string {
+	_, id := subject.Key()
 	if directory == "" || directory == "/" {
-		return subject.ID
+		return id
 	}
 	return filepath.Base(directory)
 }
@@ -69,7 +70,7 @@ func ResolveSpawnPlacement(ctx context.Context, db *store.Store, request types.S
 	// for it. A home recorded in another plexer is not this one's to drive, so its absence here is
 	// simply no coordinate.
 	if space.Set {
-		listed, err := listedHome(ctx, db, types.HomeSubject{Kind: types.HomeSubjectSpace, ID: space.Value}, backend)
+		listed, err := listedHome(ctx, db, types.SpaceHome{Space: types.SpaceId(space.Value)}, backend)
 		if err != nil {
 			return types.SpawnPlacement{}, err
 		}
@@ -92,7 +93,7 @@ func ResolveSpawnPlacement(ctx context.Context, db *store.Store, request types.S
 	if backend.Roles().SpaceHome == nil || !packRootID.Set {
 		return types.SpawnPlacement{}, nil
 	}
-	subject := types.HomeSubject{Kind: types.HomeSubjectPack, ID: packRootID.Value}
+	subject := types.PackHome{Root: types.AgentId(packRootID.Value)}
 	existing, err := listedHome(ctx, db, subject, backend)
 	if err != nil {
 		return types.SpawnPlacement{}, err
@@ -114,7 +115,7 @@ func listedHome(ctx context.Context, db *store.Store, subject types.HomeSubject,
 	if held := backend.Roles().SpaceHome; held != nil {
 		role = *held
 	}
-	return server.ListedHomeHandle(ctx, db, subject, string(backend.ID()), role)
+	return server.ListedHomeHandle(ctx, db, subject, backend.ID(), role)
 }
 
 // callerCoordinate is the plexer coordinate holding the caller's recorded place. A caller with no
@@ -345,7 +346,7 @@ func tabLaunchEnv(env map[string]string, terminal *types.PreparedTerminal) map[s
 // group's live geometry. This is the whole of `orch tile`, and growing a fleet is tiling one agent
 // at a time: the balance only holds while every agent is placed by the same planner reading the same layout.
 func tileAgentIntoGroup(ctx context.Context, db *store.Store, book *presence.Book, agents *server.Waiters, services types.DaemonContext, spec types.TabSpawnSpec, firstSplit types.TileFirstSplit, role types.GroupLayoutRole[types.BackendHandle]) (orchd.SpawnCreatedAgent, error) {
-	placement, err := backends.NextTilePlacement(ctx, role, spec.Group, firstSplit)
+	placement, err := backends.NextTilePlacement(ctx, role, types.GroupId(spec.Group), firstSplit)
 	if err != nil {
 		return orchd.SpawnCreatedAgent{}, err
 	}

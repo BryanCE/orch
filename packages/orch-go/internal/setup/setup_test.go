@@ -4,6 +4,7 @@ import (
 	"errors"
 	"github.com/BryanCE/orch/packages/orch-go/internal/orchd"
 	"github.com/BryanCE/orch/packages/orch-go/internal/setup"
+	"github.com/BryanCE/orch/packages/orch-go/internal/types"
 	"testing"
 
 	"github.com/BryanCE/orch/packages/orch-go/internal/parity"
@@ -86,7 +87,7 @@ func TestNotifierParity(t *testing.T) {
 			}
 		case "RenderNotifyEntry":
 			id := parity.Arg[string](t, c, 0)
-			got, err := setup.RenderNotifyEntry(id, parity.Arg[setup.NotifierConfig](t, c, 1))
+			got, err := setup.RenderNotifyEntry(types.NotifySinkId(id), parity.Arg[setup.NotifierConfig](t, c, 1))
 			if err != nil {
 				parity.SameError(t, c, err)
 			} else {

@@ -33,9 +33,9 @@ type PlexerInventoryEntry struct {
 	Handle BackendHandle `json:"handle"`
 }
 type DeclaredVsRealityDependencies struct {
-	ProcessAlive    func(OrchDir, orchd.HostedProcess) bool     `json:"-"`
-	PlexerInventory func(string) []PlexerInventoryEntry         `json:"-"`
-	AgentStatus     func(OrchDir, string) *orchd.AgentStatusRow `json:"-"`
+	ProcessAlive    func(OrchDir, orchd.HostedProcess) bool      `json:"-"`
+	PlexerInventory func(BackendId) []PlexerInventoryEntry       `json:"-"`
+	AgentStatus     func(OrchDir, AgentId) *orchd.AgentStatusRow `json:"-"`
 }
 type RuntimeObservations struct {
 	Running    orchd.Optional[orchd.OrchRuntime] `json:"running,omitzero"`

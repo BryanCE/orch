@@ -36,7 +36,7 @@ type hudState struct {
 }
 
 type herdrMetadataRequest struct {
-	ID     string                  `json:"id"`
+	ID     requestID               `json:"id"`
 	Method string                  `json:"method"`
 	Params herdrMetadataParameters `json:"params"`
 }
@@ -106,7 +106,7 @@ func (h *HerdrHud) CreatePaneStatusReporter(ctx context.Context, records *types.
 			return
 		}
 		last = status
-		h.sendMetadata(ctx, *socket, paneID.Value, status)
+		h.sendMetadata(ctx, *socket, types.PlacedHandle(paneID.Value), status)
 	}
 }
 
@@ -121,7 +121,7 @@ func (h *HerdrHud) ReadPaneLabels(ctx context.Context, records *types.AgentRecor
 			return
 		}
 		var panes []herdrPane
-		var tabs map[string]herdrTab
+		var tabs map[tabID]herdrTab
 		var paneErr, tabErr error
 		var wg sync.WaitGroup
 		wg.Add(2)
@@ -134,7 +134,7 @@ func (h *HerdrHud) ReadPaneLabels(ctx context.Context, records *types.AgentRecor
 			if pane != nil {
 				labels.Label = pane.Label
 				if pane.TabID.Set {
-					if tab, ok := tabs[pane.TabID.Value]; ok {
+					if tab, ok := tabs[tabID(pane.TabID.Value)]; ok {
 						labels.TabLabel = tab.Label
 					}
 				}
@@ -181,15 +181,15 @@ func (h *HerdrHud) socketPath() *string {
 	return &reported
 }
 
-func (h *HerdrHud) sendMetadata(ctx context.Context, socket, paneID, status string) {
+func (h *HerdrHud) sendMetadata(ctx context.Context, socket string, paneID types.PlacedHandle, status string) {
 	h.state.mu.Lock()
 	h.state.metadataSeq++
 	seq := h.state.metadataSeq
 	h.state.mu.Unlock()
 	payload := herdrMetadataRequest{
-		ID:     fmt.Sprintf("%s:%d:%s", herdrMetadataSource, h.now().UnixMilli(), randomBase36(h.random)),
+		ID:     requestID(fmt.Sprintf("%s:%d:%s", herdrMetadataSource, h.now().UnixMilli(), randomBase36(h.random))),
 		Method: "pane.report_metadata",
-		Params: herdrMetadataParameters{PaneID: types.PlacedHandle(paneID), Source: herdrMetadataSource, CustomStatus: status, Seq: seq},
+		Params: herdrMetadataParameters{PaneID: paneID, Source: herdrMetadataSource, CustomStatus: status, Seq: seq},
 	}
 	encoded, err := orchjson.Stringify(payload, false)
 	if err != nil {

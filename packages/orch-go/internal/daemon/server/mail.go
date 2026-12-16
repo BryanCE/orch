@@ -22,14 +22,14 @@ import (
 // LeadOf is an agent's lead: the holder of its lease, else the agent that spawned it. It is nil
 // when the agent has neither.
 func LeadOf(ctx context.Context, db *store.Store, id string) (orchd.Optional[string], error) {
-	lease, err := db.CurrentLease(ctx, id)
+	lease, err := db.CurrentLease(ctx, types.AgentId(id))
 	if err != nil {
 		return orchd.Optional[string]{}, err
 	}
 	if lease != nil {
 		return orchd.Some(string(lease.OrchID)), nil
 	}
-	view, err := db.AgentView(ctx, id)
+	view, err := db.AgentView(ctx, types.AgentId(id))
 	if err != nil {
 		return orchd.Optional[string]{}, err
 	}

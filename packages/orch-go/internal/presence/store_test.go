@@ -77,7 +77,7 @@ func presenceStoreCall(t *testing.T, call parity.Call, book *presence.Book, db *
 		}
 		return presence, true
 	case "presenceEntry":
-		entry, err := book.PresenceEntry(context.Background(), parity.Arg[string](t, call, 1))
+		entry, err := book.PresenceEntry(context.Background(), types.AgentId(parity.Arg[string](t, call, 1)))
 		if err != nil {
 			t.Fatalf("presenceEntry: %v", err)
 		}
@@ -108,7 +108,7 @@ func presenceActionCall(t *testing.T, call parity.Call, book *presence.Book) (go
 		}
 		return closed, true
 	case "runIsSettled":
-		settled, err := book.RunIsSettled(context.Background(), parity.Arg[string](t, call, 1))
+		settled, err := book.RunIsSettled(context.Background(), types.DispatchId(parity.Arg[string](t, call, 1)))
 		if err != nil {
 			t.Fatalf("runIsSettled: %v", err)
 		}

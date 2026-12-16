@@ -4,6 +4,7 @@ package project
 import (
 	"fmt"
 	"github.com/BryanCE/orch/packages/orch-go/internal/orchd"
+	"github.com/BryanCE/orch/packages/orch-go/internal/types"
 	"math"
 	"strings"
 )
@@ -44,7 +45,7 @@ func FreeTabLabel(taken map[string]struct{}, random func() float64) (string, err
 func LiveTabLabels(backend string, views []AgentView, presence map[string]string, targets []PlacementTarget) map[string]struct{} {
 	handles := map[string]struct{}{}
 	for _, view := range views {
-		if view.Plexer == backend && presence[view.ID] != "dead" {
+		if view.Plexer == backend && presence[string(view.ID)] != "dead" {
 			handles[view.Handle] = struct{}{}
 		}
 	}
@@ -59,7 +60,7 @@ func LiveTabLabels(backend string, views []AgentView, presence map[string]string
 
 // AgentView contains the fleet fields needed to identify a live tab.
 type AgentView struct {
-	ID     string
+	ID     types.AgentId
 	Handle string
 	Plexer string
 }

@@ -5,26 +5,35 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
-	"github.com/BryanCE/orch/packages/orch-go/internal/orchd"
-	"runtime"
 	"time"
 
 	"github.com/BryanCE/orch/packages/orch-go/internal/backends"
+	"github.com/BryanCE/orch/packages/orch-go/internal/host"
+	"github.com/BryanCE/orch/packages/orch-go/internal/orchd"
 	"github.com/BryanCE/orch/packages/orch-go/internal/retry"
 	"github.com/BryanCE/orch/packages/orch-go/internal/run"
 	"github.com/BryanCE/orch/packages/orch-go/internal/shared"
 	"github.com/BryanCE/orch/packages/orch-go/internal/types"
 )
 
+// worktreeID is an Orca worktree id.
+type worktreeID string
+
+// tabID is an Orca tab id.
+type tabID string
+
+// leafID is an Orca layout leaf id.
+type leafID string
+
 // orcaTerminal is one terminal row from terminal list.
 type orcaTerminal struct {
 	Handle       string                  `json:"handle"`
 	PtyID        orchd.Optional[string]  `json:"ptyId"`
-	WorktreeID   string                  `json:"worktreeId"`
+	WorktreeID   worktreeID              `json:"worktreeId"`
 	WorktreePath string                  `json:"worktreePath"`
 	Branch       string                  `json:"branch"`
-	TabID        string                  `json:"tabId"`
-	LeafID       string                  `json:"leafId"`
+	TabID        tabID                   `json:"tabId"`
+	LeafID       leafID                  `json:"leafId"`
 	Title        orchd.Optional[string]  `json:"title"`
 	Connected    bool                    `json:"connected"`
 	Writable     bool                    `json:"writable"`
@@ -76,9 +85,9 @@ func inputRetry() *types.RetryPolicy {
 	return &policy
 }
 
-// orcaBinary returns the Orca executable name for this operating system.
-func orcaBinary() string {
-	if runtime.GOOS == "linux" {
+// orcaBinary returns the Orca executable name on an operating system.
+func orcaBinary(os orchd.HostOs) string {
+	if os == orchd.HostOsLinux {
 		return "orca-ide"
 	}
 	return "orca"
@@ -133,7 +142,7 @@ func envelope(output string) (json.RawMessage, orchd.Optional[string], error) {
 	return result, orchd.Optional[string]{}, nil
 }
 func (c *cli) run(args []string, ms int, policy types.RetryPolicy) (json.RawMessage, error) {
-	output, err := backends.RunPlexer(c.ctx, c.executor, orcaBinary(), "orca", withJSON(args), ms, policy)
+	output, err := backends.RunPlexer(c.ctx, c.executor, orcaBinary(host.HostOsCurrent()), "orca", withJSON(args), ms, policy)
 	if err != nil {
 		return nil, err
 	}
@@ -220,7 +229,7 @@ func (c *cli) Exec(args []string, options *types.ExecFileSyncOptionsWithStringEn
 	if options != nil {
 		selected = *options
 	}
-	out, err := c.executor(c.ctx, orcaBinary(), args, selected, types.RetryPolicy{Retryable: retry.EachError})
+	out, err := c.executor(c.ctx, orcaBinary(host.HostOsCurrent()), args, selected, types.RetryPolicy{Retryable: retry.EachError})
 	if err != nil {
 		return "", fmt.Errorf("%s", backends.BuildCommandFailure("orca", args, backends.ToolErrorDetail(backends.ToolErrorRecordFromError(err))))
 	}

@@ -39,7 +39,7 @@ func checkSpawnLimits(_ context.Context, configured *types.OrchSettings) types.C
 }
 
 // checkCommandLocks reports whether every enabled harness asks orchd's tool gate before a shell command runs.
-func checkCommandLocks(_ context.Context, configured *types.OrchSettings, gatesCommands func(adapterID string) bool) types.CheckResult {
+func checkCommandLocks(_ context.Context, configured *types.OrchSettings, gatesCommands func(adapterID types.AdapterId) bool) types.CheckResult {
 	label := "Command locks"
 	count := 0
 	if configured != nil {
@@ -50,7 +50,7 @@ func checkCommandLocks(_ context.Context, configured *types.OrchSettings, gatesC
 	}
 	open := make([]string, 0)
 	for _, id := range configured.Enabled.Adapters {
-		if !gatesCommands(string(id)) {
+		if !gatesCommands(id) {
 			open = append(open, string(id))
 		}
 	}

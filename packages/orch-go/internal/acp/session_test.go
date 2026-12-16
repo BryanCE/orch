@@ -38,10 +38,13 @@ type rpcLine struct {
 // rpcFailure makes the fake agent answer a request with an error that carries this message.
 type rpcFailure string
 
+// configID identifies an ACP session config option.
+type configID string
+
 // setConfigParams are the parameters of a session/set_config_option request.
 type setConfigParams struct {
 	// ConfigID is the option to set.
-	ConfigID string `json:"configId"`
+	ConfigID configID `json:"configId"`
 	// Value is the value to select.
 	Value string `json:"value"`
 }
@@ -180,7 +183,7 @@ type agentConfig struct {
 	capabilities string
 	model        string
 	effort       string
-	sessionID    string
+	sessionID    types.SessionId
 	effortFirst  bool
 	sessions     int
 	prompt       func(agent *fakeAgent, params json.RawMessage) any
@@ -212,7 +215,7 @@ func (c *agentConfig) reply(agent *fakeAgent, method string, params json.RawMess
 		c.sessions++
 		id := fmt.Sprintf("s%d", c.sessions)
 		if c.sessionID != "" {
-			id = c.sessionID
+			id = string(c.sessionID)
 		}
 		c.model, c.effort = "fast", "low"
 		options := c.options()
@@ -665,7 +668,7 @@ func TestAcpSessionRunsOnePromptAtATime(t *testing.T) {
 	}
 }
 
-func permissionRequest(sessionID string) map[string]any {
+func permissionRequest(sessionID types.SessionId) map[string]any {
 	return map[string]any{
 		"sessionId": sessionID,
 		"toolCall":  map[string]any{"toolCallId": "call-1", "title": "Run ls"},

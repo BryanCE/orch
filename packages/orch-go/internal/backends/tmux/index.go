@@ -135,75 +135,75 @@ func (b *tmuxBackend) Identity() *types.EnvironmentIdentityRole {
 }
 
 // handleLookup is nil: a pane is addressed by its own handle here.
-func (b *tmuxBackend) handleLookup() *types.HandleLookupRole[tmuxHandle] { return nil }
+func (b *tmuxBackend) HandleLookup() *types.HandleLookupRole[tmuxHandle] { return nil }
 
 // logPruning is nil: tmux keeps no logs orch owns.
-func (b *tmuxBackend) logPruning() *types.LogPruningRole { return nil }
+func (b *tmuxBackend) LogPruning() *types.LogPruningRole { return nil }
 
 // versionInfo is nil: tmux reports no orch integration version of its own.
-func (b *tmuxBackend) versionInfo() *types.VersionRole { return nil }
+func (b *tmuxBackend) VersionInfo() *types.VersionRole { return nil }
 
 // serverInfo is nil: tmux reports no client/server compatibility fact to read.
-func (b *tmuxBackend) serverInfo() *types.ServerInfoRole { return nil }
+func (b *tmuxBackend) ServerInfo() *types.ServerInfoRole { return nil }
 
 // placement opens and closes panes.
-func (b *tmuxBackend) placement() *types.PlacementRole[tmuxHandle] {
+func (b *tmuxBackend) Placement() *types.PlacementRole[tmuxHandle] {
 	return types.RoleOf[types.PlacementRole[tmuxHandle]](tmuxPlacement{tmux: b})
 }
 
 // commandPlacement opens panes that run a command.
-func (b *tmuxBackend) commandPlacement() *types.CommandPlacementRole[tmuxHandle] {
+func (b *tmuxBackend) CommandPlacement() *types.CommandPlacementRole[tmuxHandle] {
 	return types.RoleOf[types.CommandPlacementRole[tmuxHandle]](tmuxCommandPlacement{tmux: b})
 }
 
 // placementInventory lists the orch panes and the caller's own pane.
-func (b *tmuxBackend) placementInventory() *types.PlacementInventoryRole[tmuxHandle] {
+func (b *tmuxBackend) PlacementInventory() *types.PlacementInventoryRole[tmuxHandle] {
 	return types.RoleOf[types.PlacementInventoryRole[tmuxHandle]](tmuxPlacementInventory{tmux: b})
 }
 
 // agentInput sends input to a pane.
-func (b *tmuxBackend) agentInput() *types.AgentInputRole[tmuxHandle] {
+func (b *tmuxBackend) AgentInput() *types.AgentInputRole[tmuxHandle] {
 	return types.RoleOf[types.AgentInputRole[tmuxHandle]](tmuxAgentInput{tmux: b})
 }
 
 // foreground reads the processes a pane runs.
-func (b *tmuxBackend) foreground() *types.ForegroundRole[tmuxHandle] {
+func (b *tmuxBackend) Foreground() *types.ForegroundRole[tmuxHandle] {
 	return types.RoleOf[types.ForegroundRole[tmuxHandle]](tmuxForeground{tmux: b})
 }
 
 // relaunching is nil: a shell sits under the harness in its place, so a relaunch is typed at it.
-func (b *tmuxBackend) relaunching() *types.RelaunchRole[tmuxHandle] { return nil }
+func (b *tmuxBackend) Relaunching() *types.RelaunchRole[tmuxHandle] { return nil }
 
 // screen reads a pane's screen.
-func (b *tmuxBackend) screen() *types.ScreenRole[tmuxHandle] {
+func (b *tmuxBackend) Screen() *types.ScreenRole[tmuxHandle] {
 	return types.RoleOf[types.ScreenRole[tmuxHandle]](tmuxScreen{tmux: b})
 }
 
 // zooming is nil: tmux panes have no zoom role here.
-func (b *tmuxBackend) zooming() *types.ZoomRole[tmuxHandle] { return nil }
+func (b *tmuxBackend) Zooming() *types.ZoomRole[tmuxHandle] { return nil }
 
 // labeling sets a pane's border label.
-func (b *tmuxBackend) labeling() *types.LabelRole[tmuxHandle] {
+func (b *tmuxBackend) Labeling() *types.LabelRole[tmuxHandle] {
 	return types.RoleOf[types.LabelRole[tmuxHandle]](tmuxLabel{tmux: b})
 }
 
 // agentNaming renames the agent shown for a pane.
-func (b *tmuxBackend) agentNaming() *types.AgentNamingRole[tmuxHandle] {
+func (b *tmuxBackend) AgentNaming() *types.AgentNamingRole[tmuxHandle] {
 	return types.RoleOf[types.AgentNamingRole[tmuxHandle]](tmuxAgentNaming{tmux: b})
 }
 
 // groupHome inventories and changes tmux windows.
-func (b *tmuxBackend) groupHome() *types.GroupHomeRole[tmuxHandle] {
+func (b *tmuxBackend) GroupHome() *types.GroupHomeRole[tmuxHandle] {
 	return types.RoleOf[types.GroupHomeRole[tmuxHandle]](tmuxGroupHome{tmux: b})
 }
 
 // groupLayout reads a window's pane geometry.
-func (b *tmuxBackend) groupLayout() *types.GroupLayoutRole[tmuxHandle] {
+func (b *tmuxBackend) GroupLayout() *types.GroupLayoutRole[tmuxHandle] {
 	return types.RoleOf[types.GroupLayoutRole[tmuxHandle]](tmuxGroupLayout{tmux: b})
 }
 
 // spaceHome inventories and changes tmux sessions.
-func (b *tmuxBackend) spaceHome() *types.SpaceHomeRole[tmuxHandle] {
+func (b *tmuxBackend) SpaceHome() *types.SpaceHomeRole[tmuxHandle] {
 	return types.RoleOf[types.SpaceHomeRole[tmuxHandle]](tmuxSpaceHome{tmux: b})
 }
 
@@ -444,7 +444,7 @@ func (r tmuxPlacementInventory) List(ctx context.Context) ([]types.BackendTarget
 		targets = append(targets, types.BackendTarget[tmuxHandle]{
 			Handle:     tmuxHandle(pane.PaneID),
 			Workspace:  orchd.NonEmpty(pane.Session),
-			Group:      orchd.NonEmpty(pane.WindowID),
+			Group:      orchd.NonEmpty(string(pane.WindowID)),
 			GroupLabel: orchd.NonEmpty(pane.WindowName),
 			Name:       orchd.NonEmpty(name),
 			Agent:      orchd.NonEmpty(pane.Agent),
@@ -494,7 +494,7 @@ type tmuxGroupHome struct{ tmux *tmuxBackend }
 
 // List is every window that holds an orch pane.
 func (r tmuxGroupHome) List(ctx context.Context) ([]orchd.BackendGroup, error) {
-	order, byWindow := groupPanesBy(orchPanes(ctx, r.tmux.runner, r.tmux.observe, r.tmux.now), func(pane tmuxPane) string { return pane.WindowID })
+	order, byWindow := groupPanesBy(orchPanes(ctx, r.tmux.runner, r.tmux.observe, r.tmux.now), func(pane tmuxPane) windowID { return pane.WindowID })
 	groups := make([]orchd.BackendGroup, 0, len(order))
 	for _, windowID := range order {
 		groups = append(groups, groupFromWindowPanes(windowID, byWindow[windowID]))
@@ -525,7 +525,7 @@ func (r tmuxGroupHome) Create(ctx context.Context, request types.CreateGroupRequ
 	if len(parts) > 1 {
 		number = numberOf(parts[1])
 	}
-	group := orchd.BackendGroup{Id: windowID, Label: request.Label, Workspace: request.Workspace, Focused: false, Number: number, PlacementCount: orchd.Some(1.0)}
+	group := orchd.BackendGroup{Id: string(windowID), Label: request.Label, Workspace: request.Workspace, Focused: false, Number: number, PlacementCount: orchd.Some(1.0)}
 	return types.CreatedGroup[tmuxHandle]{Group: group, RootHandle: tmuxHandle(paneID)}, nil
 }
 
@@ -602,7 +602,7 @@ func (r tmuxSpaceHome) List(ctx context.Context) ([]types.PlexerHome, error) {
 // Create opens a detached session with a window and pane. It is always named: a session with no
 // name takes tmux's own counter, which says nothing about who opened it or for what (E8).
 func (r tmuxSpaceHome) Create(ctx context.Context, subject types.HomeSubject, request types.CreateHomeRequest) (types.CreatedHome[tmuxHandle], error) {
-	label := backends.HomeLabel(backends.HomeSubject{Kind: string(subject.Kind), ID: subject.ID}, request.Label)
+	label := backends.HomeLabel(subject, request.Label)
 	args := []string{"new-session", "-d", "-P", "-F", "#{session_name}\t#{window_id}\t#{pane_id}", "-c", request.Cwd, "-s", label}
 	args = append(args, tmuxEnvArgs(request.Env)...)
 	output, err := r.tmux.home(ctx, args)
@@ -637,7 +637,7 @@ func (r tmuxSpaceHome) Focus(ctx context.Context, coordinate string) error {
 }
 
 // groupFromWindowPanes describes one tmux window from the orch panes it holds.
-func groupFromWindowPanes(windowID string, panes []tmuxPane) orchd.BackendGroup {
+func groupFromWindowPanes(window windowID, panes []tmuxPane) orchd.BackendGroup {
 	first := panes[0]
 	focused := false
 	for _, pane := range panes {
@@ -646,7 +646,7 @@ func groupFromWindowPanes(windowID string, panes []tmuxPane) orchd.BackendGroup 
 		}
 	}
 	return orchd.BackendGroup{
-		Id:             windowID,
+		Id:             string(window),
 		Label:          orchd.NonEmpty(first.WindowName),
 		Workspace:      orchd.NonEmpty(first.Session),
 		Focused:        focused,
@@ -657,9 +657,9 @@ func groupFromWindowPanes(windowID string, panes []tmuxPane) orchd.BackendGroup 
 
 // groupPanesBy groups orch panes by a key, in the order each key first appears, dropping panes with
 // no value for the key.
-func groupPanesBy(panes []tmuxPane, key func(tmuxPane) string) ([]string, map[string][]tmuxPane) {
-	order := []string{}
-	groups := map[string][]tmuxPane{}
+func groupPanesBy[K ~string](panes []tmuxPane, key func(tmuxPane) K) ([]K, map[K][]tmuxPane) {
+	order := []K{}
+	groups := map[K][]tmuxPane{}
 	for _, pane := range panes {
 		value := key(pane)
 		if value == "" {
@@ -760,24 +760,4 @@ func field(parts []string, index int) string {
 }
 
 // Roles is each capability this backend has beyond spawning.
-func (b *tmuxBackend) Roles() types.BackendRoles[tmuxHandle] {
-	return types.BackendRoles[tmuxHandle]{
-		HandleLookup:       b.handleLookup(),
-		LogPruning:         b.logPruning(),
-		VersionInfo:        b.versionInfo(),
-		ServerInfo:         b.serverInfo(),
-		Placement:          b.placement(),
-		CommandPlacement:   b.commandPlacement(),
-		PlacementInventory: b.placementInventory(),
-		AgentInput:         b.agentInput(),
-		Foreground:         b.foreground(),
-		Relaunching:        b.relaunching(),
-		Screen:             b.screen(),
-		Zooming:            b.zooming(),
-		Labeling:           b.labeling(),
-		AgentNaming:        b.agentNaming(),
-		GroupHome:          b.groupHome(),
-		GroupLayout:        b.groupLayout(),
-		SpaceHome:          b.spaceHome(),
-	}
-}
+func (b *tmuxBackend) Roles() types.BackendRoles[tmuxHandle] { return backends.RolesOf[tmuxHandle](b) }

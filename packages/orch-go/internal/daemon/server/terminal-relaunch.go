@@ -74,7 +74,7 @@ type RelaunchTarget struct {
 // agent, and records the new process and handle. The fresh place starts with the env `opts` builds.
 func RelaunchPlace(ctx context.Context, state *DaemonState, agent types.HereAgent, place RelaunchTarget, argv []string, opts types.BackendSpawnOpts) error {
 	db := state.Store.Get()
-	return state.Presence.WhileSwappingProcess(ctx, string(agent.ID), func() error {
+	return state.Presence.WhileSwappingProcess(ctx, agent.ID, func() error {
 		launched, err := place.Role.Relaunch(ctx, place.Handle, argv, opts)
 		if err != nil {
 			return err

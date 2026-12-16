@@ -5,16 +5,13 @@
   "internal/agent string-id 26",
   "internal/apigen string-id 2",
   "internal/backends string-id 2",
-  "internal/backends/herdr discard 1",
   "internal/backends/herdr string-id 7",
   "internal/backends/orca string-id 5",
   "internal/backends/tmux string-id 4",
-  "internal/commands discard 1",
   "internal/commands string-id 10",
   "internal/commands/control string-id 1",
   "internal/commands/verbs string-id 1",
   "internal/control string-id 1",
-  "internal/daemon/client discard 2",
   "internal/daemon/server string-id 40",
   "internal/daemon/server/council string-id 2",
   "internal/daemon/server/doctor string-id 10",
@@ -38,6 +35,5 @@
   "internal/store any 13",
   "internal/store string-id 160",
   "internal/store/registration string-id 4",
-  "internal/tui discard 1",
-  "internal/types string-id 59"
+  "internal/types string-id 58"
 ]

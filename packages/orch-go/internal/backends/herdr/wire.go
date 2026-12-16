@@ -9,8 +9,6 @@ import (
 	"github.com/BryanCE/orch/packages/orch-go/internal/types"
 )
 
-type HerdrHandle string
-
 // tabID is a herdr tab id.
 type tabID string
 

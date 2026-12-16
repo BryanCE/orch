@@ -1143,7 +1143,7 @@ func (s *rpcServer) attachConnection(w *socketWriter, conn net.Conn, handlers ty
 	if transport == "tcp" {
 		token = orchd.Some(daemonToken)
 	}
-	reader := EnvelopeReader(w, envelopeOptions{
+	reader := envelopeChunkReader(w, envelopeOptions{
 		Token:   token,
 		Routing: s.routing,
 		OnExchange: func(exchange httpExchange) {

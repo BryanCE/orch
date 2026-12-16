@@ -94,22 +94,24 @@ func (agentLinks *Held) LinkAttached(key string) bool {
 	return agentLinks.links[key] != nil
 }
 
-// AttachedLink reads the attached link for an agent this orchd runs, or nil when detached.
-func (agentLinks *Held) AttachedLink(agent types.HereAgent) types.AgentLink {
-	agentLinks.mu.Lock()
-	defer agentLinks.mu.Unlock()
-	return agentLinks.links[string(agent.ID)]
-}
-
-// PushToLink pushes down the link the bridge of an agent this orchd runs holds. It returns linkDetachedError when no link is held.
-func (agentLinks *Held) PushToLink(agent types.HereAgent, delivery orchd.BridgeDelivery) error {
+// WithAttachedLink runs use with the link attached to an agent this orchd runs, and reports whether one is attached.
+// use runs outside the lock, so a link may call back into the bridge.
+func (agentLinks *Held) WithAttachedLink(agent types.HereAgent, use func(link types.AgentLink)) bool {
 	agentLinks.mu.Lock()
 	link := agentLinks.links[string(agent.ID)]
 	agentLinks.mu.Unlock()
 	if link == nil {
+		return false
+	}
+	use(link)
+	return true
+}
+
+// PushToLink pushes down the link the bridge of an agent this orchd runs holds. It returns linkDetachedError when no link is held.
+func (agentLinks *Held) PushToLink(agent types.HereAgent, delivery orchd.BridgeDelivery) error {
+	if !agentLinks.WithAttachedLink(agent, func(link types.AgentLink) { link.Push(delivery) }) {
 		return &linkDetachedError{key: string(agent.ID)}
 	}
-	link.Push(delivery)
 	return nil
 }
 

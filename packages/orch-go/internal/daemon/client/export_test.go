@@ -49,3 +49,6 @@ var WriteEncodedLine = writeEncodedLine
 
 // Valid forwards to valid for the external test.
 func (v daemonProbe) Valid() bool { return v.valid() }
+
+// LastSeq forwards to lastPassedSeq for the external test.
+func (s *Subscription) LastSeq() int64 { return s.lastPassedSeq() }

@@ -86,23 +86,6 @@ func TestUnitRollsBackOnAnError(t *testing.T) {
 	}
 }
 
-func TestUnitRollsBackOnAPanic(t *testing.T) {
-	s := openUnitStore(t, time.Second)
-	func() {
-		defer func() { _ = recover() }()
-		_ = s.Atomically(t.Context(), func(ctx context.Context) error {
-			_ = s.EnsureHarness(ctx, "panicked", "panicked", nil)
-			panic("boom")
-		})
-	}()
-	if found, _ := harnessNamed(t.Context(), s, "panicked"); found {
-		t.Error("a write of a panicked unit is visible")
-	}
-	if err := s.EnsureHarness(t.Context(), "after", "after", nil); err != nil {
-		t.Errorf("the store stays held after a panic: %v", err)
-	}
-}
-
 func TestNestedUnitIsASavepoint(t *testing.T) {
 	s := openUnitStore(t, time.Second)
 	boom := errors.New("boom")

@@ -365,9 +365,9 @@ func (r *envelopeReader) read(chunk []byte) error {
 	}
 }
 
-// EnvelopeReader consumes chunks, not lines: Content-Length also terminates a final line without a
+// envelopeChunkReader consumes chunks, not lines: Content-Length also terminates a final line without a
 // newline. An incomplete body is retained without dispatch; the end of the connection discards it.
-func EnvelopeReader(w exchangeSocket, options envelopeOptions) func([]byte) error {
+func envelopeChunkReader(w exchangeSocket, options envelopeOptions) func([]byte) error {
 	reader := &envelopeReader{socket: w, options: options, phase: phaseStart}
 	return reader.read
 }

@@ -164,20 +164,13 @@ func (a *opencodeAdapter) LifecycleCmd(verb types.LifecycleVerb) *types.Lifecycl
 	return &types.LifecycleCommand{Text: "/exit"}
 }
 
-// OpencodeACP is OpenCode's ACP binding.
-type OpencodeACP struct{}
-
-func (OpencodeACP) Argv(types.SpawnOpts) []string         { return []string{"opencode", "acp"} }
-func (OpencodeACP) Env(types.SpawnOpts) map[string]string { return map[string]string{} }
-func (OpencodeACP) SharesSessions() bool                  { return true }
-func (OpencodeACP) Install() types.Prerequisite           { return OpencodeAdapterValue().Install }
-
+// opencodeACP is OpenCode's ACP binding.
 type opencodeACP struct{}
 
-func (opencodeACP) Argv(opts types.SpawnOpts) []string         { return OpencodeACP{}.Argv(opts) }
-func (opencodeACP) Env(opts types.SpawnOpts) map[string]string { return OpencodeACP{}.Env(opts) }
-func (opencodeACP) SharesSessions() bool                       { return OpencodeACP{}.SharesSessions() }
-func (opencodeACP) Install() types.Prerequisite                { return OpencodeACP{}.Install() }
+func (opencodeACP) Argv(types.SpawnOpts) []string         { return []string{"opencode", "acp"} }
+func (opencodeACP) Env(types.SpawnOpts) map[string]string { return map[string]string{} }
+func (opencodeACP) SharesSessions() bool                  { return true }
+func (opencodeACP) Install() types.Prerequisite           { return OpencodeAdapterValue().Install }
 
 type opencodeLifecycle struct{}
 

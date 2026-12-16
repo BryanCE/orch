@@ -43,8 +43,8 @@ func isHostId(value string) bool {
 	return value != "" && js.Trim(value) == value
 }
 
-// IsHostId reports whether a JSON value is a valid host id.
-func IsHostId(value orchd.JsonValue) bool {
+// isJsonHostId reports whether a JSON value is a valid host id.
+func isJsonHostId(value orchd.JsonValue) bool {
 	text, ok := orchjson.JsonValueText(value)
 	return ok && isHostId(text)
 }

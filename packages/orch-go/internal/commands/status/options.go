@@ -148,19 +148,19 @@ func callerNameLabel(name string, row orchd.StatusRow, callerID orchd.Optional[s
 	return fmt.Sprintf("%s (you)", name)
 }
 
-// RootCount is the live roots of one kind: whether the caller is one of them, and how many others there are.
-type RootCount struct {
+// kindRootCount is the live roots of one kind: whether the caller is one of them, and how many others there are.
+type kindRootCount struct {
 	Yours  bool
 	Others int
 }
 
 // rootTally is the live roots in the fleet: terminals and harness sessions. Roots are nobody's agents.
 type rootTally struct {
-	Terminals RootCount
-	Sessions  RootCount
+	Terminals kindRootCount
+	Sessions  kindRootCount
 }
 
-func rootPhrase(singular, plural string, count RootCount) *string {
+func rootPhrase(singular, plural string, count kindRootCount) *string {
 	total := count.Others
 	if count.Yours {
 		total++
@@ -250,18 +250,18 @@ func statusColumnKeys(column string) ([]string, bool) {
 	return keys, known
 }
 
-// StatusHide is what `--hide` removes: whole columns, and the rows in some states.
-type StatusHide struct {
+// hideRules is what `--hide` removes: whole columns, and the rows in some states.
+type hideRules struct {
 	Columns map[string]struct{}
 	States  map[string]struct{}
 }
 
 // statusHide is `--hide=owner,env,done`: a column name drops that column; any other name drops rows in that state.
-func statusHide(names []string) StatusHide {
+func statusHide(names []string) hideRules {
 	if names == nil {
-		return StatusHide{Columns: map[string]struct{}{}, States: map[string]struct{}{}}
+		return hideRules{Columns: map[string]struct{}{}, States: map[string]struct{}{}}
 	}
-	hide := StatusHide{Columns: map[string]struct{}{}, States: map[string]struct{}{}}
+	hide := hideRules{Columns: map[string]struct{}{}, States: map[string]struct{}{}}
 	for _, name := range names {
 		if _, isColumn := statusColumnKeys(name); isColumn {
 			hide.Columns[name] = struct{}{}
@@ -294,7 +294,7 @@ type statusOptions struct {
 	// Only is the states `--only` keeps, or nil for every state.
 	Only map[string]struct{}
 	// Hide is the columns and states `--hide` removes; both empty by default.
-	Hide StatusHide
+	Hide hideRules
 	// Agent is the target named with `--agent`, still unresolved; unset means the fleet.
 	Agent    orchd.Optional[string]
 	Live     bool

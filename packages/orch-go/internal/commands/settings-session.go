@@ -118,7 +118,7 @@ func OpenSettingsSession(ctx context.Context, reg *settings.Registry, services t
 	if read.Project != nil {
 		projectStorage := settings.InMemorySettingsStorage(read.Project.Text, types.SettingsFilePath(read.Project.File))
 		directory := read.Project.Directory
-		local, err = settings.ProjectSettingsManager(reg, directory, global, func(types.SettingsFilePath) settings.SettingsStorage { return projectStorage })
+		local, err = settings.ProjectSettingsManager(reg, directory, global, func(types.SettingsFilePath) settings.SettingsStorage { return settings.LendStorage(projectStorage) })
 		if err != nil {
 			return SettingsSession{}, err
 		}

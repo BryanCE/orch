@@ -62,12 +62,18 @@ func TestProjectViewScopeAndInstallManager(t *testing.T) {
 	if view.Scope().Kind() != types.SettingsScopeKindView {
 		t.Fatalf("view scope = %q", view.Scope().Kind())
 	}
-	if got := settings.GlobalManagerOf(view); got != global {
-		t.Fatal("GlobalManagerOf(view) did not return its global manager")
+	if got := globalOf(view); got != global {
+		t.Fatal("WithGlobalManager(view) did not run with its global manager")
 	}
-	if got := settings.GlobalManagerOf(global); got != global {
-		t.Fatal("GlobalManagerOf(global) did not return the global manager")
+	if got := globalOf(global); got != global {
+		t.Fatal("WithGlobalManager(global) did not run with the global manager")
 	}
+}
+
+// globalOf is the global file's manager behind manager.
+func globalOf(manager types.SettingsManager) types.SettingsManager {
+	global, _ := settings.WithGlobalManager(manager, func(global types.SettingsManager) (types.SettingsManager, error) { return global, nil })
+	return global
 }
 
 func TestSettingsManagerOverReloadOfAMalformedFileKeepsTheHeldValue(t *testing.T) {

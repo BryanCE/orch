@@ -70,7 +70,7 @@ func TestAcpDriverParity(t *testing.T) {
 				answer, err := probeBinding(context.Background(), pipes, role, 5000, hooks)
 				parity.SameResult(t, call, answer, err)
 			case "driverShape":
-				driver := AcpDriver(role)
+				driver := newAcpDriver(role)
 				parity.Same(t, call, struct {
 					SharesSessions bool                      `json:"sharesSessions"`
 					Terminal       *types.TerminalAttachRole `json:"terminal"`

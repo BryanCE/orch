@@ -133,12 +133,13 @@ func conveneProjectSettings(reg *settings.Registry, services types.Services, inv
 	if err != nil {
 		return types.OrchSettings{}, err
 	}
-	install := settings.GlobalManagerOf(services.Settings)
-	project, err := settings.ProjectSettings(reg, cwd, install, settings.ReadProjectFile)
-	if err != nil {
-		return types.OrchSettings{}, err
-	}
-	return project.Settings, nil
+	return settings.WithGlobalManager(services.Settings, func(install types.SettingsManager) (types.OrchSettings, error) {
+		project, err := settings.ProjectSettings(reg, cwd, install, settings.ReadProjectFile)
+		if err != nil {
+			return types.OrchSettings{}, err
+		}
+		return project.Settings, nil
+	})
 }
 
 // conveneRequestOf resolves the members' launch from the convener's flags, and the round's subject from its text.

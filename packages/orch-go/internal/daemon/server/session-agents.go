@@ -32,7 +32,7 @@ func SessionDriver(adapter types.AgentAdapter, form types.FormId) types.HeldSess
 	case types.FormIdTui, types.FormIdOneshot:
 	case types.FormIdAcp:
 		if adapter.Acp != nil {
-			driver = AcpDriver(adapter.Acp)
+			driver = newAcpDriver(adapter.Acp)
 		}
 	case types.FormIdServer:
 		driver = adapter.Server

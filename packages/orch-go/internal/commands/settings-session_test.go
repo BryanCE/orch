@@ -21,7 +21,7 @@ func TestProjectDirectoryOf(t *testing.T) {
 		t.Fatalf("global scope has no project, got %q", *got)
 	}
 	project, err := settings.ProjectSettingsManager(reg, "/work/p", install, func(file types.SettingsFilePath) settings.SettingsStorage {
-		return settings.InMemorySettingsStorage(orchd.Optional[string]{}, file)
+		return settings.LendStorage(settings.InMemorySettingsStorage(orchd.Optional[string]{}, file))
 	})
 	if err != nil {
 		t.Fatal(err)

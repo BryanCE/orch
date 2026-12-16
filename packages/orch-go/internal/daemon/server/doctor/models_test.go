@@ -27,9 +27,9 @@ func TestCheckHarnessModelsParity(t *testing.T) {
 		}
 		settings := parity.Arg[*types.OrchSettings](t, recorded, 0)
 		harness := parity.Arg[types.AdapterId](t, recorded, 1)
-		got, err := doctor.CheckHarnessModels(settings, harness, catalogue, "", nil)
+		got, err := doctor.ExportCheckModelsOfHarness(settings, harness, catalogue, "", nil)
 		if err != nil {
-			t.Fatalf("CheckHarnessModels() error: %v", err)
+			t.Fatalf("checkModelsOfHarness() error: %v", err)
 		}
 		parity.Same(t, recorded, got)
 	}
@@ -43,9 +43,9 @@ func TestCheckHarnessModelsWithoutCatalogueRole(t *testing.T) {
 }
 
 func TestCheckHarnessModelsUnknownAdapter(t *testing.T) {
-	_, err := doctor.CheckHarnessModels(nil, types.AdapterId("unknown"), doctorModelCatalogue{}, "", nil)
+	_, err := doctor.ExportCheckModelsOfHarness(nil, types.AdapterId("unknown"), doctorModelCatalogue{}, "", nil)
 	if err == nil {
-		t.Fatal("CheckHarnessModels() accepted an unknown adapter")
+		t.Fatal("checkModelsOfHarness() accepted an unknown adapter")
 	}
 }
 

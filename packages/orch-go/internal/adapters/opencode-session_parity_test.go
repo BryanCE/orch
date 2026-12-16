@@ -38,7 +38,7 @@ func TestOpenSessionOnParity(t *testing.T) {
 		default:
 			t.Fatalf("unexpected parity call %d: %q", index, call.Fn)
 		}
-		got, err := adapters.XopenSessionOn(context.Background(), server, open, launch, types.SessionOpenContext{Settings: func() types.GlobalSettings { return types.GlobalSettings{} }})
+		got, err := adapters.XopenSessionOn(context.Background(), adapters.XlendServer(server), open, launch, types.SessionOpenContext{Settings: func() types.GlobalSettings { return types.GlobalSettings{} }})
 		if err != nil {
 			parity.Same(t, call, map[string]any{"error": err.Error(), "calls": sessionCalls(server.calls)})
 			continue

@@ -16,6 +16,7 @@ type SettingsKeyCheck = settingsKeyCheck
 var PromptPathFrom = promptPathFrom
 
 type PromptPath = promptPath
+type DefaultPromptFile = unnamedPromptFile
 
 var WritePromptEntries = writePromptEntries
 var ReadPromptEntries = readPromptEntries

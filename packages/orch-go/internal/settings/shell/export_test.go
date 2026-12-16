@@ -18,7 +18,6 @@ var XEditModels = editModels
 var XEditPrompt = editPrompt
 var XEditSigner = editSigner
 var XEditSinks = editSinks
-var XEditTarget = editTarget
 var XFiresOn = firesOn
 
 const XGrantSignerKey = grantSignerKey

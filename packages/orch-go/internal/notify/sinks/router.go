@@ -159,9 +159,13 @@ func (r *NotifierRegistry) Validate(entry types.NotifyEntry) []string {
 	return findConfigErrors(entry, notifier, configFor(entry))
 }
 
-// NotifierFor returns a notifier registered for entry, or nil when none is registered.
-func (r *NotifierRegistry) NotifierFor(entry types.NotifyEntry) types.Notifier {
-	return r.notifiers[entry.ID]
+// RemediationFor is the fix the notifier registered for entry declares, or nil when none is registered or it declares none.
+func (r *NotifierRegistry) RemediationFor(entry types.NotifyEntry) *string {
+	notifier, registered := r.notifiers[entry.ID]
+	if !registered {
+		return nil
+	}
+	return notifier.Remediation()
 }
 
 // reachability is whether a configured notifier can deliver now.

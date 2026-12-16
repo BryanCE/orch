@@ -145,8 +145,9 @@ func refuseMessageWhileAsking(ctx context.Context, book *presence.Book, target t
 
 // takesLinkAction reports whether the attached link, else the extension's bridge, takes the action.
 func takesLinkAction(held *links.Held, agent types.HereAgent, extension types.ExtensionRole, action types.BridgeAction) bool {
-	if link := held.AttachedLink(agent); link != nil {
-		return slices.Contains(link.Takes(), action)
+	var takes []types.BridgeAction
+	if held.WithAttachedLink(agent, func(link types.AgentLink) { takes = link.Takes() }) {
+		return slices.Contains(takes, action)
 	}
 	if extension.Bridge != nil {
 		return slices.Contains(extension.Bridge.Takes, action)
@@ -441,13 +442,13 @@ func resolveBackendHandle(ctx context.Context, backends *registry.Registry, orch
 func deliverLifecycle(ctx context.Context, held *links.Held, backends *registry.Registry, orchDir types.OrchDir, db *store.Store, agent types.HereAgent, adapter types.AgentAdapter, verb types.LifecycleVerb) (types.ControlBoundaryOutcome, error) {
 	target := agent.ID
 	if verb == types.LifecycleVerbReset {
-		if link := held.AttachedLink(agent); link != nil {
-			if reset := link.Reset(); reset != nil {
-				if err := reset(); err != nil {
-					return nil, err
-				}
-				return invoke(types.ControlAckNone), nil
+		var reset func() error
+		held.WithAttachedLink(agent, func(link types.AgentLink) { reset = link.Reset() })
+		if reset != nil {
+			if err := reset(); err != nil {
+				return nil, err
 			}
+			return invoke(types.ControlAckNone), nil
 		}
 	}
 	if adapter.LifecycleControl == nil {
@@ -483,11 +484,11 @@ type inputRole struct {
 // deliverAbort cancels the current turn through the attached link's abort role, which reports the turn's
 // end, otherwise through keys, which nothing reports.
 func deliverAbort(ctx context.Context, held *links.Held, backends *registry.Registry, db *store.Store, agent types.HereAgent, timeouts types.OrchSettingsTimeouts) (types.ControlBoundaryOutcome, error) {
-	if link := held.AttachedLink(agent); link != nil {
-		if abort := link.Abort(); abort != nil {
-			abort()
-			return invoke(types.ControlAckExpected), nil
-		}
+	var abort func()
+	held.WithAttachedLink(agent, func(link types.AgentLink) { abort = link.Abort() })
+	if abort != nil {
+		abort()
+		return invoke(types.ControlAckExpected), nil
 	}
 	route, err := ResolveTargetRoute(ctx, backends, db, agent)
 	if err != nil {

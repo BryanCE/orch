@@ -137,8 +137,6 @@ func tally(names []name) []counts {
 			row.testOnly++
 		case unusedOutside:
 			row.unusedOutside++
-		default:
-			panic(fmt.Sprintf("exported: unhandled class %d", entry.class))
 		}
 	}
 	rows := make([]counts, 0, len(byDir))

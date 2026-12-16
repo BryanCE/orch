@@ -38,14 +38,14 @@ func acpOpenContext(pipes types.PipesProvider, probeMs int64) types.SessionOpenC
 }
 
 func TestAcpDriverReportsItsRole(t *testing.T) {
-	driver := AcpDriver(acpFakeRole{shares: true})
+	driver := newAcpDriver(acpFakeRole{shares: true})
 	if !driver.SharesSessions() {
 		t.Error("SharesSessions = false, want the role's answer")
 	}
 	if driver.Terminal() != nil {
 		t.Error("an ACP driver has a terminal")
 	}
-	if AcpDriver(acpFakeRole{}).SharesSessions() {
+	if newAcpDriver(acpFakeRole{}).SharesSessions() {
 		t.Error("SharesSessions = true, want the role's answer")
 	}
 }

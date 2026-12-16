@@ -27,6 +27,20 @@ func (t Aborted) Variant() (AbortedVariant, error) {
 	return nil, fmt.Errorf("Aborted: no variant has the outcome %q", tag)
 }
 
+// ExpectAborted reads the variant V of a Aborted. Any other variant is an error.
+func ExpectAborted[V AbortedVariant](union Aborted) (V, error) {
+	var want V
+	variant, err := union.Variant()
+	if err != nil {
+		return want, err
+	}
+	switch typed := variant.(type) {
+	case V:
+		return typed, nil
+	}
+	return want, fmt.Errorf("Aborted holds %T, not %T", variant, want)
+}
+
 // AgentReadVariant is one variant of AgentRead. A type switch over it names each variant.
 //
 //sumtype:decl
@@ -57,6 +71,20 @@ func (t AgentRead) Variant() (AgentReadVariant, error) {
 		return t.AsAgentReadTail()
 	}
 	return nil, fmt.Errorf("AgentRead: no variant has the kind %q", tag)
+}
+
+// ExpectAgentRead reads the variant V of a AgentRead. Any other variant is an error.
+func ExpectAgentRead[V AgentReadVariant](union AgentRead) (V, error) {
+	var want V
+	variant, err := union.Variant()
+	if err != nil {
+		return want, err
+	}
+	switch typed := variant.(type) {
+	case V:
+		return typed, nil
+	}
+	return want, fmt.Errorf("AgentRead holds %T, not %T", variant, want)
 }
 
 // AgentReadingVariant is one variant of AgentReading. A type switch over it names each variant.
@@ -91,6 +119,20 @@ func (t AgentReading) Variant() (AgentReadingVariant, error) {
 	return nil, fmt.Errorf("AgentReading: no variant has the kind %q", tag)
 }
 
+// ExpectAgentReading reads the variant V of a AgentReading. Any other variant is an error.
+func ExpectAgentReading[V AgentReadingVariant](union AgentReading) (V, error) {
+	var want V
+	variant, err := union.Variant()
+	if err != nil {
+		return want, err
+	}
+	switch typed := variant.(type) {
+	case V:
+		return typed, nil
+	}
+	return want, fmt.Errorf("AgentReading holds %T, not %T", variant, want)
+}
+
 // AgentResultLookupVariant is one variant of AgentResultLookup. A type switch over it names each variant.
 //
 //sumtype:decl
@@ -112,6 +154,20 @@ func (t AgentResultLookup) Variant() (AgentResultLookupVariant, error) {
 		return t.AsReadMissing()
 	}
 	return nil, fmt.Errorf("AgentResultLookup: no variant has the kind %q", tag)
+}
+
+// ExpectAgentResultLookup reads the variant V of a AgentResultLookup. Any other variant is an error.
+func ExpectAgentResultLookup[V AgentResultLookupVariant](union AgentResultLookup) (V, error) {
+	var want V
+	variant, err := union.Variant()
+	if err != nil {
+		return want, err
+	}
+	switch typed := variant.(type) {
+	case V:
+		return typed, nil
+	}
+	return want, fmt.Errorf("AgentResultLookup holds %T, not %T", variant, want)
 }
 
 // AgentScreenLookupVariant is one variant of AgentScreenLookup. A type switch over it names each variant.
@@ -137,6 +193,20 @@ func (t AgentScreenLookup) Variant() (AgentScreenLookupVariant, error) {
 	return nil, fmt.Errorf("AgentScreenLookup: no variant has the kind %q", tag)
 }
 
+// ExpectAgentScreenLookup reads the variant V of a AgentScreenLookup. Any other variant is an error.
+func ExpectAgentScreenLookup[V AgentScreenLookupVariant](union AgentScreenLookup) (V, error) {
+	var want V
+	variant, err := union.Variant()
+	if err != nil {
+		return want, err
+	}
+	switch typed := variant.(type) {
+	case V:
+		return typed, nil
+	}
+	return want, fmt.Errorf("AgentScreenLookup holds %T, not %T", variant, want)
+}
+
 // AgentSessionLookupVariant is one variant of AgentSessionLookup. A type switch over it names each variant.
 //
 //sumtype:decl
@@ -160,6 +230,20 @@ func (t AgentSessionLookup) Variant() (AgentSessionLookupVariant, error) {
 	return nil, fmt.Errorf("AgentSessionLookup: no variant has the kind %q", tag)
 }
 
+// ExpectAgentSessionLookup reads the variant V of a AgentSessionLookup. Any other variant is an error.
+func ExpectAgentSessionLookup[V AgentSessionLookupVariant](union AgentSessionLookup) (V, error) {
+	var want V
+	variant, err := union.Variant()
+	if err != nil {
+		return want, err
+	}
+	switch typed := variant.(type) {
+	case V:
+		return typed, nil
+	}
+	return want, fmt.Errorf("AgentSessionLookup holds %T, not %T", variant, want)
+}
+
 // AgentTailLookupVariant is one variant of AgentTailLookup. A type switch over it names each variant.
 //
 //sumtype:decl
@@ -181,6 +265,20 @@ func (t AgentTailLookup) Variant() (AgentTailLookupVariant, error) {
 		return t.AsReadMissing()
 	}
 	return nil, fmt.Errorf("AgentTailLookup: no variant has the kind %q", tag)
+}
+
+// ExpectAgentTailLookup reads the variant V of a AgentTailLookup. Any other variant is an error.
+func ExpectAgentTailLookup[V AgentTailLookupVariant](union AgentTailLookup) (V, error) {
+	var want V
+	variant, err := union.Variant()
+	if err != nil {
+		return want, err
+	}
+	switch typed := variant.(type) {
+	case V:
+		return typed, nil
+	}
+	return want, fmt.Errorf("AgentTailLookup holds %T, not %T", variant, want)
 }
 
 // AwaitAnswerResultVariant is one variant of AwaitAnswerResult. A type switch over it names each variant.
@@ -207,6 +305,20 @@ func (t AwaitAnswerResult) Variant() (AwaitAnswerResultVariant, error) {
 		return t.AsAwaitAnswerResultPending()
 	}
 	return nil, fmt.Errorf("AwaitAnswerResult: no variant has the state %q", tag)
+}
+
+// ExpectAwaitAnswerResult reads the variant V of a AwaitAnswerResult. Any other variant is an error.
+func ExpectAwaitAnswerResult[V AwaitAnswerResultVariant](union AwaitAnswerResult) (V, error) {
+	var want V
+	variant, err := union.Variant()
+	if err != nil {
+		return want, err
+	}
+	switch typed := variant.(type) {
+	case V:
+		return typed, nil
+	}
+	return want, fmt.Errorf("AwaitAnswerResult holds %T, not %T", variant, want)
 }
 
 // BridgeMessageVariant is one variant of BridgeMessage. A type switch over it names each variant.
@@ -241,6 +353,20 @@ func (t BridgeMessage) Variant() (BridgeMessageVariant, error) {
 	return nil, fmt.Errorf("BridgeMessage: no variant has the action %q", tag)
 }
 
+// ExpectBridgeMessage reads the variant V of a BridgeMessage. Any other variant is an error.
+func ExpectBridgeMessage[V BridgeMessageVariant](union BridgeMessage) (V, error) {
+	var want V
+	variant, err := union.Variant()
+	if err != nil {
+		return want, err
+	}
+	switch typed := variant.(type) {
+	case V:
+		return typed, nil
+	}
+	return want, fmt.Errorf("BridgeMessage holds %T, not %T", variant, want)
+}
+
 // CommandLockResultVariant is one variant of CommandLockResult. A type switch over it names each variant.
 //
 //sumtype:decl
@@ -267,6 +393,20 @@ func (t CommandLockResult) Variant() (CommandLockResultVariant, error) {
 	return nil, fmt.Errorf("CommandLockResult: no variant has the verdict %q", tag)
 }
 
+// ExpectCommandLockResult reads the variant V of a CommandLockResult. Any other variant is an error.
+func ExpectCommandLockResult[V CommandLockResultVariant](union CommandLockResult) (V, error) {
+	var want V
+	variant, err := union.Variant()
+	if err != nil {
+		return want, err
+	}
+	switch typed := variant.(type) {
+	case V:
+		return typed, nil
+	}
+	return want, fmt.Errorf("CommandLockResult holds %T, not %T", variant, want)
+}
+
 // CouncilConveneResultVariant is one variant of CouncilConveneResult. A type switch over it names each variant.
 //
 //sumtype:decl
@@ -290,6 +430,20 @@ func (t CouncilConveneResult) Variant() (CouncilConveneResultVariant, error) {
 	return nil, fmt.Errorf("CouncilConveneResult: no variant has the outcome %q", tag)
 }
 
+// ExpectCouncilConveneResult reads the variant V of a CouncilConveneResult. Any other variant is an error.
+func ExpectCouncilConveneResult[V CouncilConveneResultVariant](union CouncilConveneResult) (V, error) {
+	var want V
+	variant, err := union.Variant()
+	if err != nil {
+		return want, err
+	}
+	switch typed := variant.(type) {
+	case V:
+		return typed, nil
+	}
+	return want, fmt.Errorf("CouncilConveneResult holds %T, not %T", variant, want)
+}
+
 // CouncilStopVariant is one variant of CouncilStop. A type switch over it names each variant.
 //
 //sumtype:decl
@@ -311,6 +465,20 @@ func (t CouncilStop) Variant() (CouncilStopVariant, error) {
 		return t.AsCouncilStopScore()
 	}
 	return nil, fmt.Errorf("CouncilStop: no variant has the stop %q", tag)
+}
+
+// ExpectCouncilStop reads the variant V of a CouncilStop. Any other variant is an error.
+func ExpectCouncilStop[V CouncilStopVariant](union CouncilStop) (V, error) {
+	var want V
+	variant, err := union.Variant()
+	if err != nil {
+		return want, err
+	}
+	switch typed := variant.(type) {
+	case V:
+		return typed, nil
+	}
+	return want, fmt.Errorf("CouncilStop holds %T, not %T", variant, want)
 }
 
 // GrantSignerSetResultVariant is one variant of GrantSignerSetResult. A type switch over it names each variant.
@@ -339,6 +507,20 @@ func (t GrantSignerSetResult) Variant() (GrantSignerSetResultVariant, error) {
 	return nil, fmt.Errorf("GrantSignerSetResult: no variant has the state %q", tag)
 }
 
+// ExpectGrantSignerSetResult reads the variant V of a GrantSignerSetResult. Any other variant is an error.
+func ExpectGrantSignerSetResult[V GrantSignerSetResultVariant](union GrantSignerSetResult) (V, error) {
+	var want V
+	variant, err := union.Variant()
+	if err != nil {
+		return want, err
+	}
+	switch typed := variant.(type) {
+	case V:
+		return typed, nil
+	}
+	return want, fmt.Errorf("GrantSignerSetResult holds %T, not %T", variant, want)
+}
+
 // GrantTestResultVariant is one variant of GrantTestResult. A type switch over it names each variant.
 //
 //sumtype:decl
@@ -360,6 +542,20 @@ func (t GrantTestResult) Variant() (GrantTestResultVariant, error) {
 		return t.AsGrantTestResultUsed()
 	}
 	return nil, fmt.Errorf("GrantTestResult: no variant has the state %q", tag)
+}
+
+// ExpectGrantTestResult reads the variant V of a GrantTestResult. Any other variant is an error.
+func ExpectGrantTestResult[V GrantTestResultVariant](union GrantTestResult) (V, error) {
+	var want V
+	variant, err := union.Variant()
+	if err != nil {
+		return want, err
+	}
+	switch typed := variant.(type) {
+	case V:
+		return typed, nil
+	}
+	return want, fmt.Errorf("GrantTestResult holds %T, not %T", variant, want)
 }
 
 // LifecyclePlaceVariant is one variant of LifecyclePlace. A type switch over it names each variant.
@@ -385,6 +581,20 @@ func (t LifecyclePlace) Variant() (LifecyclePlaceVariant, error) {
 	return nil, fmt.Errorf("LifecyclePlace: no variant has the kind %q", tag)
 }
 
+// ExpectLifecyclePlace reads the variant V of a LifecyclePlace. Any other variant is an error.
+func ExpectLifecyclePlace[V LifecyclePlaceVariant](union LifecyclePlace) (V, error) {
+	var want V
+	variant, err := union.Variant()
+	if err != nil {
+		return want, err
+	}
+	switch typed := variant.(type) {
+	case V:
+		return typed, nil
+	}
+	return want, fmt.Errorf("LifecyclePlace holds %T, not %T", variant, want)
+}
+
 // LifecycleRequestVariant is one variant of LifecycleRequest. A type switch over it names each variant.
 //
 //sumtype:decl
@@ -406,6 +616,20 @@ func (t LifecycleRequest) Variant() (LifecycleRequestVariant, error) {
 		return t.AsLifecycleRequestRestart()
 	}
 	return nil, fmt.Errorf("LifecycleRequest: no variant has the verb %q", tag)
+}
+
+// ExpectLifecycleRequest reads the variant V of a LifecycleRequest. Any other variant is an error.
+func ExpectLifecycleRequest[V LifecycleRequestVariant](union LifecycleRequest) (V, error) {
+	var want V
+	variant, err := union.Variant()
+	if err != nil {
+		return want, err
+	}
+	switch typed := variant.(type) {
+	case V:
+		return typed, nil
+	}
+	return want, fmt.Errorf("LifecycleRequest holds %T, not %T", variant, want)
 }
 
 // NotifyEventVariant is one variant of NotifyEvent. A type switch over it names each variant.
@@ -443,6 +667,20 @@ func (t NotifyEvent) Variant() (NotifyEventVariant, error) {
 	return nil, fmt.Errorf("NotifyEvent: no variant has the type %q", tag)
 }
 
+// ExpectNotifyEvent reads the variant V of a NotifyEvent. Any other variant is an error.
+func ExpectNotifyEvent[V NotifyEventVariant](union NotifyEvent) (V, error) {
+	var want V
+	variant, err := union.Variant()
+	if err != nil {
+		return want, err
+	}
+	switch typed := variant.(type) {
+	case V:
+		return typed, nil
+	}
+	return want, fmt.Errorf("NotifyEvent holds %T, not %T", variant, want)
+}
+
 // OriginDecisionVariant is one variant of OriginDecision. A type switch over it names each variant.
 //
 //sumtype:decl
@@ -464,6 +702,20 @@ func (t OriginDecision) Variant() (OriginDecisionVariant, error) {
 		return t.AsOriginDecisionDeny()
 	}
 	return nil, fmt.Errorf("OriginDecision: no variant has the decision %q", tag)
+}
+
+// ExpectOriginDecision reads the variant V of a OriginDecision. Any other variant is an error.
+func ExpectOriginDecision[V OriginDecisionVariant](union OriginDecision) (V, error) {
+	var want V
+	variant, err := union.Variant()
+	if err != nil {
+		return want, err
+	}
+	switch typed := variant.(type) {
+	case V:
+		return typed, nil
+	}
+	return want, fmt.Errorf("OriginDecision holds %T, not %T", variant, want)
 }
 
 // PaneActionVariant is one variant of PaneAction. A type switch over it names each variant.
@@ -501,6 +753,20 @@ func (t PaneAction) Variant() (PaneActionVariant, error) {
 	return nil, fmt.Errorf("PaneAction: no variant has the kind %q", tag)
 }
 
+// ExpectPaneAction reads the variant V of a PaneAction. Any other variant is an error.
+func ExpectPaneAction[V PaneActionVariant](union PaneAction) (V, error) {
+	var want V
+	variant, err := union.Variant()
+	if err != nil {
+		return want, err
+	}
+	switch typed := variant.(type) {
+	case V:
+		return typed, nil
+	}
+	return want, fmt.Errorf("PaneAction holds %T, not %T", variant, want)
+}
+
 // PaneOutcomeVariant is one variant of PaneOutcome. A type switch over it names each variant.
 //
 //sumtype:decl
@@ -522,6 +788,20 @@ func (t PaneOutcome) Variant() (PaneOutcomeVariant, error) {
 		return t.AsPaneOutcomeDone()
 	}
 	return nil, fmt.Errorf("PaneOutcome: no variant has the kind %q", tag)
+}
+
+// ExpectPaneOutcome reads the variant V of a PaneOutcome. Any other variant is an error.
+func ExpectPaneOutcome[V PaneOutcomeVariant](union PaneOutcome) (V, error) {
+	var want V
+	variant, err := union.Variant()
+	if err != nil {
+		return want, err
+	}
+	switch typed := variant.(type) {
+	case V:
+		return typed, nil
+	}
+	return want, fmt.Errorf("PaneOutcome holds %T, not %T", variant, want)
 }
 
 // PeerDriveVariant is one variant of PeerDrive. A type switch over it names each variant.
@@ -574,6 +854,20 @@ func (t PeerDrive) Variant() (PeerDriveVariant, error) {
 	return nil, fmt.Errorf("PeerDrive: no variant has the action %q", tag)
 }
 
+// ExpectPeerDrive reads the variant V of a PeerDrive. Any other variant is an error.
+func ExpectPeerDrive[V PeerDriveVariant](union PeerDrive) (V, error) {
+	var want V
+	variant, err := union.Variant()
+	if err != nil {
+		return want, err
+	}
+	switch typed := variant.(type) {
+	case V:
+		return typed, nil
+	}
+	return want, fmt.Errorf("PeerDrive holds %T, not %T", variant, want)
+}
+
 // PeerDriveResultVariant is one variant of PeerDriveResult. A type switch over it names each variant.
 //
 //sumtype:decl
@@ -624,6 +918,20 @@ func (t PeerDriveResult) Variant() (PeerDriveResultVariant, error) {
 	return nil, fmt.Errorf("PeerDriveResult: no variant has the action %q", tag)
 }
 
+// ExpectPeerDriveResult reads the variant V of a PeerDriveResult. Any other variant is an error.
+func ExpectPeerDriveResult[V PeerDriveResultVariant](union PeerDriveResult) (V, error) {
+	var want V
+	variant, err := union.Variant()
+	if err != nil {
+		return want, err
+	}
+	switch typed := variant.(type) {
+	case V:
+		return typed, nil
+	}
+	return want, fmt.Errorf("PeerDriveResult holds %T, not %T", variant, want)
+}
+
 // PromptChangeVariant is one variant of PromptChange. A type switch over it names each variant.
 //
 //sumtype:decl
@@ -656,6 +964,20 @@ func (t PromptChange) Variant() (PromptChangeVariant, error) {
 	return nil, fmt.Errorf("PromptChange: no variant has the kind %q", tag)
 }
 
+// ExpectPromptChange reads the variant V of a PromptChange. Any other variant is an error.
+func ExpectPromptChange[V PromptChangeVariant](union PromptChange) (V, error) {
+	var want V
+	variant, err := union.Variant()
+	if err != nil {
+		return want, err
+	}
+	switch typed := variant.(type) {
+	case V:
+		return typed, nil
+	}
+	return want, fmt.Errorf("PromptChange holds %T, not %T", variant, want)
+}
+
 // ReapOwnershipVariant is one variant of ReapOwnership. A type switch over it names each variant.
 //
 //sumtype:decl
@@ -677,6 +999,20 @@ func (t ReapOwnership) Variant() (ReapOwnershipVariant, error) {
 		return t.AsReapOwnershipUnleased()
 	}
 	return nil, fmt.Errorf("ReapOwnership: no variant has the kind %q", tag)
+}
+
+// ExpectReapOwnership reads the variant V of a ReapOwnership. Any other variant is an error.
+func ExpectReapOwnership[V ReapOwnershipVariant](union ReapOwnership) (V, error) {
+	var want V
+	variant, err := union.Variant()
+	if err != nil {
+		return want, err
+	}
+	switch typed := variant.(type) {
+	case V:
+		return typed, nil
+	}
+	return want, fmt.Errorf("ReapOwnership holds %T, not %T", variant, want)
 }
 
 // ScreenChunkVariant is one variant of ScreenChunk. A type switch over it names each variant.
@@ -703,6 +1039,20 @@ func (t ScreenChunk) Variant() (ScreenChunkVariant, error) {
 		return t.AsScreenChunkSnapshot()
 	}
 	return nil, fmt.Errorf("ScreenChunk: no variant has the kind %q", tag)
+}
+
+// ExpectScreenChunk reads the variant V of a ScreenChunk. Any other variant is an error.
+func ExpectScreenChunk[V ScreenChunkVariant](union ScreenChunk) (V, error) {
+	var want V
+	variant, err := union.Variant()
+	if err != nil {
+		return want, err
+	}
+	switch typed := variant.(type) {
+	case V:
+		return typed, nil
+	}
+	return want, fmt.Errorf("ScreenChunk holds %T, not %T", variant, want)
 }
 
 // ServerLineVariant is one variant of ServerLine. A type switch over it names each variant.
@@ -743,6 +1093,20 @@ func (t ServerLine) Variant() (ServerLineVariant, error) {
 	return nil, fmt.Errorf("ServerLine: no variant has the kind %q", tag)
 }
 
+// ExpectServerLine reads the variant V of a ServerLine. Any other variant is an error.
+func ExpectServerLine[V ServerLineVariant](union ServerLine) (V, error) {
+	var want V
+	variant, err := union.Variant()
+	if err != nil {
+		return want, err
+	}
+	switch typed := variant.(type) {
+	case V:
+		return typed, nil
+	}
+	return want, fmt.Errorf("ServerLine holds %T, not %T", variant, want)
+}
+
 // SigningViewVariant is one variant of SigningView. A type switch over it names each variant.
 //
 //sumtype:decl
@@ -770,6 +1134,20 @@ func (t SigningView) Variant() (SigningViewVariant, error) {
 	return nil, fmt.Errorf("SigningView: no variant has the kind %q", tag)
 }
 
+// ExpectSigningView reads the variant V of a SigningView. Any other variant is an error.
+func ExpectSigningView[V SigningViewVariant](union SigningView) (V, error) {
+	var want V
+	variant, err := union.Variant()
+	if err != nil {
+		return want, err
+	}
+	switch typed := variant.(type) {
+	case V:
+		return typed, nil
+	}
+	return want, fmt.Errorf("SigningView holds %T, not %T", variant, want)
+}
+
 // SpaceFocusResultVariant is one variant of SpaceFocusResult. A type switch over it names each variant.
 //
 //sumtype:decl
@@ -791,6 +1169,20 @@ func (t SpaceFocusResult) Variant() (SpaceFocusResultVariant, error) {
 		return t.AsSpaceFocusResultFocused()
 	}
 	return nil, fmt.Errorf("SpaceFocusResult: no variant has the outcome %q", tag)
+}
+
+// ExpectSpaceFocusResult reads the variant V of a SpaceFocusResult. Any other variant is an error.
+func ExpectSpaceFocusResult[V SpaceFocusResultVariant](union SpaceFocusResult) (V, error) {
+	var want V
+	variant, err := union.Variant()
+	if err != nil {
+		return want, err
+	}
+	switch typed := variant.(type) {
+	case V:
+		return typed, nil
+	}
+	return want, fmt.Errorf("SpaceFocusResult holds %T, not %T", variant, want)
 }
 
 // SpawnResultVariant is one variant of SpawnResult. A type switch over it names each variant.
@@ -816,6 +1208,20 @@ func (t SpawnResult) Variant() (SpawnResultVariant, error) {
 	return nil, fmt.Errorf("SpawnResult: no variant has the outcome %q", tag)
 }
 
+// ExpectSpawnResult reads the variant V of a SpawnResult. Any other variant is an error.
+func ExpectSpawnResult[V SpawnResultVariant](union SpawnResult) (V, error) {
+	var want V
+	variant, err := union.Variant()
+	if err != nil {
+		return want, err
+	}
+	switch typed := variant.(type) {
+	case V:
+		return typed, nil
+	}
+	return want, fmt.Errorf("SpawnResult holds %T, not %T", variant, want)
+}
+
 // SubscribeEventsLineVariant is one variant of SubscribeEventsLine. A type switch over it names each variant.
 //
 //sumtype:decl
@@ -837,6 +1243,20 @@ func (t SubscribeEventsLine) Variant() (SubscribeEventsLineVariant, error) {
 		return t.AsSnapshotRequiredLine()
 	}
 	return nil, fmt.Errorf("SubscribeEventsLine: no variant has the kind %q", tag)
+}
+
+// ExpectSubscribeEventsLine reads the variant V of a SubscribeEventsLine. Any other variant is an error.
+func ExpectSubscribeEventsLine[V SubscribeEventsLineVariant](union SubscribeEventsLine) (V, error) {
+	var want V
+	variant, err := union.Variant()
+	if err != nil {
+		return want, err
+	}
+	switch typed := variant.(type) {
+	case V:
+		return typed, nil
+	}
+	return want, fmt.Errorf("SubscribeEventsLine holds %T, not %T", variant, want)
 }
 
 // TabActionVariant is one variant of TabAction. A type switch over it names each variant.
@@ -871,6 +1291,20 @@ func (t TabAction) Variant() (TabActionVariant, error) {
 	return nil, fmt.Errorf("TabAction: no variant has the kind %q", tag)
 }
 
+// ExpectTabAction reads the variant V of a TabAction. Any other variant is an error.
+func ExpectTabAction[V TabActionVariant](union TabAction) (V, error) {
+	var want V
+	variant, err := union.Variant()
+	if err != nil {
+		return want, err
+	}
+	switch typed := variant.(type) {
+	case V:
+		return typed, nil
+	}
+	return want, fmt.Errorf("TabAction holds %T, not %T", variant, want)
+}
+
 // TabResultVariant is one variant of TabResult. A type switch over it names each variant.
 //
 //sumtype:decl
@@ -900,6 +1334,20 @@ func (t TabResult) Variant() (TabResultVariant, error) {
 	return nil, fmt.Errorf("TabResult: no variant has the kind %q", tag)
 }
 
+// ExpectTabResult reads the variant V of a TabResult. Any other variant is an error.
+func ExpectTabResult[V TabResultVariant](union TabResult) (V, error) {
+	var want V
+	variant, err := union.Variant()
+	if err != nil {
+		return want, err
+	}
+	switch typed := variant.(type) {
+	case V:
+		return typed, nil
+	}
+	return want, fmt.Errorf("TabResult holds %T, not %T", variant, want)
+}
+
 // TileResultVariant is one variant of TileResult. A type switch over it names each variant.
 //
 //sumtype:decl
@@ -921,6 +1369,20 @@ func (t TileResult) Variant() (TileResultVariant, error) {
 		return t.AsTileResultTiled()
 	}
 	return nil, fmt.Errorf("TileResult: no variant has the outcome %q", tag)
+}
+
+// ExpectTileResult reads the variant V of a TileResult. Any other variant is an error.
+func ExpectTileResult[V TileResultVariant](union TileResult) (V, error) {
+	var want V
+	variant, err := union.Variant()
+	if err != nil {
+		return want, err
+	}
+	switch typed := variant.(type) {
+	case V:
+		return typed, nil
+	}
+	return want, fmt.Errorf("TileResult holds %T, not %T", variant, want)
 }
 
 // ToolGateResultVariant is one variant of ToolGateResult. A type switch over it names each variant.
@@ -947,6 +1409,20 @@ func (t ToolGateResult) Variant() (ToolGateResultVariant, error) {
 		return t.AsToolGateResultRun()
 	}
 	return nil, fmt.Errorf("ToolGateResult: no variant has the ruling %q", tag)
+}
+
+// ExpectToolGateResult reads the variant V of a ToolGateResult. Any other variant is an error.
+func ExpectToolGateResult[V ToolGateResultVariant](union ToolGateResult) (V, error) {
+	var want V
+	variant, err := union.Variant()
+	if err != nil {
+		return want, err
+	}
+	switch typed := variant.(type) {
+	case V:
+		return typed, nil
+	}
+	return want, fmt.Errorf("ToolGateResult holds %T, not %T", variant, want)
 }
 
 // WaitUntilVariant is one variant of WaitUntil. A type switch over it names each variant.
@@ -978,6 +1454,20 @@ func (t WaitUntil) Variant() (WaitUntilVariant, error) {
 	return nil, fmt.Errorf("WaitUntil: no variant has the kind %q", tag)
 }
 
+// ExpectWaitUntil reads the variant V of a WaitUntil. Any other variant is an error.
+func ExpectWaitUntil[V WaitUntilVariant](union WaitUntil) (V, error) {
+	var want V
+	variant, err := union.Variant()
+	if err != nil {
+		return want, err
+	}
+	switch typed := variant.(type) {
+	case V:
+		return typed, nil
+	}
+	return want, fmt.Errorf("WaitUntil holds %T, not %T", variant, want)
+}
+
 // WatchLineVariant is one variant of WatchLine. A type switch over it names each variant.
 //
 //sumtype:decl
@@ -999,6 +1489,20 @@ func (t WatchLine) Variant() (WatchLineVariant, error) {
 		return t.AsSnapshotRequiredLine()
 	}
 	return nil, fmt.Errorf("WatchLine: no variant has the kind %q", tag)
+}
+
+// ExpectWatchLine reads the variant V of a WatchLine. Any other variant is an error.
+func ExpectWatchLine[V WatchLineVariant](union WatchLine) (V, error) {
+	var want V
+	variant, err := union.Variant()
+	if err != nil {
+		return want, err
+	}
+	switch typed := variant.(type) {
+	case V:
+		return typed, nil
+	}
+	return want, fmt.Errorf("WatchLine holds %T, not %T", variant, want)
 }
 
 // WorktreeActedVariant is one variant of WorktreeActed. A type switch over it names each variant.
@@ -1027,6 +1531,20 @@ func (t WorktreeActed) Variant() (WorktreeActedVariant, error) {
 	return nil, fmt.Errorf("WorktreeActed: no variant has the action %q", tag)
 }
 
+// ExpectWorktreeActed reads the variant V of a WorktreeActed. Any other variant is an error.
+func ExpectWorktreeActed[V WorktreeActedVariant](union WorktreeActed) (V, error) {
+	var want V
+	variant, err := union.Variant()
+	if err != nil {
+		return want, err
+	}
+	switch typed := variant.(type) {
+	case V:
+		return typed, nil
+	}
+	return want, fmt.Errorf("WorktreeActed holds %T, not %T", variant, want)
+}
+
 // WorktreesCleanedVariant is one variant of WorktreesCleaned. A type switch over it names each variant.
 //
 //sumtype:decl
@@ -1048,4 +1566,18 @@ func (t WorktreesCleaned) Variant() (WorktreesCleanedVariant, error) {
 		return t.AsWorktreesRefused()
 	}
 	return nil, fmt.Errorf("WorktreesCleaned: no variant has the outcome %q", tag)
+}
+
+// ExpectWorktreesCleaned reads the variant V of a WorktreesCleaned. Any other variant is an error.
+func ExpectWorktreesCleaned[V WorktreesCleanedVariant](union WorktreesCleaned) (V, error) {
+	var want V
+	variant, err := union.Variant()
+	if err != nil {
+		return want, err
+	}
+	switch typed := variant.(type) {
+	case V:
+		return typed, nil
+	}
+	return want, fmt.Errorf("WorktreesCleaned holds %T, not %T", variant, want)
 }

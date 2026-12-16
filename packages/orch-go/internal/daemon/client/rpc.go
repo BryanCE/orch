@@ -196,8 +196,8 @@ func (s *Subscription) Close() {
 	}
 }
 
-// LastSeq is the sequence number of the last event the subscription passed on.
-func (s *Subscription) LastSeq() int64 {
+// lastPassedSeq is the sequence number of the last event the subscription passed on.
+func (s *Subscription) lastPassedSeq() int64 {
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	return s.lastSeq

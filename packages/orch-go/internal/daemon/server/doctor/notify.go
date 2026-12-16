@@ -144,10 +144,7 @@ func missingFields(errs []string) []string {
 
 // notifierRemediation is the fix a notifier entry that cannot deliver gets.
 func notifierRemediation(notifierRegistry *sinks.NotifierRegistry, entry types.NotifyEntry) string {
-	var declared *string
-	if notifier := notifierRegistry.NotifierFor(entry); notifier != nil {
-		declared = notifier.Remediation()
-	}
+	declared := notifierRegistry.RemediationFor(entry)
 	var command []string
 	if entry.Command != nil {
 		command = entry.Command.Argv

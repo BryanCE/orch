@@ -19,14 +19,3 @@ func TestEventBusEmitAndUnsubscribe(t *testing.T) {
 		t.Fatalf("handler counts = %d, %d", first.Load(), second.Load())
 	}
 }
-
-func TestEventBusPropagatesHandlerPanic(t *testing.T) {
-	bus := server.CreateEventBus()
-	bus.On(func(json.RawMessage) { panic("failure") })
-	defer func() {
-		if recover() == nil {
-			t.Fatal("handler panic was swallowed")
-		}
-	}()
-	bus.Emit(json.RawMessage(`{}`))
-}

@@ -38,7 +38,7 @@ func normalizeStatusRow(row statusRow) statusRow {
 }
 
 // rootCount counts the live roots of one kind, and whether the caller is one of them.
-func rootCount(rows []statusRow, kind string, callerId orchd.Optional[string]) RootCount {
+func rootCount(rows []statusRow, kind string, callerId orchd.Optional[string]) kindRootCount {
 	live := 0
 	yours := false
 	for _, row := range rows {
@@ -54,7 +54,7 @@ func rootCount(rows []statusRow, kind string, callerId orchd.Optional[string]) R
 	if yours {
 		others--
 	}
-	return RootCount{Yours: yours, Others: others}
+	return kindRootCount{Yours: yours, Others: others}
 }
 
 // rowCountsResult is what a status run reports about rows.

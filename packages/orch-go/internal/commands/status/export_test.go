@@ -17,7 +17,9 @@ type RefreshState = refreshState
 
 var RenderLiveStatus = renderLiveStatus
 
+type RootCount = kindRootCount
 type RootTally = rootTally
+type StatusHide = hideRules
 
 var ShouldShowNoRows = shouldShowNoRows
 var Snapshot = snapshot

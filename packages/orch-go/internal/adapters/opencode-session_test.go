@@ -21,7 +21,7 @@ func TestOpenSessionOnCreatesAndConfiguresSession(t *testing.T) {
 	}}
 	level := types.ThinkingLevelHigh
 	model := "vendor/model"
-	got, err := adapters.XopenSessionOn(context.Background(), server, types.SessionOpenNew{Cwd: "/work"}, adapters.XsessionLaunch{
+	got, err := adapters.XopenSessionOn(context.Background(), adapters.XlendServer(server), types.SessionOpenNew{Cwd: "/work"}, adapters.XsessionLaunch{
 		Model: orchd.Some(model), Thinking: orchd.Some(level), Env: map[string]string{"TOKEN": "secret"},
 	}, types.SessionOpenContext{Settings: func() types.GlobalSettings { return types.GlobalSettings{} }})
 	if err != nil {
@@ -52,7 +52,7 @@ func TestOpenSessionOnExistingAppliesModelAndEnvironment(t *testing.T) {
 		map[string]any{}, nil, nil,
 	}}
 	model := "vendor/model"
-	got, err := adapters.XopenSessionOn(context.Background(), server, types.SessionOpenExisting{SessionId: "abc/def"}, adapters.XsessionLaunch{
+	got, err := adapters.XopenSessionOn(context.Background(), adapters.XlendServer(server), types.SessionOpenExisting{SessionId: "abc/def"}, adapters.XsessionLaunch{
 		Model: orchd.Some(model), Env: map[string]string{},
 	}, types.SessionOpenContext{Settings: func() types.GlobalSettings { return types.GlobalSettings{} }})
 	if err != nil {
@@ -75,7 +75,7 @@ func TestOpenSessionOnExistingAppliesModelAndEnvironment(t *testing.T) {
 func TestDriveSessionReadsEventsAndClosesStreamReader(t *testing.T) {
 	server := &fakeOpencodeSessionServer{responses: []any{map[string]any{"data": map[string]any{"id": "inbox-1"}}}}
 	events := &fakeSessionLinkEvents{started: make(chan string, 1), applied: make(chan string, 1), entries: make(chan []orchd.SessionViewEntry, 1)}
-	held := adapters.XdriveSession(server, "session", "/work", adapters.XsessionLaunch{Env: map[string]string{}}, nil, events, types.SessionOpenContext{Settings: func() types.GlobalSettings { return types.GlobalSettings{} }})
+	held := adapters.XdriveSession(adapters.XlendServer(server), "session", "/work", adapters.XsessionLaunch{Env: map[string]string{}}, nil, events, types.SessionOpenContext{Settings: func() types.GlobalSettings { return types.GlobalSettings{} }})
 	server.listener.Event(adapters.XserverEvent{Type: "session.execution.started", Data: json.RawMessage(`{"sessionID":"session"}`)})
 	select {
 	case <-events.started:
@@ -110,7 +110,7 @@ func TestDriveSessionReadsEventsAndClosesStreamReader(t *testing.T) {
 
 func TestOpenSessionOnPropagatesServerError(t *testing.T) {
 	server := &fakeOpencodeSessionServer{responses: []any{errors.New("server unavailable")}}
-	_, err := adapters.XopenSessionOn(context.Background(), server, types.SessionOpenNew{Cwd: "/work"}, adapters.XsessionLaunch{Env: map[string]string{}}, types.SessionOpenContext{Settings: func() types.GlobalSettings { return types.GlobalSettings{} }})
+	_, err := adapters.XopenSessionOn(context.Background(), adapters.XlendServer(server), types.SessionOpenNew{Cwd: "/work"}, adapters.XsessionLaunch{Env: map[string]string{}}, types.SessionOpenContext{Settings: func() types.GlobalSettings { return types.GlobalSettings{} }})
 	if err == nil || err.Error() != "server unavailable" {
 		t.Fatalf("error = %v", err)
 	}

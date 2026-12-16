@@ -53,11 +53,11 @@ type promptFile interface {
 	PromptFilePath() promptPath
 }
 
-// DefaultPromptFile is the default prompt file a clear operation deletes.
-type DefaultPromptFile struct{ Path promptPath }
+// unnamedPromptFile is the default prompt file a level uses when the user names none; clear deletes it.
+type unnamedPromptFile struct{ Path promptPath }
 
-func (DefaultPromptFile) PromptFileKind() string       { return "default" }
-func (f DefaultPromptFile) PromptFilePath() promptPath { return f.Path }
+func (unnamedPromptFile) PromptFileKind() string       { return "default" }
+func (f unnamedPromptFile) PromptFilePath() promptPath { return f.Path }
 
 // namedPromptFile is a file the user named in settings, which clear never deletes.
 type namedPromptFile struct{ path promptPath }
@@ -77,7 +77,7 @@ type promptLevel struct {
 }
 
 func defaultPromptFile(reg *Registry, directory string) promptFile {
-	return DefaultPromptFile{Path: promptPathFrom(directory, reg.Defaults().Orchs.AppendSystemPrompt, func(string) string { return "" })}
+	return unnamedPromptFile{Path: promptPathFrom(directory, reg.Defaults().Orchs.AppendSystemPrompt, func(string) string { return "" })}
 }
 
 func promptLevelFor(reg *Registry, settingsFile string, named orchd.Optional[string]) promptLevel {
@@ -202,12 +202,13 @@ func AppendedEntries(reg *Registry, project types.ProjectSettings, globalFile st
 func managedPromptLevel(reg *Registry, manager types.SettingsManager) (promptLevel, error) {
 	switch scope := manager.Scope().(type) {
 	case types.GlobalSettingsScope, *types.GlobalSettingsScope, types.ViewSettingsScope, *types.ViewSettingsScope:
-		global := GlobalManagerOf(manager)
-		project, err := GlobalOnlySettings(global)
-		if err != nil {
-			return promptLevel{}, err
-		}
-		return globalPromptLevel(reg, project, string(global.File())), nil
+		return WithGlobalManager(manager, func(global types.SettingsManager) (promptLevel, error) {
+			project, err := GlobalOnlySettings(global)
+			if err != nil {
+				return promptLevel{}, err
+			}
+			return globalPromptLevel(reg, project, string(global.File())), nil
+		})
 	case types.ProjectSettingsScope:
 		return projectManagedPromptLevel(reg, manager, scope)
 	case *types.ProjectSettingsScope:

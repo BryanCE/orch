@@ -67,18 +67,19 @@ func TestSettingsStorageParity(t *testing.T) {
 	held := "one\n"
 	file := settings.FileSettingsStorage(types.OrchDir(filepath.Join(work, "orch")))
 	fixed := types.SettingsFilePath("/orch/settings.json")
+	inMemory := map[string]*settings.HeldSettingsStorage{
+		"held":  settings.InMemorySettingsStorage(orchd.Some(held), fixed),
+		"empty": settings.InMemorySettingsStorage(orchd.Optional[string]{}, fixed),
+	}
 	stores := map[string]settings.SettingsStorage{
-		"file":    file,
+		"file":    settings.LendStorage(file),
 		"project": settings.ProjectSettingsStorage(types.SettingsFilePath(projectFile)),
-		"held":    settings.InMemorySettingsStorage(orchd.Some(held), fixed),
-		"empty":   settings.InMemorySettingsStorage(orchd.Optional[string]{}, fixed),
+		"held":    settings.LendStorage(inMemory["held"]),
+		"empty":   settings.LendStorage(inMemory["empty"]),
 	}
 	holder := func(name string) *settings.HeldSettingsStorage {
-		var store *settings.HeldSettingsStorage
-		switch held := stores[name].(type) {
-		case *settings.HeldSettingsStorage:
-			store = held
-		default:
+		store, ok := inMemory[name]
+		if !ok {
 			t.Fatalf("%s is not a held storage", name)
 		}
 		return store

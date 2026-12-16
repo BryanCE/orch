@@ -47,7 +47,8 @@ type Manager struct {
 // SettingsManagerOver creates a settings manager for one storage. One parse until Reload. A malformed
 // file is an error from CurrentOrNull every time it is asked, never held, so the next call after a fix
 // succeeds. A Reload that meets a malformed file is the error, and the value held before stays.
-func SettingsManagerOver(reg *Registry, storage SettingsStorage) *Manager {
+func SettingsManagerOver(reg *Registry, source storageOperations) *Manager {
+	storage := LendStorage(source)
 	manager := &Manager{file: storage.File(), scope: types.GlobalSettingsScope{}, storage: storage, registry: reg, holds: true, holdsAbsence: true}
 	manager.read = storage.Read
 	manager.load = func() (*types.OrchSettings, error) {
@@ -170,22 +171,20 @@ func mergedLoaderOf(reg *Registry, directory string, global types.SettingsManage
 	}
 }
 
-// GlobalManagerOf returns the global file's own manager behind a manager.
-func GlobalManagerOf(settings types.SettingsManager) types.SettingsManager {
-	switch scope := settings.Scope().(type) {
+// WithGlobalManager runs use with the global file's own manager behind manager, and returns what use returns.
+// A manager that is the global file itself runs use with itself.
+func WithGlobalManager[T any](manager types.SettingsManager, use func(global types.SettingsManager) (T, error)) (T, error) {
+	switch scope := manager.Scope().(type) {
 	case types.ProjectSettingsScope:
-		return scope.Global
+		return use(scope.Global)
 	case *types.ProjectSettingsScope:
-		return scope.Global
+		return use(scope.Global)
 	case types.ViewSettingsScope:
-		return scope.Global
+		return use(scope.Global)
 	case *types.ViewSettingsScope:
-		return scope.Global
-	case types.GlobalSettingsScope:
-		return settings
-	default:
-		return settings
+		return use(scope.Global)
 	}
+	return use(manager)
 }
 
 // forget drops the held snapshot, so the next read loads it again.

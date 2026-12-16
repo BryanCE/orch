@@ -16,6 +16,7 @@ var CheckBins = checkBins
 var CheckDaemonSocket = checkDaemonSocket
 var CheckDeadAgents = checkDeadAgents
 var ExportCheckHarnessModels = checkHarnessModels
+var ExportCheckModelsOfHarness = checkModelsOfHarness
 var CheckMalformedPresenceRecords = checkMalformedPresenceRecords
 var CheckNotifications = checkNotifications
 var CheckOrchRelease = checkOrchRelease

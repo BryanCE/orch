@@ -15,6 +15,7 @@ var EventFromRow = eventFromRow
 type EnvelopeRouting = envelopeRouting
 
 var EnvelopeRoutingOf = envelopeRoutingOf
+var EnvelopeReader = envelopeChunkReader
 
 type EnvelopeOptions = envelopeOptions
 type HttpExchange = httpExchange

@@ -435,7 +435,7 @@ func adapterHeadChecks(services DoctorContext, current *types.OrchSettings, bins
 		},
 		func() types.CheckResult {
 			return isolated("models-"+id, id+" models", func() (types.CheckResult, error) {
-				return CheckHarnessModels(current, types.AdapterId(id), services.Models, services.PackageRoot, services.Presence)
+				return checkModelsOfHarness(current, types.AdapterId(id), services.Models, services.PackageRoot, services.Presence)
 			})
 		},
 	}

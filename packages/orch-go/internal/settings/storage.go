@@ -19,11 +19,23 @@ type settingsLockPolicy struct {
 	StaleMs    int64
 }
 
-// SettingsStorage reads settings text and serializes writes under a lock.
-type SettingsStorage interface {
+// storageOperations is what a settings storage does: it reads settings text and serializes writes under a lock.
+type storageOperations interface {
 	File() types.SettingsFilePath
 	Read() (orchd.Optional[string], error)
 	WithLock(policy settingsLockPolicy, fn func(orchd.Optional[string]) (string, error)) error
+}
+
+// SettingsStorage reads settings text and serializes writes under a lock: each field is one of its operations.
+type SettingsStorage struct {
+	File     func() types.SettingsFilePath
+	Read     func() (orchd.Optional[string], error)
+	WithLock func(policy settingsLockPolicy, fn func(orchd.Optional[string]) (string, error)) error
+}
+
+// LendStorage lends a storage's operations as a SettingsStorage.
+func LendStorage(storage storageOperations) SettingsStorage {
+	return SettingsStorage{File: storage.File, Read: storage.Read, WithLock: storage.WithLock}
 }
 
 // settingsChange holds the original and edited settings text.
@@ -45,7 +57,7 @@ func fileSettingsStorage(orchDir types.OrchDir) fileStorage {
 
 // projectSettingsStorage reads a project's settings file and makes its directory on write.
 func projectSettingsStorage(file types.SettingsFilePath) SettingsStorage {
-	return fileStorage{file: file, ensureDir: func() error { return os.MkdirAll(filepath.Dir(string(file)), 0o755) }}
+	return LendStorage(fileStorage{file: file, ensureDir: func() error { return os.MkdirAll(filepath.Dir(string(file)), 0o755) }})
 }
 
 func (s fileStorage) File() types.SettingsFilePath { return s.file }

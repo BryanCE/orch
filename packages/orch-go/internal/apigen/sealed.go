@@ -22,7 +22,7 @@ func sealedSource(data []byte) ([]byte, error) {
 }
 
 // writeSealedUnion writes the sealed interface of the union called name, its marker method on each variant,
-// and its Variant method. A schema that is not a tagged union writes nothing.
+// its Variant method and its Expect function. A schema that is not a tagged union writes nothing.
 func writeSealedUnion(body *bytes.Buffer, name string, schemas map[string]schemaNode) error {
 	union := schemas[name]
 	if len(union.OneOf) == 0 || union.Discriminator == nil {
@@ -45,5 +45,16 @@ func writeSealedUnion(body *bytes.Buffer, name string, schemas map[string]schema
 		fmt.Fprintf(body, "\tcase %q:\n\t\treturn t.As%s()\n", tag, strings.TrimPrefix(union.Discriminator.Mapping[tag], componentPrefix))
 	}
 	fmt.Fprintf(body, "\t}\n\treturn nil, fmt.Errorf(\"%s: no variant has the %s %%q\", tag)\n}\n\n", name, union.Discriminator.PropertyName)
+	writeExpectation(body, name)
 	return nil
+}
+
+// writeExpectation writes Expect<name>, which reads the one variant V of the union. A caller that expects one
+// variant names it once; any other variant is an error.
+func writeExpectation(body *bytes.Buffer, name string) {
+	fmt.Fprintf(body, "// Expect%[1]s reads the variant V of a %[1]s. Any other variant is an error.\n", name)
+	fmt.Fprintf(body, "func Expect%[1]s[V %[1]sVariant](union %[1]s) (V, error) {\n", name)
+	body.WriteString("\tvar want V\n\tvariant, err := union.Variant()\n\tif err != nil {\n\t\treturn want, err\n\t}\n")
+	body.WriteString("\tswitch typed := variant.(type) {\n\tcase V:\n\t\treturn typed, nil\n\t}\n")
+	fmt.Fprintf(body, "\treturn want, fmt.Errorf(\"%s holds %%T, not %%T\", variant, want)\n}\n\n", name)
 }

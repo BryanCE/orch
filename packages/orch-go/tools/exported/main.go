@@ -52,9 +52,9 @@ func Check(module loader.Module, baselinePath string, prune bool, list bool, out
 func writeReport(out io.Writer, names []name) {
 	rows := tally(names)
 	table := tabwriter.NewWriter(out, 0, 0, 2, ' ', 0)
-	fmt.Fprintln(table, "dir\texported\tused\ttest-only\tunused-outside")
+	gate.Say(table, "dir\texported\tused\ttest-only\tunused-outside\n")
 	for _, row := range rows {
-		fmt.Fprintf(table, "%s\t%d\t%d\t%d\t%d\n", row.dir, row.count(), row.used, row.testOnly, row.unusedOutside)
+		gate.Say(table, "%s\t%d\t%d\t%d\t%d\n", row.dir, row.count(), row.used, row.testOnly, row.unusedOutside)
 	}
 	var total counts
 	for _, row := range rows {
@@ -62,8 +62,10 @@ func writeReport(out io.Writer, names []name) {
 		total.testOnly += row.testOnly
 		total.unusedOutside += row.unusedOutside
 	}
-	fmt.Fprintf(table, "total\t%d\t%d\t%d\t%d\n", total.count(), total.used, total.testOnly, total.unusedOutside)
-	table.Flush()
+	gate.Say(table, "total\t%d\t%d\t%d\t%d\n", total.count(), total.used, total.testOnly, total.unusedOutside)
+	if err := table.Flush(); err != nil {
+		gate.Say(out, "check:exported FAIL %v\n", err)
+	}
 	for _, leaked := range names {
 		if leaked.class != used {
 			gate.Say(out, "%s:%d %s %s\n", leaked.file, leaked.line, leaked.class, leaked.label)

@@ -30,8 +30,8 @@ import (
 	"github.com/BryanCE/orch/packages/orch-go/internal/util"
 )
 
-// EventsTransport is a running event stream.
-type EventsTransport interface {
+// eventStream is a running event stream.
+type eventStream interface {
 	// Done is closed when the stream is finished: `--once` matched, or Close was called.
 	Done() <-chan struct{}
 	Close()
@@ -251,7 +251,7 @@ func streamEvents(ctx context.Context, services types.Services, verb orchd.Strea
 	ports := eventsLiveStreamPorts{
 		verb:        verb,
 		WriteNotice: commands.Stdout.Print,
-		startTransport: func() EventsTransport {
+		startTransport: func() eventStream {
 			return startEventsTransport(ctx, eventsContext, daemon, verb)
 		},
 		OwnedAgents: func() int { return ownedAgentCount(scope, fleet.Views) },
@@ -333,7 +333,7 @@ type eventsLiveStreamPorts struct {
 	verb orchd.StreamVerb
 
 	WriteNotice    func(line string)
-	startTransport func() EventsTransport
+	startTransport func() eventStream
 
 	// ToTerminal is whether stdout is a terminal, so the banner reaches a person rather than a parser. Nil asks stdout.
 	ToTerminal orchd.Optional[bool]

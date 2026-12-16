@@ -30,7 +30,7 @@ func TestSettingsSessionParity(t *testing.T) {
 				case "global":
 				case "project":
 					project, err := settings.ProjectSettingsManager(reg, directory, global, func(file types.SettingsFilePath) settings.SettingsStorage {
-						return settings.InMemorySettingsStorage(orchd.Optional[string]{}, file)
+						return settings.LendStorage(settings.InMemorySettingsStorage(orchd.Optional[string]{}, file))
 					})
 					if err != nil {
 						t.Fatalf("create project settings manager: %v", err)

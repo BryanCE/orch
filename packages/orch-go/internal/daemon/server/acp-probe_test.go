@@ -222,7 +222,7 @@ func TestProbeBindingReportsAFailedManifest(t *testing.T) {
 }
 
 func TestProbeBindingUsesTheProcessHooks(t *testing.T) {
-	hooks := AcpDriver(acpFakeRole{argv: []string{"agent"}}).hooks
+	hooks := newAcpDriver(acpFakeRole{argv: []string{"agent"}}).hooks
 	if hooks.environ == nil || hooks.getwd == nil || hooks.manifest == nil {
 		t.Fatalf("hooks = %+v, want every hook set", hooks)
 	}

@@ -164,11 +164,6 @@ type machineHandlerSet struct {
 	NotifyTestMethod   func(ctx context.Context, params wire.NotifyTestParams, emit types.RpcEventEmitter, request types.RpcRequestContext) (wire.NotifyTestResult, error)
 }
 
-// backendInstaller is a backend as it declares what it needs installed.
-type backendInstaller interface {
-	Install() types.Prerequisite
-}
-
 // MachineHandlers builds the machine methods over `state`.
 func MachineHandlers(state *server.DaemonState, facts launch.HostFacts) machineHandlerSet {
 	return machineHandlerSet{
@@ -215,11 +210,7 @@ func MachineHandlers(state *server.DaemonState, facts launch.HostFacts) machineH
 				}
 			}
 			for _, backend := range state.Backends.AllBackends() {
-				installer, declares := backend.Unwrap().(backendInstaller)
-				if !declares {
-					continue
-				}
-				if wanted := installer.Install().Recommended; wanted.Set && wanted.Value {
+				if wanted := backend.Install().Recommended; wanted.Set && wanted.Value {
 					recommended = append(recommended, orchd.BackendId(backend.ID()))
 				}
 			}

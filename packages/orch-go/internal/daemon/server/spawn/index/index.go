@@ -1085,11 +1085,7 @@ func TileAgent(ctx context.Context, state *server.DaemonState, process spawn.Pro
 	if err != nil {
 		return wire.TileResult{}, err
 	}
-	heldBackend, ok := registeredHeld.Unwrap().(types.Backend[types.BackendHandle])
-	if !ok {
-		return wire.TileResult{}, fmt.Errorf("held backend does not implement the selected backend handle")
-	}
-	selected, err := spawn.SelectSpawnForm(orchd.Optional[orchd.FormId]{}, settingsFile.Defaults.Forms, adapter, backend, heldBackend)
+	selected, err := spawn.SelectSpawnForm(orchd.Optional[orchd.FormId]{}, settingsFile.Defaults.Forms, adapter, backend, registeredHeld)
 	if err != nil {
 		return wire.TileResult{}, err
 	}

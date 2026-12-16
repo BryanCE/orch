@@ -38,7 +38,9 @@ func (b *censusBackend) Inventory(context.Context) ([]types.BackendTarget[types.
 	return b.targets, true, b.failure
 }
 
-func (b *censusBackend) Unwrap() any { return nil }
+func (*censusBackend) Placed() (types.Backend[types.PlacedHandle], bool) { return nil, false }
+
+func (*censusBackend) Headless() (types.Backend[types.HeadlessHandle], bool) { return nil, false }
 
 func censusView(t *testing.T, encoded string) orchd.AgentView {
 	t.Helper()

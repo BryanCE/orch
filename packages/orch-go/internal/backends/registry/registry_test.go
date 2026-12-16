@@ -61,9 +61,9 @@ func TestNewRegistryOwnsTheHerdrNotifier(t *testing.T) {
 
 func TestNewRegistryOfKeepsOrderAndReplaces(t *testing.T) {
 	r := NewRegistryOf(
-		Wrap[types.PlacedHandle](fakeBackend{id: "alpha"}),
-		Wrap[types.PlacedHandle](fakeBackend{id: "beta"}),
-		Wrap[types.PlacedHandle](fakeBackend{id: "alpha", inside: true}),
+		WrapPlaced(fakeBackend{id: "alpha"}),
+		WrapPlaced(fakeBackend{id: "beta"}),
+		WrapPlaced(fakeBackend{id: "alpha", inside: true}),
 	)
 	if got := strings.Join(ids(r.AllBackends()), ","); got != "alpha,beta" {
 		t.Fatalf("order = %s", got)
@@ -79,8 +79,8 @@ func TestNewRegistryOfKeepsOrderAndReplaces(t *testing.T) {
 
 func TestDetectBackends(t *testing.T) {
 	r := NewRegistryOf(
-		Wrap[types.PlacedHandle](fakeBackend{id: "alpha", available: true, inside: true}),
-		Wrap[types.PlacedHandle](fakeBackend{id: "beta"}),
+		WrapPlaced(fakeBackend{id: "alpha", available: true, inside: true}),
+		WrapPlaced(fakeBackend{id: "beta"}),
 	)
 	detections, err := r.detectBackends(context.Background())
 	if err != nil {
@@ -93,9 +93,9 @@ func TestDetectBackends(t *testing.T) {
 
 func TestResolveBackend(t *testing.T) {
 	r := NewRegistryOf(
-		Wrap[types.PlacedHandle](fakeBackend{id: "alpha", available: false, group: true}),
-		Wrap[types.PlacedHandle](fakeBackend{id: "beta", available: true, group: false}),
-		Wrap[types.PlacedHandle](fakeBackend{id: "gamma", available: true, group: true}),
+		WrapPlaced(fakeBackend{id: "alpha", available: false, group: true}),
+		WrapPlaced(fakeBackend{id: "beta", available: true, group: false}),
+		WrapPlaced(fakeBackend{id: "gamma", available: true, group: true}),
 	)
 	ctx := context.Background()
 	explicit, configured := "beta", "alpha"
@@ -121,8 +121,8 @@ func TestResolveBackend(t *testing.T) {
 
 func TestResolveBackendFallsBackToHeadless(t *testing.T) {
 	r := NewRegistryOf(
-		Wrap[types.PlacedHandle](fakeBackend{id: "alpha", available: false, group: true}),
-		Wrap(headless.NewHeadlessBackend(nil, func() {})),
+		WrapPlaced(fakeBackend{id: "alpha", available: false, group: true}),
+		WrapHeadless(headless.NewHeadlessBackend(nil, func() {})),
 	)
 	chosen, err := r.ResolveBackend(context.Background(), ResolveBackendOptions{})
 	if err != nil || chosen.ID() != types.BackendIdHeadless {
@@ -131,11 +131,11 @@ func TestResolveBackendFallsBackToHeadless(t *testing.T) {
 }
 
 func TestWrapHasGroupHomeAndInventory(t *testing.T) {
-	grouped := Wrap[types.PlacedHandle](fakeBackend{id: "alpha", group: true})
+	grouped := WrapPlaced(fakeBackend{id: "alpha", group: true})
 	if !grouped.HasGroupHome() {
 		t.Fatal("a backend with a group home reports none")
 	}
-	bare := Wrap[types.PlacedHandle](fakeBackend{id: "beta"})
+	bare := WrapPlaced(fakeBackend{id: "beta"})
 	if bare.HasGroupHome() {
 		t.Fatal("a backend with no group home reports one")
 	}
@@ -143,7 +143,10 @@ func TestWrapHasGroupHomeAndInventory(t *testing.T) {
 	if err != nil || present || targets != nil {
 		t.Fatalf("inventory = %v %v %v", targets, present, err)
 	}
-	if _, ok := bare.Unwrap().(fakeBackend); !ok {
-		t.Fatalf("unwrap = %T", bare.Unwrap())
+	if _, ok := bare.Placed(); !ok {
+		t.Fatal("a placed backend reports no placed view")
+	}
+	if _, ok := bare.Headless(); ok {
+		t.Fatal("a placed backend reports a headless view")
 	}
 }

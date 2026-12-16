@@ -561,7 +561,7 @@ func CloseCouncilNamed(ctx context.Context, state *server.DaemonState, params wi
 }
 
 // problemOutcome is a review that could not be scored, and why.
-func problemOutcome(problem string) types.ReviewOutcome {
+func problemOutcome(problem string) types.ReviewOutcomeProblemValue {
 	return types.ReviewOutcomeProblemValue{Problem: problem}
 }
 

@@ -56,12 +56,12 @@ func TestBridgeDeliveryCarriesTheIdAndMessage(t *testing.T) {
 }
 
 func TestAnswerAndInvokeOutcomes(t *testing.T) {
-	got, ok := answer("not-asking", "x is not asking a question").(types.ControlBoundaryAnswerOutcome)
-	if !ok || got.Reason != "not-asking" || got.Text != "x is not asking a question" {
+	got := answer("not-asking", "x is not asking a question")
+	if got.Reason != "not-asking" || got.Text != "x is not asking a question" {
 		t.Fatalf("answer = %+v", got)
 	}
-	sent, ok := invoke(types.ControlAckEcho).(types.ControlBoundaryInvokeOutcome)
-	if !ok || sent.Ack != types.ControlAckEcho {
+	sent := invoke(types.ControlAckEcho)
+	if sent.Ack != types.ControlAckEcho {
 		t.Fatalf("invoke = %+v", sent)
 	}
 }

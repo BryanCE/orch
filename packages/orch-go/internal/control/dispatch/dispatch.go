@@ -365,8 +365,8 @@ func deliverModel(ctx context.Context, liveness *processplace.Liveness, db *stor
 	reportedText := "missing applied result"
 	if applied != nil {
 		reportedText = applied.Model
-		if applied.Thinking.Set {
-			text := string(applied.Thinking.Value)
+		if applied.Thinking != "" {
+			text := string(applied.Thinking)
 			reported = orchd.Some(text)
 			reportedText += ":" + text
 		}

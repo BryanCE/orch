@@ -28,7 +28,7 @@ type SessionLinkEvents interface {
 	OnAsksSettled()
 	OnAskDropped(questionId string)
 	OnApplied(deliveryId string)
-	OnOutcome(outcome ControlOutcome)
+	OnOutcome(outcome orchd.ControlOutcomeBody)
 	OnError(error error)
 	OnLoad()
 	OnReset(sessionId string)

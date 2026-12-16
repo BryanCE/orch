@@ -316,9 +316,9 @@ func (events *sessionLinkEvents) OnApplied(deliveryID string) {
 }
 
 // OnOutcome records what an agent did with one control command.
-func (events *sessionLinkEvents) OnOutcome(outcome types.ControlOutcome) {
+func (events *sessionLinkEvents) OnOutcome(outcome orchd.ControlOutcomeBody) {
 	events.guarded("outcome", func() error {
-		return RecordControlOutcome(context.Background(), types.ControlOutcomeReport{ControlOutcome: outcome, Key: events.key}, events.state.Store.Get(), events.state.Presence, events.state.Control, events.state.Clock)
+		return RecordControlOutcome(context.Background(), types.ControlOutcomeReport{ControlOutcomeBody: outcome, Key: events.key}, events.state.Store.Get(), events.state.Presence, events.state.Control, events.state.Clock)
 	})
 }
 

@@ -540,17 +540,9 @@ func RpcHandlers(state *server.DaemonState, facts launch.HostFacts) (types.RpcHa
 			return wire.AckResult{Ok: orchd.OkOk(acked["ok"])}, nil
 		}),
 		ControlOutcome: withStore(state, func(ctx context.Context, db *store.Store, params wire.ControlOutcomeParams) (wire.ControlOutcomeResult, error) {
-			var applied *types.ControlApplied
-			if params.Applied != nil {
-				applied = &types.ControlApplied{Model: params.Applied.Model}
-				if params.Applied.Thinking != "" {
-					thinking := types.ThinkingLevel(params.Applied.Thinking)
-					applied.Thinking = orchd.Some(thinking)
-				}
-			}
 			report := types.ControlOutcomeReport{
-				ControlOutcome: types.ControlOutcome{ID: params.Id, Command: params.Command, Requested: types.ControlRequested{Model: params.Requested.Model}, Applied: applied, Error: params.Error},
-				Key:            params.Key,
+				ControlOutcomeBody: orchd.ControlOutcomeBody{Id: params.Id, Command: params.Command, Requested: params.Requested, Applied: params.Applied, Error: params.Error},
+				Key:                params.Key,
 			}
 			if err := server.RecordControlOutcome(ctx, report, db, state.Presence, state.Control, state.Clock); err != nil {
 				return wire.ControlOutcomeResult{}, err

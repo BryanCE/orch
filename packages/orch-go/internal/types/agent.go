@@ -222,29 +222,9 @@ type AgentToolsOptions struct {
 	Worker        bool            `json:"worker"`
 }
 
-// ControlOutcome is what an agent did with one control command.
-type ControlOutcome struct {
-	ID        string           `json:"id"`
-	Command   string           `json:"command"`
-	Requested ControlRequested `json:"requested"`
-	Applied   *ControlApplied  `json:"applied,omitempty"`
-	Error     string           `json:"error,omitempty"`
-}
-
-// ControlRequested is the requested control change.
-type ControlRequested struct {
-	Model string `json:"model"`
-}
-
-// ControlApplied is the applied control change.
-type ControlApplied struct {
-	Model    string                              `json:"model"`
-	Thinking orchd.Optional[orchd.ThinkingLevel] `json:"thinking,omitzero"`
-}
-
 // ControlOutcomeReport carries the key of the agent that produced the outcome.
 type ControlOutcomeReport struct {
-	ControlOutcome
+	orchd.ControlOutcomeBody
 	Key string `json:"key"`
 }
 

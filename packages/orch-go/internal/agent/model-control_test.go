@@ -6,6 +6,7 @@ import (
 	"strings"
 	"testing"
 
+	"github.com/BryanCE/orch/packages/orch-go/internal/orchd"
 	"github.com/BryanCE/orch/packages/orch-go/internal/parity"
 	"github.com/BryanCE/orch/packages/orch-go/internal/retry"
 	"github.com/BryanCE/orch/packages/orch-go/internal/types"
@@ -56,19 +57,19 @@ func TestModelControlParity(t *testing.T) {
 
 func TestCreateModelControlReportsAppliedModel(t *testing.T) {
 	level := types.ThinkingLevelHigh
-	var outcome types.ControlOutcome
+	var outcome orchd.ControlOutcomeBody
 	control := createModelControl(
 		func(provider, id string) *resolvedModel { return &resolvedModel{Provider: provider, ID: id} },
 		func(resolvedModel) error { return nil },
 		func() *thinkingLevel { return &level },
 		func(value thinkingLevel) { level = value },
-		func(value types.ControlOutcome) error { outcome = value; return nil },
+		func(value orchd.ControlOutcomeBody) error { outcome = value; return nil },
 		func() {},
 	)
 	if err := control.ApplyControlCommand("provider/model:high", "delivery"); err != nil {
 		t.Fatal(err)
 	}
-	if outcome.ID != "delivery" || outcome.Applied == nil || outcome.Applied.Model != "provider/model" {
+	if outcome.Id != "delivery" || outcome.Applied == nil || outcome.Applied.Model != "provider/model" {
 		t.Fatalf("outcome %#v", outcome)
 	}
 	control = createModelControl(
@@ -76,7 +77,7 @@ func TestCreateModelControlReportsAppliedModel(t *testing.T) {
 		func(resolvedModel) error { return errors.New("unused") },
 		func() *thinkingLevel { return nil },
 		func(thinkingLevel) {},
-		func(value types.ControlOutcome) error { outcome = value; return nil },
+		func(value orchd.ControlOutcomeBody) error { outcome = value; return nil },
 		func() {},
 	)
 	if err := control.ApplyControlCommand("provider/missing", "bad"); err != nil || outcome.Error == "" {

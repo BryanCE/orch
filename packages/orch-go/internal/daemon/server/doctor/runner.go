@@ -200,7 +200,7 @@ type DoctorContext struct {
 	// CommandNames the commands the help docs must cover.
 	PackageRoot  string
 	BundlePath   string
-	CommandNames []string
+	CommandNames func() ([]string, error)
 	// Installed is the manifest of the installed orch.
 	Installed util.PackageManifest
 	// Observations say which runtime orch runs under.
@@ -377,7 +377,13 @@ func RunDoctor(ctx context.Context, liveness *processplace.Liveness, services Do
 	add("extension-staleness", "Extension staleness", func() (types.CheckResult, error) {
 		return CheckExtensionStaleness(ctx, orchDir, services.Presence, services.PackageRoot, services.BundlePath)
 	})
-	add("help-docs", "Help docs", runnerPlain(func() types.CheckResult { return CheckHelpDocs(services.PackageRoot, services.CommandNames) }))
+	add("help-docs", "Help docs", func() (types.CheckResult, error) {
+		names, err := services.CommandNames()
+		if err != nil {
+			return types.CheckResult{}, err
+		}
+		return CheckHelpDocs(services.PackageRoot, names), nil
+	})
 	add("settings", "Settings validity", runnerPlain(func() types.CheckResult {
 		return withLoadError(checkSettingsFile(ctx, services.settingsRegistry, orchDir), read.loadErr)
 	}))

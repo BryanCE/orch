@@ -28,7 +28,7 @@ func TestRegistryParity(t *testing.T) {
 			switch call.Fn {
 			case "commandSpec":
 				word := parity.Arg[string](t, call, 0)
-				parity.Same(t, call, CommandSpec(word))
+				parity.Same(t, call, specOf(t, word))
 			case "parseCommandWithoutPositionals":
 				name := parity.Arg[string](t, call, 0)
 				args := parity.Arg[[]string](t, call, 1)

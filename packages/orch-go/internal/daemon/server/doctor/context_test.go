@@ -19,8 +19,12 @@ func TestContextOfCarriesThisOrchdsServices(t *testing.T) {
 	if services.Binding == nil || services.Client == nil || services.Getenv == nil || services.Alive == nil || services.Lookup == nil || services.Runner == nil || services.Now == nil {
 		t.Fatalf("a machine value is missing: %+v", services)
 	}
-	if services.TempDir != os.TempDir() || services.HostOS == "" || len(services.CommandNames) == 0 {
-		t.Fatalf("machine = %q %q %v", services.TempDir, services.HostOS, services.CommandNames)
+	names, err := services.CommandNames()
+	if err != nil {
+		t.Fatal(err)
+	}
+	if services.TempDir != os.TempDir() || services.HostOS == "" || len(names) == 0 {
+		t.Fatalf("machine = %q %q %v", services.TempDir, services.HostOS, names)
 	}
 	if !services.Alive(int64(os.Getpid())) {
 		t.Fatal("this process was not alive")

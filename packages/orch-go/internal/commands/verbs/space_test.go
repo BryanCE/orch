@@ -5,6 +5,7 @@ import (
 	"testing"
 
 	"github.com/BryanCE/orch/packages/orch-go/internal/commands"
+	outputpkg "github.com/BryanCE/orch/packages/orch-go/internal/output"
 )
 
 func captureOut(t *testing.T) *bytes.Buffer {
@@ -12,7 +13,7 @@ func captureOut(t *testing.T) *bytes.Buffer {
 	var buffer bytes.Buffer
 	previous := commands.Stdout
 	previousCode := commands.ExitCode
-	commands.Stdout = commands.NewOutput(&buffer)
+	commands.Stdout = outputpkg.New(&buffer)
 	commands.ExitCode = 0
 	t.Cleanup(func() { commands.Stdout = previous; commands.ExitCode = previousCode })
 	return &buffer

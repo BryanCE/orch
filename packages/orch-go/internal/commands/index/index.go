@@ -30,18 +30,27 @@ import (
 	"github.com/BryanCE/orch/packages/orch-go/internal/util"
 )
 
-func usage() {
-	commands.Print(cli.RenderMap(orchd.CLI().Commands))
+func usage() error {
+	catalogue, err := orchd.CLI()
+	if err != nil {
+		return err
+	}
+	commands.Print(cli.RenderMap(catalogue.Commands))
+	return nil
 }
 
 // HelpTopic is one command's help from its spec and its `help/<name>.md`, or nil for a word no command owns.
-func HelpTopic(files fs.FS, word string) *string {
-	spec := commands.CommandSpec(word)
-	if spec == nil {
-		return nil
+func HelpTopic(files fs.FS, word string) (*string, error) {
+	spec, err := commands.CommandSpec(word)
+	if err != nil || spec == nil {
+		return nil, err
 	}
-	topic := cli.RenderTopic(*spec, cli.ReadHelpDoc(files, spec.Name), orchd.CLI().GlobalFlags)
-	return &topic
+	catalogue, err := orchd.CLI()
+	if err != nil {
+		return nil, err
+	}
+	topic := cli.RenderTopic(*spec, cli.ReadHelpDoc(files, spec.Name), catalogue.GlobalFlags)
+	return &topic, nil
 }
 
 // isStaleGuardCommand says whether a command changes state, so a stale installed CLI must not run it.
@@ -142,9 +151,9 @@ func NeedsFirstRunSetup(settingsOf func() (*types.OrchSettings, error), cmd *str
 }
 
 // requestedHelpTopic is the topic `orch <cmd> -h|--help` and `orch help <cmd>` both name.
-func requestedHelpTopic(files fs.FS, cmd *string, rest []string) *string {
+func requestedHelpTopic(files fs.FS, cmd *string, rest []string) (*string, error) {
 	if cmd == nil {
-		return nil
+		return nil, nil
 	}
 	if len(rest) > 0 && (rest[0] == "-h" || rest[0] == "--help") {
 		return HelpTopic(files, *cmd)
@@ -152,7 +161,7 @@ func requestedHelpTopic(files fs.FS, cmd *string, rest []string) *string {
 	if *cmd == "help" && len(rest) > 0 {
 		return HelpTopic(files, rest[0])
 	}
-	return nil
+	return nil, nil
 }
 
 // Handler runs one command.
@@ -178,8 +187,7 @@ func printVersion(version string) Handler {
 }
 
 func printUsage(_ context.Context, _ types.Services, _ []string) error {
-	usage()
-	return nil
+	return usage()
 }
 
 // onDaemon runs a command that needs only what reaches orchd.
@@ -305,7 +313,13 @@ func (c CommandLine) Run(ctx context.Context, argv []string) {
 		rest = argv[1:]
 	}
 	// Help must never require setup, a daemon, or a current install to read.
-	if topic := requestedHelpTopic(c.Files, cmd, rest); topic != nil {
+	topic, err := requestedHelpTopic(c.Files, cmd, rest)
+	if err != nil {
+		commands.Print(err.Error() + "\n")
+		commands.ExitCode = orchd.ExitCodeFailure
+		return
+	}
+	if topic != nil {
 		commands.Print(*topic)
 		return
 	}
@@ -393,6 +407,9 @@ func (c CommandLine) Run(ctx context.Context, argv []string) {
 	}
 	created.Logger.Error("command.unknown", orchlog.Text("command", *cmd))
 	commands.Print("Unknown command: " + *cmd + "\n\n")
-	usage()
+	if err := usage(); err != nil {
+		reportCommandFailure(created.Logger, err)
+		return
+	}
 	commands.ExitCode = orchd.ExitCodeFailure
 }

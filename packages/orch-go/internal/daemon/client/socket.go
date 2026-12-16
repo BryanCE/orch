@@ -314,7 +314,7 @@ type JsonLineLink interface {
 
 // LineHandlers receives what a link carries: each server line, and the close of the connection.
 type LineHandlers struct {
-	OnLine  func(line wire.Line)
+	OnLine func(line wire.Line)
 	// OnClose is told the connection ended, with the error closing it met, or nil.
 	OnClose func(err error)
 }

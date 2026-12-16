@@ -8,13 +8,14 @@ import (
 	"github.com/BryanCE/orch/packages/orch-go/internal/cli"
 	"github.com/BryanCE/orch/packages/orch-go/internal/commands"
 	"github.com/BryanCE/orch/packages/orch-go/internal/orchd"
+	outputpkg "github.com/BryanCE/orch/packages/orch-go/internal/output"
 )
 
 func capture(t *testing.T) *strings.Builder {
 	t.Helper()
 	var out strings.Builder
 	saved := commands.Stdout
-	commands.Stdout = commands.NewOutput(&out)
+	commands.Stdout = outputpkg.New(&out)
 	t.Cleanup(func() { commands.Stdout = saved })
 	return &out
 }

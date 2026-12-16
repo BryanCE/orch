@@ -6,6 +6,7 @@ import (
 	"testing"
 
 	"github.com/BryanCE/orch/packages/orch-go/internal/daemon/client/clienttest"
+	outputpkg "github.com/BryanCE/orch/packages/orch-go/internal/output"
 	"github.com/BryanCE/orch/packages/orch-go/internal/parity"
 	"github.com/BryanCE/orch/packages/orch-go/internal/types"
 )
@@ -28,7 +29,7 @@ func TestCmdCleanParity(t *testing.T) {
 			services := types.DaemonClient{OrchDir: types.OrchDir(dir), Settings: clienttest.DefaultSettings(t, dir)}
 			previous := Stdout
 			var output strings.Builder
-			Stdout = NewOutput(&output)
+			Stdout = outputpkg.New(&output)
 			err := CmdClean(t.Context(), services, nil)
 			Stdout = previous
 			if err != nil {

@@ -46,7 +46,7 @@ func ContextOf(state *server.DaemonState, project string, socket orchd.Optional[
 		Lookup:           lookupOnPath,
 		Runner:           run.Exec,
 		PackageRoot:      state.PackageRoot(),
-		CommandNames:     state.CommandNames(),
+		CommandNames:     state.CommandNames,
 		Now:              time.Now,
 	}
 }

@@ -7,10 +7,8 @@ import (
 	"fmt"
 	orchjson "github.com/BryanCE/orch/packages/orch-go/internal/json"
 	"github.com/BryanCE/orch/packages/orch-go/internal/refusal"
-	"io"
 	"os"
 	"path/filepath"
-	"sync"
 	"time"
 
 	"github.com/BryanCE/orch/packages/orch-go/internal/cli"
@@ -19,75 +17,20 @@ import (
 	"github.com/BryanCE/orch/packages/orch-go/internal/identity"
 	logpkg "github.com/BryanCE/orch/packages/orch-go/internal/log"
 	"github.com/BryanCE/orch/packages/orch-go/internal/orchd"
+	"github.com/BryanCE/orch/packages/orch-go/internal/output"
 	"github.com/BryanCE/orch/packages/orch-go/internal/protocol/wire"
 	"github.com/BryanCE/orch/packages/orch-go/internal/types"
 	"github.com/BryanCE/orch/packages/orch-go/internal/util"
 )
 
-// Output is a command's standard output. It keeps the first write that failed, so the command line
-// reports it once the command has ended: each write site prints, and the boundary checks once.
-type Output struct {
-	to  io.Writer
-	mu  sync.Mutex
-	err error
-}
-
-// NewOutput is an Output that writes to to.
-func NewOutput(to io.Writer) *Output { return &Output{to: to} }
-
-// Write writes p, and keeps the error when it is the first one.
-func (o *Output) Write(p []byte) (int, error) {
-	n, err := o.target().Write(p)
-	o.keep(n, err)
-	return n, err
-}
-
-// keep holds err when it is the first write error.
-func (o *Output) keep(_ int, err error) {
-	if err == nil {
-		return
-	}
-	o.mu.Lock()
-	defer o.mu.Unlock()
-	if o.err == nil {
-		o.err = fmt.Errorf("write to standard output: %w", err)
-	}
-}
-
-// Redirect sends later writes to to and returns the writer it had.
-func (o *Output) Redirect(to io.Writer) io.Writer {
-	o.mu.Lock()
-	defer o.mu.Unlock()
-	previous := o.to
-	o.to = to
-	return previous
-}
-
-// Err is the first write error, or nil.
-func (o *Output) Err() error {
-	o.mu.Lock()
-	defer o.mu.Unlock()
-	return o.err
-}
-
 // Stdout is where every command writes what TypeScript writes to process.stdout.
-var Stdout = NewOutput(os.Stdout)
+var Stdout = output.New(os.Stdout)
 
 // ExitCode is what TypeScript keeps in process.exitCode: zero until a command sets it.
 var ExitCode int
 
 // Print writes text to Stdout. A failed write is kept on Stdout, and the command line reports it.
-func Print(text string) { Stdout.print(text) }
-
-// print writes text and keeps its error.
-func (o *Output) print(text string) { o.keep(io.WriteString(o.target(), text)) }
-
-// target is the writer the output sends to now.
-func (o *Output) target() io.Writer {
-	o.mu.Lock()
-	defer o.mu.Unlock()
-	return o.to
-}
+func Print(text string) { Stdout.Print(text) }
 
 // usageError is the one refusal for a malformed invocation.
 func usageError(invocation cli.Invocation, reason ...string) error {

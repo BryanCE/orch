@@ -12,9 +12,12 @@ import (
 func TestCheckHelpDocsParity(t *testing.T) {
 	dir := t.TempDir()
 	calls := parity.Calls(t, "scripts/parity/daemon/server/doctor/help-docs.ts", dir)
-	commands := orchd.CLI().Commands
-	names := make([]string, 0, len(commands))
-	for _, command := range commands {
+	catalogue, err := orchd.CLI()
+	if err != nil {
+		t.Fatal(err)
+	}
+	names := make([]string, 0, len(catalogue.Commands))
+	for _, command := range catalogue.Commands {
 		names = append(names, command.Name)
 	}
 	for _, call := range calls {

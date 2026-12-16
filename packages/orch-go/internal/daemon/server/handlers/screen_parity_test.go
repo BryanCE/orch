@@ -51,21 +51,35 @@ type parityScreenConnection struct {
 	queueBytes int64
 	source     types.ScreenSource
 	chunks     []map[string]any
+	// failed is the first chunk that would not reshape; the test fails on it.
+	failed error
 }
 
 func (s *parityScreenConnection) Open(key string, source types.ScreenSource, queueBytes int64) {
 	s.key, s.source, s.queueBytes = key, source, queueBytes
 }
 func (s *parityScreenConnection) Push(key string, chunk orchd.ScreenChunk) {
+	value, err := chunkValue(chunk)
+	if err != nil {
+		if s.failed == nil {
+			s.failed = err
+		}
+		return
+	}
+	s.chunks = append(s.chunks, map[string]any{"key": key, "chunk": value})
+}
+
+// chunkValue is chunk as the JSON object the TypeScript side recorded.
+func chunkValue(chunk orchd.ScreenChunk) (map[string]any, error) {
 	raw, err := json.Marshal(chunk)
 	if err != nil {
-		panic(err)
+		return nil, err
 	}
 	var value map[string]any
 	if err := json.Unmarshal(raw, &value); err != nil {
-		panic(err)
+		return nil, err
 	}
-	s.chunks = append(s.chunks, map[string]any{"key": key, "chunk": value})
+	return value, nil
 }
 func (*parityScreenConnection) Source(string) (types.ScreenSource, error) { return nil, nil }
 func (*parityScreenConnection) Attached(string) bool                      { return false }
@@ -96,6 +110,9 @@ func parityScreenOutcome(t *testing.T) map[string]any {
 	}
 	holder.onExit(types.PtyExit{ExitCode: 3})
 	screens.source.Release()
+	if screens.failed != nil {
+		t.Fatal(screens.failed)
+	}
 	return map[string]any{
 		"opened":    map[string]any{"key": screens.key, "queueBytes": screens.queueBytes},
 		"sizes":     sizes,

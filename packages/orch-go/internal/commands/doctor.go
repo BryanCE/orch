@@ -47,7 +47,7 @@ func currentProjectRoot() (string, error) {
 
 func runInteractiveDoctor(ctx context.Context, initial []orchd.CheckFinding, services types.DaemonClient, prompter setup.Prompter) error {
 	results := initial
-	setup.RenderDoctorResults(results)
+	setup.RenderDoctorResults(Stdout, results)
 	fixable := []setup.FixableFinding{}
 	for _, r := range results {
 		if r.Fix != nil {
@@ -88,7 +88,7 @@ func runInteractiveDoctor(ctx context.Context, initial []orchd.CheckFinding, ser
 			return err
 		}
 		results = answer.Results
-		setup.RenderDoctorResults(results)
+		setup.RenderDoctorResults(Stdout, results)
 	}
 	failExit(results)
 	return nil

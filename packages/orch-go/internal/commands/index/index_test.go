@@ -3,11 +3,12 @@ package index
 import (
 	"context"
 	"errors"
-	"os"
+	"io/fs"
 	"testing"
 	"testing/fstest"
 
 	"github.com/BryanCE/orch/packages/orch-go/internal/commands"
+	outputpkg "github.com/BryanCE/orch/packages/orch-go/internal/output"
 	"github.com/BryanCE/orch/packages/orch-go/internal/settings"
 	"github.com/BryanCE/orch/packages/orch-go/internal/setup"
 	"github.com/BryanCE/orch/packages/orch-go/internal/types"
@@ -16,7 +17,7 @@ import (
 func word(text string) *string { return &text }
 
 func TestHelpTopicUnknownWord(t *testing.T) {
-	if HelpTopic(fstest.MapFS{}, "no-such-command") != nil {
+	if topicOf(t, fstest.MapFS{}, "no-such-command") != nil {
 		t.Fatal("a word no command owns has no topic")
 	}
 }
@@ -54,10 +55,10 @@ func TestPreflightSkew(t *testing.T) {
 }
 
 func TestRequestedHelpTopic(t *testing.T) {
-	if requestedHelpTopic(fstest.MapFS{}, nil, nil) != nil {
+	if topic, err := requestedHelpTopic(fstest.MapFS{}, nil, nil); err != nil || topic != nil {
 		t.Fatal("no command, no topic")
 	}
-	if requestedHelpTopic(fstest.MapFS{}, word("zzz"), []string{"--help"}) != nil {
+	if topic, err := requestedHelpTopic(fstest.MapFS{}, word("zzz"), []string{"--help"}); err != nil || topic != nil {
 		t.Fatal("an unknown command, no topic")
 	}
 }
@@ -67,7 +68,7 @@ func TestCommandHandlersNames(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	handlers := commandHandlers(reg, "9.9.9", setup.TerminalPrompter(os.Stdout), false)
+	handlers := commandHandlers(reg, "9.9.9", setup.TerminalPrompter(commands.Stdout), false)
 	for _, name := range []string{"status", "events", "kill", "new", "--version", "help"} {
 		if handlers[name] == nil {
 			t.Fatalf("no handler for %s", name)
@@ -75,7 +76,7 @@ func TestCommandHandlersNames(t *testing.T) {
 	}
 	var buffer = new(captured)
 	previous := commands.Stdout
-	commands.Stdout = commands.NewOutput(buffer)
+	commands.Stdout = outputpkg.New(buffer)
 	defer func() { commands.Stdout = previous }()
 	if err := handlers["version"](context.Background(), types.Services{}, nil); err != nil || buffer.text != "orch 9.9.9\n" {
 		t.Fatalf("version: %q %v", buffer.text, err)
@@ -87,4 +88,14 @@ type captured struct{ text string }
 func (c *captured) Write(data []byte) (int, error) {
 	c.text += string(data)
 	return len(data), nil
+}
+
+// topicOf is HelpTopic(files, word), failing the test when the catalogue does not decode.
+func topicOf(t *testing.T, files fs.FS, word string) *string {
+	t.Helper()
+	topic, err := HelpTopic(files, word)
+	if err != nil {
+		t.Fatal(err)
+	}
+	return topic
 }

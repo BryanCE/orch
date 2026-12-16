@@ -7,6 +7,7 @@ import (
 	"time"
 
 	"github.com/BryanCE/orch/packages/orch-go/internal/daemon/client/clienttest"
+	outputpkg "github.com/BryanCE/orch/packages/orch-go/internal/output"
 	"github.com/BryanCE/orch/packages/orch-go/internal/parity"
 	"github.com/BryanCE/orch/packages/orch-go/internal/types"
 )
@@ -29,7 +30,7 @@ func TestCmdGrantParity(t *testing.T) {
 			services := types.Services{OrchDir: types.OrchDir(dir), Settings: clienttest.DefaultSettings(t, dir), Now: func() time.Time { return time.UnixMilli(0) }}
 			previous := Stdout
 			var output strings.Builder
-			Stdout = NewOutput(&output)
+			Stdout = outputpkg.New(&output)
 			err := CmdGrant(t.Context(), services, args, grantTerminal{IsTerminal: func() bool { return false }})
 			Stdout = previous
 			var message *string

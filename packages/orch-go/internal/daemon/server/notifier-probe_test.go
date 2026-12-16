@@ -43,23 +43,35 @@ func TestProbeNotifiers(t *testing.T) {
 	if len(choices) != 2 {
 		t.Fatalf("got %d choices, want 2", len(choices))
 	}
-	if choices[0].Id != "ready" || choices[0].Label != "ready label" || !choices[0].Available || choices[0].Remediation != "fix: verify the adapter installation and configuration" {
-		t.Fatalf("unexpected first choice: %+v", choices[0])
+	checkReadyProbeChoice(t, choices[0], description)
+	checkFailedProbeChoice(t, choices[1])
+}
+
+// checkReadyProbeChoice asserts the choice of a probe that passed: its identity, its one required field and its remediation.
+func checkReadyProbeChoice(t *testing.T, choice orchd.NotifierChoice, description string) {
+	t.Helper()
+	if choice.Id != "ready" || choice.Label != "ready label" || !choice.Available || choice.Remediation != "fix: verify the adapter installation and configuration" {
+		t.Fatalf("unexpected first choice: %+v", choice)
 	}
-	if choices[0].RequiredFields == nil || len(choices[0].RequiredFields) != 1 {
-		t.Fatalf("first choice did not carry its required field: %+v", choices[0].RequiredFields)
+	if choice.RequiredFields == nil || len(choice.RequiredFields) != 1 {
+		t.Fatalf("first choice did not carry its required field: %+v", choice.RequiredFields)
 	}
-	field := (choices[0].RequiredFields)[0]
+	field := (choice.RequiredFields)[0]
 	if field.Name != "url" || field.Label != "Webhook URL" || field.Description != description || !field.Secret.Set || !field.Secret.Value {
 		t.Fatalf("unexpected required field: %+v", field)
 	}
-	if choices[1].Available {
-		t.Fatalf("failed probe reported available: %+v", choices[1])
+}
+
+// checkFailedProbeChoice asserts the choice of a probe that failed: unavailable, no required fields, and a remediation.
+func checkFailedProbeChoice(t *testing.T, choice orchd.NotifierChoice) {
+	t.Helper()
+	if choice.Available {
+		t.Fatalf("failed probe reported available: %+v", choice)
 	}
-	if choices[1].RequiredFields == nil || len(choices[1].RequiredFields) != 0 {
-		t.Fatalf("empty required fields must be an empty array: %+v", choices[1].RequiredFields)
+	if choice.RequiredFields == nil || len(choice.RequiredFields) != 0 {
+		t.Fatalf("empty required fields must be an empty array: %+v", choice.RequiredFields)
 	}
-	if choices[1].Remediation == "" {
-		t.Fatalf("missing remediation: %+v", choices[1])
+	if choice.Remediation == "" {
+		t.Fatalf("missing remediation: %+v", choice)
 	}
 }

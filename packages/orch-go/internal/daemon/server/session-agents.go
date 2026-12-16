@@ -407,114 +407,155 @@ func StartSessionAgent(ctx context.Context, state *DaemonState, adapter types.Ag
 		return backends.LaunchedAgent{}, err
 	}
 
-	var (
-		mu       sync.Mutex
-		link     types.AgentLink
-		session  *types.HeldSession
-		finished bool
-	)
 	setAside := &setAsideSlot{}
+	ending := &heldEnding{state: state, key: key, logger: logger, background: background, db: db, settings: sessionCtx.Settings, process: process, screen: screen}
 	process.OnStderr(func(text string) {
 		logger.Warn("held-session.stderr", orchlog.Text("text", text))
 	})
-	// One step of the ending that fails is logged, and the steps after it still run.
-	step := func(name string, run func() error) {
-		if err := run(); err != nil {
-			logger.Warn("held-session.exit", orchlog.Text("step", name), orchlog.Text("message", err.Error()))
-		}
-	}
-	var entry *sessionEntry
-	finish := func() {
-		mu.Lock()
-		if finished {
-			mu.Unlock()
-			return
-		}
-		finished = true
-		current := link
-		mu.Unlock()
-		state.Sessions.remove(key, entry)
-		step("detach", func() error {
-			if current != nil {
-				if released := state.Links.DetachLink(background, db, state.Presence, key, current); released != nil {
-					AgentStatusChanged(state, *released)
-				}
-			}
-			return nil
-		})
-		step("screen", func() error {
-			screen.Close()
-			return nil
-		})
-	}
-	entry = &sessionEntry{shared: process.Shared}
-	entry.end = func(endCtx context.Context) error {
-		mu.Lock()
-		current := session
-		mu.Unlock()
-		// The session closes before its process goes, so the harness sees a clean close; a harness that does
-		// not finish closing within the wait is ended anyway.
-		if current != nil {
-			closed := make(chan struct{})
-			go func() {
-				defer close(closed)
-				if err := current.Close(endCtx); err != nil {
-					logger.Warn("held-session.close-failed", orchlog.Text("message", err.Error()))
-				}
-			}()
-			select {
-			case <-closed:
-			case <-process.Exited:
-			case <-time.After(time.Duration(sessionCtx.Settings().Timeouts.SessionCloseMS) * time.Millisecond):
-			}
-		}
-		process.Release()
-		if !process.Shared {
-			<-process.Exited
-		}
-		finish()
-		return nil
-	}
-	state.Sessions.set(key, entry)
+	ending.entry = &sessionEntry{shared: process.Shared}
+	ending.entry.end = ending.end
+	state.Sessions.set(key, ending.entry)
 	go func() {
 		<-process.Exited
-		finish()
+		ending.finish()
 	}()
 
+	opened, err := ending.openSession(ctx, connection, opts, sessionID, setAside)
+	if err != nil {
+		return backends.LaunchedAgent{}, err
+	}
+	if err := ending.settleOpened(ctx, opened); err != nil {
+		return backends.LaunchedAgent{}, err
+	}
+	return launched, nil
+}
+
+// heldEnding is how one held agent ends: its process, its session and the link that carries it, and the steps that close them.
+type heldEnding struct {
+	state      *DaemonState
+	key        string
+	logger     types.Logger
+	background context.Context
+	db         *store.Store
+	settings   func() types.GlobalSettings
+	process    types.SessionProcess
+	screen     *HeldWriter
+	entry      *sessionEntry
+
+	mu       sync.Mutex
+	link     types.AgentLink
+	session  *types.HeldSession
+	finished bool
+}
+
+// end closes the session, then releases the process and waits for it to exit when it is not shared.
+func (e *heldEnding) end(endCtx context.Context) error {
+	e.mu.Lock()
+	current := e.session
+	e.mu.Unlock()
+	// The session closes before its process goes, so the harness sees a clean close; a harness that does
+	// not finish closing within the wait is ended anyway.
+	if current != nil {
+		e.closeSession(endCtx, current)
+	}
+	e.process.Release()
+	if !e.process.Shared {
+		<-e.process.Exited
+	}
+	e.finish()
+	return nil
+}
+
+// closeSession closes the session, and returns once it closes, the process exits or the close timeout passes.
+func (e *heldEnding) closeSession(endCtx context.Context, session *types.HeldSession) {
+	closed := make(chan struct{})
+	go func() {
+		defer close(closed)
+		if err := session.Close(endCtx); err != nil {
+			e.logger.Warn("held-session.close-failed", orchlog.Text("message", err.Error()))
+		}
+	}()
+	select {
+	case <-closed:
+	case <-e.process.Exited:
+	case <-time.After(time.Duration(e.settings().Timeouts.SessionCloseMS) * time.Millisecond):
+	}
+}
+
+// finish ends the held agent once: it leaves the held sessions, detaches its link and closes its screen.
+func (e *heldEnding) finish() {
+	e.mu.Lock()
+	if e.finished {
+		e.mu.Unlock()
+		return
+	}
+	e.finished = true
+	current := e.link
+	e.mu.Unlock()
+	e.state.Sessions.remove(e.key, e.entry)
+	e.step("detach", func() error {
+		e.detachCurrentLink(current)
+		return nil
+	})
+	e.step("screen", func() error {
+		e.screen.Close()
+		return nil
+	})
+}
+
+// step runs one step of the ending. A step that fails is logged, and the steps after it still run.
+func (e *heldEnding) step(name string, run func() error) {
+	if err := run(); err != nil {
+		e.logger.Warn("held-session.exit", orchlog.Text("step", name), orchlog.Text("message", err.Error()))
+	}
+}
+
+// detachCurrentLink releases the link the agent holds, when there is one.
+func (e *heldEnding) detachCurrentLink(current types.AgentLink) {
+	if current != nil {
+		if released := e.state.Links.DetachLink(e.background, e.db, e.state.Presence, e.key, current); released != nil {
+			AgentStatusChanged(e.state, *released)
+		}
+	}
+}
+
+// openSession opens the agent's session in its process. A failed open ends the process and puts back the session log it set aside; a kept one is written anew.
+func (e *heldEnding) openSession(ctx context.Context, connection types.SessionConnection, opts types.BackendSpawnOpts, sessionID orchd.Optional[string], setAside *setAsideSlot) (types.HeldSession, error) {
 	cwd, err := held.HeldCwd(opts)
 	var opened types.HeldSession
 	if err == nil {
-		opened, err = connection.Open(ctx, sessionOpen(cwd, sessionID), newSessionLinkEvents(state, key, screen, setAside))
+		opened, err = connection.Open(ctx, sessionOpen(cwd, sessionID), newSessionLinkEvents(e.state, e.key, e.screen, setAside))
 	}
 	if err != nil {
-		process.Release()
-		finish()
+		e.process.Release()
+		e.finish()
 		if setAside.current != nil {
 			if restoreErr := setAside.current.Restore(); restoreErr != nil {
 				err = errors.Join(err, fmt.Errorf("restore session log: %w", restoreErr))
 			}
 		}
-		return backends.LaunchedAgent{}, err
+		return types.HeldSession{}, err
 	}
 	if setAside.current != nil {
 		if err := setAside.current.Keep(); err != nil {
-			return backends.LaunchedAgent{}, err
+			return types.HeldSession{}, err
 		}
 	}
-	mu.Lock()
-	session = &opened
-	link = opened.Link
-	alreadyFinished := finished
-	mu.Unlock()
-	// The process may have ended while its session opened: then nothing stays attached to it.
+	return opened, nil
+}
+
+// settleOpened records the opened session and its link, then reports the agent attached. When the process ended while the session opened, the link is closed instead and nothing stays attached.
+func (e *heldEnding) settleOpened(ctx context.Context, opened types.HeldSession) error {
+	e.mu.Lock()
+	e.session = &opened
+	e.link = opened.Link
+	alreadyFinished := e.finished
+	e.mu.Unlock()
 	if alreadyFinished {
-		link.Close()
-		return launched, nil
+		opened.Link.Close()
+		return nil
 	}
-	if err := reportAttached(ctx, state, key, link, opened.SessionId); err != nil {
-		return backends.LaunchedAgent{}, err
-	}
-	return launched, nil
+	return reportAttached(ctx, e.state, e.key, opened.Link, opened.SessionId)
 }
 
 // terminalControl is what a terminal agent's session lends its terminal: the relaunch that starts its

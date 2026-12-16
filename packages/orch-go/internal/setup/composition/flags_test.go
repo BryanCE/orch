@@ -22,26 +22,35 @@ func TestFlagsParity(t *testing.T) {
 			}
 		case "ParseSetupOptions":
 			values := parity.Arg[[]string](t, c, 0)
-			flags := cli.ParsedFlags{Switches: map[string]bool{}, Singles: map[string]string{}, Lists: map[string][]string{}}
-			for index := 0; index < len(values); index++ {
-				name := values[index]
-				if name == "--model" || name == "--runtime" || name == "--harness" || name == "--plexer" {
-					if index+1 < len(values) {
-						value := values[index+1]
-						if name == "--model" {
-							flags.Lists[name] = append(flags.Lists[name], value)
-						} else {
-							flags.Singles[name] = value
-						}
-						index++
-					}
-				} else {
-					flags.Switches[name] = true
-				}
-			}
-			parity.Same(t, c, ParseSetupOptions(flags, false))
+			parity.Same(t, c, ParseSetupOptions(setupFlagsOf(values), false))
 		default:
 			t.Fatalf("unknown call %s", c.Fn)
 		}
 	}
 }
+
+// setupFlagsOf reads a recorded argv into parsed flags: --model is a list, the other valued flags are singles, and every other word is a switch.
+func setupFlagsOf(values []string) cli.ParsedFlags {
+	flags := cli.ParsedFlags{Switches: map[string]bool{}, Singles: map[string]string{}, Lists: map[string][]string{}}
+	for index := 0; index < len(values); index++ {
+		name := values[index]
+		if !setupValuedFlags[name] {
+			flags.Switches[name] = true
+			continue
+		}
+		if index+1 >= len(values) {
+			continue
+		}
+		value := values[index+1]
+		if name == "--model" {
+			flags.Lists[name] = append(flags.Lists[name], value)
+		} else {
+			flags.Singles[name] = value
+		}
+		index++
+	}
+	return flags
+}
+
+// setupValuedFlags names the flags that take the word after them as their value.
+var setupValuedFlags = map[string]bool{"--model": true, "--runtime": true, "--harness": true, "--plexer": true}

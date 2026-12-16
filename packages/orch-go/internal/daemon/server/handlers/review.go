@@ -55,27 +55,9 @@ func actOnWorktreeHere(ctx context.Context, db *store.Store, config types.Worktr
 	}
 	switch action {
 	case worktreeActionReview:
-		review, err := worktrees.WorktreeReviewSummary(worktree.Path, worktree.Base, worktree.Branch, runner)
-		if err != nil {
-			return orchd.WorktreeActed{}, err
-		}
-		return orchd.NewWorktreeActedReview(orchd.WorktreeActedReview{
-			Action: orchd.WorktreeActedReviewAction(action),
-			Review: orchd.WorktreeReview{Summary: review.Summary, Diff: review.Diff, CommitsAhead: int64(review.CommitsAhead)},
-		})
+		return reviewWorktree(*worktree, runner)
 	case worktreeActionLand:
-		changed, err := worktrees.WorktreeHasChanges(worktree.Path, runner)
-		if err != nil {
-			return orchd.WorktreeActed{}, err
-		}
-		if changed {
-			return orchd.WorktreeActed{}, fmt.Errorf("%s has uncommitted changes in %s. Reject it with feedback so the agent commits them, or commit them there yourself.", view.Name, worktree.Path)
-		}
-		strategy, err := provider.Land(types.WorktreeLandRequest{Root: root, Worktree: worktree.Path, Branch: worktree.Branch, Base: worktree.Base})
-		if err != nil {
-			return orchd.WorktreeActed{}, err
-		}
-		return orchd.NewWorktreeActedLand(orchd.WorktreeActedLand{Action: orchd.WorktreeActedLandAction(action), Strategy: orchd.WorktreeLanding(strategy)})
+		return landWorktree(view.Name, *worktree, root, provider, runner)
 	case worktreeActionRemove:
 		if err := provider.Remove(types.WorktreeRemoveRequest{Root: root, Worktree: worktree.Path, Branch: worktree.Branch, Discard: true}); err != nil {
 			return orchd.WorktreeActed{}, err
@@ -84,6 +66,34 @@ func actOnWorktreeHere(ctx context.Context, db *store.Store, config types.Worktr
 	default:
 		return orchd.WorktreeActed{}, fmt.Errorf("unknown worktree action %s", action)
 	}
+}
+
+// reviewWorktree reads how far a worktree's branch is ahead of its base, its last subject and its diff.
+func reviewWorktree(worktree types.AgentWorktree, runner run.Runner) (orchd.WorktreeActed, error) {
+	review, err := worktrees.WorktreeReviewSummary(worktree.Path, worktree.Base, worktree.Branch, runner)
+	if err != nil {
+		return orchd.WorktreeActed{}, err
+	}
+	return orchd.NewWorktreeActedReview(orchd.WorktreeActedReview{
+		Action: orchd.WorktreeActedReviewAction(worktreeActionReview),
+		Review: orchd.WorktreeReview{Summary: review.Summary, Diff: review.Diff, CommitsAhead: int64(review.CommitsAhead)},
+	})
+}
+
+// landWorktree lands a worktree's branch on its base, refusing one with uncommitted changes.
+func landWorktree(name string, worktree types.AgentWorktree, root string, provider types.WorktreeProvider, runner run.Runner) (orchd.WorktreeActed, error) {
+	changed, err := worktrees.WorktreeHasChanges(worktree.Path, runner)
+	if err != nil {
+		return orchd.WorktreeActed{}, err
+	}
+	if changed {
+		return orchd.WorktreeActed{}, fmt.Errorf("%s has uncommitted changes in %s. Reject it with feedback so the agent commits them, or commit them there yourself.", name, worktree.Path)
+	}
+	strategy, err := provider.Land(types.WorktreeLandRequest{Root: root, Worktree: worktree.Path, Branch: worktree.Branch, Base: worktree.Base})
+	if err != nil {
+		return orchd.WorktreeActed{}, err
+	}
+	return orchd.NewWorktreeActedLand(orchd.WorktreeActedLand{Action: orchd.WorktreeActedLandAction(worktreeActionLand), Strategy: orchd.WorktreeLanding(strategy)})
 }
 
 // removeEmptyWorktreeHere removes a closed agent's worktree when it holds no work; one that holds work

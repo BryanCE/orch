@@ -66,6 +66,12 @@ func CmdUpdate(ctx context.Context, services types.Services, args []string) erro
 		return err
 	}
 	Stdout.Print(fmt.Sprintf("orch %s is installed; orchd restarted on it (pid %v).\n", done.Installed, after.Pid))
+	return reportDoctorAfterUpdate(ctx, client)
+}
+
+// reportDoctorAfterUpdate runs doctor's fixes on the freshly installed orch, prints what it changed, and
+// sets the exit code when checks still fail.
+func reportDoctorAfterUpdate(ctx context.Context, client types.DaemonClient) error {
 	project := util.ProjectRoot(os.Getenv, currentDirectory())
 	doctor, err := AskDoctor(ctx, client, wire.DoctorParams{Fix: true, Project: project})
 	if err != nil {
@@ -74,21 +80,31 @@ func CmdUpdate(ctx context.Context, services types.Services, args []string) erro
 	for _, change := range doctor.Changes {
 		Stdout.Print("  " + change + "\n")
 	}
+	failed := countFailedChecks(doctor.Results)
+	if failed > 0 {
+		Stdout.Print(fmt.Sprintf("orch doctor still finds %d %s after the update; run orch doctor to see them.\n", failed, pluralProblem(failed)))
+		ExitCode = orchd.ExitCodeFailure
+	}
+	return nil
+}
+
+// countFailedChecks is how many of doctor's results report a failure.
+func countFailedChecks(results []orchd.CheckFinding) int {
 	failed := 0
-	for _, result := range doctor.Results {
+	for _, result := range results {
 		if string(result.Status) == "fail" {
 			failed++
 		}
 	}
-	if failed > 0 {
-		suffix := "s"
-		if failed == 1 {
-			suffix = ""
-		}
-		Stdout.Print(fmt.Sprintf("orch doctor still finds %d problem%s after the update; run orch doctor to see them.\n", failed, suffix))
-		ExitCode = orchd.ExitCodeFailure
+	return failed
+}
+
+// pluralProblem is the word "problem" for one failure and "problems" for more.
+func pluralProblem(count int) string {
+	if count == 1 {
+		return "problem"
 	}
-	return nil
+	return "problems"
 }
 
 // currentDirectory is the process's working directory, or empty when it cannot be read.

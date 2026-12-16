@@ -113,9 +113,10 @@ func TestAcquireDaemonLockOmitsUnknownStartToken(t *testing.T) {
 	}
 }
 
-func TestReexecSelfReleasesBeforeStartingAndExiting(t *testing.T) {
-	root := t.TempDir()
-	dir := types.OrchDir(filepath.Join(root, "orch"))
+// writeReexecRegistration lays down the lock file and the registration a running daemon holds, and returns the
+// discovery directory the registration lives in.
+func writeReexecRegistration(t *testing.T, root string, dir types.OrchDir, token string) string {
+	t.Helper()
 	if err := os.MkdirAll(string(dir), 0o700); err != nil {
 		t.Fatal(err)
 	}
@@ -127,7 +128,6 @@ func TestReexecSelfReleasesBeforeStartingAndExiting(t *testing.T) {
 	if err := os.MkdirAll(discovery, 0o700); err != nil {
 		t.Fatal(err)
 	}
-	token := "start"
 	registration := orchd.DaemonRegistration{OrchDir: string(dir), OsSide: orchd.HostOsLinux, Pid: 123, StartToken: token, Socket: runtimeFiles.Socket, Token: runtimeFiles.Token, Port: runtimeFiles.Port}
 	data, err := json.Marshal(registration)
 	if err != nil {
@@ -136,6 +136,26 @@ func TestReexecSelfReleasesBeforeStartingAndExiting(t *testing.T) {
 	if err := os.WriteFile(filepath.Join(discovery, orchd.DaemonFilesRegistration), data, 0o600); err != nil {
 		t.Fatal(err)
 	}
+	return discovery
+}
+
+// assertReexecCleared fails unless the lock file and the registration are both gone.
+func assertReexecCleared(t *testing.T, lock string, registration string) {
+	t.Helper()
+	if _, err := os.Stat(lock); !os.IsNotExist(err) {
+		t.Fatalf("lock still exists before start: %v", err)
+	}
+	if _, err := os.Stat(registration); !os.IsNotExist(err) {
+		t.Fatalf("registration still exists before start: %v", err)
+	}
+}
+
+func TestReexecSelfReleasesBeforeStartingAndExiting(t *testing.T) {
+	root := t.TempDir()
+	dir := types.OrchDir(filepath.Join(root, "orch"))
+	token := "start"
+	discovery := writeReexecRegistration(t, root, dir, token)
+	lock := client.DaemonRuntimeFiles(dir).Lock
 	var order []string
 	owner := daemonOwner{
 		Getenv: func(key string) string {
@@ -151,12 +171,7 @@ func TestReexecSelfReleasesBeforeStartingAndExiting(t *testing.T) {
 		Args:        []string{"--serve"},
 		Environment: []string{"A=B"},
 		Start: func(executable string, args []string, env []string) error {
-			if _, err := os.Stat(runtimeFiles.Lock); !os.IsNotExist(err) {
-				t.Fatalf("lock still exists before start: %v", err)
-			}
-			if _, err := os.Stat(filepath.Join(discovery, orchd.DaemonFilesRegistration)); !os.IsNotExist(err) {
-				t.Fatalf("registration still exists before start: %v", err)
-			}
+			assertReexecCleared(t, lock, filepath.Join(discovery, orchd.DaemonFilesRegistration))
 			if executable != "/bin/orchd" || !reflect.DeepEqual(args, []string{"--serve"}) || !reflect.DeepEqual(env, []string{"A=B"}) {
 				t.Fatalf("start arguments: %q %v %v", executable, args, env)
 			}

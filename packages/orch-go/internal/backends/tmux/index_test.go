@@ -180,7 +180,12 @@ func TestGroupHomeListGroupsPanesByWindow(t *testing.T) {
 	if len(groups) != 1 {
 		t.Fatalf("groups = %#v", groups)
 	}
-	group := groups[0]
+	requireBuildWindowGroup(t, groups[0])
+}
+
+// requireBuildWindowGroup checks the "@1" group that the tmux output above lists.
+func requireBuildWindowGroup(t *testing.T, group orchd.BackendGroup) {
+	t.Helper()
 	if group.Id != "@1" || !group.Focused || !group.Label.Set || group.Label.Value != "build" || !group.Workspace.Set || group.Workspace.Value != "main" {
 		t.Fatalf("group = %#v", group)
 	}

@@ -18,21 +18,7 @@ func TestCmdDispatchParity(t *testing.T) {
 			caseIndex := parity.Arg[int](t, call, 1)
 			dir := t.TempDir()
 			fake := clienttest.ServeAnswers(t, dir, func(method string) clienttest.Reply {
-				if caseIndex == 2 || method != "self" && method != "resolve-target" && method != "admit-model" && method != "dispatch" {
-					return clienttest.Reply{Refused: true}
-				}
-				switch method {
-				case "self":
-					return clienttest.Reply{Result: `{"id":null,"kind":"operator","space":null,"view":null,"depth":0,"stored":null}`}
-				case "resolve-target":
-					return clienttest.Reply{Result: `{"entity":{"key":"agent-a","paneId":null,"managed":true,"name":"worker","tabLabel":null,"agent":"pi","focused":false,"backendStatus":null,"backend":null,"presence":null,"sessionPath":null,"presenceOnly":false,"ended":false,"space":null,"host":{"id":"host-a","name":"local","os":"linux"}},"view":null,"holder":null,"callerOwns":true}`}
-				case "admit-model":
-					return clienttest.Reply{Result: `{"model":"pi/default","takesModel":false}`}
-				case "dispatch":
-					return clienttest.Reply{Result: `{"accepted":true,"id":"delivery-a","ack":"queued","answered":false}`}
-				default:
-					return clienttest.Reply{Refused: true}
-				}
+				return dispatchReply(caseIndex, method)
 			})
 			services := types.DaemonClient{OrchDir: types.OrchDir(dir), Settings: clienttest.DefaultSettings(t, dir)}
 			var err error
@@ -49,5 +35,24 @@ func TestCmdDispatchParity(t *testing.T) {
 			}{Error: message, Output: output, Sent: fake.Sent()}
 			parity.Same(t, call, result)
 		})
+	}
+}
+
+// dispatchReply answers the fake daemon's calls for one dispatch case. Case 2 refuses every call.
+func dispatchReply(caseIndex int, method string) clienttest.Reply {
+	if caseIndex == 2 || method != "self" && method != "resolve-target" && method != "admit-model" && method != "dispatch" {
+		return clienttest.Reply{Refused: true}
+	}
+	switch method {
+	case "self":
+		return clienttest.Reply{Result: `{"id":null,"kind":"operator","space":null,"view":null,"depth":0,"stored":null}`}
+	case "resolve-target":
+		return clienttest.Reply{Result: `{"entity":{"key":"agent-a","paneId":null,"managed":true,"name":"worker","tabLabel":null,"agent":"pi","focused":false,"backendStatus":null,"backend":null,"presence":null,"sessionPath":null,"presenceOnly":false,"ended":false,"space":null,"host":{"id":"host-a","name":"local","os":"linux"}},"view":null,"holder":null,"callerOwns":true}`}
+	case "admit-model":
+		return clienttest.Reply{Result: `{"model":"pi/default","takesModel":false}`}
+	case "dispatch":
+		return clienttest.Reply{Result: `{"accepted":true,"id":"delivery-a","ack":"queued","answered":false}`}
+	default:
+		return clienttest.Reply{Refused: true}
 	}
 }

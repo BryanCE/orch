@@ -50,14 +50,7 @@ func hostRows(ctx context.Context, state *server.DaemonState, rows []orchd.Statu
 	if err != nil {
 		return nil, err
 	}
-	asked := []orchd.HostId{}
-	seen := map[orchd.HostId]bool{}
-	for _, row := range rows {
-		if row.Host.Id != identity.Id && row.HostOffline == nil && !seen[row.Host.Id] {
-			seen[row.Host.Id] = true
-			asked = append(asked, row.Host.Id)
-		}
-	}
+	asked := hostsToAsk(rows, identity.Id)
 	answers := make([][]orchd.StatusRow, len(asked))
 	var group sync.WaitGroup
 	for index, hostID := range asked {
@@ -68,16 +61,7 @@ func hostRows(ctx context.Context, state *server.DaemonState, rows []orchd.Statu
 			if !found {
 				return
 			}
-			hostLink, err := state.Hosts.Link(host.Name)
-			if err != nil || hostLink.Current().Kind != orchd.HostLinkStateUp {
-				return
-			}
-			answer, err := link.Call(ctx, hostLink, wire.PeerStatusCall(orchd.PeerStatusRequest{}), 0)
-			if err != nil {
-				state.Services.Logger.Warn("status.host-rows-failed", orchlog.Text("host", host.Name), orchlog.Text("error", err.Error()))
-				return
-			}
-			answers[index] = answer.Rows
+			answers[index] = askHostRows(ctx, state, host.Name)
 		}()
 	}
 	group.Wait()
@@ -91,6 +75,34 @@ func hostRows(ctx context.Context, state *server.DaemonState, rows []orchd.Statu
 	}
 	state.StatusCache.Remember(allRows)
 	return far, nil
+}
+
+// hostsToAsk is each other host the rows name once, in order, leaving out hosts already offline.
+func hostsToAsk(rows []orchd.StatusRow, self orchd.HostId) []orchd.HostId {
+	asked := []orchd.HostId{}
+	seen := map[orchd.HostId]bool{}
+	for _, row := range rows {
+		if row.Host.Id != self && row.HostOffline == nil && !seen[row.Host.Id] {
+			seen[row.Host.Id] = true
+			asked = append(asked, row.Host.Id)
+		}
+	}
+	return asked
+}
+
+// askHostRows is the rows a linked host answers for the agents it runs, or nil when its link is not
+// up or the call fails.
+func askHostRows(ctx context.Context, state *server.DaemonState, name string) []orchd.StatusRow {
+	hostLink, err := state.Hosts.Link(name)
+	if err != nil || hostLink.Current().Kind != orchd.HostLinkStateUp {
+		return nil
+	}
+	answer, err := link.Call(ctx, hostLink, wire.PeerStatusCall(orchd.PeerStatusRequest{}), 0)
+	if err != nil {
+		state.Services.Logger.Warn("status.host-rows-failed", orchlog.Text("host", name), orchlog.Text("error", err.Error()))
+		return nil
+	}
+	return answer.Rows
 }
 
 // StatusAnywhere answers the fleet's rows, each agent on a linked host carrying what that host knows of it now.

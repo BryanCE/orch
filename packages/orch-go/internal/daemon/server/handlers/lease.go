@@ -219,47 +219,12 @@ func renameTarget(ctx context.Context, liveness *processplace.Liveness, db *stor
 	if err != nil {
 		return orchd.LeaseResult{}, err
 	}
-	var lease *types.Lease
 	if callerID == "" || row.ID != callerID {
-		lease, err = db.CurrentLease(ctx, row.ID)
-		if err != nil {
+		if err := assertRenameAllowed(ctx, liveness, db, row, callerID); err != nil {
 			return orchd.LeaseResult{}, err
 		}
 	}
-	if lease != nil {
-		if err := assertNotHeldByLiveForeignOrch(ctx, liveness, db, row, lease.OrchID, callerID, types.LeaseOptions{}); err != nil {
-			return orchd.LeaseResult{}, err
-		}
-	}
-	// A name is free when no live agent in the same space holds it.
-	views, err := db.AgentViews(ctx)
-	if err != nil {
-		return orchd.LeaseResult{}, err
-	}
-	open := map[string]orchd.AgentView{}
-	for _, view := range views {
-		if !view.EndedAt.Set {
-			open[view.Id] = view
-		}
-	}
-	entries, err := book.LoadPresence(ctx)
-	if err != nil {
-		return orchd.LeaseResult{}, err
-	}
-	held := make(map[string]*orchd.PresenceEntry, len(entries))
-	for key, entry := range entries {
-		entry := entry
-		held[key] = &entry
-	}
-	view, err := db.AgentView(ctx, row.ID)
-	if err != nil {
-		return orchd.LeaseResult{}, err
-	}
-	var space orchd.Optional[string]
-	if view != nil {
-		space = view.Environment.Space
-	}
-	if err := policy.AssertNameFree(open, held, name, space); err != nil {
+	if err := assertNameFreeFor(ctx, db, book, row.ID, name); err != nil {
 		return orchd.LeaseResult{}, err
 	}
 	renamed, err := db.RenameAgent(ctx, row.ID, name)
@@ -270,6 +235,47 @@ func renameTarget(ctx context.Context, liveness *processplace.Liveness, db *stor
 		return orchd.LeaseResult{}, fmt.Errorf("No agent matches \"%s\".", target)
 	}
 	return orchd.LeaseResult{Id: row.ID, Name: name}, nil
+}
+
+// assertRenameAllowed refuses renaming another agent whose lease a live foreign orch holds.
+func assertRenameAllowed(ctx context.Context, liveness *processplace.Liveness, db *store.Store, row types.AgentRow, callerID string) error {
+	lease, err := db.CurrentLease(ctx, row.ID)
+	if err != nil || lease == nil {
+		return err
+	}
+	return assertNotHeldByLiveForeignOrch(ctx, liveness, db, row, lease.OrchID, callerID, types.LeaseOptions{})
+}
+
+// assertNameFreeFor refuses a name a live agent in the same space as agentID holds.
+func assertNameFreeFor(ctx context.Context, db *store.Store, book *presence.Book, agentID string, name string) error {
+	views, err := db.AgentViews(ctx)
+	if err != nil {
+		return err
+	}
+	open := map[string]orchd.AgentView{}
+	for _, view := range views {
+		if !view.EndedAt.Set {
+			open[view.Id] = view
+		}
+	}
+	entries, err := book.LoadPresence(ctx)
+	if err != nil {
+		return err
+	}
+	held := make(map[string]*orchd.PresenceEntry, len(entries))
+	for key, entry := range entries {
+		entry := entry
+		held[key] = &entry
+	}
+	view, err := db.AgentView(ctx, agentID)
+	if err != nil {
+		return err
+	}
+	var space orchd.Optional[string]
+	if view != nil {
+		space = view.Environment.Space
+	}
+	return policy.AssertNameFree(open, held, name, space)
 }
 
 // reapAgent deletes an agent subtree after proving no live descendant or process remains.

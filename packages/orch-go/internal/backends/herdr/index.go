@@ -480,12 +480,7 @@ func (r herdrGroupHome) Focus(ctx context.Context, coordinate string) error {
 // pane's own tab, so such a pane is bounced to a new tab first and moved back in beside its target.
 func (r herdrGroupHome) Move(ctx context.Context, request types.MoveRequest[herdrHandle]) error {
 	if !request.Group.Set {
-		args := []string{"pane", "move", string(request.Handle), "--new-tab", "--no-focus"}
-		if request.Label.Set && request.Label.Value != "" {
-			args = append(args, "--label", request.Label.Value)
-		}
-		_, err := backends.ReadCliJSON(r.herdr.cli.JSON, "herdr", args, parse[moveReply])
-		return err
+		return r.moveToNewTab(request)
 	}
 	against := request.Against
 	if against == nil {

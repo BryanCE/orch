@@ -156,20 +156,22 @@ type resultFields struct {
 	notes    spawn.SpawnNotes
 }
 
-// spawnedResult is the spawn's answer: the agents that started and what the CLI needs to watch them come up.
-func spawnedResult(ctx context.Context, state *server.DaemonState, settings spawn.SpawnSettings, created []orchd.SpawnCreatedAgent, fields resultFields) (spawnResult, error) {
-	// One form and one extension per harness in a spawn: `--form` names one form for every agent,
-	// else each harness's default, and one settings file names the extension.
-	type launchOf struct {
-		form orchd.Optional[orchd.FormId]
-		key  string
-	}
+// harnessLaunch is the form and the extension key one harness launches with in a spawn.
+type harnessLaunch struct {
+	form orchd.Optional[orchd.FormId]
+	key  string
+}
+
+// launchesOf groups a spawn's agents by harness, in the order the harnesses first appear. One form and
+// one extension per harness in a spawn: `--form` names one form for every agent, else each harness's
+// default, and one settings file names the extension.
+func launchesOf(settings spawn.SpawnSettings, created []orchd.SpawnCreatedAgent) ([]types.AdapterId, map[types.AdapterId]harnessLaunch, error) {
 	order := []types.AdapterId{}
-	launches := make(map[types.AdapterId]launchOf)
+	launches := make(map[types.AdapterId]harnessLaunch)
 	for _, agent := range created {
 		plan, err := planFor(settings, agent.Name)
 		if err != nil {
-			return spawnResult{}, err
+			return nil, nil, err
 		}
 		form := plan.Form
 		if !form.Set {
@@ -178,35 +180,68 @@ func spawnedResult(ctx context.Context, state *server.DaemonState, settings spaw
 		if _, seen := launches[plan.Adapter]; !seen {
 			order = append(order, plan.Adapter)
 		}
-		launches[plan.Adapter] = launchOf{form: form, key: agent.Key}
+		launches[plan.Adapter] = harnessLaunch{form: form, key: agent.Key}
 	}
+	return order, launches, nil
+}
+
+// harnessTraitsOf reads the traits of each harness a spawn launched, in order.
+func harnessTraitsOf(ctx context.Context, state *server.DaemonState, order []types.AdapterId, launches map[types.AdapterId]harnessLaunch) ([]orchd.HarnessTraits, error) {
 	harnesses := make([]orchd.HarnessTraits, 0, len(order))
 	for _, id := range order {
 		launched := launches[id]
 		adapter, err := admission.ResolveAdapterOrDie(string(id), state.PackageRoot(), state.Presence)
 		if err != nil {
-			return spawnResult{}, err
+			return nil, err
 		}
 		extension, err := state.Store.Get().AgentExtension(ctx, launched.key, adapter)
 		if err != nil {
-			return spawnResult{}, err
+			return nil, err
 		}
 		harnesses = append(harnesses, harnessTraits(adapter, launched.form, extension))
 	}
+	return harnesses, nil
+}
+
+// spawnedAgentsOf describes each agent a spawn started, in order.
+func spawnedAgentsOf(settings spawn.SpawnSettings, created []orchd.SpawnCreatedAgent) ([]spawnedAgent, error) {
 	agents := make([]spawnedAgent, 0, len(created))
 	for _, agent := range created {
 		entry, err := spawned(settings, agent)
 		if err != nil {
-			return spawnResult{}, err
+			return nil, err
 		}
 		agents = append(agents, entry)
 	}
-	panes := make([]spawnPane, 0, len(fields.panes))
+	return agents, nil
+}
+
+// spawnPanesOf lists the pane each created agent was shown in, for the agents that have one.
+func spawnPanesOf(created []orchd.SpawnCreatedAgent, handles map[string]string) []spawnPane {
+	panes := make([]spawnPane, 0, len(handles))
 	for _, agent := range created {
-		if handle, ok := fields.panes[agent.Key]; ok {
+		if handle, ok := handles[agent.Key]; ok {
 			panes = append(panes, spawnPane{Key: agent.Key, Handle: handle})
 		}
 	}
+	return panes
+}
+
+// spawnedResult is the spawn's answer: the agents that started and what the CLI needs to watch them come up.
+func spawnedResult(ctx context.Context, state *server.DaemonState, settings spawn.SpawnSettings, created []orchd.SpawnCreatedAgent, fields resultFields) (spawnResult, error) {
+	order, launches, err := launchesOf(settings, created)
+	if err != nil {
+		return spawnResult{}, err
+	}
+	harnesses, err := harnessTraitsOf(ctx, state, order, launches)
+	if err != nil {
+		return spawnResult{}, err
+	}
+	agents, err := spawnedAgentsOf(settings, created)
+	if err != nil {
+		return spawnResult{}, err
+	}
+	panes := spawnPanesOf(created, fields.panes)
 	var host orchd.Optional[string]
 	if settings.Host != nil {
 		name := settings.Host.Name
@@ -313,33 +348,64 @@ func executeHeadlessSpawn(ctx context.Context, state *server.DaemonState, proces
 	if err != nil {
 		return spawnResult{}, err
 	}
-	created := []orchd.SpawnCreatedAgent{}
 	names, err := claimNames(fleet, settings.Agents, space)
 	if err != nil {
 		return spawnResult{}, err
 	}
-	for _, name := range names {
-		plan, err := planFor(settings, name)
+	created, err := launchHeadlessNames(ctx, state, process, params, caller, settings, names, directory, maySpawn, notes)
+	if err != nil {
+		return spawnResult{}, err
+	}
+	panes := map[string]string{}
+	if viewers != nil {
+		host, err := spawn.ViewerHost(settings)
 		if err != nil {
 			return spawnResult{}, err
 		}
-		// On another host, --dir names a directory there: nothing here is made or trusted for it.
-		cwd, worktree := settings.Cwd, (*types.AgentWorktree)(nil)
-		if plan.Form.Set {
-			adapter, err := admission.ResolveAdapterOrDie(string(plan.Adapter), state.PackageRoot(), state.Presence)
-			if err != nil {
-				return spawnResult{}, err
-			}
-			workspace, err := spawn.PrepareWorkspace(process, settings.Cwd, settings.Worktree, name, adapter)
-			if err != nil {
-				return spawnResult{}, err
-			}
-			cwd, worktree = workspace.Cwd, workspace.Worktree
+		shown, err := viewerAgentsOf(settings, created)
+		if err != nil {
+			return spawnResult{}, err
+		}
+		panes = spawn.OpenViewers(ctx, *viewers, spawn.ViewerContext{OrchDir: state.Directory, Logger: services.Logger, Cwd: environment.Cwd, Notes: notes}, host, shown)
+	}
+	return spawnedResult(ctx, state, settings, created, resultFields{headless: true, panes: panes, notes: *notes})
+}
+
+// prepareHeadlessAgent plans one named headless agent and, when it has a form, prepares its workspace.
+// On another host, --dir names a directory there: nothing here is made or trusted for it.
+func prepareHeadlessAgent(state *server.DaemonState, process spawn.Process, settings spawn.SpawnSettings, name string) (spawn.SpawnAgentPlan, string, *types.AgentWorktree, error) {
+	plan, err := planFor(settings, name)
+	if err != nil {
+		return spawn.SpawnAgentPlan{}, "", nil, err
+	}
+	cwd, worktree := settings.Cwd, (*types.AgentWorktree)(nil)
+	if plan.Form.Set {
+		adapter, err := admission.ResolveAdapterOrDie(string(plan.Adapter), state.PackageRoot(), state.Presence)
+		if err != nil {
+			return spawn.SpawnAgentPlan{}, "", nil, err
+		}
+		workspace, err := spawn.PrepareWorkspace(process, settings.Cwd, settings.Worktree, name, adapter)
+		if err != nil {
+			return spawn.SpawnAgentPlan{}, "", nil, err
+		}
+		cwd, worktree = workspace.Cwd, workspace.Worktree
+	}
+	return plan, cwd, worktree, nil
+}
+
+// launchHeadlessNames launches one headless agent per name, in order. It stops at the first launch that
+// fails and returns the agents already launched: a caller told only "failed" retries the whole spawn and
+// ends up with a duplicate fleet.
+func launchHeadlessNames(ctx context.Context, state *server.DaemonState, process spawn.Process, params wire.SpawnParams, caller admission.CallerSelf, settings spawn.SpawnSettings, names []string, directory string, maySpawn bool, notes *spawn.SpawnNotes) ([]orchd.SpawnCreatedAgent, error) {
+	services := state.Services
+	created := []orchd.SpawnCreatedAgent{}
+	for _, name := range names {
+		plan, cwd, worktree, err := prepareHeadlessAgent(state, process, settings, name)
+		if err != nil {
+			return nil, err
 		}
 		launched, err := launchHeadless(ctx, state, params, caller, settings, plan, name, cwd, directory, worktree, maySpawn)
 		if err != nil {
-			// Stop asking for more, but report the agents already launched: a caller told only
-			// "failed" retries the whole spawn and ends up with a duplicate fleet.
 			message := err.Error()
 			spawn.DiscardUnusedWorkspace(process, services.Logger, settings.Worktree, worktree)
 			services.Logger.Error("spawn.failed", orchlog.Text("backend", settings.Backend), orchlog.Text("name", name), orchlog.Text("error", message))
@@ -348,25 +414,22 @@ func executeHeadlessSpawn(ctx context.Context, state *server.DaemonState, proces
 		}
 		created = append(created, launched)
 	}
-	panes := map[string]string{}
-	if viewers != nil {
-		host, err := spawn.ViewerHost(settings)
+	return created, nil
+}
+
+// viewerAgentsOf returns the launched agents whose spawn needs a viewer pane.
+func viewerAgentsOf(settings spawn.SpawnSettings, created []orchd.SpawnCreatedAgent) ([]orchd.SpawnCreatedAgent, error) {
+	shown := []orchd.SpawnCreatedAgent{}
+	for _, agent := range created {
+		plan, err := planFor(settings, agent.Name)
 		if err != nil {
-			return spawnResult{}, err
+			return nil, err
 		}
-		shown := []orchd.SpawnCreatedAgent{}
-		for _, agent := range created {
-			plan, err := planFor(settings, agent.Name)
-			if err != nil {
-				return spawnResult{}, err
-			}
-			if spawn.NeedsViewer(plan) {
-				shown = append(shown, agent)
-			}
+		if spawn.NeedsViewer(plan) {
+			shown = append(shown, agent)
 		}
-		panes = spawn.OpenViewers(ctx, *viewers, spawn.ViewerContext{OrchDir: state.Directory, Logger: services.Logger, Cwd: environment.Cwd, Notes: notes}, host, shown)
 	}
-	return spawnedResult(ctx, state, settings, created, resultFields{headless: true, panes: panes, notes: *notes})
+	return shown, nil
 }
 
 // launchHeadless launches one headless agent through the lifecycle handler.
@@ -761,64 +824,46 @@ func spawnIntoNewTab(ctx context.Context, state *server.DaemonState, process spa
 	return spawnedResult(ctx, state, settings, created, resultFields{headless: false, tab: orchd.Some(tab), panes: map[string]string{}, notes: *notes})
 }
 
-// SpawnAgents is `spawn`: admit, place and launch the caller's agents.
-func SpawnAgents(ctx context.Context, state *server.DaemonState, process spawn.Process, params wire.SpawnParams) (spawnResult, error) {
-	db := state.Store.Get()
-	services := state.Services
-	caller, err := spawner(ctx, state, params.Caller)
-	if err != nil {
-		return spawnResult{}, err
-	}
-	_, projectSettings, err := callerProject(ctx, state, caller.Id, params.Cwd)
-	if err != nil {
-		return spawnResult{}, err
-	}
-	settingsFile := projectSettings.Settings
+// settingsWithPrompts returns the project's settings, validated when the request carries a prompt.
+func settingsWithPrompts(projectSettings types.ProjectSettings, params wire.SpawnParams) (types.OrchSettings, error) {
 	for _, agent := range params.Agents {
 		if agent.Prompt.Set && strings.TrimSpace(agent.Prompt.Value) != "" {
-			settingsFile, err = settings.ValidProjectSettings(projectSettings)
-			if err != nil {
-				return spawnResult{}, err
-			}
-			break
+			return settings.ValidProjectSettings(projectSettings)
 		}
 	}
-	// Provenance depth and pack size refuse first: before a model is admitted, a backend is resolved
-	// or any space is allocated.
-	space := params.Space
-	if !space.Set {
-		space = caller.Space
-	}
-	if _, err := admit(ctx, db, state.Presence, settingsFile, space, int64(len(params.Agents)), caller.Id); err != nil {
-		return spawnResult{}, err
-	}
-	environment, err := callerEnvironment(caller)
-	if err != nil {
-		return spawnResult{}, err
-	}
-	notes := &spawn.SpawnNotes{}
+	return projectSettings.Settings, nil
+}
+
+// planCallerSpawn resolves the backend the spawn lands on and plans every agent against it.
+func planCallerSpawn(state *server.DaemonState, params wire.SpawnParams, caller admission.CallerSelf, settingsFile types.OrchSettings, environment agentEnvironment, notes *spawn.SpawnNotes) (spawn.SpawnSettings, error) {
+	services := state.Services
 	requested, err := spawn.PlexerRequest(state.Backends, params, settingsFile)
 	if err != nil {
-		return spawnResult{}, err
+		return spawn.SpawnSettings{}, err
 	}
 	chosen := requested.Backend
 	if !params.Host.Set {
 		chosen, err = spawn.SpawnBackend(state.Backends, services.Logger, spawn.SpawnBackendSettings{Backend: string(requested.Backend.ID()), Space: params.Space.Value, BackendChosen: requested.BackendChosen}, environment.Plexer, notes)
 		if err != nil {
-			return spawnResult{}, err
+			return spawn.SpawnSettings{}, err
 		}
 	}
 	admitted, err := admission.AdmitSpawnModels(params, settingsFile, services.Models, state.PackageRoot(), state.Presence)
 	if err != nil {
-		return spawnResult{}, err
+		return spawn.SpawnSettings{}, err
 	}
 	settings0, err := spawn.PlanSpawn(state.Backends, admitted, settingsFile, placement.MaySpawnBelow(caller.Depth, settingsFile.Fleet.MaxDepth), chosen, state.PackageRoot(), state.Presence)
 	if err != nil {
-		return spawnResult{}, err
+		return spawn.SpawnSettings{}, err
 	}
 	if err := admission.AdmitSpawn(settings0); err != nil {
-		return spawnResult{}, err
+		return spawn.SpawnSettings{}, err
 	}
+	return settings0, nil
+}
+
+// spawnAcrossBackends launches each backend's agents as its own partition and joins the launches into one result.
+func spawnAcrossBackends(ctx context.Context, state *server.DaemonState, process spawn.Process, params wire.SpawnParams, caller admission.CallerSelf, settings0 spawn.SpawnSettings, environment agentEnvironment, notes *spawn.SpawnNotes) (spawnResult, error) {
 	partitionOrder := []string{}
 	partitions := map[string][]spawn.SpawnAgentPlan{}
 	for _, agent := range settings0.Agents {
@@ -837,16 +882,12 @@ func SpawnAgents(ctx context.Context, state *server.DaemonState, process spawn.P
 		if err != nil {
 			return spawnResult{}, err
 		}
-		kind, err := result.Kind()
+		spawned, ok, err := placedFleetOf(result)
 		if err != nil {
 			return spawnResult{}, err
 		}
-		if kind != orchd.SpawnResultKindSpawned {
+		if !ok {
 			return result, nil
-		}
-		spawned, err := result.AsSpawned()
-		if err != nil {
-			return spawnResult{}, err
 		}
 		results = append(results, spawned)
 	}
@@ -859,6 +900,58 @@ func SpawnAgents(ctx context.Context, state *server.DaemonState, process spawn.P
 		return spawnResult{}, err
 	}
 	return result, nil
+}
+
+// placedFleetOf returns the fleet a launch placed, and false when the launch answered with something else.
+func placedFleetOf(result spawnResult) (SpawnedFleet, bool, error) {
+	kind, err := result.Kind()
+	if err != nil {
+		return SpawnedFleet{}, false, err
+	}
+	if kind != orchd.SpawnResultKindSpawned {
+		return SpawnedFleet{}, false, nil
+	}
+	spawned, err := result.AsSpawned()
+	if err != nil {
+		return SpawnedFleet{}, false, err
+	}
+	return spawned, true, nil
+}
+
+// SpawnAgents is `spawn`: admit, place and launch the caller's agents.
+func SpawnAgents(ctx context.Context, state *server.DaemonState, process spawn.Process, params wire.SpawnParams) (spawnResult, error) {
+	db := state.Store.Get()
+	caller, err := spawner(ctx, state, params.Caller)
+	if err != nil {
+		return spawnResult{}, err
+	}
+	_, projectSettings, err := callerProject(ctx, state, caller.Id, params.Cwd)
+	if err != nil {
+		return spawnResult{}, err
+	}
+	settingsFile, err := settingsWithPrompts(projectSettings, params)
+	if err != nil {
+		return spawnResult{}, err
+	}
+	// Provenance depth and pack size refuse first: before a model is admitted, a backend is resolved
+	// or any space is allocated.
+	space := params.Space
+	if !space.Set {
+		space = caller.Space
+	}
+	if _, err := admit(ctx, db, state.Presence, settingsFile, space, int64(len(params.Agents)), caller.Id); err != nil {
+		return spawnResult{}, err
+	}
+	environment, err := callerEnvironment(caller)
+	if err != nil {
+		return spawnResult{}, err
+	}
+	notes := &spawn.SpawnNotes{}
+	settings0, err := planCallerSpawn(state, params, caller, settingsFile, environment, notes)
+	if err != nil {
+		return spawnResult{}, err
+	}
+	return spawnAcrossBackends(ctx, state, process, params, caller, settings0, environment, notes)
 }
 
 // JoinSpawned joins several launches for one request into one result: the first one's place, and
@@ -884,12 +977,40 @@ func JoinSpawned(results []SpawnedFleet, notes []string) (SpawnedFleet, error) {
 	return joined, nil
 }
 
+// partitionBackend returns the backend a partition's agents launch on, refusing a partition with no agent.
+func partitionBackend(settings spawn.SpawnSettings) (types.Backend[types.BackendHandle], error) {
+	if len(settings.Agents) == 0 || settings.Agents[0].Backend == nil {
+		return nil, refusal.NewSpawnRefusalError("spawn requires at least one agent")
+	}
+	return settings.Agents[0].Backend, nil
+}
+
+// findOpenTab returns the open tab `--tab` names. A home not yet open holds no tab to fill.
+func findOpenTab(ctx context.Context, backend types.Backend[types.BackendHandle], settings spawn.SpawnSettings, placement types.SpawnPlacement) (*orchd.BackendGroup, error) {
+	if !settings.Tab.Set || placement.HomeToOpen != nil {
+		return nil, nil
+	}
+	return spawn.FindGroupInSpace(ctx, backend, placement.Workspace, settings.Tab.Value)
+}
+
+// pickTabLabel names the new tab: the label `--tab` gives, else a free rolled label.
+func pickTabLabel(ctx context.Context, backend types.Backend[types.BackendHandle], settings spawn.SpawnSettings, fleet admission.LiveFleet) (string, error) {
+	if settings.Tab.Set {
+		return settings.Tab.Value, nil
+	}
+	labels, err := spawn.LiveTabLabelsOf(ctx, backend, fleet)
+	if err != nil {
+		return "", err
+	}
+	return project.FreeTabLabel(labels, rand.Float64)
+}
+
 func spawnPartition(ctx context.Context, state *server.DaemonState, process spawn.Process, params wire.SpawnParams, caller admission.CallerSelf, settings spawn.SpawnSettings, environment agentEnvironment, notes *spawn.SpawnNotes) (spawnResult, error) {
 	db := state.Store.Get()
-	if len(settings.Agents) == 0 || settings.Agents[0].Backend == nil {
-		return spawnResult{}, refusal.NewSpawnRefusalError("spawn requires at least one agent")
+	backend, err := partitionBackend(settings)
+	if err != nil {
+		return spawnResult{}, err
 	}
-	backend := settings.Agents[0].Backend
 	// An environment that creates no group can place nothing: spawn headless.
 	groupHome := backend.Roles().GroupHome
 	if groupHome == nil {
@@ -912,30 +1033,18 @@ func spawnPartition(ctx context.Context, state *server.DaemonState, process spaw
 	if err != nil {
 		return spawnResult{}, err
 	}
-	// `--tab <existing>` fills that tab, balancing as it fills. A home not yet open holds no tab to
-	// fill. With no --tab the fleet opens a tab under a rolled label.
-	var existing *orchd.BackendGroup
-	if settings.Tab.Set && placement.HomeToOpen == nil {
-		existing, err = spawn.FindGroupInSpace(ctx, backend, placement.Workspace, settings.Tab.Value)
-		if err != nil {
-			return spawnResult{}, err
-		}
+	// `--tab <existing>` fills that tab, balancing as it fills. With no --tab the fleet opens a tab
+	// under a rolled label.
+	existing, err := findOpenTab(ctx, backend, settings, placement)
+	if err != nil {
+		return spawnResult{}, err
 	}
 	if existing != nil {
 		return growExistingTab(ctx, state, process, caller, settings, backend, *groupLayout, placement, *existing, names, notes)
 	}
-	var label string
-	if settings.Tab.Set {
-		label = settings.Tab.Value
-	} else {
-		labels, err := spawn.LiveTabLabelsOf(ctx, backend, fleet)
-		if err != nil {
-			return spawnResult{}, err
-		}
-		label, err = project.FreeTabLabel(labels, rand.Float64)
-		if err != nil {
-			return spawnResult{}, err
-		}
+	label, err := pickTabLabel(ctx, backend, settings, fleet)
+	if err != nil {
+		return spawnResult{}, err
 	}
 	return spawnIntoNewTab(ctx, state, process, fleetSeat{backend: backend, groupHome: *groupHome, placement: placement, self: caller}, settings, label, names, notes)
 }

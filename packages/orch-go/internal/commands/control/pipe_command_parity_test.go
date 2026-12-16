@@ -18,21 +18,7 @@ func TestCmdPipeParity(t *testing.T) {
 			caseIndex := parity.Arg[int](t, call, 1)
 			dir := t.TempDir()
 			fake := clienttest.ServeAnswers(t, dir, func(method string) clienttest.Reply {
-				if caseIndex == 2 || method != "self" && method != "resolve-target" && method != "agent-read" && method != "message" {
-					return clienttest.Reply{Refused: true}
-				}
-				switch method {
-				case "self":
-					return clienttest.Reply{Result: `{"id":null,"kind":"operator","space":null,"view":null,"depth":0,"stored":null}`}
-				case "resolve-target":
-					return clienttest.Reply{Result: `{"entity":{"key":"agent-a","paneId":null,"managed":true,"name":"worker","tabLabel":null,"agent":null,"focused":false,"backendStatus":null,"backend":null,"presence":null,"sessionPath":null,"presenceOnly":false,"ended":false,"space":null,"host":{"id":"host-a","name":"local","os":"linux"}},"view":null,"holder":null,"callerOwns":true}`}
-				case "agent-read":
-					return clienttest.Reply{Result: `{"host":null,"reading":{"kind":"result","lookup":{"kind":"found","source":"dispatch","payload":"finished"}}}`}
-				case "message":
-					return clienttest.Reply{Result: `{"accepted":true,"id":"delivery-a","ack":"queued","answered":false}`}
-				default:
-					return clienttest.Reply{Refused: true}
-				}
+				return pipeReply(caseIndex, method)
 			})
 			services := types.DaemonClient{OrchDir: types.OrchDir(dir), Settings: clienttest.DefaultSettings(t, dir)}
 			var err error
@@ -49,5 +35,24 @@ func TestCmdPipeParity(t *testing.T) {
 			}{Error: message, Output: output, Sent: fake.Sent()}
 			parity.Same(t, call, result)
 		})
+	}
+}
+
+// pipeReply answers the fake daemon's calls for one pipe case. Case 2 refuses every call.
+func pipeReply(caseIndex int, method string) clienttest.Reply {
+	if caseIndex == 2 || method != "self" && method != "resolve-target" && method != "agent-read" && method != "message" {
+		return clienttest.Reply{Refused: true}
+	}
+	switch method {
+	case "self":
+		return clienttest.Reply{Result: `{"id":null,"kind":"operator","space":null,"view":null,"depth":0,"stored":null}`}
+	case "resolve-target":
+		return clienttest.Reply{Result: `{"entity":{"key":"agent-a","paneId":null,"managed":true,"name":"worker","tabLabel":null,"agent":null,"focused":false,"backendStatus":null,"backend":null,"presence":null,"sessionPath":null,"presenceOnly":false,"ended":false,"space":null,"host":{"id":"host-a","name":"local","os":"linux"}},"view":null,"holder":null,"callerOwns":true}`}
+	case "agent-read":
+		return clienttest.Reply{Result: `{"host":null,"reading":{"kind":"result","lookup":{"kind":"found","source":"dispatch","payload":"finished"}}}`}
+	case "message":
+		return clienttest.Reply{Result: `{"accepted":true,"id":"delivery-a","ack":"queued","answered":false}`}
+	default:
+		return clienttest.Reply{Refused: true}
 	}
 }

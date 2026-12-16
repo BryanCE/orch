@@ -382,63 +382,84 @@ func settleClaimedTasks(ctx context.Context, state *DaemonState, install types.G
 		return err
 	}
 	for _, task := range tasks {
-		if task.State != orchd.TaskStateClaimed {
-			continue
-		}
-		attempt := currentAttempt(task)
-		if attempt == nil {
-			continue
-		}
-		runner, held := runners[attempt.AgentId]
-		// Failure closes this attempt. Scope, not the former runner, decides where
-		// a retry may land; pack work therefore survives one member disappearing.
-		if !held || runner.entry.Liveness == "dead" {
-			settled, err := queue.RecordTaskFailure(ctx, db, state.Clock(), task.Id, fmt.Sprintf("claiming agent %s is gone", attempt.AgentId))
-			if err != nil {
-				return err
-			}
-			if held {
-				if err := emitTaskEvent(ctx, db, runner.entry, settled, task.State, attempt.Error, emit); err != nil {
-					return err
-				}
-			}
-			continue
-		}
-		agent := runner.entry
-		status := agent.Status
-		if !StatusSpeaksForTask(stampOf(agent), task) {
-			continue
-		}
-		if status != nil && orchd.AgentState(status.State) == orchd.AgentStateDone {
-			var result json.RawMessage
-			if agent.Result.Set {
-				encoded, err := json.Marshal(agent.Result.Value)
-				if err != nil {
-					return err
-				}
-				result = encoded
-			}
-			settled, err := settleAndReport(ctx, state.Wake, db, install, task.Id, logger, state.Clock, func() (orchd.Task, error) {
-				return queue.RecordTaskDone(ctx, db, state.Clock(), task.Id, result)
-			})
-			if err != nil {
-				return err
-			}
-			if err := emitTaskEvent(ctx, db, agent, settled, task.State, orchd.Optional[string]{}, emit); err != nil {
-				return err
-			}
-		}
-		if status != nil && orchd.AgentState(status.State) == orchd.AgentStateError {
-			failure := "agent reported error"
-			if status.LastError.Set {
-				failure = status.LastError.Value
-			}
-			if err := settleError(ctx, state, install, task, failure, agent, emit, logger); err != nil {
-				return err
-			}
+		if err := settleOneClaimedTask(ctx, state, install, emit, logger, runners, task); err != nil {
+			return err
 		}
 	}
 	return nil
+}
+
+// settleOneClaimedTask settles one claimed task from the status its agent reported, or closes it when the agent is gone.
+func settleOneClaimedTask(ctx context.Context, state *DaemonState, install types.GlobalSettings, emit emitter, logger types.Logger, runners map[string]idleRunner, task orchd.Task) error {
+	if task.State != orchd.TaskStateClaimed {
+		return nil
+	}
+	attempt := currentAttempt(task)
+	if attempt == nil {
+		return nil
+	}
+	runner, held := runners[attempt.AgentId]
+	// Failure closes this attempt. Scope, not the former runner, decides where
+	// a retry may land; pack work therefore survives one member disappearing.
+	if !held || runner.entry.Liveness == "dead" {
+		return failOrphanedClaim(ctx, state, task, attempt, runner, held, emit)
+	}
+	if !StatusSpeaksForTask(stampOf(runner.entry), task) {
+		return nil
+	}
+	return settleReportedStatus(ctx, state, install, emit, logger, runner.entry, task)
+}
+
+// failOrphanedClaim closes a claim whose agent is gone, and tells the enqueuer when the agent is still known.
+func failOrphanedClaim(ctx context.Context, state *DaemonState, task orchd.Task, attempt *orchd.TaskAttempt, runner idleRunner, held bool, emit emitter) error {
+	db := storeOf(state)
+	settled, err := queue.RecordTaskFailure(ctx, db, state.Clock(), task.Id, fmt.Sprintf("claiming agent %s is gone", attempt.AgentId))
+	if err != nil {
+		return err
+	}
+	if !held {
+		return nil
+	}
+	return emitTaskEvent(ctx, db, runner.entry, settled, task.State, attempt.Error, emit)
+}
+
+// settleReportedStatus settles a task by the done or error status its agent reported.
+func settleReportedStatus(ctx context.Context, state *DaemonState, install types.GlobalSettings, emit emitter, logger types.Logger, agent orchd.PresenceEntry, task orchd.Task) error {
+	status := agent.Status
+	if status == nil {
+		return nil
+	}
+	switch orchd.AgentState(status.State) {
+	case orchd.AgentStateDone:
+		return settleDoneTask(ctx, state, install, emit, logger, agent, task)
+	case orchd.AgentStateError:
+		failure := "agent reported error"
+		if status.LastError.Set {
+			failure = status.LastError.Value
+		}
+		return settleError(ctx, state, install, task, failure, agent, emit, logger)
+	}
+	return nil
+}
+
+// settleDoneTask records a task as done with the result its agent reported, and emits the move.
+func settleDoneTask(ctx context.Context, state *DaemonState, install types.GlobalSettings, emit emitter, logger types.Logger, agent orchd.PresenceEntry, task orchd.Task) error {
+	db := storeOf(state)
+	var result json.RawMessage
+	if agent.Result.Set {
+		encoded, err := json.Marshal(agent.Result.Value)
+		if err != nil {
+			return err
+		}
+		result = encoded
+	}
+	settled, err := settleAndReport(ctx, state.Wake, db, install, task.Id, logger, state.Clock, func() (orchd.Task, error) {
+		return queue.RecordTaskDone(ctx, db, state.Clock(), task.Id, result)
+	})
+	if err != nil {
+		return err
+	}
+	return emitTaskEvent(ctx, db, agent, settled, task.State, orchd.Optional[string]{}, emit)
 }
 
 // questionReaskState is what the loop remembers about one open question it asked again.
@@ -579,21 +600,9 @@ func waitForWork(ctx, signal context.Context, tickMs int64, next func(context.Co
 // finish. It emits TASK events only: presence transitions belong to `startPresenceWatch`, and
 // deriving them here too is what published every agent transition twice.
 func RunWorkLoop(ctx context.Context, state *DaemonState, options types.WorkOptions, nextWake func(context.Context, int64) error) error {
-	orchDir := state.Directory
 	once := options.Once.Set && options.Once.Value
 	continuous := options.Continuous.Set && options.Continuous.Value
-	emit := emitter(func(event orchd.NotifyEvent) error {
-		if options.OnEvent != nil {
-			options.OnEvent(event)
-			return nil
-		}
-		current, err := options.Settings.Current()
-		if err != nil {
-			return err
-		}
-		EmitAndNotify(state, func(types.NotifyEvent) {}, current.Notify, event, &orchDir, options.Settings, options.Logger)
-		return nil
-	})
+	emit := workLoopEmitter(state, options)
 	questionState := map[string]questionReaskState{}
 	var lastSweepAt int64
 	swept := false
@@ -605,138 +614,211 @@ func RunWorkLoop(ctx context.Context, state *DaemonState, options types.WorkOpti
 			return err
 		}
 		nowMs := state.Clock().UnixMilli()
-		if interval := install.Retention.SweepIntervalMS; interval.Set && (!swept || nowMs-lastSweepAt >= interval.Value) {
-			lastSweepAt = nowMs
-			swept = true
-			counts := SweepExpiredRows(ctx, orchDir, db, state.Presence, state.Backends, SweepSettings{Retention: install.Retention}, time.UnixMilli(nowMs), options.Logger)
-			if anySwept(counts) {
-				options.Logger.Info("retention.swept", orchlog.Int("queue", counts.Queue), orchlog.Int("outbox", counts.Outbox), orchlog.Int("control_outcomes", counts.ControlOutcomes), orchlog.Int("events", counts.Events), orchlog.Int("runs", counts.Runs), orchlog.Int("ended_agents", counts.EndedAgents), orchlog.Int("logs", counts.Logs))
-			}
+		lastSweepAt, swept = sweepRetentionIfDue(ctx, state, options, install, nowMs, lastSweepAt, swept)
+		if err := reaskDueQuestions(ctx, db, install, questionState, nowMs, emit); err != nil {
+			return err
 		}
-		pending, err := db.PendingQuestions(ctx)
+		pass, err := runOnePass(ctx, state, options, install, emit, once)
 		if err != nil {
 			return err
 		}
-		var reaskErr error
-		ReaskQuestions(reaskQuestionsOptions{
-			Questions:  pending,
-			NowMs:      nowMs,
-			IntervalMs: install.Questions.RenagMS,
-			Limit:      install.Questions.RenagLimit,
-			State:      questionState,
-			Emit: func(question store.PendingQuestionRow, askCount int64, gaveUp bool) {
-				if reaskErr != nil {
-					return
-				}
-				event, err := reaskEvent(ctx, db, question, nowMs, askCount, gaveUp)
-				if err != nil {
-					reaskErr = err
-					return
-				}
-				if event != nil {
-					reaskErr = emit(*event)
-				}
-			},
-		})
-		if reaskErr != nil {
-			return reaskErr
-		}
-		maxRetries := install.Queue.MaxRetries
-		presenceByKey, err := state.Presence.LoadPresence(ctx)
-		if err != nil {
-			return err
-		}
-		if err := settleClaimedTasks(ctx, state, install, emit, options.Logger); err != nil {
-			return err
-		}
-		tasks, err := queue.ListTasks(ctx, db, state.Clock())
-		if err != nil {
-			return err
-		}
-		// An agent holding a claimed task has it, even before its first report: it takes no other.
-		holding := map[string]bool{}
-		for _, task := range tasks {
-			if task.State == orchd.TaskStateClaimed {
-				if attempt := currentAttempt(task); attempt != nil {
-					holding[attempt.AgentId] = true
-				}
-			}
-		}
-		idle := []idleRunner{}
-		for _, entry := range sortedPresence(presenceByKey) {
-			if !agentIdle(entry) {
-				continue
-			}
-			runner, err := runnerOf(ctx, db, entry)
-			if err != nil {
-				return err
-			}
-			if runner != nil && !holding[runner.agentID] {
-				idle = append(idle, *runner)
-			}
-		}
-		type claim struct {
-			entry   orchd.PresenceEntry
-			claimed orchd.Task
-		}
-		claims := []claim{}
-		for _, runner := range idle {
-			// The facade resolves agent/pack/space eligibility from the registered
-			// agent id and open pack intake. A foreign pack never sees this task.
-			task, err := queue.NextQueuedTask(ctx, db, state.Clock(), runner.agentID, int(maxRetries), tasks)
-			if err != nil {
-				return err
-			}
-			dispatchID := util.RandomUUID()
-			if task == nil {
-				continue
-			}
-			taken, err := queue.ClaimTask(ctx, db, state.Clock(), task.Id, runner.agentID, dispatchID)
-			if err != nil {
-				return err
-			}
-			if !taken {
-				continue
-			}
-			claimed, err := queue.RequireTask(ctx, db, state.Clock(), task.Id)
-			if err != nil {
-				return err
-			}
-			if err := emitTaskEvent(ctx, db, runner.entry, claimed, task.State, orchd.Optional[string]{}, emit); err != nil {
-				return err
-			}
-			claims = append(claims, claim{entry: runner.entry, claimed: claimed})
-			if once || aborted(ctx, options) {
-				break
-			}
-		}
-		current, err := options.Settings.Current()
-		if err != nil {
-			return err
-		}
-		if _, err := util.MapWithLimit(ctx.Done(), claims, int(current.Queue.DispatchConcurrency), func(item claim) (struct{}, error) {
-			return struct{}{}, assignTask(ctx, state, options, item.entry, item.claimed, emit)
-		}); err != nil {
-			return err
-		}
-		assigned := len(claims)
 		if once {
 			return settleClaimedTasks(ctx, state, install, emit, options.Logger)
 		}
-		claimed := false
-		for _, task := range tasks {
-			if task.State == orchd.TaskStateClaimed {
-				claimed = true
-				break
-			}
-		}
-		if assigned == 0 && !claimed && !continuous {
+		if stopWhenIdle(pass, continuous) {
 			return nil
 		}
-		options.Logger.Trace("tick.work", orchlog.Int("idle", int64(len(idle))), orchlog.Int("claimed", int64(assigned)), orchlog.Int("open", int64(len(tasks))), orchlog.Int("elapsedMs", time.Since(passStartedAt).Milliseconds()))
+		options.Logger.Trace("tick.work", orchlog.Int("idle", int64(pass.idle)), orchlog.Int("claimed", int64(pass.assigned)), orchlog.Int("open", int64(len(pass.tasks))), orchlog.Int("elapsedMs", time.Since(passStartedAt).Milliseconds()))
 		if err := waitForWork(ctx, options.Signal, options.TickMs(), nextWake); err != nil {
 			return err
 		}
 	}
 	return nil
+}
+
+// workLoopEmitter publishes a work event to the hook when one is set, and otherwise to every notifier.
+func workLoopEmitter(state *DaemonState, options types.WorkOptions) emitter {
+	orchDir := state.Directory
+	return emitter(func(event orchd.NotifyEvent) error {
+		if options.OnEvent != nil {
+			options.OnEvent(event)
+			return nil
+		}
+		current, err := options.Settings.Current()
+		if err != nil {
+			return err
+		}
+		EmitAndNotify(state, func(types.NotifyEvent) {}, current.Notify, event, &orchDir, options.Settings, options.Logger)
+		return nil
+	})
+}
+
+// sweepRetentionIfDue sweeps expired rows when the retention interval has passed, and returns the sweep memory for the next pass.
+func sweepRetentionIfDue(ctx context.Context, state *DaemonState, options types.WorkOptions, install types.GlobalSettings, nowMs, lastSweepAt int64, swept bool) (int64, bool) {
+	interval := install.Retention.SweepIntervalMS
+	if !interval.Set || (swept && nowMs-lastSweepAt < interval.Value) {
+		return lastSweepAt, swept
+	}
+	counts := SweepExpiredRows(ctx, state.Directory, storeOf(state), state.Presence, state.Backends, SweepSettings{Retention: install.Retention}, time.UnixMilli(nowMs), options.Logger)
+	if anySwept(counts) {
+		options.Logger.Info("retention.swept", orchlog.Int("queue", counts.Queue), orchlog.Int("outbox", counts.Outbox), orchlog.Int("control_outcomes", counts.ControlOutcomes), orchlog.Int("events", counts.Events), orchlog.Int("runs", counts.Runs), orchlog.Int("ended_agents", counts.EndedAgents), orchlog.Int("logs", counts.Logs))
+	}
+	return nowMs, true
+}
+
+// reaskDueQuestions emits the asking event of every open question whose renag interval has passed.
+func reaskDueQuestions(ctx context.Context, db *store.Store, install types.GlobalSettings, questionState map[string]questionReaskState, nowMs int64, emit emitter) error {
+	pending, err := db.PendingQuestions(ctx)
+	if err != nil {
+		return err
+	}
+	var reaskErr error
+	ReaskQuestions(reaskQuestionsOptions{
+		Questions:  pending,
+		NowMs:      nowMs,
+		IntervalMs: install.Questions.RenagMS,
+		Limit:      install.Questions.RenagLimit,
+		State:      questionState,
+		Emit: func(question store.PendingQuestionRow, askCount int64, gaveUp bool) {
+			if reaskErr != nil {
+				return
+			}
+			event, err := reaskEvent(ctx, db, question, nowMs, askCount, gaveUp)
+			if err != nil {
+				reaskErr = err
+				return
+			}
+			if event != nil {
+				reaskErr = emit(*event)
+			}
+		},
+	})
+	return reaskErr
+}
+
+// workPass is what one pass of the work loop found and did.
+type workPass struct {
+	idle     int
+	assigned int
+	tasks    []orchd.Task
+}
+
+// runnerClaim is a task claimed for an idle runner, with the runner's presence entry.
+type runnerClaim struct {
+	entry   orchd.PresenceEntry
+	claimed orchd.Task
+}
+
+// runOnePass settles finished work, claims queued tasks for idle agents, and pushes the claims to their agents.
+func runOnePass(ctx context.Context, state *DaemonState, options types.WorkOptions, install types.GlobalSettings, emit emitter, once bool) (workPass, error) {
+	db := storeOf(state)
+	presenceByKey, err := state.Presence.LoadPresence(ctx)
+	if err != nil {
+		return workPass{}, err
+	}
+	if err := settleClaimedTasks(ctx, state, install, emit, options.Logger); err != nil {
+		return workPass{}, err
+	}
+	tasks, err := queue.ListTasks(ctx, db, state.Clock())
+	if err != nil {
+		return workPass{}, err
+	}
+	idle, err := idleRunnersFor(ctx, db, presenceByKey, tasks)
+	if err != nil {
+		return workPass{}, err
+	}
+	claims, err := claimIdleRunners(ctx, state, options, install, tasks, idle, emit, once)
+	if err != nil {
+		return workPass{}, err
+	}
+	if err := assignClaimedTasks(ctx, state, options, claims, emit); err != nil {
+		return workPass{}, err
+	}
+	return workPass{idle: len(idle), assigned: len(claims), tasks: tasks}, nil
+}
+
+// idleRunnersFor is the idle runners that hold no claimed task, in the order of their presence keys.
+func idleRunnersFor(ctx context.Context, db *store.Store, presenceByKey map[string]orchd.PresenceEntry, tasks []orchd.Task) ([]idleRunner, error) {
+	// An agent holding a claimed task has it, even before its first report: it takes no other.
+	holding := map[string]bool{}
+	for _, task := range tasks {
+		if task.State == orchd.TaskStateClaimed {
+			if attempt := currentAttempt(task); attempt != nil {
+				holding[attempt.AgentId] = true
+			}
+		}
+	}
+	idle := []idleRunner{}
+	for _, entry := range sortedPresence(presenceByKey) {
+		if !agentIdle(entry) {
+			continue
+		}
+		runner, err := runnerOf(ctx, db, entry)
+		if err != nil {
+			return nil, err
+		}
+		if runner != nil && !holding[runner.agentID] {
+			idle = append(idle, *runner)
+		}
+	}
+	return idle, nil
+}
+
+// claimIdleRunners claims the next queued task for each idle runner, and emits each claim.
+func claimIdleRunners(ctx context.Context, state *DaemonState, options types.WorkOptions, install types.GlobalSettings, tasks []orchd.Task, idle []idleRunner, emit emitter, once bool) ([]runnerClaim, error) {
+	db := storeOf(state)
+	claims := []runnerClaim{}
+	for _, runner := range idle {
+		// The facade resolves agent/pack/space eligibility from the registered
+		// agent id and open pack intake. A foreign pack never sees this task.
+		task, err := queue.NextQueuedTask(ctx, db, state.Clock(), runner.agentID, int(install.Queue.MaxRetries), tasks)
+		if err != nil {
+			return nil, err
+		}
+		dispatchID := util.RandomUUID()
+		if task == nil {
+			continue
+		}
+		taken, err := queue.ClaimTask(ctx, db, state.Clock(), task.Id, runner.agentID, dispatchID)
+		if err != nil {
+			return nil, err
+		}
+		if !taken {
+			continue
+		}
+		claimed, err := queue.RequireTask(ctx, db, state.Clock(), task.Id)
+		if err != nil {
+			return nil, err
+		}
+		if err := emitTaskEvent(ctx, db, runner.entry, claimed, task.State, orchd.Optional[string]{}, emit); err != nil {
+			return nil, err
+		}
+		claims = append(claims, runnerClaim{entry: runner.entry, claimed: claimed})
+		if once || aborted(ctx, options) {
+			break
+		}
+	}
+	return claims, nil
+}
+
+// assignClaimedTasks pushes each claimed task to its agent, up to the configured dispatch concurrency.
+func assignClaimedTasks(ctx context.Context, state *DaemonState, options types.WorkOptions, claims []runnerClaim, emit emitter) error {
+	current, err := options.Settings.Current()
+	if err != nil {
+		return err
+	}
+	_, err = util.MapWithLimit(ctx.Done(), claims, int(current.Queue.DispatchConcurrency), func(item runnerClaim) (struct{}, error) {
+		return struct{}{}, assignTask(ctx, state, options, item.entry, item.claimed, emit)
+	})
+	return err
+}
+
+// hasClaimedTask is true when any task is claimed.
+func hasClaimedTask(tasks []orchd.Task) bool {
+	return slices.ContainsFunc(tasks, func(task orchd.Task) bool { return task.State == orchd.TaskStateClaimed })
+}
+
+// stopWhenIdle is true when a pass assigned nothing, no task is claimed, and the loop is not continuous.
+func stopWhenIdle(pass workPass, continuous bool) bool {
+	return pass.assigned == 0 && !hasClaimedTask(pass.tasks) && !continuous
 }

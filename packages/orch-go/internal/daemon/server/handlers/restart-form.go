@@ -217,6 +217,29 @@ func planSwitch(ctx context.Context, state *server.DaemonState, view orchd.Agent
 	if target == nil {
 		return switchPlan{}, fmt.Errorf("harness %s has no %s form", adapter.Id, form)
 	}
+	if err := requireBackendForm(state, view, form); err != nil {
+		return switchPlan{}, err
+	}
+	sessionID, err := recordedSessionID(ctx, state, types.AgentId(view.Id))
+	if err != nil {
+		return switchPlan{}, err
+	}
+	if !sessionID.Set {
+		return switchPlan{}, fmt.Errorf("cannot switch %s to %s: no session id is recorded", view.Name, form)
+	}
+	if err := requireSharedSessions(view, adapter, form, *target); err != nil {
+		return switchPlan{}, err
+	}
+	if target.Stdio == formStdioPipes {
+		if err := requireReopen(ctx, state, view, adapter, form, target.Driver); err != nil {
+			return switchPlan{}, err
+		}
+	}
+	return switchPlan{target: *target, sessionID: sessionID.Value}, nil
+}
+
+// requireBackendForm refuses a switch to a form the agent's backend does not run.
+func requireBackendForm(state *server.DaemonState, view orchd.AgentView, form types.FormId) error {
 	var backendID orchd.Optional[string]
 	if view.Environment.Plexer.Set {
 		backendID = view.Environment.Plexer
@@ -227,22 +250,19 @@ func planSwitch(ctx context.Context, state *server.DaemonState, view orchd.Agent
 			offers = backend.Offers()
 		}
 	}
-	if offers == nil || !types.OffersForm(offers, form) {
-		named := "none"
-		if backendID.Set {
-			named = backendID.Value
-		}
-		return switchPlan{}, fmt.Errorf("cannot switch %s to %s: its backend %s does not run that form", view.Name, form, named)
+	if offers != nil && types.OffersForm(offers, form) {
+		return nil
 	}
-	sessionID, err := recordedSessionID(ctx, state, types.AgentId(view.Id))
-	if err != nil {
-		return switchPlan{}, err
+	named := "none"
+	if backendID.Set {
+		named = backendID.Value
 	}
-	if !sessionID.Set {
-		return switchPlan{}, fmt.Errorf("cannot switch %s to %s: no session id is recorded", view.Name, form)
-	}
-	// The orchd-held side of the switch says whether the harness's terminal program reads its
-	// sessions.
+	return fmt.Errorf("cannot switch %s to %s: its backend %s does not run that form", view.Name, form, named)
+}
+
+// requireSharedSessions refuses a switch whose orchd-held side does not share sessions with the
+// harness's terminal program.
+func requireSharedSessions(view orchd.AgentView, adapter types.AgentAdapter, form types.FormId, target formRole) error {
 	var held types.HeldSessionDriver
 	if target.Stdio == formStdioPipes {
 		held = target.Driver
@@ -250,14 +270,9 @@ func planSwitch(ctx context.Context, state *server.DaemonState, view orchd.Agent
 		held = server.SessionDriver(adapter, types.FormId(view.Form.Value))
 	}
 	if held == nil || !held.SharesSessions() {
-		return switchPlan{}, fmt.Errorf("cannot switch %s to %s: the %s binding does not share sessions with its TUI", view.Name, form, adapter.Id)
+		return fmt.Errorf("cannot switch %s to %s: the %s binding does not share sessions with its TUI", view.Name, form, adapter.Id)
 	}
-	if target.Stdio == formStdioPipes {
-		if err := requireReopen(ctx, state, view, adapter, form, target.Driver); err != nil {
-			return switchPlan{}, err
-		}
-	}
-	return switchPlan{target: *target, sessionID: sessionID.Value}, nil
+	return nil
 }
 
 func prepareSwitch(ctx context.Context, state *server.DaemonState, agent types.HereAgent, adapter types.AgentAdapter, form types.FormId) (orchd.AgentView, types.BackendSpawnOpts, switchPlan, error) {

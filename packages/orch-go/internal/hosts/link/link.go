@@ -750,34 +750,43 @@ func greetingOf(line wire.Line) *greetingAnswer {
 // failureReason says why a link that never sent its greeting, or stopped answering, is down. The two
 // refusals a new host gives are named with the step that clears them.
 func failureReason(name string, code *int64, stderr []string) string {
-	var lastStderr *string
-	if len(stderr) > 0 {
-		last := stderr[len(stderr)-1]
-		lastStderr = &last
-	}
-	// sh says `orch: not found`, cmd `'orch' is not recognized`, PowerShell `The term 'orch' is not recognized`.
-	notFound := code != nil && *code == commandNotFound
-	for _, line := range stderr {
-		if orchNotFound.MatchString(line) {
-			notFound = true
-		}
-	}
-	if notFound {
+	if isNotFoundFailure(code, stderr) {
 		return fmt.Sprintf("orch is not installed on %s, or is not on the PATH that account's shell sets. Run orch host add %s again to see which orch it finds", name, name)
 	}
-	if lastStderr != nil && strings.Contains(*lastStderr, "Permission denied (publickey") {
-		return fmt.Sprintf("%s refused orch's key. Put the line 'orch host key %s' prints into ~/.ssh/authorized_keys there", name, name)
-	}
-	if lastStderr != nil && (strings.Contains(*lastStderr, "Host key verification failed") || strings.Contains(*lastStderr, "REMOTE HOST IDENTIFICATION HAS CHANGED")) {
-		return fmt.Sprintf("%s presented a host key orch does not trust. Run orch host add %s again to review it", name, name)
-	}
-	if lastStderr != nil {
-		return fmt.Sprintf("%s said:\n%s", name, strings.Join(stderr, "\n"))
+	if len(stderr) > 0 {
+		return stderrFailureReason(name, stderr)
 	}
 	if code == nil {
 		return "ssh was stopped by a signal"
 	}
 	return fmt.Sprintf("ssh exited with code %d", *code)
+}
+
+// isNotFoundFailure is whether the far shell could not find orch: by its exit code, or by any stderr line naming it.
+func isNotFoundFailure(code *int64, stderr []string) bool {
+	// sh says `orch: not found`, cmd `'orch' is not recognized`, PowerShell `The term 'orch' is not recognized`.
+	if code != nil && *code == commandNotFound {
+		return true
+	}
+	for _, line := range stderr {
+		if orchNotFound.MatchString(line) {
+			return true
+		}
+	}
+	return false
+}
+
+// stderrFailureReason names the refusal the last stderr line shows, or else quotes all of stderr. The caller
+// holds at least one stderr line.
+func stderrFailureReason(name string, stderr []string) string {
+	last := stderr[len(stderr)-1]
+	if strings.Contains(last, "Permission denied (publickey") {
+		return fmt.Sprintf("%s refused orch's key. Put the line 'orch host key %s' prints into ~/.ssh/authorized_keys there", name, name)
+	}
+	if strings.Contains(last, "Host key verification failed") || strings.Contains(last, "REMOTE HOST IDENTIFICATION HAS CHANGED") {
+		return fmt.Sprintf("%s presented a host key orch does not trust. Run orch host add %s again to review it", name, name)
+	}
+	return fmt.Sprintf("%s said:\n%s", name, strings.Join(stderr, "\n"))
 }
 
 // startProcess starts the far process of one dial and the goroutines that read it.

@@ -175,12 +175,9 @@ func RegisterSession(ctx context.Context, state *DaemonState, params orchd.Sessi
 	if err != nil {
 		return orchd.RegisteredSession{}, err
 	}
-	var startedInside orchd.Optional[string]
-	if alreadyRegistered == nil {
-		startedInside, err = selfid.EnclosingAgent(ctx, db, process)
-		if err != nil {
-			return orchd.RegisteredSession{}, err
-		}
+	startedInside, err := startedInsideOf(ctx, db, process, alreadyRegistered == nil)
+	if err != nil {
+		return orchd.RegisteredSession{}, err
 	}
 	if startedInside.Set && facts.harness == launch.OperatorHarnessId {
 		return enclosingIdentity(ctx, db, startedInside.Value)
@@ -207,20 +204,38 @@ func RegisterSession(ctx context.Context, state *DaemonState, params orchd.Sessi
 		logger.Info("session.repointed", orchlog.Text("agentId", string(identityResult.ID)), orchlog.Text("harnessId", facts.harness))
 	}
 	warning := plexerRegistrationWarning(state.Backends, facts.environment.plexerID, facts.environment.plexerVersion)
-	unleased := []orchd.Orphan{}
-	if alreadyRegistered == nil {
-		orphans, err := authority.OrphanAgents(ctx, state.Liveness, db)
-		if err != nil {
-			return orchd.RegisteredSession{}, err
-		}
-		for _, orphan := range orphans {
-			unleased = append(unleased, orchd.Orphan{Id: orphan.Id, Name: orphan.Name})
-		}
+	unleased, err := unleasedOrphans(ctx, state, db, alreadyRegistered == nil)
+	if err != nil {
+		return orchd.RegisteredSession{}, err
 	}
 	return orchd.RegisteredSession{
 		Id: string(identityResult.ID), Label: identityResult.Label, Kind: orchd.RegisteredSessionKindSession,
 		RegistrationWarning: warning, Unleased: unleased,
 	}, nil
+}
+
+// startedInsideOf returns the agent that encloses a process registered for the first time. A process already registered has no enclosing agent to look up.
+func startedInsideOf(ctx context.Context, db *store.Store, process orchd.HostedProcess, firstTime bool) (orchd.Optional[string], error) {
+	if !firstTime {
+		return orchd.Optional[string]{}, nil
+	}
+	return selfid.EnclosingAgent(ctx, db, process)
+}
+
+// unleasedOrphans lists the orphan agents a session registered for the first time leaves unleased. A session already registered leaves none.
+func unleasedOrphans(ctx context.Context, state *DaemonState, db *store.Store, firstTime bool) ([]orchd.Orphan, error) {
+	unleased := []orchd.Orphan{}
+	if !firstTime {
+		return unleased, nil
+	}
+	orphans, err := authority.OrphanAgents(ctx, state.Liveness, db)
+	if err != nil {
+		return nil, err
+	}
+	for _, orphan := range orphans {
+		unleased = append(unleased, orchd.Orphan{Id: orphan.Id, Name: orphan.Name})
+	}
+	return unleased, nil
 }
 
 // ClaimIdentity claims the agent identity declared by a caller's session.

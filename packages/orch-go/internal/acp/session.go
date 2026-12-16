@@ -151,33 +151,6 @@ type AcpClientInfo struct {
 	Version string
 }
 
-// AcpSession is one conversation on a live ACP connection.
-type AcpSession interface {
-	// SessionID is the conversation's id now. Renew replaces it.
-	SessionID() string
-	// Offer is what the agent said it supports.
-	Offer() acpOffer
-	// Prompt sends one prompt and returns why the turn stopped.
-	Prompt(ctx context.Context, text string) (acpgo.StopReason, error)
-	// Cancel cancels the running turn and every open permission ask.
-	Cancel(ctx context.Context) error
-	// SetMode selects a session mode.
-	SetMode(ctx context.Context, modeID string) error
-	// SetModel selects one of the values the agent's model option offers; any other value is an error.
-	SetModel(ctx context.Context, value string) error
-	// SetThinking selects a thinking level the agent's thought-level option offers. It answers false,
-	// and sends nothing, when the agent has no such option for the current model or does not offer the
-	// level: it keeps its own.
-	SetThinking(ctx context.Context, level string) (bool, error)
-	// Renew starts a fresh conversation on the same connection, carrying over every selected option,
-	// model first. It closes the old one when the agent offers close. It answers the new session id.
-	Renew(ctx context.Context) (string, error)
-	// Close closes the session and ends the connection.
-	Close(ctx context.Context) error
-	// Ended is closed once the connection has ended.
-	Ended() <-chan struct{}
-}
-
 // thoughtLevel is the ACP category of the option that selects a thinking level.
 const thoughtLevel = "thought_level"
 
@@ -297,8 +270,8 @@ type carriedOption struct {
 	value    string
 }
 
-// acpSession is the AcpSession over one connection.
-type acpSession struct {
+// AcpSession is one conversation on a live ACP connection.
+type AcpSession struct {
 	conn     *acpgo.Conn
 	handlers acpSessionHandlers
 	cwd      string
@@ -322,7 +295,7 @@ type acpSession struct {
 
 // acpClient is the client side of the connection: it takes updates and permission requests.
 type acpClient struct {
-	session *acpSession
+	session *AcpSession
 }
 
 // HandleRequest answers the one request an agent sends a client that offers no file system or
@@ -351,7 +324,7 @@ func (c acpClient) HandleNotification(_ context.Context, method string, params j
 }
 
 // update delivers an update of this session, or holds it until the session id is known.
-func (s *acpSession) update(notification acpgo.SessionNotification) {
+func (s *AcpSession) update(notification acpgo.SessionNotification) {
 	s.order.Lock()
 	defer s.order.Unlock()
 	s.mu.Lock()
@@ -367,7 +340,7 @@ func (s *acpSession) update(notification acpgo.SessionNotification) {
 }
 
 // observe records the options an update reports and hands the update on.
-func (s *acpSession) observe(update acpgo.SessionUpdate) {
+func (s *AcpSession) observe(update acpgo.SessionUpdate) {
 	switch changed := update.(type) {
 	case acpgo.ConfigOptionUpdated:
 		s.mu.Lock()
@@ -378,7 +351,7 @@ func (s *acpSession) observe(update acpgo.SessionUpdate) {
 }
 
 // cancelAsks cancels every permission ask that is still open.
-func (s *acpSession) cancelAsks() {
+func (s *AcpSession) cancelAsks() {
 	s.mu.Lock()
 	cancels := make([]context.CancelFunc, 0, len(s.asks))
 	for _, cancel := range s.asks {
@@ -407,7 +380,7 @@ type permissionAnswer struct {
 
 // permission asks the handlers about one permission request. An ask for another session, or one
 // cancelled before it is answered, is answered as cancelled.
-func (s *acpSession) permission(ctx context.Context, request acpgo.RequestPermissionRequest) (acpgo.RequestPermissionResponse, error) {
+func (s *AcpSession) permission(ctx context.Context, request acpgo.RequestPermissionRequest) (acpgo.RequestPermissionResponse, error) {
 	s.mu.Lock()
 	id, known := s.id, s.hasID
 	s.mu.Unlock()
@@ -452,17 +425,17 @@ func (s *acpSession) permission(ctx context.Context, request acpgo.RequestPermis
 }
 
 // newSessionParams are the parameters that start a conversation in the session's working directory.
-func (s *acpSession) newSessionParams() acpgo.NewSessionRequest {
+func (s *AcpSession) newSessionParams() acpgo.NewSessionRequest {
 	return acpgo.NewSessionRequest{Cwd: s.cwd, McpServers: []acpgo.McpServer{}}
 }
 
 // openAcpSession opens one session over the supplied process streams. The ctx bounds the opening
 // only: each later call takes its own.
-func openAcpSession(ctx context.Context, streams AcpStreams, open AcpOpen, handlers acpSessionHandlers, info AcpClientInfo) (AcpSession, error) {
+func openAcpSession(ctx context.Context, streams AcpStreams, open AcpOpen, handlers acpSessionHandlers, info AcpClientInfo) (*AcpSession, error) {
 	if open == nil || !open.Kind().Valid() {
 		return nil, errors.New("an ACP session needs an open request")
 	}
-	s := &acpSession{handlers: handlers, cwd: openCwd(open), ended: make(chan struct{}), asks: map[int]context.CancelFunc{}}
+	s := &AcpSession{handlers: handlers, cwd: openCwd(open), ended: make(chan struct{}), asks: map[int]context.CancelFunc{}}
 	if id, ok := openSessionID(open); ok {
 		s.id, s.hasID = id, true
 	}
@@ -481,7 +454,7 @@ func openAcpSession(ctx context.Context, streams AcpStreams, open AcpOpen, handl
 }
 
 // start initializes the agent and opens the conversation on it.
-func (s *acpSession) start(ctx context.Context, open AcpOpen, info AcpClientInfo) error {
+func (s *AcpSession) start(ctx context.Context, open AcpOpen, info AcpClientInfo) error {
 	initialized, err := initializeAgent(ctx, s.conn, info)
 	if err != nil {
 		return err
@@ -568,23 +541,23 @@ func (s *acpSession) start(ctx context.Context, open AcpOpen, info AcpClientInfo
 }
 
 // currentID is the conversation's id now.
-func (s *acpSession) currentID() string {
+func (s *AcpSession) currentID() string {
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	return s.id
 }
 
 // SessionID is the conversation's id now. Renew replaces it.
-func (s *acpSession) SessionID() string { return s.currentID() }
+func (s *AcpSession) SessionID() string { return s.currentID() }
 
 // Offer is what the agent said it supports.
-func (s *acpSession) Offer() acpOffer { return s.offer }
+func (s *AcpSession) Offer() acpOffer { return s.offer }
 
 // Ended is closed once the connection has ended.
-func (s *acpSession) Ended() <-chan struct{} { return s.ended }
+func (s *AcpSession) Ended() <-chan struct{} { return s.ended }
 
 // optionOf is the option the agent reported for a category.
-func (s *acpSession) optionOf(category string) (acpgo.SessionConfigOption, bool) {
+func (s *AcpSession) optionOf(category string) (acpgo.SessionConfigOption, bool) {
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	for _, option := range s.options {
@@ -596,7 +569,7 @@ func (s *acpSession) optionOf(category string) (acpgo.SessionConfigOption, bool)
 }
 
 // selectOption selects `value` on an option, after checking the agent offers it.
-func (s *acpSession) selectOption(ctx context.Context, option acpgo.SessionConfigOption, value, what string) error {
+func (s *AcpSession) selectOption(ctx context.Context, option acpgo.SessionConfigOption, value, what string) error {
 	offered := selectValues(option)
 	if !slices.Contains(offered, value) {
 		return fmt.Errorf("Agent offers no %s %s; it offers %s", what, value, strings.Join(offered, ", "))
@@ -616,7 +589,7 @@ func (s *acpSession) selectOption(ctx context.Context, option acpgo.SessionConfi
 }
 
 // Prompt sends one prompt and returns why the turn stopped.
-func (s *acpSession) Prompt(ctx context.Context, text string) (acpgo.StopReason, error) {
+func (s *AcpSession) Prompt(ctx context.Context, text string) (acpgo.StopReason, error) {
 	s.mu.Lock()
 	if s.prompting {
 		s.mu.Unlock()
@@ -639,19 +612,19 @@ func (s *acpSession) Prompt(ctx context.Context, text string) (acpgo.StopReason,
 }
 
 // Cancel cancels the running turn and every open permission ask.
-func (s *acpSession) Cancel(ctx context.Context) error {
+func (s *AcpSession) Cancel(ctx context.Context) error {
 	s.cancelAsks()
 	return s.conn.Notify(ctx, acpgo.MethodSessionCancel, acpgo.CancelNotification{SessionID: acpgo.SessionId(s.currentID())})
 }
 
 // SetMode selects a session mode.
-func (s *acpSession) SetMode(ctx context.Context, modeID string) error {
+func (s *AcpSession) SetMode(ctx context.Context, modeID string) error {
 	request := acpgo.SetSessionModeRequest{SessionID: acpgo.SessionId(s.currentID()), ModeID: acpgo.SessionModeId(modeID)}
 	return s.conn.Call(ctx, acpgo.MethodSessionSetMode, request, nil)
 }
 
 // SetModel selects one of the values the agent's model option offers; any other value is an error.
-func (s *acpSession) SetModel(ctx context.Context, value string) error {
+func (s *AcpSession) SetModel(ctx context.Context, value string) error {
 	option, ok := s.optionOf(modelCategory)
 	if !ok {
 		return errors.New("Agent does not offer a model config option")
@@ -660,7 +633,7 @@ func (s *acpSession) SetModel(ctx context.Context, value string) error {
 }
 
 // SetThinking selects a thinking level the agent's thought-level option offers.
-func (s *acpSession) SetThinking(ctx context.Context, level string) (bool, error) {
+func (s *AcpSession) SetThinking(ctx context.Context, level string) (bool, error) {
 	option, ok := s.optionOf(thoughtLevel)
 	if !ok || !slices.Contains(selectValues(option), level) {
 		return false, nil
@@ -673,7 +646,7 @@ func (s *acpSession) SetThinking(ctx context.Context, level string) (bool, error
 
 // Renew starts a fresh conversation on the same connection, carrying over every selected option,
 // model first. It closes the old one when the agent offers close.
-func (s *acpSession) Renew(ctx context.Context) (string, error) {
+func (s *AcpSession) Renew(ctx context.Context) (string, error) {
 	s.mu.Lock()
 	if s.prompting {
 		s.mu.Unlock()
@@ -726,7 +699,7 @@ func (s *acpSession) Renew(ctx context.Context) (string, error) {
 }
 
 // Close closes the session when the agent offers close, and ends the connection.
-func (s *acpSession) Close(ctx context.Context) error {
+func (s *AcpSession) Close(ctx context.Context) error {
 	s.cancelAsks()
 	var err error
 	if s.offer.Close {

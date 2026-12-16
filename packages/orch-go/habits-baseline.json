@@ -25,7 +25,6 @@
   "internal/commands/verbs string-id 1",
   "internal/control string-id 2",
   "internal/control/dispatch assert 3",
-  "internal/daemon/client assert 6",
   "internal/daemon/client discard 10",
   "internal/daemon/client/clienttest discard 2",
   "internal/daemon/server assert 5",

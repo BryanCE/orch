@@ -62,14 +62,6 @@ func (subject readSubject) sessionAdapterMissing() (string, bool) {
 	return adapterID, true
 }
 
-// agentLogger returns the logger for lines about one agent: its own when the key is an agent id.
-func agentLogger(logger types.Logger, key string) types.Logger {
-	if shared.IsAgentId(key) {
-		return logger.ForAgent(key)
-	}
-	return logger
-}
-
 func subjectOf(ctx context.Context, orchDir types.OrchDir, packageRoot string, db *store.Store, book *presence.Book, agent types.HereAgent, logger types.Logger) (readSubject, error) {
 	key := string(agent.ID)
 	view, err := db.AgentView(ctx, key)
@@ -96,7 +88,7 @@ func subjectOf(ctx context.Context, orchDir types.OrchDir, packageRoot string, d
 	if presenceEntry != nil && presenceEntry.Status != nil {
 		sessionPath = presenceEntry.Status.SessionPath
 	}
-	return readSubject{ctx: ctx, orchDir: orchDir, key: key, label: label, presence: presenceEntry, adapter: adapter, sessionPath: sessionPath, transcript: transcript, logger: agentLogger(logger, key), db: db}, nil
+	return readSubject{ctx: ctx, orchDir: orchDir, key: key, label: label, presence: presenceEntry, adapter: adapter, sessionPath: sessionPath, transcript: transcript, logger: shared.AgentLogger(logger, key), db: db}, nil
 }
 
 func readSession(subject readSubject) (*orchd.SessionView, error) {

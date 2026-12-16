@@ -25,13 +25,6 @@ type Spawned = orchd.SpawnResultSpawned
 // spawnedAgent is one agent orchd launched, with the tuning it launched on.
 type spawnedAgent = orchd.SpawnedAgent
 
-func spawnLogger(logger types.Logger, key string) types.Logger {
-	if key != "" && shared.IsAgentId(key) {
-		return logger.ForAgent(key)
-	}
-	return logger
-}
-
 // awaitAgentsUp holds one agent-wait per agent until that agent comes up, all at once; it returns only the ones that
 // did. Each agent is printed when its own request answers.
 func awaitAgentsUp(ctx context.Context, services types.DaemonClient, created []spawnedAgent, startup orchd.StartupSignal, json bool) ([]spawnedAgent, error) {
@@ -57,7 +50,7 @@ func awaitAgentsUp(ctx context.Context, services types.DaemonClient, created []s
 		// A stalled agent is a failed spawn: it holds its name and answers no control traffic. Reporting it
 		// on stdout while exiting 0 is what let a scripted fleet launch read as success and dispatch into
 		// agents that never came up.
-		spawnLogger(services.Logger, agent.Key).Error("spawn.stalled", orchlog.Text("handle", agent.Handle), orchlog.Text("name", agent.Name))
+		shared.AgentLogger(services.Logger, agent.Key).Error("spawn.stalled", orchlog.Text("handle", agent.Handle), orchlog.Text("name", agent.Name))
 		commands.Print(fmt.Sprintf("STALLED %s  %s - never came up; try: orch restart %s\n", agent.Handle, agent.Name, agent.Name))
 		commands.ExitCode = orchd.ExitCodeFailure
 	}
@@ -176,7 +169,7 @@ func warnUnregisteredAgents(logger types.Logger, created, registeredAgents []spa
 	}
 	for _, agent := range created {
 		if !registeredKeys[agent.Key] {
-			spawnLogger(logger, agent.Key).Warn("spawn.not-attached", orchlog.Text("name", agent.Name))
+			shared.AgentLogger(logger, agent.Key).Warn("spawn.not-attached", orchlog.Text("name", agent.Name))
 			commands.Print(fmt.Sprintf("not pinned: %s bridge not attached; try: orch model %s <model>\n", agent.Name, agent.Name))
 		}
 	}
@@ -213,7 +206,7 @@ func dispatchSpawnPrompts(ctx context.Context, services types.DaemonClient, self
 		dispatched, err := control.DispatchToAgent(ctx, services, logger, agent.Key, prompt.Value, types.DispatchToAgentOptions{Harness: agent.Harness, Context: &workerContext})
 		if err != nil {
 			message := err.Error()
-			spawnLogger(logger, agent.Key).Error("spawn.dispatch-failed", orchlog.Text("name", agent.Name), orchlog.Text("error", message))
+			shared.AgentLogger(logger, agent.Key).Error("spawn.dispatch-failed", orchlog.Text("name", agent.Name), orchlog.Text("error", message))
 			commands.Print(fmt.Sprintf("warning: could not dispatch %s: %s\n", agent.Name, message))
 			continue
 		}

@@ -14,6 +14,7 @@ import (
 	"github.com/BryanCE/orch/packages/orch-go/internal/commands/spawn"
 	"github.com/BryanCE/orch/packages/orch-go/internal/daemon/client/clienttest"
 	"github.com/BryanCE/orch/packages/orch-go/internal/orchd"
+	"github.com/BryanCE/orch/packages/orch-go/internal/shared"
 	"github.com/BryanCE/orch/packages/orch-go/internal/types"
 	"github.com/BryanCE/orch/packages/orch-go/internal/util"
 )
@@ -31,17 +32,17 @@ func (l *taggedLogger) ForAgent(agentID string) types.Logger { return &taggedLog
 
 func TestSpawnLogger(t *testing.T) {
 	base := &taggedLogger{}
-	got, ok := spawnLogger(base, "abcdefghij").(*taggedLogger)
+	got, ok := shared.AgentLogger(base, "abcdefghij").(*taggedLogger)
 	if !ok {
 		t.Fatal("a good id gets a tagged logger")
 	}
 	if got.agent != "abcdefghij" {
 		t.Errorf("a good id gets its agent logger, got %q", got.agent)
 	}
-	if got := spawnLogger(base, "not an id"); got != types.Logger(base) {
+	if got := shared.AgentLogger(base, "not an id"); got != types.Logger(base) {
 		t.Error("a malformed key keeps the plain logger")
 	}
-	if got := spawnLogger(base, ""); got != types.Logger(base) {
+	if got := shared.AgentLogger(base, ""); got != types.Logger(base) {
 		t.Error("an empty key keeps the plain logger")
 	}
 }

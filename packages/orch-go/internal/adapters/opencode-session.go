@@ -511,22 +511,9 @@ func (s *sessionLink) onEvent(raw serverEvent) {
 	case executionStarted:
 		s.startTurn(s.shiftPending())
 	case inboxDelivered:
-		for i, p := range s.pending {
-			if event.InboxID != "" && p.inboxID == event.InboxID {
-				s.pending = append(s.pending[:i], s.pending[i+1:]...)
-				break
-			}
-		}
+		s.dropPending(event.InboxID)
 	case textEnded:
-		said := js.Trim(event.Text)
-		message := js.Trim(event.AssistantMessageID)
-		if message != "" && message == s.turnMessage && s.turnText != "" {
-			s.turnText += "\n" + said
-		} else {
-			s.turnText = said
-		}
-		s.turnMessage = message
-		s.emit(orchd.SessionViewEntry{Role: orchd.SessionViewEntryRole("assistant"), Text: said})
+		s.sayText(event)
 	case toolInputStarted:
 		id, name := text.TextString(event.ID), text.TextString(event.Name)
 		if id.Set && name.Set {
@@ -537,15 +524,7 @@ func (s *sessionLink) onEvent(raw serverEvent) {
 		calls := []orchd.SessionToolCall{{Arg: toolArgument(event.Input), Name: s.toolName(key)}}
 		s.emit(orchd.SessionViewEntry{Role: orchd.SessionViewEntryRole("assistant"), ToolCalls: calls})
 	case toolFinished:
-		key := js.Trim(event.ID)
-		tool := s.toolName(key)
-		delete(s.toolNames, key)
-		said := contentText(event.Content)
-		if failure := text.TextString(event.Error.Message); event.failed && failure.Set {
-			said = failure.Value
-		}
-		failed := event.failed
-		s.emit(orchd.SessionViewEntry{Role: orchd.SessionViewEntryRole("tool"), Tool: tool, Text: said, IsError: orchd.Some(failed)})
+		s.finishTool(event)
 	case permissionRequest:
 		s.ask(event)
 	case permissionReplied:
@@ -553,6 +532,41 @@ func (s *sessionLink) onEvent(raw serverEvent) {
 	case executionEnded:
 		s.endTurn(event.state, executionFailure(event))
 	}
+}
+
+// dropPending forgets the pending delivery the inbox delivered.
+func (s *sessionLink) dropPending(inboxID string) {
+	for i, p := range s.pending {
+		if inboxID != "" && p.inboxID == inboxID {
+			s.pending = append(s.pending[:i], s.pending[i+1:]...)
+			return
+		}
+	}
+}
+
+// sayText shows a finished text, joining it to the turn's text when it continues the same message.
+func (s *sessionLink) sayText(event textEnded) {
+	said := js.Trim(event.Text)
+	message := js.Trim(event.AssistantMessageID)
+	if message != "" && message == s.turnMessage && s.turnText != "" {
+		s.turnText += "\n" + said
+	} else {
+		s.turnText = said
+	}
+	s.turnMessage = message
+	s.emit(orchd.SessionViewEntry{Role: orchd.SessionViewEntryRole("assistant"), Text: said})
+}
+
+// finishTool shows a finished tool call's output, or its failure, and forgets its name.
+func (s *sessionLink) finishTool(event toolFinished) {
+	key := js.Trim(event.ID)
+	tool := s.toolName(key)
+	delete(s.toolNames, key)
+	said := contentText(event.Content)
+	if failure := text.TextString(event.Error.Message); event.failed && failure.Set {
+		said = failure.Value
+	}
+	s.emit(orchd.SessionViewEntry{Role: orchd.SessionViewEntryRole("tool"), Tool: tool, Text: said, IsError: orchd.Some(event.failed)})
 }
 
 func executionFailure(ended executionEnded) orchd.Optional[string] {

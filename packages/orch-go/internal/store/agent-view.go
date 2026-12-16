@@ -703,7 +703,7 @@ func (f *fleetFacts) composeView(hub AgentsRow) (orchd.AgentView, error) {
 	view.Environment.Cwd = environment.Cwd
 	tuning, ok := f.tunings[hub.ID]
 	if !ok {
-		tuning = policy.NoTuning
+		tuning = policy.AgentTuning{}
 	}
 	view.Tuning.Model = tuning.Model
 	view.Tuning.Thinking = tuning.Thinking

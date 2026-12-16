@@ -17,7 +17,7 @@ import (
 	"github.com/BryanCE/orch/packages/orch-go/internal/tui"
 )
 
-// Prompter supplies the interactive setup operations. DefaultPrompter runs them on the terminal;
+// Prompter supplies the interactive setup operations. TerminalPrompter runs them on the terminal;
 // the settings editor answers them on its own screen.
 type Prompter interface {
 	PromptText(message string, suggested *string) (orchd.Optional[string], error)

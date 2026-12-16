@@ -8,23 +8,23 @@ import (
 )
 
 func TestCommandSpecByNameAndAlias(t *testing.T) {
-	if spec := CommandSpec("status"); spec == nil || spec.Name != "status" {
+	if spec := specOf(t, "status"); spec == nil || spec.Name != "status" {
 		t.Fatalf("status = %v", spec)
 	}
-	if spec := CommandSpec("kill"); spec == nil || spec.Name != "close" {
+	if spec := specOf(t, "kill"); spec == nil || spec.Name != "close" {
 		t.Fatalf("kill = %v", spec)
 	}
-	if spec := CommandSpec("--version"); spec == nil || spec.Name != "version" {
+	if spec := specOf(t, "--version"); spec == nil || spec.Name != "version" {
 		t.Fatalf("--version = %v", spec)
 	}
-	if CommandSpec("nope") != nil {
+	if specOf(t, "nope") != nil {
 		t.Fatal("nope should name no command")
 	}
 }
 
 func TestCommandsAreEverySection(t *testing.T) {
 	for _, name := range []string{"status", "dispatch", "result", "queue", "review", "spawn", "tab", "daemon", "help"} {
-		spec := CommandSpec(name)
+		spec := specOf(t, name)
 		if spec == nil {
 			t.Fatalf("%s missing", name)
 		}
@@ -35,8 +35,12 @@ func TestCommandsAreEverySection(t *testing.T) {
 }
 
 func TestGlobalFlags(t *testing.T) {
-	if flags := orchd.CLI().GlobalFlags; len(flags) != 3 || flags[0].Name != "--help" || flags[2].Name != "--stale-ok" {
-		t.Fatalf("global flags = %v", orchd.CLI().GlobalFlags)
+	catalogue, err := orchd.CLI()
+	if err != nil {
+		t.Fatal(err)
+	}
+	if flags := catalogue.GlobalFlags; len(flags) != 3 || flags[0].Name != "--help" || flags[2].Name != "--stale-ok" {
+		t.Fatalf("global flags = %v", catalogue.GlobalFlags)
 	}
 }
 
@@ -58,4 +62,14 @@ func TestParseCommand(t *testing.T) {
 	if _, err := ParseCommand("logs", []string{"--bogus"}); err == nil {
 		t.Fatal("unknown flag should fail")
 	}
+}
+
+// specOf is CommandSpec(word), failing the test when the catalogue does not decode.
+func specOf(t *testing.T, word string) *orchd.CommandSpec {
+	t.Helper()
+	spec, err := CommandSpec(word)
+	if err != nil {
+		t.Fatal(err)
+	}
+	return spec
 }

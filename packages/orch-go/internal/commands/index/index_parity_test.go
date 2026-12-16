@@ -15,7 +15,7 @@ func TestCommandsIndexParity(t *testing.T) {
 			switch call.Fn {
 			case "helpTopic":
 				word := parity.Arg[string](t, call, 0)
-				parity.Same(t, call, HelpTopic(files, word))
+				parity.Same(t, call, topicOf(t, files, word))
 			case "needsFirstRunSetup":
 				cmd := parity.Arg[*string](t, call, 1)
 				got, err := NeedsFirstRunSetup(nil, cmd, false)

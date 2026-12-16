@@ -9,17 +9,28 @@ import (
 )
 
 // CommandSpec returns the top-level spec a command word names, by name or alias, or nil.
-func CommandSpec(word string) *orchd.CommandSpec {
-	return cli.FindByNameOrAlias(orchd.CLI().Commands, word, func(spec orchd.CommandSpec) string { return spec.Name }, func(spec orchd.CommandSpec) []string { return spec.Aliases })
+func CommandSpec(word string) (*orchd.CommandSpec, error) {
+	catalogue, err := orchd.CLI()
+	if err != nil {
+		return nil, err
+	}
+	return cli.FindByNameOrAlias(catalogue.Commands, word, func(spec orchd.CommandSpec) string { return spec.Name }, func(spec orchd.CommandSpec) []string { return spec.Aliases }), nil
 }
 
 // ParseCommand parses a command's own argv against its spec. The one parse every `cmd*` does first.
 func ParseCommand(name string, args []string) (cli.Invocation, error) {
-	spec := CommandSpec(name)
+	spec, err := CommandSpec(name)
+	if err != nil {
+		return cli.Invocation{}, err
+	}
 	if spec == nil {
 		return cli.Invocation{}, fmt.Errorf("no command spec named %s", name)
 	}
-	return cli.ParseInvocation(*spec, args, orchd.CLI().GlobalFlags)
+	catalogue, err := orchd.CLI()
+	if err != nil {
+		return cli.Invocation{}, err
+	}
+	return cli.ParseInvocation(*spec, args, catalogue.GlobalFlags)
 }
 
 // ParseCommandWithoutPositionals parses a command whose grammar has no positional arguments.

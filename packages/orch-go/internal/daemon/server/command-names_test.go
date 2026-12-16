@@ -6,7 +6,10 @@ import (
 )
 
 func TestCommandNamesListEveryRegisteredCommand(t *testing.T) {
-	names := (&DaemonState{}).CommandNames()
+	names, err := (&DaemonState{}).CommandNames()
+	if err != nil {
+		t.Fatal(err)
+	}
 	if len(names) == 0 {
 		t.Fatal("no command names")
 	}

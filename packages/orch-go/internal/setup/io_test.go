@@ -25,7 +25,7 @@ func TestCheckedValuesDefaultsOmittedOptionsToChecked(t *testing.T) {
 	}
 }
 
-func TestDefaultPrompterNeedsATerminal(t *testing.T) {
+func TestTerminalPrompterNeedsATerminal(t *testing.T) {
 	file, err := os.Create(filepath.Join(t.TempDir(), "stdin"))
 	if err != nil {
 		t.Fatal(err)
@@ -38,10 +38,10 @@ func TestDefaultPrompterNeedsATerminal(t *testing.T) {
 	previous := os.Stdin
 	os.Stdin = file
 	defer func() { os.Stdin = previous }()
-	if _, err := DefaultPrompter.PromptText("name", nil); err == nil {
+	if _, err := TerminalPrompter(os.Stdout).PromptText("name", nil); err == nil {
 		t.Fatal("PromptText ran without a terminal")
 	}
-	if _, err := DefaultPrompter.PromptMultiselect("pick", idOptions([]string{"a"})); err == nil {
+	if _, err := TerminalPrompter(os.Stdout).PromptMultiselect("pick", idOptions([]string{"a"})); err == nil {
 		t.Fatal("PromptMultiselect ran without a terminal")
 	}
 }

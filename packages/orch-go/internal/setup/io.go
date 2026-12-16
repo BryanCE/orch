@@ -270,15 +270,17 @@ type terminalPrompter struct {
 	line func(text string)
 }
 
-// DefaultPrompter is the Prompter that asks on the terminal, each prompt drawn below what the
-// terminal already shows and left there once answered.
-var DefaultPrompter Prompter = terminalPrompter{
-	open: tui.OpenTerminal,
-	line: func(text string) {
-		if _, err := io.WriteString(os.Stdout, text); err != nil {
-			log.Printf("write setup prompt: %v", err)
-		}
-	},
+// TerminalPrompter is the Prompter that asks on the terminal, each prompt drawn below what the
+// terminal already shows and left there once answered. out is where its plain lines go.
+func TerminalPrompter(out io.Writer) Prompter {
+	return terminalPrompter{
+		open: tui.OpenTerminal,
+		line: func(text string) {
+			if _, err := io.WriteString(out, text); err != nil {
+				log.Printf("write setup prompt: %v", err)
+			}
+		},
+	}
 }
 
 // PrompterOn asks on a terminal that is already open.

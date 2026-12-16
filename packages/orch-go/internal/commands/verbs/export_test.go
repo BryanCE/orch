@@ -61,8 +61,6 @@ var RunSpace = runSpace
 var SinkFieldValue = sinkFieldValue
 var SkewWarning = skewWarning
 
-type TabAction = tabAction
-
 var TailEntries = tailEntries
 var TailLastText = tailLastText
 var UnitsOf = unitsOf

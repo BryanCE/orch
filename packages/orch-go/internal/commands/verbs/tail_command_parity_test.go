@@ -33,7 +33,7 @@ func TestCmdTailParity(t *testing.T) {
 			services := types.Services{OrchDir: types.OrchDir(dir), Settings: clienttest.DefaultSettings(t, dir)}
 			previous := commands.Stdout
 			var output strings.Builder
-			commands.Stdout = &output
+			commands.Stdout = commands.NewOutput(&output)
 			err := CmdTail(t.Context(), services, args)
 			commands.Stdout = previous
 			var message *string

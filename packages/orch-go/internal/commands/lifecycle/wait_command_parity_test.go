@@ -33,7 +33,7 @@ func TestCmdWaitParity(t *testing.T) {
 			})
 			services := types.Services{OrchDir: types.OrchDir(dir), Settings: clienttest.DefaultSettings(t, dir), Now: func() time.Time { return time.UnixMilli(0) }}
 			var err error
-			output := commandstest.Capture(&commands.Stdout, func() {
+			output := commandstest.Capture(commands.Stdout, func() {
 				err = CmdWait(t.Context(), services, args)
 			})
 			var message *string

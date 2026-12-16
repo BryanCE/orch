@@ -21,7 +21,7 @@ func TestPaneCommandsParity(t *testing.T) {
 			})
 			services := types.Services{OrchDir: types.OrchDir(dir), Settings: clienttest.DefaultSettings(t, dir)}
 			var err error
-			output := commandstest.Capture(&commands.Stdout, func() {
+			output := commandstest.Capture(commands.Stdout, func() {
 				switch call.Fn {
 				case "cmdPane":
 					err = CmdPane(t.Context(), services, args)

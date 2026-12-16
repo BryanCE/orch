@@ -38,7 +38,7 @@ func TestCmdModelParity(t *testing.T) {
 			})
 			services := types.DaemonClient{OrchDir: types.OrchDir(dir), Settings: clienttest.DefaultSettings(t, dir)}
 			var message *string
-			output := commandstest.Capture(&commands.Stdout, func() {
+			output := commandstest.Capture(commands.Stdout, func() {
 				if err := CmdModel(t.Context(), services, args); err != nil {
 					text := err.Error()
 					message = &text

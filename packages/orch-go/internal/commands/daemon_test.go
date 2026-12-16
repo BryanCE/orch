@@ -50,7 +50,7 @@ func TestJSONTextAndReportDaemonDown(t *testing.T) {
 	}
 	var out strings.Builder
 	saved := Stdout
-	Stdout = &out
+	Stdout = NewOutput(&out)
 	defer func() { Stdout = saved; ExitCode = 0 }()
 	reportDaemonDown(true, "not running")
 	if out.String() != `{"running":false,"reason":"not running"}`+"\n" || ExitCode != 1 {

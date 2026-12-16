@@ -28,7 +28,7 @@ func TestCmdAbortParity(t *testing.T) {
 			})
 			services := types.Services{OrchDir: types.OrchDir(dir), Settings: clienttest.DefaultSettings(t, dir)}
 			var err error
-			output := commandstest.Capture(&commands.Stdout, func() {
+			output := commandstest.Capture(commands.Stdout, func() {
 				err = CmdAbort(t.Context(), types.Services{OrchDir: types.OrchDir(dir), Settings: services.Settings}, args)
 			})
 			var message *string

@@ -16,7 +16,7 @@ func captureOut(t *testing.T) *bytes.Buffer {
 	var buffer bytes.Buffer
 	previous := commands.Stdout
 	previousCode := commands.ExitCode
-	commands.Stdout = &buffer
+	commands.Stdout = commands.NewOutput(&buffer)
 	commands.ExitCode = 0
 	t.Cleanup(func() { commands.Stdout = previous; commands.ExitCode = previousCode })
 	return &buffer

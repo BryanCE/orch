@@ -14,7 +14,7 @@ func capture(t *testing.T) *strings.Builder {
 	t.Helper()
 	var out strings.Builder
 	saved := commands.Stdout
-	commands.Stdout = &out
+	commands.Stdout = commands.NewOutput(&out)
 	t.Cleanup(func() { commands.Stdout = saved })
 	return &out
 }

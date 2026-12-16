@@ -153,7 +153,7 @@ func TestSinkFieldsAreReadFromDeclaredFlags(t *testing.T) {
 }
 
 func TestPrintInstalledSkills(t *testing.T) {
-	got := commandstest.Capture(&commands.Stdout, func() {
+	got := commandstest.Capture(commands.Stdout, func() {
 		printInstalledSkills(true, skillRoots{store: "/s", link: []string{"/a", "/b"}}, []string{"placed one"})
 	})
 	want := "skills.install = true\nskills.store   = /s\nskills.link    = /a, /b\n  placed one\n"
@@ -167,7 +167,7 @@ func TestPrintPromptEntries(t *testing.T) {
 	if err := json.Unmarshal([]byte(`{"file":{"path":"/p"},"host":null,"entries":["one\ntwo"]}`), &listed); err != nil {
 		t.Fatal(err)
 	}
-	got := commandstest.Capture(&commands.Stdout, func() { printPromptEntries(listed, "global") })
+	got := commandstest.Capture(commands.Stdout, func() { printPromptEntries(listed, "global") })
 	want := "prompt entries  /p (global)\n\n  1. one\n     two\n"
 	if got != want {
 		t.Fatalf("printPromptEntries = %q, want %q", got, want)

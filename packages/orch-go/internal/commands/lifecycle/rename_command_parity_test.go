@@ -34,7 +34,7 @@ func TestCmdRenameParity(t *testing.T) {
 			args := parity.Arg[[]string](t, call, 0)
 			services := types.Services{OrchDir: types.OrchDir(dir), Settings: clienttest.DefaultSettings(t, dir)}
 			var err error
-			output := commandstest.Capture(&commands.Stdout, func() { err = CmdRename(t.Context(), services, args) })
+			output := commandstest.Capture(commands.Stdout, func() { err = CmdRename(t.Context(), services, args) })
 			var message *string
 			if err != nil {
 				text := err.Error()

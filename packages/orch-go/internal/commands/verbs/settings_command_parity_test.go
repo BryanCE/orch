@@ -33,7 +33,7 @@ func TestCmdSettingsCommandParity(t *testing.T) {
 			services := types.Services{OrchDir: types.OrchDir(dir), Settings: clienttest.DefaultSettings(t, dir)}
 			previous := commands.Stdout
 			var output strings.Builder
-			commands.Stdout = &output
+			commands.Stdout = commands.NewOutput(&output)
 			reg, err := settings.LoadRegistry()
 			if err != nil {
 				t.Fatal(err)

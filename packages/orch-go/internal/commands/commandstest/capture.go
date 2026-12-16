@@ -7,13 +7,18 @@ import (
 	"strings"
 )
 
-// Capture runs write with *stdout replaced and returns what write sent to it. It is how a test reads
-// a command's output; pass the address of the package's Stdout.
-func Capture(stdout *io.Writer, write func()) string {
+// Capture runs write with stdout redirected and returns what write sent to it. It is how a test reads
+// a command's output; pass the package's Stdout.
+func Capture(stdout Redirectable, write func()) string {
 	var out strings.Builder
-	saved := *stdout
-	*stdout = &out
-	defer func() { *stdout = saved }()
+	saved := stdout.Redirect(&out)
+	defer stdout.Redirect(saved)
 	write()
 	return out.String()
+}
+
+// Redirectable is an output whose target a test can swap: Redirect sends later writes to to and
+// returns the target it had.
+type Redirectable interface {
+	Redirect(to io.Writer) io.Writer
 }

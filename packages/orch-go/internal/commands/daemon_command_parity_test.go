@@ -20,7 +20,7 @@ func TestCmdDaemonCommandParity(t *testing.T) {
 			})
 			services := types.Services{OrchDir: types.OrchDir(dir), Settings: clienttest.DefaultSettings(t, dir)}
 			var err error
-			output := commandstest.Capture(&Stdout, func() { err = CmdDaemon(t.Context(), services, args) })
+			output := commandstest.Capture(Stdout, func() { err = CmdDaemon(t.Context(), services, args) })
 			var message *string
 			if err != nil {
 				text := err.Error()

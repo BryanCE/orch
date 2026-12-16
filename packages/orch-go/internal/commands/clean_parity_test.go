@@ -28,7 +28,7 @@ func TestCmdCleanParity(t *testing.T) {
 			services := types.DaemonClient{OrchDir: types.OrchDir(dir), Settings: clienttest.DefaultSettings(t, dir)}
 			previous := Stdout
 			var output strings.Builder
-			Stdout = &output
+			Stdout = NewOutput(&output)
 			err := CmdClean(t.Context(), services, nil)
 			Stdout = previous
 			if err != nil {

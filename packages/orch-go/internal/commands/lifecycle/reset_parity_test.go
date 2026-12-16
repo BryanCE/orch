@@ -41,7 +41,7 @@ func TestClearSessionParity(t *testing.T) {
 			steal := parity.Arg[bool](t, call, 1)
 			var result ClearedAgent
 			var err error
-			output := commandstest.Capture(&commands.Stdout, func() {
+			output := commandstest.Capture(commands.Stdout, func() {
 				result, err = ClearSession(t.Context(), services, target, steal)
 			})
 			if output != "" {

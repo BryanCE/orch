@@ -28,7 +28,7 @@ func TestCmdHostParity(t *testing.T) {
 			if err != nil {
 				t.Fatal(err)
 			}
-			output := commandstest.Capture(&commands.Stdout, func() { err = CmdHost(t.Context(), reg, services, args, setup.TerminalPrompter(os.Stdout)) })
+			output := commandstest.Capture(commands.Stdout, func() { err = CmdHost(t.Context(), reg, services, args, setup.TerminalPrompter(os.Stdout)) })
 			var message *string
 			if err != nil {
 				text := err.Error()

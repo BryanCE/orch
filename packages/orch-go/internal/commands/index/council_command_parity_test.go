@@ -41,7 +41,7 @@ func TestCmdCouncilParity(t *testing.T) {
 				t.Fatal(err)
 			}
 			services := types.Services{OrchDir: types.OrchDir(dir), Settings: clienttest.DefaultSettings(t, dir)}
-			output := commandstest.Capture(&commands.Stdout, func() { err = cmdCouncil(t.Context(), reg, services, args) })
+			output := commandstest.Capture(commands.Stdout, func() { err = cmdCouncil(t.Context(), reg, services, args) })
 			var message *string
 			if err != nil {
 				text := err.Error()

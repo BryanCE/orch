@@ -25,7 +25,7 @@ func TestCmdQueueParity(t *testing.T) {
 			})
 			services := types.Services{OrchDir: types.OrchDir(dir), Settings: clienttest.DefaultSettings(t, dir)}
 			var commandErr error
-			output := commandstest.Capture(&Stdout, func() { commandErr = CmdQueue(t.Context(), services, args) })
+			output := commandstest.Capture(Stdout, func() { commandErr = CmdQueue(t.Context(), services, args) })
 			var message *string
 			if commandErr != nil {
 				text := commandErr.Error()

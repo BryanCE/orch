@@ -21,7 +21,7 @@ func TestCmdWorkArgumentParity(t *testing.T) {
 			})
 			services := types.Services{OrchDir: types.OrchDir(dir), Settings: clienttest.DefaultSettings(t, dir)}
 			var commandErr error
-			output := commandstest.Capture(&Stdout, func() {
+			output := commandstest.Capture(Stdout, func() {
 				commandErr = CmdWork(context.Background(), services, args)
 			})
 			var message *string

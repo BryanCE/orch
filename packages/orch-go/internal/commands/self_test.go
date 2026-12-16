@@ -37,7 +37,7 @@ func TestJsNumber(t *testing.T) {
 func TestPrint(t *testing.T) {
 	var buffer bytes.Buffer
 	previous := Stdout
-	Stdout = &buffer
+	Stdout = NewOutput(&buffer)
 	defer func() { Stdout = previous }()
 	Print("hi")
 	if buffer.String() != "hi" {

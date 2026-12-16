@@ -46,7 +46,7 @@ func smokeRun(t *testing.T, steps types.SmokeSteps) (bool, string, *recordingLog
 	t.Helper()
 	var out bytes.Buffer
 	previous := commands.Stdout
-	commands.Stdout = &out
+	commands.Stdout = commands.NewOutput(&out)
 	t.Cleanup(func() { commands.Stdout = previous })
 	logger := &recordingLogger{}
 	services := types.Services{Logger: logger, Settings: setupSmokeSettings(60_000)}

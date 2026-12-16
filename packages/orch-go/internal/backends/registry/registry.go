@@ -112,7 +112,7 @@ func NewRegistryOf(backends ...Backend) *Registry {
 // now is the clock and random supplies random values. records is what orchd keeps about its agents: headless records its agents through
 // it. ptys is the PTYs orchd holds, headlessExit runs when a headless child exits, and observeToolExec is
 // told of every attempt to run a plexer CLI. Every function is required.
-func NewRegistry(ctx context.Context, getenv func(string) string, now func() time.Time, random func() float64, records types.AgentRecords, ptys types.HeldPtysByPid, headlessExit func(), observeToolExec func(types.ToolExecRecord)) *Registry {
+func NewRegistry(ctx context.Context, getenv func(string) string, now func() time.Time, random func() float64, records *types.AgentRecords, ptys types.HeldPtysByPid, headlessExit func(), observeToolExec func(types.ToolExecRecord)) *Registry {
 	herdrBackend := herdr.NewHerdrBackend(ctx, getenv, now, observeToolExec)
 	orcaBackend := orca.NewOrcaBackend(getenv, now, observeToolExec)
 	r := NewRegistryOf(

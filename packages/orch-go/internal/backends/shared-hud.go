@@ -9,9 +9,9 @@ import (
 
 // PaneHudProvider provides the pane state a backend HUD reports.
 type PaneHudProvider interface {
-	PaneHandle(ctx context.Context, records types.AgentRecords, id *string) orchd.Optional[string]
-	HudActive(ctx context.Context, records types.AgentRecords, id *string) bool
-	CreatePaneStatusReporter(ctx context.Context, records types.AgentRecords, id *string, paneID orchd.Optional[string]) func(snapshot types.PaneStatusSnapshot)
+	PaneHandle(ctx context.Context, records *types.AgentRecords, id *string) orchd.Optional[string]
+	HudActive(ctx context.Context, records *types.AgentRecords, id *string) bool
+	CreatePaneStatusReporter(ctx context.Context, records *types.AgentRecords, id *string, paneID orchd.Optional[string]) func(snapshot types.PaneStatusSnapshot)
 }
 
 // HudPaneRoleSet holds the pane handle and HUD-active roles for one plexer.
@@ -25,11 +25,11 @@ func HudPaneRoles(plexer types.BackendId) HudPaneRoleSet {
 }
 
 // PaneHandle returns the agent's pane handle under this role set's plexer.
-func (roles HudPaneRoleSet) PaneHandle(ctx context.Context, records types.AgentRecords, id *string) orchd.Optional[string] {
+func (roles HudPaneRoleSet) PaneHandle(ctx context.Context, records *types.AgentRecords, id *string) orchd.Optional[string] {
 	return ResolvePaneHandle(ctx, records, id, roles.plexer)
 }
 
 // HudActive reports whether the agent has a pane under this role set's plexer.
-func (roles HudPaneRoleSet) HudActive(ctx context.Context, records types.AgentRecords, id *string) bool {
+func (roles HudPaneRoleSet) HudActive(ctx context.Context, records *types.AgentRecords, id *string) bool {
 	return HasPaneHandle(ctx, records, id, roles.plexer)
 }

@@ -11,8 +11,8 @@ import (
 
 func TestActivePaneHudParity(t *testing.T) {
 	r := registryWith([]paneHudProvider{{
-		isActive: func(context.Context, types.AgentRecords, *string) bool { return false },
-		hud: func(context.Context, types.AgentRecords, *string) types.PaneHud {
+		isActive: func(context.Context, *types.AgentRecords, *string) bool { return false },
+		hud: func(context.Context, *types.AgentRecords, *string) types.PaneHud {
 			t.Fatal("an inactive provider was asked for its hud")
 			return nil
 		},

@@ -41,9 +41,17 @@ func TestNoEnvironmentRole(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	answer, err := orchd.ExpectVariant[orchd.EnvironmentAnswer](result)
-	if err != nil || answer.Outcome != "answer" || answer.Reason != "no-environment-role" || answer.Text != "why" {
-		t.Fatalf("result = %+v, err = %v", answer, err)
+	variant, err := result.Variant()
+	if err != nil {
+		t.Fatal(err)
+	}
+	switch answer := variant.(type) {
+	case orchd.EnvironmentAnswer:
+		if answer.Outcome != "answer" || answer.Reason != "no-environment-role" || answer.Text != "why" {
+			t.Fatalf("result = %+v", answer)
+		}
+	case orchd.Spawned:
+		t.Fatalf("result = %+v, want an environment answer", answer)
 	}
 }
 

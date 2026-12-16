@@ -19,7 +19,7 @@ const setAsideSuffix = ".aside"
 // SetAsideLog is a session log set aside while a new one is written.
 type SetAsideLog struct {
 	Path string
-	Held bool
+	held bool
 }
 
 // OpenSessionLog creates an agent's session log, empty, when it does not exist.
@@ -53,7 +53,7 @@ func SetAsideSessionLog(path string) (*SetAsideLog, error) {
 	if err := os.WriteFile(path, []byte{}, 0o666); err != nil {
 		return nil, err
 	}
-	return &SetAsideLog{Path: path, Held: held}, nil
+	return &SetAsideLog{Path: path, held: held}, nil
 }
 
 // Keep deletes the log that was set aside.
@@ -61,7 +61,7 @@ func (log *SetAsideLog) Keep() error { return os.Remove(log.Path + setAsideSuffi
 
 // Restore puts the log that was set aside back over the new one.
 func (log *SetAsideLog) Restore() error {
-	if !log.Held {
+	if !log.held {
 		return nil
 	}
 	return util.ReplaceFile(log.Path+setAsideSuffix, log.Path)

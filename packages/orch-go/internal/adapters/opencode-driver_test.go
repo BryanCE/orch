@@ -12,22 +12,20 @@ import (
 )
 
 // silentServer is an opencode server that answers nothing: only its address, pid, environment and exit are read.
-func silentServer(exited <-chan struct{}) adapters.XopencodeServer {
-	return adapters.XopencodeServer{
-		URL:       func() string { return "http://127.0.0.1:4096" },
-		Pid:       func() int { return 4242 },
-		ClientEnv: func() map[string]string { return map[string]string{"A": "1"} },
-		Exited:    func() <-chan struct{} { return exited },
-		OnStderr:  func(func(text string)) {},
-		Listen:    func(adapters.XserverListener) func() { return func() {} },
-		Call: func(context.Context, string, string, adapters.XrequestBody) (json.RawMessage, error) {
-			return nil, nil
-		},
-	}
+type silentServer struct{ exited <-chan struct{} }
+
+func (silentServer) URL() string                             { return "http://127.0.0.1:4096" }
+func (silentServer) Pid() int                                { return 4242 }
+func (silentServer) ClientEnv() map[string]string            { return map[string]string{"A": "1"} }
+func (server silentServer) Exited() <-chan struct{}          { return server.exited }
+func (silentServer) OnStderr(func(text string))              {}
+func (silentServer) Listen(adapters.XserverListener) func()  { return func() {} }
+func (silentServer) Call(context.Context, string, string, adapters.XrequestBody) (json.RawMessage, error) {
+	return nil, nil
 }
 
 func TestTerminalArgvAttachesToTheSession(t *testing.T) {
-	got := adapters.XterminalArgv(silentServer(nil), "ses_1", "/work")
+	got := adapters.XterminalArgv(adapters.XlendServer(silentServer{}), "ses_1", "/work")
 	want := []string{"opencode", "--server", "http://127.0.0.1:4096", "--session", "ses_1", "/work"}
 	if !slices.Equal(got, want) {
 		t.Fatalf("argv = %#v", got)
@@ -75,7 +73,7 @@ func TestServerDriverIsOneDriver(t *testing.T) {
 func TestConnectionProcessIsTheSharedServer(t *testing.T) {
 	released := false
 	exited := make(chan struct{})
-	connection := adapters.NewOpencodeConnection(silentServer(exited), func() { released = true })
+	connection := adapters.NewOpencodeConnection(adapters.XlendServer(silentServer{exited: exited}), func() { released = true })
 	process := connection.Process()
 	if process.Pid != 4242 || !process.Shared || process.Exited != (<-chan struct{})(exited) {
 		t.Fatalf("process = %#v", process)
@@ -89,7 +87,7 @@ func TestConnectionProcessIsTheSharedServer(t *testing.T) {
 
 func TestTerminalSessionAttachesProgramAndReleases(t *testing.T) {
 	released := false
-	session := adapters.NewOpencodeTerminalSession(silentServer(nil), func() { released = true }, "ses_1", "/work")
+	session := adapters.NewOpencodeTerminalSession(adapters.XlendServer(silentServer{}), func() { released = true }, "ses_1", "/work")
 	if !slices.Equal(session.Argv(), []string{"opencode", "--server", "http://127.0.0.1:4096", "--session", "ses_1", "/work"}) {
 		t.Fatalf("argv = %#v", session.Argv())
 	}

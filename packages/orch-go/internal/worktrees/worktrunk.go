@@ -125,11 +125,6 @@ func (p *worktrunk) worktrunk(directory string, args ...string) (string, error) 
 }
 
 // ID is the provider's identity.
-// handle lends the provider's operations as a types.WorktreeProvider.
-func (p *worktrunk) handle() types.WorktreeProvider {
-	return types.WorktreeProvider{ID: p.ID, RepositoryDirectory: p.RepositoryDirectory, Unavailable: p.Unavailable, Create: p.Create, Provision: p.Provision, Land: p.Land, Remove: p.Remove}
-}
-
 func (p *worktrunk) ID() types.WorktreeProviderId { return orchd.Worktrunk }
 
 // RepositoryDirectory is nil: worktrunk picks the directory itself.

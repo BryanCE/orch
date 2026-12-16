@@ -129,8 +129,8 @@ func eventFieldsOf(event orchd.NotifyEvent) eventFields {
 }
 
 // decodedFields is the fields build reads from the event's variant T, or none when the event holds another.
-func decodedFields[T any](event orchd.NotifyEvent, build func(T) eventFields) eventFields {
-	arm, err := orchd.ExpectVariant[T](event)
+func decodedFields[T orchd.NotifyEventVariant](event orchd.NotifyEvent, build func(T) eventFields) eventFields {
+	arm, err := orchd.ExpectNotifyEvent[T](event)
 	if err != nil {
 		return eventFields{}
 	}

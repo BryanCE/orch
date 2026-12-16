@@ -39,7 +39,7 @@ func writePlayers(t *testing.T, directory string, tiers []sinks.SoundTier) {
 		name, mode = "%s.EXE", 0o600
 	}
 	for _, tier := range tiers {
-		if err := os.WriteFile(filepath.Join(directory, fmt.Sprintf(name, tier.bin)), nil, mode); err != nil {
+		if err := os.WriteFile(filepath.Join(directory, fmt.Sprintf(name, tier.Bin())), nil, mode); err != nil {
 			t.Fatal(err)
 		}
 	}
@@ -48,23 +48,23 @@ func writePlayers(t *testing.T, directory string, tiers []sinks.SoundTier) {
 func TestPlayDingRunsPlayersInSourceOrder(t *testing.T) {
 	current := sinks.TiersFor(host.HostOsCurrent())
 	directory := t.TempDir()
-	writePlayers(t, directory, current.tiers)
+	writePlayers(t, directory, current.Tiers())
 	env := map[string]string{"PATH": directory, "ORCH_DING_SOUND": "/recorded/sound"}
 	getenv := func(key string) string { return env[key] }
 	var tried []string
 	var bell string
 	played, err := sinks.PlayDing(context.Background(), getenv, func(path string) bool { return path == "/recorded/sound" }, func(_ context.Context, name string, args ...string) ([]byte, error) {
 		tried = append(tried, name+" "+strings.Join(args, " "))
-		if len(tried) < len(current.tiers) {
+		if len(tried) < len(current.Tiers()) {
 			return nil, os.ErrNotExist
 		}
 		return nil, nil
 	}, func(device string) error { bell = device; return nil })
-	if err != nil || !played || bell != "" || len(tried) != len(current.tiers) {
+	if err != nil || !played || bell != "" || len(tried) != len(current.Tiers()) {
 		t.Fatalf("played=%t err=%v bell=%q tried=%q", played, err, bell, tried)
 	}
-	for index, tier := range current.tiers {
-		want := tier.bin + " " + strings.Join(tier.args("/recorded/sound"), " ")
+	for index, tier := range current.Tiers() {
+		want := tier.Bin() + " " + strings.Join(tier.Args("/recorded/sound"), " ")
 		if tried[index] != want {
 			t.Fatalf("try %d = %q, want %q", index, tried[index], want)
 		}

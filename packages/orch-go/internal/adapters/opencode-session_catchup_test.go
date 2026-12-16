@@ -76,7 +76,7 @@ func driveRouted(t *testing.T, routes map[string]any) (*routedOpencodeServer, li
 	t.Helper()
 	server := &routedOpencodeServer{routes: routes}
 	log := linkEventLog{lines: make(chan string, 16)}
-	held := adapters.XdriveSession(server, "session", "/work", adapters.XsessionLaunch{Env: map[string]string{}}, nil, log, types.SessionOpenContext{Settings: func() types.GlobalSettings { return types.GlobalSettings{} }})
+	held := adapters.XdriveSession(adapters.XlendServer(server), "session", "/work", adapters.XsessionLaunch{Env: map[string]string{}}, nil, log, types.SessionOpenContext{Settings: func() types.GlobalSettings { return types.GlobalSettings{} }})
 	t.Cleanup(func() { _ = held.Close(context.Background()) })
 	return server, log
 }

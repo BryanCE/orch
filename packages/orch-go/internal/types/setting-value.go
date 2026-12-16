@@ -44,7 +44,7 @@ type SignerValue string
 type SinksValue struct{ Tree *schema.Value }
 
 // ModelsValue is a models setting's JSON.
-type ModelsValue struct{ Tree *schema.Value }
+type ModelsValue struct{ tree *schema.Value }
 
 // CompactionValue is the compaction table's JSON.
 type CompactionValue struct{ tree *schema.Value }
@@ -76,7 +76,7 @@ func (UnsetValue) MarshalJSON() ([]byte, error) { return []byte("null"), nil }
 func (v SinksValue) MarshalJSON() ([]byte, error) { return schema.Encode(v.Tree), nil }
 
 // MarshalJSON writes the models as the JSON they hold.
-func (v ModelsValue) MarshalJSON() ([]byte, error) { return schema.Encode(v.Tree), nil }
+func (v ModelsValue) MarshalJSON() ([]byte, error) { return schema.Encode(v.tree), nil }
 
 // MarshalJSON writes the table as the JSON it holds.
 func (v CompactionValue) MarshalJSON() ([]byte, error) { return schema.Encode(v.tree), nil }
@@ -130,7 +130,7 @@ func buildHeldValueTree(value SettingValue) (*schema.Value, bool) {
 	case SinksValue:
 		return held.Tree, true
 	case ModelsValue:
-		return held.Tree, true
+		return held.tree, true
 	case CompactionValue:
 		return held.tree, true
 	case LineupValue:
@@ -204,7 +204,7 @@ func readStructuredValue(kind SettingKindName, tree *schema.Value) (SettingValue
 	case SettingKindSinks:
 		return SinksValue{Tree: tree}, nil
 	case SettingKindModels:
-		return ModelsValue{Tree: tree}, nil
+		return ModelsValue{tree: tree}, nil
 	case SettingKindCompaction:
 		return CompactionValue{tree: tree}, nil
 	case SettingKindLineup:

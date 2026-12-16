@@ -23,7 +23,7 @@ func NewPaneHudProvider(isActive func(context.Context, *types.AgentRecords, *str
 	return paneHudProvider{isActive: isActive, hud: hud}
 }
 
-func NewProviderHud(statusReporter func(orchd.Optional[string]) func(types.PaneStatusSnapshot), notify func(types.BridgeNotifyEvent, types.NotificationSettings), readLabels func(func(orchd.PaneLabels)) <-chan bool) types.PaneHud {
+func NewProviderHud(statusReporter func(orchd.Optional[string]) func(types.PaneStatusSnapshot), notify func(types.BridgeNotifyEvent, types.NotificationSettings), readLabels func(func(orchd.PaneLabels)) <-chan bool) providerHud {
 	return providerHud{statusReporter: statusReporter, notify: notify, readLabels: readLabels}
 }
 

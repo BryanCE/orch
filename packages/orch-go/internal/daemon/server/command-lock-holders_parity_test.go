@@ -59,30 +59,40 @@ func TestCommandLockHoldersParity(t *testing.T) {
 	}
 
 	for _, call := range calls {
-		switch call.Fn {
-		case "holderIsDead":
-			pattern := parity.Arg[string](t, call, 0)
-			if pattern != deadHolderPattern {
-				continue
-			}
-			// The row is built here, not read from the store, because the script's release already deleted it.
-			dead, err := server.HolderIsDead(processplace.NewLiveness(processidentity.OSProbe{}, nil), nil, store.CommandLockRow{
-				Pattern:    pattern,
-				HostID:     own.Host,
-				Pid:        goneHolderPid,
-				Command:    "test",
-				AcquiredAt: 2,
-			})
-			if err != nil {
-				t.Fatal(err)
-			}
-			parity.Same(t, call, dead)
-		case "releaseDeadHolders":
-			parity.Same(t, call, releaseLeftLocked(t, own))
-		default:
-			t.Fatalf("unknown parity function %q", call.Fn)
-		}
+		checkCommandLockHolderCall(t, call, own)
 	}
+}
+
+func checkCommandLockHolderCall(t *testing.T, call parity.Call, own orchd.HostedProcess) {
+	t.Helper()
+	switch call.Fn {
+	case "holderIsDead":
+		checkHolderIsDeadCall(t, call, own)
+	case "releaseDeadHolders":
+		parity.Same(t, call, releaseLeftLocked(t, own))
+	default:
+		t.Fatalf("unknown parity function %q", call.Fn)
+	}
+}
+
+func checkHolderIsDeadCall(t *testing.T, call parity.Call, own orchd.HostedProcess) {
+	t.Helper()
+	pattern := parity.Arg[string](t, call, 0)
+	if pattern != deadHolderPattern {
+		return
+	}
+	// The row is built here, not read from the store, because the script's release already deleted it.
+	dead, err := server.HolderIsDead(processplace.NewLiveness(processidentity.OSProbe{}, nil), nil, store.CommandLockRow{
+		Pattern:    pattern,
+		HostID:     own.Host,
+		Pid:        goneHolderPid,
+		Command:    "test",
+		AcquiredAt: 2,
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	parity.Same(t, call, dead)
 }
 
 // releaseLeftLocked seeds two locks in a store of its own, this test process as the live holder and pid 999999 as the

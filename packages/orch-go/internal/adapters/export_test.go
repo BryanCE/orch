@@ -114,6 +114,8 @@ var XlaunchOf = launchOf
 type XmodelCatalogue = modelCatalogue
 type XopencodeConnection = opencodeConnection
 type XopencodeServer = opencodeServer
+
+var XlendServer = lendServer
 var XopencodeServerDriver = opencodeServerDriver
 type XopencodeTerminalSession = opencodeTerminalSession
 const XpasswordEnv = passwordEnv

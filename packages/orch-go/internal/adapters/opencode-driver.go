@@ -73,8 +73,7 @@ func (d opencodeDriver) Connect(ctx context.Context, opts types.BackendSpawnOpts
 	if err != nil {
 		return types.SessionConnection{}, err
 	}
-	connection := opencodeConnection{server: server, release: release, launch: launchOf(opts, env), openContext: openContext}
-	return types.SessionConnection{Process: connection.Process, Open: connection.Open}, nil
+	return types.LendConnection(opencodeConnection{server: server, release: release, launch: launchOf(opts, env), openContext: openContext}), nil
 }
 
 // Terminal attaches opencode's terminal program to a session on the shared server.

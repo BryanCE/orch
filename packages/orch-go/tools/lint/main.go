@@ -108,6 +108,9 @@ func lint(root string, dirs []string) ([]issue, error) {
 	if runErr != nil && !errors.As(runErr, &exited) {
 		return nil, runErr
 	}
+	if bytes.Contains(failure.Bytes(), []byte("typechecking error")) {
+		return nil, fmt.Errorf("a package does not compile, so the linter skipped it and its count is not true: %s", bytes.TrimSpace(failure.Bytes()))
+	}
 	return found.Issues, nil
 }
 

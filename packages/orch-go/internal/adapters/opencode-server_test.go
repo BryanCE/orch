@@ -40,7 +40,7 @@ func TestOpenCodeServerParity(t *testing.T) {
 }
 
 func TestServerIdentityReleasesBorrowedServer(t *testing.T) {
-	owner := &identityOwner{server: answeringServer(`{"version":" 2.2.7 "}`)}
+	owner := &identityOwner{server: adapters.XlendServer(identityServer{response: `{"version":" 2.2.7 "}`})}
 	got, err := adapters.XserverIdentity(context.Background(), owner, types.SessionOpenContext{Settings: func() types.GlobalSettings { return types.GlobalSettings{} }})
 	if err != nil {
 		t.Fatal(err)
@@ -62,19 +62,19 @@ func (owner *identityOwner) Borrow(context.Context, types.SessionOpenContext) (a
 	return owner.server, func() { owner.released = true }, nil
 }
 
-// answeringServer is a server whose every call answers response.
-func answeringServer(response string) adapters.XopencodeServer {
-	return adapters.XopencodeServer{
-		URL:       func() string { return "http://example.test" },
-		Pid:       func() int { return 1 },
-		ClientEnv: func() map[string]string { return map[string]string{} },
-		Exited:    func() <-chan struct{} { return make(chan struct{}) },
-		OnStderr:  func(func(string)) {},
-		Listen:    func(adapters.XserverListener) func() { return func() {} },
-		Call: func(context.Context, string, string, adapters.XrequestBody) (json.RawMessage, error) {
-			return json.RawMessage(response), nil
-		},
-	}
+// identityServer is a server whose every call answers response.
+type identityServer struct {
+	response string
+}
+
+func (server identityServer) URL() string                  { return "http://example.test" }
+func (server identityServer) Pid() int                     { return 1 }
+func (server identityServer) ClientEnv() map[string]string { return map[string]string{} }
+func (server identityServer) Exited() <-chan struct{}      { return make(chan struct{}) }
+func (server identityServer) OnStderr(func(string))        {}
+func (server identityServer) Listen(adapters.XserverListener) func() { return func() {} }
+func (server identityServer) Call(context.Context, string, string, adapters.XrequestBody) (json.RawMessage, error) {
+	return json.RawMessage(server.response), nil
 }
 
 func TestOpencodeListenStreamsEventsAndStops(t *testing.T) {

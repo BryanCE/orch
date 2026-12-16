@@ -58,6 +58,10 @@ func (h providerHud) ReadLabels(apply func(orchd.PaneLabels)) <-chan bool {
 	return h.readLabels(apply)
 }
 
+type activePaneHud struct {
+	types.PaneHud
+}
+
 // paneHudProvider is the HUD of one plexer.
 type paneHudProvider struct {
 	// isActive is true when this process is inside a live session of this provider's plexer.
@@ -104,11 +108,11 @@ func paneHudProviders(herdrHud *herdr.HerdrHud, orcaHud *orca.OrcaHud) []paneHud
 }
 
 // ActivePaneHud returns the HUD for the plexer this process is running under, or an inert one.
-func (r *Registry) ActivePaneHud(ctx context.Context, records *types.AgentRecords, id *string) types.PaneHud {
+func (r *Registry) ActivePaneHud(ctx context.Context, records *types.AgentRecords, id *string) activePaneHud {
 	for _, provider := range r.huds {
 		if provider.isActive(ctx, records, id) {
-			return provider.hud(ctx, records, id)
+			return activePaneHud{PaneHud: provider.hud(ctx, records, id)}
 		}
 	}
-	return noHud{}
+	return activePaneHud{PaneHud: noHud{}}
 }

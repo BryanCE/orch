@@ -525,7 +525,7 @@ func reaskEvent(ctx context.Context, db *store.Store, question store.PendingQues
 	if err != nil {
 		return nil, err
 	}
-	asking, err := orchd.ExpectVariant[orchd.NotifyEventAsking](event)
+	asking, err := orchd.ExpectNotifyEvent[orchd.NotifyEventAsking](event)
 	if err != nil {
 		return nil, err
 	}

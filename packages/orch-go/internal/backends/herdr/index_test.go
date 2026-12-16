@@ -141,7 +141,7 @@ func TestSpaceHomeCreateLabelsWorkspaceForSubject(t *testing.T) {
 
 func TestReportGoneHandleBecomesAgentGone(t *testing.T) {
 	code := "pane_not_found"
-	err := backends.GoneHandle[*herdr.HerdrCommandError](func() error { return &herdr.HerdrCommandError{Code: orchd.Some(code), message: "gone"} }, "p1", "herdr", herdr.IsGoneHandleCode, func(command *herdr.HerdrCommandError) orchd.Optional[string] { return command.Code })
+	err := backends.GoneHandle[*herdr.HerdrCommandError](func() error { return herdr.NewHerdrCommandError(orchd.Some(code), "gone") }, "p1", "herdr", herdr.IsGoneHandleCode, func(command *herdr.HerdrCommandError) orchd.Optional[string] { return command.Code })
 	var gone *control.AgentGoneError
 	if !errors.As(err, &gone) {
 		t.Fatalf("err = %#v, want an AgentGoneError", err)
@@ -161,7 +161,7 @@ func TestSubmitRunsTextInPane(t *testing.T) {
 func TestLaunchArgsDropProgramAndRefuseControlCharacters(t *testing.T) {
 	backend, _ := newTestBackend(nil)
 	adapter := types.AgentAdapter{Id: orchd.Pi, Harness: fakeHarness{argv: []string{"pi", "--x"}}}
-	got, err := backend.launchArgs(adapter, types.BackendSpawnOpts{})
+	got, err := backend.LaunchArgs(adapter, types.BackendSpawnOpts{})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -169,7 +169,7 @@ func TestLaunchArgsDropProgramAndRefuseControlCharacters(t *testing.T) {
 		t.Fatalf("args = %#v", got)
 	}
 	bad := types.AgentAdapter{Id: orchd.Pi, Harness: fakeHarness{argv: []string{"pi", "a\x01b"}}}
-	if _, err := backend.launchArgs(bad, types.BackendSpawnOpts{}); err == nil || !strings.Contains(err.Error(), "control characters") {
+	if _, err := backend.LaunchArgs(bad, types.BackendSpawnOpts{}); err == nil || !strings.Contains(err.Error(), "control characters") {
 		t.Fatalf("err = %v", err)
 	}
 }

@@ -220,8 +220,8 @@ func relayOwners(spawnedBy, spawnedByLabel, holder *string, owners agentOwners) 
 	*spawnedBy, *spawnedByLabel, *holder = owners.spawnedBy, owners.spawnedByLabel, owners.holder
 }
 
-func relayEvent[T any](event orchd.NotifyEvent, owners agentOwners, setOwners func(*T, agentOwners), encode func(*orchd.NotifyEvent, T) error) (orchd.NotifyEvent, error) {
-	arm, err := orchd.ExpectVariant[T](event)
+func relayEvent[T orchd.NotifyEventVariant](event orchd.NotifyEvent, owners agentOwners, setOwners func(*T, agentOwners), encode func(*orchd.NotifyEvent, T) error) (orchd.NotifyEvent, error) {
+	arm, err := orchd.ExpectNotifyEvent[T](event)
 	if err != nil {
 		return orchd.NotifyEvent{}, err
 	}

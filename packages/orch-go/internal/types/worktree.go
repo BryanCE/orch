@@ -72,5 +72,21 @@ type WorktreeProvider struct {
 	Remove              func(request WorktreeRemoveRequest) error
 }
 
+// worktreeOperations is the whole surface of one worktree tool.
+type worktreeOperations interface {
+	ID() WorktreeProviderId
+	RepositoryDirectory() *string
+	Unavailable() *string
+	Create(request WorktreeCreateRequest) (string, error)
+	Provision(request WorktreeProvisionRequest) error
+	Land(request WorktreeLandRequest) (WorktreeLanding, error)
+	Remove(request WorktreeRemoveRequest) error
+}
+
+// LendWorktreeProvider lends a worktree tool's operations as a WorktreeProvider.
+func LendWorktreeProvider(provider worktreeOperations) WorktreeProvider {
+	return WorktreeProvider{ID: provider.ID, RepositoryDirectory: provider.RepositoryDirectory, Unavailable: provider.Unavailable, Create: provider.Create, Provision: provider.Provision, Land: provider.Land, Remove: provider.Remove}
+}
+
 // WorktreeExec runs one command and returns its stdout. It returns an error when the command fails.
 type WorktreeExec func(file string, args []string, timeoutMs *int64) (string, error)

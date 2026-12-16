@@ -93,7 +93,7 @@ func TestEventFromRow(t *testing.T) {
 	if kind, err := event.Kind(); err != nil || kind != orchd.NotifyEventKindTransition {
 		t.Fatalf("event kind = %q, %v", kind, err)
 	}
-	transition, err := orchd.ExpectVariant[orchd.NotifyEventTransition](event)
+	transition, err := orchd.ExpectNotifyEvent[orchd.NotifyEventTransition](event)
 	if err != nil {
 		t.Fatal(err)
 	}

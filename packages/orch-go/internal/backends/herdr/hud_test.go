@@ -13,10 +13,10 @@ import (
 func TestNewHerdrHud(t *testing.T) {
 	t.Setenv("HERDR_ENV", "1")
 	hud := herdr.NewHerdrHud(time.Now, func() float64 { return 0.5 }, func(types.ToolExecRecord) {}, logtest.Discard{})
-	if hud == nil || hud.cli.executor == nil || hud.state == nil {
+	if hud == nil || !hud.HasExecutor() || !hud.HasState() {
 		t.Fatalf("NewHerdrHud = %#v", hud)
 	}
-	if !herdr.HerdrEnvironmentPresent(hud.environment) {
+	if !herdr.HerdrEnvironmentPresent(hud.Environment()) {
 		t.Fatal("the hud does not read this process's environment")
 	}
 }

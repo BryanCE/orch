@@ -113,7 +113,7 @@ func TestGoneHandleBecomesAgentGone(t *testing.T) {
 	failing := orca.NewOrcaCli(context.Background(), func(context.Context, string, []string, types.ExecFileSyncOptionsWithStringEncoding, types.RetryPolicy) (string, error) {
 		return `{"id":"1","ok":false,"error":{"code":"terminal_gone","message":"gone"}}`, nil
 	}, nil)
-	backend.cli = failing
+	backend.SetCli(failing)
 	err := (*backend.Roles().AgentInput).Focus(context.Background(), "h9")
 	if !control.IsAgentGone(err) || err.Error() != "cannot reach h9: orca reports terminal_gone" {
 		t.Fatalf("err = %v", err)

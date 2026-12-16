@@ -23,18 +23,18 @@ func capture(t *testing.T) *strings.Builder {
 
 func TestWriteEmptyOrJson(t *testing.T) {
 	out := capture(t)
-	if !writeEmptyOrJson([]string{}, false, "none") || out.String() != "none\n" {
+	if !verbs.WriteEmptyOrJson([]string{}, false, "none") || out.String() != "none\n" {
 		t.Fatalf("empty text: %q", out.String())
 	}
 	out.Reset()
-	if !writeEmptyOrJson([]string{}, true, "none") || out.String() != "[]\n" {
+	if !verbs.WriteEmptyOrJson([]string{}, true, "none") || out.String() != "[]\n" {
 		t.Fatalf("empty json: %q", out.String())
 	}
 	out.Reset()
-	if writeEmptyOrJson([]string{"a"}, false, "none") || out.String() != "" {
+	if verbs.WriteEmptyOrJson([]string{"a"}, false, "none") || out.String() != "" {
 		t.Fatalf("rows, no json: %q", out.String())
 	}
-	if !writeEmptyOrJson([]string{"a"}, true, "none") || out.String() != "[\n  \"a\"\n]\n" {
+	if !verbs.WriteEmptyOrJson([]string{"a"}, true, "none") || out.String() != "[\n  \"a\"\n]\n" {
 		t.Fatalf("rows, json: %q", out.String())
 	}
 	out.Reset()
@@ -42,7 +42,7 @@ func TestWriteEmptyOrJson(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if !writeEmptyOrJson([]string{"a"}, true, "none", jsonValue) || out.String() != "{\n  \"n\": 1\n}\n" {
+	if !verbs.WriteEmptyOrJson([]string{"a"}, true, "none", jsonValue) || out.String() != "{\n  \"n\": 1\n}\n" {
 		t.Fatalf("rows, given json value: %q", out.String())
 	}
 }
@@ -89,7 +89,7 @@ func TestNumberTextAndTabParams(t *testing.T) {
 	if verbs.NumberText(orchd.Optional[float64]{}) != "-" || verbs.NumberText(orchd.Some(three)) != "3" {
 		t.Fatal("numberText is wrong")
 	}
-	request, err := verbs.TabAction{kind: "rename", target: "t", label: "l"}.request()
+	request, err := verbs.NewTabAction("rename", "t", "l").Request()
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -105,14 +105,14 @@ func TestNumberTextAndTabParams(t *testing.T) {
 	case orchd.TabActionClose, orchd.TabActionFocus, orchd.TabActionList, orchd.TabActionNew:
 		t.Fatalf("got %+v, want a rename", variant)
 	}
-	closing, err := verbs.TabAction{kind: "close", target: "t"}.request()
+	closing, err := verbs.NewTabAction("close", "t", \"\").Request()
 	if err != nil {
 		t.Fatal(err)
 	}
 	if kind, err := closing.Kind(); err != nil || kind != orchd.TabActionKindClose {
 		t.Fatalf("close is %q, %v", kind, err)
 	}
-	if _, err := (verbs.TabAction{kind: "other"}).request(); err == nil {
+	if _, err := verbs.NewTabAction("other", \"\", \"\").Request(); err == nil {
 		t.Fatal("an unknown tab verb must refuse")
 	}
 }

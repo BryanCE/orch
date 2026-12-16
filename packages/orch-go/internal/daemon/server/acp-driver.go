@@ -58,7 +58,7 @@ func (d acpDriver) Connect(_ context.Context, opts types.BackendSpawnOpts, env m
 		}
 	}()
 	var release sync.Once
-	connection := &acpConnection{
+	return types.LendConnection(&acpConnection{
 		child:    child,
 		exited:   exited,
 		opts:     opts,
@@ -71,8 +71,7 @@ func (d acpDriver) Connect(_ context.Context, opts types.BackendSpawnOpts, env m
 				}
 			})
 		},
-	}
-	return types.SessionConnection{Process: connection.Process, Open: connection.Open}, nil
+	}), nil
 }
 
 // acpConnection is an agent process ready for one session.

@@ -1,6 +1,9 @@
 package verbs
 
-import "encoding/json"
+import (
+	"encoding/json"
+	"github.com/BryanCE/orch/packages/orch-go/internal/orchd"
+)
 
 func WriteEmptyOrJson[T any](items []T, jsonOut bool, emptyText string, jsonValue ...json.RawMessage) bool {
 	return writeEmptyOrJson(items, jsonOut, emptyText, jsonValue...)
@@ -82,3 +85,14 @@ var WriteEventsNotices = writeEventsNotices
 type PaneAnswer = paneAnswer
 var PrintPromptEntries = printPromptEntries
 var RenderPaneAnswer = renderPaneAnswer
+
+// NewTabAction builds the tab action one pane verb names.
+func NewTabAction(kind, target, label string) tabAction {
+	return tabAction{kind: kind, target: target, label: label}
+}
+
+// Request is the tab action orchd is asked to do.
+func (action tabAction) Request() (orchd.TabAction, error) { return action.request() }
+
+// NewSkillRoots builds the skill store and the linked roots.
+func NewSkillRoots(store string, link []string) skillRoots { return skillRoots{store: store, link: link} }

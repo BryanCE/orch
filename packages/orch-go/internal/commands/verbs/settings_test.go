@@ -155,7 +155,7 @@ func TestSinkFieldsAreReadFromDeclaredFlags(t *testing.T) {
 
 func TestPrintInstalledSkills(t *testing.T) {
 	got := commandstest.Capture(commands.Stdout, func() {
-		verbs.PrintInstalledSkills(true, verbs.SkillRoots{store: "/s", link: []string{"/a", "/b"}}, []string{"placed one"})
+		verbs.PrintInstalledSkills(true, verbs.NewSkillRoots("/s", []string{"/a", "/b"}), []string{"placed one"})
 	})
 	want := "skills.install = true\nskills.store   = /s\nskills.link    = /a, /b\n  placed one\n"
 	if got != want {

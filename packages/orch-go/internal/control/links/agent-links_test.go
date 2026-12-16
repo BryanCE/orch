@@ -32,11 +32,11 @@ func TestAgentLinksParity(t *testing.T) {
 		case "isLinkDetached":
 			var err error
 			if index == 1 {
-				err = &links.LinkDetachedError{key: "agent"}
+				err = links.NewLinkDetachedError("agent")
 			}
 			parity.Same(t, call, links.IsLinkDetached(err))
 		case "detachedMessage":
-			parity.Same(t, call, (&links.LinkDetachedError{key: "agent"}).Error())
+			parity.Same(t, call, (links.NewLinkDetachedError("agent")).Error())
 		default:
 			t.Fatalf("unknown parity function %q", call.Fn)
 		}
@@ -44,14 +44,9 @@ func TestAgentLinksParity(t *testing.T) {
 }
 
 func TestAgentLinkRegistryOperations(t *testing.T) {
-	agentLinks := &links.Held{links: map[string]types.AgentLink{}}
 	first := &testAgentLink{takes: []types.BridgeAction{"abort"}}
 	second := &testAgentLink{takes: []types.BridgeAction{"dispatch"}}
-	agentLinks.mu.Lock()
-	agentLinks.links["first"] = first
-	agentLinks.links["second"] = second
-	agentLinks.order = []string{"first", "second"}
-	agentLinks.mu.Unlock()
+	agentLinks := links.HoldLinks([]string{"first", "second"}, map[string]types.AgentLink{"first": first, "second": second})
 	if !agentLinks.LinkAttached("first") || len(agentLinks.AttachedBridgeKeys()) != 2 {
 		t.Fatal("attached link registry did not preserve entries")
 	}
@@ -67,15 +62,13 @@ func TestAgentLinkRegistryOperations(t *testing.T) {
 }
 
 func TestDetachLinkReturnsLastHeldKeyInInsertionOrder(t *testing.T) {
-	agentLinks := &links.Held{links: map[string]types.AgentLink{}}
 	held := &testAgentLink{}
 	keys := []string{"a", "b", "c", "d", "e"}
-	agentLinks.mu.Lock()
+	attached := make(map[string]types.AgentLink, len(keys))
 	for _, key := range keys {
-		agentLinks.links[key] = held
+		attached[key] = held
 	}
-	agentLinks.order = append([]string(nil), keys...)
-	agentLinks.mu.Unlock()
+	agentLinks := links.HoldLinks(keys, attached)
 	// An empty key fails to normalize without reading the store, so the fallback walks every held key.
 	released := agentLinks.DetachLink(context.Background(), nil, nil, "", held)
 	if released == nil || *released != "e" {

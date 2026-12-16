@@ -33,6 +33,21 @@ type PtyProcess struct {
 	OnExit func(listener func(exit PtyExit))
 }
 
+// ptyOperations is what a running pseudo-terminal does.
+type ptyOperations interface {
+	Pid() int64
+	Write(data string) error
+	Resize(cols, rows int64) error
+	Kill() error
+	OnData(listener func(data string))
+	OnExit(listener func(exit PtyExit))
+}
+
+// LendPtyProcess lends a pseudo-terminal's operations as a PtyProcess.
+func LendPtyProcess(process ptyOperations) *PtyProcess {
+	return &PtyProcess{Pid: process.Pid, Write: process.Write, Resize: process.Resize, Kill: process.Kill, OnData: process.OnData, OnExit: process.OnExit}
+}
+
 // PtyProvider is the PTY port. A nil process comes with an error.
 type PtyProvider interface {
 	Spawn(ctx context.Context, request PtySpawnRequest) (*PtyProcess, error)

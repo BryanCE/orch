@@ -87,26 +87,30 @@ func AgentBackend(_ context.Context, backend Backend) (types.Backend[types.Backe
 }
 
 // wrapPlaced puts a plexer backend, typed over the placed handle, behind the registry's Backend.
-func wrapPlaced(backend types.Backend[types.PlacedHandle]) Backend {
-	return registered[types.PlacedHandle]{backend: backend, of: placedOf, named: placedNamed, placed: backend}
+func wrapPlaced(backend types.Backend[types.PlacedHandle]) *registeredBackend {
+	return &registeredBackend{Backend: registered[types.PlacedHandle]{backend: backend, of: placedOf, named: placedNamed, placed: backend}}
 }
 
 // WrapHeadless puts the headless backend behind the registry's Backend.
-func WrapHeadless(backend types.Backend[types.HeadlessHandle]) Backend {
-	return registered[types.HeadlessHandle]{backend: backend, of: headlessOf, named: headlessNamed, headless: backend}
+func WrapHeadless(backend types.Backend[types.HeadlessHandle]) *registeredBackend {
+	return &registeredBackend{Backend: registered[types.HeadlessHandle]{backend: backend, of: headlessOf, named: headlessNamed, headless: backend}}
 }
 
 // Backend validates and returns the requested registered backend.
-func (r *Registry) Backend(id types.BackendId) (Backend, error) {
+func (r *Registry) Backend(id types.BackendId) (*registeredBackend, error) {
 	return r.validateBackend(string(id))
 }
 
 // Registry holds the backends one orchd composed, in the order it composed them, and the pane HUD of
 // each plexer among them.
+type registeredBackend struct {
+	Backend
+}
+
 type Registry struct {
 	mu       sync.Mutex
 	order    []string
-	backends map[string]Backend
+	backends map[string]*registeredBackend
 	huds     []paneHudProvider
 	observe  func(types.ToolExecRecord)
 	notifier types.Notifier
@@ -115,13 +119,13 @@ type Registry struct {
 // NewRegistryOf holds the given backends in order. A later backend with the id of an earlier one replaces
 // it and keeps its place.
 func NewRegistryOf(backends ...Backend) *Registry {
-	r := &Registry{backends: map[string]Backend{}}
+	r := &Registry{backends: map[string]*registeredBackend{}}
 	for _, backend := range backends {
 		id := string(backend.ID())
 		if _, known := r.backends[id]; !known {
 			r.order = append(r.order, id)
 		}
-		r.backends[id] = backend
+		r.backends[id] = &registeredBackend{Backend: backend}
 	}
 	return r
 }
@@ -160,7 +164,7 @@ func (r *Registry) Notifiers() []types.Notifier {
 }
 
 // GetBackend finds a backend by id.
-func (r *Registry) GetBackend(id types.BackendId) (Backend, bool) {
+func (r *Registry) GetBackend(id types.BackendId) (*registeredBackend, bool) {
 	r.mu.Lock()
 	defer r.mu.Unlock()
 	backend, found := r.backends[string(id)]
@@ -168,7 +172,7 @@ func (r *Registry) GetBackend(id types.BackendId) (Backend, bool) {
 }
 
 // GetBackendOffering finds a registered backend that offers the given stdio kind.
-func (r *Registry) GetBackendOffering(stdio types.StdioKind) (Backend, bool) {
+func (r *Registry) GetBackendOffering(stdio types.StdioKind) (*registeredBackend, bool) {
 	for _, backend := range r.AllBackends() {
 		for _, offer := range backend.Offers() {
 			if offer == stdio {
@@ -219,7 +223,7 @@ func (r *Registry) supportedIds() string {
 	return strings.Join(ids, ", ")
 }
 
-func (r *Registry) validateBackend(id string) (Backend, error) {
+func (r *Registry) validateBackend(id string) (*registeredBackend, error) {
 	backend, found := r.GetBackend(types.BackendId(id))
 	if !found {
 		return nil, fmt.Errorf("Unknown backend %s. Supported backends: %s", js.Quote(id), r.supportedIds())
@@ -234,7 +238,7 @@ type ResolveBackendOptions struct {
 }
 
 // ResolveBackend resolves an explicitly selected, configured, or capability-probed backend.
-func (r *Registry) ResolveBackend(ctx context.Context, opts ResolveBackendOptions) (Backend, error) {
+func (r *Registry) ResolveBackend(ctx context.Context, opts ResolveBackendOptions) (*registeredBackend, error) {
 	if opts.Explicit != "" {
 		return r.validateBackend(opts.Explicit)
 	}

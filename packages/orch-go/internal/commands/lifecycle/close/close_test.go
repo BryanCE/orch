@@ -11,10 +11,10 @@ import (
 )
 
 func TestReportCloseWritesTheJSONPayload(t *testing.T) {
-	sweep := close.CloseSweep{results: []close.CloseOutcome{}, closed: []string{}}
+	sweep := close.NewCloseSweep([]close.CloseOutcome{}, []string{})
 	var err error
 	got := commandstest.Capture(commands.Stdout, func() {
-		err = close.ReportClose(context.Background(), types.DaemonClient{}, sweep, close.CloseFlags{json: true})
+		err = close.ReportClose(context.Background(), types.DaemonClient{}, sweep, close.NewCloseFlags(false, false, true))
 	})
 	if err != nil {
 		t.Fatal(err)
@@ -25,9 +25,9 @@ func TestReportCloseWritesTheJSONPayload(t *testing.T) {
 }
 
 func TestReportCloseSaysWhenNoFleetAgentsRemain(t *testing.T) {
-	sweep := close.CloseSweep{results: []close.CloseOutcome{}, closed: []string{}}
+	sweep := close.NewCloseSweep([]close.CloseOutcome{}, []string{})
 	got := commandstest.Capture(commands.Stdout, func() {
-		_ = close.ReportClose(context.Background(), types.DaemonClient{}, sweep, close.CloseFlags{all: true})
+		_ = close.ReportClose(context.Background(), types.DaemonClient{}, sweep, close.NewCloseFlags(true, false, false))
 	})
 	if got != "No fleet agents to close.\n" {
 		t.Fatalf("report = %q", got)

@@ -98,6 +98,17 @@ type SessionConnection struct {
 	Open    func(ctx context.Context, open SessionOpen, events SessionLinkEvents) (HeldSession, error)
 }
 
+// connectionOperations is what a process ready for one agent's session does.
+type connectionOperations interface {
+	Process() SessionProcess
+	Open(ctx context.Context, open SessionOpen, events SessionLinkEvents) (HeldSession, error)
+}
+
+// LendConnection lends a connection's operations as a SessionConnection.
+func LendConnection(connection connectionOperations) SessionConnection {
+	return SessionConnection{Process: connection.Process, Open: connection.Open}
+}
+
 // TerminalRelaunch starts the agent's terminal program argv on a fresh session.
 type TerminalRelaunch func(ctx context.Context, argv []string) error
 

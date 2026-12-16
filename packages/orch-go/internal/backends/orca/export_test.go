@@ -21,3 +21,6 @@ type OrcaBackend = orcaBackend
 var OrcaBackendOf = orcaBackendOf
 type OrcaHandle = orcaHandle
 const OrcaPaneKey = orcaPaneKey
+
+// SetCli replaces the backend's CLI.
+func (b *orcaBackend) SetCli(c *cli) { b.cli = c }

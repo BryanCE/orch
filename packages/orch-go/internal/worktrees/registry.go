@@ -12,9 +12,9 @@ import (
 func WorktreeProvider(getenv func(string) string, id types.WorktreeProviderId, config types.WorktreeConfig, exec types.WorktreeExec) (types.WorktreeProvider, error) {
 	switch id {
 	case orchd.Git:
-		return gitWorktrees(config, exec).handle(), nil
+		return types.LendWorktreeProvider(gitWorktrees(config, exec)), nil
 	case orchd.Worktrunk:
-		return worktrunkWorktrees(getenv, config, exec).handle(), nil
+		return types.LendWorktreeProvider(worktrunkWorktrees(getenv, config, exec)), nil
 	}
 	return types.WorktreeProvider{}, errors.New("PROVIDERS[id] is not a function")
 }

@@ -41,6 +41,17 @@ type serverListener interface {
 	Lost(err error)
 }
 
+// serverOperations is what a running opencode server does.
+type serverOperations interface {
+	URL() string
+	Pid() int
+	ClientEnv() map[string]string
+	Exited() <-chan struct{}
+	OnStderr(listener func(text string))
+	Call(ctx context.Context, method string, path string, body requestBody) (json.RawMessage, error)
+	Listen(listener serverListener) func()
+}
+
 // opencodeServer is a running opencode server: each field is one of its operations.
 type opencodeServer struct {
 	URL       func() string
@@ -52,9 +63,9 @@ type opencodeServer struct {
 	Listen    func(listener serverListener) func()
 }
 
-// handle lends the server's operations as an opencodeServer.
-func (s *runningOpencodeServer) handle() opencodeServer {
-	return opencodeServer{URL: s.URL, Pid: s.Pid, ClientEnv: s.ClientEnv, Exited: s.Exited, OnStderr: s.OnStderr, Call: s.Call, Listen: s.Listen}
+// lendServer lends a running server's operations as an opencodeServer.
+func lendServer(server serverOperations) opencodeServer {
+	return opencodeServer{URL: server.URL, Pid: server.Pid, ClientEnv: server.ClientEnv, Exited: server.Exited, OnStderr: server.OnStderr, Call: server.Call, Listen: server.Listen}
 }
 
 // serverBorrower lends the owner's running server and its release call.
@@ -338,7 +349,7 @@ func (o *opencodeServerOwner) Borrow(ctx context.Context, open types.SessionOpen
 		return opencodeServer{}, nil, errors.New("the opencode server exited")
 	default:
 	}
-	return s.handle(), release, nil
+	return lendServer(s), release, nil
 }
 
 // serverEnv is this process's environment for the server, with the server password in place of the

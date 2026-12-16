@@ -4,6 +4,8 @@ import (
 	"encoding/json"
 
 	"github.com/BryanCE/orch/packages/orch-go/internal/types"
+	"github.com/BryanCE/orch/packages/orch-go/internal/shared"
+	"github.com/BryanCE/orch/packages/orch-go/internal/orchd"
 )
 
 func (c *herdrCLI) JSON(args []string) (json.RawMessage, error) { return c.json(args) }
@@ -52,3 +54,22 @@ type HerdrBackend = herdrBackend
 type HerdrPane = herdrPane
 var IsGoneHandleCode = isGoneHandleCode
 var PaneName = paneName
+
+// HasExecutor reports whether the HUD reaches herdr through a CLI with an executor.
+func (h *HerdrHud) HasExecutor() bool { return h.cli.executor != nil }
+
+// HasState reports whether the HUD holds its state.
+func (h *HerdrHud) HasState() bool { return h.state != nil }
+
+// Environment is the process environment the HUD reads.
+func (h *HerdrHud) Environment() shared.PlexerEnv { return h.environment }
+
+// LaunchArgs is the command line a launch runs.
+func (b *herdrBackend) LaunchArgs(adapter types.AgentAdapter, opts types.BackendSpawnOpts) ([]string, error) {
+	return b.launchArgs(adapter, opts)
+}
+
+// NewHerdrCommandError builds a herdr command failure with its code and message.
+func NewHerdrCommandError(code orchd.Optional[string], message string) *herdrCommandError {
+	return &herdrCommandError{Code: code, message: message}
+}

@@ -85,7 +85,7 @@ func requireReopen(ctx context.Context, state *server.DaemonState, view orchd.Ag
 // under its key.
 func endHeldProcess(ctx context.Context, state *server.DaemonState, agent types.HereAgent) error {
 	key := string(agent.ID)
-	if err := server.EndSessionAgent(ctx, key); err != nil {
+	if err := state.Sessions.End(ctx, key); err != nil {
 		return err
 	}
 	var terminal types.HeldTerminal = types.AgentHeldTerminal{Agent: agent}

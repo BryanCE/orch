@@ -69,67 +69,71 @@ type sessionEntry struct {
 	end func(ctx context.Context) error
 }
 
-// heldSessions is the session orchd holds for each agent. It is daemon-only state, read and written under heldSessionsMu.
-var (
-	heldSessionsMu sync.Mutex
-	heldSessions   = map[string]*sessionEntry{}
-)
+// HeldSessions is the session orchd holds for each agent, keyed by agent. It is one orchd's own; the zero
+// value holds none.
+type HeldSessions struct {
+	mu      sync.Mutex
+	entries map[string]*sessionEntry
+}
 
-func heldSession(key string) (*sessionEntry, bool) {
-	heldSessionsMu.Lock()
-	defer heldSessionsMu.Unlock()
-	entry, ok := heldSessions[key]
+func (h *HeldSessions) get(key string) (*sessionEntry, bool) {
+	h.mu.Lock()
+	defer h.mu.Unlock()
+	entry, ok := h.entries[key]
 	return entry, ok
 }
 
-func setHeldSession(key string, entry *sessionEntry) {
-	heldSessionsMu.Lock()
-	defer heldSessionsMu.Unlock()
-	heldSessions[key] = entry
+func (h *HeldSessions) set(key string, entry *sessionEntry) {
+	h.mu.Lock()
+	defer h.mu.Unlock()
+	if h.entries == nil {
+		h.entries = make(map[string]*sessionEntry)
+	}
+	h.entries[key] = entry
 }
 
-// removeHeldSession drops the key's session when it is still entry.
-func removeHeldSession(key string, entry *sessionEntry) {
-	heldSessionsMu.Lock()
-	defer heldSessionsMu.Unlock()
-	if heldSessions[key] == entry {
-		delete(heldSessions, key)
+// remove drops the key's session when it is still entry.
+func (h *HeldSessions) remove(key string, entry *sessionEntry) {
+	h.mu.Lock()
+	defer h.mu.Unlock()
+	if h.entries[key] == entry {
+		delete(h.entries, key)
 	}
 }
 
 // SharesProcess reports whether the agent's recorded process is shared with other agents' sessions.
-func SharesProcess(key string) bool {
-	entry, ok := heldSession(key)
+func (h *HeldSessions) SharesProcess(key string) bool {
+	entry, ok := h.get(key)
 	return ok && entry.shared
 }
 
-// EndSessionAgent ends the session orchd holds for an agent, when it holds one.
-func EndSessionAgent(ctx context.Context, key string) error {
-	entry, ok := heldSession(key)
+// End ends the session orchd holds for an agent, when it holds one.
+func (h *HeldSessions) End(ctx context.Context, key string) error {
+	entry, ok := h.get(key)
 	if !ok {
 		return nil
 	}
 	return entry.end(ctx)
 }
 
-// HoldsSession reports whether orchd holds a session for the agent.
-func HoldsSession(key string) bool {
-	_, ok := heldSession(key)
+// Holds reports whether orchd holds a session for the agent.
+func (h *HeldSessions) Holds(key string) bool {
+	_, ok := h.get(key)
 	return ok
 }
 
-// EndSessionAgents ends every session orchd holds: orchd is going. The ends run together under ctx, and the
+// EndAll ends every session orchd holds: orchd is going. The ends run together under ctx, and the
 // errors of the ones that fail are joined.
-func EndSessionAgents(ctx context.Context) error {
-	heldSessionsMu.Lock()
-	keys := make([]string, 0, len(heldSessions))
-	for key := range heldSessions {
+func (h *HeldSessions) EndAll(ctx context.Context) error {
+	h.mu.Lock()
+	keys := make([]string, 0, len(h.entries))
+	for key := range h.entries {
 		keys = append(keys, key)
 	}
-	heldSessionsMu.Unlock()
+	h.mu.Unlock()
 	slices.Sort(keys)
 	_, errs := util.Concurrently(keys, func(_ int, key string) (struct{}, error) {
-		return struct{}{}, EndSessionAgent(ctx, key)
+		return struct{}{}, h.End(ctx, key)
 	})
 	return errors.Join(errs...)
 }
@@ -377,7 +381,7 @@ func StartSessionAgent(ctx context.Context, state *DaemonState, adapter types.Ag
 	if err != nil {
 		return backends.LaunchedAgent{}, err
 	}
-	if HoldsSession(key) {
+	if state.Sessions.Holds(key) {
 		return backends.LaunchedAgent{}, fmt.Errorf("a session is already held for %s", key)
 	}
 	db := state.Store.Get()
@@ -430,7 +434,7 @@ func StartSessionAgent(ctx context.Context, state *DaemonState, adapter types.Ag
 		finished = true
 		current := link
 		mu.Unlock()
-		removeHeldSession(key, entry)
+		state.Sessions.remove(key, entry)
 		step("detach", func() error {
 			if current != nil {
 				if released := links.DetachLink(background, db, state.Presence, key, current); released != nil {
@@ -472,7 +476,7 @@ func StartSessionAgent(ctx context.Context, state *DaemonState, adapter types.Ag
 		finish()
 		return nil
 	}
-	setHeldSession(key, entry)
+	state.Sessions.set(key, entry)
 	go func() {
 		<-process.Exited
 		finish()
@@ -540,7 +544,7 @@ func (terminal terminalControl) Relaunch(ctx context.Context, argv []string) err
 // adoptTerminal drives a terminal agent's session once the agent is recorded: a reset relaunches its
 // terminal program on a fresh session, through the text its harness quits on.
 func adoptTerminal(ctx context.Context, state *DaemonState, adapter types.AgentAdapter, key string, session types.TerminalSession, opts types.BackendSpawnOpts) error {
-	if HoldsSession(key) {
+	if state.Sessions.Holds(key) {
 		return fmt.Errorf("a session is already held for %s", key)
 	}
 	db := state.Store.Get()
@@ -574,7 +578,7 @@ func adoptTerminal(ctx context.Context, state *DaemonState, adapter types.AgentA
 			if released := links.DetachLink(endCtx, db, state.Presence, key, link); released != nil {
 				AgentStatusChanged(state, *released)
 			}
-			removeHeldSession(key, entry)
+			state.Sessions.remove(key, entry)
 			if err := opened.Close(endCtx); err != nil {
 				return err
 			}
@@ -582,7 +586,7 @@ func adoptTerminal(ctx context.Context, state *DaemonState, adapter types.AgentA
 			return nil
 		},
 	}
-	setHeldSession(key, entry)
+	state.Sessions.set(key, entry)
 	return reportAttached(ctx, state, key, link, opened.SessionId)
 }
 

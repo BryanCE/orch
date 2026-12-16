@@ -395,7 +395,7 @@ func restartAttached(ctx context.Context, state *server.DaemonState, agent types
 	} else if status != nil {
 		sessionID = status.SessionId
 	}
-	if err := server.EndSessionAgent(ctx, key); err != nil {
+	if err := state.Sessions.End(ctx, key); err != nil {
 		return nil, err
 	}
 	prepared, err := server.PrepareTerminal(ctx, state, recorded, role, opts, sessionID)

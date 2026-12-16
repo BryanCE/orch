@@ -36,6 +36,10 @@ type DaemonState struct {
 	Work     context.Context
 	StopWork context.CancelFunc
 	Wake     *WakeSignal
+	// outboxInFlight is the outbox rows a delivery attempt of this orchd holds now.
+	outboxInFlight inFlight
+	// Sessions is the session orchd holds for each agent it runs over a session link.
+	Sessions HeldSessions
 	// Waits holds the requests that wait on a change open, until it comes.
 	Waits Waits
 	// Hosts is the SSH links to every host settings names.

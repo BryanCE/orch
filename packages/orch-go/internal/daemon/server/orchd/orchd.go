@@ -113,7 +113,7 @@ func shutDown(ctx context.Context, state *server.DaemonState, reason string, exi
 	if err := server.EndHeldAgents(ctx, state, fmt.Sprintf("stopped (%s)", reason), state.Clock); err != nil {
 		warnOf(logger, "held.end-failed", err)
 	}
-	if err := server.EndSessionAgents(ctx); err != nil {
+	if err := state.Sessions.EndAll(ctx); err != nil {
 		warnOf(logger, "held-session.end-failed", err)
 	}
 	state.Held.KillAll()
@@ -618,7 +618,7 @@ func StartDaemon(ctx context.Context, reg *settings.Registry, asMain bool, exit 
 		if fields.Type == "transition" && fields.NewState == "exited" {
 			key := fields.Key
 			go func() {
-				if err := server.EndSessionAgent(ctx, key); err != nil {
+				if err := state.Sessions.End(ctx, key); err != nil {
 					state.Services.Logger.ForAgent(key).Warn("held-session.end-failed", orchlog.Text("message", err.Error()))
 				}
 			}()

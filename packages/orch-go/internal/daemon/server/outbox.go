@@ -13,10 +13,12 @@ import (
 	"github.com/BryanCE/orch/packages/orch-go/internal/types"
 )
 
-var outboxInFlight = struct {
+// inFlight is the outbox rows a delivery attempt holds, by key, so a row is attempted once at a time.
+// The zero value holds none.
+type inFlight struct {
 	sync.Mutex
 	keys map[string]struct{}
-}{keys: make(map[string]struct{})}
+}
 
 // AckOutboxRow settles an acknowledged outbox row and wakes the work loop.
 func AckOutboxRow(ctx context.Context, state *DaemonState, id string) (map[string]bool, error) {
@@ -67,30 +69,33 @@ const (
 
 func attemptDelivery(ctx context.Context, state *DaemonState, message types.OutboxMessage, deps types.OutboxDeps) (attemptResult, error) {
 	key := string(state.Directory) + "\x00" + message.ID
-	outboxInFlight.Lock()
-	if _, ok := outboxInFlight.keys[key]; ok {
-		outboxInFlight.Unlock()
+	state.outboxInFlight.Lock()
+	if _, ok := state.outboxInFlight.keys[key]; ok {
+		state.outboxInFlight.Unlock()
 		return attemptInFlight, nil
 	}
 	db := state.Store.Get()
 	open, err := db.OutboxMessageOpen(ctx, message.ID)
 	if err != nil {
-		outboxInFlight.Unlock()
+		state.outboxInFlight.Unlock()
 		return "", err
 	}
 	if !open {
-		outboxInFlight.Unlock()
+		state.outboxInFlight.Unlock()
 		return attemptSkipped, nil
 	}
-	outboxInFlight.keys[key] = struct{}{}
-	outboxInFlight.Unlock()
+	if state.outboxInFlight.keys == nil {
+		state.outboxInFlight.keys = make(map[string]struct{})
+	}
+	state.outboxInFlight.keys[key] = struct{}{}
+	state.outboxInFlight.Unlock()
 	// Deferred before the key is released, so it runs after: the attempt has set this row's state or
 	// retry time, and the loop must read that time once the key is free.
 	defer WakeOutbox(state.Wake)
 	defer func() {
-		outboxInFlight.Lock()
-		delete(outboxInFlight.keys, key)
-		outboxInFlight.Unlock()
+		state.outboxInFlight.Lock()
+		delete(state.outboxInFlight.keys, key)
+		state.outboxInFlight.Unlock()
 	}()
 
 	var log types.Logger

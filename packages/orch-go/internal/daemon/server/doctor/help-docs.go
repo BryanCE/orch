@@ -5,6 +5,7 @@ import (
 	"path/filepath"
 	"strings"
 
+	"github.com/BryanCE/orch/packages/orch-go/internal/orchd"
 	"github.com/BryanCE/orch/packages/orch-go/internal/types"
 )
 
@@ -18,7 +19,7 @@ func CheckHelpDocs(pkgRoot string, commandNames []string) types.CheckResult {
 		}
 	}
 	if len(missing) == 0 {
-		return types.CheckResult{ID: "help-docs", Label: "Help docs", Status: types.CheckStatusOk, Detail: intString(int64(len(commandNames))) + " commands documented"}
+		return types.CheckResult{CheckFinding: orchd.CheckFinding{Id: "help-docs", Label: "Help docs", Status: types.CheckStatusOk, Detail: intString(int64(len(commandNames))) + " commands documented"}}
 	}
-	return types.CheckResult{ID: "help-docs", Label: "Help docs", Status: types.CheckStatusFail, Detail: "missing: " + strings.Join(missing, ", ")}
+	return types.CheckResult{CheckFinding: orchd.CheckFinding{Id: "help-docs", Label: "Help docs", Status: types.CheckStatusFail, Detail: "missing: " + strings.Join(missing, ", ")}}
 }

@@ -4,6 +4,7 @@ import (
 	"context"
 	"fmt"
 	"github.com/BryanCE/orch/packages/orch-go/internal/js"
+	"github.com/BryanCE/orch/packages/orch-go/internal/orchd"
 	"net/url"
 	"os"
 	"regexp"
@@ -30,13 +31,13 @@ func checkNotifications(backends *registry.Registry, _ types.BinaryStatus) types
 	for _, backend := range backends.AllBackends() {
 		available, err := backend.IsAvailable(context.Background())
 		if err == nil && available && backend.IsInsideSession() {
-			return types.CheckResult{ID: id, Label: label, Status: types.CheckStatusOk, Detail: "native backend notification tier is available"}
+			return types.CheckResult{CheckFinding: orchd.CheckFinding{Id: id, Label: label, Status: types.CheckStatusOk, Detail: "native backend notification tier is available"}}
 		}
 	}
 	if tier := sinks.FirstDesktopTier(os.Getenv, sinks.ExistingSoundFile, run.Exec); tier != nil {
-		return types.CheckResult{ID: id, Label: label, Status: types.CheckStatusOk, Detail: tier.Name + " tier is available"}
+		return types.CheckResult{CheckFinding: orchd.CheckFinding{Id: id, Label: label, Status: types.CheckStatusOk, Detail: tier.Name + " tier is available"}}
 	}
-	return types.CheckResult{ID: id, Label: label, Status: types.CheckStatusWarn, Detail: "no desktop notification tier is available"}
+	return types.CheckResult{CheckFinding: orchd.CheckFinding{Id: id, Label: label, Status: types.CheckStatusWarn, Detail: "no desktop notification tier is available"}}
 }
 
 // CheckNotifiers validates configured notifier entries and probes each adapter in isolation. One that is set
@@ -45,7 +46,7 @@ func checkNotifications(backends *registry.Registry, _ types.BinaryStatus) types
 func CheckNotifiers(ctx context.Context, orchDir types.OrchDir, current *types.OrchSettings, logger types.Logger, notifiers ...types.Notifier) (types.CheckResult, error) {
 	const id, label = "notifiers", "Notifiers"
 	if current == nil || len(current.Notify) == 0 {
-		return types.CheckResult{ID: id, Label: label, Status: types.CheckStatusOk, Detail: "no notifiers configured"}, nil
+		return types.CheckResult{CheckFinding: orchd.CheckFinding{Id: id, Label: label, Status: types.CheckStatusOk, Detail: "no notifiers configured"}}, nil
 	}
 
 	configured := current.Notify
@@ -110,12 +111,12 @@ func CheckNotifiers(ctx context.Context, orchDir types.OrchDir, current *types.O
 	}
 
 	if len(failures) > 0 {
-		return types.CheckResult{ID: id, Label: label, Status: types.CheckStatusFail, Detail: strings.Join(failures, "; ")}, nil
+		return types.CheckResult{CheckFinding: orchd.CheckFinding{Id: id, Label: label, Status: types.CheckStatusFail, Detail: strings.Join(failures, "; ")}}, nil
 	}
 	if len(warnings) > 0 {
-		return types.CheckResult{ID: id, Label: label, Status: types.CheckStatusWarn, Detail: strings.Join(warnings, "; ")}, nil
+		return types.CheckResult{CheckFinding: orchd.CheckFinding{Id: id, Label: label, Status: types.CheckStatusWarn, Detail: strings.Join(warnings, "; ")}}, nil
 	}
-	return types.CheckResult{ID: id, Label: label, Status: types.CheckStatusOk, Detail: util.CountOf(float64(len(configured)), "configured notifier") + ", all available"}, nil
+	return types.CheckResult{CheckFinding: orchd.CheckFinding{Id: id, Label: label, Status: types.CheckStatusOk, Detail: util.CountOf(float64(len(configured)), "configured notifier") + ", all available"}}, nil
 }
 
 // notifierRemediation is the fix a notifier entry that cannot deliver gets.
@@ -139,7 +140,7 @@ func CheckNotifySinks(backends *registry.Registry, current *types.OrchSettings, 
 		entries = current.Notify
 	}
 	if len(entries) == 0 {
-		return types.CheckResult{ID: id, Label: label, Status: types.CheckStatusOk, Detail: "no notify sinks configured"}
+		return types.CheckResult{CheckFinding: orchd.CheckFinding{Id: id, Label: label, Status: types.CheckStatusOk, Detail: "no notify sinks configured"}}
 	}
 
 	desktop := checkNotifications(backends, bins)
@@ -179,7 +180,7 @@ func CheckNotifySinks(backends *registry.Registry, current *types.OrchSettings, 
 	}
 
 	if len(unavailable) > 0 {
-		return types.CheckResult{ID: id, Label: label, Status: types.CheckStatusWarn, Detail: "undeliverable: " + strings.Join(unavailable, "; ")}
+		return types.CheckResult{CheckFinding: orchd.CheckFinding{Id: id, Label: label, Status: types.CheckStatusWarn, Detail: "undeliverable: " + strings.Join(unavailable, "; ")}}
 	}
-	return types.CheckResult{ID: id, Label: label, Status: types.CheckStatusOk, Detail: util.CountOf(float64(len(entries)), "configured sink") + ", all deliverable"}
+	return types.CheckResult{CheckFinding: orchd.CheckFinding{Id: id, Label: label, Status: types.CheckStatusOk, Detail: util.CountOf(float64(len(entries)), "configured sink") + ", all deliverable"}}
 }

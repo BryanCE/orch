@@ -112,13 +112,13 @@ func TestInstallCodexNotifyShimNamesTheReinstallWhenTheBinaryIsMissing(t *testin
 func TestDiagnoseCodexNotifyShimReadsWhatInstallWrote(t *testing.T) {
 	getenv, configPath, shim := codexInstall(t)
 	writeTestFile(t, shim, "")
-	reinstall := types.FixDescriptor{Description: "register orch's codex notify shim", Apply: func() error {
+	reinstall := func() error {
 		return installCodexNotifyShim(getenv, &bytes.Buffer{}, &warningLog{})
-	}}
+	}
 	diagnosed := func() types.CheckResult {
 		t.Helper()
 		check, err := diagnoseCodexNotifyShim(getenv, reinstall)
-		if err != nil || check.ID != "codex-notify" || check.Label != "Codex notify shim" {
+		if err != nil || check.Id != "codex-notify" || check.Label != "Codex notify shim" {
 			t.Fatalf("diagnose = %+v, %v", check, err)
 		}
 		return check
@@ -138,7 +138,7 @@ func TestDiagnoseCodexNotifyShimReadsWhatInstallWrote(t *testing.T) {
 	if err := os.Remove(configPath); err != nil {
 		t.Fatal(err)
 	}
-	if err := missing.Fix.Apply(); err != nil {
+	if err := missing.Apply(); err != nil {
 		t.Fatal(err)
 	}
 	if current := diagnosed(); current.Status != types.CheckStatusOk || current.Detail != "Codex notify shim is current ("+shim+")" {
@@ -157,7 +157,7 @@ func TestCodexAdapterShimRoleInstallsAndDiagnosesInCodexHome(t *testing.T) {
 	if err != nil || before.Status != types.CheckStatusWarn || before.Fix == nil {
 		t.Fatalf("diagnose before install = %+v, %v", before, err)
 	}
-	if err := before.Fix.Apply(); err != nil {
+	if err := before.Apply(); err != nil {
 		t.Fatal(err)
 	}
 	written, err := os.ReadFile(filepath.Join(home, "codex", "config.toml"))

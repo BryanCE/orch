@@ -73,7 +73,7 @@ func TestBindingAndServerProbes(t *testing.T) {
 	server := &fakeServerProbe{identity: bindingIdentity{Name: orchd.Some("agent"), Version: orchd.Some("1")}}
 	open := types.SessionOpenContext{Settings: func() types.GlobalSettings { return types.GlobalSettings{} }}
 	got := checkServerAnswers(context.Background(), []doctorAdapter{{ID: "h", Server: server}}, open)
-	want := []types.CheckResult{{ID: "server-h", Label: "h server", Status: types.CheckStatusOk, Detail: "agent 1 serves its API to orchd"}}
+	want := []types.CheckResult{{CheckFinding: orchd.CheckFinding{Id: "server-h", Label: "h server", Status: types.CheckStatusOk, Detail: "agent 1 serves its API to orchd"}}}
 	if !reflect.DeepEqual(got, want) || server.got.Settings == nil || server.got.Logger != open.Logger || server.got.Pipes != open.Pipes {
 		t.Fatalf("server got %#v, want %#v", server.got, open)
 	}

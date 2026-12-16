@@ -33,46 +33,9 @@ func checkFindings(results []types.CheckResult) []orchd.CheckFinding {
 	}
 	findings := make([]orchd.CheckFinding, len(results))
 	for index, result := range results {
-		findings[index] = orchd.CheckFinding{
-			Backends:       checkBackendsOf(result.Backends),
-			Detail:         result.Detail,
-			Fix:            checkFixOf(result.Fix),
-			Id:             result.ID,
-			IgnoredRecords: checkIgnoredOf(result.IgnoredRecords),
-			Label:          result.Label,
-			Status:         result.Status,
-		}
+		findings[index] = result.CheckFinding
 	}
 	return findings
-}
-
-// checkBackendsOf is the backend reports one check looked at, nil when the check carries none.
-func checkBackendsOf(reports []types.DoctorBackendReport) []orchd.CheckBackend {
-	if len(reports) == 0 {
-		return nil
-	}
-	return reports
-}
-
-// checkFixOf is the fix one check offers, nil when it offers none.
-func checkFixOf(fix *types.FixDescriptor) *orchd.CheckFix {
-	if fix == nil {
-		return nil
-	}
-	return &orchd.CheckFix{Description: fix.Description, Destructive: fix.Destructive}
-}
-
-// checkIgnoredOf is the malformed records one check skipped, nil when it skipped none.
-func checkIgnoredOf(records []types.IgnoredPresenceRecord) []orchd.IgnoredRecord {
-	if len(records) == 0 {
-		return nil
-	}
-	ignored := make([]orchd.IgnoredRecord, len(records))
-	for index, record := range records {
-		ignored[index].Path = record.Path
-		ignored[index].Reason = record.Reason
-	}
-	return ignored
 }
 
 // doctorContextOf is what orchd runs doctor with on this machine, for the project the asking CLI sits
@@ -130,7 +93,7 @@ func doctorRun(ctx context.Context, state *server.DaemonState, params wire.Docto
 	}
 	selected := []types.CheckResult{}
 	for _, result := range initial {
-		if named[result.ID] {
+		if named[result.Id] {
 			selected = append(selected, result)
 		}
 	}

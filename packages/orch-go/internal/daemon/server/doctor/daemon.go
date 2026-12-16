@@ -15,17 +15,14 @@ import (
 func checkDaemonRegistration(getenv func(string) string, hostOS string, tempDir, home string, alive func(int64) bool) types.CheckResult {
 	registration := client.ReadDaemonRegistration(getenv, hostOS, tempDir, home)
 	if registration == nil {
-		return types.CheckResult{ID: "orchd-registration", Label: "orchd registration", Status: types.CheckStatusOk, Detail: "no daemon is registered on this machine"}
+		return types.CheckResult{CheckFinding: orchd.CheckFinding{Id: "orchd-registration", Label: "orchd registration", Status: types.CheckStatusOk, Detail: "no daemon is registered on this machine"}}
 	}
 	live := client.LiveDaemonRegistration(getenv, hostOS, tempDir, home, nil)
 	if live != nil && alive(registration.Pid) {
-		return types.CheckResult{ID: "orchd-registration", Label: "orchd registration", Status: types.CheckStatusOk,
-			Detail: "live-and-registered daemon (pid " + itoa(registration.Pid) + ") at socket " + registration.Socket + "; token " + registration.Token}
+		return types.CheckResult{CheckFinding: orchd.CheckFinding{Id: "orchd-registration", Label: "orchd registration", Status: types.CheckStatusOk, Detail: "live-and-registered daemon (pid " + itoa(registration.Pid) + ") at socket " + registration.Socket + "; token " + registration.Token}}
 	}
 	path := client.DaemonDiscoveryFiles(getenv, hostOS, tempDir, home).Registration
-	return types.CheckResult{ID: "orchd-registration", Label: "orchd registration", Status: types.CheckStatusWarn,
-		Detail: "registered-but-dead daemon (pid " + itoa(registration.Pid) + ") at socket " + registration.Socket + "; token " + registration.Token,
-		Fix:    &types.FixDescriptor{Description: "Remove the dead orchd machine registration", Destructive: orchd.Some(true), Apply: func() error { return os.Remove(path) }}}
+	return types.CheckResult{CheckFinding: orchd.CheckFinding{Id: "orchd-registration", Label: "orchd registration", Status: types.CheckStatusWarn, Detail: "registered-but-dead daemon (pid " + itoa(registration.Pid) + ") at socket " + registration.Socket + "; token " + registration.Token, Fix: &orchd.CheckFix{Description: "Remove the dead orchd machine registration", Destructive: orchd.Some(true)}}, Apply: func() error { return os.Remove(path) }}
 }
 
 // checkOsExecutors reports which OS side orch can actually run something on.
@@ -33,14 +30,12 @@ func checkOsExecutors(getenv func(string) string, hostOS string, tempDir, home s
 	id, label, here := "os-executors", "OS-side executors", string(host.HostOsCurrent())
 	registration := client.LiveDaemonRegistration(getenv, hostOS, tempDir, home, nil)
 	if registration == nil || !alive(registration.Pid) {
-		return types.CheckResult{ID: id, Label: label, Status: types.CheckStatusOk, Detail: "orch runs processes on the " + here + " side; no daemon is registered on this machine"}
+		return types.CheckResult{CheckFinding: orchd.CheckFinding{Id: id, Label: label, Status: types.CheckStatusOk, Detail: "orch runs processes on the " + here + " side; no daemon is registered on this machine"}}
 	}
 	if string(registration.OsSide) != here {
-		return types.CheckResult{ID: id, Label: label, Status: types.CheckStatusWarn,
-			Detail: "the live daemon (pid " + itoa(registration.Pid) + ") is hosted on the " + string(registration.OsSide) + " side: no executor is available; orch on the " + here + " side can dial it at " + registration.Socket + ", but can neither start nor stop it."}
+		return types.CheckResult{CheckFinding: orchd.CheckFinding{Id: id, Label: label, Status: types.CheckStatusWarn, Detail: "the live daemon (pid " + itoa(registration.Pid) + ") is hosted on the " + string(registration.OsSide) + " side: no executor is available; orch on the " + here + " side can dial it at " + registration.Socket + ", but can neither start nor stop it."}}
 	}
-	return types.CheckResult{ID: id, Label: label, Status: types.CheckStatusOk,
-		Detail: "orch runs processes on the " + here + " side, where the registered daemon (pid " + itoa(registration.Pid) + ") is live."}
+	return types.CheckResult{CheckFinding: orchd.CheckFinding{Id: id, Label: label, Status: types.CheckStatusOk, Detail: "orch runs processes on the " + here + " side, where the registered daemon (pid " + itoa(registration.Pid) + ") is live."}}
 }
 
 // CheckDaemonPresence reports whether orchd is absent, invalid, stale, or running.
@@ -50,15 +45,15 @@ func CheckDaemonPresence(orchDir types.OrchDir, alive func(int64) bool) types.Ch
 	exists := statErr == nil
 	lock := client.ReadDaemonLock(orchDir)
 	if !exists {
-		return types.CheckResult{ID: "orchd", Label: "orchd presence", Status: types.CheckStatusOk, Detail: "orchd is absent (daemon is optional)"}
+		return types.CheckResult{CheckFinding: orchd.CheckFinding{Id: "orchd", Label: "orchd presence", Status: types.CheckStatusOk, Detail: "orchd is absent (daemon is optional)"}}
 	}
 	if lock == nil {
-		return types.CheckResult{ID: "orchd", Label: "orchd presence", Status: types.CheckStatusWarn, Detail: "orchd lock is present but invalid"}
+		return types.CheckResult{CheckFinding: orchd.CheckFinding{Id: "orchd", Label: "orchd presence", Status: types.CheckStatusWarn, Detail: "orchd lock is present but invalid"}}
 	}
 	if !alive(lock.Pid) {
-		return types.CheckResult{ID: "orchd", Label: "orchd presence", Status: types.CheckStatusWarn, Detail: "orchd is stale (lock for dead pid " + itoa(lock.Pid) + "); run orch daemon start"}
+		return types.CheckResult{CheckFinding: orchd.CheckFinding{Id: "orchd", Label: "orchd presence", Status: types.CheckStatusWarn, Detail: "orchd is stale (lock for dead pid " + itoa(lock.Pid) + "); run orch daemon start"}}
 	}
-	return types.CheckResult{ID: "orchd", Label: "orchd presence", Status: types.CheckStatusOk, Detail: "orchd is running (pid " + itoa(lock.Pid) + ")"}
+	return types.CheckResult{CheckFinding: orchd.CheckFinding{Id: "orchd", Label: "orchd presence", Status: types.CheckStatusOk, Detail: "orchd is running (pid " + itoa(lock.Pid) + ")"}}
 }
 
 // CheckDaemonStaleness reports whether the running daemon's code differs from the file it runs from.
@@ -67,7 +62,7 @@ func CheckDaemonStaleness(orchDir types.OrchDir) (types.CheckResult, error) {
 	if err != nil {
 		return types.CheckResult{}, err
 	}
-	check := types.CheckResult{ID: "orchd-staleness", Label: "orchd code"}
+	check := types.CheckResult{CheckFinding: orchd.CheckFinding{Id: "orchd-staleness", Label: "orchd code"}}
 	switch code.State() {
 	case client.DaemonCodeAbsent:
 		check.Status, check.Detail = types.CheckStatusSkip, "orchd is not running"
@@ -80,8 +75,7 @@ func CheckDaemonStaleness(orchDir types.OrchDir) (types.CheckResult, error) {
 }
 
 func staleLockResult(lockFile, why string) types.CheckResult {
-	return types.CheckResult{ID: "orchd-lock", Label: "orchd lock", Status: types.CheckStatusFail, Detail: "stale orchd lock " + lockFile + " (" + why + ")",
-		Fix: &types.FixDescriptor{Description: "Remove stale orchd lock " + lockFile + " (" + why + ")", Apply: func() error { return os.Remove(lockFile) }}}
+	return types.CheckResult{CheckFinding: orchd.CheckFinding{Id: "orchd-lock", Label: "orchd lock", Status: types.CheckStatusFail, Detail: "stale orchd lock " + lockFile + " (" + why + ")", Fix: &orchd.CheckFix{Description: "Remove stale orchd lock " + lockFile + " (" + why + ")"}}, Apply: func() error { return os.Remove(lockFile) }}
 }
 
 // CheckDaemonLock reports whether the orchd lock belongs to a live daemon.
@@ -89,14 +83,14 @@ func CheckDaemonLock(orchDir types.OrchDir, alive func(int64) bool) types.CheckR
 	files := client.DaemonRuntimeFiles(orchDir)
 	_, statErr := os.Stat(files.Lock)
 	if os.IsNotExist(statErr) {
-		return types.CheckResult{ID: "orchd-lock", Label: "orchd lock", Status: types.CheckStatusOk, Detail: "no orchd lock"}
+		return types.CheckResult{CheckFinding: orchd.CheckFinding{Id: "orchd-lock", Label: "orchd lock", Status: types.CheckStatusOk, Detail: "no orchd lock"}}
 	}
 	lock := client.ReadDaemonLock(orchDir)
 	if lock == nil {
 		return staleLockResult(files.Lock, "names no verifiable daemon")
 	}
 	if alive(lock.Pid) {
-		return types.CheckResult{ID: "orchd-lock", Label: "orchd lock", Status: types.CheckStatusOk, Detail: "lock belongs to live pid " + itoa(lock.Pid)}
+		return types.CheckResult{CheckFinding: orchd.CheckFinding{Id: "orchd-lock", Label: "orchd lock", Status: types.CheckStatusOk, Detail: "lock belongs to live pid " + itoa(lock.Pid)}}
 	}
 	return staleLockResult(files.Lock, "dead pid "+itoa(lock.Pid))
 }
@@ -104,9 +98,9 @@ func CheckDaemonLock(orchDir types.OrchDir, alive func(int64) bool) types.CheckR
 // checkDaemonSocket reports whether orchd has a bound transport.
 func checkDaemonSocket(transport orchd.Optional[string], pid int64) types.CheckResult {
 	if !transport.Set {
-		return types.CheckResult{ID: "orchd-socket", Label: "orchd socket", Status: types.CheckStatusFail, Detail: "orchd pid " + itoa(pid) + " has no socket bound; try orch daemon start"}
+		return types.CheckResult{CheckFinding: orchd.CheckFinding{Id: "orchd-socket", Label: "orchd socket", Status: types.CheckStatusFail, Detail: "orchd pid " + itoa(pid) + " has no socket bound; try orch daemon start"}}
 	}
-	return types.CheckResult{ID: "orchd-socket", Label: "orchd socket", Status: types.CheckStatusOk, Detail: "orchd pid " + itoa(pid) + " answers on " + transport.Value}
+	return types.CheckResult{CheckFinding: orchd.CheckFinding{Id: "orchd-socket", Label: "orchd socket", Status: types.CheckStatusOk, Detail: "orchd pid " + itoa(pid) + " answers on " + transport.Value}}
 }
 
 func itoa(value int64) string { return strconv.FormatInt(value, 10) }

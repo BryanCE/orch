@@ -236,37 +236,13 @@ func peerDriveHeadOf(params wire.PeerDriveParams) (peerDriveHead, orchd.PeerDriv
 	return head, kind, err
 }
 
-// peerDriveAct drives an agent placed here for one kind of peer drive.
-type peerDriveAct func(ctx context.Context, state *server.DaemonState, params wire.PeerDriveParams, agent types.HereAgent, actor string) (wire.PeerDriveResult, error)
-
-// peerDriveActOf is the act for a peer drive kind that drives an agent placed here. Reap places no
-// agent, so PeerDrive answers it before asking for an act.
-func peerDriveActOf(kind orchd.PeerDriveKind) (peerDriveAct, bool) {
-	switch kind {
-	case orchd.PeerDriveKindDispatch:
-		return driveDispatchHere, true
-	case orchd.PeerDriveKindMessage:
-		return driveMessageHere, true
-	case orchd.PeerDriveKindModel:
-		return driveModelHere, true
-	case orchd.PeerDriveKindLifecycle:
-		return driveLifecycleHere, true
-	case orchd.PeerDriveKindClear:
-		return driveClearHere, true
-	case orchd.PeerDriveKindRename:
-		return driveRenameHere, true
-	case orchd.PeerDriveKindAbort:
-		return driveAbortHere, true
-	case orchd.PeerDriveKindClose:
-		return driveCloseHere, true
-	case orchd.PeerDriveKindPane:
-		return drivePaneHere, true
-	case orchd.PeerDriveKindWait:
-		return driveWaitHere, true
-	case orchd.PeerDriveKindReap:
-		return nil, false
+// placeAndDrive places the agent of key here, then drives it with act for the variant it is given.
+func placeAndDrive[V any](ctx context.Context, state *server.DaemonState, key string, variant V, actor string, act func(context.Context, *server.DaemonState, V, types.HereAgent, string) (wire.PeerDriveResult, error)) (wire.PeerDriveResult, error) {
+	agent, err := processplace.PlaceHere(ctx, dbOf(state), key)
+	if err != nil {
+		return wire.PeerDriveResult{}, err
 	}
-	return nil, false
+	return act(ctx, state, variant, agent, actor)
 }
 
 // PeerDrive answers `peer-drive`: a linked host's orchd drives an agent it asked this host to run,
@@ -282,22 +258,39 @@ func PeerDrive(ctx context.Context, state *server.DaemonState, params wire.PeerD
 	}
 	key, actor := head.Key, head.Actor
 	state.Services.Logger.ForAgent(types.AgentId(key)).Info("peer.drive", orchlog.Text("peer", string(peer)), orchlog.Text("action", string(kind)), orchlog.TextOrNull("actor", orchd.NonEmpty(actor)))
-	if kind == orchd.PeerDriveKindReap {
+	variant, err := params.Variant()
+	if err != nil {
+		return wire.PeerDriveResult{}, err
+	}
+	switch v := variant.(type) {
+	case orchd.PeerDriveReap:
 		reaped, err := reapForPeer(ctx, state.Liveness, dbOf(state), state.Control, key)
 		if err != nil {
 			return wire.PeerDriveResult{}, err
 		}
 		return orchd.NewPeerDriveResultReap(orchd.PeerDriveResultReap{Action: orchd.PeerDriveResultReapActionReap, Reaped: reaped})
+	case orchd.PeerDriveDispatch:
+		return placeAndDrive(ctx, state, key, v, actor, driveDispatchHere)
+	case orchd.PeerDriveMessage:
+		return placeAndDrive(ctx, state, key, v, actor, driveMessageHere)
+	case orchd.PeerDriveModel:
+		return placeAndDrive(ctx, state, key, v, actor, driveModelHere)
+	case orchd.PeerDriveLifecycle:
+		return placeAndDrive(ctx, state, key, v, actor, driveLifecycleHere)
+	case orchd.PeerDriveClear:
+		return placeAndDrive(ctx, state, key, v, actor, driveClearHere)
+	case orchd.PeerDriveRename:
+		return placeAndDrive(ctx, state, key, v, actor, driveRenameHere)
+	case orchd.PeerDriveAbort:
+		return placeAndDrive(ctx, state, key, v, actor, driveAbortHere)
+	case orchd.PeerDriveClose:
+		return placeAndDrive(ctx, state, key, v, actor, driveCloseHere)
+	case orchd.PeerDrivePane:
+		return placeAndDrive(ctx, state, key, v, actor, drivePaneHere)
+	case orchd.PeerDriveWait:
+		return placeAndDrive(ctx, state, key, v, actor, driveWaitHere)
 	}
-	agent, err := processplace.PlaceHere(ctx, dbOf(state), key)
-	if err != nil {
-		return wire.PeerDriveResult{}, err
-	}
-	act, ok := peerDriveActOf(kind)
-	if !ok {
-		return wire.PeerDriveResult{}, fmt.Errorf("unknown peer drive %s", kind)
-	}
-	return act(ctx, state, params, agent, actor)
+	return wire.PeerDriveResult{}, fmt.Errorf("unknown peer drive %s", kind)
 }
 
 // driveDispatchHere dispatches a peer's text, or its worker's text, to an agent placed here.

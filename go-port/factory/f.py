@@ -823,7 +823,7 @@ def save():
         run_prunes(REPO)
         if changed_files(REPO):
             commit("Go port: the work so far, baselines at their real counts", ["each guard baseline lowered to its real count"])
-        record("progress", None, percent=sum(row["landed"] for row in report(events())[0]) // len(causes()))
+        record("progress", None, percent=overall(report(events())[0], "landed"))
 
 
 def prune():
@@ -899,7 +899,7 @@ def gate(cause, tree):
     proved = whole_check or subprocess.run(["bash", "-c", cause["proof"]], cwd=tree, capture_output=True).returncode == 0
     record("landed", name, files=changed[:60], file_count=len(changed), proved=proved)
     whole, _ = report(events())
-    record("progress", None, percent=sum(row["landed"] for row in whole) // len(whole), counts={row["id"]: row["now"] for row in whole if row["now"] is not None})
+    record("progress", None, percent=overall(whole, "landed"), counts={row["id"]: row["now"] for row in whole if row["now"] is not None})
     if not commit(landing_title(cause), [f"{name}: {cause['title']} ({len(changed)} files)"], [LEDGER, PAGE], staged=tree == REPO):
         failed = [entry for entry in events() if entry["event"] == "committed"][-1]["failed"]
         return refuse(cause, "the full check passes, but git made no commit", failed.splitlines())
@@ -1131,6 +1131,13 @@ def place_changes():
     return {name: (tree, changed_files(tree)) for name, tree in places().items()}
 
 
+def overall(listed, key):
+    """The page's number: the share of every finding fixed, each cause weighted by its count of findings at the start.
+    A cause without a count weighs one finding."""
+    weights = [(row[key], max(row.get("span") or 1, 1)) for row in listed]
+    return round(sum(share * weight for share, weight in weights) / max(sum(weight for _, weight in weights), 1), 1)
+
+
 def progress(history, changes):
     """Each cause with its count in the checkout's baselines (`now`, `landed`) and in its place of work (`live`, `percent`). A cause without a count is 0 or 100 by its proof."""
     for cause in causes():
@@ -1144,8 +1151,8 @@ def progress(history, changes):
         doubt = live_doubt(cause, history) if worked else None
         live = count_live(cause) if worked and not doubt else None
         live = now if live is None else min(now, live)
-        share = lambda count: max(0, min(99, (cause["from"] - count) * 100 // span))
-        yield {**cause, "now": now, "live": live, "landed": share(now), "percent": share(live), "doubt": doubt}
+        share = lambda count: max(0, min(100, (cause["from"] - count) * 100 // span))
+        yield {**cause, "now": now, "live": live, "landed": share(now), "percent": share(live), "doubt": doubt, "span": span}
 
 
 def activity(changes):
@@ -1193,7 +1200,7 @@ def counts_line(row):
 
 
 def bars(listed):
-    whole = {key: sum(row[key] for row in listed) // len(listed) for key in ("percent", "landed")}
+    whole = {key: overall(listed, key) for key in ("percent", "landed")}
     lines = "".join(
         f"<div class='bar'><label>{html.escape(row['id'])}</label>{track(row)}<b>{row['percent']}%</b><span>{html.escape(row['title'])}"
         + (f" &nbsp; {html.escape(counts_line(row))}" if row["now"] is not None else "")
@@ -1332,8 +1339,8 @@ def write_page():
 def page_cycle():
     """One cycle of the live page: write the page and return the status line."""
     listed, active = report(events())
-    done = sum(row["percent"] for row in listed) // max(len(listed), 1)
-    landed = sum(row["landed"] for row in listed) // max(len(listed), 1)
+    done = overall(listed, "percent")
+    landed = overall(listed, "landed")
     found = len(json.loads(BASE.read_text())["findings"]) if BASE.exists() else 0
     editing = ", ".join(name for name, _, idle in active if idle < 120) or "none"
     return f"{done}% live  {landed}% committed  {found} findings  owners that edit now: {editing}"

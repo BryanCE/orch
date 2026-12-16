@@ -150,6 +150,9 @@ Pieces: `optionals` (the two passes that exist, and the hand code that reads tho
 
 ### cause: sum-types
 title: A tagged union is a sum type
+measure: grep -rnE '\.As[A-Z][A-Za-z0-9]*\(\)|\.Discriminator\(\)|ValueByDiscriminator\(\)' --include=*.go packages/orch-go/internal packages/orch-go/cmd | grep -v '\.gen\.go' | wc -l
+from: 141
+to: 0
 covers: sumswitch
 method: program the generator pass `sealedUnions` of internal/apigen, one set of unions per round; then each switch gets its cases
 point: internal/apigen/apigen.go: the pass sealedUnions is written and off in wired. 29 of 38 unions are one wide struct. Switch the pass on, generate, then each switch on a kind has a case for each variant.

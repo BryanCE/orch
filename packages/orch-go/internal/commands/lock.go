@@ -161,7 +161,8 @@ func RunShell(ctx context.Context, command string, held []string) int {
 	if err == nil {
 		return 0
 	}
-	if exit, ok := err.(*exec.ExitError); ok {
+	var exit *exec.ExitError
+	if errors.As(err, &exit) {
 		if code := exit.ExitCode(); code >= 0 {
 			return code
 		}

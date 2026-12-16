@@ -1,7 +1,10 @@
 // Package control defines errors for control delivery failures.
 package control
 
-import "fmt"
+import (
+	"errors"
+	"fmt"
+)
 
 // AgentGoneError reports that the agent a write addressed no longer exists.
 type AgentGoneError struct {
@@ -21,6 +24,6 @@ func (err *AgentGoneError) Error() string {
 
 // IsAgentGone reports whether error is an AgentGoneError.
 func IsAgentGone(errorValue error) bool {
-	_, ok := errorValue.(*AgentGoneError)
-	return ok
+	var gone *AgentGoneError
+	return errors.As(errorValue, &gone)
 }

@@ -39,8 +39,11 @@ type unit struct {
 
 // unitOf is the unit of this store that ctx carries, or nil.
 func (s *Store) unitOf(ctx context.Context) *unit {
-	if open, ok := ctx.Value(unitKey{}).(*unit); ok && open.store == s {
-		return open
+	switch open := ctx.Value(unitKey{}).(type) {
+	case *unit:
+		if open.store == s {
+			return open
+		}
 	}
 	return nil
 }

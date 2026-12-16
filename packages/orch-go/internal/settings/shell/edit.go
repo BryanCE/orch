@@ -220,9 +220,11 @@ func pickedChoices(picked []string) types.SettingValue {
 
 func editChoice(ctx context.Context, session *Session, editing types.EditingState, choices []string) error {
 	var current *string
-	if choice, ok := editing.Draft.(types.ChoiceValue); ok {
-		text := string(choice)
+	switch draft := editing.Draft.(type) {
+	case types.ChoiceValue:
+		text := string(draft)
 		current = &text
+	case types.UnsetValue, types.BooleanValue, types.NumberValue, types.MultiValue, types.TextValue, types.PromptValue, types.SignerValue, types.SinksValue, types.ModelsValue, types.CompactionValue, types.LineupValue, types.ListValue:
 	}
 	picked, err := askChoice(ctx, session, choices, current, nil)
 	if err != nil {
@@ -233,8 +235,10 @@ func editChoice(ctx context.Context, session *Session, editing types.EditingStat
 
 func editMulti(ctx context.Context, session *Session, editing types.EditingState, choices []string) error {
 	current := []string{}
-	if held, ok := editing.Draft.(types.MultiValue); ok {
-		current = append(current, held...)
+	switch draft := editing.Draft.(type) {
+	case types.MultiValue:
+		current = append(current, draft...)
+	case types.UnsetValue, types.BooleanValue, types.NumberValue, types.ChoiceValue, types.TextValue, types.PromptValue, types.SignerValue, types.SinksValue, types.ModelsValue, types.CompactionValue, types.LineupValue, types.ListValue:
 	}
 	picked, err := askMulti(ctx, session, choices, current)
 	if err != nil {
@@ -246,7 +250,9 @@ func editMulti(ctx context.Context, session *Session, editing types.EditingState
 func editText(ctx context.Context, session *Session, editing types.EditingState) error {
 	spec := editing.Focused.Spec
 	initial := ""
-	if _, unset := editing.Draft.(types.UnsetValue); !unset {
+	switch editing.Draft.(type) {
+	case types.UnsetValue:
+	case types.BooleanValue, types.NumberValue, types.ChoiceValue, types.MultiValue, types.TextValue, types.PromptValue, types.SignerValue, types.SinksValue, types.ModelsValue, types.CompactionValue, types.LineupValue, types.ListValue:
 		initial = settings.DisplaySetting(editing.Draft, spec.Type)
 	}
 	answer, err := askValue(ctx, session, spec.Key, initial, orchd.Optional[string]{}, func(value string) orchd.Optional[string] {
@@ -349,7 +355,12 @@ func editFocused(ctx context.Context, session *Session, offers composition.Harne
 	kind := opened.Focused.Spec.Type
 	switch kind.Kind {
 	case types.SettingKindBoolean:
-		checked, _ := opened.Draft.(types.BooleanValue)
+		checked := types.BooleanValue(false)
+		switch draft := opened.Draft.(type) {
+		case types.BooleanValue:
+			checked = draft
+		case types.UnsetValue, types.NumberValue, types.ChoiceValue, types.MultiValue, types.TextValue, types.PromptValue, types.SignerValue, types.SinksValue, types.ModelsValue, types.CompactionValue, types.LineupValue, types.ListValue:
+		}
 		return commitAndFlush(ctx, session, *opened, !checked)
 	case types.SettingKindChoice:
 		return editChoice(ctx, session, *opened, kind.Choices)

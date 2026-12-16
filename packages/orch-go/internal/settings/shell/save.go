@@ -28,9 +28,11 @@ func commitAndFlush(ctx context.Context, session *Session, editing types.Editing
 
 // commitPick saves a picked value, or closes the edit when the pick was cancelled: a pick of no value.
 func commitPick(ctx context.Context, session *Session, editing types.EditingState, picked types.SettingValue) error {
-	if _, cancelled := picked.(types.UnsetValue); cancelled {
+	switch picked.(type) {
+	case types.UnsetValue:
 		CancelEdit(session, editing, orchd.Optional[string]{})
 		return nil
+	case types.BooleanValue, types.NumberValue, types.ChoiceValue, types.MultiValue, types.TextValue, types.PromptValue, types.SignerValue, types.SinksValue, types.ModelsValue, types.CompactionValue, types.LineupValue, types.ListValue:
 	}
 	return commitAndFlush(ctx, session, editing, picked)
 }

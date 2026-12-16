@@ -384,8 +384,12 @@ func placedHandleOf(handle *types.BackendHandle) (orcaHandle, bool) {
 	if handle == nil {
 		return "", false
 	}
-	placed, ok := (*handle).(types.PlacedHandle)
-	return placed, ok
+	switch held := (*handle).(type) {
+	case types.PlacedHandle:
+		return held, true
+	case types.HeadlessHandle:
+	}
+	return "", false
 }
 
 // pointerMap copies a map of strings into a map of pointers, the shape the launch environment takes.

@@ -33,14 +33,15 @@ type pickOutcome struct {
 
 func initialPick(kind sinksKind, draft types.SettingValue) sinkPick {
 	pick := sinkPick{Checked: []string{}, Values: map[string]string{}, States: map[string][]string{}, Cursor: 0}
-	sinks, isSinks := draft.(types.SinksValue)
-	if !isSinks {
-		return pick
+	var entries []*schema.Value
+	switch held := draft.(type) {
+	case types.SinksValue:
+		if held.Tree.Kind == schema.Array {
+			entries = held.Tree.Items
+		}
+	case types.UnsetValue, types.BooleanValue, types.NumberValue, types.ChoiceValue, types.MultiValue, types.TextValue, types.PromptValue, types.SignerValue, types.ModelsValue, types.CompactionValue, types.LineupValue, types.ListValue:
 	}
-	if sinks.Tree.Kind != schema.Array {
-		return pick
-	}
-	for _, row := range sinks.Tree.Items {
+	for _, row := range entries {
 		name := row.Get("id")
 		if name == nil || name.Kind != schema.String || !contains(kind.Choices, name.Str) {
 			continue

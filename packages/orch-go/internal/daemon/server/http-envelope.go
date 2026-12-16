@@ -255,25 +255,43 @@ func envelopeTakesNoParams(method string) bool {
 	return err != nil
 }
 
+// decodeBodyParams reads the JSON object a call's body carries; a bodyless verb or an empty body carries none.
+func decodeBodyParams(call restCall, text string) (map[string]json.RawMessage, bool) {
+	bodyParams := map[string]json.RawMessage{}
+	if wire.IsBodylessVerb(call.Verb) || strings.TrimSpace(text) == "" {
+		return bodyParams, true
+	}
+	if orchjson.Kind([]byte(text)) != '{' || !json.Valid([]byte(text)) || json.Unmarshal([]byte(text), &bodyParams) != nil {
+		return nil, false
+	}
+	return bodyParams, true
+}
+
+// parseCallerParam returns the raw caller header a call carries, nil when it carries none.
+func parseCallerParam(call restCall) (json.RawMessage, bool) {
+	if !call.Caller.Set {
+		return nil, true
+	}
+	if !json.Valid([]byte(call.Caller.Value)) {
+		return nil, false
+	}
+	return json.RawMessage(call.Caller.Value), true
+}
+
 // readBody validates the complete body before it sends a success header or dispatches a line.
 func (r *envelopeReader) readBody() envelopePhase {
 	exchange := r.exchange
 	text := string(r.buffer[:exchange.Unread])
 	call := exchange.Call
-	bodyParams := map[string]json.RawMessage{}
-	if !wire.IsBodylessVerb(call.Verb) && strings.TrimSpace(text) != "" {
-		if orchjson.Kind([]byte(text)) != '{' || !json.Valid([]byte(text)) || json.Unmarshal([]byte(text), &bodyParams) != nil {
-			return r.refuse("400 Bad Request")
-		}
+	bodyParams, bodyOK := decodeBodyParams(call, text)
+	if !bodyOK {
+		return r.refuse("400 Bad Request")
 	}
-	var caller json.RawMessage
+	caller, callerOK := parseCallerParam(call)
+	if !callerOK {
+		return r.refuse("400 Bad Request")
+	}
 	callerPresent := call.Caller.Set
-	if callerPresent {
-		if !json.Valid([]byte(call.Caller.Value)) {
-			return r.refuse("400 Bad Request")
-		}
-		caller = json.RawMessage(call.Caller.Value)
-	}
 	method := call.Match.Method
 	params := wire.RouteParams(r.options.Routing.fields[method], call.Query, bodyParams, call.Match.PathParams, caller, callerPresent)
 	exchange.Unread = 0

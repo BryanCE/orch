@@ -24,38 +24,55 @@ func stateUntil(status string) (orchd.WaitUntil, error) {
 	return orchd.NewWaitUntilState(orchd.WaitUntilState{Kind: orchd.State, Status: orchd.AgentState(status)})
 }
 
+// readWaitStatus is the state `--status` names, "done" when the flag is absent.
+func readWaitStatus(invocation cli.Invocation) (string, error) {
+	status := "done"
+	if named, given := invocation.Flags.Value("--status"); given {
+		status = named
+	}
+	if orchd.AgentState(status).Valid() {
+		return status, nil
+	}
+	agentStates := orchd.AgentStateValues
+	names := make([]string, len(agentStates))
+	for i, state := range agentStates {
+		names[i] = string(state)
+	}
+	reason := fmt.Sprintf("--status takes one of %s, not \"%s\"", strings.Join(names, ", "), status)
+	return "", cli.UsageErrorFor(invocation.Command, invocation.Path, reason)
+}
+
+// readWaitTimeout is the wait in milliseconds: the --timeout span when given, else the setting.
+func readWaitTimeout(services types.Services, invocation cli.Invocation) (float64, error) {
+	settings, err := services.Settings.Current()
+	if err != nil {
+		return 0, err
+	}
+	timeout := float64(settings.Timeouts.WaitMS)
+	if text, given := invocation.Flags.Value("--timeout"); given {
+		timeout, err = cli.DurationSpan(text, types.Millis(services.Now()))
+		if err != nil {
+			return 0, err
+		}
+	}
+	return timeout, nil
+}
+
 // CmdWait is `orch wait`: block until one agent reaches a state.
 func CmdWait(ctx context.Context, services types.Services, args []string) error {
 	invocation, err := commands.ParseCommand("wait", args)
 	if err != nil {
 		return err
 	}
-	flags := invocation.Flags
-	status := "done"
-	if named, given := flags.Value("--status"); given {
-		status = named
-	}
-	if !orchd.AgentState(status).Valid() {
-		agentStates := orchd.AgentStateValues
-		names := make([]string, len(agentStates))
-		for i, state := range agentStates {
-			names[i] = string(state)
-		}
-		reason := fmt.Sprintf("--status takes one of %s, not \"%s\"", strings.Join(names, ", "), status)
-		return cli.UsageErrorFor(invocation.Command, invocation.Path, reason)
-	}
-	settings, err := services.Settings.Current()
+	status, err := readWaitStatus(invocation)
 	if err != nil {
 		return err
 	}
-	timeout := float64(settings.Timeouts.WaitMS)
-	if text, given := flags.Value("--timeout"); given {
-		timeout, err = cli.DurationSpan(text, types.Millis(services.Now()))
-		if err != nil {
-			return err
-		}
+	timeout, err := readWaitTimeout(services, invocation)
+	if err != nil {
+		return err
 	}
-	asJSON := flags.Has("--json")
+	asJSON := invocation.Flags.Has("--json")
 	client := commands.DaemonClientOf(services)
 	resolved, err := commands.ResolveLifecycleArgument(ctx, client, invocation)
 	if err != nil {

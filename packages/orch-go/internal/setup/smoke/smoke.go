@@ -71,45 +71,58 @@ func readSmokeResult(ctx context.Context, getenv func(string) string, services t
 	if err != nil {
 		return nil, err
 	}
-	kind, err := answer.Reading.Kind()
+	found, err := foundPresenceResult(answer.Reading)
+	if err != nil || found == nil {
+		return nil, err
+	}
+	return payloadText(found.Payload)
+}
+
+// foundPresenceResult is the result an agent read found in presence, or nil when the reading is not a
+// result, found none, or found one with no payload from another source.
+func foundPresenceResult(reading orchd.AgentReading) (*orchd.AgentResultLookupFound, error) {
+	kind, err := reading.Kind()
+	if err != nil || kind != orchd.AgentReadingKindResult {
+		return nil, err
+	}
+	result, err := reading.AsResult()
 	if err != nil {
 		return nil, err
 	}
-	if kind != orchd.AgentReadingKindResult {
-		return nil, nil
-	}
-	reading, err := answer.Reading.AsResult()
-	if err != nil {
-		return nil, err
-	}
-	lookup, err := reading.Lookup.Kind()
+	lookup, err := result.Lookup.Kind()
 	if err != nil || lookup != orchd.AgentResultLookupKindFound {
 		return nil, err
 	}
-	found, err := reading.Lookup.AsFound()
+	found, err := result.Lookup.AsFound()
 	if err != nil {
 		return nil, err
 	}
 	if found.Source != orchd.ResultSourcePresence || found.Payload == nil {
 		return nil, nil
 	}
-	payload, err := json.Marshal(found.Payload)
+	return &found, nil
+}
+
+// payloadText is a result payload as text: a JSON string as its own text, nil when that text is empty,
+// and any other JSON value as its compact form.
+func payloadText[T any](payload T) (*string, error) {
+	encoded, err := json.Marshal(payload)
 	if err != nil {
 		return nil, err
 	}
 	var text string
-	if json.Unmarshal(payload, &text) == nil {
+	if json.Unmarshal(encoded, &text) == nil {
 		if text == "" {
 			return nil, nil
 		}
 		return &text, nil
 	}
 	var compact bytes.Buffer
-	if err := json.Compact(&compact, payload); err != nil {
+	if err := json.Compact(&compact, encoded); err != nil {
 		return nil, err
 	}
-	encoded := compact.String()
-	return &encoded, nil
+	compacted := compact.String()
+	return &compacted, nil
 }
 
 // closeSmokeAgent closes the headless smoke agent through orchd, as a best effort. A leaked headless

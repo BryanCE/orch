@@ -304,89 +304,62 @@ type CommandLine struct {
 	Prompter setup.Prompter
 }
 
-// Run runs one command line as the caller and reports its failure. It returns when the command has finished.
-func (c CommandLine) Run(ctx context.Context, argv []string) {
-	var cmd *string
-	rest := []string{}
-	if len(argv) > 0 {
-		cmd = &argv[0]
-		rest = argv[1:]
-	}
-	// Help must never require setup, a daemon, or a current install to read.
+// reportStartupFailure prints a failure that came before a logger existed, and sets the exit code.
+func reportStartupFailure(err error) {
+	commands.Stdout.Print(err.Error() + "\n")
+	commands.ExitCode = orchd.ExitCodeFailure
+}
+
+// answerHelpRequest prints the help topic a help request names, and says whether that ended the run.
+func (c CommandLine) answerHelpRequest(cmd *string, rest []string) bool {
 	topic, err := requestedHelpTopic(c.Files, cmd, rest)
 	if err != nil {
-		commands.Stdout.Print(err.Error() + "\n")
-		commands.ExitCode = orchd.ExitCodeFailure
-		return
+		reportStartupFailure(err)
+		return true
 	}
-	if topic != nil {
-		commands.Stdout.Print(*topic)
-		return
+	if topic == nil {
+		return false
 	}
-	// No logger exists before the orch dir is known, so a bad ORCH_DIR is printed and nothing else.
-	orchDir, err := orchdir.EnvOrchDir(c.Getenv)
-	if err != nil {
-		commands.Stdout.Print(err.Error() + "\n")
-		commands.ExitCode = orchd.ExitCodeFailure
-		return
-	}
-	reg, err := settings.LoadRegistry()
-	if err != nil {
-		commands.Stdout.Print(err.Error() + "\n")
-		commands.ExitCode = orchd.ExitCodeFailure
-		return
-	}
-	installed := settings.FileSettingsManager(reg, orchDir)
-	created, err := services.CreateServices(reg, services.ServicesOptions{
-		OrchDir:  orchd.Some(orchDir),
-		Settings: settings.ProjectViewSettingsManager(reg, util.ProjectRoot(c.Getenv, c.Cwd), installed),
-	})
-	if err != nil {
-		commands.Stdout.Print(err.Error() + "\n")
-		commands.ExitCode = orchd.ExitCodeFailure
-		return
-	}
-	manifest, err := util.PackageManifestAt()
-	if err != nil {
-		reportCommandFailure(created.Logger, err)
-		return
-	}
-	version := manifest.Version
-	directory := created.OrchDir
+	commands.Stdout.Print(*topic)
+	return true
+}
+
+// handleSetupGate routes a command with nothing recorded into first-time setup, or refuses it. It says whether the run ended here.
+func (c CommandLine) handleSetupGate(ctx context.Context, reg *settings.Registry, created types.Services, argv []string, cmd *string) bool {
 	// The setup gate never surfaces a raw config error. Either it routes into the wizard, or it
 	// prints exactly what is missing and the command that fixes it. A refusal ends the run, so
-	// the dispatch below is only ever reached with a real recorded configuration.
+	// the dispatch is only ever reached with a real recorded configuration.
 	needsSetup, err := NeedsFirstRunSetup(created.Settings.CurrentOrNull, cmd, c.StdinIsTTY)
 	if err != nil {
 		reportCommandFailure(created.Logger, err)
-		return
+		return true
 	}
 	if needsSetup {
 		runner := func(next []string) { c.Run(ctx, next) }
 		if err := runFirstTimeSetup(ctx, reg, created, argv, runner, c.Prompter, c.StdinIsTTY); err != nil {
 			reportCommandFailure(created.Logger, err)
 		}
-		return
+		return true
 	}
 	// Nothing recorded and no TTY to walk the wizard on: say exactly what to run, rather than
 	// letting an unconfigured command surface a config error deeper in.
-	if !exemptFromSetupGate(cmd) {
-		current, err := created.Settings.CurrentOrNull()
-		if err != nil {
-			reportCommandFailure(created.Logger, err)
-			return
-		}
-		if composition.CompositionUnrecorded(current) {
-			reportCommandFailure(created.Logger, refusal.Die(SetupRequiredMessage(directory)))
-			return
-		}
+	if exemptFromSetupGate(cmd) {
+		return false
 	}
-	sanitized, err := preflightSkew(directory, argv)
+	current, err := created.Settings.CurrentOrNull()
 	if err != nil {
 		reportCommandFailure(created.Logger, err)
-		return
+		return true
 	}
-	rest = sanitized[min(1, len(sanitized)):]
+	if composition.CompositionUnrecorded(current) {
+		reportCommandFailure(created.Logger, refusal.Die(SetupRequiredMessage(created.OrchDir)))
+		return true
+	}
+	return false
+}
+
+// dispatchCommand runs the handler of the command word. With no word, or a flag word, it runs the status verb; an unknown word is reported.
+func (c CommandLine) dispatchCommand(ctx context.Context, reg *settings.Registry, version string, created types.Services, cmd *string, argv, rest []string) {
 	if cmd == nil {
 		if err := status.CmdStatusVerb(ctx, created, argv); err != nil {
 			reportCommandFailure(created.Logger, err)
@@ -412,4 +385,53 @@ func (c CommandLine) Run(ctx context.Context, argv []string) {
 		return
 	}
 	commands.ExitCode = orchd.ExitCodeFailure
+}
+
+// Run runs one command line as the caller and reports its failure. It returns when the command has finished.
+func (c CommandLine) Run(ctx context.Context, argv []string) {
+	var cmd *string
+	rest := []string{}
+	if len(argv) > 0 {
+		cmd = &argv[0]
+		rest = argv[1:]
+	}
+	// Help must never require setup, a daemon, or a current install to read.
+	if c.answerHelpRequest(cmd, rest) {
+		return
+	}
+	// No logger exists before the orch dir is known, so a bad ORCH_DIR is printed and nothing else.
+	orchDir, err := orchdir.EnvOrchDir(c.Getenv)
+	if err != nil {
+		reportStartupFailure(err)
+		return
+	}
+	reg, err := settings.LoadRegistry()
+	if err != nil {
+		reportStartupFailure(err)
+		return
+	}
+	installed := settings.FileSettingsManager(reg, orchDir)
+	created, err := services.CreateServices(reg, services.ServicesOptions{
+		OrchDir:  orchd.Some(orchDir),
+		Settings: settings.ProjectViewSettingsManager(reg, util.ProjectRoot(c.Getenv, c.Cwd), installed),
+	})
+	if err != nil {
+		reportStartupFailure(err)
+		return
+	}
+	manifest, err := util.PackageManifestAt()
+	if err != nil {
+		reportCommandFailure(created.Logger, err)
+		return
+	}
+	if c.handleSetupGate(ctx, reg, created, argv, cmd) {
+		return
+	}
+	sanitized, err := preflightSkew(created.OrchDir, argv)
+	if err != nil {
+		reportCommandFailure(created.Logger, err)
+		return
+	}
+	rest = sanitized[min(1, len(sanitized)):]
+	c.dispatchCommand(ctx, reg, manifest.Version, created, cmd, argv, rest)
 }

@@ -201,14 +201,19 @@ func (c *cli) Terminals(worktree orchd.Optional[string]) ([]orcaTerminal, error)
 	if json.Unmarshal(raw, &result) != nil || result.Terminals == nil {
 		return nil, errors.New("orca terminal list returned invalid response")
 	}
-	terminals := make([]orcaTerminal, 0, len(result.Terminals))
-	for _, item := range result.Terminals {
+	return keepUsableOrcaTerminals(result.Terminals), nil
+}
+
+// keepUsableOrcaTerminals decodes each raw terminal and keeps the ones with every identifying field set.
+func keepUsableOrcaTerminals(items []json.RawMessage) []orcaTerminal {
+	terminals := make([]orcaTerminal, 0, len(items))
+	for _, item := range items {
 		var terminal orcaTerminal
 		if json.Unmarshal(item, &terminal) == nil && terminal.Handle != "" && terminal.WorktreeID != "" && terminal.WorktreePath != "" && terminal.Branch != "" && terminal.TabID != "" && terminal.LeafID != "" {
 			terminals = append(terminals, terminal)
 		}
 	}
-	return terminals, nil
+	return terminals
 }
 func (c *cli) Exec(args []string, options *types.ExecFileSyncOptionsWithStringEncoding) (string, error) {
 	selected := backends.PlexerExecOptions()

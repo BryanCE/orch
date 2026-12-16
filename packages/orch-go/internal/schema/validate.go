@@ -268,13 +268,7 @@ func (d *Document) run(schema *Value, input *Value) ([]Issue, *Value) {
 		return nil, input
 	}
 	if schema.Text("x-orch-check") == "host-id" {
-		// z.custom(isHostId): a custom issue that stops what follows.
-		if input != nil && input.Kind == String && input.Str != "" && js.Trim(input.Str) == input.Str {
-			return nil, input
-		}
-		failed := issue(d.checks["host-id"], valueField("code", text("custom")))
-		failed.halt = true
-		return []Issue{failed}, input
+		return d.checkHostID(input)
 	}
 	if constant := schema.Get("const"); constant != nil {
 		return oneOfValues([]*Value{constant}, input)
@@ -296,6 +290,16 @@ func (d *Document) run(schema *Value, input *Value) ([]Issue, *Value) {
 		return d.typeList(schema, kind.Items, input)
 	}
 	return d.typed(schema, kind.Str, input)
+}
+
+// checkHostID is z.custom(isHostId): a custom issue that stops what follows.
+func (d *Document) checkHostID(input *Value) ([]Issue, *Value) {
+	if input != nil && input.Kind == String && input.Str != "" && js.Trim(input.Str) == input.Str {
+		return nil, input
+	}
+	failed := issue(d.checks["host-id"], valueField("code", text("custom")))
+	failed.halt = true
+	return []Issue{failed}, input
 }
 
 // oneOfValues is z.literal and z.enum: the value must be one of those listed.
@@ -445,15 +449,9 @@ func (d *Document) typed(schema *Value, kind string, input *Value) ([]Issue, *Va
 	case "number", "integer":
 		return numeric(schema, kind == "integer", input), input
 	case "boolean":
-		if input != nil && input.Kind == Bool {
-			return nil, input
-		}
-		return []Issue{invalidType("boolean", input)}, input
+		return checkScalarType("boolean", Bool, input), input
 	case "null":
-		if input != nil && input.Kind == Null {
-			return nil, input
-		}
-		return []Issue{invalidType("null", input)}, input
+		return checkScalarType("null", Null, input), input
 	case "array":
 		if schema.Get("prefixItems") != nil {
 			return d.tuple(schema, input)
@@ -466,6 +464,14 @@ func (d *Document) typed(schema *Value, kind string, input *Value) ([]Issue, *Va
 		return d.object(schema, input)
 	}
 	return nil, input
+}
+
+// checkScalarType is the boolean and null types: the value must be of that kind.
+func checkScalarType(name string, want Kind, input *Value) []Issue {
+	if input != nil && input.Kind == want {
+		return nil
+	}
+	return []Issue{invalidType(name, input)}
 }
 
 // sizes are the names zod's messages give what a length counts, by what was measured.
@@ -495,10 +501,9 @@ func lengthOf(value *Value) (float64, string, bool) {
 // an array's minItems and maxItems both stand for.
 func lengths(schema *Value, minimumKey, maximumKey string, input *Value, issues []Issue) []Issue {
 	for _, bound := range []struct {
-		key     string
-		tooBig  bool
-		compare string
-	}{{minimumKey, false, ">="}, {maximumKey, true, "<="}} {
+		key    string
+		tooBig bool
+	}{{minimumKey, false}, {maximumKey, true}} {
 		limit := schema.Get(bound.key)
 		if limit == nil || halted(issues) {
 			continue
@@ -507,28 +512,39 @@ func lengths(schema *Value, minimumKey, maximumKey string, input *Value, issues 
 		if !ok {
 			continue
 		}
-		if origin == "string" {
-			// zod counts code points once the code units are close enough to the bound to matter.
-			if (!bound.tooBig && length >= limit.Num && length < limit.Num*2) || (bound.tooBig && length > limit.Num) {
-				length = float64(utf8.RuneCountInString(input.Str))
-			}
+		if failed, bad := checkLengthBound(input, origin, length, limit, bound.tooBig); bad {
+			issues = append(issues, failed)
 		}
-		if (!bound.tooBig && length >= limit.Num) || (bound.tooBig && length <= limit.Num) {
-			continue
-		}
-		size := " to be " + bound.compare + js.Number(limit.Num)
-		if unit, sized := sizes[origin]; sized {
-			size = " to have " + bound.compare + js.Number(limit.Num) + " " + unit
-		}
-		code, word, key := "too_small", "Too small", "minimum"
-		if bound.tooBig {
-			code, word, key = "too_big", "Too big", "maximum"
-		}
-		failed := issue(word+": expected "+origin+size, valueField("origin", text(origin)), valueField("code", text(code)), valueField(key, limit), valueField("inclusive", boolean(true)))
-		failed.proceed = true
-		issues = append(issues, failed)
 	}
 	return issues
+}
+
+// checkLengthBound is zod's too_small or too_big issue when a length breaks one bound, and false when it passes.
+func checkLengthBound(input *Value, origin string, length float64, limit *Value, tooBig bool) (Issue, bool) {
+	if origin == "string" {
+		// zod counts code points once the code units are close enough to the bound to matter.
+		if (!tooBig && length >= limit.Num && length < limit.Num*2) || (tooBig && length > limit.Num) {
+			length = float64(utf8.RuneCountInString(input.Str))
+		}
+	}
+	if (!tooBig && length >= limit.Num) || (tooBig && length <= limit.Num) {
+		return Issue{}, false
+	}
+	compare := ">="
+	if tooBig {
+		compare = "<="
+	}
+	size := " to be " + compare + js.Number(limit.Num)
+	if unit, sized := sizes[origin]; sized {
+		size = " to have " + compare + js.Number(limit.Num) + " " + unit
+	}
+	code, word, key := "too_small", "Too small", "minimum"
+	if tooBig {
+		code, word, key = "too_big", "Too big", "maximum"
+	}
+	failed := issue(word+": expected "+origin+size, valueField("origin", text(origin)), valueField("code", text(code)), valueField(key, limit), valueField("inclusive", boolean(true)))
+	failed.proceed = true
+	return failed, true
 }
 
 // text is z.string() with its checks.
@@ -539,6 +555,17 @@ func (d *Document) text(schema *Value, input *Value) ([]Issue, *Value) {
 		issues = append(issues, invalidType("string", input))
 	}
 	issues = lengths(schema, "minLength", "maxLength", input, issues)
+	issues = d.checkTextFormat(schema, input, issues)
+	name := schema.Text("x-orch-check")
+	issues = d.checkCustomText(name, input, issues)
+	if name == "empty-is-absent" && isText && input.Str == "" {
+		return issues, nil
+	}
+	return issues, input
+}
+
+// checkTextFormat is the pattern and uri format checks of a string, each skipped once an earlier issue aborts.
+func (d *Document) checkTextFormat(schema *Value, input *Value, issues []Issue) []Issue {
 	if pattern := schema.Text("pattern"); pattern != "" && !aborted(issues) && !d.patterns.matches(pattern, input.Str) {
 		message := schema.Text("x-orch-pattern-message")
 		if message == "" {
@@ -555,7 +582,11 @@ func (d *Document) text(schema *Value, input *Value) ([]Issue, *Value) {
 			issues = append(issues, failed)
 		}
 	}
-	name := schema.Text("x-orch-check")
+	return issues
+}
+
+// checkCustomText runs the custom checks registered for a string's x-orch-check, and the built-in non-blank check.
+func (d *Document) checkCustomText(name string, input *Value, issues []Issue) []Issue {
 	for _, check := range d.custom[name] {
 		if !aborted(issues) && !check.OK(input.Str) {
 			failed := issue(check.Message, valueField("code", text("custom")))
@@ -563,19 +594,12 @@ func (d *Document) text(schema *Value, input *Value) ([]Issue, *Value) {
 			issues = append(issues, failed)
 		}
 	}
-	switch name {
-	case "non-blank":
-		if !aborted(issues) && js.Trim(input.Str) == "" {
-			failed := issue(d.checks["non-blank"], valueField("code", text("custom")))
-			failed.proceed = true
-			issues = append(issues, failed)
-		}
-	case "empty-is-absent":
-		if isText && input.Str == "" {
-			return issues, nil
-		}
+	if name == "non-blank" && !aborted(issues) && js.Trim(input.Str) == "" {
+		failed := issue(d.checks["non-blank"], valueField("code", text("custom")))
+		failed.proceed = true
+		issues = append(issues, failed)
 	}
-	return issues, input
+	return issues
 }
 
 // numeric is z.number() with its checks: the int format first, then the bounds.
@@ -586,23 +610,31 @@ func numeric(schema *Value, integer bool, input *Value) []Issue {
 	if math.IsInf(input.Num, 0) {
 		return []Issue{issue("Invalid input: expected number, received "+received(input), valueField("expected", text("number")), valueField("code", text("invalid_type")), valueField("received", text(received(input))))}
 	}
-	var issues []Issue
-	if integer {
-		if input.Num != math.Trunc(input.Num) {
-			failed := issue("Invalid input: expected int, received number", valueField("expected", text("int")), valueField("format", text("safeint")), valueField("code", text("invalid_type")))
-			failed.halt = true
-			return []Issue{failed}
-		}
-		if math.Abs(input.Num) > js.MaxSafeInteger {
-			note := text("Integers must be within the safe integer range.")
-			failed := issue("Too big: expected int to be <=9007199254740991", valueField("code", text("too_big")), valueField("maximum", number(js.MaxSafeInteger)), valueField("note", note), valueField("origin", text("int")), valueField("inclusive", boolean(true)))
-			if input.Num < 0 {
-				failed = issue("Too small: expected int to be >=-9007199254740991", valueField("code", text("too_small")), valueField("minimum", number(-js.MaxSafeInteger)), valueField("note", note), valueField("origin", text("int")), valueField("inclusive", boolean(true)))
-			}
-			failed.proceed = true
-			issues = append(issues, failed)
-		}
+	if integer && input.Num != math.Trunc(input.Num) {
+		failed := issue("Invalid input: expected int, received number", valueField("expected", text("int")), valueField("format", text("safeint")), valueField("code", text("invalid_type")))
+		failed.halt = true
+		return []Issue{failed}
 	}
+	var issues []Issue
+	if integer && math.Abs(input.Num) > js.MaxSafeInteger {
+		issues = append(issues, checkSafeInteger(input))
+	}
+	return checkNumberBounds(schema, integer, input, issues)
+}
+
+// checkSafeInteger is the too_big or too_small issue for an integer outside the safe integer range.
+func checkSafeInteger(input *Value) Issue {
+	note := text("Integers must be within the safe integer range.")
+	failed := issue("Too big: expected int to be <=9007199254740991", valueField("code", text("too_big")), valueField("maximum", number(js.MaxSafeInteger)), valueField("note", note), valueField("origin", text("int")), valueField("inclusive", boolean(true)))
+	if input.Num < 0 {
+		failed = issue("Too small: expected int to be >=-9007199254740991", valueField("code", text("too_small")), valueField("minimum", number(-js.MaxSafeInteger)), valueField("note", note), valueField("origin", text("int")), valueField("inclusive", boolean(true)))
+	}
+	failed.proceed = true
+	return failed
+}
+
+// checkNumberBounds runs the exclusive and inclusive minimum and maximum of a number schema against it.
+func checkNumberBounds(schema *Value, integer bool, input *Value, issues []Issue) []Issue {
 	for _, bound := range []struct {
 		key       string
 		tooBig    bool
@@ -612,25 +644,32 @@ func numeric(schema *Value, integer bool, input *Value) []Issue {
 		if limit == nil || (integer && bound.inclusive && math.Abs(limit.Num) == js.MaxSafeInteger) {
 			continue
 		}
-		passes := input.Num > limit.Num
-		if bound.tooBig {
-			passes = input.Num < limit.Num
+		if failed, bad := checkNumberBound(input.Num, limit, bound.tooBig, bound.inclusive); bad {
+			issues = append(issues, failed)
 		}
-		if passes || (bound.inclusive && input.Num == limit.Num) {
-			continue
-		}
-		code, word, key, sign := "too_small", "Too small", "minimum", ">"
-		if bound.tooBig {
-			code, word, key, sign = "too_big", "Too big", "maximum", "<"
-		}
-		if bound.inclusive {
-			sign += "="
-		}
-		failed := issue(word+": expected number to be "+sign+js.Number(limit.Num), valueField("origin", text("number")), valueField("code", text(code)), valueField(key, limit), valueField("inclusive", boolean(bound.inclusive)))
-		failed.proceed = true
-		issues = append(issues, failed)
 	}
 	return issues
+}
+
+// checkNumberBound is the issue for a number that breaks one bound, and false when it passes.
+func checkNumberBound(num float64, limit *Value, tooBig, inclusive bool) (Issue, bool) {
+	passes := num > limit.Num
+	if tooBig {
+		passes = num < limit.Num
+	}
+	if passes || (inclusive && num == limit.Num) {
+		return Issue{}, false
+	}
+	code, word, key, sign := "too_small", "Too small", "minimum", ">"
+	if tooBig {
+		code, word, key, sign = "too_big", "Too big", "maximum", "<"
+	}
+	if inclusive {
+		sign += "="
+	}
+	failed := issue(word+": expected number to be "+sign+js.Number(limit.Num), valueField("origin", text("number")), valueField("code", text(code)), valueField(key, limit), valueField("inclusive", boolean(inclusive)))
+	failed.proceed = true
+	return failed, true
 }
 
 // array is z.array() with its length checks, which run after its items.
@@ -710,45 +749,58 @@ func (d *Document) object(schema *Value, input *Value) ([]Issue, *Value) {
 	if input == nil || input.Kind != Object {
 		return []Issue{invalidType("object", input)}, input
 	}
+	output := &Value{Kind: Object, Fields: map[string]*Value{}}
+	issues := d.parseObjectProperties(schema, input, output, collectRequiredKeys(schema))
+	extra := schema.Get("additionalProperties")
+	if extra == nil {
+		return issues, output
+	}
+	return append(issues, d.parseExtraProperties(schema, input, extra, output)...), output
+}
+
+// collectRequiredKeys is the set of keys the schema lists as required.
+func collectRequiredKeys(schema *Value) map[string]bool {
 	required := map[string]bool{}
 	if names := schema.Get("required"); names != nil {
 		for _, name := range names.Items {
 			required[name.Str] = true
 		}
 	}
-	var issues []Issue
-	output := &Value{Kind: Object, Fields: map[string]*Value{}}
-	keep := func(key string, value *Value) {
-		if value != nil {
-			output.Keys = append(output.Keys, key)
-			output.Fields[key] = value
-		}
-	}
+	return required
+}
+
+// parseObjectProperties parses the schema's listed properties in its order and keeps each parsed value in output.
+func (d *Document) parseObjectProperties(schema *Value, input *Value, output *Value, required map[string]bool) []Issue {
 	properties := schema.Get("properties")
-	if properties != nil {
-		for _, key := range properties.Keys {
-			value, present := input.Fields[key]
-			if !present && !required[key] {
-				continue
-			}
-			if marked := properties.Fields[key].Get("x-orch-nonoptional"); !present && marked != nil && marked.Kind == Bool && marked.Bool {
-				// .required() over an optional schema: the inner schema takes the absent value.
-				issues = append(issues, nonoptional(key))
-				continue
-			}
-			found, parsed := d.run(properties.Fields[key], value)
-			issues = append(issues, under(text(key), found)...)
-			if !present && len(found) == 0 {
-				// A required key whose schema takes an absent value is still required.
-				issues = append(issues, nonoptional(key))
-			}
-			keep(key, parsed)
+	if properties == nil {
+		return nil
+	}
+	var issues []Issue
+	for _, key := range properties.Keys {
+		value, present := input.Fields[key]
+		if !present && !required[key] {
+			continue
 		}
+		if !present && readNonoptionalMark(properties.Fields[key]) {
+			// .required() over an optional schema: the inner schema takes the absent value.
+			issues = append(issues, nonoptional(key))
+			continue
+		}
+		found, parsed := d.run(properties.Fields[key], value)
+		issues = append(issues, under(text(key), found)...)
+		if !present && len(found) == 0 {
+			// A required key whose schema takes an absent value is still required.
+			issues = append(issues, nonoptional(key))
+		}
+		keepOutputField(output, key, parsed)
 	}
-	extra := schema.Get("additionalProperties")
-	if extra == nil {
-		return issues, output
-	}
+	return issues
+}
+
+// parseExtraProperties parses the keys the schema does not list against additionalProperties, or reports them when that is false.
+func (d *Document) parseExtraProperties(schema *Value, input *Value, extra *Value, output *Value) []Issue {
+	properties := schema.Get("properties")
+	var issues []Issue
 	var unknown []string
 	for _, key := range input.Keys {
 		if properties.Get(key) != nil {
@@ -762,12 +814,26 @@ func (d *Document) object(schema *Value, input *Value) ([]Issue, *Value) {
 		}
 		found, parsed := d.run(extra, input.Fields[key])
 		issues = append(issues, under(text(key), found)...)
-		keep(key, parsed)
+		keepOutputField(output, key, parsed)
 	}
 	if len(unknown) > 0 {
 		issues = append(issues, unrecognized(unknown))
 	}
-	return issues, output
+	return issues
+}
+
+// readNonoptionalMark reports whether a property schema carries the x-orch-nonoptional marker.
+func readNonoptionalMark(property *Value) bool {
+	marked := property.Get("x-orch-nonoptional")
+	return marked != nil && marked.Kind == Bool && marked.Bool
+}
+
+// keepOutputField adds a parsed key to the output object when the parse produced a value.
+func keepOutputField(output *Value, key string, value *Value) {
+	if value != nil {
+		output.Keys = append(output.Keys, key)
+		output.Fields[key] = value
+	}
 }
 
 // nonoptional is zod's issue for a required key that was left out and whose schema takes an absent value.
@@ -837,6 +903,21 @@ func (patterns *patternCache) matches(pattern, text string) bool {
 	return expression.MatchString(text)
 }
 
+// writeGoEscape writes one escaped character of a JavaScript pattern, with `\s` and `\S` in Go's syntax.
+func writeGoEscape(out *strings.Builder, next byte, inClass bool) {
+	switch {
+	case next == 's' && inClass:
+		out.WriteString(js.SpaceClass)
+	case next == 's':
+		out.WriteString("[" + js.SpaceClass + "]")
+	case next == 'S' && !inClass:
+		out.WriteString("[^" + js.SpaceClass + "]")
+	default:
+		out.WriteByte('\\')
+		out.WriteByte(next)
+	}
+}
+
 // goPattern rewrites a JavaScript pattern so Go's regexp gives `\s`, `\S` and `.` JavaScript's meaning.
 func goPattern(pattern string) string {
 	var out strings.Builder
@@ -846,17 +927,7 @@ func goPattern(pattern string) string {
 		switch {
 		case char == '\\' && index+1 < len(pattern):
 			index++
-			switch next := pattern[index]; {
-			case next == 's' && inClass:
-				out.WriteString(js.SpaceClass)
-			case next == 's':
-				out.WriteString("[" + js.SpaceClass + "]")
-			case next == 'S' && !inClass:
-				out.WriteString("[^" + js.SpaceClass + "]")
-			default:
-				out.WriteByte('\\')
-				out.WriteByte(next)
-			}
+			writeGoEscape(&out, pattern[index], inClass)
 		case char == '[' && !inClass:
 			inClass = true
 			out.WriteByte(char)

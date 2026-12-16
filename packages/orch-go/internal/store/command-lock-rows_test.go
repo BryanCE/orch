@@ -19,26 +19,40 @@ func TestCommandLockRowsParity(t *testing.T) {
 		t.Fatal(err)
 	}
 	for _, call := range calls {
-		switch call.Fn {
-		case "selectCommandLocks":
-			got, err := s.SelectCommandLocks(context.Background(), parity.Arg[[]string](t, call, 0))
-			if err != nil {
-				t.Fatal(err)
-			}
-			parity.Same(t, call, got)
-		case "lockHolder":
-			var row CommandLockRow
-			if err := json.Unmarshal(call.Args[0], &row); err != nil {
-				t.Fatal(err)
-			}
-			parity.Same(t, call, LockHolder(row))
-		default:
-			t.Fatalf("unknown function %q", call.Fn)
-		}
+		checkCommandLockCall(t, s, call)
 	}
 	if err := s.Close(); err != nil {
 		t.Fatal(err)
 	}
+	goDir := writeCommandLockRows(t)
+	other := parity.Calls(t, "scripts/parity/store/command-lock-rows.ts", goDir, "--read-only")
+	compareStoreCalls(t, calls, other)
+}
+
+// checkCommandLockCall runs the Go function that one recorded call names, and compares its result with the call.
+func checkCommandLockCall(t *testing.T, s *Store, call parity.Call) {
+	t.Helper()
+	switch call.Fn {
+	case "selectCommandLocks":
+		got, err := s.SelectCommandLocks(context.Background(), parity.Arg[[]string](t, call, 0))
+		if err != nil {
+			t.Fatal(err)
+		}
+		parity.Same(t, call, got)
+	case "lockHolder":
+		var row CommandLockRow
+		if err := json.Unmarshal(call.Args[0], &row); err != nil {
+			t.Fatal(err)
+		}
+		parity.Same(t, call, LockHolder(row))
+	default:
+		t.Fatalf("unknown function %q", call.Fn)
+	}
+}
+
+// writeCommandLockRows takes and releases command locks through the Go writers in a fresh store, and returns its directory.
+func writeCommandLockRows(t *testing.T) string {
+	t.Helper()
 	goDir := t.TempDir()
 	gs, err := Open(context.Background(), goDir, time.Second)
 	if err != nil {
@@ -55,8 +69,7 @@ func TestCommandLockRowsParity(t *testing.T) {
 	if err := gs.Close(); err != nil {
 		t.Fatal(err)
 	}
-	other := parity.Calls(t, "scripts/parity/store/command-lock-rows.ts", goDir, "--read-only")
-	compareStoreCalls(t, calls, other)
+	return goDir
 }
 
 func TestReleaseCommandLocksReturnsItsPatterns(t *testing.T) {

@@ -227,29 +227,16 @@ func ReadAgentResult(ctx context.Context, orchDir types.OrchDir, packageRoot str
 	if err != nil {
 		return nil, err
 	}
-	var dispatchID orchd.Optional[string]
-	if subject.presence != nil && subject.presence.Status != nil {
-		dispatchID = subject.presence.Status.DispatchId
+	if dispatchID := currentDispatchID(subject); dispatchID != "" {
+		return dispatchResult(subject, dispatchID)
 	}
-	if dispatchID.Set && dispatchID.Value != "" {
-		return dispatchResult(subject, dispatchID.Value)
+	reported, ok, err := reportedResult(subject)
+	if err != nil || ok {
+		return reported, err
 	}
-	if subject.presence != nil && subject.presence.Result.Set {
-		payload, err := decodeJsonValue([]byte(subject.presence.Result.Value))
-		if err != nil {
-			return nil, err
-		}
-		return types.FoundResultLookup{Source: types.ResultSourcePresence, Payload: *payload}, nil
-	}
-	key := subject.key
-	limit := 1
-	historical, err := db.SelectRuns(ctx, key, &limit)
-	if err != nil {
-		return nil, err
-	}
-	if len(historical) > 0 && historical[0].Result.Ptr() != nil {
-		subject.logger.Info("result.history-fallback")
-		return types.FoundResultLookup{Source: types.ResultSourceHistory, Payload: *historical[0].Result.Ptr()}, nil
+	historical, ok, err := historyResult(ctx, db, subject)
+	if err != nil || ok {
+		return historical, err
 	}
 	found, held, err := sessionResult(subject)
 	if err != nil {
@@ -259,6 +246,44 @@ func ReadAgentResult(ctx context.Context, orchDir types.OrchDir, packageRoot str
 		return found, nil
 	}
 	return types.MissingResultLookup{Reason: fmt.Sprintf("No result available for %q (no settled dispatch, no reported result, and no adapter-extractable session text).", subject.label)}, nil
+}
+
+// currentDispatchID returns the dispatch the agent is running, or empty when it has none.
+func currentDispatchID(subject readSubject) string {
+	if subject.presence == nil || subject.presence.Status == nil {
+		return ""
+	}
+	dispatchID := subject.presence.Status.DispatchId
+	if !dispatchID.Set {
+		return ""
+	}
+	return dispatchID.Value
+}
+
+// reportedResult returns the result the agent reported through presence, when it reported one.
+func reportedResult(subject readSubject) (types.ResultLookup, bool, error) {
+	if subject.presence == nil || !subject.presence.Result.Set {
+		return nil, false, nil
+	}
+	payload, err := decodeJsonValue([]byte(subject.presence.Result.Value))
+	if err != nil {
+		return nil, false, err
+	}
+	return types.FoundResultLookup{Source: types.ResultSourcePresence, Payload: *payload}, true, nil
+}
+
+// historyResult returns the result of the agent's newest run, when that run has one.
+func historyResult(ctx context.Context, db *store.Store, subject readSubject) (types.ResultLookup, bool, error) {
+	limit := 1
+	historical, err := db.SelectRuns(ctx, subject.key, &limit)
+	if err != nil {
+		return nil, false, err
+	}
+	if len(historical) == 0 || historical[0].Result.Ptr() == nil {
+		return nil, false, nil
+	}
+	subject.logger.Info("result.history-fallback")
+	return types.FoundResultLookup{Source: types.ResultSourceHistory, Payload: *historical[0].Result.Ptr()}, true, nil
 }
 
 // ReadAgentTail returns the agent's transcript with only its last lines entries.
@@ -365,48 +390,73 @@ func ReadAgent(ctx context.Context, reader AgentReader, agent types.HereAgent, r
 	}
 	switch kind {
 	case orchd.AgentReadKindResult:
-		lookup, err := ReadAgentResult(ctx, reader.OrchDir, reader.PackageRoot, reader.Store, reader.Presence, agent, reader.Logger)
-		if err != nil {
-			return orchd.AgentReading{}, err
-		}
-		return resultReading(lookup)
+		return readResultReading(ctx, reader, agent)
 	case orchd.AgentReadKindTail:
-		tail, err := read.AsTail()
-		if err != nil {
-			return orchd.AgentReading{}, err
-		}
-		lookup, err := ReadAgentTail(ctx, reader.OrchDir, reader.PackageRoot, reader.Store, reader.Presence, agent, tail.Lines, reader.Logger)
-		if err != nil {
-			return orchd.AgentReading{}, err
-		}
-		return tailReading(lookup)
+		return readTailReading(ctx, reader, agent, read)
 	case orchd.AgentReadKindSession:
-		lookup, err := readAgentSession(ctx, reader.OrchDir, reader.PackageRoot, reader.Store, reader.Presence, agent, reader.Logger)
-		if err != nil {
-			return orchd.AgentReading{}, err
-		}
-		return sessionReading(lookup)
+		return readSessionReading(ctx, reader, agent)
 	case orchd.AgentReadKindScreen:
-		screen, err := read.AsScreen()
-		if err != nil {
-			return orchd.AgentReading{}, err
-		}
-		lookup, err := readAgentScreen(ctx, reader, agent, screen.Lines)
-		if err != nil {
-			return orchd.AgentReading{}, err
-		}
-		return screenReading(lookup)
+		return readScreenReading(ctx, reader, agent, read)
 	case orchd.AgentReadKindLog:
-		filter, err := read.AsLog()
-		if err != nil {
-			return orchd.AgentReading{}, err
-		}
-		agentID := string(agent.ID)
-		records := log.ReadLogRecords(reader.OrchDir, log.RecordFilter{Since: filter.Since, Level: filter.Level, Agent: agentID, Dispatch: filter.Dispatch})
-		return orchd.NewAgentReadingLog(orchd.AgentReadingLog{Kind: orchd.AgentReadingLogKindLog, Records: records})
+		return readLogReading(reader, agent, read)
 	default:
 		return orchd.AgentReading{}, fmt.Errorf("unknown agent read %s", kind)
 	}
+}
+
+// readResultReading answers a result read of the agent.
+func readResultReading(ctx context.Context, reader AgentReader, agent types.HereAgent) (orchd.AgentReading, error) {
+	lookup, err := ReadAgentResult(ctx, reader.OrchDir, reader.PackageRoot, reader.Store, reader.Presence, agent, reader.Logger)
+	if err != nil {
+		return orchd.AgentReading{}, err
+	}
+	return resultReading(lookup)
+}
+
+// readTailReading answers a tail read of the agent.
+func readTailReading(ctx context.Context, reader AgentReader, agent types.HereAgent, read orchd.AgentRead) (orchd.AgentReading, error) {
+	tail, err := read.AsTail()
+	if err != nil {
+		return orchd.AgentReading{}, err
+	}
+	lookup, err := ReadAgentTail(ctx, reader.OrchDir, reader.PackageRoot, reader.Store, reader.Presence, agent, tail.Lines, reader.Logger)
+	if err != nil {
+		return orchd.AgentReading{}, err
+	}
+	return tailReading(lookup)
+}
+
+// readSessionReading answers a session read of the agent.
+func readSessionReading(ctx context.Context, reader AgentReader, agent types.HereAgent) (orchd.AgentReading, error) {
+	lookup, err := readAgentSession(ctx, reader.OrchDir, reader.PackageRoot, reader.Store, reader.Presence, agent, reader.Logger)
+	if err != nil {
+		return orchd.AgentReading{}, err
+	}
+	return sessionReading(lookup)
+}
+
+// readScreenReading answers a screen read of the agent.
+func readScreenReading(ctx context.Context, reader AgentReader, agent types.HereAgent, read orchd.AgentRead) (orchd.AgentReading, error) {
+	screen, err := read.AsScreen()
+	if err != nil {
+		return orchd.AgentReading{}, err
+	}
+	lookup, err := readAgentScreen(ctx, reader, agent, screen.Lines)
+	if err != nil {
+		return orchd.AgentReading{}, err
+	}
+	return screenReading(lookup)
+}
+
+// readLogReading answers a log read of the agent.
+func readLogReading(reader AgentReader, agent types.HereAgent, read orchd.AgentRead) (orchd.AgentReading, error) {
+	filter, err := read.AsLog()
+	if err != nil {
+		return orchd.AgentReading{}, err
+	}
+	agentID := string(agent.ID)
+	records := log.ReadLogRecords(reader.OrchDir, log.RecordFilter{Since: filter.Since, Level: filter.Level, Agent: agentID, Dispatch: filter.Dispatch})
+	return orchd.NewAgentReadingLog(orchd.AgentReadingLog{Kind: orchd.AgentReadingLogKindLog, Records: records})
 }
 
 // resultReading builds the answer to a result read from its lookup.

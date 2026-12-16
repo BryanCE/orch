@@ -69,22 +69,30 @@ func reportWorktrees(worktrees orchd.WorktreesCleaned, json bool) (int64, error)
 		if err != nil {
 			return 0, err
 		}
-		for _, worktree := range cleaned.Cleaned {
-			if !json || string(worktree.Outcome) == "failed" {
-				line, err := worktreeLine(worktree)
-				if err != nil {
-					return 0, err
-				}
-				Stdout.Print(line)
-			}
-		}
-		if len(cleaned.Cleaned) == 0 && !json {
-			Stdout.Print("No orphan worktrees to clean.\n")
+		if err := printCleanedWorktrees(cleaned, json); err != nil {
+			return 0, err
 		}
 		return cleaned.Found, nil
 	default:
 		return 0, fmt.Errorf("unknown worktree cleanup outcome %s", kind)
 	}
+}
+
+// printCleanedWorktrees prints each cleaned orphan worktree, or the empty notice when none was cleaned.
+func printCleanedWorktrees(cleaned orchd.WorktreesCleanedDone, json bool) error {
+	for _, worktree := range cleaned.Cleaned {
+		if !json || string(worktree.Outcome) == "failed" {
+			line, err := worktreeLine(worktree)
+			if err != nil {
+				return err
+			}
+			Stdout.Print(line)
+		}
+	}
+	if len(cleaned.Cleaned) == 0 && !json {
+		Stdout.Print("No orphan worktrees to clean.\n")
+	}
+	return nil
 }
 
 // removeMalformedAgentDirs prints malformed presence directories reaped by orchd.

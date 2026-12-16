@@ -104,55 +104,68 @@ func (d *daemonLink) Identify(ctx context.Context, harness string, sessionToken 
 	}
 	session := &client.HarnessSession{Harness: harness, SessionToken: token, Pid: os.Getpid()}
 	if !credential.Set {
-		claim, err := client.SessionClaim(os.Getenv, d.orchDir, "", session)
-		if err != nil {
-			return orchd.Optional[string]{}, err
-		}
-		params, err := json.Marshal(claim)
-		if err != nil {
-			return orchd.Optional[string]{}, err
-		}
-		result, err := d.Ask(ctx, types.RpcMethod("register-session"), params)
-		if err != nil || len(result) == 0 {
-			return orchd.Optional[string]{}, err
-		}
-		var registered struct {
-			ID string `json:"id"`
-		}
-		if err := json.Unmarshal(result, &registered); err != nil {
-			return orchd.Optional[string]{}, err
-		}
-		return orchd.Some(registered.ID), nil
+		return d.registerHarnessSession(ctx, session)
 	}
 	if token.Set {
-		claim, err := client.SessionClaim(os.Getenv, d.orchDir, "", session)
-		if err != nil {
+		if err := d.stageLaunchClaim(session, credential, token); err != nil {
 			return orchd.Optional[string]{}, err
 		}
-		data, err := json.Marshal(claim)
-		if err != nil {
-			return orchd.Optional[string]{}, err
-		}
-		var fields map[string]json.RawMessage
-		if err := json.Unmarshal(data, &fields); err != nil {
-			return orchd.Optional[string]{}, err
-		}
-		if fields["id"], err = json.Marshal(credential.Value); err != nil {
-			return orchd.Optional[string]{}, err
-		}
-		if fields["sessionToken"], err = json.Marshal(token); err != nil {
-			return orchd.Optional[string]{}, err
-		}
-		data, err = json.Marshal(fields)
-		if err != nil {
-			return orchd.Optional[string]{}, err
-		}
-		raw := json.RawMessage(data)
-		d.mu.Lock()
-		d.launchClaim = &raw
-		d.mu.Unlock()
 	}
 	return credential, nil
+}
+
+// registerHarnessSession asks orchd to register the session and returns the id it assigns.
+func (d *daemonLink) registerHarnessSession(ctx context.Context, session *client.HarnessSession) (orchd.Optional[string], error) {
+	claim, err := client.SessionClaim(os.Getenv, d.orchDir, "", session)
+	if err != nil {
+		return orchd.Optional[string]{}, err
+	}
+	params, err := json.Marshal(claim)
+	if err != nil {
+		return orchd.Optional[string]{}, err
+	}
+	result, err := d.Ask(ctx, types.RpcMethod("register-session"), params)
+	if err != nil || len(result) == 0 {
+		return orchd.Optional[string]{}, err
+	}
+	var registered struct {
+		ID string `json:"id"`
+	}
+	if err := json.Unmarshal(result, &registered); err != nil {
+		return orchd.Optional[string]{}, err
+	}
+	return orchd.Some(registered.ID), nil
+}
+
+// stageLaunchClaim keeps the session claim, carrying the launch credential and session token, for attach.
+func (d *daemonLink) stageLaunchClaim(session *client.HarnessSession, credential orchd.Optional[string], token orchd.Optional[string]) error {
+	claim, err := client.SessionClaim(os.Getenv, d.orchDir, "", session)
+	if err != nil {
+		return err
+	}
+	data, err := json.Marshal(claim)
+	if err != nil {
+		return err
+	}
+	var fields map[string]json.RawMessage
+	if err := json.Unmarshal(data, &fields); err != nil {
+		return err
+	}
+	if fields["id"], err = json.Marshal(credential.Value); err != nil {
+		return err
+	}
+	if fields["sessionToken"], err = json.Marshal(token); err != nil {
+		return err
+	}
+	data, err = json.Marshal(fields)
+	if err != nil {
+		return err
+	}
+	raw := json.RawMessage(data)
+	d.mu.Lock()
+	d.launchClaim = &raw
+	d.mu.Unlock()
+	return nil
 }
 
 // Attach opens the persistent link and announces this agent. Deliveries arrive until Detach.
@@ -184,36 +197,7 @@ func (d *daemonLink) dial(ctx context.Context, closeCh <-chan struct{}) {
 		endpoints = endpointSource()
 	}
 	for _, endpoint := range endpoints {
-		var link client.JsonLineLink
-		handlers := client.LineHandlers{
-			OnLine: func(line wire.Line) {
-				select {
-				case d.lines <- line:
-				case <-closeCh:
-				}
-			},
-			OnClose: func(closeErr error) {
-				if closeErr != nil {
-					d.logger.Debug("daemon-link.close-failed", orchlog.Err(closeErr))
-				}
-				d.mu.Lock()
-				current := d.link == link
-				d.mu.Unlock()
-				if current {
-					d.disconnected()
-				}
-			},
-		}
-		var err error
-		if openLink != nil {
-			link, err = openLink(ctx, endpoint, handlers)
-		} else {
-			opened, openErr := client.OpenJsonLineLink(ctx, endpoint, handlers)
-			if openErr == nil {
-				link = opened
-			}
-			err = openErr
-		}
+		link, err := d.openEndpointLink(ctx, endpoint, closeCh, openLink)
 		if err != nil || link == nil {
 			continue
 		}
@@ -241,6 +225,40 @@ func (d *daemonLink) dial(ctx context.Context, closeCh <-chan struct{}) {
 		return
 	}
 	d.scheduleReconnect(ctx, closeCh)
+}
+
+// openEndpointLink opens a line link to one endpoint. Its close handler reports a disconnect only while the link is still current.
+func (d *daemonLink) openEndpointLink(ctx context.Context, endpoint client.Endpoint, closeCh <-chan struct{}, openLink func(context.Context, client.Endpoint, client.LineHandlers) (client.JsonLineLink, error)) (client.JsonLineLink, error) {
+	var link client.JsonLineLink
+	handlers := client.LineHandlers{
+		OnLine: func(line wire.Line) {
+			select {
+			case d.lines <- line:
+			case <-closeCh:
+			}
+		},
+		OnClose: func(closeErr error) {
+			if closeErr != nil {
+				d.logger.Debug("daemon-link.close-failed", orchlog.Err(closeErr))
+			}
+			d.mu.Lock()
+			current := d.link == link
+			d.mu.Unlock()
+			if current {
+				d.disconnected()
+			}
+		},
+	}
+	if openLink != nil {
+		var err error
+		link, err = openLink(ctx, endpoint, handlers)
+		return link, err
+	}
+	opened, err := client.OpenJsonLineLink(ctx, endpoint, handlers)
+	if err == nil {
+		link = opened
+	}
+	return link, err
 }
 
 func (d *daemonLink) scheduleReconnect(ctx context.Context, closeCh <-chan struct{}) {

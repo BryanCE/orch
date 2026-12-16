@@ -618,111 +618,17 @@ func (s *Store) GetOrCreateSessionAgent(ctx context.Context, input types.Session
 	var repointed bool
 	var identity sessionAgent
 	err := s.Atomically(ctx, func(ctx context.Context) error {
-		var err error
-		token := input.SessionToken
-		var existingByToken *string
-		if token.Set {
-			existingByToken, err = liveAgentID(ctx, s.db, stmt(AgentsTable+".session_token = ?", token.Value))
-			if err != nil {
-				return err
-			}
-		}
-		existing := existingByToken
-		if existing == nil {
-			if !token.Set {
-				existing, err = liveProcessAgentID(ctx, s.db, process, statement{})
-			} else {
-				existing, err = liveProcessAgentID(ctx, s.db, process, stmt(AgentsTable+".harness_id = ? AND "+AgentsTable+".session_token IS NOT NULL", input.HarnessID))
-			}
-			if err != nil {
-				return err
-			}
+		existingByToken, existing, err := s.findLiveSessionAgent(ctx, input, process)
+		if err != nil {
+			return err
 		}
 		if existing != nil {
-			id := *existing
-			if token.Set && existingByToken == nil {
-				if _, err := s.db.Exec(ctx, stmt("UPDATE "+AgentsTable+" SET label = ?, session_token = ? WHERE id = ?", input.Label, token.Value, id)); err != nil {
-					return err
-				}
-				repointed = true
-			} else if _, err := s.db.Exec(ctx, stmt("UPDATE "+AgentsTable+" SET label = ? WHERE id = ?", input.Label, id)); err != nil {
-				return err
-			}
-			// A session that registers from another host moved there: its host row closes as the next opens, and
-			// what named a place on the old machine goes with it.
-			location, err := agentHostOf(ctx, s.db, id)
-			if err != nil {
-				return err
-			}
-			if location.Host != process.Host {
-				if err := relocate(ctx, s.db, id, now, process.Host, input.Cwd); err != nil {
-					return err
-				}
-			}
-			// The session outlives any one process instance. A superseded instance closes as the current one
-			// opens; the same instance registered again keeps its open interval.
-			open, err := openProcessIn(ctx, s.db, id)
-			if err != nil {
-				return err
-			}
-			if open == nil || open.Host != process.Host || open.Pid != process.Pid || open.StartToken != process.StartToken {
-				if err := recordCallerProcess(ctx, s.db, id, now, process); err != nil {
-					return err
-				}
-			}
-			identity = sessionAgent{ID: types.AgentId(id), Label: input.Label}
-			return nil
-		}
-
-		// An ended agent keeps the token it ran under; the session registering again under it is a new agent, so
-		// the ended one gives the token up.
-		if token.Set {
-			if _, err := s.db.Exec(ctx, stmt("UPDATE "+AgentsTable+" SET session_token = NULL WHERE session_token = ?", token.Value)); err != nil {
-				return err
-			}
-		}
-		id, err := shared.MintAgentId()
-		if err != nil {
+			repoint := input.SessionToken.Set && existingByToken == nil
+			identity, repointed, err = s.attachExistingSessionAgent(ctx, input, process, now, *existing, repoint)
 			return err
 		}
-		var parent *types.AgentRow
-		if input.SpawnedBy.Set && input.SpawnedBy.Value != "" {
-			parent, err = agentByIDIn(ctx, s.db, input.SpawnedBy.Value)
-			if err != nil {
-				return err
-			}
-		}
-		var parentID orchd.Optional[string]
-		root := id
-		if parent != nil {
-			parentID = orchd.Some(parent.ID)
-			root = parent.RootAgentID
-		}
-		kind, err := registeredKind(input.HarnessID, parentID)
-		if err != nil {
-			return err
-		}
-		row := AgentsRow{
-			ID: id, SpawnedBy: parentID, RootAgentID: root, HarnessID: input.HarnessID,
-			Name: input.HarnessID + "-" + id[:8], Label: orchd.Some(input.Label), Kind: string(kind), SessionToken: token, CreatedAt: now,
-		}
-		if err := insertAgentRow(ctx, s.db, row); err != nil {
-			return err
-		}
-		if err := openLocation(ctx, s.db, id, now, process.Host, input.Cwd); err != nil {
-			return err
-		}
-		if err := recordCallerProcess(ctx, s.db, id, now, process); err != nil {
-			return err
-		}
-		// Whoever started it holds it, as a spawner holds its spawn.
-		if parent != nil {
-			if _, err := acquireLease(ctx, s.db, id, parent.ID, now); err != nil {
-				return err
-			}
-		}
-		identity = sessionAgent{ID: types.AgentId(id), Label: input.Label}
-		return nil
+		identity, err = s.startSessionAgent(ctx, input, process, now)
+		return err
 	})
 	if err != nil {
 		return sessionRegistration{}, err
@@ -731,6 +637,141 @@ func (s *Store) GetOrCreateSessionAgent(ctx context.Context, input types.Session
 		return sessionRegistration{}, err
 	}
 	return sessionRegistration{sessionAgent: identity, Repointed: repointed}, nil
+}
+
+// findLiveSessionAgent finds the live agent of a session by its token, and failing that by the live process of the
+// caller. It returns the token match apart from the process match, so the caller can tell a repoint from a plain attach.
+func (s *Store) findLiveSessionAgent(ctx context.Context, input types.SessionAgentInput, process orchd.HostedProcess) (*string, *string, error) {
+	var existingByToken *string
+	if input.SessionToken.Set {
+		var err error
+		existingByToken, err = liveAgentID(ctx, s.db, stmt(AgentsTable+".session_token = ?", input.SessionToken.Value))
+		if err != nil {
+			return nil, nil, err
+		}
+	}
+	if existingByToken != nil {
+		return existingByToken, existingByToken, nil
+	}
+	if !input.SessionToken.Set {
+		existing, err := liveProcessAgentID(ctx, s.db, process, statement{})
+		return existingByToken, existing, err
+	}
+	existing, err := liveProcessAgentID(ctx, s.db, process, stmt(AgentsTable+".harness_id = ? AND "+AgentsTable+".session_token IS NOT NULL", input.HarnessID))
+	return existingByToken, existing, err
+}
+
+// attachExistingSessionAgent registers a caller under a live agent it already has. The agent takes the caller's label,
+// and the token too when the caller repoints it.
+func (s *Store) attachExistingSessionAgent(ctx context.Context, input types.SessionAgentInput, process orchd.HostedProcess, now int64, id string, repoint bool) (sessionAgent, bool, error) {
+	if repoint {
+		if _, err := s.db.Exec(ctx, stmt("UPDATE "+AgentsTable+" SET label = ?, session_token = ? WHERE id = ?", input.Label, input.SessionToken.Value, id)); err != nil {
+			return sessionAgent{}, false, err
+		}
+	} else if _, err := s.db.Exec(ctx, stmt("UPDATE "+AgentsTable+" SET label = ? WHERE id = ?", input.Label, id)); err != nil {
+		return sessionAgent{}, false, err
+	}
+	if err := s.moveAttachedAgent(ctx, input, process, now, id); err != nil {
+		return sessionAgent{}, false, err
+	}
+	return sessionAgent{ID: types.AgentId(id), Label: input.Label}, repoint, nil
+}
+
+// moveAttachedAgent moves an attached agent to the caller's host and process where either differs from its record.
+func (s *Store) moveAttachedAgent(ctx context.Context, input types.SessionAgentInput, process orchd.HostedProcess, now int64, id string) error {
+	// A session that registers from another host moved there: its host row closes as the next opens, and
+	// what named a place on the old machine goes with it.
+	location, err := agentHostOf(ctx, s.db, id)
+	if err != nil {
+		return err
+	}
+	if location.Host != process.Host {
+		if err := relocate(ctx, s.db, id, now, process.Host, input.Cwd); err != nil {
+			return err
+		}
+	}
+	// The session outlives any one process instance. A superseded instance closes as the current one
+	// opens; the same instance registered again keeps its open interval.
+	open, err := openProcessIn(ctx, s.db, id)
+	if err != nil {
+		return err
+	}
+	if open == nil || open.Host != process.Host || open.Pid != process.Pid || open.StartToken != process.StartToken {
+		return recordCallerProcess(ctx, s.db, id, now, process)
+	}
+	return nil
+}
+
+// startSessionAgent registers a session as a new agent, under the agent that spawned it when one did.
+func (s *Store) startSessionAgent(ctx context.Context, input types.SessionAgentInput, process orchd.HostedProcess, now int64) (sessionAgent, error) {
+	// An ended agent keeps the token it ran under; the session registering again under it is a new agent, so
+	// the ended one gives the token up.
+	if err := s.releaseEndedSessionToken(ctx, input); err != nil {
+		return sessionAgent{}, err
+	}
+	id, err := shared.MintAgentId()
+	if err != nil {
+		return sessionAgent{}, err
+	}
+	parent, err := s.readSpawnerRow(ctx, input)
+	if err != nil {
+		return sessionAgent{}, err
+	}
+	row, err := buildNewAgentRow(id, now, input, parent)
+	if err != nil {
+		return sessionAgent{}, err
+	}
+	if err := insertAgentRow(ctx, s.db, row); err != nil {
+		return sessionAgent{}, err
+	}
+	if err := openLocation(ctx, s.db, id, now, process.Host, input.Cwd); err != nil {
+		return sessionAgent{}, err
+	}
+	if err := recordCallerProcess(ctx, s.db, id, now, process); err != nil {
+		return sessionAgent{}, err
+	}
+	// Whoever started it holds it, as a spawner holds its spawn.
+	if parent != nil {
+		if _, err := acquireLease(ctx, s.db, id, parent.ID, now); err != nil {
+			return sessionAgent{}, err
+		}
+	}
+	return sessionAgent{ID: types.AgentId(id), Label: input.Label}, nil
+}
+
+// releaseEndedSessionToken takes the session token away from any ended agent that ran under it.
+func (s *Store) releaseEndedSessionToken(ctx context.Context, input types.SessionAgentInput) error {
+	if !input.SessionToken.Set {
+		return nil
+	}
+	_, err := s.db.Exec(ctx, stmt("UPDATE "+AgentsTable+" SET session_token = NULL WHERE session_token = ?", input.SessionToken.Value))
+	return err
+}
+
+// readSpawnerRow reads the agent that spawned the session, or nil when the session was not spawned.
+func (s *Store) readSpawnerRow(ctx context.Context, input types.SessionAgentInput) (*types.AgentRow, error) {
+	if !input.SpawnedBy.Set || input.SpawnedBy.Value == "" {
+		return nil, nil
+	}
+	return agentByIDIn(ctx, s.db, input.SpawnedBy.Value)
+}
+
+// buildNewAgentRow builds the row of a newly registered agent, rooted in its spawner's tree when it has one.
+func buildNewAgentRow(id string, now int64, input types.SessionAgentInput, parent *types.AgentRow) (AgentsRow, error) {
+	var parentID orchd.Optional[string]
+	root := id
+	if parent != nil {
+		parentID = orchd.Some(parent.ID)
+		root = parent.RootAgentID
+	}
+	kind, err := registeredKind(input.HarnessID, parentID)
+	if err != nil {
+		return AgentsRow{}, err
+	}
+	return AgentsRow{
+		ID: id, SpawnedBy: parentID, RootAgentID: root, HarnessID: input.HarnessID,
+		Name: input.HarnessID + "-" + id[:8], Label: orchd.Some(input.Label), Kind: string(kind), SessionToken: input.SessionToken, CreatedAt: now,
+	}, nil
 }
 
 // HostByID returns one registered host, or nil. A row whose os is not a known one is refused.

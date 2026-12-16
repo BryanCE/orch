@@ -65,38 +65,66 @@ func tokensOf(row orchd.AgentStatusRow) *orchd.TokenTotals {
 }
 
 func composeBase(ctx context.Context, db *store.Store, row orchd.AgentStatusRow, state orchd.AgentState, now time.Time) (orchd.NotifyEventTransition, error) {
-	key := row.AgentId
-	view, err := db.AgentView(ctx, key)
+	id, err := resolveBaseIdentity(ctx, db, row.AgentId)
 	if err != nil {
 		return orchd.NotifyEventTransition{}, err
 	}
-	var holder, space, spawnedBy, spawnedByLabel, name orchd.Optional[string]
-	var host orchd.HostIdentity
-	var agent string
-	if view != nil {
-		host = view.Environment.Host
-		holder = orchd.Optional[string]{}
-		if view.HeldBy != nil {
-			holder = orchd.Some(view.HeldBy.OrchId)
-		}
-		space = view.Environment.Space
-		spawnedBy = view.SpawnedBy
-		spawnedByLabel = view.SpawnedByName
-		name = orchd.Some(view.Name)
-		agent = view.Name
-	} else {
-		host, err = HeldAgentHost(ctx, db, key)
-		if err != nil {
-			return orchd.NotifyEventTransition{}, err
-		}
-		space = orchd.Optional[string]{}
-		agent = notify.AbstractAgentLabel("space", key)
+	question, err := pendingOrBlockedQuestion(ctx, db, row, state)
+	if err != nil {
+		return orchd.NotifyEventTransition{}, err
 	}
+	lastError, lastText := collapsed(row.LastError), collapsed(row.LastText)
+	event := orchd.NotifyEventTransition{Key: row.AgentId, Host: id.host, Agent: orchd.Some(id.agent), Name: id.name.PatchOrReset(), Model: modelSpecOf(row), Ts: now.UTC().Format("2006-01-02T15:04:05.000Z"), Cost: row.Cost, CtxPercent: row.ContextPercent, Tokens: tokensOf(row)}
+	setEventIdentity(&event, id, row)
+	setEventText(&event, composeTaskText(row, state, question), lastError, lastText, transitionReason(state, lastError, question), touchedFilesPtr(row))
+	return event, nil
+}
+
+// agentBaseIdentity is who an agent is in a notify event: its host, space, holder, spawner and name.
+type agentBaseIdentity struct {
+	host           orchd.HostIdentity
+	holder         orchd.Optional[string]
+	space          orchd.Optional[string]
+	spawnedBy      orchd.Optional[string]
+	spawnedByLabel orchd.Optional[string]
+	name           orchd.Optional[string]
+	agent          string
+}
+
+// resolveBaseIdentity reads the agent's identity from its view, or from the held-agent host when the view is gone.
+func resolveBaseIdentity(ctx context.Context, db *store.Store, key string) (agentBaseIdentity, error) {
+	view, err := db.AgentView(ctx, key)
+	if err != nil {
+		return agentBaseIdentity{}, err
+	}
+	if view == nil {
+		host, err := HeldAgentHost(ctx, db, key)
+		if err != nil {
+			return agentBaseIdentity{}, err
+		}
+		return agentBaseIdentity{host: host, agent: notify.AbstractAgentLabel("space", key)}, nil
+	}
+	id := agentBaseIdentity{
+		host:           view.Environment.Host,
+		space:          view.Environment.Space,
+		spawnedBy:      view.SpawnedBy,
+		spawnedByLabel: view.SpawnedByName,
+		name:           orchd.Some(view.Name),
+		agent:          view.Name,
+	}
+	if view.HeldBy != nil {
+		id.holder = orchd.Some(view.HeldBy.OrchId)
+	}
+	return id, nil
+}
+
+// pendingOrBlockedQuestion is the question an asking agent has pending, or else the row's blocked message.
+func pendingOrBlockedQuestion(ctx context.Context, db *store.Store, row orchd.AgentStatusRow, state orchd.AgentState) (orchd.Optional[string], error) {
 	var question orchd.Optional[string]
 	if state == orchd.AgentState("asking") {
-		pending, err := db.PendingQuestion(ctx, key)
+		pending, err := db.PendingQuestion(ctx, row.AgentId)
 		if err != nil {
-			return orchd.NotifyEventTransition{}, err
+			return orchd.Optional[string]{}, err
 		}
 		if pending != nil {
 			question = orchd.Some(pending.Question)
@@ -105,57 +133,77 @@ func composeBase(ctx context.Context, db *store.Store, row orchd.AgentStatusRow,
 	if !question.Set {
 		question = row.BlockedMessage
 	}
-	var task *string
+	return question, nil
+}
+
+// composeTaskText is the short task line: the question for an asking agent, else the stripped task.
+func composeTaskText(row orchd.AgentStatusRow, state orchd.AgentState, question orchd.Optional[string]) *string {
 	if state == orchd.AgentState("asking") && question.Set && question.Value != "" {
 		value := "Q: " + text.Truncate(util.Collapse(question.Value), 80)
-		task = &value
-	} else if row.Task.Set {
+		return &value
+	}
+	if row.Task.Set {
 		value := text.Truncate(util.Collapse(workerprompt.StripWorkerHeader(row.Task.Value)), 80)
 		if value != "" {
-			task = &value
+			return &value
 		}
 	}
-	lastError, lastText := collapsed(row.LastError), collapsed(row.LastText)
-	var reason *string
+	return nil
+}
+
+// transitionReason is the reason an agent in state stopped or is waiting: its last error, or its question.
+func transitionReason(state orchd.AgentState, lastError *string, question orchd.Optional[string]) *string {
 	switch state {
 	case orchd.AgentStateError, orchd.AgentStateAborted:
-		reason = lastError
+		return lastError
 	case orchd.AgentStateBlocked, orchd.AgentStateAsking:
 		if question.Set && question.Value != "" {
 			value := util.Collapse(question.Value)
-			reason = &value
+			return &value
 		}
 	case orchd.AgentStateDone, orchd.AgentStateExited, orchd.AgentStateIdle, orchd.AgentStateUnknown, orchd.AgentStateWaiting, orchd.AgentStateWorking:
 	}
-	var model orchd.Optional[string]
+	return nil
+}
+
+// modelSpecOf is the model spec of the row, or an unset Optional when the row has no model.
+func modelSpecOf(row orchd.AgentStatusRow) orchd.Optional[string] {
 	if row.ModelId.Set && row.ModelId.Value != "" {
-		model = orchd.Some(policy.ModelSpec(row.ModelId.Value, row.Thinking))
+		return orchd.Some(policy.ModelSpec(row.ModelId.Value, row.Thinking))
 	}
+	return orchd.Optional[string]{}
+}
+
+// touchedFilesPtr is the files the row touched, or nil when it touched none.
+func touchedFilesPtr(row orchd.AgentStatusRow) *[]string {
 	files := store.FilesTouchedOf(row)
-	var touched *[]string
-	if len(files) != 0 {
-		touched = &files
+	if len(files) == 0 {
+		return nil
 	}
-	var dispatch orchd.Optional[string]
+	return &files
+}
+
+// setEventIdentity copies the identity fields and the dispatch id onto the event when they are set.
+func setEventIdentity(event *orchd.NotifyEventTransition, id agentBaseIdentity, row orchd.AgentStatusRow) {
+	if id.space.Set {
+		event.Space = id.space.Value
+	}
 	if row.DispatchId.Set && row.DispatchId.Value != "" {
-		dispatch = row.DispatchId
+		event.DispatchId = row.DispatchId.Value
 	}
-	event := orchd.NotifyEventTransition{Key: key, Host: host, Agent: orchd.Some(agent), Name: name.PatchOrReset(), Model: model, Ts: now.UTC().Format("2006-01-02T15:04:05.000Z"), Cost: row.Cost, CtxPercent: row.ContextPercent, Tokens: tokensOf(row)}
-	if space.Set {
-		event.Space = space.Value
+	if id.spawnedBy.Set {
+		event.SpawnedBy = id.spawnedBy.Value
 	}
-	if dispatch.Set {
-		event.DispatchId = dispatch.Value
+	if id.holder.Set {
+		event.Holder = id.holder.Value
 	}
-	if spawnedBy.Set {
-		event.SpawnedBy = spawnedBy.Value
+	if id.spawnedByLabel.Set {
+		event.SpawnedByLabel = id.spawnedByLabel.Value
 	}
-	if holder.Set {
-		event.Holder = holder.Value
-	}
-	if spawnedByLabel.Set {
-		event.SpawnedByLabel = spawnedByLabel.Value
-	}
+}
+
+// setEventText copies the task, error, text, reason and touched files onto the event when they are set.
+func setEventText(event *orchd.NotifyEventTransition, task, lastError, lastText, reason *string, touched *[]string) {
 	if task != nil {
 		event.Task = *task
 	}
@@ -171,7 +219,6 @@ func composeBase(ctx context.Context, db *store.Store, row orchd.AgentStatusRow,
 	if touched != nil {
 		event.FilesTouched = *touched
 	}
-	return event, nil
 }
 
 func collapsed(value orchd.Optional[string]) *string {

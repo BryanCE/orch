@@ -143,30 +143,53 @@ func pickFromCatalogue(p Prompter, harnessID, message, none string, offered []or
 	if len(offered) == 0 {
 		return []string{}, nil
 	}
-	checked := make(map[string]struct{}, len(already))
-	unlisted := []string{}
-	for _, entry := range already {
-		checked[entry] = struct{}{}
-		listed := false
-		for _, model := range offered {
-			for _, name := range modelNames(model) {
-				if settings.MatchesModelPattern([]string{entry}, name) {
-					listed = true
-					break
-				}
-			}
-			if listed {
-				break
-			}
-		}
-		if !listed {
-			unlisted = append(unlisted, entry)
-		}
-	}
-	if len(unlisted) > 0 {
+	checked := checkedEntrySet(already)
+	if unlisted := unlistedEntries(already, offered); len(unlisted) > 0 {
 		p.LogWarning(harnessID + " no longer lists " + strings.Join(unlisted, ", ") + ". Pick its current name below; this pick replaces the old one.")
 	}
 	_, options := modelOptions(offered)
+	markCheckedOptions(options, offered, checked)
+	message = addPickerHint(message, len(offered), none)
+	if len(offered) > modelPickerMaxItems {
+		return PromptAutocompleteMultiselect(p, message, options, modelPickerMaxItems)
+	}
+	return PromptMultiselect(p, message, options)
+}
+
+// checkedEntrySet collects the entries already chosen, for marking the matching options checked.
+func checkedEntrySet(already []string) map[string]struct{} {
+	checked := make(map[string]struct{}, len(already))
+	for _, entry := range already {
+		checked[entry] = struct{}{}
+	}
+	return checked
+}
+
+// unlistedEntries returns the already-chosen entries that no offered model matches.
+func unlistedEntries(already []string, offered []orchd.HarnessModel) []string {
+	unlisted := []string{}
+	for _, entry := range already {
+		if !entryListedBy(entry, offered) {
+			unlisted = append(unlisted, entry)
+		}
+	}
+	return unlisted
+}
+
+// entryListedBy reports whether any offered model's name matches the entry pattern.
+func entryListedBy(entry string, offered []orchd.HarnessModel) bool {
+	for _, model := range offered {
+		for _, name := range modelNames(model) {
+			if settings.MatchesModelPattern([]string{entry}, name) {
+				return true
+			}
+		}
+	}
+	return false
+}
+
+// markCheckedOptions sets each option's checked state from whether any of its model names was already chosen.
+func markCheckedOptions(options []PromptOption, offered []orchd.HarnessModel, checked map[string]struct{}) {
 	for i, model := range offered {
 		isChecked := false
 		for _, name := range modelNames(model) {
@@ -176,15 +199,14 @@ func pickFromCatalogue(p Prompter, harnessID, message, none string, offered []or
 		}
 		options[i].Checked = orchd.Some(isChecked)
 	}
-	if len(offered) > modelPickerMaxItems {
-		message += fmt.Sprintf(" (%d available; type to search or browse, %s)", len(offered), none)
-	} else {
-		message += " (space to toggle, " + none + ")"
+}
+
+// addPickerHint appends the search or toggle hint to the prompt message, by how many models are offered.
+func addPickerHint(message string, count int, none string) string {
+	if count > modelPickerMaxItems {
+		return message + fmt.Sprintf(" (%d available; type to search or browse, %s)", count, none)
 	}
-	if len(offered) > modelPickerMaxItems {
-		return PromptAutocompleteMultiselect(p, message, options, modelPickerMaxItems)
-	}
-	return PromptMultiselect(p, message, options)
+	return message + " (space to toggle, " + none + ")"
 }
 
 // SelectMemberThinking picks the thinking effort one council member runs at, starting on the level it has now. Nil on cancel.

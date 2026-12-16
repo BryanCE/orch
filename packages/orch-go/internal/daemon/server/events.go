@@ -102,59 +102,88 @@ func (s eventStamp) apply(event types.NotifyEvent) (types.NotifyEvent, error) {
 	if err != nil {
 		return event, err
 	}
-	seq := orchd.Some(s.Seq)
 	switch kind {
 	case orchd.NotifyEventKindTransition:
-		v, err := event.AsTransition()
-		if err != nil {
-			return event, err
-		}
-		v.Seq = seq
-		s.fill(&v.Agent, &v.Space)
-		return orchd.NewNotifyEventTransition(v)
+		return s.stampTransitionEvent(event)
 	case orchd.NotifyEventKindAsking:
-		v, err := event.AsAsking()
-		if err != nil {
-			return event, err
-		}
-		v.Seq = seq
-		s.fill(&v.Agent, &v.Space)
-		return orchd.NewNotifyEventAsking(v)
+		return s.stampAskingEvent(event)
 	case orchd.NotifyEventKindMessage:
-		v, err := event.AsMessage()
-		if err != nil {
-			return event, err
-		}
-		v.Seq = seq
-		s.fill(&v.Agent, &v.Space)
-		return orchd.NewNotifyEventMessage(v)
+		return s.stampMessageEvent(event)
 	case orchd.NotifyEventKindClosed:
-		v, err := event.AsClosed()
-		if err != nil {
-			return event, err
-		}
-		v.Seq = seq
-		s.fill(&v.Agent, &v.Space)
-		return orchd.NewNotifyEventClosed(v)
+		return s.stampClosedEvent(event)
 	case orchd.NotifyEventKindHarness:
-		v, err := event.AsHarness()
-		if err != nil {
-			return event, err
-		}
-		v.Seq = seq
-		s.fill(&v.Agent, &v.Space)
-		return orchd.NewNotifyEventHarness(v)
+		return s.stampHarnessEvent(event)
 	case orchd.NotifyEventKindTask:
-		v, err := event.AsTask()
-		if err != nil {
-			return event, err
-		}
-		v.Seq = seq
-		s.fill(&v.Agent, &v.Space)
-		return orchd.NewNotifyEventTask(v)
+		return s.stampTaskEvent(event)
 	default:
 		return event, fmt.Errorf("server: unhandled notify event kind %q", kind)
 	}
+}
+
+// stampTransitionEvent sets the sequence number and fills the agent and space of a transition event.
+func (s eventStamp) stampTransitionEvent(event types.NotifyEvent) (types.NotifyEvent, error) {
+	v, err := event.AsTransition()
+	if err != nil {
+		return event, err
+	}
+	v.Seq = orchd.Some(s.Seq)
+	s.fill(&v.Agent, &v.Space)
+	return orchd.NewNotifyEventTransition(v)
+}
+
+// stampAskingEvent sets the sequence number and fills the agent and space of an asking event.
+func (s eventStamp) stampAskingEvent(event types.NotifyEvent) (types.NotifyEvent, error) {
+	v, err := event.AsAsking()
+	if err != nil {
+		return event, err
+	}
+	v.Seq = orchd.Some(s.Seq)
+	s.fill(&v.Agent, &v.Space)
+	return orchd.NewNotifyEventAsking(v)
+}
+
+// stampMessageEvent sets the sequence number and fills the agent and space of a message event.
+func (s eventStamp) stampMessageEvent(event types.NotifyEvent) (types.NotifyEvent, error) {
+	v, err := event.AsMessage()
+	if err != nil {
+		return event, err
+	}
+	v.Seq = orchd.Some(s.Seq)
+	s.fill(&v.Agent, &v.Space)
+	return orchd.NewNotifyEventMessage(v)
+}
+
+// stampClosedEvent sets the sequence number and fills the agent and space of a closed event.
+func (s eventStamp) stampClosedEvent(event types.NotifyEvent) (types.NotifyEvent, error) {
+	v, err := event.AsClosed()
+	if err != nil {
+		return event, err
+	}
+	v.Seq = orchd.Some(s.Seq)
+	s.fill(&v.Agent, &v.Space)
+	return orchd.NewNotifyEventClosed(v)
+}
+
+// stampHarnessEvent sets the sequence number and fills the agent and space of a harness event.
+func (s eventStamp) stampHarnessEvent(event types.NotifyEvent) (types.NotifyEvent, error) {
+	v, err := event.AsHarness()
+	if err != nil {
+		return event, err
+	}
+	v.Seq = orchd.Some(s.Seq)
+	s.fill(&v.Agent, &v.Space)
+	return orchd.NewNotifyEventHarness(v)
+}
+
+// stampTaskEvent sets the sequence number and fills the agent and space of a task event.
+func (s eventStamp) stampTaskEvent(event types.NotifyEvent) (types.NotifyEvent, error) {
+	v, err := event.AsTask()
+	if err != nil {
+		return event, err
+	}
+	v.Seq = orchd.Some(s.Seq)
+	s.fill(&v.Agent, &v.Space)
+	return orchd.NewNotifyEventTask(v)
 }
 
 // fill gives an unnamed agent the stamped label and space; a named agent keeps both as they are.

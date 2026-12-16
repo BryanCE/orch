@@ -78,56 +78,74 @@ func compareOutboxCalls(t *testing.T, s *Store, calls []parity.Call) {
 	t.Helper()
 	for _, call := range calls {
 		switch call.Fn {
-		case "selectPendingOutbox":
-			got, err := s.SelectPendingOutbox(context.Background(), parity.Arg[float64](t, call, 0))
-			if err != nil {
-				t.Fatal(err)
-			}
-			parity.Same(t, call, got)
-		case "selectOpenOutboxForTarget":
-			got, err := s.SelectOpenOutboxForTarget(context.Background(), parity.Arg[string](t, call, 0))
-			if err != nil {
-				t.Fatal(err)
-			}
-			parity.Same(t, call, got)
-		case "selectOutboxByIdPrefix":
-			got, err := s.SelectOutboxByIDPrefix(context.Background(), parity.Arg[string](t, call, 0))
-			if err != nil {
-				t.Fatal(err)
-			}
-			parity.Same(t, call, got)
-		case "selectOpenOutboxTargets":
-			got, err := s.SelectOpenOutboxTargets(context.Background())
-			if err != nil {
-				t.Fatal(err)
-			}
-			parity.Same(t, call, got)
-		case "selectOutboxMessage":
-			got, err := s.SelectOutboxMessage(context.Background(), parity.Arg[string](t, call, 0))
-			if err != nil {
-				t.Fatal(err)
-			}
-			parity.Same(t, call, got)
-		case "outboxMessageState":
-			got, err := s.OutboxMessageState(context.Background(), parity.Arg[string](t, call, 0))
-			if err != nil {
-				t.Fatal(err)
-			}
-			parity.Same(t, call, got)
-		case "outboxMessageUnsent":
-			got, err := s.OutboxMessageUnsent(context.Background(), parity.Arg[string](t, call, 0))
-			if err != nil {
-				t.Fatal(err)
-			}
-			parity.Same(t, call, got)
-		case "outboxMessageOpen":
-			got, err := s.OutboxMessageOpen(context.Background(), parity.Arg[string](t, call, 0))
-			if err != nil {
-				t.Fatal(err)
-			}
-			parity.Same(t, call, got)
+		case "outboxMessageState", "outboxMessageUnsent", "outboxMessageOpen":
+			compareOutboxStateCall(t, s, call)
 		default:
-			t.Fatalf("unknown parity function %q", call.Fn)
+			compareOutboxSelectCall(t, s, call)
 		}
+	}
+}
+
+// compareOutboxSelectCall runs a recorded outbox selector and checks the rows it returned.
+func compareOutboxSelectCall(t *testing.T, s *Store, call parity.Call) {
+	t.Helper()
+	switch call.Fn {
+	case "selectPendingOutbox":
+		got, err := s.SelectPendingOutbox(context.Background(), parity.Arg[float64](t, call, 0))
+		if err != nil {
+			t.Fatal(err)
+		}
+		parity.Same(t, call, got)
+	case "selectOpenOutboxForTarget":
+		got, err := s.SelectOpenOutboxForTarget(context.Background(), parity.Arg[string](t, call, 0))
+		if err != nil {
+			t.Fatal(err)
+		}
+		parity.Same(t, call, got)
+	case "selectOutboxByIdPrefix":
+		got, err := s.SelectOutboxByIDPrefix(context.Background(), parity.Arg[string](t, call, 0))
+		if err != nil {
+			t.Fatal(err)
+		}
+		parity.Same(t, call, got)
+	case "selectOpenOutboxTargets":
+		got, err := s.SelectOpenOutboxTargets(context.Background())
+		if err != nil {
+			t.Fatal(err)
+		}
+		parity.Same(t, call, got)
+	case "selectOutboxMessage":
+		got, err := s.SelectOutboxMessage(context.Background(), parity.Arg[string](t, call, 0))
+		if err != nil {
+			t.Fatal(err)
+		}
+		parity.Same(t, call, got)
+	default:
+		t.Fatalf("unknown parity function %q", call.Fn)
+	}
+}
+
+// compareOutboxStateCall runs a recorded outbox state check and compares what it returned.
+func compareOutboxStateCall(t *testing.T, s *Store, call parity.Call) {
+	t.Helper()
+	switch call.Fn {
+	case "outboxMessageState":
+		got, err := s.OutboxMessageState(context.Background(), parity.Arg[string](t, call, 0))
+		if err != nil {
+			t.Fatal(err)
+		}
+		parity.Same(t, call, got)
+	case "outboxMessageUnsent":
+		got, err := s.OutboxMessageUnsent(context.Background(), parity.Arg[string](t, call, 0))
+		if err != nil {
+			t.Fatal(err)
+		}
+		parity.Same(t, call, got)
+	case "outboxMessageOpen":
+		got, err := s.OutboxMessageOpen(context.Background(), parity.Arg[string](t, call, 0))
+		if err != nil {
+			t.Fatal(err)
+		}
+		parity.Same(t, call, got)
 	}
 }

@@ -231,20 +231,43 @@ func (f fixedSettings) Current() (types.OrchSettings, error) {
 	return f.settings, nil
 }
 
+// replyReachingAgentUp answers an agent-wait: agent-up is reached, every other agent is not.
+func replyReachingAgentUp(request string) clienttest.Reply {
+	var wait waitRequest
+	if err := json.Unmarshal([]byte(request), &wait); err != nil {
+		return clienttest.Reply{Refused: true}
+	}
+	if wait.Params.Target == "agent-up" {
+		return clienttest.Reply{Result: `{"reached":true,"state":null}`}
+	}
+	return clienttest.Reply{Result: `{"reached":false,"state":null}`}
+}
+
+// agentWaitTargets lists the target of each agent-wait sent, and fails the test for a wait that
+// does not ask for the bridge start-up signal.
+func agentWaitTargets(t *testing.T, sent []string) []string {
+	targets := []string{}
+	for _, line := range sent {
+		var wait waitRequest
+		if err := json.Unmarshal([]byte(line), &wait); err != nil {
+			t.Fatal(err)
+		}
+		if wait.Method != "agent-wait" {
+			continue
+		}
+		targets = append(targets, wait.Params.Target)
+		if got := string(wait.Params.Until); got != `{"kind":"up","startup":"bridge"}` {
+			t.Errorf("agent-wait until = %s, want the bridge start-up signal", got)
+		}
+	}
+	return targets
+}
+
 // TestTwoAgentsOneReachedAndOneNotCountsTheOne has orchd reach one agent and not the other: the report counts the one
 // reached, and holds one agent-wait for each agent until it comes up.
 func TestTwoAgentsOneReachedAndOneNotCountsTheOne(t *testing.T) {
 	dir := t.TempDir()
-	fake := clienttest.ServeRequests(t, dir, func(request string) clienttest.Reply {
-		var wait waitRequest
-		if err := json.Unmarshal([]byte(request), &wait); err != nil {
-			return clienttest.Reply{Refused: true}
-		}
-		if wait.Params.Target == "agent-up" {
-			return clienttest.Reply{Result: `{"reached":true,"state":null}`}
-		}
-		return clienttest.Reply{Result: `{"reached":false,"state":null}`}
-	})
+	fake := clienttest.ServeRequests(t, dir, replyReachingAgentUp)
 	var settings types.OrchSettings
 	settings.Timeouts.SpawnAttachMS = 5000
 	settings.Daemon.RequestTimeoutMS = 5000
@@ -278,20 +301,7 @@ func TestTwoAgentsOneReachedAndOneNotCountsTheOne(t *testing.T) {
 		t.Errorf("created = %v, want 2", report.Created)
 	}
 
-	targets := []string{}
-	for _, line := range fake.Sent() {
-		var wait waitRequest
-		if err := json.Unmarshal([]byte(line), &wait); err != nil {
-			t.Fatal(err)
-		}
-		if wait.Method != "agent-wait" {
-			continue
-		}
-		targets = append(targets, wait.Params.Target)
-		if got := string(wait.Params.Until); got != `{"kind":"up","startup":"bridge"}` {
-			t.Errorf("agent-wait until = %s, want the bridge start-up signal", got)
-		}
-	}
+	targets := agentWaitTargets(t, fake.Sent())
 	slices.Sort(targets)
 	if !slices.Equal(targets, []string{"agent-stalled", "agent-up"}) {
 		t.Errorf("agent-wait targets = %v, want one wait per agent", targets)

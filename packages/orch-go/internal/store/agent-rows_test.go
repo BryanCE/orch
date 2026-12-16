@@ -31,75 +31,89 @@ func TestAgentRowsParity(t *testing.T) {
 	t.Cleanup(func() { _ = s.Close() })
 
 	for _, call := range calls {
-		switch call.Fn {
-		case "hostIdentity":
-			// The machine's own identity. The second direction takes it from this call and writes it itself.
-		case "agentById":
-			row, err := s.AgentByID(ctx, parity.Arg[string](t, call, 0))
-			sameOrError(t, call, row, err)
-		case "agentHost":
-			location, err := s.AgentHost(ctx, parity.Arg[string](t, call, 0))
-			sameOrError(t, call, location, err)
-		case "originOf":
-			origin, err := s.OriginOf(ctx, parity.Arg[string](t, call, 0))
-			sameOrError(t, call, origin, err)
-		case "projectOf":
-			project, err := s.ProjectOf(ctx, parity.Arg[string](t, call, 0))
-			sameOrError(t, call, project, err)
-		case "childrenOf":
-			rows, err := s.ChildrenOf(ctx, parity.Arg[string](t, call, 0))
-			sameOrError(t, call, rows, err)
-		case "packMembers":
-			rows, err := s.PackMembers(ctx, parity.Arg[string](t, call, 0))
-			sameOrError(t, call, rows, err)
-		case "worktreeOf":
-			worktree, err := s.WorktreeOf(ctx, parity.Arg[types.HereAgent](t, call, 0))
-			sameOrError(t, call, worktree, err)
-		case "liveAgents":
-			rows, err := s.LiveAgents(ctx)
-			sameOrError(t, call, rows, err)
-		case "askingHostNames":
-			names, err := s.AskingHostNames(ctx)
-			sameOrError(t, call, names, err)
-		case "hostsRunningLiveAgents":
-			hosts, err := s.HostsRunningLiveAgents(ctx, parity.Arg[orchd.HostId](t, call, 0))
-			sameOrError(t, call, hosts, err)
-		case "liveProcessPids":
-			pids, err := s.LiveProcessPids(ctx, parity.Arg[orchd.HostId](t, call, 0))
-			sameOrError(t, call, pids, err)
-		case "hostById":
-			host, err := s.HostByID(ctx, parity.Arg[orchd.HostId](t, call, 0))
-			sameOrError(t, call, host, err)
-		case "agentIdBySessionToken":
-			id, err := s.AgentIDBySessionToken(ctx, parity.Arg[string](t, call, 0))
-			sameOrError(t, call, id, err)
-		case "agentIdByProcess":
-			id, err := s.AgentIDByProcess(ctx, parity.Arg[orchd.HostedProcess](t, call, 0))
-			sameOrError(t, call, id, err)
-		case "isLiveAgentIdentity":
-			live, err := s.IsLiveAgentIdentity(ctx, parity.Arg[json.RawMessage](t, call, 0))
-			sameOrError(t, call, live, err)
-		case "insertAgent":
-			row, err := s.InsertAgent(ctx, parity.Arg[types.AgentInput](t, call, 0))
-			sameOrError(t, call, row, err)
-		case "claimAgent":
-			claim, err := s.ClaimAgent(ctx, parity.Arg[string](t, call, 0), parity.Arg[string](t, call, 1), parity.Arg[int64](t, call, 2))
-			sameOrError(t, call, claim, err)
-		case "reclaimAgent":
-			sameOrError(t, call, nil, s.ReclaimAgent(ctx, parity.Arg[string](t, call, 0)))
-		case "setHarness":
-			sameOrError(t, call, nil, s.SetHarness(ctx, parity.Arg[string](t, call, 0), parity.Arg[string](t, call, 1), parity.Arg[int64](t, call, 2)))
-		case "renameAgent":
-			renamed, err := s.RenameAgent(ctx, parity.Arg[string](t, call, 0), parity.Arg[string](t, call, 1))
-			sameOrError(t, call, renamed, err)
-		case "getOrCreateSessionAgent":
-			registration, err := s.GetOrCreateSessionAgent(ctx, parity.Arg[types.SessionAgentInput](t, call, 0))
-			sameOrError(t, call, registration, err)
-		default:
-			t.Fatalf("unknown parity function %q", call.Fn)
-		}
+		checkAgentRowsCall(t, s, call)
 	}
+	replayAgentRowsOverGo(t, calls)
+}
 
+// checkAgentRowsCall runs the Go reader or writer that one recorded call names, and compares its result with the call.
+func checkAgentRowsCall(t *testing.T, s *Store, call parity.Call) {
+	t.Helper()
+	ctx := t.Context()
+	switch call.Fn {
+	case "hostIdentity":
+		// The machine's own identity. The second direction takes it from this call and writes it itself.
+	case "agentById":
+		row, err := s.AgentByID(ctx, parity.Arg[string](t, call, 0))
+		sameOrError(t, call, row, err)
+	case "agentHost":
+		location, err := s.AgentHost(ctx, parity.Arg[string](t, call, 0))
+		sameOrError(t, call, location, err)
+	case "originOf":
+		origin, err := s.OriginOf(ctx, parity.Arg[string](t, call, 0))
+		sameOrError(t, call, origin, err)
+	case "projectOf":
+		project, err := s.ProjectOf(ctx, parity.Arg[string](t, call, 0))
+		sameOrError(t, call, project, err)
+	case "childrenOf":
+		rows, err := s.ChildrenOf(ctx, parity.Arg[string](t, call, 0))
+		sameOrError(t, call, rows, err)
+	case "packMembers":
+		rows, err := s.PackMembers(ctx, parity.Arg[string](t, call, 0))
+		sameOrError(t, call, rows, err)
+	case "worktreeOf":
+		worktree, err := s.WorktreeOf(ctx, parity.Arg[types.HereAgent](t, call, 0))
+		sameOrError(t, call, worktree, err)
+	case "liveAgents":
+		rows, err := s.LiveAgents(ctx)
+		sameOrError(t, call, rows, err)
+	case "askingHostNames":
+		names, err := s.AskingHostNames(ctx)
+		sameOrError(t, call, names, err)
+	case "hostsRunningLiveAgents":
+		hosts, err := s.HostsRunningLiveAgents(ctx, parity.Arg[orchd.HostId](t, call, 0))
+		sameOrError(t, call, hosts, err)
+	case "liveProcessPids":
+		pids, err := s.LiveProcessPids(ctx, parity.Arg[orchd.HostId](t, call, 0))
+		sameOrError(t, call, pids, err)
+	case "hostById":
+		host, err := s.HostByID(ctx, parity.Arg[orchd.HostId](t, call, 0))
+		sameOrError(t, call, host, err)
+	case "agentIdBySessionToken":
+		id, err := s.AgentIDBySessionToken(ctx, parity.Arg[string](t, call, 0))
+		sameOrError(t, call, id, err)
+	case "agentIdByProcess":
+		id, err := s.AgentIDByProcess(ctx, parity.Arg[orchd.HostedProcess](t, call, 0))
+		sameOrError(t, call, id, err)
+	case "isLiveAgentIdentity":
+		live, err := s.IsLiveAgentIdentity(ctx, parity.Arg[json.RawMessage](t, call, 0))
+		sameOrError(t, call, live, err)
+	case "insertAgent":
+		row, err := s.InsertAgent(ctx, parity.Arg[types.AgentInput](t, call, 0))
+		sameOrError(t, call, row, err)
+	case "claimAgent":
+		claim, err := s.ClaimAgent(ctx, parity.Arg[string](t, call, 0), parity.Arg[string](t, call, 1), parity.Arg[int64](t, call, 2))
+		sameOrError(t, call, claim, err)
+	case "reclaimAgent":
+		sameOrError(t, call, nil, s.ReclaimAgent(ctx, parity.Arg[string](t, call, 0)))
+	case "setHarness":
+		sameOrError(t, call, nil, s.SetHarness(ctx, parity.Arg[string](t, call, 0), parity.Arg[string](t, call, 1), parity.Arg[int64](t, call, 2)))
+	case "renameAgent":
+		renamed, err := s.RenameAgent(ctx, parity.Arg[string](t, call, 0), parity.Arg[string](t, call, 1))
+		sameOrError(t, call, renamed, err)
+	case "getOrCreateSessionAgent":
+		registration, err := s.GetOrCreateSessionAgent(ctx, parity.Arg[types.SessionAgentInput](t, call, 0))
+		sameOrError(t, call, registration, err)
+	default:
+		t.Fatalf("unknown parity function %q", call.Fn)
+	}
+}
+
+// replayAgentRowsOverGo writes the seed through the Go writers into a fresh store, and checks that the script's
+// read-only run over that store records the same calls.
+func replayAgentRowsOverGo(t *testing.T, calls []parity.Call) {
+	t.Helper()
+	ctx := t.Context()
 	fresh := t.TempDir()
 	written, err := Open(ctx, fresh, time.Second)
 	if err != nil {

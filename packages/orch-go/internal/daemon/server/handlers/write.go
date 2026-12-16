@@ -185,26 +185,18 @@ func deliverWrite(ctx context.Context, state *server.DaemonState, agent types.He
 		log.Warn("dispatch.malformed", orchlog.Text("target", canonicalTarget))
 		return types.OutboxDeliveryGone, nil
 	}
-	state.Mu.Lock()
-	watched := state.Server != nil && state.Server.Watching(canonicalTarget)
-	state.Mu.Unlock()
+	watched := isWatched(state, canonicalTarget)
 	peerTools := state.Services.Settings.Effective().Fleet.WorkerPeerTools
 	stream, text, err := writeForms(ctx, db, *write, canonicalTarget, watched, peerTools)
 	if err != nil {
 		return "", err
 	}
-	if write.Action == "message" {
-		settings, err := state.Services.GlobalSettings()
-		if err != nil {
-			return "", err
-		}
-		landing, err := server.MessageLanding(ctx, state.Backends, db, settings.Mail, write.From, agent, watched)
-		if err != nil {
-			return "", err
-		}
-		if string(landing) == "events" {
-			return deliverToSessionStream(ctx, state, agent, write.Action, id, stream, log)
-		}
+	inStream, err := mailLandsInStream(ctx, state, *write, agent, watched)
+	if err != nil {
+		return "", err
+	}
+	if inStream {
+		return deliverToSessionStream(ctx, state, agent, write.Action, id, stream, log)
 	}
 	kind := "message"
 	if write.Action == "dispatch" {
@@ -217,14 +209,9 @@ func deliverWrite(ctx context.Context, state *server.DaemonState, agent types.He
 	// A raw session registered itself; orch launched none of it, so nothing composes a bridge for
 	// it and its event stream is its channel. The row's kind says so, never its spawner: an agent
 	// a linked host asked for has no spawner here and is still orch's launch, bridge and all.
-	view, err := db.AgentView(ctx, canonicalTarget)
+	caller, err := agentKindOf(ctx, db, canonicalTarget)
 	if err != nil {
 		return "", err
-	}
-	var caller *string
-	if view != nil {
-		kindOfView := string(view.Kind)
-		caller = &kindOfView
 	}
 	if usesSessionStream(&state.Links, caller, canonicalTarget, route) {
 		return deliverToSessionStream(ctx, state, agent, write.Action, id, stream, log)
@@ -234,16 +221,55 @@ func deliverWrite(ctx context.Context, state *server.DaemonState, agent types.He
 		return "", err
 	}
 	if adapter == nil {
-		if !routeHasInput(route) {
-			log.Warn("dispatch.gone", orchlog.Text("target", canonicalTarget), orchlog.Text("reason", "no delivery route"))
-			return types.OutboxDeliveryGone, nil
-		}
-		if err := (*route.Backend.Roles().AgentInput).Submit(ctx, route.Handle, text); err != nil {
-			return "", err
-		}
-		return types.OutboxDeliveryAcked, nil
+		return submitToRoute(ctx, route, canonicalTarget, text, log)
 	}
 	return deliverControlledWrite(ctx, state, agent, kind, text, id, log)
+}
+
+// isWatched reports whether a client watches the agent's session.
+func isWatched(state *server.DaemonState, key string) bool {
+	state.Mu.Lock()
+	defer state.Mu.Unlock()
+	return state.Server != nil && state.Server.Watching(key)
+}
+
+// mailLandsInStream reports whether a message lands as a stream event, as its edge's `mail` setting
+// says. A dispatch never does.
+func mailLandsInStream(ctx context.Context, state *server.DaemonState, write textPayload, agent types.HereAgent, watched bool) (bool, error) {
+	if write.Action != "message" {
+		return false, nil
+	}
+	settings, err := state.Services.GlobalSettings()
+	if err != nil {
+		return false, err
+	}
+	landing, err := server.MessageLanding(ctx, state.Backends, dbOf(state), settings.Mail, write.From, agent, watched)
+	if err != nil {
+		return false, err
+	}
+	return string(landing) == "events", nil
+}
+
+// agentKindOf is the kind the agent's row records, or nil when the store holds no row for it.
+func agentKindOf(ctx context.Context, db *store.Store, key string) (*string, error) {
+	view, err := db.AgentView(ctx, key)
+	if err != nil || view == nil {
+		return nil, err
+	}
+	kind := string(view.Kind)
+	return &kind, nil
+}
+
+// submitToRoute types text into the route's agent input; with no input route the write is gone.
+func submitToRoute(ctx context.Context, route *dispatch.TargetRoute, key string, text string, log types.Logger) (types.OutboxDelivery, error) {
+	if !routeHasInput(route) {
+		log.Warn("dispatch.gone", orchlog.Text("target", key), orchlog.Text("reason", "no delivery route"))
+		return types.OutboxDeliveryGone, nil
+	}
+	if err := (*route.Backend.Roles().AgentInput).Submit(ctx, route.Handle, text); err != nil {
+		return "", err
+	}
+	return types.OutboxDeliveryAcked, nil
 }
 
 // usesSessionStream reports whether a registered raw session without another input route receives
@@ -689,49 +715,26 @@ var allDigits = regexp.MustCompile(`^\d+$`)
 // settle the question. `questionID`, when given, must name the pending one.
 func answerHere(ctx context.Context, state *server.DaemonState, agent types.HereAgent, text string, questionID string) (Accepted, error) {
 	db := dbOf(state)
-	current, err := db.PendingQuestion(ctx, string(agent.ID))
+	current, err := pendingQuestionOf(ctx, db, agent, questionID)
 	if err != nil {
 		return Accepted{}, err
-	}
-	if current == nil || (questionID != "" && current.ID != questionID) {
-		if questionID == "" {
-			return Accepted{}, fmt.Errorf("%s is not asking a question", agent.ID)
-		}
-		return Accepted{}, fmt.Errorf("question %s is not pending for %s", questionID, agent.ID)
 	}
 	options, err := db.QuestionOptionsOf(ctx, current.ID)
 	if err != nil {
 		return Accepted{}, err
 	}
-	var optionID orchd.Optional[string]
-	if len(options) > 0 {
-		position := -1
-		if allDigits.MatchString(text) {
-			if parsed, err := strconv.ParseInt(text, 10, 64); err == nil && parsed <= js.MaxSafeInteger {
-				position = int(parsed)
-			}
-		}
-		if position < 1 || position > len(options) {
-			return Accepted{}, fmt.Errorf("answer with a number from 1 to %d", len(options))
-		}
-		option := options[position-1]
-		id := option.Id
-		optionID = orchd.Some(id)
-		text = option.Label
+	optionID, text, err := chosenOption(options, text)
+	if err != nil {
+		return Accepted{}, err
 	}
 	id := util.RandomUUID()
 	outcome, err := deliverAgentControl(ctx, state, agent, types.ControlAnswer{Text: text, OptionId: optionID, Id: id})
 	if err != nil {
 		return Accepted{}, err
 	}
-	var ack types.DeliveryAck
-	switch o := outcome.(type) {
-	case types.ControlBoundaryAnswerOutcome:
-		return Accepted{}, errors.New(o.Text)
-	case types.ControlBoundaryInvokeOutcome:
-		ack = deliveryAck(types.WriteAck(o.Ack))
-	default:
-		return Accepted{}, fmt.Errorf("unknown control outcome %v", outcome)
+	ack, err := answerAckOf(outcome)
+	if err != nil {
+		return Accepted{}, err
 	}
 	settled, err := db.SettleQuestion(ctx, current.ID, text, state.Clock().UnixMilli())
 	if err != nil {
@@ -742,4 +745,51 @@ func answerHere(ctx context.Context, state *server.DaemonState, agent types.Here
 	}
 	state.Waits.Question.Changed(string(agent.ID))
 	return Accepted{Accepted: true, Id: id, Ack: orchd.DeliveryAck(ack)}, nil
+}
+
+// pendingQuestionOf is the question an agent is asking, which must be questionID when that is given.
+func pendingQuestionOf(ctx context.Context, db *store.Store, agent types.HereAgent, questionID string) (*store.QuestionRow, error) {
+	current, err := db.PendingQuestion(ctx, string(agent.ID))
+	if err != nil {
+		return nil, err
+	}
+	if current != nil && (questionID == "" || current.ID == questionID) {
+		return current, nil
+	}
+	if questionID == "" {
+		return nil, fmt.Errorf("%s is not asking a question", agent.ID)
+	}
+	return nil, fmt.Errorf("question %s is not pending for %s", questionID, agent.ID)
+}
+
+// chosenOption is the option an answer picks by its 1-based number, and the option's label as the
+// answer text. A question without options keeps the text as it is.
+func chosenOption(options []orchd.QuestionOption, text string) (orchd.Optional[string], string, error) {
+	if len(options) == 0 {
+		return orchd.Optional[string]{}, text, nil
+	}
+	position := -1
+	if allDigits.MatchString(text) {
+		if parsed, err := strconv.ParseInt(text, 10, 64); err == nil && parsed <= js.MaxSafeInteger {
+			position = int(parsed)
+		}
+	}
+	if position < 1 || position > len(options) {
+		return orchd.Optional[string]{}, "", fmt.Errorf("answer with a number from 1 to %d", len(options))
+	}
+	option := options[position-1]
+	return orchd.Some(option.Id), option.Label, nil
+}
+
+// answerAckOf is the delivery ack of an answer the control dispatcher invoked; an answer outcome is
+// its refusal.
+func answerAckOf(outcome types.ControlBoundaryOutcome) (types.DeliveryAck, error) {
+	switch o := outcome.(type) {
+	case types.ControlBoundaryAnswerOutcome:
+		return "", errors.New(o.Text)
+	case types.ControlBoundaryInvokeOutcome:
+		return deliveryAck(types.WriteAck(o.Ack)), nil
+	default:
+		return "", fmt.Errorf("unknown control outcome %v", outcome)
+	}
 }

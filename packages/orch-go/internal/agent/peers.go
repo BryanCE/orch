@@ -173,20 +173,7 @@ func resolvePeer(ctx context.Context, daemon types.DaemonAsker, target, ownKey s
 	if peers == nil {
 		return types.PeerResolutionError{Error: "error: peer view unavailable"}, nil
 	}
-	matches := make([]types.Peer, 0)
-	for _, peer := range peers {
-		if peer.Key == target {
-			matches = []types.Peer{peer}
-			break
-		}
-	}
-	if len(matches) == 0 {
-		for _, peer := range peers {
-			if strings.HasSuffix(peer.Key, target) || peer.Name == target {
-				matches = append(matches, peer)
-			}
-		}
-	}
+	matches := matchPeersByTarget(peers, target)
 	if len(matches) == 1 {
 		return types.PeerResolutionPeer{Peer: matches[0]}, nil
 	}
@@ -201,6 +188,22 @@ func resolvePeer(ctx context.Context, daemon types.DaemonAsker, target, ownKey s
 		return resolveSpawnerPeer(ctx, daemon, ownKey, getenv)
 	}
 	return types.PeerResolutionError{Error: "error: target not found. Candidates: " + strings.Join(peerCandidateLabels(peers), ", ")}, nil
+}
+
+// matchPeersByTarget returns the exact key match, or else every peer whose key ends in target or whose name is target.
+func matchPeersByTarget(peers []types.Peer, target string) []types.Peer {
+	for _, peer := range peers {
+		if peer.Key == target {
+			return []types.Peer{peer}
+		}
+	}
+	matches := make([]types.Peer, 0)
+	for _, peer := range peers {
+		if strings.HasSuffix(peer.Key, target) || peer.Name == target {
+			matches = append(matches, peer)
+		}
+	}
+	return matches
 }
 
 func summarizePeer(peer types.Peer, view *orchd.PeerView, spawnerKey orchd.Optional[string]) types.PeerSummary {

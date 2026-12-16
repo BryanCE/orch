@@ -241,6 +241,37 @@ func pinTargets(agents []spawnedAgent, startup orchd.Optional[orchd.StartupSigna
 	return targets
 }
 
+// takesModelGroups keeps the confirmed harnesses that are known and whose running session takes a model pin.
+func takesModelGroups(confirmed []harnessConfirmation) []harnessConfirmation {
+	pinnable := []harnessConfirmation{}
+	for _, group := range confirmed {
+		if group.Traits.TakesModel && group.Known {
+			pinnable = append(pinnable, group)
+		}
+	}
+	return pinnable
+}
+
+// pinTargetsOf warns about unregistered agents and lists the model pin each group's agents need.
+func pinTargetsOf(logger types.Logger, groups []harnessConfirmation) []spawn.ModelPin {
+	pins := []spawn.ModelPin{}
+	for _, group := range groups {
+		warnUnregisteredAgents(logger, group.Agents, group.Up)
+		pins = append(pins, pinTargets(group.Up, group.Traits.Startup)...)
+	}
+	return pins
+}
+
+// optionalRegistered wraps the registered count for the JSON report when one was counted.
+func optionalRegistered(registered *int) orchd.Optional[float64] {
+	var registeredOutput orchd.Optional[float64]
+	if registered != nil {
+		value := float64(*registered)
+		registeredOutput = orchd.Some(value)
+	}
+	return registeredOutput
+}
+
 // reportSpawnResults confirms a placed fleet came up, pins each model a running session takes,
 // dispatches the launch prompts, and reports.
 func reportSpawnResults(ctx context.Context, services types.DaemonClient, self commands.CallerSelf, request spawn.SpawnRequest, spawned Spawned) error {
@@ -253,17 +284,7 @@ func reportSpawnResults(ctx context.Context, services types.DaemonClient, self c
 	}
 	registered := registeredCount(confirmed)
 	// A harness that cannot change a running session's model launched on it already.
-	pinnable := []harnessConfirmation{}
-	for _, group := range confirmed {
-		if group.Traits.TakesModel && group.Known {
-			pinnable = append(pinnable, group)
-		}
-	}
-	pins := []spawn.ModelPin{}
-	for _, group := range pinnable {
-		warnUnregisteredAgents(logger, group.Agents, group.Up)
-		pins = append(pins, pinTargets(group.Up, group.Traits.Startup)...)
-	}
+	pins := pinTargetsOf(logger, takesModelGroups(confirmed))
 	warnings := spawn.PinModels(ctx, services, logger, pins)
 	dispatches, err := dispatchSpawnPrompts(ctx, services, self, request, created)
 	if err != nil {
@@ -286,11 +307,7 @@ func reportSpawnResults(ctx context.Context, services types.DaemonClient, self c
 	if warnings == nil {
 		warnings = []string{}
 	}
-	var registeredOutput orchd.Optional[float64]
-	if registered != nil {
-		value := float64(*registered)
-		registeredOutput = orchd.Some(value)
-	}
+	registeredOutput := optionalRegistered(registered)
 	return commands.PrintJSON(orchd.SpawnPlaced{Backend: string(spawned.Backend), Tab: spawned.Tab, Agents: createdAgents(created), Requested: float64(spawned.Requested), Created: float64(len(created)), Registered: registeredOutput, Warnings: warnings, Dispatches: dispatches, Daemon: daemon}, false)
 }
 

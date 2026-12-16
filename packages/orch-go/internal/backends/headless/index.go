@@ -300,32 +300,13 @@ func (b *headlessBackend) launch(ctx context.Context, adapter types.AgentAdapter
 	}
 	key := opts.Key.Value
 
-	adapterOpts := opts.HeadlessOpts()
-	// A headless agent runs its prompt and exits, so work sent after launch
-	// arrives at a dead process: the prompt is the only way in.
-	prompt := ""
-	if opts.Prompt.Set {
-		prompt = opts.Prompt.Value
+	prompt, err := requireHeadlessPrompt(adapter, opts)
+	if err != nil {
+		return launchedHeadless{}, err
 	}
-	if strings.TrimSpace(prompt) == "" {
-		return launchedHeadless{}, fmt.Errorf("cannot spawn a headless %s agent with no prompt: a headless agent runs its prompt and exits, so it has nothing to do", adapter.Id)
-	}
-	var argv []string
-	if adapter.WorkerLaunch != nil {
-		var err error
-		if argv, err = adapter.WorkerLaunch.RestrictedHeadlessCmd(prompt, adapterOpts); err != nil {
-			return launchedHeadless{}, err
-		}
-	}
-	if argv == nil && adapter.Harness != nil {
-		var err error
-		if argv, err = adapter.Harness.HeadlessCmd(prompt, adapterOpts); err != nil {
-			return launchedHeadless{}, err
-		}
-	}
-	// The final argv entry is the initial prompt; the executable itself must always be non-empty.
-	if len(argv) == 0 || argv[0] == "" {
-		return launchedHeadless{}, fmt.Errorf("adapter %s returned an invalid headless command", adapter.Id)
+	argv, err := chooseHeadlessArgv(adapter, prompt, opts)
+	if err != nil {
+		return launchedHeadless{}, err
 	}
 
 	if err := os.MkdirAll(logDirectory(string(directory)), 0o777); err != nil {
@@ -342,6 +323,54 @@ func (b *headlessBackend) launch(ctx context.Context, adapter types.AgentAdapter
 		}
 	}()
 
+	cmd, err := b.startDetachedHeadless(argv, opts, buildHeadlessLaunchEnv(opts, key, logPath), logFile)
+	if err != nil {
+		return launchedHeadless{}, err
+	}
+	return b.adoptHeadlessChild(ctx, adapter, cmd, key)
+}
+
+// requireHeadlessPrompt returns the prompt a headless launch runs. A headless agent runs its prompt and
+// exits, so work sent after launch arrives at a dead process: the prompt is the only way in, and a
+// blank one is refused.
+func requireHeadlessPrompt(adapter types.AgentAdapter, opts types.BackendSpawnOpts) (string, error) {
+	prompt := ""
+	if opts.Prompt.Set {
+		prompt = opts.Prompt.Value
+	}
+	if strings.TrimSpace(prompt) == "" {
+		return "", fmt.Errorf("cannot spawn a headless %s agent with no prompt: a headless agent runs its prompt and exits, so it has nothing to do", adapter.Id)
+	}
+	return prompt, nil
+}
+
+// chooseHeadlessArgv is the command a headless launch runs: the worker launch's restricted command when
+// the adapter has one, else the harness's headless command.
+func chooseHeadlessArgv(adapter types.AgentAdapter, prompt string, opts types.BackendSpawnOpts) ([]string, error) {
+	adapterOpts := opts.HeadlessOpts()
+	var argv []string
+	if adapter.WorkerLaunch != nil {
+		var err error
+		if argv, err = adapter.WorkerLaunch.RestrictedHeadlessCmd(prompt, adapterOpts); err != nil {
+			return nil, err
+		}
+	}
+	if argv == nil && adapter.Harness != nil {
+		var err error
+		if argv, err = adapter.Harness.HeadlessCmd(prompt, adapterOpts); err != nil {
+			return nil, err
+		}
+	}
+	// The final argv entry is the initial prompt; the executable itself must always be non-empty.
+	if len(argv) == 0 || argv[0] == "" {
+		return nil, fmt.Errorf("adapter %s returned an invalid headless command", adapter.Id)
+	}
+	return argv, nil
+}
+
+// buildHeadlessLaunchEnv is the environment of a headless child: the launch environment for its key,
+// with the log path and the environment stamp set over it.
+func buildHeadlessLaunchEnv(opts types.BackendSpawnOpts, key string, logPath string) []string {
 	// ORCH_AGENT_LOG mirrors the recorded log path (D3a) to the presence
 	// writer running inside the child, so its own status.json can stamp
 	// the same sessionPath as this backend's log.
@@ -353,12 +382,19 @@ func (b *headlessBackend) launch(ctx context.Context, adapter types.AgentAdapter
 	}
 	launchOpts := opts
 	launchOpts.Key = orchd.Some(key)
-	launchOpts.OrchDir = directory
+	launchOpts.OrchDir = opts.OrchDir
+	return environmentWith(placement.AgentLaunchEnv(launchOpts, extra))
+}
+
+// startDetachedHeadless starts argv as a detached child with its output on logFile and env as its
+// environment. The child is not waited on for its result. Reaping it keeps it from lingering as a zombie,
+// and its exit wakes the exit listener, which is the liveness pass in orchd.
+func (b *headlessBackend) startDetachedHeadless(argv []string, opts types.BackendSpawnOpts, env []string, logFile *os.File) (*exec.Cmd, error) {
 	cmd := exec.Command(argv[0], argv[1:]...)
 	if opts.Cwd != "" {
 		cmd.Dir = opts.Cwd
 	}
-	cmd.Env = environmentWith(placement.AgentLaunchEnv(launchOpts, extra))
+	cmd.Env = env
 	// stdin MUST reach EOF: a harness reads its prompt from an open
 	// stdin and blocks there before starting a session, so it never registers.
 	cmd.Stdin = nil
@@ -366,14 +402,16 @@ func (b *headlessBackend) launch(ctx context.Context, adapter types.AgentAdapter
 	cmd.Stderr = logFile
 	run.Detach(cmd)
 	if err := cmd.Start(); err != nil {
-		return launchedHeadless{}, err
+		return nil, err
 	}
-	// The child is not waited on for its result. Reaping it keeps it from lingering as a zombie, and
-	// its exit wakes the exit listener, which is the liveness pass in orchd.
 	go func() {
 		b.onExit(cmd.Wait())
 	}()
+	return cmd, nil
+}
 
+// adoptHeadlessChild is the handle of a started headless child and its process role.
+func (b *headlessBackend) adoptHeadlessChild(ctx context.Context, adapter types.AgentAdapter, cmd *exec.Cmd, key string) (launchedHeadless, error) {
 	pid := int64(cmd.Process.Pid)
 	if pid == 0 {
 		return launchedHeadless{}, fmt.Errorf("adapter %s did not provide a process id", adapter.Id)

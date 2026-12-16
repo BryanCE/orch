@@ -329,40 +329,55 @@ func queueIntake(ctx context.Context, services types.DaemonClient, invocation cl
 	}
 	agent, _ := flags.Value("--agent")
 	return withQueueCaller(ctx, services, func(callerID string) error {
-		params := wire.QueueIntakeParams{By: callerID, Close: closing}
-		if agent != "" {
-			view, err := orchAgent(ctx, services, agent)
-			if err != nil {
-				return err
-			}
-			params.Agent = view.Id
-		}
-		if len(positional) == 1 {
-			params.Space = space
+		params, err := buildIntakeParams(ctx, services, callerID, closing, agent, positional)
+		if err != nil {
+			return err
 		}
 		answer, err := CallDaemon(ctx, services, wire.QueueIntakeCall(params), types.WriteGovernance{}, nil)
 		if err != nil {
 			return err
 		}
-		if flags.Has("--json") {
-			intakes := answer.Intakes
-			if intakes == nil {
-				intakes = []orchd.PackIntake{}
-			}
-			Stdout.Print(orchjson.Text(intakes, true) + "\n")
-		} else if len(answer.Intakes) == 0 {
-			Stdout.Print("No space intakes.\n")
-		} else {
-			for _, intake := range answer.Intakes {
-				state := "open"
-				if intake.Until.Set {
-					state = "closed"
-				}
-				Stdout.Print(intake.SpaceId + " " + state + "\n")
-			}
-		}
+		printIntakeList(flags.Has("--json"), answer.Intakes)
 		return nil
 	})
+}
+
+// buildIntakeParams fills the queue intake request: the caller, whether it closes, the agent resolved to its id, and the space when one is named.
+func buildIntakeParams(ctx context.Context, services types.DaemonClient, callerID string, closing bool, agent string, positional []string) (wire.QueueIntakeParams, error) {
+	params := wire.QueueIntakeParams{By: callerID, Close: closing}
+	if agent != "" {
+		view, err := orchAgent(ctx, services, agent)
+		if err != nil {
+			return params, err
+		}
+		params.Agent = view.Id
+	}
+	if len(positional) == 1 {
+		params.Space = positional[0]
+	}
+	return params, nil
+}
+
+// printIntakeList prints the queue intakes as JSON or as one "space state" line each.
+func printIntakeList(asJSON bool, intakes []orchd.PackIntake) {
+	if asJSON {
+		if intakes == nil {
+			intakes = []orchd.PackIntake{}
+		}
+		Stdout.Print(orchjson.Text(intakes, true) + "\n")
+		return
+	}
+	if len(intakes) == 0 {
+		Stdout.Print("No space intakes.\n")
+		return
+	}
+	for _, intake := range intakes {
+		state := "open"
+		if intake.Until.Set {
+			state = "closed"
+		}
+		Stdout.Print(intake.SpaceId + " " + state + "\n")
+	}
 }
 
 func queueCancel(ctx context.Context, services types.DaemonClient, invocation cli.Invocation) error {

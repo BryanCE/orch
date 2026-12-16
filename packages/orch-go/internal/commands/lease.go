@@ -88,31 +88,18 @@ func CmdAdopt(ctx context.Context, services types.Services, args []string) error
 	if all && len(positional) > 0 {
 		return usageError(invocation)
 	}
-	// C4: --steal takes ONE agent from ONE live orch, deliberately. A sweep that
-	// silently took every live orch's fleet would be the opposite of deliberate.
-	if steal && (all || len(positional) > 1) {
-		return errors.New("orch adopt --steal takes one named agent from a live orch.")
+	if err := checkAdoptSteal(steal, all, positional); err != nil {
+		return err
 	}
 	client := DaemonClientOf(services)
 	if !all && len(positional) == 0 {
-		orphans, err := ReadRpc(ctx, client, wire.OrphansCall(wire.OrphansParams{}), nil)
-		if err != nil {
-			return err
-		}
-		return printOrphans(orphans.Agents, jsonOut)
+		return listOrphans(ctx, client, jsonOut)
 	}
 	actor, err := callerId(ctx, client)
 	if err != nil {
 		return err
 	}
-	params := wire.AdoptParams{Actor: actor}
-	if all {
-		params.All = orchd.Some(all)
-	} else {
-		targets := append([]string{}, positional...)
-		params.Targets = targets
-	}
-	done, err := WriteRpc(ctx, client, wire.AdoptCall(params), types.WriteGovernance{Steal: steal}, nil)
+	done, err := WriteRpc(ctx, client, wire.AdoptCall(adoptParams(actor, all, positional)), types.WriteGovernance{Steal: steal}, nil)
 	if err != nil {
 		return err
 	}
@@ -122,14 +109,50 @@ func CmdAdopt(ctx context.Context, services types.Services, args []string) error
 			adopted = append(adopted, orchd.OrphanOutput{Target: result.Id, Name: result.Name})
 		}
 	}
+	return printAdopted(adopted, jsonOut)
+}
+
+// checkAdoptSteal refuses --steal unless it names exactly one agent.
+func checkAdoptSteal(steal, all bool, positional []string) error {
+	// C4: --steal takes ONE agent from ONE live orch, deliberately. A sweep that
+	// silently took every live orch's fleet would be the opposite of deliberate.
+	if steal && (all || len(positional) > 1) {
+		return errors.New("orch adopt --steal takes one named agent from a live orch.")
+	}
+	return nil
+}
+
+// listOrphans prints the orphan agents that no live agent holds.
+func listOrphans(ctx context.Context, client types.DaemonClient, jsonOut bool) error {
+	orphans, err := ReadRpc(ctx, client, wire.OrphansCall(wire.OrphansParams{}), nil)
+	if err != nil {
+		return err
+	}
+	return printOrphans(orphans.Agents, jsonOut)
+}
+
+// adoptParams builds the adopt request for every orphan, or for the named targets.
+func adoptParams(actor string, all bool, positional []string) wire.AdoptParams {
+	params := wire.AdoptParams{Actor: actor}
+	if all {
+		params.All = orchd.Some(all)
+	} else {
+		params.Targets = append([]string{}, positional...)
+	}
+	return params
+}
+
+// printAdopted prints the adopted agents, as JSON or as one line each.
+func printAdopted(adopted []orchd.OrphanOutput, jsonOut bool) error {
 	if jsonOut {
 		return PrintJSON(orchd.AdoptOutput{Adopted: adopted}, false)
-	} else if len(adopted) == 0 {
+	}
+	if len(adopted) == 0 {
 		Stdout.Print("No orphan agents to adopt.\n")
-	} else {
-		for _, result := range adopted {
-			Stdout.Print("Adopted " + result.Name + ".\n")
-		}
+		return nil
+	}
+	for _, result := range adopted {
+		Stdout.Print("Adopted " + result.Name + ".\n")
 	}
 	return nil
 }
@@ -224,25 +247,7 @@ func CmdReap(ctx context.Context, services types.Services, args []string, prompt
 		if len(positional) > 0 {
 			return usageError(invocation)
 		}
-		actor, err := callerId(ctx, client)
-		if err != nil {
-			return err
-		}
-		dead := true
-		done, err := WriteRpc(ctx, client, wire.ReapCall(wire.ReapParams{Dead: orchd.Some(dead), Actor: actor}), types.WriteGovernance{}, nil)
-		if err != nil {
-			return err
-		}
-		if jsonOut {
-			rows := make([]orchd.ReapDeadAgentOutput, len(done.Reaped))
-			for i, result := range done.Reaped {
-				rows[i] = orchd.ReapDeadAgentOutput{Target: result.Id, Name: result.Name}
-			}
-			return PrintJSON(orchd.ReapDeadOutput(rows), false)
-		} else {
-			printReaped(done.Reaped)
-		}
-		return nil
+		return reapDeadAgents(ctx, client, jsonOut)
 	}
 
 	if len(positional) == 0 {
@@ -270,5 +275,27 @@ func CmdReap(ctx context.Context, services types.Services, args []string, prompt
 	} else {
 		Stdout.Print("Reaped " + result.Name + ".\n")
 	}
+	return nil
+}
+
+// reapDeadAgents reaps every dead agent orchd names and prints the result.
+func reapDeadAgents(ctx context.Context, client types.DaemonClient, jsonOut bool) error {
+	actor, err := callerId(ctx, client)
+	if err != nil {
+		return err
+	}
+	dead := true
+	done, err := WriteRpc(ctx, client, wire.ReapCall(wire.ReapParams{Dead: orchd.Some(dead), Actor: actor}), types.WriteGovernance{}, nil)
+	if err != nil {
+		return err
+	}
+	if jsonOut {
+		rows := make([]orchd.ReapDeadAgentOutput, len(done.Reaped))
+		for i, result := range done.Reaped {
+			rows[i] = orchd.ReapDeadAgentOutput{Target: result.Id, Name: result.Name}
+		}
+		return PrintJSON(orchd.ReapDeadOutput(rows), false)
+	}
+	printReaped(done.Reaped)
 	return nil
 }

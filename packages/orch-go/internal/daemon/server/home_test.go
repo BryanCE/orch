@@ -37,6 +37,15 @@ func TestHomeLabel(t *testing.T) {
 	}
 }
 
+// expectListedHandle fails the test unless ListedHomeHandle gives the wanted handle for the subject.
+func expectListedHandle(ctx context.Context, t *testing.T, db *store.Store, subject types.HomeSubject, role types.SpaceHomeRole[types.BackendHandle], want orchd.Optional[string], label string) {
+	t.Helper()
+	handle, err := ListedHomeHandle(ctx, db, subject, "tmux", role)
+	if err != nil || handle.Set != want.Set || (want.Set && handle.Value != want.Value) {
+		t.Fatalf("%s: handle %v, err %v", label, handle, err)
+	}
+}
+
 func TestListedHomeHandle(t *testing.T) {
 	ctx := context.Background()
 	db, err := store.Open(ctx, t.TempDir(), time.Second)
@@ -48,21 +57,13 @@ func TestListedHomeHandle(t *testing.T) {
 	if err := db.InsertSpace(ctx, subject.ID, "work", "", 1); err != nil {
 		t.Fatal(err)
 	}
-	if handle, err := ListedHomeHandle(ctx, db, subject, "tmux", nil); err != nil || handle.Set {
-		t.Fatalf("with no home recorded: handle %v, err %v", handle, err)
-	}
+	expectListedHandle(ctx, t, db, subject, nil, orchd.Optional[string]{}, "with no home recorded")
 	if err := db.RecordHome(ctx, subject, "tmux", "home-1", 2); err != nil {
 		t.Fatal(err)
 	}
-	if handle, err := ListedHomeHandle(ctx, db, subject, "tmux", nil); err != nil || handle != orchd.Some("home-1") {
-		t.Fatalf("with no role: handle %v, err %v", handle, err)
-	}
-	if handle, err := ListedHomeHandle(ctx, db, subject, "tmux", listingHomes{coordinates: []string{"home-1"}}); err != nil || handle != orchd.Some("home-1") {
-		t.Fatalf("with the home listed: handle %v, err %v", handle, err)
-	}
-	if handle, err := ListedHomeHandle(ctx, db, subject, "tmux", listingHomes{}); err != nil || handle.Set {
-		t.Fatalf("with the home closed: handle %v, err %v", handle, err)
-	}
+	expectListedHandle(ctx, t, db, subject, nil, orchd.Some("home-1"), "with no role")
+	expectListedHandle(ctx, t, db, subject, listingHomes{coordinates: []string{"home-1"}}, orchd.Some("home-1"), "with the home listed")
+	expectListedHandle(ctx, t, db, subject, listingHomes{}, orchd.Optional[string]{}, "with the home closed")
 	if handle, err := db.HomeHandle(ctx, subject, "tmux"); err != nil || handle.Set {
 		t.Fatalf("the closed home's row stays: handle %v, err %v", handle, err)
 	}

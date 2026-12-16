@@ -8,8 +8,8 @@ import (
 	"github.com/BryanCE/orch/packages/orch-go/internal/shared"
 )
 
-func TestDriveStateFrom(t *testing.T) {
-	current := "orch-1"
+// buildLeaseFacts returns lease facts for an agent held by the operator orch-1.
+func buildLeaseFacts() shared.LeaseFacts {
 	views := map[string]orchd.AgentView{}
 	holder := "orch-1"
 	views["agent"] = orchd.AgentView{HeldBy: &struct {
@@ -17,7 +17,7 @@ func TestDriveStateFrom(t *testing.T) {
 		Since  float64 `json:"since"`
 	}{OrchId: holder}}
 	views[holder] = orchd.AgentView{Name: "operator"}
-	facts := shared.LeaseFacts{
+	return shared.LeaseFacts{
 		ViewOf: func(id string) (*orchd.AgentView, error) {
 			view, ok := views[id]
 			if !ok {
@@ -27,6 +27,11 @@ func TestDriveStateFrom(t *testing.T) {
 		},
 		HolderAlive: func(string) (bool, error) { return true, nil },
 	}
+}
+
+func TestDriveStateFrom(t *testing.T) {
+	current := "orch-1"
+	facts := buildLeaseFacts()
 	state, err := driveStateFrom("agent", facts, orchd.Some(current))
 	if err != nil || state.Kind != orchd.DriveStateKindLeased || state.Owner != "operator" || !state.Mine {
 		t.Fatalf("leased state: %#v, %v", state, err)
@@ -40,6 +45,10 @@ func TestDriveStateFrom(t *testing.T) {
 	if err != nil || state.Owner != shared.NoOrchDriver {
 		t.Fatalf("unleased state: %#v, %v", state, err)
 	}
+}
+
+func TestDriveStateFromViewError(t *testing.T) {
+	facts := buildLeaseFacts()
 	facts.ViewOf = func(string) (*orchd.AgentView, error) { return nil, errors.New("store failed") }
 	if _, err := driveStateFrom("agent", facts, orchd.Optional[string]{}); err == nil || err.Error() != "store failed" {
 		t.Fatalf("view error: %v", err)

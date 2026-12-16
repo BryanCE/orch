@@ -781,6 +781,26 @@ func (s *Store) refreshHub(ctx context.Context, facts *fleetFacts, agentID strin
 
 // refreshSatellites re-reads every fact one agent has in a satellite table, and the location.
 func (s *Store) refreshSatellites(ctx context.Context, facts *fleetFacts, agentID string) error {
+	if err := s.refreshLeaseFact(ctx, facts, agentID); err != nil {
+		return err
+	}
+	if err := s.refreshLocationFact(ctx, facts, agentID); err != nil {
+		return err
+	}
+	if err := s.refreshAxisFacts(ctx, facts, agentID); err != nil {
+		return err
+	}
+	if err := s.refreshTuningFact(ctx, facts, agentID); err != nil {
+		return err
+	}
+	if err := s.refreshFormFact(ctx, facts, agentID); err != nil {
+		return err
+	}
+	return s.refreshEndingFact(ctx, facts, agentID)
+}
+
+// refreshLeaseFact re-reads the open lease holder of one agent.
+func (s *Store) refreshLeaseFact(ctx context.Context, facts *fleetFacts, agentID string) error {
 	holder, found, err := queryRow(ctx, s.db, stmt("SELECT "+AgentLeasesColumns+" FROM "+AgentLeasesTable+" WHERE agent_id = ? AND until IS NULL", agentID), ScanAgentLeases)
 	if err != nil {
 		return err
@@ -790,6 +810,11 @@ func (s *Store) refreshSatellites(ctx context.Context, facts *fleetFacts, agentI
 	} else {
 		delete(facts.holders, agentID)
 	}
+	return nil
+}
+
+// refreshLocationFact re-reads the location of one agent.
+func (s *Store) refreshLocationFact(ctx context.Context, facts *fleetFacts, agentID string) error {
 	locations, err := s.readLocations(ctx, &agentID)
 	if err != nil {
 		return err
@@ -799,6 +824,11 @@ func (s *Store) refreshSatellites(ctx context.Context, facts *fleetFacts, agentI
 	} else {
 		delete(facts.locations, agentID)
 	}
+	return nil
+}
+
+// refreshAxisFacts re-reads every environment axis value of one agent.
+func (s *Store) refreshAxisFacts(ctx context.Context, facts *fleetFacts, agentID string) error {
 	for _, axis := range environmentAxes {
 		value, found, err := axis.one(ctx, s, agentID)
 		if err != nil {
@@ -810,6 +840,11 @@ func (s *Store) refreshSatellites(ctx context.Context, facts *fleetFacts, agentI
 			delete(facts.axes[axis.key], agentID)
 		}
 	}
+	return nil
+}
+
+// refreshTuningFact re-reads the open tuning of one agent.
+func (s *Store) refreshTuningFact(ctx context.Context, facts *fleetFacts, agentID string) error {
 	tuning, found, err := queryRow(ctx, s.db, stmt("SELECT "+AgentTuningsColumns+" FROM "+AgentTuningsTable+" WHERE agent_id = ? AND until IS NULL", agentID), ScanAgentTunings)
 	if err != nil {
 		return err
@@ -819,6 +854,11 @@ func (s *Store) refreshSatellites(ctx context.Context, facts *fleetFacts, agentI
 	} else {
 		delete(facts.tunings, agentID)
 	}
+	return nil
+}
+
+// refreshFormFact re-reads the open form of one agent.
+func (s *Store) refreshFormFact(ctx context.Context, facts *fleetFacts, agentID string) error {
 	form, found, err := queryRow(ctx, s.db, stmt("SELECT "+AgentFormsColumns+" FROM "+AgentFormsTable+" WHERE agent_id = ? AND until IS NULL", agentID), ScanAgentForms)
 	if err != nil {
 		return err
@@ -828,6 +868,11 @@ func (s *Store) refreshSatellites(ctx context.Context, facts *fleetFacts, agentI
 	} else {
 		delete(facts.forms, agentID)
 	}
+	return nil
+}
+
+// refreshEndingFact re-reads the ending of one agent.
+func (s *Store) refreshEndingFact(ctx context.Context, facts *fleetFacts, agentID string) error {
 	ending, found, err := queryRow(ctx, s.db, stmt("SELECT "+AgentEndingsColumns+" FROM "+AgentEndingsTable+" WHERE agent_id = ?", agentID), ScanAgentEndings)
 	if err != nil {
 		return err

@@ -201,22 +201,13 @@ func InstallSkillsOn(ctx context.Context, state *server.DaemonState, params wire
 // ChangePromptEntriesOn lists or changes the appended system prompt entries, here or on a linked host.
 func ChangePromptEntriesOn(ctx context.Context, state *server.DaemonState, params wire.PromptEntriesParams, request types.RpcRequestContext) (wire.PromptEntriesResult, error) {
 	if params.Host.Set {
-		if err := requireOperatorForHost(governanceOfPromptEntries(params), params.Host.Value); err != nil {
-			return wire.PromptEntriesResult{}, err
-		}
-		answer, err := forwardTo(ctx, state, request, params.Host.Value, wire.PromptEntriesCall(wire.PromptEntriesParams{Project: params.Project, Change: params.Change}))
-		if err != nil {
-			return wire.PromptEntriesResult{}, err
-		}
-		answer.Host = params.Host
-		return answer, nil
+		return forwardPromptEntries(ctx, state, params, request)
 	}
 	target, err := editTarget(state, params.Project)
 	if err != nil {
 		return wire.PromptEntriesResult{}, err
 	}
-	change := params.Change
-	kind, err := change.Kind()
+	kind, err := params.Change.Kind()
 	if err != nil {
 		return wire.PromptEntriesResult{}, err
 	}
@@ -225,51 +216,79 @@ func ChangePromptEntriesOn(ctx context.Context, state *server.DaemonState, param
 			return wire.PromptEntriesResult{}, err
 		}
 	}
-	var listed settings.PromptEntries
-	var changeErr error
-	switch kind {
-	case orchd.PromptChangeKindList:
-		listed, changeErr = settings.PromptEntriesFor(state.Registry, target)
-	case orchd.PromptChangeKindAdd:
-		variant, err := change.AsAdd()
-		if err != nil {
-			return wire.PromptEntriesResult{}, err
-		}
-		entry := settings.PromptEntryFromText(variant.Entry)
-		if entry == nil {
-			return wire.PromptEntriesResult{}, errors.New("add needs the text of an entry")
-		}
-		listed, changeErr = settings.AddPromptEntry(state.Registry, target, *entry)
-	case orchd.PromptChangeKindRemove:
-		variant, err := change.AsRemove()
-		if err != nil {
-			return wire.PromptEntriesResult{}, err
-		}
-		listed, changeErr = settings.RemovePromptEntry(state.Registry, target, int(variant.Position))
-	case orchd.PromptChangeKindClear:
-		listed, changeErr = settings.ClearPromptEntries(state.Registry, ctx, target)
-	case orchd.PromptChangeKindSet:
-		variant, err := change.AsSet()
-		if err != nil {
-			return wire.PromptEntriesResult{}, err
-		}
-		base := filepath.Dir(string(target.File()))
-		if variant.Base.Set {
-			base = variant.Base.Value
-		}
-		changeErr = settings.WriteAppendSystemPromptFrom(state.Registry, ctx, target, variant.Value, base, os.Getenv)
-		if changeErr == nil {
-			listed, changeErr = settings.PromptEntriesFor(state.Registry, target)
-		}
-	}
-	if changeErr != nil {
-		return wire.PromptEntriesResult{}, changeErr
+	listed, err := applyPromptChange(ctx, state, target, params.Change, kind)
+	if err != nil {
+		return wire.PromptEntriesResult{}, err
 	}
 	if kind != orchd.PromptChangeKindList {
 		if _, err := SyncHarnessFiles(ctx, state); err != nil {
 			return wire.PromptEntriesResult{}, err
 		}
 	}
+	return promptEntriesResultOf(listed), nil
+}
+
+// forwardPromptEntries sends a prompt entries change to the linked host it names.
+func forwardPromptEntries(ctx context.Context, state *server.DaemonState, params wire.PromptEntriesParams, request types.RpcRequestContext) (wire.PromptEntriesResult, error) {
+	if err := requireOperatorForHost(governanceOfPromptEntries(params), params.Host.Value); err != nil {
+		return wire.PromptEntriesResult{}, err
+	}
+	answer, err := forwardTo(ctx, state, request, params.Host.Value, wire.PromptEntriesCall(wire.PromptEntriesParams{Project: params.Project, Change: params.Change}))
+	if err != nil {
+		return wire.PromptEntriesResult{}, err
+	}
+	answer.Host = params.Host
+	return answer, nil
+}
+
+// applyPromptChange applies one prompt entries change to target and lists the entries after it.
+func applyPromptChange(ctx context.Context, state *server.DaemonState, target types.SettingsManager, change orchd.PromptChange, kind orchd.PromptChangeKind) (settings.PromptEntries, error) {
+	switch kind {
+	case orchd.PromptChangeKindList:
+		return settings.PromptEntriesFor(state.Registry, target)
+	case orchd.PromptChangeKindAdd:
+		variant, err := change.AsAdd()
+		if err != nil {
+			return settings.PromptEntries{}, err
+		}
+		entry := settings.PromptEntryFromText(variant.Entry)
+		if entry == nil {
+			return settings.PromptEntries{}, errors.New("add needs the text of an entry")
+		}
+		return settings.AddPromptEntry(state.Registry, target, *entry)
+	case orchd.PromptChangeKindRemove:
+		variant, err := change.AsRemove()
+		if err != nil {
+			return settings.PromptEntries{}, err
+		}
+		return settings.RemovePromptEntry(state.Registry, target, int(variant.Position))
+	case orchd.PromptChangeKindClear:
+		return settings.ClearPromptEntries(state.Registry, ctx, target)
+	case orchd.PromptChangeKindSet:
+		return setAppendSystemPrompt(ctx, state, target, change)
+	}
+	return settings.PromptEntries{}, nil
+}
+
+// setAppendSystemPrompt replaces the appended system prompt with a set change's value and lists the
+// entries after it.
+func setAppendSystemPrompt(ctx context.Context, state *server.DaemonState, target types.SettingsManager, change orchd.PromptChange) (settings.PromptEntries, error) {
+	variant, err := change.AsSet()
+	if err != nil {
+		return settings.PromptEntries{}, err
+	}
+	base := filepath.Dir(string(target.File()))
+	if variant.Base.Set {
+		base = variant.Base.Value
+	}
+	if err := settings.WriteAppendSystemPromptFrom(state.Registry, ctx, target, variant.Value, base, os.Getenv); err != nil {
+		return settings.PromptEntries{}, err
+	}
+	return settings.PromptEntriesFor(state.Registry, target)
+}
+
+// promptEntriesResultOf is the wire answer for listed prompt entries.
+func promptEntriesResultOf(listed settings.PromptEntries) wire.PromptEntriesResult {
 	result := wire.PromptEntriesResult{}
 	result.File.Kind = orchd.PromptEntriesResultFileKind(listed.File.PromptFileKind())
 	result.File.Path = string(listed.File.PromptFilePath())
@@ -277,7 +296,7 @@ func ChangePromptEntriesOn(ctx context.Context, state *server.DaemonState, param
 	for _, entry := range listed.Entries {
 		result.Entries = append(result.Entries, string(entry))
 	}
-	return result, nil
+	return result
 }
 
 // WriteSettings rules on a client's edit and applies the keys that changed to the file as it is now.

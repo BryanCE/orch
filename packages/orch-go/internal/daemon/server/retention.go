@@ -34,6 +34,25 @@ type sweepEntry struct {
 
 // removeExpiredLogs asks each backend that owns logs to prune its stale artifacts.
 func removeExpiredLogs(ctx context.Context, orchDir types.OrchDir, book *presence.Book, backends *registry.Registry, cutoff time.Time, logger types.Logger) (int64, error) {
+	removed := removeStaleLogFiles(orchDir, cutoff)
+	entries, err := book.LoadPresence(ctx)
+	if err != nil {
+		return 0, err
+	}
+	liveKeys := []string{}
+	for _, entry := range entries {
+		if entry.Liveness != "dead" {
+			liveKeys = append(liveKeys, entry.Key)
+		}
+	}
+	sort.Strings(liveKeys)
+	backendRemoved := pruneLogBackends(ctx, backends, cutoff, liveKeys, orchDir, logger)
+	return removed + backendRemoved, nil
+}
+
+// removeStaleLogFiles removes the orch log file when it is older than the cutoff or over the size cap,
+// and reports how many files it removed.
+func removeStaleLogFiles(orchDir types.OrchDir, cutoff time.Time) int64 {
 	var removed int64
 	for _, file := range []string{log.LogFile(orchDir)} {
 		info, err := os.Stat(file)
@@ -47,17 +66,12 @@ func removeExpiredLogs(ctx context.Context, orchDir types.OrchDir, book *presenc
 			}
 		}
 	}
-	entries, err := book.LoadPresence(ctx)
-	if err != nil {
-		return 0, err
-	}
-	liveKeys := []string{}
-	for _, entry := range entries {
-		if entry.Liveness != "dead" {
-			liveKeys = append(liveKeys, entry.Key)
-		}
-	}
-	sort.Strings(liveKeys)
+	return removed
+}
+
+// pruneLogBackends prunes the logs of every backend that owns them, and reports how many it removed.
+// A backend that fails is logged and skipped.
+func pruneLogBackends(ctx context.Context, backends *registry.Registry, cutoff time.Time, liveKeys []string, orchDir types.OrchDir, logger types.Logger) int64 {
 	var backendRemoved int64
 	for _, backend := range backends.AllBackends() {
 		pruning := backend.Roles().LogPruning
@@ -71,7 +85,7 @@ func removeExpiredLogs(ctx context.Context, orchDir types.OrchDir, book *presenc
 		}
 		backendRemoved += pruned
 	}
-	return removed + backendRemoved, nil
+	return backendRemoved
 }
 
 // SweepExpiredRows removes rows and disk artifacts outside each configured retention window.

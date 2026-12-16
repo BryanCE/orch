@@ -42,6 +42,14 @@ func seedTaskRows(t *testing.T, s *Store) {
 	if err := s.InsertSpace(ctx, "space-a", "space-a", "", 1); err != nil {
 		t.Fatal(err)
 	}
+	enqueueParityTasks(ctx, t, s)
+	recordParityHistory(ctx, t, s)
+	changeParityTasks(ctx, t, s)
+}
+
+// enqueueParityTasks enqueues the three seeded tasks, each with its own scope.
+func enqueueParityTasks(ctx context.Context, t *testing.T, s *Store) {
+	t.Helper()
 	ten, twenty, thirty := int64(10), int64(20), int64(30)
 	for _, task := range []types.NewTask{
 		{Id: "task-space", Text: "space task", Opts: json.RawMessage(`{"priority":1}`), EnqueuedBy: "lead", TaskScope: types.TaskScope{ScopeSpaceId: orchd.Some("space-a")}, CreatedAt: ten},
@@ -52,6 +60,11 @@ func seedTaskRows(t *testing.T, s *Store) {
 			t.Fatal(err)
 		}
 	}
+}
+
+// recordParityHistory records the attempts, cancellation and intake the seeded tasks need.
+func recordParityHistory(ctx context.Context, t *testing.T, s *Store) {
+	t.Helper()
 	if err := s.InsertAttempt(ctx, "task-space", "worker", "dispatch-a", 40); err != nil {
 		t.Fatal(err)
 	}
@@ -65,6 +78,11 @@ func seedTaskRows(t *testing.T, s *Store) {
 	if err := s.OpenIntake(ctx, "pack-a", "space-a", 5); err != nil {
 		t.Fatal(err)
 	}
+}
+
+// changeParityTasks updates, rescopes and deletes the seeded tasks.
+func changeParityTasks(ctx context.Context, t *testing.T, s *Store) {
+	t.Helper()
 	text := "updated"
 	if err := s.UpdateTask(ctx, "task-remove", "lead", TaskChanges{Text: orchd.Some(text), Opts: json.RawMessage(`["x"]`)}); err != nil {
 		t.Fatal(err)
@@ -90,53 +108,49 @@ func seedTaskRows(t *testing.T, s *Store) {
 	}
 }
 
+// compareParityCall runs one store read and compares its result with the recorded call.
+func compareParityCall[T any](t *testing.T, call parity.Call, run func() (T, error)) {
+	t.Helper()
+	got, err := run()
+	if err != nil {
+		t.Fatal(err)
+	}
+	parity.Same(t, call, got)
+}
+
 func compareTaskCalls(t *testing.T, s *Store, calls []parity.Call) {
 	t.Helper()
 	ctx := context.Background()
 	for _, call := range calls {
 		switch call.Fn {
 		case "taskState":
-			got, err := s.TaskState(ctx, parity.Arg[string](t, call, 0))
-			if err != nil {
-				t.Fatal(err)
-			}
-			parity.Same(t, call, got)
+			compareParityCall(t, call, func() (*types.TaskState, error) {
+				return s.TaskState(ctx, parity.Arg[string](t, call, 0))
+			})
 		case "taskById":
-			got, err := s.TaskByID(ctx, parity.Arg[string](t, call, 0))
-			if err != nil {
-				t.Fatal(err)
-			}
-			parity.Same(t, call, got)
+			compareParityCall(t, call, func() (*types.TaskRow, error) {
+				return s.TaskByID(ctx, parity.Arg[string](t, call, 0))
+			})
 		case "agentsInTaskScope":
-			got, err := s.AgentsInTaskScope(ctx, parity.Arg[string](t, call, 0))
-			if err != nil {
-				t.Fatal(err)
-			}
-			parity.Same(t, call, got)
+			compareParityCall(t, call, func() ([]string, error) {
+				return s.AgentsInTaskScope(ctx, parity.Arg[string](t, call, 0))
+			})
 		case "allTasks":
-			got, err := s.AllTasks(ctx)
-			if err != nil {
-				t.Fatal(err)
-			}
-			parity.Same(t, call, got)
+			compareParityCall(t, call, func() ([]taskWithState, error) {
+				return s.AllTasks(ctx)
+			})
 		case "attemptsOf":
-			got, err := s.AttemptsOf(ctx, parity.Arg[string](t, call, 0))
-			if err != nil {
-				t.Fatal(err)
-			}
-			parity.Same(t, call, got)
+			compareParityCall(t, call, func() ([]TaskAttemptRow, error) {
+				return s.AttemptsOf(ctx, parity.Arg[string](t, call, 0))
+			})
 		case "openTasksInScope":
-			got, err := s.OpenTasksInScope(ctx, parity.Arg[types.ScopeQuery](t, call, 0))
-			if err != nil {
-				t.Fatal(err)
-			}
-			parity.Same(t, call, got)
+			compareParityCall(t, call, func() ([]types.TaskRow, error) {
+				return s.OpenTasksInScope(ctx, parity.Arg[types.ScopeQuery](t, call, 0))
+			})
 		case "intakesOf":
-			got, err := s.IntakesOf(ctx, parity.Arg[string](t, call, 0))
-			if err != nil {
-				t.Fatal(err)
-			}
-			parity.Same(t, call, got)
+			compareParityCall(t, call, func() ([]orchd.PackIntake, error) {
+				return s.IntakesOf(ctx, parity.Arg[string](t, call, 0))
+			})
 		default:
 			t.Fatalf("unknown parity function %q", call.Fn)
 		}

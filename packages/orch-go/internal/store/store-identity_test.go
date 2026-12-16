@@ -1,6 +1,7 @@
 package store
 
 import (
+	"regexp"
 	"testing"
 	"time"
 
@@ -8,6 +9,9 @@ import (
 )
 
 const storeIdentityParityScript = "scripts/parity/store/store-identity.ts"
+
+// storeIDPattern matches a lowercase version 4 UUID with an RFC 4122 variant nibble.
+var storeIDPattern = regexp.MustCompile(`^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$`)
 
 func TestStoreIdentityParity(t *testing.T) {
 	ctx := t.Context()
@@ -48,19 +52,5 @@ func TestStoreIdentityParity(t *testing.T) {
 }
 
 func storeIDFormatValid(id string) bool {
-	if len(id) != 36 || id[8] != '-' || id[13] != '-' || id[18] != '-' || id[23] != '-' || id[14] != '4' {
-		return false
-	}
-	if id[19] != '8' && id[19] != '9' && id[19] != 'a' && id[19] != 'b' {
-		return false
-	}
-	for i, char := range id {
-		if i == 8 || i == 13 || i == 18 || i == 23 {
-			continue
-		}
-		if char < '0' || char > '9' && char < 'a' || char > 'f' {
-			return false
-		}
-	}
-	return true
+	return storeIDPattern.MatchString(id)
 }

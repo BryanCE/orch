@@ -154,6 +154,31 @@ func restartLine(name string, outcome wire.LifecycleResult) string {
 	return fmt.Sprintf("restarted %s in the %v form.\n", name, outcome.Form.Value)
 }
 
+// restartOneTarget relaunches one target, prints its line for a text run, and reports whether it restarted.
+func restartOneTarget(ctx context.Context, services types.Services, required requiredTargets, target string, request orchd.LifecycleRequest) (reloadResult, bool) {
+	done, err := relaunch(ctx, services, required.Self, target, required.Steal, request)
+	if err != nil {
+		reason := err.Error()
+		if !required.JSON {
+			commands.Stdout.Print("FAILED " + target + ": " + reason + "\n")
+		}
+		return reloadResult{Handle: target, OK: false, Reason: orchd.Some(reason)}, false
+	}
+	if !required.JSON && done.outcome.Command.Set {
+		commands.Stdout.Print(fmt.Sprintf("Restarting %s (%s)...\n", done.name, done.outcome.Command.Value))
+	}
+	if done.outcome.Ok {
+		if !required.JSON {
+			commands.Stdout.Print(restartLine(done.name, done.outcome))
+		}
+		return reloadResult{Handle: target, OK: true}, true
+	}
+	reason := done.outcome.Reason.Else("restart failed").Value
+	services.Logger.Error("lifecycle.restart-failed", orchlog.Text("target", target), orchlog.Text("error", reason))
+	commands.Stdout.Print(done.name + ": " + reason + "\n")
+	return reloadResult{Handle: target, OK: false, Reason: orchd.Some("restart failed")}, false
+}
+
 // CmdRestart is `orch restart`: relaunch the harness process.
 func CmdRestart(ctx context.Context, services types.Services, args []string) error {
 	required, err := requireLifecycleTargets(ctx, commands.DaemonClientOf(services), "restart", args)
@@ -171,31 +196,11 @@ func CmdRestart(ctx context.Context, services types.Services, args []string) err
 	results := []reloadResult{}
 	ok := 0
 	for _, target := range required.Targets {
-		done, err := relaunch(ctx, services, required.Self, target, required.Steal, request)
-		if err != nil {
-			reason := err.Error()
-			results = append(results, reloadResult{Handle: target, OK: false, Reason: orchd.Some(reason)})
-			if !required.JSON {
-				commands.Stdout.Print("FAILED " + target + ": " + reason + "\n")
-			}
-			continue
-		}
-		if !required.JSON && done.outcome.Command.Set {
-			commands.Stdout.Print(fmt.Sprintf("Restarting %s (%s)...\n", done.name, done.outcome.Command.Value))
-		}
-		if done.outcome.Ok {
+		result, restarted := restartOneTarget(ctx, services, required, target, request)
+		if restarted {
 			ok++
-			results = append(results, reloadResult{Handle: target, OK: true})
-			if !required.JSON {
-				commands.Stdout.Print(restartLine(done.name, done.outcome))
-			}
-			continue
 		}
-		reason := done.outcome.Reason.Else("restart failed").Value
-		services.Logger.Error("lifecycle.restart-failed", orchlog.Text("target", target), orchlog.Text("error", reason))
-		failed := "restart failed"
-		results = append(results, reloadResult{Handle: target, OK: false, Reason: orchd.Some(failed)})
-		commands.Stdout.Print(done.name + ": " + reason + "\n")
+		results = append(results, result)
 	}
 	if required.JSON {
 		commands.Stdout.Print(orchjson.Text(struct {

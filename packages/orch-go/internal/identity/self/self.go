@@ -25,13 +25,33 @@ func SelfIdentityOf(ctx context.Context, s *store.Store, credential orchd.Caller
 	if credential.Launch.Set {
 		return &types.SelfIdentity{ID: credential.Launch.Value}, nil
 	}
-	if credential.Session != nil && credential.Session.SessionId.Set && credential.Session.SessionId.Value != "" {
-		id, err := s.AgentIDBySessionToken(ctx, credential.Session.SessionId.Value)
-		if err != nil || id == nil {
-			return nil, err
-		}
-		return &types.SelfIdentity{ID: *id}, nil
+	if token, ok := sessionTokenOf(credential); ok {
+		id, err := s.AgentIDBySessionToken(ctx, token)
+		return identityOf(id), err
 	}
+	return processIdentityOf(ctx, s, credential)
+}
+
+// sessionTokenOf is the session token a credential carries, when it carries one that is not empty.
+func sessionTokenOf(credential orchd.Caller) (string, bool) {
+	if credential.Session == nil || !credential.Session.SessionId.Set {
+		return "", false
+	}
+	token := credential.Session.SessionId.Value
+	return token, token != ""
+}
+
+// identityOf is the identity of a found agent id, or nil when none was found.
+func identityOf(id *string) *types.SelfIdentity {
+	if id == nil {
+		return nil
+	}
+	return &types.SelfIdentity{ID: *id}
+}
+
+// processIdentityOf names the agent a credential's process is. A caller with no session that is no
+// agent itself is the agent that encloses its process.
+func processIdentityOf(ctx context.Context, s *store.Store, credential orchd.Caller) (*types.SelfIdentity, error) {
 	process, err := processOfCaller(credential)
 	if err != nil {
 		return nil, err
@@ -40,17 +60,14 @@ func SelfIdentityOf(ctx context.Context, s *store.Store, credential orchd.Caller
 	if err != nil {
 		return nil, err
 	}
-	if id == nil && credential.Session == nil {
-		enclosing, err := EnclosingAgent(ctx, s, process)
-		if err != nil || !enclosing.Set {
-			return nil, err
-		}
-		return &types.SelfIdentity{ID: enclosing.Value}, nil
+	if id != nil || credential.Session != nil {
+		return identityOf(id), nil
 	}
-	if id == nil {
-		return nil, nil
+	enclosing, err := EnclosingAgent(ctx, s, process)
+	if err != nil || !enclosing.Set {
+		return nil, err
 	}
-	return &types.SelfIdentity{ID: *id}, nil
+	return &types.SelfIdentity{ID: enclosing.Value}, nil
 }
 
 // SpaceOfAgent returns the space one agent is composed into. A missing row is a real answer: an agent in no space is

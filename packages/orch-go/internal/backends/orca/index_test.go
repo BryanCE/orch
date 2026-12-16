@@ -199,15 +199,30 @@ func TestCommandPlacementTypesLaunchLineIntoAdoptedTerminal(t *testing.T) {
 func TestInventoryListsCurrentAndCoordinates(t *testing.T) {
 	f := &fakeOrca{answers: map[string]string{"terminal list": terminalList}}
 	backend := newBackend(f, map[string]string{orcaPaneKey: "t1:l2"})
-	ctx := context.Background()
-	current, err := (*backend.Roles().PlacementInventory).Current(ctx)
+	assertCurrentInventoryRow(t, backend)
+	assertInventoryRows(t, backend)
+	assertCoordinateLookups(t, backend)
+}
+
+func assertCurrentInventoryRow(t *testing.T, backend *orcaBackend) {
+	t.Helper()
+	current, err := (*backend.Roles().PlacementInventory).Current(context.Background())
 	if err != nil || current == nil || current.Handle != orcaHandle("h2") || current.Group.Value != "t1" || current.Workspace.Value != "w1" {
 		t.Fatalf("current = %#v, err = %v", current, err)
 	}
-	list, err := (*backend.Roles().PlacementInventory).List(ctx)
+}
+
+func assertInventoryRows(t *testing.T, backend *orcaBackend) {
+	t.Helper()
+	list, err := (*backend.Roles().PlacementInventory).List(context.Background())
 	if err != nil || len(list) != 2 || !list[0].Name.Set || list[0].Name.Value != "one" || list[1].Name.Set {
 		t.Fatalf("list = %#v, err = %v", list, err)
 	}
+}
+
+func assertCoordinateLookups(t *testing.T, backend *orcaBackend) {
+	t.Helper()
+	ctx := context.Background()
 	workspace, err := (*backend.Roles().PlacementInventory).CoordinateOf(ctx, "h2")
 	if err != nil || workspace != orchd.Some("w1") {
 		t.Fatalf("workspace = %v, err = %v", workspace, err)
@@ -249,13 +264,23 @@ func TestGroupHome(t *testing.T) {
 		"terminal list":   terminalList,
 	}}
 	backend := newBackend(f, nil)
-	ctx := context.Background()
-	groups, err := (*backend.Roles().GroupHome).List(ctx)
+	assertGroupListing(t, backend)
+	assertGroupCreate(t, f, backend)
+	assertGroupActions(t, backend)
+}
+
+func assertGroupListing(t *testing.T, backend *orcaBackend) {
+	t.Helper()
+	groups, err := (*backend.Roles().GroupHome).List(context.Background())
 	if err != nil || len(groups) != 1 || groups[0].Id != "t1" || groups[0].PlacementCount.Value != 2 || groups[0].Focused {
 		t.Fatalf("groups = %#v, err = %v", groups, err)
 	}
+}
+
+func assertGroupCreate(t *testing.T, f *fakeOrca, backend *orcaBackend) {
+	t.Helper()
 	label := "lead"
-	created, err := (*backend.Roles().GroupHome).Create(ctx, types.CreateGroupRequest{Cwd: "/work", Label: orchd.Some(label)})
+	created, err := (*backend.Roles().GroupHome).Create(context.Background(), types.CreateGroupRequest{Cwd: "/work", Label: orchd.Some(label)})
 	if err != nil || created.RootHandle != "h1" || created.Group.Id != "t1" {
 		t.Fatalf("created = %#v, err = %v", created, err)
 	}
@@ -263,6 +288,11 @@ func TestGroupHome(t *testing.T) {
 	if !slices.ContainsFunc(f.calls, func(call []string) bool { return slices.Equal(call, wantCreate) }) {
 		t.Fatalf("calls = %#v", f.calls)
 	}
+}
+
+func assertGroupActions(t *testing.T, backend *orcaBackend) {
+	t.Helper()
+	ctx := context.Background()
 	if err := (*backend.Roles().GroupHome).Rename(ctx, "t1", "new"); err != nil {
 		t.Fatal(err)
 	}

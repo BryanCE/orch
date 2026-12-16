@@ -27,10 +27,7 @@ func TestScopeFromFlagsParity(t *testing.T) {
 			} else {
 				parity.Same(t, call, got)
 			}
-			var wantMethods []string
-			if flags.Agent.Set && !flags.Pack.Set && !flags.Space.Set || flags.Pack.Set && !flags.Agent.Set && !flags.Space.Set {
-				wantMethods = []string{"daemon-status", "resolve-target"}
-			}
+			wantMethods := scopeLookupMethods(flags)
 			sent := fake.Sent()
 			if len(sent) != len(wantMethods) {
 				t.Fatalf("requests = %d, want %v", len(sent), wantMethods)
@@ -42,4 +39,12 @@ func TestScopeFromFlagsParity(t *testing.T) {
 			}
 		})
 	}
+}
+
+// scopeLookupMethods lists the daemon methods a scope resolution sends for these flags: none unless exactly one of agent or pack names the target.
+func scopeLookupMethods(flags types.QueueScopeFlags) []string {
+	if flags.Agent.Set && !flags.Pack.Set && !flags.Space.Set || flags.Pack.Set && !flags.Agent.Set && !flags.Space.Set {
+		return []string{"daemon-status", "resolve-target"}
+	}
+	return nil
 }

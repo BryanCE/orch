@@ -89,31 +89,11 @@ func createModelControl(find findRegistryModel, setModel func(resolvedModel) err
 	apply := func(model resolvedModel, thinking *thinkingLevel) error {
 		applying = true
 		defer func() { applying = false }()
-		if err := setModel(model); err != nil {
-			return err
-		}
-		if thinking != nil {
-			setThinkingLevel(*thinking)
-		}
-		return nil
-	}
-	modelOutcome := func(id, requested string) orchd.ControlOutcomeBody {
-		outcome := orchd.ControlOutcomeBody{Id: id, Command: "model"}
-		outcome.Requested.Model = requested
-		return outcome
-	}
-	markApplied := func(outcome *orchd.ControlOutcomeBody, model resolvedModel) {
-		outcome.Applied = &struct {
-			Model    string              `json:"model"`
-			Thinking orchd.ThinkingLevel `json:"thinking,omitempty"`
-		}{Model: model.Provider + "/" + model.ID}
-		if thinking := getThinkingLevel(); thinking != nil {
-			outcome.Applied.Thinking = types.ThinkingLevel(*thinking)
-		}
+		return applyResolvedModel(model, thinking, setModel, setThinkingLevel)
 	}
 	applyCommand := func(model, id string) error {
 		resolved, thinking, err := resolveRegistryModel(model, find, types.RetryPolicy{Retryable: retry.EachError})
-		outcome := modelOutcome(id, fmt.Sprint(model))
+		outcome := buildModelOutcome(id, fmt.Sprint(model))
 		if err != nil {
 			outcome.Error = err.Error()
 		} else if err = apply(resolved, thinking); err != nil {
@@ -121,7 +101,7 @@ func createModelControl(find findRegistryModel, setModel func(resolvedModel) err
 		} else {
 			pin = &resolved
 			pinThinking = thinking
-			markApplied(&outcome, resolved)
+			markModelApplied(&outcome, resolved, getThinkingLevel)
 		}
 		if reportErr := reportOutcome(outcome); reportErr != nil {
 			return reportErr
@@ -133,31 +113,78 @@ func createModelControl(find findRegistryModel, setModel func(resolvedModel) err
 		if pin == nil || applying {
 			return nil
 		}
-		idBytes := make([]byte, 16)
-		if _, err := rand.Read(idBytes); err != nil {
+		id, err := generateOutcomeID()
+		if err != nil {
 			return err
 		}
-		id := hex.EncodeToString(idBytes)
-		outcome := modelOutcome(id, policy.ModelSpec(pin.Provider+"/"+pin.ID, thinkingText(pinThinking)))
+		outcome := buildModelOutcome(id, policy.ModelSpec(pin.Provider+"/"+pin.ID, thinkingText(pinThinking)))
 		if err := apply(*pin, pinThinking); err != nil {
 			outcome.Error = err.Error()
 		} else {
-			markApplied(&outcome, *pin)
+			markModelApplied(&outcome, *pin, getThinkingLevel)
 		}
 		refreshPresence()
 		return reportOutcome(outcome)
 	}
 	return ModelControl{ApplyControlCommand: applyCommand, OnSessionStart: reassert, OnModelSelect: func(model resolvedModel) error {
-		if applying || pin == nil || (model.Provider == pin.Provider && model.ID == pin.ID) {
+		if !decideModelReassert(model, pin, applying) {
 			return nil
 		}
 		return reassert()
 	}, OnThinkingLevelSelect: func(level thinkingLevel) error {
-		if applying || pin == nil || pinThinking == nil || level == *pinThinking {
+		if !decideThinkingReassert(level, pin, pinThinking, applying) {
 			return nil
 		}
 		return reassert()
 	}, Reassert: reassert}
+}
+
+// applyResolvedModel sets the model, then the thinking level when one is given.
+func applyResolvedModel(model resolvedModel, thinking *thinkingLevel, setModel func(resolvedModel) error, setThinkingLevel func(thinkingLevel)) error {
+	if err := setModel(model); err != nil {
+		return err
+	}
+	if thinking != nil {
+		setThinkingLevel(*thinking)
+	}
+	return nil
+}
+
+// buildModelOutcome starts a model control outcome for the command id and the requested model.
+func buildModelOutcome(id, requested string) orchd.ControlOutcomeBody {
+	outcome := orchd.ControlOutcomeBody{Id: id, Command: "model"}
+	outcome.Requested.Model = requested
+	return outcome
+}
+
+// markModelApplied records the model and the current thinking level as applied on the outcome.
+func markModelApplied(outcome *orchd.ControlOutcomeBody, model resolvedModel, getThinkingLevel func() *thinkingLevel) {
+	outcome.Applied = &struct {
+		Model    string              `json:"model"`
+		Thinking orchd.ThinkingLevel `json:"thinking,omitempty"`
+	}{Model: model.Provider + "/" + model.ID}
+	if thinking := getThinkingLevel(); thinking != nil {
+		outcome.Applied.Thinking = types.ThinkingLevel(*thinking)
+	}
+}
+
+// generateOutcomeID returns a random 16-byte hex id for a control outcome.
+func generateOutcomeID() (string, error) {
+	idBytes := make([]byte, 16)
+	if _, err := rand.Read(idBytes); err != nil {
+		return "", err
+	}
+	return hex.EncodeToString(idBytes), nil
+}
+
+// decideModelReassert reports whether a selected model differs from the pinned one and the pin must be reasserted.
+func decideModelReassert(model resolvedModel, pin *resolvedModel, applying bool) bool {
+	return !applying && pin != nil && (model.Provider != pin.Provider || model.ID != pin.ID)
+}
+
+// decideThinkingReassert reports whether a selected thinking level differs from the pinned one and the pin must be reasserted.
+func decideThinkingReassert(level thinkingLevel, pin *resolvedModel, pinThinking *thinkingLevel, applying bool) bool {
+	return !applying && pin != nil && pinThinking != nil && level != *pinThinking
 }
 func thinkingText(value *thinkingLevel) orchd.Optional[string] {
 	if value == nil {

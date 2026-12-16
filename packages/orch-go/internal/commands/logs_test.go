@@ -13,10 +13,22 @@ func TestParseLogOptions(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
+	checkFullLogOptions(t, got)
+	empty, err := parseLogOptions(nil, 0)
+	checkEmptyLogOptions(t, empty, err)
+}
+
+// checkFullLogOptions fails the test unless every option from a complete flag set was parsed.
+func checkFullLogOptions(t *testing.T, got types.LogOptions) {
+	t.Helper()
 	if !got.Since.Set || got.Since.Value != 400_000 || got.Level != types.LogLevelWarn || !got.Agent.Set || got.Agent.Value != "elk" || !got.Dispatch.Set || got.Dispatch.Value != "d1" || !got.JSON {
 		t.Fatalf("got = %+v", got)
 	}
-	empty, err := parseLogOptions(nil, 0)
+}
+
+// checkEmptyLogOptions fails the test unless parsing no flags left every option unset.
+func checkEmptyLogOptions(t *testing.T, empty types.LogOptions, err error) {
+	t.Helper()
 	if err != nil || empty.Since.Set || empty.Level != "" || empty.Agent.Set || empty.JSON {
 		t.Fatalf("empty = %+v, %v", empty, err)
 	}

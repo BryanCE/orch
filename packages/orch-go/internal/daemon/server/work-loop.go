@@ -130,63 +130,95 @@ func StatusSpeaksForTask(status *StatusStamp, task orchd.Task) bool {
 
 func buildTaskHeader(ctx context.Context, state *DaemonState, view *orchd.AgentView, options types.WorkOptions, runnerID *string) (string, error) {
 	db := storeOf(state)
-	// The daemon is not this agent's spawner; provenance names it. Only a spawner
-	// still writing live presence can receive the reply the clause instructs, and
-	// a presence key is that spawner's minted id.
-	spawnerRepliable := false
-	if view != nil && view.SpawnedBy.Set {
-		live, err := state.Liveness.AgentIsLive(ctx, types.AgentId(view.SpawnedBy.Value), nil)
-		if err != nil {
+	spawnerRepliable, err := spawnerCanReply(ctx, state, view)
+	if err != nil {
+		return "", err
+	}
+	headerContext := types.WorkerHeaderContext{
+		WorkerCallerContext: orchd.WorkerCallerContext{SpawnerRepliable: orchd.Some(spawnerRepliable)},
+	}
+	if err := applyWorkerRules(ctx, state, options, runnerID, &headerContext); err != nil {
+		return "", err
+	}
+	extension, err := agentExtensionFor(ctx, db, state, view)
+	if err != nil {
+		return "", err
+	}
+	applyViewEnvironment(view, &headerContext)
+	if runnerID != nil {
+		if err := applyStoredReadOnly(ctx, db, *runnerID, &headerContext); err != nil {
 			return "", err
 		}
-		spawnerRepliable = live
 	}
+	return workerprompt.WorkerHeaderFor(os.Getenv, extension, headerContext), nil
+}
+
+// spawnerCanReply is true when the agent's spawner is still writing live presence and so can receive the reply.
+// The daemon is not the agent's spawner; provenance names it, and a presence key is that spawner's minted id.
+func spawnerCanReply(ctx context.Context, state *DaemonState, view *orchd.AgentView) (bool, error) {
+	if view == nil || !view.SpawnedBy.Set {
+		return false, nil
+	}
+	return state.Liveness.AgentIsLive(ctx, types.AgentId(view.SpawnedBy.Value), nil)
+}
+
+// applyWorkerRules sets the worker rules from the settings of the project the runner works in.
+func applyWorkerRules(ctx context.Context, state *DaemonState, options types.WorkOptions, runnerID *string, headerContext *types.WorkerHeaderContext) error {
 	var directory orchd.Optional[string]
 	if runnerID != nil {
 		found, err := AgentProjectDirectory(ctx, state, *runnerID)
 		if err != nil {
-			return "", err
+			return err
 		}
 		directory = found
 	}
 	project, err := options.SettingsFor(directory)
 	if err != nil {
-		return "", err
+		return err
 	}
 	valid, err := settings.ValidProjectSettings(project)
 	if err != nil {
-		return "", err
+		return err
 	}
-	rules := workerprompt.WorkerRules(valid)
-	var extension *types.ExtensionRole
-	if view != nil && view.HarnessId != "" {
-		if adapter, found := adapters.GetAdapter(types.AdapterId(view.HarnessId), state.PackageRoot(), state.Presence); found {
-			role, err := db.AgentExtension(ctx, view.Id, *adapter)
-			if err != nil {
-				return "", err
-			}
-			extension = &role
-		}
+	headerContext.WorkerRules = workerprompt.WorkerRules(valid)
+	return nil
+}
+
+// agentExtensionFor is the extension role of the agent's harness, or nil when its harness has no adapter.
+func agentExtensionFor(ctx context.Context, db *store.Store, state *DaemonState, view *orchd.AgentView) (*types.ExtensionRole, error) {
+	if view == nil || view.HarnessId == "" {
+		return nil, nil
 	}
-	headerContext := types.WorkerHeaderContext{
-		WorkerCallerContext: orchd.WorkerCallerContext{SpawnerRepliable: orchd.Some(spawnerRepliable)},
-		WorkerRules:         rules,
+	adapter, found := adapters.GetAdapter(types.AdapterId(view.HarnessId), state.PackageRoot(), state.Presence)
+	if !found {
+		return nil, nil
 	}
-	if view != nil {
-		cwd := view.Environment.Cwd
-		headerContext.Cwd = cwd
-		if view.Environment.Branch.Set {
-			headerContext.WorktreeBranch = view.Environment.Branch.Value
-		}
+	role, err := db.AgentExtension(ctx, view.Id, *adapter)
+	if err != nil {
+		return nil, err
 	}
-	if runnerID != nil {
-		stored, err := storedHeaderContext(ctx, *runnerID, db)
-		if err != nil {
-			return "", err
-		}
-		headerContext.ReadOnly = stored.ReadOnly
+	return &role, nil
+}
+
+// applyViewEnvironment copies the agent's working directory and worktree branch into the header.
+func applyViewEnvironment(view *orchd.AgentView, headerContext *types.WorkerHeaderContext) {
+	if view == nil {
+		return
 	}
-	return workerprompt.WorkerHeaderFor(os.Getenv, extension, headerContext), nil
+	headerContext.Cwd = view.Environment.Cwd
+	if view.Environment.Branch.Set {
+		headerContext.WorktreeBranch = view.Environment.Branch.Value
+	}
+}
+
+// applyStoredReadOnly copies the stored read-only flag of the runner into the header.
+func applyStoredReadOnly(ctx context.Context, db *store.Store, runnerID string, headerContext *types.WorkerHeaderContext) error {
+	stored, err := storedHeaderContext(ctx, runnerID, db)
+	if err != nil {
+		return err
+	}
+	headerContext.ReadOnly = stored.ReadOnly
+	return nil
 }
 
 // taskDispatch is a prompt ready to go to an agent, the id it travels under, and the log of its dispatch.

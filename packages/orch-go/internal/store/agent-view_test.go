@@ -31,41 +31,56 @@ func TestAgentViewParity(t *testing.T) {
 	s.OnAgentRefreshed(func(agentID string) { heard = append(heard, agentID) })
 
 	for _, call := range calls {
-		switch call.Fn {
-		case "hostIdentity":
-			// The machine's own identity. The second direction takes it from this call and writes it itself.
-		case "agentViews":
-			views, err := s.AgentViews(ctx)
-			sameOrError(t, call, views, err)
-		case "liveAgentViews":
-			views, err := s.LiveAgentViews(ctx)
-			sameOrError(t, call, views, err)
-		case "agentView":
-			view, err := s.AgentView(ctx, parity.Arg[string](t, call, 0))
-			sameOrError(t, call, view, err)
-		case "agentViewIndex":
-			index, err := s.AgentViewIndex(ctx)
-			sameOrError(t, call, index, err)
-		case "liveViews":
-			sameOrError(t, call, LiveViews(parity.Arg[map[string]orchd.AgentView](t, call, 0)), nil)
-		case "environmentOf":
-			environment, err := s.EnvironmentOf(ctx, parity.Arg[string](t, call, 0))
-			sameOrError(t, call, environment, err)
-		case "paneOf":
-			pane, err := s.PaneOf(ctx, types.HereAgent{ID: types.AgentId(parity.Arg[string](t, call, 0))})
-			sameOrError(t, call, pane, err)
-		case "holderOf":
-			holder, err := s.HolderOf(ctx, parity.Arg[string](t, call, 0))
-			sameOrError(t, call, holder, err)
-		case "refreshAgent":
-			heard = []string{}
-			err := s.RefreshAgent(ctx, parity.Arg[string](t, call, 0))
-			sameOrError(t, call, heard, err)
-		default:
-			t.Fatalf("unknown parity function %q", call.Fn)
-		}
+		checkAgentViewCall(t, s, &heard, call)
 	}
+	replayAgentViewOverGo(t, calls)
+}
 
+// checkAgentViewCall runs the Go reader that one recorded call names, and compares its result with the call. heard
+// collects the agent ids the refresh hook reports.
+func checkAgentViewCall(t *testing.T, s *Store, heard *[]string, call parity.Call) {
+	t.Helper()
+	ctx := t.Context()
+	switch call.Fn {
+	case "hostIdentity":
+		// The machine's own identity. The second direction takes it from this call and writes it itself.
+	case "agentViews":
+		views, err := s.AgentViews(ctx)
+		sameOrError(t, call, views, err)
+	case "liveAgentViews":
+		views, err := s.LiveAgentViews(ctx)
+		sameOrError(t, call, views, err)
+	case "agentView":
+		view, err := s.AgentView(ctx, parity.Arg[string](t, call, 0))
+		sameOrError(t, call, view, err)
+	case "agentViewIndex":
+		index, err := s.AgentViewIndex(ctx)
+		sameOrError(t, call, index, err)
+	case "liveViews":
+		sameOrError(t, call, LiveViews(parity.Arg[map[string]orchd.AgentView](t, call, 0)), nil)
+	case "environmentOf":
+		environment, err := s.EnvironmentOf(ctx, parity.Arg[string](t, call, 0))
+		sameOrError(t, call, environment, err)
+	case "paneOf":
+		pane, err := s.PaneOf(ctx, types.HereAgent{ID: types.AgentId(parity.Arg[string](t, call, 0))})
+		sameOrError(t, call, pane, err)
+	case "holderOf":
+		holder, err := s.HolderOf(ctx, parity.Arg[string](t, call, 0))
+		sameOrError(t, call, holder, err)
+	case "refreshAgent":
+		*heard = []string{}
+		err := s.RefreshAgent(ctx, parity.Arg[string](t, call, 0))
+		sameOrError(t, call, *heard, err)
+	default:
+		t.Fatalf("unknown parity function %q", call.Fn)
+	}
+}
+
+// replayAgentViewOverGo writes the seed through the Go writers into a fresh store, and checks that the script's
+// read-only run over that store records the same calls.
+func replayAgentViewOverGo(t *testing.T, calls []parity.Call) {
+	t.Helper()
+	ctx := t.Context()
 	fresh := t.TempDir()
 	written, err := Open(ctx, fresh, time.Second)
 	if err != nil {

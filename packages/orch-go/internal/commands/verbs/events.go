@@ -253,7 +253,7 @@ func streamEvents(ctx context.Context, services types.Services, verb orchd.Strea
 	// anyone is streaming. `orch events` only renders.
 	transport := StartEventsLiveStream(options, scope, eventsLiveStreamPorts{
 		Verb:        verb,
-		WriteNotice: commands.Print,
+		WriteNotice: commands.Stdout.Print,
 		StartTransport: func() EventsTransport {
 			return startEventsTransport(ctx, eventsContext, daemon, verb)
 		},

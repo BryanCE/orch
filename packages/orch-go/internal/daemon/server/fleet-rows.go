@@ -379,31 +379,20 @@ func statusRowFromEntity(
 // liveFacts sets what the agent's presence says now, or its session when it has reported nothing.
 func liveFacts(row *orchd.StatusRow, packageRoot string, book *presence.Book, entity orchd.Entity, agentView *orchd.AgentView, questionOf func(agentID string) (orchd.Optional[string], error), hostOffline bool) error {
 	pres := entity.Presence
-	harness := ""
-	if agentView != nil {
-		harness = agentView.HarnessId
-	} else if entity.Agent.Set {
-		harness = entity.Agent.Value
-	}
-	adapter, _ := adapters.GetAdapter(types.AdapterId(harness), packageRoot, book)
+	adapter, _ := adapters.GetAdapter(types.AdapterId(resolveAgentHarness(entity, agentView)), packageRoot, book)
 	var sview *orchd.SessionView
 	if pres == nil || pres.Status == nil {
 		sview = sessionViewFor(entity, adapter)
 	}
 	derived := deriveState(pres, entity, sview, hostOffline)
 	alive := types.NotDead(pres)
-	var launched *policy.AgentTuning
-	if agentView != nil {
-		tuning := policy.PinnedTuning(*agentView)
-		launched = &tuning
-	}
 	task, err := deriveViewTask(pres, sview, questionOf, entity.Key)
 	if err != nil {
 		return err
 	}
 	collapsedTask := util.Collapse(task)
 	collapsedLast := util.Collapse(deriveViewLast(pres, sview))
-	row.Model = deriveModelString(pres, sview, adapter, launched)
+	row.Model = deriveModelString(pres, sview, adapter, pinLaunchTuning(agentView))
 	row.State = agentstate.DisplayStatusState(orchd.StatusRow{State: derived.state, Alive: alive, Exited: derived.exited})
 	row.StateFallback = derived.stateFallback
 	row.Exited = derived.exited
@@ -411,20 +400,49 @@ func liveFacts(row *orchd.StatusRow, packageRoot string, book *presence.Book, en
 	row.Task = orchd.Some(collapsedTask)
 	row.LastText = orchd.Some(collapsedLast)
 	// An ended agent's last reported error is why it ended.
-	if derived.exited || !alive {
-		if pres != nil && pres.Status != nil {
-			row.EndReason = pres.Status.LastError
-		}
-	}
+	setEndReason(row, entity, derived.exited || !alive)
 	// What the run has spent, and which dispatch it is.
 	row.Cost = deriveCost(pres, sview)
 	row.CtxPercent = deriveContextPercent(pres)
 	if pres != nil && pres.Status != nil {
 		row.DispatchId = pres.Status.DispatchId
 	}
-	row.Tokens = presenceTokens(pres)
+	fillRowTokens(row, entity, sview)
+	return nil
+}
+
+// resolveAgentHarness names the harness an agent runs on, from its view first and then its entity.
+func resolveAgentHarness(entity orchd.Entity, agentView *orchd.AgentView) string {
+	if agentView != nil {
+		return agentView.HarnessId
+	}
+	if entity.Agent.Set {
+		return entity.Agent.Value
+	}
+	return ""
+}
+
+// pinLaunchTuning returns the tuning an agent was launched with, or nil when it has no view.
+func pinLaunchTuning(agentView *orchd.AgentView) *policy.AgentTuning {
+	if agentView == nil {
+		return nil
+	}
+	tuning := policy.PinnedTuning(*agentView)
+	return &tuning
+}
+
+// setEndReason records an ended agent's last reported error as why it ended.
+func setEndReason(row *orchd.StatusRow, entity orchd.Entity, ended bool) {
+	pres := entity.Presence
+	if ended && pres != nil && pres.Status != nil {
+		row.EndReason = pres.Status.LastError
+	}
+}
+
+// fillRowTokens sets the row's tokens from the presence, or from the session when the presence has none.
+func fillRowTokens(row *orchd.StatusRow, entity orchd.Entity, sview *orchd.SessionView) {
+	row.Tokens = presenceTokens(entity.Presence)
 	if row.Tokens == nil && sview != nil {
 		row.Tokens = sview.Tokens
 	}
-	return nil
 }

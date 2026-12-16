@@ -170,6 +170,11 @@ func TestPresenceOnlyEntityOfAKnownAgent(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
+	assertPresenceOnlyFields(t, entity)
+}
+
+func assertPresenceOnlyFields(t *testing.T, entity orchd.Entity) {
+	t.Helper()
 	if !entity.PresenceOnly || !entity.Managed || entity.Ended || entity.Key != "a1" {
 		t.Fatalf("entity = %+v", entity)
 	}
@@ -201,14 +206,19 @@ func TestEntityFromBackendTargetJoinsThePaneToItsAgent(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
+	assertJoinedBackendEntity(t, entity)
+	if _, marked := used["a1"]; !marked {
+		t.Fatal("the presence the pane used was not marked")
+	}
+}
+
+func assertJoinedBackendEntity(t *testing.T, entity orchd.Entity) {
+	t.Helper()
 	if entity.Key != "a1" || !entity.PaneId.Set || entity.PaneId.Value != "%5" || !entity.Managed || !entity.Focused {
 		t.Fatalf("entity = %+v", entity)
 	}
 	if !entity.Backend.Set || entity.Backend.Value != "tmux" || !entity.BackendStatus.Set || entity.BackendStatus.Value != "idle" {
 		t.Fatalf("backend fields wrong: %+v", entity)
-	}
-	if _, marked := used["a1"]; !marked {
-		t.Fatal("the presence the pane used was not marked")
 	}
 }
 

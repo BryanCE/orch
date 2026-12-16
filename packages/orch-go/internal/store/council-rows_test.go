@@ -19,32 +19,43 @@ func TestCouncilRowsParity(t *testing.T) {
 		t.Fatal(err)
 	}
 	for _, call := range calls {
-		switch call.Fn {
-		case "councilAt":
-			got, err := s.CouncilAt(ctx, parity.Arg[string](t, call, 0))
-			sameOrError(t, call, got, err)
-		case "councilMembersOf":
-			got, err := s.CouncilMembersOf(ctx, parity.Arg[string](t, call, 0))
-			sameOrError(t, call, got, err)
-		case "lastRound":
-			got, err := s.LastRound(ctx, parity.Arg[string](t, call, 0))
-			sameOrError(t, call, got, err)
-		case "waitingReview":
-			got, err := s.WaitingReview(ctx, parity.Arg[string](t, call, 0))
-			sameOrError(t, call, got, err)
-		case "councilReviewsOf":
-			got, err := s.CouncilReviewsOf(ctx, parity.Arg[string](t, call, 0))
-			sameOrError(t, call, got, err)
-		default:
-			t.Fatalf("unknown parity function %q", call.Fn)
-		}
+		replayCouncilCall(t, s, call)
 	}
 	if err := s.Close(); err != nil {
 		t.Fatal(err)
 	}
 
 	fresh := t.TempDir()
-	written, err := Open(ctx, fresh, time.Second)
+	writeCouncilFixture(t, fresh)
+	requireParityCalls(t, calls, parity.Calls(t, councilRowsParityScript, fresh, "--read-only"))
+}
+
+func replayCouncilCall(t *testing.T, s *Store, call parity.Call) {
+	ctx := t.Context()
+	switch call.Fn {
+	case "councilAt":
+		got, err := s.CouncilAt(ctx, parity.Arg[string](t, call, 0))
+		sameOrError(t, call, got, err)
+	case "councilMembersOf":
+		got, err := s.CouncilMembersOf(ctx, parity.Arg[string](t, call, 0))
+		sameOrError(t, call, got, err)
+	case "lastRound":
+		got, err := s.LastRound(ctx, parity.Arg[string](t, call, 0))
+		sameOrError(t, call, got, err)
+	case "waitingReview":
+		got, err := s.WaitingReview(ctx, parity.Arg[string](t, call, 0))
+		sameOrError(t, call, got, err)
+	case "councilReviewsOf":
+		got, err := s.CouncilReviewsOf(ctx, parity.Arg[string](t, call, 0))
+		sameOrError(t, call, got, err)
+	default:
+		t.Fatalf("unknown parity function %q", call.Fn)
+	}
+}
+
+func writeCouncilFixture(t *testing.T, dir string) {
+	ctx := t.Context()
+	written, err := Open(ctx, dir, time.Second)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -71,5 +82,4 @@ func TestCouncilRowsParity(t *testing.T) {
 	if err := written.Close(); err != nil {
 		t.Fatal(err)
 	}
-	requireParityCalls(t, calls, parity.Calls(t, councilRowsParityScript, fresh, "--read-only"))
 }

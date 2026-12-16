@@ -89,12 +89,9 @@ func agentMayClaim(task orchd.Task, agentID types.AgentId) bool {
 }
 
 func fitsAgent(ctx context.Context, s *store.Store, task orchd.Task, agentID types.AgentId) (bool, error) {
-	lane, err := s.LaneOf(ctx, string(agentID))
-	if err != nil {
+	laneOK, err := checkAgentLane(ctx, s, task, agentID)
+	if err != nil || !laneOK {
 		return false, err
-	}
-	if task.Opts.Lane != "" && task.Opts.Lane != valueOrEmpty(lane) || task.Opts.Lane == "" && lane != nil {
-		return false, nil
 	}
 	agent, err := s.AgentByID(ctx, string(agentID))
 	if err != nil {
@@ -103,6 +100,23 @@ func fitsAgent(ctx context.Context, s *store.Store, task orchd.Task, agentID typ
 	if task.Opts.Harness != "" && (agent == nil || agent.HarnessID != task.Opts.Harness) {
 		return false, nil
 	}
+	return checkAgentModel(ctx, s, task, agentID)
+}
+
+// checkAgentLane reports whether the agent's lane matches the task's lane option.
+func checkAgentLane(ctx context.Context, s *store.Store, task orchd.Task, agentID types.AgentId) (bool, error) {
+	lane, err := s.LaneOf(ctx, string(agentID))
+	if err != nil {
+		return false, err
+	}
+	if task.Opts.Lane != "" && task.Opts.Lane != valueOrEmpty(lane) || task.Opts.Lane == "" && lane != nil {
+		return false, nil
+	}
+	return true, nil
+}
+
+// checkAgentModel reports whether the agent's current tuning matches the task's model option.
+func checkAgentModel(ctx context.Context, s *store.Store, task orchd.Task, agentID types.AgentId) (bool, error) {
 	if task.Opts.Model == "" {
 		return true, nil
 	}
@@ -134,31 +148,45 @@ func ClaimTask(ctx context.Context, s *store.Store, now time.Time, id, agentID, 
 	if err != nil || !fits {
 		return false, err
 	}
-	eligible, err := inOpenScope(ctx, s, agent, id)
-	if err != nil {
+	eligible, err := checkClaimScope(ctx, s, task, agent, id)
+	if err != nil || !eligible {
 		return false, err
 	}
-	if !eligible && task.State == orchd.TaskStateFailed {
-		eligible, err = scopeIncludesAgent(ctx, s, task, agent)
-		if err != nil {
-			return false, err
-		}
-	}
-	if !eligible {
-		return false, nil
-	}
-	since := now.UnixMilli()
-	if len(task.Attempts) > 0 && task.Attempts[len(task.Attempts)-1].Since >= float64(since) {
-		since = int64(task.Attempts[len(task.Attempts)-1].Since) + 1
-	}
+	since := pickAttemptSince(now, task)
 	if err := s.InsertAttempt(ctx, id, agentID, dispatchID, since); err != nil {
-		message := strings.ToLower(err.Error())
-		if strings.Contains(message, "one_open_attempt") || strings.Contains(message, "unique constraint failed: task_attempts.task_id") {
+		if isOpenAttemptConflict(err) {
 			return false, nil
 		}
 		return false, err
 	}
 	return true, nil
+}
+
+// checkClaimScope reports whether the agent may claim task id, where a failed task also counts its scope.
+func checkClaimScope(ctx context.Context, s *store.Store, task orchd.Task, agent types.AgentId, id string) (bool, error) {
+	eligible, err := inOpenScope(ctx, s, agent, id)
+	if err != nil || eligible {
+		return eligible, err
+	}
+	if task.State == orchd.TaskStateFailed {
+		return scopeIncludesAgent(ctx, s, task, agent)
+	}
+	return false, nil
+}
+
+// pickAttemptSince returns the start time for a new attempt, kept after the last attempt's start.
+func pickAttemptSince(now time.Time, task orchd.Task) int64 {
+	since := now.UnixMilli()
+	if len(task.Attempts) > 0 && task.Attempts[len(task.Attempts)-1].Since >= float64(since) {
+		since = int64(task.Attempts[len(task.Attempts)-1].Since) + 1
+	}
+	return since
+}
+
+// isOpenAttemptConflict reports whether an insert failed because the task already has an open attempt.
+func isOpenAttemptConflict(err error) bool {
+	message := strings.ToLower(err.Error())
+	return strings.Contains(message, "one_open_attempt") || strings.Contains(message, "unique constraint failed: task_attempts.task_id")
 }
 
 func scopeIncludesAgent(ctx context.Context, s *store.Store, task orchd.Task, agentID types.AgentId) (bool, error) {
@@ -197,15 +225,9 @@ func inOpenScope(ctx context.Context, s *store.Store, agentID types.AgentId, id 
 
 // NextQueuedTask selects the oldest task this agent can claim under the retry policy.
 func NextQueuedTask(ctx context.Context, s *store.Store, now time.Time, agentID string, maxRetries int, knownTasks ...[]orchd.Task) (*orchd.Task, error) {
-	tasks := []orchd.Task{}
-	if len(knownTasks) > 0 && knownTasks[0] != nil {
-		tasks = knownTasks[0]
-	} else {
-		var err error
-		tasks, err = ListTasks(ctx, s, now)
-		if err != nil {
-			return nil, err
-		}
+	tasks, err := loadQueueTasks(ctx, s, now, knownTasks)
+	if err != nil {
+		return nil, err
 	}
 	eligible := []orchd.Task{}
 	agent := types.AgentId(agentID)
@@ -229,16 +251,29 @@ func NextQueuedTask(ctx context.Context, s *store.Store, now time.Time, agentID 
 		}
 		eligible = append(eligible, task)
 	}
-	sort.Slice(eligible, func(i, j int) bool {
-		if eligible[i].CreatedAt == eligible[j].CreatedAt {
-			return eligible[i].Id < eligible[j].Id
-		}
-		return eligible[i].CreatedAt < eligible[j].CreatedAt
-	})
+	sortOldestFirst(eligible)
 	if len(eligible) == 0 {
 		return nil, nil
 	}
 	return &eligible[0], nil
+}
+
+// loadQueueTasks returns the caller's known task list when it gave one, or every task otherwise.
+func loadQueueTasks(ctx context.Context, s *store.Store, now time.Time, knownTasks [][]orchd.Task) ([]orchd.Task, error) {
+	if len(knownTasks) > 0 && knownTasks[0] != nil {
+		return knownTasks[0], nil
+	}
+	return ListTasks(ctx, s, now)
+}
+
+// sortOldestFirst orders tasks by creation time, then by id.
+func sortOldestFirst(tasks []orchd.Task) {
+	sort.Slice(tasks, func(i, j int) bool {
+		if tasks[i].CreatedAt == tasks[j].CreatedAt {
+			return tasks[i].Id < tasks[j].Id
+		}
+		return tasks[i].CreatedAt < tasks[j].CreatedAt
+	})
 }
 
 func openAttempt(task orchd.Task) (orchd.TaskAttempt, error) {

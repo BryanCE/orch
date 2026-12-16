@@ -24,14 +24,7 @@ func DeliverTaskResult(ctx context.Context, wake *WakeSignal, db *store.Store, i
 	if err != nil {
 		return err
 	}
-	var settled *orchd.TaskAttempt
-	for index := len(attempts) - 1; index >= 0; index-- {
-		attempt := attempts[index]
-		if attempt.Outcome.Set {
-			settled = &attempt.TaskAttempt
-			break
-		}
-	}
+	settled := latestSettledAttempt(attempts)
 	if settled == nil || settled.AgentId == task.EnqueuedBy {
 		return nil
 	}
@@ -57,6 +50,17 @@ func DeliverTaskResult(ctx context.Context, wake *WakeSignal, db *store.Store, i
 		return nil
 	}
 	return err
+}
+
+// latestSettledAttempt returns the last attempt with an outcome, or nil when no attempt has one.
+func latestSettledAttempt(attempts []store.TaskAttemptRow) *orchd.TaskAttempt {
+	for index := len(attempts) - 1; index >= 0; index-- {
+		attempt := attempts[index]
+		if attempt.Outcome.Set {
+			return &attempt.TaskAttempt
+		}
+	}
+	return nil
 }
 
 func taskResultBody(runnerName, taskText string, settled orchd.TaskAttempt) (string, error) {

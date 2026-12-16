@@ -87,6 +87,36 @@ func targetPlaceFor(ctx context.Context, db *store.Store, key string, listed tar
 	}
 }
 
+// findRegisteredBackend returns the backend registered under id; nil when id is unset or unknown.
+func findRegisteredBackend(backends *registry.Registry, id orchd.Optional[string]) registry.Backend {
+	if !id.Set {
+		return nil
+	}
+	if registered, known := backends.GetBackend(types.BackendId(id.Value)); known {
+		return registered
+	}
+	return nil
+}
+
+// readListedPaneState reports whether the backend's inventory lists the pane; nil when the backend cannot say.
+func readListedPaneState(ctx context.Context, backend registry.Backend, handle orchd.Optional[string]) *bool {
+	if !handle.Set || backend == nil {
+		return nil
+	}
+	targets, has, listErr := backend.Inventory(ctx)
+	if !has || listErr != nil {
+		return nil
+	}
+	found := false
+	for _, target := range targets {
+		if fmt.Sprint(target.Handle) == handle.Value {
+			found = true
+			break
+		}
+	}
+	return &found
+}
+
 // closeTargetAt builds one live agent as a close target, from where it runs alone.
 func closeTargetAt(ctx context.Context, backends *registry.Registry, address, name string, place targetPlace, warn closeWarn) (orchd.CloseTarget, error) {
 	local, err := hosts.HostIdentity()
@@ -94,29 +124,11 @@ func closeTargetAt(ctx context.Context, backends *registry.Registry, address, na
 		return orchd.CloseTarget{}, err
 	}
 	here := place.Host.Id == local.Id
-	var backend registry.Backend
-	if place.BackendID.Set {
-		if registered, known := backends.GetBackend(types.BackendId(place.BackendID.Value)); known {
-			backend = registered
-		}
-	}
+	backend := findRegisteredBackend(backends, place.BackendID)
 	if here && backend == nil {
 		warn(address, place.BackendID)
 	}
-	var paneState *bool
-	if place.Handle.Set && backend != nil {
-		targets, has, listErr := backend.Inventory(ctx)
-		if has && listErr == nil {
-			found := false
-			for _, target := range targets {
-				if fmt.Sprint(target.Handle) == place.Handle.Value {
-					found = true
-					break
-				}
-			}
-			paneState = &found
-		}
-	}
+	paneState := readListedPaneState(ctx, backend, place.Handle)
 	return orchd.CloseTarget{
 		BackendId: place.BackendID, Handle: place.Handle, Recorded: place.Recorded, Host: place.Host,
 		Key: address, Name: name, PlaceKnown: place.Handle.Set && (paneState == nil || *paneState),
@@ -206,21 +218,20 @@ func namedCloseTargets(ctx context.Context, backends *registry.Registry, db *sto
 		if err != nil {
 			return nil, err
 		}
-		var backend registry.Backend
-		if resolved.BackendID.Set {
-			if registered, known := backends.GetBackend(types.BackendId(resolved.BackendID.Value)); known {
-				backend = registered
-			}
-		}
-		placeKnown := false
-		if backend != nil && place.Handle.Set {
-			_, hasInventory, _ := backend.Inventory(ctx)
-			placeKnown = !hasInventory || resolved.Entity.PaneId.Set
-		}
-		target.PlaceKnown = placeKnown
+		backend := findRegisteredBackend(backends, resolved.BackendID)
+		target.PlaceKnown = checkPlaceOnBackend(ctx, backend, place.Handle.Set, resolved.Entity.PaneId.Set)
 		result = append(result, target)
 	}
 	return result, nil
+}
+
+// checkPlaceOnBackend reports whether a named target's place is known: a backend with an inventory must list the pane, or the entity must carry one.
+func checkPlaceOnBackend(ctx context.Context, backend registry.Backend, handleSet, paneSet bool) bool {
+	if backend == nil || !handleSet {
+		return false
+	}
+	_, hasInventory, _ := backend.Inventory(ctx)
+	return !hasInventory || paneSet
 }
 
 // CloseTargetsFor resolves command-line close targets through the daemon's lifecycle seam.
@@ -246,30 +257,52 @@ func CloseTargetsFor(ctx context.Context, backends *registry.Registry, db *store
 	if err != nil {
 		return orchd.CloseTargetsResult{}, err
 	}
-	for _, target := range named {
-		refusal, err := authority.RefuseClose(ctx, db, *callerAuthority, target.Key)
-		if err != nil {
-			return orchd.CloseTargetsResult{}, err
-		}
-		if refusal.Set {
-			return orchd.CloseTargetsResult{Targets: []orchd.CloseTarget{}, Refusal: refusal}, nil
-		}
+	refusal, err := findNamedRefusal(ctx, db, *callerAuthority, named)
+	if err != nil {
+		return orchd.CloseTargetsResult{}, err
+	}
+	if refusal.Set {
+		return orchd.CloseTargetsResult{Targets: []orchd.CloseTarget{}, Refusal: refusal}, nil
 	}
 	swept := []orchd.CloseTarget{}
 	if all && self != nil {
-		candidates, err := sweptCloseTargets(ctx, backends, db, book, linked, warn)
+		swept, err = collectSweptTargets(ctx, backends, db, book, self, linked, warn)
 		if err != nil {
 			return orchd.CloseTargetsResult{}, err
 		}
-		for _, candidate := range candidates {
-			include, err := authority.Sweeps(ctx, db, self.ID, candidate.Key)
-			if err != nil {
-				return orchd.CloseTargetsResult{}, err
-			}
-			if include {
-				swept = append(swept, candidate)
-			}
-		}
 	}
 	return orchd.CloseTargetsResult{Targets: append(swept, named...)}, nil
+}
+
+// findNamedRefusal returns the first refusal the caller's authority gives for a named target; unset when none refuses.
+func findNamedRefusal(ctx context.Context, db *store.Store, callerAuthority types.CloseAuthority, named []orchd.CloseTarget) (orchd.Optional[string], error) {
+	for _, target := range named {
+		refusal, err := authority.RefuseClose(ctx, db, callerAuthority, target.Key)
+		if err != nil {
+			return orchd.Optional[string]{}, err
+		}
+		if refusal.Set {
+			return refusal, nil
+		}
+	}
+	return orchd.Optional[string]{}, nil
+}
+
+// collectSweptTargets returns the live agents the caller's self identity sweeps, never nil.
+func collectSweptTargets(ctx context.Context, backends *registry.Registry, db *store.Store, book *presence.Book, self *types.SelfIdentity, linked map[orchd.HostId]store.LinkedHost, warn closeWarn) ([]orchd.CloseTarget, error) {
+	candidates, err := sweptCloseTargets(ctx, backends, db, book, linked, warn)
+	if err != nil {
+		return nil, err
+	}
+	swept := []orchd.CloseTarget{}
+	for _, candidate := range candidates {
+		include, err := authority.Sweeps(ctx, db, self.ID, candidate.Key)
+		if err != nil {
+			return nil, err
+		}
+		if include {
+			swept = append(swept, candidate)
+		}
+	}
+	return swept, nil
 }

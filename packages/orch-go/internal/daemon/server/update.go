@@ -20,10 +20,30 @@ import (
 
 // CheckRelease reports which release the configured channel points at against the installed orch.
 func CheckRelease(ctx context.Context, settings types.UpdateSettings, installed util.PackageManifest, client *http.Client) (release orchd.UpdateCheckResult, err error) {
+	tags, err := fetchRegistryTags(ctx, settings, installed, client)
+	if err != nil {
+		return orchd.UpdateCheckResult{}, err
+	}
+	latest, err := pickChannelVersion(settings, tags)
+	if err != nil {
+		return orchd.UpdateCheckResult{}, err
+	}
+	if latest == nil {
+		return orchd.UpdateCheckResult{}, explainMissingRelease(settings, installed.Name)
+	}
+	comparison, err := shared.CompareVersions(*latest, installed.Version)
+	if err != nil {
+		return orchd.UpdateCheckResult{}, err
+	}
+	return orchd.UpdateCheckResult{Name: installed.Name, Installed: installed.Version, Latest: *latest, Channel: string(settings.Channel), Newer: comparison > 0}, nil
+}
+
+// fetchRegistryTags reads the dist-tags the registry publishes for the installed package.
+func fetchRegistryTags(ctx context.Context, settings types.UpdateSettings, installed util.PackageManifest, client *http.Client) (tags map[string]string, err error) {
 	base := strings.TrimRight(settings.RegistryURL, "/")
 	request, err := http.NewRequestWithContext(ctx, http.MethodGet, base+"/"+url.PathEscape(installed.Name), nil)
 	if err != nil {
-		return orchd.UpdateCheckResult{}, err
+		return nil, err
 	}
 	request.Header.Set("accept", "application/vnd.npm.install-v1+json")
 	timeout := time.Duration(settings.FetchTimeoutMS) * time.Millisecond
@@ -37,54 +57,55 @@ func CheckRelease(ctx context.Context, settings types.UpdateSettings, installed 
 	}
 	response, err := client.Do(request)
 	if err != nil {
-		return orchd.UpdateCheckResult{}, fmt.Errorf("could not reach %s to check for a newer orch: %w", settings.RegistryURL, err)
+		return nil, fmt.Errorf("could not reach %s to check for a newer orch: %w", settings.RegistryURL, err)
 	}
 	defer func() { err = errors.Join(err, response.Body.Close()) }()
 	if response.StatusCode < http.StatusOK || response.StatusCode >= http.StatusMultipleChoices {
-		return orchd.UpdateCheckResult{}, fmt.Errorf("%s answered %d for %s: it is not published there, or the registry is down", settings.RegistryURL, response.StatusCode, installed.Name)
+		return nil, fmt.Errorf("%s answered %d for %s: it is not published there, or the registry is down", settings.RegistryURL, response.StatusCode, installed.Name)
 	}
 	var payload struct {
 		Tags map[string]string `json:"dist-tags"`
 	}
 	if err := json.NewDecoder(response.Body).Decode(&payload); err != nil || payload.Tags == nil {
-		return orchd.UpdateCheckResult{}, fmt.Errorf("%s sent no dist-tags for %s", settings.RegistryURL, installed.Name)
+		return nil, fmt.Errorf("%s sent no dist-tags for %s", settings.RegistryURL, installed.Name)
 	}
-	tags := []string{"latest"}
+	return payload.Tags, nil
+}
+
+// pickChannelVersion is the newest version among the tags the configured channel follows, or nil when there is none.
+func pickChannelVersion(settings types.UpdateSettings, tags map[string]string) (*string, error) {
+	followed := []string{"latest"}
 	if settings.Channel == types.UpdateChannelBeta {
-		tags = []string{"beta", "latest"}
-	}
-	versions := make([]string, 0, len(tags))
-	for _, tag := range tags {
-		if version, ok := payload.Tags[tag]; ok {
-			versions = append(versions, version)
-		}
+		followed = []string{"beta", "latest"}
 	}
 	var latest *string
-	for _, version := range versions {
+	for _, tag := range followed {
+		version, ok := tags[tag]
+		if !ok {
+			continue
+		}
 		if latest == nil {
 			latest = &version
 			continue
 		}
-		comparison, compareErr := shared.CompareVersions(version, *latest)
-		if compareErr != nil {
-			return orchd.UpdateCheckResult{}, compareErr
+		comparison, err := shared.CompareVersions(version, *latest)
+		if err != nil {
+			return nil, err
 		}
 		if comparison > 0 {
 			latest = &version
 		}
 	}
-	if latest == nil {
-		message := fmt.Sprintf("%s has no %s release yet", installed.Name, settings.Channel)
-		if settings.Channel == types.UpdateChannelStable {
-			message += ": set update.channel to beta to follow the betas"
-		}
-		return orchd.UpdateCheckResult{}, fmt.Errorf("%s", message)
+	return latest, nil
+}
+
+// explainMissingRelease is the error for a channel that has no release to offer.
+func explainMissingRelease(settings types.UpdateSettings, installedName string) error {
+	message := fmt.Sprintf("%s has no %s release yet", installedName, settings.Channel)
+	if settings.Channel == types.UpdateChannelStable {
+		message += ": set update.channel to beta to follow the betas"
 	}
-	comparison, err := shared.CompareVersions(*latest, installed.Version)
-	if err != nil {
-		return orchd.UpdateCheckResult{}, err
-	}
-	return orchd.UpdateCheckResult{Name: installed.Name, Installed: installed.Version, Latest: *latest, Channel: string(settings.Channel), Newer: comparison > 0}, nil
+	return fmt.Errorf("%s", message)
 }
 
 // commandInstaller runs the configured install command with name@version appended.

@@ -130,15 +130,9 @@ func (s *StatusLog) logStateChange(ctx context.Context, db *store.Store, book *p
 	rows[row.AgentId] = row
 	s.mu.Unlock()
 
-	var question *string
-	if row.State == "asking" {
-		pending, err := db.PendingQuestion(ctx, row.AgentId)
-		if err != nil {
-			return err
-		}
-		if pending != nil {
-			question = &pending.Question
-		}
+	question, err := openQuestionOf(ctx, db, row)
+	if err != nil {
+		return err
 	}
 	var before *orchd.AgentStatusRow
 	if wasLogged {
@@ -167,6 +161,21 @@ func (s *StatusLog) logStateChange(ctx context.Context, db *store.Store, book *p
 	return nil
 }
 
+// openQuestionOf is the question an asking agent has pending, or nil when it has none or is not asking.
+func openQuestionOf(ctx context.Context, db *store.Store, row orchd.AgentStatusRow) (*string, error) {
+	if row.State != "asking" {
+		return nil, nil
+	}
+	pending, err := db.PendingQuestion(ctx, row.AgentId)
+	if err != nil {
+		return nil, err
+	}
+	if pending == nil {
+		return nil, nil
+	}
+	return &pending.Question, nil
+}
+
 // recordAdapter gives a run the harness its agent runs on.
 func recordAdapter(ctx context.Context, db *store.Store, run *orchd.RunRecord) error {
 	view, err := db.AgentView(ctx, run.AgentKey)
@@ -192,6 +201,13 @@ func runFromRow(ctx context.Context, db *store.Store, row orchd.AgentStatusRow, 
 	if err := recordAdapter(ctx, db, &run); err != nil {
 		return nil, err
 	}
+	applyRunDetails(&run, row)
+	applyRunUsage(&run, row)
+	return &run, nil
+}
+
+// applyRunDetails copies the model, task, finish, cost, turns and last error of the row onto the run when set.
+func applyRunDetails(run *orchd.RunRecord, row orchd.AgentStatusRow) {
 	if row.ModelId.Set {
 		run.Model = row.ModelId.Value
 	}
@@ -201,6 +217,19 @@ func runFromRow(ctx context.Context, db *store.Store, row orchd.AgentStatusRow, 
 	if agentstate.IsRunEndState(orchd.AgentState(row.State)) && row.FinishedAt.Set {
 		run.FinishedAt = row.FinishedAt
 	}
+	if row.Cost.Set {
+		run.Cost = row.Cost
+	}
+	if row.Turns.Set {
+		run.Turns = row.Turns
+	}
+	if row.LastError.Set {
+		run.LastError = row.LastError.Value
+	}
+}
+
+// applyRunUsage copies the token counts of the row onto the run when set.
+func applyRunUsage(run *orchd.RunRecord, row orchd.AgentStatusRow) {
 	if row.TokensIn.Set {
 		run.TokensIn = row.TokensIn
 	}
@@ -213,16 +242,6 @@ func runFromRow(ctx context.Context, db *store.Store, row orchd.AgentStatusRow, 
 	if row.CacheWrite.Set {
 		run.CacheWrite = row.CacheWrite
 	}
-	if row.Cost.Set {
-		run.Cost = row.Cost
-	}
-	if row.Turns.Set {
-		run.Turns = row.Turns
-	}
-	if row.LastError.Set {
-		run.LastError = row.LastError.Value
-	}
-	return &run, nil
 }
 
 // lockWaitKept keeps `waiting` while a harness still reports `working`: its command waits on a lock, and
@@ -319,37 +338,61 @@ func AcceptStatusReport(state *DaemonState, ctx context.Context, orchDir types.O
 	if err != nil {
 		return ReportAccepted{}, err
 	}
-	// A harness's first report says it is ready for input: a prompt typed before then is typed again.
-	if written.Previous == nil {
-		if err := dispatch.RetypeOnReady(ctx, state.Backends, db, prompts, here); err != nil {
-			return ReportAccepted{}, err
-		}
+	if err := retypeOnFirstReport(ctx, state, db, prompts, here, written); err != nil {
+		return ReportAccepted{}, err
 	}
 	if err := state.StatusLog.logStateChange(ctx, db, state.Presence, written.Current, now); err != nil {
 		return ReportAccepted{}, err
 	}
-	// History is a bystander: a failed run write cannot reject a report.
-	if run, err := runFromRow(ctx, db, written.Current, now); err == nil && run != nil {
-		if settled, err := state.Presence.RunIsSettled(ctx, run.DispatchId); err == nil && !settled {
-			if err := db.UpsertRun(ctx, *run); err != nil {
-				reportRunWriteFailure(state, err)
-			}
-		}
-	}
-	previous := written.Previous
-	if previous != nil && orchd.AgentState(previous.State).Valid() && orchd.AgentState(written.Current.State).Valid() && previous.State != written.Current.State {
-		var event orchd.NotifyEvent
-		if written.Current.State == "asking" {
-			event, err = askingEventFromRow(ctx, db, written.Current, agentstate.ParseAgentState(previous.State), 1, false, time.UnixMilli(now))
-		} else {
-			event, err = TransitionEventFromRow(ctx, db, written.Current, agentstate.ParseAgentState(previous.State), orchd.TransitionState(written.Current.State), time.UnixMilli(now))
-		}
-		if err != nil {
-			return ReportAccepted{}, err
-		}
-		publish(event)
+	upsertReportRun(ctx, state, db, written.Current, now)
+	if err := publishReportTransition(ctx, db, written, now, publish); err != nil {
+		return ReportAccepted{}, err
 	}
 	return ReportAccepted{Ok: true}, nil
+}
+
+// retypeOnFirstReport types a prompt again when this is the harness's first report: it says it is ready for input,
+// and a prompt typed before then was lost.
+func retypeOnFirstReport(ctx context.Context, state *DaemonState, db *store.Store, prompts *control.Prompts, here types.HereAgent, written presence.StatusWrite) error {
+	if written.Previous != nil {
+		return nil
+	}
+	return dispatch.RetypeOnReady(ctx, state.Backends, db, prompts, here)
+}
+
+// upsertReportRun writes the run the row describes. History is a bystander: a failed run write cannot reject a report.
+func upsertReportRun(ctx context.Context, state *DaemonState, db *store.Store, row orchd.AgentStatusRow, now int64) {
+	run, err := runFromRow(ctx, db, row, now)
+	if err != nil || run == nil {
+		return
+	}
+	settled, err := state.Presence.RunIsSettled(ctx, run.DispatchId)
+	if err != nil || settled {
+		return
+	}
+	if err := db.UpsertRun(ctx, *run); err != nil {
+		reportRunWriteFailure(state, err)
+	}
+}
+
+// publishReportTransition publishes the event for a state change the report made, when the state moved between valid states.
+func publishReportTransition(ctx context.Context, db *store.Store, written presence.StatusWrite, now int64, publish func(orchd.NotifyEvent)) error {
+	previous := written.Previous
+	if previous == nil || !orchd.AgentState(previous.State).Valid() || !orchd.AgentState(written.Current.State).Valid() || previous.State == written.Current.State {
+		return nil
+	}
+	var event orchd.NotifyEvent
+	var err error
+	if written.Current.State == "asking" {
+		event, err = askingEventFromRow(ctx, db, written.Current, agentstate.ParseAgentState(previous.State), 1, false, time.UnixMilli(now))
+	} else {
+		event, err = TransitionEventFromRow(ctx, db, written.Current, agentstate.ParseAgentState(previous.State), orchd.TransitionState(written.Current.State), time.UnixMilli(now))
+	}
+	if err != nil {
+		return err
+	}
+	publish(event)
+	return nil
 }
 
 // PromptDeliveryValue is the delivery that carried a prompt: what it asked the agent to do, and its id.
@@ -637,72 +680,7 @@ func (t LivenessTick) Pass() {
 // what it did.
 func StartLivenessTick(state *DaemonState, ctx context.Context, orchDir types.OrchDir, handle *store.Handle, capacity *capacityCache, prompts *control.Prompts, intervalMs func() int64, publish func(orchd.NotifyEvent), logger types.Logger, endedRowsMs func() int64) LivenessTick {
 	tick := func() error {
-		startedAt := time.Now().UnixMilli()
-		if handle.StoreReplaced() {
-			if err := ReopenReplacedStore(ctx, &state.Links, handle, orchDir, logger); err != nil {
-				return err
-			}
-			state.Census = entities.NewCensus(state.Backends)
-			state.StatusCache = NewStatusCache()
-		}
-		db := handle.Get()
-		probed, err := state.Presence.ProbeAllProcesses(ctx)
-		if err != nil {
-			return err
-		}
-		if probed {
-			capacity.ForgetCapacity(orchDir)
-		}
-		held, err := state.Presence.LoadPresence(ctx)
-		if err != nil {
-			return err
-		}
-		keys := slices.Sorted(maps.Keys(held))
-		exited := 0
-		for _, key := range keys {
-			entry := held[key]
-			row := entry.Status
-			if row == nil || row.State == "exited" || !orchd.AgentState(row.State).Valid() {
-				continue
-			}
-			if entry.Liveness != "dead" {
-				continue
-			}
-			now := state.Clock().UnixMilli()
-			exitedState, finishedAt := orchd.AgentState("exited"), float64(now)
-			written, err := WriteAgentState(state, ctx, db, row.AgentId, types.PlaceFreeStatusPatch{State: exitedState, FinishedAt: orchd.PatchSet(finishedAt)}, now)
-			if err != nil {
-				return err
-			}
-			if err := state.StatusLog.logStateChange(ctx, db, state.Presence, written.Current, now); err != nil {
-				return err
-			}
-			exited++
-			event, err := TransitionEventFromRow(ctx, db, written.Current, agentstate.ParseAgentState(row.State), orchd.TransitionState("exited"), time.UnixMilli(now))
-			if err != nil {
-				return err
-			}
-			publish(event)
-		}
-		if err := ReleaseDeadHolders(ctx, state.Liveness, db, &state.Waits.Lock); err != nil {
-			logger.Error("tick.liveness.failed", orchlog.Err(err))
-		}
-		ended, err := state.Presence.EndDeadAgents(ctx, state.Clock().UnixMilli())
-		if err != nil {
-			return err
-		}
-		if len(ended) > 0 {
-			logger.Info("agents.ended", orchlog.Text("agents", strings.Join(ended, ",")))
-		}
-		reaped, err := state.Presence.ReapDeadAgentRecords(ctx, prompts, endedRowsMs(), state.Clock().UnixMilli())
-		if err != nil {
-			return err
-		}
-		if len(reaped) > 0 {
-			logger.Info("agents.reaped", orchlog.Text("agents", strings.Join(reaped, ",")))
-		}
-		logger.Trace("tick.liveness", orchlog.Int("exited", int64(exited)), orchlog.Int("ended", int64(len(ended))), orchlog.Int("reaped", int64(len(reaped))), orchlog.Int("elapsedMs", time.Now().UnixMilli()-startedAt))
-		return nil
+		return livenessPass(ctx, state, handle, orchDir, capacity, prompts, publish, logger, endedRowsMs)
 	}
 	runPass := func() {
 		if err := tick(); err != nil {
@@ -713,29 +691,127 @@ func StartLivenessTick(state *DaemonState, ctx context.Context, orchDir types.Or
 	passes := make(chan struct{}, 1)
 	var once sync.Once
 	// This goroutine alone runs the pass, on the interval and on each request, so passes never overlap.
-	go func() {
-		timer := time.NewTimer(time.Duration(intervalMs()) * time.Millisecond)
-		defer timer.Stop()
-		for {
-			select {
-			case <-ctx.Done():
-				return
-			case <-done:
-				return
-			case <-timer.C:
-				runPass()
-				timer.Reset(time.Duration(intervalMs()) * time.Millisecond)
-			case <-passes:
-				runPass()
-				if !timer.Stop() {
-					select {
-					case <-timer.C:
-					default:
-					}
-				}
-				timer.Reset(time.Duration(intervalMs()) * time.Millisecond)
-			}
-		}
-	}()
+	go runLivenessLoop(ctx, done, passes, intervalMs, runPass)
 	return LivenessTick{stop: func() { once.Do(func() { close(done) }) }, passes: passes}
+}
+
+// runLivenessLoop runs a pass on each timer tick and on each request on passes, until ctx or done ends it.
+func runLivenessLoop(ctx context.Context, done chan struct{}, passes chan struct{}, intervalMs func() int64, runPass func()) {
+	timer := time.NewTimer(time.Duration(intervalMs()) * time.Millisecond)
+	defer timer.Stop()
+	for {
+		select {
+		case <-ctx.Done():
+			return
+		case <-done:
+			return
+		case <-timer.C:
+			runPass()
+			timer.Reset(time.Duration(intervalMs()) * time.Millisecond)
+		case <-passes:
+			runPass()
+			drainTimer(timer)
+			timer.Reset(time.Duration(intervalMs()) * time.Millisecond)
+		}
+	}
+}
+
+// drainTimer stops the timer and empties its channel if it fired and nobody read it.
+func drainTimer(timer *time.Timer) {
+	if !timer.Stop() {
+		select {
+		case <-timer.C:
+		default:
+		}
+	}
+}
+
+// livenessPass is one liveness pass: it reopens the store if it was replaced, exits the dead agents,
+// releases dead holders, ends the agents that are gone, and reaps their records.
+func livenessPass(ctx context.Context, state *DaemonState, handle *store.Handle, orchDir types.OrchDir, capacity *capacityCache, prompts *control.Prompts, publish func(orchd.NotifyEvent), logger types.Logger, endedRowsMs func() int64) error {
+	startedAt := time.Now().UnixMilli()
+	if err := reopenStoreIfReplaced(ctx, state, handle, orchDir, logger); err != nil {
+		return err
+	}
+	db := handle.Get()
+	probed, err := state.Presence.ProbeAllProcesses(ctx)
+	if err != nil {
+		return err
+	}
+	if probed {
+		capacity.ForgetCapacity(orchDir)
+	}
+	held, err := state.Presence.LoadPresence(ctx)
+	if err != nil {
+		return err
+	}
+	exited, err := exitDeadAgents(ctx, state, db, held, publish)
+	if err != nil {
+		return err
+	}
+	if err := ReleaseDeadHolders(ctx, state.Liveness, db, &state.Waits.Lock); err != nil {
+		logger.Error("tick.liveness.failed", orchlog.Err(err))
+	}
+	ended, err := state.Presence.EndDeadAgents(ctx, state.Clock().UnixMilli())
+	if err != nil {
+		return err
+	}
+	if len(ended) > 0 {
+		logger.Info("agents.ended", orchlog.Text("agents", strings.Join(ended, ",")))
+	}
+	reaped, err := state.Presence.ReapDeadAgentRecords(ctx, prompts, endedRowsMs(), state.Clock().UnixMilli())
+	if err != nil {
+		return err
+	}
+	if len(reaped) > 0 {
+		logger.Info("agents.reaped", orchlog.Text("agents", strings.Join(reaped, ",")))
+	}
+	logger.Trace("tick.liveness", orchlog.Int("exited", int64(exited)), orchlog.Int("ended", int64(len(ended))), orchlog.Int("reaped", int64(len(reaped))), orchlog.Int("elapsedMs", time.Now().UnixMilli()-startedAt))
+	return nil
+}
+
+// reopenStoreIfReplaced reopens the store when it was replaced, and rebuilds what reads through it.
+func reopenStoreIfReplaced(ctx context.Context, state *DaemonState, handle *store.Handle, orchDir types.OrchDir, logger types.Logger) error {
+	if !handle.StoreReplaced() {
+		return nil
+	}
+	if err := ReopenReplacedStore(ctx, &state.Links, handle, orchDir, logger); err != nil {
+		return err
+	}
+	state.Census = entities.NewCensus(state.Backends)
+	state.StatusCache = NewStatusCache()
+	return nil
+}
+
+// exitDeadAgents writes the exited state for each held agent whose process is dead, and publishes its transition.
+// It returns how many agents it exited.
+func exitDeadAgents(ctx context.Context, state *DaemonState, db *store.Store, held map[string]types.PresenceEntry, publish func(orchd.NotifyEvent)) (int, error) {
+	keys := slices.Sorted(maps.Keys(held))
+	exited := 0
+	for _, key := range keys {
+		entry := held[key]
+		row := entry.Status
+		if row == nil || row.State == "exited" || !orchd.AgentState(row.State).Valid() {
+			continue
+		}
+		if entry.Liveness != "dead" {
+			continue
+		}
+		now := state.Clock().UnixMilli()
+		exitedState, finishedAt := orchd.AgentState("exited"), float64(now)
+		written, err := WriteAgentState(state, ctx, db, row.AgentId, types.PlaceFreeStatusPatch{State: exitedState, FinishedAt: orchd.PatchSet(finishedAt)}, now)
+		if err != nil {
+			return exited, err
+		}
+		if err := state.StatusLog.logStateChange(ctx, db, state.Presence, written.Current, now); err != nil {
+			return exited, err
+		}
+		exited++
+		event, err := TransitionEventFromRow(ctx, db, written.Current, agentstate.ParseAgentState(row.State), orchd.TransitionState("exited"), time.UnixMilli(now))
+		if err != nil {
+			return exited, err
+		}
+		publish(event)
+	}
+	return exited, nil
 }

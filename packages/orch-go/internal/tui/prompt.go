@@ -225,56 +225,17 @@ func Select(ctx context.Context, screen Screen, choices []string, initial *strin
 // set, marks the choices the cursor skips and nothing checks. Space checks the choice under the
 // cursor, a checks every choice or none, i inverts. render draws the list. Nil on cancel.
 func MultiSelect(ctx context.Context, screen Screen, choices []string, disabled []bool, initial []string, render func(phase Phase, cursor int, selected []string) string) ([]string, error) {
-	enabled := func(index int) bool { return index >= len(disabled) || !disabled[index] }
-	move := func(cursor, delta int) int {
-		next := Wrapped(cursor, delta, len(choices))
-		for steps := 1; delta != 0 && !enabled(next) && steps < len(choices); steps++ {
-			next = Wrapped(next, delta, len(choices))
-		}
-		return next
-	}
+	enabled := choiceEnabled(disabled)
 	cursor := 0
 	if len(choices) > 0 && !enabled(cursor) {
-		cursor = move(cursor, 1)
+		cursor = skipDisabled(choices, enabled, cursor, 1)
 	}
 	selected := append([]string{}, initial...)
 	cancelled, err := Run(ctx, screen, func(phase Phase) string { return render(phase, cursor, selected) }, IgnoreKey, func(key Key) Action {
-		switch {
-		case key.Name == "return":
+		if key.Name == "return" {
 			return Submit
-		case key.Name == "space":
-			if cursor < len(choices) && enabled(cursor) {
-				if Holds(selected, choices[cursor]) {
-					selected = without(selected, choices[cursor])
-				} else {
-					selected = append(selected, choices[cursor])
-				}
-			}
-		case key.Char == "a":
-			// Every choice, or none when every choice is already checked.
-			all := true
-			for i, choice := range choices {
-				all = all && (!enabled(i) || Holds(selected, choice))
-			}
-			selected = []string{}
-			if !all {
-				for i, choice := range choices {
-					if enabled(i) {
-						selected = append(selected, choice)
-					}
-				}
-			}
-		case key.Char == "i":
-			inverted := []string{}
-			for i, choice := range choices {
-				if enabled(i) && !Holds(selected, choice) {
-					inverted = append(inverted, choice)
-				}
-			}
-			selected = inverted
-		default:
-			cursor = move(cursor, cursorMove(key))
 		}
+		cursor, selected = multiSelectStep(key, choices, enabled, cursor, selected)
 		return Continue
 	})
 	if err != nil {
@@ -284,6 +245,79 @@ func MultiSelect(ctx context.Context, screen Screen, choices []string, disabled 
 		return nil, nil
 	}
 	return selected, nil
+}
+
+// choiceEnabled reports whether the choice at index can be checked or stepped onto.
+func choiceEnabled(disabled []bool) func(index int) bool {
+	return func(index int) bool { return index >= len(disabled) || !disabled[index] }
+}
+
+// skipDisabled is the cursor moved delta places, wrapping, past any disabled choices.
+func skipDisabled(choices []string, enabled func(int) bool, cursor, delta int) int {
+	next := Wrapped(cursor, delta, len(choices))
+	for steps := 1; delta != 0 && !enabled(next) && steps < len(choices); steps++ {
+		next = Wrapped(next, delta, len(choices))
+	}
+	return next
+}
+
+// multiSelectStep applies one key to the cursor and the checked choices of a MultiSelect.
+func multiSelectStep(key Key, choices []string, enabled func(int) bool, cursor int, selected []string) (int, []string) {
+	switch {
+	case key.Name == "space":
+		if cursor < len(choices) && enabled(cursor) {
+			selected = toggleChoice(selected, choices[cursor])
+		}
+	case key.Char == "a":
+		selected = checkAllOrNone(choices, enabled, selected)
+	case key.Char == "i":
+		selected = invertChecks(choices, enabled, selected)
+	default:
+		cursor = skipDisabled(choices, enabled, cursor, cursorMove(key))
+	}
+	return cursor, selected
+}
+
+// toggleChoice checks choice when it is unchecked and unchecks it when it is checked.
+func toggleChoice(selected []string, choice string) []string {
+	if Holds(selected, choice) {
+		return without(selected, choice)
+	}
+	return append(selected, choice)
+}
+
+// checkAllOrNone checks every enabled choice, or none when every enabled choice is already checked.
+func checkAllOrNone(choices []string, enabled func(int) bool, selected []string) []string {
+	all := true
+	for i, choice := range choices {
+		all = all && (!enabled(i) || Holds(selected, choice))
+	}
+	if all {
+		return []string{}
+	}
+	return enabledChoices(choices, enabled)
+}
+
+// invertChecks checks the enabled choices that are unchecked and unchecks the rest.
+func invertChecks(choices []string, enabled func(int) bool, selected []string) []string {
+	inverted := []string{}
+	for i, choice := range choices {
+		if enabled(i) && !Holds(selected, choice) {
+			inverted = append(inverted, choice)
+		}
+	}
+	return inverted
+}
+
+// enabledChoices is every choice the cursor can stop on, in order.
+func enabledChoices(choices []string, enabled func(int) bool) []string {
+	out := []string{}
+	for i, choice := range choices {
+		if enabled(i) {
+			out = append(out, choice)
+		}
+	}
+	return out
 }
 
 // SubmittedText is what a text prompt was actually submitted with. @clack seeds the initial input
@@ -330,51 +364,67 @@ func Input(ctx context.Context, screen Screen, initial string, refusal func(valu
 		return render(phase, string(line), cursor, orchd.Maybe(problem, failed))
 	}, IgnoreKey, func(key Key) Action {
 		failed = false
-		switch key.Name {
-		case "return":
-			value := ""
-			if typed {
-				value = string(line)
-			}
-			if message := refusal(value); message.Set {
-				failed = true
-				problem = message.Value
-				return Continue
-			}
-			return Submit
-		case "backspace":
-			if cursor > 0 {
-				line = withoutRuneBefore(line, cursor)
-				cursor--
-				typed = true
-			}
-		case "delete":
-			if cursor < len(line) {
-				line = withoutRuneAt(line, cursor)
-				typed = true
-			}
-		case "left":
-			cursor = max(0, cursor-1)
-		case "right":
-			cursor = min(len(line), cursor+1)
-		case "home":
-			cursor = 0
-		case "end":
-			cursor = len(line)
-		case "ctrl+u":
-			line = []rune{}
-			cursor = 0
-			typed = true
-		default:
-			if key.Char != "" {
-				line = withText(line, cursor, key.Char)
-				cursor += len([]rune(key.Char))
-				typed = true
-			}
+		if key.Name != "return" {
+			var edited bool
+			line, cursor, edited = editLine(line, cursor, key)
+			typed = typed || edited
+			return Continue
 		}
-		return Continue
+		message := refusal(inputValue(line, typed))
+		if message.Set {
+			failed = true
+			problem = message.Value
+			return Continue
+		}
+		return Submit
 	})
 	return orchd.Maybe(string(line), err == nil && !cancelled), err
+}
+
+// inputValue is the value Enter submits: the line when a key typed into it, the empty value otherwise.
+func inputValue(line []rune, typed bool) string {
+	if typed {
+		return string(line)
+	}
+	return ""
+}
+
+// editLine applies one editing key to the line and cursor. edited reports whether the line was
+// changed by typing or deleting, as opposed to only moving the cursor.
+func editLine(line []rune, cursor int, key Key) ([]rune, int, bool) {
+	switch key.Name {
+	case "backspace":
+		if cursor > 0 {
+			return withoutRuneBefore(line, cursor), cursor - 1, true
+		}
+		return line, cursor, false
+	case "delete":
+		if cursor < len(line) {
+			return withoutRuneAt(line, cursor), cursor, true
+		}
+		return line, cursor, false
+	case "ctrl+u":
+		return []rune{}, 0, true
+	case "left", "right", "home", "end":
+		return line, moveLineCursor(line, cursor, key.Name), false
+	}
+	if key.Char == "" {
+		return line, cursor, false
+	}
+	return withText(line, cursor, key.Char), cursor + len([]rune(key.Char)), true
+}
+
+// moveLineCursor is the cursor after a movement key: left, right, home or end.
+func moveLineCursor(line []rune, cursor int, name string) int {
+	switch name {
+	case "left":
+		return max(0, cursor-1)
+	case "right":
+		return min(len(line), cursor+1)
+	case "home":
+		return 0
+	}
+	return len(line)
 }
 
 // Option is one value an autocomplete prompt offers, with the text it is found by.

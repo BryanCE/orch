@@ -19,29 +19,44 @@ func PlaceSession(ctx context.Context, s *store.Store, agentID string, input typ
 		return err
 	}
 	if here := processplace.HereOrNull(place); here != nil {
-		pane, err := s.PaneOf(ctx, *here)
-		if err != nil {
+		if err := writePlacedPane(ctx, s, *here, input); err != nil {
 			return err
-		}
-		if input.PlexerID.Set && !pane.Plexer.Set {
-			if err := s.SetAgentPlexer(ctx, *here, input.PlexerID.Value); err != nil {
-				return err
-			}
-		}
-		if input.Handle.Set && pane.Handle != input.Handle {
-			if err := s.SetHandle(ctx, *here, int64(input.Now), input.Handle.Value); err != nil {
-				return err
-			}
 		}
 	}
-	if input.Space.Set {
-		environment, err := s.EnvironmentOf(ctx, agentID)
-		if err != nil {
+	return writeSessionSpace(ctx, s, agentID, input)
+}
+
+// writePlacedPane states the plexer and handle a session carries for the pane the agent runs in, where the pane
+// does not yet have them.
+func writePlacedPane(ctx context.Context, s *store.Store, here types.HereAgent, input types.SessionAgentInput) error {
+	pane, err := s.PaneOf(ctx, here)
+	if err != nil {
+		return err
+	}
+	if input.PlexerID.Set && !pane.Plexer.Set {
+		if err := s.SetAgentPlexer(ctx, here, input.PlexerID.Value); err != nil {
 			return err
 		}
-		if environment.Space != input.Space {
-			return s.SetSpace(ctx, agentID, int64(input.Now), input.Space.Value)
+	}
+	if input.Handle.Set && pane.Handle != input.Handle {
+		if err := s.SetHandle(ctx, here, int64(input.Now), input.Handle.Value); err != nil {
+			return err
 		}
+	}
+	return nil
+}
+
+// writeSessionSpace moves the agent to the space a session names, when that differs from the one it is in.
+func writeSessionSpace(ctx context.Context, s *store.Store, agentID string, input types.SessionAgentInput) error {
+	if !input.Space.Set {
+		return nil
+	}
+	environment, err := s.EnvironmentOf(ctx, agentID)
+	if err != nil {
+		return err
+	}
+	if environment.Space != input.Space {
+		return s.SetSpace(ctx, agentID, int64(input.Now), input.Space.Value)
 	}
 	return nil
 }

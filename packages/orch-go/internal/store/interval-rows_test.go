@@ -29,47 +29,7 @@ func TestIntervalRowsParity(t *testing.T) {
 	t.Cleanup(func() { _ = s.Close() })
 
 	for _, call := range calls {
-		switch call.Fn {
-		case "hostIdentity":
-			// The machine's own identity. The second direction takes it from this call and writes it itself.
-		case "agentLocation":
-			location, err := s.AgentLocation(ctx, parity.Arg[string](t, call, 0))
-			sameOrError(t, call, location, err)
-		case "agentLocations":
-			locations, err := s.AgentLocations(ctx)
-			sameOrError(t, call, locations, err)
-		case "currentProcess":
-			process, err := s.CurrentProcess(ctx, types.HereAgent{ID: types.AgentId(parity.Arg[string](t, call, 0))})
-			sameOrError(t, call, process, err)
-		case "callerProcess":
-			process, err := s.CallerProcess(ctx, parity.Arg[string](t, call, 0))
-			sameOrError(t, call, process, err)
-		case "currentProcesses":
-			processes, err := s.CurrentProcesses(ctx)
-			sameOrError(t, call, processes, err)
-		case "currentHandle":
-			handle, err := s.CurrentHandle(ctx, parity.Arg[string](t, call, 0))
-			sameOrError(t, call, handle, err)
-		case "currentSpace":
-			space, err := s.CurrentSpace(ctx, parity.Arg[string](t, call, 0))
-			sameOrError(t, call, space, err)
-		case "currentTuning":
-			tuning, err := s.CurrentTuning(ctx, parity.Arg[string](t, call, 0))
-			sameOrError(t, call, tuning, err)
-		case "setAgentPlexer":
-			err := s.SetAgentPlexer(ctx, types.HereAgent{ID: types.AgentId(parity.Arg[string](t, call, 0))}, parity.Arg[string](t, call, 1))
-			sameOrError(t, call, nil, err)
-		case "recordCallerProcessIn":
-			err := s.Atomically(ctx, func(ctx context.Context) error {
-				return recordCallerProcess(ctx, s.db, parity.Arg[string](t, call, 0), 30, orchd.HostedProcess{
-					Host: orchd.HostId(parity.Arg[string](t, call, 1)),
-					Pid:  parity.Arg[int64](t, call, 2),
-				})
-			})
-			sameOrError(t, call, nil, err)
-		default:
-			t.Fatalf("unknown parity function %q", call.Fn)
-		}
+		replayIntervalCall(t, ctx, s, call)
 	}
 
 	local := hostOf(t, calls)
@@ -90,6 +50,70 @@ func TestIntervalRowsParity(t *testing.T) {
 		if again[i].Fn != call.Fn || !bytes.Equal(again[i].Result, call.Result) {
 			t.Errorf("call %d (%s) differs over the Go-written store:\nseeded: %s\nread:   %s", i, call.Fn, call.Result, again[i].Result)
 		}
+	}
+}
+
+// replayIntervalCall routes one recorded interval call to the reader or the writer that answers it.
+func replayIntervalCall(t *testing.T, ctx context.Context, s *Store, call parity.Call) {
+	t.Helper()
+	switch call.Fn {
+	case "hostIdentity":
+		// The machine's own identity. The second direction takes it from this call and writes it itself.
+	case "setAgentPlexer", "recordCallerProcessIn":
+		replayIntervalWriteCall(t, ctx, s, call)
+	default:
+		replayIntervalReadCall(t, ctx, s, call)
+	}
+}
+
+// replayIntervalReadCall runs a recorded interval reader and checks what it returned.
+func replayIntervalReadCall(t *testing.T, ctx context.Context, s *Store, call parity.Call) {
+	t.Helper()
+	switch call.Fn {
+	case "agentLocation":
+		location, err := s.AgentLocation(ctx, parity.Arg[string](t, call, 0))
+		sameOrError(t, call, location, err)
+	case "agentLocations":
+		locations, err := s.AgentLocations(ctx)
+		sameOrError(t, call, locations, err)
+	case "currentProcess":
+		process, err := s.CurrentProcess(ctx, types.HereAgent{ID: types.AgentId(parity.Arg[string](t, call, 0))})
+		sameOrError(t, call, process, err)
+	case "callerProcess":
+		process, err := s.CallerProcess(ctx, parity.Arg[string](t, call, 0))
+		sameOrError(t, call, process, err)
+	case "currentProcesses":
+		processes, err := s.CurrentProcesses(ctx)
+		sameOrError(t, call, processes, err)
+	case "currentHandle":
+		handle, err := s.CurrentHandle(ctx, parity.Arg[string](t, call, 0))
+		sameOrError(t, call, handle, err)
+	case "currentSpace":
+		space, err := s.CurrentSpace(ctx, parity.Arg[string](t, call, 0))
+		sameOrError(t, call, space, err)
+	case "currentTuning":
+		tuning, err := s.CurrentTuning(ctx, parity.Arg[string](t, call, 0))
+		sameOrError(t, call, tuning, err)
+	default:
+		t.Fatalf("unknown parity function %q", call.Fn)
+	}
+}
+
+// replayIntervalWriteCall runs a recorded interval write that the script refuses, and checks the refusal.
+func replayIntervalWriteCall(t *testing.T, ctx context.Context, s *Store, call parity.Call) {
+	t.Helper()
+	switch call.Fn {
+	case "setAgentPlexer":
+		err := s.SetAgentPlexer(ctx, types.HereAgent{ID: types.AgentId(parity.Arg[string](t, call, 0))}, parity.Arg[string](t, call, 1))
+		sameOrError(t, call, nil, err)
+	case "recordCallerProcessIn":
+		err := s.Atomically(ctx, func(ctx context.Context) error {
+			return recordCallerProcess(ctx, s.db, parity.Arg[string](t, call, 0), 30, orchd.HostedProcess{
+				Host: orchd.HostId(parity.Arg[string](t, call, 1)),
+				Pid:  parity.Arg[int64](t, call, 2),
+			})
+		})
+		sameOrError(t, call, nil, err)
 	}
 }
 

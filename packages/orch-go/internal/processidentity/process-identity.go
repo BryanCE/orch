@@ -44,6 +44,21 @@ func PidStampedWith(name, value string) orchd.Optional[int] {
 	if err != nil {
 		return orchd.Optional[int]{}
 	}
+	stamped := pidsStampedWith(entries, name, value)
+	var root orchd.Optional[int]
+	for pid := range stamped {
+		if hasStampedParent(pid, stamped) {
+			continue
+		}
+		if !root.Set || pid < root.Value {
+			root = orchd.Some(pid)
+		}
+	}
+	return root
+}
+
+// pidsStampedWith is the set of pids among the /proc entries whose environment holds name=value.
+func pidsStampedWith(entries []os.DirEntry, name, value string) map[int]bool {
 	stamped := map[int]bool{}
 	for _, entry := range entries {
 		n := entry.Name()
@@ -55,21 +70,18 @@ func PidStampedWith(name, value string) orchd.Optional[int] {
 			stamped[pid] = true
 		}
 	}
-	var root orchd.Optional[int]
-	for pid := range stamped {
-		fields, ok := util.LinuxStatFields(pid)
-		if !ok || len(fields) < 2 {
-			continue
-		}
-		parent, err := strconv.Atoi(fields[1])
-		if err != nil || stamped[parent] {
-			continue
-		}
-		if !root.Set || pid < root.Value {
-			root = orchd.Some(pid)
-		}
+	return stamped
+}
+
+// hasStampedParent reports whether the parent of pid is itself stamped. A process whose parent cannot
+// be read counts as having one, so it is never taken as the root.
+func hasStampedParent(pid int, stamped map[int]bool) bool {
+	fields, ok := util.LinuxStatFields(pid)
+	if !ok || len(fields) < 2 {
+		return true
 	}
-	return root
+	parent, err := strconv.Atoi(fields[1])
+	return err != nil || stamped[parent]
 }
 
 // LinuxTtyOf returns the terminal device a process writes to, absent when unavailable.

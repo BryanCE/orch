@@ -135,59 +135,47 @@ func membersOf(flags spawn.SpawnFlags, name string, named []string, current type
 	return out, nil
 }
 
-func convene(ctx context.Context, reg *settings.Registry, services types.Services, invocation cli.Invocation) error {
-	client := commands.DaemonClientOf(services)
-	if len(invocation.Positional) == 0 {
-		return usageError(invocation, "")
-	}
-	name, named := invocation.Positional[0], invocation.Positional[1:]
-	prompt, given := invocation.Flags.Value("--prompt")
-	if !given {
-		return usageError(invocation, "a council reviews a subject; say what it is with --prompt")
-	}
-	// The lineup, its allowlist and the launch read the council's directory's project settings.
+// conveneProjectSettings returns the project settings the council's lineup, allowlist and launch read, from the council's directory.
+func conveneProjectSettings(reg *settings.Registry, services types.Services, invocation cli.Invocation) (types.OrchSettings, error) {
 	cwd, err := councilCwd(invocation)
 	if err != nil {
-		return err
+		return types.OrchSettings{}, err
 	}
 	install := settings.GlobalManagerOf(services.Settings)
 	project, err := settings.ProjectSettings(reg, cwd, install, settings.ReadProjectFile)
 	if err != nil {
-		return err
+		return types.OrchSettings{}, err
 	}
-	current := project.Settings
+	return project.Settings, nil
+}
+
+// conveneRequestOf resolves the members' launch from the convener's flags, and the round's subject from its text.
+func conveneRequestOf(invocation cli.Invocation, current types.OrchSettings, name string, named []string, prompt string) (spawn.SpawnRequest, string, error) {
 	flags, err := spawn.SpawnFlagsOf(invocation)
 	if err != nil {
-		return err
+		return spawn.SpawnRequest{}, "", err
 	}
 	// The members launch as a spawn's agents do, so the same flags resolve them. The subject is
 	// the round's, never a launch prompt: orchd sends it once every member is recorded.
 	who, err := membersOf(flags, name, named, current)
 	if err != nil {
-		return err
+		return spawn.SpawnRequest{}, "", err
 	}
 	flags.Positional, flags.ModelFlags, flags.HarnessFlags = who.positional, who.modelFlags, who.harnessFlags
 	flags.PromptFlags, flags.WithPaths = []string{}, []string{}
 	request, err := spawn.ResolveSpawnSettings(flags, current)
 	if err != nil {
-		return err
+		return spawn.SpawnRequest{}, "", err
 	}
 	subject, err := subjectOf(invocation, prompt)
 	if err != nil {
-		return err
+		return spawn.SpawnRequest{}, "", err
 	}
-	params := request.Params
-	tiles := make([]orchd.TileAgent, len(params.Agents))
-	for i, agent := range params.Agents {
-		tiles[i] = orchd.TileAgent{Name: agent.Name, Harness: agent.Harness, Model: agent.Model, Thinking: agent.Thinking}
-	}
-	budget := spawnindex.LaunchBudgetMs(current, len(params.Agents), false)
-	convened, err := commands.WriteRpc(ctx, client, wire.CouncilConveneCall(wire.CouncilConveneParams{
-		Name: name, Cwd: params.Cwd, Form: params.Form, Plexer: params.Plexer, Tab: params.Tab, Space: params.Space, Members: tiles,
-	}), types.WriteGovernance{}, &budget)
-	if err != nil {
-		return err
-	}
+	return request, subject, nil
+}
+
+// conveneOutcome answers a convene the daemon held as an answer, or reports the members it launched and sends them the round.
+func conveneOutcome(ctx context.Context, services types.Services, request spawn.SpawnRequest, name, subject string, convened orchd.CouncilConveneResult) error {
 	kind, err := convened.Kind()
 	if err != nil {
 		return err
@@ -208,10 +196,43 @@ func convene(ctx context.Context, reg *settings.Registry, services types.Service
 		if err := spawnindex.ReportSpawned(ctx, services, request, launched.Spawned); err != nil {
 			return err
 		}
-		return sendRound(ctx, client, wire.CouncilRoundParams{Name: name, Cwd: params.Cwd, Subject: subject}, request.JSON)
+		return sendRound(ctx, commands.DaemonClientOf(services), wire.CouncilRoundParams{Name: name, Cwd: request.Params.Cwd, Subject: subject}, request.JSON)
 	default:
 		return fmt.Errorf("council-convene: unknown outcome kind %q", kind)
 	}
+}
+
+func convene(ctx context.Context, reg *settings.Registry, services types.Services, invocation cli.Invocation) error {
+	client := commands.DaemonClientOf(services)
+	if len(invocation.Positional) == 0 {
+		return usageError(invocation, "")
+	}
+	name, named := invocation.Positional[0], invocation.Positional[1:]
+	prompt, given := invocation.Flags.Value("--prompt")
+	if !given {
+		return usageError(invocation, "a council reviews a subject; say what it is with --prompt")
+	}
+	current, err := conveneProjectSettings(reg, services, invocation)
+	if err != nil {
+		return err
+	}
+	request, subject, err := conveneRequestOf(invocation, current, name, named, prompt)
+	if err != nil {
+		return err
+	}
+	params := request.Params
+	tiles := make([]orchd.TileAgent, len(params.Agents))
+	for i, agent := range params.Agents {
+		tiles[i] = orchd.TileAgent{Name: agent.Name, Harness: agent.Harness, Model: agent.Model, Thinking: agent.Thinking}
+	}
+	budget := spawnindex.LaunchBudgetMs(current, len(params.Agents), false)
+	convened, err := commands.WriteRpc(ctx, client, wire.CouncilConveneCall(wire.CouncilConveneParams{
+		Name: name, Cwd: params.Cwd, Form: params.Form, Plexer: params.Plexer, Tab: params.Tab, Space: params.Space, Members: tiles,
+	}), types.WriteGovernance{}, &budget)
+	if err != nil {
+		return err
+	}
+	return conveneOutcome(ctx, services, request, name, subject, convened)
 }
 
 func councilTextRequest(invocation cli.Invocation) (name, cwd, text string, err error) {
@@ -326,15 +347,7 @@ func reviewsOfRound(reviews []orchd.CouncilReview, number int64) []orchd.Council
 // RenderScores renders a council's scores: a row per member, a column per round, and under the table what was
 // wrong with each round file that carried no score.
 func RenderScores(scores orchd.CouncilScoresResult) (string, error) {
-	seen := map[int64]struct{}{}
-	rounds := []int64{}
-	for _, review := range scores.Reviews {
-		if _, ok := seen[review.Round]; !ok {
-			seen[review.Round] = struct{}{}
-			rounds = append(rounds, review.Round)
-		}
-	}
-	sort.Slice(rounds, func(i, j int) bool { return rounds[i] < rounds[j] })
+	rounds := councilRoundNumbers(scores.Reviews)
 	state := "closed"
 	if !scores.ClosedAt.Set {
 		state = "open"
@@ -353,36 +366,70 @@ func RenderScores(scores orchd.CouncilScoresResult) (string, error) {
 	}
 	rows := make([][]string, 0, len(scores.Members)+1)
 	for _, member := range scores.Members {
-		own := []orchd.CouncilReview{}
-		for _, review := range scores.Reviews {
-			if review.Member == member {
-				own = append(own, review)
-			}
-		}
-		model := "-"
-		for _, review := range own {
-			if review.Model.Set {
-				model = review.Model.Value
-			}
-		}
-		row := []string{member, model}
-		for _, number := range rounds {
-			var found *orchd.CouncilReview
-			for i := range own {
-				if own[i].Round == number {
-					found = &own[i]
-					break
-				}
-			}
-			row = append(row, scoreCell(found))
-		}
-		rows = append(rows, append(row, totalCost(own)))
+		rows = append(rows, memberScoreRow(scores.Reviews, member, rounds))
 	}
 	mean := []string{"mean", ""}
 	for _, number := range rounds {
 		mean = append(mean, meanCell(reviewsOfRound(scores.Reviews, number)))
 	}
 	rows = append(rows, append(mean, totalCost(scores.Reviews)))
+	headers, caps := councilTableColumns(rounds)
+	lines := append([]string{title, text.RenderTable(headers, rows, caps)}, roundProblemLines(scores.Reviews)...)
+	return strings.Join(append(lines, stopped...), "\n"), nil
+}
+
+// councilRoundNumbers returns the rounds the reviews cover, each once, in order.
+func councilRoundNumbers(reviews []orchd.CouncilReview) []int64 {
+	seen := map[int64]struct{}{}
+	rounds := []int64{}
+	for _, review := range reviews {
+		if _, ok := seen[review.Round]; !ok {
+			seen[review.Round] = struct{}{}
+			rounds = append(rounds, review.Round)
+		}
+	}
+	sort.Slice(rounds, func(i, j int) bool { return rounds[i] < rounds[j] })
+	return rounds
+}
+
+// memberModelOf returns the model a member's reviews name, or a dash when none names one.
+func memberModelOf(own []orchd.CouncilReview) string {
+	model := "-"
+	for _, review := range own {
+		if review.Model.Set {
+			model = review.Model.Value
+		}
+	}
+	return model
+}
+
+// reviewInRound returns a member's own review of one round, or nil when it has none.
+func reviewInRound(own []orchd.CouncilReview, number int64) *orchd.CouncilReview {
+	for i := range own {
+		if own[i].Round == number {
+			return &own[i]
+		}
+	}
+	return nil
+}
+
+// memberScoreRow returns one member's table row: its model, a cell per round, then its cost.
+func memberScoreRow(reviews []orchd.CouncilReview, member string, rounds []int64) []string {
+	own := []orchd.CouncilReview{}
+	for _, review := range reviews {
+		if review.Member == member {
+			own = append(own, review)
+		}
+	}
+	row := []string{member, memberModelOf(own)}
+	for _, number := range rounds {
+		row = append(row, scoreCell(reviewInRound(own, number)))
+	}
+	return append(row, totalCost(own))
+}
+
+// councilTableColumns returns the score table's headers and column caps: a member, its model, a column per round, and the cost.
+func councilTableColumns(rounds []int64) ([]string, []int) {
 	headers := []string{"MEMBER", "MODEL"}
 	caps := []int{30, 40}
 	for _, number := range rounds {
@@ -391,13 +438,18 @@ func RenderScores(scores orchd.CouncilScoresResult) (string, error) {
 	}
 	headers = append(headers, "COST")
 	caps = append(caps, 10)
-	lines := []string{title, text.RenderTable(headers, rows, caps)}
-	for _, review := range scores.Reviews {
+	return headers, caps
+}
+
+// roundProblemLines returns a line for each review whose round file carried no score, saying what was wrong with it.
+func roundProblemLines(reviews []orchd.CouncilReview) []string {
+	lines := []string{}
+	for _, review := range reviews {
 		if review.Problem.Set {
 			lines = append(lines, fmt.Sprintf("Round %d, %s: %s.", review.Round, review.Member, review.Problem.Value))
 		}
 	}
-	return strings.Join(append(lines, stopped...), "\n"), nil
+	return lines
 }
 
 func scoresCommand(ctx context.Context, services types.Services, invocation cli.Invocation) error {

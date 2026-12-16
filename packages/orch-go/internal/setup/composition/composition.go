@@ -112,34 +112,47 @@ func ResolveModelAssignments(flags []string, harnesses []types.AdapterId) (map[t
 		return nil, newSetupFlagError(fmt.Sprintf("--model %s is ambiguous across selected harnesses; write --model <harness>=<spec> (selected: %s).", bare[0], joinAdapters(harnesses)))
 	}
 	for _, value := range flags {
-		separator := strings.Index(value, "=")
-		if separator == -1 {
-			if len(harnesses) > 0 {
-				assignments[harnesses[0]] = value
-			}
-			continue
+		if err := assignModelFlag(assignments, value, harnesses); err != nil {
+			return nil, err
 		}
-		harnessName := value[:separator]
-		model := value[separator+1:]
-		var harness *types.AdapterId
-		for index := range harnesses {
-			if string(harnesses[index]) == harnessName {
-				harness = &harnesses[index]
-				break
-			}
-		}
-		if harness == nil {
-			return nil, newSetupFlagError(fmt.Sprintf("--model %s names unselected harness %q; selectable harnesses: %s.", value, harnessName, joinAdapters(harnesses)))
-		}
-		if model == "" {
-			return nil, newSetupFlagError(fmt.Sprintf("--model %s needs a model after \"=\".", value))
-		}
-		if _, held := assignments[*harness]; held {
-			return nil, newSetupFlagError(fmt.Sprintf("--model for harness %s was provided more than once.", *harness))
-		}
-		assignments[*harness] = model
 	}
 	return assignments, nil
+}
+
+// assignModelFlag records one --model value: a bare model goes to the first selected harness, and a
+// `harness=model` value goes to the harness it names.
+func assignModelFlag(assignments map[types.AdapterId]string, value string, harnesses []types.AdapterId) error {
+	separator := strings.Index(value, "=")
+	if separator == -1 {
+		if len(harnesses) > 0 {
+			assignments[harnesses[0]] = value
+		}
+		return nil
+	}
+	harnessName := value[:separator]
+	model := value[separator+1:]
+	harness := findSelectedHarness(harnessName, harnesses)
+	if harness == nil {
+		return newSetupFlagError(fmt.Sprintf("--model %s names unselected harness %q; selectable harnesses: %s.", value, harnessName, joinAdapters(harnesses)))
+	}
+	if model == "" {
+		return newSetupFlagError(fmt.Sprintf("--model %s needs a model after \"=\".", value))
+	}
+	if _, held := assignments[*harness]; held {
+		return newSetupFlagError(fmt.Sprintf("--model for harness %s was provided more than once.", *harness))
+	}
+	assignments[*harness] = model
+	return nil
+}
+
+// findSelectedHarness returns the selected harness with the given name, or nil when none has it.
+func findSelectedHarness(name string, harnesses []types.AdapterId) *types.AdapterId {
+	for index := range harnesses {
+		if string(harnesses[index]) == name {
+			return &harnesses[index]
+		}
+	}
+	return nil
 }
 
 func joinAdapters(ids []types.AdapterId) string {
@@ -183,44 +196,51 @@ func ResolveHarnessModels(ctx context.Context, p setup.Prompter, current *types.
 			return nil, err
 		}
 		readOffers[string(id)] = offer
-		flag, flagged := assignments[id]
-		targeted := orchd.Maybe(flag, flagged)
-		var recorded orchd.Optional[string]
-		if current != nil {
-			value, kept := current.Defaults.Models[id]
-			recorded = orchd.Maybe(value, kept)
-		}
-		chosen, ok, err := resolveDefaultModel(p, defaultModelRequest{flag: targeted, harnessID: id, suggested: offer.Suggested, offered: offer.Models, interactive: interactive, recorded: recorded})
-		if err != nil {
+		ok, err := chooseHarnessModels(p, current, id, offer, assignments, interactive, &choices)
+		if err != nil || !ok {
 			return nil, err
 		}
-		if !ok {
-			return nil, nil
-		}
-		// Blank means the harness is not ready; leaving it unrecorded is what lets setup finish and
-		// `orch settings models --harness=<id>` fill it in once the harness can enumerate.
-		if chosen != "" {
-			choices.Defaults[id] = chosen
-		}
-		if !interactive || len(offer.Models) == 0 {
-			continue
-		}
-		// ONE list per harness: the models it may spawn, which is also the quicklist its own picker cycles.
-		var held []string
-		if current != nil {
-			held = current.Models.Allowed[id]
-		}
-		allowed, err := setup.SelectAllowedModels(p, string(id), offer.Models, held)
-		if err != nil {
-			return nil, err
-		}
-		if allowed == nil {
-			return nil, nil
-		}
-		choices.Allowed[id] = allowed
-		choices.Preferred[id] = allowed
 	}
 	return &ModelChoicesWithOffers{HarnessModelChoices: choices, Offers: readOffers}, nil
+}
+
+// chooseHarnessModels records one harness's default model, and when the operator is picking, its allowed
+// list, which is also its quicklist. The bool is false on cancel.
+func chooseHarnessModels(p setup.Prompter, current *types.OrchSettings, id types.AdapterId, offer HarnessOffer, assignments map[types.AdapterId]string, interactive bool, choices *types.HarnessModelChoices) (bool, error) {
+	flag, flagged := assignments[id]
+	targeted := orchd.Maybe(flag, flagged)
+	var recorded orchd.Optional[string]
+	if current != nil {
+		value, kept := current.Defaults.Models[id]
+		recorded = orchd.Maybe(value, kept)
+	}
+	chosen, ok, err := resolveDefaultModel(p, defaultModelRequest{flag: targeted, harnessID: id, suggested: offer.Suggested, offered: offer.Models, interactive: interactive, recorded: recorded})
+	if err != nil || !ok {
+		return false, err
+	}
+	// Blank means the harness is not ready; leaving it unrecorded is what lets setup finish and
+	// `orch settings models --harness=<id>` fill it in once the harness can enumerate.
+	if chosen != "" {
+		choices.Defaults[id] = chosen
+	}
+	if !interactive || len(offer.Models) == 0 {
+		return true, nil
+	}
+	// ONE list per harness: the models it may spawn, which is also the quicklist its own picker cycles.
+	var held []string
+	if current != nil {
+		held = current.Models.Allowed[id]
+	}
+	allowed, err := setup.SelectAllowedModels(p, string(id), offer.Models, held)
+	if err != nil {
+		return false, err
+	}
+	if allowed == nil {
+		return false, nil
+	}
+	choices.Allowed[id] = allowed
+	choices.Preferred[id] = allowed
+	return true, nil
 }
 
 // councilPickers are the two questions the council picker asks of one harness: which models sit, and the
@@ -253,28 +273,11 @@ func ResolveCouncilModels(ctx context.Context, current types.OrchSettings, offer
 		if err != nil {
 			return nil, err
 		}
-		launchable := []orchd.HarnessModel{}
-		for _, model := range offer.Models {
-			if placement.IsAllowedModel(current, id, model) {
-				launchable = append(launchable, model)
-			}
-		}
+		launchable := filterLaunchableModels(current, id, offer.Models)
 		if len(launchable) == 0 {
 			continue
 		}
-		recorded := map[string]string{}
-		keys := []string{}
-		for _, model := range lineup[id] {
-			split := policy.SplitThinkingSuffix(model)
-			if _, held := recorded[split.Bare]; !held {
-				keys = append(keys, split.Bare)
-			}
-			thinking := ""
-			if split.Thinking.Set {
-				thinking = string(split.Thinking.Value)
-			}
-			recorded[split.Bare] = thinking
-		}
+		recorded, keys := readRecordedThinking(lineup[id])
 		picked, err := pick.Models(ctx, id, launchable, keys)
 		if err != nil {
 			return nil, err
@@ -282,42 +285,9 @@ func ResolveCouncilModels(ctx context.Context, current types.OrchSettings, offer
 		if picked == nil {
 			return nil, nil
 		}
-		members := []string{}
-		for _, spec := range picked {
-			listed := orchd.HarnessModel{Spec: spec}
-			for _, model := range launchable {
-				if model.Spec == spec {
-					listed = model
-					break
-				}
-			}
-			var suffix string
-			for _, name := range placement.ModelNames(listed) {
-				if thinking, held := recorded[name]; held && thinking != "" {
-					suffix = thinking
-					break
-				}
-			}
-			thinkingByHarness := map[string]string{}
-			for harness, setting := range current.Defaults.ThinkingByHarness {
-				thinkingByHarness[string(harness)] = string(setting)
-			}
-			resolved := policy.ResolveThinking(policy.ThinkingResolutionInput{
-				ModelSuffix: suffix,
-				Harness:     string(id),
-				Settings: policy.ThinkingSettings{Defaults: policy.ThinkingDefaults{
-					Thinking:          orchd.ThinkingLevel(current.Defaults.Thinking),
-					ThinkingByHarness: thinkingByHarness,
-				}},
-			})
-			level, err := pick.Thinking(ctx, id, spec, string(resolved))
-			if err != nil {
-				return nil, err
-			}
-			if level == nil {
-				return nil, nil
-			}
-			members = append(members, policy.ModelSpec(spec, orchd.Some(*level)))
+		members, ok, err := pickCouncilMembers(ctx, current, id, picked, launchable, recorded, pick)
+		if err != nil || !ok {
+			return nil, err
 		}
 		if len(members) > 0 {
 			lineup[id] = members
@@ -326,6 +296,93 @@ func ResolveCouncilModels(ctx context.Context, current types.OrchSettings, offer
 		}
 	}
 	return lineup, nil
+}
+
+// filterLaunchableModels keeps the listed models that the settings allow this harness to launch.
+func filterLaunchableModels(current types.OrchSettings, id types.AdapterId, models []orchd.HarnessModel) []orchd.HarnessModel {
+	launchable := []orchd.HarnessModel{}
+	for _, model := range models {
+		if placement.IsAllowedModel(current, id, model) {
+			launchable = append(launchable, model)
+		}
+	}
+	return launchable
+}
+
+// readRecordedThinking maps each recorded model's bare name to the thinking suffix it carries, and returns
+// the bare names in the order they were recorded.
+func readRecordedThinking(models []string) (map[string]string, []string) {
+	recorded := map[string]string{}
+	keys := []string{}
+	for _, model := range models {
+		split := policy.SplitThinkingSuffix(model)
+		if _, held := recorded[split.Bare]; !held {
+			keys = append(keys, split.Bare)
+		}
+		thinking := ""
+		if split.Thinking.Set {
+			thinking = string(split.Thinking.Value)
+		}
+		recorded[split.Bare] = thinking
+	}
+	return recorded, keys
+}
+
+// pickCouncilMembers asks the thinking level of each picked model and returns the lineup members. The bool
+// is false on cancel.
+func pickCouncilMembers(ctx context.Context, current types.OrchSettings, id types.AdapterId, picked []string, launchable []orchd.HarnessModel, recorded map[string]string, pick councilPickers) ([]string, bool, error) {
+	members := []string{}
+	for _, spec := range picked {
+		suffix := readRecordedSuffix(findLaunchableModel(launchable, spec), recorded)
+		level, err := pick.Thinking(ctx, id, spec, resolveStartingThinking(current, id, suffix))
+		if err != nil {
+			return nil, false, err
+		}
+		if level == nil {
+			return nil, false, nil
+		}
+		members = append(members, policy.ModelSpec(spec, orchd.Some(*level)))
+	}
+	return members, true, nil
+}
+
+// findLaunchableModel returns the launchable model with the given spec, or the bare spec when the harness
+// did not list it.
+func findLaunchableModel(launchable []orchd.HarnessModel, spec string) orchd.HarnessModel {
+	for _, model := range launchable {
+		if model.Spec == spec {
+			return model
+		}
+	}
+	return orchd.HarnessModel{Spec: spec}
+}
+
+// readRecordedSuffix is the recorded thinking of the first of the model's names that has one, or empty.
+func readRecordedSuffix(listed orchd.HarnessModel, recorded map[string]string) string {
+	for _, name := range placement.ModelNames(listed) {
+		if thinking, held := recorded[name]; held && thinking != "" {
+			return thinking
+		}
+	}
+	return ""
+}
+
+// resolveStartingThinking is the thinking level a council member starts on: its recorded suffix, else the
+// level a launch of this harness would get.
+func resolveStartingThinking(current types.OrchSettings, id types.AdapterId, suffix string) string {
+	thinkingByHarness := map[string]string{}
+	for harness, setting := range current.Defaults.ThinkingByHarness {
+		thinkingByHarness[string(harness)] = string(setting)
+	}
+	resolved := policy.ResolveThinking(policy.ThinkingResolutionInput{
+		ModelSuffix: suffix,
+		Harness:     string(id),
+		Settings: policy.ThinkingSettings{Defaults: policy.ThinkingDefaults{
+			Thinking:          orchd.ThinkingLevel(current.Defaults.Thinking),
+			ThinkingByHarness: thinkingByHarness,
+		}},
+	})
+	return string(resolved)
 }
 
 // emptyCatalogueHint tells the operator how to make an installed-but-signed-out harness usable, and what
@@ -391,10 +448,26 @@ func resolveDefaultModel(p setup.Prompter, request defaultModelRequest) (string,
 	if !request.flag.Set && len(request.offered) == 0 {
 		return "", true, nil
 	}
-	var chosen string
+	chosen, ok, err := chooseDefaultModel(p, request)
+	if err != nil || !ok {
+		return "", false, err
+	}
+	if chosen == "" {
+		return "", true, nil
+	}
+	if err := placement.AssertModelListed(request.harnessID, request.offered, chosen); err != nil {
+		return "", false, refusal.Die(err.Error())
+	}
+	return chosen, true, nil
+}
+
+// chooseDefaultModel is the model a harness launch gets before it is checked: the flag, the operator's pick,
+// the suggestion, or the first offered model. The bool is false on cancel; the string is empty when nothing
+// applies.
+func chooseDefaultModel(p setup.Prompter, request defaultModelRequest) (string, bool, error) {
 	switch {
 	case request.flag.Set:
-		chosen = request.flag.Value
+		return request.flag.Value, true, nil
 	case request.interactive:
 		opening := request.recorded
 		if !opening.Set {
@@ -407,19 +480,13 @@ func resolveDefaultModel(p setup.Prompter, request defaultModelRequest) (string,
 		if !picked.Set {
 			return "", false, nil
 		}
-		chosen = picked.Value
+		return picked.Value, true, nil
 	case request.suggested.Set && request.suggested.Value != "":
-		chosen = request.suggested.Value
+		return request.suggested.Value, true, nil
 	case len(request.offered) > 0:
-		chosen = request.offered[0].Spec
+		return request.offered[0].Spec, true, nil
 	}
-	if chosen == "" {
-		return "", true, nil
-	}
-	if err := placement.AssertModelListed(request.harnessID, request.offered, chosen); err != nil {
-		return "", false, refusal.Die(err.Error())
-	}
-	return chosen, true, nil
+	return "", true, nil
 }
 
 // RecordHarnessModels records what a model pick chose. Each map merges over what settings.json holds, so a
@@ -472,6 +539,15 @@ func modelListsNote(preferred []string, allowed []string) string {
 
 // RecordComposition persists the composition selections (runtime, installed sets, active defaults) to settings.json.
 func RecordComposition(ctx context.Context, reg *settings.Registry, manager types.SettingsManager, runtime runtime.OrchRuntime, adapters []types.AdapterId, defaultAdapter types.AdapterId, backends []types.BackendId, defaultBackend types.BackendId, models types.HarnessModelChoices) error {
+	if err := persistComposition(ctx, reg, manager, runtime, adapters, defaultAdapter, backends, defaultBackend, models); err != nil {
+		return err
+	}
+	_, err := os.Stdout.WriteString(buildCompositionSummary(manager, runtime, adapters, defaultAdapter, backends, defaultBackend, models))
+	return err
+}
+
+// persistComposition writes the composition selections to settings.json, in the order the file requires.
+func persistComposition(ctx context.Context, reg *settings.Registry, manager types.SettingsManager, runtime runtime.OrchRuntime, adapters []types.AdapterId, defaultAdapter types.AdapterId, backends []types.BackendId, defaultBackend types.BackendId, models types.HarnessModelChoices) error {
 	// Record the runtime FIRST: it is a required key with no default, so no other write can produce a
 	// valid file until it is present.
 	if err := settings.WriteSettingsRuntime(reg, ctx, manager, runtime); err != nil {
@@ -500,9 +576,12 @@ func RecordComposition(ctx context.Context, reg *settings.Registry, manager type
 		return err
 	}
 	// Seed the complete live settings tree only after composition writes have landed.
-	if err := settings.WriteSettingsFullTree(reg, ctx, manager); err != nil {
-		return err
-	}
+	return settings.WriteSettingsFullTree(reg, ctx, manager)
+}
+
+// buildCompositionSummary is the report of the selection just recorded: one line per setting, and a model
+// line per installed harness.
+func buildCompositionSummary(manager types.SettingsManager, runtime runtime.OrchRuntime, adapters []types.AdapterId, defaultAdapter types.AdapterId, backends []types.BackendId, defaultBackend types.BackendId, models types.HarnessModelChoices) string {
 	var text strings.Builder
 	text.WriteString("Selection recorded in " + string(manager.File()) + ":\n")
 	suffix := ""
@@ -530,8 +609,7 @@ func RecordComposition(ctx context.Context, reg *settings.Registry, manager type
 		note := modelListsNote(models.Preferred[id], settings.AllowlistWithDefault(models.Allowed[id], orchd.Maybe(model, held)))
 		text.WriteString("  model (" + string(id) + ")" + strings.Repeat(" ", pad) + " = " + model + note + "\n")
 	}
-	_, err := os.Stdout.WriteString(text.String())
-	return err
+	return text.String()
 }
 
 // SetupComposition is what setup resolved.
@@ -564,48 +642,11 @@ func ResolveSetupComposition(ctx context.Context, p setup.Prompter, current *typ
 	if err != nil || !ok {
 		return nil, err
 	}
-	adapters, err := resolveProviderSet("adapter", "--harness", options.AdapterFlag, orchd.AdapterIdValues, options.Interactive, func(ids []types.AdapterId) ([]types.AdapterId, error) {
-		picked, err := setup.SelectAdapters(p, idStrings(ids))
-		return stringIds[types.AdapterId](picked), err
-	})
-	if err != nil || adapters == nil {
-		return nil, err
-	}
-	defaultAdapter, ok, err := resolveActiveDefault(adapters, options.AdapterFlag.Set, options.Interactive, func(ids []types.AdapterId) (types.AdapterId, bool, error) {
-		return stringId[types.AdapterId](setup.SelectDefaultAdapter(p, idStrings(ids)))
-	})
+	adapters, defaultAdapter, ok, err := resolveHarnessChoice(p, options)
 	if err != nil || !ok {
 		return nil, err
 	}
-	var plexers *PlexerProbe
-	readPlexers := func() (PlexerProbe, error) {
-		if plexers == nil {
-			probed, err := probes.Plexers(ctx)
-			if err != nil {
-				return PlexerProbe{}, err
-			}
-			plexers = &probed
-		}
-		return *plexers, nil
-	}
-	backends, err := resolveProviderSet("backend", "--plexer", options.BackendFlag, orchd.BackendIdValues, options.Interactive, func(ids []types.BackendId) ([]types.BackendId, error) {
-		probed, err := readPlexers()
-		if err != nil {
-			return nil, err
-		}
-		picked, err := setup.SelectBackends(p, idStrings(ids), probed.Available, probed.Recommended)
-		return stringIds[types.BackendId](picked), err
-	})
-	if err != nil || backends == nil {
-		return nil, err
-	}
-	defaultBackend, ok, err := resolveActiveDefault(backends, options.BackendFlag.Set, options.Interactive, func(ids []types.BackendId) (types.BackendId, bool, error) {
-		probed, err := readPlexers()
-		if err != nil {
-			return "", false, err
-		}
-		return stringId[types.BackendId](setup.SelectDefaultBackend(p, idStrings(ids), probed.Recommended))
-	})
+	backends, defaultBackend, ok, err := resolveBackendChoice(p, options, probePlexersOnce(ctx, probes.Plexers))
 	if err != nil || !ok {
 		return nil, err
 	}
@@ -617,6 +658,65 @@ func ResolveSetupComposition(ctx context.Context, p setup.Prompter, current *typ
 		return nil, nil
 	}
 	return &SetupComposition{Runtime: runtime, Adapters: adapters, DefaultAdapter: defaultAdapter, Backends: backends, DefaultBackend: defaultBackend, Models: models.HarnessModelChoices}, nil
+}
+
+// resolveHarnessChoice picks the installed harnesses and the default among them. The bool is false on cancel.
+func resolveHarnessChoice(p setup.Prompter, options SetupOptions) ([]types.AdapterId, types.AdapterId, bool, error) {
+	adapters, err := resolveProviderSet("adapter", "--harness", options.AdapterFlag, orchd.AdapterIdValues, options.Interactive, func(ids []types.AdapterId) ([]types.AdapterId, error) {
+		picked, err := setup.SelectAdapters(p, idStrings(ids))
+		return stringIds[types.AdapterId](picked), err
+	})
+	if err != nil || adapters == nil {
+		return nil, "", false, err
+	}
+	defaultAdapter, ok, err := resolveActiveDefault(adapters, options.AdapterFlag.Set, options.Interactive, func(ids []types.AdapterId) (types.AdapterId, bool, error) {
+		return stringId[types.AdapterId](setup.SelectDefaultAdapter(p, idStrings(ids)))
+	})
+	if err != nil || !ok {
+		return nil, "", false, err
+	}
+	return adapters, defaultAdapter, true, nil
+}
+
+// resolveBackendChoice picks the plexers and the default among them. The bool is false on cancel.
+func resolveBackendChoice(p setup.Prompter, options SetupOptions, readPlexers func() (PlexerProbe, error)) ([]types.BackendId, types.BackendId, bool, error) {
+	backends, err := resolveProviderSet("backend", "--plexer", options.BackendFlag, orchd.BackendIdValues, options.Interactive, func(ids []types.BackendId) ([]types.BackendId, error) {
+		probed, err := readPlexers()
+		if err != nil {
+			return nil, err
+		}
+		picked, err := setup.SelectBackends(p, idStrings(ids), probed.Available, probed.Recommended)
+		return stringIds[types.BackendId](picked), err
+	})
+	if err != nil || backends == nil {
+		return nil, "", false, err
+	}
+	defaultBackend, ok, err := resolveActiveDefault(backends, options.BackendFlag.Set, options.Interactive, func(ids []types.BackendId) (types.BackendId, bool, error) {
+		probed, err := readPlexers()
+		if err != nil {
+			return "", false, err
+		}
+		return stringId[types.BackendId](setup.SelectDefaultBackend(p, idStrings(ids), probed.Recommended))
+	})
+	if err != nil || !ok {
+		return nil, "", false, err
+	}
+	return backends, defaultBackend, true, nil
+}
+
+// probePlexersOnce returns a reader that asks orchd for the plexers on first use and reuses the answer.
+func probePlexersOnce(ctx context.Context, probe func(ctx context.Context) (PlexerProbe, error)) func() (PlexerProbe, error) {
+	var plexers *PlexerProbe
+	return func() (PlexerProbe, error) {
+		if plexers == nil {
+			probed, err := probe(ctx)
+			if err != nil {
+				return PlexerProbe{}, err
+			}
+			plexers = &probed
+		}
+		return *plexers, nil
+	}
 }
 
 // CompositionUnrecorded is true while setup has never recorded a harness selection. The caller passes the

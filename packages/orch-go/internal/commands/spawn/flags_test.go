@@ -24,15 +24,25 @@ func TestParseSpawnFlags(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if strings.Join(flags.Positional, ",") != "a,b" || flags.Cwd != "/work" || !flags.DirFlag.Set || !flags.JSON || !flags.Worktree.Wanted {
+	if !hasParsedSpawnPlacement(flags) {
 		t.Fatalf("flags = %+v", flags)
 	}
-	if !flags.Tab.Set || flags.Tab.Value != "t" || !flags.Lane.Set || flags.Lane.Value != "fast" || !flags.Form.Set || flags.Form.Value != types.FormIdAcp {
+	if !hasParsedSpawnOptions(flags) {
 		t.Fatalf("flags = %+v", flags)
 	}
 	if _, err := ParseSpawnFlags([]string{"--bogus"}); err == nil {
 		t.Fatal("unknown flag should fail")
 	}
+}
+
+// hasParsedSpawnPlacement reports whether the positionals, directory, JSON and worktree flags parsed as given in TestParseSpawnFlags.
+func hasParsedSpawnPlacement(flags SpawnFlags) bool {
+	return strings.Join(flags.Positional, ",") == "a,b" && flags.Cwd == "/work" && flags.DirFlag.Set && flags.JSON && flags.Worktree.Wanted
+}
+
+// hasParsedSpawnOptions reports whether the tab, lane and form flags parsed as given in TestParseSpawnFlags.
+func hasParsedSpawnOptions(flags SpawnFlags) bool {
+	return flags.Tab.Set && flags.Tab.Value == "t" && flags.Lane.Set && flags.Lane.Value == "fast" && flags.Form.Set && flags.Form.Value == types.FormIdAcp
 }
 
 func TestSpawnFlagsOfRefusals(t *testing.T) {
@@ -103,13 +113,22 @@ func TestResolveSpawnSettings(t *testing.T) {
 	if len(request.Params.Agents) != 2 || request.Params.Agents[0].Name != "a" || request.Params.Agents[1].Name != "b" {
 		t.Fatalf("agents = %+v", request.Params.Agents)
 	}
-	agent := request.Params.Agents[0]
-	if !agent.Prompt.Set || !strings.Contains(agent.Prompt.Value, "do it") || agent.ReadOnly == nil || !agent.ReadOnly.Out.Set || agent.ReadOnly.Out.Value != filepath.Join(dir, "out") {
-		t.Fatalf("agent = %+v", agent)
+	if !isReadOnlyPromptAgent(request.Params.Agents[0], dir) {
+		t.Fatalf("agent = %+v", request.Params.Agents[0])
 	}
-	if request.Params.Cwd != dir || !request.Params.Lane.Set || request.Params.Lane.Value != "fast" || request.Params.Worktree != nil {
+	if !isResolvedSpawnParams(request.Params, dir) {
 		t.Fatalf("params = %+v", request.Params)
 	}
+}
+
+// isReadOnlyPromptAgent reports whether the first agent carries the prompt and the read-only `--out` directory under dir.
+func isReadOnlyPromptAgent(agent orchd.SpawnAgent, dir string) bool {
+	return agent.Prompt.Set && strings.Contains(agent.Prompt.Value, "do it") && agent.ReadOnly != nil && agent.ReadOnly.Out.Set && agent.ReadOnly.Out.Value == filepath.Join(dir, "out")
+}
+
+// isResolvedSpawnParams reports whether the spawn params carry the cwd, the lane and no worktree, as TestResolveSpawnSettings expects.
+func isResolvedSpawnParams(params spawnParams, dir string) bool {
+	return params.Cwd == dir && params.Lane.Set && params.Lane.Value == "fast" && params.Worktree == nil
 }
 
 func TestResolveSpawnSettingsRefusals(t *testing.T) {

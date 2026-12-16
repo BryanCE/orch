@@ -141,23 +141,34 @@ func readKey(reader *bufio.Reader) (Key, error) {
 
 // decodeKey is the key r starts, reading the rest of an escape sequence from reader.
 func decodeKey(reader *bufio.Reader, r rune) (Key, bool, error) {
-	switch {
-	case r == keyEscape:
+	if r == keyEscape {
 		return escapeKey(reader)
-	case r == keyReturn || r == keyLineFeed:
-		return Key{Name: "return"}, true, nil
-	case r == keyTab:
-		return Key{Name: "tab"}, true, nil
-	case r == keyDelete || r == keyBackspace:
-		return Key{Name: "backspace"}, true, nil
-	case r == ' ':
-		return Key{Name: "space", Char: " "}, true, nil
-	case r >= keyCtrlA && r <= keyCtrlZ:
-		return Key{Name: "ctrl+" + string(rune('a'+r-keyCtrlA))}, true, nil
-	case r < firstText || (r >= keyDelete && r <= lastC1):
+	}
+	if key, ok := controlKey(r); ok {
+		return key, true, nil
+	}
+	if r < firstText || (r >= keyDelete && r <= lastC1) {
 		return Key{}, false, nil
 	}
 	return Key{Char: string(r)}, true, nil
+}
+
+// controlKey is the named key a rune other than escape stands for: return, tab, backspace, space or
+// a control letter. ok is false for every other rune.
+func controlKey(r rune) (key Key, ok bool) {
+	switch {
+	case r == keyReturn || r == keyLineFeed:
+		return Key{Name: "return"}, true
+	case r == keyTab:
+		return Key{Name: "tab"}, true
+	case r == keyDelete || r == keyBackspace:
+		return Key{Name: "backspace"}, true
+	case r == ' ':
+		return Key{Name: "space", Char: " "}, true
+	case r >= keyCtrlA && r <= keyCtrlZ:
+		return Key{Name: "ctrl+" + string(rune('a'+r-keyCtrlA))}, true
+	}
+	return Key{}, false
 }
 
 // escapeKey is the key an escape byte starts: escape alone, or the key a CSI or SS3 sequence names.
@@ -218,27 +229,33 @@ func csiName(params string, final byte) (Key, bool) {
 	case 'Z':
 		return Key{Name: "shift+tab"}, true
 	case '~':
-		first, _, _ := strings.Cut(params, ";")
-		number, err := strconv.Atoi(first)
-		if err != nil {
-			return Key{}, false
-		}
-		switch number {
-		case 1, 7:
-			return Key{Name: "home"}, true
-		case 2:
-			return Key{Name: "insert"}, true
-		case 3:
-			return Key{Name: "delete"}, true
-		case 4, 8:
-			return Key{Name: "end"}, true
-		case 5:
-			return Key{Name: "pageup"}, true
-		case 6:
-			return Key{Name: "pagedown"}, true
-		}
+		return tildeName(params)
 	}
 	return Key{}, false
+}
+
+// tildeKeys names the keys a CSI sequence ending in ~ stands for, by its first parameter.
+var tildeKeys = map[int]string{
+	1: "home", 7: "home",
+	2: "insert",
+	3: "delete",
+	4: "end", 8: "end",
+	5: "pageup",
+	6: "pagedown",
+}
+
+// tildeName is the key a CSI sequence ending in ~ with these parameters stands for.
+func tildeName(params string) (Key, bool) {
+	first, _, _ := strings.Cut(params, ";")
+	number, err := strconv.Atoi(first)
+	if err != nil {
+		return Key{}, false
+	}
+	name, ok := tildeKeys[number]
+	if !ok {
+		return Key{}, false
+	}
+	return Key{Name: name}, true
 }
 
 // ss3Key names the key a single-shift sequence stands for, as terminals in application mode send them.

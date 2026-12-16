@@ -22,12 +22,8 @@ func stampGovernance(ctx context.Context, state *DaemonState, params json.RawMes
 	if value.Kind != schema.Object {
 		return nil, fmt.Errorf("governance params must be an object")
 	}
-	callerValue := value.Get("caller")
-	if callerValue == nil {
-		return nil, fmt.Errorf("a governed write must carry the caller's credential: orchd stamps who it comes from, and a client never says it.")
-	}
-	var credential orchd.Caller
-	if err := json.Unmarshal(schema.Encode(callerValue), &credential); err != nil {
+	credential, err := readGovernedCaller(value)
+	if err != nil {
 		return nil, err
 	}
 	db := state.Store.Get()
@@ -35,11 +31,8 @@ func stampGovernance(ctx context.Context, state *DaemonState, params json.RawMes
 	if err != nil {
 		return nil, err
 	}
-	if value.Get("steal") != nil && value.Get("steal").Kind == schema.Bool && value.Get("steal").Bool && kind != orchd.CallerKindOperator {
-		return nil, operatorOnly("--steal")
-	}
-	if value.Get("crossSpace") != nil && value.Get("crossSpace").Kind == schema.Bool && value.Get("crossSpace").Bool && kind != orchd.CallerKindOperator {
-		return nil, operatorOnly("--space")
+	if err := checkOperatorOnlyFlags(value, kind); err != nil {
+		return nil, err
 	}
 	withoutActor(value)
 	self, err := selfid.SelfIdentityOf(ctx, db, credential)
@@ -97,6 +90,40 @@ func GovernedOrPeer(state *DaemonState, handler types.RpcHandler) types.RpcHandl
 		}
 		return handler(ctx, stamped, emit, request)
 	}
+}
+
+// readGovernedCaller decodes the caller's credential, which a governed write must carry.
+func readGovernedCaller(value *schema.Value) (orchd.Caller, error) {
+	callerValue := value.Get("caller")
+	if callerValue == nil {
+		var none orchd.Caller
+		return none, fmt.Errorf("a governed write must carry the caller's credential: orchd stamps who it comes from, and a client never says it.")
+	}
+	var credential orchd.Caller
+	if err := json.Unmarshal(schema.Encode(callerValue), &credential); err != nil {
+		return credential, err
+	}
+	return credential, nil
+}
+
+// checkOperatorOnlyFlags refuses the operator-only flags from a caller that is not the operator.
+func checkOperatorOnlyFlags(value *schema.Value, kind types.CallerKind) error {
+	if kind == orchd.CallerKindOperator {
+		return nil
+	}
+	if readBoolFlag(value, "steal") {
+		return operatorOnly("--steal")
+	}
+	if readBoolFlag(value, "crossSpace") {
+		return operatorOnly("--space")
+	}
+	return nil
+}
+
+// readBoolFlag reports whether a governed write sets the named boolean field.
+func readBoolFlag(value *schema.Value, name string) bool {
+	flag := value.Get(name)
+	return flag != nil && flag.Kind == schema.Bool && flag.Bool
 }
 
 func withoutActor(value *schema.Value) {

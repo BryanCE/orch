@@ -11,6 +11,7 @@ import (
 	"github.com/BryanCE/orch/packages/orch-go/internal/control"
 	"github.com/BryanCE/orch/packages/orch-go/internal/control/links"
 	"github.com/BryanCE/orch/packages/orch-go/internal/js"
+	"github.com/BryanCE/orch/packages/orch-go/internal/store"
 	"github.com/BryanCE/orch/packages/orch-go/internal/types"
 )
 
@@ -89,34 +90,14 @@ func NewOutbox(state *DaemonState, send func(target string, payload json.RawMess
 func (o Outbox) attempt(ctx context.Context, message types.OutboxMessage) (attemptResult, error) {
 	state := o.state
 	key := string(state.Directory) + "\x00" + message.ID
-	state.outboxInFlight.Lock()
-	if _, ok := state.outboxInFlight.keys[key]; ok {
-		state.outboxInFlight.Unlock()
-		return attemptInFlight, nil
-	}
 	db := state.Store.Get()
-	open, err := db.OutboxMessageOpen(ctx, message.ID)
-	if err != nil {
-		state.outboxInFlight.Unlock()
-		return "", err
+	if result, claimed, err := claimOutboxAttempt(ctx, state, db, key, message.ID); err != nil || !claimed {
+		return result, err
 	}
-	if !open {
-		state.outboxInFlight.Unlock()
-		return attemptSkipped, nil
-	}
-	if state.outboxInFlight.keys == nil {
-		state.outboxInFlight.keys = make(map[string]struct{})
-	}
-	state.outboxInFlight.keys[key] = struct{}{}
-	state.outboxInFlight.Unlock()
 	// Deferred before the key is released, so it runs after: the attempt has set this row's state or
 	// retry time, and the loop must read that time once the key is free.
 	defer WakeOutbox(state.Wake)
-	defer func() {
-		state.outboxInFlight.Lock()
-		delete(state.outboxInFlight.keys, key)
-		state.outboxInFlight.Unlock()
-	}()
+	defer releaseOutboxAttempt(state, key)
 
 	log := o.logger.ForCorrelation(message.ID)
 	log.Info("dispatch.delivering", orchlog.Text("target", message.Target), orchlog.Int("attempt", message.Attempts))
@@ -125,34 +106,82 @@ func (o Outbox) attempt(ctx context.Context, message types.OutboxMessage) (attem
 		return "", err
 	}
 	outcome, deliverErr := o.send(message.Target, payload, message.ID)
-	retryReason := "error"
-	if deliverErr != nil {
-		if control.IsAgentGone(deliverErr) {
-			outcome = types.OutboxDeliveryGone
-		} else {
-			outcome = types.OutboxDeliveryFailed
-			if links.IsLinkDetached(deliverErr) {
-				retryReason = "bridge-detached"
-			}
-		}
+	outcome, retryReason := classifyOutboxDelivery(outcome, deliverErr)
+	result, finished, err := finishOutboxAttempt(ctx, db, log, message, outcome, o.maxAttempts)
+	if err != nil || finished {
+		return result, err
 	}
+	return o.retryOutboxAttempt(ctx, db, log, message, outcome, retryReason)
+}
+
+// claimOutboxAttempt takes the in-flight key for a row, or reports why the row is not attempted now. claimed is
+// true only when the key was taken.
+func claimOutboxAttempt(ctx context.Context, state *DaemonState, db *store.Store, key string, id string) (attemptResult, bool, error) {
+	state.outboxInFlight.Lock()
+	defer state.outboxInFlight.Unlock()
+	if _, ok := state.outboxInFlight.keys[key]; ok {
+		return attemptInFlight, false, nil
+	}
+	open, err := db.OutboxMessageOpen(ctx, id)
+	if err != nil {
+		return "", false, err
+	}
+	if !open {
+		return attemptSkipped, false, nil
+	}
+	if state.outboxInFlight.keys == nil {
+		state.outboxInFlight.keys = make(map[string]struct{})
+	}
+	state.outboxInFlight.keys[key] = struct{}{}
+	return "", true, nil
+}
+
+// releaseOutboxAttempt frees the in-flight key a finished attempt held.
+func releaseOutboxAttempt(state *DaemonState, key string) {
+	state.outboxInFlight.Lock()
+	delete(state.outboxInFlight.keys, key)
+	state.outboxInFlight.Unlock()
+}
+
+// classifyOutboxDelivery turns a send's outcome and error into the row outcome, and the reason a retry is logged with.
+func classifyOutboxDelivery(outcome types.OutboxDelivery, deliverErr error) (types.OutboxDelivery, string) {
+	if deliverErr == nil {
+		return outcome, "error"
+	}
+	if control.IsAgentGone(deliverErr) {
+		return types.OutboxDeliveryGone, "error"
+	}
+	if links.IsLinkDetached(deliverErr) {
+		return types.OutboxDeliveryFailed, "bridge-detached"
+	}
+	return types.OutboxDeliveryFailed, "error"
+}
+
+// finishOutboxAttempt records a send that ends its row: delivered, gone, or out of attempts. finished is false
+// when the row stays open for another attempt.
+func finishOutboxAttempt(ctx context.Context, db *store.Store, log types.Logger, message types.OutboxMessage, outcome types.OutboxDelivery, maxAttempts int64) (attemptResult, bool, error) {
 	if outcome == types.OutboxDeliveryAcked {
-		return attemptDelivered, db.MarkOutboxDelivered(ctx, message.ID)
+		return attemptDelivered, true, db.MarkOutboxDelivered(ctx, message.ID)
 	}
 	if outcome == types.OutboxDeliveryGone {
 		if err := db.MarkOutboxUndeliverable(ctx, message.ID); err != nil {
-			return "", err
+			return "", true, err
 		}
 		log.Warn("dispatch.undeliverable", orchlog.Text("target", message.Target), orchlog.Int("attempts", message.Attempts+1))
-		return attemptUndeliverable, nil
+		return attemptUndeliverable, true, nil
 	}
-	if outcome == types.OutboxDeliveryFailed && message.Attempts+1 >= o.maxAttempts {
+	if outcome == types.OutboxDeliveryFailed && message.Attempts+1 >= maxAttempts {
 		if err := db.MarkOutboxUndeliverable(ctx, message.ID); err != nil {
-			return "", err
+			return "", true, err
 		}
 		log.Warn("dispatch.undeliverable", orchlog.Text("target", message.Target), orchlog.Int("attempts", message.Attempts+1), orchlog.Text("reason", "attempts-exhausted"))
-		return attemptUndeliverable, nil
+		return attemptUndeliverable, true, nil
 	}
+	return "", false, nil
+}
+
+// retryOutboxAttempt moves an open row to its next retry time, or to awaiting when its bridge acks later.
+func (o Outbox) retryOutboxAttempt(ctx context.Context, db *store.Store, log types.Logger, message types.OutboxMessage, outcome types.OutboxDelivery, retryReason string) (attemptResult, error) {
 	delay := retryDelay(float64(message.Attempts))
 	if err := db.BumpOutboxAttempt(ctx, message.ID, retryAt(types.Millis(o.now()), float64(message.Attempts))); err != nil {
 		return "", err

@@ -188,49 +188,64 @@ func newSocketWriter(conn net.Conn, logger types.Logger) *socketWriter {
 // run writes the queue in order until the connection is destroyed or ended and drained.
 func (w *socketWriter) run() {
 	for {
-		w.mu.Lock()
-		for len(w.queue) == 0 && !w.ended && !w.destroyed {
-			w.cond.Wait()
-		}
-		if w.destroyed {
-			w.mu.Unlock()
+		item, ok := w.takeQueuedWrite()
+		if !ok {
 			return
 		}
-		if len(w.queue) == 0 {
-			w.destroyed = true
-			w.mu.Unlock()
-			w.closeConn()
-			return
-		}
-		item := w.queue[0]
-		w.queue = w.queue[1:]
-		w.mu.Unlock()
-
 		_, err := w.conn.Write([]byte(item.data))
-
-		w.mu.Lock()
-		w.queued -= int64(len(item.data))
-		var drain func()
-		if err == nil && w.blocked && len(w.queue) == 0 && w.queued == 0 {
-			w.blocked = false
-			drain = w.drain
-		}
-		if err != nil {
-			w.destroyed = true
-			w.queue = nil
-			w.queued = 0
-		}
-		w.mu.Unlock()
-		if err != nil {
-			w.logger.Debug("rpc.write-failed", orchlog.Err(err))
-			w.closeConn()
+		if !w.completeQueuedWrite(item, err) {
 			return
-		}
-		item.written()
-		if drain != nil {
-			drain()
 		}
 	}
+}
+
+// takeQueuedWrite waits for the next queued write. It reports false once the connection is destroyed, or has ended and drained, and closes it then.
+func (w *socketWriter) takeQueuedWrite() (queuedWrite, bool) {
+	w.mu.Lock()
+	for len(w.queue) == 0 && !w.ended && !w.destroyed {
+		w.cond.Wait()
+	}
+	if w.destroyed {
+		w.mu.Unlock()
+		return queuedWrite{}, false
+	}
+	if len(w.queue) == 0 {
+		w.destroyed = true
+		w.mu.Unlock()
+		w.closeConn()
+		return queuedWrite{}, false
+	}
+	item := w.queue[0]
+	w.queue = w.queue[1:]
+	w.mu.Unlock()
+	return item, true
+}
+
+// completeQueuedWrite records the outcome of a write, then runs its callback and any drain. It reports false, after closing the connection, when the write failed.
+func (w *socketWriter) completeQueuedWrite(item queuedWrite, err error) bool {
+	w.mu.Lock()
+	w.queued -= int64(len(item.data))
+	var drain func()
+	if err == nil && w.blocked && len(w.queue) == 0 && w.queued == 0 {
+		w.blocked = false
+		drain = w.drain
+	}
+	if err != nil {
+		w.destroyed = true
+		w.queue = nil
+		w.queued = 0
+	}
+	w.mu.Unlock()
+	if err != nil {
+		w.logger.Debug("rpc.write-failed", orchlog.Err(err))
+		w.closeConn()
+		return false
+	}
+	item.written()
+	if drain != nil {
+		drain()
+	}
+	return true
 }
 
 // ignoreWritten is the written callback of a write nothing waits on.
@@ -855,6 +870,25 @@ func (s *RpcServer) awaitPushesRequest(w *socketWriter, state *connectionState, 
 		}
 		pending.result.Place = &place
 	}
+	settle, queueSettle := s.makePushSettlers(w, state, request, pending)
+	if watch := params.Watch; watch != nil {
+		s.watchAwaitedPushes(w, state, pending, watch, queueSettle)
+	}
+	if attach := params.Attach; attach != nil {
+		if !s.attachAwaitedLink(w, state, request, pending, attach.Key, queueSettle, onBridgeAttached) {
+			return
+		}
+	}
+	pending.start(params.WaitMs, settle)
+	state.onClose(func() {
+		if cleanups, _, ok := pending.close(); ok {
+			runAll(cleanups)
+		}
+	})
+}
+
+// makePushSettlers returns the settle that answers an await-pushes request, and the queue of a settle that a push asks for.
+func (s *RpcServer) makePushSettlers(w *socketWriter, state *connectionState, request wire.Request, pending *pendingPushes) (func(), func()) {
 	settle := func() {
 		cleanups, result, ok := pending.close()
 		if !ok {
@@ -870,61 +904,61 @@ func (s *RpcServer) awaitPushesRequest(w *socketWriter, state *connectionState, 
 			go settle()
 		}
 	}
-	if watch := params.Watch; watch != nil {
-		watcher := &watchState{caller: watch.Caller}
-		watcher.push = func(buffered types.BufferedEvent) {
-			entry, ok := s.monitorEntry(watch.Caller, buffered)
-			if ok && pending.appendMonitor(entry) {
-				queueSettle()
-			}
-		}
-		s.startWatch(w, state, watcher)
-		pending.onSettle(func() {
-			s.shared.mu.Lock()
-			delete(s.shared.watches, w)
-			s.shared.mu.Unlock()
-			state.mu.Lock()
-			if state.watch == watcher {
-				state.watch = nil
-			}
-			state.mu.Unlock()
-		})
-		if watch.Place != nil {
-			if replay, ok, err := s.shared.replayBuffer.Resume(s.ctx, *watch.Place, orchd.Optional[orchd.HostId]{}); err != nil {
-				s.logger.Warn("rpc.replay-failed", orchlog.Text("error", err.Error()))
-			} else if ok {
-				for _, buffered := range replay {
-					watcher.push(buffered)
-				}
-			}
+	return settle, queueSettle
+}
+
+// watchAwaitedPushes starts the watch of an await-pushes request, so each monitor entry it sees lands in the pending result.
+func (s *RpcServer) watchAwaitedPushes(w *socketWriter, state *connectionState, pending *pendingPushes, watch *orchd.WatchRequest, queueSettle func()) {
+	watcher := &watchState{caller: watch.Caller}
+	watcher.push = func(buffered types.BufferedEvent) {
+		entry, ok := s.monitorEntry(watch.Caller, buffered)
+		if ok && pending.appendMonitor(entry) {
+			queueSettle()
 		}
 	}
-	if attach := params.Attach; attach != nil {
-		link, linkErr := s.bridgeLink(attach.Key, func(delivery orchd.BridgeDelivery) {
-			if pending.appendDelivery(delivery) {
-				queueSettle()
-			}
-		}, w.Destroy)
-		if linkErr == nil {
-			pending.onSettle(func() { s.detachLink(attach.Key, link) })
-			linkErr = s.attachLink(attach.Key, link)
+	s.startWatch(w, state, watcher)
+	pending.onSettle(func() {
+		s.shared.mu.Lock()
+		delete(s.shared.watches, w)
+		s.shared.mu.Unlock()
+		state.mu.Lock()
+		if state.watch == watcher {
+			state.watch = nil
 		}
-		if linkErr != nil {
-			pending.runCleanups()
-			answer(w, state, wire.ErrorResponse(request.ID, "UNKNOWN_AGENT", linkErr.Error()))
-			s.logger.Info("bridge.refused", orchlog.Text("key", attach.Key), orchlog.Text("reason", linkErr.Error()))
-			return
-		}
-		if onBridgeAttached != nil {
-			onBridgeAttached(attach.Key)
-		}
-	}
-	pending.start(params.WaitMs, settle)
-	state.onClose(func() {
-		if cleanups, _, ok := pending.close(); ok {
-			runAll(cleanups)
-		}
+		state.mu.Unlock()
 	})
+	if watch.Place != nil {
+		if replay, ok, err := s.shared.replayBuffer.Resume(s.ctx, *watch.Place, orchd.Optional[orchd.HostId]{}); err != nil {
+			s.logger.Warn("rpc.replay-failed", orchlog.Text("error", err.Error()))
+		} else if ok {
+			for _, buffered := range replay {
+				watcher.push(buffered)
+			}
+		}
+	}
+}
+
+// attachAwaitedLink attaches the agent link an await-pushes request awaits. It reports false once it has answered the refusal.
+func (s *RpcServer) attachAwaitedLink(w *socketWriter, state *connectionState, request wire.Request, pending *pendingPushes, key string, queueSettle func(), onBridgeAttached func(string)) bool {
+	link, linkErr := s.bridgeLink(key, func(delivery orchd.BridgeDelivery) {
+		if pending.appendDelivery(delivery) {
+			queueSettle()
+		}
+	}, w.Destroy)
+	if linkErr == nil {
+		pending.onSettle(func() { s.detachLink(key, link) })
+		linkErr = s.attachLink(key, link)
+	}
+	if linkErr != nil {
+		pending.runCleanups()
+		answer(w, state, wire.ErrorResponse(request.ID, "UNKNOWN_AGENT", linkErr.Error()))
+		s.logger.Info("bridge.refused", orchlog.Text("key", key), orchlog.Text("reason", linkErr.Error()))
+		return false
+	}
+	if onBridgeAttached != nil {
+		onBridgeAttached(key)
+	}
+	return true
 }
 
 // replaySubscription sends the events a subscriber missed since the place it holds.
@@ -1154,7 +1188,19 @@ func (s *RpcServer) publish(raw json.RawMessage, subscriberQueueBytes func() int
 		s.logger.Warn("rpc.publish-failed", orchlog.Text("error", err.Error()))
 		return
 	}
+	watches, targets := s.snapshotPushAudience()
+	for _, watch := range watches {
+		watch.push(buffered)
+	}
+	seq := buffered.Seq
+	encoded := wire.EncodeLine(wire.EventLine(orchd.EventLine{Kind: orchd.Event, Seq: orchd.Some(seq), Event: buffered.Event}))
+	s.deliverPublishedEvent(targets, event, encoded, readSubscriberLimit(subscriberQueueBytes))
+}
+
+// snapshotPushAudience copies the watches and the subscribed connections, with the host each peer speaks for.
+func (s *RpcServer) snapshotPushAudience() ([]*watchState, []subscriberTarget) {
 	s.shared.mu.Lock()
+	defer s.shared.mu.Unlock()
 	watches := make([]*watchState, 0, len(s.shared.watches))
 	for _, watch := range s.shared.watches {
 		watches = append(watches, watch)
@@ -1167,17 +1213,20 @@ func (s *RpcServer) publish(raw json.RawMessage, subscriberQueueBytes func() int
 		}
 		targets = append(targets, target)
 	}
-	s.shared.mu.Unlock()
-	for _, watch := range watches {
-		watch.push(buffered)
+	return watches, targets
+}
+
+// readSubscriberLimit returns the subscriber queue limit in bytes, or nil when none is set.
+func readSubscriberLimit(subscriberQueueBytes func() int64) *int64 {
+	if subscriberQueueBytes == nil {
+		return nil
 	}
-	seq := buffered.Seq
-	encoded := wire.EncodeLine(wire.EventLine(orchd.EventLine{Kind: orchd.Event, Seq: orchd.Some(seq), Event: buffered.Event}))
-	var limitBytes *int64
-	if subscriberQueueBytes != nil {
-		limit := subscriberQueueBytes()
-		limitBytes = &limit
-	}
+	limit := subscriberQueueBytes()
+	return &limit
+}
+
+// deliverPublishedEvent writes the encoded event to each target it belongs to, and drops a subscriber that has fallen too far behind.
+func (s *RpcServer) deliverPublishedEvent(targets []subscriberTarget, event types.NotifyEvent, encoded string, limitBytes *int64) {
 	var origin *orchd.HostId
 	originKnown := false
 	for _, target := range targets {

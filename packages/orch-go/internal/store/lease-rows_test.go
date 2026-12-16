@@ -31,40 +31,7 @@ func TestLeaseRowsParity(t *testing.T) {
 	t.Cleanup(func() { _ = s.Close() })
 
 	for _, call := range calls {
-		switch call.Fn {
-		case "openLeaseId":
-			id, err := s.OpenLeaseID(ctx, parity.Arg[string](t, call, 0))
-			sameOrError(t, call, id, err)
-		case "currentLease":
-			lease, err := s.CurrentLease(ctx, parity.Arg[string](t, call, 0))
-			sameOrError(t, call, lease, err)
-		case "leaseHistory":
-			leases, err := s.LeaseHistory(ctx, parity.Arg[string](t, call, 0))
-			sameOrError(t, call, leases, err)
-		case "leasesByOrch":
-			leases, err := s.LeasesByOrch(ctx, parity.Arg[string](t, call, 0))
-			sameOrError(t, call, leases, err)
-		case "holdsLease":
-			held, err := s.HoldsLease(ctx, parity.Arg[string](t, call, 0), parity.Arg[string](t, call, 1))
-			sameOrError(t, call, held, err)
-		case "acquireLease":
-			id, err := s.AcquireLease(ctx, parity.Arg[string](t, call, 0), parity.Arg[string](t, call, 1), parity.Arg[int64](t, call, 2))
-			sameOrError(t, call, id, err)
-		case "releaseLease":
-			err := s.ReleaseLease(ctx, parity.Arg[string](t, call, 0), parity.Arg[string](t, call, 1), parity.Arg[int64](t, call, 2), optionalArg[int64](t, call, 3))
-			sameOrError(t, call, nil, err)
-		case "expireLease":
-			err := s.ExpireLease(ctx, parity.Arg[string](t, call, 0), parity.Arg[int64](t, call, 1))
-			sameOrError(t, call, nil, err)
-		case "handoffLease":
-			id, err := s.HandoffLease(ctx, parity.Arg[string](t, call, 0), parity.Arg[string](t, call, 1), parity.Arg[string](t, call, 2), parity.Arg[int64](t, call, 3), optionalArg[int64](t, call, 4))
-			sameOrError(t, call, id, err)
-		case "adoptLease":
-			id, err := s.AdoptLease(ctx, parity.Arg[string](t, call, 0), parity.Arg[string](t, call, 1), parity.Arg[int64](t, call, 2))
-			sameOrError(t, call, id, err)
-		default:
-			t.Fatalf("unknown parity function %q", call.Fn)
-		}
+		replayLeaseCall(t, ctx, s, call)
 	}
 
 	fresh := t.TempDir()
@@ -84,6 +51,63 @@ func TestLeaseRowsParity(t *testing.T) {
 		if again[i].Fn != call.Fn || !bytes.Equal(again[i].Result, call.Result) {
 			t.Errorf("call %d (%s) differs over the Go-written store:\nseeded: %s\nread:   %s", i, call.Fn, call.Result, again[i].Result)
 		}
+	}
+}
+
+// replayLeaseCall routes one recorded lease call to the reader or the writer that answers it.
+func replayLeaseCall(t *testing.T, ctx context.Context, s *Store, call parity.Call) {
+	t.Helper()
+	switch call.Fn {
+	case "openLeaseId", "currentLease", "leaseHistory", "leasesByOrch", "holdsLease":
+		replayLeaseReadCall(t, ctx, s, call)
+	case "acquireLease", "releaseLease", "expireLease", "handoffLease", "adoptLease":
+		replayLeaseWriteCall(t, ctx, s, call)
+	default:
+		t.Fatalf("unknown parity function %q", call.Fn)
+	}
+}
+
+// replayLeaseReadCall runs a recorded lease reader and checks what it returned.
+func replayLeaseReadCall(t *testing.T, ctx context.Context, s *Store, call parity.Call) {
+	t.Helper()
+	switch call.Fn {
+	case "openLeaseId":
+		id, err := s.OpenLeaseID(ctx, parity.Arg[string](t, call, 0))
+		sameOrError(t, call, id, err)
+	case "currentLease":
+		lease, err := s.CurrentLease(ctx, parity.Arg[string](t, call, 0))
+		sameOrError(t, call, lease, err)
+	case "leaseHistory":
+		leases, err := s.LeaseHistory(ctx, parity.Arg[string](t, call, 0))
+		sameOrError(t, call, leases, err)
+	case "leasesByOrch":
+		leases, err := s.LeasesByOrch(ctx, parity.Arg[string](t, call, 0))
+		sameOrError(t, call, leases, err)
+	case "holdsLease":
+		held, err := s.HoldsLease(ctx, parity.Arg[string](t, call, 0), parity.Arg[string](t, call, 1))
+		sameOrError(t, call, held, err)
+	}
+}
+
+// replayLeaseWriteCall runs a recorded lease write and checks what it returned or refused.
+func replayLeaseWriteCall(t *testing.T, ctx context.Context, s *Store, call parity.Call) {
+	t.Helper()
+	switch call.Fn {
+	case "acquireLease":
+		id, err := s.AcquireLease(ctx, parity.Arg[string](t, call, 0), parity.Arg[string](t, call, 1), parity.Arg[int64](t, call, 2))
+		sameOrError(t, call, id, err)
+	case "releaseLease":
+		err := s.ReleaseLease(ctx, parity.Arg[string](t, call, 0), parity.Arg[string](t, call, 1), parity.Arg[int64](t, call, 2), optionalArg[int64](t, call, 3))
+		sameOrError(t, call, nil, err)
+	case "expireLease":
+		err := s.ExpireLease(ctx, parity.Arg[string](t, call, 0), parity.Arg[int64](t, call, 1))
+		sameOrError(t, call, nil, err)
+	case "handoffLease":
+		id, err := s.HandoffLease(ctx, parity.Arg[string](t, call, 0), parity.Arg[string](t, call, 1), parity.Arg[string](t, call, 2), parity.Arg[int64](t, call, 3), optionalArg[int64](t, call, 4))
+		sameOrError(t, call, id, err)
+	case "adoptLease":
+		id, err := s.AdoptLease(ctx, parity.Arg[string](t, call, 0), parity.Arg[string](t, call, 1), parity.Arg[int64](t, call, 2))
+		sameOrError(t, call, id, err)
 	}
 }
 

@@ -125,17 +125,9 @@ func PeerOrchs(ctx context.Context, liveness *processplace.Liveness, s *store.St
 	}
 	var seen map[string]struct{}
 	if kind != orchd.CallerKindOperator {
-		id, err := leadingCallerID(ctx, s, credential)
+		seen, err = collectPairedOrchs(ctx, s, credential)
 		if err != nil {
 			return nil, err
-		}
-		ids, err := s.PairedOrchIDs(ctx, id)
-		if err != nil {
-			return nil, err
-		}
-		seen = make(map[string]struct{}, len(ids))
-		for _, paired := range ids {
-			seen[paired] = struct{}{}
 		}
 	}
 	rows, err := s.LiveAgents(ctx)
@@ -148,26 +140,7 @@ func PeerOrchs(ctx context.Context, liveness *processplace.Liveness, s *store.St
 	}
 	peers := make([]orchd.PeerOrch, 0)
 	for _, row := range rows {
-		leading, err := IsLeadingOrch(ctx, s, row)
-		if err != nil {
-			return nil, err
-		}
-		if !leading {
-			continue
-		}
-		if seen != nil {
-			if _, ok := seen[row.ID]; !ok {
-				continue
-			}
-		}
-		live, err := liveness.AgentIsLive(ctx, types.AgentId(row.ID), linked)
-		if err != nil {
-			return nil, err
-		}
-		if !live {
-			continue
-		}
-		peer, err := peerOrchOf(ctx, s, row.ID)
+		peer, err := findVisiblePeer(ctx, liveness, s, row, linked, seen)
 		if err != nil {
 			return nil, err
 		}
@@ -176,6 +149,48 @@ func PeerOrchs(ctx context.Context, liveness *processplace.Liveness, s *store.St
 		}
 	}
 	return peers, nil
+}
+
+// collectPairedOrchs is the set of orch ids paired with the leading orch the caller speaks for.
+func collectPairedOrchs(ctx context.Context, s *store.Store, credential orchd.Caller) (map[string]struct{}, error) {
+	id, err := leadingCallerID(ctx, s, credential)
+	if err != nil {
+		return nil, err
+	}
+	ids, err := s.PairedOrchIDs(ctx, id)
+	if err != nil {
+		return nil, err
+	}
+	seen := make(map[string]struct{}, len(ids))
+	for _, paired := range ids {
+		seen[paired] = struct{}{}
+	}
+	return seen, nil
+}
+
+// findVisiblePeer returns the peer a live row is, or nil when the row is not a leading orch the caller may see.
+// seen is nil when every leading orch is visible.
+func findVisiblePeer(ctx context.Context, liveness *processplace.Liveness, s *store.Store, row types.AgentRow, linked map[orchd.HostId]store.LinkedHost, seen map[string]struct{}) (*orchd.PeerOrch, error) {
+	leading, err := IsLeadingOrch(ctx, s, row)
+	if err != nil {
+		return nil, err
+	}
+	if !leading {
+		return nil, nil
+	}
+	if seen != nil {
+		if _, ok := seen[row.ID]; !ok {
+			return nil, nil
+		}
+	}
+	live, err := liveness.AgentIsLive(ctx, types.AgentId(row.ID), linked)
+	if err != nil {
+		return nil, err
+	}
+	if !live {
+		return nil, nil
+	}
+	return peerOrchOf(ctx, s, row.ID)
 }
 
 func pairIDs(ids []string) ([2]string, error) {

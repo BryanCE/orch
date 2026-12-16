@@ -21,19 +21,7 @@ func TestCurrentSigningParity(t *testing.T) {
 			}
 			answer := `{"signing":` + string(signing) + `}`
 			dir := t.TempDir()
-			fake := clienttest.ServeAnswers(t, dir, func(method string) clienttest.Reply {
-				switch method {
-				case "daemon-status":
-					return clienttest.Reply{Result: `{"codeHash":"hash","held":0,"pid":1,"socket":"socket","startedAt":"started","uptimeSec":0,"subsystems":{"livenessTick":"running","settingsWatch":"running","workLoop":"running"}}`}
-				case "grant-signer":
-					if scenario == "refuse" {
-						return clienttest.Reply{Refused: true}
-					}
-					return clienttest.Reply{Result: answer}
-				default:
-					return clienttest.Reply{Refused: true}
-				}
-			})
+			fake := clienttest.ServeAnswers(t, dir, signingReplyFor(scenario, answer))
 			services := types.DaemonClient{OrchDir: types.OrchDir(dir), Settings: clienttest.DefaultSettings(t, dir)}
 			var resultValue json.RawMessage
 			var commandErr error
@@ -48,9 +36,7 @@ func TestCurrentSigningParity(t *testing.T) {
 					resultValue = encoded
 				}
 			})
-			if sent := fake.Sent(); len(sent) != 2 || !strings.Contains(sent[0], `"method":"daemon-status"`) || !strings.Contains(sent[1], `"method":"grant-signer"`) {
-				t.Fatalf("requests = %v, want daemon-status then grant-signer", sent)
-			}
+			checkSigningRequests(t, fake.Sent())
 			if commandErr != nil {
 				encodedError, marshalErr := json.Marshal(commandErr.Error())
 				if marshalErr != nil {
@@ -61,5 +47,29 @@ func TestCurrentSigningParity(t *testing.T) {
 			}
 			parity.Same(t, call, map[string]json.RawMessage{"value": resultValue, "sent": json.RawMessage(`["daemon-status","grant-signer"]`), "output": json.RawMessage(`"` + output + `"`)})
 		})
+	}
+}
+
+// signingReplyFor answers the fake daemon's methods for one signing scenario: a refused grant-signer for "refuse", otherwise the given answer.
+func signingReplyFor(scenario, answer string) func(method string) clienttest.Reply {
+	return func(method string) clienttest.Reply {
+		switch method {
+		case "daemon-status":
+			return clienttest.Reply{Result: `{"codeHash":"hash","held":0,"pid":1,"socket":"socket","startedAt":"started","uptimeSec":0,"subsystems":{"livenessTick":"running","settingsWatch":"running","workLoop":"running"}}`}
+		case "grant-signer":
+			if scenario == "refuse" {
+				return clienttest.Reply{Refused: true}
+			}
+			return clienttest.Reply{Result: answer}
+		default:
+			return clienttest.Reply{Refused: true}
+		}
+	}
+}
+
+// checkSigningRequests fails the test unless the daemon saw daemon-status then grant-signer.
+func checkSigningRequests(t *testing.T, sent []string) {
+	if len(sent) != 2 || !strings.Contains(sent[0], `"method":"daemon-status"`) || !strings.Contains(sent[1], `"method":"grant-signer"`) {
+		t.Fatalf("requests = %v, want daemon-status then grant-signer", sent)
 	}
 }

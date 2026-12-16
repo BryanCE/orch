@@ -4,6 +4,7 @@ import (
 	"context"
 	"fmt"
 	"math"
+	"strings"
 	"time"
 
 	"github.com/BryanCE/orch/packages/orch-go/internal/daemon/server"
@@ -227,15 +228,9 @@ func waitOn(ruling wire.CommandLockResult) (string, bool, error) {
 // ruleLock is the ruling on the lock as it stands now: run and take it, or wait or give up. A live
 // holder is any holder the liveness test does not call dead.
 func ruleLock(state *server.DaemonState, ctx context.Context, db *store.Store, book *presence.Book, settings LockSettings, params LockRequest, publish lockPublish) (wire.CommandLockResult, error) {
-	var agent orchd.Optional[string]
-	if params.Agent.Set {
-		view, err := db.AgentView(ctx, params.Agent.Value)
-		if err != nil {
-			return wire.CommandLockResult{}, err
-		}
-		if view != nil {
-			agent = params.Agent
-		}
+	agent, err := knownLockAgent(ctx, db, params)
+	if err != nil {
+		return wire.CommandLockResult{}, err
 	}
 	wanted, err := wantedPatterns(ctx, db, settings.LockedCommands, params, agent)
 	if err != nil {
@@ -246,11 +241,48 @@ func ruleLock(state *server.DaemonState, ctx context.Context, db *store.Store, b
 		return wire.CommandLockResult{}, err
 	}
 	own := heldBy(params)
-	linked, err := linkedOf(ctx, db)
+	blocking, err := firstLiveBlocker(ctx, state, db, rows, own)
 	if err != nil {
 		return wire.CommandLockResult{}, err
 	}
-	var blocking *store.CommandLockRow
+	waitedMs := state.Clock().UnixMilli() - int64(params.WaitingSince)
+	if blocking != nil {
+		return blockedVerdict(state, ctx, db, book, settings.LockWaitMs, waitedMs, *blocking, agent, publish)
+	}
+	if err := takeWantedLocks(ctx, state, db, params, agent, wanted, rows, own); err != nil {
+		return wire.CommandLockResult{}, err
+	}
+	if agent.Set {
+		if err := resumeWaitingAgent(state, ctx, db, book, agent.Value, wanted, waitedMs, publish); err != nil {
+			return wire.CommandLockResult{}, err
+		}
+	}
+	return runVerdict(wanted)
+}
+
+// knownLockAgent is the request's agent when the store knows it, and unset otherwise.
+func knownLockAgent(ctx context.Context, db *store.Store, params LockRequest) (orchd.Optional[string], error) {
+	var agent orchd.Optional[string]
+	if !params.Agent.Set {
+		return agent, nil
+	}
+	view, err := db.AgentView(ctx, params.Agent.Value)
+	if err != nil {
+		return agent, err
+	}
+	if view != nil {
+		agent = params.Agent
+	}
+	return agent, nil
+}
+
+// firstLiveBlocker is the first lock row held by another process that the liveness test does not call
+// dead, or nil when none blocks.
+func firstLiveBlocker(ctx context.Context, state *server.DaemonState, db *store.Store, rows []store.CommandLockRow, own func(store.CommandLockRow) bool) (*store.CommandLockRow, error) {
+	linked, err := linkedOf(ctx, db)
+	if err != nil {
+		return nil, err
+	}
 	for index := range rows {
 		row := rows[index]
 		if own(row) {
@@ -258,27 +290,22 @@ func ruleLock(state *server.DaemonState, ctx context.Context, db *store.Store, b
 		}
 		dead, err := server.HolderIsDead(state.Liveness, linked, row)
 		if err != nil {
-			return wire.CommandLockResult{}, err
+			return nil, err
 		}
 		if !dead {
-			blocking = &row
-			break
+			return &row, nil
 		}
 	}
-	waitedMs := state.Clock().UnixMilli() - int64(params.WaitingSince)
-	if blocking != nil {
-		return blockedVerdict(state, ctx, db, book, settings.LockWaitMs, waitedMs, *blocking, agent, publish)
-	}
+	return nil, nil
+}
+
+// takeWantedLocks takes every wanted pattern the process does not hold yet, and drops the stale rows
+// other processes left.
+func takeWantedLocks(ctx context.Context, state *server.DaemonState, db *store.Store, params LockRequest, agent orchd.Optional[string], wanted []string, rows []store.CommandLockRow, own func(store.CommandLockRow) bool) error {
 	acquiredAt := state.Clock().UnixMilli()
 	taken := []store.CommandLockRow{}
 	for _, pattern := range wanted {
-		held := false
-		for _, row := range rows {
-			if row.Pattern == pattern && own(row) {
-				held = true
-			}
-		}
-		if !held {
+		if !holdsPattern(rows, pattern, own) {
 			taken = append(taken, store.CommandLockRow{Pattern: pattern, HostID: string(params.Process.Host), Pid: params.Process.Pid, StartToken: params.Process.StartToken, AgentID: agent, Command: params.Command, AcquiredAt: acquiredAt})
 		}
 	}
@@ -288,28 +315,30 @@ func ruleLock(state *server.DaemonState, ctx context.Context, db *store.Store, b
 			stale = append(stale, row.Pattern)
 		}
 	}
-	if err := db.TakeCommandLocks(ctx, taken, stale); err != nil {
-		return wire.CommandLockResult{}, err
-	}
-	if agent.Set {
-		lockState, err := lockStateOf(ctx, book, agent.Value)
-		if err != nil {
-			return wire.CommandLockResult{}, err
-		}
-		if lockState != nil && *lockState == orchd.AgentStateWaiting {
-			joined := ""
-			for index, pattern := range wanted {
-				if index > 0 {
-					joined += `", "`
-				}
-				joined += pattern
-			}
-			if err := moveAgent(state, ctx, db, agent.Value, orchd.AgentStateWaiting, orchd.AgentStateWorking, fmt.Sprintf(`got "%s" after %s`, joined, seconds(waitedMs)), publish); err != nil {
-				return wire.CommandLockResult{}, err
-			}
+	return db.TakeCommandLocks(ctx, taken, stale)
+}
+
+// holdsPattern reports whether one of the process's own rows holds pattern.
+func holdsPattern(rows []store.CommandLockRow, pattern string, own func(store.CommandLockRow) bool) bool {
+	for _, row := range rows {
+		if row.Pattern == pattern && own(row) {
+			return true
 		}
 	}
-	return runVerdict(wanted)
+	return false
+}
+
+// resumeWaitingAgent moves an agent that waited on the lock back to working, saying what it got.
+func resumeWaitingAgent(state *server.DaemonState, ctx context.Context, db *store.Store, book *presence.Book, agentID string, wanted []string, waitedMs int64, publish lockPublish) error {
+	lockState, err := lockStateOf(ctx, book, agentID)
+	if err != nil {
+		return err
+	}
+	if lockState == nil || *lockState != orchd.AgentStateWaiting {
+		return nil
+	}
+	joined := strings.Join(wanted, `", "`)
+	return moveAgent(state, ctx, db, agentID, orchd.AgentStateWaiting, orchd.AgentStateWorking, fmt.Sprintf(`got "%s" after %s`, joined, seconds(waitedMs)), publish)
 }
 
 // UnlockCommand releases every lock a process holds, and wakes the requests waiting on locks for each

@@ -224,50 +224,60 @@ func resolveSpawnPrompts(flags SpawnFlags, n int) ([]orchd.Optional[string], err
 		return nil, usage(flags.At, "give the task as --prompt, --file or --tasks, not more than one")
 	}
 	if flags.TasksFile.Set {
-		tasks, err := readTasksFile(flags.TasksFile.Value, n)
-		if err != nil {
-			return nil, err
-		}
-		out := make([]orchd.Optional[string], len(tasks))
-		for i := range tasks {
-			out[i] = orchd.Some(tasks[i])
-		}
-		return out, nil
+		return taskPromptsFromFile(flags.TasksFile.Value, n)
 	}
 	if len(flags.PromptFiles) > 0 {
-		stdin := 0
-		for _, file := range flags.PromptFiles {
-			if file == "-" {
-				stdin++
-			}
-		}
-		if stdin > 1 {
-			return nil, usage(flags.At, "--file - reads stdin once; name it at most once")
-		}
-		files, err := perAgent(flags.At, "--file", flags.PromptFiles, n)
-		if err != nil {
-			return nil, err
-		}
-		cache := map[string]string{}
-		out := make([]orchd.Optional[string], len(files))
-		for i, file := range files {
-			if !file.Set {
-				continue
-			}
-			text, cached := cache[file.Value]
-			if !cached {
-				read, err := commands.ReadPromptFile(file.Value)
-				if err != nil {
-					return nil, err
-				}
-				text = read
-				cache[file.Value] = text
-			}
-			out[i] = orchd.Some(text)
-		}
-		return out, nil
+		return readPromptFiles(flags, n)
 	}
 	return perAgent(flags.At, "--prompt", flags.PromptFlags, n)
+}
+
+// taskPromptsFromFile returns one task per agent from a `--tasks` file.
+func taskPromptsFromFile(source string, n int) ([]orchd.Optional[string], error) {
+	tasks, err := readTasksFile(source, n)
+	if err != nil {
+		return nil, err
+	}
+	out := make([]orchd.Optional[string], len(tasks))
+	for i := range tasks {
+		out[i] = orchd.Some(tasks[i])
+	}
+	return out, nil
+}
+
+// readPromptFiles returns each agent's prompt from its `--file`, reading each named file once.
+func readPromptFiles(flags SpawnFlags, n int) ([]orchd.Optional[string], error) {
+	stdin := 0
+	for _, file := range flags.PromptFiles {
+		if file == "-" {
+			stdin++
+		}
+	}
+	if stdin > 1 {
+		return nil, usage(flags.At, "--file - reads stdin once; name it at most once")
+	}
+	files, err := perAgent(flags.At, "--file", flags.PromptFiles, n)
+	if err != nil {
+		return nil, err
+	}
+	cache := map[string]string{}
+	out := make([]orchd.Optional[string], len(files))
+	for i, file := range files {
+		if !file.Set {
+			continue
+		}
+		text, cached := cache[file.Value]
+		if !cached {
+			read, err := commands.ReadPromptFile(file.Value)
+			if err != nil {
+				return nil, err
+			}
+			text = read
+			cache[file.Value] = text
+		}
+		out[i] = orchd.Some(text)
+	}
+	return out, nil
 }
 
 func readTasksFile(source string, n int) ([]string, error) {
@@ -406,18 +416,75 @@ func planAgent(flags SpawnFlags, settings types.OrchSettings, agent agentPlanInp
 	return orchd.SpawnAgent{Name: agent.name, Harness: agent.adapter, Model: tuning.Model, Thinking: tuning.Thinking, Prompt: agent.prompt, ReadOnly: agent.readOnly}, nil
 }
 
+// checkSpawnHostFlags refuses the flags that `--host` cannot honour on that host.
+func checkSpawnHostFlags(flags SpawnFlags) error {
+	if !flags.Host.Set {
+		return nil
+	}
+	if !flags.DirFlag.Set {
+		return usage(flags.At, "--host needs --dir <path on that host>: this machine's directory names nothing there")
+	}
+	if flags.BackendFlag.Set {
+		return usage(flags.At, "--host runs the agents with no plexer on that host; drop --plexer")
+	}
+	if flags.Worktree.Wanted || flags.Worktree.Provider.Set {
+		return usage(flags.At, "--host cannot make a worktree on that host yet; drop --worktree")
+	}
+	return nil
+}
+
+// spawnPromptsWithReferences returns each agent's task with its `--with` references added.
+func spawnPromptsWithReferences(flags SpawnFlags, n int, references [][]types.ContextReference) ([]orchd.Optional[string], error) {
+	raw, err := resolveSpawnPrompts(flags, n)
+	if err != nil {
+		return nil, err
+	}
+	prompts := make([]orchd.Optional[string], len(raw))
+	for i, prompt := range raw {
+		if !prompt.Set {
+			continue
+		}
+		prompts[i] = orchd.Some(workerprompt.TaskWithReferences(prompt.Value, references[i]))
+	}
+	return prompts, nil
+}
+
+// planSpawnAgents returns each named agent's launch, from its adapter, model, prompt and `--out`.
+func planSpawnAgents(flags SpawnFlags, settings types.OrchSettings, names []string, prompts []orchd.Optional[string]) ([]orchd.SpawnAgent, error) {
+	n := len(names)
+	adapters, err := resolveSpawnAdapters(flags, settings, n)
+	if err != nil {
+		return nil, err
+	}
+	models, err := perAgent(flags.At, "--model", flags.ModelFlags, n)
+	if err != nil {
+		return nil, err
+	}
+	outs, err := perAgent(flags.At, "--out", flags.OutDirs, n)
+	if err != nil {
+		return nil, err
+	}
+	agents := make([]orchd.SpawnAgent, len(names))
+	for index, name := range names {
+		if index >= len(adapters) || index >= len(prompts) {
+			return nil, refusal.Die("could not resolve spawn agent plan")
+		}
+		readOnly, err := readOnlyFor(flags, outs[index])
+		if err != nil {
+			return nil, err
+		}
+		agents[index], err = planAgent(flags, settings, agentPlanInput{name: name, adapter: adapters[index], model: models[index], prompt: prompts[index], readOnly: readOnly})
+		if err != nil {
+			return nil, err
+		}
+	}
+	return agents, nil
+}
+
 // ResolveSpawnSettings returns what `orch spawn` asks orchd for, from its flags and the settings.
 func ResolveSpawnSettings(flags SpawnFlags, settings types.OrchSettings) (SpawnRequest, error) {
-	if flags.Host.Set {
-		if !flags.DirFlag.Set {
-			return SpawnRequest{}, usage(flags.At, "--host needs --dir <path on that host>: this machine's directory names nothing there")
-		}
-		if flags.BackendFlag.Set {
-			return SpawnRequest{}, usage(flags.At, "--host runs the agents with no plexer on that host; drop --plexer")
-		}
-		if flags.Worktree.Wanted || flags.Worktree.Provider.Set {
-			return SpawnRequest{}, usage(flags.At, "--host cannot make a worktree on that host yet; drop --worktree")
-		}
+	if err := checkSpawnHostFlags(flags); err != nil {
+		return SpawnRequest{}, err
 	}
 	if !flags.ReadOnly && len(flags.OutDirs) > 0 {
 		return SpawnRequest{}, usage(flags.At, "--out names where a read-only agent may write; add --read-only")
@@ -434,47 +501,17 @@ func ResolveSpawnSettings(flags SpawnFlags, settings types.OrchSettings) (SpawnR
 	if err != nil {
 		return SpawnRequest{}, err
 	}
-	n := len(names)
 	references, err := referencesByAgent(flags.WithPaths, names)
 	if err != nil {
 		return SpawnRequest{}, err
 	}
-	raw, err := resolveSpawnPrompts(flags, n)
+	prompts, err := spawnPromptsWithReferences(flags, len(names), references)
 	if err != nil {
 		return SpawnRequest{}, err
 	}
-	prompts := make([]orchd.Optional[string], len(raw))
-	for i, prompt := range raw {
-		if !prompt.Set {
-			continue
-		}
-		prompts[i] = orchd.Some(workerprompt.TaskWithReferences(prompt.Value, references[i]))
-	}
-	adapters, err := resolveSpawnAdapters(flags, settings, n)
+	agents, err := planSpawnAgents(flags, settings, names, prompts)
 	if err != nil {
 		return SpawnRequest{}, err
-	}
-	models, err := perAgent(flags.At, "--model", flags.ModelFlags, n)
-	if err != nil {
-		return SpawnRequest{}, err
-	}
-	outs, err := perAgent(flags.At, "--out", flags.OutDirs, n)
-	if err != nil {
-		return SpawnRequest{}, err
-	}
-	agents := make([]orchd.SpawnAgent, len(names))
-	for index, name := range names {
-		if index >= len(adapters) || index >= len(prompts) {
-			return SpawnRequest{}, refusal.Die("could not resolve spawn agent plan")
-		}
-		readOnly, err := readOnlyFor(flags, outs[index])
-		if err != nil {
-			return SpawnRequest{}, err
-		}
-		agents[index], err = planAgent(flags, settings, agentPlanInput{name: name, adapter: adapters[index], model: models[index], prompt: prompts[index], readOnly: readOnly})
-		if err != nil {
-			return SpawnRequest{}, err
-		}
 	}
 	params := spawnParams{
 		Agents: agents,

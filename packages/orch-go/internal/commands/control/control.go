@@ -271,23 +271,7 @@ func CmdMessage(ctx context.Context, services types.DaemonClient, args []string)
 	flags, positional := invocation.Flags, invocation.Positional
 	json := flags.Has("--json")
 	all := flags.Has("--all")
-	first, rest := "", []string{}
-	if len(positional) > 0 {
-		first, rest = positional[0], positional[1:]
-	}
-	names := []string{}
-	if !all {
-		for _, name := range strings.Split(first, ",") {
-			if len(name) > 0 {
-				names = append(names, name)
-			}
-		}
-	}
-	words := rest
-	if all {
-		words = positional
-	}
-	body := strings.Join(words, " ")
+	names, body := splitMessageArgs(positional, all)
 	if len(body) == 0 || (!all && len(names) == 0) {
 		return cli.UsageErrorFor(invocation.Command, invocation.Path, "")
 	}
@@ -315,31 +299,69 @@ func CmdMessage(ctx context.Context, services types.DaemonClient, args []string)
 		return err
 	}
 	suffix := " " + util.ARROW + " " + text.Truncate(util.Collapse(body), 60)
+	return reportMessageOutcomes(services, outcomes, suffix, json)
+}
+
+// splitMessageArgs reads a message's positional args: the target names (the first arg, comma
+// separated, unless --all) and the body text that follows.
+func splitMessageArgs(positional []string, all bool) ([]string, string) {
+	if all {
+		return []string{}, strings.Join(positional, " ")
+	}
+	if len(positional) == 0 {
+		return []string{}, ""
+	}
+	return splitMessageNames(positional[0]), strings.Join(positional[1:], " ")
+}
+
+// splitMessageNames splits a comma-separated list of target names, dropping empty entries.
+func splitMessageNames(list string) []string {
+	names := []string{}
+	for _, name := range strings.Split(list, ",") {
+		if len(name) > 0 {
+			names = append(names, name)
+		}
+	}
+	return names
+}
+
+// reportMessageOutcomes reports each target's outcome and fails the command when every target refused.
+func reportMessageOutcomes(services types.DaemonClient, outcomes []messageOutcome, suffix string, json bool) error {
 	allRefused := true
 	for _, outcome := range outcomes {
 		if outcome.Sent {
 			allRefused = false
-			action := shared.DeliveryActionMessage
-			if outcome.Result.Answered {
-				action = shared.DeliveryActionAnswer
-			}
-			if err := reportDelivery(deliveryIdentity{Target: outcome.Key, Name: outcome.Name, Action: action}, outcome.Result.Id, types.DeliveryAck(outcome.Result.Ack), json, suffix); err != nil {
+			if err := reportSentMessage(outcome, suffix, json); err != nil {
 				return err
 			}
 			continue
 		}
-		services.Logger.ForAgent(outcome.Key).Warn("message.refused", orchlog.Text("reason", outcome.Reason), orchlog.Text("target", outcome.Key))
-		if json {
-			if err := commands.PrintJSON(orchd.MessageRefusedOutput{Target: outcome.Key, Name: outcome.Name, Refused: outcome.Reason}, false); err != nil {
-				return err
-			}
-		} else {
-			commands.Stdout.Print(fmt.Sprintf("Refused %s: %s\n", outcome.Name, outcome.Reason))
+		if err := reportRefusedMessage(services, outcome, json); err != nil {
+			return err
 		}
 	}
 	if allRefused {
 		commands.ExitCode = orchd.ExitCodeFailure
 	}
+	return nil
+}
+
+// reportSentMessage reports a delivered message, as an answer when the agent answered it.
+func reportSentMessage(outcome messageOutcome, suffix string, json bool) error {
+	action := shared.DeliveryActionMessage
+	if outcome.Result.Answered {
+		action = shared.DeliveryActionAnswer
+	}
+	return reportDelivery(deliveryIdentity{Target: outcome.Key, Name: outcome.Name, Action: action}, outcome.Result.Id, types.DeliveryAck(outcome.Result.Ack), json, suffix)
+}
+
+// reportRefusedMessage logs and reports a target that refused the message.
+func reportRefusedMessage(services types.DaemonClient, outcome messageOutcome, json bool) error {
+	services.Logger.ForAgent(outcome.Key).Warn("message.refused", orchlog.Text("reason", outcome.Reason), orchlog.Text("target", outcome.Key))
+	if json {
+		return commands.PrintJSON(orchd.MessageRefusedOutput{Target: outcome.Key, Name: outcome.Name, Refused: outcome.Reason}, false)
+	}
+	commands.Stdout.Print(fmt.Sprintf("Refused %s: %s\n", outcome.Name, outcome.Reason))
 	return nil
 }
 
@@ -365,30 +387,11 @@ func CmdModel(ctx context.Context, services types.DaemonClient, args []string) e
 	if ent.PaneId.Set {
 		handle = ent.PaneId.Value
 	}
-	if resolved.View == nil || resolved.View.HarnessId == "" {
-		return refusal.Die(fmt.Sprintf("Target \"%s\" has no recorded harness - cannot determine its model mechanism.", target))
-	}
-	adapter, err := commands.AdapterIdOrDie(resolved.View.HarnessId)
+	spec, err := modelSpecFor(ctx, services, resolved, target, modelArg)
 	if err != nil {
 		return err
 	}
-	settings, err := services.Settings.Current()
-	if err != nil {
-		return err
-	}
-	tuning, err := session.ResolveTuningOrDie(types.AgentFlags{ModelFlag: orchd.Some(modelArg)}, settings, adapter, nil)
-	if err != nil {
-		return err
-	}
-	// Admitted by orchd before the pin, so a short name is expanded once and the spec this command
-	// reports back is the one the agent was actually pinned to.
 	label := commands.TargetName(resolved)
-	admitted, err := spawn.AdmitModel(ctx, services, adapter, tuning.Model, orchd.Some(label))
-	if err != nil {
-		return err
-	}
-	thinking := string(tuning.Thinking)
-	spec := policy.ModelSpec(admitted.Model, orchd.Some(thinking))
 	result, err := setAgentModel(ctx, services, ent.Key, spec, gov)
 	if err != nil {
 		return err
@@ -406,6 +409,35 @@ func CmdModel(ctx context.Context, services types.DaemonClient, args []string) e
 	}
 	commands.Stdout.Print(fmt.Sprintf("Changed %s's model: %s %s %s.\n", label, previous, util.ARROW, result.Now))
 	return nil
+}
+
+// modelSpecFor resolves the requested model for the target's harness and has orchd admit it, returning
+// the model spec the agent is pinned to.
+func modelSpecFor(ctx context.Context, services types.DaemonClient, resolved commands.ResolvedTarget, target, modelArg string) (string, error) {
+	if resolved.View == nil || resolved.View.HarnessId == "" {
+		return "", refusal.Die(fmt.Sprintf("Target \"%s\" has no recorded harness - cannot determine its model mechanism.", target))
+	}
+	adapter, err := commands.AdapterIdOrDie(resolved.View.HarnessId)
+	if err != nil {
+		return "", err
+	}
+	settings, err := services.Settings.Current()
+	if err != nil {
+		return "", err
+	}
+	tuning, err := session.ResolveTuningOrDie(types.AgentFlags{ModelFlag: orchd.Some(modelArg)}, settings, adapter, nil)
+	if err != nil {
+		return "", err
+	}
+	// Admitted by orchd before the pin, so a short name is expanded once and the spec this command
+	// reports back is the one the agent was actually pinned to.
+	label := commands.TargetName(resolved)
+	admitted, err := spawn.AdmitModel(ctx, services, adapter, tuning.Model, orchd.Some(label))
+	if err != nil {
+		return "", err
+	}
+	thinking := string(tuning.Thinking)
+	return policy.ModelSpec(admitted.Model, orchd.Some(thinking)), nil
 }
 
 // modelChange is what retargeting an agent's model found: the model it held, the one it holds now,
@@ -607,10 +639,8 @@ func CmdDispatch(ctx context.Context, services types.DaemonClient, args []string
 	if err != nil {
 		return err
 	}
-	if flags.Rename.Set {
-		if err := renameBeforeDispatch(ctx, services, resolved, currentName, flags.Rename.Value, gov); err != nil {
-			return err
-		}
+	if err := renameForDispatch(ctx, services, resolved, currentName, flags, gov); err != nil {
+		return err
 	}
 	// Address the daemon by the one canonical identity, never the handle: a second registry row keyed by
 	// handle forks the agent and makes every later control target ambiguous (dispatch/message/reset all
@@ -624,13 +654,7 @@ func CmdDispatch(ctx context.Context, services types.DaemonClient, args []string
 	if err != nil {
 		return err
 	}
-	var workerPlace *placement.WorkerPlace
-	if resolved.View != nil {
-		workerPlace = &placement.WorkerPlace{}
-		workerPlace.Environment.Cwd = resolved.View.Environment.Cwd
-		workerPlace.Environment.Branch = resolved.View.Environment.Branch
-	}
-	headerContext := placement.WorkerHeaderContextOf(self, current, workerPlace)
+	headerContext := placement.WorkerHeaderContextOf(self, current, dispatchWorkerPlace(resolved))
 	result, err := DispatchToAgent(ctx, services, services.Logger, key, resolved.Prompt, types.DispatchToAgentOptions{Raw: resolved.Raw, Harness: resolved.Adapter, Context: &headerContext, Gov: &gov})
 	if err != nil {
 		return err
@@ -643,6 +667,25 @@ func CmdDispatch(ctx context.Context, services types.DaemonClient, args []string
 	// The id names this dispatch in `orch status` (.dispatchId): matching the two proves the agent runs
 	// the prompt this command sent, not some other delivery.
 	return reportDelivery(deliveryIdentity{Target: key, Name: effectiveName, Action: shared.DeliveryActionDispatch}, result.ID, result.Ack, resolved.JSON, "")
+}
+
+// renameForDispatch renames the agent before the dispatch, when --rename was given.
+func renameForDispatch(ctx context.Context, services types.DaemonClient, resolved dispatchSettings, currentName string, flags dispatchFlagSet, gov types.WriteGovernance) error {
+	if !flags.Rename.Set {
+		return nil
+	}
+	return renameBeforeDispatch(ctx, services, resolved, currentName, flags.Rename.Value, gov)
+}
+
+// dispatchWorkerPlace is the checkout the dispatched worker runs in: the recorded view's, when the agent has one.
+func dispatchWorkerPlace(resolved dispatchSettings) *placement.WorkerPlace {
+	if resolved.View == nil {
+		return nil
+	}
+	place := &placement.WorkerPlace{}
+	place.Environment.Cwd = resolved.View.Environment.Cwd
+	place.Environment.Branch = resolved.View.Environment.Branch
+	return place
 }
 
 // DispatchFlags is the dispatch spec's flags as the resolvers read them.
@@ -680,16 +723,9 @@ func resolveDispatchSettings(ctx context.Context, services types.DaemonClient, s
 	if err != nil {
 		return dispatchSettings{}, err
 	}
-	if len(flags.Positional) == 0 || flags.Positional[0] == "" {
-		return dispatchSettings{}, cli.UsageErrorFor(invocation.Command, invocation.Path, "")
-	}
-	target := flags.Positional[0]
-	prompt, err := promptBody(flags)
+	target, prompt, err := dispatchTargetAndPrompt(invocation, flags)
 	if err != nil {
 		return dispatchSettings{}, err
-	}
-	if prompt == "" {
-		return dispatchSettings{}, cli.UsageErrorFor(invocation.Command, invocation.Path, "")
 	}
 	resolved, err := resolveDriveTarget(ctx, services, self, target, gov)
 	if err != nil {
@@ -708,12 +744,37 @@ func resolveDispatchSettings(ctx context.Context, services types.DaemonClient, s
 	if err != nil {
 		return dispatchSettings{}, err
 	}
-	references := make([]types.ContextReference, len(flags.WithPaths))
-	for i, path := range flags.WithPaths {
-		references[i], err = commands.ContextReference(path)
-		if err != nil {
-			return dispatchSettings{}, err
-		}
+	references, err := contextReferences(flags.WithPaths)
+	if err != nil {
+		return dispatchSettings{}, err
 	}
 	return dispatchSettings{Adapter: adapter, Model: session.RequestedModel(flags.AgentFlags).Value, Raw: flags.Raw, JSON: flags.JSON, Ent: ent, View: resolved.View, Handle: handle, Prompt: workerprompt.TaskWithReferences(prompt, references), KeepContext: flags.KeepContext}, nil
+}
+
+// dispatchTargetAndPrompt reads the dispatch target (the first positional) and the prompt body; both are required.
+func dispatchTargetAndPrompt(invocation cli.Invocation, flags dispatchFlagSet) (string, string, error) {
+	if len(flags.Positional) == 0 || flags.Positional[0] == "" {
+		return "", "", cli.UsageErrorFor(invocation.Command, invocation.Path, "")
+	}
+	prompt, err := promptBody(flags)
+	if err != nil {
+		return "", "", err
+	}
+	if prompt == "" {
+		return "", "", cli.UsageErrorFor(invocation.Command, invocation.Path, "")
+	}
+	return flags.Positional[0], prompt, nil
+}
+
+// contextReferences resolves each --with path into a context reference, in order.
+func contextReferences(paths []string) ([]types.ContextReference, error) {
+	references := make([]types.ContextReference, len(paths))
+	for i, path := range paths {
+		reference, err := commands.ContextReference(path)
+		if err != nil {
+			return nil, err
+		}
+		references[i] = reference
+	}
+	return references, nil
 }

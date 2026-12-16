@@ -162,6 +162,52 @@ func question(reader *bufio.Reader, prompt string) (string, error) {
 	return strings.TrimRight(line, "\r\n"), nil
 }
 
+// printReviewItem prints one review's target, branch, task, summary and diff.
+func printReviewItem(item reviewItem) {
+	commands.Stdout.Print(fmt.Sprintf("\n=== %s: %s vs %s ===\n", item.Target, item.Branch, item.Base))
+	if item.Task != "" {
+		commands.Stdout.Print(fmt.Sprintf("Task: %s\n", item.Task))
+	}
+	if item.Summary != "" {
+		commands.Stdout.Print(fmt.Sprintf("Summary: %s\n", item.Summary))
+	}
+	diff := item.Diff
+	if diff == "" {
+		diff = "(no diff)\n"
+	}
+	ending := "\n"
+	if strings.HasSuffix(item.Diff, "\n") {
+		ending = ""
+	}
+	commands.Stdout.Print("\n" + diff + ending)
+}
+
+// askReviewAction asks until the person answers approve, reject or skip, and returns that letter.
+func askReviewAction(reader *bufio.Reader) (string, error) {
+	action := ""
+	for action != "a" && action != "r" && action != "s" {
+		answer, err := question(reader, "Action [a]pprove/[r]eject/[s]kip: ")
+		if err != nil {
+			return "", err
+		}
+		action = strings.ToLower(js.Trim(answer))
+	}
+	return action, nil
+}
+
+// askRejectFeedback asks until the person gives non-blank feedback, and returns it.
+func askRejectFeedback(reader *bufio.Reader) (string, error) {
+	feedback := ""
+	for js.Trim(feedback) == "" {
+		var err error
+		feedback, err = question(reader, "Feedback: ")
+		if err != nil {
+			return "", err
+		}
+	}
+	return feedback, nil
+}
+
 func reviewInteractive(ctx context.Context, services types.Services) error {
 	items, err := reviewItems(ctx, services)
 	if err != nil {
@@ -173,30 +219,10 @@ func reviewInteractive(ctx context.Context, services types.Services) error {
 	}
 	reader := bufio.NewReader(os.Stdin)
 	for _, item := range items {
-		commands.Stdout.Print(fmt.Sprintf("\n=== %s: %s vs %s ===\n", item.Target, item.Branch, item.Base))
-		if item.Task != "" {
-			commands.Stdout.Print(fmt.Sprintf("Task: %s\n", item.Task))
-		}
-		if item.Summary != "" {
-			commands.Stdout.Print(fmt.Sprintf("Summary: %s\n", item.Summary))
-		}
-		diff := item.Diff
-		if diff == "" {
-			diff = "(no diff)\n"
-		}
-		ending := "\n"
-		if strings.HasSuffix(item.Diff, "\n") {
-			ending = ""
-		}
-		commands.Stdout.Print("\n" + diff + ending)
-
-		action := ""
-		for action != "a" && action != "r" && action != "s" {
-			answer, err := question(reader, "Action [a]pprove/[r]eject/[s]kip: ")
-			if err != nil {
-				return err
-			}
-			action = strings.ToLower(js.Trim(answer))
+		printReviewItem(item)
+		action, err := askReviewAction(reader)
+		if err != nil {
+			return err
 		}
 		if action == "s" {
 			continue
@@ -207,13 +233,9 @@ func reviewInteractive(ctx context.Context, services types.Services) error {
 			}
 			continue
 		}
-
-		feedback := ""
-		for js.Trim(feedback) == "" {
-			feedback, err = question(reader, "Feedback: ")
-			if err != nil {
-				return err
-			}
+		feedback, err := askRejectFeedback(reader)
+		if err != nil {
+			return err
 		}
 		if err := cmdReview(ctx, services, []string{"reject", item.Target, "-m", feedback}); err != nil {
 			return err

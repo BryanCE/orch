@@ -155,8 +155,13 @@ func SpawnHeadless(ctx context.Context, state *server.DaemonState, params wire.S
 			return wire.SpawnHeadlessResult{}, err
 		}
 	}
-	// A form that needs a process orchd holds runs in a held launch; a headless form runs detached.
-	if types.FormStdio(form) != types.StdioKindNone {
+	return startSpawn(ctx, state, adapter, params, opts, prompt, peer)
+}
+
+// startSpawn launches a planned spawn: a form that needs a process orchd holds runs in a held launch;
+// a headless form runs detached.
+func startSpawn(ctx context.Context, state *server.DaemonState, adapter types.AgentAdapter, params wire.SpawnHeadlessParams, opts types.BackendSpawnOpts, prompt orchd.Optional[string], peer orchd.Optional[orchd.HostId]) (wire.SpawnHeadlessResult, error) {
+	if types.FormStdio(opts.Form) != types.StdioKindNone {
 		if !peer.Set {
 			opts.Spawner = params.Spawner
 		} else {
@@ -165,10 +170,10 @@ func SpawnHeadless(ctx context.Context, state *server.DaemonState, params wire.S
 		return spawnHeldLaunch(ctx, state, adapter, opts, prompt)
 	}
 	if !prompt.Set {
-		return wire.SpawnHeadlessResult{}, fmt.Errorf("cannot spawn %s: a headless agent needs its prompt at launch", key)
+		return wire.SpawnHeadlessResult{}, fmt.Errorf("cannot spawn %s: a headless agent needs its prompt at launch", params.Key)
 	}
 	opts.Spawner = params.Spawner
-	return spawnDetached(ctx, state, adapter, key, opts, prompt.Value)
+	return spawnDetached(ctx, state, adapter, params.Key, opts, prompt.Value)
 }
 
 // spawnLane is the lane an agent launches on, or absent for none.
@@ -411,23 +416,13 @@ func closeAgent(ctx context.Context, state *server.DaemonState, params wire.Agen
 	}
 	// The status row is the boundary: a state it does not carry, or one orch
 	// does not know, means the agent had already left.
-	entry, err := state.Presence.PresenceEntry(ctx, key)
+	oldState, err := stateBeforeClose(ctx, state, key)
 	if err != nil {
 		return err
 	}
-	oldState := orchd.AgentState("exited")
-	if entry != nil && entry.Status != nil && orchd.AgentState(entry.Status.State).Valid() {
-		oldState = agentstate.ParseAgentState(entry.Status.State)
-	}
-	var closedBy string
-	if params.Actor != "" {
-		actorView, err := db.AgentView(ctx, params.Actor)
-		if err != nil {
-			return err
-		}
-		if actorView != nil {
-			closedBy = params.Actor
-		}
+	closedBy, err := knownCloser(ctx, db, params.Actor)
+	if err != nil {
+		return err
 	}
 	if err := db.EndAgent(ctx, key, state.Clock().UnixMilli(), closedBy); err != nil {
 		return err
@@ -449,6 +444,30 @@ func closeAgent(ctx context.Context, state *server.DaemonState, params wire.Agen
 	}
 	server.PublishFromOrchd(state, notification)
 	return nil
+}
+
+// stateBeforeClose is the state the agent's status row carries, or exited when it carries none orch knows.
+func stateBeforeClose(ctx context.Context, state *server.DaemonState, key string) (orchd.AgentState, error) {
+	entry, err := state.Presence.PresenceEntry(ctx, key)
+	if err != nil {
+		return "", err
+	}
+	if entry != nil && entry.Status != nil && orchd.AgentState(entry.Status.State).Valid() {
+		return agentstate.ParseAgentState(entry.Status.State), nil
+	}
+	return orchd.AgentState("exited"), nil
+}
+
+// knownCloser is the actor that closes an agent when the store knows it as an agent, and empty otherwise.
+func knownCloser(ctx context.Context, db *store.Store, actor string) (string, error) {
+	if actor == "" {
+		return "", nil
+	}
+	view, err := db.AgentView(ctx, actor)
+	if err != nil || view == nil {
+		return "", err
+	}
+	return actor, nil
 }
 
 // ClearSession gives an agent a clean session where it runs, and answers once it is back and
@@ -492,13 +511,9 @@ func abortHint(name string) string {
 func clearHere(ctx context.Context, state *server.DaemonState, agent types.HereAgent) (wire.ClearSessionResult, error) {
 	db := state.Store.Get()
 	key := string(agent.ID)
-	name := key
-	view, err := db.AgentView(ctx, key)
+	name, err := agentNameOr(ctx, db, key)
 	if err != nil {
 		return wire.ClearSessionResult{}, err
-	}
-	if view != nil {
-		name = view.Name
 	}
 	before, err := db.SelectAgentStatus(ctx, key)
 	if err != nil {
@@ -515,9 +530,28 @@ func clearHere(ctx context.Context, state *server.DaemonState, agent types.HereA
 	if err := applyVerb(ctx, state, agent, types.LifecycleVerbReset); err != nil {
 		return wire.ClearSessionResult{}, err
 	}
+	if err := awaitClearedIdle(ctx, state, key, name, before, sentAt); err != nil {
+		return wire.ClearSessionResult{}, err
+	}
+	return wire.ClearSessionResult{Ok: true}, nil
+}
+
+// agentNameOr is the agent's name, or its key when the store holds no row for it.
+func agentNameOr(ctx context.Context, db *store.Store, key string) (string, error) {
+	view, err := db.AgentView(ctx, key)
+	if err != nil || view == nil {
+		return key, err
+	}
+	return view.Name, nil
+}
+
+// awaitClearedIdle waits for the agent to report idle from a status newer than the clear sent at
+// sentAt, and fails with its last state when it does not within the reset timeout.
+func awaitClearedIdle(ctx context.Context, state *server.DaemonState, key, name string, before *orchd.AgentStatusRow, sentAt int64) error {
+	db := state.Store.Get()
 	current, err := state.Services.Settings.Current()
 	if err != nil {
-		return wire.ClearSessionResult{}, err
+		return err
 	}
 	readyMs, pollMs := current.Timeouts.ResetReadyMS, current.Timeouts.ResetPollMS
 	idleAfterClear := func() (bool, error) {
@@ -531,21 +565,18 @@ func clearHere(ctx context.Context, state *server.DaemonState, agent types.HereA
 			status.State == "idle", nil
 	}
 	ready, err := state.Waits.Status.SettledWithin(ctx, []string{key}, time.Duration(readyMs)*time.Millisecond, idleAfterClear)
+	if err != nil || ready {
+		return err
+	}
+	last := "unknown"
+	status, err := db.SelectAgentStatus(ctx, key)
 	if err != nil {
-		return wire.ClearSessionResult{}, err
+		return err
 	}
-	if !ready {
-		last := "unknown"
-		status, err := db.SelectAgentStatus(ctx, key)
-		if err != nil {
-			return wire.ClearSessionResult{}, err
-		}
-		if status != nil {
-			last = string(status.State)
-		}
-		return wire.ClearSessionResult{}, fmt.Errorf("Reset %s failed: it did not become ready within %ds; its last state is %s. %s", name, int64(math.Round(float64(readyMs)/msPerSecond)), last, abortHint(name))
+	if status != nil {
+		last = string(status.State)
 	}
-	return wire.ClearSessionResult{Ok: true}, nil
+	return fmt.Errorf("Reset %s failed: it did not become ready within %ds; its last state is %s. %s", name, int64(math.Round(float64(readyMs)/msPerSecond)), last, abortHint(name))
 }
 
 // applyVerb applies a lifecycle verb to an agent this orchd runs, ruled on already.

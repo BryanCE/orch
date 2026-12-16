@@ -101,33 +101,49 @@ func collectRequiredConfig(fields []orchd.NotifierField, provided NotifierConfig
 // renderNotifyEntry renders one selected notifier as a strict settings.json notify entry.
 func renderNotifyEntry(id string, config NotifierConfig) (types.NotifyEntry, error) {
 	entry := types.NotifyEntry{ID: id}
+	if err := setNotifyTarget(&entry, id, config); err != nil {
+		return types.NotifyEntry{}, err
+	}
+	if err := checkNotifyOn(config); err != nil {
+		return types.NotifyEntry{}, err
+	}
+	entry.On = config.On
+	return entry, nil
+}
+
+// setNotifyTarget fills the sink fields of entry for its notifier id, checking the answers each id needs.
+func setNotifyTarget(entry *types.NotifyEntry, id string, config NotifierConfig) error {
 	switch id {
 	case "desktop", "sound":
 	case "webhook":
 		answer, ok := config.Fields["url"]
 		if !ok || !validFieldAnswer("url", answer) {
-			return types.NotifyEntry{}, fmt.Errorf("webhook notifier requires an http/https URL")
+			return fmt.Errorf("webhook notifier requires an http/https URL")
 		}
 		entry.URL = orchd.Some(answer.Line)
 	case "command":
 		answer, ok := config.Fields["command"]
 		if !ok || (answer.Argv != nil && len(answer.Argv) == 0) {
-			return types.NotifyEntry{}, fmt.Errorf("command notifier requires a command")
+			return fmt.Errorf("command notifier requires a command")
 		}
 		entry.Command = &answer
 	default:
 		// Any plexer may carry a notification; no other id names a sink.
 		if !types.IsPlexer(types.BackendId(id)) {
-			return types.NotifyEntry{}, fmt.Errorf("unknown notifier: %s", id)
+			return fmt.Errorf("unknown notifier: %s", id)
 		}
 	}
+	return nil
+}
+
+// checkNotifyOn rejects the config when any of its on-states is not a valid state.
+func checkNotifyOn(config NotifierConfig) error {
 	for _, state := range config.On {
 		if !state.Valid() {
-			return types.NotifyEntry{}, fmt.Errorf("%s", notifyOnMessage)
+			return fmt.Errorf("%s", notifyOnMessage)
 		}
 	}
-	entry.On = config.On
-	return entry, nil
+	return nil
 }
 
 // BuildSelectedNotifyEntries validates selections and renders the valid entries.

@@ -50,6 +50,15 @@ func TestAcpDriverReportsItsRole(t *testing.T) {
 	}
 }
 
+// checkAcpSpawnEnv fails the test unless the one spawn ran in /work with the process, call and role env.
+func checkAcpSpawnEnv(t *testing.T, agent *acpFakeAgent) {
+	t.Helper()
+	spawns := agent.spawned()
+	if len(spawns) != 1 || spawns[0].Cwd != "/work" || spawns[0].Env["FROM_ROLE"] != "r" || spawns[0].Env["FROM_CALL"] != "c" || spawns[0].Env["KEEP"] != "1" || spawns[0].Env["OVERRIDE"] != "call" {
+		t.Fatalf("spawns = %+v, want /work with the process, call and role env", spawns)
+	}
+}
+
 func TestAcpDriverConnectSpawnsAndOpensASession(t *testing.T) {
 	pipes, agent := newAcpFakePipes("")
 	agent.answer = agent.initializeAnswer(`{"sessionCapabilities":{"close":{}}}`)
@@ -66,10 +75,7 @@ func TestAcpDriverConnectSpawnsAndOpensASession(t *testing.T) {
 	if process.Pid != 4242 || process.Shared {
 		t.Errorf("process = %+v, want pid 4242, not shared", process)
 	}
-	spawns := agent.spawned()
-	if len(spawns) != 1 || spawns[0].Cwd != "/work" || spawns[0].Env["FROM_ROLE"] != "r" || spawns[0].Env["FROM_CALL"] != "c" || spawns[0].Env["KEEP"] != "1" || spawns[0].Env["OVERRIDE"] != "call" {
-		t.Fatalf("spawns = %+v, want /work with the process, call and role env", spawns)
-	}
+	checkAcpSpawnEnv(t, agent)
 	held, err := connection.Open(t.Context(), types.SessionOpenNew{Cwd: "/work"}, quietEvents{})
 	if err != nil {
 		t.Fatalf("Open: %v", err)

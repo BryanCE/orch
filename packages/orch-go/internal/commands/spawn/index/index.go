@@ -190,10 +190,9 @@ func CmdTile(ctx context.Context, services types.Services, args []string) error 
 	if err != nil {
 		return err
 	}
-	var directory string
-	if dir, given := flags.Value("--dir"); given {
-		directory = dir
-	} else if directory, err = os.Getwd(); err != nil {
+	dir, given := flags.Value("--dir")
+	directory, err := tileDirectory(dir, given)
+	if err != nil {
 		return err
 	}
 	params := wire.TileParams{
@@ -210,6 +209,19 @@ func CmdTile(ctx context.Context, services types.Services, args []string) error 
 	if err != nil {
 		return err
 	}
+	return reportTileResult(ctx, services, result, asJSON)
+}
+
+// tileDirectory is the --dir the caller gave, or the working directory when none was given.
+func tileDirectory(dir string, given bool) (string, error) {
+	if given {
+		return dir, nil
+	}
+	return os.Getwd()
+}
+
+// reportTileResult reports a tile answer, or a tiled placement and pins its model when the harness takes one.
+func reportTileResult(ctx context.Context, services types.Services, result wire.TileResult, asJSON bool) error {
 	kind, err := result.Kind()
 	if err != nil {
 		return err

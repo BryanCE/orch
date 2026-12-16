@@ -33,35 +33,51 @@ func IsAssistantMessageLike(value json.RawMessage) bool {
 	if _, ok := object["content"]; !ok {
 		return false
 	}
-	if usage, ok := object["usage"]; ok && string(usage) != "null" {
-		var fields map[string]json.RawMessage
-		if json.Unmarshal(usage, &fields) != nil || fields == nil {
-			return false
-		}
-		for _, key := range []string{"input", "output", "cacheRead", "cacheWrite"} {
-			if raw, exists := fields[key]; exists && string(raw) != "null" {
-				var number float64
-				if json.Unmarshal(raw, &number) != nil {
-					return false
-				}
-			}
-		}
-		if raw, exists := fields["cost"]; exists && string(raw) != "null" {
+	if usage, ok := object["usage"]; ok && string(usage) != "null" && !checkUsageFields(usage) {
+		return false
+	}
+	return checkOptionalStrings(object, "stopReason", "errorMessage")
+}
+
+// checkUsageFields reports whether the usage object holds numeric counts and a well-formed cost.
+func checkUsageFields(usage json.RawMessage) bool {
+	var fields map[string]json.RawMessage
+	if json.Unmarshal(usage, &fields) != nil || fields == nil {
+		return false
+	}
+	for _, key := range []string{"input", "output", "cacheRead", "cacheWrite"} {
+		if raw, exists := fields[key]; exists && string(raw) != "null" {
 			var number float64
 			if json.Unmarshal(raw, &number) != nil {
-				var cost map[string]json.RawMessage
-				if json.Unmarshal(raw, &cost) != nil || cost == nil {
-					return false
-				}
-				if total, exists := cost["total"]; exists && string(total) != "null" {
-					if json.Unmarshal(total, &number) != nil {
-						return false
-					}
-				}
+				return false
 			}
 		}
 	}
-	for _, key := range []string{"stopReason", "errorMessage"} {
+	if raw, exists := fields["cost"]; exists && string(raw) != "null" {
+		return checkUsageCost(raw)
+	}
+	return true
+}
+
+// checkUsageCost reports whether cost is a number, or an object whose total is a number.
+func checkUsageCost(raw json.RawMessage) bool {
+	var number float64
+	if json.Unmarshal(raw, &number) == nil {
+		return true
+	}
+	var cost map[string]json.RawMessage
+	if json.Unmarshal(raw, &cost) != nil || cost == nil {
+		return false
+	}
+	if total, exists := cost["total"]; exists && string(total) != "null" {
+		return json.Unmarshal(total, &number) == nil
+	}
+	return true
+}
+
+// checkOptionalStrings reports whether each present, non-null key holds a string.
+func checkOptionalStrings(object map[string]json.RawMessage, keys ...string) bool {
+	for _, key := range keys {
 		if raw, ok := object[key]; ok && string(raw) != "null" {
 			var value string
 			if json.Unmarshal(raw, &value) != nil {
@@ -436,59 +452,84 @@ func (p *agentPresence) UpdateContextUsage(ctx types.HarnessContext) {
 	if p.options.GetBranch == nil {
 		return
 	}
-	var input, output, cacheRead, cacheWrite, cost float64
-	hasUsage := false
-	latest := ""
+	var tally branchTally
 	for _, raw := range p.options.GetBranch(ctx) {
-		var entry struct {
-			Type    string          `json:"type"`
-			Message json.RawMessage `json:"message"`
-		}
-		if json.Unmarshal(raw, &entry) != nil || entry.Type != "message" {
-			continue
-		}
-		var message struct {
-			Role    string              `json:"role"`
-			Content json.RawMessage     `json:"content"`
-			Usage   *types.SessionUsage `json:"usage"`
-		}
-		if json.Unmarshal(entry.Message, &message) != nil || message.Role != "assistant" {
-			continue
-		}
-		body := ExtractText(message.Content)
-		if js.Trim(body) != "" {
-			latest = body
-		}
-		if message.Usage == nil {
-			continue
-		}
-		hasUsage = true
-		input += usageCount(message.Usage.Input)
-		output += usageCount(message.Usage.Output)
-		cacheRead += usageCount(message.Usage.CacheRead)
-		cacheWrite += usageCount(message.Usage.CacheWrite)
+		tally.tallyEntry(raw)
 	}
-	if hasUsage {
-		p.State.Tokens.Input = max(p.State.Tokens.Input, input)
-		p.State.Tokens.Output = max(p.State.Tokens.Output, output)
-		p.State.Tokens.CacheRead = max(p.State.Tokens.CacheRead, cacheRead)
-		p.State.Tokens.CacheWrite = max(p.State.Tokens.CacheWrite, cacheWrite)
-		p.State.Cost = max(p.State.Cost, cost)
+	if tally.hasUsage {
+		p.applyUsageTotals(tally)
 	}
-	if js.Trim(latest) != "" {
-		p.LastFull = orchd.Some(latest)
-		p.RunFull = orchd.Some(latest)
-		clipped := text.Truncate(latest, last_text_max)
-		p.State.LastText = orchd.Some(clipped)
+	if js.Trim(tally.latest) != "" {
+		p.recordLatestText(tally.latest)
 	}
 	if p.State.State == orchd.AgentStateWorking && p.options.IsIdle != nil && p.options.IsIdle(ctx) {
-		if js.Trim(latest) != "" {
-			p.State.State = orchd.AgentStateDone
-		} else {
-			p.State.State = orchd.AgentStateIdle
-		}
-		finished := float64(p.options.Now().UnixMilli())
-		p.State.FinishedAt = orchd.Some(finished)
+		p.finishIdleWork(tally.latest)
+		p.State.FinishedAt = orchd.Some(float64(p.options.Now().UnixMilli()))
+	}
+}
+
+// branchTally accumulates the assistant messages on a session branch.
+type branchTally struct {
+	input, output, cacheRead, cacheWrite float64
+	hasUsage                             bool
+	latest                               string
+}
+
+// tallyEntry adds one session branch entry to the tally.
+func (t *branchTally) tallyEntry(raw json.RawMessage) {
+	var entry struct {
+		Type    string          `json:"type"`
+		Message json.RawMessage `json:"message"`
+	}
+	if json.Unmarshal(raw, &entry) != nil || entry.Type != "message" {
+		return
+	}
+	var message struct {
+		Role    string              `json:"role"`
+		Content json.RawMessage     `json:"content"`
+		Usage   *types.SessionUsage `json:"usage"`
+	}
+	if json.Unmarshal(entry.Message, &message) != nil || message.Role != "assistant" {
+		return
+	}
+	body := ExtractText(message.Content)
+	if js.Trim(body) != "" {
+		t.latest = body
+	}
+	if message.Usage == nil {
+		return
+	}
+	t.hasUsage = true
+	t.input += usageCount(message.Usage.Input)
+	t.output += usageCount(message.Usage.Output)
+	t.cacheRead += usageCount(message.Usage.CacheRead)
+	t.cacheWrite += usageCount(message.Usage.CacheWrite)
+}
+
+// applyUsageTotals raises the presence token counts to the branch totals.
+func (p *agentPresence) applyUsageTotals(t branchTally) {
+	var cost float64
+	p.State.Tokens.Input = max(p.State.Tokens.Input, t.input)
+	p.State.Tokens.Output = max(p.State.Tokens.Output, t.output)
+	p.State.Tokens.CacheRead = max(p.State.Tokens.CacheRead, t.cacheRead)
+	p.State.Tokens.CacheWrite = max(p.State.Tokens.CacheWrite, t.cacheWrite)
+	p.State.Cost = max(p.State.Cost, cost)
+}
+
+// recordLatestText stores the latest assistant text in full and clipped form.
+func (p *agentPresence) recordLatestText(latest string) {
+	p.LastFull = orchd.Some(latest)
+	p.RunFull = orchd.Some(latest)
+	clipped := text.Truncate(latest, last_text_max)
+	p.State.LastText = orchd.Some(clipped)
+}
+
+// finishIdleWork moves a working agent to done or idle once its session goes idle.
+func (p *agentPresence) finishIdleWork(latest string) {
+	if js.Trim(latest) != "" {
+		p.State.State = orchd.AgentStateDone
+	} else {
+		p.State.State = orchd.AgentStateIdle
 	}
 }
 
@@ -518,17 +559,8 @@ func (p *agentPresence) ForgetKey(ctx context.Context) error {
 
 // RouteDelivery applies one message delivered by orchd and acknowledges it.
 func (p *agentPresence) RouteDelivery(ctx context.Context, delivery types.BridgeDelivery) error {
-	var message struct {
-		Action     string `json:"action"`
-		Text       string `json:"text"`
-		Model      string `json:"model"`
-		QuestionID string `json:"questionId"`
-	}
-	encoded, err := json.Marshal(delivery.Message)
+	message, err := decodeDeliveryPayload(delivery.Message)
 	if err != nil {
-		return err
-	}
-	if err := json.Unmarshal(encoded, &message); err != nil {
 		return err
 	}
 	if message.Action == "abort" {
@@ -540,41 +572,15 @@ func (p *agentPresence) RouteDelivery(ctx context.Context, delivery types.Bridge
 	}
 	switch message.Action {
 	case "dispatch", "message":
-		text := message.Text
-		p.mu.Lock()
-		p.DeliveredID = orchd.Some(delivery.Id)
-		p.DeliveredText = orchd.Some(text)
-		p.State.MessagesReceived++
-		harnessCtx := p.LastCtx
-		p.mu.Unlock()
-		idle := true
-		if harnessCtx != nil && p.options.IsIdle != nil {
-			idle = p.options.IsIdle(harnessCtx)
-		}
-		if p.options.SendUserMessage != nil {
-			var opts *types.HarnessSendOptions
-			if !idle {
-				mode := types.HarnessDeliveryModeSteer
-				opts = &types.HarnessSendOptions{DeliverAs: orchd.Some(mode)}
-			}
-			p.options.SendUserMessage(text, opts)
-		}
+		p.deliverUserMessage(delivery.Id, message.Text)
 	case "model":
 		if err := p.ModelControl.ApplyControlCommand(message.Model, delivery.Id); err != nil {
 			return err
 		}
 	case "answer":
-		p.mu.Lock()
-		waiter := p.PendingAnswer
-		if waiter == nil || waiter.questionID != message.QuestionID {
-			p.mu.Unlock()
+		if !p.SettleAnswer(delivery.Id, message.QuestionID, message.Text) {
 			return nil
 		}
-		waiter.deliveryID = delivery.Id
-		waiter.text = message.Text
-		close(waiter.done)
-		p.PendingAnswer = nil
-		p.mu.Unlock()
 	default:
 		return nil
 	}
@@ -584,6 +590,49 @@ func (p *agentPresence) RouteDelivery(ctx context.Context, delivery types.Bridge
 		return err
 	}
 	return p.WriteStatus(ctx)
+}
+
+// deliveryPayload is the action carried by one bridge message.
+type deliveryPayload struct {
+	Action     string `json:"action"`
+	Text       string `json:"text"`
+	Model      string `json:"model"`
+	QuestionID string `json:"questionId"`
+}
+
+// decodeDeliveryPayload reads the action fields out of a bridge message.
+func decodeDeliveryPayload(raw orchd.BridgeMessage) (deliveryPayload, error) {
+	var message deliveryPayload
+	encoded, err := json.Marshal(raw)
+	if err != nil {
+		return message, err
+	}
+	if err := json.Unmarshal(encoded, &message); err != nil {
+		return message, err
+	}
+	return message, nil
+}
+
+// deliverUserMessage records a delivered user message and sends it to the harness.
+func (p *agentPresence) deliverUserMessage(deliveryID, text string) {
+	p.mu.Lock()
+	p.DeliveredID = orchd.Some(deliveryID)
+	p.DeliveredText = orchd.Some(text)
+	p.State.MessagesReceived++
+	harnessCtx := p.LastCtx
+	p.mu.Unlock()
+	idle := true
+	if harnessCtx != nil && p.options.IsIdle != nil {
+		idle = p.options.IsIdle(harnessCtx)
+	}
+	if p.options.SendUserMessage != nil {
+		var opts *types.HarnessSendOptions
+		if !idle {
+			mode := types.HarnessDeliveryModeSteer
+			opts = &types.HarnessSendOptions{DeliverAs: orchd.Some(mode)}
+		}
+		p.options.SendUserMessage(text, opts)
+	}
 }
 
 // SettleAnswer resolves the waiter when the answer matches its question.

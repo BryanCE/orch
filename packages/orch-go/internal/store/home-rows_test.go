@@ -26,25 +26,46 @@ func TestHomeRowsParity(t *testing.T) {
 		t.Fatal(err)
 	}
 	for _, call := range calls {
-		switch call.Fn {
-		case "homeHandle":
-			subject := parity.Arg[types.HomeSubject](t, call, 0)
-			plexerID := parity.Arg[string](t, call, 1)
-			got, err := s.HomeHandle(ctx, subject, plexerID)
-			if err != nil {
-				t.Fatal(err)
-			}
-			parity.Same(t, call, got)
-		default:
-			t.Fatalf("unknown parity call %q", call.Fn)
-		}
+		replayHomeCall(t, s, call)
 	}
 	if err := s.Close(); err != nil {
 		t.Fatal(err)
 	}
 
 	goDir := t.TempDir()
-	goStore, err := Open(ctx, goDir, time.Second)
+	writeHomeFixture(t, goDir)
+
+	goCalls := parity.Calls(t, "scripts/parity/store/home-rows.ts", goDir, "--read-only")
+	if len(goCalls) != len(calls) {
+		t.Fatalf("Go store returned %d calls; TypeScript store returned %d", len(goCalls), len(calls))
+	}
+	for i := range calls {
+		if calls[i].Fn != goCalls[i].Fn {
+			t.Fatalf("call %d = %q, want %q", i, goCalls[i].Fn, calls[i].Fn)
+		}
+		parity.Same(t, calls[i], goCalls[i].Result)
+	}
+}
+
+func replayHomeCall(t *testing.T, s *Store, call parity.Call) {
+	ctx := t.Context()
+	switch call.Fn {
+	case "homeHandle":
+		subject := parity.Arg[types.HomeSubject](t, call, 0)
+		plexerID := parity.Arg[string](t, call, 1)
+		got, err := s.HomeHandle(ctx, subject, plexerID)
+		if err != nil {
+			t.Fatal(err)
+		}
+		parity.Same(t, call, got)
+	default:
+		t.Fatalf("unknown parity call %q", call.Fn)
+	}
+}
+
+func writeHomeFixture(t *testing.T, dir string) {
+	ctx := t.Context()
+	goStore, err := Open(ctx, dir, time.Second)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -84,16 +105,5 @@ func TestHomeRowsParity(t *testing.T) {
 	}
 	if err := goStore.Close(); err != nil {
 		t.Fatal(err)
-	}
-
-	goCalls := parity.Calls(t, "scripts/parity/store/home-rows.ts", goDir, "--read-only")
-	if len(goCalls) != len(calls) {
-		t.Fatalf("Go store returned %d calls; TypeScript store returned %d", len(goCalls), len(calls))
-	}
-	for i := range calls {
-		if calls[i].Fn != goCalls[i].Fn {
-			t.Fatalf("call %d = %q, want %q", i, goCalls[i].Fn, calls[i].Fn)
-		}
-		parity.Same(t, calls[i], goCalls[i].Result)
 	}
 }

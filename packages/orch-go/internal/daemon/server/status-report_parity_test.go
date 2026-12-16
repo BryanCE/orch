@@ -55,52 +55,7 @@ func TestStatusReportParity(t *testing.T) {
 	publish := func(orchd.NotifyEvent) {}
 	for _, call := range calls {
 		t.Run(call.Fn, func(t *testing.T) {
-			key := parity.Arg[string](t, call, 0)
-			var got any
-			var err error
-			switch call.Fn {
-			case "writeAgentState":
-				patch := parity.Arg[types.PlaceFreeStatusPatch](t, call, 1)
-				now := parity.Arg[int64](t, call, 2)
-				var written any
-				written, err = server.WriteAgentState(state, ctx, db, key, patch, now)
-				if err == nil {
-					got = map[string]any{"written": written, "read": statusReportEffects(t, ctx, db, key)["status"]}
-				}
-			case "openLaunchRun":
-				prompt := parity.Arg[string](t, call, 1)
-				now := parity.Arg[int64](t, call, 2)
-				err = server.OpenLaunchRun(state, ctx, db, key, prompt, now)
-				if err == nil {
-					got = statusReportEffects(t, ctx, db, key)
-				}
-			case "acceptPromptReport":
-				prompt := parity.Arg[string](t, call, 1)
-				now := parity.Arg[int64](t, call, 2)
-				var accepted server.ReportAccepted
-				accepted, err = server.AcceptPromptReport(state, ctx, state.Directory, db, state.Control, key, prompt, nil, publish, now)
-				if err == nil {
-					got = statusReportWithAccepted(accepted, statusReportEffects(t, ctx, db, key))
-				}
-			case "acceptStatusReport":
-				patch := parity.Arg[orchd.StatusPatch](t, call, 1)
-				now := parity.Arg[int64](t, call, 2)
-				var accepted server.ReportAccepted
-				accepted, err = server.AcceptStatusReport(state, ctx, state.Directory, db, state.Control, key, patch, publish, now)
-				if err == nil {
-					got = statusReportWithAccepted(accepted, statusReportEffects(t, ctx, db, key))
-				}
-			case "acceptResultReport":
-				result := parity.Arg[types.ResultReport](t, call, 1)
-				now := parity.Arg[int64](t, call, 2)
-				var accepted server.ReportAccepted
-				accepted, err = server.AcceptResultReport(state, ctx, state.Directory, db, key, result, now)
-				if err == nil {
-					got = statusReportWithAccepted(accepted, statusReportEffects(t, ctx, db, key))
-				}
-			default:
-				t.Fatalf("unknown parity function %q", call.Fn)
-			}
+			got, err := runStatusReportCall(ctx, t, call, state, db, publish)
 			if err != nil {
 				parity.SameError(t, call, err)
 				return
@@ -108,6 +63,56 @@ func TestStatusReportParity(t *testing.T) {
 			parity.Same(t, call, normalizeStatusReportValue(t, got))
 		})
 	}
+}
+
+func runStatusReportCall(ctx context.Context, t *testing.T, call parity.Call, state *server.DaemonState, db *store.Store, publish func(orchd.NotifyEvent)) (any, error) {
+	key := parity.Arg[string](t, call, 0)
+	var got any
+	var err error
+	switch call.Fn {
+	case "writeAgentState":
+		patch := parity.Arg[types.PlaceFreeStatusPatch](t, call, 1)
+		now := parity.Arg[int64](t, call, 2)
+		var written any
+		written, err = server.WriteAgentState(state, ctx, db, key, patch, now)
+		if err == nil {
+			got = map[string]any{"written": written, "read": statusReportEffects(t, ctx, db, key)["status"]}
+		}
+	case "openLaunchRun":
+		prompt := parity.Arg[string](t, call, 1)
+		now := parity.Arg[int64](t, call, 2)
+		err = server.OpenLaunchRun(state, ctx, db, key, prompt, now)
+		if err == nil {
+			got = statusReportEffects(t, ctx, db, key)
+		}
+	case "acceptPromptReport":
+		prompt := parity.Arg[string](t, call, 1)
+		now := parity.Arg[int64](t, call, 2)
+		var accepted server.ReportAccepted
+		accepted, err = server.AcceptPromptReport(state, ctx, state.Directory, db, state.Control, key, prompt, nil, publish, now)
+		if err == nil {
+			got = statusReportWithAccepted(accepted, statusReportEffects(t, ctx, db, key))
+		}
+	case "acceptStatusReport":
+		patch := parity.Arg[orchd.StatusPatch](t, call, 1)
+		now := parity.Arg[int64](t, call, 2)
+		var accepted server.ReportAccepted
+		accepted, err = server.AcceptStatusReport(state, ctx, state.Directory, db, state.Control, key, patch, publish, now)
+		if err == nil {
+			got = statusReportWithAccepted(accepted, statusReportEffects(t, ctx, db, key))
+		}
+	case "acceptResultReport":
+		result := parity.Arg[types.ResultReport](t, call, 1)
+		now := parity.Arg[int64](t, call, 2)
+		var accepted server.ReportAccepted
+		accepted, err = server.AcceptResultReport(state, ctx, state.Directory, db, key, result, now)
+		if err == nil {
+			got = statusReportWithAccepted(accepted, statusReportEffects(t, ctx, db, key))
+		}
+	default:
+		t.Fatalf("unknown parity function %q", call.Fn)
+	}
+	return got, err
 }
 
 func statusReportEffects(t *testing.T, ctx context.Context, db *store.Store, key string) map[string]any {

@@ -305,33 +305,41 @@ func spaceScope(spaces []string) statement {
 	return stmt("scope_space_id IN ").and(list.text, list.args...)
 }
 
-// OpenTasksInScope returns tasks a scope can still take: not cancelled, and queued or failed.
-func (s *Store) OpenTasksInScope(ctx context.Context, query types.ScopeQuery) ([]types.TaskRow, error) {
-	var scope statement
+// buildTaskScope returns the condition matching tasks scoped to the agent, pack or space in query.
+func (s *Store) buildTaskScope(ctx context.Context, query types.ScopeQuery) (statement, error) {
 	switch {
 	case query.AgentId.Set:
 		root, _, err := queryRow(ctx, s.db, stmt("SELECT root_agent_id FROM agents WHERE id = ?", query.AgentId.Value), scanValue[sql.NullString])
 		if err != nil {
-			return nil, err
+			return statement{}, err
 		}
-		scope = stmt("scope_agent_id = ?", query.AgentId.Value)
+		scope := stmt("scope_agent_id = ?", query.AgentId.Value)
 		if root.Valid {
 			spaces, err := s.intakeSpaces(ctx, root.String)
 			if err != nil {
-				return nil, err
+				return statement{}, err
 			}
 			scope = anyOf(scope, stmt("scope_pack_id = ?", root.String), spaceScope(spaces))
 		}
+		return scope, nil
 	case query.PackId.Set:
 		spaces, err := s.intakeSpaces(ctx, query.PackId.Value)
 		if err != nil {
-			return nil, err
+			return statement{}, err
 		}
-		scope = anyOf(stmt("scope_pack_id = ?", query.PackId.Value), spaceScope(spaces))
+		return anyOf(stmt("scope_pack_id = ?", query.PackId.Value), spaceScope(spaces)), nil
 	case query.SpaceId.Set:
-		scope = stmt("scope_space_id = ?", query.SpaceId.Value)
+		return stmt("scope_space_id = ?", query.SpaceId.Value), nil
 	default:
-		return nil, errors.New("task scope names no agent, pack or space")
+		return statement{}, errors.New("task scope names no agent, pack or space")
+	}
+}
+
+// OpenTasksInScope returns tasks a scope can still take: not cancelled, and queued or failed.
+func (s *Store) OpenTasksInScope(ctx context.Context, query types.ScopeQuery) ([]types.TaskRow, error) {
+	scope, err := s.buildTaskScope(ctx, query)
+	if err != nil {
+		return nil, err
 	}
 	candidates, err := queryRows(ctx, s.db, stmt("SELECT "+TasksColumns+" FROM tasks WHERE ").and(scope.text, scope.args...).and(" AND id NOT IN (SELECT task_id FROM task_cancellations)"), ScanTasks)
 	if err != nil {

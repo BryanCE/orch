@@ -25,19 +25,42 @@ func TestDispatchFlags(t *testing.T) {
 		Positional: []string{"target", "do", "it"},
 	}
 	flags := DispatchFlags(invocation)
-	if !flags.Raw || !flags.JSON || !flags.KeepContext {
-		t.Errorf("booleans = %+v", flags)
-	}
-	if !flags.PromptFile.Set || flags.PromptFile.Value != "prompt.md" || !flags.Rename.Set || flags.Rename.Value != "beta" {
-		t.Errorf("values = %+v", flags)
-	}
-	if len(flags.WithPaths) != 2 || flags.WithPaths[0] != "a" || flags.WithPaths[1] != "b" {
-		t.Errorf("WithPaths = %v", flags.WithPaths)
-	}
+	checkDispatchSwitches(t, flags)
+	checkDispatchValues(t, flags)
+	checkDispatchWithPaths(t, flags)
 	if len(flags.Positional) != 3 {
 		t.Errorf("Positional = %v", flags.Positional)
 	}
-	bare := DispatchFlags(cli.Invocation{Flags: cli.ParsedFlags{}})
+	checkBareDispatchFlags(t, DispatchFlags(cli.Invocation{Flags: cli.ParsedFlags{}}))
+}
+
+// checkDispatchSwitches asserts the boolean dispatch flags were read.
+func checkDispatchSwitches(t *testing.T, flags dispatchFlagSet) {
+	t.Helper()
+	if !flags.Raw || !flags.JSON || !flags.KeepContext {
+		t.Errorf("booleans = %+v", flags)
+	}
+}
+
+// checkDispatchValues asserts the --file and --rename values were read.
+func checkDispatchValues(t *testing.T, flags dispatchFlagSet) {
+	t.Helper()
+	if !flags.PromptFile.Set || flags.PromptFile.Value != "prompt.md" || !flags.Rename.Set || flags.Rename.Value != "beta" {
+		t.Errorf("values = %+v", flags)
+	}
+}
+
+// checkDispatchWithPaths asserts the --with paths were read in order.
+func checkDispatchWithPaths(t *testing.T, flags dispatchFlagSet) {
+	t.Helper()
+	if len(flags.WithPaths) != 2 || flags.WithPaths[0] != "a" || flags.WithPaths[1] != "b" {
+		t.Errorf("WithPaths = %v", flags.WithPaths)
+	}
+}
+
+// checkBareDispatchFlags asserts that no dispatch flag is set when none was given.
+func checkBareDispatchFlags(t *testing.T, bare dispatchFlagSet) {
+	t.Helper()
 	if bare.Raw || bare.JSON || bare.KeepContext || bare.PromptFile.Set || bare.Rename.Set || len(bare.WithPaths) != 0 {
 		t.Errorf("bare flags = %+v", bare)
 	}

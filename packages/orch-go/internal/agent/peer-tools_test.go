@@ -67,27 +67,7 @@ func TestRegisterPeerTools(t *testing.T) {
 			if len(harness.commands) != 2 {
 				t.Fatalf("registered %d commands, want 2", len(harness.commands))
 			}
-			if len(harness.tools) != len(test.wantTools) {
-				t.Fatalf("registered tools %v, want %v", toolNames(harness.tools), test.wantTools)
-			}
-			for _, name := range test.wantTools {
-				tool, ok := harness.tools[name]
-				if !ok {
-					t.Fatalf("tool %q was not registered", name)
-				}
-				params := json.RawMessage(`{}`)
-				if name != "orch_agents" {
-					params = json.RawMessage(`{"target":"missing","text":"hello"}`)
-				}
-				result := tool.Execute("test", params, nil, nil, ctx)
-				var got types.BridgeToolResult
-				if err := json.Unmarshal(result, &got); err != nil {
-					t.Fatalf("%s handler returned invalid result: %s: %v", name, result, err)
-				}
-				if len(got.Content) != 1 || got.Content[0].Type != "text" {
-					t.Fatalf("%s result = %#v", name, got)
-				}
-			}
+			checkRegisteredPeerTools(t, harness, ctx, test.wantTools)
 			args := ""
 			if err := harness.commands["tell"].Handler(&args, ctx); err != nil {
 				t.Fatalf("tell handler: %v", err)
@@ -96,6 +76,32 @@ func TestRegisterPeerTools(t *testing.T) {
 				t.Fatalf("peers handler: %v", err)
 			}
 		})
+	}
+}
+
+// checkRegisteredPeerTools checks the registered tool set and runs each one once.
+func checkRegisteredPeerTools(t *testing.T, harness *peerToolHarnessFake, ctx peerToolsContextFake, wantTools []string) {
+	t.Helper()
+	if len(harness.tools) != len(wantTools) {
+		t.Fatalf("registered tools %v, want %v", toolNames(harness.tools), wantTools)
+	}
+	for _, name := range wantTools {
+		tool, ok := harness.tools[name]
+		if !ok {
+			t.Fatalf("tool %q was not registered", name)
+		}
+		params := json.RawMessage(`{}`)
+		if name != "orch_agents" {
+			params = json.RawMessage(`{"target":"missing","text":"hello"}`)
+		}
+		result := tool.Execute("test", params, nil, nil, ctx)
+		var got types.BridgeToolResult
+		if err := json.Unmarshal(result, &got); err != nil {
+			t.Fatalf("%s handler returned invalid result: %s: %v", name, result, err)
+		}
+		if len(got.Content) != 1 || got.Content[0].Type != "text" {
+			t.Fatalf("%s result = %#v", name, got)
+		}
 	}
 }
 

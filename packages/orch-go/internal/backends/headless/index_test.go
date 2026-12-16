@@ -96,6 +96,16 @@ func TestHeadlessPid(t *testing.T) {
 
 func TestBackendDeclaration(t *testing.T) {
 	b := NewHeadlessBackend(nil, func(error) {})
+	assertHeadlessIdentity(t, b)
+	assertHeadlessRolesAbsent(t, b)
+	if b.Roles().HandleLookup == nil || b.Roles().LogPruning == nil || b.Process() == nil {
+		t.Fatal("a role the headless backend has is missing")
+	}
+}
+
+// assertHeadlessIdentity checks the id, stdio, availability and session facts of the headless backend.
+func assertHeadlessIdentity(t *testing.T, b *headlessBackend) {
+	t.Helper()
 	if b.ID() != types.BackendIdHeadless {
 		t.Fatalf("ID = %s", b.ID())
 	}
@@ -108,11 +118,13 @@ func TestBackendDeclaration(t *testing.T) {
 	if !b.IsInsideSession() {
 		t.Fatal("headless is not inside a session")
 	}
+}
+
+// assertHeadlessRolesAbsent checks that a detached agent declares no role it has no place for.
+func assertHeadlessRolesAbsent(t *testing.T, b *headlessBackend) {
+	t.Helper()
 	if b.Identity() != nil || b.Roles().Placement != nil || b.Roles().AgentInput != nil || b.Roles().Foreground != nil || b.Roles().Relaunching != nil || b.Roles().SpaceHome != nil {
 		t.Fatal("a detached agent declared a role it has no place for")
-	}
-	if b.Roles().HandleLookup == nil || b.Roles().LogPruning == nil || b.Process() == nil {
-		t.Fatal("a role the headless backend has is missing")
 	}
 }
 
@@ -178,6 +190,30 @@ func TestLaunchStartsADetachedProcess(t *testing.T) {
 func TestPruneLogFiles(t *testing.T) {
 	dir := t.TempDir()
 	logs := filepath.Join(dir, "logs")
+	seedPruneLogFiles(t, logs)
+	b := NewHeadlessBackend(nil, func(error) {})
+	logger := &recordingLogger{}
+	pruning := *b.Roles().LogPruning
+	removed, err := pruning(context.Background(), time.Now().Add(-24*time.Hour), []string{"live"}, types.OrchDir(dir), logger)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if removed != 1 {
+		t.Fatalf("removed = %d, want 1", removed)
+	}
+	assertPrunedLogFiles(t, logs)
+	if len(logger.warnings) != 0 {
+		t.Fatalf("warnings = %v", logger.warnings)
+	}
+	missing, err := pruning(context.Background(), time.Now(), nil, types.OrchDir(filepath.Join(dir, "nowhere")), logger)
+	if err != nil || missing != 0 {
+		t.Fatalf("pruning a missing logs dir = %d, %v", missing, err)
+	}
+}
+
+// seedPruneLogFiles makes the logs dir with old.log, live.log and notes.txt aged past the cutoff, and a fresh new.log.
+func seedPruneLogFiles(t *testing.T, logs string) {
+	t.Helper()
 	if err := os.MkdirAll(logs, 0o755); err != nil {
 		t.Fatal(err)
 	}
@@ -194,27 +230,15 @@ func TestPruneLogFiles(t *testing.T) {
 	if err := os.WriteFile(filepath.Join(logs, "new.log"), []byte("x"), 0o644); err != nil {
 		t.Fatal(err)
 	}
-	b := NewHeadlessBackend(nil, func(error) {})
-	logger := &recordingLogger{}
-	pruning := *b.Roles().LogPruning
-	removed, err := pruning(context.Background(), time.Now().Add(-24*time.Hour), []string{"live"}, types.OrchDir(dir), logger)
-	if err != nil {
-		t.Fatal(err)
-	}
-	if removed != 1 {
-		t.Fatalf("removed = %d, want 1", removed)
-	}
+}
+
+// assertPrunedLogFiles checks which of the seeded log files survived the prune.
+func assertPrunedLogFiles(t *testing.T, logs string) {
+	t.Helper()
 	for name, want := range map[string]bool{"old.log": false, "live.log": true, "new.log": true, "notes.txt": true} {
 		_, statErr := os.Stat(filepath.Join(logs, name))
 		if (statErr == nil) != want {
 			t.Fatalf("%s present = %v, want %v", name, statErr == nil, want)
 		}
-	}
-	if len(logger.warnings) != 0 {
-		t.Fatalf("warnings = %v", logger.warnings)
-	}
-	missing, err := pruning(context.Background(), time.Now(), nil, types.OrchDir(filepath.Join(dir, "nowhere")), logger)
-	if err != nil || missing != 0 {
-		t.Fatalf("pruning a missing logs dir = %d, %v", missing, err)
 	}
 }

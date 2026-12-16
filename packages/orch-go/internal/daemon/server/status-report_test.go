@@ -53,13 +53,8 @@ func TestChangedFieldsHoldsOnlyWhatMoved(t *testing.T) {
 
 func TestRunFromRowOpensARunOnlyForADispatch(t *testing.T) {
 	ctx, _, db := statusReportStore(t)
-	idle := orchd.AgentStatusRow{AgentId: "a1", State: "idle", DispatchId: orchd.Some("d1")}
-	if run, err := runFromRow(ctx, db, idle, 5); err != nil || run != nil {
-		t.Fatalf("an idle row opened a run: %v %v", run, err)
-	}
-	if run, err := runFromRow(ctx, db, orchd.AgentStatusRow{AgentId: "a1", State: "working"}, 5); err != nil || run != nil {
-		t.Fatalf("a row with no dispatch opened a run: %v %v", run, err)
-	}
+	requireNoRunFromRow(ctx, t, db, orchd.AgentStatusRow{AgentId: "a1", State: "idle", DispatchId: orchd.Some("d1")}, "an idle row")
+	requireNoRunFromRow(ctx, t, db, orchd.AgentStatusRow{AgentId: "a1", State: "working"}, "a row with no dispatch")
 	row := orchd.AgentStatusRow{
 		AgentId: "a1", State: "done", DispatchId: orchd.Some("d1"), ModelId: orchd.Some("m"), Task: orchd.Some("t"),
 		FinishedAt: orchd.Some[float64](9), TokensIn: orchd.Some[float64](1), TokensOut: orchd.Some[float64](2),
@@ -70,16 +65,28 @@ func TestRunFromRowOpensARunOnlyForADispatch(t *testing.T) {
 	if err != nil || run == nil {
 		t.Fatalf("run = %v %v", run, err)
 	}
+	requireDoneRunFields(t, run)
+	working := orchd.AgentStatusRow{AgentId: "a1", State: "working", DispatchId: orchd.Some("d1"), FinishedAt: orchd.Some[float64](9), StartedAt: orchd.Some[float64](3)}
+	run, err = runFromRow(ctx, db, working, 5)
+	if err != nil || run == nil || run.StartedAt != 3 || run.FinishedAt.Set {
+		t.Fatalf("a working run ended or lost its start: %+v %v", run, err)
+	}
+}
+
+func requireNoRunFromRow(ctx context.Context, t *testing.T, db *store.Store, row orchd.AgentStatusRow, what string) {
+	t.Helper()
+	if run, err := runFromRow(ctx, db, row, 5); err != nil || run != nil {
+		t.Fatalf("%s opened a run: %v %v", what, run, err)
+	}
+}
+
+func requireDoneRunFields(t *testing.T, run *orchd.RunRecord) {
+	t.Helper()
 	if run.DispatchId != "d1" || run.AgentKey != "a1" || run.State != "done" || run.StartedAt != 5 {
 		t.Fatalf("run = %+v", run)
 	}
 	if !run.FinishedAt.Set || run.FinishedAt.Value != 9 || run.Model != "m" || !run.Turns.Set || run.Turns.Value != 6 || run.LastError == "" {
 		t.Fatalf("run fields lost: %+v", run)
-	}
-	working := orchd.AgentStatusRow{AgentId: "a1", State: "working", DispatchId: orchd.Some("d1"), FinishedAt: orchd.Some[float64](9), StartedAt: orchd.Some[float64](3)}
-	run, err = runFromRow(ctx, db, working, 5)
-	if err != nil || run == nil || run.StartedAt != 3 || run.FinishedAt.Set {
-		t.Fatalf("a working run ended or lost its start: %+v %v", run, err)
 	}
 }
 
@@ -102,6 +109,12 @@ func TestLockWaitKeptLeavesAnyOtherPatchAlone(t *testing.T) {
 
 func TestWaitingRunAndRunIsOpen(t *testing.T) {
 	ctx, _, db := statusReportStore(t)
+	checkWaitingRun(t)
+	checkRunIsOpen(ctx, t, db)
+}
+
+func checkWaitingRun(t *testing.T) {
+	t.Helper()
 	if waitingRun(nil).Set {
 		t.Fatal("no row has no waiting run")
 	}
@@ -113,7 +126,12 @@ func TestWaitingRunAndRunIsOpen(t *testing.T) {
 	if waitingRun(started).Set {
 		t.Fatal("a started run is not waiting")
 	}
-	for name, row := range map[string]*orchd.AgentStatusRow{"nil": nil, "no dispatch": {StartedAt: orchd.Some[float64](1)}, "not started": waiting} {
+}
+
+func checkRunIsOpen(ctx context.Context, t *testing.T, db *store.Store) {
+	t.Helper()
+	started := &orchd.AgentStatusRow{DispatchId: orchd.Some("d1"), StartedAt: orchd.Some[float64](1)}
+	for name, row := range map[string]*orchd.AgentStatusRow{"nil": nil, "no dispatch": {StartedAt: orchd.Some[float64](1)}, "not started": {DispatchId: orchd.Some("d1")}} {
 		if open, err := runIsOpen(ctx, db, row); err != nil || open {
 			t.Fatalf("%s: open = %v, %v", name, open, err)
 		}
@@ -121,6 +139,11 @@ func TestWaitingRunAndRunIsOpen(t *testing.T) {
 	if open, err := runIsOpen(ctx, db, started); err != nil || open {
 		t.Fatalf("a run the store does not hold is open: %v %v", open, err)
 	}
+	checkRunOpenWhileStored(ctx, t, db, started)
+}
+
+func checkRunOpenWhileStored(ctx context.Context, t *testing.T, db *store.Store, started *orchd.AgentStatusRow) {
+	t.Helper()
 	if err := db.UpsertRun(ctx, orchd.RunRecord{DispatchId: "d1", AgentKey: "a1", State: "working", StartedAt: 1}); err != nil {
 		t.Fatal(err)
 	}
@@ -137,17 +160,32 @@ func TestWaitingRunAndRunIsOpen(t *testing.T) {
 
 func TestPromptStatus(t *testing.T) {
 	ctx, _, db := statusReportStore(t)
+	checkMessagePromptStatus(ctx, t, db)
+	checkDispatchPromptStatus(ctx, t, db)
+	checkTypedPromptStatus(ctx, t, db)
+}
+
+func checkMessagePromptStatus(ctx context.Context, t *testing.T, db *store.Store) {
+	t.Helper()
 	message := &PromptDeliveryValue{Action: "message", Id: "m1"}
 	status, err := promptStatus(ctx, db, "a1", "hello", message, 7)
 	if err != nil || status.State != "working" || status.Task.Ptr() != nil || status.DispatchId.Ptr() != nil {
 		t.Fatalf("a message opened a run: %+v %v", status, err)
 	}
+}
+
+func checkDispatchPromptStatus(ctx context.Context, t *testing.T, db *store.Store) {
+	t.Helper()
 	dispatch := &PromptDeliveryValue{Action: "dispatch", Id: "d1"}
-	status, err = promptStatus(ctx, db, "a1", "do it", dispatch, 7)
+	status, err := promptStatus(ctx, db, "a1", "do it", dispatch, 7)
 	if err != nil || status.DispatchId.Ptr() == nil || *status.DispatchId.Ptr() != "d1" || status.Task.Ptr() == nil || status.StartedAt.Ptr() == nil || *status.StartedAt.Ptr() != 7 {
 		t.Fatalf("a dispatch did not bind its id: %+v %v", status, err)
 	}
-	status, err = promptStatus(ctx, db, "a1", "typed", nil, 7)
+}
+
+func checkTypedPromptStatus(ctx context.Context, t *testing.T, db *store.Store) {
+	t.Helper()
+	status, err := promptStatus(ctx, db, "a1", "typed", nil, 7)
 	if err != nil || status.State == "" || status.Task.Ptr() == nil || status.DispatchId.Ptr() != nil {
 		t.Fatalf("a prompt no delivery carried: %+v %v", status, err)
 	}
@@ -186,6 +224,13 @@ func TestResultRecordAndRunFromResult(t *testing.T) {
 	result := types.ResultReport{Text: "all done", FinishedAt: 20, Task: orchd.PatchSet("t"), Cost: orchd.PatchSet(1.5), Turns: orchd.PatchSet(3.0)}
 	result.Model = orchd.PatchSet(orchd.ModelRef{Provider: "p", Id: "m"})
 	result.Tokens = orchd.PatchSet(orchd.ReportedTokens{Input: 1, Output: 2, CacheRead: 3, CacheWrite: 4})
+	checkResultRecord(t, result)
+	checkResultRunFields(ctx, t, db, result)
+	checkBareResultKeepsRun(ctx, t, db)
+}
+
+func checkResultRecord(t *testing.T, result types.ResultReport) {
+	t.Helper()
 	record, err := resultRecord("a1", result, 99)
 	if err != nil {
 		t.Fatal(err)
@@ -193,6 +238,10 @@ func TestResultRecordAndRunFromResult(t *testing.T) {
 	if string(record["ts"]) != "99" || string(record["key"]) != `"a1"` || string(record["text"]) != `"all done"` {
 		t.Fatalf("record = %v", record)
 	}
+}
+
+func checkResultRunFields(ctx context.Context, t *testing.T, db *store.Store, result types.ResultReport) {
+	t.Helper()
 	run, err := runFromResult(ctx, db, "d1", "a1", result, 50)
 	if err != nil {
 		t.Fatal(err)
@@ -200,14 +249,23 @@ func TestResultRecordAndRunFromResult(t *testing.T) {
 	if run.State != "done" || run.StartedAt != 50 || !run.FinishedAt.Set || run.FinishedAt.Value != 20 || run.Model != "m" {
 		t.Fatalf("run = %+v", run)
 	}
+	checkResultRunTokens(t, run)
+}
+
+func checkResultRunTokens(t *testing.T, run orchd.RunRecord) {
+	t.Helper()
 	if !run.TokensIn.Set || run.TokensIn.Value != 1 || !run.CacheWrite.Set || run.CacheWrite.Value != 4 || !run.Cost.Set || !run.Turns.Set || run.Result.Ptr() == nil {
 		t.Fatalf("run fields lost: %+v", run)
 	}
+}
+
+func checkBareResultKeepsRun(ctx context.Context, t *testing.T, db *store.Store) {
+	t.Helper()
 	if err := db.UpsertRun(ctx, orchd.RunRecord{DispatchId: "d2", AgentKey: "a1", State: "working", StartedAt: 7, Task: "kept"}); err != nil {
 		t.Fatal(err)
 	}
 	bare := types.ResultReport{Text: "x", FinishedAt: 8}
-	run, err = runFromResult(ctx, db, "d2", "a1", bare, 50)
+	run, err := runFromResult(ctx, db, "d2", "a1", bare, 50)
 	if err != nil || run.StartedAt != 7 || run.Task != "kept" {
 		t.Fatalf("a result with no task lost the run's: %+v %v", run, err)
 	}

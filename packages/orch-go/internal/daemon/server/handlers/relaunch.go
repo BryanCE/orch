@@ -369,13 +369,10 @@ func restartAttached(ctx context.Context, state *server.DaemonState, agent types
 	if err != nil {
 		return nil, err
 	}
-	var form orchd.Optional[orchd.FormId]
-	if view != nil {
-		form = view.Form
-	}
-	if role == nil || view == nil || !form.Set || types.FormStdio(types.FormId(form.Value)) != types.StdioKindTerminal || (request.Harness.Set && types.AdapterId(request.Harness.Value) != recorded.Id) {
+	if role == nil || !attachesInTerminal(view, recorded, request) {
 		return nil, nil
 	}
+	form := view.Form
 	_, quitText, err := recordedHarness(ctx, state, key, types.LifecycleVerbRestart)
 	if err != nil {
 		return nil, err
@@ -389,16 +386,7 @@ func restartAttached(ctx context.Context, state *server.DaemonState, agent types
 	if err != nil {
 		return nil, err
 	}
-	var sessionID orchd.Optional[string]
-	if status, err := db.SelectAgentStatus(ctx, key); err != nil {
-		return nil, err
-	} else if status != nil {
-		sessionID = status.SessionId
-	}
-	if err := state.Sessions.End(ctx, key); err != nil {
-		return nil, err
-	}
-	prepared, err := server.PrepareTerminal(ctx, state, recorded, role, opts, sessionID)
+	prepared, err := reopenSession(ctx, state, agent, recorded, role, opts)
 	if err != nil {
 		return nil, err
 	}
@@ -417,6 +405,27 @@ func restartAttached(ctx context.Context, state *server.DaemonState, agent types
 	return outcomeOf(ctx, state, agent, orchd.LifecycleOutcome{Ok: true, Command: orchd.Some(command), Relaunched: &plan.relaunch, Bridge: true})
 }
 
+// reopenSession lets the agent's held session go and prepares its terminal program on the recorded
+// session, or a fresh one when none is recorded.
+func reopenSession(ctx context.Context, state *server.DaemonState, agent types.HereAgent, recorded types.AgentAdapter, role *types.TerminalAttachRole, opts types.BackendSpawnOpts) (*types.PreparedTerminal, error) {
+	sessionID, err := recordedSessionID(ctx, state, agent.ID)
+	if err != nil {
+		return nil, err
+	}
+	if err := state.Sessions.End(ctx, string(agent.ID)); err != nil {
+		return nil, err
+	}
+	return server.PrepareTerminal(ctx, state, recorded, role, opts, sessionID)
+}
+
+// attachesInTerminal reports whether an agent runs in a terminal form and the restart keeps its harness.
+func attachesInTerminal(view *orchd.AgentView, recorded types.AgentAdapter, request orchd.LifecycleRequestRestart) bool {
+	if view == nil || !view.Form.Set || types.FormStdio(types.FormId(view.Form.Value)) != types.StdioKindTerminal {
+		return false
+	}
+	return !request.Harness.Set || types.AdapterId(request.Harness.Value) == recorded.Id
+}
+
 // restartInForm restarts an agent whose process orchd holds in a form: in `request.form` when
 // that is another form, else in the form it has when that one needs pipes. Nil when neither
 // applies. A harness that reports through a bridge is done once it reports again.
@@ -426,12 +435,8 @@ func restartInForm(ctx context.Context, state *server.DaemonState, agent types.H
 	if err != nil {
 		return nil, err
 	}
-	var current orchd.Optional[orchd.FormId]
-	if view != nil {
-		current = view.Form
-	}
-	switching := request.Form.Set && (!current.Set || request.Form.Value != current.Value)
-	if !switching && (!current.Set || types.FormStdio(types.FormId(current.Value)) != types.StdioKindPipes) {
+	switching, applies := formRestartOf(view, request)
+	if !applies {
 		return nil, nil
 	}
 	if request.Harness.Set || request.Model.Set || request.Thinking.Set {
@@ -441,12 +446,7 @@ func restartInForm(ctx context.Context, state *server.DaemonState, agent types.H
 	if err != nil {
 		return nil, err
 	}
-	var restart formRestart
-	if request.Form.Set && switching {
-		restart, err = switchForm(ctx, state, agent, recorded, types.FormId(request.Form.Value))
-	} else {
-		restart, err = RestartPipes(ctx, state, agent, recorded)
-	}
+	restart, err := runFormRestart(ctx, state, agent, recorded, request, switching)
 	if err != nil {
 		return nil, err
 	}
@@ -454,6 +454,28 @@ func restartInForm(ctx context.Context, state *server.DaemonState, agent types.H
 		return outcomeOf(ctx, state, agent, orchd.LifecycleOutcome{Ok: true})
 	}
 	return awaitRelaunchedBridge(ctx, state, agent, wasUpdatedAt, orchd.Optional[string]{}, nil)
+}
+
+// formRestartOf reports whether a restart switches the agent to another form, and whether a form
+// restart applies at all: a switch, or an agent whose form needs pipes.
+func formRestartOf(view *orchd.AgentView, request orchd.LifecycleRequestRestart) (bool, bool) {
+	var current orchd.Optional[orchd.FormId]
+	if view != nil {
+		current = view.Form
+	}
+	switching := request.Form.Set && (!current.Set || request.Form.Value != current.Value)
+	if switching {
+		return true, true
+	}
+	return false, current.Set && types.FormStdio(types.FormId(current.Value)) == types.StdioKindPipes
+}
+
+// runFormRestart switches the agent to the requested form, or restarts it in the pipes form it has.
+func runFormRestart(ctx context.Context, state *server.DaemonState, agent types.HereAgent, recorded types.AgentAdapter, request orchd.LifecycleRequestRestart, switching bool) (formRestart, error) {
+	if request.Form.Set && switching {
+		return switchForm(ctx, state, agent, recorded, types.FormId(request.Form.Value))
+	}
+	return RestartPipes(ctx, state, agent, recorded)
 }
 
 // restartHere restarts an agent this orchd runs. A place whose program is the harness itself is
@@ -483,6 +505,28 @@ func restartHere(ctx context.Context, state *server.DaemonState, agent types.Her
 	if route != nil && route.Backend.Roles().Relaunching != nil {
 		return relaunchInPlace(ctx, state, agent, recorded, request, *route.Backend.Roles().Relaunching, route.Handle)
 	}
+	return restartInPane(ctx, state, agent, recorded, request)
+}
+
+// restartWithoutInput restarts an agent whose environment takes no input by its lifecycle
+// mechanism, on what it runs now.
+func restartWithoutInput(ctx context.Context, state *server.DaemonState, agent types.HereAgent, recorded types.AgentAdapter, request orchd.LifecycleRequestRestart) (*orchd.LifecycleOutcome, error) {
+	key := string(agent.ID)
+	retuned := (request.Harness.Set && types.AdapterId(request.Harness.Value) != recorded.Id) || request.Model.Set
+	if retuned {
+		return nil, fmt.Errorf("cannot relaunch %s on another harness or model: its environment takes no input. Close it and spawn again.", key)
+	}
+	// The relaunched harness claims the row afresh, so the old claim goes first.
+	if err := reclaimAgent(ctx, state, key, nil); err != nil {
+		return nil, err
+	}
+	return verbAndAwaitBridge(ctx, state, agent, types.LifecycleVerbRestart, orchd.Optional[string]{})
+}
+
+// restartInPane types the harness's quit into the agent's pane, waits for the shell, then launches
+// the planned harness in the same pane.
+func restartInPane(ctx context.Context, state *server.DaemonState, agent types.HereAgent, recorded types.AgentAdapter, request orchd.LifecycleRequestRestart) (*orchd.LifecycleOutcome, error) {
+	key := string(agent.ID)
 	_, quitText, err := recordedHarness(ctx, state, key, types.LifecycleVerbRestart)
 	if err != nil {
 		return nil, err
@@ -492,15 +536,7 @@ func restartHere(ctx context.Context, state *server.DaemonState, agent types.Her
 		return nil, err
 	}
 	if pane == nil {
-		retuned := (request.Harness.Set && types.AdapterId(request.Harness.Value) != recorded.Id) || request.Model.Set
-		if retuned {
-			return nil, fmt.Errorf("cannot relaunch %s on another harness or model: its environment takes no input. Close it and spawn again.", key)
-		}
-		// The relaunched harness claims the row afresh, so the old claim goes first.
-		if err := reclaimAgent(ctx, state, key, nil); err != nil {
-			return nil, err
-		}
-		return verbAndAwaitBridge(ctx, state, agent, types.LifecycleVerbRestart, orchd.Optional[string]{})
+		return restartWithoutInput(ctx, state, agent, recorded, request)
 	}
 	planned, opts, err := planPlacedRelaunch(ctx, state, agent, recorded, request)
 	if err != nil {

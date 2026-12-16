@@ -222,6 +222,23 @@ func peerDriveHeadOf(params wire.PeerDriveParams) (peerDriveHead, orchd.PeerDriv
 	return head, kind, err
 }
 
+// peerDriveAct drives an agent placed here for one kind of peer drive.
+type peerDriveAct func(ctx context.Context, state *server.DaemonState, params wire.PeerDriveParams, agent types.HereAgent, actor string) (wire.PeerDriveResult, error)
+
+// peerDriveActs holds the act for every peer drive kind that drives an agent placed here.
+var peerDriveActs = map[orchd.PeerDriveKind]peerDriveAct{
+	orchd.PeerDriveKindDispatch:  driveDispatchHere,
+	orchd.PeerDriveKindMessage:   driveMessageHere,
+	orchd.PeerDriveKindModel:     driveModelHere,
+	orchd.PeerDriveKindLifecycle: driveLifecycleHere,
+	orchd.PeerDriveKindClear:     driveClearHere,
+	orchd.PeerDriveKindRename:    driveRenameHere,
+	orchd.PeerDriveKindAbort:     driveAbortHere,
+	orchd.PeerDriveKindClose:     driveCloseHere,
+	orchd.PeerDriveKindPane:      drivePaneHere,
+	orchd.PeerDriveKindWait:      driveWaitHere,
+}
+
 // PeerDrive answers `peer-drive`: a linked host's orchd drives an agent it asked this host to run,
 // through the same code this orchd drives its own agents with.
 func PeerDrive(ctx context.Context, state *server.DaemonState, params wire.PeerDriveParams, request types.RpcRequestContext) (wire.PeerDriveResult, error) {
@@ -246,107 +263,139 @@ func PeerDrive(ctx context.Context, state *server.DaemonState, params wire.PeerD
 	if err != nil {
 		return wire.PeerDriveResult{}, err
 	}
-	switch kind {
-	case orchd.PeerDriveKindDispatch:
-		variant, err := params.AsDispatch()
-		if err != nil {
-			return wire.PeerDriveResult{}, err
-		}
-		text := variant.Text
-		if variant.Worker != nil {
-			projectSettings, err := server.AgentProjectSettings(ctx, state, key)
-			if err != nil {
-				return wire.PeerDriveResult{}, err
-			}
-			text, err = server.WorkerText(os.Getenv, ctx, state, key, projectSettings, variant.Text, *variant.Worker, types.WorkerHeaderContext{}, nil)
-			if err != nil {
-				return wire.PeerDriveResult{}, err
-			}
-		}
-		accepted, err := confirmTextWrite(ctx, state, agent, types.DispatchPayload{Text: text}, func(context.Context, string) error { return nil })
-		if err != nil {
-			return wire.PeerDriveResult{}, err
-		}
-		return orchd.NewPeerDriveResultDispatch(orchd.PeerDriveResultDispatch{Action: orchd.PeerDriveResultDispatchActionDispatch, Accepted: orchd.PeerDriveResultDispatchAccepted(accepted.Accepted), Ack: accepted.Ack, Id: accepted.Id})
-	case orchd.PeerDriveKindMessage:
-		variant, err := params.AsMessage()
-		if err != nil {
-			return wire.PeerDriveResult{}, err
-		}
-		sent, err := messageHere(ctx, state, agent, messageBody{From: variant.From, Sender: variant.Sender, Text: variant.Text}, variant.Down, variant.QuestionId.Value)
-		if err != nil {
-			return wire.PeerDriveResult{}, err
-		}
-		return orchd.NewPeerDriveResultMessage(orchd.PeerDriveResultMessage{Action: orchd.PeerDriveResultMessageActionMessage, Accepted: orchd.PeerDriveResultMessageAccepted(sent.Accepted), Ack: sent.Ack, Answered: sent.Answered, Id: sent.Id})
-	case orchd.PeerDriveKindModel:
-		variant, err := params.AsModel()
-		if err != nil {
-			return wire.PeerDriveResult{}, err
-		}
-		applied, err := applyModel(ctx, state, agent, variant.Model)
-		if err != nil {
-			return wire.PeerDriveResult{}, err
-		}
-		return orchd.NewPeerDriveResultModel(orchd.PeerDriveResultModel{Action: orchd.PeerDriveResultModelActionModel, Applied: applied.Applied, Ok: orchd.PeerDriveResultModelOk(applied.Ok)})
-	case orchd.PeerDriveKindLifecycle:
-		variant, err := params.AsLifecycle()
-		if err != nil {
-			return wire.PeerDriveResult{}, err
-		}
-		done, err := lifecycleHere(ctx, state, agent, variant.Request)
-		if err != nil {
-			return wire.PeerDriveResult{}, err
-		}
-		return orchd.NewPeerDriveResultLifecycle(orchd.PeerDriveResultLifecycle{Action: orchd.PeerDriveResultLifecycleActionLifecycle, Bridge: done.Bridge, Command: done.Command, Form: done.Form, Ok: done.Ok, Reason: done.Reason, Relaunched: done.Relaunched})
-	case orchd.PeerDriveKindClear:
-		cleared, err := clearHere(ctx, state, agent)
-		if err != nil {
-			return wire.PeerDriveResult{}, err
-		}
-		return orchd.NewPeerDriveResultClear(orchd.PeerDriveResultClear{Action: orchd.PeerDriveResultClearActionClear, Ok: orchd.PeerDriveResultClearOk(cleared.Ok)})
-	case orchd.PeerDriveKindRename:
-		variant, err := params.AsRename()
-		if err != nil {
-			return wire.PeerDriveResult{}, err
-		}
-		renamed, err := renameHere(ctx, state, agent, variant.Name)
-		if err != nil {
-			return wire.PeerDriveResult{}, err
-		}
-		return orchd.NewPeerDriveResultRename(orchd.PeerDriveResultRename{Action: orchd.PeerDriveResultRenameActionRename, Chrome: renamed.Chrome, ChromeError: renamed.ChromeError})
-	case orchd.PeerDriveKindAbort:
-		aborted, err := abortHere(ctx, state, agent)
-		if err != nil {
-			return wire.PeerDriveResult{}, err
-		}
-		return orchd.NewPeerDriveResultAbort(orchd.PeerDriveResultAbort{Action: orchd.PeerDriveResultAbortActionAbort, Aborted: aborted})
-	case orchd.PeerDriveKindClose:
-		outcome, err := closeHere(ctx, state, agent, actor)
-		if err != nil {
-			return wire.PeerDriveResult{}, err
-		}
-		return orchd.NewPeerDriveResultClose(orchd.PeerDriveResultClose{Action: orchd.PeerDriveResultCloseActionClose, Outcome: orchd.SignalOutcome(outcome)})
-	case orchd.PeerDriveKindPane:
-		variant, err := params.AsPane()
-		if err != nil {
-			return wire.PeerDriveResult{}, err
-		}
-		outcome, err := PaneHere(ctx, state, agent, variant.Pane)
-		if err != nil {
-			return wire.PeerDriveResult{}, err
-		}
-		return orchd.NewPeerDriveResultPane(orchd.PeerDriveResultPane{Action: orchd.PeerDriveResultPaneActionPane, Outcome: outcome})
-	case orchd.PeerDriveKindWait:
-		variant, err := params.AsWait()
-		if err != nil {
-			return wire.PeerDriveResult{}, err
-		}
-		waited, err := waitHere(ctx, state, string(agent.ID), variant.Until, variant.TimeoutMs)
-		if err != nil {
-			return wire.PeerDriveResult{}, err
-		}
-		return orchd.NewPeerDriveResultWait(orchd.PeerDriveResultWait{Action: orchd.PeerDriveResultWaitActionWait, Reached: waited.Reached, State: waited.State})
-	case orchd.PeerDriveKindReap:
+	act, ok := peerDriveActs[kind]
+	if !ok {
+		return wire.PeerDriveResult{}, fmt.Errorf("unknown peer drive %s", kind)
 	}
-	return wire.PeerDriveResult{}, fmt.Errorf("unknown peer drive %s", kind)
+	return act(ctx, state, params, agent, actor)
+}
+
+// driveDispatchHere dispatches a peer's text, or its worker's text, to an agent placed here.
+func driveDispatchHere(ctx context.Context, state *server.DaemonState, params wire.PeerDriveParams, agent types.HereAgent, _ string) (wire.PeerDriveResult, error) {
+	variant, err := params.AsDispatch()
+	if err != nil {
+		return wire.PeerDriveResult{}, err
+	}
+	key := string(agent.ID)
+	text := variant.Text
+	if variant.Worker != nil {
+		projectSettings, err := server.AgentProjectSettings(ctx, state, key)
+		if err != nil {
+			return wire.PeerDriveResult{}, err
+		}
+		text, err = server.WorkerText(os.Getenv, ctx, state, key, projectSettings, variant.Text, *variant.Worker, types.WorkerHeaderContext{}, nil)
+		if err != nil {
+			return wire.PeerDriveResult{}, err
+		}
+	}
+	accepted, err := confirmTextWrite(ctx, state, agent, types.DispatchPayload{Text: text}, func(context.Context, string) error { return nil })
+	if err != nil {
+		return wire.PeerDriveResult{}, err
+	}
+	return orchd.NewPeerDriveResultDispatch(orchd.PeerDriveResultDispatch{Action: orchd.PeerDriveResultDispatchActionDispatch, Accepted: orchd.PeerDriveResultDispatchAccepted(accepted.Accepted), Ack: accepted.Ack, Id: accepted.Id})
+}
+
+// driveMessageHere sends a peer's message to an agent placed here.
+func driveMessageHere(ctx context.Context, state *server.DaemonState, params wire.PeerDriveParams, agent types.HereAgent, _ string) (wire.PeerDriveResult, error) {
+	variant, err := params.AsMessage()
+	if err != nil {
+		return wire.PeerDriveResult{}, err
+	}
+	sent, err := messageHere(ctx, state, agent, messageBody{From: variant.From, Sender: variant.Sender, Text: variant.Text}, variant.Down, variant.QuestionId.Value)
+	if err != nil {
+		return wire.PeerDriveResult{}, err
+	}
+	return orchd.NewPeerDriveResultMessage(orchd.PeerDriveResultMessage{Action: orchd.PeerDriveResultMessageActionMessage, Accepted: orchd.PeerDriveResultMessageAccepted(sent.Accepted), Ack: sent.Ack, Answered: sent.Answered, Id: sent.Id})
+}
+
+// driveModelHere switches the model of an agent placed here.
+func driveModelHere(ctx context.Context, state *server.DaemonState, params wire.PeerDriveParams, agent types.HereAgent, _ string) (wire.PeerDriveResult, error) {
+	variant, err := params.AsModel()
+	if err != nil {
+		return wire.PeerDriveResult{}, err
+	}
+	applied, err := applyModel(ctx, state, agent, variant.Model)
+	if err != nil {
+		return wire.PeerDriveResult{}, err
+	}
+	return orchd.NewPeerDriveResultModel(orchd.PeerDriveResultModel{Action: orchd.PeerDriveResultModelActionModel, Applied: applied.Applied, Ok: orchd.PeerDriveResultModelOk(applied.Ok)})
+}
+
+// driveLifecycleHere runs a peer's lifecycle request on an agent placed here.
+func driveLifecycleHere(ctx context.Context, state *server.DaemonState, params wire.PeerDriveParams, agent types.HereAgent, _ string) (wire.PeerDriveResult, error) {
+	variant, err := params.AsLifecycle()
+	if err != nil {
+		return wire.PeerDriveResult{}, err
+	}
+	done, err := lifecycleHere(ctx, state, agent, variant.Request)
+	if err != nil {
+		return wire.PeerDriveResult{}, err
+	}
+	return orchd.NewPeerDriveResultLifecycle(orchd.PeerDriveResultLifecycle{Action: orchd.PeerDriveResultLifecycleActionLifecycle, Bridge: done.Bridge, Command: done.Command, Form: done.Form, Ok: done.Ok, Reason: done.Reason, Relaunched: done.Relaunched})
+}
+
+// driveClearHere clears the conversation of an agent placed here.
+func driveClearHere(ctx context.Context, state *server.DaemonState, _ wire.PeerDriveParams, agent types.HereAgent, _ string) (wire.PeerDriveResult, error) {
+	cleared, err := clearHere(ctx, state, agent)
+	if err != nil {
+		return wire.PeerDriveResult{}, err
+	}
+	return orchd.NewPeerDriveResultClear(orchd.PeerDriveResultClear{Action: orchd.PeerDriveResultClearActionClear, Ok: orchd.PeerDriveResultClearOk(cleared.Ok)})
+}
+
+// driveRenameHere renames an agent placed here.
+func driveRenameHere(ctx context.Context, state *server.DaemonState, params wire.PeerDriveParams, agent types.HereAgent, _ string) (wire.PeerDriveResult, error) {
+	variant, err := params.AsRename()
+	if err != nil {
+		return wire.PeerDriveResult{}, err
+	}
+	renamed, err := renameHere(ctx, state, agent, variant.Name)
+	if err != nil {
+		return wire.PeerDriveResult{}, err
+	}
+	return orchd.NewPeerDriveResultRename(orchd.PeerDriveResultRename{Action: orchd.PeerDriveResultRenameActionRename, Chrome: renamed.Chrome, ChromeError: renamed.ChromeError})
+}
+
+// driveAbortHere aborts the turn of an agent placed here.
+func driveAbortHere(ctx context.Context, state *server.DaemonState, _ wire.PeerDriveParams, agent types.HereAgent, _ string) (wire.PeerDriveResult, error) {
+	aborted, err := abortHere(ctx, state, agent)
+	if err != nil {
+		return wire.PeerDriveResult{}, err
+	}
+	return orchd.NewPeerDriveResultAbort(orchd.PeerDriveResultAbort{Action: orchd.PeerDriveResultAbortActionAbort, Aborted: aborted})
+}
+
+// driveCloseHere closes an agent placed here.
+func driveCloseHere(ctx context.Context, state *server.DaemonState, _ wire.PeerDriveParams, agent types.HereAgent, actor string) (wire.PeerDriveResult, error) {
+	outcome, err := closeHere(ctx, state, agent, actor)
+	if err != nil {
+		return wire.PeerDriveResult{}, err
+	}
+	return orchd.NewPeerDriveResultClose(orchd.PeerDriveResultClose{Action: orchd.PeerDriveResultCloseActionClose, Outcome: orchd.SignalOutcome(outcome)})
+}
+
+// drivePaneHere acts on the pane of an agent placed here.
+func drivePaneHere(ctx context.Context, state *server.DaemonState, params wire.PeerDriveParams, agent types.HereAgent, _ string) (wire.PeerDriveResult, error) {
+	variant, err := params.AsPane()
+	if err != nil {
+		return wire.PeerDriveResult{}, err
+	}
+	outcome, err := PaneHere(ctx, state, agent, variant.Pane)
+	if err != nil {
+		return wire.PeerDriveResult{}, err
+	}
+	return orchd.NewPeerDriveResultPane(orchd.PeerDriveResultPane{Action: orchd.PeerDriveResultPaneActionPane, Outcome: outcome})
+}
+
+// driveWaitHere waits for an agent placed here to reach a state.
+func driveWaitHere(ctx context.Context, state *server.DaemonState, params wire.PeerDriveParams, agent types.HereAgent, _ string) (wire.PeerDriveResult, error) {
+	variant, err := params.AsWait()
+	if err != nil {
+		return wire.PeerDriveResult{}, err
+	}
+	waited, err := waitHere(ctx, state, string(agent.ID), variant.Until, variant.TimeoutMs)
+	if err != nil {
+		return wire.PeerDriveResult{}, err
+	}
+	return orchd.NewPeerDriveResultWait(orchd.PeerDriveResultWait{Action: orchd.PeerDriveResultWaitActionWait, Reached: waited.Reached, State: waited.State})
 }

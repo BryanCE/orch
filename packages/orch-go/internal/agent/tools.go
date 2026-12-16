@@ -193,50 +193,11 @@ func registerAgentTools(harness types.HarnessApi, presence *agentPresence, optio
 		return nil
 	})
 
-	harness.On("model_select", func(event json.RawMessage, _ types.HarnessContext) json.RawMessage {
-		if fields, ok := eventHas(event, "model"); ok {
-			if model, isObject := decodeAs[map[string]json.RawMessage](fields["model"]); isObject {
-				provider, hasProvider := decodeAs[string](model["provider"])
-				id, hasID := decodeAs[string](model["id"])
-				if hasProvider && hasID && provider != "" && id != "" {
-					withPresenceLock(presence, func() {
-						presence.State.Model = &orchd.ModelRef{Provider: provider, Id: id}
-					})
-					presence.report("presence.model-select-control-failed", presence.ModelControl.OnModelSelect(resolvedModel{Provider: provider, ID: id}))
-				}
-			}
-		}
-		publishStatus(presence)
-		return nil
-	})
+	harness.On("model_select", buildModelSelectHook(presence))
 
-	harness.On("thinking_level_select", func(event json.RawMessage, _ types.HarnessContext) json.RawMessage {
-		if fields, ok := eventHas(event, "level"); ok {
-			if level, isString := decodeAs[string](fields["level"]); isString && policy.IsThinkingLevel(level) {
-				withPresenceLock(presence, func() {
-					presence.State.Thinking = orchd.Some(level)
-				})
-				presence.report("presence.thinking-select-control-failed", presence.ModelControl.OnThinkingLevelSelect(types.ThinkingLevel(level)))
-			}
-		}
-		publishStatus(presence)
-		return nil
-	})
+	harness.On("thinking_level_select", buildThinkingSelectHook(presence))
 
-	harness.On("before_agent_start", func(event json.RawMessage, harnessCtx types.HarnessContext) json.RawMessage {
-		presence.SetLastCtx(harnessCtx)
-		if fields, ok := eventHas(event, "prompt"); ok {
-			if prompt, isString := decodeAs[string](fields["prompt"]); isString && js.Trim(prompt) != "" {
-				task := workerprompt.PrepareWorkerTask(prompt)
-				dispatchID := presence.DispatchIDFor(prompt)
-				withPresenceLock(presence, func() {
-					presence.State.Task = orchd.Some(task)
-					presence.State.DispatchID = dispatchID
-				})
-			}
-		}
-		return nil
-	})
+	harness.On("before_agent_start", buildTaskStartHook(presence))
 
 	harness.On("agent_start", func(_ json.RawMessage, harnessCtx types.HarnessContext) json.RawMessage {
 		presence.SetLastCtx(harnessCtx)
@@ -268,7 +229,96 @@ func registerAgentTools(harness types.HarnessApi, presence *agentPresence, optio
 		return nil
 	})
 
-	harness.On("message_end", func(event json.RawMessage, harnessCtx types.HarnessContext) json.RawMessage {
+	harness.On("message_end", buildMessageEndHook(presence))
+
+	harness.On("tool_execution_start", buildToolStartHook(presence))
+
+	// tool_call is the one hook that can still stop or change a call before it runs.
+	harness.On("tool_call", func(event json.RawMessage, _ types.HarnessContext) json.RawMessage {
+		return toolCallGate(presence, options, event)
+	})
+
+	// agent_end carries every message from the run. Failures/aborts land as the
+	// last assistant message with stopReason "error" | "aborted" + errorMessage
+	// (see the harness's AssistantMessage type). No turn_error event exists.
+	harness.On("agent_end", buildAgentEndHook(presence))
+
+	// The settle signal fires only when the run will not auto-continue (no retry
+	// or compaction continuation pending) — the real "done", unlike agent_end.
+	harness.On(options.Identity.SettleEvent, func(_ json.RawMessage, harnessCtx types.HarnessContext) json.RawMessage {
+		settleAgentRun(presence, harnessCtx)
+		return nil
+	})
+
+	// Not `exited`: a session shutdown is also what `/new` fires, and the
+	// process is still here. Exit is the daemon's finding from the recorded
+	// process, never a claim the agent writes about itself.
+	harness.On("session_shutdown", func(json.RawMessage, types.HarnessContext) json.RawMessage {
+		presence.StopPresence()
+		publishStatus(presence)
+		return nil
+	})
+
+	return nil
+}
+
+// buildModelSelectHook is the model_select hook: it records the model the user picked and tells the model control.
+func buildModelSelectHook(presence *agentPresence) func(json.RawMessage, types.HarnessContext) json.RawMessage {
+	return func(event json.RawMessage, _ types.HarnessContext) json.RawMessage {
+		if fields, ok := eventHas(event, "model"); ok {
+			if model, isObject := decodeAs[map[string]json.RawMessage](fields["model"]); isObject {
+				provider, hasProvider := decodeAs[string](model["provider"])
+				id, hasID := decodeAs[string](model["id"])
+				if hasProvider && hasID && provider != "" && id != "" {
+					withPresenceLock(presence, func() {
+						presence.State.Model = &orchd.ModelRef{Provider: provider, Id: id}
+					})
+					presence.report("presence.model-select-control-failed", presence.ModelControl.OnModelSelect(resolvedModel{Provider: provider, ID: id}))
+				}
+			}
+		}
+		publishStatus(presence)
+		return nil
+	}
+}
+
+// buildThinkingSelectHook is the thinking_level_select hook: it records the thinking level the user picked.
+func buildThinkingSelectHook(presence *agentPresence) func(json.RawMessage, types.HarnessContext) json.RawMessage {
+	return func(event json.RawMessage, _ types.HarnessContext) json.RawMessage {
+		if fields, ok := eventHas(event, "level"); ok {
+			if level, isString := decodeAs[string](fields["level"]); isString && policy.IsThinkingLevel(level) {
+				withPresenceLock(presence, func() {
+					presence.State.Thinking = orchd.Some(level)
+				})
+				presence.report("presence.thinking-select-control-failed", presence.ModelControl.OnThinkingLevelSelect(types.ThinkingLevel(level)))
+			}
+		}
+		publishStatus(presence)
+		return nil
+	}
+}
+
+// buildTaskStartHook is the before_agent_start hook: it records the task the prompt starts.
+func buildTaskStartHook(presence *agentPresence) func(json.RawMessage, types.HarnessContext) json.RawMessage {
+	return func(event json.RawMessage, harnessCtx types.HarnessContext) json.RawMessage {
+		presence.SetLastCtx(harnessCtx)
+		if fields, ok := eventHas(event, "prompt"); ok {
+			if prompt, isString := decodeAs[string](fields["prompt"]); isString && js.Trim(prompt) != "" {
+				task := workerprompt.PrepareWorkerTask(prompt)
+				dispatchID := presence.DispatchIDFor(prompt)
+				withPresenceLock(presence, func() {
+					presence.State.Task = orchd.Some(task)
+					presence.State.DispatchID = dispatchID
+				})
+			}
+		}
+		return nil
+	}
+}
+
+// buildMessageEndHook is the message_end hook: it records an assistant message's text and token usage.
+func buildMessageEndHook(presence *agentPresence) func(json.RawMessage, types.HarnessContext) json.RawMessage {
+	return func(event json.RawMessage, harnessCtx types.HarnessContext) json.RawMessage {
 		presence.SetLastCtx(harnessCtx)
 		fields, ok := eventHas(event, "message")
 		if !ok || !IsAssistantMessageLike(fields["message"]) {
@@ -294,9 +344,12 @@ func registerAgentTools(harness types.HarnessApi, presence *agentPresence, optio
 		}
 		publishStatus(presence)
 		return nil
-	})
+	}
+}
 
-	harness.On("tool_execution_start", func(event json.RawMessage, _ types.HarnessContext) json.RawMessage {
+// buildToolStartHook is the tool_execution_start hook: it records the tool the agent started and the file it touches.
+func buildToolStartHook(presence *agentPresence) func(json.RawMessage, types.HarnessContext) json.RawMessage {
+	return func(event json.RawMessage, _ types.HarnessContext) json.RawMessage {
 		name, args, ok := toolEvent(event, "args")
 		if !ok {
 			return nil
@@ -322,17 +375,12 @@ func registerAgentTools(harness types.HarnessApi, presence *agentPresence, optio
 			publishStatus(presence)
 		}
 		return nil
-	})
+	}
+}
 
-	// tool_call is the one hook that can still stop or change a call before it runs.
-	harness.On("tool_call", func(event json.RawMessage, _ types.HarnessContext) json.RawMessage {
-		return toolCallGate(presence, options, event)
-	})
-
-	// agent_end carries every message from the run. Failures/aborts land as the
-	// last assistant message with stopReason "error" | "aborted" + errorMessage
-	// (see the harness's AssistantMessage type). No turn_error event exists.
-	harness.On("agent_end", func(event json.RawMessage, harnessCtx types.HarnessContext) json.RawMessage {
+// buildAgentEndHook is the agent_end hook: it records a run that ended on a failed assistant message.
+func buildAgentEndHook(presence *agentPresence) func(json.RawMessage, types.HarnessContext) json.RawMessage {
+	return func(event json.RawMessage, harnessCtx types.HarnessContext) json.RawMessage {
 		presence.SetLastCtx(harnessCtx)
 		fields, ok := eventHas(event, "messages")
 		if !ok {
@@ -346,25 +394,7 @@ func registerAgentTools(harness types.HarnessApi, presence *agentPresence, optio
 			recordFailedAgentRun(presence, message, harnessCtx)
 		}
 		return nil
-	})
-
-	// The settle signal fires only when the run will not auto-continue (no retry
-	// or compaction continuation pending) — the real "done", unlike agent_end.
-	harness.On(options.Identity.SettleEvent, func(_ json.RawMessage, harnessCtx types.HarnessContext) json.RawMessage {
-		settleAgentRun(presence, harnessCtx)
-		return nil
-	})
-
-	// Not `exited`: a session shutdown is also what `/new` fires, and the
-	// process is still here. Exit is the daemon's finding from the recorded
-	// process, never a claim the agent writes about itself.
-	harness.On("session_shutdown", func(json.RawMessage, types.HarnessContext) json.RawMessage {
-		presence.StopPresence()
-		publishStatus(presence)
-		return nil
-	})
-
-	return nil
+	}
 }
 
 // publishStatus writes the presence's current status to orchd. A failed write is logged, as the status is
@@ -604,11 +634,8 @@ func toolCallGate(presence *agentPresence, options types.AgentToolsOptions, even
 	if !ok {
 		return nil
 	}
-	if options.ReadOnly != nil {
-		gate := policy.ReadOnlyGateData{Out: options.ReadOnly.Out, Cwd: options.ReadOnly.Cwd, Tools: options.ReadOnly.Tools}
-		if refusal := policy.ReadOnlyRefusal(gate, toolName, rawInput); refusal != nil {
-			return blockedCall(*refusal)
-		}
+	if refusal := readOnlyRefusedCall(options, toolName, rawInput); refusal != nil {
+		return refusal
 	}
 	var key string
 	withPresenceLock(presence, func() {
@@ -617,14 +644,40 @@ func toolCallGate(presence *agentPresence, options types.AgentToolsOptions, even
 	if key == "" || !slices.Contains(options.Identity.Tools.Shells, toolName) {
 		return nil
 	}
+	inputFields, command, ok := shellCommandInput(rawInput)
+	if !ok {
+		return nil
+	}
+	return askToolGate(options, key, toolName, rawInput, inputFields, command)
+}
+
+// readOnlyRefusedCall is the refusal of a call a read-only agent may not make, or nil when the call is allowed.
+func readOnlyRefusedCall(options types.AgentToolsOptions, toolName string, rawInput json.RawMessage) json.RawMessage {
+	if options.ReadOnly == nil {
+		return nil
+	}
+	gate := policy.ReadOnlyGateData{Out: options.ReadOnly.Out, Cwd: options.ReadOnly.Cwd, Tools: options.ReadOnly.Tools}
+	if refusal := policy.ReadOnlyRefusal(gate, toolName, rawInput); refusal != nil {
+		return blockedCall(*refusal)
+	}
+	return nil
+}
+
+// shellCommandInput decodes a shell call's input object and its command. It reports false when either is not what a shell call carries.
+func shellCommandInput(rawInput json.RawMessage) (map[string]json.RawMessage, string, bool) {
 	inputFields, isObject := decodeAs[map[string]json.RawMessage](rawInput)
 	if !isObject {
-		return nil
+		return nil, "", false
 	}
 	command, isCommand := decodeAs[string](inputFields["command"])
 	if !isCommand {
-		return nil
+		return nil, "", false
 	}
+	return inputFields, command, true
+}
+
+// askToolGate sends a shell call to orchd's tool gate and returns the hook result for the gate's ruling.
+func askToolGate(options types.AgentToolsOptions, key, toolName string, rawInput json.RawMessage, inputFields map[string]json.RawMessage, command string) json.RawMessage {
 	var input orchd.JsonValue
 	if json.Unmarshal(rawInput, &input) != nil {
 		return blockedCall(policy.NoRuling)
@@ -645,6 +698,11 @@ func toolCallGate(presence *agentPresence, options types.AgentToolsOptions, even
 	if json.Unmarshal(response, &ruling) != nil {
 		return blockedCall(policy.NoRuling)
 	}
+	return gateRulingReply(ruling, inputFields)
+}
+
+// gateRulingReply is the hook result for one tool gate ruling: nothing to run, a refusal, or a rewritten call.
+func gateRulingReply(ruling orchd.ToolGateResult, inputFields map[string]json.RawMessage) json.RawMessage {
 	kind, err := ruling.Kind()
 	if err != nil {
 		return blockedCall(policy.NoRuling)

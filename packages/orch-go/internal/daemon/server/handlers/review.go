@@ -170,82 +170,101 @@ func ReviewsOf(ctx context.Context, state *server.DaemonState, runner run.Runner
 	}
 	reviews := []orchd.ReviewItem{}
 	for _, view := range views {
-		settings, err := server.AgentSettings(ctx, state, view.Id)
+		item, err := reviewOfAgent(ctx, state, db, runner, view, byID)
 		if err != nil {
 			return wire.ReviewsResult{}, err
 		}
-		prefix := settings.Worktrees.BranchPrefix
-		// A worktree is read where its agent runs; one on a linked host is not made yet.
-		here, err := processplace.HereAgentIfAny(ctx, db, view.Id)
-		if err != nil {
-			return wire.ReviewsResult{}, err
+		if item != nil {
+			reviews = append(reviews, *item)
 		}
-		var worktree *types.AgentWorktree
-		if here != nil {
-			worktree, err = db.WorktreeOf(ctx, *here)
-			if err != nil {
-				return wire.ReviewsResult{}, err
-			}
-		}
-		entry, hasEntry := byID[view.Id]
-		// Closing a finished agent is the normal end of its turn; its branch still waits for review.
-		ended := view.EndedAt.Set
-		adapter := view.HarnessId
-		done := hasEntry && entry.Status != nil && entry.Status.State == "done"
-		if worktree == nil || adapter == "" || (!ended && !done) {
-			continue
-		}
-		read, err := actOnWorktree(ctx, state, view.Id, worktreeActionReview, runner)
-		if err != nil {
-			state.Services.Logger.Debug("review.unreadable", orchlog.Text("key", view.Id), orchlog.Text("error", err.Error()))
-			continue
-		}
-		kind, err := read.Acted.Kind()
-		if err != nil {
-			return wire.ReviewsResult{}, err
-		}
-		if kind != orchd.WorktreeActedKindReview {
-			continue
-		}
-		reviewed, err := read.Acted.AsReview()
-		if err != nil {
-			return wire.ReviewsResult{}, err
-		}
-		review := reviewed.Review
-		if review.CommitsAhead == 0 {
-			continue
-		}
-		key := shared.AddressOf(view, byID)
-		resultSummary := ""
-		if hasEntry && entry.Result.Set && entry.Result.Value != "" {
-			resultSummary = util.Collapse(entry.Result.Value)
-		}
-		task := ""
-		if hasEntry && entry.Status != nil && entry.Status.Task.Set {
-			task = entry.Status.Task.Value
-		}
-		summary := review.Summary
-		if resultSummary != "" {
-			summary = resultSummary
-		}
-		reviews = append(reviews, orchd.ReviewItem{
-			Target:       reviewTarget(key, worktree.Branch, prefix),
-			Key:          key,
-			Branch:       worktree.Branch,
-			Worktree:     worktree.Path,
-			Base:         worktree.Base,
-			State:        orchd.ReviewItemStateDone,
-			Task:         task,
-			Summary:      summary,
-			Diff:         review.Diff,
-			CommitsAhead: review.CommitsAhead,
-			Adapter:      adapter,
-			Provider:     worktree.Provider,
-			Ended:        ended,
-			Host:         read.Host,
-		})
 	}
 	return wire.ReviewsResult{Reviews: reviews}, nil
+}
+
+// reviewOfAgent is the review item of one agent's branch, or nil when the agent is not finished, has no
+// worktree here, or its branch is not ahead.
+func reviewOfAgent(ctx context.Context, state *server.DaemonState, db *store.Store, runner run.Runner, view orchd.AgentView, byID map[string]orchd.PresenceEntry) (*orchd.ReviewItem, error) {
+	settings, err := server.AgentSettings(ctx, state, view.Id)
+	if err != nil {
+		return nil, err
+	}
+	worktree, err := worktreeHereOf(ctx, db, view.Id)
+	if err != nil {
+		return nil, err
+	}
+	entry, hasEntry := byID[view.Id]
+	// Closing a finished agent is the normal end of its turn; its branch still waits for review.
+	done := hasEntry && entry.Status != nil && entry.Status.State == "done"
+	if worktree == nil || view.HarnessId == "" || (!view.EndedAt.Set && !done) {
+		return nil, nil
+	}
+	read, review, ok, err := readBranchReview(ctx, state, view.Id, runner)
+	if err != nil || !ok || review.CommitsAhead == 0 {
+		return nil, err
+	}
+	key := shared.AddressOf(view, byID)
+	task, summary := reviewTaskAndSummary(entry, hasEntry, review.Summary)
+	return &orchd.ReviewItem{
+		Target:       reviewTarget(key, worktree.Branch, settings.Worktrees.BranchPrefix),
+		Key:          key,
+		Branch:       worktree.Branch,
+		Worktree:     worktree.Path,
+		Base:         worktree.Base,
+		State:        orchd.ReviewItemStateDone,
+		Task:         task,
+		Summary:      summary,
+		Diff:         review.Diff,
+		CommitsAhead: review.CommitsAhead,
+		Adapter:      view.HarnessId,
+		Provider:     worktree.Provider,
+		Ended:        view.EndedAt.Set,
+		Host:         read.Host,
+	}, nil
+}
+
+// worktreeHereOf is the worktree of an agent this host runs. A worktree is read where its agent runs;
+// one on a linked host is not made yet, so it is nil.
+func worktreeHereOf(ctx context.Context, db *store.Store, id string) (*types.AgentWorktree, error) {
+	here, err := processplace.HereAgentIfAny(ctx, db, id)
+	if err != nil || here == nil {
+		return nil, err
+	}
+	return db.WorktreeOf(ctx, *here)
+}
+
+// readBranchReview reviews an agent's worktree. ok is false when the worktree cannot be read or the
+// answer is not a review.
+func readBranchReview(ctx context.Context, state *server.DaemonState, id string, runner run.Runner) (worktreeActedOn, orchd.WorktreeReview, bool, error) {
+	read, err := actOnWorktree(ctx, state, id, worktreeActionReview, runner)
+	if err != nil {
+		state.Services.Logger.Debug("review.unreadable", orchlog.Text("key", id), orchlog.Text("error", err.Error()))
+		return read, orchd.WorktreeReview{}, false, nil
+	}
+	kind, err := read.Acted.Kind()
+	if err != nil || kind != orchd.WorktreeActedKindReview {
+		return read, orchd.WorktreeReview{}, false, err
+	}
+	reviewed, err := read.Acted.AsReview()
+	if err != nil {
+		return read, orchd.WorktreeReview{}, false, err
+	}
+	return read, reviewed.Review, true, nil
+}
+
+// reviewTaskAndSummary is an agent's task and the summary of its review: its collapsed result when it
+// reported one, the branch's last subject otherwise.
+func reviewTaskAndSummary(entry orchd.PresenceEntry, hasEntry bool, subject string) (string, string) {
+	task := ""
+	if hasEntry && entry.Status != nil && entry.Status.Task.Set {
+		task = entry.Status.Task.Value
+	}
+	summary := subject
+	if hasEntry && entry.Result.Set && entry.Result.Value != "" {
+		if collapsed := util.Collapse(entry.Result.Value); collapsed != "" {
+			summary = collapsed
+		}
+	}
+	return task, summary
 }
 
 // AgentWorktree lands an agent's branch, or removes its worktree, where the worktree is.

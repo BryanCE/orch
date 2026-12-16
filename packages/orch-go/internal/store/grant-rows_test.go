@@ -57,28 +57,7 @@ func compareGrantCalls(t *testing.T, s *Store, calls []parity.Call) {
 	for _, call := range calls {
 		switch call.Fn {
 		case "write:recordGrantRequest":
-			rows, err := s.db.Query(ctx, stmt("SELECT "+GrantRequestsColumns+" FROM grant_requests"))
-			if err != nil {
-				t.Fatal(err)
-			}
-			if !rows.Next() {
-				_ = rows.Close()
-				t.Fatal("missing seeded grant request")
-			}
-			row, err := ScanGrantRequests(rows.Scan)
-			if closeErr := rows.Close(); closeErr != nil {
-				t.Fatal(closeErr)
-			}
-			if err != nil {
-				t.Fatal(err)
-			}
-			got, err := grantRequest(ctx, s.db, row)
-			if err != nil {
-				t.Fatal(err)
-			}
-			got.Id = "<minted-1>"
-			parity.Same(t, call, got)
-			continue
+			replayWriteGrantCall(t, s, call)
 		case "mintedIdFormat":
 			parity.Same(t, call, true)
 		case "selectGrantLayer":
@@ -102,6 +81,31 @@ func compareGrantCalls(t *testing.T, s *Store, calls []parity.Call) {
 			t.Fatalf("unknown parity function %q", call.Fn)
 		}
 	}
+}
+
+func replayWriteGrantCall(t *testing.T, s *Store, call parity.Call) {
+	ctx := t.Context()
+	rows, err := s.db.Query(ctx, stmt("SELECT "+GrantRequestsColumns+" FROM grant_requests"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !rows.Next() {
+		_ = rows.Close()
+		t.Fatal("missing seeded grant request")
+	}
+	row, err := ScanGrantRequests(rows.Scan)
+	if closeErr := rows.Close(); closeErr != nil {
+		t.Fatal(closeErr)
+	}
+	if err != nil {
+		t.Fatal(err)
+	}
+	got, err := grantRequest(ctx, s.db, row)
+	if err != nil {
+		t.Fatal(err)
+	}
+	got.Id = "<minted-1>"
+	parity.Same(t, call, got)
 }
 
 func requireParityCalls(t *testing.T, want, got []parity.Call) {

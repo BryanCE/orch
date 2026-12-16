@@ -1,4 +1,4 @@
-package server
+package server_test
 
 import (
 	"context"
@@ -6,6 +6,7 @@ import (
 	"net"
 	"testing"
 
+	"github.com/BryanCE/orch/packages/orch-go/internal/daemon/server"
 	"github.com/BryanCE/orch/packages/orch-go/internal/log/logtest"
 	"github.com/BryanCE/orch/packages/orch-go/internal/parity"
 )

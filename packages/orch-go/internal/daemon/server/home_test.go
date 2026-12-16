@@ -1,10 +1,11 @@
-package server
+package server_test
 
 import (
 	"context"
 	"testing"
 	"time"
 
+	"github.com/BryanCE/orch/packages/orch-go/internal/daemon/server"
 	"github.com/BryanCE/orch/packages/orch-go/internal/orchd"
 	"github.com/BryanCE/orch/packages/orch-go/internal/store"
 	"github.com/BryanCE/orch/packages/orch-go/internal/types"

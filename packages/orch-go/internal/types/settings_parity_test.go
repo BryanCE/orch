@@ -4,6 +4,8 @@ import (
 	"github.com/BryanCE/orch/packages/orch-go/internal/types"
 	"testing"
 
+	"github.com/BryanCE/orch/packages/orch-go/internal/orchd"
+
 	"github.com/BryanCE/orch/packages/orch-go/internal/parity"
 )
 
@@ -14,7 +16,7 @@ func TestSettingsConstantsParity(t *testing.T) {
 			case "MAIL_DELIVERIES":
 				parity.Same(t, call, []types.MailDelivery{types.MailDeliveryPrompt, types.MailDeliveryPromptUnlessFocused, types.MailDeliveryEvents})
 			case "UPDATE_CHANNELS":
-				parity.Same(t, call, []types.UpdateChannel{types.UpdateChannelStable, types.UpdateChannelBeta})
+				parity.Same(t, call, []orchd.UpdateChannel{types.UpdateChannelStable, types.UpdateChannelBeta})
 			case "NOTIFICATION_POSITIONS":
 				parity.Same(t, call, []types.NotificationPosition{
 					types.NotificationPositionTopLeft,

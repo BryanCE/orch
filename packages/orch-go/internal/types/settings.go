@@ -119,10 +119,7 @@ const (
 	MailDeliveryEvents              = orchd.MailDeliveryEvents
 )
 
-// UpdateChannel is the release channel orch updates from, declared once in orchd.
-type UpdateChannel = orchd.UpdateChannel
-
-// Values of UpdateChannel.
+// Values of orchd.UpdateChannel.
 const (
 	UpdateChannelStable = orchd.Stable
 	UpdateChannelBeta   = orchd.Beta

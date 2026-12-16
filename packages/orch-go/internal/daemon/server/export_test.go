@@ -72,7 +72,6 @@ var RetryAt = retryAt
 var TokensOf = tokensOf
 
 type CallResponse = callResponse
-type TimeoutSettings = timeoutSettings
 
 const MessageEdgeAcross = messageEdgeAcross
 const MessageEdgeUp = messageEdgeUp

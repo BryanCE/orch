@@ -347,12 +347,12 @@ type GrantSettings struct {
 // UpdateSettings is the update settings with every default filled.
 // Update checks, release source, channel, and installation commands and timeouts.
 type UpdateSettings struct {
-	Check            bool          `json:"check"`
-	Channel          UpdateChannel `json:"channel"`
-	RegistryURL      string        `json:"registry_url"`
-	FetchTimeoutMS   int64         `json:"fetch_timeout_ms"`
-	InstallCommand   []string      `json:"install_command"`
-	InstallTimeoutMS int64         `json:"install_timeout_ms"`
+	Check            bool                `json:"check"`
+	Channel          orchd.UpdateChannel `json:"channel"`
+	RegistryURL      string              `json:"registry_url"`
+	FetchTimeoutMS   int64               `json:"fetch_timeout_ms"`
+	InstallCommand   []string            `json:"install_command"`
+	InstallTimeoutMS int64               `json:"install_timeout_ms"`
 }
 
 // OrchSettingsTiling is the tiling settings with every default filled.
@@ -373,7 +373,7 @@ type OrchSettingsCounts struct {
 type OrchSettingsCouncil struct {
 	Directory   string                 `json:"directory"`
 	Scale       int64                  `json:"scale"`
-	Stop        CouncilStopMode        `json:"stop"`
+	Stop        orchd.CouncilStopKind  `json:"stop"`
 	Rounds      int64                  `json:"rounds"`
 	TargetScore float64                `json:"target_score"`
 	Patience    int64                  `json:"patience"`

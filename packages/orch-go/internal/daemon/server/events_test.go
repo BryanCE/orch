@@ -40,7 +40,7 @@ func TestDeliverEventPostsTheEventToAConfiguredWebhook(t *testing.T) {
 		t.Fatal(err)
 	}
 	orchDir := types.OrchDir(t.TempDir())
-	server.DeliverEvent(&server.DaemonState{Events: server.NewEvents()}, nil, []types.NotifyEntry{{ID: "webhook", URL: orchd.Some(hook.URL)}}, event, &orchDir, server.TimeoutSettings{}, nil)
+	server.DeliverEvent(&server.DaemonState{Events: server.NewEvents()}, nil, []types.NotifyEntry{{ID: "webhook", URL: orchd.Some(hook.URL)}}, event, &orchDir, timeoutSettings{}, nil)
 	select {
 	case body := <-posted:
 		if !strings.Contains(body, "claude:webhook-delivery") {

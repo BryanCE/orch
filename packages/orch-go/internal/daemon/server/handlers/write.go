@@ -740,6 +740,6 @@ func answerHere(ctx context.Context, state *server.DaemonState, agent types.Here
 	if !settled {
 		return Accepted{}, fmt.Errorf("question %s is no longer pending", current.ID)
 	}
-	server.QuestionWaiters.Changed(string(agent.ID))
+	state.Waits.Question.Changed(string(agent.ID))
 	return Accepted{Accepted: true, Id: id, Ack: orchd.DeliveryAck(ack)}, nil
 }

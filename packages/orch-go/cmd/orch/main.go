@@ -27,7 +27,7 @@ func main() {
 		Cwd:        cwd,
 		Files:      assets.Files,
 		StdinIsTTY: util.IsTerminal(os.Stdin),
-		Prompter:   setup.DefaultPrompter,
+		Prompter:   setup.TerminalPrompter(os.Stdout),
 	}.Run(context.Background(), os.Args[1:])
 	// The exit code is read after the command unwinds, so buffered output has been written.
 	os.Exit(commands.ExitCode)

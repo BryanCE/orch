@@ -333,7 +333,7 @@ func RpcHandlers(state *server.DaemonState, facts launch.HostFacts) (types.RpcHa
 			if err != nil {
 				return wire.CommandUnlockResult{}, err
 			}
-			return handlers.UnlockCommand(ctx, state.Store.Get(), process)
+			return handlers.UnlockCommand(ctx, state.Store.Get(), &state.Waits.Lock, process)
 		},
 		Status: withState(state, handlers.StatusAnywhere),
 		PeerStatus: withContext(state, func(ctx context.Context, state *server.DaemonState, _ wire.PeerStatusParams, request types.RpcRequestContext) (wire.PeerStatusResult, error) {
@@ -528,9 +528,9 @@ func RpcHandlers(state *server.DaemonState, facts launch.HostFacts) (types.RpcHa
 			}
 			return wire.MailTextResult{Id: mail.ID, Text: mail.Text}, nil
 		}),
-		Question:     withStore(state, handlers.RecordAgentQuestion),
-		AwaitAnswer:  withStore(state, handlers.AwaitAnswer),
-		DropQuestion: withStoreAt(state, handlers.DropAgentQuestion),
+		Question:     withState(state, handlers.RecordAgentQuestion),
+		AwaitAnswer:  withState(state, handlers.AwaitAnswer),
+		DropQuestion: withState(state, handlers.DropAgentQuestion),
 		Questions:    withState(state, handlers.ListPendingQuestions),
 		Ack: withState(state, func(ctx context.Context, state *server.DaemonState, params wire.AckParams) (wire.AckResult, error) {
 			acked, err := server.AckOutboxRow(ctx, state, params.Id)

@@ -613,7 +613,7 @@ func launchOne(ctx context.Context, state *server.DaemonState, item types.Prepar
 	thinking := plan.Thinking
 	group := where.groupID
 	key := item.Key
-	return spawn.SpawnOneIntoTab(ctx, state.Store.Get(), state.Presence, daemonContext(state), types.TabSpawnSpec{
+	return spawn.SpawnOneIntoTab(ctx, state.Store.Get(), state.Presence, &state.Waits.Agent, daemonContext(state), types.TabSpawnSpec{
 		PrepareTerminal: server.TerminalPreparer(state),
 		Backend:         where.backend, Adapter: adapter, AdapterId: plan.Adapter, Name: item.Name, Cwd: item.Cwd, Space: where.space, Workspace: where.workspace, Group: group,
 		Project: projectDir,
@@ -970,7 +970,7 @@ func growExistingTab(ctx context.Context, state *server.DaemonState, process spa
 	if err := admission.AssertTabCapacity(fleetSettings(settings), tabName, int64(len(layout.Placements)), int64(len(names))); err != nil {
 		return spawnResult{}, err
 	}
-	created := spawn.GrowFleetIntoGroup(ctx, process, state.PackageRoot(), state.Store.Get(), state.Presence, daemonContext(state), settings, spawn.PlacementOf{Space: placement.Space, Workspace: placement.Workspace, Group: existing.Id}, launches, backend, names, caller, groupLayout, notes, server.TerminalPreparer(state))
+	created := spawn.GrowFleetIntoGroup(ctx, process, state.PackageRoot(), state.Store.Get(), state.Presence, &state.Waits.Agent, daemonContext(state), settings, spawn.PlacementOf{Space: placement.Space, Workspace: placement.Workspace, Group: existing.Id}, launches, backend, names, caller, groupLayout, notes, server.TerminalPreparer(state))
 	return spawnedResult(ctx, state, settings, created, resultFields{headless: false, tab: orchd.Some(tabName), panes: map[string]string{}, notes: *notes})
 }
 
@@ -1113,7 +1113,7 @@ func TileAgent(ctx context.Context, state *server.DaemonState, process spawn.Pro
 		Spawner:   caller.Id,
 		Owner:     caller.Id,
 	}
-	created, err := spawn.SpawnOneIntoTab(ctx, db, state.Presence, daemonContext(state), spec)
+	created, err := spawn.SpawnOneIntoTab(ctx, db, state.Presence, &state.Waits.Agent, daemonContext(state), spec)
 	if err != nil {
 		spawn.DiscardUnusedWorkspace(process, services.Logger, intent, workspace.Worktree)
 		return wire.TileResult{}, refusal.NewSpawnRefusalError("tile failed: " + err.Error())

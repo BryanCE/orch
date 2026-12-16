@@ -329,7 +329,7 @@ func spawnOnHost(ctx context.Context, state *server.DaemonState, hostName string
 	if err != nil {
 		return wire.SpawnHeadlessResult{}, err
 	}
-	server.AgentWaiters.Changed(params.Key)
+	state.Waits.Agent.Changed(params.Key)
 	return launched, nil
 }
 
@@ -532,7 +532,7 @@ func clearHere(ctx context.Context, state *server.DaemonState, agent types.HereA
 			status.UpdatedAt >= float64(sentAt-pollMs) &&
 			status.State == "idle", nil
 	}
-	ready, err := server.StatusWaiters.SettledWithin(ctx, []string{key}, time.Duration(readyMs)*time.Millisecond, idleAfterClear)
+	ready, err := state.Waits.Status.SettledWithin(ctx, []string{key}, time.Duration(readyMs)*time.Millisecond, idleAfterClear)
 	if err != nil {
 		return wire.ClearSessionResult{}, err
 	}
@@ -612,7 +612,8 @@ func MoveHandle(ctx context.Context, db *store.Store, params wire.SetHandleParam
 }
 
 // changeQuestion runs one change to an agent's question and tells the waiters.
-func changeQuestion(ctx context.Context, db *store.Store, agentID string, change func() error) error {
+func changeQuestion(ctx context.Context, state *server.DaemonState, agentID string, change func(db *store.Store) error) error {
+	db := state.Store.Get()
 	agent, err := db.AgentByID(ctx, agentID)
 	if err != nil {
 		return err
@@ -620,20 +621,20 @@ func changeQuestion(ctx context.Context, db *store.Store, agentID string, change
 	if agent == nil {
 		return fmt.Errorf("question agent %s does not exist", agentID)
 	}
-	if err := change(); err != nil {
+	if err := change(db); err != nil {
 		return err
 	}
-	server.QuestionWaiters.Changed(agentID)
+	state.Waits.Question.Changed(agentID)
 	return nil
 }
 
 // RecordAgentQuestion records the question an agent asks.
-func RecordAgentQuestion(ctx context.Context, db *store.Store, params wire.QuestionParams) (wire.QuestionResult, error) {
+func RecordAgentQuestion(ctx context.Context, state *server.DaemonState, params wire.QuestionParams) (wire.QuestionResult, error) {
 	var options []orchd.QuestionOption
 	if params.Options != nil {
 		options = params.Options
 	}
-	err := changeQuestion(ctx, db, params.AgentId, func() error {
+	err := changeQuestion(ctx, state, params.AgentId, func(db *store.Store) error {
 		return db.RecordQuestion(ctx, store.QuestionInput{ID: params.QuestionId, AgentID: params.AgentId, Question: params.Question, AskedAt: int64(params.AskedAt), Options: options}, true)
 	})
 	if err != nil {
@@ -643,9 +644,9 @@ func RecordAgentQuestion(ctx context.Context, db *store.Store, params wire.Quest
 }
 
 // DropAgentQuestion drops a question an agent asked.
-func DropAgentQuestion(ctx context.Context, db *store.Store, params wire.DropQuestionParams, now time.Time) (wire.DropQuestionResult, error) {
-	err := changeQuestion(ctx, db, params.AgentId, func() error {
-		return db.DropQuestion(ctx, params.QuestionId, now.UnixMilli())
+func DropAgentQuestion(ctx context.Context, state *server.DaemonState, params wire.DropQuestionParams) (wire.DropQuestionResult, error) {
+	err := changeQuestion(ctx, state, params.AgentId, func(db *store.Store) error {
+		return db.DropQuestion(ctx, params.QuestionId, state.Clock().UnixMilli())
 	})
 	if err != nil {
 		return wire.DropQuestionResult{}, err
@@ -654,9 +655,10 @@ func DropAgentQuestion(ctx context.Context, db *store.Store, params wire.DropQue
 }
 
 // AwaitAnswer holds one request open until its question settles or the caller's wait elapses.
-func AwaitAnswer(ctx context.Context, db *store.Store, params wire.AwaitAnswerParams) (wire.AwaitAnswerResult, error) {
+func AwaitAnswer(ctx context.Context, state *server.DaemonState, params wire.AwaitAnswerParams) (wire.AwaitAnswerResult, error) {
+	db := state.Store.Get()
 	var last orchd.AwaitAnswerResult
-	settled, err := server.QuestionWaiters.SettledWithin(ctx, []string{params.AgentId}, time.Duration(params.WaitMs)*time.Millisecond, func() (bool, error) {
+	settled, err := state.Waits.Question.SettledWithin(ctx, []string{params.AgentId}, time.Duration(params.WaitMs)*time.Millisecond, func() (bool, error) {
 		row, err := db.QuestionByID(ctx, params.QuestionId)
 		if err != nil {
 			return false, err

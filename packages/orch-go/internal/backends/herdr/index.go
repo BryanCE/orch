@@ -40,9 +40,6 @@ const supportedHerdr = ">=0.8.0"
 // herdrHandle is the handle one herdr pane is addressed by.
 type herdrHandle = types.PlacedHandle
 
-// herdrEnvironmentStamp is what a pane in this plexer composes, as the agent inside it reads it.
-var herdrEnvironmentStamp = environmentStamp()
-
 var agentNamePattern = regexp.MustCompile(`^[a-z][a-z0-9_-]{0,31}$`)
 
 var controlCharacter = regexp.MustCompile(`[\x00-\x1f\x7f]`)
@@ -55,7 +52,7 @@ var zoomFlags = map[types.BackendZoomMode]string{
 	orchd.ZoomModeToggle: "--toggle",
 }
 
-// environmentStamp is the environment stamp for a herdr pane: it has labels and names the blocked event.
+// environmentStamp is what a pane in this plexer composes, as the agent inside it reads it: it has labels and names the blocked event.
 func environmentStamp() map[string]*string {
 	blocked := herdrBlockedEvent
 	return pointerMap(session.EnvironmentStamp(session.EnvironmentRoles{Labels: true, BlockedEvent: orchd.Some(blocked)}))
@@ -253,7 +250,7 @@ func (r herdrAgentInput) Shell() types.ShellDialect { return types.ShellDialectP
 // Submit runs the text in the pane. A gone pane is reported as gone.
 func (r herdrAgentInput) Submit(ctx context.Context, handle herdrHandle, text string) error {
 	return reportGoneHandle(handle, func() error {
-		return r.herdr.cli.Ack([]string{"pane", "run", string(handle), text}, nil, &herdrInputRetry)
+		return r.herdr.cli.Ack([]string{"pane", "run", string(handle), text}, nil, inputRetry())
 	})
 }
 
@@ -261,7 +258,7 @@ func (r herdrAgentInput) Submit(ctx context.Context, handle herdrHandle, text st
 func (r herdrAgentInput) SendKeys(ctx context.Context, handle herdrHandle, keys []string) error {
 	args := append([]string{"pane", "send-keys", string(handle)}, keys...)
 	return reportGoneHandle(handle, func() error {
-		return r.herdr.cli.Ack(args, nil, &herdrInputRetry)
+		return r.herdr.cli.Ack(args, nil, inputRetry())
 	})
 }
 
@@ -366,7 +363,7 @@ func (r herdrCommandPlacement) Open(ctx context.Context, request types.CommandPl
 		}
 		handle = placed.Handle
 	}
-	err := r.herdr.cli.Ack([]string{"pane", "run", string(handle), "exec " + util.ShellLine(request.Command)}, nil, &herdrInputRetry)
+	err := r.herdr.cli.Ack([]string{"pane", "run", string(handle), "exec " + util.ShellLine(request.Command)}, nil, inputRetry())
 	if err != nil {
 		if !adopted {
 			if closeErr := r.herdr.placement().Close(ctx, handle); closeErr != nil {
@@ -695,7 +692,7 @@ func (b *herdrBackend) Spawn(ctx context.Context, adapter types.AgentAdapter, op
 		Group:        opts.Group,
 		Split:        opts.Split,
 		TargetHandle: target,
-		Env:          placement.AgentLaunchEnv(opts, herdrEnvironmentStamp),
+		Env:          placement.AgentLaunchEnv(opts, environmentStamp()),
 	})
 	if err != nil {
 		return "", err

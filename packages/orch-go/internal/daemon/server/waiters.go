@@ -9,19 +9,18 @@ import (
 	"github.com/BryanCE/orch/packages/orch-go/internal/store"
 )
 
-// The waiters orchd's requests hold open. Each is keyed as its comment says.
-var (
-	// QuestionWaiters is keyed by agent id. Changed when a question of the agent is asked, answered or dropped.
-	QuestionWaiters = createWaiters()
-	// StatusWaiters is keyed by agent id. Changed when the agent's status row is written or its bridge attaches or detaches.
-	StatusWaiters = createWaiters()
-	// AgentWaiters is keyed by agent id. Changed when the agent's row is created.
-	AgentWaiters = createWaiters()
-	// LockWaiters is keyed by lock pattern. Changed when a command lock on the pattern is released.
-	LockWaiters = createWaiters()
-	// OutboxWaiters is keyed by outboxKey. Changed by WakeOutbox.
-	OutboxWaiters = createWaiters()
-)
+// Waits are the waiters orchd's requests hold open, one orchd's own. Each is keyed as its comment says.
+// The zero value holds no waiter and is ready to use.
+type Waits struct {
+	// Question is keyed by agent id. Changed when a question of the agent is asked, answered or dropped.
+	Question Waiters
+	// Status is keyed by agent id. Changed when the agent's status row is written or its bridge attaches or detaches.
+	Status Waiters
+	// Agent is keyed by agent id. Changed when the agent's row is created.
+	Agent Waiters
+	// Lock is keyed by lock pattern. Changed when a command lock on the pattern is released.
+	Lock Waiters
+}
 
 // outboxKey is the key the outbox loop waits on.
 const outboxKey = "outbox"
@@ -33,7 +32,7 @@ const NoDeadline = time.Duration(math.MaxInt64)
 // attempt ends and sets its row's retry time, and where an agent's status or link changes.
 func WakeOutbox(wake *WakeSignal) {
 	wake.wakes.Add(1)
-	OutboxWaiters.Changed(outboxKey)
+	wake.outbox.Changed(outboxKey)
 }
 
 // OutboxQueued is called after a row is inserted into the outbox. The insert is a queued write,
@@ -51,7 +50,7 @@ func OutboxWakeCount(wake *WakeSignal) uint64 {
 // OutboxWaitSince waits until WakeOutbox has been called past seen, or until wait passes. It returns
 // true when the outbox was woken and false when wait passed first, and ctx's error when ctx ends first.
 func OutboxWaitSince(ctx context.Context, wake *WakeSignal, seen uint64, wait time.Duration) (bool, error) {
-	return OutboxWaiters.SettledWithin(ctx, []string{outboxKey}, wait, func() (bool, error) {
+	return wake.outbox.SettledWithin(ctx, []string{outboxKey}, wait, func() (bool, error) {
 		return OutboxWakeCount(wake) != seen, nil
 	})
 }
@@ -59,11 +58,11 @@ func OutboxWaitSince(ctx context.Context, wake *WakeSignal, seen uint64, wait ti
 // AgentStatusChanged resumes the requests waiting on an agent after its status row is written or its
 // link attaches or detaches, and wakes the outbox, which may now deliver to that agent.
 func AgentStatusChanged(state *DaemonState, key string) {
-	StatusWaiters.Changed(key)
+	state.Waits.Status.Changed(key)
 	WakeOutbox(state.Wake)
 }
 
-// Waiters holds requests open until something changes, by key.
+// Waiters holds requests open until something changes, by key. The zero value holds none.
 type Waiters struct {
 	mu      sync.Mutex
 	waiting map[string]map[chan struct{}]struct{}
@@ -121,6 +120,9 @@ func (w *Waiters) SettledWithin(ctx context.Context, keys []string, wait time.Du
 func (w *Waiters) register(keys []string) (<-chan struct{}, func()) {
 	signal := make(chan struct{}, 1)
 	w.mu.Lock()
+	if w.waiting == nil {
+		w.waiting = make(map[string]map[chan struct{}]struct{})
+	}
 	for _, key := range keys {
 		if w.waiting[key] == nil {
 			w.waiting[key] = make(map[chan struct{}]struct{})

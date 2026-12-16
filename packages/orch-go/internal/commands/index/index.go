@@ -7,6 +7,7 @@ import (
 	"github.com/BryanCE/orch/packages/orch-go/internal/refusal"
 	"io/fs"
 	"os"
+	"os/exec"
 	"strings"
 
 	"github.com/BryanCE/orch/packages/orch-go/internal/cli"
@@ -200,7 +201,7 @@ func commandHandlers(reg *settings.Registry, version string, prompter setup.Prom
 		return commands.CmdGrant(ctx, services, args, commands.GrantTerminalOn(os.Stdin))
 	}
 	lock := func(ctx context.Context, services types.Services, args []string) error {
-		code, err := commands.CmdLock(ctx, services, args, commands.RunShell)
+		code, err := commands.CmdLock(ctx, services, args, commands.ShellOn(exec.CommandContext))
 		if err != nil {
 			return err
 		}
@@ -224,19 +225,21 @@ func commandHandlers(reg *settings.Registry, version string, prompter setup.Prom
 		"runs":      onDaemon(commands.CmdRuns),
 		"queue":     commands.CmdQueue,
 		"daemon":    commands.CmdDaemon,
-		"doctor":    onDaemon(commands.CmdDoctor),
-		"update":    commands.CmdUpdate,
-		"work":      commands.CmdWork,
-		"review":    cmdReview,
-		"result":    verbs.CmdResult,
-		"message":   onDaemon(control.CmdMessage),
-		"orchs":     commands.CmdOrchs,
-		"pipe":      onDaemon(control.CmdPipe),
-		"tail":      verbs.CmdTail,
-		"session":   verbs.CmdSession,
-		"pane":      verbs.CmdPane,
-		"spawn":     spawnindex.CmdSpawn,
-		"tile":      spawnindex.CmdTile,
+		"doctor": onDaemon(func(ctx context.Context, services types.DaemonClient, args []string) error {
+			return commands.CmdDoctor(ctx, services, args, prompter)
+		}),
+		"update":  commands.CmdUpdate,
+		"work":    commands.CmdWork,
+		"review":  cmdReview,
+		"result":  verbs.CmdResult,
+		"message": onDaemon(control.CmdMessage),
+		"orchs":   commands.CmdOrchs,
+		"pipe":    onDaemon(control.CmdPipe),
+		"tail":    verbs.CmdTail,
+		"session": verbs.CmdSession,
+		"pane":    verbs.CmdPane,
+		"spawn":   spawnindex.CmdSpawn,
+		"tile":    spawnindex.CmdTile,
 		"council": func(ctx context.Context, services types.Services, args []string) error {
 			return cmdCouncil(ctx, reg, services, args)
 		},
@@ -264,7 +267,7 @@ func commandHandlers(reg *settings.Registry, version string, prompter setup.Prom
 		"move":     verbs.CmdMove,
 		"space":    verbs.CmdSpace,
 		"host": func(ctx context.Context, services types.Services, args []string) error {
-			return verbs.CmdHost(ctx, reg, services, args)
+			return verbs.CmdHost(ctx, reg, services, args, prompter)
 		},
 		"clean":     onDaemon(commands.CmdClean),
 		"grant":     grant,

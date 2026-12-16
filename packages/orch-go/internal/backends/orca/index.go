@@ -39,9 +39,11 @@ const supportedOrca = ">=1.4.0"
 // installDocsURL is where Orca's install instructions are.
 const installDocsURL = "https://github.com/stablyai/orca#install"
 
-// orcaEnvironmentStamp is the environment stamp every Orca agent is launched with. Orca has no
+// environmentStamp is the environment stamp every Orca agent is launched with. Orca has no
 // environment-specific blocked event to stamp.
-var orcaEnvironmentStamp = pointerMap(session.EnvironmentStamp(session.EnvironmentRoles{Labels: false}))
+func environmentStamp() map[string]*string {
+	return pointerMap(session.EnvironmentStamp(session.EnvironmentRoles{Labels: false}))
+}
 
 // keyBytes are the tmux key names orch sends, as the bytes Orca's pty reads.
 var keyBytes = map[string]string{
@@ -111,7 +113,7 @@ func (b *orcaBackend) Spawn(ctx context.Context, adapter types.AgentAdapter, opt
 	if err != nil {
 		return "", err
 	}
-	env := placement.AgentLaunchEnv(opts, orcaEnvironmentStamp)
+	env := placement.AgentLaunchEnv(opts, environmentStamp())
 	adopted, isAdopted := placedHandleOf(opts.IntoHandle)
 	var handle orcaHandle
 	if isAdopted {
@@ -474,7 +476,7 @@ func (r orcaAgentInput) Submit(ctx context.Context, handle orcaHandle, text stri
 	if err := ctx.Err(); err != nil {
 		return err
 	}
-	err := r.orca.cli.Ack([]string{"terminal", "send", "--terminal", string(handle), "--text", text, "--enter"}, nil, &orcaInputRetry)
+	err := r.orca.cli.Ack([]string{"terminal", "send", "--terminal", string(handle), "--text", text, "--enter"}, nil, inputRetry())
 	return reportGoneHandle(handle, err)
 }
 
@@ -484,14 +486,14 @@ func (r orcaAgentInput) SendKeys(ctx context.Context, handle orcaHandle, keys []
 		return err
 	}
 	if len(keys) == 1 && keys[0] == "C-c" {
-		err := r.orca.cli.Ack([]string{"terminal", "send", "--terminal", string(handle), "--interrupt"}, nil, &orcaInputRetry)
+		err := r.orca.cli.Ack([]string{"terminal", "send", "--terminal", string(handle), "--interrupt"}, nil, inputRetry())
 		return reportGoneHandle(handle, err)
 	}
 	var text strings.Builder
 	for _, key := range keys {
 		text.WriteString(keyBytesOf(key))
 	}
-	err := r.orca.cli.Ack([]string{"terminal", "send", "--terminal", string(handle), "--text", text.String()}, nil, &orcaInputRetry)
+	err := r.orca.cli.Ack([]string{"terminal", "send", "--terminal", string(handle), "--text", text.String()}, nil, inputRetry())
 	return reportGoneHandle(handle, err)
 }
 

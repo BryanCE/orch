@@ -47,10 +47,8 @@ const (
 	storeBusyTimeout = 5 * time.Second
 )
 
-// exit ends the process. Tests swap it.
-var exit = os.Exit
-
-func logFatalAndExit(state *server.DaemonState, kind string, failure error) {
+// logFatalAndExit logs the crash and ends the process through exit.
+func logFatalAndExit(state *server.DaemonState, kind string, failure error, exit func(int)) {
 	state.FatalLogged = true
 	state.Services.Logger.Error("daemon.crashed", orchlog.Text("kind", kind), orchlog.Text("message", failure.Error()), orchlog.Text("trace", util.ErrorTrace(failure)))
 	exit(1)
@@ -101,7 +99,8 @@ func runOutboxLoop(ctx context.Context, state *server.DaemonState) {
 	}
 }
 
-func shutDown(ctx context.Context, state *server.DaemonState, reason string) {
+// shutDown stops every part of orchd, then ends the process through exit.
+func shutDown(ctx context.Context, state *server.DaemonState, reason string, exit func(int)) {
 	directory := state.Directory
 	logger := state.Services.Logger
 	logger.Info("daemon.stopping", orchlog.Text("reason", reason))
@@ -114,7 +113,7 @@ func shutDown(ctx context.Context, state *server.DaemonState, reason string) {
 	if err := server.EndHeldAgents(ctx, state, fmt.Sprintf("stopped (%s)", reason), state.Clock); err != nil {
 		warnOf(logger, "held.end-failed", err)
 	}
-	if err := server.EndSessionAgents(ctx); err != nil {
+	if err := state.Sessions.EndAll(ctx); err != nil {
 		warnOf(logger, "held-session.end-failed", err)
 	}
 	state.Held.KillAll()
@@ -272,8 +271,9 @@ func presenceEventOf(event proto.NotifyEvent) (presenceEvent, error) {
 
 // StartDaemon boots orchd and returns its state. A daemon that another holds, or that is refused its
 // claim, comes back with nothing started. asMain is whether this process is the daemon itself: only
-// then do crashes end the process. reg declares the settings orchd serves.
-func StartDaemon(ctx context.Context, reg *settings.Registry, asMain bool) (*server.DaemonState, error) {
+// then do crashes end the process. reg declares the settings orchd serves. exit ends the process when
+// orchd stops or crashes.
+func StartDaemon(ctx context.Context, reg *settings.Registry, asMain bool, exit func(int)) (*server.DaemonState, error) {
 	clock := time.Now
 	proc := proto.Orchd
 	clientServices, err := services.CreateServices(reg, services.ServicesOptions{Proc: proto.Some(proc), Now: clock})
@@ -419,7 +419,7 @@ func StartDaemon(ctx context.Context, reg *settings.Registry, asMain bool) (*ser
 		signal.Notify(crashes, syscall.SIGABRT)
 		go func() {
 			for range crashes {
-				logFatalAndExit(state, "uncaught exception", errors.New("aborted"))
+				logFatalAndExit(state, "uncaught exception", errors.New("aborted"), exit)
 			}
 		}()
 	}
@@ -613,7 +613,7 @@ func StartDaemon(ctx context.Context, reg *settings.Registry, asMain bool) (*ser
 		if fields.Type == "transition" && fields.NewState == "exited" {
 			key := fields.Key
 			go func() {
-				if err := server.EndSessionAgent(ctx, key); err != nil {
+				if err := state.Sessions.End(ctx, key); err != nil {
 					state.Services.Logger.ForAgent(key).Warn("held-session.end-failed", orchlog.Text("message", err.Error()))
 				}
 			}()
@@ -665,7 +665,7 @@ func StartDaemon(ctx context.Context, reg *settings.Registry, asMain bool) (*ser
 		state.Mu.Unlock()
 		if err != nil && state.Work.Err() == nil {
 			if asMain {
-				logFatalAndExit(state, "unhandled rejection", err)
+				logFatalAndExit(state, "unhandled rejection", err, exit)
 				return
 			}
 			state.Services.Logger.Error("work-loop.failed", orchlog.Text("error", err.Error()))
@@ -683,7 +683,7 @@ func StartDaemon(ctx context.Context, reg *settings.Registry, asMain bool) (*ser
 		if received == syscall.SIGINT {
 			name = "SIGINT"
 		}
-		shutDown(ctx, state, name)
+		shutDown(ctx, state, name, exit)
 	}()
 	transport := "unknown"
 	tcp := orchlog.Null("tcp")

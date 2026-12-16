@@ -3,6 +3,7 @@ package index
 import (
 	"fmt"
 	"github.com/BryanCE/orch/packages/orch-go/internal/commands/commandstest"
+	"os"
 	"testing"
 
 	"github.com/BryanCE/orch/packages/orch-go/internal/commands"
@@ -27,7 +28,7 @@ func TestCmdSetupParity(t *testing.T) {
 			}
 			services := types.Services{OrchDir: types.OrchDir(dir), Settings: clienttest.DefaultSettings(t, dir)}
 			output := commandstest.Capture(&commands.Stdout, func() {
-				err = cmdSetup(t.Context(), reg, services, args, setup.DefaultPrompter, false)
+				err = cmdSetup(t.Context(), reg, services, args, setup.TerminalPrompter(os.Stdout), false)
 			})
 			var message *string
 			if err != nil {

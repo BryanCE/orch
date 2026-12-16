@@ -1,8 +1,11 @@
 package orchd
 
 import (
+	"errors"
 	"testing"
 
+	"github.com/BryanCE/orch/packages/orch-go/internal/daemon/server"
+	"github.com/BryanCE/orch/packages/orch-go/internal/log/logtest"
 	proto "github.com/BryanCE/orch/packages/orch-go/internal/orchd"
 	"github.com/BryanCE/orch/packages/orch-go/internal/types"
 )
@@ -43,13 +46,14 @@ func TestModelChoicesOfFollowsTheModelSettings(t *testing.T) {
 	}
 }
 
-func TestExitIsReplaceable(t *testing.T) {
-	previous := exit
-	defer func() { exit = previous }()
+func TestLogFatalAndExitEndsThroughTheGivenExit(t *testing.T) {
+	state := &server.DaemonState{Services: types.DaemonServices{Logger: logtest.NewRecorder()}}
 	code := -1
-	exit = func(status int) { code = status }
-	exit(7)
-	if code != 7 {
+	logFatalAndExit(state, "uncaught exception", errors.New("aborted"), func(status int) { code = status })
+	if code != 1 {
 		t.Fatalf("exit code = %d", code)
+	}
+	if !state.FatalLogged {
+		t.Fatal("the crash was not marked logged")
 	}
 }

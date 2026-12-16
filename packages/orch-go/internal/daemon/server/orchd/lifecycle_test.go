@@ -69,22 +69,20 @@ func bootOrchd(t *testing.T) (context.Context, types.OrchDir) {
 	name, version := buildstamp.PackageName, buildstamp.PackageVersion
 	buildstamp.PackageName, buildstamp.PackageVersion = "@bryance/orch", "0.0.0"
 	t.Cleanup(func() { buildstamp.PackageName, buildstamp.PackageVersion = name, version })
-	previous := exit
-	exit = func(int) {}
-	t.Cleanup(func() { exit = previous })
+	stay := func(int) {}
 	ctx := context.Background()
 	reg, err := settings.LoadRegistry()
 	if err != nil {
 		t.Fatal(err)
 	}
-	state, err := StartDaemon(ctx, reg, false)
+	state, err := StartDaemon(ctx, reg, false, stay)
 	if err != nil {
 		t.Fatal(err)
 	}
 	if state.Server == nil {
 		t.Fatal("orchd refused to start on a new orch dir")
 	}
-	t.Cleanup(func() { shutDown(ctx, state, "test") })
+	t.Cleanup(func() { shutDown(ctx, state, "test", stay) })
 	t.Cleanup(func() { logFailure(t, dir) })
 	return ctx, types.OrchDir(dir)
 }

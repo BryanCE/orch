@@ -124,6 +124,8 @@ type rpcServer struct {
 	unsubscribe         func()
 	subscriberQueueSize func() int64
 	shared              *serverShared
+	// routing is the route table every connection's REST calls are matched against.
+	routing envelopeRouting
 }
 
 // database is the store orchd holds now: a reset or rebuild replaces the connection under the handle.
@@ -1100,7 +1102,8 @@ func (s *rpcServer) attachConnection(w *socketWriter, conn net.Conn, handlers ty
 		token = orchd.Some(daemonToken)
 	}
 	reader := EnvelopeReader(w, envelopeOptions{
-		Token: token,
+		Token:   token,
+		Routing: s.routing,
 		OnExchange: func(exchange httpExchange) {
 			state.mu.Lock()
 			state.exchange = &exchange
@@ -1219,8 +1222,13 @@ func StartRpcServer(ctx context.Context, state *DaemonState, handlers types.RpcH
 		return nil, err
 	}
 	paths := client.EndpointPaths(os.Getenv, runtime.GOOS, os.TempDir(), os.Getenv("HOME"), orchDir)
+	routing, err := envelopeRoutingOf(orchd.Routes)
+	if err != nil {
+		return nil, err
+	}
 	serverCtx, cancel := context.WithCancel(ctx)
 	s := &rpcServer{
+		routing:             routing,
 		ctx:                 serverCtx,
 		cancel:              cancel,
 		state:               state,

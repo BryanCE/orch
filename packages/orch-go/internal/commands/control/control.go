@@ -546,7 +546,7 @@ func admitDispatchTuning(ctx context.Context, services types.DaemonClient, setti
 		return admittedTuning{}, err
 	}
 	adapter := settings.Adapter
-	pinned := policy.NoTuning
+	pinned := policy.AgentTuning{}
 	var pinnedModel orchd.Optional[string]
 	if settings.View != nil {
 		pinned = policy.PinnedTuning(*settings.View)

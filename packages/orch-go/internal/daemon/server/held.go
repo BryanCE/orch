@@ -395,7 +395,7 @@ func (h *ptyHold) Count() int64 {
 	return int64(len(h.entries))
 }
 
-func (h *ptyHold) Ids() []string {
+func (h *ptyHold) ids() []string {
 	h.mu.Lock()
 	defer h.mu.Unlock()
 	ids := make([]string, 0, len(h.entries))
@@ -406,7 +406,7 @@ func (h *ptyHold) Ids() []string {
 }
 
 func (h *ptyHold) KillAll() {
-	for _, key := range h.Ids() {
+	for _, key := range h.ids() {
 		if err := h.Kill(key); err != nil {
 			h.report("held.kill-failed", err)
 		}

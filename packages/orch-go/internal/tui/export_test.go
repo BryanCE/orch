@@ -9,3 +9,5 @@ var (
 )
 
 var Wrapped = wrapped
+
+var Matches = matches

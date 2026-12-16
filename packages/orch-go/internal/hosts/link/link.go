@@ -273,9 +273,9 @@ func (l *HostLink) ping(ctx context.Context) (orchd.DaemonStatusResult, error) {
 	return ask(ctx, l, wire.DaemonStatusCall(), 0)
 }
 
-// Alive reports whether each process is alive on this host, in order: a caller on this host proving
+// alive reports whether each process is alive on this host, in order: a caller on this host proving
 // its process. It fails while the link is down: the answer is unknown.
-func (l *HostLink) Alive(ctx context.Context, processes []orchd.HostedProcess) ([]bool, error) {
+func (l *HostLink) alive(ctx context.Context, processes []orchd.HostedProcess) ([]bool, error) {
 	if processes == nil {
 		processes = []orchd.HostedProcess{}
 	}

@@ -52,10 +52,10 @@ func TestModelOf(t *testing.T) {
 }
 
 func TestCliEvent(t *testing.T) {
-	if got := CliEvent([]string{"--debug", "Stop", "Other"}); got == nil || *got != "Stop" {
+	if got := cliEvent([]string{"--debug", "Stop", "Other"}); got == nil || *got != "Stop" {
 		t.Fatalf("CliEvent = %v, want Stop", got)
 	}
-	if got := CliEvent([]string{"--debug"}); got != nil {
+	if got := cliEvent([]string{"--debug"}); got != nil {
 		t.Fatalf("CliEvent = %q, want none", *got)
 	}
 }

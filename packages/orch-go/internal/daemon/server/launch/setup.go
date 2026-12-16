@@ -21,8 +21,8 @@ import (
 	"github.com/BryanCE/orch/packages/orch-go/internal/util"
 )
 
-// Say prints one line of setup output for the CLI.
-type Say func(line string)
+// say prints one line of setup output for the CLI.
+type say func(line string)
 
 // collector holds the lines a step prints, for its answer.
 type collector struct {
@@ -76,7 +76,7 @@ func installShell(facts HostFacts, cmd string) (string, []string) {
 }
 
 // runInstall installs one prerequisite. A failure names the command to run by hand.
-func runInstall(facts HostFacts, ctx context.Context, logger types.Logger, bin, cmd string, say Say, runner run.Runner) {
+func runInstall(facts HostFacts, ctx context.Context, logger types.Logger, bin, cmd string, say say, runner run.Runner) {
 	shell, args := installShell(facts, cmd)
 	say(fmt.Sprintf("  Installing %s...", bin))
 	if _, err := runner(ctx, run.Command{Name: shell, Args: args}); err != nil {
@@ -103,7 +103,7 @@ func symlinkOrCopyBin(src, dest string) (string, error) {
 }
 
 // linkBin points dest at src, replacing any existing entry (symlink, or a full copy under --copy).
-func linkBin(src, dest string, copyBins bool, say Say) error {
+func linkBin(src, dest string, copyBins bool, say say) error {
 	if err := os.MkdirAll(filepath.Dir(dest), 0o777); err != nil {
 		return err
 	}
@@ -230,7 +230,7 @@ func (q *installQueue) queue(id string, entry *types.Prerequisite) {
 }
 
 // probeAdapters reports each selected adapter and its bindings, queuing the missing binaries.
-func probeAdapters(facts HostFacts, selected []types.AgentAdapter, bins types.BinaryStatus, getenv func(string) string, say Say, queue func(string, *types.Prerequisite)) error {
+func probeAdapters(facts HostFacts, selected []types.AgentAdapter, bins types.BinaryStatus, getenv func(string) string, say say, queue func(string, *types.Prerequisite)) error {
 	for i := range selected {
 		adapter := &selected[i]
 		id := string(adapter.Id)
@@ -269,7 +269,7 @@ func probeAdapters(facts HostFacts, selected []types.AgentAdapter, bins types.Bi
 }
 
 // probeBackends reports each selected backend and queues those that are unavailable.
-func probeBackends(facts HostFacts, ctx context.Context, backends *registry.Registry, backendIDs []orchd.BackendId, bins types.BinaryStatus, getenv func(string) string, say Say, queue func(string, *types.Prerequisite)) error {
+func probeBackends(facts HostFacts, ctx context.Context, backends *registry.Registry, backendIDs []orchd.BackendId, bins types.BinaryStatus, getenv func(string) string, say say, queue func(string, *types.Prerequisite)) error {
 	for _, id := range backendIDs {
 		backend, ok := backends.GetBackend(id)
 		if !ok {
@@ -299,7 +299,7 @@ func probeBackends(facts HostFacts, ctx context.Context, backends *registry.Regi
 // Prerequisites are scoped to the selected providers only. Each selected provider id is probed under the id-is-binary
 // invariant; install-only dependencies are resolved from the provider's declared needs and are never probed as an
 // unconditional requirement.
-func probePrerequisites(facts HostFacts, ctx context.Context, backends *registry.Registry, getenv func(string) string, packageRoot string, book *presence.Book, adapterIDs []types.AdapterId, backendIDs []orchd.BackendId, say Say) (prerequisiteProbe, error) {
+func probePrerequisites(facts HostFacts, ctx context.Context, backends *registry.Registry, getenv func(string) string, packageRoot string, book *presence.Book, adapterIDs []types.AdapterId, backendIDs []orchd.BackendId, say say) (prerequisiteProbe, error) {
 	ids := make([]string, 0, len(adapterIDs)+len(backendIDs))
 	for _, id := range adapterIDs {
 		ids = append(ids, string(id))
@@ -418,7 +418,7 @@ func planShimInstall(adapter types.AgentAdapter) (types.ShimRole, *types.ShimBou
 // installAdapterShims installs every selected adapter's integration through its own provider port. It returns the gaps:
 // an adapter expected to install a shim but unable to. Every selected adapter is tried on every run, since installShim is
 // idempotent and additive; an adapter with no shim role is a recorded gap, never silently skipped.
-func installAdapterShims(orchDir types.OrchDir, settings types.OrchSettings, logger types.Logger, packageRoot string, book *presence.Book, adapterIDs []types.AdapterId, copyBins bool, say Say) ([]string, error) {
+func installAdapterShims(orchDir types.OrchDir, settings types.OrchSettings, logger types.Logger, packageRoot string, book *presence.Book, adapterIDs []types.AdapterId, copyBins bool, say say) ([]string, error) {
 	gaps := []string{}
 	for _, id := range adapterIDs {
 		adapter, err := adapters.ResolveAdapter(id, packageRoot, book)
@@ -446,7 +446,7 @@ func installAdapterShims(orchDir types.OrchDir, settings types.OrchSettings, log
 // alignEntrypointToRuntime points the installed entrypoint at the runtime just recorded. Without this a deno or bun
 // install ends setup with a failing runtime check and a fix to run by hand, because the build that produced the
 // entrypoint predates the choice.
-func alignEntrypointToRuntime(facts HostFacts, getenv func(string) string, runtimeValue orchd.OrchRuntime, say Say) {
+func alignEntrypointToRuntime(facts HostFacts, getenv func(string) string, runtimeValue orchd.OrchRuntime, say say) {
 	entrypoint, found := util.BinaryPath(getenv, "orch", string(facts.Os))
 	if !found {
 		return
@@ -483,7 +483,7 @@ type binOnPath struct {
 }
 
 // repointBin repoints a bin already on PATH. It leaves the bin when it is this package's, or another tool's.
-func repointBin(bin binOnPath, pkgRoot string, copyBins bool, say Say) {
+func repointBin(bin binOnPath, pkgRoot string, copyBins bool, say say) {
 	target, linked := realTarget(bin.resolved)
 	owner := ""
 	if linked {
@@ -505,7 +505,7 @@ func repointBin(bin binOnPath, pkgRoot string, copyBins bool, say Say) {
 }
 
 // wireBinaries wires the orch and orch-ding bins onto PATH (the repo-clone case; `bun add -g` already links bins).
-func wireBinaries(facts HostFacts, getenv func(string) string, pkgRoot string, copyBins bool, say Say) error {
+func wireBinaries(facts HostFacts, getenv func(string) string, pkgRoot string, copyBins bool, say say) error {
 	say("bins:")
 	binDir := filepath.Join(shared.HomeDir(getenv), ".local", "bin")
 	bins := []util.Binary{util.BinaryOrch, util.BinaryDing}
@@ -528,7 +528,7 @@ func wireBinaries(facts HostFacts, getenv func(string) string, pkgRoot string, c
 }
 
 // diagnoseAdapters validates each selected, installed adapter through its own provider port.
-func diagnoseAdapters(orchDir types.OrchDir, settings types.OrchSettings, logger types.Logger, packageRoot string, book *presence.Book, adapterIDs []types.AdapterId, say Say) error {
+func diagnoseAdapters(orchDir types.OrchDir, settings types.OrchSettings, logger types.Logger, packageRoot string, book *presence.Book, adapterIDs []types.AdapterId, say say) error {
 	for _, id := range adapterIDs {
 		adapter, err := adapters.ResolveAdapter(id, packageRoot, book)
 		if err != nil {

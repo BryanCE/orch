@@ -9,7 +9,7 @@ import (
 )
 
 // commitAndFlush validates an edited value through the reducer, then writes it to this editor's file.
-func commitAndFlush(ctx context.Context, session *Session, editing types.EditingState, value types.SettingValue) error {
+func commitAndFlush(ctx context.Context, session *session, editing types.EditingState, value types.SettingValue) error {
 	key := editing.Focused.Spec.Key
 	committed, err := commitEditorValue(editing, value)
 	if err != nil {
@@ -27,7 +27,7 @@ func commitAndFlush(ctx context.Context, session *Session, editing types.Editing
 }
 
 // commitPick saves a picked value, or closes the edit when the pick was cancelled: a pick of no value.
-func commitPick(ctx context.Context, session *Session, editing types.EditingState, picked types.SettingValue) error {
+func commitPick(ctx context.Context, session *session, editing types.EditingState, picked types.SettingValue) error {
 	switch picked.(type) {
 	case types.UnsetValue:
 		cancelEdit(session, editing, orchd.Optional[string]{})

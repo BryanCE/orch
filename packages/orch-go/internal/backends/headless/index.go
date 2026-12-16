@@ -182,8 +182,8 @@ func (b *headlessBackend) versionInfo() *types.VersionRole { return nil }
 // serverInfo is nil: a detached process has no plexer integration to version.
 func (b *headlessBackend) serverInfo() *types.ServerInfoRole { return nil }
 
-// Placement is nil: a detached agent is in no space.
-func (b *headlessBackend) Placement() *types.PlacementRole[types.HeadlessHandle] { return nil }
+// placement is nil: a detached agent is in no space.
+func (b *headlessBackend) placement() *types.PlacementRole[types.HeadlessHandle] { return nil }
 
 // commandPlacement is nil: a detached process opens no place a person can look at.
 func (b *headlessBackend) commandPlacement() *types.CommandPlacementRole[types.HeadlessHandle] {
@@ -505,7 +505,7 @@ func (b *headlessBackend) Roles() types.BackendRoles[types.HeadlessHandle] {
 		LogPruning:         b.LogPruning(),
 		VersionInfo:        b.versionInfo(),
 		ServerInfo:         b.serverInfo(),
-		Placement:          b.Placement(),
+		Placement:          b.placement(),
 		CommandPlacement:   b.commandPlacement(),
 		PlacementInventory: b.placementInventory(),
 		AgentInput:         b.agentInput(),

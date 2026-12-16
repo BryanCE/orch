@@ -21,3 +21,5 @@ var TotalCost = totalCost
 var HelpTopic = helpTopic
 var NeedsFirstRunSetup = needsFirstRunSetup
 var RenderScores = renderScores
+
+type Integration = integration

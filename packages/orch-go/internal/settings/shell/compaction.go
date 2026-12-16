@@ -19,7 +19,7 @@ import (
 const harnessDefault = "harness default"
 
 // cancelWith closes the edit with the value unchanged and says why.
-func cancelWith(session *Session, editing types.EditingState, status string) {
+func cancelWith(session *session, editing types.EditingState, status string) {
 	cancelEdit(session, editing, orchd.Some(status))
 }
 
@@ -111,7 +111,7 @@ func tokensRefusal(input string) orchd.Optional[string] {
 }
 
 // pickHarness is the enabled harness to edit: asked only when more than one takes a compaction point.
-func pickHarness(ctx context.Context, session *Session, harnesses []types.AdapterId) (*types.AdapterId, error) {
+func pickHarness(ctx context.Context, session *session, harnesses []types.AdapterId) (*types.AdapterId, error) {
 	var picked *string
 	if len(harnesses) == 1 {
 		only := string(harnesses[0])
@@ -140,7 +140,7 @@ func pickHarness(ctx context.Context, session *Session, harnesses []types.Adapte
 }
 
 // pickModel is one concrete model, then any recorded key the harness does not run, so that one can be cleared.
-func pickModel(ctx context.Context, session *Session, models concreteModelSet, recorded map[string]float64) (*string, error) {
+func pickModel(ctx context.Context, session *session, models concreteModelSet, recorded map[string]float64) (*string, error) {
 	choices := []string{}
 	seen := map[string]bool{}
 	for _, model := range models.order {
@@ -194,7 +194,7 @@ func parseTokens(typed string) (*float64, error) {
 
 // pickCompactingHarness asks which enabled harness that takes a compaction point to edit. A nil
 // harness means the edit was cancelled, with the reason already shown.
-func pickCompactingHarness(ctx context.Context, session *Session, offers composition.HarnessOffers, enabled []types.AdapterId, editing types.EditingState) (*types.AdapterId, error) {
+func pickCompactingHarness(ctx context.Context, session *session, offers composition.HarnessOffers, enabled []types.AdapterId, editing types.EditingState) (*types.AdapterId, error) {
 	listed, err := offers(ctx, enabled)
 	if err != nil {
 		return nil, err
@@ -216,7 +216,7 @@ func pickCompactingHarness(ctx context.Context, session *Session, offers composi
 
 // editCompaction picks a harness that takes a compaction point, one of its models, then the token
 // count. An empty count drops the pair, so that model launches on the harness's own default.
-func editCompaction(ctx context.Context, session *Session, offers composition.HarnessOffers, editing types.EditingState) error {
+func editCompaction(ctx context.Context, session *session, offers composition.HarnessOffers, editing types.EditingState) error {
 	current, err := editTarget(session).Current()
 	if err != nil {
 		return err

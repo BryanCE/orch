@@ -35,21 +35,21 @@ func bufferedEvents(rows []types.StoredEvent) []types.BufferedEvent {
 // configured separately; this bound prevents a subscriber from being flooded by an unbounded replay.
 const replayWindow = 1_000
 
-// ReplayBuffer is the durable event log of one orchd: every event it publishes is appended to the
+// replayBuffer is the durable event log of one orchd: every event it publishes is appended to the
 // store, and a subscriber that fell behind is sent what it missed.
-type ReplayBuffer struct {
+type replayBuffer struct {
 	db           *store.Store
 	bootCodeHash string
 	clock        func() time.Time
 }
 
 // newReplayBuffer makes the buffer over a store, for the build whose code hash is bootCodeHash.
-func newReplayBuffer(db *store.Store, bootCodeHash string, clock func() time.Time) *ReplayBuffer {
-	return &ReplayBuffer{db: db, bootCodeHash: bootCodeHash, clock: clock}
+func newReplayBuffer(db *store.Store, bootCodeHash string, clock func() time.Time) *replayBuffer {
+	return &replayBuffer{db: db, bootCodeHash: bootCodeHash, clock: clock}
 }
 
 // Push appends an event to the log and returns it with the sequence number the log gave it.
-func (b *ReplayBuffer) Push(ctx context.Context, event types.NotifyEvent) (types.BufferedEvent, error) {
+func (b *replayBuffer) Push(ctx context.Context, event types.NotifyEvent) (types.BufferedEvent, error) {
 	stored, err := b.db.AppendEvent(ctx, types.Millis(b.clock()), event)
 	if err != nil {
 		return types.BufferedEvent{}, err
@@ -58,7 +58,7 @@ func (b *ReplayBuffer) Push(ctx context.Context, event types.NotifyEvent) (types
 }
 
 // Place is this log's current position.
-func (b *ReplayBuffer) Place(ctx context.Context) (orchd.EventLogPlace, error) {
+func (b *replayBuffer) Place(ctx context.Context) (orchd.EventLogPlace, error) {
 	seq, err := b.db.NewestEventSeq(ctx)
 	if err != nil {
 		return orchd.EventLogPlace{}, err
@@ -74,7 +74,7 @@ func (b *ReplayBuffer) Place(ctx context.Context) (orchd.EventLogPlace, error) {
 // it asked this host to run. The bool is false when that place does not continue here: it was read
 // from another log, this log never issued it, events after it were pruned, or more wait than one
 // replay carries. That host then reloads the state of its agents here instead.
-func (b *ReplayBuffer) Resume(ctx context.Context, place orchd.EventLogPlace, origin orchd.Optional[orchd.HostId]) ([]types.BufferedEvent, bool, error) {
+func (b *replayBuffer) Resume(ctx context.Context, place orchd.EventLogPlace, origin orchd.Optional[orchd.HostId]) ([]types.BufferedEvent, bool, error) {
 	log, err := EventLogID(ctx, b.db, b.bootCodeHash, b.clock())
 	if err != nil {
 		return nil, false, err

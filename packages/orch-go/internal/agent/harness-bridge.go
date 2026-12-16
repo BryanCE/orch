@@ -30,8 +30,8 @@ type harnessBridge struct {
 	worker   bool
 }
 
-// OwnKey is the key this session reports under, or nil until it has one.
-func (b harnessBridge) OwnKey() *string {
+// ownKey is the key this session reports under, or nil until it has one.
+func (b harnessBridge) ownKey() *string {
 	b.presence.mu.Lock()
 	defer b.presence.mu.Unlock()
 	if b.presence.State.Key == "" {

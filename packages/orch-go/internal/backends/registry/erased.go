@@ -106,7 +106,7 @@ func (r registered[Handle]) versionInfo() *types.VersionRole { return r.backend.
 
 func (r registered[Handle]) serverInfo() *types.ServerInfoRole { return r.backend.Roles().ServerInfo }
 
-func (r registered[Handle]) Placement() *types.PlacementRole[types.BackendHandle] {
+func (r registered[Handle]) placement() *types.PlacementRole[types.BackendHandle] {
 	role := r.backend.Roles().Placement
 	if role == nil || *role == nil {
 		return nil
@@ -561,7 +561,7 @@ func (r registered[Handle]) Roles() types.BackendRoles[types.BackendHandle] {
 		LogPruning:         r.logPruning(),
 		VersionInfo:        r.versionInfo(),
 		ServerInfo:         r.serverInfo(),
-		Placement:          r.Placement(),
+		Placement:          r.placement(),
 		CommandPlacement:   r.commandPlacement(),
 		PlacementInventory: r.placementInventory(),
 		AgentInput:         r.agentInput(),

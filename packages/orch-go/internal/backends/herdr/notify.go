@@ -43,11 +43,11 @@ func (h herdrNotifier) Available(settings *types.GlobalSettings) (bool, error) {
 	if !herdrRunsAgents(settings) {
 		return false, nil
 	}
-	return h.cli.Reachable()
+	return h.cli.reachable()
 }
 func (h herdrNotifier) Dormant(settings *types.GlobalSettings) *string {
-	version := h.cli.Version()
-	reachable, err := h.cli.Reachable()
+	version := h.cli.version()
+	reachable, err := h.cli.reachable()
 	if err != nil {
 		return nil
 	}

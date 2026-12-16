@@ -147,7 +147,7 @@ func (c *herdrCLI) StartAgent(args []string, agentArgs []string) error {
 	}
 	return nil
 }
-func (c *herdrCLI) Version() orchd.Optional[string] {
+func (c *herdrCLI) version() orchd.Optional[string] {
 	output, err := c.Exec([]string{"--version"}, nil)
 	if err != nil {
 		return orchd.Optional[string]{}
@@ -169,8 +169,8 @@ func (c *herdrCLI) serverStatus() (herdrServerStatus, error) {
 	status.EndpointCompatible = rawOptionalBool(record["endpoint_compatible"])
 	return status, nil
 }
-func (c *herdrCLI) Reachable() (bool, error) { _, err := c.Panes(); return err == nil, err }
-func (c *herdrCLI) Panes() ([]herdrPane, error) {
+func (c *herdrCLI) reachable() (bool, error) { _, err := c.panes(); return err == nil, err }
+func (c *herdrCLI) panes() ([]herdrPane, error) {
 	value, err := list(c, []string{"pane", "list"}, func(v paneListReply) bool { return v.Panes != nil })
 	if err != nil {
 		return nil, err
@@ -190,7 +190,7 @@ func (c *herdrCLI) Names() (map[types.PlacedHandle]string, error) {
 	}
 	return result, nil
 }
-func (c *herdrCLI) Tabs() (map[string]herdrTab, error) {
+func (c *herdrCLI) tabs() (map[string]herdrTab, error) {
 	value, err := list(c, []string{"tab", "list"}, func(v tabListReply) bool { return v.Tabs != nil })
 	if err != nil {
 		return nil, err

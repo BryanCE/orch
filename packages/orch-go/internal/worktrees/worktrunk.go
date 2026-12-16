@@ -95,26 +95,26 @@ func mergeReplyRebased(output string) (bool, error) {
 	return reply.Rebased.Value, nil
 }
 
-// Worktrunk is worktrunk: its own worktree paths, and its project hooks on create, merge and remove.
-type Worktrunk struct {
+// worktrunk is worktrunk: its own worktree paths, and its project hooks on create, merge and remove.
+type worktrunk struct {
 	getenv func(string) string
 	config types.WorktreeConfig
 	exec   types.WorktreeExec
 }
 
-var _ types.WorktreeProvider = (*Worktrunk)(nil)
+var _ types.WorktreeProvider = (*worktrunk)(nil)
 
 // worktrunkWorktrees returns worktrunk. Its `worktree-path` template picks the location and its project hooks
 // run on create, merge and remove, which is the reason to choose it.
 //
 // `--yes` because no human answers a prompt here: a spawn has no stdin to ask on. Merges keep the agent's
 // commits: without an LLM configured for it, worktrunk squashes them under a message that says nothing.
-func worktrunkWorktrees(getenv func(string) string, config types.WorktreeConfig, exec types.WorktreeExec) *Worktrunk {
-	return &Worktrunk{getenv: getenv, config: config, exec: exec}
+func worktrunkWorktrees(getenv func(string) string, config types.WorktreeConfig, exec types.WorktreeExec) *worktrunk {
+	return &worktrunk{getenv: getenv, config: config, exec: exec}
 }
 
 // worktrunk runs worktrunk in directory with args, with the arguments that answer no prompt and print JSON.
-func (p *Worktrunk) worktrunk(directory string, args ...string) (string, error) {
+func (p *worktrunk) worktrunk(directory string, args ...string) (string, error) {
 	command, found := installedCommand(p.getenv, p.config)
 	if !found || len(command) == 0 {
 		return "", errors.New(missingReason(p.config))
@@ -127,13 +127,13 @@ func (p *Worktrunk) worktrunk(directory string, args ...string) (string, error) 
 }
 
 // ID is the provider's identity.
-func (p *Worktrunk) ID() types.WorktreeProviderId { return orchd.Worktrunk }
+func (p *worktrunk) ID() types.WorktreeProviderId { return orchd.Worktrunk }
 
 // RepositoryDirectory is nil: worktrunk picks the directory itself.
-func (p *Worktrunk) RepositoryDirectory() *string { return nil }
+func (p *worktrunk) RepositoryDirectory() *string { return nil }
 
 // Unavailable says why worktrunk cannot run on this machine, or is nil when it can.
-func (p *Worktrunk) Unavailable() *string {
+func (p *worktrunk) Unavailable() *string {
 	if _, found := installedCommand(p.getenv, p.config); found {
 		return nil
 	}
@@ -142,7 +142,7 @@ func (p *Worktrunk) Unavailable() *string {
 }
 
 // Create makes the worktree and its branch, and returns the worktree's path.
-func (p *Worktrunk) Create(request types.WorktreeCreateRequest) (string, error) {
+func (p *worktrunk) Create(request types.WorktreeCreateRequest) (string, error) {
 	out, err := p.worktrunk(request.From, "switch", "--create", request.Branch, "--base", request.Base, "--no-cd")
 	if err != nil {
 		return "", err
@@ -152,13 +152,13 @@ func (p *Worktrunk) Create(request types.WorktreeCreateRequest) (string, error) 
 
 // Provision brings across what .worktreeinclude names. `--require-include` keeps a repository with no
 // .worktreeinclude from copying every gitignored file it has; worktrunk answers that case with an empty copy.
-func (p *Worktrunk) Provision(request types.WorktreeProvisionRequest) error {
+func (p *worktrunk) Provision(request types.WorktreeProvisionRequest) error {
 	_, err := p.worktrunk(request.Worktree, "step", "copy-ignored", "--from", request.Base, "--require-include")
 	return err
 }
 
 // merge lands the worktree's branch on its base through worktrunk, and reports whether worktrunk rebased it first.
-func (p *Worktrunk) merge(request types.WorktreeLandRequest) (bool, error) {
+func (p *worktrunk) merge(request types.WorktreeLandRequest) (bool, error) {
 	out, err := p.worktrunk(request.Worktree, "merge", request.Base, "--no-squash", "--no-remove")
 	if err != nil {
 		return false, err
@@ -167,7 +167,7 @@ func (p *Worktrunk) merge(request types.WorktreeLandRequest) (bool, error) {
 }
 
 // Land puts the branch's commits on the base. Refusing leaves both branches as they were.
-func (p *Worktrunk) Land(request types.WorktreeLandRequest) (types.WorktreeLanding, error) {
+func (p *worktrunk) Land(request types.WorktreeLandRequest) (types.WorktreeLanding, error) {
 	return landWithAbort(
 		func() (types.WorktreeLanding, error) {
 			rebased, err := p.merge(request)
@@ -180,7 +180,7 @@ func (p *Worktrunk) Land(request types.WorktreeLandRequest) (types.WorktreeLandi
 			return types.WorktreeLandingFastForward, nil
 		},
 		func() error {
-			// Worktrunk stops mid-rebase on a conflict and leaves that in the worktree.
+			// worktrunk stops mid-rebase on a conflict and leaves that in the worktree.
 			timeout := p.config.TimeoutMs
 			output, err := p.exec("git", []string{"-C", request.Worktree, "rebase", "--abort"}, &timeout)
 			if err != nil && output != "" {
@@ -195,7 +195,7 @@ func (p *Worktrunk) Land(request types.WorktreeLandRequest) (types.WorktreeLandi
 }
 
 // Remove removes the worktree and its branch, in the foreground. A discard also forces both.
-func (p *Worktrunk) Remove(request types.WorktreeRemoveRequest) error {
+func (p *worktrunk) Remove(request types.WorktreeRemoveRequest) error {
 	args := []string{"remove", request.Branch, "--foreground"}
 	if request.Discard {
 		args = append(args, "--force", "--force-delete")

@@ -105,12 +105,12 @@ type layoutPane struct {
 	PaneID types.PlacedHandle `json:"pane_id"`
 	Rect   rect               `json:"rect"`
 }
-type Layout struct {
+type layout struct {
 	TabID string       `json:"tab_id"`
 	Panes []layoutPane `json:"panes"`
 }
 type layoutReply struct {
-	Layout Layout `json:"layout"`
+	Layout layout `json:"layout"`
 }
 type workspaceOpenReply struct {
 	Workspace *herdrWorkspace `json:"workspace,omitempty"`
@@ -119,7 +119,7 @@ type workspaceOpenReply struct {
 type workspaceListReply struct {
 	Workspaces []herdrWorkspace `json:"workspaces"`
 }
-type Snapshot struct {
+type snapshot struct {
 	Workspaces []struct {
 		WorkspaceID string                 `json:"workspace_id"`
 		ActiveTabID orchd.Optional[string] `json:"active_tab_id,omitzero"`
@@ -130,7 +130,7 @@ type Snapshot struct {
 	} `json:"layouts"`
 }
 type shownPanesReply struct {
-	Snapshot Snapshot `json:"snapshot"`
+	Snapshot snapshot `json:"snapshot"`
 }
 
 // requireFields fails unless data is a JSON object holding every named field with a non-null value,
@@ -211,15 +211,15 @@ func (p *layoutPane) UnmarshalJSON(data []byte) error {
 	return json.Unmarshal(data, (*plain)(p))
 }
 
-func (l *Layout) UnmarshalJSON(data []byte) error {
+func (l *layout) UnmarshalJSON(data []byte) error {
 	if err := requireFields(data, "tab_id", "panes"); err != nil {
 		return err
 	}
-	type plain Layout
+	type plain layout
 	return json.Unmarshal(data, (*plain)(l))
 }
 
-func (s *Snapshot) UnmarshalJSON(data []byte) error {
+func (s *snapshot) UnmarshalJSON(data []byte) error {
 	if err := requireFields(data, "workspaces", "layouts"); err != nil {
 		return err
 	}
@@ -229,7 +229,7 @@ func (s *Snapshot) UnmarshalJSON(data []byte) error {
 	if err := requireEach(data, "layouts", "tab_id"); err != nil {
 		return err
 	}
-	type plain Snapshot
+	type plain snapshot
 	return json.Unmarshal(data, (*plain)(s))
 }
 

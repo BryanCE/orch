@@ -228,9 +228,9 @@ func (*heldBackend) versionInfo() *types.VersionRole { return nil }
 
 func (*heldBackend) serverInfo() *types.ServerInfoRole { return nil }
 
-// Placement is nil: the screen lives in orchd's memory and reaches a viewer through its attach
+// placement is nil: the screen lives in orchd's memory and reaches a viewer through its attach
 // stream, not through a role another process could read synchronously.
-func (*heldBackend) Placement() *types.PlacementRole[heldHandle] { return nil }
+func (*heldBackend) placement() *types.PlacementRole[heldHandle] { return nil }
 
 func (*heldBackend) commandPlacement() *types.CommandPlacementRole[heldHandle] { return nil }
 
@@ -450,7 +450,7 @@ func (b *heldBackend) Roles() types.BackendRoles[heldHandle] {
 		LogPruning:         b.logPruning(),
 		VersionInfo:        b.versionInfo(),
 		ServerInfo:         b.serverInfo(),
-		Placement:          b.Placement(),
+		Placement:          b.placement(),
 		CommandPlacement:   b.commandPlacement(),
 		PlacementInventory: b.placementInventory(),
 		AgentInput:         b.agentInput(),

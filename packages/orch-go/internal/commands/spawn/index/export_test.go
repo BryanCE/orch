@@ -13,3 +13,5 @@ type HarnessConfirmation = harnessConfirmation
 
 var ReportTiled = reportTiled
 var WriteNotes = writeNotes
+
+type Spawned = spawned

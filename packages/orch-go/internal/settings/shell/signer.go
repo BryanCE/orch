@@ -25,7 +25,7 @@ func signerNote(kind orchd.SignerKind) string {
 }
 
 // editSigner picks the signer; a new pick runs on the plain terminal, where garm asks for the PIN.
-func editSigner(ctx context.Context, session *Session) error {
+func editSigner(ctx context.Context, session *session) error {
 	signer := session.Layers.Signer
 	if signer == nil {
 		message := "orchd did not answer, so the signer cannot be read or set"
@@ -69,7 +69,7 @@ func editSigner(ctx context.Context, session *Session) error {
 }
 
 // shown leaves the outcome on the plain terminal, beside garm's prompt, until the human goes back.
-func shown(ctx context.Context, terminal Terminal, outcome string) error {
+func shown(ctx context.Context, terminal terminal, outcome string) error {
 	terminal.Write(outcome)
 	if err := ctx.Err(); err != nil {
 		return err

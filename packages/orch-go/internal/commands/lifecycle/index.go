@@ -120,9 +120,9 @@ func ownedAgentKeys(ctx context.Context, services types.DaemonClient) ([]string,
 	return commands.OwnedAgentKeys(ctx, services, false)
 }
 
-// LifecycleTargets is the targets a lifecycle command was given: the positionals, plus every agent
+// lifecycleTargets is the targets a lifecycle command was given: the positionals, plus every agent
 // this caller owns under `--all`, a right the caller must hold before the list is built.
-func LifecycleTargets(ctx context.Context, services types.DaemonClient, self commands.CallerSelf, invocation cli.Invocation) ([]string, bool, error) {
+func lifecycleTargets(ctx context.Context, services types.DaemonClient, self commands.CallerSelf, invocation cli.Invocation) ([]string, bool, error) {
 	all := invocation.Flags.Has("--all")
 	targets := append([]string{}, invocation.Positional...)
 	if all {
@@ -162,7 +162,7 @@ func lifecycleCall(ctx context.Context, services types.DaemonClient, verb string
 	if err != nil {
 		return requiredTargets{}, err
 	}
-	targets, all, err := LifecycleTargets(ctx, services, self, invocation)
+	targets, all, err := lifecycleTargets(ctx, services, self, invocation)
 	if err != nil {
 		return requiredTargets{}, err
 	}

@@ -75,14 +75,14 @@ func trimmedText(value orchd.Optional[string]) orchd.Optional[string] {
 	return orchd.NonEmpty(js.Trim(value.Value))
 }
 
-func eventSpace(event View) string {
+func eventSpace(event view) string {
 	if event.Space.Set {
 		return event.Space.Value
 	}
 	return SpaceLabelForKey(event.Key)
 }
 
-func eventAgent(event View, space string) string {
+func eventAgent(event view, space string) string {
 	for _, name := range []orchd.Optional[string]{event.Name, event.Agent} {
 		if trimmed := strings.TrimSpace(name.Value); trimmed != "" {
 			return trimmed
@@ -91,7 +91,7 @@ func eventAgent(event View, space string) string {
 	return AbstractAgentLabel(space, event.Key)
 }
 
-func lockWaitSummary(event View) string {
+func lockWaitSummary(event view) string {
 	if event.Reason.Set {
 		return event.Reason.Value
 	}
@@ -101,7 +101,7 @@ func lockWaitSummary(event View) string {
 	return "lock wait"
 }
 
-func transitionSummary(event View) string {
+func transitionSummary(event view) string {
 	task := event.Task.Value
 	switch event.NewState {
 	case "done":
@@ -124,7 +124,7 @@ func transitionSummary(event View) string {
 }
 
 // doneSummary is a finished agent's last text, else its trimmed task.
-func doneSummary(event View) string {
+func doneSummary(event view) string {
 	if last := trimmedText(event.LastText); last.Set {
 		return last.Value
 	}
@@ -152,7 +152,7 @@ func mailSummary(mail *orchd.NotifyMail) string {
 	return mail.Text
 }
 
-func summary(event View) string {
+func summary(event view) string {
 	task := event.Task.Value
 	switch event.Type {
 	case "transition":
@@ -189,7 +189,7 @@ type Text struct {
 	Body  string `json:"body"`
 }
 
-func notificationDetails(event View, space, title string) []string {
+func notificationDetails(event view, space, title string) []string {
 	details := []string{title, fmt.Sprintf("Space: %s (%s)", space, spaceColor(space))}
 	for _, field := range []struct{ label, value string }{{"Tab", event.Tab.Value}, {"Model", event.Model.Value}} {
 		if field.value != "" {
@@ -209,7 +209,7 @@ func notificationDetails(event View, space, title string) []string {
 }
 
 // NotificationText builds the canonical notification title and body.
-func NotificationText(event View, colorize bool, summaryChars int) Text {
+func NotificationText(event view, colorize bool, summaryChars int) Text {
 	space := eventSpace(event)
 	state := event.NewState
 	if state == "" {
@@ -250,7 +250,7 @@ func payloadValue[T orchd.Scalar](value orchd.Optional[T]) types.Null[T] {
 }
 
 // Payload builds the canonical structured payload consumed by non-text sinks, as JSON.
-func Payload(event View, summaryChars int) string {
+func Payload(event view, summaryChars int) string {
 	notification := NotificationText(event, false, summaryChars)
 	space := eventSpace(event)
 	encoded, err := orchjson.Stringify(notificationPayload{

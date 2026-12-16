@@ -154,35 +154,35 @@ func targetPaneFocused(ctx context.Context, backends *registry.Registry, db *sto
 	return false, nil
 }
 
-// Mail is the full text of one message.
-type Mail struct {
+// mail is the full text of one message.
+type mail struct {
 	ID   string `json:"id"`
 	Text string `json:"text"`
 }
 
 // ReadMail is the full text of one message the caller sent or received, named by its id or the
 // start of it.
-func ReadMail(ctx context.Context, db *store.Store, credential orchd.Caller, code string) (Mail, error) {
+func ReadMail(ctx context.Context, db *store.Store, credential orchd.Caller, code string) (mail, error) {
 	self, err := selfid.SelfIdentityOf(ctx, db, credential)
 	if err != nil {
-		return Mail{}, err
+		return mail{}, err
 	}
 	if self == nil {
-		return Mail{}, errors.New("only a registered caller has messages")
+		return mail{}, errors.New("only a registered caller has messages")
 	}
 	caller := self.ID
 	rows, err := db.SelectOutboxByIDPrefix(ctx, code)
 	if err != nil {
-		return Mail{}, err
+		return mail{}, err
 	}
-	mine := []Mail{}
+	mine := []mail{}
 	for _, row := range rows {
 		payload, ok := types.MessageOf(row.Payload)
 		if !ok {
 			continue
 		}
 		if row.Target == caller || payload.From == caller {
-			mine = append(mine, Mail{ID: row.ID, Text: payload.Text})
+			mine = append(mine, mail{ID: row.ID, Text: payload.Text})
 		}
 	}
 	if len(mine) > 1 {
@@ -190,10 +190,10 @@ func ReadMail(ctx context.Context, db *store.Store, credential orchd.Caller, cod
 		for i, each := range mine {
 			ids[i] = each.ID
 		}
-		return Mail{}, fmt.Errorf("%s names several messages; give more of the id: %s", code, strings.Join(ids, ", "))
+		return mail{}, fmt.Errorf("%s names several messages; give more of the id: %s", code, strings.Join(ids, ", "))
 	}
 	if len(mine) == 0 {
-		return Mail{}, fmt.Errorf("no message %s to or from you; messages are kept for retention.outbox_days", code)
+		return mail{}, fmt.Errorf("no message %s to or from you; messages are kept for retention.outbox_days", code)
 	}
 	return mine[0], nil
 }

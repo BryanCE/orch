@@ -97,7 +97,7 @@ type watchState struct {
 type serverShared struct {
 	mu            sync.Mutex
 	subscriptions map[*socketWriter]struct{}
-	replayBuffer  *ReplayBuffer
+	replayBuffer  *replayBuffer
 	// peers holds every peer connection, with the host it speaks for.
 	peers map[*socketWriter]orchd.HostId
 	// streams holds every subscription a CLI stream holds.
@@ -274,8 +274,8 @@ func (w *socketWriter) writeThen(data string, written func()) bool {
 	return true
 }
 
-// Line queues one encoded line.
-func (w *socketWriter) Line(line wire.Line) {
+// line queues one encoded line.
+func (w *socketWriter) line(line wire.Line) {
 	w.Write(wire.EncodeLine(line))
 }
 
@@ -592,7 +592,7 @@ func (s *rpcServer) attachRequest(w *socketWriter, state *connectionState, reque
 	}
 	s.detachConnectionBridge(state)
 	push := func(delivery orchd.BridgeDelivery) {
-		w.Line(wire.DeliveryLine(orchd.ServerLineDelivery{Kind: "delivery", Delivery: delivery}))
+		w.line(wire.DeliveryLine(orchd.ServerLineDelivery{Kind: "delivery", Delivery: delivery}))
 	}
 	// A bridge for an agent this store does not know is refused on its own socket; it never ends the daemon.
 	link, err := s.bridgeLink(params.Key, push, w.destroy)
@@ -652,7 +652,7 @@ func (s *rpcServer) pushMonitor(w *socketWriter, caller orchd.Caller, buffered t
 	if !ok {
 		return
 	}
-	w.Line(wire.MonitorLine(orchd.WatchLineMonitor{Kind: "monitor", Seq: entry.Seq, Line: entry.Line}))
+	w.line(wire.MonitorLine(orchd.WatchLineMonitor{Kind: "monitor", Seq: entry.Seq, Line: entry.Line}))
 }
 
 // startWatch makes watch the connection's watch and registers it with the server, so pushes reach it.
@@ -675,7 +675,7 @@ func (s *rpcServer) missedSince(w *socketWriter, place orchd.EventLogPlace, orig
 		return nil, false
 	}
 	if !ok {
-		w.Line(wire.SnapshotRequiredLine(orchd.WatchLineSnapshotRequired{Kind: "snapshot-required"}))
+		w.line(wire.SnapshotRequiredLine(orchd.WatchLineSnapshotRequired{Kind: "snapshot-required"}))
 		return nil, false
 	}
 	return missed, true
@@ -972,7 +972,7 @@ func (s *rpcServer) replaySubscription(w *socketWriter, state *connectionState, 
 	}
 	for _, buffered := range missed {
 		seq := buffered.Seq
-		w.Line(wire.EventLine(orchd.EventLine{Kind: orchd.Event, Seq: orchd.Some(seq), Event: buffered.Event}))
+		w.line(wire.EventLine(orchd.EventLine{Kind: orchd.Event, Seq: orchd.Some(seq), Event: buffered.Event}))
 	}
 }
 
@@ -1096,7 +1096,7 @@ func (s *rpcServer) handleLine(w *socketWriter, state *connectionState, line str
 		}
 	}
 	emit := func(event types.NotifyEvent) {
-		w.Line(wire.EventLine(orchd.EventLine{Kind: orchd.Event, Event: event}))
+		w.line(wire.EventLine(orchd.EventLine{Kind: orchd.Event, Event: event}))
 	}
 	s.dispatchRequest(w, state, request, handlers, emit, transport, afterReply)
 }

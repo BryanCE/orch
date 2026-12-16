@@ -146,8 +146,8 @@ func (b *tmuxBackend) versionInfo() *types.VersionRole { return nil }
 // serverInfo is nil: tmux reports no client/server compatibility fact to read.
 func (b *tmuxBackend) serverInfo() *types.ServerInfoRole { return nil }
 
-// Placement opens and closes panes.
-func (b *tmuxBackend) Placement() *types.PlacementRole[tmuxHandle] {
+// placement opens and closes panes.
+func (b *tmuxBackend) placement() *types.PlacementRole[tmuxHandle] {
 	return types.RoleOf[types.PlacementRole[tmuxHandle]](tmuxPlacement{tmux: b})
 }
 
@@ -766,7 +766,7 @@ func (b *tmuxBackend) Roles() types.BackendRoles[tmuxHandle] {
 		LogPruning:         b.logPruning(),
 		VersionInfo:        b.versionInfo(),
 		ServerInfo:         b.serverInfo(),
-		Placement:          b.Placement(),
+		Placement:          b.placement(),
 		CommandPlacement:   b.commandPlacement(),
 		PlacementInventory: b.placementInventory(),
 		AgentInput:         b.agentInput(),

@@ -22,7 +22,7 @@ func EndHeldAgents(ctx context.Context, state *DaemonState, why string, now func
 	}
 	reason := fmt.Sprintf("orchd on %s %s, which ended the PTY it held", host.Name, why)
 	db := state.Store.Get()
-	for _, id := range state.Held.Ids() {
+	for _, id := range state.Held.ids() {
 		// A login terminal is held too, and is no agent.
 		view, err := db.AgentView(ctx, id)
 		if err != nil {

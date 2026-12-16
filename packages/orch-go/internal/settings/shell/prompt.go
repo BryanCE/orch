@@ -19,7 +19,7 @@ type promptMenuResult struct {
 	notes   map[string]string
 }
 
-func promptMenu(ctx context.Context, session *Session) (promptMenuResult, error) {
+func promptMenu(ctx context.Context, session *session) (promptMenuResult, error) {
 	change, err := orchd.NewPromptChangeList(orchd.PromptChangeList{Kind: orchd.PromptChangeListKind("list")})
 	if err != nil {
 		return promptMenuResult{}, err
@@ -51,7 +51,7 @@ func promptCount(count int) string {
 	return strconv.Itoa(count) + " " + unit
 }
 
-func runPick(ctx context.Context, session *Session, picked string) error {
+func runPick(ctx context.Context, session *session, picked string) error {
 	switch picked {
 	case addChoice:
 		return addPromptEntry(ctx, session)
@@ -78,7 +78,7 @@ func runPick(ctx context.Context, session *Session, picked string) error {
 }
 
 // addPromptEntry asks for an entry's text and adds it to the prompt file.
-func addPromptEntry(ctx context.Context, session *Session) error {
+func addPromptEntry(ctx context.Context, session *session) error {
 	label := "entry text"
 	text, err := askValue(ctx, session, label, "", orchd.Some("Never pass --model."), blankRefusal(label))
 	if err != nil || !text.Set {
@@ -98,7 +98,7 @@ func addPromptEntry(ctx context.Context, session *Session) error {
 }
 
 // namePromptFile asks for the file the prompt entries live in and records it.
-func namePromptFile(ctx context.Context, session *Session) error {
+func namePromptFile(ctx context.Context, session *session) error {
 	label := "file path (made if missing)"
 	file, err := askValue(ctx, session, label, "", orchd.Some("~/notes/agent-rules.md"), blankRefusal(label))
 	if err != nil || !file.Set {
@@ -130,7 +130,7 @@ func promptSetChange(value, base string) (orchd.PromptChange, error) {
 }
 
 // editPrompt adds and removes prompt entries, or names another file, until Escape leaves the menu.
-func editPrompt(ctx context.Context, session *Session) error {
+func editPrompt(ctx context.Context, session *session) error {
 	for {
 		menu, err := promptMenu(ctx, session)
 		if err != nil {

@@ -12,8 +12,8 @@ import (
 	"github.com/BryanCE/orch/packages/orch-go/internal/schema"
 )
 
-// Value is one JSON value a Record holds: null, a boolean, a number, a string, a list or a Record.
-type Value interface {
+// value is one JSON value a record holds: null, a boolean, a number, a string, a list or a record.
+type value interface {
 	writeJSON(b *strings.Builder)
 	scalarText() (string, bool)
 }
@@ -23,7 +23,7 @@ type (
 	boolValue   bool
 	numberValue float64
 	textValue   string
-	listValue   []Value
+	listValue   []value
 )
 
 func (nullValue) writeJSON(b *strings.Builder) { b.WriteString("null") }
@@ -51,20 +51,20 @@ func (v numberValue) scalarText() (string, bool) {
 	return js.Number(float64(v)), true
 }
 
-// Record is a JSON object with the key order JavaScript gives an object: integer-like keys first in ascending
+// record is a JSON object with the key order JavaScript gives an object: integer-like keys first in ascending
 // order, then the other keys in the order they were set. Its JSON is what JSON.stringify writes.
-type Record struct {
+type record struct {
 	keys   []string
-	values map[string]Value
+	values map[string]value
 }
 
-// newRecord returns an empty Record.
-func newRecord() *Record {
-	return &Record{values: map[string]Value{}}
+// newRecord returns an empty record.
+func newRecord() *record {
+	return &record{values: map[string]value{}}
 }
 
 // set sets key to value. A key already present keeps its place.
-func (r *Record) Set(key string, value Value) {
+func (r *record) Set(key string, value value) {
 	if _, ok := r.values[key]; !ok {
 		r.keys = append(r.keys, key)
 	}
@@ -72,7 +72,7 @@ func (r *Record) Set(key string, value Value) {
 }
 
 // get returns the value under key, or nil when the key is absent.
-func (r *Record) get(key string) Value {
+func (r *record) get(key string) value {
 	if r == nil {
 		return nil
 	}
@@ -80,31 +80,31 @@ func (r *Record) get(key string) Value {
 }
 
 // Text returns the string under key, untrimmed, and whether the key holds one.
-func (r *Record) Text(key string) (string, bool) {
+func (r *record) Text(key string) (string, bool) {
 	switch value := r.get(key).(type) {
 	case textValue:
 		return string(value), true
-	case nullValue, boolValue, numberValue, listValue, *Record, nil:
+	case nullValue, boolValue, numberValue, listValue, *record, nil:
 		return "", false
 	}
 	return "", false
 }
 
-// Number returns the number under key and whether the key holds one.
-func (r *Record) Number(key string) (float64, bool) {
+// number returns the number under key and whether the key holds one.
+func (r *record) number(key string) (float64, bool) {
 	switch value := r.get(key).(type) {
 	case numberValue:
 		return float64(value), true
-	case nullValue, boolValue, listValue, textValue, *Record, nil:
+	case nullValue, boolValue, listValue, textValue, *record, nil:
 		return 0, false
 	}
 	return 0, false
 }
 
 // object returns the record under key and whether the key holds one.
-func (r *Record) object(key string) (*Record, bool) {
+func (r *record) object(key string) (*record, bool) {
 	switch value := r.get(key).(type) {
-	case *Record:
+	case *record:
 		return value, true
 	case nullValue, boolValue, numberValue, textValue, listValue, nil:
 		return nil, false
@@ -113,22 +113,22 @@ func (r *Record) object(key string) (*Record, bool) {
 }
 
 // listLength is the number of items in the list under key, or zero when the key holds no list.
-func (r *Record) listLength(key string) int {
+func (r *record) listLength(key string) int {
 	return len(listOf(r.get(key)))
 }
 
-func listOf(value Value) listValue {
+func listOf(value value) listValue {
 	switch list := value.(type) {
 	case listValue:
 		return list
-	case nullValue, boolValue, numberValue, textValue, *Record, nil:
+	case nullValue, boolValue, numberValue, textValue, *record, nil:
 		return nil
 	}
 	return nil
 }
 
 // Delete removes key and its value.
-func (r *Record) Delete(key string) {
+func (r *record) Delete(key string) {
 	if _, ok := r.values[key]; !ok {
 		return
 	}
@@ -137,7 +137,7 @@ func (r *Record) Delete(key string) {
 }
 
 // Keys returns the keys in JavaScript's own order.
-func (r *Record) Keys() []string {
+func (r *record) Keys() []string {
 	if r == nil {
 		return nil
 	}
@@ -158,7 +158,7 @@ func (r *Record) Keys() []string {
 }
 
 // clone returns a shallow copy of r with its keys in the same order.
-func (r *Record) clone() *Record {
+func (r *record) clone() *record {
 	copied := newRecord()
 	for _, key := range r.keys {
 		copied.Set(key, r.values[key])
@@ -166,9 +166,9 @@ func (r *Record) clone() *Record {
 	return copied
 }
 
-func (r *Record) scalarText() (string, bool) { return "", false }
+func (r *record) scalarText() (string, bool) { return "", false }
 
-func (r *Record) writeJSON(b *strings.Builder) {
+func (r *record) writeJSON(b *strings.Builder) {
 	if r == nil {
 		b.WriteString("null")
 		return
@@ -193,8 +193,8 @@ func jsonNumber(value float64) string {
 	return js.Number(value)
 }
 
-// fromSchema converts a decoded schema value to a Value, an object as a Record in the key order it was decoded with.
-func fromSchema(value *schema.Value) Value {
+// fromSchema converts a decoded schema value to a value, an object as a record in the key order it was decoded with.
+func fromSchema(value *schema.Value) value {
 	switch value.Kind {
 	case schema.Object:
 		record := newRecord()
@@ -221,25 +221,25 @@ func fromSchema(value *schema.Value) Value {
 }
 
 // JSON is r as JSON.stringify writes it.
-func (r *Record) JSON() []byte {
+func (r *record) JSON() []byte {
 	var b strings.Builder
 	r.writeJSON(&b)
 	return []byte(b.String())
 }
 
 // MarshalJSON writes r as JSON.stringify would.
-func (r *Record) MarshalJSON() ([]byte, error) {
+func (r *record) MarshalJSON() ([]byte, error) {
 	return r.JSON(), nil
 }
 
 // UnmarshalJSON reads a JSON object into r.
-func (r *Record) UnmarshalJSON(data []byte) error {
+func (r *record) UnmarshalJSON(data []byte) error {
 	value, err := schema.Decode(data)
 	if err != nil {
 		return err
 	}
 	switch record := fromSchema(value).(type) {
-	case *Record:
+	case *record:
 		*r = *record
 		return nil
 	case nullValue, boolValue, numberValue, textValue, listValue, nil:

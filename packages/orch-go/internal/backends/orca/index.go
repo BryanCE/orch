@@ -172,8 +172,8 @@ func (b *orcaBackend) serverInfo() *types.ServerInfoRole {
 	return types.RoleOf[types.ServerInfoRole](orcaServerInfo{orca: b})
 }
 
-// Placement opens and closes terminals.
-func (b *orcaBackend) Placement() *types.PlacementRole[orcaHandle] {
+// placement opens and closes terminals.
+func (b *orcaBackend) placement() *types.PlacementRole[orcaHandle] {
 	return types.RoleOf[types.PlacementRole[orcaHandle]](orcaPlacement{orca: b})
 }
 
@@ -244,7 +244,7 @@ func (b *orcaBackend) split(handle orcaHandle, split orchd.Optional[types.Backen
 	if split == orchd.Some(types.BackendSplitRight) {
 		direction = "horizontal"
 	}
-	created, err := backends.ReadCliJSON(b.cli.JSON, "orca", []string{"terminal", "split", "--terminal", string(handle), "--direction", direction}, terminalSplitSchema)
+	created, err := backends.ReadCliJSON(b.cli.json, "orca", []string{"terminal", "split", "--terminal", string(handle), "--direction", direction}, terminalSplitSchema)
 	if err != nil {
 		return "", err
 	}
@@ -310,7 +310,7 @@ type readTerminal struct {
 	Tail []string `json:"tail"`
 }
 
-// decodeRecord decodes a JSON object into T and fails when a required field is absent.
+// decodeRecord decodes a json object into T and fails when a required field is absent.
 func decodeRecord[T any](raw json.RawMessage, required ...string) (T, error) {
 	var value T
 	var fields map[string]json.RawMessage
@@ -439,7 +439,7 @@ func (r orcaVersion) Installed(ctx context.Context) (orchd.Optional[string], err
 	if err := ctx.Err(); err != nil {
 		return orchd.Optional[string]{}, err
 	}
-	return r.orca.cli.Version(), nil
+	return r.orca.cli.version(), nil
 }
 
 // Supported is the version range this integration speaks to.
@@ -550,7 +550,7 @@ func (r orcaPlacement) Open(ctx context.Context, request types.PlacementRequest[
 		return types.Placement[orcaHandle]{Handle: handle}, nil
 	}
 	// Orca has no create-time env flag; spawn types env assignments into the shell.
-	created, err := backends.ReadCliJSON(r.orca.cli.JSON, "orca", []string{"terminal", "create", "--worktree", worktreeSelector(request.Workspace, request.Cwd)}, terminalCreateSchema)
+	created, err := backends.ReadCliJSON(r.orca.cli.json, "orca", []string{"terminal", "create", "--worktree", worktreeSelector(request.Workspace, request.Cwd)}, terminalCreateSchema)
 	if err != nil {
 		return types.Placement[orcaHandle]{}, err
 	}
@@ -660,7 +660,7 @@ func (r orcaScreen) Read(ctx context.Context, handle orcaHandle, lines int) (str
 	if err := ctx.Err(); err != nil {
 		return "", err
 	}
-	result, err := backends.ReadCliJSON(r.orca.cli.JSON, "orca", []string{"terminal", "read", "--terminal", string(handle), "--screen"}, terminalReadSchema)
+	result, err := backends.ReadCliJSON(r.orca.cli.json, "orca", []string{"terminal", "read", "--terminal", string(handle), "--screen"}, terminalReadSchema)
 	if err != nil {
 		return "", err
 	}
@@ -722,7 +722,7 @@ func (r orcaGroupHome) Create(ctx context.Context, request types.CreateGroupRequ
 	if request.Label.Set && request.Label.Value != "" {
 		args = append(args, "--title", request.Label.Value)
 	}
-	created, err := backends.ReadCliJSON(r.orca.cli.JSON, "orca", args, terminalCreateSchema)
+	created, err := backends.ReadCliJSON(r.orca.cli.json, "orca", args, terminalCreateSchema)
 	if err != nil {
 		return types.CreatedGroup[orcaHandle]{}, err
 	}
@@ -797,7 +797,7 @@ func (b *orcaBackend) Roles() types.BackendRoles[orcaHandle] {
 		LogPruning:         b.logPruning(),
 		VersionInfo:        b.versionInfo(),
 		ServerInfo:         b.serverInfo(),
-		Placement:          b.Placement(),
+		Placement:          b.placement(),
 		CommandPlacement:   b.commandPlacement(),
 		PlacementInventory: b.placementInventory(),
 		AgentInput:         b.agentInput(),

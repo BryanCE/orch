@@ -125,8 +125,8 @@ func (h *HerdrHud) ReadPaneLabels(ctx context.Context, records *types.AgentRecor
 		var paneErr, tabErr error
 		var wg sync.WaitGroup
 		wg.Add(2)
-		go func() { defer wg.Done(); panes, paneErr = h.cli.Panes() }()
-		go func() { defer wg.Done(); tabs, tabErr = h.cli.Tabs() }()
+		go func() { defer wg.Done(); panes, paneErr = h.cli.panes() }()
+		go func() { defer wg.Done(); tabs, tabErr = h.cli.tabs() }()
 		wg.Wait()
 		labels := orchd.PaneLabels{}
 		if paneErr == nil && tabErr == nil {

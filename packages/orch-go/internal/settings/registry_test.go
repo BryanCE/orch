@@ -72,7 +72,7 @@ func TestNotifyEntryNamesItsSinkAndField(t *testing.T) {
 func TestNumberKindTakesExclusiveMinimumAsWholeFloor(t *testing.T) {
 	zero := 0.0
 	integer := "integer"
-	kind := numberKind(JsonSchemaNode{Type: orchd.Some(integer), ExclusiveMinimum: orchd.Some(zero)})
+	kind := numberKind(jsonSchemaNode{Type: orchd.Some(integer), ExclusiveMinimum: orchd.Some(zero)})
 	if !kind.Min.Set || kind.Min.Value != 1 {
 		t.Fatalf("min = %v, want 1", kind.Min)
 	}

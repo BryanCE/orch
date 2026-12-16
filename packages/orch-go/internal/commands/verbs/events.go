@@ -52,8 +52,8 @@ type EventsOptions struct {
 	Targets []string
 }
 
-// EventsContext is what one running stream filters and writes with.
-type EventsContext struct {
+// eventsContext is what one running stream filters and writes with.
+type eventsContext struct {
 	Options EventsOptions
 	Accepts func(event orchd.NotifyEvent) bool
 	Emit    func(event orchd.NotifyEvent, streamSeq int64) bool
@@ -247,7 +247,7 @@ func streamEvents(ctx context.Context, services types.Services, verb orchd.Strea
 	if err != nil {
 		return err
 	}
-	eventsContext := EventsContext{Options: options, Accepts: accepts, Emit: eventWriter(options, shows, settings.Monitor.SummaryChars)}
+	eventsContext := eventsContext{Options: options, Accepts: accepts, Emit: eventWriter(options, shows, settings.Monitor.SummaryChars)}
 	// Notification delivery is orchd's, not the client's: the daemon fans every
 	// transition out to the sinks configured in settings.json whether or not
 	// anyone is streaming. `orch events` only renders.
@@ -669,7 +669,7 @@ func (transport *eventsTransport) Close() {
 // replays what the new instance still holds. One subscription covers the whole
 // session, so an orchestrator never has to poll `orch status` to notice a
 // worker went blocked.
-func startEventsTransport(ctx context.Context, eventsContext EventsContext, services types.DaemonClient, verb orchd.StreamVerb) *eventsTransport {
+func startEventsTransport(ctx context.Context, eventsContext eventsContext, services types.DaemonClient, verb orchd.StreamVerb) *eventsTransport {
 	transport := &eventsTransport{done: make(chan struct{})}
 	// One event is accepted and written at a time, as it is on one thread.
 	var delivery sync.Mutex

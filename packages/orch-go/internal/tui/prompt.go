@@ -443,9 +443,9 @@ type AutocompleteView struct {
 	Selected []string
 }
 
-// Matches is the index of every option whose label, hint or value holds query, case ignored, as
+// matches is the index of every option whose label, hint or value holds query, case ignored, as
 // @clack/core's autocomplete filters.
-func Matches(options []Option, query string) []int {
+func matches(options []Option, query string) []int {
 	term := strings.ToLower(query)
 	matches := []int{}
 	for i, option := range options {
@@ -472,7 +472,7 @@ type autocomplete struct {
 
 func newAutocomplete(options []Option, focus *string, selected []string) *autocomplete {
 	state := &autocomplete{options: options, selected: append([]string{}, selected...)}
-	state.matches = Matches(options, "")
+	state.matches = matches(options, "")
 	state.focus(focus)
 	return state
 }
@@ -534,7 +534,7 @@ func (a *autocomplete) edit(key Key) {
 	default:
 		return
 	}
-	a.matches = Matches(a.options, string(a.query))
+	a.matches = matches(a.options, string(a.query))
 	a.focus(focused)
 }
 

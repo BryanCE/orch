@@ -217,8 +217,8 @@ func withKeys(root *schema.Value, keys []unknownKey) *schema.Value {
 	return copyKeys(root, keys, true)
 }
 
-// Typo is an unknown key that misspells a declared one.
-type Typo struct {
+// typo is an unknown key that misspells a declared one.
+type typo struct {
 	Key   unknownKey
 	Meant string
 }
@@ -227,7 +227,7 @@ type Typo struct {
 type settingsKeyCheck struct {
 	// Result is the file validated without its unknown keys.
 	Result  settingsFileResult
-	Typos   []Typo
+	Typos   []typo
 	Ignored []unknownKey
 }
 
@@ -254,14 +254,14 @@ func checkSettingsKeys(reg *Registry, raw *schema.Value) (settingsKeyCheck, erro
 		data = &result.Data
 	}
 	maxEdits := typoMaxEdits(reg, data)
-	typos := []Typo{}
+	typos := []typo{}
 	ignored := []unknownKey{}
 	for _, key := range unknown {
 		meant := misspelledKey(strings.Join(key.At, "."), reg.schemaKeyPaths(), maxEdits)
 		if !meant.Set {
 			ignored = append(ignored, key)
 		} else {
-			typos = append(typos, Typo{Key: key, Meant: meant.Value})
+			typos = append(typos, typo{Key: key, Meant: meant.Value})
 		}
 	}
 	return settingsKeyCheck{Result: result, Typos: typos, Ignored: ignored}, nil

@@ -23,3 +23,6 @@ var PreToolUseOutput = preToolUseOutput
 var RuledCall = ruledCall
 var StopWakesLater = stopWakesLater
 var TranscriptUsage = transcriptUsage
+
+type CallRuling = callRuling
+type Record = record

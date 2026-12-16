@@ -48,7 +48,7 @@ func LaunchBudgetMs(settings types.OrchSettings, agents int, worktree bool) int6
 }
 
 // ReportSpawned reports a launched fleet: what orchd noted, then each agent as it comes up, its model pin and its launch prompt.
-func ReportSpawned(ctx context.Context, services types.Services, request spawn.SpawnRequest, spawned Spawned) error {
+func ReportSpawned(ctx context.Context, services types.Services, request spawn.SpawnRequest, spawned spawned) error {
 	writeNotes(spawned.Notes)
 	if spawned.Headless {
 		return reportHeadlessSpawn(ctx, daemonClientOf(services), request, spawned)

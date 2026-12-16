@@ -34,7 +34,7 @@ func isPrintable(char *string, info keyInfo) bool {
 }
 
 // moveFocus moves focus one row in the requested direction.
-func moveFocus(session *Session, direction types.MoveDirection) {
+func moveFocus(session *session, direction types.MoveDirection) {
 	session.State = stepFocus(session.State, session.Filter, direction)
 }
 
@@ -52,7 +52,7 @@ func keyOf(key Key) (*string, keyInfo) {
 }
 
 // clearFilter clears the search filter and refocuses the visible rows.
-func clearFilter(session *Session) {
+func clearFilter(session *session) {
 	session.Filter = ""
 	session.Searching = false
 	session.FilterKeySpent = true
@@ -60,7 +60,7 @@ func clearFilter(session *Session) {
 }
 
 // searchKey handles a key while searching: Enter keeps matches, Escape clears them, everything else types.
-func searchKey(session *Session, char *string, info keyInfo) {
+func searchKey(session *session, char *string, info keyInfo) {
 	switch info.Name {
 	case "return":
 		session.Searching = false
@@ -87,7 +87,7 @@ func searchKey(session *Session, char *string, info keyInfo) {
 }
 
 // browseKey handles a key while browsing: move, open search, reset, or leave. Enter falls through to prompt submit.
-func browseKey(session *Session, char *string, info keyInfo) {
+func browseKey(session *session, char *string, info keyInfo) {
 	switch info.Name {
 	case "return":
 		return
@@ -120,7 +120,7 @@ func browseKey(session *Session, char *string, info keyInfo) {
 }
 
 // browsingKey applies one key while browsing: ctrl+c quits, and the rest searches or browses.
-func browsingKey(session *Session, key Key) {
+func browsingKey(session *session, key Key) {
 	char, info := keyOf(key)
 	if info.Name != "return" {
 		session.Status = orchd.Optional[string]{}
@@ -138,7 +138,7 @@ func browsingKey(session *Session, key Key) {
 
 // runQueuedWrite takes the queued write off the session and makes it: a reset of the focused
 // setting, or a toggle of whether agents may write it.
-func runQueuedWrite(ctx context.Context, session *Session) error {
+func runQueuedWrite(ctx context.Context, session *session) error {
 	queued := session.Queued.Value
 	session.Queued = orchd.Optional[queuedWrite]{}
 	if queued == queuedWriteReset {
@@ -148,7 +148,7 @@ func runQueuedWrite(ctx context.Context, session *Session) error {
 }
 
 // browseOnce runs one browsing prompt: navigate, search, reset — until Enter opens or Escape/ctrl+c leaves.
-func browseOnce(ctx context.Context, session *Session) (string, error) {
+func browseOnce(ctx context.Context, session *session) (string, error) {
 	clearScreen(session.Terminal)
 	drawer := &frameDrawer{session: session}
 	cancelled, err := runObservedPrompt(ctx, session.Terminal, func() string {
@@ -226,7 +226,7 @@ func pickedChoices(picked []string) types.SettingValue {
 	return types.MultiValue(picked)
 }
 
-func editChoice(ctx context.Context, session *Session, editing types.EditingState, choices []string) error {
+func editChoice(ctx context.Context, session *session, editing types.EditingState, choices []string) error {
 	var current *string
 	switch draft := editing.Draft.(type) {
 	case types.ChoiceValue:
@@ -241,7 +241,7 @@ func editChoice(ctx context.Context, session *Session, editing types.EditingStat
 	return commitPick(ctx, session, editing, pickedChoice(picked))
 }
 
-func editMulti(ctx context.Context, session *Session, editing types.EditingState, choices []string) error {
+func editMulti(ctx context.Context, session *session, editing types.EditingState, choices []string) error {
 	current := []string{}
 	switch draft := editing.Draft.(type) {
 	case types.MultiValue:
@@ -255,7 +255,7 @@ func editMulti(ctx context.Context, session *Session, editing types.EditingState
 	return commitPick(ctx, session, editing, pickedChoices(picked))
 }
 
-func editText(ctx context.Context, session *Session, editing types.EditingState) error {
+func editText(ctx context.Context, session *session, editing types.EditingState) error {
 	spec := editing.Focused.Spec
 	initial := ""
 	switch editing.Draft.(type) {
@@ -286,7 +286,7 @@ func editText(ctx context.Context, session *Session, editing types.EditingState)
 }
 
 // openFocused opens the focused row on the value this editor's file gives it, or says why it does not open.
-func openFocused(session *Session) *types.EditingState {
+func openFocused(session *session) *types.EditingState {
 	state := types.EditorState{
 		Mode: session.State.Mode, Settings: session.State.Settings,
 		FocusedIndex: session.State.FocusedIndex, PendingWrites: session.State.PendingWrites,
@@ -334,7 +334,7 @@ func editingState(state types.EditorState) types.EditingState {
 	}
 }
 
-func editShaped(ctx context.Context, session *Session, offers composition.HarnessOffers, opened types.EditingState, kind types.SettingKind) error {
+func editShaped(ctx context.Context, session *session, offers composition.HarnessOffers, opened types.EditingState, kind types.SettingKind) error {
 	switch kind.Kind {
 	case types.SettingKindSinks:
 		return editSinks(ctx, session, opened, kind)
@@ -355,7 +355,7 @@ func editShaped(ctx context.Context, session *Session, offers composition.Harnes
 }
 
 // editFocused opens the focused setting and runs the edit interaction its declared kind calls for.
-func editFocused(ctx context.Context, session *Session, offers composition.HarnessOffers) error {
+func editFocused(ctx context.Context, session *session, offers composition.HarnessOffers) error {
 	opened := openFocused(session)
 	if opened == nil {
 		return nil

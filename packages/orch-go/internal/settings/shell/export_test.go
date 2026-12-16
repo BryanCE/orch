@@ -67,3 +67,5 @@ var IsSignerChoice = isSignerChoice
 var RefocusVisible = refocusVisible
 var ReloadRows = reloadRows
 var WithSignerRow = withSignerRow
+
+type Session = session

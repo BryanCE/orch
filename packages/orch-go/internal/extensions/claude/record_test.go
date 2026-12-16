@@ -9,14 +9,14 @@ import (
 )
 
 // recordOf parses data as a JSON object for a test.
-func recordOf(t *testing.T, data string) *Record {
+func recordOf(t *testing.T, data string) *record {
 	t.Helper()
 	value, err := schema.Decode([]byte(data))
 	if err != nil {
 		t.Fatalf("Decode(%s): %v", data, err)
 	}
 	switch record := fromSchema(value).(type) {
-	case *Record:
+	case *record:
 		return record
 	case nullValue, boolValue, numberValue, textValue, listValue, nil:
 		t.Fatalf("%s is not a JSON object", data)
@@ -26,13 +26,13 @@ func recordOf(t *testing.T, data string) *Record {
 }
 
 // recordFromJSON reads data as a record, or nil when it is no object.
-func recordFromJSON(data []byte) (*Record, bool) {
+func recordFromJSON(data []byte) (*record, bool) {
 	value, err := schema.Decode(data)
 	if err != nil {
 		return nil, false
 	}
 	switch record := fromSchema(value).(type) {
-	case *Record:
+	case *record:
 		return record, true
 	case nullValue, boolValue, numberValue, textValue, listValue, nil:
 		return nil, false

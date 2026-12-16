@@ -39,7 +39,7 @@ type settingDecl struct {
 	help  string
 }
 
-func choicesFor(key string, node JsonSchemaNode) ([]string, error) {
+func choicesFor(key string, node jsonSchemaNode) ([]string, error) {
 	if node.Enum == nil {
 		return nil, fmt.Errorf("settings schema has no string choices for %s", key)
 	}
@@ -96,7 +96,7 @@ func namedKind(key string) (types.SettingKind, bool) {
 	}, true
 }
 
-func numberKind(node JsonSchemaNode) types.SettingKind {
+func numberKind(node jsonSchemaNode) types.SettingKind {
 	whole := node.Type.Set && node.Type.Value == "integer"
 	least := node.Minimum
 	if !least.Set && whole && node.ExclusiveMinimum.Set {
@@ -144,7 +144,7 @@ func (r *Registry) kindFor(key string) (types.SettingKind, error) {
 }
 
 // arrayKind is a multiple choice when the array's items are an enum, else a free list.
-func (r *Registry) arrayKind(key string, node JsonSchemaNode) (types.SettingKind, error) {
+func (r *Registry) arrayKind(key string, node jsonSchemaNode) (types.SettingKind, error) {
 	item := r.jsonSchemaNode(node.Items)
 	if item == nil || item.Enum == nil {
 		return types.SettingKind{Kind: types.SettingKindList}, nil

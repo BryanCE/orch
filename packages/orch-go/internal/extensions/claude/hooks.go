@@ -24,7 +24,7 @@ import (
 // hookPayload is the JSON a Claude hook event sends on stdin, read one time. raw keeps every field, in order,
 // for the event's summary.
 type hookPayload struct {
-	raw            *Record
+	raw            *record
 	transcriptPath types.Null[string]
 	sessionID      types.Null[string]
 	hookEvent      types.Null[string]
@@ -38,12 +38,12 @@ type hookPayload struct {
 	errorDetails   types.Null[string]
 	wakesLater     bool
 	toolName       types.Null[string]
-	toolInput      *Record
+	toolInput      *record
 }
 
 // UnmarshalJSON reads a hook payload from a JSON object.
 func (p *hookPayload) UnmarshalJSON(data []byte) error {
-	var raw Record
+	var raw record
 	if err := raw.UnmarshalJSON(data); err != nil {
 		return err
 	}
@@ -51,7 +51,7 @@ func (p *hookPayload) UnmarshalJSON(data []byte) error {
 	return nil
 }
 
-func payloadOf(raw *Record) hookPayload {
+func payloadOf(raw *record) hookPayload {
 	toolName, hasTool := raw.Text("tool_name")
 	toolInput, hasInput := raw.object("tool_input")
 	payload := hookPayload{
@@ -77,11 +77,11 @@ func payloadOf(raw *Record) hookPayload {
 }
 
 // firstSet is the value under the first of keys that is present and not null.
-func firstSet(raw *Record, keys ...string) Value {
+func firstSet(raw *record, keys ...string) value {
 	for _, key := range keys {
 		switch raw.get(key).(type) {
 		case nil, nullValue:
-		case *Record, boolValue, listValue, numberValue, textValue:
+		case *record, boolValue, listValue, numberValue, textValue:
 			return raw.get(key)
 		}
 	}
@@ -90,13 +90,13 @@ func firstSet(raw *Record, keys ...string) Value {
 
 // firstText is the trimmed text under the first of keys that is present and not null, or nil when that value is
 // no text or blank.
-func firstText(raw *Record, keys ...string) types.Null[string] {
+func firstText(raw *record, keys ...string) types.Null[string] {
 	switch value := firstSet(raw, keys...).(type) {
 	case textValue:
 		if text := text.TextString(string(value)); text.Set {
 			return types.Null[string]{Set: true, Value: text.Value}
 		}
-	case nullValue, boolValue, numberValue, listValue, *Record, nil:
+	case nullValue, boolValue, numberValue, listValue, *record, nil:
 	}
 	return types.Null[string]{}
 }
@@ -107,13 +107,13 @@ func textOptional(value types.Null[string]) orchd.Optional[string] {
 
 // modelOf is the model a payload names, as provider and id, or nil when it names none. A model given as a
 // string is an anthropic model; a model given as an object carries its own provider, which defaults to anthropic.
-func modelOf(raw *Record) *orchd.ModelRef {
+func modelOf(raw *record) *orchd.ModelRef {
 	switch model := firstSet(raw, "model", "model_id", "modelId").(type) {
 	case textValue:
 		if id := text.TextString(string(model)); id.Set {
 			return &orchd.ModelRef{Provider: "anthropic", Id: id.Value}
 		}
-	case *Record:
+	case *record:
 		id, ok := model.Text("id")
 		if !ok {
 			return nil
@@ -173,7 +173,7 @@ func RunHook(ctx context.Context, reg *settings.Registry, args []string, stdin i
 		project:  util.ProjectRoot(os.Getenv, cwd),
 		now:      now,
 	}
-	cliEvent := CliEvent(args)
+	cliEvent := cliEvent(args)
 	handlers := map[string]func() error{
 		"pretooluse":       h.gateToolCall,
 		"sessionstart":     h.reportStart,
@@ -204,8 +204,8 @@ func readJsonStdin(stdin io.Reader) hookPayload {
 	return payload
 }
 
-// CliEvent is the event the command was run for: its first argument that is no flag, or nil when there is none.
-func CliEvent(args []string) *string {
+// cliEvent is the event the command was run for: its first argument that is no flag, or nil when there is none.
+func cliEvent(args []string) *string {
 	for _, arg := range args {
 		if !strings.HasPrefix(arg, "-") {
 			return &arg

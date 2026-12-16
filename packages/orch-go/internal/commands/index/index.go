@@ -74,7 +74,7 @@ func isRegistrationExempt(cmd string) bool {
 }
 
 // runAsCaller records every other command's caller first: a raw terminal gets a row like any session.
-func runAsCaller(ctx context.Context, services types.Services, cmd string, handler Handler, args []string) error {
+func runAsCaller(ctx context.Context, services types.Services, cmd string, handler handler, args []string) error {
 	if !isRegistrationExempt(cmd) {
 		if err := commands.RegisterCaller(ctx, commands.DaemonClientOf(services)); err != nil {
 			return err
@@ -164,8 +164,8 @@ func requestedHelpTopic(files fs.FS, cmd *string, rest []string) (*string, error
 	return nil, nil
 }
 
-// Handler runs one command.
-type Handler func(ctx context.Context, services types.Services, args []string) error
+// handler runs one command.
+type handler func(ctx context.Context, services types.Services, args []string) error
 
 // reportCommandFailure is the CLI boundary: it reports a failure and sets the process's exit code.
 //
@@ -179,7 +179,7 @@ func reportCommandFailure(logger types.Logger, err error) {
 	commands.ExitCode = orchd.ExitCodeFailure
 }
 
-func printVersion(version string) Handler {
+func printVersion(version string) handler {
 	return func(_ context.Context, _ types.Services, _ []string) error {
 		commands.Stdout.Print("orch " + version + "\n")
 		return nil
@@ -191,14 +191,14 @@ func printUsage(_ context.Context, _ types.Services, _ []string) error {
 }
 
 // onDaemon runs a command that needs only what reaches orchd.
-func onDaemon(handler func(ctx context.Context, services types.DaemonClient, args []string) error) Handler {
+func onDaemon(handler func(ctx context.Context, services types.DaemonClient, args []string) error) handler {
 	return func(ctx context.Context, services types.Services, args []string) error {
 		return handler(ctx, commands.DaemonClientOf(services), args)
 	}
 }
 
 // commandHandlers is the handler of every command word. The prompter answers the commands that ask the person a question.
-func commandHandlers(reg *settings.Registry, version string, prompter setup.Prompter, stdinIsTTY bool) map[string]Handler {
+func commandHandlers(reg *settings.Registry, version string, prompter setup.Prompter, stdinIsTTY bool) map[string]handler {
 	closer := func(ctx context.Context, services types.Services, args []string) error {
 		return closecmd.CmdClose(ctx, services, args)
 	}
@@ -222,7 +222,7 @@ func commandHandlers(reg *settings.Registry, version string, prompter setup.Prom
 	setupHandler := func(ctx context.Context, services types.Services, args []string) error {
 		return cmdSetup(ctx, reg, services, args, prompter, stdinIsTTY)
 	}
-	return map[string]Handler{
+	return map[string]handler{
 		"status":    status.CmdStatusVerb,
 		"events":    verbs.CmdEvents,
 		"monitor":   verbs.CmdMonitor,

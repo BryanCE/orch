@@ -8,8 +8,8 @@ import (
 	"github.com/BryanCE/orch/packages/orch-go/internal/schema"
 )
 
-// JsonSchemaNode is one node of the settings JSON Schema tree.
-type JsonSchemaNode struct {
+// jsonSchemaNode is one node of the settings JSON Schema tree.
+type jsonSchemaNode struct {
 	Type             orchd.Optional[string]  `json:"type,omitzero"`
 	Enum             []*schema.Value         `json:"enum,omitempty"`
 	Constant         *schema.Value           `json:"constant,omitempty"`
@@ -59,8 +59,8 @@ func nullableBranch(value *schema.Value) (*schema.Value, bool) {
 	return node, true
 }
 
-// JsonSchemaNode returns the schema node represented by candidate, or nil when candidate is not an object.
-func (r *Registry) jsonSchemaNode(candidate *schema.Value) *JsonSchemaNode {
+// jsonSchemaNode returns the schema node represented by candidate, or nil when candidate is not an object.
+func (r *Registry) jsonSchemaNode(candidate *schema.Value) *jsonSchemaNode {
 	named := r.dereferenced(candidate)
 	if named == nil || named.Kind != schema.Object {
 		return nil
@@ -70,7 +70,7 @@ func (r *Registry) jsonSchemaNode(candidate *schema.Value) *JsonSchemaNode {
 	if value == nil || value.Kind != schema.Object {
 		return nil
 	}
-	result := &JsonSchemaNode{Nullable: nullable}
+	result := &jsonSchemaNode{Nullable: nullable}
 	if field := value.Get("type"); field != nil && field.Kind == schema.String {
 		result.Type = orchd.Some(field.Str)
 	}
@@ -96,7 +96,7 @@ func numberField(value *schema.Value, key string) orchd.Optional[float64] {
 	return orchd.Some(field.Num)
 }
 
-func (r *Registry) findSchemaNode(key string) *JsonSchemaNode {
+func (r *Registry) findSchemaNode(key string) *jsonSchemaNode {
 	var current *schema.Value = r.settingsSchema
 	for _, segment := range strings.Split(key, ".") {
 		properties := r.jsonSchemaNode(current)
@@ -109,7 +109,7 @@ func (r *Registry) findSchemaNode(key string) *JsonSchemaNode {
 }
 
 // schemaNode returns the node at a dotted key a caller has already established exists.
-func (r *Registry) schemaNode(key string) (*JsonSchemaNode, error) {
+func (r *Registry) schemaNode(key string) (*jsonSchemaNode, error) {
 	node := r.findSchemaNode(key)
 	if node == nil {
 		return nil, fmt.Errorf("settings schema has no value for %s", key)
@@ -120,8 +120,8 @@ func (r *Registry) schemaNode(key string) (*JsonSchemaNode, error) {
 // schemaKeyPaths returns every dotted path the schema declares, parents included.
 func (r *Registry) schemaKeyPaths() []string {
 	paths := make([]string, 0)
-	var walk func(node *JsonSchemaNode, prefix string)
-	walk = func(node *JsonSchemaNode, prefix string) {
+	var walk func(node *jsonSchemaNode, prefix string)
+	walk = func(node *jsonSchemaNode, prefix string) {
 		if node == nil || node.Properties == nil {
 			return
 		}

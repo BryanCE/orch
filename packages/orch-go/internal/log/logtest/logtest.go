@@ -7,8 +7,8 @@ import (
 	"github.com/BryanCE/orch/packages/orch-go/internal/types"
 )
 
-// Record is one record a Recorder kept.
-type Record struct {
+// record is one record a Recorder kept.
+type record struct {
 	Level  types.LogLevel
 	Event  string
 	Agent  string
@@ -23,23 +23,23 @@ type Recorder struct {
 
 type recorderState struct {
 	mu      sync.Mutex
-	records []Record
+	records []record
 }
 
 // NewRecorder returns a logger that keeps what it is given.
 func NewRecorder() *Recorder { return &Recorder{state: &recorderState{}} }
 
-// Records returns what the recorder and the loggers made from it were given, oldest first.
-func (r *Recorder) Records() []Record {
+// records returns what the recorder and the loggers made from it were given, oldest first.
+func (r *Recorder) records() []record {
 	r.state.mu.Lock()
 	defer r.state.mu.Unlock()
-	return append([]Record(nil), r.state.records...)
+	return append([]record(nil), r.state.records...)
 }
 
 // Events returns the event of each record at level, oldest first.
 func (r *Recorder) Events(level types.LogLevel) []string {
 	var events []string
-	for _, record := range r.Records() {
+	for _, record := range r.records() {
 		if record.Level == level {
 			events = append(events, record.Event)
 		}
@@ -48,14 +48,14 @@ func (r *Recorder) Events(level types.LogLevel) []string {
 }
 
 // Last returns the newest record with the event, and false when there is none.
-func (r *Recorder) Last(event string) (Record, bool) {
-	records := r.Records()
+func (r *Recorder) Last(event string) (record, bool) {
+	records := r.records()
 	for index := len(records) - 1; index >= 0; index-- {
 		if records[index].Event == event {
 			return records[index], true
 		}
 	}
-	return Record{}, false
+	return record{}, false
 }
 
 func (r *Recorder) keep(level types.LogLevel, event string, fields []types.LogField) {
@@ -65,7 +65,7 @@ func (r *Recorder) keep(level types.LogLevel, event string, fields []types.LogFi
 	}
 	r.state.mu.Lock()
 	defer r.state.mu.Unlock()
-	r.state.records = append(r.state.records, Record{Level: level, Event: event, Agent: r.agent, Fields: named})
+	r.state.records = append(r.state.records, record{Level: level, Event: event, Agent: r.agent, Fields: named})
 }
 
 func (r *Recorder) SetLevel(types.LogLevel) {}

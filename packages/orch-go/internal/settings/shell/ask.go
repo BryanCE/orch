@@ -12,8 +12,8 @@ import (
 // Key is one key press a prompt reads.
 type Key = tui.Key
 
-// Terminal is the screen and the keyboard the settings prompts run on.
-type Terminal = tui.Terminal
+// terminal is the screen and the keyboard the settings prompts run on.
+type terminal = tui.Terminal
 
 const showCursor = tui.ShowCursor
 
@@ -26,23 +26,23 @@ const (
 )
 
 // screenOn is terminal as a prompt's screen, every frame drawn over the whole of it.
-func screenOn(terminal Terminal) tui.Screen { return tui.Screen{Terminal: terminal} }
+func screenOn(terminal terminal) tui.Screen { return tui.Screen{Terminal: terminal} }
 
 // runObservedPrompt is runPrompt for a prompt whose key handler also sees the keys that cancel it: observe
 // gets every key first, escape and ctrl+c included, as @clack/core's key event does.
-func runObservedPrompt(ctx context.Context, terminal Terminal, render func() string, observe func(key Key), handle func(key Key) promptAction) (bool, error) {
+func runObservedPrompt(ctx context.Context, terminal terminal, render func() string, observe func(key Key), handle func(key Key) promptAction) (bool, error) {
 	return tui.Run(ctx, screenOn(terminal), func(tui.Phase) string { return render() }, observe, handle)
 }
 
 // clearScreen writes a cleared screen to terminal.
-func clearScreen(terminal Terminal) {
+func clearScreen(terminal terminal) {
 	if terminal != nil {
 		terminal.Write(tui.ClearScreen)
 	}
 }
 
 // terminalSize is the columns and rows of the terminal, or the size @clack/core assumes for none.
-func terminalSize(terminal Terminal) (int, int) {
+func terminalSize(terminal terminal) (int, int) {
 	if terminal == nil {
 		return tui.DefaultColumns, tui.DefaultRows
 	}
@@ -50,7 +50,7 @@ func terminalSize(terminal Terminal) (int, int) {
 }
 
 // promptFrame is the settings screen at the terminal's size, with a prompt's overlay and key bar on it.
-func promptFrame(session *Session, overlay []string, keybar string) (string, error) {
+func promptFrame(session *session, overlay []string, keybar string) (string, error) {
 	screen, err := screenOf(session)
 	if err != nil {
 		return "", err
@@ -61,7 +61,7 @@ func promptFrame(session *Session, overlay []string, keybar string) (string, err
 
 // frameDrawer makes a prompt's frame from its overlay and keeps the first error that stopped it.
 type frameDrawer struct {
-	session *Session
+	session *session
 	keybar  string
 	err     error
 }
@@ -78,7 +78,7 @@ func (d *frameDrawer) frame(overlay []string) string {
 }
 
 // askChoice picks one choice off a list; notes is what each choice carries now. Nil on cancel.
-func askChoice(ctx context.Context, session *Session, choices []string, initial *string, notes map[string]string) (*string, error) {
+func askChoice(ctx context.Context, session *session, choices []string, initial *string, notes map[string]string) (*string, error) {
 	clearScreen(session.Terminal)
 	drawer := &frameDrawer{session: session, keybar: settings.SelectKeybar}
 	answer, err := tui.Select(ctx, screenOn(session.Terminal), choices, initial, func(_ tui.Phase, cursor int) string {
@@ -94,7 +94,7 @@ func askChoice(ctx context.Context, session *Session, choices []string, initial 
 }
 
 // askMulti checks any number of choices off a list. Nil on cancel.
-func askMulti(ctx context.Context, session *Session, choices []string, initial []string) ([]string, error) {
+func askMulti(ctx context.Context, session *session, choices []string, initial []string) ([]string, error) {
 	clearScreen(session.Terminal)
 	drawer := &frameDrawer{session: session, keybar: settings.MultiKeybar}
 	answer, err := tui.MultiSelect(ctx, screenOn(session.Terminal), choices, nil, initial, func(_ tui.Phase, cursor int, selected []string) string {
@@ -122,7 +122,7 @@ func blankRefusal(label string) func(value string) orchd.Optional[string] {
 // askValue asks for one value a chosen sink carries. Nil on cancel. initial is only ever what is
 // already recorded: a seeded line commits a value nobody typed. refusal says why a value is not
 // accepted, or nil when it is.
-func askValue(ctx context.Context, session *Session, label string, initial string, example orchd.Optional[string], refusal func(value string) orchd.Optional[string]) (orchd.Optional[string], error) {
+func askValue(ctx context.Context, session *session, label string, initial string, example orchd.Optional[string], refusal func(value string) orchd.Optional[string]) (orchd.Optional[string], error) {
 	clearScreen(session.Terminal)
 	drawer := &frameDrawer{session: session, keybar: settings.InputKeybar}
 	answer, err := tui.Input(ctx, screenOn(session.Terminal), initial, refusal, func(_ tui.Phase, line string, cursor int, problem orchd.Optional[string]) string {

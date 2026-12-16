@@ -12,8 +12,8 @@ type hostName struct {
 	Name string `json:"name"`
 }
 
-// View is the fields of a notification event that text, payload and monitor code read; a field its variant does not carry stays zero.
-type View struct {
+// view is the fields of a notification event that text, payload and monitor code read; a field its variant does not carry stays zero.
+type view struct {
 	Type      string                  `json:"type"`
 	Key       string                  `json:"key"`
 	Ts        string                  `json:"ts"`
@@ -41,8 +41,8 @@ type View struct {
 }
 
 // ViewOf reads a notification event into its view.
-func ViewOf(event orchd.NotifyEvent) (View, error) {
-	var view View
+func ViewOf(event orchd.NotifyEvent) (view, error) {
+	var view view
 	raw, err := event.MarshalJSON()
 	if err != nil {
 		return view, err
@@ -51,7 +51,7 @@ func ViewOf(event orchd.NotifyEvent) (View, error) {
 }
 
 // EventState returns an event's new state for transitions and questions, or nil otherwise.
-func EventState(event View) *orchd.AgentState {
+func EventState(event view) *orchd.AgentState {
 	switch event.Type {
 	case "transition", "asking":
 		if event.NewState == "" {

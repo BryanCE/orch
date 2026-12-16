@@ -47,5 +47,5 @@ func DetectOrca(ctx context.Context, env shared.PlexerEnv, now func() time.Time,
 	if terminal != nil {
 		handle = orchd.Some(terminal.Handle)
 	}
-	return &types.DetectedPlexer{Plexer: "orca", Handle: handle, PlexerVersion: cli.Version()}
+	return &types.DetectedPlexer{Plexer: "orca", Handle: handle, PlexerVersion: cli.version()}
 }

@@ -8,7 +8,7 @@ import (
 
 // eventSummary is one Claude event as a line of text, cut at maxChars: the event's own text, number and boolean
 // fields, then the same fields one level beneath them. The fields every event of a session repeats are left out.
-func eventSummary(event *Record, maxChars int) string {
+func eventSummary(event *record, maxChars int) string {
 	own := newRecord()
 	for _, field := range event.Keys() {
 		if !isEnvelopeField(field) {
@@ -25,7 +25,7 @@ func eventSummary(event *Record, maxChars int) string {
 }
 
 // scalarFields returns field=value for each text, number and boolean field of record, each field named under prefix.
-func scalarFields(record *Record, prefix string) []string {
+func scalarFields(record *record, prefix string) []string {
 	var fields []string
 	for _, field := range record.Keys() {
 		if scalar, ok := record.get(field).scalarText(); ok {

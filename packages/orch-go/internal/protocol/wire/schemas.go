@@ -9,10 +9,10 @@ import (
 	"github.com/BryanCE/orch/packages/orch-go/internal/schema"
 )
 
-// Schemas checks a method's params and its result as the TypeScript side's zod schemas check them.
+// schemas checks a method's params and its result as the TypeScript side's zod schemas check them.
 // Each call returns the value as zod's parse outputs it, and nil for an absent value. The error of
 // a value the schema rejects prints the text of zod's error.message.
-type Schemas interface {
+type schemas interface {
 	Params(method string, raw []byte) ([]byte, error)
 	Result(method string, raw []byte) ([]byte, error)
 }

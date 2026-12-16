@@ -187,7 +187,7 @@ func TestFiftyCallersOnOneConnectionEachGetTheirOwnReply(t *testing.T) {
 			for index := range processes {
 				processes[index] = orchd.HostedProcess{Host: "h-far", Pid: int64(index + 1)}
 			}
-			alive, err := link.Alive(t.Context(), processes)
+			alive, err := link.alive(t.Context(), processes)
 			if err != nil {
 				problems <- fmt.Errorf("call with %d processes: %w", n, err)
 				return
@@ -211,7 +211,7 @@ func TestServerClosingMidCallFailsEveryWaitingCall(t *testing.T) {
 	results := make(chan error, callers)
 	for range callers {
 		go func() {
-			_, err := link.Alive(t.Context(), []orchd.HostedProcess{{Host: "h-far", Pid: 1}})
+			_, err := link.alive(t.Context(), []orchd.HostedProcess{{Host: "h-far", Pid: 1}})
 			results <- err
 		}()
 	}

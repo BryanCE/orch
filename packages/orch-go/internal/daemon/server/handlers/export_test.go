@@ -87,3 +87,5 @@ var RefuseChained = refuseChained
 var RequireOriginPeer = requireOriginPeer
 var RequirePeer = requirePeer
 var RestartPipes = restartPipes
+
+type Accepted = accepted

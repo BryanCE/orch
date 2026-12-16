@@ -162,7 +162,7 @@ type Request struct {
 }
 
 // ParseRequest parses a request line into a Request, or into the error line that refuses it.
-func ParseRequest(line string, schemas Schemas) (Request, *orchd.ServerLineError) {
+func ParseRequest(line string, schemas schemas) (Request, *orchd.ServerLineError) {
 	if !json.Valid([]byte(line)) {
 		return Request{}, refusal(orchd.Optional[int64]{}, "INVALID_REQUEST", "Malformed JSON request")
 	}

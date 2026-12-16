@@ -40,8 +40,8 @@ type sessionMail struct {
 	Text string
 }
 
-// Accepted is what a write answers: it was taken, under this id, and sits at this ack.
-type Accepted = orchd.Accepted
+// accepted is what a write answers: it was taken, under this id, and sits at this ack.
+type accepted = orchd.Accepted
 
 // messageSent is what `message` answers.
 type messageSent = orchd.MessageSent
@@ -484,7 +484,7 @@ func DeliverTaskPrompt(ctx context.Context, state *server.DaemonState, key strin
 
 // confirmTextWrite records one text write to an agent this orchd runs and delivers it. A write a
 // linked host asked for was ruled on there, so its gate rules on nothing here.
-func confirmTextWrite(ctx context.Context, state *server.DaemonState, agent types.HereAgent, payload types.OutboxPayload, gate writeGate) (Accepted, error) {
+func confirmTextWrite(ctx context.Context, state *server.DaemonState, agent types.HereAgent, payload types.OutboxPayload, gate writeGate) (accepted, error) {
 	id := util.RandomUUID()
 	return confirmWrite(id, func() (types.WriteAck, error) {
 		return acceptTextWrite(ctx, state, string(agent.ID), payload, id, gate)
@@ -492,12 +492,12 @@ func confirmTextWrite(ctx context.Context, state *server.DaemonState, agent type
 }
 
 // confirmWrite delivers one outbox write and answers at once with where it sits.
-func confirmWrite(id string, send func() (types.WriteAck, error)) (Accepted, error) {
+func confirmWrite(id string, send func() (types.WriteAck, error)) (accepted, error) {
 	ack, err := send()
 	if err != nil {
-		return Accepted{}, err
+		return accepted{}, err
 	}
-	return Accepted{Accepted: true, Id: id, Ack: orchd.DeliveryAck(deliveryAck(ack))}, nil
+	return accepted{Accepted: true, Id: id, Ack: orchd.DeliveryAck(deliveryAck(ack))}, nil
 }
 
 // placedKey is the agent a write names, for placing it. A target that names no agent stays as
@@ -526,35 +526,35 @@ func governanceOfMessage(params wire.MessageParams) orchd.Governance {
 // Dispatch is work for an agent, ruled on here and delivered where the agent runs: by this orchd,
 // or by its host's orchd over the link, which delivers it with its own code and answers for the
 // ack. A worker header uses its project's rules on the host where it runs.
-func Dispatch(ctx context.Context, state *server.DaemonState, params wire.DispatchParams) (Accepted, error) {
+func Dispatch(ctx context.Context, state *server.DaemonState, params wire.DispatchParams) (accepted, error) {
 	target, text := params.Target, params.Text
 	key := placedKey(ctx, state, target)
 	governance := governanceOfDispatch(params)
-	return AtAgentHost(ctx, state, key, agentHostActs[Accepted]{
-		Here: func(_ context.Context, agent types.HereAgent) (Accepted, error) {
+	return AtAgentHost(ctx, state, key, agentHostActs[accepted]{
+		Here: func(_ context.Context, agent types.HereAgent) (accepted, error) {
 			body := text
 			if params.Worker != nil {
 				projectSettings, err := server.AgentProjectSettings(ctx, state, string(agent.ID))
 				if err != nil {
-					return Accepted{}, err
+					return accepted{}, err
 				}
 				body, err = server.WorkerText(os.Getenv, ctx, state, string(agent.ID), projectSettings, text, *params.Worker, types.WorkerHeaderContext{}, nil)
 				if err != nil {
-					return Accepted{}, err
+					return accepted{}, err
 				}
 			}
 			return confirmTextWrite(ctx, state, agent, types.DispatchPayload{Text: body}, func(ctx context.Context, id string) error {
 				return governWrite(ctx, state, target, governance, state.Services.Logger.ForCorrelation(id))
 			})
 		},
-		There: func(ctx context.Context, hostLink *link.HostLink, host types.LinkedHost) (Accepted, error) {
+		There: func(ctx context.Context, hostLink *link.HostLink, host types.LinkedHost) (accepted, error) {
 			if err := governWrite(ctx, state, target, governance, state.Services.Logger); err != nil {
-				return Accepted{}, err
+				return accepted{}, err
 			}
 			return driveThere(state, func() (orchd.PeerDrive, error) {
 				return orchd.NewPeerDriveDispatch(orchd.PeerDriveDispatch{Action: orchd.PeerDriveDispatchActionDispatch, Actor: orchd.NonEmpty(params.Actor), Key: key, Text: text, Worker: params.Worker})
-			}, orchd.PeerDriveResult.AsPeerDriveResultDispatch, func(result orchd.PeerDriveResultDispatch) Accepted {
-				return Accepted{Accepted: orchd.AcceptedAccepted(result.Accepted), Id: result.Id, Ack: result.Ack}
+			}, orchd.PeerDriveResult.AsPeerDriveResultDispatch, func(result orchd.PeerDriveResultDispatch) accepted {
+				return accepted{Accepted: orchd.AcceptedAccepted(result.Accepted), Id: result.Id, Ack: result.Ack}
 			})(ctx, hostLink, host)
 		},
 	})
@@ -713,38 +713,38 @@ var allDigits = regexp.MustCompile(`^\d+$`)
 
 // answerHere answers the question an agent this orchd runs is asking: deliver the answer, then
 // settle the question. `questionID`, when given, must name the pending one.
-func answerHere(ctx context.Context, state *server.DaemonState, agent types.HereAgent, text string, questionID string) (Accepted, error) {
+func answerHere(ctx context.Context, state *server.DaemonState, agent types.HereAgent, text string, questionID string) (accepted, error) {
 	db := dbOf(state)
 	current, err := pendingQuestionOf(ctx, db, agent, questionID)
 	if err != nil {
-		return Accepted{}, err
+		return accepted{}, err
 	}
 	options, err := db.QuestionOptionsOf(ctx, current.ID)
 	if err != nil {
-		return Accepted{}, err
+		return accepted{}, err
 	}
 	optionID, text, err := chosenOption(options, text)
 	if err != nil {
-		return Accepted{}, err
+		return accepted{}, err
 	}
 	id := util.RandomUUID()
 	outcome, err := deliverAgentControl(ctx, state, agent, types.ControlAnswer{Text: text, OptionId: optionID, Id: id})
 	if err != nil {
-		return Accepted{}, err
+		return accepted{}, err
 	}
 	ack, err := answerAckOf(outcome)
 	if err != nil {
-		return Accepted{}, err
+		return accepted{}, err
 	}
 	settled, err := db.SettleQuestion(ctx, current.ID, text, state.Clock().UnixMilli())
 	if err != nil {
-		return Accepted{}, err
+		return accepted{}, err
 	}
 	if !settled {
-		return Accepted{}, fmt.Errorf("question %s is no longer pending", current.ID)
+		return accepted{}, fmt.Errorf("question %s is no longer pending", current.ID)
 	}
 	state.Waits.Question.Changed(string(agent.ID))
-	return Accepted{Accepted: true, Id: id, Ack: orchd.DeliveryAck(ack)}, nil
+	return accepted{Accepted: true, Id: id, Ack: orchd.DeliveryAck(ack)}, nil
 }
 
 // pendingQuestionOf is the question an agent is asking, which must be questionID when that is given.

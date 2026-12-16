@@ -62,8 +62,8 @@ type DaemonState struct {
 	StatusCache *statusCache
 	// Census owns the backend inventories held for this daemon.
 	Census *entities.Census
-	// Fleet is the fleet status orchd answers `orch status` with.
-	Fleet *Fleet
+	// fleet is the fleet status orchd answers `orch status` with.
+	Fleet *fleet
 	// Liveness answers whether an agent or a recorded process is alive, wherever it runs.
 	Liveness *processplace.Liveness
 	// Probe observes process instances on this host.
@@ -76,8 +76,8 @@ type DaemonState struct {
 	Control *control.Prompts
 	// Presence holds every agent's presence and queued history lines.
 	Presence *presence.Book
-	// Events owns event publication sequence and deduplication state.
-	Events *Events
+	// events owns event publication sequence and deduplication state.
+	Events *events
 	// statusLog owns the last rows written to status history.
 	StatusLog *statusLog
 

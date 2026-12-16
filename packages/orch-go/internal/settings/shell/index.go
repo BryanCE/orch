@@ -8,7 +8,7 @@ import (
 )
 
 // RunSettingsEditor runs the interactive settings editor on terminal: every row as it stands here, every edit to the file save names. It owns no settings logic: all edits go through the reducer.
-func RunSettingsEditor(ctx context.Context, layers SettingsLayers, save SaveMode, offers composition.HarnessOffers, terminal Terminal) error {
+func RunSettingsEditor(ctx context.Context, layers SettingsLayers, save SaveMode, offers composition.HarnessOffers, terminal terminal) error {
 	terminal.Write(tui.EnterAltScreen)
 	defer terminal.Write(tui.ExitAltScreen)
 

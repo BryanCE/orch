@@ -12,3 +12,5 @@ var PinTarget = pinTarget
 
 type ReloadResult = reloadResult
 type ClearedTuning = clearedTuning
+
+var LifecycleTargets = lifecycleTargets

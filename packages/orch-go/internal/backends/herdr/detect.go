@@ -30,5 +30,5 @@ func DetectHerdr(ctx context.Context, env shared.PlexerEnv, now func() time.Time
 		return nil
 	}
 	cli := CreateHerdrCli(ctx, runner, now, observe)
-	return &types.DetectedPlexer{Plexer: "herdr", Handle: callerPaneHandle(env), PlexerVersion: cli.Version()}
+	return &types.DetectedPlexer{Plexer: "herdr", Handle: callerPaneHandle(env), PlexerVersion: cli.version()}
 }

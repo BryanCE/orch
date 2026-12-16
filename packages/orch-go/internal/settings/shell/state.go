@@ -208,8 +208,8 @@ const (
 // Valid reports whether the write is declared.
 func (v queuedWrite) Valid() bool { return v == queuedWriteReset || v == queuedWriteAgent }
 
-// Session is everything one editor run carries between prompts. Key handlers change it mid-render.
-type Session struct {
+// session is everything one editor run carries between prompts. Key handlers change it mid-render.
+type session struct {
 	State  types.BrowsingState
 	Filter string
 	// Searching is set when `/` opened search: typed characters narrow the list until Enter keeps it
@@ -224,21 +224,21 @@ type Session struct {
 	Queued orchd.Optional[queuedWrite]
 	Layers SettingsLayers
 	Save   SaveMode
-	// Terminal is the keyboard and the screen the prompts run on.
-	Terminal Terminal
+	// terminal is the keyboard and the screen the prompts run on.
+	Terminal terminal
 }
 
 // openSession is a session over layers: every row as it stands, the first one focused, nothing typed.
-func openSession(layers SettingsLayers, save SaveMode, terminal Terminal) (*Session, error) {
+func openSession(layers SettingsLayers, save SaveMode, terminal terminal) (*session, error) {
 	entries, err := loadEntries(layers)
 	if err != nil {
 		return nil, err
 	}
-	return &Session{State: settings.CreateEditorState(entries), Layers: layers, Save: save, Terminal: terminal}, nil
+	return &session{State: settings.CreateEditorState(entries), Layers: layers, Save: save, Terminal: terminal}, nil
 }
 
 // editTarget is the file every edit, clear and allow writes, and whose values an edit starts from.
-func editTarget(session *Session) types.SettingsManager {
+func editTarget(session *session) types.SettingsManager {
 	switch local := session.Save.(type) {
 	case LocalSaveMode:
 		return local.Local
@@ -249,7 +249,7 @@ func editTarget(session *Session) types.SettingsManager {
 
 // localRefusal is why the local editor refuses to write spec: a global-only key has no place in a
 // local file. Nil when it does not refuse.
-func localRefusal(session *Session, spec types.SettingSpec) orchd.Optional[string] {
+func localRefusal(session *session, spec types.SettingSpec) orchd.Optional[string] {
 	if session.Save.Kind() != SaveModeKindLocal || spec.Scope != types.SettingScopeGlobal {
 		return orchd.Optional[string]{}
 	}
@@ -323,7 +323,7 @@ func stepFocus(state types.BrowsingState, filter string, direction types.MoveDir
 }
 
 // refocusVisible snaps focus onto a visible row after the filter changes, if it fell off.
-func refocusVisible(session *Session) {
+func refocusVisible(session *session) {
 	visible := settings.VisibleEntryIndices(viewEntries(session.State.Settings), session.Filter)
 	if len(visible) == 0 {
 		return
@@ -337,7 +337,7 @@ func refocusVisible(session *Session) {
 }
 
 // screenOf is the settings screen the session shows.
-func screenOf(session *Session) (settings.SettingsScreen, error) {
+func screenOf(session *session) (settings.SettingsScreen, error) {
 	screen := settings.SettingsScreen{
 		Editing:      string(session.Save.Kind()),
 		Entries:      viewEntries(session.State.Settings),
@@ -362,7 +362,7 @@ func screenOf(session *Session) (settings.SettingsScreen, error) {
 }
 
 // reloadRows rebuilds rows from disk and restores focus to focusKey.
-func reloadRows(session *Session, focusKey string) error {
+func reloadRows(session *session, focusKey string) error {
 	entries, err := loadEntries(session.Layers)
 	if err != nil {
 		return err
@@ -385,7 +385,7 @@ func reloadRows(session *Session, focusKey string) error {
 
 // writableFocus is the focused row when this editor may write it. Otherwise the status says why,
 // and it gives nil.
-func writableFocus(session *Session, readOnly string) *types.EditorSetting {
+func writableFocus(session *session, readOnly string) *types.EditorSetting {
 	index := session.State.FocusedIndex
 	if index < 0 || index >= int64(len(session.State.Settings)) {
 		return nil
@@ -411,7 +411,7 @@ func writableFocus(session *Session, readOnly string) *types.EditorSetting {
 
 // resetFocused clears the focused setting from this editor's file: a local value gives way to the
 // global one, a global value to the default.
-func resetFocused(ctx context.Context, session *Session) error {
+func resetFocused(ctx context.Context, session *session) error {
 	entry := writableFocus(session, "is read-only")
 	if entry == nil {
 		return nil
@@ -427,7 +427,7 @@ func resetFocused(ctx context.Context, session *Session) error {
 
 // shadowNote is what a global write to the focused row leaves in force: a local value still wins in
 // this project.
-func shadowNote(session *Session) string {
+func shadowNote(session *session) string {
 	index := session.State.FocusedIndex
 	if index < 0 || index >= int64(len(session.State.Settings)) {
 		return ""
@@ -439,7 +439,7 @@ func shadowNote(session *Session) string {
 }
 
 // applyWrite runs one write, shows status or the write's error, and re-reads the files with focus on key.
-func applyWrite(ctx context.Context, session *Session, key string, write func() error, status string) error {
+func applyWrite(ctx context.Context, session *session, key string, write func() error, status string) error {
 	if err := session.Layers.Save(ctx, write); err != nil {
 		message := err.Error()
 		session.Status = orchd.Some(message)
@@ -450,7 +450,7 @@ func applyWrite(ctx context.Context, session *Session, key string, write func() 
 }
 
 // applyPrompts runs one prompt change, shows status or its refusal, and re-reads the rows.
-func applyPrompts(ctx context.Context, session *Session, change orchd.PromptChange, status func(listed wire.PromptEntriesResult) string) error {
+func applyPrompts(ctx context.Context, session *session, change orchd.PromptChange, status func(listed wire.PromptEntriesResult) string) error {
 	listed, err := session.Layers.Prompts(ctx, change)
 	var message string
 	if err != nil {
@@ -464,7 +464,7 @@ func applyPrompts(ctx context.Context, session *Session, change orchd.PromptChan
 
 // toggleAgentWritable flips whether an agent may write the focused setting, in the file the allow
 // list comes from, or says why that is refused.
-func toggleAgentWritable(ctx context.Context, session *Session) error {
+func toggleAgentWritable(ctx context.Context, session *session) error {
 	entry := writableFocus(session, "is read-only; nobody writes it")
 	if entry == nil {
 		return nil
@@ -496,7 +496,7 @@ func toggleAgentWritable(ctx context.Context, session *Session) error {
 }
 
 // cancelEdit closes the edit with the value unchanged; status says why, when there is a reason to show.
-func cancelEdit(session *Session, editing types.EditingState, status orchd.Optional[string]) {
+func cancelEdit(session *session, editing types.EditingState, status orchd.Optional[string]) {
 	if status.Set {
 		session.Status = status
 	}
@@ -505,7 +505,7 @@ func cancelEdit(session *Session, editing types.EditingState, status orchd.Optio
 
 // writeCommitted writes a committed edit's values to this editor's file, says which file took
 // them, and re-reads the files.
-func writeCommitted(ctx context.Context, session *Session, committed types.BrowsingState, key string) error {
+func writeCommitted(ctx context.Context, session *session, committed types.BrowsingState, key string) error {
 	target := editTarget(session)
 	write := func() error {
 		for _, pending := range committed.PendingWrites {

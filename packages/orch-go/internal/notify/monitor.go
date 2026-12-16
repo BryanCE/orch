@@ -14,7 +14,7 @@ import (
 )
 
 // InWatcherScope reports whether one streamed event belongs on this caller's default stream.
-func InWatcherScope(event View, scope types.ResolvedCallerScope, callerSpace orchd.Optional[string]) bool {
+func InWatcherScope(event view, scope types.ResolvedCallerScope, callerSpace orchd.Optional[string]) bool {
 	key := event.Key
 	// The key IS the minted id (A1), so there is one lookup and no second id space.
 	agentID := shared.IsAgentId(key)
@@ -38,12 +38,12 @@ func InWatcherScope(event View, scope types.ResolvedCallerScope, callerSpace orc
 // OnMonitor returns whether one event belongs on the monitor: an agent state in `monitor.on`, a
 // worker's report, or the end of a watched lock wait (got it, or gave up). A mid-turn
 // flip (working, idle, a blocked signal and release) is the noise the monitor exists to drop.
-func OnMonitor(on []orchd.AgentState) func(event View) bool {
+func OnMonitor(on []orchd.AgentState) func(event view) bool {
 	listed := func(state orchd.AgentState) bool {
 		return slices.Contains(on, state)
 	}
 	waiting := orchd.AgentState("waiting")
-	return func(event View) bool {
+	return func(event view) bool {
 		if event.Type == "message" {
 			return true
 		}
@@ -57,7 +57,7 @@ func OnMonitor(on []orchd.AgentState) func(event View) bool {
 
 // RenderEventLine renders one readable line: what happened, and nothing about the fleet's books. Cost and pack
 // capacity are `orch status` columns; on a stream they buried the one thing the line says.
-func RenderEventLine(event View, coordinate string, summaryChars int) string {
+func RenderEventLine(event view, coordinate string, summaryChars int) string {
 	// Mail is keyed by its recipient, so its line names the event, not that recipient.
 	if event.Type == "message" {
 		return mailLine(event.Mail, summaryChars)
@@ -90,7 +90,7 @@ func mailLine(mail *orchd.NotifyMail, summaryChars int) string {
 	return "MESSAGE " + mailCode(mail.Id) + sender + ": " + text.Truncate(OneLine(mail.Text), summaryChars)
 }
 
-func eventStateChange(event View) string {
+func eventStateChange(event view) string {
 	oldState := event.OldState.Value
 	switch event.Type {
 	case "asking":

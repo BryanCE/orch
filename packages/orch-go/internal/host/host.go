@@ -13,7 +13,7 @@ import (
 	"github.com/BryanCE/orch/packages/orch-go/internal/orchd"
 )
 
-type Host struct {
+type host struct {
 	Os  orchd.HostOs `json:"os"`
 	Wsl bool         `json:"wsl"`
 }
@@ -144,6 +144,6 @@ func IsNixOs(os orchd.HostOs, exists func(string) bool) bool {
 }
 
 // DetectHost returns the host operating system and whether it is WSL.
-func DetectHost(os orchd.HostOs, release, wslDistro string) Host {
-	return Host{Os: os, Wsl: IsWsl(release, wslDistro)}
+func DetectHost(os orchd.HostOs, release, wslDistro string) host {
+	return host{Os: os, Wsl: IsWsl(release, wslDistro)}
 }

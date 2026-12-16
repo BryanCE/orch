@@ -18,16 +18,16 @@ import (
 	"github.com/BryanCE/orch/packages/orch-go/internal/types"
 )
 
-// Events tracks event publication sequence numbers and repeated transitions.
-type Events struct {
+// events tracks event publication sequence numbers and repeated transitions.
+type events struct {
 	mu            sync.Mutex
 	published     map[string]int64
 	lastPublished map[string]string
 }
 
 // NewEvents constructs an empty event owner.
-func NewEvents() *Events {
-	return &Events{published: make(map[string]int64), lastPublished: make(map[string]string)}
+func NewEvents() *events {
+	return &events{published: make(map[string]int64), lastPublished: make(map[string]string)}
 }
 
 // eventHead is the fields of a notify event that orchd reads; every variant carries the shared ones.
@@ -54,7 +54,7 @@ func headOf(event types.NotifyEvent) (eventHead, error) {
 }
 
 // IsRepeatTransition reports whether this event is the same transition as the last one published for its agent, with no other event of that agent between them.
-func (e *Events) IsRepeatTransition(event types.NotifyEvent) bool {
+func (e *events) IsRepeatTransition(event types.NotifyEvent) bool {
 	head, err := headOf(event)
 	if err != nil {
 		return false

@@ -286,13 +286,13 @@ func contains(values []string, want string) bool {
 	return false
 }
 
-// Integration is what integrating left undone: the gaps, and why a smoke cannot run here.
-type Integration struct {
+// integration is what integrating left undone: the gaps, and why a smoke cannot run here.
+type integration struct {
 	Gaps         []string
 	SmokeBlocker orchd.Optional[string]
 }
 
-func installSetupComposition(ctx context.Context, reg *settings.Registry, services types.Services, selected composition.SetupComposition, options composition.SetupOptions, prompter setup.Prompter) (*Integration, error) {
+func installSetupComposition(ctx context.Context, reg *settings.Registry, services types.Services, selected composition.SetupComposition, options composition.SetupOptions, prompter setup.Prompter) (*integration, error) {
 	if err := composition.RecordComposition(ctx, reg, services.Settings, selected.Runtime, selected.Adapters, selected.DefaultAdapter, selected.Backends, selected.DefaultBackend, selected.Models); err != nil {
 		return nil, err
 	}
@@ -321,7 +321,7 @@ func installSetupComposition(ctx context.Context, reg *settings.Registry, servic
 			return nil, err
 		}
 	}
-	return &Integration{Gaps: integrated.Gaps, SmokeBlocker: integrated.SmokeBlocker}, nil
+	return &integration{Gaps: integrated.Gaps, SmokeBlocker: integrated.SmokeBlocker}, nil
 }
 
 func runDoctorPass(ctx context.Context, services types.Services, interactive bool, prompter setup.Prompter) error {
@@ -352,7 +352,7 @@ func runDoctorPass(ctx context.Context, services types.Services, interactive boo
 	return nil
 }
 
-func finishSetup(ctx context.Context, services types.Services, options composition.SetupOptions, integration Integration) error {
+func finishSetup(ctx context.Context, services types.Services, options composition.SetupOptions, integration integration) error {
 	if len(integration.Gaps) > 0 {
 		lines := make([]string, len(integration.Gaps))
 		for i, gap := range integration.Gaps {

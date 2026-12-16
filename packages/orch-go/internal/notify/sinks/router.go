@@ -165,8 +165,8 @@ func (r *NotifierRegistry) NotifierFor(entry types.NotifyEntry) types.Notifier {
 	return r.notifiers[entry.ID]
 }
 
-// Reachability is whether a configured notifier can deliver now.
-type Reachability interface{ reachability() }
+// reachability is whether a configured notifier can deliver now.
+type reachability interface{ reachability() }
 
 // Reachable is a notifier that can deliver.
 type Reachable struct{}
@@ -186,7 +186,7 @@ func (ProbeFailed) reachability() {}
 func (Dormant) reachability()     {}
 
 // Reachable reports whether a configured notifier can deliver now, and why it cannot when it cannot.
-func (r *NotifierRegistry) Reachable(ctx context.Context, entry types.NotifyEntry, getenv func(string) string) (Reachability, error) {
+func (r *NotifierRegistry) Reachable(ctx context.Context, entry types.NotifyEntry, getenv func(string) string) (reachability, error) {
 	if errors := r.Validate(entry); len(errors) != 0 {
 		return Unreachable{Reason: strings.Join(errors, "; ")}, nil
 	}

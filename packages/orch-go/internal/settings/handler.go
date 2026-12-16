@@ -16,8 +16,8 @@ type heldProject struct {
 	watch *settingsWatch
 }
 
-// Handler serves the settings of the global file and of each project over it, and tells subscribers of a change.
-type Handler struct {
+// handler serves the settings of the global file and of each project over it, and tells subscribers of a change.
+type handler struct {
 	registry     *Registry
 	global       types.SettingsManager
 	onWarn       func(string)
@@ -32,7 +32,7 @@ type Handler struct {
 // CreateSettingsHandler is the settings handler over global: see types.SettingsHandler. onWarn hears a
 // settings file that failed to load (the last good value stays) and a subscriber that failed.
 func CreateSettingsHandler(reg *Registry, global types.SettingsManager, onWarn func(string)) *types.SettingsHandler {
-	h := &Handler{
+	h := &handler{
 		registry:  reg,
 		global:    global,
 		onWarn:    onWarn,
@@ -40,18 +40,18 @@ func CreateSettingsHandler(reg *Registry, global types.SettingsManager, onWarn f
 		projects:  map[string]*heldProject{},
 	}
 	return &types.SettingsHandler{
-		ForProject:   h.ForProject,
+		ForProject:   h.forProject,
 		EditGlobal:   h.editGlobal,
 		EditProject:  h.editProject,
 		Subscribe:    h.Subscribe,
 		FollowGlobal: h.followGlobal,
-		Following:    h.Following,
+		Following:    h.following,
 		Reload:       h.Reload,
 		Stop:         h.Stop,
 	}
 }
 
-func (h *Handler) emit(change types.SettingsChange) {
+func (h *handler) emit(change types.SettingsChange) {
 	h.mu.Lock()
 	listeners := make([]func(types.SettingsChange), 0, len(h.listeners))
 	for id := 0; id < h.nextListener; id++ {
@@ -67,7 +67,7 @@ func (h *Handler) emit(change types.SettingsChange) {
 
 // dropProjects lets go of every project: the global settings moved, so every project's merge and file
 // path may have. Each is held again, from the new global settings, the next time it is asked for.
-func (h *Handler) dropProjects() {
+func (h *handler) dropProjects() {
 	h.mu.Lock()
 	held := h.projects
 	h.projects = map[string]*heldProject{}
@@ -77,7 +77,7 @@ func (h *Handler) dropProjects() {
 	}
 }
 
-func (h *Handler) ForProject(directory orchd.Optional[string]) (types.ProjectSettings, error) {
+func (h *handler) forProject(directory orchd.Optional[string]) (types.ProjectSettings, error) {
 	if !directory.Set {
 		return GlobalOnlySettings(h.global)
 	}
@@ -109,7 +109,7 @@ func (h *Handler) ForProject(directory orchd.Optional[string]) (types.ProjectSet
 }
 
 // readValidProject reads a project's settings and refuses a value that does not validate.
-func (h *Handler) readValidProject(key string) (types.ProjectSettings, error) {
+func (h *handler) readValidProject(key string) (types.ProjectSettings, error) {
 	next, err := ProjectSettings(h.registry, key, h.global, ReadProjectFile)
 	if err != nil {
 		return types.ProjectSettings{}, err
@@ -122,7 +122,7 @@ func (h *Handler) readValidProject(key string) (types.ProjectSettings, error) {
 
 // followProject watches a project's settings file and holds its value, keeping the first holder when
 // another caller got there first.
-func (h *Handler) followProject(key, file string, value types.ProjectSettings) (types.ProjectSettings, error) {
+func (h *handler) followProject(key, file string, value types.ProjectSettings) (types.ProjectSettings, error) {
 	entry := &heldProject{value: value}
 	watch, err := watchFile(file, fileWatchOptions[types.ProjectSettings]{
 		// A file that will not parse, such as one caught mid-save, keeps the last good value.
@@ -159,11 +159,11 @@ func (h *Handler) followProject(key, file string, value types.ProjectSettings) (
 	return value, nil
 }
 
-func (h *Handler) editGlobal() types.SettingsManager {
+func (h *handler) editGlobal() types.SettingsManager {
 	return h.global
 }
 
-func (h *Handler) editProject(directory string) (types.SettingsManager, error) {
+func (h *handler) editProject(directory string) (types.SettingsManager, error) {
 	file, err := projectFilePath(directory, h.global)
 	if err != nil || !file.Set {
 		return nil, err
@@ -175,7 +175,7 @@ func (h *Handler) editProject(directory string) (types.SettingsManager, error) {
 	return manager, nil
 }
 
-func (h *Handler) Subscribe(listener func(types.SettingsChange)) func() {
+func (h *handler) Subscribe(listener func(types.SettingsChange)) func() {
 	h.mu.Lock()
 	id := h.nextListener
 	h.nextListener++
@@ -188,7 +188,7 @@ func (h *Handler) Subscribe(listener func(types.SettingsChange)) func() {
 	}
 }
 
-func (h *Handler) followGlobal() error {
+func (h *handler) followGlobal() error {
 	h.mu.Lock()
 	if h.globalWatch != nil || h.stopped {
 		h.mu.Unlock()
@@ -227,13 +227,13 @@ func (h *Handler) followGlobal() error {
 	return nil
 }
 
-func (h *Handler) Following() bool {
+func (h *handler) following() bool {
 	h.mu.Lock()
 	defer h.mu.Unlock()
 	return h.globalWatch != nil
 }
 
-func (h *Handler) Reload() error {
+func (h *handler) Reload() error {
 	h.mu.Lock()
 	watch := h.globalWatch
 	h.mu.Unlock()
@@ -249,7 +249,7 @@ func (h *Handler) Reload() error {
 	return nil
 }
 
-func (h *Handler) Stop() {
+func (h *handler) Stop() {
 	h.mu.Lock()
 	h.stopped = true
 	watch := h.globalWatch

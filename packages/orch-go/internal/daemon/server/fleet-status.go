@@ -15,8 +15,8 @@ import (
 	"github.com/BryanCE/orch/packages/orch-go/internal/types"
 )
 
-// Fleet is the fleet status orchd answers `orch status` with: one row per agent, from its store.
-type Fleet struct {
+// fleet is the fleet status orchd answers `orch status` with: one row per agent, from its store.
+type fleet struct {
 	handle      *store.Handle
 	book        *presence.Book
 	liveness    *processplace.Liveness
@@ -31,8 +31,8 @@ type Fleet struct {
 // NewFleet builds the fleet status over orchd's store, presence and backend census. settings reads the
 // current global settings, so an edit counts at the next status. packageRoot is where the harness
 // adapters load from; now times the phases of each status.
-func NewFleet(held *links.Held, handle *store.Handle, book *presence.Book, liveness *processplace.Liveness, census *entities.Census, settings func() (types.OrchSettings, error), packageRoot string, logger types.Logger, now func() time.Time) *Fleet {
-	return &Fleet{handle: handle, book: book, liveness: liveness, census: census, settings: settings, packageRoot: packageRoot, logger: logger, now: now, links: held}
+func NewFleet(held *links.Held, handle *store.Handle, book *presence.Book, liveness *processplace.Liveness, census *entities.Census, settings func() (types.OrchSettings, error), packageRoot string, logger types.Logger, now func() time.Time) *fleet {
+	return &fleet{handle: handle, book: book, liveness: liveness, census: census, settings: settings, packageRoot: packageRoot, logger: logger, now: now, links: held}
 }
 
 // processLookup returns each agent row's open process, read once on the first row that has one, so a
@@ -88,7 +88,7 @@ func processLookup(
 
 // Status is the fleet for caller, each row marked with whether a bridge is attached to its agent. It
 // logs what each phase of the build spent.
-func (fleet *Fleet) Status(ctx context.Context, caller orchd.Optional[string]) (orchd.FleetStatus, error) {
+func (fleet *fleet) Status(ctx context.Context, caller orchd.Optional[string]) (orchd.FleetStatus, error) {
 	clock := NewPhaseClock(fleet.now)
 	built, err := fleet.Build(ctx, caller, clock.Lap)
 	if err != nil {
@@ -106,7 +106,7 @@ func (fleet *Fleet) Status(ctx context.Context, caller orchd.Optional[string]) (
 
 // Build is the fleet status for caller: one row per agent, with the names every id a row points at
 // resolves to. lap marks the end of each phase.
-func (fleet *Fleet) Build(ctx context.Context, caller orchd.Optional[string], lap func(phase string)) (orchd.FleetStatus, error) {
+func (fleet *fleet) Build(ctx context.Context, caller orchd.Optional[string], lap func(phase string)) (orchd.FleetStatus, error) {
 	db := fleet.handle.Get()
 	settings, err := fleet.settings()
 	if err != nil {

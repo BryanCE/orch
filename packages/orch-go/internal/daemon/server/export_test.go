@@ -87,3 +87,5 @@ var ReopenReplacedStore = reopenReplacedStore
 var StatusSpeaksForTask = statusSpeaksForTask
 var SweepExpiredRows = sweepExpiredRows
 var WakeOutbox = wakeOutbox
+
+type Fleet = fleet

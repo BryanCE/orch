@@ -71,7 +71,7 @@ func reportGoneHandle(handle herdrHandle, deliver func() error) error {
 
 // paneWorkspace is the workspace holding one pane, or absent when herdr no longer lists it.
 func paneWorkspace(handle herdrHandle, cli herdrCLI) (orchd.Optional[string], error) {
-	panes, err := cli.Panes()
+	panes, err := cli.panes()
 	if err != nil {
 		return orchd.Optional[string]{}, err
 	}
@@ -213,7 +213,7 @@ type herdrVersion struct{ cli herdrCLI }
 
 // Installed is the version of the installed herdr client, or absent when it cannot be read.
 func (r herdrVersion) Installed(ctx context.Context) (orchd.Optional[string], error) {
-	return r.cli.Version(), nil
+	return r.cli.version(), nil
 }
 
 // Supported is the oldest herdr this integration speaks to.
@@ -543,10 +543,10 @@ func (r herdrGroupHome) bounceAndReseatPane(request types.MoveRequest[herdrHandl
 // herdrGroupLayout reads a tab's pane geometry.
 type herdrGroupLayout struct{ herdr *herdrBackend }
 
-// Read returns every pane of the tab with its geometry. Panes herdr reports without geometry are laid
+// Read returns every pane of the tab with its geometry. panes herdr reports without geometry are laid
 // out by herdr's own layout reply instead.
 func (r herdrGroupLayout) Read(ctx context.Context, coordinate string) (types.BackendGroupLayout[herdrHandle], error) {
-	all, err := r.herdr.cli.Panes()
+	all, err := r.herdr.cli.panes()
 	if err != nil {
 		return types.BackendGroupLayout[herdrHandle]{}, err
 	}
@@ -927,7 +927,7 @@ func (b *herdrBackend) panesWithMetadata() ([]types.BackendTarget[herdrHandle], 
 	for _, pane := range shownList {
 		shown[pane] = true
 	}
-	panes, err := b.cli.Panes()
+	panes, err := b.cli.panes()
 	if err != nil {
 		return nil, err
 	}

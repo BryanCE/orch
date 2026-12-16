@@ -19,8 +19,8 @@ import (
 	"github.com/BryanCE/orch/packages/orch-go/internal/util"
 )
 
-// Spawned is what orchd answered a spawn that launched.
-type Spawned = orchd.SpawnResultSpawned
+// spawned is what orchd answered a spawn that launched.
+type spawned = orchd.SpawnResultSpawned
 
 // spawnedAgent is one agent orchd launched, with the tuning it launched on.
 type spawnedAgent = orchd.SpawnedAgent
@@ -97,7 +97,7 @@ type harnessConfirmation struct {
 }
 
 // confirmFleetCameUp confirms each harness's agents by that harness's own start-up signal, all at once.
-func confirmFleetCameUp(ctx context.Context, services types.DaemonClient, spawned Spawned, json bool) ([]harnessConfirmation, error) {
+func confirmFleetCameUp(ctx context.Context, services types.DaemonClient, spawned spawned, json bool) ([]harnessConfirmation, error) {
 	groups := make(map[orchd.AdapterId][]spawnedAgent)
 	order := []orchd.AdapterId{}
 	for _, agent := range spawned.Agents {
@@ -146,7 +146,7 @@ func writeNotes(notes []string) {
 }
 
 // reportControlPlaneOutage announces a fleet whose control plane is down, and fails the launch. Panes
-// without orchd are UNMANAGED: no message, model pin, or result reaches them, and printing "Spawned N
+// without orchd are UNMANAGED: no message, model pin, or result reaches them, and printing "spawned N
 // agent(s)" over that silence is what sent an operator dispatching into a fleet that answered nothing.
 // It returns an empty string when orchd answers.
 func reportControlPlaneOutage(ctx context.Context, source client.TimeoutsSource, orchDir types.OrchDir, logger types.Logger, placementCount int) (string, error) {
@@ -274,7 +274,7 @@ func optionalRegistered(registered *int) orchd.Optional[float64] {
 
 // reportSpawnResults confirms a placed fleet came up, pins each model a running session takes,
 // dispatches the launch prompts, and reports.
-func reportSpawnResults(ctx context.Context, services types.DaemonClient, self commands.CallerSelf, request spawn.SpawnRequest, spawned Spawned) error {
+func reportSpawnResults(ctx context.Context, services types.DaemonClient, self commands.CallerSelf, request spawn.SpawnRequest, spawned spawned) error {
 	logger := services.Logger
 	created := spawned.Agents
 	reportShortfall(logger, spawned.Requested, int64(len(created)))
@@ -314,7 +314,7 @@ func reportSpawnResults(ctx context.Context, services types.DaemonClient, self c
 // reportHeadlessSpawn reports a headless fleet: the same gate the placed path uses, since returning
 // before an agent comes up hands the caller a key it cannot dispatch to yet. An agent on another host
 // comes up to that host's orchd, never this one, so nothing here watches for it.
-func reportHeadlessSpawn(ctx context.Context, services types.DaemonClient, request spawn.SpawnRequest, spawned Spawned) error {
+func reportHeadlessSpawn(ctx context.Context, services types.DaemonClient, request spawn.SpawnRequest, spawned spawned) error {
 	created := spawned.Agents
 	reportShortfall(services.Logger, spawned.Requested, int64(len(created)))
 	if spawned.Host.Set {

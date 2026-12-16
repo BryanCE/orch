@@ -157,14 +157,14 @@ func (c *cli) mutation(args []string, timeout *int, policy *types.RetryPolicy) (
 	}
 	return c.run(args, ms, selected)
 }
-func (c *cli) JSON(args []string) (json.RawMessage, error) {
+func (c *cli) json(args []string) (json.RawMessage, error) {
 	return c.read(args, types.RetryPolicy{Retryable: retry.EachError})
 }
 func (c *cli) ack(args []string, policy *types.RetryPolicy) error {
 	_, err := c.mutation(args, nil, policy)
 	return err
 }
-func (c *cli) Version() orchd.Optional[string] {
+func (c *cli) version() orchd.Optional[string] {
 	out, err := c.Exec([]string{"--version"}, nil)
 	if err != nil {
 		return orchd.Optional[string]{}

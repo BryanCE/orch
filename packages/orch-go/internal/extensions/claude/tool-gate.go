@@ -24,7 +24,7 @@ func isGatedTool(tool string) bool {
 // tool's name under "tool".
 type toolCall struct {
 	Tool  string
-	Input *Record
+	Input *record
 }
 
 // gateRequest is what the hook asks orchd about one call. cwd is the session's directory, and env is the
@@ -62,8 +62,8 @@ func shellTimeoutWithWait(timeout *float64, lockWaitMs float64) float64 {
 	return math.Min(shellMaxTimeoutMs, own+lockWaitMs)
 }
 
-// CallRuling is what orch decides about a tool call: callRuns, callRewritten or callRefused.
-type CallRuling interface{ callRuling() }
+// callRuling is what orch decides about a tool call: callRuns, callRewritten or callRefused.
+type callRuling interface{ callRuling() }
 
 // callRuns is a call that runs as the model made it.
 type callRuns struct{}
@@ -80,7 +80,7 @@ func (callRefused) callRuling()   {}
 
 // ruledCall is what orchd's ruling on a call means in Claude's terms. A run keeps the same call; a lock runs the
 // call with its command replaced by the locked command and its timeout extended for the lock wait.
-func ruledCall(call toolCall, ruling orchd.ToolGateResult) (CallRuling, error) {
+func ruledCall(call toolCall, ruling orchd.ToolGateResult) (callRuling, error) {
 	kind, err := ruling.Kind()
 	if err != nil {
 		return nil, err
@@ -102,7 +102,7 @@ func ruledCall(call toolCall, ruling orchd.ToolGateResult) (CallRuling, error) {
 		locked := call.Input.clone()
 		locked.Set("command", textValue(lock.Command))
 		var own *float64
-		if number, ok := call.Input.Number("timeout"); ok {
+		if number, ok := call.Input.number("timeout"); ok {
 			own = &number
 		}
 		locked.Set("timeout", numberValue(shellTimeoutWithWait(own, lock.LockWaitMs)))
@@ -113,8 +113,8 @@ func ruledCall(call toolCall, ruling orchd.ToolGateResult) (CallRuling, error) {
 	}
 }
 
-// HookOutput is what the PreToolUse hook prints: a refusal or a rewrite.
-type HookOutput interface{ hookOutput() }
+// hookOutput is what the PreToolUse hook prints: a refusal or a rewrite.
+type hookOutput interface{ hookOutput() }
 
 type refusalOutput struct {
 	HookSpecificOutput refusal `json:"hookSpecificOutput"`
@@ -132,7 +132,7 @@ type rewriteOutput struct {
 
 type rewrite struct {
 	HookEventName string  `json:"hookEventName"`
-	UpdatedInput  *Record `json:"updatedInput"`
+	UpdatedInput  *record `json:"updatedInput"`
 }
 
 func (refusalOutput) hookOutput() {}
@@ -145,7 +145,7 @@ func denyOutput(reason string) refusalOutput {
 // preToolUseOutput is what the PreToolUse hook prints for one call orchd ruled on, or nil to let the call run as
 // it is. A refusal denies the call. A rewrite carries no permission decision, so the user's own rules still
 // judge the new command. A call orchd gave no ruling on (a nil ruling) is refused.
-func preToolUseOutput(call toolCall, ruling *orchd.ToolGateResult) (HookOutput, error) {
+func preToolUseOutput(call toolCall, ruling *orchd.ToolGateResult) (hookOutput, error) {
 	if ruling == nil {
 		return denyOutput(policy.NoRuling), nil
 	}

@@ -174,7 +174,7 @@ func sinkKey(kind sinksKind, pick *sinkPick, key Key, outcome *pickOutcome) prom
 	return promptContinue
 }
 
-func pickSinks(ctx context.Context, session *Session, kind sinksKind, pick *sinkPick) (pickOutcome, error) {
+func pickSinks(ctx context.Context, session *session, kind sinksKind, pick *sinkPick) (pickOutcome, error) {
 	clearScreen(session.Terminal)
 	outcome := pickOutcome{Done: "save"}
 	drawer := &frameDrawer{session: session, keybar: settingsroot.SinksKeybar}
@@ -200,7 +200,7 @@ func pickSinks(ctx context.Context, session *Session, kind sinksKind, pick *sink
 }
 
 // EditSinkValue asks for one sink's value and records it, checking the sink. False when the ask was cancelled.
-func editSinkValue(ctx context.Context, session *Session, kind sinksKind, pick *sinkPick, id string) (bool, error) {
+func editSinkValue(ctx context.Context, session *session, kind sinksKind, pick *sinkPick, id string) (bool, error) {
 	field, exists := kind.Fields[id]
 	if !exists {
 		session.Status = orchd.Some(fmt.Sprintf("%s carries no value - space turns it on", id))
@@ -223,7 +223,7 @@ func editSinkValue(ctx context.Context, session *Session, kind sinksKind, pick *
 }
 
 // EditSinkStates chooses which states one sink fires on, checking the sink. A sink that fires on nothing is refused.
-func editSinkStates(ctx context.Context, session *Session, kind sinksKind, pick *sinkPick, id string) error {
+func editSinkStates(ctx context.Context, session *session, kind sinksKind, pick *sinkPick, id string) error {
 	chosen, err := askMulti(ctx, session, kind.States, firesOn(kind, *pick, id))
 	if err != nil {
 		return err
@@ -241,7 +241,7 @@ func editSinkStates(ctx context.Context, session *Session, kind sinksKind, pick 
 }
 
 // FillCheckedSinks asks for every checked sink still missing its value. A sink left unanswered is unchecked.
-func fillCheckedSinks(ctx context.Context, session *Session, kind sinksKind, pick *sinkPick) (bool, error) {
+func fillCheckedSinks(ctx context.Context, session *session, kind sinksKind, pick *sinkPick) (bool, error) {
 	missing := make([]string, 0)
 	for _, id := range pick.Checked {
 		if _, exists := kind.Fields[id]; exists && carriedValue(*pick, id) == "" {
@@ -267,7 +267,7 @@ func fillCheckedSinks(ctx context.Context, session *Session, kind sinksKind, pic
 
 // editSinks checks the sinks to deliver through, sets what each one carries, and chooses when each fires.
 // Nothing is written until enter; a nested value prompt ends the current raw-mode prompt.
-func editSinks(ctx context.Context, session *Session, editing types.EditingState, kind sinksKind) error {
+func editSinks(ctx context.Context, session *session, editing types.EditingState, kind sinksKind) error {
 	pick := initialPick(kind, editing.Draft)
 	for {
 		outcome, err := pickSinks(ctx, session, kind, &pick)

@@ -1,10 +1,10 @@
 package policy
 
-// Vocabulary is the one place orch's own words are spelled.
-var Vocabulary = map[string]string{"orch": "orch", "slave": "slave", "pack": "pack", "space": "space"}
+// vocabulary is the one place orch's own words are spelled.
+var vocabulary = map[string]string{"orch": "orch", "slave": "slave", "pack": "pack", "space": "space"}
 
 // Term is how a term is spelled for a human.
-func Term(key string) string { return Vocabulary[key] }
+func Term(key string) string { return vocabulary[key] }
 
 // RoleOf returns the agent's position in the provenance tree.
 func RoleOf(agent struct {

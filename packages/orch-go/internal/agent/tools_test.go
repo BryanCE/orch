@@ -138,11 +138,11 @@ func toolNames(tools map[string]types.HarnessTool) []string {
 func TestHarnessBridgeOwnKeyIsNilUntilIdentified(t *testing.T) {
 	presence := createAgentPresence(presenceOptions{Logger: logtest.Discard{}})
 	bridge := harnessBridge{presence: presence, worker: true}
-	if bridge.OwnKey() != nil || !bridge.Worker() {
+	if bridge.ownKey() != nil || !bridge.Worker() {
 		t.Fatal("a bridge with no key reported one")
 	}
 	presence.State.Key = "agent-1"
-	if key := bridge.OwnKey(); key == nil || *key != "agent-1" {
+	if key := bridge.ownKey(); key == nil || *key != "agent-1" {
 		t.Fatalf("key = %v", key)
 	}
 }

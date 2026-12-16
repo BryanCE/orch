@@ -26,7 +26,7 @@ func TestBackendParity(t *testing.T) {
 			}
 			got, err := LaunchProgram(adapter, parity.Arg[types.BackendSpawnOpts](t, call, 1))
 			if err != nil {
-				parity.Same(t, call, err)
+				parity.SameError(t, call, err)
 			} else {
 				parity.Same(t, call, got)
 			}

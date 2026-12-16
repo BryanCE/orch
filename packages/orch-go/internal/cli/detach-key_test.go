@@ -12,7 +12,7 @@ func TestDetachKeyParity(t *testing.T) {
 		case "detachByte":
 			value, err := DetachByte(parity.Arg[string](t, call, 0))
 			if err != nil {
-				parity.Same(t, call, err)
+				parity.SameError(t, call, err)
 			} else {
 				parity.Same(t, call, value)
 			}

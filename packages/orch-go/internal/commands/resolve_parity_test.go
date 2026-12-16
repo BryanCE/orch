@@ -28,7 +28,7 @@ func TestResolveParity(t *testing.T) {
 				if len(call.Args) > 3 {
 					override = parity.Arg[bool](t, call, 3)
 				}
-				parity.Same(t, call, RefuseForeignHolder(self, target, resolved.Holder, resolved.CallerOwns, override))
+				parity.SameError(t, call, RefuseForeignHolder(self, target, resolved.Holder, resolved.CallerOwns, override))
 			default:
 				t.Fatalf("unknown parity function %q", call.Fn)
 			}

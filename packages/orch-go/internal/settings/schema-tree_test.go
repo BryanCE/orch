@@ -16,7 +16,7 @@ func TestSchemaTreeParity(t *testing.T) {
 			key := parity.Arg[string](t, call, 0)
 			node, err := testRegistry(t).schemaNode(key)
 			if err != nil {
-				parity.Same(t, call, err)
+				parity.SameError(t, call, err)
 			} else {
 				parity.Same(t, call, node)
 			}

@@ -16,7 +16,7 @@ func TestRenderScoresParity(t *testing.T) {
 			scores := parity.Arg[orchd.CouncilScoresResult](t, call, 0)
 			got, err := RenderScores(scores)
 			if err != nil {
-				parity.Same(t, call, err)
+				parity.SameError(t, call, err)
 				return
 			}
 			parity.Same(t, call, got)

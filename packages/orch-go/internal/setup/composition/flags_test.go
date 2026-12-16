@@ -16,7 +16,7 @@ func TestFlagsParity(t *testing.T) {
 			supported := parity.Arg[[]string](t, c, 2)
 			got, err := ValidateSetupFlag(kind, value, supported)
 			if err != nil {
-				parity.Same(t, c, err)
+				parity.SameError(t, c, err)
 			} else {
 				parity.Same(t, c, got)
 			}

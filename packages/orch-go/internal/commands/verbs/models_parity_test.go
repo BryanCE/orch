@@ -27,7 +27,7 @@ func TestModelsParity(t *testing.T) {
 				pick := parity.Arg[string](t, call, 1)
 				got, err := PickedSpec(sections, pick)
 				if err != nil {
-					parity.Same(t, call, err)
+					parity.SameError(t, call, err)
 				} else {
 					parity.Same(t, call, got)
 				}

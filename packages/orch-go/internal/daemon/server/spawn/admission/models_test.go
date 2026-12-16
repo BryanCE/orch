@@ -2,6 +2,7 @@ package admission
 
 import (
 	"context"
+	"errors"
 	"github.com/BryanCE/orch/packages/orch-go/internal/orchd"
 	"testing"
 
@@ -23,7 +24,8 @@ func TestResolveAdapterOrDieRefusesUnknown(t *testing.T) {
 	if err == nil {
 		t.Fatal("want a refusal")
 	}
-	if _, ok := err.(refusal.SpawnRefusalError); !ok {
+	var refused refusal.SpawnRefusalError
+	if !errors.As(err, &refused) {
 		t.Fatalf("want a SpawnRefusalError, got %T", err)
 	}
 }

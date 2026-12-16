@@ -34,7 +34,7 @@ func TestHandlerTableParity(t *testing.T) {
 				if handlers[method] != nil {
 					t.Fatalf("expected unknown method %q to be refused", method)
 				}
-				parity.Same(t, call, errors.New("handlers[method] is not a function"))
+				parity.SameError(t, call, errors.New("handlers[method] is not a function"))
 			default:
 				t.Fatalf("unknown parity function %q", call.Fn)
 			}

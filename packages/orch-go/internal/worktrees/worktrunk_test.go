@@ -19,7 +19,7 @@ func TestWorktrunkWorktreesParity(t *testing.T) {
 		provider := WorktrunkWorktrees(envWith(override), config, fakeExec(reply, &ran))
 		value, err := worktrunkCase(t, call, provider)
 		if err != nil {
-			parity.Same(t, call, err)
+			parity.SameError(t, call, err)
 			continue
 		}
 		parity.Same(t, call, providerRun{Value: value, Commands: ran})

@@ -24,7 +24,7 @@ func TestRequireReadOnlyAbleParity(t *testing.T) {
 		}
 		err = RequireReadOnlyAble(adapter, name, readOnly, func(message string) error { return errors.New(message) }, packageRoot, nil)
 		if err != nil {
-			parity.Same(t, call, err)
+			parity.SameError(t, call, err)
 		} else {
 			parity.Same(t, call, "ok")
 		}

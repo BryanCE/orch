@@ -34,7 +34,7 @@ func TestReplayParity(t *testing.T) {
 				buffer := server.NewReplayBuffer(state.Store.Get(), strings.SplitN(log, "@", 2)[1], state.Clock)
 				got, ok, err := buffer.Resume(ctx, place, orchd.Optional[orchd.HostId]{})
 				if err != nil {
-					parity.Same(t, call, err)
+					parity.SameError(t, call, err)
 					return
 				}
 				if !ok {

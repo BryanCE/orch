@@ -25,7 +25,7 @@ func TestParity(t *testing.T) {
 			} else {
 				policy.Attempts = int64(parity.Arg[int](t, call, 1))
 				_, err := RetryingSync[int](label, func() (int, error) { return 0, errors.New("failed") }, policy, Options[int]{Sleep: func(float64) {}})
-				parity.Same(t, call, err)
+				parity.SameError(t, call, err)
 			}
 		case "retryingAsync":
 			label := parity.Arg[string](t, call, 0)
@@ -39,7 +39,7 @@ func TestParity(t *testing.T) {
 			} else {
 				policy.Attempts = int64(parity.Arg[int](t, call, 1))
 				_, err := RetryingSync[int](label, func() (int, error) { return 0, errors.New("failed") }, policy, Options[int]{Sleep: func(float64) {}})
-				parity.Same(t, call, err)
+				parity.SameError(t, call, err)
 			}
 		default:
 			t.Fatalf("unknown function %q", call.Fn)

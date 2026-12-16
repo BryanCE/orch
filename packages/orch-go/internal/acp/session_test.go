@@ -50,7 +50,7 @@ type setConfigParams struct {
 type fakeAgent struct {
 	t       *testing.T
 	reply   func(agent *fakeAgent, method string, params json.RawMessage) any
-	out     io.Writer
+	out     io.WriteCloser
 	writeMu sync.Mutex
 	seen    chan rpcLine
 	replies chan rpcLine
@@ -366,7 +366,13 @@ func checkInitialize(t *testing.T, agent *fakeAgent) {
 	if initialize["protocolVersion"] != float64(1) {
 		t.Errorf("initialize protocolVersion = %v, want 1", initialize["protocolVersion"])
 	}
-	if info, _ := initialize["clientInfo"].(map[string]any); info["name"] != "orch" || info["version"] != "1.0.0" {
+	var opened struct {
+		ClientInfo struct {
+			Name    string `json:"name"`
+			Version string `json:"version"`
+		} `json:"clientInfo"`
+	}
+	if err := json.Unmarshal(agent.requestsOf("initialize")[0].Params, &opened); err != nil || opened.ClientInfo.Name != "orch" || opened.ClientInfo.Version != "1.0.0" {
 		t.Errorf("initialize clientInfo = %v, want orch 1.0.0", initialize["clientInfo"])
 	}
 }
@@ -378,7 +384,10 @@ func checkSessionNew(t *testing.T, agent *fakeAgent) {
 	if created["cwd"] != "/work" {
 		t.Errorf("session/new cwd = %v, want /work", created["cwd"])
 	}
-	if servers, ok := created["mcpServers"].([]any); !ok || len(servers) != 0 {
+	var newSession struct {
+		McpServers []json.RawMessage `json:"mcpServers"`
+	}
+	if err := json.Unmarshal(agent.requestsOf("session/new")[0].Params, &newSession); err != nil || newSession.McpServers == nil || len(newSession.McpServers) != 0 {
 		t.Errorf("session/new mcpServers = %v, want an empty list", created["mcpServers"])
 	}
 }
@@ -610,12 +619,16 @@ func TestAcpSessionPromptDeliversUpdatesBeforeItsAnswer(t *testing.T) {
 	if err := json.Unmarshal(agent.requestsOf("session/prompt")[0].Params, &prompt); err != nil {
 		t.Fatalf("decode prompt: %v", err)
 	}
-	var text acpgo.TextContent
-	isText := false
+	text := ""
 	if len(prompt.Prompt) == 1 {
-		text, isText = prompt.Prompt[0].(acpgo.TextContent)
+		switch block := prompt.Prompt[0].(type) {
+		case acpgo.TextContent:
+			text = block.Text
+		default:
+			t.Errorf("prompt block = %T, want text", block)
+		}
 	}
-	if prompt.SessionID != "s1" || !isText || text.Text != "hello" {
+	if prompt.SessionID != "s1" || text != "hello" {
 		t.Errorf("prompt = %#v, want one text block on s1", prompt)
 	}
 }
@@ -841,9 +854,7 @@ func TestAcpSessionCloseEndsTheConnection(t *testing.T) {
 
 func TestAcpSessionEndsWhenTheAgentHangsUp(t *testing.T) {
 	agent, session := openTestSession(t, newAgentConfig(), &recordingHandlers{}, AcpOpenNew{Cwd: "/work"})
-	if closer, ok := agent.out.(io.Closer); ok {
-		_ = closer.Close()
-	}
+	_ = agent.out.Close()
 	select {
 	case <-session.Ended():
 	case <-time.After(testWait):

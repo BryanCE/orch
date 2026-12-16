@@ -102,7 +102,7 @@ func TestStatusReportParity(t *testing.T) {
 				t.Fatalf("unknown parity function %q", call.Fn)
 			}
 			if err != nil {
-				parity.Same(t, call, err)
+				parity.SameError(t, call, err)
 				return
 			}
 			parity.Same(t, call, normalizeStatusReportValue(t, got))

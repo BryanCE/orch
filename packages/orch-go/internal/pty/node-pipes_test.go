@@ -17,7 +17,7 @@ func TestNodePipesParity(t *testing.T) {
 		}
 		request := parity.Arg[types.PipesSpawn](t, call, 0)
 		_, err := NodePipes(request, logtest.NewRecorder())
-		parity.Same(t, call, err)
+		parity.SameError(t, call, err)
 	}
 }
 

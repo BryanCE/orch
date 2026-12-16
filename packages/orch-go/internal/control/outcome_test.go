@@ -30,7 +30,7 @@ func TestOutcomeParity(t *testing.T) {
 			}
 			got, err := prompts.AwaitControlOutcome(context.Background(), id, timeoutMs)
 			if err != nil {
-				parity.Same(t, call, err)
+				parity.SameError(t, call, err)
 			} else {
 				parity.Same(t, call, got)
 			}

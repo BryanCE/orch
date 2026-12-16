@@ -90,7 +90,7 @@ func TestAgentViewParity(t *testing.T) {
 func sameOrError(t *testing.T, call parity.Call, value any, err error) {
 	t.Helper()
 	if err != nil {
-		parity.Same(t, call, err)
+		parity.SameError(t, call, err)
 		return
 	}
 	parity.Same(t, call, value)

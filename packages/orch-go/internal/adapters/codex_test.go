@@ -13,17 +13,17 @@ func TestCodexAdapterCapabilities(t *testing.T) {
 	if adapter.Id != orchd.Codex {
 		t.Fatalf("adapter id = %q", adapter.Id)
 	}
-	if _, ok := adapter.Acp.(types.AcpRole); !ok {
-		t.Fatal("Codex ACP role does not implement AcpRole")
+	if adapter.Acp == nil {
+		t.Fatal("Codex has no ACP role")
 	}
-	if _, ok := adapter.Resume.(types.ResumeRole); !ok {
-		t.Fatal("Codex resume role does not implement ResumeRole")
+	if adapter.Resume == nil {
+		t.Fatal("Codex has no resume role")
 	}
-	if _, ok := adapter.SessionView.(types.SessionViewRole); !ok {
-		t.Fatal("Codex session view role does not implement SessionViewRole")
+	if adapter.SessionView == nil {
+		t.Fatal("Codex has no session view role")
 	}
-	if _, ok := adapter.Shim.(types.ShimRole); !ok {
-		t.Fatal("Codex shim role does not implement ShimRole")
+	if adapter.Shim == nil {
+		t.Fatal("Codex has no shim role")
 	}
 	if got, want := mustArgv(t)((&codexAdapter{}).InteractiveArgv(types.SpawnOpts{})), []string{"codex"}; !reflect.DeepEqual(got, want) {
 		t.Fatalf("interactive argv = %#v, want %#v", got, want)

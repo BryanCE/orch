@@ -15,7 +15,7 @@ func TestMethodsParity(t *testing.T) {
 			value := parity.Arg[json.RawMessage](t, call, 1)
 			got, err := DaemonResult(method, value, Protocol())
 			if err != nil {
-				parity.Same(t, call, err)
+				parity.SameError(t, call, err)
 				continue
 			}
 			parity.Same(t, call, got)

@@ -61,7 +61,7 @@ func TestEventsParity(t *testing.T) {
 				args := parity.Arg[[]string](t, call, 0)
 				got, err := ParseEventsOptions(args, orchd.StreamVerbEvents)
 				if err != nil {
-					parity.Same(t, call, err)
+					parity.SameError(t, call, err)
 					return
 				}
 				var only, hide []string

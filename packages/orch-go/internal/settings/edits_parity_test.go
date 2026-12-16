@@ -17,7 +17,7 @@ func TestSettingsEditsParity(t *testing.T) {
 				next := parity.Arg[string](t, call, 2)
 				edits, err := SettingsEdits(file, base, next)
 				if err != nil {
-					parity.Same(t, call, err)
+					parity.SameError(t, call, err)
 					return
 				}
 				parity.Same(t, call, edits)

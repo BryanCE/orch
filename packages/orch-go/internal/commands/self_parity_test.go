@@ -15,14 +15,14 @@ func TestSelfParity(t *testing.T) {
 				self := parity.Arg[orchd.SelfResult](t, call, 0)
 				id, err := RegisteredId(self)
 				if err != nil {
-					parity.Same(t, call, err)
+					parity.SameError(t, call, err)
 					return
 				}
 				parity.Same(t, call, id)
 			case "refuseNonOperatorOverride":
 				self := parity.Arg[orchd.SelfResult](t, call, 0)
 				flag := parity.Arg[string](t, call, 1)
-				parity.Same(t, call, RefuseNonOperatorOverride(self, flag))
+				parity.SameError(t, call, RefuseNonOperatorOverride(self, flag))
 			default:
 				t.Fatalf("unknown parity function %q", call.Fn)
 			}

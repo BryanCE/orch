@@ -23,7 +23,7 @@ func TestNormalizeControlTargetParity(t *testing.T) {
 		}
 		got, err := NormalizeControlTarget(ctx, db, presence.NewBook(handle, types.OrchDir(dir), processplace.NewLiveness(testprobe.Process{}, handle), func(error) {}), parity.Arg[string](t, call, 1))
 		if err != nil {
-			parity.Same(t, call, err)
+			parity.SameError(t, call, err)
 		} else {
 			parity.Same(t, call, got)
 		}

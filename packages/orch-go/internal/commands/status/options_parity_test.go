@@ -108,7 +108,7 @@ func scopeFleetRowsSame(t *testing.T, call parity.Call) {
 func parseStatusOptionsSame(t *testing.T, call parity.Call) {
 	options, err := ParseStatusOptions(parity.Arg[[]string](t, call, 0))
 	if err != nil {
-		parity.Same(t, call, err)
+		parity.SameError(t, call, err)
 		return
 	}
 	hide := map[string]any{"columns": sortedSetValues(options.Hide.Columns), "states": sortedSetValues(options.Hide.States)}

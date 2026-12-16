@@ -21,7 +21,7 @@ func TestLaunchParity(t *testing.T) {
 		case "launchCredential":
 			value, err := LaunchCredentialValue(getenv)
 			if err != nil {
-				parity.Same(t, testCall, err)
+				parity.SameError(t, testCall, err)
 			} else {
 				parity.Same(t, testCall, value)
 			}

@@ -162,11 +162,12 @@ func (server *fakeOpencodeSessionServer) Call(_ context.Context, method, path st
 	}
 	response := server.responses[0]
 	server.responses = server.responses[1:]
-	if err, ok := response.(error); ok {
-		return nil, err
-	}
-	if response == nil {
+	switch held := response.(type) {
+	case error:
+		return nil, held
+	case nil:
 		return nil, nil
+	default:
+		return json.Marshal(held)
 	}
-	return json.Marshal(response)
 }

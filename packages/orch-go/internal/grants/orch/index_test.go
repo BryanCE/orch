@@ -2,6 +2,7 @@ package orch
 
 import (
 	"context"
+	"errors"
 	"testing"
 	"time"
 
@@ -41,7 +42,7 @@ func TestOrchGrantsApproval(t *testing.T) {
 	}
 	if _, err := guard.Approve(ctx, request.Id); err == nil {
 		t.Fatal("second approval passed")
-	} else if refusalErr, ok := err.(grants.GuardRefusal); !ok || refusalErr.Code != "decided" {
+	} else if refusalErr, ok := guardRefusal(err); !ok || refusalErr.Code != "decided" {
 		t.Fatalf("second approval error = %T %v, want decided refusal", err, err)
 	}
 }
@@ -55,12 +56,12 @@ func TestOrchGrantsUnchosenAndSigningOff(t *testing.T) {
 	}
 	if _, err := guard.Approve(ctx, "request"); err == nil {
 		t.Fatal("approval passed before orch grants were chosen")
-	} else if refusalErr, ok := err.(grants.GuardRefusal); !ok || refusalErr.Code != "not-chosen" {
+	} else if refusalErr, ok := guardRefusal(err); !ok || refusalErr.Code != "not-chosen" {
 		t.Fatalf("Approve() error = %T %v, want not-chosen refusal", err, err)
 	}
 	if _, err := guard.Challenge(ctx, "request"); err == nil {
 		t.Fatal("Challenge() passed for orch's own grant layer")
-	} else if refusalErr, ok := err.(grants.GuardRefusal); !ok || refusalErr.Code != "signing-off" || refusalErr.Message != noSignature {
+	} else if refusalErr, ok := guardRefusal(err); !ok || refusalErr.Code != "signing-off" || refusalErr.Message != noSignature {
 		t.Fatalf("Challenge() error = %T %v, want signing-off refusal", err, err)
 	}
 	if _, err := guard.ApproveSigned(ctx, "request", "nonce", "signature"); err == nil {
@@ -73,7 +74,7 @@ func TestOrchGrantsDenyAndUnknownRequest(t *testing.T) {
 	guard := OrchGrants(ctx, db, types.GrantSettings{}, true, func() time.Time { return time.UnixMilli(20) })
 	if err := requirePending(ctx, db, "missing"); err == nil {
 		t.Fatal("requirePending accepted an unknown request")
-	} else if refusalErr, ok := err.(grants.GuardRefusal); !ok || refusalErr.Code != "unknown" {
+	} else if refusalErr, ok := guardRefusal(err); !ok || refusalErr.Code != "unknown" {
 		t.Fatalf("requirePending() error = %T %v, want unknown refusal", err, err)
 	}
 	request, err := guard.Request(ctx, types.GrantAction{Kind: types.GrantKindCommandRun, Params: map[string]string{"command": "false"}}, orchd.Optional[string]{}, false)
@@ -85,7 +86,13 @@ func TestOrchGrantsDenyAndUnknownRequest(t *testing.T) {
 	}
 	if err := guard.Deny(ctx, request.Id); err == nil {
 		t.Fatal("second denial passed")
-	} else if refusalErr, ok := err.(grants.GuardRefusal); !ok || refusalErr.Code != "decided" {
+	} else if refusalErr, ok := guardRefusal(err); !ok || refusalErr.Code != "decided" {
 		t.Fatalf("second denial error = %T %v, want decided refusal", err, err)
 	}
+}
+
+// guardRefusal is err as the guard's refusal, and false when it is another error.
+func guardRefusal(err error) (grants.GuardRefusal, bool) {
+	var refused grants.GuardRefusal
+	return refused, errors.As(err, &refused)
 }

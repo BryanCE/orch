@@ -12,7 +12,7 @@ func TestNotTheHumanParity(t *testing.T) {
 			switch call.Fn {
 			case "notTheHuman":
 				id := parity.Arg[string](t, call, 0)
-				parity.Same(t, call, NotTheHuman(id))
+				parity.SameError(t, call, NotTheHuman(id))
 			default:
 				t.Fatalf("unknown parity function %q", call.Fn)
 			}

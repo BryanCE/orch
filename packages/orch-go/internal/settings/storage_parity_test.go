@@ -32,8 +32,11 @@ func TestSettingsStorageParity(t *testing.T) {
 		"empty":   InMemorySettingsStorage(orchd.Optional[string]{}, fixed),
 	}
 	holder := func(name string) *HeldSettingsStorage {
-		store, ok := stores[name].(*HeldSettingsStorage)
-		if !ok {
+		var store *HeldSettingsStorage
+		switch held := stores[name].(type) {
+		case *HeldSettingsStorage:
+			store = held
+		default:
 			t.Fatalf("%s is not a held storage", name)
 		}
 		return store
@@ -54,7 +57,7 @@ func TestSettingsStorageParity(t *testing.T) {
 					return next, nil
 				})
 				if err != nil {
-					parity.Same(t, call, err)
+					parity.SameError(t, call, err)
 					return
 				}
 				after, err := store.Read()

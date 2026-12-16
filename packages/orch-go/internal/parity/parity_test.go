@@ -28,7 +28,7 @@ func TestSameReportsDifference(t *testing.T) {
 	if report := mismatch(callWith(`{"a":2}`), map[string]int{"a": 1}); report == "" {
 		t.Fatal(`mismatch passed {"a":1} against {"a":2}`)
 	}
-	if report := mismatch(callWith(`{"error":"boom"}`), errBoom{}); report != "" {
+	if report := mismatch(callWith(`{"error":"boom"}`), errorResultOf(errBoom{})); report != "" {
 		t.Fatalf("mismatch failed a Go error against its TypeScript error: %s", report)
 	}
 }

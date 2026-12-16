@@ -36,7 +36,7 @@ func TestAutomaticSettingsRepairParity(t *testing.T) {
 			manager := FileSettingsManager(reg, types.OrchDir(work))
 			repair, err := AutomaticSettingsRepair(reg, manager)
 			if err != nil {
-				parity.Same(t, call, errors.New(strings.ReplaceAll(err.Error(), work, "<dir>")))
+				parity.SameError(t, call, errors.New(strings.ReplaceAll(err.Error(), work, "<dir>")))
 				return
 			}
 			if repair == nil {
@@ -44,7 +44,7 @@ func TestAutomaticSettingsRepairParity(t *testing.T) {
 				return
 			}
 			if err := repair.Apply(); err != nil {
-				parity.Same(t, call, errors.New(strings.ReplaceAll(err.Error(), work, "<dir>")))
+				parity.SameError(t, call, errors.New(strings.ReplaceAll(err.Error(), work, "<dir>")))
 				return
 			}
 			parity.Same(t, call, map[string]any{"changes": repair.Changes, "after": writtenJSON(t, manager)})

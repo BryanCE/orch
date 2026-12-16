@@ -25,7 +25,7 @@ func TestTuningParity(t *testing.T) {
 			}
 			got, err := ResolveTuningOrDie(flags, settings, harness, pinned)
 			if err != nil {
-				parity.Same(t, c, err)
+				parity.SameError(t, c, err)
 			} else {
 				parity.Same(t, c, got)
 			}

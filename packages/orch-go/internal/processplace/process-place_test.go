@@ -128,7 +128,7 @@ func unmarshal(t *testing.T, data json.RawMessage, into any) {
 func sameOrError(t *testing.T, call parity.Call, got any, err error) {
 	t.Helper()
 	if err != nil {
-		parity.Same(t, call, err)
+		parity.SameError(t, call, err)
 		return
 	}
 	parity.Same(t, call, got)

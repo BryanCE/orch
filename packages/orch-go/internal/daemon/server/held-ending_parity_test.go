@@ -24,7 +24,7 @@ func TestEndHeldAgentsParity(t *testing.T) {
 			case "endHeldAgents":
 				why := parity.Arg[string](t, call, 0)
 				err := server.EndHeldAgents(ctx, state, why, func() time.Time { return time.UnixMilli(0) })
-				parity.Same(t, call, err)
+				parity.SameError(t, call, err)
 			default:
 				t.Fatalf("unknown parity function %q", call.Fn)
 			}

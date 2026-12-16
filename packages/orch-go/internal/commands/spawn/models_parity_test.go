@@ -17,7 +17,7 @@ func TestRefuseModelChangeParity(t *testing.T) {
 				admitted := parity.Arg[admittedModel](t, call, 1)
 				launched := parity.Arg[orchd.Optional[string]](t, call, 2)
 				model := parity.Arg[string](t, call, 3)
-				parity.Same(t, call, RefuseModelChange(harness, admitted, launched, model))
+				parity.SameError(t, call, RefuseModelChange(harness, admitted, launched, model))
 			default:
 				t.Fatalf("unknown parity function %q", call.Fn)
 			}

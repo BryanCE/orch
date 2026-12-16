@@ -16,13 +16,13 @@ import (
 	"github.com/BryanCE/orch/packages/orch-go/internal/buildstamp"
 	"github.com/BryanCE/orch/packages/orch-go/internal/commands"
 	"github.com/BryanCE/orch/packages/orch-go/internal/commands/index"
+	"github.com/BryanCE/orch/packages/orch-go/internal/log/logtest"
 	proto "github.com/BryanCE/orch/packages/orch-go/internal/orchd"
 	"github.com/BryanCE/orch/packages/orch-go/internal/services"
 	"github.com/BryanCE/orch/packages/orch-go/internal/settings"
 	"github.com/BryanCE/orch/packages/orch-go/internal/testenv"
 	"github.com/BryanCE/orch/packages/orch-go/internal/types"
 	"github.com/BryanCE/orch/packages/orch-go/internal/util"
-	"github.com/BryanCE/orch/packages/orch-go/internal/log/logtest"
 )
 
 // freePort is a TCP port nothing listens on, so a test orchd never meets the one on this machine.
@@ -33,8 +33,11 @@ func freePort(t *testing.T) int {
 		t.Fatal(err)
 	}
 	defer listener.Close()
-	addr, isTCP := listener.Addr().(*net.TCPAddr)
-	if !isTCP {
+	var addr *net.TCPAddr
+	switch held := listener.Addr().(type) {
+	case *net.TCPAddr:
+		addr = held
+	default:
 		t.Fatalf("listener address %v is not TCP", listener.Addr())
 	}
 	return addr.Port

@@ -19,7 +19,7 @@ func TestReapCandidatesParity(t *testing.T) {
 				}
 				got, err := ReapCandidates(rows)
 				if err != nil {
-					parity.Same(t, call, err)
+					parity.SameError(t, call, err)
 					return
 				}
 				parity.Same(t, call, got)

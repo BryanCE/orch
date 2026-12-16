@@ -28,7 +28,7 @@ func TestOwnershipParity(t *testing.T) {
 				parity.SameResult(t, call, acquired, err)
 			case "releaseDaemonLock":
 				err := server.ReleaseDaemonLock(orchDir)
-				parity.Same(t, call, err)
+				parity.SameError(t, call, err)
 			default:
 				t.Fatalf("unknown parity function %q", call.Fn)
 			}

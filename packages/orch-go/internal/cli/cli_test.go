@@ -51,7 +51,7 @@ func TestParseParity(t *testing.T) {
 		spec, argv, globals := parity.Arg[orchd.CommandSpec](t, c, 0), parity.Arg[[]string](t, c, 1), parity.Arg[[]orchd.FlagSpec](t, c, 2)
 		got, err := ParseInvocation(spec, argv, globals)
 		if err != nil {
-			parity.Same(t, c, err)
+			parity.SameError(t, c, err)
 		} else {
 			parity.Same(t, c, got)
 		}
@@ -73,7 +73,7 @@ func TestCountParity(t *testing.T) {
 		spec := orchd.CommandSpec{Name: "tail", Summary: "tail", Flags: flagSpecs}
 		got, err := ReadCount(Invocation{Command: spec, Path: []string{"tail"}, Flags: flags})
 		if err != nil {
-			parity.Same(t, c, err)
+			parity.SameError(t, c, err)
 		} else {
 			parity.Same(t, c, got)
 		}
@@ -107,6 +107,6 @@ func TestHelpParity(t *testing.T) {
 }
 func TestUsageErrorParity(t *testing.T) {
 	for _, c := range parity.Calls(t, "scripts/parity/cli/spec.ts") {
-		parity.Same(t, c, UsageError{Message: parity.Arg[string](t, c, 0)})
+		parity.SameError(t, c, UsageError{Message: parity.Arg[string](t, c, 0)})
 	}
 }

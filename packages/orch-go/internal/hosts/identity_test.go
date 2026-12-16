@@ -12,14 +12,14 @@ func TestHostIdentityParity(t *testing.T) {
 		case "hostIdentity":
 			got, err := HostIdentity()
 			if err != nil {
-				parity.Same(t, call, err)
+				parity.SameError(t, call, err)
 			} else {
 				parity.Same(t, call, got)
 			}
 		case "boxHostIds":
 			got, err := BoxHostIDs()
 			if err != nil {
-				parity.Same(t, call, err)
+				parity.SameError(t, call, err)
 			} else {
 				parity.Same(t, call, got)
 			}

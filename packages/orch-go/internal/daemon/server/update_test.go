@@ -31,7 +31,7 @@ func TestCheckReleaseParity(t *testing.T) {
 		got, err := CheckRelease(context.Background(), settings, util.PackageManifest{Name: "@example/orch", Version: "1.0.0"}, server.Client())
 		server.Close()
 		if err != nil {
-			parity.Same(t, call, err)
+			parity.SameError(t, call, err)
 		} else {
 			parity.Same(t, call, got)
 		}

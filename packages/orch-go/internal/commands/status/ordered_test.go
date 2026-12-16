@@ -22,8 +22,11 @@ func keysOf(t *testing.T, text string) []string {
 		if err != nil {
 			t.Fatal(err)
 		}
-		key, isString := token.(string)
-		if !isString {
+		var key string
+		switch held := token.(type) {
+		case string:
+			key = held
+		default:
 			t.Fatalf("an object key read as %v", token)
 		}
 		keys = append(keys, key)

@@ -67,8 +67,12 @@ func TestResolvePeerUsesDaemonLink(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	resolved, ok := got.(types.PeerResolutionPeer)
-	if !ok || resolved.Peer.Key != "key" {
+	switch resolved := got.(type) {
+	case types.PeerResolutionPeer:
+		if resolved.Peer.Key != "key" {
+			t.Fatalf("ResolvePeer() = %#v", got)
+		}
+	default:
 		t.Fatalf("ResolvePeer() = %#v", got)
 	}
 	if fake.method != types.RpcMethod("peer-view") {

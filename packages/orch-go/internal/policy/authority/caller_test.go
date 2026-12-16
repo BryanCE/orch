@@ -70,7 +70,7 @@ func TestCallerParity(t *testing.T) {
 		case "requireOperator":
 			credential := ownProcess(parity.Arg[orchd.Caller](t, call, 0))
 			act := parity.Arg[string](t, call, 1)
-			parity.Same(t, call, RequireOperator(ctx, db, credential, act))
+			parity.SameError(t, call, RequireOperator(ctx, db, credential, act))
 		default:
 			t.Fatalf("unknown parity function %q", call.Fn)
 		}

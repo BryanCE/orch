@@ -23,7 +23,7 @@ func TestLifecycleParity(t *testing.T) {
 			target := parity.Arg[string](t, call, 3)
 			got, err := ResolveAgentView(views, panes, presence, target)
 			if err != nil {
-				parity.Same(t, call, err)
+				parity.SameError(t, call, err)
 			} else {
 				parity.Same(t, call, got)
 			}

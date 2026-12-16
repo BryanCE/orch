@@ -62,7 +62,7 @@ func TestHostParity(t *testing.T) {
 		case "hostIdFrom":
 			got, err := HostIdFrom(parity.Arg[string](t, c, 0))
 			if err != nil {
-				parity.Same(t, c, err)
+				parity.SameError(t, c, err)
 			} else {
 				parity.Same(t, c, got)
 			}
@@ -75,7 +75,7 @@ func TestHostParity(t *testing.T) {
 		case "hostOsOf":
 			got, err := HostOsOf(parity.Arg[string](t, c, 0))
 			if err != nil {
-				parity.Same(t, c, err)
+				parity.SameError(t, c, err)
 			} else {
 				parity.Same(t, c, got)
 			}

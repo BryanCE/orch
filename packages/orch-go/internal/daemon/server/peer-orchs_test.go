@@ -45,7 +45,7 @@ func TestPeerOrchsParity(t *testing.T) {
 			parity.Same(t, call, got)
 		case "RequirePaired":
 			got := requirePaired(context.Background(), db, parity.Arg[string](t, call, 0), parity.Arg[string](t, call, 1))
-			parity.Same(t, call, got)
+			parity.SameError(t, call, got)
 		default:
 			t.Fatalf("unknown parity function %q", call.Fn)
 		}

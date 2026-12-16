@@ -23,7 +23,7 @@ func TestCallerSelfParity(t *testing.T) {
 		}
 		got, err := CallerSelf(ctx, db, presence.NewBook(handle, types.OrchDir(dir), processplace.NewLiveness(testprobe.Process{}, handle), func(error) {}), parity.Arg[CallerSelfParams](t, call, 0))
 		if err != nil {
-			parity.Same(t, call, err)
+			parity.SameError(t, call, err)
 			continue
 		}
 		parity.Same(t, call, got)

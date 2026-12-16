@@ -12,7 +12,7 @@ func TestResolvePureFunctions(t *testing.T) {
 		if call.Fn != "refuseForeignTarget" {
 			t.Fatalf("unknown parity function %q", call.Fn)
 		}
-		parity.Same(t, call, RefuseForeignTarget(parity.Arg[string](t, call, 0)))
+		parity.SameError(t, call, RefuseForeignTarget(parity.Arg[string](t, call, 0)))
 	}
 }
 

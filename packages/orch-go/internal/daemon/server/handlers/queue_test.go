@@ -31,7 +31,7 @@ func TestQueueHandlersParity(t *testing.T) {
 			params := parity.Arg[CancelQueuedParams](t, c, 1)
 			got, err := CancelQueued(context.Background(), s, params, time.UnixMilli(0))
 			if err != nil {
-				parity.Same(t, c, err)
+				parity.SameError(t, c, err)
 				continue
 			}
 			parity.Same(t, c, got)
@@ -39,7 +39,7 @@ func TestQueueHandlersParity(t *testing.T) {
 			params := parity.Arg[EditQueuedParams](t, c, 1)
 			got, err := EditQueued(context.Background(), s, params, time.UnixMilli(0))
 			if err != nil {
-				parity.Same(t, c, err)
+				parity.SameError(t, c, err)
 				continue
 			}
 			parity.Same(t, c, got)
@@ -47,7 +47,7 @@ func TestQueueHandlersParity(t *testing.T) {
 			params := parity.Arg[TakeOnQueuedParams](t, c, 1)
 			got, err := TakeOnQueued(context.Background(), s, params, time.UnixMilli(0))
 			if err != nil {
-				parity.Same(t, c, err)
+				parity.SameError(t, c, err)
 				continue
 			}
 			parity.Same(t, c, got)
@@ -55,7 +55,7 @@ func TestQueueHandlersParity(t *testing.T) {
 			params := parity.Arg[ReapQueuedParams](t, c, 1)
 			got, err := ReapQueued(context.Background(), s, params)
 			if err != nil {
-				parity.Same(t, c, err)
+				parity.SameError(t, c, err)
 				continue
 			}
 			parity.Same(t, c, got)
@@ -63,7 +63,7 @@ func TestQueueHandlersParity(t *testing.T) {
 			params := parity.Arg[orchd.QueueIntakeBody](t, c, 1)
 			got, err := IntakeQueued(context.Background(), s, params, time.UnixMilli(0))
 			if err != nil {
-				parity.Same(t, c, err)
+				parity.SameError(t, c, err)
 				continue
 			}
 			parity.Same(t, c, got)

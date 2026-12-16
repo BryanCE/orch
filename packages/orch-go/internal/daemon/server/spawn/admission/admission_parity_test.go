@@ -19,7 +19,7 @@ func TestTabCapacityParity(t *testing.T) {
 				occupied := parity.Arg[int64](t, call, 2)
 				requested := parity.Arg[int64](t, call, 3)
 				got := admission.AssertTabCapacity(settings, tab, occupied, requested)
-				parity.Same(t, call, got)
+				parity.SameError(t, call, got)
 			default:
 				t.Fatalf("unknown parity function %q", call.Fn)
 			}

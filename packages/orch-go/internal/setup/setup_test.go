@@ -49,7 +49,7 @@ func TestIOParity(t *testing.T) {
 			options := parity.Arg[[]string](t, c, 1)
 			got, err := validatePromptSelections(values, options)
 			if err != nil {
-				parity.Same(t, c, err)
+				parity.SameError(t, c, err)
 			} else {
 				parity.Same(t, c, got)
 			}
@@ -66,7 +66,7 @@ func TestIOParity(t *testing.T) {
 				continue
 			}
 			_, err := WithSpinner(start, stop, func() (string, error) { return "", errors.New("failed") })
-			parity.Same(t, c, err)
+			parity.SameError(t, c, err)
 		default:
 			t.Fatalf("unknown call %s", c.Fn)
 		}
@@ -93,7 +93,7 @@ func TestNotifierParity(t *testing.T) {
 			id := parity.Arg[string](t, c, 0)
 			got, err := renderNotifyEntry(id, parity.Arg[NotifierConfig](t, c, 1))
 			if err != nil {
-				parity.Same(t, c, err)
+				parity.SameError(t, c, err)
 			} else {
 				parity.Same(t, c, got)
 			}

@@ -34,7 +34,7 @@ func TestProjectSettingsParity(t *testing.T) {
 		case "parseProjectSettingsRoot":
 			got, err := ParseProjectSettingsRoot(testRegistry(t), parity.Arg[*schema.Value](t, recorded, 0), parity.Arg[string](t, recorded, 1), parity.Arg[string](t, recorded, 2))
 			if err != nil {
-				parity.Same(t, recorded, err)
+				parity.SameError(t, recorded, err)
 			} else {
 				parity.Same(t, recorded, got)
 			}
@@ -53,7 +53,7 @@ func TestProjectSettingsParity(t *testing.T) {
 					}
 					continue
 				}
-				parity.Same(t, recorded, err)
+				parity.SameError(t, recorded, err)
 			} else {
 				parity.Same(t, recorded, got)
 			}
@@ -61,19 +61,19 @@ func TestProjectSettingsParity(t *testing.T) {
 			root := parity.Arg[*schema.Value](t, recorded, 2)
 			values, err := ParseProjectSettingsRoot(testRegistry(t), root, parity.Arg[string](t, recorded, 0), "")
 			if err != nil {
-				parity.Same(t, recorded, err)
+				parity.SameError(t, recorded, err)
 				continue
 			}
 			got, err := MergeProjectSettings(parity.Arg[string](t, recorded, 0), parity.Arg[types.OrchSettings](t, recorded, 1), values)
 			if err != nil {
-				parity.Same(t, recorded, err)
+				parity.SameError(t, recorded, err)
 			} else {
 				parity.Same(t, recorded, got)
 			}
 		case "globalOnlySettings":
 			got, err := GlobalOnlySettings(testProjectManager(t))
 			if err != nil {
-				parity.Same(t, recorded, err)
+				parity.SameError(t, recorded, err)
 			} else {
 				parity.Same(t, recorded, got)
 			}
@@ -84,7 +84,7 @@ func TestProjectSettingsParity(t *testing.T) {
 			}
 			got, err := ValidProjectSettings(project)
 			if err != nil {
-				parity.Same(t, recorded, err)
+				parity.SameError(t, recorded, err)
 			} else {
 				parity.Same(t, recorded, got)
 			}

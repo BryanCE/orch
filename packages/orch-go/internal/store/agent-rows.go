@@ -506,11 +506,14 @@ func (s *Store) ChildrenOf(ctx context.Context, spawnedBy string) ([]types.Agent
 // IsLiveAgentIdentity reports whether raw JSON has the shape of a session identity and names an agent that has not
 // ended. The identity is decoded at this boundary.
 func (s *Store) IsLiveAgentIdentity(ctx context.Context, raw json.RawMessage) (bool, error) {
-	var identity types.SessionAgentIdentity
+	var identity struct {
+		ID   string `json:"id"`
+		Kind string `json:"kind"`
+	}
 	if err := json.Unmarshal(raw, &identity); err != nil {
 		return false, nil
 	}
-	if identity.ID == "" || identity.Kind != "session" {
+	if identity.ID == "" || identity.Kind != sessionAgentKind {
 		return false, nil
 	}
 	live, err := liveAgentID(ctx, s.db, stmt(AgentsTable+".id = ?", identity.ID))
@@ -549,14 +552,39 @@ func (s *Store) AgentIDBySessionToken(ctx context.Context, sessionToken string) 
 	return liveAgentID(ctx, s.db, stmt(AgentsTable+".session_token = ?", sessionToken))
 }
 
-// sessionRegistration is the identity a registering session gets. Repointed is true when the session's process
-// named an agent that its token did not, so the token moved onto that agent. Agent is the same identity as the
-// embedded one, under the name the wire carries.
-type sessionRegistration struct {
-	types.SessionAgentIdentity
-	Repointed bool                       `json:"repointed"`
-	Agent     types.SessionAgentIdentity `json:"agent"`
+// sessionAgent is the agent a session registered as. Its kind is always "session", which only the
+// JSON form carries.
+type sessionAgent struct {
+	ID    string
+	Label string
 }
+
+// sessionAgentKind is the kind every session agent has on the wire.
+const sessionAgentKind = "session"
+
+// sessionRegistration is the identity a registering session gets. Repointed is true when the session's process
+// named an agent that its token did not, so the token moved onto that agent.
+type sessionRegistration struct {
+	sessionAgent
+	Repointed bool
+}
+
+// MarshalJSON writes the registration as the wire carries it: the identity's own keys, whether it was
+// repointed, and the same identity again under agent.
+func (r sessionRegistration) MarshalJSON() ([]byte, error) {
+	type identity struct {
+		ID    string `json:"id"`
+		Label string `json:"label"`
+		Kind  string `json:"kind"`
+	}
+	agent := identity{ID: r.ID, Label: r.Label, Kind: sessionAgentKind}
+	return json.Marshal(struct {
+		identity
+		Repointed bool     `json:"repointed"`
+		Agent     identity `json:"agent"`
+	}{identity: agent, Repointed: r.Repointed, Agent: agent})
+}
+
 
 // recordPlexer records the plexer a registering session observed, and the version of it on this host. The
 // plexer and handle name a pane on one machine, so they are written only for a session placed here.
@@ -589,7 +617,7 @@ func (s *Store) GetOrCreateSessionAgent(ctx context.Context, input types.Session
 	}
 	process := orchd.HostedProcess{Host: input.Host.Id, Pid: input.Pid, StartToken: orchd.Some(input.StartToken)}
 	var repointed bool
-	var identity types.SessionAgentIdentity
+	var identity sessionAgent
 	err := s.Atomically(ctx, func(ctx context.Context) error {
 		var err error
 		token := input.SessionToken
@@ -643,7 +671,7 @@ func (s *Store) GetOrCreateSessionAgent(ctx context.Context, input types.Session
 					return err
 				}
 			}
-			identity = types.SessionAgentIdentity{ID: id, Label: input.Label, Kind: "session"}
+			identity = sessionAgent{ID: id, Label: input.Label}
 			return nil
 		}
 
@@ -694,7 +722,7 @@ func (s *Store) GetOrCreateSessionAgent(ctx context.Context, input types.Session
 				return err
 			}
 		}
-		identity = types.SessionAgentIdentity{ID: id, Label: input.Label, Kind: "session"}
+		identity = sessionAgent{ID: id, Label: input.Label}
 		return nil
 	})
 	if err != nil {
@@ -703,7 +731,7 @@ func (s *Store) GetOrCreateSessionAgent(ctx context.Context, input types.Session
 	if err := s.RefreshAgent(ctx, identity.ID); err != nil {
 		return sessionRegistration{}, err
 	}
-	return sessionRegistration{SessionAgentIdentity: identity, Repointed: repointed, Agent: identity}, nil
+	return sessionRegistration{sessionAgent: identity, Repointed: repointed}, nil
 }
 
 // HostByID returns one registered host, or nil. A row whose os is not a known one is refused.

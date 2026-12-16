@@ -160,15 +160,12 @@ func printAdopted(adopted []orchd.OrphanOutput, jsonOut bool) error {
 // reapHint is the line under a reap candidate in the picker.
 func reapHint(candidate orchd.ReapCandidate) string {
 	ownership := "unleased"
-	kind, err := candidate.Ownership.Kind()
-	if err == nil {
-		switch kind {
-		case orchd.ReapOwnershipKindLeased:
-			if leased, err := candidate.Ownership.AsReapOwnershipLeased(); err == nil {
-				ownership = "leased by " + leased.Holder
-			}
-		case orchd.ReapOwnershipKindUnleased:
-			if unleased, err := candidate.Ownership.AsReapOwnershipUnleased(); err == nil && unleased.Reason == orchd.ReapOwnershipUnleasedReasonHolderGone {
+	if variant, err := candidate.Ownership.Variant(); err == nil {
+		switch owner := variant.(type) {
+		case orchd.ReapOwnershipLeased:
+			ownership = "leased by " + owner.Holder
+		case orchd.ReapOwnershipUnleased:
+			if owner.Reason == orchd.ReapOwnershipUnleasedReasonHolderGone {
 				ownership = "holder gone"
 			}
 		}

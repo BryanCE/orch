@@ -23,9 +23,17 @@ func TestSigningViewOf(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	signer, err := garmView.AsTpm()
-	if err != nil || signer.Kind != orchd.SignerKindTpm || signer.KeyName != "key" {
-		t.Fatalf("got %+v %v", signer, err)
+	variant, err := garmView.Variant()
+	if err != nil {
+		t.Fatal(err)
+	}
+	switch signer := variant.(type) {
+	case orchd.SignerView:
+		if signer.Kind != orchd.SignerKindTpm || signer.KeyName != "key" {
+			t.Fatalf("got %+v", signer)
+		}
+	case orchd.SigningViewOrch:
+		t.Fatalf("got %+v", variant)
 	}
 }
 

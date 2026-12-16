@@ -2,6 +2,7 @@ package commands
 
 import (
 	"context"
+	"errors"
 	"fmt"
 	"time"
 
@@ -92,11 +93,16 @@ func selectedRecords(ctx context.Context, services types.Services, options types
 	if err != nil {
 		return orchd.Optional[string]{}, nil, err
 	}
-	reading, err := answer.reading.AsLog()
+	variant, err := answer.reading.Variant()
 	if err != nil {
 		return orchd.Optional[string]{}, nil, err
 	}
-	return answer.Host, reading.Records, nil
+	switch reading := variant.(type) {
+	case orchd.AgentReadingLog:
+		return answer.Host, reading.Records, nil
+	case orchd.AgentReadingResult, orchd.AgentReadingScreen, orchd.AgentReadingSession, orchd.AgentReadingTail:
+	}
+	return orchd.Optional[string]{}, nil, errors.New("orchd did not answer the log read with log records")
 }
 
 // CmdLogs prints the structured diagnosis records.

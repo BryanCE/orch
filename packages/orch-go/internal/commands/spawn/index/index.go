@@ -76,27 +76,18 @@ func executeSpawn(ctx context.Context, services types.Services, request spawn.Sp
 	if err != nil {
 		return err
 	}
-	kind, err := result.Kind()
+	variant, err := result.Variant()
 	if err != nil {
 		return err
 	}
-	switch kind {
-	case orchd.SpawnResultKindAnswer:
-		answer, err := result.AsAnswer()
-		if err != nil {
-			return err
-		}
-		AnswerNoEnvironmentRole(request.JSON, answer.Text)
+	switch outcome := variant.(type) {
+	case orchd.EnvironmentAnswer:
+		AnswerNoEnvironmentRole(request.JSON, outcome.Text)
 		return nil
-	case orchd.SpawnResultKindSpawned:
-		spawned, err := result.AsSpawned()
-		if err != nil {
-			return err
-		}
-		return ReportSpawned(ctx, services, request, spawned)
-	default:
-		return fmt.Errorf("orchd answered spawn with an unknown outcome %q", kind)
+	case orchd.Spawned:
+		return ReportSpawned(ctx, services, request, outcome)
 	}
+	return fmt.Errorf("orchd answered spawn with an unknown outcome")
 }
 
 // CmdSpawn is `orch spawn`.
@@ -222,26 +213,17 @@ func tileDirectory(dir string, given bool) (string, error) {
 
 // reportTileResult reports a tile answer, or a tiled placement and pins its model when the harness takes one.
 func reportTileResult(ctx context.Context, services types.Services, result wire.TileResult, asJSON bool) error {
-	kind, err := result.Kind()
+	variant, err := result.Variant()
 	if err != nil {
 		return err
 	}
-	switch kind {
-	case orchd.TileResultKindAnswer:
-		answer, err := result.AsAnswer()
-		if err != nil {
-			return err
-		}
-		AnswerNoEnvironmentRole(asJSON, answer.Text)
+	var tiled orchd.TileResultTiled
+	switch outcome := variant.(type) {
+	case orchd.EnvironmentAnswer:
+		AnswerNoEnvironmentRole(asJSON, outcome.Text)
 		return nil
-	case orchd.TileResultKindTiled:
-		// The tiled outcome continues below.
-	default:
-		return fmt.Errorf("orchd answered tile with an unknown outcome %q", kind)
-	}
-	tiled, err := result.AsTiled()
-	if err != nil {
-		return err
+	case orchd.TileResultTiled:
+		tiled = outcome
 	}
 	reportTiled(asJSON, tiled)
 	// A harness that cannot change a running session's model launched on it already.

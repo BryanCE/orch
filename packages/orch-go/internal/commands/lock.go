@@ -39,32 +39,20 @@ type lockVerdict struct {
 
 // decodeLockVerdict reads orchd's answer to a command-lock ask, one field per variant it carries.
 func decodeLockVerdict(result wire.CommandLockResult) (lockVerdict, error) {
-	kind, err := result.Kind()
+	variant, err := result.Variant()
 	if err != nil {
 		return lockVerdict{}, err
 	}
-	switch kind {
-	case orchd.CommandLockResultKindRun:
-		run, err := result.AsRun()
-		if err != nil {
-			return lockVerdict{}, err
-		}
-		return lockVerdict{Verdict: string(run.Verdict), Patterns: run.Patterns}, nil
-	case orchd.CommandLockResultKindWait:
-		wait, err := result.AsWait()
-		if err != nil {
-			return lockVerdict{}, err
-		}
-		return lockVerdict{Verdict: string(wait.Verdict), Pattern: wait.Pattern, Holder: wait.Holder}, nil
-	case orchd.CommandLockResultKindGaveUp:
-		gaveUp, err := result.AsGaveUp()
-		if err != nil {
-			return lockVerdict{}, err
-		}
-		return lockVerdict{Verdict: string(gaveUp.Verdict), Pattern: gaveUp.Pattern, Holder: gaveUp.Holder, WaitedMs: gaveUp.WaitedMs}, nil
-	default:
-		return lockVerdict{}, fmt.Errorf("command-lock verdict %q is not run, wait or gave-up", kind)
+	var verdict lockVerdict
+	switch outcome := variant.(type) {
+	case orchd.CommandLockResultRun:
+		verdict = lockVerdict{Verdict: string(outcome.Verdict), Patterns: outcome.Patterns}
+	case orchd.CommandLockResultWait:
+		verdict = lockVerdict{Verdict: string(outcome.Verdict), Pattern: outcome.Pattern, Holder: outcome.Holder}
+	case orchd.CommandLockResultGaveUp:
+		verdict = lockVerdict{Verdict: string(outcome.Verdict), Pattern: outcome.Pattern, Holder: outcome.Holder, WaitedMs: outcome.WaitedMs}
 	}
+	return verdict, nil
 }
 
 // jsRound rounds half up, as JavaScript's Math.round does.

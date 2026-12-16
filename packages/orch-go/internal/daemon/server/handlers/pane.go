@@ -249,67 +249,50 @@ func onPaneInput(ctx context.Context, state *server.DaemonState, agent types.Her
 
 // PaneHere works the pane of an agent this orchd runs.
 func PaneHere(ctx context.Context, state *server.DaemonState, agent types.HereAgent, action orchd.PaneAction) (orchd.PaneOutcome, error) {
-	kind, err := action.Kind()
+	variant, err := action.Variant()
 	if err != nil {
 		return orchd.PaneOutcome{}, err
 	}
-	switch kind {
-	case orchd.PaneActionKindKeys:
-		return paneKeys(ctx, state, agent, action)
-	case orchd.PaneActionKindFocus:
+	switch v := variant.(type) {
+	case orchd.PaneActionKeys:
+		return paneKeys(ctx, state, agent, v)
+	case orchd.PaneActionFocus:
 		return onPaneInput(ctx, state, agent, "focus", paneNeedPane, func(input types.AgentInputRole[types.PlacedHandle], handle types.PlacedHandle) error {
 			return input.Focus(ctx, handle)
 		})
-	case orchd.PaneActionKindZoom:
-		return paneZoom(ctx, state, agent, action)
-	case orchd.PaneActionKindLabel:
-		return paneLabel(ctx, state, agent, action)
-	case orchd.PaneActionKindMove:
-		return paneMove(ctx, state, agent, action)
-	case orchd.PaneActionKindGroup:
+	case orchd.PaneActionZoom:
+		return paneZoom(ctx, state, agent, v)
+	case orchd.PaneActionLabel:
+		return paneLabel(ctx, state, agent, v)
+	case orchd.PaneActionMove:
+		return paneMove(ctx, state, agent, v)
+	case orchd.PaneActionGroup:
 		return onPane(ctx, state, agent, "tab", paneNeedPane, paneInventoryRole, func(_ types.PlacementInventoryRole[types.PlacedHandle], handle types.PlacedHandle, backend types.Backend[types.PlacedHandle]) (orchd.Optional[string], error) {
 			return groupOf(ctx, backend, handle)
 		})
-	default:
-		return orchd.PaneOutcome{}, fmt.Errorf("unknown pane action %s", kind)
 	}
+	return orchd.PaneOutcome{}, fmt.Errorf("unknown pane action %v", action)
 }
 
-func paneKeys(ctx context.Context, state *server.DaemonState, agent types.HereAgent, action orchd.PaneAction) (orchd.PaneOutcome, error) {
-	keys, err := action.AsKeys()
-	if err != nil {
-		return orchd.PaneOutcome{}, err
-	}
+func paneKeys(ctx context.Context, state *server.DaemonState, agent types.HereAgent, keys orchd.PaneActionKeys) (orchd.PaneOutcome, error) {
 	return onPaneInput(ctx, state, agent, "keys", paneNeedInput, func(input types.AgentInputRole[types.PlacedHandle], handle types.PlacedHandle) error {
 		return input.SendKeys(ctx, handle, keys.Keys)
 	})
 }
 
-func paneZoom(ctx context.Context, state *server.DaemonState, agent types.HereAgent, action orchd.PaneAction) (orchd.PaneOutcome, error) {
-	zoom, err := action.AsZoom()
-	if err != nil {
-		return orchd.PaneOutcome{}, err
-	}
+func paneZoom(ctx context.Context, state *server.DaemonState, agent types.HereAgent, zoom orchd.PaneActionZoom) (orchd.PaneOutcome, error) {
 	return onPane(ctx, state, agent, "zoom", paneNeedPane, paneZoomRole, func(role types.ZoomRole[types.PlacedHandle], handle types.PlacedHandle, _ types.Backend[types.PlacedHandle]) (orchd.Optional[string], error) {
 		return orchd.Optional[string]{}, role.SetZoom(ctx, handle, zoom.Mode)
 	})
 }
 
-func paneLabel(ctx context.Context, state *server.DaemonState, agent types.HereAgent, action orchd.PaneAction) (orchd.PaneOutcome, error) {
-	label, err := action.AsLabel()
-	if err != nil {
-		return orchd.PaneOutcome{}, err
-	}
+func paneLabel(ctx context.Context, state *server.DaemonState, agent types.HereAgent, label orchd.PaneActionLabel) (orchd.PaneOutcome, error) {
 	return onPane(ctx, state, agent, "rename --pane", paneNeedPane, paneLabelRole, func(labeling types.LabelRole[types.PlacedHandle], handle types.PlacedHandle, _ types.Backend[types.PlacedHandle]) (orchd.Optional[string], error) {
 		return orchd.Optional[string]{}, labeling.SetLabel(ctx, handle, label.Label)
 	})
 }
 
-func paneMove(ctx context.Context, state *server.DaemonState, agent types.HereAgent, action orchd.PaneAction) (orchd.PaneOutcome, error) {
-	move, err := action.AsMove()
-	if err != nil {
-		return orchd.PaneOutcome{}, err
-	}
+func paneMove(ctx context.Context, state *server.DaemonState, agent types.HereAgent, move orchd.PaneActionMove) (orchd.PaneOutcome, error) {
 	return onPane(ctx, state, agent, "move", paneNeedPane, paneHomeRole, func(home types.GroupHomeRole[types.PlacedHandle], handle types.PlacedHandle, backend types.Backend[types.PlacedHandle]) (orchd.Optional[string], error) {
 		return movePane(ctx, state, agent, move, home, handle, backend)
 	})

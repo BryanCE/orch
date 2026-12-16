@@ -162,16 +162,16 @@ func startGrantTest(ctx context.Context, client types.DaemonClient) (orchd.Grant
 	if err != nil {
 		return orchd.GrantTestResultAsked{}, err
 	}
-	askedKind, err := asked.Kind()
+	variant, err := asked.Variant()
 	if err != nil {
 		return orchd.GrantTestResultAsked{}, err
 	}
-	switch askedKind {
-	case orchd.GrantTestResultKindAsked:
-	case orchd.GrantTestResultKindUsed:
-		return orchd.GrantTestResultAsked{}, refusal.Die("orchd did not start the test: run orch grant test again.")
+	switch started := variant.(type) {
+	case orchd.GrantTestResultAsked:
+		return started, nil
+	case orchd.GrantTestResultUsed:
 	}
-	return asked.AsAsked()
+	return orchd.GrantTestResultAsked{}, refusal.Die("orchd did not start the test: run orch grant test again.")
 }
 
 // useGrantTest has orchd use the signed test approval once, and reports whether it was accepted.
@@ -180,19 +180,15 @@ func useGrantTest(ctx context.Context, client types.DaemonClient, started orchd.
 	if err != nil {
 		return false, err
 	}
-	usedKind, err := usedAnswer.Kind()
+	variant, err := usedAnswer.Variant()
 	if err != nil {
 		return false, err
 	}
-	switch usedKind {
-	case orchd.GrantTestResultKindUsed:
-		used, err := usedAnswer.AsUsed()
-		if err != nil {
-			return false, err
-		}
+	switch used := variant.(type) {
+	case orchd.GrantTestResultUsed:
 		return used.Accepted, nil
-	case orchd.GrantTestResultKindAsked:
-		return false, fmt.Errorf("grant-test: unexpected state kind %q after the signature", usedKind)
+	case orchd.GrantTestResultAsked:
+		return false, fmt.Errorf("grant-test: unexpected state kind %q after the signature", orchd.GrantTestResultKindAsked)
 	}
 	return false, nil
 }

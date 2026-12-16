@@ -92,9 +92,17 @@ func TestNumberTextAndTabParams(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	rename, err := request.AsRename()
-	if err != nil || rename.Label != "l" || rename.Target != "t" {
-		t.Fatalf("got %+v, %v", rename, err)
+	variant, err := request.Variant()
+	if err != nil {
+		t.Fatal(err)
+	}
+	switch rename := variant.(type) {
+	case orchd.TabActionRename:
+		if rename.Label != "l" || rename.Target != "t" {
+			t.Fatalf("got %+v", rename)
+		}
+	case orchd.TabActionClose, orchd.TabActionFocus, orchd.TabActionList, orchd.TabActionNew:
+		t.Fatalf("got %+v, want a rename", variant)
 	}
 	closing, err := tabAction{kind: "close", target: "t"}.request()
 	if err != nil {

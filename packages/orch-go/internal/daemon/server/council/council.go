@@ -320,26 +320,21 @@ func seatTab(ctx context.Context, state *server.DaemonState, process spawn.Proce
 	if err != nil {
 		return none, noResult, false, closeSeated(ctx, state, by, seated, err)
 	}
-	kind, err := fleet.Kind()
+	variant, err := fleet.Variant()
 	if err != nil {
 		return none, noResult, false, closeSeated(ctx, state, by, seated, err)
 	}
-	if kind == orchd.SpawnResultKindAnswer {
+	switch seating := variant.(type) {
+	case orchd.EnvironmentAnswer:
 		if err := unseat(ctx, state, by, seated); err != nil {
 			return none, noResult, false, err
 		}
-		answer, err := fleet.AsAnswer()
-		if err != nil {
-			return none, noResult, false, err
-		}
-		result, err := orchd.NewCouncilConveneResultAnswer(answer)
+		result, err := orchd.NewCouncilConveneResultAnswer(seating)
 		return none, result, true, err
+	case orchd.Spawned:
+		return seating, noResult, false, nil
 	}
-	spawnedFleet, err := fleet.AsSpawned()
-	if err != nil {
-		return none, noResult, false, closeSeated(ctx, state, by, seated, err)
-	}
-	return spawnedFleet, noResult, false, nil
+	return none, noResult, false, closeSeated(ctx, state, by, seated, fmt.Errorf("spawn result is not a known variant"))
 }
 
 // closeSeated closes the members seated so far when a seating fails, and returns the failure. A close

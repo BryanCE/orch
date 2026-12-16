@@ -49,12 +49,17 @@ func TestRestartRequest(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	restart, err := request.AsRestart()
+	variant, err := request.Variant()
 	if err != nil {
 		t.Fatal(err)
 	}
-	if restart.Verb != orchd.Restart || !restart.Harness.Set || restart.Harness.Value != harness || restart.Form.Set {
-		t.Fatalf("got %+v", restart)
+	switch restart := variant.(type) {
+	case orchd.LifecycleRequestRestart:
+		if restart.Verb != orchd.Restart || !restart.Harness.Set || restart.Harness.Value != harness || restart.Form.Set {
+			t.Fatalf("got %+v", restart)
+		}
+	case orchd.LifecycleRequestReload:
+		t.Fatalf("got a reload request, want a restart: %+v", restart)
 	}
 }
 

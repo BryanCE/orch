@@ -99,30 +99,21 @@ func focusSpace(ctx context.Context, services types.DaemonClient, target string,
 	if err != nil {
 		return err
 	}
-	kind, err := result.Kind()
+	variant, err := result.Variant()
 	if err != nil {
 		return err
 	}
-	switch kind {
-	case orchd.SpaceFocusResultKindAnswer:
+	switch outcome := variant.(type) {
+	case orchd.EnvironmentAnswer:
 		// An absence is an answer to whoever asked, never a failure (E14).
-		answer, err := result.AsAnswer()
-		if err != nil {
-			return err
-		}
-		emit(result, answer.Text, asJSON)
+		emit(result, outcome.Text, asJSON)
 		return nil
-	case orchd.SpaceFocusResultKindFocused:
-		focused, err := result.AsFocused()
-		if err != nil {
-			return err
-		}
-		output := orchd.SpaceFocusOutput{Space: orchd.SpaceRow{Id: focused.Space.Id, Name: focused.Space.Name}, Focused: orchd.SpaceFocusOutputFocusedTrue}
-		emit(output, `Focused space "`+focused.Space.Name+`".`, asJSON)
+	case orchd.SpaceFocusResultFocused:
+		output := orchd.SpaceFocusOutput{Space: orchd.SpaceRow{Id: outcome.Space.Id, Name: outcome.Space.Name}, Focused: orchd.SpaceFocusOutputFocusedTrue}
+		emit(output, `Focused space "`+outcome.Space.Name+`".`, asJSON)
 		return nil
-	default:
-		return fmt.Errorf("space-focus outcome %q is not answer or focused", kind)
 	}
+	return fmt.Errorf("space-focus outcome is not answer or focused")
 }
 
 // runSpace runs one `orch space` subcommand. Refusals are returned; CmdSpace is the single place that

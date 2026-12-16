@@ -53,29 +53,20 @@ func worktreeLine(worktree orchd.WorktreeCleaned) (string, error) {
 // reportWorktrees prints the orphan worktrees orchd cleaned and returns how many orch made in the
 // repository. A failure is printed even under --json, as it always was.
 func reportWorktrees(worktrees orchd.WorktreesCleaned, json bool) (int64, error) {
-	kind, err := worktrees.Kind()
+	variant, err := worktrees.Variant()
 	if err != nil {
 		return 0, err
 	}
-	switch string(kind) {
-	case "refused":
-		refused, err := worktrees.AsWorktreesRefused()
-		if err != nil {
+	switch outcome := variant.(type) {
+	case orchd.WorktreesRefused:
+		return 0, refusal.Die(outcome.Refused)
+	case orchd.WorktreesCleanedDone:
+		if err := printCleanedWorktrees(outcome, json); err != nil {
 			return 0, err
 		}
-		return 0, refusal.Die(refused.Refused)
-	case "cleaned":
-		cleaned, err := worktrees.AsWorktreesCleanedDone()
-		if err != nil {
-			return 0, err
-		}
-		if err := printCleanedWorktrees(cleaned, json); err != nil {
-			return 0, err
-		}
-		return cleaned.Found, nil
-	default:
-		return 0, fmt.Errorf("unknown worktree cleanup outcome %s", kind)
+		return outcome.Found, nil
 	}
+	return 0, fmt.Errorf("unknown worktree cleanup outcome")
 }
 
 // printCleanedWorktrees prints each cleaned orphan worktree, or the empty notice when none was cleaned.

@@ -45,32 +45,19 @@ type screenPiece struct {
 
 // pieceOf reads one screen chunk as the piece the viewer writes. A chunk it cannot read gives false.
 func pieceOf(chunk orchd.ScreenChunk) (screenPiece, bool) {
-	kind, err := chunk.Kind()
+	variant, err := chunk.Variant()
 	if err != nil {
 		return screenPiece{}, false
 	}
-	switch kind {
-	case orchd.ScreenChunkKindSnapshot:
-		snapshot, err := chunk.AsSnapshot()
-		if err != nil {
-			return screenPiece{}, false
-		}
-		return screenPiece{Kind: string(kind), Data: snapshot.Data}, true
-	case orchd.ScreenChunkKindData:
-		data, err := chunk.AsData()
-		if err != nil {
-			return screenPiece{}, false
-		}
-		return screenPiece{Kind: string(kind), Data: data.Data}, true
-	case orchd.ScreenChunkKindEnd:
-		end, err := chunk.AsEnd()
-		if err != nil {
-			return screenPiece{}, false
-		}
-		return screenPiece{Kind: string(kind), reason: end.Reason}, true
-	default:
-		return screenPiece{}, false
+	switch piece := variant.(type) {
+	case orchd.ScreenChunkSnapshot:
+		return screenPiece{Kind: string(orchd.ScreenChunkKindSnapshot), Data: piece.Data}, true
+	case orchd.ScreenChunkData:
+		return screenPiece{Kind: string(orchd.ScreenChunkKindData), Data: piece.Data}, true
+	case orchd.ScreenChunkEnd:
+		return screenPiece{Kind: string(orchd.ScreenChunkKindEnd), reason: piece.Reason}, true
 	}
+	return screenPiece{}, false
 }
 
 // screenOutput is what one screen chunk writes to the viewer's terminal.

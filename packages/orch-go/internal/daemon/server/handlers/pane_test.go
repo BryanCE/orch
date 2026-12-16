@@ -25,8 +25,8 @@ func TestPaneHereRefusesAnUnknownAction(t *testing.T) {
 		t.Fatal(err)
 	}
 	_, err := handlers.PaneHere(context.Background(), nil, types.HereAgent{}, action)
-	if err == nil || err.Error() != "unknown pane action nope" {
-		t.Fatalf("unexpected error %v", err)
+	if err == nil {
+		t.Fatal("an unknown pane action is refused")
 	}
 }
 

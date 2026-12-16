@@ -115,12 +115,17 @@ func wantRun(t *testing.T, reply lockReply, patterns []string) {
 	if reply.err != nil {
 		t.Fatal(reply.err)
 	}
-	run, err := reply.result.AsRun()
+	variant, err := reply.result.Variant()
 	if err != nil {
 		t.Fatal(err)
 	}
-	if run.Verdict != orchd.CommandLockResultRunVerdictRun || !slices.Equal(run.Patterns, patterns) {
-		t.Fatalf("reply = %+v, want run of %v", run, patterns)
+	switch run := variant.(type) {
+	case orchd.CommandLockResultRun:
+		if run.Verdict != orchd.CommandLockResultRunVerdictRun || !slices.Equal(run.Patterns, patterns) {
+			t.Fatalf("reply = %+v, want run of %v", run, patterns)
+		}
+	case orchd.CommandLockResultWait, orchd.CommandLockResultGaveUp:
+		t.Fatalf("reply = %+v, want run of %v", variant, patterns)
 	}
 }
 
@@ -176,12 +181,17 @@ func TestHeldRequestGivesUpAtASmallLimit(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	gaveUp, err := result.AsGaveUp()
+	variant, err := result.Variant()
 	if err != nil {
 		t.Fatal(err)
 	}
-	if gaveUp.Verdict != orchd.GaveUp || gaveUp.Pattern != "bun test" || gaveUp.Holder != fmt.Sprintf("pid %d", os.Getpid()) {
-		t.Fatalf("reply = %+v, want gave-up on bun test held by this test", gaveUp)
+	switch gaveUp := variant.(type) {
+	case orchd.CommandLockResultGaveUp:
+		if gaveUp.Verdict != orchd.GaveUp || gaveUp.Pattern != "bun test" || gaveUp.Holder != fmt.Sprintf("pid %d", os.Getpid()) {
+			t.Fatalf("reply = %+v, want gave-up on bun test held by this test", gaveUp)
+		}
+	case orchd.CommandLockResultRun, orchd.CommandLockResultWait:
+		t.Fatalf("reply = %+v, want gave-up on bun test held by this test", variant)
 	}
 	rows, err := db.SelectCommandLocks(ctx, []string{"bun test"})
 	if err != nil {

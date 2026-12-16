@@ -5,6 +5,7 @@ import (
 	"testing"
 
 	"github.com/BryanCE/orch/packages/orch-go/internal/daemon/server"
+	"github.com/BryanCE/orch/packages/orch-go/internal/orchd"
 	"github.com/BryanCE/orch/packages/orch-go/internal/protocol/wire"
 	"github.com/BryanCE/orch/packages/orch-go/internal/types"
 )
@@ -14,9 +15,17 @@ func TestRefusal(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	refused, err := ruling.AsRefuse()
-	if err != nil || refused.Reason != "because" {
-		t.Fatalf("got %+v %v", refused, err)
+	variant, err := ruling.Variant()
+	if err != nil {
+		t.Fatal(err)
+	}
+	switch refused := variant.(type) {
+	case orchd.ToolGateResultRefuse:
+		if refused.Reason != "because" {
+			t.Fatalf("got %+v", refused)
+		}
+	case orchd.ToolGateResultLock, orchd.ToolGateResultRun:
+		t.Fatalf("got %+v", variant)
 	}
 }
 

@@ -92,8 +92,16 @@ func labelPane(ctx context.Context, services types.DaemonClient, key, name strin
 	if err != nil {
 		return nil, err
 	}
-	if answer, err := reply.AsPaneAnswer(); err == nil && answer.Kind == orchd.PaneAnswerKindAnswer {
-		return nil, errors.New("target environment has no pane naming role")
+	variant, err := reply.Variant()
+	if err != nil {
+		return nil, err
+	}
+	switch outcome := variant.(type) {
+	case orchd.PaneAnswer:
+		if outcome.Kind == orchd.PaneAnswerKindAnswer {
+			return nil, errors.New("target environment has no pane naming role")
+		}
+	case orchd.PaneOutcomeDone:
 	}
 	return &orchd.RenameResult{Chrome: "renamed"}, nil
 }

@@ -211,11 +211,7 @@ func CmdAbort(ctx context.Context, services types.Services, args []string) error
 	if err != nil {
 		return err
 	}
-	kind, err := result.Kind()
-	if err != nil {
-		return err
-	}
-	answered, err := printAbortOutcome(result, kind, resolved, asJSON)
+	answered, err := printAbortOutcome(result, resolved, asJSON)
 	if err != nil || answered {
 		return err
 	}
@@ -232,24 +228,22 @@ func CmdAbort(ctx context.Context, services types.Services, args []string) error
 
 // printAbortOutcome prints the daemon's abort outcome: the answer it returned, or the aborted target.
 // answered reports that the outcome was an answer, which ends the abort without a follow-up message.
-func printAbortOutcome(result wire.AbortResult, kind orchd.AbortedKind, resolved commands.ResolvedLifecycle, asJSON bool) (answered bool, err error) {
-	switch kind {
-	case orchd.AbortedKindAnswer:
-		return true, printAbortAnswer(result, asJSON)
-	case orchd.AbortedKindAborted:
-		printAbortedTarget(resolved, asJSON)
-		return false, nil
-	default:
-		return false, fmt.Errorf("abort: unknown outcome kind %q", kind)
+func printAbortOutcome(result wire.AbortResult, resolved commands.ResolvedLifecycle, asJSON bool) (answered bool, err error) {
+	variant, err := result.Variant()
+	if err != nil {
+		return false, err
 	}
+	switch outcome := variant.(type) {
+	case orchd.AbortedAnswer:
+		return true, printAbortAnswer(result, outcome, asJSON)
+	case orchd.AbortedAborted:
+		printAbortedTarget(resolved, asJSON)
+	}
+	return false, nil
 }
 
 // printAbortAnswer prints the abort answer, as JSON of the whole result when asJSON is set.
-func printAbortAnswer(result wire.AbortResult, asJSON bool) error {
-	answer, err := result.AsAnswer()
-	if err != nil {
-		return err
-	}
+func printAbortAnswer(result wire.AbortResult, answer orchd.AbortedAnswer, asJSON bool) error {
 	if !asJSON {
 		commands.Stdout.Print(fmt.Sprintf("%s\n", answer.Text))
 		return nil

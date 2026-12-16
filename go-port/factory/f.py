@@ -567,6 +567,9 @@ def make_cell(cause):
         if refused:
             sys.exit(refused)
     if tree is None:
+        held = [other for other in places() if places()[other] != REPO]
+        if held:
+            sys.exit(f"factory: one worktree at a time, and {held[0]} has it. Land it, which merges and deletes it, then make this one.")
         tree, branch = worktree_of(name), branch_of(name)
         WORKTREES.mkdir(parents=True, exist_ok=True)
         known = git(REPO, "rev-parse", "--verify", "--quiet", f"refs/heads/{branch}").returncode == 0
@@ -813,6 +816,16 @@ def run_prunes(tree):
         subprocess.run(on_host(command), cwd=tree / CONFIG["gate_dir"], capture_output=True)
 
 
+def save():
+    """Each loop cycle: lower each baseline to its real count and commit the checkout, so the page moves with the work
+    whether or not the full check passes yet. A prune only lowers a count."""
+    with one_at_a_time():
+        run_prunes(REPO)
+        if changed_files(REPO):
+            commit("Go port: the work so far, baselines at their real counts", ["each guard baseline lowered to its real count"])
+        record("progress", None, percent=sum(row["landed"] for row in report(events())[0]) // len(causes()))
+
+
 def prune():
     """The lead's verb: lower each baseline of a clean checkout to the real counts, and commit them."""
     with one_at_a_time():
@@ -864,7 +877,6 @@ def gate(cause, tree):
     early = refusals_before_check(cause, tree, changed_files(tree), base_of(tree))
     if early:
         return refuse(cause, "the change does what no landing may do", early)
-    held = {file: file.read_bytes() for file in sorted((tree / CONFIG["gate_dir"]).glob("*-baseline.json"))}
     run_prunes(tree)
     log = LOGS / f"{name}-{time.strftime('%H%M%S')}.txt"
     if tree == REPO:
@@ -874,9 +886,7 @@ def gate(cause, tree):
     if tree == REPO:
         keep_measure(result)
     if result["findings"]:
-        # A refused round keeps the baselines it came with: a prune belongs to a round that lands.
-        for file, content in held.items():
-            file.write_bytes(content)
+        # A prune only lowers a count to its real value, so a refused round keeps it: the page moves with the work.
         return refuse(cause, f"the full check finds {len(result['findings'])} problems (full text: {log})", result["findings"])
     changed = changed_files(tree)
     if tree != REPO:
@@ -893,7 +903,8 @@ def gate(cause, tree):
     if not commit(landing_title(cause), [f"{name}: {cause['title']} ({len(changed)} files)"], [LEDGER, PAGE], staged=tree == REPO):
         failed = [entry for entry in events() if entry["event"] == "committed"][-1]["failed"]
         return refuse(cause, "the full check passes, but git made no commit", failed.splitlines())
-    if proved and tree != REPO:
+    if tree != REPO:
+        # Bryan's rule: a worktree is temporary. Its work is merged, so it goes now.
         remove_worktree(name)
 
 
@@ -1464,7 +1475,7 @@ def bryan_spoke_last(transcript):
 
 
 def main(arguments):
-    verbs = {"status": 0, "next": 0, "measure": 0, "report": 0, "page": 0, "prune": 0, "tasks": 0, "close": 0, "prove": 1, "check": 1, "commit": 1, "hook": 1, "cell": 1, "rebase": 1, "land": 1, "park": 2, "run": 3}
+    verbs = {"status": 0, "next": 0, "save": 0, "measure": 0, "report": 0, "page": 0, "prune": 0, "tasks": 0, "close": 0, "prove": 1, "check": 1, "commit": 1, "hook": 1, "cell": 1, "rebase": 1, "land": 1, "park": 2, "run": 3}
     if not arguments or arguments[0] not in verbs or len(arguments) - 1 < verbs[arguments[0]]:
         sys.exit(__doc__)
     try:
@@ -1479,6 +1490,8 @@ def main(arguments):
 def run_verb(verb, rest):
     if verb == "status":
         print(status())
+    elif verb == "save":
+        save()
     elif verb == "next":
         print("\n".join(next_actions()) or "nothing for the lead now: agents work, and the landing loop lands")
     elif verb == "prove":

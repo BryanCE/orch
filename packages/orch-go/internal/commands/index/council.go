@@ -53,26 +53,18 @@ func subjectOf(invocation cli.Invocation, text string) (string, error) {
 
 // stopOf reads the stop rule orchd answered with, one field per rule.
 func stopOf(stop orchd.CouncilStop) (council.CouncilStopResult, error) {
-	kind, err := stop.Kind()
+	variant, err := stop.Variant()
 	if err != nil {
 		return council.CouncilStopResult{}, err
 	}
-	switch kind {
-	case orchd.CouncilStopKindRounds:
-		rounds, err := stop.AsRounds()
-		if err != nil {
-			return council.CouncilStopResult{}, err
-		}
-		return council.CouncilStopResult{Stop: string(rounds.Stop), Rounds: int(rounds.Rounds)}, nil
-	case orchd.CouncilStopKindScore:
-		score, err := stop.AsScore()
-		if err != nil {
-			return council.CouncilStopResult{}, err
-		}
-		return council.CouncilStopResult{Stop: string(score.Stop), TargetScore: score.TargetScore, Patience: int(score.Patience)}, nil
-	default:
-		return council.CouncilStopResult{}, fmt.Errorf("council stop %q is not rounds or score", kind)
+	var stopped council.CouncilStopResult
+	switch rule := variant.(type) {
+	case orchd.CouncilStopRounds:
+		stopped = council.CouncilStopResult{Stop: string(rule.Stop), Rounds: int(rule.Rounds)}
+	case orchd.CouncilStopScore:
+		stopped = council.CouncilStopResult{Stop: string(rule.Stop), TargetScore: rule.TargetScore, Patience: int(rule.Patience)}
 	}
+	return stopped, nil
 }
 
 func deliveryOf(key, member, id string, ack orchd.DeliveryAck, action shared.DeliveryAction) shared.Delivery {
@@ -176,30 +168,21 @@ func conveneRequestOf(invocation cli.Invocation, current types.OrchSettings, nam
 
 // conveneOutcome answers a convene the daemon held as an answer, or reports the members it launched and sends them the round.
 func conveneOutcome(ctx context.Context, services types.Services, request spawn.SpawnRequest, name, subject string, convened orchd.CouncilConveneResult) error {
-	kind, err := convened.Kind()
+	variant, err := convened.Variant()
 	if err != nil {
 		return err
 	}
-	switch kind {
-	case orchd.CouncilConveneResultKindAnswer:
-		answer, err := convened.AsAnswer()
-		if err != nil {
-			return err
-		}
-		spawnindex.AnswerNoEnvironmentRole(request.JSON, answer.Text)
+	switch outcome := variant.(type) {
+	case orchd.EnvironmentAnswer:
+		spawnindex.AnswerNoEnvironmentRole(request.JSON, outcome.Text)
 		return nil
-	case orchd.CouncilConveneResultKindConvened:
-		launched, err := convened.AsConvened()
-		if err != nil {
-			return err
-		}
-		if err := spawnindex.ReportSpawned(ctx, services, request, launched.Spawned); err != nil {
+	case orchd.CouncilConveneResultConvened:
+		if err := spawnindex.ReportSpawned(ctx, services, request, outcome.Spawned); err != nil {
 			return err
 		}
 		return sendRound(ctx, commands.DaemonClientOf(services), wire.CouncilRoundParams{Name: name, Cwd: request.Params.Cwd, Subject: subject}, request.JSON)
-	default:
-		return fmt.Errorf("council-convene: unknown outcome kind %q", kind)
 	}
+	return fmt.Errorf("council-convene: unknown outcome %T", variant)
 }
 
 func convene(ctx context.Context, reg *settings.Registry, services types.Services, invocation cli.Invocation) error {

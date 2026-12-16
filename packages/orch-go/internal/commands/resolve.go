@@ -76,11 +76,11 @@ func OwnedAgentKeys(ctx context.Context, services types.DaemonClient, live bool)
 
 // PlaceLabel is how a resolved agent is addressed in output: its pane handle here, else its key.
 func PlaceLabel(resolved ResolvedLifecycle) string {
-	kind, err := resolved.Place.Kind()
-	if err == nil && kind == orchd.LifecyclePlaceKindHere {
-		here, err := resolved.Place.AsHere()
-		if err == nil {
+	if variant, err := resolved.Place.Variant(); err == nil {
+		switch here := variant.(type) {
+		case orchd.LifecyclePlaceHere:
 			return shared.DescribeHandle(here.Handle)
+		case orchd.LifecyclePlaceHost:
 		}
 	}
 	return resolved.Key

@@ -1030,16 +1030,18 @@ func launchSettingsEditor(ctx context.Context, services types.Services, session 
 		Prompts: func(ctx context.Context, change orchd.PromptChange) (wire.PromptEntriesResult, error) {
 			if session.Host.Set {
 				// A file path on this machine means nothing on another host.
-				if kind, err := change.Kind(); err == nil && kind == orchd.PromptChangeKindSet {
-					set, err := change.AsSet()
-					if err != nil {
-						return wire.PromptEntriesResult{}, err
-					}
+				variant, err := change.Variant()
+				if err != nil {
+					return wire.PromptEntriesResult{}, err
+				}
+				switch set := variant.(type) {
+				case orchd.PromptChangeSet:
 					set.Base = orchd.Optional[string]{}
 					change, err = orchd.NewPromptChangeSet(set)
 					if err != nil {
 						return wire.PromptEntriesResult{}, err
 					}
+				case orchd.PromptChangeAdd, orchd.PromptChangeClear, orchd.PromptChangeList, orchd.PromptChangeRemove:
 				}
 			}
 			return commands.CallDaemon(ctx, client, wire.PromptEntriesCall(wire.PromptEntriesParams{Host: session.Host, Project: project, Change: change}), types.WriteGovernance{}, nil)

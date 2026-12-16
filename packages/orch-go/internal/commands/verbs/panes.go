@@ -222,27 +222,18 @@ func actOnPane(ctx context.Context, services types.Services, self commands.Calle
 	if err != nil {
 		return nil, err
 	}
-	kind, err := reply.Kind()
+	variant, err := reply.Variant()
 	if err != nil {
 		return nil, err
 	}
-	switch kind {
-	case orchd.PaneOutcomeKindAnswer:
-		answer, err := reply.AsAnswer()
-		if err != nil {
-			return nil, err
-		}
-		renderPaneAnswer(paneAnswer{Reason: string(answer.Reason), Text: answer.Text}, options.json)
+	switch outcome := variant.(type) {
+	case orchd.PaneAnswer:
+		renderPaneAnswer(paneAnswer{Reason: string(outcome.Reason), Text: outcome.Text}, options.json)
 		return nil, nil
-	case orchd.PaneOutcomeKindDone:
-		done, err := reply.AsDone()
-		if err != nil {
-			return nil, err
-		}
-		return &actedPane{name: commands.LifecycleTargetName(resolved), done: done}, nil
-	default:
-		return nil, fmt.Errorf("agent-pane: unknown outcome kind %q", kind)
+	case orchd.PaneOutcomeDone:
+		return &actedPane{name: commands.LifecycleTargetName(resolved), done: outcome}, nil
 	}
+	return nil, fmt.Errorf("agent-pane: unknown outcome")
 }
 
 // CmdKeys sends keys to an agent's pane.
@@ -353,41 +344,24 @@ func CmdPeek(ctx context.Context, services types.Services, args []string) error 
 
 // tabViewOf reads orchd's answer to a tab verb as the tab view the verbs print, with the fields of its variant set.
 func tabViewOf(result wire.TabResult) (tabView, error) {
-	kind, err := result.Kind()
+	variant, err := result.Variant()
 	if err != nil {
 		return tabView{}, err
 	}
-	switch kind {
-	case orchd.TabResultKindAnswer:
-		answer, err := result.AsAnswer()
-		if err != nil {
-			return tabView{}, err
-		}
-		return tabView{Kind: string(kind), Reason: string(answer.Reason), Text: answer.Text}, nil
-	case orchd.TabResultKindList:
-		listed, err := result.AsList()
-		if err != nil {
-			return tabView{}, err
-		}
-		return tabView{Kind: string(kind), Tabs: listed.Tabs}, nil
-	case orchd.TabResultKindCreated:
-		created, err := result.AsCreated()
-		if err != nil {
-			return tabView{}, err
-		}
-		return tabView{Kind: string(kind), Group: created.Group, RootHandle: created.RootHandle}, nil
-	case orchd.TabResultKindDone:
-		done, err := result.AsDone()
-		if err != nil {
-			return tabView{}, err
-		}
-		view := tabView{Kind: string(kind)}
-		view.Tab.Id = types.GroupId(done.Tab.Id)
-		view.Tab.Label = done.Tab.Label
-		return view, nil
-	default:
-		return tabView{}, fmt.Errorf("tab result kind %q is not answer, list, created or done", kind)
+	var view tabView
+	switch outcome := variant.(type) {
+	case orchd.TabResultAnswer:
+		view = tabView{Kind: string(orchd.TabResultKindAnswer), Reason: string(outcome.Reason), Text: outcome.Text}
+	case orchd.TabResultList:
+		view = tabView{Kind: string(orchd.TabResultKindList), Tabs: outcome.Tabs}
+	case orchd.TabResultCreated:
+		view = tabView{Kind: string(orchd.TabResultKindCreated), Group: outcome.Group, RootHandle: outcome.RootHandle}
+	case orchd.TabResultDone:
+		view = tabView{Kind: string(orchd.TabResultKindDone)}
+		view.Tab.Id = types.GroupId(outcome.Tab.Id)
+		view.Tab.Label = outcome.Tab.Label
 	}
+	return view, nil
 }
 
 // tabVerb is one tab verb, done by orchd on the caller's plexer. An answer is printed here. An outcome

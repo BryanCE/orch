@@ -75,6 +75,20 @@ func reviewedItem(ctx context.Context, services types.Services, invocation cli.I
 	return findReviewItem(items, positional[0])
 }
 
+// landOf reads orchd's answer to land, which must be the land outcome.
+func landOf(landed orchd.WorktreeActed) (orchd.WorktreeActedLand, error) {
+	variant, err := landed.Variant()
+	if err != nil {
+		return orchd.WorktreeActedLand{}, err
+	}
+	switch land := variant.(type) {
+	case orchd.WorktreeActedLand:
+		return land, nil
+	case orchd.WorktreeActedRemove, orchd.WorktreeActedReview:
+	}
+	return orchd.WorktreeActedLand{}, refusal.Die("orchd did not answer land with a land outcome: run it again.")
+}
+
 func reviewApprove(ctx context.Context, services types.Services, invocation cli.Invocation) error {
 	flags := invocation.Flags
 	client := commands.DaemonClientOf(services)
@@ -87,14 +101,7 @@ func reviewApprove(ctx context.Context, services types.Services, invocation cli.
 	if err != nil {
 		return err
 	}
-	action, err := landed.Kind()
-	if err != nil {
-		return err
-	}
-	if action != orchd.WorktreeActedKindLand {
-		return refusal.Die(fmt.Sprintf("orchd answered %s to land", action))
-	}
-	land, err := landed.AsLand()
+	land, err := landOf(landed)
 	if err != nil {
 		return err
 	}

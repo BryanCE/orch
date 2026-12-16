@@ -25,16 +25,6 @@ import (
 type tabResult = wire.TabResult
 
 // credentialOf returns the credential a tab verb acts for.
-func decodeTabAction[T any](decode func() (T, error), caller *orchd.Caller) (T, orchd.Caller, error) {
-	action, err := decode()
-	if err != nil {
-		var zero T
-		return zero, orchd.Caller{}, err
-	}
-	credential, err := credentialOf(caller)
-	return action, credential, err
-}
-
 func credentialOf(caller *orchd.Caller) (orchd.Caller, error) {
 	if caller == nil {
 		return orchd.Caller{}, fmt.Errorf("a tab verb names its caller; this request carried no credential")
@@ -99,9 +89,14 @@ func ResolveTabFor(ctx context.Context, state *server.DaemonState, backend types
 	if err := assertTargetOnPlexer(resolved, backend, target); err != nil {
 		return orchd.BackendGroup{}, err
 	}
-	place, err := resolved.Place.AsHost()
-	if err == nil {
+	variant, err := resolved.Place.Variant()
+	if err != nil {
+		return orchd.BackendGroup{}, err
+	}
+	switch place := variant.(type) {
+	case orchd.LifecyclePlaceHost:
 		return orchd.BackendGroup{}, fmt.Errorf("%s runs on host %s, so no tab on this machine holds it", target, place.Host)
+	case orchd.LifecyclePlaceHere:
 	}
 	return findTabByPane(ctx, state, resolved.Key, groupsInHome, target)
 }
@@ -141,15 +136,12 @@ func findTabByPane(ctx context.Context, state *server.DaemonState, key string, g
 	if err != nil {
 		return orchd.BackendGroup{}, err
 	}
-	outcomeKind, err := outcome.Kind()
+	variant, err := outcome.Variant()
 	if err != nil {
 		return orchd.BackendGroup{}, fmt.Errorf("invalid pane result")
 	}
-	if outcomeKind == orchd.PaneOutcomeKindDone {
-		done, err := outcome.AsDone()
-		if err != nil {
-			return orchd.BackendGroup{}, fmt.Errorf("invalid pane result")
-		}
+	switch done := variant.(type) {
+	case orchd.PaneOutcomeDone:
 		var groupID string
 		if done.Group.Set {
 			groupID = done.Group.Value
@@ -159,6 +151,7 @@ func findTabByPane(ctx context.Context, state *server.DaemonState, key string, g
 				return group, nil
 			}
 		}
+	case orchd.PaneAnswer:
 	}
 	return orchd.BackendGroup{}, fmt.Errorf("No group found for target %q.", target)
 }
@@ -290,30 +283,29 @@ func TabVerb(ctx context.Context, state *server.DaemonState, params wire.TabPara
 	if homePointer == nil || *homePointer == nil {
 		return orchd.NewTabResultAnswer(orchd.TabResultAnswer{Kind: orchd.TabResultAnswerKindAnswer, Reason: orchd.TabResultAnswerReasonNoEnvironmentRole, Text: "this environment does not provide groups"})
 	}
-	kind, err := params.Action.Kind()
+	variant, err := params.Action.Variant()
 	if err != nil {
 		return tabResult{}, err
 	}
 	home := *homePointer
-	switch kind {
-	case orchd.TabActionKindList:
-		return runListTabs(ctx, state, backend, home, params)
-	case orchd.TabActionKindNew:
-		return runNewTab(ctx, state, backend, home, params)
-	case orchd.TabActionKindRename:
-		return runRenameTab(ctx, state, backend, home, params)
-	case orchd.TabActionKindClose:
-		return runCloseTab(ctx, state, backend, home, params)
-	case orchd.TabActionKindFocus:
-		return runFocusTab(ctx, state, backend, home, params)
-	default:
-		return tabResult{}, fmt.Errorf("unknown tab action %s", kind)
+	switch verb := variant.(type) {
+	case orchd.TabActionList:
+		return runListTabs(ctx, state, backend, home, params, verb)
+	case orchd.TabActionNew:
+		return runNewTab(ctx, state, backend, home, params, verb)
+	case orchd.TabActionRename:
+		return runRenameTab(ctx, state, backend, home, params, verb)
+	case orchd.TabActionClose:
+		return runCloseTab(ctx, state, backend, home, params, verb)
+	case orchd.TabActionFocus:
+		return runFocusTab(ctx, state, backend, home, params, verb)
 	}
+	return tabResult{}, fmt.Errorf("unknown tab action")
 }
 
 // runListTabs runs the list verb: the tabs in the caller's home, narrowed to its space unless all is asked.
-func runListTabs(ctx context.Context, state *server.DaemonState, backend types.Backend[types.BackendHandle], home types.GroupHomeRole[types.BackendHandle], params wire.TabParams) (tabResult, error) {
-	listAction, credential, err := decodeTabAction(params.Action.AsList, params.Caller)
+func runListTabs(ctx context.Context, state *server.DaemonState, backend types.Backend[types.BackendHandle], home types.GroupHomeRole[types.BackendHandle], params wire.TabParams, listAction orchd.TabActionList) (tabResult, error) {
+	credential, err := credentialOf(params.Caller)
 	if err != nil {
 		return tabResult{}, err
 	}
@@ -321,8 +313,8 @@ func runListTabs(ctx context.Context, state *server.DaemonState, backend types.B
 }
 
 // runNewTab runs the new verb: a tab opened in the caller's space, or in the space the verb names.
-func runNewTab(ctx context.Context, state *server.DaemonState, backend types.Backend[types.BackendHandle], home types.GroupHomeRole[types.BackendHandle], params wire.TabParams) (tabResult, error) {
-	newAction, credential, err := decodeTabAction(params.Action.AsNew, params.Caller)
+func runNewTab(ctx context.Context, state *server.DaemonState, backend types.Backend[types.BackendHandle], home types.GroupHomeRole[types.BackendHandle], params wire.TabParams, newAction orchd.TabActionNew) (tabResult, error) {
+	credential, err := credentialOf(params.Caller)
 	if err != nil {
 		return tabResult{}, err
 	}
@@ -330,33 +322,21 @@ func runNewTab(ctx context.Context, state *server.DaemonState, backend types.Bac
 }
 
 // runRenameTab runs the rename verb on the tab the verb names.
-func runRenameTab(ctx context.Context, state *server.DaemonState, backend types.Backend[types.BackendHandle], home types.GroupHomeRole[types.BackendHandle], params wire.TabParams) (tabResult, error) {
-	action, err := params.Action.AsRename()
-	if err != nil {
-		return tabResult{}, err
-	}
+func runRenameTab(ctx context.Context, state *server.DaemonState, backend types.Backend[types.BackendHandle], home types.GroupHomeRole[types.BackendHandle], params wire.TabParams, action orchd.TabActionRename) (tabResult, error) {
 	return changeTab(ctx, state, backend, home, params, action.Target, func(group orchd.BackendGroup) error {
 		return home.Rename(ctx, group.Id, action.Label)
 	})
 }
 
 // runCloseTab runs the close verb on the tab the verb names.
-func runCloseTab(ctx context.Context, state *server.DaemonState, backend types.Backend[types.BackendHandle], home types.GroupHomeRole[types.BackendHandle], params wire.TabParams) (tabResult, error) {
-	action, err := params.Action.AsClose()
-	if err != nil {
-		return tabResult{}, err
-	}
+func runCloseTab(ctx context.Context, state *server.DaemonState, backend types.Backend[types.BackendHandle], home types.GroupHomeRole[types.BackendHandle], params wire.TabParams, action orchd.TabActionClose) (tabResult, error) {
 	return changeTab(ctx, state, backend, home, params, action.Target, func(group orchd.BackendGroup) error {
 		return home.Close(ctx, group.Id)
 	})
 }
 
 // runFocusTab runs the focus verb on the tab the verb names.
-func runFocusTab(ctx context.Context, state *server.DaemonState, backend types.Backend[types.BackendHandle], home types.GroupHomeRole[types.BackendHandle], params wire.TabParams) (tabResult, error) {
-	action, err := params.Action.AsFocus()
-	if err != nil {
-		return tabResult{}, err
-	}
+func runFocusTab(ctx context.Context, state *server.DaemonState, backend types.Backend[types.BackendHandle], home types.GroupHomeRole[types.BackendHandle], params wire.TabParams, action orchd.TabActionFocus) (tabResult, error) {
 	return changeTab(ctx, state, backend, home, params, action.Target, func(group orchd.BackendGroup) error {
 		return home.Focus(ctx, group.Id)
 	})

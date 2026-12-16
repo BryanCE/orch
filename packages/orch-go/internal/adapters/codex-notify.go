@@ -3,6 +3,7 @@ package adapters
 import (
 	"encoding/json"
 	"regexp"
+	"slices"
 	"strings"
 
 	"github.com/BryanCE/orch/packages/orch-go/internal/js"
@@ -37,38 +38,14 @@ func EditCodexNotifyConfig(raw string, argv []string) codexNotifyEdit {
 	if js.Trim(raw) != "" {
 		lines = codexConfigLineBreak.Split(raw, -1)
 	}
-	inTable := false
-	matchIndex := -1
-	matchValue := ""
-	for index, line := range lines {
-		trimmed := js.Trim(line)
-		if strings.HasPrefix(trimmed, "[") {
-			inTable = true
-			continue
-		}
-		if inTable || strings.HasPrefix(trimmed, "#") {
-			continue
-		}
-		match := codexNotifyPattern.FindStringSubmatch(trimmed)
-		if match == nil {
-			if malformedNotifyPrefix.MatchString(trimmed) {
-				return codexNotifyEdit{Status: "ambiguous"}
-			}
-			continue
-		}
-		candidate := js.Trim(match[1])
-		if (strings.HasPrefix(candidate, "[") && !strings.HasSuffix(candidate, "]")) || (strings.HasPrefix(candidate, `"`) && !strings.HasSuffix(candidate, `"`)) || (strings.HasPrefix(candidate, "'") && !strings.HasSuffix(candidate, "'")) {
-			return codexNotifyEdit{Status: "ambiguous"}
-		}
-		if matchIndex != -1 {
-			return codexNotifyEdit{Status: "ambiguous"}
-		}
-		matchIndex, matchValue = index, candidate
+	matchIndex, matchValue, ambiguous := topLevelNotify(lines)
+	if ambiguous {
+		return codexNotifyEdit{Status: "ambiguous"}
 	}
 	if matchIndex == -1 {
 		return codexNotifyEdit{Status: "inserted", Text: insertCodexNotifyLine(lines, desired)}
 	}
-	if matchValue == "" || matchValue == "[]" || matchValue == `""` || matchValue == "''" {
+	if slices.Contains([]string{"", "[]", `""`, "''"}, matchValue) {
 		lines[matchIndex] = desired
 		return codexNotifyEdit{Status: "inserted", Text: normalizedNotifyLines(lines)}
 	}
@@ -80,6 +57,44 @@ func EditCodexNotifyConfig(raw string, argv []string) codexNotifyEdit {
 		return codexNotifyEdit{Status: "replaced", Text: normalizedNotifyLines(lines)}
 	}
 	return codexNotifyEdit{Status: "foreign", ForeignValue: matchValue}
+}
+
+// topLevelNotify finds the one notify line above the first table: its index, or -1, and its value.
+// A malformed, unclosed or repeated notify line makes the file ambiguous.
+func topLevelNotify(lines []string) (int, string, bool) {
+	matchIndex, matchValue := -1, ""
+	for index, line := range lines {
+		trimmed := js.Trim(line)
+		if strings.HasPrefix(trimmed, "[") {
+			break
+		}
+		if strings.HasPrefix(trimmed, "#") {
+			continue
+		}
+		match := codexNotifyPattern.FindStringSubmatch(trimmed)
+		if match == nil {
+			if malformedNotifyPrefix.MatchString(trimmed) {
+				return -1, "", true
+			}
+			continue
+		}
+		candidate := js.Trim(match[1])
+		if unclosedValue(candidate) || matchIndex != -1 {
+			return -1, "", true
+		}
+		matchIndex, matchValue = index, candidate
+	}
+	return matchIndex, matchValue, false
+}
+
+// unclosedValue reports whether a TOML value opens a list or a string it does not close on its line.
+func unclosedValue(candidate string) bool {
+	for _, pair := range [][2]string{{"[", "]"}, {`"`, `"`}, {"'", "'"}} {
+		if strings.HasPrefix(candidate, pair[0]) && !strings.HasSuffix(candidate, pair[1]) {
+			return true
+		}
+	}
+	return false
 }
 
 func insertCodexNotifyLine(lines []string, desired string) string {

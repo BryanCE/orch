@@ -353,6 +353,39 @@ func unusableOrch(name string, host types.HostSettings, orch *string) *string {
 // and check that the orch it will start answers. It is the human's alone, at a terminal: it decides
 // which machines orch may reach.
 func addHost(ctx context.Context, reg *settings.Registry, services types.DaemonClient, invocation cli.Invocation) error {
+	if err := requireHostAdder(ctx, services); err != nil {
+		return err
+	}
+	name, stated, err := statedHost(services, invocation)
+	if err != nil {
+		return err
+	}
+	scan, err := presentedKeys(ctx, services, stated)
+	if err != nil {
+		return err
+	}
+	if err := confirmKeys(name, stated, scan); err != nil {
+		return err
+	}
+	shell, err := hostShell(name, stated, scan)
+	if err != nil {
+		return err
+	}
+	host := stated
+	if shell != types.HostShellPosix {
+		host.Shell = orchd.HostShell(shell)
+	}
+	if _, err := commands.ReadRpc(ctx, services, wire.HostTrustCall(wire.HostTrustParams{Caller: identity.CallerCredential(os.Getenv), Host: host, Keys: scan.Keys}), nil); err != nil {
+		return err
+	}
+	if err := saveHost(ctx, reg, services, name, host); err != nil {
+		return err
+	}
+	return installAndCheck(ctx, services, name, host)
+}
+
+// requireHostAdder refuses anyone but the human at a terminal.
+func requireHostAdder(ctx context.Context, services types.DaemonClient) error {
 	self, err := commands.WhoAmI(ctx, services)
 	if err != nil {
 		return err
@@ -363,29 +396,32 @@ func addHost(ctx context.Context, reg *settings.Registry, services types.DaemonC
 	if !util.IsTerminal(os.Stdin) {
 		return refusal.Die("orch host add asks you to confirm the host's key; run it in a terminal.")
 	}
+	return nil
+}
+
+// statedHost is the host name and the settings the flags state for it, over what is saved.
+func statedHost(services types.DaemonClient, invocation cli.Invocation) (string, types.HostSettings, error) {
 	name, err := requiredWord(invocation, 0)
 	if err != nil {
-		return err
+		return "", types.HostSettings{}, err
 	}
 	if !hostName.MatchString(name) {
-		return refusal.Die(fmt.Sprintf("host name %s must be letters, digits, - and _", name))
+		return "", types.HostSettings{}, refusal.Die(fmt.Sprintf("host name %s must be letters, digits, - and _", name))
 	}
 	current, err := services.Settings.Current()
 	if err != nil {
-		return err
+		return "", types.HostSettings{}, err
 	}
 	var saved *types.HostSettings
 	if known, present := current.Hosts[name]; present {
 		saved = &known
 	}
 	stated, err := hostFromFlags(invocation, saved)
-	if err != nil {
-		return err
-	}
-	scan, err := presentedKeys(ctx, services, stated)
-	if err != nil {
-		return err
-	}
+	return name, stated, err
+}
+
+// confirmKeys shows the keys the host presents and asks the human to trust them.
+func confirmKeys(name string, stated types.HostSettings, scan wire.HostScanResult) error {
 	fingerprints := make([]string, len(scan.Keys))
 	for i, key := range scan.Keys {
 		fingerprints[i] = "  " + key.Fingerprint
@@ -398,24 +434,22 @@ func addHost(ctx context.Context, reg *settings.Registry, services types.DaemonC
 	if !trusted {
 		return refusal.Die(name + " was not added.")
 	}
-	var shell types.HostShell
+	return nil
+}
+
+// hostShell is the shell the flags name, else the one the human picks for a Windows host, else posix.
+func hostShell(name string, stated types.HostSettings, scan wire.HostScanResult) (types.HostShell, error) {
 	if stated.Shell != "" {
-		shell = types.HostShell(stated.Shell)
-	} else if scan.Windows {
-		shell, err = askWindowsShell(name)
-		if err != nil {
-			return err
-		}
-	} else {
-		shell = types.HostShellPosix
+		return types.HostShell(stated.Shell), nil
 	}
-	host := stated
-	if shell != types.HostShellPosix {
-		host.Shell = orchd.HostShell(shell)
+	if scan.Windows {
+		return askWindowsShell(name)
 	}
-	if _, err := commands.ReadRpc(ctx, services, wire.HostTrustCall(wire.HostTrustParams{Caller: identity.CallerCredential(os.Getenv), Host: host, Keys: scan.Keys}), nil); err != nil {
-		return err
-	}
+	return types.HostShellPosix, nil
+}
+
+// saveHost records the host in the global settings.
+func saveHost(ctx context.Context, reg *settings.Registry, services types.DaemonClient, name string, host types.HostSettings) error {
 	session, err := commands.OpenSettingsSession(ctx, reg, services, orchd.Optional[string]{}, nil)
 	if err != nil {
 		return refusal.Die(err.Error())
@@ -423,6 +457,12 @@ func addHost(ctx context.Context, reg *settings.Registry, services types.DaemonC
 	if err := session.Save(ctx, func() error { return settings.WriteSettingsValue(reg, ctx, session.Global, "hosts."+name, host) }); err != nil {
 		return refusal.Die(err.Error())
 	}
+	return nil
+}
+
+// installAndCheck logs in once to install orch's key, or prints how to do it by hand, then checks
+// the orch the link will run.
+func installAndCheck(ctx context.Context, services types.DaemonClient, name string, host types.HostSettings) error {
 	commands.Print(fmt.Sprintf("\nLogging in to %s once, as %s, to install orch's key. Type that account's password if ssh asks.\n\n", name, host.Dest))
 	output, err := installKey(ctx, services, host)
 	if err != nil {

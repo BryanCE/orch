@@ -350,21 +350,11 @@ func SetModel(ctx context.Context, state *server.DaemonState, params wire.SetMod
 		Here: func(_ context.Context, agent types.HereAgent) (wire.SetModelResult, error) {
 			return applyModel(ctx, state, agent, model)
 		},
-		There: func(ctx context.Context, hostLink *link.HostLink, _ types.LinkedHost) (wire.SetModelResult, error) {
-			drive, err := orchd.NewPeerDriveModel(orchd.PeerDriveModel{Action: orchd.PeerDriveModelActionModel, Actor: orchd.NonEmpty(params.Actor), Key: target, Model: model})
-			if err != nil {
-				return wire.SetModelResult{}, err
-			}
-			answer, err := driveOnHost(ctx, state, hostLink, drive)
-			if err != nil {
-				return wire.SetModelResult{}, err
-			}
-			model, err := orchd.ExpectPeerDriveResult[orchd.PeerDriveResultModel](answer)
-			if err != nil {
-				return wire.SetModelResult{}, err
-			}
-			return wire.SetModelResult{Ok: orchd.SetModelResultOk(model.Ok), Applied: model.Applied}, nil
-		},
+		There: driveThere(state, func() (orchd.PeerDrive, error) {
+			return orchd.NewPeerDriveModel(orchd.PeerDriveModel{Action: orchd.PeerDriveModelActionModel, Actor: orchd.NonEmpty(params.Actor), Key: target, Model: model})
+		}, func(arm orchd.PeerDriveResultModel) (wire.SetModelResult, error) {
+			return wire.SetModelResult{Ok: orchd.SetModelResultOk(arm.Ok), Applied: arm.Applied}, nil
+		}),
 	})
 }
 

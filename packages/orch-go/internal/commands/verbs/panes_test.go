@@ -84,11 +84,14 @@ func TestReadSplitAndZoom(t *testing.T) {
 	}
 }
 
-func TestNumberTextAndTabParams(t *testing.T) {
+func TestNumberText(t *testing.T) {
 	three := 3.0
 	if verbs.NumberText(orchd.Optional[float64]{}) != "-" || verbs.NumberText(orchd.Some(three)) != "3" {
 		t.Fatal("numberText is wrong")
 	}
+}
+
+func TestTabActionRequest(t *testing.T) {
 	request, err := verbs.NewTabAction("rename", "t", "l").Request()
 	if err != nil {
 		t.Fatal(err)

@@ -227,7 +227,8 @@ func openSession(layers SettingsLayers, save SaveMode, terminal terminal) (*sess
 		return nil, err
 	}
 	edit := layers.Global
-	if local, ok := save.(LocalSaveMode); ok {
+	switch local := save.(type) {
+	case LocalSaveMode:
 		edit = local.Local
 	}
 	return &session{State: settings.CreateEditorState(entries), Layers: layers, Save: save, Edit: edit, Terminal: terminal}, nil

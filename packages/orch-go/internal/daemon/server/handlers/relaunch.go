@@ -15,7 +15,6 @@ import (
 	"github.com/BryanCE/orch/packages/orch-go/internal/daemon/server"
 	"github.com/BryanCE/orch/packages/orch-go/internal/daemon/server/launch"
 	"github.com/BryanCE/orch/packages/orch-go/internal/daemon/server/spawn/admission"
-	"github.com/BryanCE/orch/packages/orch-go/internal/hosts/link"
 	"github.com/BryanCE/orch/packages/orch-go/internal/orchd"
 	"github.com/BryanCE/orch/packages/orch-go/internal/policy"
 	"github.com/BryanCE/orch/packages/orch-go/internal/policy/placement"
@@ -592,26 +591,16 @@ func ApplyLifecycle(ctx context.Context, state *server.DaemonState, params wire.
 			}
 			return *outcome, nil
 		},
-		There: func(ctx context.Context, hostLink *link.HostLink, host types.LinkedHost) (orchd.LifecycleOutcome, error) {
-			drive, err := orchd.NewPeerDriveLifecycle(orchd.PeerDriveLifecycle{Action: orchd.PeerDriveLifecycleActionLifecycle, Actor: orchd.NonEmpty(params.Actor), Key: target, Request: request})
-			if err != nil {
-				return orchd.LifecycleOutcome{}, err
-			}
-			driven, err := driveOnHost(ctx, state, hostLink, drive)
-			if err != nil {
-				return orchd.LifecycleOutcome{}, err
-			}
-			lifecycle, err := orchd.ExpectPeerDriveResult[orchd.PeerDriveResultLifecycle](driven)
-			if err != nil {
-				return orchd.LifecycleOutcome{}, err
-			}
-			if lifecycle.Relaunched != nil {
-				if err := reclaimAgent(ctx, state, target, lifecycle.Relaunched); err != nil {
+		There: driveThere(state, func() (orchd.PeerDrive, error) {
+			return orchd.NewPeerDriveLifecycle(orchd.PeerDriveLifecycle{Action: orchd.PeerDriveLifecycleActionLifecycle, Actor: orchd.NonEmpty(params.Actor), Key: target, Request: request})
+		}, func(arm orchd.PeerDriveResultLifecycle) (orchd.LifecycleOutcome, error) {
+			if arm.Relaunched != nil {
+				if err := reclaimAgent(ctx, state, target, arm.Relaunched); err != nil {
 					return orchd.LifecycleOutcome{}, err
 				}
 			}
-			return orchd.LifecycleOutcome{Ok: lifecycle.Ok, Reason: lifecycle.Reason, Command: lifecycle.Command, Relaunched: lifecycle.Relaunched, Bridge: lifecycle.Bridge, Form: lifecycle.Form}, nil
-		},
+			return orchd.LifecycleOutcome{Ok: arm.Ok, Reason: arm.Reason, Command: arm.Command, Relaunched: arm.Relaunched, Bridge: arm.Bridge, Form: arm.Form}, nil
+		}),
 	})
 }
 

@@ -1456,6 +1456,8 @@ def hook(event):
         reason = denial(asked.get("tool_name", ""), asked.get("tool_input", {}), asked.get("cwd") or os.getcwd())
         if reason:
             print(json.dumps({"hookSpecificOutput": {"hookEventName": "PreToolUse", "permissionDecision": "deny", "permissionDecisionReason": f"Factory: {reason}"}}))
+    elif os.environ.get("ORCH_AGENT_ID"):
+        return
     elif event == "start":
         print(status())
     elif event == "stop":

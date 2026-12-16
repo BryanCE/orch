@@ -236,11 +236,11 @@ func TestEditTargetAndLocalRefusal(t *testing.T) {
 	}
 	local := globalManager("{}")
 	global := stubSession(reg, shell.GlobalSaveMode{}, &savedWrites{})
-	if shell.XEditTarget(global) != global.Layers.Global {
+	if global.Edit != global.Layers.Global {
 		t.Fatal("the global editor does not write the global file")
 	}
 	scoped := stubSession(reg, shell.LocalSaveMode{Local: local}, &savedWrites{})
-	if shell.XEditTarget(scoped) != types.SettingsManager(local) {
+	if scoped.Edit != types.SettingsManager(local) {
 		t.Fatal("the local editor does not write the local file")
 	}
 	spec := editorRow("fleet.cross_space", "fleet", true).Spec

@@ -28,6 +28,7 @@ linters:
         - generic
         - types\.SettingValue$
         - types\.OutboxPayload$
+        - types\.Guard$
         - types\.ScreenLookup$
         - types\.ControlBoundaryOutcome$
         - types\.PeerResolution$

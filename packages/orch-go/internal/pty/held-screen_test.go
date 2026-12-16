@@ -3,8 +3,6 @@ package pty
 import (
 	"strings"
 	"testing"
-
-	"github.com/BryanCE/orch/packages/orch-go/internal/types"
 )
 
 func TestHeldScreenKeepsItsSize(t *testing.T) {
@@ -66,14 +64,14 @@ func TestHeldScreenAnswersNoQuery(t *testing.T) {
 	}
 }
 
-func disposeScreen(t *testing.T, screen types.HeldScreen) {
+func disposeScreen(t *testing.T, screen *HeldScreen) {
 	t.Helper()
 	if err := screen.Dispose(); err != nil {
 		t.Error(err)
 	}
 }
 
-func writeScreen(t *testing.T, screen types.HeldScreen, text string) {
+func writeScreen(t *testing.T, screen *HeldScreen, text string) {
 	t.Helper()
 	if err := screen.Write(text); err != nil {
 		t.Fatal(err)

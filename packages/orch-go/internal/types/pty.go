@@ -110,23 +110,3 @@ type PtyHolder interface {
 	Ids() []string
 	KillAll()
 }
-
-// HeldScreen is the terminal screen a held PTY's output is drawn on: what the TypeScript side
-// keeps in a headless terminal emulator.
-type HeldScreen interface {
-	// Write draws output on the screen.
-	Write(data string) error
-	Resize(cols, rows int64)
-	Cols() int64
-	Rows() int64
-	// LastLines is the last lines rows of the screen and its scrollback as text, each row
-	// without its trailing blanks, joined by newlines.
-	LastLines(lines int64) string
-	// Serialize is the bytes that redraw the screen and scrollback lines of its scrollback on
-	// another terminal.
-	Serialize(scrollback int64) string
-	Dispose() error
-}
-
-// HeldScreens opens the screen of one held PTY.
-type HeldScreens func(cols, rows, scrollback int64) HeldScreen

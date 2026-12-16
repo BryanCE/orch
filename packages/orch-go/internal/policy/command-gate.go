@@ -361,98 +361,132 @@ func (s *shellScan) endCommand() {
 func scanCommandLine(command string, found *[][]string) {
 	s := &shellScan{command: command, found: found}
 	for s.pos < len(command) {
-		c := command[s.pos]
-		next := at(command, s.pos+1)
-		switch {
-		case c == '\'':
-			stop := len(command)
-			if close := strings.IndexByte(command[s.pos+1:], '\''); close != -1 {
-				stop = s.pos + 1 + close
-			}
-			s.addWord(command[s.pos+1 : stop])
-			s.pos = stop + 1
-		case c == '"':
-			text, end := doubleQuoted(command, s.pos+1, found)
-			s.addWord(text)
-			s.pos = end
-		case c == '`' || (c == '$' && next == '('):
-			body, end := substitution(command, s.pos)
-			scanCommandLine(body, found)
-			s.addWord(command[s.pos:end])
-			s.pos = end
-		case c == '\\':
-			switch {
-			case next == '\n':
-				s.pos += 2
-			case among(shellEscapable, next):
-				s.addWord(command[s.pos+1 : s.pos+2])
-				s.pos += 2
-			default:
-				s.addWord(command[s.pos : s.pos+1])
-				s.pos++
-			}
-		case c == '#' && !s.inWord:
-			if newline := strings.IndexByte(command[s.pos:], '\n'); newline == -1 {
-				s.pos = len(command)
-			} else {
-				s.pos += newline
-			}
-		case c == ' ' || c == '\t':
-			s.endWord()
-			s.pos++
-		case c == '<' || c == '>' || (c == '&' && next == '>'):
-			if s.inWord && fdNumber.MatchString(s.word) {
-				s.word, s.inWord = "", false
-			}
-			s.endWord()
-			if c == '&' {
-				s.pos++
-			}
-			op := at(command, s.pos)
-			switch {
-			case op == '<' && at(command, s.pos+1) == '<' && at(command, s.pos+2) == '<':
-				s.pos += 3
-				s.target = "redirect"
-			case op == '<' && at(command, s.pos+1) == '<':
-				s.pos += 2
-				s.stripTabs = at(command, s.pos) == '-'
-				if s.stripTabs {
-					s.pos++
-				}
-				s.target = "heredoc"
-			default:
-				s.pos++
-				if among(">|&", at(command, s.pos)) {
-					s.pos++
-				}
-				s.target = "redirect"
-			}
-		case c == '|' || c == '&':
-			s.endWord()
-			s.endCommand()
-			if next == c {
-				s.pos += 2
-			} else {
-				s.pos++
-			}
-		case c == ';' || c == '(' || c == ')':
-			s.endWord()
-			s.endCommand()
-			s.pos++
-		case c == '\n':
-			s.endWord()
-			s.endCommand()
-			s.pos++
-			for _, doc := range s.heredocs {
-				s.pos = heredocBodyEnd(command, s.pos, doc)
-			}
-			s.heredocs = nil
-		default:
-			s.addWord(command[s.pos : s.pos+1])
-			s.pos++
-		}
+		s.step()
 	}
 	s.endCommand()
+}
+
+// step scans the token that starts at pos and moves past it.
+func (s *shellScan) step() {
+	c := s.command[s.pos]
+	next := at(s.command, s.pos+1)
+	switch {
+	case c == '\'':
+		s.singleQuoted()
+	case c == '"':
+		text, end := doubleQuoted(s.command, s.pos+1, s.found)
+		s.addWord(text)
+		s.pos = end
+	case c == '`' || (c == '$' && next == '('):
+		body, end := substitution(s.command, s.pos)
+		scanCommandLine(body, s.found)
+		s.addWord(s.command[s.pos:end])
+		s.pos = end
+	case c == '\\':
+		s.escaped(next)
+	case c == '#' && !s.inWord:
+		s.comment()
+	case c == ' ' || c == '\t':
+		s.endWord()
+		s.pos++
+	case c == '<' || c == '>' || (c == '&' && next == '>'):
+		s.redirect(c)
+	default:
+		s.punctuate(c, next)
+	}
+}
+
+// singleQuoted adds the text up to the closing single quote as a word, unscanned.
+func (s *shellScan) singleQuoted() {
+	stop := len(s.command)
+	if close := strings.IndexByte(s.command[s.pos+1:], '\''); close != -1 {
+		stop = s.pos + 1 + close
+	}
+	s.addWord(s.command[s.pos+1 : stop])
+	s.pos = stop + 1
+}
+
+// escaped reads a backslash: a line continuation, an escaped character, or a literal backslash.
+func (s *shellScan) escaped(next byte) {
+	switch {
+	case next == '\n':
+		s.pos += 2
+	case among(shellEscapable, next):
+		s.addWord(s.command[s.pos+1 : s.pos+2])
+		s.pos += 2
+	default:
+		s.addWord(s.command[s.pos : s.pos+1])
+		s.pos++
+	}
+}
+
+// comment skips to the end of the line.
+func (s *shellScan) comment() {
+	if newline := strings.IndexByte(s.command[s.pos:], '\n'); newline == -1 {
+		s.pos = len(s.command)
+	} else {
+		s.pos += newline
+	}
+}
+
+// redirect reads a redirection operator, dropping a file descriptor number before it, and marks the
+// next word as its target.
+func (s *shellScan) redirect(c byte) {
+	if s.inWord && fdNumber.MatchString(s.word) {
+		s.word, s.inWord = "", false
+	}
+	s.endWord()
+	if c == '&' {
+		s.pos++
+	}
+	op := at(s.command, s.pos)
+	switch {
+	case op == '<' && at(s.command, s.pos+1) == '<' && at(s.command, s.pos+2) == '<':
+		s.pos += 3
+		s.target = "redirect"
+	case op == '<' && at(s.command, s.pos+1) == '<':
+		s.pos += 2
+		s.stripTabs = at(s.command, s.pos) == '-'
+		if s.stripTabs {
+			s.pos++
+		}
+		s.target = "heredoc"
+	default:
+		s.pos++
+		if among(">|&", at(s.command, s.pos)) {
+			s.pos++
+		}
+		s.target = "redirect"
+	}
+}
+
+// punctuate reads a command separator, a newline that ends pending heredocs, or a plain character.
+func (s *shellScan) punctuate(c, next byte) {
+	switch {
+	case c == '|' || c == '&':
+		s.endWord()
+		s.endCommand()
+		if next == c {
+			s.pos += 2
+		} else {
+			s.pos++
+		}
+	case c == ';' || c == '(' || c == ')':
+		s.endWord()
+		s.endCommand()
+		s.pos++
+	case c == '\n':
+		s.endWord()
+		s.endCommand()
+		s.pos++
+		for _, doc := range s.heredocs {
+			s.pos = heredocBodyEnd(s.command, s.pos, doc)
+		}
+		s.heredocs = nil
+	default:
+		s.addWord(s.command[s.pos : s.pos+1])
+		s.pos++
+	}
 }
 
 // commandWordLists returns the command words of every simple command in a command line, including those inside

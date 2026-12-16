@@ -17,12 +17,15 @@ func TestClaudeAdapterDeclaresItsRoles(t *testing.T) {
 	if declared.Id != orchd.Claude {
 		t.Fatalf("id %q", declared.Id)
 	}
-	if declared.Harness == nil || declared.Resume == nil {
-		t.Fatal("harness or resume role is missing")
-	}
-	if declared.Thinking == nil || declared.LifecycleControl == nil || declared.SessionView == nil || declared.Shim == nil ||
-		declared.SettingsFile == nil || declared.Models == nil || declared.ModelWarm == nil || declared.Compaction == nil || declared.Version == nil {
-		t.Fatal("a role is missing")
+	for role, present := range map[string]bool{
+		"harness": declared.Harness != nil, "resume": declared.Resume != nil, "thinking": declared.Thinking != nil,
+		"lifecycle control": declared.LifecycleControl != nil, "session view": declared.SessionView != nil, "shim": declared.Shim != nil,
+		"settings file": declared.SettingsFile != nil, "models": declared.Models != nil, "model warm": declared.ModelWarm != nil,
+		"compaction": declared.Compaction != nil, "version": declared.Version != nil,
+	} {
+		if !present {
+			t.Fatalf("the %s role is missing", role)
+		}
 	}
 	if len(declared.Extensions) != 2 || declared.Extensions[0].Id != "mod" || declared.Extensions[1].Id != "hooks" {
 		t.Fatalf("extensions %+v", declared.Extensions)

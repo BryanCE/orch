@@ -14,17 +14,9 @@ func TestOpencodeAdapterParity(t *testing.T) {
 	for _, recorded := range parity.Calls(t, "scripts/parity/adapters/opencode.ts") {
 		switch recorded.Fn {
 		case "DetectState":
-			got, err := adapter.DetectState(context.Background(), parity.Arg[types.StateDetectionInput](t, recorded, 0))
-			if err != nil {
-				t.Fatal(err)
-			}
-			parity.Same(t, recorded, got)
+			sameOrFatal[orchd.AgentState](t, recorded)(adapter.DetectState(context.Background(), parity.Arg[types.StateDetectionInput](t, recorded, 0)))
 		case "ExtractResult":
-			got, err := adapter.ExtractResult(context.Background(), parity.Arg[types.ResultExtractionInput](t, recorded, 0))
-			if err != nil {
-				t.Fatal(err)
-			}
-			parity.Same(t, recorded, got)
+			sameOrFatal[orchd.Optional[string]](t, recorded)(adapter.ExtractResult(context.Background(), parity.Arg[types.ResultExtractionInput](t, recorded, 0)))
 		case "InteractiveArgv":
 			sameArgv(t, recorded)(adapter.InteractiveArgv(parity.Arg[types.SpawnOpts](t, recorded, 0)))
 		case "HeadlessCmd":
@@ -40,6 +32,17 @@ func TestOpencodeAdapterParity(t *testing.T) {
 		default:
 			t.Fatalf("unknown parity function %s", recorded.Fn)
 		}
+	}
+}
+
+// sameOrFatal checks a value against the recorded result, and fails the test at once on an error.
+func sameOrFatal[T any](t *testing.T, recorded parity.Call) func(T, error) {
+	return func(got T, err error) {
+		t.Helper()
+		if err != nil {
+			t.Fatal(err)
+		}
+		parity.Same(t, recorded, got)
 	}
 }
 

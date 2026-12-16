@@ -889,7 +889,7 @@ func sshSpawner(logger types.Logger) linkSpawner {
 }
 
 // linkProcessOf is a started ssh process as the far side of a link: its pipes, and how it ended.
-func linkProcessOf(remote *hosts.RemoteOrch, logger types.Logger) linkProcess {
+func linkProcessOf(remote *hosts.RemoteOrch, logger types.Logger) *sshProcess {
 	process := &sshProcess{stdin: remote.Stdin, stdout: remote.Stdout, stderr: remote.Stderr, exited: make(chan *int64, 1), command: remote.Command}
 	go func() {
 		process.exited <- exitCodeOf(remote.Command.Wait())

@@ -46,42 +46,43 @@ func cloneParams(params map[string]string) map[string]string {
 }
 
 // OriginGrants manages grants for work this host runs for origin.
-func OriginGrants(ctx context.Context, db *store.Store, origin orchd.HostId, now func() time.Time) types.Guard {
-	return originGuard{GrantLayerGuard: StoreGrants(ctx, db, now), ctx: ctx, db: db, origin: origin}
+func OriginGrants(ctx context.Context, db *store.Store, origin orchd.HostId, now func() time.Time) OriginGuard {
+	return OriginGuard{GrantLayerGuard: StoreGrants(ctx, db, now), ctx: ctx, db: db, origin: origin}
 }
 
-type originGuard struct {
+// OriginGuard manages the grants for work this host runs for another host.
+type OriginGuard struct {
 	types.GrantLayerGuard
 	ctx    context.Context
 	db     *store.Store
 	origin orchd.HostId
 }
 
-func (g originGuard) Pending(context.Context) ([]orchd.GrantRequest, error) {
+func (g OriginGuard) Pending(context.Context) ([]orchd.GrantRequest, error) {
 	return OriginRequests(g.ctx, g.db, g.origin)
 }
-func (g originGuard) Request(ctx context.Context, action types.GrantAction, by orchd.Optional[string], reuse bool) (orchd.GrantRequest, error) {
+func (g OriginGuard) Request(ctx context.Context, action types.GrantAction, by orchd.Optional[string], reuse bool) (orchd.GrantRequest, error) {
 	return g.GrantLayerGuard.Request(ctx, OriginAction(action, g.origin), by, reuse)
 }
-func (g originGuard) Gate(ctx context.Context, action types.GrantAction, by orchd.Optional[string]) (types.GateVerdict, error) {
+func (g OriginGuard) Gate(ctx context.Context, action types.GrantAction, by orchd.Optional[string]) (types.GateVerdict, error) {
 	return g.GrantLayerGuard.Gate(ctx, OriginAction(action, g.origin), by)
 }
-func (g originGuard) Spend(ctx context.Context, action types.GrantAction, by orchd.Optional[string]) (bool, error) {
+func (g OriginGuard) Spend(ctx context.Context, action types.GrantAction, by orchd.Optional[string]) (bool, error) {
 	return g.GrantLayerGuard.Spend(ctx, OriginAction(action, g.origin), by)
 }
-func (g originGuard) Approve(context.Context, string) (float64, error) {
+func (g OriginGuard) Approve(context.Context, string) (float64, error) {
 	return 0, GuardRefusal{Code: GuardRefusalCode("signing-off"), Message: decidedThere}
 }
-func (g originGuard) Deny(context.Context, string) error {
+func (g OriginGuard) Deny(context.Context, string) error {
 	return GuardRefusal{Code: GuardRefusalCode("signing-off"), Message: decidedThere}
 }
-func (g originGuard) Challenge(context.Context, string) (types.GuardChallenge, error) {
+func (g OriginGuard) Challenge(context.Context, string) (types.GuardChallenge, error) {
 	return types.GuardChallenge{}, GuardRefusal{Code: GuardRefusalCode("signing-off"), Message: decidedThere}
 }
-func (g originGuard) ApproveSigned(context.Context, string, string, string) (float64, error) {
+func (g OriginGuard) ApproveSigned(context.Context, string, string, string) (float64, error) {
 	return 0, GuardRefusal{Code: GuardRefusalCode("signing-off"), Message: decidedThere}
 }
-func (g originGuard) SetSigning(context.Context, types.SigningChoice, *orchd.EnrolledKey) (types.SigningStep, error) {
+func (g OriginGuard) SetSigning(context.Context, types.SigningChoice, *orchd.EnrolledKey) (types.SigningStep, error) {
 	return types.SigningStep{}, GuardRefusal{Code: GuardRefusalCode("signing-off"), Message: decidedThere}
 }
 

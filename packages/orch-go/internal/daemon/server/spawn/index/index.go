@@ -75,7 +75,11 @@ func guardOf(state *server.DaemonState, deps Deps) func(ctx context.Context, gra
 		if runner == nil {
 			runner = run.Exec
 		}
-		return grantsregistry.GuardOf(ctx, state.Directory, state.Store.Get(), grants, state.Clock, os.Getenv, os.Environ(), deps.OrchRoot, runtime.GOOS, runtime.GOARCH, runner)
+		guard, err := grantsregistry.GuardOf(ctx, state.Directory, state.Store.Get(), grants, state.Clock, os.Getenv, os.Environ(), deps.OrchRoot, runtime.GOOS, runtime.GOARCH, runner)
+		if err != nil {
+			return nil, err
+		}
+		return guard, nil
 	}
 }
 

@@ -13,7 +13,7 @@ func TestGuardOfAnOrchdWithNoSignerIsOrchsOwnGrants(t *testing.T) {
 	dir := t.TempDir()
 	handle := storetest.Handle(t, dir)
 	guard, err := GuardOf(ctx, &DaemonState{Directory: types.OrchDir(dir), Store: handle, Root: t.TempDir()}, types.GrantSettings{})
-	if err != nil || guard == nil {
+	if err != nil || guard.GrantLayerGuard == nil {
 		t.Fatalf("guard %v err %v", guard, err)
 	}
 }

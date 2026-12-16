@@ -221,42 +221,45 @@ func (l *acpLink) Push(delivery orchd.BridgeDelivery) {
 		l.reportError(err)
 		return
 	}
+	if err := l.deliver(delivery, kind); err != nil {
+		l.reportError(err)
+	}
+}
+
+// deliver applies a delivery of one kind, or says why its message does not decode.
+func (l *acpLink) deliver(delivery orchd.BridgeDelivery, kind orchd.BridgeMessageKind) error {
 	switch kind {
 	case orchd.BridgeMessageKindAbort:
-		if _, err := delivery.Message.AsAbort(); err != nil {
-			l.reportError(err)
-		}
+		_, err := delivery.Message.AsAbort()
+		return err
 	case orchd.BridgeMessageKindDispatch:
 		message, err := delivery.Message.AsDispatch()
 		if err != nil {
-			l.reportError(err)
-			return
+			return err
 		}
 		l.queuePrompt(delivery.Id, message.Text)
 	case orchd.BridgeMessageKindMessage:
 		message, err := delivery.Message.AsMessage()
 		if err != nil {
-			l.reportError(err)
-			return
+			return err
 		}
 		l.queuePrompt(delivery.Id, message.Text)
 	case orchd.BridgeMessageKindAnswer:
 		message, err := delivery.Message.AsAnswer()
 		if err != nil {
-			l.reportError(err)
-			return
+			return err
 		}
 		l.answer(delivery, message)
 	case orchd.BridgeMessageKindModel:
 		message, err := delivery.Message.AsModel()
 		if err != nil {
-			l.reportError(err)
-			return
+			return err
 		}
 		control.ApplyLinkModel(l.ctx, delivery, message.Model, l.applyModel, l.events)
 	default:
-		l.reportError(fmt.Errorf("unknown bridge action %q", kind))
+		return fmt.Errorf("unknown bridge action %q", kind)
 	}
+	return nil
 }
 
 // queuePrompt adds a prompt to the queue and starts it when the link is idle.

@@ -107,6 +107,22 @@ func (b *entryBuilder) chunk(role orchd.SessionViewEntryRole, chunk acpgo.Conten
 // call when the update says it finished.
 func (b *entryBuilder) toolUpdate(entries []orchd.SessionViewEntry, update acpgo.ToolCallUpdate) []orchd.SessionViewEntry {
 	key := string(update.ToolCallID)
+	tool := b.foldTool(key, update)
+	if !update.Status.Set || update.Status.Null {
+		return entries
+	}
+	status := update.Status.Value
+	if status != acpgo.ToolCallStatusCompleted && status != acpgo.ToolCallStatusFailed {
+		return entries
+	}
+	failed := status == acpgo.ToolCallStatusFailed
+	entries = append(entries, orchd.SessionViewEntry{Role: orchd.Tool, Tool: tool.name, Text: tool.text(), IsError: orchd.Some(failed)})
+	delete(b.tools, key)
+	return entries
+}
+
+// foldTool merges the fields an update sets into the remembered call named key and remembers it.
+func (b *entryBuilder) foldTool(key string, update acpgo.ToolCallUpdate) *toolState {
 	tool := b.tools[key]
 	if tool == nil {
 		name := key
@@ -131,32 +147,23 @@ func (b *entryBuilder) toolUpdate(entries []orchd.SessionViewEntry, update acpgo
 		}
 	}
 	b.tools[key] = tool
-	if !update.Status.Set || update.Status.Null {
-		return entries
-	}
-	status := update.Status.Value
-	if status != acpgo.ToolCallStatusCompleted && status != acpgo.ToolCallStatusFailed {
-		return entries
-	}
+	return tool
+}
+
+// text is what a finished call shows: its text content, else its raw output.
+func (tool *toolState) text() string {
 	var texts []string
 	for _, item := range tool.content {
-		switch content := item.(type) {
-		case acpgo.ContentToolCallContent:
-			switch block := content.Content.Content.(type) {
-			case acpgo.TextContent:
+		if content, ok := item.(acpgo.ContentToolCallContent); ok {
+			if block, ok := content.Content.Content.(acpgo.TextContent); ok {
 				texts = append(texts, block.Text)
 			}
 		}
 	}
-	text := rawText(tool.rawOutput)
 	if len(texts) > 0 {
-		text = strings.Join(texts, "\n")
+		return strings.Join(texts, "\n")
 	}
-	name := tool.name
-	failed := status == acpgo.ToolCallStatusFailed
-	entries = append(entries, orchd.SessionViewEntry{Role: orchd.Tool, Tool: name, Text: text, IsError: orchd.Some(failed)})
-	delete(b.tools, key)
-	return entries
+	return rawText(tool.rawOutput)
 }
 
 // Push takes one update and returns the entries it completes.

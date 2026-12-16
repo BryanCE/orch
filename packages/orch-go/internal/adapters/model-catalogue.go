@@ -183,7 +183,7 @@ func (c *modelCatalogue) startQuery(ctx context.Context, query catalogueQuery) <
 		}()
 		stdout, err := c.retry(ctx, query)
 		if err == nil {
-			_ = c.record(query, query.binary, stdout)
+			c.report("models.record-failed", c.record(query, query.binary, stdout))
 			return
 		}
 		answer, ok, cachedErr := c.cached(query)
@@ -193,7 +193,7 @@ func (c *modelCatalogue) startQuery(ctx context.Context, query catalogueQuery) <
 				binary = answer.Binary
 				stdout = answer.Stdout
 			}
-			_ = c.record(query, binary, stdout)
+			c.report("models.record-failed", c.record(query, binary, stdout))
 		}
 	}()
 	return done
@@ -212,15 +212,20 @@ func (c *modelCatalogue) Read(bin string, argv []string, stdin orchd.Optional[st
 	}
 	stdout, queryErr := c.retry(c.ctx, query)
 	if queryErr != nil {
-		if c.deps.Logger != nil {
-			c.deps.Logger.Warn("models.catalogue-failed", orchlog.Text("command", query.command), orchlog.Text("bin", query.bin), orchlog.Err(queryErr))
-		}
-		_, _ = fmt.Printf("  warning: %s failed; %s lists no models (%s)\n", query.command, query.bin, queryErr)
-		_ = c.record(query, query.binary, "")
+		c.deps.Logger.Warn("models.catalogue-failed", orchlog.Text("command", query.command), orchlog.Text("bin", query.bin), orchlog.Err(queryErr))
+		c.report("models.record-failed", c.record(query, query.binary, ""))
 		return ""
 	}
-	_ = c.record(query, query.binary, stdout)
+	c.report("models.record-failed", c.record(query, query.binary, stdout))
 	return stdout
+}
+
+// report logs a catalogue write that failed where no caller waits on it: a background query, or a read
+// that answers from the harness even when the store refuses the answer.
+func (c *modelCatalogue) report(event string, err error) {
+	if err != nil {
+		c.deps.Logger.Warn(event, orchlog.Err(err))
+	}
 }
 
 // Warm reads a harness's catalogue into the store without blocking unrelated callers.
@@ -237,9 +242,12 @@ func (c *modelCatalogue) Warm(ctx context.Context, bin string, argv []string, st
 }
 
 // Forget removes every answer, in memory and on disk.
-func (c *modelCatalogue) Forget() {
+func (c *modelCatalogue) Forget() error {
 	c.mu.Lock()
 	c.stored = make(map[string]types.StoredCatalogue)
 	c.mu.Unlock()
-	_ = c.deps.Store.ClearCatalogues(c.ctx)
+	if err := c.deps.Store.ClearCatalogues(c.ctx); err != nil {
+		return fmt.Errorf("clear stored catalogues: %w", err)
+	}
+	return nil
 }

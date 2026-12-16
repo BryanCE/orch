@@ -2,6 +2,7 @@ package sinks
 
 import (
 	"context"
+	"fmt"
 	"slices"
 	"strings"
 	"sync"
@@ -239,7 +240,9 @@ func (r *NotifierRegistry) Notify(ctx context.Context, entries []types.NotifyEnt
 			continue
 		}
 		go func(entry types.NotifyEntry) {
-			_, _ = r.Deliver(ctx, entry, event, getenv)
+			if _, err := r.Deliver(ctx, entry, event, getenv); err != nil {
+				r.warnFailure(fmt.Sprintf("%s notifier failed: %v", entry.ID, err))
+			}
 		}(entry)
 	}
 }

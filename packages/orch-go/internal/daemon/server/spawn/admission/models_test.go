@@ -61,7 +61,7 @@ func (emptyCatalogue) Warm(context.Context, string, []string, orchd.Optional[str
 	return nil
 }
 
-func (emptyCatalogue) Forget() {}
+func (emptyCatalogue) Forget() error { return nil }
 
 func TestOfferedModelsCoversEveryHarness(t *testing.T) {
 	offered, err := OfferedModels(emptyCatalogue{}, t.TempDir(), nil)

@@ -503,7 +503,7 @@ func StartDaemon(ctx context.Context, reg *settings.Registry, asMain bool) (*ser
 
 	// orchd gates every spawn on the catalogues; reading them at boot keeps that gate off the
 	// harness binaries, and re-stamps whatever went stale while no daemon was running.
-	adapters.WarmAdapterCatalogues(workCtx, state.Services.Models, root, book)
+	adapters.WarmAdapterCatalogues(workCtx, state.Services.Models, root, book, clientServices.Logger)
 
 	// Each subsystem that holds something a setting shaped is told of the change and applies it at
 	// once. The rest read the handler's held state when they act.

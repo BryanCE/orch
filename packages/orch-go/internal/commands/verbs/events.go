@@ -9,6 +9,7 @@ import (
 	orchlog "github.com/BryanCE/orch/packages/orch-go/internal/log"
 	"os"
 	"os/signal"
+	"slices"
 	"strings"
 	"sync"
 	"syscall"
@@ -282,13 +283,9 @@ func CmdNotify(ctx context.Context, services types.Services, args []string) erro
 		return cli.UsageErrorFor(invocation.Command, invocation.Path, "")
 	}
 	asJSON := invocation.Flags.Has("--json")
-	state := "blocked"
-	if value, given := invocation.Flags.Value("--state"); given {
-		state = value
-	}
-	if !orchd.AgentState(state).Valid() || state == "asking" {
-		reason := fmt.Sprintf("--state cannot be \"%s\"", state)
-		return cli.UsageErrorFor(invocation.Command, invocation.Path, reason)
+	state, err := testedState(invocation)
+	if err != nil {
+		return err
 	}
 	settings, err := services.Settings.Current()
 	if err != nil {
@@ -310,20 +307,26 @@ func CmdNotify(ctx context.Context, services types.Services, args []string) erro
 		commands.Print(orchjson.Text(tested.Results, false) + "\n")
 	} else {
 		for _, result := range tested.Results {
-			word := "fail"
-			if result.Ok {
-				word = "ok"
-			}
-			commands.Print(fmt.Sprintf("notify %v: %s\n", result.Sink, word))
+			commands.Print(fmt.Sprintf("notify %v: %s\n", result.Sink, map[bool]string{true: "ok", false: "fail"}[result.Ok]))
 		}
 	}
-	for _, result := range tested.Results {
-		if !result.Ok {
-			commands.ExitCode = orchd.ExitCodeFailure
-			break
-		}
+	if slices.ContainsFunc(tested.Results, func(result orchd.NotifySinkOutcome) bool { return !result.Ok }) {
+		commands.ExitCode = orchd.ExitCodeFailure
 	}
 	return nil
+}
+
+// testedState is the --state a notify test sends, blocked when none is given; asking is refused.
+func testedState(invocation cli.Invocation) (string, error) {
+	state := "blocked"
+	if value, given := invocation.Flags.Value("--state"); given {
+		state = value
+	}
+	if !orchd.AgentState(state).Valid() || state == "asking" {
+		reason := fmt.Sprintf("--state cannot be \"%s\"", state)
+		return "", cli.UsageErrorFor(invocation.Command, invocation.Path, reason)
+	}
+	return state, nil
 }
 
 // eventsLiveStreamPorts is what StartEventsLiveStream reaches the machine through.

@@ -2,6 +2,7 @@ package status
 
 import (
 	"context"
+	"errors"
 	"fmt"
 	"github.com/BryanCE/orch/packages/orch-go/internal/refusal"
 	"os"
@@ -130,7 +131,7 @@ func renderLiveStatus(fleet orchd.FleetStatus, options statusTableOptions, date 
 }
 
 // cmdStatusLive runs the terminal-bound live status view until the user quits or the process is signalled.
-func cmdStatusLive(ctx context.Context, services types.Services, options statusOptions) error {
+func cmdStatusLive(ctx context.Context, services types.Services, options statusOptions) (err error) {
 	if options.JSON {
 		return refusal.Die("--live renders a terminal table; drop --json")
 	}
@@ -233,7 +234,7 @@ func cmdStatusLive(ctx context.Context, services types.Services, options statusO
 	if err != nil {
 		return err
 	}
-	defer restore()
+	defer func() { err = errors.Join(err, restore()) }()
 	go func() {
 		buffer := make([]byte, 1024)
 		for {

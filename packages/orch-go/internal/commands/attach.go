@@ -249,7 +249,7 @@ func ViewScreen(ctx context.Context, services types.DaemonClient, conn net.Conn,
 		return screenEnd{}, err
 	}
 	fallback := ScreenSize{Cols: int(settings.Pty.Cols), Rows: int(settings.Pty.Rows)}
-	restoreTerminal := func() {}
+	restoreTerminal := func() error { return nil }
 	key := screen.Key
 	var (
 		mutex    sync.Mutex
@@ -285,7 +285,9 @@ func ViewScreen(ctx context.Context, services types.DaemonClient, conn net.Conn,
 		restoreNow := restoreTerminal
 		mutex.Unlock()
 		close(stop)
-		restoreNow()
+		if err := restoreNow(); err != nil {
+			end.Message = strings.TrimPrefix(end.Message+"; restoring the terminal failed: "+err.Error(), "; ")
+		}
 		Print(resetModes + popTitle + "\r\n")
 		if err := conn.Close(); err != nil && !errors.Is(err, net.ErrClosed) {
 			end.Message = strings.TrimPrefix(end.Message+"; closing the connection to orchd failed: "+err.Error(), "; ")
@@ -365,8 +367,7 @@ func ViewScreen(ctx context.Context, services types.DaemonClient, conn net.Conn,
 	mutex.Lock()
 	if finished {
 		mutex.Unlock()
-		restore()
-		return <-done, nil
+		return <-done, restore()
 	}
 	restoreTerminal = restore
 	mutex.Unlock()

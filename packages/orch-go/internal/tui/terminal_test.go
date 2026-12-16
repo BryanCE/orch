@@ -75,5 +75,7 @@ func TestOpenTerminalNeedsATerminal(t *testing.T) {
 	if err == nil || terminal != nil {
 		t.Fatalf("OpenTerminal on a plain file = %v, %v", terminal, err)
 	}
-	restore()
+	if err := restore(); err != nil {
+		t.Fatal(err)
+	}
 }

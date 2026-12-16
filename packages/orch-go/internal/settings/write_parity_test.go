@@ -17,61 +17,84 @@ const parityWriteFile types.SettingsFilePath = "/orch/settings.json"
 // TestSettingsWriteParity runs the TypeScript writers and the Go writers over one settings text each
 // and compares the settings the write leaves behind.
 func TestSettingsWriteParity(t *testing.T) {
+	writes := settingsWrites()
 	for _, call := range parity.Calls(t, "scripts/parity/settings/write.ts") {
 		t.Run(call.Fn, func(t *testing.T) {
 			base := parity.Arg[string](t, call, 0)
 			reg := testRegistry(t)
 			manager := InMemorySettingsManager(reg, orchd.Some(base), parityWriteFile)
-			ctx := context.Background()
-			var err error
-			switch call.Fn {
-			case "WriteSettingsAllowedModels":
-				err = WriteSettingsAllowedModels(reg, ctx, manager, parity.Arg[map[types.AdapterId][]string](t, call, 1))
-			case "WriteSettingsPreferredModels":
-				err = WriteSettingsPreferredModels(reg, ctx, manager, parity.Arg[map[types.AdapterId][]string](t, call, 1))
-			case "WriteSettingsValue":
-				err = WriteSettingsValue(reg, ctx, manager, parity.Arg[string](t, call, 1), parity.Arg[orchd.JsonValue](t, call, 2))
-			case "ApplySettingsRepairs":
-				err = ApplySettingsRepairs(reg, ctx, manager, parity.Arg[[]types.SettingsRepair](t, call, 1))
-			case "ClearSettingsValue":
-				err = clearSettingsValue(reg, ctx, manager, parity.Arg[string](t, call, 1))
-			case "WriteSettingsRuntime":
-				err = WriteSettingsRuntime(reg, ctx, manager, parity.Arg[runtime.OrchRuntime](t, call, 1))
-			case "WriteSettingsDefault":
-				err = WriteSettingsDefault(reg, ctx, manager, parity.Arg[string](t, call, 1), parity.Arg[string](t, call, 2))
-			case "WriteSettingsModels":
-				err = WriteSettingsModels(reg, ctx, manager, parity.Arg[map[types.AdapterId]string](t, call, 1))
-			case "WriteSettingsThinking":
-				err = writeSettingsThinking(reg, ctx, manager, parity.Arg[thinkingUpdate](t, call, 1))
-			case "WriteSettingsSkills":
-				err = WriteSettingsSkills(reg, ctx, manager, parity.Arg[SkillsUpdate](t, call, 1))
-			case "WriteSettingsEnabled":
-				err = WriteSettingsEnabled(reg, ctx, manager, parity.Arg[SettingsEnabled](t, call, 1))
-			case "WriteSettingsFullTree":
-				err = WriteSettingsFullTree(reg, ctx, manager)
-			case "WriteSettingsNotify":
-				err = WriteSettingsNotify(reg, ctx, manager, parity.Arg[[]types.NotifyEntry](t, call, 1))
-			default:
+			write, known := writes[call.Fn]
+			if !known {
 				t.Fatalf("unknown parity function %q", call.Fn)
 			}
-			if err != nil {
-				parity.SameError(t, call, err)
-				return
-			}
-			text, err := manager.Text()
-			if err != nil {
-				parity.SameError(t, call, err)
-				return
-			}
-			if !text.Set {
-				parity.Same(t, call, json.RawMessage("null"))
-				return
-			}
-			var root any
-			if decodeErr := json.Unmarshal([]byte(text.Value), &root); decodeErr != nil {
-				t.Fatalf("written text is not JSON: %v", decodeErr)
-			}
-			parity.Same(t, call, root)
+			sameWritten(t, call, manager, write(t, call, reg, context.Background(), manager))
 		})
+	}
+}
+
+// sameWritten compares the write's error, else the JSON the manager now holds, else null.
+func sameWritten(t *testing.T, call parity.Call, manager *Manager, err error) {
+	if err != nil {
+		parity.SameError(t, call, err)
+		return
+	}
+	text, err := manager.Text()
+	if err != nil {
+		parity.SameError(t, call, err)
+		return
+	}
+	if !text.Set {
+		parity.Same(t, call, json.RawMessage("null"))
+		return
+	}
+	var root any
+	if decodeErr := json.Unmarshal([]byte(text.Value), &root); decodeErr != nil {
+		t.Fatalf("written text is not JSON: %v", decodeErr)
+	}
+	parity.Same(t, call, root)
+}
+
+// settingsWrites maps each TypeScript write the parity script calls to the Go write for one call.
+func settingsWrites() map[string]func(*testing.T, parity.Call, *Registry, context.Context, *Manager) error {
+	return map[string]func(*testing.T, parity.Call, *Registry, context.Context, *Manager) error{
+		"WriteSettingsAllowedModels": func(t *testing.T, call parity.Call, reg *Registry, ctx context.Context, manager *Manager) error {
+			return WriteSettingsAllowedModels(reg, ctx, manager, parity.Arg[map[types.AdapterId][]string](t, call, 1))
+		},
+		"WriteSettingsPreferredModels": func(t *testing.T, call parity.Call, reg *Registry, ctx context.Context, manager *Manager) error {
+			return WriteSettingsPreferredModels(reg, ctx, manager, parity.Arg[map[types.AdapterId][]string](t, call, 1))
+		},
+		"WriteSettingsValue": func(t *testing.T, call parity.Call, reg *Registry, ctx context.Context, manager *Manager) error {
+			return WriteSettingsValue(reg, ctx, manager, parity.Arg[string](t, call, 1), parity.Arg[orchd.JsonValue](t, call, 2))
+		},
+		"ApplySettingsRepairs": func(t *testing.T, call parity.Call, reg *Registry, ctx context.Context, manager *Manager) error {
+			return ApplySettingsRepairs(reg, ctx, manager, parity.Arg[[]types.SettingsRepair](t, call, 1))
+		},
+		"ClearSettingsValue": func(t *testing.T, call parity.Call, reg *Registry, ctx context.Context, manager *Manager) error {
+			return clearSettingsValue(reg, ctx, manager, parity.Arg[string](t, call, 1))
+		},
+		"WriteSettingsRuntime": func(t *testing.T, call parity.Call, reg *Registry, ctx context.Context, manager *Manager) error {
+			return WriteSettingsRuntime(reg, ctx, manager, parity.Arg[runtime.OrchRuntime](t, call, 1))
+		},
+		"WriteSettingsDefault": func(t *testing.T, call parity.Call, reg *Registry, ctx context.Context, manager *Manager) error {
+			return WriteSettingsDefault(reg, ctx, manager, parity.Arg[string](t, call, 1), parity.Arg[string](t, call, 2))
+		},
+		"WriteSettingsModels": func(t *testing.T, call parity.Call, reg *Registry, ctx context.Context, manager *Manager) error {
+			return WriteSettingsModels(reg, ctx, manager, parity.Arg[map[types.AdapterId]string](t, call, 1))
+		},
+		"WriteSettingsThinking": func(t *testing.T, call parity.Call, reg *Registry, ctx context.Context, manager *Manager) error {
+			return writeSettingsThinking(reg, ctx, manager, parity.Arg[thinkingUpdate](t, call, 1))
+		},
+		"WriteSettingsSkills": func(t *testing.T, call parity.Call, reg *Registry, ctx context.Context, manager *Manager) error {
+			return WriteSettingsSkills(reg, ctx, manager, parity.Arg[SkillsUpdate](t, call, 1))
+		},
+		"WriteSettingsEnabled": func(t *testing.T, call parity.Call, reg *Registry, ctx context.Context, manager *Manager) error {
+			return WriteSettingsEnabled(reg, ctx, manager, parity.Arg[SettingsEnabled](t, call, 1))
+		},
+		"WriteSettingsFullTree": func(t *testing.T, call parity.Call, reg *Registry, ctx context.Context, manager *Manager) error {
+			return WriteSettingsFullTree(reg, ctx, manager)
+		},
+		"WriteSettingsNotify": func(t *testing.T, call parity.Call, reg *Registry, ctx context.Context, manager *Manager) error {
+			return WriteSettingsNotify(reg, ctx, manager, parity.Arg[[]types.NotifyEntry](t, call, 1))
+		},
 	}
 }

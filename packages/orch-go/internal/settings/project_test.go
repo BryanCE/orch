@@ -33,65 +33,54 @@ func TestProjectSettingsParity(t *testing.T) {
 		switch recorded.Fn {
 		case "parseProjectSettingsRoot":
 			got, err := ParseProjectSettingsRoot(testRegistry(t), parity.Arg[*schema.Value](t, recorded, 0), parity.Arg[string](t, recorded, 1), parity.Arg[string](t, recorded, 2))
-			if err != nil {
-				parity.SameError(t, recorded, err)
-			} else {
-				parity.Same(t, recorded, got)
-			}
+			parity.SameResult(t, recorded, got, err)
 		case "parseProjectSettingsText":
-			got, err := ParseProjectSettingsText(testRegistry(t), parity.Arg[string](t, recorded, 0), parity.Arg[string](t, recorded, 1), parity.Arg[string](t, recorded, 2))
-			if err != nil {
-				// The JSON syntax message is the JS engine's own wording and differs by runtime and
-				// by decoder. The text before it is orch's and must match.
-				var want struct {
-					Error string `json:"error"`
-				}
-				prefix := parity.Arg[string](t, recorded, 1) + ": expected valid JSON, found "
-				if json.Unmarshal(recorded.Result, &want) == nil && strings.HasPrefix(want.Error, prefix) {
-					if !strings.HasPrefix(err.Error(), prefix) {
-						t.Errorf("parseProjectSettingsText error = %q, want prefix %q", err.Error(), prefix)
-					}
-					continue
-				}
-				parity.SameError(t, recorded, err)
-			} else {
-				parity.Same(t, recorded, got)
-			}
+			sameParsedText(t, recorded)
 		case "mergeProjectSettings":
-			root := parity.Arg[*schema.Value](t, recorded, 2)
-			values, err := ParseProjectSettingsRoot(testRegistry(t), root, parity.Arg[string](t, recorded, 0), "")
-			if err != nil {
-				parity.SameError(t, recorded, err)
-				continue
-			}
-			got, err := MergeProjectSettings(parity.Arg[string](t, recorded, 0), parity.Arg[types.OrchSettings](t, recorded, 1), values)
-			if err != nil {
-				parity.SameError(t, recorded, err)
-			} else {
-				parity.Same(t, recorded, got)
-			}
+			sameMerged(t, recorded)
 		case "globalOnlySettings":
 			got, err := GlobalOnlySettings(testProjectManager(t))
-			if err != nil {
-				parity.SameError(t, recorded, err)
-			} else {
-				parity.Same(t, recorded, got)
-			}
+			parity.SameResult(t, recorded, got, err)
 		case "validProjectSettings":
-			var project types.ProjectSettings
-			if err := json.Unmarshal(recorded.Args[0], &project); err != nil {
-				t.Fatalf("decode validProjectSettings input: %v", err)
-			}
-			got, err := ValidProjectSettings(project)
-			if err != nil {
-				parity.SameError(t, recorded, err)
-			} else {
-				parity.Same(t, recorded, got)
-			}
+			got, err := ValidProjectSettings(parity.Arg[types.ProjectSettings](t, recorded, 0))
+			parity.SameResult(t, recorded, got, err)
 		default:
 			t.Fatalf("unknown parity function %q", recorded.Fn)
 		}
 	}
+}
+
+// sameParsedText compares ParseProjectSettingsText. The JSON syntax message is the JS engine's own
+// wording and differs by runtime and by decoder; the text before it is orch's and must match.
+func sameParsedText(t *testing.T, recorded parity.Call) {
+	got, err := ParseProjectSettingsText(testRegistry(t), parity.Arg[string](t, recorded, 0), parity.Arg[string](t, recorded, 1), parity.Arg[string](t, recorded, 2))
+	if err == nil {
+		parity.Same(t, recorded, got)
+		return
+	}
+	var want struct {
+		Error string `json:"error"`
+	}
+	prefix := parity.Arg[string](t, recorded, 1) + ": expected valid JSON, found "
+	if json.Unmarshal(recorded.Result, &want) != nil || !strings.HasPrefix(want.Error, prefix) {
+		parity.SameError(t, recorded, err)
+		return
+	}
+	if !strings.HasPrefix(err.Error(), prefix) {
+		t.Errorf("parseProjectSettingsText error = %q, want prefix %q", err.Error(), prefix)
+	}
+}
+
+// sameMerged compares MergeProjectSettings over the values its root parses to.
+func sameMerged(t *testing.T, recorded parity.Call) {
+	root := parity.Arg[*schema.Value](t, recorded, 2)
+	values, err := ParseProjectSettingsRoot(testRegistry(t), root, parity.Arg[string](t, recorded, 0), "")
+	if err != nil {
+		parity.SameError(t, recorded, err)
+		return
+	}
+	got, err := MergeProjectSettings(parity.Arg[string](t, recorded, 0), parity.Arg[types.OrchSettings](t, recorded, 1), values)
+	parity.SameResult(t, recorded, got, err)
 }
 
 func TestProjectFileReadPaths(t *testing.T) {
@@ -105,7 +94,7 @@ func TestProjectFileReadPaths(t *testing.T) {
 		t.Fatal(err)
 	}
 	want := filepath.Join(directory, ".orch", "settings.json")
-	if !file.Set || file.Value != want {
+	if file != orchd.Some(want) {
 		t.Fatalf("ProjectFilePath() = %v, want %q", file, want)
 	}
 
@@ -113,29 +102,9 @@ func TestProjectFileReadPaths(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if project.State.Kind != "none" || !project.File.Set || project.File.Value != want {
+	if project.State.Kind != "none" || project.File != orchd.Some(want) {
 		t.Fatalf("ProjectSettings(testRegistry(t), ) = %#v, want absent project file at %q", project, want)
 	}
-
-	settings.Project.File = "settings.json"
-	manager.settings = settings
-	manager.file = types.SettingsFilePath(filepath.Join(directory, "settings.json"))
-	file, err = projectFilePath(directory, manager)
-	if err != nil {
-		t.Fatal(err)
-	}
-	if file.Set {
-		t.Fatalf("ProjectFilePath() = %q, want absent for global file", file.Value)
-	}
-	globalOnly, err := GlobalOnlySettings(manager)
-	if err != nil {
-		t.Fatal(err)
-	}
-	if globalOnly.State.Kind != "none" || globalOnly.File.Set {
-		t.Fatalf("GlobalOnlySettings() = %#v, want no project file", globalOnly)
-	}
-	settings.Project.File = ".orch/settings.json"
-	manager.settings = settings
 	managed, err := ManagedProjectSettings(testRegistry(t), manager, types.ProjectSettingsScope{Directory: directory, Global: manager})
 	if err != nil {
 		t.Fatal(err)
@@ -149,6 +118,27 @@ func TestProjectFileReadPaths(t *testing.T) {
 	}
 	if all.State.Kind != "none" || all.File.Set {
 		t.Fatalf("ForProject(nil) = %#v, want global-only settings", all)
+	}
+}
+
+func TestProjectFileIsAbsentWhenItIsTheGlobalFile(t *testing.T) {
+	directory := t.TempDir()
+	settings := types.OrchSettings{}
+	settings.Project.File = "settings.json"
+	manager := projectSettingsManager{file: types.SettingsFilePath(filepath.Join(directory, "settings.json")), settings: settings}
+	file, err := projectFilePath(directory, manager)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if file.Set {
+		t.Fatalf("ProjectFilePath() = %q, want absent for global file", file.Value)
+	}
+	globalOnly, err := GlobalOnlySettings(manager)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if globalOnly.State.Kind != "none" || globalOnly.File.Set {
+		t.Fatalf("GlobalOnlySettings() = %#v, want no project file", globalOnly)
 	}
 }
 

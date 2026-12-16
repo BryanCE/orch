@@ -4,6 +4,7 @@ import (
 	"context"
 	"fmt"
 	"os"
+	"slices"
 	"strings"
 
 	"github.com/BryanCE/orch/packages/orch-go/internal/orchd"
@@ -48,13 +49,7 @@ func currentProjectRoot() (string, error) {
 func runInteractiveDoctor(ctx context.Context, initial []orchd.CheckFinding, services types.DaemonClient, prompter setup.Prompter) error {
 	results := initial
 	setup.RenderDoctorResults(Stdout, results)
-	fixable := []setup.FixableFinding{}
-	for _, r := range results {
-		if r.Fix != nil {
-			fixable = append(fixable, setup.FixableFinding{ID: r.Id, Label: r.Label, Description: r.Fix.Description, Destructive: r.Fix.Destructive.Set && r.Fix.Destructive.Value})
-		}
-	}
-	selected, err := setup.PickFixes(prompter, fixable)
+	selected, err := setup.PickFixes(prompter, fixableFindings(results))
 	if err != nil {
 		return err
 	}
@@ -63,35 +58,55 @@ func runInteractiveDoctor(ctx context.Context, initial []orchd.CheckFinding, ser
 		return nil
 	}
 	if len(selected) > 0 {
-		chosen := map[string]bool{}
-		for _, id := range selected {
-			chosen[id] = true
-		}
-		toApply := []string{}
-		for _, r := range results {
-			if r.Fix != nil && (!r.Fix.Destructive.Set || !r.Fix.Destructive.Value) && chosen[r.Id] {
-				toApply = append(toApply, r.Id)
-			}
-		}
-		plural := "es"
-		if len(toApply) == 1 {
-			plural = ""
-		}
-		root, err := currentProjectRoot()
+		results, err = applyChosenFixes(ctx, services, results, selected)
 		if err != nil {
 			return err
 		}
-		answer, err := setup.WithSpinner(fmt.Sprintf("Applying %d fix%s...", len(toApply), plural), "fixes applied", func() (wire.DoctorResult, error) {
-			return AskDoctor(ctx, services, wire.DoctorParams{Fix: true, Only: toApply, Project: root})
-		})
-		if err != nil {
-			return err
-		}
-		results = answer.Results
 		setup.RenderDoctorResults(Stdout, results)
 	}
 	failExit(results)
 	return nil
+}
+
+// isDestructive reports whether a fix destroys something and so is never applied from the menu.
+func isDestructive(fix *orchd.CheckFix) bool {
+	return fix.Destructive.Set && fix.Destructive.Value
+}
+
+// fixableFindings are the findings that offer a fix, as the fix menu lists them.
+func fixableFindings(results []orchd.CheckFinding) []setup.FixableFinding {
+	fixable := []setup.FixableFinding{}
+	for _, r := range results {
+		if r.Fix != nil {
+			fixable = append(fixable, setup.FixableFinding{ID: r.Id, Label: r.Label, Description: r.Fix.Description, Destructive: isDestructive(r.Fix)})
+		}
+	}
+	return fixable
+}
+
+// applyChosenFixes applies the chosen fixes that are not destructive, and returns the findings after.
+func applyChosenFixes(ctx context.Context, services types.DaemonClient, results []orchd.CheckFinding, selected []string) ([]orchd.CheckFinding, error) {
+	toApply := []string{}
+	for _, r := range results {
+		if r.Fix != nil && !isDestructive(r.Fix) && slices.Contains(selected, r.Id) {
+			toApply = append(toApply, r.Id)
+		}
+	}
+	plural := "es"
+	if len(toApply) == 1 {
+		plural = ""
+	}
+	root, err := currentProjectRoot()
+	if err != nil {
+		return nil, err
+	}
+	answer, err := setup.WithSpinner(fmt.Sprintf("Applying %d fix%s...", len(toApply), plural), "fixes applied", func() (wire.DoctorResult, error) {
+		return AskDoctor(ctx, services, wire.DoctorParams{Fix: true, Only: toApply, Project: root})
+	})
+	if err != nil {
+		return nil, err
+	}
+	return answer.Results, nil
 }
 
 // doctorReport is what `orch doctor --json` prints.
@@ -131,19 +146,25 @@ func CmdDoctor(ctx context.Context, services types.DaemonClient, args []string, 
 			return err
 		}
 	} else {
-		rows := make([][]string, len(results))
-		for i, r := range results {
-			rows[i] = []string{strings.ToUpper(string(r.Status)), r.Label, r.Detail}
-		}
-		Print(text.RenderTable([]string{"STATUS", "CHECK", "DETAIL"}, rows, []int{8, 24}) + "\n")
-		if len(changes) > 0 {
-			lines := make([]string, len(changes))
-			for i, c := range changes {
-				lines[i] = "  - " + c
-			}
-			Print("Changes made:\n" + strings.Join(lines, "\n") + "\n")
-		}
+		printDoctorReport(results, changes)
 	}
 	failExit(results)
 	return nil
+}
+
+// printDoctorReport prints the findings as a table, then the changes the fixes made.
+func printDoctorReport(results []orchd.CheckFinding, changes []string) {
+	rows := make([][]string, len(results))
+	for i, r := range results {
+		rows[i] = []string{strings.ToUpper(string(r.Status)), r.Label, r.Detail}
+	}
+	Print(text.RenderTable([]string{"STATUS", "CHECK", "DETAIL"}, rows, []int{8, 24}) + "\n")
+	if len(changes) == 0 {
+		return
+	}
+	lines := make([]string, len(changes))
+	for i, c := range changes {
+		lines[i] = "  - " + c
+	}
+	Print("Changes made:\n" + strings.Join(lines, "\n") + "\n")
 }

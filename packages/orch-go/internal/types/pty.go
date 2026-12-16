@@ -95,12 +95,6 @@ type PtyScreenSize struct {
 	Rows int64 `json:"rows"`
 }
 
-// PtyScreen is a screen whose transcript orchd writes instead of a PTY.
-type PtyScreen interface {
-	Write(text string)
-	Close()
-}
-
 // PtyHolder is every PTY this orchd holds, by the id it was started under. A method that names a
 // terminal no PTY is held for fails.
 type PtyHolder interface {

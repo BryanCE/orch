@@ -186,7 +186,7 @@ func mergeEnv(base, extra map[string]string) map[string]string {
 type sessionLinkEvents struct {
 	state    *DaemonState
 	key      string
-	screen   types.PtyScreen
+	screen   *HeldWriter
 	setAside *setAsideSlot
 	logger   types.Logger
 	logPath  string
@@ -196,7 +196,7 @@ type sessionLinkEvents struct {
 
 // newSessionLinkEvents makes the event sink of one agent's session. screen is nil when the agent has no
 // screen orchd paints.
-func newSessionLinkEvents(state *DaemonState, key string, screen types.PtyScreen, setAside *setAsideSlot) *sessionLinkEvents {
+func newSessionLinkEvents(state *DaemonState, key string, screen *HeldWriter, setAside *setAsideSlot) *sessionLinkEvents {
 	return &sessionLinkEvents{
 		state:    state,
 		key:      key,
@@ -394,7 +394,7 @@ func StartSessionAgent(ctx context.Context, state *DaemonState, adapter types.Ag
 	process := connection.Process()
 	initialSettings := sessionCtx.Settings()
 	cols, rows := initialSettings.Pty.Cols, initialSettings.Pty.Rows
-	var screen types.PtyScreen
+	var screen *HeldWriter
 	launched, err := held.RecordHeld(ctx, state.Records(), recording, adapter, opts, key, process.Pid, state.Clock)
 	if err == nil {
 		screen, err = state.Held.OpenScreen(key, types.PtyScreenSize{Cols: cols, Rows: rows})

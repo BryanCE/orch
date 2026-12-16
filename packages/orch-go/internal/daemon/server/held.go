@@ -93,15 +93,15 @@ func (h *ptyHold) Start(ctx context.Context, key string, request types.HeldStart
 	return pty.Pid(), nil
 }
 
-// heldWriter is a screen whose transcript orchd writes.
-type heldWriter struct {
+// HeldWriter is a screen whose transcript orchd writes.
+type HeldWriter struct {
 	hold  *ptyHold
 	entry *heldEntry
 	mu    sync.Mutex
 	done  bool
 }
 
-func (w *heldWriter) Write(text string) {
+func (w *HeldWriter) Write(text string) {
 	w.mu.Lock()
 	done := w.done
 	w.mu.Unlock()
@@ -110,10 +110,10 @@ func (w *heldWriter) Write(text string) {
 	}
 }
 
-func (w *heldWriter) Close() { w.entry.close() }
+func (w *HeldWriter) Close() { w.entry.close() }
 
 // OpenScreen opens a screen whose transcript orchd writes instead of a PTY.
-func (h *ptyHold) OpenScreen(key string, size types.PtyScreenSize) (types.PtyScreen, error) {
+func (h *ptyHold) OpenScreen(key string, size types.PtyScreenSize) (*HeldWriter, error) {
 	h.mu.Lock()
 	_, held := h.entries[key]
 	_, starting := h.starting[key]
@@ -121,7 +121,7 @@ func (h *ptyHold) OpenScreen(key string, size types.PtyScreenSize) (types.PtyScr
 		h.mu.Unlock()
 		return nil, alreadyHeld(key)
 	}
-	writer := &heldWriter{hold: h}
+	writer := &HeldWriter{hold: h}
 	entry := &heldEntry{}
 	entry.close = func() {
 		writer.mu.Lock()

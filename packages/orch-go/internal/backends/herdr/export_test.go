@@ -42,3 +42,13 @@ var HerdrEnvironmentPresent = herdrEnvironmentPresent
 var InsideHerdr = insideHerdr
 var IsNotificationShown = isNotificationShown
 var ReadNotificationAnswer = readNotificationAnswer
+
+const CustomStatusMax = customStatusMax
+type HerdrCommandError = herdrCommandError
+
+var CurrentCustomStatus = currentCustomStatus
+var FindHerdrPane = findHerdrPane
+type HerdrBackend = herdrBackend
+type HerdrPane = herdrPane
+var IsGoneHandleCode = isGoneHandleCode
+var PaneName = paneName

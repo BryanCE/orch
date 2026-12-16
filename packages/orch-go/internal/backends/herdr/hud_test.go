@@ -12,11 +12,11 @@ import (
 
 func TestNewHerdrHud(t *testing.T) {
 	t.Setenv("HERDR_ENV", "1")
-	hud := NewHerdrHud(time.Now, func() float64 { return 0.5 }, func(types.ToolExecRecord) {}, logtest.Discard{})
+	hud := herdr.NewHerdrHud(time.Now, func() float64 { return 0.5 }, func(types.ToolExecRecord) {}, logtest.Discard{})
 	if hud == nil || hud.cli.executor == nil || hud.state == nil {
 		t.Fatalf("NewHerdrHud = %#v", hud)
 	}
-	if !herdrEnvironmentPresent(hud.environment) {
+	if !herdr.HerdrEnvironmentPresent(hud.environment) {
 		t.Fatal("the hud does not read this process's environment")
 	}
 }
@@ -29,7 +29,7 @@ func TestCurrentCustomStatus(t *testing.T) {
 		want     string
 	}{
 		{name: "working task", snapshot: types.PaneStatusSnapshot{State: "working", Task: task}, want: task},
-		{name: "working task truncates", snapshot: types.PaneStatusSnapshot{State: "working", Task: strings.Repeat("x", customStatusMax+5)}, want: strings.Repeat("x", customStatusMax-3) + "..."},
+		{name: "working task truncates", snapshot: types.PaneStatusSnapshot{State: "working", Task: strings.Repeat("x", herdr.CustomStatusMax+5)}, want: strings.Repeat("x", herdr.CustomStatusMax-3) + "..."},
 		{name: "done cost", snapshot: types.PaneStatusSnapshot{State: "done", Cost: 1.5}, want: "$1.50"},
 		{name: "idle cost", snapshot: types.PaneStatusSnapshot{State: "idle", Cost: 2}, want: "$2.00"},
 		{name: "no status", snapshot: types.PaneStatusSnapshot{State: "blocked", Cost: 3}, want: ""},
@@ -37,7 +37,7 @@ func TestCurrentCustomStatus(t *testing.T) {
 	}
 	for _, tc := range cases {
 		t.Run(tc.name, func(t *testing.T) {
-			if got := currentCustomStatus(tc.snapshot); got != tc.want {
+			if got := herdr.CurrentCustomStatus(tc.snapshot); got != tc.want {
 				t.Fatalf("currentCustomStatus() = %q, want %q", got, tc.want)
 			}
 		})
@@ -45,11 +45,11 @@ func TestCurrentCustomStatus(t *testing.T) {
 }
 
 func TestFindHerdrPane(t *testing.T) {
-	panes := []herdrPane{{PaneID: "pane-1"}, {PaneID: "pane-2"}}
-	if got := findHerdrPane(panes, "pane-2"); got == nil || got.PaneID != "pane-2" {
+	panes := []herdr.HerdrPane{{PaneID: "pane-1"}, {PaneID: "pane-2"}}
+	if got := herdr.FindHerdrPane(panes, "pane-2"); got == nil || got.PaneID != "pane-2" {
 		t.Fatalf("findHerdrPane() = %v, want pane-2", got)
 	}
-	if got := findHerdrPane(panes, "missing"); got != nil {
+	if got := herdr.FindHerdrPane(panes, "missing"); got != nil {
 		t.Fatalf("findHerdrPane() = %v, want nil", got)
 	}
 }

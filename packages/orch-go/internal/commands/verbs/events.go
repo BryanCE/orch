@@ -249,14 +249,16 @@ func streamEvents(ctx context.Context, services types.Services, verb orchd.Strea
 	// Notification delivery is orchd's, not the client's: the daemon fans every
 	// transition out to the sinks configured in settings.json whether or not
 	// anyone is streaming. `orch events` only renders.
-	transport := startEventsLiveStream(options, scope, eventsLiveStreamPorts{
+	ports := eventsLiveStreamPorts{
 		Verb:        verb,
 		WriteNotice: commands.Stdout.Print,
 		StartTransport: func() EventsTransport {
 			return startEventsTransport(ctx, eventsContext, daemon, verb)
 		},
 		OwnedAgents: func() int { return ownedAgentCount(scope, fleet.Views) },
-	})
+	}
+	writeEventsNotices(options, scope, ports)
+	transport := ports.StartTransport()
 	signals, stopSignals := commands.TerminationSignals()
 	defer stopSignals()
 	go func() {
@@ -341,8 +343,8 @@ type eventsLiveStreamPorts struct {
 	OwnedAgents func() int
 }
 
-// startEventsLiveStream writes the notices a stream owes, then starts its transport.
-func startEventsLiveStream(options EventsOptions, scope policy.ResolvedCallerScope, ports eventsLiveStreamPorts) EventsTransport {
+// writeEventsNotices writes the notices a stream owes before its transport starts.
+func writeEventsNotices(options EventsOptions, scope policy.ResolvedCallerScope, ports eventsLiveStreamPorts) {
 	// Ahead of the banner, and never suppressed: a parser and a person are equally
 	// misled by a stream that cannot fire, and the harness reading it is the one
 	// that will sit on it for an hour.
@@ -360,7 +362,6 @@ func startEventsLiveStream(options EventsOptions, scope policy.ResolvedCallerSco
 	if notice := eventsScopeNotice(options, scope, ports.ToTerminal); notice != nil {
 		ports.WriteNotice(*notice + "\n")
 	}
-	return ports.StartTransport()
 }
 
 // ownedAgentCount is the agents this caller owns right now. Zero leaves only the caller's own mail on its stream.

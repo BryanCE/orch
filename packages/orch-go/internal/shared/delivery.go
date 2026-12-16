@@ -27,7 +27,7 @@ type DeliveryOptions struct {
 }
 
 // deliveryLine formats the human-readable acknowledgement for one delivery.
-func DeliveryLine(delivery orchd.DispatchOutput, suffix string) string {
+func deliveryLine(delivery orchd.DispatchOutput, suffix string) string {
 	write := fmt.Sprintf("(%s %s)", delivery.Action, delivery.Id)
 	switch delivery.Ack {
 	case types.DeliveryAckSent:
@@ -53,7 +53,7 @@ func WriteDelivery(out io.Writer, delivery orchd.DispatchOutput, options Deliver
 		if options.Suffix.Set {
 			suffix = options.Suffix.Value
 		}
-		line = DeliveryLine(delivery, suffix)
+		line = deliveryLine(delivery, suffix)
 	}
 	_, err := fmt.Fprintln(out, line)
 	return err

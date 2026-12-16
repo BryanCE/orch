@@ -33,20 +33,20 @@ func (fakeHarness) ExtractResult(context.Context, types.ResultExtractionInput) (
 }
 
 // newTestBackend composes a backend inside a tmux pane whose tmux runs through a recorder.
-func newTestBackend(reply func(run.Command) ([]byte, error)) (*tmuxBackend, *run.Recorder) {
+func newTestBackend(reply func(run.Command) ([]byte, error)) (*tmux.TmuxBackend, *run.Recorder) {
 	recorder := &run.Recorder{Reply: reply}
 	env := map[string]string{"TMUX": "/tmp/tmux-1000/default,1,0", "TMUX_PANE": "%0"}
 	backend := testBackend(recorder.Run, func(name string) string { return env[name] })
 	return backend, recorder
 }
 
-func testBackend(runner run.Runner, getenv func(string) string) *tmuxBackend {
+func testBackend(runner run.Runner, getenv func(string) string) *tmux.TmuxBackend {
 	observe := func(types.ToolExecRecord) {}
 	now := time.Now
 	homeExec := func(ctx context.Context, args []string) (string, error) {
-		return execTmux(ctx, runner, observe, now, args)
+		return tmux.ExecTmux(ctx, runner, observe, now, args)
 	}
-	return tmuxBackendOf(runner, getenv, homeExec, observe, now)
+	return tmux.TmuxBackendOf(runner, getenv, homeExec, observe, now)
 }
 
 func replyWith(output string) func(run.Command) ([]byte, error) {
@@ -90,9 +90,9 @@ func TestForegroundReadsShellPidAndCommand(t *testing.T) {
 
 func TestPlacementOpenSplitsTargetWithSortedEnv(t *testing.T) {
 	backend, recorder := newTestBackend(replyWith("%7\n"))
-	target := tmuxHandle("%1")
+	target := tmux.TmuxHandle("%1")
 	right := orchd.PaneActionMoveSplitRight
-	got, err := (*backend.Roles().Placement).Open(context.Background(), types.PlacementRequest[tmuxHandle]{
+	got, err := (*backend.Roles().Placement).Open(context.Background(), types.PlacementRequest[tmux.TmuxHandle]{
 		Cwd:          "/work",
 		Split:        orchd.Some(right),
 		TargetHandle: &target,
@@ -112,8 +112,8 @@ func TestPlacementOpenSplitsTargetWithSortedEnv(t *testing.T) {
 
 func TestPlacementOpenFailsWhenTmuxPrintsNoPane(t *testing.T) {
 	backend, _ := newTestBackend(nil)
-	target := tmuxHandle("%1")
-	_, err := (*backend.Roles().Placement).Open(context.Background(), types.PlacementRequest[tmuxHandle]{Cwd: "/work", TargetHandle: &target})
+	target := tmux.TmuxHandle("%1")
+	_, err := (*backend.Roles().Placement).Open(context.Background(), types.PlacementRequest[tmux.TmuxHandle]{Cwd: "/work", TargetHandle: &target})
 	if err == nil || err.Error() != "tmux split-window returned no pane id" {
 		t.Fatalf("err = %v", err)
 	}
@@ -121,9 +121,9 @@ func TestPlacementOpenFailsWhenTmuxPrintsNoPane(t *testing.T) {
 
 func TestCommandPlacementRunsCommandInGivenPane(t *testing.T) {
 	backend, recorder := newTestBackend(nil)
-	into := tmuxHandle("%1")
-	got, err := (*backend.Roles().CommandPlacement).Open(context.Background(), types.CommandPlacementRequest[tmuxHandle]{
-		PlacementRequest: types.PlacementRequest[tmuxHandle]{Cwd: "/work"},
+	into := tmux.TmuxHandle("%1")
+	got, err := (*backend.Roles().CommandPlacement).Open(context.Background(), types.CommandPlacementRequest[tmux.TmuxHandle]{
+		PlacementRequest: types.PlacementRequest[tmux.TmuxHandle]{Cwd: "/work"},
 		Command:          []string{"pi", "--x"},
 		IntoHandle:       &into,
 	})
@@ -218,7 +218,7 @@ func TestSpaceHomeListUsesInjectedHomeExec(t *testing.T) {
 		asked = args
 		return "alpha\n\nbeta\n", nil
 	}
-	backend := tmuxBackendOf(recorder.Run, func(string) string { return "" }, homeExec, observe, time.Now)
+	backend := tmux.TmuxBackendOf(recorder.Run, func(string) string { return "" }, homeExec, observe, time.Now)
 	homes, err := (*backend.Roles().SpaceHome).List(context.Background())
 	if err != nil {
 		t.Fatal(err)

@@ -15,3 +15,9 @@ var OrcaBinary = orcaBinary
 func (c *cli) Terminals(worktree orchd.Optional[string]) ([]orcaTerminal, error) {
 	return c.terminals(worktree)
 }
+
+var NewOrcaCli = newOrcaCli
+type OrcaBackend = orcaBackend
+var OrcaBackendOf = orcaBackendOf
+type OrcaHandle = orcaHandle
+const OrcaPaneKey = orcaPaneKey

@@ -75,16 +75,16 @@ func checkOrcaPlacementCreateParity(t *testing.T, call parity.Call) {
 	f := &fakeOrca{answers: map[string]string{"terminal create": `{"handle":"h3","tabId":"t2"}`}}
 	backend := newBackend(f, nil)
 	workspace := "w1"
-	placed, err := (*backend.Roles().Placement).Open(context.Background(), types.PlacementRequest[orcaHandle]{Cwd: "/work", Workspace: orchd.Some(workspace)})
+	placed, err := (*backend.Roles().Placement).Open(context.Background(), types.PlacementRequest[orca.OrcaHandle]{Cwd: "/work", Workspace: orchd.Some(workspace)})
 	parity.Same(t, call, result(t, placed, f.calls, err))
 }
 
 func checkOrcaPlacementSplitParity(t *testing.T, call parity.Call) {
 	f := &fakeOrca{answers: map[string]string{"terminal split": `{"handle":"h4"}`}}
 	backend := newBackend(f, nil)
-	target := orcaHandle("h1")
+	target := orca.OrcaHandle("h1")
 	direction := types.BackendSplitRight
-	placed, err := (*backend.Roles().Placement).Open(context.Background(), types.PlacementRequest[orcaHandle]{Cwd: "/work", TargetHandle: &target, Split: orchd.Some(direction)})
+	placed, err := (*backend.Roles().Placement).Open(context.Background(), types.PlacementRequest[orca.OrcaHandle]{Cwd: "/work", TargetHandle: &target, Split: orchd.Some(direction)})
 	parity.Same(t, call, result(t, placed, f.calls, err))
 }
 
@@ -112,7 +112,7 @@ func checkOrcaGroupsParity(t *testing.T, call parity.Call) {
 func checkOrcaMoveParity(t *testing.T, call parity.Call) {
 	backend := newBackend(&fakeOrca{}, nil)
 	group := "t2"
-	err := (*backend.Roles().GroupHome).Move(context.Background(), types.MoveRequest[orcaHandle]{Handle: "h1", Group: orchd.Some(group), Split: types.BackendSplitRight})
+	err := (*backend.Roles().GroupHome).Move(context.Background(), types.MoveRequest[orca.OrcaHandle]{Handle: "h1", Group: orchd.Some(group), Split: types.BackendSplitRight})
 	parity.Same(t, call, result(t, json.RawMessage("null"), [][]string{}, err))
 }
 

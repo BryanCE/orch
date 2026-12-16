@@ -43,12 +43,12 @@ func (f *fakeOrca) executor(_ context.Context, _ string, args []string, _ types.
 	return `{"id":"1","ok":true,"result":` + result + `}`, nil
 }
 
-func newBackend(f *fakeOrca, env map[string]string) *orcaBackend {
-	return orcaBackendOf(f.executor, func(name string) string { return env[name] }, time.Now)
+func newBackend(f *fakeOrca, env map[string]string) *orca.OrcaBackend {
+	return orca.OrcaBackendOf(f.executor, func(name string) string { return env[name] }, time.Now)
 }
 
 func TestIdentityNeedsPaneKeyAndAgentID(t *testing.T) {
-	inside := newBackend(&fakeOrca{}, map[string]string{orcaPaneKey: "t1:l1"})
+	inside := newBackend(&fakeOrca{}, map[string]string{orca.OrcaPaneKey: "t1:l1"})
 	outside := newBackend(&fakeOrca{}, nil)
 	bad := "nope"
 	if got := (*inside.Identity()).Current(&bad); got != nil {
@@ -110,7 +110,7 @@ func TestSubmitAndKeys(t *testing.T) {
 func TestGoneHandleBecomesAgentGone(t *testing.T) {
 	f := &fakeOrca{}
 	backend := newBackend(f, nil)
-	failing := newOrcaCli(context.Background(), func(context.Context, string, []string, types.ExecFileSyncOptionsWithStringEncoding, types.RetryPolicy) (string, error) {
+	failing := orca.NewOrcaCli(context.Background(), func(context.Context, string, []string, types.ExecFileSyncOptionsWithStringEncoding, types.RetryPolicy) (string, error) {
 		return `{"id":"1","ok":false,"error":{"code":"terminal_gone","message":"gone"}}`, nil
 	}, nil)
 	backend.cli = failing
@@ -142,16 +142,16 @@ func TestPlacementOpenCreatesSplitsAndFindsTab(t *testing.T) {
 	backend := newBackend(f, nil)
 	ctx := context.Background()
 	workspace := "w1"
-	created, err := (*backend.Roles().Placement).Open(ctx, types.PlacementRequest[orcaHandle]{Cwd: "/work", Workspace: orchd.Some(workspace)})
+	created, err := (*backend.Roles().Placement).Open(ctx, types.PlacementRequest[orca.OrcaHandle]{Cwd: "/work", Workspace: orchd.Some(workspace)})
 	if err != nil || created.Handle != "hNew" {
 		t.Fatalf("created = %#v, err = %v", created, err)
 	}
 	if !slices.Equal(f.calls[0], []string{"terminal", "create", "--worktree", "id:w1", "--json"}) {
 		t.Fatalf("create call = %#v", f.calls[0])
 	}
-	target := orcaHandle("h1")
+	target := orca.OrcaHandle("h1")
 	right := types.BackendSplitRight
-	split, err := (*backend.Roles().Placement).Open(ctx, types.PlacementRequest[orcaHandle]{Cwd: "/work", TargetHandle: &target, Split: orchd.Some(right)})
+	split, err := (*backend.Roles().Placement).Open(ctx, types.PlacementRequest[orca.OrcaHandle]{Cwd: "/work", TargetHandle: &target, Split: orchd.Some(right)})
 	if err != nil || split.Handle != "hSplit" {
 		t.Fatalf("split = %#v, err = %v", split, err)
 	}
@@ -159,12 +159,12 @@ func TestPlacementOpenCreatesSplitsAndFindsTab(t *testing.T) {
 		t.Fatalf("split call = %#v", f.calls[1])
 	}
 	group := "t1"
-	below, err := (*backend.Roles().Placement).Open(ctx, types.PlacementRequest[orcaHandle]{Cwd: "/work", Group: orchd.Some(group)})
+	below, err := (*backend.Roles().Placement).Open(ctx, types.PlacementRequest[orca.OrcaHandle]{Cwd: "/work", Group: orchd.Some(group)})
 	if err != nil || below.Handle != "hSplit" {
 		t.Fatalf("below = %#v, err = %v", below, err)
 	}
 	missing := "tX"
-	_, err = (*backend.Roles().Placement).Open(ctx, types.PlacementRequest[orcaHandle]{Cwd: "/work", Group: orchd.Some(missing)})
+	_, err = (*backend.Roles().Placement).Open(ctx, types.PlacementRequest[orca.OrcaHandle]{Cwd: "/work", Group: orchd.Some(missing)})
 	if !control.IsAgentGone(err) || err.Error() != "cannot reach tX: orca tab is not listed" {
 		t.Fatalf("err = %v", err)
 	}
@@ -181,9 +181,9 @@ func TestPlacementCloseReturnsFailure(t *testing.T) {
 func TestCommandPlacementTypesLaunchLineIntoAdoptedTerminal(t *testing.T) {
 	f := &fakeOrca{}
 	backend := newBackend(f, nil)
-	into := orcaHandle("h1")
-	got, err := (*backend.Roles().CommandPlacement).Open(context.Background(), types.CommandPlacementRequest[orcaHandle]{
-		PlacementRequest: types.PlacementRequest[orcaHandle]{Cwd: "/work dir", Env: map[string]string{"B": "2", "A": "1"}},
+	into := orca.OrcaHandle("h1")
+	got, err := (*backend.Roles().CommandPlacement).Open(context.Background(), types.CommandPlacementRequest[orca.OrcaHandle]{
+		PlacementRequest: types.PlacementRequest[orca.OrcaHandle]{Cwd: "/work dir", Env: map[string]string{"B": "2", "A": "1"}},
 		Command:          []string{"pi", "--x"},
 		IntoHandle:       &into,
 	})
@@ -199,21 +199,21 @@ func TestCommandPlacementTypesLaunchLineIntoAdoptedTerminal(t *testing.T) {
 
 func TestInventoryListsCurrentAndCoordinates(t *testing.T) {
 	f := &fakeOrca{answers: map[string]string{"terminal list": terminalList}}
-	backend := newBackend(f, map[string]string{orcaPaneKey: "t1:l2"})
+	backend := newBackend(f, map[string]string{orca.OrcaPaneKey: "t1:l2"})
 	assertCurrentInventoryRow(t, backend)
 	assertInventoryRows(t, backend)
 	assertCoordinateLookups(t, backend)
 }
 
-func assertCurrentInventoryRow(t *testing.T, backend *orcaBackend) {
+func assertCurrentInventoryRow(t *testing.T, backend *orca.OrcaBackend) {
 	t.Helper()
 	current, err := (*backend.Roles().PlacementInventory).Current(context.Background())
-	if err != nil || current == nil || current.Handle != orcaHandle("h2") || current.Group.Value != "t1" || current.Workspace.Value != "w1" {
+	if err != nil || current == nil || current.Handle != orca.OrcaHandle("h2") || current.Group.Value != "t1" || current.Workspace.Value != "w1" {
 		t.Fatalf("current = %#v, err = %v", current, err)
 	}
 }
 
-func assertInventoryRows(t *testing.T, backend *orcaBackend) {
+func assertInventoryRows(t *testing.T, backend *orca.OrcaBackend) {
 	t.Helper()
 	list, err := (*backend.Roles().PlacementInventory).List(context.Background())
 	if err != nil || len(list) != 2 || !list[0].Name.Set || list[0].Name.Value != "one" || list[1].Name.Set {
@@ -221,7 +221,7 @@ func assertInventoryRows(t *testing.T, backend *orcaBackend) {
 	}
 }
 
-func assertCoordinateLookups(t *testing.T, backend *orcaBackend) {
+func assertCoordinateLookups(t *testing.T, backend *orca.OrcaBackend) {
 	t.Helper()
 	ctx := context.Background()
 	workspace, err := (*backend.Roles().PlacementInventory).CoordinateOf(ctx, "h2")
@@ -270,7 +270,7 @@ func TestGroupHome(t *testing.T) {
 	assertGroupActions(t, backend)
 }
 
-func assertGroupListing(t *testing.T, backend *orcaBackend) {
+func assertGroupListing(t *testing.T, backend *orca.OrcaBackend) {
 	t.Helper()
 	groups, err := (*backend.Roles().GroupHome).List(context.Background())
 	if err != nil || len(groups) != 1 || groups[0].Id != "t1" || groups[0].PlacementCount.Value != 2 || groups[0].Focused {
@@ -278,7 +278,7 @@ func assertGroupListing(t *testing.T, backend *orcaBackend) {
 	}
 }
 
-func assertGroupCreate(t *testing.T, f *fakeOrca, backend *orcaBackend) {
+func assertGroupCreate(t *testing.T, f *fakeOrca, backend *orca.OrcaBackend) {
 	t.Helper()
 	label := "lead"
 	created, err := (*backend.Roles().GroupHome).Create(context.Background(), types.CreateGroupRequest{Cwd: "/work", Label: orchd.Some(label)})
@@ -291,7 +291,7 @@ func assertGroupCreate(t *testing.T, f *fakeOrca, backend *orcaBackend) {
 	}
 }
 
-func assertGroupActions(t *testing.T, backend *orcaBackend) {
+func assertGroupActions(t *testing.T, backend *orca.OrcaBackend) {
 	t.Helper()
 	ctx := context.Background()
 	if err := (*backend.Roles().GroupHome).Rename(ctx, "t1", "new"); err != nil {
@@ -306,7 +306,7 @@ func assertGroupActions(t *testing.T, backend *orcaBackend) {
 	if err := (*backend.Roles().GroupHome).Focus(ctx, "tX"); !control.IsAgentGone(err) {
 		t.Fatalf("err = %v", err)
 	}
-	if err := (*backend.Roles().GroupHome).Move(ctx, types.MoveRequest[orcaHandle]{}); err == nil || err.Error() != "orca cannot move a terminal between tabs" {
+	if err := (*backend.Roles().GroupHome).Move(ctx, types.MoveRequest[orca.OrcaHandle]{}); err == nil || err.Error() != "orca cannot move a terminal between tabs" {
 		t.Fatalf("err = %v", err)
 	}
 }

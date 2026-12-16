@@ -12,13 +12,13 @@ func TestPromptParity(t *testing.T) {
 		switch call.Fn {
 		case "checks":
 			var checks []map[string]string
-			for check := checkOwner; check <= lastCheck; check++ {
+			for check := council.CheckOwner; check <= council.LastCheck; check++ {
 				id, test := check.text()
 				checks = append(checks, map[string]string{"id": id, "test": test})
 			}
 			parity.Same(t, call, checks)
 		case "memberPrompt":
-			parity.Same(t, call, MemberPrompt(parity.Arg[MemberRound](t, call, 0)))
+			parity.Same(t, call, council.MemberPrompt(parity.Arg[council.MemberRound](t, call, 0)))
 		default:
 			t.Fatalf("unknown function %q", call.Fn)
 		}

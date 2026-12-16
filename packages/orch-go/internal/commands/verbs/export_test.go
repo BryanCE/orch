@@ -78,3 +78,7 @@ var RenderEvent = renderEvent
 var RenderSections = renderSections
 var SettingsEditorMode = settingsEditorMode
 var StartEventsLiveStream = startEventsLiveStream
+
+type PaneAnswer = paneAnswer
+var PrintPromptEntries = printPromptEntries
+var RenderPaneAnswer = renderPaneAnswer

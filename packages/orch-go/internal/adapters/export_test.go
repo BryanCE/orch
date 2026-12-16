@@ -104,3 +104,17 @@ var ParseSession = parseSession
 func (a *ompAdapter) Declared() types.AgentAdapter    { return a.declared() }
 func (a *piAdapter) Declared() types.AgentAdapter     { return a.declared() }
 func (a *claudeAdapter) Declared() types.AgentAdapter { return a.declared() }
+
+type XcatalogueQuery = catalogueQuery
+type XcodexACP = codexACP
+var XlaunchOf = launchOf
+type XmodelCatalogue = modelCatalogue
+type XopencodeConnection = opencodeConnection
+type XopencodeServer = opencodeServer
+var XopencodeServerDriver = opencodeServerDriver
+type XopencodeTerminalSession = opencodeTerminalSession
+const XpasswordEnv = passwordEnv
+type XrunningOpencodeServer = runningOpencodeServer
+var XserverIdentity = serverIdentity
+var XsessionOpenCwd = sessionOpenCwd
+var XterminalArgv = terminalArgv

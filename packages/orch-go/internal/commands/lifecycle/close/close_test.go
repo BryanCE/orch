@@ -11,10 +11,10 @@ import (
 )
 
 func TestReportCloseWritesTheJSONPayload(t *testing.T) {
-	sweep := closeSweep{results: []closeOutcome{}, closed: []string{}}
+	sweep := close.CloseSweep{results: []close.CloseOutcome{}, closed: []string{}}
 	var err error
 	got := commandstest.Capture(commands.Stdout, func() {
-		err = reportClose(context.Background(), types.DaemonClient{}, sweep, closeFlags{json: true})
+		err = close.ReportClose(context.Background(), types.DaemonClient{}, sweep, close.CloseFlags{json: true})
 	})
 	if err != nil {
 		t.Fatal(err)
@@ -25,9 +25,9 @@ func TestReportCloseWritesTheJSONPayload(t *testing.T) {
 }
 
 func TestReportCloseSaysWhenNoFleetAgentsRemain(t *testing.T) {
-	sweep := closeSweep{results: []closeOutcome{}, closed: []string{}}
+	sweep := close.CloseSweep{results: []close.CloseOutcome{}, closed: []string{}}
 	got := commandstest.Capture(commands.Stdout, func() {
-		_ = reportClose(context.Background(), types.DaemonClient{}, sweep, closeFlags{all: true})
+		_ = close.ReportClose(context.Background(), types.DaemonClient{}, sweep, close.CloseFlags{all: true})
 	})
 	if got != "No fleet agents to close.\n" {
 		t.Fatalf("report = %q", got)
@@ -35,13 +35,13 @@ func TestReportCloseSaysWhenNoFleetAgentsRemain(t *testing.T) {
 }
 
 func TestCmdCloseNeedsATargetOrAll(t *testing.T) {
-	if err := CmdClose(context.Background(), types.Services{}, nil); err == nil {
+	if err := close.CmdClose(context.Background(), types.Services{}, nil); err == nil {
 		t.Fatal("close without a target or --all was accepted")
 	}
 }
 
 func TestCmdAbortNeedsATarget(t *testing.T) {
-	if err := CmdAbort(context.Background(), types.Services{}, nil); err == nil {
+	if err := close.CmdAbort(context.Background(), types.Services{}, nil); err == nil {
 		t.Fatal("abort without a target was accepted")
 	}
 }

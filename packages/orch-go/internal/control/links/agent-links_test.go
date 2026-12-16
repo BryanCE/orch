@@ -27,16 +27,16 @@ func TestAgentLinksParity(t *testing.T) {
 	for index, call := range calls {
 		switch call.Fn {
 		case "closedLinkError":
-			got := ClosedLinkError("bridge", orchd.BridgeDelivery{Id: "delivery", Message: mustBridgeMessage(t, `{"action":"abort"}`)})
+			got := links.ClosedLinkError("bridge", orchd.BridgeDelivery{Id: "delivery", Message: mustBridgeMessage(t, `{"action":"abort"}`)})
 			parity.Same(t, call, map[string]string{"message": got.Error(), "name": "Error"})
 		case "isLinkDetached":
 			var err error
 			if index == 1 {
-				err = &linkDetachedError{key: "agent"}
+				err = &links.LinkDetachedError{key: "agent"}
 			}
-			parity.Same(t, call, IsLinkDetached(err))
+			parity.Same(t, call, links.IsLinkDetached(err))
 		case "detachedMessage":
-			parity.Same(t, call, (&linkDetachedError{key: "agent"}).Error())
+			parity.Same(t, call, (&links.LinkDetachedError{key: "agent"}).Error())
 		default:
 			t.Fatalf("unknown parity function %q", call.Fn)
 		}
@@ -44,7 +44,7 @@ func TestAgentLinksParity(t *testing.T) {
 }
 
 func TestAgentLinkRegistryOperations(t *testing.T) {
-	agentLinks := &Held{links: map[string]types.AgentLink{}}
+	agentLinks := &links.Held{links: map[string]types.AgentLink{}}
 	first := &testAgentLink{takes: []types.BridgeAction{"abort"}}
 	second := &testAgentLink{takes: []types.BridgeAction{"dispatch"}}
 	agentLinks.mu.Lock()
@@ -61,13 +61,13 @@ func TestAgentLinkRegistryOperations(t *testing.T) {
 	if agentLinks.LinkAttached("first") || len(agentLinks.AttachedBridgeKeys()) != 0 {
 		t.Fatal("DropLinks left links attached")
 	}
-	if err := agentLinks.PushToLink(types.HereAgent{ID: "agent"}, orchd.BridgeDelivery{}); !IsLinkDetached(err) {
+	if err := agentLinks.PushToLink(types.HereAgent{ID: "agent"}, orchd.BridgeDelivery{}); !links.IsLinkDetached(err) {
 		t.Fatalf("PushToLink() error = %v, want LinkDetachedError", err)
 	}
 }
 
 func TestDetachLinkReturnsLastHeldKeyInInsertionOrder(t *testing.T) {
-	agentLinks := &Held{links: map[string]types.AgentLink{}}
+	agentLinks := &links.Held{links: map[string]types.AgentLink{}}
 	held := &testAgentLink{}
 	keys := []string{"a", "b", "c", "d", "e"}
 	agentLinks.mu.Lock()

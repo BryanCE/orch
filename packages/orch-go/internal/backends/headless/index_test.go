@@ -44,59 +44,59 @@ func (l *recordingLogger) Warn(event string, _ ...types.LogField) {
 }
 
 func TestLogPathOf(t *testing.T) {
-	if got := LogPathOf("/orch", "a b/c"); got != filepath.Join("/orch", "logs", "a_b_c.log") {
+	if got := headless.LogPathOf("/orch", "a b/c"); got != filepath.Join("/orch", "logs", "a_b_c.log") {
 		t.Fatalf("LogPathOf = %q", got)
 	}
-	if got := LogPathOf("/orch", "ok_1.2:3-4"); got != filepath.Join("/orch", "logs", "ok_1.2:3-4.log") {
+	if got := headless.LogPathOf("/orch", "ok_1.2:3-4"); got != filepath.Join("/orch", "logs", "ok_1.2:3-4.log") {
 		t.Fatalf("LogPathOf kept characters = %q", got)
 	}
-	if got := headlessLogKey("é😀"); got != "___" {
+	if got := headless.HeadlessLogKey("é😀"); got != "___" {
 		t.Fatalf("headlessLogKey counts UTF-16 units: %q", got)
 	}
 }
 
 func TestSafeKey(t *testing.T) {
 	for key, want := range map[string]bool{"": false, ".": false, "..": false, "a/b": false, `a\b`: false, "agent-1": true, "a.b": true} {
-		if got := safeKey(key); got != want {
+		if got := headless.SafeKey(key); got != want {
 			t.Fatalf("safeKey(%q) = %v", key, got)
 		}
 	}
 }
 
 func TestHandleSerializeAndParse(t *testing.T) {
-	recorded, err := orchjson.Stringify(makeHeadlessHandle(42, "agent-1", orchd.Optional[bool]{}), false)
+	recorded, err := orchjson.Stringify(headless.MakeHeadlessHandle(42, "agent-1", orchd.Optional[bool]{}), false)
 	if err != nil {
 		t.Fatal(err)
 	}
 	if recorded != `{"pid":42,"key":"agent-1"}` {
 		t.Fatalf("recorded handle = %s", recorded)
 	}
-	parsed := parseHeadlessHandle(recorded)
+	parsed := headless.ParseHeadlessHandle(recorded)
 	if parsed == nil || parsed.PID != 42 || parsed.Key != "agent-1" {
 		t.Fatalf("parsed = %+v", parsed)
 	}
 	for _, bad := range []string{`nope`, `[]`, `null`, `{"pid":1.5,"key":"k"}`, `{"pid":"1","key":"k"}`, `{"pid":1,"key":"a/b"}`, `{"pid":1}`, `"text"`} {
-		if parseHeadlessHandle(bad) != nil {
+		if headless.ParseHeadlessHandle(bad) != nil {
 			t.Fatalf("parsed the malformed handle %s", bad)
 		}
 	}
 }
 
 func TestHeadlessPid(t *testing.T) {
-	handle := makeHeadlessHandle(7, "k", orchd.Optional[bool]{})
-	if pid := headlessPid(handle); pid != orchd.Some(int64(7)) {
+	handle := headless.MakeHeadlessHandle(7, "k", orchd.Optional[bool]{})
+	if pid := headless.HeadlessPid(handle); pid != orchd.Some(int64(7)) {
 		t.Fatalf("headlessPid = %v", pid)
 	}
-	if pid := headlessPidOfRecorded(`{"pid":9,"key":"k"}`); pid != orchd.Some(int64(9)) {
+	if pid := headless.HeadlessPidOfRecorded(`{"pid":9,"key":"k"}`); pid != orchd.Some(int64(9)) {
 		t.Fatalf("headlessPidOfRecorded = %v", pid)
 	}
-	if headlessPidOfRecorded("junk").Set {
+	if headless.HeadlessPidOfRecorded("junk").Set {
 		t.Fatal("a recorded string that is no handle named a process")
 	}
 }
 
 func TestBackendDeclaration(t *testing.T) {
-	b := NewHeadlessBackend(nil, func(error) {})
+	b := headless.NewHeadlessBackend(nil, func(error) {})
 	assertHeadlessIdentity(t, b)
 	assertHeadlessRolesAbsent(t, b)
 	if b.Roles().HandleLookup == nil || b.Roles().LogPruning == nil || b.Process() == nil {
@@ -105,7 +105,7 @@ func TestBackendDeclaration(t *testing.T) {
 }
 
 // assertHeadlessIdentity checks the id, stdio, availability and session facts of the headless backend.
-func assertHeadlessIdentity(t *testing.T, b *headlessBackend) {
+func assertHeadlessIdentity(t *testing.T, b *headless.HeadlessBackend) {
 	t.Helper()
 	if b.ID() != types.BackendIdHeadless {
 		t.Fatalf("ID = %s", b.ID())
@@ -122,7 +122,7 @@ func assertHeadlessIdentity(t *testing.T, b *headlessBackend) {
 }
 
 // assertHeadlessRolesAbsent checks that a detached agent declares no role it has no place for.
-func assertHeadlessRolesAbsent(t *testing.T, b *headlessBackend) {
+func assertHeadlessRolesAbsent(t *testing.T, b *headless.HeadlessBackend) {
 	t.Helper()
 	if b.Identity() != nil || b.Roles().Placement != nil || b.Roles().AgentInput != nil || b.Roles().Foreground != nil || b.Roles().Relaunching != nil || b.Roles().SpaceHome != nil {
 		t.Fatal("a detached agent declared a role it has no place for")
@@ -130,7 +130,7 @@ func assertHeadlessRolesAbsent(t *testing.T, b *headlessBackend) {
 }
 
 func TestHandleLookupNeedsAStore(t *testing.T) {
-	b := NewHeadlessBackend(nil, func(error) {})
+	b := headless.NewHeadlessBackend(nil, func(error) {})
 	lookup := *b.Roles().HandleLookup
 	if _, err := lookup.HandleFor(context.Background(), types.HereAgent{ID: "a"}, types.OrchDir(t.TempDir())); err == nil {
 		t.Fatal("a handle lookup with no store answered")
@@ -138,7 +138,7 @@ func TestHandleLookupNeedsAStore(t *testing.T) {
 }
 
 func TestLaunchRefusals(t *testing.T) {
-	b := NewHeadlessBackend(nil, func(error) {})
+	b := headless.NewHeadlessBackend(nil, func(error) {})
 	ctx := context.Background()
 	dir := types.OrchDir(t.TempDir())
 	adapter := types.AgentAdapter{Id: "pi", Harness: fakeHarness{headless: []string{"sleep", "30"}}}
@@ -164,7 +164,7 @@ func TestLaunchRefusals(t *testing.T) {
 }
 
 func TestLaunchStartsADetachedProcess(t *testing.T) {
-	b := NewHeadlessBackend(nil, func(error) {})
+	b := headless.NewHeadlessBackend(nil, func(error) {})
 	ctx := context.Background()
 	dir := t.TempDir()
 	adapter := types.AgentAdapter{Id: "pi", Harness: fakeHarness{headless: []string{os.Args[0], "-test.run=^TestHeadlessProcessHelper$"}}}
@@ -183,7 +183,7 @@ func TestLaunchStartsADetachedProcess(t *testing.T) {
 	if launched.process.Pid != launched.handle.PID {
 		t.Fatalf("process pid %d is not the handle's %d", launched.process.Pid, launched.handle.PID)
 	}
-	if _, err := os.Stat(LogPathOf(dir, "agent-1")); err != nil {
+	if _, err := os.Stat(headless.LogPathOf(dir, "agent-1")); err != nil {
 		t.Fatalf("the agent's log was not made: %v", err)
 	}
 }
@@ -198,7 +198,7 @@ func TestPruneLogFiles(t *testing.T) {
 	dir := t.TempDir()
 	logs := filepath.Join(dir, "logs")
 	seedPruneLogFiles(t, logs)
-	b := NewHeadlessBackend(nil, func(error) {})
+	b := headless.NewHeadlessBackend(nil, func(error) {})
 	logger := &recordingLogger{}
 	pruning := *b.Roles().LogPruning
 	removed, err := pruning(context.Background(), time.Now().Add(-24*time.Hour), []string{"live"}, types.OrchDir(dir), logger)

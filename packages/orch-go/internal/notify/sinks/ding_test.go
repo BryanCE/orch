@@ -21,9 +21,9 @@ func TestDingParity(t *testing.T) {
 		var got any
 		switch call.Fn {
 		case "soundTierBinaries":
-			got = SoundTierBinaries()
+			got = sinks.SoundTierBinaries()
 		case "soundAvailable":
-			got = SoundAvailable(getenv)
+			got = sinks.SoundAvailable(getenv)
 		default:
 			t.Fatalf("unknown parity function %q", call.Fn)
 		}
@@ -32,7 +32,7 @@ func TestDingParity(t *testing.T) {
 }
 
 // writePlayers puts an empty executable for each tier's player in directory.
-func writePlayers(t *testing.T, directory string, tiers []soundTier) {
+func writePlayers(t *testing.T, directory string, tiers []sinks.SoundTier) {
 	t.Helper()
 	name, mode := "%s", os.FileMode(0o700)
 	if runtime.GOOS == "windows" {
@@ -46,14 +46,14 @@ func writePlayers(t *testing.T, directory string, tiers []soundTier) {
 }
 
 func TestPlayDingRunsPlayersInSourceOrder(t *testing.T) {
-	current := tiersFor(host.HostOsCurrent())
+	current := sinks.TiersFor(host.HostOsCurrent())
 	directory := t.TempDir()
 	writePlayers(t, directory, current.tiers)
 	env := map[string]string{"PATH": directory, "ORCH_DING_SOUND": "/recorded/sound"}
 	getenv := func(key string) string { return env[key] }
 	var tried []string
 	var bell string
-	played, err := PlayDing(context.Background(), getenv, func(path string) bool { return path == "/recorded/sound" }, func(_ context.Context, name string, args ...string) ([]byte, error) {
+	played, err := sinks.PlayDing(context.Background(), getenv, func(path string) bool { return path == "/recorded/sound" }, func(_ context.Context, name string, args ...string) ([]byte, error) {
 		tried = append(tried, name+" "+strings.Join(args, " "))
 		if len(tried) < len(current.tiers) {
 			return nil, os.ErrNotExist
@@ -74,7 +74,7 @@ func TestPlayDingRunsPlayersInSourceOrder(t *testing.T) {
 func TestPlayDingFallsBackToBell(t *testing.T) {
 	var rung string
 	started := false
-	played, err := PlayDing(context.Background(), func(string) string { return "" }, func(string) bool { return false }, func(context.Context, string, ...string) ([]byte, error) { started = true; return nil, nil }, func(device string) error { rung = device; return nil })
+	played, err := sinks.PlayDing(context.Background(), func(string) string { return "" }, func(string) bool { return false }, func(context.Context, string, ...string) ([]byte, error) { started = true; return nil, nil }, func(device string) error { rung = device; return nil })
 	if err != nil || played || started || rung == "" {
 		t.Fatalf("played=%t err=%v started=%t rung=%q", played, err, started, rung)
 	}

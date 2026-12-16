@@ -33,11 +33,11 @@ func (fakeHarness) ExtractResult(context.Context, types.ResultExtractionInput) (
 }
 
 // newTestBackend composes a backend inside a herdr pane whose herdr runs through a recorder.
-func newTestBackend(reply func(run.Command) ([]byte, error)) (*herdrBackend, *run.Recorder) {
+func newTestBackend(reply func(run.Command) ([]byte, error)) (*herdr.HerdrBackend, *run.Recorder) {
 	recorder := &run.Recorder{Reply: reply}
 	env := map[string]string{"HERDR_ENV": "1", "HERDR_PANE_ID": "p0"}
-	cli := CreateHerdrCli(context.Background(), recorder.Run, time.Now, func(types.ToolExecRecord) {})
-	return NewHerdrBackendOnCli(cli, func(name string) string { return env[name] }), recorder
+	cli := herdr.CreateHerdrCli(context.Background(), recorder.Run, time.Now, func(types.ToolExecRecord) {})
+	return herdr.NewHerdrBackendOnCli(cli, func(name string) string { return env[name] }), recorder
 }
 
 func replyWith(output string) func(run.Command) ([]byte, error) {
@@ -58,7 +58,7 @@ func TestPaneNameFromAdapterAndKey(t *testing.T) {
 		{"truncated to 32", types.BackendSpawnOpts{Key: orchd.Some(strings.Repeat("a", 40))}, "pi-" + strings.Repeat("a", 29)},
 	}
 	for _, c := range cases {
-		if got := paneName(adapter, c.opts); got != c.want {
+		if got := herdr.PaneName(adapter, c.opts); got != c.want {
 			t.Errorf("%s: paneName = %q, want %q", c.name, got, c.want)
 		}
 	}
@@ -80,9 +80,9 @@ func TestForegroundReadsProcessInfo(t *testing.T) {
 
 func TestPlacementOpenSplitsTargetPane(t *testing.T) {
 	backend, recorder := newTestBackend(replyWith(`{"pane":{"pane_id":"p9"}}`))
-	target := herdrHandle("p1")
+	target := herdr.HerdrHandle("p1")
 	right := types.BackendSplitRight
-	got, err := (*backend.Roles().Placement).Open(context.Background(), types.PlacementRequest[herdrHandle]{
+	got, err := (*backend.Roles().Placement).Open(context.Background(), types.PlacementRequest[herdr.HerdrHandle]{
 		Cwd:          "/w",
 		Workspace:    orchd.Some("ws"),
 		Split:        orchd.Some(right),
@@ -102,7 +102,7 @@ func TestPlacementOpenSplitsTargetPane(t *testing.T) {
 
 func TestPlacementOpenNeedsWorkspaceForNewTab(t *testing.T) {
 	backend, _ := newTestBackend(nil)
-	_, err := (*backend.Roles().Placement).Open(context.Background(), types.PlacementRequest[herdrHandle]{Cwd: "/w"})
+	_, err := (*backend.Roles().Placement).Open(context.Background(), types.PlacementRequest[herdr.HerdrHandle]{Cwd: "/w"})
 	if err == nil || err.Error() != "no herdr workspace was resolved for this placement" {
 		t.Fatalf("err = %v", err)
 	}
@@ -141,7 +141,7 @@ func TestSpaceHomeCreateLabelsWorkspaceForSubject(t *testing.T) {
 
 func TestReportGoneHandleBecomesAgentGone(t *testing.T) {
 	code := "pane_not_found"
-	err := backends.GoneHandle[*herdrCommandError](func() error { return &herdrCommandError{Code: orchd.Some(code), message: "gone"} }, "p1", "herdr", isGoneHandleCode, func(command *herdrCommandError) orchd.Optional[string] { return command.Code })
+	err := backends.GoneHandle[*herdr.HerdrCommandError](func() error { return &herdr.HerdrCommandError{Code: orchd.Some(code), message: "gone"} }, "p1", "herdr", herdr.IsGoneHandleCode, func(command *herdr.HerdrCommandError) orchd.Optional[string] { return command.Code })
 	var gone *control.AgentGoneError
 	if !errors.As(err, &gone) {
 		t.Fatalf("err = %#v, want an AgentGoneError", err)

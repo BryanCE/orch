@@ -32,9 +32,9 @@ const document = `{
   "x-orch-checks": [{"name": "non-blank", "message": "must not be blank"}, {"name": "empty-is-absent"}, {"name": "host-id", "message": "must be a host id"}]
 }`
 
-func load(t *testing.T) *Document {
+func load(t *testing.T) *schema.Document {
 	t.Helper()
-	loaded, err := Load([]byte(document))
+	loaded, err := schema.Load([]byte(document))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -42,9 +42,9 @@ func load(t *testing.T) *Document {
 }
 
 // message is the error text for a value against a component, or "" when the value passes.
-func message(t *testing.T, loaded *Document, component, value string) string {
+func message(t *testing.T, loaded *schema.Document, component, value string) string {
 	t.Helper()
-	decoded, err := Decode([]byte(value))
+	decoded, err := schema.Decode([]byte(value))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -52,7 +52,7 @@ func message(t *testing.T, loaded *Document, component, value string) string {
 	if len(issues) == 0 {
 		return ""
 	}
-	return issuesMessage(issues)
+	return schema.IssuesMessage(issues)
 }
 
 func TestIssuesPrintAsZodPrintsThem(t *testing.T) {
@@ -141,11 +141,11 @@ func TestAnUnknownMethodIsAnError(t *testing.T) {
 }
 
 func TestObjectKeysKeepJavaScriptOrder(t *testing.T) {
-	decoded, err := Decode([]byte(`{"b": 1, "10": 2, "a": 3, "2": 4, "b": 5}`))
+	decoded, err := schema.Decode([]byte(`{"b": 1, "10": 2, "a": 3, "2": 4, "b": 5}`))
 	if err != nil {
 		t.Fatal(err)
 	}
-	if got := string(Encode(decoded)); got != `{"2":4,"10":2,"b":5,"a":3}` {
+	if got := string(schema.Encode(decoded)); got != `{"2":4,"10":2,"b":5,"a":3}` {
 		t.Fatalf("order: got %s", got)
 	}
 }
@@ -156,7 +156,7 @@ func TestStringOfPrintsNumbersAsJavaScriptStringDoes(t *testing.T) {
 		1e21: "1e+21", 1e-7: "1e-7", 123456789012345680000: "123456789012345680000",
 		math.Inf(1): "Infinity", math.Inf(-1): "-Infinity", math.NaN(): "NaN",
 	} {
-		if got := StringOf(&Value{Kind: Number, Num: value}); got != want {
+		if got := schema.StringOf(&schema.Value{Kind: schema.Number, Num: value}); got != want {
 			t.Errorf("%v: got %s, want %s", value, got, want)
 		}
 	}
@@ -164,7 +164,7 @@ func TestStringOfPrintsNumbersAsJavaScriptStringDoes(t *testing.T) {
 
 func TestDecodeRejectsWhatJSONParseRejects(t *testing.T) {
 	for _, data := range []string{``, `{"a":1} x`, `[1,`} {
-		if _, err := Decode([]byte(data)); err == nil {
+		if _, err := schema.Decode([]byte(data)); err == nil {
 			t.Errorf("Decode(%q) gave no error", data)
 		}
 	}

@@ -22,7 +22,7 @@ func TestEventName(t *testing.T) {
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
-			if got := eventName(tt.argument, payloadFrom(t, tt.payload)); got != tt.want {
+			if got := claude.EventName(tt.argument, payloadFrom(t, tt.payload)); got != tt.want {
 				t.Fatalf("EventName = %q, want %q", got, tt.want)
 			}
 		})
@@ -53,10 +53,10 @@ func TestModelOf(t *testing.T) {
 }
 
 func TestCliEvent(t *testing.T) {
-	if got := cliEvent([]string{"--debug", "Stop", "Other"}); got == nil || *got != "Stop" {
+	if got := claude.CliEvent([]string{"--debug", "Stop", "Other"}); got == nil || *got != "Stop" {
 		t.Fatalf("CliEvent = %v, want Stop", got)
 	}
-	if got := cliEvent([]string{"--debug"}); got != nil {
+	if got := claude.CliEvent([]string{"--debug"}); got != nil {
 		t.Fatalf("CliEvent = %q, want none", *got)
 	}
 }

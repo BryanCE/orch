@@ -17,8 +17,8 @@ func TestCatalogueExecuteBuildsCommand(t *testing.T) {
 		return []byte("models\n"), nil
 	}}
 	stdin := "request"
-	catalogue := &modelCatalogue{deps: CatalogueDependencies{Runner: recorder.Run}}
-	got, err := catalogue.execute(context.Background(), catalogueQuery{
+	catalogue := &adapters.XmodelCatalogue{deps: adapters.CatalogueDependencies{Runner: recorder.Run}}
+	got, err := catalogue.execute(context.Background(), adapters.XcatalogueQuery{
 		bin: "harness", argv: []string{"models", "--json"}, stdin: orchd.Some(stdin),
 	})
 	if err != nil {
@@ -42,11 +42,11 @@ func TestCatalogueRetryReattempts(t *testing.T) {
 		}
 		return []byte("available"), nil
 	}}
-	catalogue := &modelCatalogue{deps: CatalogueDependencies{
+	catalogue := &adapters.XmodelCatalogue{deps: adapters.CatalogueDependencies{
 		Runner: recorder.Run,
 		sleep:  func(context.Context, time.Duration) error { return nil },
 	}}
-	got, err := catalogue.retry(context.Background(), catalogueQuery{bin: "harness"})
+	got, err := catalogue.retry(context.Background(), adapters.XcatalogueQuery{bin: "harness"})
 	if err != nil {
 		t.Fatal(err)
 	}

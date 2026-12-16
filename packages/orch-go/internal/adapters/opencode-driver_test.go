@@ -32,16 +32,16 @@ func (s driverServer) Exited() <-chan struct{} {
 
 func (driverServer) OnStderr(func(text string)) {}
 
-func (driverServer) Listen(serverListener) func() {
+func (driverServer) Listen(adapters.XserverListener) func() {
 	return func() {}
 }
 
-func (driverServer) Call(context.Context, string, string, requestBody) (json.RawMessage, error) {
+func (driverServer) Call(context.Context, string, string, adapters.XrequestBody) (json.RawMessage, error) {
 	return nil, nil
 }
 
 func TestTerminalArgvAttachesToTheSession(t *testing.T) {
-	got := terminalArgv(driverServer{}, "ses_1", "/work")
+	got := adapters.XterminalArgv(driverServer{}, "ses_1", "/work")
 	want := []string{"opencode", "--server", "http://127.0.0.1:4096", "--session", "ses_1", "/work"}
 	if !slices.Equal(got, want) {
 		t.Fatalf("argv = %#v", got)
@@ -51,7 +51,7 @@ func TestTerminalArgvAttachesToTheSession(t *testing.T) {
 func TestLaunchOfCarriesModelThinkingAndEnv(t *testing.T) {
 	model := "p/m"
 	thinking := types.ThinkingLevelOff
-	launch := launchOf(types.BackendSpawnOpts{Model: orchd.Some(model), Thinking: orchd.Some(thinking)}, map[string]string{"K": "v"})
+	launch := adapters.XlaunchOf(types.BackendSpawnOpts{Model: orchd.Some(model), Thinking: orchd.Some(thinking)}, map[string]string{"K": "v"})
 	if launch.Model != orchd.Some(model) || launch.Thinking != orchd.Some(thinking) || launch.Env["K"] != "v" {
 		t.Fatalf("launch = %#v", launch)
 	}
@@ -59,7 +59,7 @@ func TestLaunchOfCarriesModelThinkingAndEnv(t *testing.T) {
 
 func TestSessionOpenCwdReadsBothKinds(t *testing.T) {
 	for _, open := range []types.SessionOpen{types.SessionOpenNew{Cwd: "/a"}, types.SessionOpenExisting{Cwd: "/a", SessionId: "s"}} {
-		cwd, err := sessionOpenCwd(open)
+		cwd, err := adapters.XsessionOpenCwd(open)
 		if err != nil || cwd != "/a" {
 			t.Fatalf("cwd = %q, err = %v", cwd, err)
 		}
@@ -67,7 +67,7 @@ func TestSessionOpenCwdReadsBothKinds(t *testing.T) {
 }
 
 func TestDriverSharesAndReopens(t *testing.T) {
-	driver := OpencodeDriver(newOpencodeServerOwner())
+	driver := adapters.OpencodeDriver(adapters.XnewOpencodeServerOwner())
 	if !driver.SharesSessions() {
 		t.Fatal("an opencode session lives in opencode's own store")
 	}
@@ -75,13 +75,13 @@ func TestDriverSharesAndReopens(t *testing.T) {
 	if err != nil || !reopens {
 		t.Fatalf("reopens = %v, err = %v", reopens, err)
 	}
-	if driver.Terminal().ClientEnv()[passwordEnv] == "" {
+	if driver.Terminal().ClientEnv()[adapters.XpasswordEnv] == "" {
 		t.Fatal("the terminal client carries no server password")
 	}
 }
 
 func TestServerDriverIsOneDriver(t *testing.T) {
-	if opencodeServerDriver() != opencodeServerDriver() {
+	if adapters.XopencodeServerDriver() != adapters.XopencodeServerDriver() {
 		t.Fatal("orchd runs one opencode server driver")
 	}
 }
@@ -89,7 +89,7 @@ func TestServerDriverIsOneDriver(t *testing.T) {
 func TestConnectionProcessIsTheSharedServer(t *testing.T) {
 	released := false
 	exited := make(chan struct{})
-	connection := opencodeConnection{server: driverServer{exited: exited}, release: func() { released = true }}
+	connection := adapters.XopencodeConnection{server: driverServer{exited: exited}, release: func() { released = true }}
 	process := connection.Process()
 	if process.Pid != 4242 || !process.Shared || process.Exited != (<-chan struct{})(exited) {
 		t.Fatalf("process = %#v", process)
@@ -103,7 +103,7 @@ func TestConnectionProcessIsTheSharedServer(t *testing.T) {
 
 func TestTerminalSessionAttachesProgramAndReleases(t *testing.T) {
 	released := false
-	session := opencodeTerminalSession{server: driverServer{}, release: func() { released = true }, sessionID: "ses_1", cwd: "/work"}
+	session := adapters.XopencodeTerminalSession{server: driverServer{}, release: func() { released = true }, sessionID: "ses_1", cwd: "/work"}
 	if !slices.Equal(session.Argv(), []string{"opencode", "--server", "http://127.0.0.1:4096", "--session", "ses_1", "/work"}) {
 		t.Fatalf("argv = %#v", session.Argv())
 	}

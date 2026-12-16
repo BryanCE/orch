@@ -50,11 +50,12 @@ func heldPid(handle heldHandle) orchd.Optional[int64] {
 // the backend orchd builds holds them.
 type heldPtys struct{ ptys types.HeldPtysByPid }
 
-func (h heldPtys) require() (types.HeldPtysByPid, error) {
+// withPtys runs use with the PTYs orchd holds. Any other backend has none, so use does not run and the call fails.
+func (h heldPtys) withPtys(use func(ptys types.HeldPtysByPid) error) error {
 	if h.ptys == nil {
-		return nil, fmt.Errorf("only orchd holds PTYs, so only orchd can reach one")
+		return fmt.Errorf("only orchd holds PTYs, so only orchd can reach one")
 	}
-	return h.ptys, nil
+	return use(h.ptys)
 }
 
 // HeldProgram is the program a held PTY runs.
@@ -112,14 +113,12 @@ func (h heldPtys) typeInto(handle heldHandle, data string) error {
 	if err != nil {
 		return err
 	}
-	ptys, err := h.require()
-	if err != nil {
-		return err
-	}
-	if !ptys.WriteToPid(pid, data) {
-		return fmt.Errorf("no PTY held here runs pid %d", pid)
-	}
-	return nil
+	return h.withPtys(func(ptys types.HeldPtysByPid) error {
+		if !ptys.WriteToPid(pid, data) {
+			return fmt.Errorf("no PTY held here runs pid %d", pid)
+		}
+		return nil
+	})
 }
 
 // heldInputRole sends input straight into a held agent's PTY, as a terminal attached to it would send it.
@@ -166,11 +165,11 @@ func (r heldRelaunchRole) Relaunch(ctx context.Context, handle heldHandle, argv 
 	if err != nil {
 		return types.RelaunchedProcess[heldHandle]{}, err
 	}
-	ptys, err := r.require()
-	if err != nil {
-		return types.RelaunchedProcess[heldHandle]{}, err
-	}
-	relaunched, err := ptys.RelaunchPid(ctx, pid, shellRun(argv).Args, envPointers(heldLaunchEnv(opts, nil)))
+	var relaunched *int64
+	err = r.withPtys(func(ptys types.HeldPtysByPid) (err error) {
+		relaunched, err = ptys.RelaunchPid(ctx, pid, shellRun(argv).Args, envPointers(heldLaunchEnv(opts, nil)))
+		return err
+	})
 	if err != nil {
 		return types.RelaunchedProcess[heldHandle]{}, err
 	}

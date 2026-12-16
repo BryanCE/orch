@@ -571,7 +571,7 @@ func (s *screenSource) Release() {
 
 // AttachScreen follows an agent's screen on this host: viewer gets every piece of it from now on,
 // and the far orchd sends a fresh snapshot. The channel receives once the far orchd streams it.
-func (l *HostLink) AttachScreen(ctx context.Context, key string, cols int64, rows int64, viewer func(chunk orchd.ScreenChunk)) (types.ScreenSource, <-chan error) {
+func (l *HostLink) AttachScreen(ctx context.Context, key string, cols int64, rows int64, viewer func(chunk orchd.ScreenChunk)) (*screenSource, <-chan error) {
 	l.mu.Lock()
 	screen := l.screens[key]
 	if screen == nil {

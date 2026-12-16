@@ -613,7 +613,7 @@ func (r herdrSpaceHome) Focus(ctx context.Context, coordinate string) error {
 // herdrBackend is the herdr pane backend: it adapts the herdr CLI to the plexer Backend port.
 type herdrBackend struct {
 	cli      herdrCLI
-	notifier types.Notifier
+	notifier herdrNotifier
 	getenv   func(string) string
 }
 
@@ -633,7 +633,7 @@ func NewHerdrBackend(ctx context.Context, getenv func(string) string, now func()
 }
 
 // Notifier returns the native notification sink built with this backend.
-func (b *herdrBackend) Notifier() types.Notifier { return b.notifier }
+func (b *herdrBackend) Notifier() herdrNotifier { return b.notifier }
 
 // ID is the backend's id.
 func (b *herdrBackend) ID() types.BackendId { return types.BackendIdHerdr }

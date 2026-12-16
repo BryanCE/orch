@@ -25,3 +25,14 @@ type Record = record
 
 // JSON is the record as JSON.stringify writes it.
 func (r *record) JSON() []byte { return r.json() }
+
+type BoolValue = boolValue
+var CliEvent = cliEvent
+var EventName = eventName
+var FromSchema = fromSchema
+type ListValue = listValue
+var NewRecord = newRecord
+type NullValue = nullValue
+type NumberValue = numberValue
+var PayloadOf = payloadOf
+type TextValue = textValue

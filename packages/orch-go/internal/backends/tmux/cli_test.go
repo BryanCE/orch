@@ -17,7 +17,7 @@ func TestNoTmuxServerParity(t *testing.T) {
 		switch call.Fn {
 		case "noTmuxServer":
 			value := toolErrorRecordArg(t, parity.Arg[json.RawMessage](t, call, 0))
-			parity.Same(t, call, noServerDetail(backends.ToolErrorDetail(value)))
+			parity.Same(t, call, tmux.NoServerDetail(backends.ToolErrorDetail(value)))
 		default:
 			t.Fatalf("unknown parity function %q", call.Fn)
 		}
@@ -36,7 +36,7 @@ func toolErrorRecordArg(t *testing.T, raw json.RawMessage) backends.ToolErrorRec
 func TestTmuxCommands(t *testing.T) {
 	recorder := &run.Recorder{Reply: func(run.Command) ([]byte, error) { return []byte("%1\t80\t24\t0\t0\n"), nil }}
 	backend := testBackend(recorder.Run, func(string) string { return "" })
-	got, err := windowPaneRects(context.Background(), backend.runner, backend.observe, backend.now, "@2")
+	got, err := tmux.WindowPaneRects(context.Background(), backend.runner, backend.observe, backend.now, "@2")
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -55,10 +55,10 @@ func TestTmuxFailureAndBestEffort(t *testing.T) {
 	failure := errors.New("no server running")
 	recorder := &run.Recorder{Reply: func(run.Command) ([]byte, error) { return nil, failure }}
 	backend := testBackend(recorder.Run, func(string) string { return "" })
-	if got := bestEffortTmux(context.Background(), backend.runner, backend.observe, backend.now, []string{"list-panes"}); got.Set {
+	if got := tmux.BestEffortTmux(context.Background(), backend.runner, backend.observe, backend.now, []string{"list-panes"}); got.Set {
 		t.Fatalf("best effort = %q", got.Value)
 	}
-	if _, err := execTmux(context.Background(), backend.runner, backend.observe, backend.now, []string{"list-panes"}); err == nil {
+	if _, err := tmux.ExecTmux(context.Background(), backend.runner, backend.observe, backend.now, []string{"list-panes"}); err == nil {
 		t.Fatal("ExecTmux succeeded")
 	}
 }

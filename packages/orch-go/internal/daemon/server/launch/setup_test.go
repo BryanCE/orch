@@ -37,11 +37,11 @@ func TestSetupParity(t *testing.T) {
 			if parity.Arg[bool](t, c, 1) {
 				adapter.Shim = stubShim{}
 			}
-			role, answer := launch.PlanShimInstall(adapter)
-			if role != nil {
+			plan := launch.PlanShimInstall(adapter)
+			if plan.Role != nil {
 				parity.Same(t, c, map[string]string{"outcome": "invoke"})
 			} else {
-				parity.Same(t, c, answer)
+				parity.Same(t, c, plan.Answer)
 			}
 		default:
 			t.Fatalf("no Go port for %s", c.Fn)

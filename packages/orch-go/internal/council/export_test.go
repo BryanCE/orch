@@ -5,3 +5,6 @@ type RoundMeanRecord = roundMeanRecord
 
 var RoundFileLayout = roundFileLayout
 var RoundFileName = roundFileName
+
+const CheckOwner = checkOwner
+const LastCheck = lastCheck

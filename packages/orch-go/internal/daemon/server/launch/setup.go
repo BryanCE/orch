@@ -385,18 +385,25 @@ func SetupInstall(facts HostFacts, ctx context.Context, backends *registry.Regis
 	return wire.SetupInstallResult{Lines: c.lines}, nil
 }
 
+// shimPlan is how setup installs an adapter's integration: its shim role, or the answer that the environment has
+// none. Role is nil exactly when Answer is set.
+type shimPlan struct {
+	Role   types.ShimRole
+	Answer *types.ShimBoundaryAnswer
+}
+
 // planShimInstall is how setup installs an adapter's integration: invoke the adapter's shim role, or answer that the
-// environment has none. Exactly one of the two results is set.
-func planShimInstall(adapter types.AgentAdapter) (types.ShimRole, *types.ShimBoundaryAnswer) {
+// environment has none.
+func planShimInstall(adapter types.AgentAdapter) shimPlan {
 	if adapter.Shim != nil {
-		return adapter.Shim, nil
+		return shimPlan{Role: adapter.Shim}
 	}
-	return nil, &types.ShimBoundaryAnswer{
+	return shimPlan{Answer: &types.ShimBoundaryAnswer{
 		Outcome:  "answer",
 		Reason:   "no-environment-role",
 		ExitCode: 0,
 		Text:     fmt.Sprintf("%s: no environment integration role - agents will lack presence reporting", adapter.Id),
-	}
+	}}
 }
 
 // installAdapterShims installs every selected adapter's integration through its own provider port. It returns the gaps:
@@ -409,14 +416,14 @@ func installAdapterShims(orchDir types.OrchDir, settings types.OrchSettings, log
 		if err != nil {
 			return nil, err
 		}
-		role, answer := planShimInstall(adapter)
-		if role == nil {
-			logger.Warn("setup.shim-unavailable", orchlog.Text("adapter", string(id)), orchlog.Text("reason", answer.Reason))
-			say("  ANSWER " + answer.Text)
-			gaps = append(gaps, answer.Text)
+		plan := planShimInstall(adapter)
+		if plan.Role == nil {
+			logger.Warn("setup.shim-unavailable", orchlog.Text("adapter", string(id)), orchlog.Text("reason", plan.Answer.Reason))
+			say("  ANSWER " + plan.Answer.Text)
+			gaps = append(gaps, plan.Answer.Text)
 			continue
 		}
-		if err := role.InstallShim(orchDir, settings, logger, &types.ShimInstallOpts{Copy: orchd.Some(copyBins)}); err != nil {
+		if err := plan.Role.InstallShim(orchDir, settings, logger, &types.ShimInstallOpts{Copy: orchd.Some(copyBins)}); err != nil {
 			message := err.Error()
 			gap := fmt.Sprintf("%s: integration install failed - %s", id, message)
 			logger.Warn("setup.shim-install-failed", orchlog.Text("adapter", string(id)), orchlog.Text("error", message))

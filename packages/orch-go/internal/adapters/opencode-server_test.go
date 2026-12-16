@@ -19,7 +19,7 @@ func TestOpenCodeServerParity(t *testing.T) {
 	for _, recorded := range parity.Calls(t, "scripts/parity/adapters/opencode-server.ts") {
 		switch recorded.Fn {
 		case "passwordEnv":
-			parity.Same(t, recorded, passwordEnv)
+			parity.Same(t, recorded, adapters.XpasswordEnv)
 		case "recordAt":
 			// Typed decoding of each response replaces the untyped record lookup.
 		case "dataOf":
@@ -41,7 +41,7 @@ func TestOpenCodeServerParity(t *testing.T) {
 
 func TestServerIdentityReleasesBorrowedServer(t *testing.T) {
 	owner := &identityOwner{server: identityServer{response: `{"version":" 2.2.7 "}`}}
-	got, err := serverIdentity(context.Background(), owner, types.SessionOpenContext{Settings: func() types.GlobalSettings { return types.GlobalSettings{} }})
+	got, err := adapters.XserverIdentity(context.Background(), owner, types.SessionOpenContext{Settings: func() types.GlobalSettings { return types.GlobalSettings{} }})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -58,7 +58,7 @@ type identityOwner struct {
 	released bool
 }
 
-func (owner *identityOwner) Borrow(context.Context, types.SessionOpenContext) (opencodeServer, func(), error) {
+func (owner *identityOwner) Borrow(context.Context, types.SessionOpenContext) (adapters.XopencodeServer, func(), error) {
 	return owner.server, func() { owner.released = true }, nil
 }
 
@@ -71,13 +71,13 @@ func (server identityServer) Pid() int                     { return 1 }
 func (server identityServer) ClientEnv() map[string]string { return map[string]string{} }
 func (server identityServer) Exited() <-chan struct{}      { return make(chan struct{}) }
 func (server identityServer) OnStderr(func(string))        {}
-func (server identityServer) Listen(serverListener) func() { return func() {} }
-func (server identityServer) Call(context.Context, string, string, requestBody) (json.RawMessage, error) {
+func (server identityServer) Listen(adapters.XserverListener) func() { return func() {} }
+func (server identityServer) Call(context.Context, string, string, adapters.XrequestBody) (json.RawMessage, error) {
 	return json.RawMessage(server.response), nil
 }
 
 func TestOpencodeListenStreamsEventsAndStops(t *testing.T) {
-	events := make(chan serverEvent, 1)
+	events := make(chan adapters.XserverEvent, 1)
 	closed := make(chan struct{})
 	httpServer := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		if got := r.Header.Get("Authorization"); got != "Basic "+base64.StdEncoding.EncodeToString([]byte("opencode:secret")) {
@@ -92,7 +92,7 @@ func TestOpencodeListenStreamsEventsAndStops(t *testing.T) {
 		close(closed)
 	}))
 	defer httpServer.Close()
-	s := &runningOpencodeServer{url: httpServer.URL, authorization: "Basic " + base64.StdEncoding.EncodeToString([]byte("opencode:secret")), exited: make(chan struct{}), listeners: make(map[serverListener]struct{}), reconnect: time.Millisecond}
+	s := &adapters.XrunningOpencodeServer{url: httpServer.URL, authorization: "Basic " + base64.StdEncoding.EncodeToString([]byte("opencode:secret")), exited: make(chan struct{}), listeners: make(map[adapters.XserverListener]struct{}), reconnect: time.Millisecond}
 	listener := eventTestListener{events: events}
 	stop := s.Listen(listener)
 	select {
@@ -111,8 +111,8 @@ func TestOpencodeListenStreamsEventsAndStops(t *testing.T) {
 	}
 }
 
-type eventTestListener struct{ events chan<- serverEvent }
+type eventTestListener struct{ events chan<- adapters.XserverEvent }
 
-func (l eventTestListener) Event(event serverEvent) { l.events <- event }
+func (l eventTestListener) Event(event adapters.XserverEvent) { l.events <- event }
 func (eventTestListener) Resync()                   {}
 func (eventTestListener) Lost(error)                {}

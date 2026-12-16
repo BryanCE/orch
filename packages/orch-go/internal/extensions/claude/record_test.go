@@ -10,16 +10,16 @@ import (
 )
 
 // recordOf parses data as a JSON object for a test.
-func recordOf(t *testing.T, data string) *record {
+func recordOf(t *testing.T, data string) *claude.Record {
 	t.Helper()
 	value, err := schema.Decode([]byte(data))
 	if err != nil {
 		t.Fatalf("Decode(%s): %v", data, err)
 	}
-	switch record := fromSchema(value).(type) {
-	case *record:
+	switch record := claude.FromSchema(value).(type) {
+	case *claude.Record:
 		return record
-	case nullValue, boolValue, numberValue, textValue, listValue, nil:
+	case claude.NullValue, claude.BoolValue, claude.NumberValue, claude.TextValue, claude.ListValue, nil:
 		t.Fatalf("%s is not a JSON object", data)
 	}
 	t.Fatalf("%s is not a JSON object", data)
@@ -27,24 +27,24 @@ func recordOf(t *testing.T, data string) *record {
 }
 
 // recordFromJSON reads data as a record, or nil when it is no object.
-func recordFromJSON(data []byte) (*record, bool) {
+func recordFromJSON(data []byte) (*claude.Record, bool) {
 	value, err := schema.Decode(data)
 	if err != nil {
 		return nil, false
 	}
-	switch record := fromSchema(value).(type) {
-	case *record:
+	switch record := claude.FromSchema(value).(type) {
+	case *claude.Record:
 		return record, true
-	case nullValue, boolValue, numberValue, textValue, listValue, nil:
+	case claude.NullValue, claude.BoolValue, claude.NumberValue, claude.TextValue, claude.ListValue, nil:
 		return nil, false
 	}
 	return nil, false
 }
 
 // payloadFrom reads data as a hook payload for a test.
-func payloadFrom(t *testing.T, data string) hookPayload {
+func payloadFrom(t *testing.T, data string) claude.HookPayload {
 	t.Helper()
-	return payloadOf(recordOf(t, data))
+	return claude.PayloadOf(recordOf(t, data))
 }
 
 // pointerTo returns a pointer to a copy of text, for a test's optional text argument.
@@ -75,7 +75,7 @@ func TestNumbers(t *testing.T) {
 	}
 	for _, tt := range tests {
 		var b strings.Builder
-		numberValue(tt.value).writeJSON(&b)
+		claude.NumberValue(tt.value).writeJSON(&b)
 		if got := b.String(); got != tt.json {
 			t.Errorf("Stringify(%v) = %s, want %s", tt.value, got, tt.json)
 		}
@@ -83,12 +83,12 @@ func TestNumbers(t *testing.T) {
 }
 
 func TestRecordSetDeleteKeepsPlaces(t *testing.T) {
-	record := newRecord()
-	record.Set("a", numberValue(1))
-	record.Set("b", numberValue(2))
-	record.Set("a", numberValue(3))
+	record := claude.NewRecord()
+	record.Set("a", claude.NumberValue(1))
+	record.Set("b", claude.NumberValue(2))
+	record.Set("a", claude.NumberValue(3))
 	record.delete("b")
-	record.Set("c", nullValue{})
+	record.Set("c", claude.NullValue{})
 	got := string(record.json())
 	if want := `{"a":3,"c":null}`; got != want {
 		t.Fatalf("Stringify = %s, want %s", got, want)

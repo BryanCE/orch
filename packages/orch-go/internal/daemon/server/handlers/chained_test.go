@@ -1,7 +1,8 @@
-package handlers
+package handlers_test
 
 import (
 	"encoding/json"
+	"github.com/BryanCE/orch/packages/orch-go/internal/daemon/server/handlers"
 	"github.com/BryanCE/orch/packages/orch-go/internal/orchd"
 	"testing"
 
@@ -22,7 +23,7 @@ func TestRefuseChainedParity(t *testing.T) {
 		case "refuseChained":
 			recorded := parity.Arg[recordedContext](t, call, 0)
 			context := types.RpcRequestContext{Transport: recorded.Transport, Peer: recorded.Peer}
-			got := RefuseChained(context, parity.Arg[string](t, call, 1))
+			got := handlers.RefuseChained(context, parity.Arg[string](t, call, 1))
 			if got != nil {
 				parity.SameError(t, call, got)
 			} else {

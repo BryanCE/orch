@@ -1,7 +1,8 @@
-package handlers
+package handlers_test
 
 import (
 	"context"
+	"github.com/BryanCE/orch/packages/orch-go/internal/daemon/server/handlers"
 	"testing"
 
 	"github.com/BryanCE/orch/packages/orch-go/internal/daemon/server"
@@ -10,7 +11,7 @@ import (
 )
 
 func TestLifecycleHereRefusesUnknownRequest(t *testing.T) {
-	_, err := lifecycleHere(context.Background(), &server.DaemonState{}, types.HereAgent{}, orchd.LifecycleRequest{})
+	_, err := handlers.XLifecycleHere(context.Background(), &server.DaemonState{}, types.HereAgent{}, orchd.LifecycleRequest{})
 	if err == nil {
 		t.Error("an unknown lifecycle request returned no error")
 	}

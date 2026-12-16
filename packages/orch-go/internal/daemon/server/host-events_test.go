@@ -1,6 +1,7 @@
-package server
+package server_test
 
 import (
+	"github.com/BryanCE/orch/packages/orch-go/internal/daemon/server"
 	"testing"
 	"time"
 
@@ -10,7 +11,7 @@ import (
 
 func TestEndsAgent(t *testing.T) {
 	closed := hostClosedEvent(t)
-	ends, err := endsAgent(closed)
+	ends, err := server.EndsAgent(closed)
 	if err != nil || !ends {
 		t.Fatalf("endsAgent(closed) = %v, %v", ends, err)
 	}
@@ -22,7 +23,7 @@ func TestEndsAgent(t *testing.T) {
 		{state: orchd.TransitionStateWorking, want: false},
 	} {
 		event := transitionEvent(t, orchd.NotifyEventTransition{Type: orchd.Transition, NewState: test.state})
-		got, err := endsAgent(event)
+		got, err := server.EndsAgent(event)
 		if err != nil || got != test.want {
 			t.Errorf("endsAgent(%q) = %v, %v; want %v", test.state, got, err, test.want)
 		}
@@ -35,7 +36,7 @@ func TestActivityPatch(t *testing.T) {
 		Type: orchd.Transition, NewState: orchd.TransitionStateWorking,
 		Task: "task", Tokens: &orchd.TokenTotals{Input: orchd.Some(input), Output: orchd.Some(output)},
 	})
-	patch, err := activityPatch(event)
+	patch, err := server.ActivityPatch(event)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -64,7 +65,7 @@ func TestStateThere(t *testing.T) {
 		{name: "unknown", row: &orchd.StatusRow{Alive: true, State: "junk"}, ok: false},
 	} {
 		t.Run(test.name, func(t *testing.T) {
-			got, ok := stateThere(test.row)
+			got, ok := server.StateThere(test.row)
 			if got != test.want || ok != test.ok {
 				t.Fatalf("stateThere() = %q, %v; want %q, %v", got, ok, test.want, test.ok)
 			}
@@ -88,7 +89,7 @@ func TestEventFromRow(t *testing.T) {
 	view.Environment.Space = orchd.Some(space)
 	model, task, text := "model-a", "do work", "last output"
 	row := &orchd.StatusRow{Model: model, Task: orchd.Some(task), LastText: orchd.Some(text), Cost: 1.25}
-	event, err := eventFromRow(view, types.LinkedHost{ID: "host-1", Name: "remote"}, row, orchd.AgentStateIdle, orchd.AgentStateWorking, now)
+	event, err := server.EventFromRow(view, types.LinkedHost{ID: "host-1", Name: "remote"}, row, orchd.AgentStateIdle, orchd.AgentStateWorking, now)
 	if err != nil {
 		t.Fatal(err)
 	}

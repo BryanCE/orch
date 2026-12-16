@@ -1,7 +1,8 @@
-package handlers
+package handlers_test
 
 import (
 	"context"
+	"github.com/BryanCE/orch/packages/orch-go/internal/daemon/server/handlers"
 	"testing"
 
 	"github.com/BryanCE/orch/packages/orch-go/internal/orchd"
@@ -21,13 +22,13 @@ func (fakeHomeRole) Focus(context.Context, string) error          { return nil }
 
 func TestDrivableHomeNeedsRoleAndCoordinate(t *testing.T) {
 	coordinate := "w1"
-	if _, _, ok := drivableHome(nil, orchd.SpaceListing{Home: orchd.Some(coordinate)}); ok {
+	if _, _, ok := handlers.XDrivableHome(nil, orchd.SpaceListing{Home: orchd.Some(coordinate)}); ok {
 		t.Error("a plexer without a home role drove a home")
 	}
-	if _, _, ok := drivableHome(fakeHomeRole{}, orchd.SpaceListing{}); ok {
+	if _, _, ok := handlers.XDrivableHome(fakeHomeRole{}, orchd.SpaceListing{}); ok {
 		t.Error("a space with no recorded coordinate was driven")
 	}
-	role, got, ok := drivableHome(fakeHomeRole{}, orchd.SpaceListing{Home: orchd.Some(coordinate)})
+	role, got, ok := handlers.XDrivableHome(fakeHomeRole{}, orchd.SpaceListing{Home: orchd.Some(coordinate)})
 	if !ok || role == nil || got != "w1" {
 		t.Errorf("drivableHome = %v, %q, %v", role, got, ok)
 	}

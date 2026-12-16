@@ -1,9 +1,10 @@
-package server
+package server_test
 
 import (
 	"context"
 	"crypto/sha256"
 	"encoding/hex"
+	"github.com/BryanCE/orch/packages/orch-go/internal/daemon/server"
 	testprobe "github.com/BryanCE/orch/packages/orch-go/internal/processidentity/processtest"
 	"github.com/BryanCE/orch/packages/orch-go/internal/processplace"
 	"github.com/BryanCE/orch/packages/orch-go/internal/store/storetest"
@@ -22,7 +23,7 @@ func TestBootState(t *testing.T) {
 		t.Fatal(err)
 	}
 	now := time.Date(2026, time.January, 2, 3, 4, 5, 0, time.UTC)
-	boot, err := BootState(entrypoint, now)
+	boot, err := server.BootState(entrypoint, now)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -40,7 +41,7 @@ func TestLeaseHolderIsAliveUnknownAgent(t *testing.T) {
 	directory := t.TempDir()
 	handle := storetest.Handle(t, directory)
 	db := handle.Get()
-	alive, err := LeaseHolderIsAlive(ctx, processplace.NewLiveness(testprobe.Process{}, handle), db, "missing")
+	alive, err := server.LeaseHolderIsAlive(ctx, processplace.NewLiveness(testprobe.Process{}, handle), db, "missing")
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -50,7 +51,7 @@ func TestLeaseHolderIsAliveUnknownAgent(t *testing.T) {
 }
 
 func TestSocketAnswersWithoutDaemon(t *testing.T) {
-	if SocketAnswers(context.Background(), types.OrchDir(t.TempDir())) {
+	if server.SocketAnswers(context.Background(), types.OrchDir(t.TempDir())) {
 		t.Fatal("socket unexpectedly answered")
 	}
 }

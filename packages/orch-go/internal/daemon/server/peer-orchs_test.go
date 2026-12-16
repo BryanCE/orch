@@ -1,7 +1,8 @@
-package server
+package server_test
 
 import (
 	"context"
+	"github.com/BryanCE/orch/packages/orch-go/internal/daemon/server"
 	"testing"
 	"time"
 
@@ -32,19 +33,19 @@ func TestPeerOrchsParity(t *testing.T) {
 				spawner := "missing"
 				row.SpawnedBy = orchd.Some(spawner)
 			}
-			got, err := IsLeadingOrch(context.Background(), db, row)
+			got, err := server.IsLeadingOrch(context.Background(), db, row)
 			if err != nil {
 				t.Fatalf("%s: %v", call.Fn, err)
 			}
 			parity.Same(t, call, got)
 		case "JoinsLeadingOrchs":
-			got, err := joinsLeadingOrchs(context.Background(), db, parity.Arg[string](t, call, 0), parity.Arg[string](t, call, 1))
+			got, err := server.JoinsLeadingOrchs(context.Background(), db, parity.Arg[string](t, call, 0), parity.Arg[string](t, call, 1))
 			if err != nil {
 				t.Fatalf("%s: %v", call.Fn, err)
 			}
 			parity.Same(t, call, got)
 		case "RequirePaired":
-			got := requirePaired(context.Background(), db, parity.Arg[string](t, call, 0), parity.Arg[string](t, call, 1))
+			got := server.RequirePaired(context.Background(), db, parity.Arg[string](t, call, 0), parity.Arg[string](t, call, 1))
 			parity.SameError(t, call, got)
 		default:
 			t.Fatalf("unknown parity function %q", call.Fn)

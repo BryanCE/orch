@@ -1,8 +1,9 @@
-package handlers
+package handlers_test
 
 import (
 	"context"
 	"encoding/json"
+	"github.com/BryanCE/orch/packages/orch-go/internal/daemon/server/handlers"
 	"github.com/BryanCE/orch/packages/orch-go/internal/log/logtest"
 	"testing"
 
@@ -16,7 +17,7 @@ import (
 
 func TestReportedStateOfAnAgentThatReportedNothing(t *testing.T) {
 	ctx, state := servertest.IdleState(t, t.TempDir())
-	got, err := reportedState(ctx, state, "agent-a")
+	got, err := handlers.XReportedState(ctx, state, "agent-a")
 	if err != nil || got.Set {
 		t.Fatalf("reportedState = %v, %v", got, err)
 	}
@@ -41,7 +42,7 @@ type waitOutcome struct {
 func waitAsync(ctx context.Context, state *server.DaemonState, key string, until orchd.WaitUntil, timeoutMs int64) <-chan waitOutcome {
 	outcome := make(chan waitOutcome, 1)
 	go func() {
-		result, err := waitHere(ctx, state, key, until, timeoutMs)
+		result, err := handlers.XWaitHere(ctx, state, key, until, timeoutMs)
 		outcome <- waitOutcome{result: result, err: err}
 	}()
 	return outcome
@@ -93,11 +94,11 @@ func TestWaitHereResultResolvesOnceAResultIsStored(t *testing.T) {
 func TestWaitHereRegisteredResolvesForAnAgentThatExistsOnly(t *testing.T) {
 	ctx, state := servertest.IdleState(t, t.TempDir())
 	leaseTestAgent(t, ctx, state.Store.Get(), "agent-registered", orchd.Optional[string]{})
-	got, err := waitHere(ctx, state, "agent-registered", untilRegistered(t), 2000)
+	got, err := handlers.XWaitHere(ctx, state, "agent-registered", untilRegistered(t), 2000)
 	if err != nil || !got.Reached {
 		t.Fatalf("WaitHere(registered) for an agent that exists = %+v, %v; want reached", got, err)
 	}
-	got, err = waitHere(ctx, state, "agent-missing", untilRegistered(t), 0)
+	got, err = handlers.XWaitHere(ctx, state, "agent-missing", untilRegistered(t), 0)
 	if err != nil || got.Reached {
 		t.Fatalf("WaitHere(registered) for an agent that does not exist = %+v, %v; want not reached", got, err)
 	}
@@ -106,7 +107,7 @@ func TestWaitHereRegisteredResolvesForAnAgentThatExistsOnly(t *testing.T) {
 func TestWaitAnywhereRegisteredAnswersWithoutACallerCheck(t *testing.T) {
 	ctx, state := servertest.IdleState(t, t.TempDir())
 	leaseTestAgent(t, ctx, state.Store.Get(), "agent-anywhere", orchd.Optional[string]{})
-	got, err := WaitAnywhere(ctx, state, wire.AgentWaitParams{Caller: orchd.Caller{Pid: 1}, Target: "agent-anywhere", Until: untilRegistered(t), TimeoutMs: 2000})
+	got, err := handlers.WaitAnywhere(ctx, state, wire.AgentWaitParams{Caller: orchd.Caller{Pid: 1}, Target: "agent-anywhere", Until: untilRegistered(t), TimeoutMs: 2000})
 	if err != nil || !got.Reached {
 		t.Fatalf("WaitAnywhere(registered) = %+v, %v; want reached", got, err)
 	}

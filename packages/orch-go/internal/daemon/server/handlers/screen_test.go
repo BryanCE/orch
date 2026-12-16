@@ -1,7 +1,8 @@
-package handlers
+package handlers_test
 
 import (
 	"context"
+	"github.com/BryanCE/orch/packages/orch-go/internal/daemon/server/handlers"
 	"github.com/BryanCE/orch/packages/orch-go/internal/orchd"
 	"testing"
 
@@ -33,16 +34,16 @@ func (emptyHolder) Subscribe(types.HeldTerminal, func(string), func(types.PtyExi
 
 func TestExitReason(t *testing.T) {
 	signal := int64(9)
-	if got := exitReason(types.PtyExit{ExitCode: 3}); got != "the agent exited with code 3" {
+	if got := handlers.XExitReason(types.PtyExit{ExitCode: 3}); got != "the agent exited with code 3" {
 		t.Errorf("exit code reason = %q", got)
 	}
-	if got := exitReason(types.PtyExit{Signal: orchd.Some(signal)}); got != "the agent was ended by signal 9" {
+	if got := handlers.XExitReason(types.PtyExit{Signal: orchd.Some(signal)}); got != "the agent was ended by signal 9" {
 		t.Errorf("signal reason = %q", got)
 	}
 }
 
 func TestScreenHandlersAttachRefusesPeer(t *testing.T) {
-	handlers := ScreenHandlers(&server.DaemonState{}, func() HeldPtys { return nil })
+	handlers := handlers.ScreenHandlers(&server.DaemonState{}, func() handlers.HeldPtys { return nil })
 	peer := orchd.HostId("far")
 	_, err := handlers.AttachScreen(context.Background(), wire.AttachScreenParams{Key: "a"}, nil, types.RpcRequestContext{Peer: orchd.Some(peer)})
 	if err == nil || err.Error() != "a linked host's orchd attaches with peer-attach-screen" {
@@ -51,7 +52,7 @@ func TestScreenHandlersAttachRefusesPeer(t *testing.T) {
 }
 
 func TestHeldScreenHandlersBuilds(t *testing.T) {
-	handlers := heldScreenHandlers(&server.DaemonState{}, func() HeldPtys { return nil }, func() int64 { return 0 })
+	handlers := handlers.XHeldScreenHandlers(&server.DaemonState{}, func() handlers.HeldPtys { return nil }, func() int64 { return 0 })
 	if handlers.PeerAttachScreen == nil || handlers.ScreenInput == nil || handlers.ScreenResize == nil || handlers.ScreenDetach == nil {
 		t.Error("a held screen method has no handler")
 	}
@@ -59,7 +60,7 @@ func TestHeldScreenHandlersBuilds(t *testing.T) {
 
 func TestAttachHeldRefusesWhenNothingHeld(t *testing.T) {
 	holder := emptyHolder{}
-	err := AttachHeld(holder, nil, types.LoginHeldTerminal{ID: "k"}, screenSize{Cols: 80, Rows: 24}, 1024, nil, logtest.NewRecorder())
+	err := handlers.AttachHeld(holder, nil, types.LoginHeldTerminal{ID: "k"}, handlers.XScreenSize{Cols: 80, Rows: 24}, 1024, nil, logtest.NewRecorder())
 	if err == nil {
 		t.Error("attaching a terminal nobody holds returned no error")
 	}

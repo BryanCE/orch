@@ -1,6 +1,7 @@
-package handlers
+package handlers_test
 
 import (
+	"github.com/BryanCE/orch/packages/orch-go/internal/daemon/server/handlers"
 	"testing"
 
 	"github.com/BryanCE/orch/packages/orch-go/internal/daemon/server/servertest"
@@ -18,11 +19,11 @@ func TestHostAddParity(t *testing.T) {
 			switch call.Fn {
 			case "scanHost":
 				params := parity.Arg[wire.HostScanParams](t, call, 0)
-				got, err := ScanHost(ctx, state, params, run.Exec)
+				got, err := handlers.ScanHost(ctx, state, params, run.Exec)
 				parity.SameResult(t, call, got, err)
 			case "trustHost":
 				params := parity.Arg[wire.HostTrustParams](t, call, 0)
-				got, err := TrustHost(ctx, state, params, run.Exec)
+				got, err := handlers.TrustHost(ctx, state, params, run.Exec)
 				parity.SameResult(t, call, got, err)
 			default:
 				t.Fatalf("unknown parity function %q", call.Fn)

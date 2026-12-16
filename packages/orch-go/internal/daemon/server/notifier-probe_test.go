@@ -1,8 +1,9 @@
-package server
+package server_test
 
 import (
 	"context"
 	"errors"
+	"github.com/BryanCE/orch/packages/orch-go/internal/daemon/server"
 	"github.com/BryanCE/orch/packages/orch-go/internal/orchd"
 	"testing"
 
@@ -33,7 +34,7 @@ func (notifier probeNotifier) Deliver(context.Context, types.NotifyEvent, types.
 func TestProbeNotifiers(t *testing.T) {
 	description := "A URL"
 	secret := true
-	choices, err := ProbeNotifiers(context.Background(), nil, []types.Notifier{
+	choices, err := server.ProbeNotifiers(context.Background(), nil, []types.Notifier{
 		probeNotifier{id: "ready", available: true, fields: []orchd.NotifierField{{Name: "url", Label: "Webhook URL", Description: description, Secret: orchd.Some(secret)}}},
 		probeNotifier{id: "failed", available: true, failure: errors.New("probe failed")},
 	})

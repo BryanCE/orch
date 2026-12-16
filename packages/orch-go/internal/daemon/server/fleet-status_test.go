@@ -1,9 +1,10 @@
-package server
+package server_test
 
 import (
 	"context"
 	"github.com/BryanCE/orch/packages/orch-go/internal/backends/registry"
 	"github.com/BryanCE/orch/packages/orch-go/internal/control/links"
+	"github.com/BryanCE/orch/packages/orch-go/internal/daemon/server"
 	"github.com/BryanCE/orch/packages/orch-go/internal/entities"
 	"github.com/BryanCE/orch/packages/orch-go/internal/log/logtest"
 	"github.com/BryanCE/orch/packages/orch-go/internal/orchd"
@@ -20,7 +21,7 @@ import (
 
 // emptyFleet is the fleet status over an empty store, with empty settings, a recording logger and a clock
 // that stands still.
-func emptyFleet(t *testing.T) (*Fleet, *logtest.Recorder) {
+func emptyFleet(t *testing.T) (*server.Fleet, *logtest.Recorder) {
 	t.Helper()
 	dir := t.TempDir()
 	handle := storetest.Handle(t, dir)
@@ -28,7 +29,7 @@ func emptyFleet(t *testing.T) (*Fleet, *logtest.Recorder) {
 	logger := logtest.NewRecorder()
 	settings := func() (types.OrchSettings, error) { return types.OrchSettings{}, nil }
 	still := func() time.Time { return time.UnixMilli(0) }
-	return NewFleet(&links.Held{}, handle, book, processplace.NewLiveness(testprobe.Process{}, handle), entities.NewCensus(registry.NewRegistryOf()), settings, "", logger, still), logger
+	return server.NewFleet(&links.Held{}, handle, book, processplace.NewLiveness(testprobe.Process{}, handle), entities.NewCensus(registry.NewRegistryOf()), settings, "", logger, still), logger
 }
 
 func TestFleetBuildOfAnEmptyStoreLapsEachPhase(t *testing.T) {
@@ -68,7 +69,7 @@ func TestFleetStatusOfAnEmptyStoreLogsItsPhases(t *testing.T) {
 }
 
 func TestProcessLookupUnknownAgent(t *testing.T) {
-	lookup := processLookup(context.Background(), nil, nil, nil)
+	lookup := server.ProcessLookup(context.Background(), nil, nil, nil)
 	process, err := lookup("nobody")
 	if err != nil {
 		t.Fatal(err)

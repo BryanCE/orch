@@ -1,6 +1,7 @@
-package handlers
+package handlers_test
 
 import (
+	"github.com/BryanCE/orch/packages/orch-go/internal/daemon/server/handlers"
 	"testing"
 
 	"github.com/BryanCE/orch/packages/orch-go/internal/daemon/client"
@@ -9,20 +10,20 @@ import (
 )
 
 func TestRequirePeer(t *testing.T) {
-	_, err := RequirePeer(types.RpcRequestContext{})
+	_, err := handlers.RequirePeer(types.RpcRequestContext{})
 	var rpcErr *client.RpcError
 	if err == nil || err.Error() != "only a linked host's orchd may ask this" {
 		t.Fatalf("a request with no peer is refused, got %v %v", err, rpcErr)
 	}
 	peer := orchd.HostId("h")
-	got, err := RequirePeer(types.RpcRequestContext{Peer: orchd.Some(peer)})
+	got, err := handlers.RequirePeer(types.RpcRequestContext{Peer: orchd.Some(peer)})
 	if err != nil || got != peer {
 		t.Fatalf("got %v %v", got, err)
 	}
 }
 
 func TestProcessHereRefusesAnotherHost(t *testing.T) {
-	_, err := processHere(orchd.HostedProcess{Host: "other", Pid: 1}, orchd.HostIdentity{Id: "here", Name: "box"})
+	_, err := handlers.XProcessHere(orchd.HostedProcess{Host: "other", Pid: 1}, orchd.HostIdentity{Id: "here", Name: "box"})
 	if err == nil {
 		t.Fatal("a process recorded for a host this box does not host must be refused")
 	}

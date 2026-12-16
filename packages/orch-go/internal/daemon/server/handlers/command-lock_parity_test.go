@@ -1,6 +1,7 @@
-package handlers
+package handlers_test
 
 import (
+	"github.com/BryanCE/orch/packages/orch-go/internal/daemon/server/handlers"
 	"testing"
 
 	"github.com/BryanCE/orch/packages/orch-go/internal/daemon/server/servertest"
@@ -17,8 +18,8 @@ func TestCommandLockParity(t *testing.T) {
 		t.Run(call.Fn, func(t *testing.T) {
 			switch call.Fn {
 			case "lockCommand":
-				params := parity.Arg[LockRequest](t, call, 0)
-				got, err := LockCommand(state, ctx, state.Store.Get(), state.Presence, LockSettings{
+				params := parity.Arg[handlers.LockRequest](t, call, 0)
+				got, err := handlers.LockCommand(state, ctx, state.Store.Get(), state.Presence, handlers.LockSettings{
 					LockedCommands: types.OrchSettingsCommandPolicy{Commands: []string{"bun test"}, AppliesTo: []types.Role{"slave"}},
 					LockWaitMs:     1000,
 				}, params, false, func(orchd.NotifyEvent) {})

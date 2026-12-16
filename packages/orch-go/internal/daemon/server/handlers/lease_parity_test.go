@@ -1,7 +1,8 @@
-package handlers
+package handlers_test
 
 import (
 	"encoding/json"
+	"github.com/BryanCE/orch/packages/orch-go/internal/daemon/server/handlers"
 	"testing"
 
 	"github.com/BryanCE/orch/packages/orch-go/internal/orchd"
@@ -17,7 +18,7 @@ func TestReapCandidatesParity(t *testing.T) {
 				if err := json.Unmarshal(call.Args[0], &rows); err != nil {
 					t.Fatalf("decode candidate inputs: %v", err)
 				}
-				got, err := ReapCandidates(rows)
+				got, err := handlers.ReapCandidates(rows)
 				if err != nil {
 					parity.SameError(t, call, err)
 					return

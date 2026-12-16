@@ -1,7 +1,8 @@
-package server
+package server_test
 
 import (
 	"context"
+	"github.com/BryanCE/orch/packages/orch-go/internal/daemon/server"
 	"testing"
 	"time"
 
@@ -13,10 +14,10 @@ func TestWakeParity(t *testing.T) {
 		t.Run(call.Fn, func(t *testing.T) {
 			switch call.Fn {
 			case "CreateWakeSignal":
-				parity.Same(t, call, CreateWakeSignal())
+				parity.Same(t, call, server.CreateWakeSignal())
 			case "Next":
 				timeout := parity.Arg[time.Duration](t, call, 0)
-				signal := CreateWakeSignal()
+				signal := server.CreateWakeSignal()
 				if err := signal.Next(context.Background(), timeout); err != nil {
 					t.Fatalf("Next: %v", err)
 				}

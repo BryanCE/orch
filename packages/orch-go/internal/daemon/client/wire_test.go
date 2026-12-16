@@ -1,7 +1,8 @@
-package client
+package client_test
 
 import (
 	"encoding/json"
+	"github.com/BryanCE/orch/packages/orch-go/internal/daemon/client"
 	"io"
 	"net"
 	"testing"
@@ -29,10 +30,10 @@ type absentRecord struct {
 
 // unreachableRecord is a DaemonUnreachableError as the TypeScript case records it.
 type unreachableRecord struct {
-	Name    string        `json:"name"`
-	Code    string        `json:"code"`
-	Message string        `json:"message"`
-	Silence daemonSilence `json:"silence"`
+	Name    string               `json:"name"`
+	Code    string               `json:"code"`
+	Message string               `json:"message"`
+	Silence client.DaemonSilence `json:"silence"`
 }
 
 // feedChunks writes the chunks into a pipe that read consumes, then waits until read reports its stream has ended. read
@@ -71,9 +72,9 @@ func TestWireParity(t *testing.T) {
 				}
 				return ""
 			}
-			sameScrubbed(t, call, base, EndpointPaths(getenv, "linux", "", "", types.OrchDir(orch)))
+			sameScrubbed(t, call, base, client.EndpointPaths(getenv, "linux", "", "", types.OrchDir(orch)))
 		case "responseError":
-			failure := ResponseError(parity.Arg[orchd.ServerLineError](t, call, 0))
+			failure := client.ResponseError(parity.Arg[orchd.ServerLineError](t, call, 0))
 			sameScrubbed(t, call, base, errorRecord{Name: "RpcError", Code: string(failure.Code), Message: failure.Message})
 		case "DaemonAbsentError":
 			lastEventValue := parity.Arg[orchd.Optional[string]](t, call, 1)
@@ -81,24 +82,24 @@ func TestWireParity(t *testing.T) {
 			if lastEventValue.Set {
 				lastEvent = types.Null[string]{Set: true, Value: lastEventValue.Value}
 			}
-			absent := newDaemonAbsentError(types.OrchDir(inBase(parity.Arg[string](t, call, 0), base)), lastEventValue)
+			absent := client.NewDaemonAbsentError(types.OrchDir(inBase(parity.Arg[string](t, call, 0), base)), lastEventValue)
 			sameScrubbed(t, call, base, absentRecord{Name: "DaemonAbsentError", Code: absent.Code, Message: absent.Error(), LastEvent: lastEvent})
 		case "DaemonUnreachableError":
-			unreachable := newDaemonUnreachableError(parity.Arg[daemonSilence](t, call, 0))
+			unreachable := client.NewDaemonUnreachableError(parity.Arg[client.DaemonSilence](t, call, 0))
 			sameScrubbed(t, call, base, unreachableRecord{Name: "DaemonUnreachableError", Code: unreachable.Code, Message: unreachable.Error(), Silence: unreachable.Silence})
 		case "RpcError":
-			failure := NewRpcError(parity.Arg[orchd.ErrorCode](t, call, 0), parity.Arg[string](t, call, 1))
+			failure := client.NewRpcError(parity.Arg[orchd.ErrorCode](t, call, 0), parity.Arg[string](t, call, 1))
 			sameScrubbed(t, call, base, errorRecord{Name: "RpcError", Code: string(failure.Code), Message: failure.Message})
 		case "framedLineReader":
 			lines := []string{}
 			feedChunks(t, parity.Arg[[]string](t, call, 0), func(stream io.Reader, done func()) {
-				go scanLines(stream, func(line string) { lines = append(lines, line) }, done)
+				go client.ScanLines(stream, func(line string) { lines = append(lines, line) }, done)
 			})
 			sameScrubbed(t, call, base, lines)
 		case "readRpcLines":
 			lines := []any{}
 			feedChunks(t, parity.Arg[[]string](t, call, 0), func(stream io.Reader, done func()) {
-				go decodeScan(stream, func(line wire.Line) { lines = append(lines, line) }, done)
+				go client.DecodeScan(stream, func(line wire.Line) { lines = append(lines, line) }, done)
 			})
 			sameScrubbed(t, call, base, lines)
 		default:
@@ -112,7 +113,7 @@ func TestWireParity(t *testing.T) {
 func TestFramedLineReaderDeliversLines(t *testing.T) {
 	reader, writer := io.Pipe()
 	got := make(chan string, 8)
-	FramedLineReader(reader, func(line string) { got <- line })
+	client.FramedLineReader(reader, func(line string) { got <- line })
 	go func() {
 		for _, chunk := range []string{"a\nb", "c\n", "done\n"} {
 			_, _ = io.WriteString(writer, chunk)
@@ -133,16 +134,16 @@ func TestFramedLineReaderDeliversLines(t *testing.T) {
 
 // TestLineResponseWritesOneLine checks that a response is written as one newline-terminated line.
 func TestLineResponseWritesOneLine(t *testing.T) {
-	server, client := net.Pipe()
+	server, peer := net.Pipe()
 	go func() {
-		if err := LineResponse(server, json.RawMessage(`{"kind":"reply"}`)); err != nil {
+		if err := client.LineResponse(server, json.RawMessage(`{"kind":"reply"}`)); err != nil {
 			t.Errorf("write response: %v", err)
 		}
 		if err := server.Close(); err != nil {
 			t.Errorf("close response socket: %v", err)
 		}
 	}()
-	data, err := io.ReadAll(client)
+	data, err := io.ReadAll(peer)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -153,14 +154,14 @@ func TestLineResponseWritesOneLine(t *testing.T) {
 
 // TestWriteEncodedLineDropsClosedSocket checks that a write to a socket that is gone returns without a panic.
 func TestWriteEncodedLineDropsClosedSocket(t *testing.T) {
-	server, client := net.Pipe()
-	if err := client.Close(); err != nil {
+	server, peer := net.Pipe()
+	if err := peer.Close(); err != nil {
 		t.Fatalf("close client socket: %v", err)
 	}
 	if err := server.Close(); err != nil {
 		t.Fatalf("close server socket: %v", err)
 	}
-	if err := WriteEncodedLine(server, "{\"kind\":\"reply\"}\n"); err == nil {
+	if err := client.WriteEncodedLine(server, "{\"kind\":\"reply\"}\n"); err == nil {
 		t.Fatal("write to closed socket succeeded")
 	}
 }

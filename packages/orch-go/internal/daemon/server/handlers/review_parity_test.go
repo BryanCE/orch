@@ -1,6 +1,7 @@
-package handlers
+package handlers_test
 
 import (
+	"github.com/BryanCE/orch/packages/orch-go/internal/daemon/server/handlers"
 	"testing"
 
 	"github.com/BryanCE/orch/packages/orch-go/internal/daemon/server/servertest"
@@ -16,7 +17,7 @@ func TestReviewsOfParity(t *testing.T) {
 		t.Run(call.Fn, func(t *testing.T) {
 			switch call.Fn {
 			case "reviewsOf":
-				got, err := ReviewsOf(ctx, state, run.Exec)
+				got, err := handlers.ReviewsOf(ctx, state, run.Exec)
 				parity.SameResult(t, call, got, err)
 			default:
 				t.Fatalf("unknown parity function %q", call.Fn)

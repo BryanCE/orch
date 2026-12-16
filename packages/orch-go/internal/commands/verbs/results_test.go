@@ -93,14 +93,14 @@ func TestPrintResults(t *testing.T) {
 	if out.String() != want || commands.ExitCode != 1 {
 		t.Fatalf("got %q code %d", out.String(), commands.ExitCode)
 	}
-	if err := printResults([]resultEntry{missing}, false); err == nil || err.Error() != "gone" {
+	if err := verbs.PrintResults([]verbs.ResultEntry{missing}, false); err == nil || err.Error() != "gone" {
 		t.Fatalf("single missing: %v", err)
 	}
 }
 
 func TestJSONEntry(t *testing.T) {
-	missing := resultEntry{HostedResult: missingResult("gone"), Target: "b"}
-	encoded, err := jsonEntry(missing)
+	missing := verbs.ResultEntry{HostedResult: verbs.MissingResult("gone"), Target: "b"}
+	encoded, err := verbs.JsonEntry(missing)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -111,17 +111,17 @@ func TestJSONEntry(t *testing.T) {
 
 func TestOrDashAndIsoTime(t *testing.T) {
 	empty := ""
-	if orDash(orchd.Optional[string]{}) != "-" || orDash(orchd.Some(empty)) != "-" {
+	if verbs.OrDash(orchd.Optional[string]{}) != "-" || verbs.OrDash(orchd.Some(empty)) != "-" {
 		t.Fatal("orDash")
 	}
-	if got := isoTime(0); got != "1970-01-01T00:00:00.000Z" {
+	if got := verbs.IsoTime(0); got != "1970-01-01T00:00:00.000Z" {
 		t.Fatalf("isoTime: %s", got)
 	}
 }
 
 func TestHeadlessSessionText(t *testing.T) {
 	out := captureOut(t)
-	writeSessionText(orchd.Optional[string]{}, "/s", nil)
+	verbs.WriteSessionText(orchd.Optional[string]{}, "/s", nil)
 	want := "path:    /s\nexists:  false\nentries: 0\nturns:   0\ncost:    $0.0000\ntokens:  in 0 / out 0 / cacheR 0 / cacheW 0\nmodel:   (none)\n"
 	if out.String() != want {
 		t.Fatalf("got %q", out.String())

@@ -1,7 +1,8 @@
-package handlers
+package handlers_test
 
 import (
 	"context"
+	"github.com/BryanCE/orch/packages/orch-go/internal/daemon/server/handlers"
 	"github.com/BryanCE/orch/packages/orch-go/internal/log/logtest"
 	"testing"
 	"time"
@@ -25,19 +26,19 @@ func TestHostParity(t *testing.T) {
 			switch call.Fn {
 			case "checkHost":
 				params := parity.Arg[wire.HostCheckParams](t, call, 0)
-				got, err := CheckHost(ctx, state, params)
+				got, err := handlers.CheckHost(ctx, state, params)
 				parity.SameResult(t, call, got, err)
 			case "forgetHost":
 				params := parity.Arg[wire.HostForgetParams](t, call, 0)
-				got, err := ForgetHost(ctx, state, params)
+				got, err := handlers.ForgetHost(ctx, state, params)
 				parity.SameResult(t, call, got, err)
 			case "readAgentAnywhere":
 				params := parity.Arg[wire.AgentReadParams](t, call, 0)
-				got, err := ReadAgentAnywhere(ctx, state, params)
+				got, err := handlers.ReadAgentAnywhere(ctx, state, params)
 				parity.SameResult(t, call, got, err)
 			case "atAgentHost":
 				key := parity.Arg[string](t, call, 0)
-				got, err := AtAgentHost[string](ctx, state, key, agentHostActs[string]{
+				got, err := handlers.AtAgentHost[string](ctx, state, key, handlers.XAgentHostActs[string]{
 					Here: func(_ context.Context, agent types.HereAgent) (string, error) { return string(agent.ID), nil },
 					There: func(_ context.Context, _ *link.HostLink, _ types.LinkedHost) (string, error) {
 						return "unreachable", nil

@@ -1,8 +1,9 @@
-package server
+package server_test
 
 import (
 	"context"
 	"encoding/json"
+	"github.com/BryanCE/orch/packages/orch-go/internal/daemon/server"
 	"testing"
 	"time"
 
@@ -45,7 +46,7 @@ func replayEvent(t *testing.T, key string) types.NotifyEvent {
 // replayKey is the key of an event the log returned.
 func replayKey(t *testing.T, event types.NotifyEvent) string {
 	t.Helper()
-	head, err := headOf(event)
+	head, err := server.HeadOf(event)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -59,7 +60,7 @@ func TestEventLogIDJoinsStoreAndBuild(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	got, err := EventLogID(ctx, db, "abc123", fixedClock())
+	got, err := server.EventLogID(ctx, db, "abc123", fixedClock())
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -71,7 +72,7 @@ func TestEventLogIDJoinsStoreAndBuild(t *testing.T) {
 func TestReplayBufferPushAndPlace(t *testing.T) {
 	ctx := context.Background()
 	db := replayStore(t)
-	buffer := NewReplayBuffer(db, "boot", fixedClock)
+	buffer := server.NewReplayBuffer(db, "boot", fixedClock)
 	first, err := buffer.Push(ctx, replayEvent(t, "a"))
 	if err != nil {
 		t.Fatal(err)
@@ -87,7 +88,7 @@ func TestReplayBufferPushAndPlace(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	log, err := EventLogID(ctx, db, "boot", fixedClock())
+	log, err := server.EventLogID(ctx, db, "boot", fixedClock())
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -99,7 +100,7 @@ func TestReplayBufferPushAndPlace(t *testing.T) {
 func TestReplayBufferResume(t *testing.T) {
 	ctx := context.Background()
 	db := replayStore(t)
-	buffer := NewReplayBuffer(db, "boot", fixedClock)
+	buffer := server.NewReplayBuffer(db, "boot", fixedClock)
 	if _, err := buffer.Push(ctx, replayEvent(t, "a")); err != nil {
 		t.Fatal(err)
 	}
@@ -127,7 +128,7 @@ func TestReplayBufferResume(t *testing.T) {
 func TestReplayBufferResumeRefusesAPlaceThatDoesNotContinue(t *testing.T) {
 	ctx := context.Background()
 	db := replayStore(t)
-	buffer := NewReplayBuffer(db, "boot", fixedClock)
+	buffer := server.NewReplayBuffer(db, "boot", fixedClock)
 	if _, err := buffer.Push(ctx, replayEvent(t, "a")); err != nil {
 		t.Fatal(err)
 	}
@@ -146,8 +147,8 @@ func TestReplayBufferResumeRefusesAPlaceThatDoesNotContinue(t *testing.T) {
 func TestReplayBufferResumeRefusesMoreThanOneWindow(t *testing.T) {
 	ctx := context.Background()
 	db := replayStore(t)
-	buffer := NewReplayBuffer(db, "boot", fixedClock)
-	for i := 0; i < replayWindow+2; i++ {
+	buffer := server.NewReplayBuffer(db, "boot", fixedClock)
+	for i := 0; i < server.ReplayWindow+2; i++ {
 		if _, err := buffer.Push(ctx, replayEvent(t, "a")); err != nil {
 			t.Fatal(err)
 		}

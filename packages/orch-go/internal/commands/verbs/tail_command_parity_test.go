@@ -36,7 +36,7 @@ func TestCmdTailParity(t *testing.T) {
 			previous := commands.Stdout
 			var output strings.Builder
 			commands.Stdout = outputpkg.New(&output)
-			err := CmdTail(t.Context(), services, args)
+			err := verbs.CmdTail(t.Context(), services, args)
 			commands.Stdout = previous
 			var message *string
 			if err != nil {

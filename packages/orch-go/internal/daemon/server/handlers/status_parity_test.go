@@ -1,7 +1,8 @@
-package handlers
+package handlers_test
 
 import (
 	"encoding/json"
+	"github.com/BryanCE/orch/packages/orch-go/internal/daemon/server/handlers"
 	"github.com/BryanCE/orch/packages/orch-go/internal/log/logtest"
 	"testing"
 
@@ -38,7 +39,7 @@ func TestStatusAnywhereParity(t *testing.T) {
 			switch call.Fn {
 			case "statusAnywhere":
 				params := parity.Arg[wire.StatusParams](t, call, 0)
-				got, err := StatusAnywhere(ctx, state, params)
+				got, err := handlers.StatusAnywhere(ctx, state, params)
 				parity.SameResult(t, call, got, err)
 			default:
 				t.Fatalf("unknown parity function %q", call.Fn)

@@ -1,8 +1,9 @@
-package handlers
+package handlers_test
 
 import (
 	"context"
 	"github.com/BryanCE/orch/packages/orch-go/internal/control"
+	"github.com/BryanCE/orch/packages/orch-go/internal/daemon/server/handlers"
 	"github.com/BryanCE/orch/packages/orch-go/internal/log/logtest"
 	"github.com/BryanCE/orch/packages/orch-go/internal/processplace"
 	"github.com/BryanCE/orch/packages/orch-go/internal/store/storetest"
@@ -28,7 +29,7 @@ func TestCleanParity(t *testing.T) {
 	for _, call := range calls {
 		switch call.Fn {
 		case "liveWorktreeOwner":
-			got := LiveWorktreeOwner(parity.Arg[string](t, call, 0), parity.Arg[[]string](t, call, 1))
+			got := handlers.LiveWorktreeOwner(parity.Arg[string](t, call, 0), parity.Arg[[]string](t, call, 1))
 			parity.Same(t, call, got)
 		case "cleanStore":
 			t.Run(call.Fn, func(t *testing.T) {
@@ -44,7 +45,7 @@ func TestCleanParity(t *testing.T) {
 					CopyIgnored:       defaults.CopyIgnored,
 					TimeoutMs:         defaults.TimeoutMs,
 				}
-				got, err := CleanStore(context.Background(), types.OrchDir(dir), opened, testprobe.Process{}, presence.NewBook(handle, types.OrchDir(dir), processplace.NewLiveness(testprobe.Process{}, handle), func(error) {}), control.NewPrompts(), worktreeConfig, logtest.Discard{}, params, time.UnixMilli(1_800_000_000_000), run.Exec)
+				got, err := handlers.CleanStore(context.Background(), types.OrchDir(dir), opened, testprobe.Process{}, presence.NewBook(handle, types.OrchDir(dir), processplace.NewLiveness(testprobe.Process{}, handle), func(error) {}), control.NewPrompts(), worktreeConfig, logtest.Discard{}, params, time.UnixMilli(1_800_000_000_000), run.Exec)
 				if err != nil {
 					t.Fatal(err)
 				}

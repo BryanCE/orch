@@ -15,7 +15,7 @@ func TestSettingsEditorModeParity(t *testing.T) {
 			case "settingsEditorMode":
 				args := parity.Arg[[]string](t, call, 0)
 				isTTY := parity.Arg[bool](t, call, 1)
-				mode, ok := SettingsEditorMode(args, isTTY)
+				mode, ok := verbs.SettingsEditorMode(args, isTTY)
 				if !ok {
 					parity.Same(t, call, json.RawMessage("null"))
 					return

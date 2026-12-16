@@ -1,7 +1,8 @@
-package server
+package server_test
 
 import (
 	"context"
+	"github.com/BryanCE/orch/packages/orch-go/internal/daemon/server"
 	"testing"
 
 	"github.com/BryanCE/orch/packages/orch-go/internal/parity"
@@ -22,23 +23,23 @@ func TestStatusEventsParity(t *testing.T) {
 			key := parity.Arg[string](t, call, 1)
 			switch call.Fn {
 			case "eventHost":
-				host, err := EventHost(ctx, db, key)
+				host, err := server.EventHost(ctx, db, key)
 				if err != nil {
 					parity.SameError(t, call, err)
 				} else {
 					parity.Same(t, call, host)
 				}
 			case "heldAgentHost":
-				host, err := HeldAgentHost(ctx, db, key)
+				host, err := server.HeldAgentHost(ctx, db, key)
 				if err != nil {
 					parity.SameError(t, call, err)
 				} else {
 					parity.Same(t, call, host)
 				}
 			case "harnessEventFromReport":
-				reported := parity.Arg[ReportedHarnessEvent](t, call, 2)
+				reported := parity.Arg[server.ReportedHarnessEvent](t, call, 2)
 				summaryChars := parity.Arg[int](t, call, 3)
-				event, err := HarnessEventFromReport(ctx, db, key, reported, summaryChars)
+				event, err := server.HarnessEventFromReport(ctx, db, key, reported, summaryChars)
 				if err != nil {
 					parity.SameError(t, call, err)
 				} else {

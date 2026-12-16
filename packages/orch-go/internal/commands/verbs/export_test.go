@@ -8,32 +8,57 @@ func WriteEmptyOrJson[T any](items []T, jsonOut bool, emptyText string, jsonValu
 
 func LastItems[T any](items []T, count int64) []T { return lastItems(items, count) }
 
+func Emit[T any](value T, text string, asJSON bool) { emit(value, text, asJSON) }
+
 var AuthorizeInstructions = authorizeInstructions
 var CommitCell = commitCell
 var EmptyScopeNotice = emptyScopeNotice
+
 type EventsLiveStreamPorts = eventsLiveStreamPorts
+
 var EventsScopeNotice = eventsScopeNotice
+var FieldNames = fieldNames
 var FormatViewModel = formatViewModel
 var FormatViewTokens = formatViewTokens
 var HostFromFlags = hostFromFlags
 var HostName = hostName
+var IsoTime = isoTime
+var JsonEntry = jsonEntry
 var LastSeenCell = lastSeenCell
 var LinkCell = linkCell
 var MissingResult = missingResult
+var ModelListRow = modelListRow
 var NamedTarget = namedTarget
 var NumberText = numberText
+var OrDash = orDash
 var OwnedAgentCount = ownedAgentCount
+var PadUTF16 = padUTF16
 var PinnedOrigin = pinnedOrigin
 var PlaceOn = placeOn
+var PrintInstalledSkills = printInstalledSkills
 var PrintResults = printResults
+var Quoted = quoted
+var ReadEntryNumber = readEntryNumber
+var ReadNotifyStates = readNotifyStates
 var ReadSinceSeq = readSinceSeq
 var ReadSplit = readSplit
 var ReadZoomMode = readZoomMode
 var ReasonCell = reasonCell
+var RejectUndeclaredFlags = rejectUndeclaredFlags
 var RequiredWord = requiredWord
+
 type ResultEntry = resultEntry
+
+var RunSpace = runSpace
+var SinkFieldValue = sinkFieldValue
 var SkewWarning = skewWarning
+
+type SkillRoots = skillRoots
 type TabAction = tabAction
+
 var TailEntries = tailEntries
 var TailLastText = tailLastText
+var UnitsOf = unitsOf
 var UnusableOrch = unusableOrch
+var WithoutHost = withoutHost
+var WriteSessionText = writeSessionText

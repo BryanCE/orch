@@ -1,6 +1,7 @@
-package doctor
+package doctor_test
 
 import (
+	"github.com/BryanCE/orch/packages/orch-go/internal/daemon/server/doctor"
 	"os"
 	"testing"
 
@@ -14,7 +15,7 @@ func TestCheckSkillLinksParity(t *testing.T) {
 		t.Run(call.Fn, func(t *testing.T) {
 			switch call.Fn {
 			case "checkSkillLinks":
-				got := CheckSkillLinks(nil, os.DirFS(dir), nil)
+				got := doctor.CheckSkillLinks(nil, os.DirFS(dir), nil)
 				parity.SameResult(t, call, got, nil)
 			default:
 				t.Fatalf("unknown parity function %q", call.Fn)

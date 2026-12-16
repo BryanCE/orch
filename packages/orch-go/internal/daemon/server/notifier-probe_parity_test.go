@@ -1,7 +1,8 @@
-package server
+package server_test
 
 import (
 	"context"
+	"github.com/BryanCE/orch/packages/orch-go/internal/daemon/server"
 	"testing"
 	"time"
 
@@ -27,7 +28,7 @@ func TestProbeNotifiersParity(t *testing.T) {
 		t.Run(call.Fn, func(t *testing.T) {
 			switch call.Fn {
 			case "probeNotifiers":
-				choices, err := ProbeNotifiers(context.Background(), nil, notifiers)
+				choices, err := server.ProbeNotifiers(context.Background(), nil, notifiers)
 				parity.SameResult(t, call, choices, err)
 			default:
 				t.Fatalf("unknown parity function %q", call.Fn)

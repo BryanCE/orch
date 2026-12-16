@@ -1,8 +1,9 @@
-package handlers
+package handlers_test
 
 import (
 	"context"
 	"encoding/json"
+	"github.com/BryanCE/orch/packages/orch-go/internal/daemon/server/handlers"
 	"testing"
 
 	"github.com/BryanCE/orch/packages/orch-go/internal/log/logtest"
@@ -91,15 +92,15 @@ func parityScreenOutcome(t *testing.T) map[string]any {
 	holder := &parityScreenHolder{data: "first"}
 	screens := &parityScreenConnection{}
 	terminal := types.LoginHeldTerminal{ID: "screen-parity"}
-	if err := AttachHeld(holder, screens, terminal, screenSize{Cols: 80, Rows: 24}, 4096, nil, logtest.NewRecorder()); err != nil {
+	if err := handlers.AttachHeld(holder, screens, terminal, handlers.XScreenSize{Cols: 80, Rows: 24}, 4096, nil, logtest.NewRecorder()); err != nil {
 		t.Fatal(err)
 	}
 	holder.data += "second"
 	holder.onData("second")
-	if err := awaitScreen(context.Background(), screens.source.Input("keys")); err != nil {
+	if err := handlers.XAwaitScreen(context.Background(), screens.source.Input("keys")); err != nil {
 		t.Fatal(err)
 	}
-	if err := awaitScreen(context.Background(), screens.source.Resize(90, 30)); err != nil {
+	if err := handlers.XAwaitScreen(context.Background(), screens.source.Resize(90, 30)); err != nil {
 		t.Fatal(err)
 	}
 	screens.source.Refresh()

@@ -1,7 +1,8 @@
-package handlers
+package handlers_test
 
 import (
 	"context"
+	"github.com/BryanCE/orch/packages/orch-go/internal/daemon/server/handlers"
 	"github.com/BryanCE/orch/packages/orch-go/internal/daemon/server/servertest"
 	"github.com/BryanCE/orch/packages/orch-go/internal/log/logtest"
 	"testing"
@@ -56,7 +57,7 @@ func TestDriveWaitMs(t *testing.T) {
 		if err != nil {
 			t.Fatalf("%s: %v", test.name, err)
 		}
-		got, err := driveWaitMs(timeouts, request)
+		got, err := handlers.XDriveWaitMs(timeouts, request)
 		if err != nil || got != test.want {
 			t.Fatalf("%s: driveWaitMs = %d, %v, want %d", test.name, got, err, test.want)
 		}
@@ -64,10 +65,10 @@ func TestDriveWaitMs(t *testing.T) {
 }
 
 func TestAnsweredFor(t *testing.T) {
-	if !answeredFor(orchd.PeerDriveResultKind("wait"), orchd.PeerDriveKindWait) {
+	if !handlers.XAnsweredFor(orchd.PeerDriveResultKind("wait"), orchd.PeerDriveKindWait) {
 		t.Fatal("a wait answer answers a wait")
 	}
-	if answeredFor(orchd.PeerDriveResultKind("reap"), orchd.PeerDriveKindWait) {
+	if handlers.XAnsweredFor(orchd.PeerDriveResultKind("reap"), orchd.PeerDriveKindWait) {
 		t.Fatal("a reap answer does not answer a wait")
 	}
 }
@@ -75,15 +76,15 @@ func TestAnsweredFor(t *testing.T) {
 func TestCheckHostAndForgetHostRefuseAnUnconfiguredName(t *testing.T) {
 	ctx, state := hostTestState(t)
 	const want = "no host named ghost in settings.hosts; none are configured"
-	_, err := CheckHost(ctx, state, wire.HostCheckParams{Name: "ghost"})
+	_, err := handlers.CheckHost(ctx, state, wire.HostCheckParams{Name: "ghost"})
 	expectError(t, err, want)
-	_, err = ForgetHost(ctx, state, wire.HostForgetParams{Name: "ghost"})
+	_, err = handlers.ForgetHost(ctx, state, wire.HostForgetParams{Name: "ghost"})
 	expectError(t, err, want)
 }
 
 func TestAgentReaderOf(t *testing.T) {
 	_, state := hostTestState(t)
-	reader := AgentReaderOf(state)
+	reader := handlers.AgentReaderOf(state)
 	if reader.OrchDir != state.Directory || reader.Store != state.Store.Get() || reader.Held == nil {
 		t.Fatalf("AgentReaderOf = %+v", reader)
 	}
@@ -91,7 +92,7 @@ func TestAgentReaderOf(t *testing.T) {
 
 func TestAtAgentHostRefusesAnUnknownAgent(t *testing.T) {
 	ctx, state := hostTestState(t)
-	_, err := AtAgentHost(ctx, state, "ghost", agentHostActs[int]{
+	_, err := handlers.AtAgentHost(ctx, state, "ghost", handlers.XAgentHostActs[int]{
 		Here:  func(context.Context, types.HereAgent) (int, error) { return 1, nil },
 		There: func(context.Context, *link.HostLink, types.LinkedHost) (int, error) { return 2, nil },
 	})
@@ -102,7 +103,7 @@ func TestAtAgentHostRefusesAnUnknownAgent(t *testing.T) {
 
 func TestReadAgentAnywhereNeedsAKnownCaller(t *testing.T) {
 	ctx, state := hostTestState(t)
-	_, err := ReadAgentAnywhere(ctx, state, wire.AgentReadParams{Key: "ghost"})
+	_, err := handlers.ReadAgentAnywhere(ctx, state, wire.AgentReadParams{Key: "ghost"})
 	if err == nil {
 		t.Fatal("an unknown agent was read")
 	}

@@ -1,12 +1,13 @@
-package server
+package server_test
 
 import (
+	"github.com/BryanCE/orch/packages/orch-go/internal/daemon/server"
 	"slices"
 	"testing"
 )
 
 func TestCommandNamesListEveryRegisteredCommand(t *testing.T) {
-	names, err := (&DaemonState{}).CommandNames()
+	names, err := (&server.DaemonState{}).CommandNames()
 	if err != nil {
 		t.Fatal(err)
 	}

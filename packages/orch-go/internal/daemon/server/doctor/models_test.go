@@ -1,7 +1,8 @@
-package doctor
+package doctor_test
 
 import (
 	"context"
+	"github.com/BryanCE/orch/packages/orch-go/internal/daemon/server/doctor"
 	"testing"
 
 	"github.com/BryanCE/orch/packages/orch-go/internal/orchd"
@@ -26,7 +27,7 @@ func TestCheckHarnessModelsParity(t *testing.T) {
 		}
 		settings := parity.Arg[*types.OrchSettings](t, recorded, 0)
 		harness := parity.Arg[types.AdapterId](t, recorded, 1)
-		got, err := CheckHarnessModels(settings, harness, catalogue, "", nil)
+		got, err := doctor.CheckHarnessModels(settings, harness, catalogue, "", nil)
 		if err != nil {
 			t.Fatalf("CheckHarnessModels() error: %v", err)
 		}
@@ -35,14 +36,14 @@ func TestCheckHarnessModelsParity(t *testing.T) {
 }
 
 func TestCheckHarnessModelsWithoutCatalogueRole(t *testing.T) {
-	got := checkHarnessModels(nil, types.AdapterId("pi"), doctorModelCatalogue{}, types.AgentAdapter{})
+	got := doctor.ExportCheckHarnessModels(nil, types.AdapterId("pi"), doctorModelCatalogue{}, types.AgentAdapter{})
 	if got.Status != types.CheckStatusSkip || got.Detail != "pi enumerates no catalogue of its own" {
 		t.Fatalf("checkHarnessModels() = %#v, want skip for missing model role", got)
 	}
 }
 
 func TestCheckHarnessModelsUnknownAdapter(t *testing.T) {
-	_, err := CheckHarnessModels(nil, types.AdapterId("unknown"), doctorModelCatalogue{}, "", nil)
+	_, err := doctor.CheckHarnessModels(nil, types.AdapterId("unknown"), doctorModelCatalogue{}, "", nil)
 	if err == nil {
 		t.Fatal("CheckHarnessModels() accepted an unknown adapter")
 	}

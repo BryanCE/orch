@@ -1,7 +1,8 @@
-package handlers
+package handlers_test
 
 import (
 	"context"
+	"github.com/BryanCE/orch/packages/orch-go/internal/daemon/server/handlers"
 	"os"
 	"os/exec"
 	"testing"
@@ -45,7 +46,7 @@ func TestEndStreamsSignalsEachStreamProcess(t *testing.T) {
 		Services: types.DaemonServices{Logger: streamsTestLogger{}},
 		Server:   streamsTestServer{pids: []int64{int64(command.Process.Pid)}},
 	}
-	got, err := EndStreams(context.Background(), state)
+	got, err := handlers.EndStreams(context.Background(), state)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -63,7 +64,7 @@ func TestEndStreamsLogsUnsignalableProcess(t *testing.T) {
 		Services: types.DaemonServices{Logger: streamsTestLogger{debugCalls: &debugCalls}},
 		Server:   streamsTestServer{pids: []int64{-1}},
 	}
-	got, err := EndStreams(context.Background(), state)
+	got, err := handlers.EndStreams(context.Background(), state)
 	if err != nil {
 		t.Fatal(err)
 	}

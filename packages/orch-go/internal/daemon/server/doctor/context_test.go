@@ -1,6 +1,7 @@
-package doctor
+package doctor_test
 
 import (
+	"github.com/BryanCE/orch/packages/orch-go/internal/daemon/server/doctor"
 	"github.com/BryanCE/orch/packages/orch-go/internal/orchd"
 	"os"
 	"testing"
@@ -12,7 +13,7 @@ import (
 func TestContextOfCarriesThisOrchdsServices(t *testing.T) {
 	socket := "/run/orchd.sock"
 	state := &server.DaemonState{Services: types.DaemonServices{OrchDir: types.OrchDir(t.TempDir())}, Root: t.TempDir()}
-	services := ContextOf(state, "/work/project", orchd.Some(socket))
+	services := doctor.ContextOf(state, "/work/project", orchd.Some(socket))
 	if services.OrchDir != state.Services.OrchDir || services.Project != "/work/project" || services.Socket != orchd.Some(socket) || services.PackageRoot != state.Root {
 		t.Fatalf("services = %+v", services)
 	}
@@ -34,7 +35,7 @@ func TestContextOfCarriesThisOrchdsServices(t *testing.T) {
 
 func TestContextOfReadsThisMachine(t *testing.T) {
 	state := &server.DaemonState{Services: types.DaemonServices{OrchDir: types.OrchDir(t.TempDir())}, Root: t.TempDir()}
-	services := ContextOf(state, "/work/project", orchd.Some("/run/orchd.sock"))
+	services := doctor.ContextOf(state, "/work/project", orchd.Some("/run/orchd.sock"))
 	names, err := services.CommandNames()
 	if err != nil {
 		t.Fatal(err)

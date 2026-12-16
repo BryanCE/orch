@@ -1,7 +1,8 @@
-package client
+package client_test
 
 import (
 	"fmt"
+	"github.com/BryanCE/orch/packages/orch-go/internal/daemon/client"
 	"os"
 	"path/filepath"
 	"testing"
@@ -29,10 +30,10 @@ func TestReadDaemonLockChecksEveryField(t *testing.T) {
 	} {
 		t.Run(test.name, func(t *testing.T) {
 			dir := types.OrchDir(t.TempDir())
-			if err := os.WriteFile(DaemonRuntimeFiles(dir).Lock, []byte(fmt.Sprintf(test.body, os.Getpid())+"\n"), 0o600); err != nil {
+			if err := os.WriteFile(client.DaemonRuntimeFiles(dir).Lock, []byte(fmt.Sprintf(test.body, os.Getpid())+"\n"), 0o600); err != nil {
 				t.Fatal(err)
 			}
-			if got := ReadDaemonLock(dir) != nil; got != test.ok {
+			if got := client.ReadDaemonLock(dir) != nil; got != test.ok {
 				t.Fatalf("ReadDaemonLock accepted the lock = %v, want %v", got, test.ok)
 			}
 		})
@@ -51,10 +52,10 @@ func TestLockHolderIsLive(t *testing.T) {
 	} {
 		t.Run(test.name, func(t *testing.T) {
 			dir := types.OrchDir(t.TempDir())
-			if err := os.WriteFile(DaemonRuntimeFiles(dir).Lock, []byte(fmt.Sprintf(test.body, os.Getpid())+"\n"), 0o600); err != nil {
+			if err := os.WriteFile(client.DaemonRuntimeFiles(dir).Lock, []byte(fmt.Sprintf(test.body, os.Getpid())+"\n"), 0o600); err != nil {
 				t.Fatal(err)
 			}
-			if got := LockHolderIsLive(dir); got != test.want {
+			if got := client.LockHolderIsLive(dir); got != test.want {
 				t.Fatalf("LockHolderIsLive = %v, want %v", got, test.want)
 			}
 		})
@@ -85,7 +86,7 @@ func TestReadDaemonRegistrationChecksEveryField(t *testing.T) {
 				}
 				return ""
 			}
-			if got := ReadDaemonRegistration(getenv, "linux", "", "") != nil; got != test.ok {
+			if got := client.ReadDaemonRegistration(getenv, "linux", "", "") != nil; got != test.ok {
 				t.Fatalf("ReadDaemonRegistration accepted the registration = %v, want %v", got, test.ok)
 			}
 		})
@@ -96,11 +97,11 @@ func TestProcessParity(t *testing.T) {
 	for _, call := range parity.Calls(t, "scripts/parity/daemon/client/process.ts") {
 		switch call.Fn {
 		case "daemonStartRefusal":
-			parity.Same(t, call, DaemonStartRefusal(parity.Arg[orchd.DaemonRegistration](t, call, 0)))
+			parity.Same(t, call, client.DaemonStartRefusal(parity.Arg[orchd.DaemonRegistration](t, call, 0)))
 		case "unprovenLockRefusal":
-			parity.Same(t, call, UnprovenLockRefusal(types.OrchDir(parity.Arg[string](t, call, 0)), parity.Arg[int64](t, call, 1)))
+			parity.Same(t, call, client.UnprovenLockRefusal(types.OrchDir(parity.Arg[string](t, call, 0)), parity.Arg[int64](t, call, 1)))
 		case "daemonEnv":
-			parity.Same(t, call, DaemonEnv(parity.Arg[map[string]*string](t, call, 0), ":"))
+			parity.Same(t, call, client.DaemonEnv(parity.Arg[map[string]*string](t, call, 0), ":"))
 		default:
 			t.Fatalf("unknown parity function %q", call.Fn)
 		}
@@ -114,7 +115,7 @@ func TestDaemonEntrypointHonorsOverride(t *testing.T) {
 		}
 		return ""
 	}
-	got, err := DaemonEntrypoint(getenv)
+	got, err := client.DaemonEntrypoint(getenv)
 	if err != nil || got != "/custom/orchd" {
 		t.Fatalf("DaemonEntrypoint = %q, err = %v, want /custom/orchd", got, err)
 	}
@@ -125,7 +126,7 @@ func TestDaemonEntrypointFallsBackToTheSibling(t *testing.T) {
 	restore := util.RunAs(filepath.Join(dir, string(util.BinaryOrch)))
 	t.Cleanup(restore)
 	getenv := func(string) string { return "" }
-	got, err := DaemonEntrypoint(getenv)
+	got, err := client.DaemonEntrypoint(getenv)
 	if want := filepath.Join(dir, string(util.BinaryOrchd)); err != nil || got != want {
 		t.Fatalf("DaemonEntrypoint = %q, err = %v, want %q", got, err, want)
 	}

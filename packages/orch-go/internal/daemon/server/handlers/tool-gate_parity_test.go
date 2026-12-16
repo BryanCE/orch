@@ -1,6 +1,7 @@
-package handlers
+package handlers_test
 
 import (
+	"github.com/BryanCE/orch/packages/orch-go/internal/daemon/server/handlers"
 	"testing"
 
 	"github.com/BryanCE/orch/packages/orch-go/internal/daemon/server"
@@ -24,7 +25,7 @@ func TestGateToolCallParity(t *testing.T) {
 				if err != nil {
 					t.Fatal(err)
 				}
-				got, err := GateToolCall(ctx, state, ruling, request)
+				got, err := handlers.GateToolCall(ctx, state, ruling, request)
 				parity.SameResult(t, call, got, err)
 			default:
 				t.Fatalf("unknown parity function %q", call.Fn)

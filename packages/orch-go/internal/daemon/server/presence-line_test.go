@@ -1,8 +1,9 @@
-package server
+package server_test
 
 import (
 	"encoding/json"
 	"errors"
+	"github.com/BryanCE/orch/packages/orch-go/internal/daemon/server"
 	"maps"
 	"math"
 	"testing"
@@ -37,7 +38,7 @@ func sameFields(t *testing.T, got, want map[string]json.RawMessage) {
 }
 
 func TestPresenceLineKeepsTheFirstFieldThatDidNotEncode(t *testing.T) {
-	line := NewPresenceLine()
+	line := server.NewPresenceLine()
 	line.Field("held")(json.Marshal("x"))
 	line.Field("cost")(json.Marshal(math.NaN()))
 	line.Field("turns")(json.Marshal(math.Inf(1)))
@@ -64,7 +65,7 @@ func TestLoggedFieldsNameEveryRowFieldButTheTwoTheLineSays(t *testing.T) {
 		want := encodedFields(t)(json.Marshal(row))
 		delete(want, "agentId")
 		delete(want, "updatedAt")
-		got, err := loggedFields(row)
+		got, err := server.LoggedFields(row)
 		if err != nil {
 			t.Fatal(err)
 		}
@@ -86,7 +87,7 @@ func TestControlOutcomeRecordIsTheReportAndItsTime(t *testing.T) {
 	for _, report := range reports {
 		want := encodedFields(t)(json.Marshal(report))
 		want["ts"] = json.RawMessage("100")
-		got, err := controlOutcomeRecord(report, 100)
+		got, err := server.ControlOutcomeRecord(report, 100)
 		if err != nil {
 			t.Fatal(err)
 		}
@@ -109,7 +110,7 @@ func TestResultRecordIsTheReportItsTimeAndItsAgent(t *testing.T) {
 		want := encodedFields(t)(json.Marshal(result))
 		want["ts"] = json.RawMessage("99")
 		want["key"] = json.RawMessage(`"a1"`)
-		got, err := resultRecord("a1", result, 99)
+		got, err := server.ResultRecord("a1", result, 99)
 		if err != nil {
 			t.Fatal(err)
 		}

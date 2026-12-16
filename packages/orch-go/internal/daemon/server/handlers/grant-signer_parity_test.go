@@ -1,6 +1,7 @@
-package handlers
+package handlers_test
 
 import (
+	"github.com/BryanCE/orch/packages/orch-go/internal/daemon/server/handlers"
 	"testing"
 
 	"github.com/BryanCE/orch/packages/orch-go/internal/daemon/server/servertest"
@@ -17,15 +18,15 @@ func TestGrantSignerParity(t *testing.T) {
 		t.Run(call.Fn, func(t *testing.T) {
 			switch call.Fn {
 			case "readSigner":
-				got, err := ReadSigner(ctx, state, types.GrantSettings{})
+				got, err := handlers.ReadSigner(ctx, state, types.GrantSettings{})
 				parity.SameResult(t, call, got, err)
 			case "setSigner":
 				params := parity.Arg[wire.GrantSignerSetParams](t, call, 0)
-				got, err := SetSigner(ctx, state, types.GrantSettings{}, params)
+				got, err := handlers.SetSigner(ctx, state, types.GrantSettings{}, params)
 				parity.SameResult(t, call, got, err)
 			case "testSigner":
 				params := parity.Arg[wire.GrantTestParams](t, call, 0)
-				got, err := TestSigner(ctx, state, types.GrantSettings{}, params)
+				got, err := handlers.TestSigner(ctx, state, types.GrantSettings{}, params)
 				parity.SameResult(t, call, got, err)
 			default:
 				t.Fatalf("unknown parity function %q", call.Fn)

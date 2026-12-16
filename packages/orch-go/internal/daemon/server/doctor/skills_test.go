@@ -1,6 +1,7 @@
-package doctor
+package doctor_test
 
 import (
+	"github.com/BryanCE/orch/packages/orch-go/internal/daemon/server/doctor"
 	"os"
 	"path/filepath"
 	"strings"
@@ -30,7 +31,7 @@ func wantSkillCheck(t *testing.T, what string, got types.CheckResult, status typ
 }
 
 func TestCheckSkillLinks(t *testing.T) {
-	wantSkillCheck(t, "nil settings", CheckSkillLinks(nil, os.DirFS(t.TempDir()), func(string) string { return "" }), types.CheckStatusSkip, "no settings.json; orch has installed no skills")
+	wantSkillCheck(t, "nil settings", doctor.CheckSkillLinks(nil, os.DirFS(t.TempDir()), func(string) string { return "" }), types.CheckStatusSkip, "no settings.json; orch has installed no skills")
 	settings := &types.OrchSettings{}
 	settings.Skills.Install = true
 	settings.Skills.Store = "store"
@@ -38,18 +39,18 @@ func TestCheckSkillLinks(t *testing.T) {
 	root := t.TempDir()
 	home := func(string) string { return root }
 	files := os.DirFS(root)
-	wantSkillCheck(t, "empty package", CheckSkillLinks(settings, files, home), types.CheckStatusSkip, "this build packaged no skills")
+	wantSkillCheck(t, "empty package", doctor.CheckSkillLinks(settings, files, home), types.CheckStatusSkip, "this build packaged no skills")
 	writeAlphaSkill(t, root)
-	got := CheckSkillLinks(settings, files, home)
+	got := doctor.CheckSkillLinks(settings, files, home)
 	if got.Status != types.CheckStatusWarn || got.Fix == nil || !strings.Contains(got.Detail, "is missing from the store") {
 		t.Fatalf("missing store: %#v", got)
 	}
 	if err := got.Apply(); err != nil {
 		t.Fatal(err)
 	}
-	wantSkillCheck(t, "installed links", CheckSkillLinks(settings, files, home), types.CheckStatusOk, "1 skill in store, linked into harness")
+	wantSkillCheck(t, "installed links", doctor.CheckSkillLinks(settings, files, home), types.CheckStatusOk, "1 skill in store, linked into harness")
 	settings.Skills.Install = false
-	wantSkillCheck(t, "disabled", CheckSkillLinks(settings, files, home), types.CheckStatusSkip, "")
+	wantSkillCheck(t, "disabled", doctor.CheckSkillLinks(settings, files, home), types.CheckStatusSkip, "")
 }
 
 func TestCheckSkillLinksNamesWhyAHarnessEntryIsNotALinkIntoTheStore(t *testing.T) {
@@ -84,7 +85,7 @@ func TestCheckSkillLinksNamesWhyAHarnessEntryIsNotALinkIntoTheStore(t *testing.T
 			if err := defect.replace(); err != nil {
 				t.Fatal(err)
 			}
-			got := CheckSkillLinks(settings, files, home)
+			got := doctor.CheckSkillLinks(settings, files, home)
 			if got.Status != types.CheckStatusWarn || got.Detail != defect.want+"; fix: orch settings skills --skills" {
 				t.Fatalf("check = %#v, want detail %q", got, defect.want)
 			}

@@ -1,6 +1,7 @@
-package server
+package server_test
 
 import (
+	"github.com/BryanCE/orch/packages/orch-go/internal/daemon/server"
 	"testing"
 
 	"github.com/BryanCE/orch/packages/orch-go/internal/parity"
@@ -12,7 +13,7 @@ func TestHomeParity(t *testing.T) {
 			switch call.Fn {
 			case "homeLabel":
 				name := parity.Arg[string](t, call, 0)
-				parity.Same(t, call, HomeLabel(name))
+				parity.Same(t, call, server.HomeLabel(name))
 			default:
 				t.Fatalf("unknown parity function %q", call.Fn)
 			}

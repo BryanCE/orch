@@ -22,8 +22,8 @@ func captureOut(t *testing.T) *bytes.Buffer {
 
 func TestEmit(t *testing.T) {
 	out := captureOut(t)
-	emit(map[string]string{"a": "b"}, "text", false)
-	emit(map[string]string{"a": "b"}, "text", true)
+	verbs.Emit(map[string]string{"a": "b"}, "text", false)
+	verbs.Emit(map[string]string{"a": "b"}, "text", true)
 	if out.String() != "text\n{\"a\":\"b\"}\n" {
 		t.Fatalf("got %q", out.String())
 	}

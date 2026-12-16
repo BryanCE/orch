@@ -1,7 +1,8 @@
-package doctor
+package doctor_test
 
 import (
 	"context"
+	"github.com/BryanCE/orch/packages/orch-go/internal/daemon/server/doctor"
 	"testing"
 
 	"github.com/BryanCE/orch/packages/orch-go/internal/backends/registry"
@@ -16,10 +17,10 @@ func TestNotifyParity(t *testing.T) {
 		t.Run(call.Fn, func(t *testing.T) {
 			switch call.Fn {
 			case "checkNotifiers":
-				got, err := CheckNotifiers(context.Background(), types.OrchDir(dir), nil, nil)
+				got, err := doctor.CheckNotifiers(context.Background(), types.OrchDir(dir), nil, nil)
 				parity.SameResult(t, call, got, err)
 			case "checkNotifySinks":
-				got := CheckNotifySinks(registry.NewRegistryOf(), nil, types.BinaryStatus{})
+				got := doctor.CheckNotifySinks(registry.NewRegistryOf(), nil, types.BinaryStatus{})
 				parity.SameResult(t, call, got, nil)
 			default:
 				t.Fatalf("unknown parity function %q", call.Fn)

@@ -1,6 +1,7 @@
-package server
+package server_test
 
 import (
+	"github.com/BryanCE/orch/packages/orch-go/internal/daemon/server"
 	"testing"
 
 	"github.com/BryanCE/orch/packages/orch-go/internal/orchd"
@@ -12,7 +13,7 @@ func TestLeasePayloadFromUnknownAgent(t *testing.T) {
 		ViewOf:      func(string) (*orchd.AgentView, error) { return nil, nil },
 		HolderAlive: func(string) (bool, error) { return false, nil },
 	}
-	payload, err := leasePayloadFrom("a1", facts)
+	payload, err := server.LeasePayloadFrom("a1", facts)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -22,7 +23,7 @@ func TestLeasePayloadFromUnknownAgent(t *testing.T) {
 }
 
 func TestFleetNamesEmpty(t *testing.T) {
-	names := FleetNames(nil, map[string]orchd.AgentView{}, map[string]string{})
+	names := server.FleetNames(nil, map[string]orchd.AgentView{}, map[string]string{})
 	if len(names.Agents) != 0 || len(names.Spaces) != 0 {
 		t.Fatalf("no rows name nothing, got %+v", names)
 	}

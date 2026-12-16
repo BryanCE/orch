@@ -1,6 +1,7 @@
-package server
+package server_test
 
 import (
+	"github.com/BryanCE/orch/packages/orch-go/internal/daemon/server"
 	"testing"
 
 	"github.com/BryanCE/orch/packages/orch-go/internal/orchd"
@@ -13,7 +14,7 @@ func TestMergeWorkerHeaderContextUsesSourceSpreadOrder(t *testing.T) {
 	extraOut := "/extra"
 	gated := []string{"go test"}
 	entries := []types.PromptEntry{"project rule"}
-	got := mergeWorkerHeaderContext(
+	got := server.MergeWorkerHeaderContext(
 		orchd.WorkerCallerContext{Cwd: callerCwd, MaySpawn: true},
 		types.WorkerHeaderContext{ReadOnly: &types.ReadOnly{Out: orchd.Some(storedOut)}},
 		types.WorkerHeaderContext{ReadOnly: &types.ReadOnly{Out: orchd.Some(extraOut)}},

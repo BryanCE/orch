@@ -1,13 +1,14 @@
-package server
+package server_test
 
 import (
 	"encoding/json"
+	"github.com/BryanCE/orch/packages/orch-go/internal/daemon/server"
 	"sync/atomic"
 	"testing"
 )
 
 func TestEventBusEmitAndUnsubscribe(t *testing.T) {
-	bus := createEventBus()
+	bus := server.CreateEventBus()
 	var first, second atomic.Int32
 	remove := bus.On(func(json.RawMessage) { first.Add(1) })
 	bus.On(func(json.RawMessage) { second.Add(1) })
@@ -20,7 +21,7 @@ func TestEventBusEmitAndUnsubscribe(t *testing.T) {
 }
 
 func TestEventBusPropagatesHandlerPanic(t *testing.T) {
-	bus := createEventBus()
+	bus := server.CreateEventBus()
 	bus.On(func(json.RawMessage) { panic("failure") })
 	defer func() {
 		if recover() == nil {

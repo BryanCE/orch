@@ -1,7 +1,8 @@
-package server
+package server_test
 
 import (
 	"context"
+	"github.com/BryanCE/orch/packages/orch-go/internal/daemon/server"
 	"os"
 	"testing"
 	"time"
@@ -25,7 +26,7 @@ func TestStoredHeaderContextParity(t *testing.T) {
 	for _, call := range calls {
 		switch call.Fn {
 		case "StoredHeaderContext":
-			got, err := storedHeaderContext(context.Background(), parity.Arg[string](t, call, 0), db)
+			got, err := server.StoredHeaderContext(context.Background(), parity.Arg[string](t, call, 0), db)
 			if err != nil {
 				t.Fatalf("%s: %v", call.Fn, err)
 			}

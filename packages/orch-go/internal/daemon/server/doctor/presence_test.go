@@ -1,7 +1,8 @@
-package doctor
+package doctor_test
 
 import (
 	"context"
+	"github.com/BryanCE/orch/packages/orch-go/internal/daemon/server/doctor"
 	testprobe "github.com/BryanCE/orch/packages/orch-go/internal/processidentity/processtest"
 	"github.com/BryanCE/orch/packages/orch-go/internal/processplace"
 	"github.com/BryanCE/orch/packages/orch-go/internal/store/storetest"
@@ -18,7 +19,7 @@ import (
 
 func TestCheckMalformedPresenceRecords(t *testing.T) {
 	root := types.OrchDir(t.TempDir())
-	result, err := checkMalformedPresenceRecords(root)
+	result, err := doctor.CheckMalformedPresenceRecords(root)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -30,7 +31,7 @@ func TestCheckMalformedPresenceRecords(t *testing.T) {
 	if err := os.MkdirAll(badDir, 0o700); err != nil {
 		t.Fatal(err)
 	}
-	result, err = checkMalformedPresenceRecords(root)
+	result, err = doctor.CheckMalformedPresenceRecords(root)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -54,17 +55,17 @@ func TestPresenceDoctorParity(t *testing.T) {
 	for _, call := range calls {
 		switch call.Fn {
 		case "CheckMalformedPresenceRecords":
-			got, err := checkMalformedPresenceRecords(types.OrchDir(parity.Arg[string](t, call, 0)))
+			got, err := doctor.CheckMalformedPresenceRecords(types.OrchDir(parity.Arg[string](t, call, 0)))
 			if err != nil {
 				t.Fatal(err)
 			}
 			parity.Same(t, call, got)
 		case "CheckUnscopedTasks":
 			now := time.UnixMilli(int64(parity.Arg[float64](t, call, 0)))
-			parity.Same(t, call, checkUnscopedTasks(ctx, db, now))
+			parity.Same(t, call, doctor.CheckUnscopedTasks(ctx, db, now))
 		case "CheckDeadAgents":
 			now := time.UnixMilli(int64(parity.Arg[float64](t, call, 0)))
-			got, err := checkDeadAgents(ctx, db, presence.NewBook(handle, types.OrchDir(dir), processplace.NewLiveness(testprobe.Process{}, handle), func(error) {}), now)
+			got, err := doctor.CheckDeadAgents(ctx, db, presence.NewBook(handle, types.OrchDir(dir), processplace.NewLiveness(testprobe.Process{}, handle), func(error) {}), now)
 			if err != nil {
 				t.Fatal(err)
 			}
@@ -81,11 +82,11 @@ func TestPresenceDoctorEmptyStore(t *testing.T) {
 	handle := storetest.Handle(t, dir)
 	db := handle.Get()
 	now := time.UnixMilli(2_000_000_000_000)
-	unscoped := checkUnscopedTasks(ctx, db, now)
+	unscoped := doctor.CheckUnscopedTasks(ctx, db, now)
 	if unscoped.Status != types.CheckStatusOk || unscoped.Detail != "no unscoped tasks" {
 		t.Fatalf("unscoped result = %#v", unscoped)
 	}
-	dead, err := checkDeadAgents(ctx, db, presence.NewBook(handle, types.OrchDir(dir), processplace.NewLiveness(testprobe.Process{}, handle), func(error) {}), now)
+	dead, err := doctor.CheckDeadAgents(ctx, db, presence.NewBook(handle, types.OrchDir(dir), processplace.NewLiveness(testprobe.Process{}, handle), func(error) {}), now)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -103,7 +104,7 @@ func TestHumanAge(t *testing.T) {
 		{3_600_000, "1h ago"}, {86_400_000, "1d ago"},
 	}
 	for _, test := range cases {
-		if got := humanAge(test.ms); got != test.want {
+		if got := doctor.HumanAge(test.ms); got != test.want {
 			t.Errorf("humanAge(%v) = %q, want %q", test.ms, got, test.want)
 		}
 	}

@@ -1,6 +1,7 @@
-package handlers
+package handlers_test
 
 import (
+	"github.com/BryanCE/orch/packages/orch-go/internal/daemon/server/handlers"
 	"testing"
 
 	"github.com/BryanCE/orch/packages/orch-go/internal/daemon/server/servertest"
@@ -18,27 +19,27 @@ func TestFleetHandlersParity(t *testing.T) {
 			switch call.Fn {
 			case "fleetSnapshot":
 				params := parity.Arg[wire.FleetParams](t, call, 0)
-				got, err := FleetSnapshot(ctx, state, params)
+				got, err := handlers.FleetSnapshot(ctx, state, params)
 				parity.SameResult(t, call, got, err)
 			case "capacityOf":
 				params := parity.Arg[wire.CapacityParams](t, call, 0)
-				got, err := CapacityOf(ctx, state, params)
+				got, err := handlers.CapacityOf(ctx, state, params)
 				parity.SameResult(t, call, got, err)
 			case "runsOf":
 				params := parity.Arg[wire.RunsParams](t, call, 0)
-				got, err := RunsOf(ctx, state, params)
+				got, err := handlers.RunsOf(ctx, state, params)
 				parity.SameResult(t, call, got, err)
 			case "runOf":
 				params := parity.Arg[wire.RunParams](t, call, 0)
-				got, err := RunOf(ctx, db, params)
+				got, err := handlers.RunOf(ctx, db, params)
 				parity.SameResult(t, call, got, err)
 			case "agentStatusOf":
 				params := parity.Arg[wire.AgentStatusParams](t, call, 0)
-				got, err := AgentStatusOf(ctx, db, params)
+				got, err := handlers.AgentStatusOf(ctx, db, params)
 				parity.SameResult(t, call, got, err)
 			case "processLive":
 				params := parity.Arg[wire.ProcessLiveParams](t, call, 0)
-				got, err := ProcessLive(ctx, state.Liveness, db, params)
+				got, err := handlers.ProcessLive(ctx, state.Liveness, db, params)
 				parity.SameResult(t, call, got, err)
 			default:
 				t.Fatalf("unknown parity function %q", call.Fn)

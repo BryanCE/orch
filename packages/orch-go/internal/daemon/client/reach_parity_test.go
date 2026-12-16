@@ -1,6 +1,7 @@
-package client
+package client_test
 
 import (
+	"github.com/BryanCE/orch/packages/orch-go/internal/daemon/client"
 	"testing"
 
 	"github.com/BryanCE/orch/packages/orch-go/internal/parity"
@@ -14,8 +15,8 @@ func TestReachParity(t *testing.T) {
 			case "starvedDaemonRefusal":
 				directory := parity.Arg[types.OrchDir](t, call, 0)
 				lockPid := parity.Arg[*int64](t, call, 1)
-				silence := parity.Arg[daemonSilence](t, call, 2)
-				parity.Same(t, call, StarvedDaemonRefusal(directory, lockPid, silence))
+				silence := parity.Arg[client.DaemonSilence](t, call, 2)
+				parity.Same(t, call, client.StarvedDaemonRefusal(directory, lockPid, silence))
 			default:
 				t.Fatalf("unknown parity function %q", call.Fn)
 			}

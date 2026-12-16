@@ -1,6 +1,7 @@
-package client
+package client_test
 
 import (
+	"github.com/BryanCE/orch/packages/orch-go/internal/daemon/client"
 	"os"
 	"path/filepath"
 	"testing"
@@ -21,7 +22,7 @@ func TestRpcParity(t *testing.T) {
 				t.Fatal(err)
 			}
 			fake := clienttest.Serve(t, dir, clienttest.Mode(mode), "unix")
-			value, err := RpcCall(t.Context(), dir, wire.AckCall(wire.AckParams{Id: name}), 5000)
+			value, err := client.RpcCall(t.Context(), dir, wire.AckCall(wire.AckParams{Id: name}), 5000)
 			fakeSent := fake.Sent()
 			if closeErr := fake.Close(); closeErr != nil {
 				t.Fatal(closeErr)

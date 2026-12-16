@@ -1,6 +1,7 @@
-package handlers
+package handlers_test
 
 import (
+	"github.com/BryanCE/orch/packages/orch-go/internal/daemon/server/handlers"
 	"github.com/BryanCE/orch/packages/orch-go/internal/orchd"
 	"testing"
 
@@ -29,12 +30,12 @@ func TestPeerParity(t *testing.T) {
 			switch call.Fn {
 			case "requirePeer":
 				request := parity.Arg[peerContext](t, call, 0)
-				got, err := RequirePeer(request.request())
+				got, err := handlers.RequirePeer(request.request())
 				parity.SameResult(t, call, got, err)
 			case "requireOriginPeer":
 				request := parity.Arg[peerContext](t, call, 1)
 				key := parity.Arg[string](t, call, 2)
-				got, err := RequireOriginPeer(ctx, state.Store.Get(), request.request(), key)
+				got, err := handlers.RequireOriginPeer(ctx, state.Store.Get(), request.request(), key)
 				parity.SameResult(t, call, got, err)
 			default:
 				t.Fatalf("unknown parity function %q", call.Fn)

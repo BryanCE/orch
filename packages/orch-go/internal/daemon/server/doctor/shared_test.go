@@ -1,8 +1,9 @@
-package doctor
+package doctor_test
 
 import (
 	"context"
 	"errors"
+	"github.com/BryanCE/orch/packages/orch-go/internal/daemon/server/doctor"
 	"testing"
 
 	"github.com/BryanCE/orch/packages/orch-go/internal/parity"
@@ -13,7 +14,7 @@ func TestCommandOutputParity(t *testing.T) {
 	for _, c := range parity.LiveCalls(t, "scripts/parity/daemon/server/doctor/shared.ts") {
 		command := parity.Arg[string](t, c, 0)
 		args := parity.Arg[[]string](t, c, 1)
-		ok, output := CommandOutput(context.Background(), command, args, func(_ context.Context, got run.Command) ([]byte, error) {
+		ok, output := doctor.CommandOutput(context.Background(), command, args, func(_ context.Context, got run.Command) ([]byte, error) {
 			if got.Name != command || len(got.Args) != len(args) {
 				t.Fatalf("unexpected command: %+v", got)
 			}
@@ -34,7 +35,7 @@ func TestCommandOutputParity(t *testing.T) {
 
 func TestCommandOutput(t *testing.T) {
 	t.Run("success trims stdout", func(t *testing.T) {
-		ok, output := CommandOutput(context.Background(), "version", []string{"--version"}, func(_ context.Context, c run.Command) ([]byte, error) {
+		ok, output := doctor.CommandOutput(context.Background(), "version", []string{"--version"}, func(_ context.Context, c run.Command) ([]byte, error) {
 			if c.Name != "version" || len(c.Args) != 1 || c.Args[0] != "--version" {
 				t.Fatalf("unexpected command: %+v", c)
 			}
@@ -45,7 +46,7 @@ func TestCommandOutput(t *testing.T) {
 		}
 	})
 	t.Run("error returns error message", func(t *testing.T) {
-		ok, output := CommandOutput(context.Background(), "missing", nil, func(context.Context, run.Command) ([]byte, error) { return nil, errors.New("not found") })
+		ok, output := doctor.CommandOutput(context.Background(), "missing", nil, func(context.Context, run.Command) ([]byte, error) { return nil, errors.New("not found") })
 		if ok || output != "not found" {
 			t.Fatalf("got %v, %q", ok, output)
 		}

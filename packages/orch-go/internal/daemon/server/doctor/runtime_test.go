@@ -1,7 +1,8 @@
-package doctor
+package doctor_test
 
 import (
 	"encoding/json"
+	"github.com/BryanCE/orch/packages/orch-go/internal/daemon/server/doctor"
 	"os"
 	"path/filepath"
 	"strings"
@@ -31,7 +32,7 @@ func TestRuntimeParity(t *testing.T) {
 				t.Fatalf("unexpected parity temp path: %s", file)
 			}
 			t.Cleanup(func() { _ = os.RemoveAll(filepath.Dir(file)) })
-			parity.Same(t, c, ShebangRuntime(file))
+			parity.Same(t, c, doctor.ShebangRuntime(file))
 		case "checkRuntime":
 			settings := parity.Arg[types.OrchSettings](t, c, 0)
 			observation := parity.Arg[runtimeObservationCase](t, c, 1)
@@ -45,7 +46,7 @@ func TestRuntimeParity(t *testing.T) {
 					return &types.EntrypointObservation{Path: observation.Entrypoint.Path, Runtime: observation.Entrypoint.Runtime}
 				},
 			}
-			parity.Same(t, c, CheckRuntime(settings, observations, func(string) string { return "" }))
+			parity.Same(t, c, doctor.CheckRuntime(settings, observations, func(string) string { return "" }))
 		default:
 			t.Fatalf("unknown parity call %q", c.Fn)
 		}
@@ -57,7 +58,7 @@ func TestWriteShebangRuntime(t *testing.T) {
 	if err := os.WriteFile(file, []byte("#!/usr/bin/env node\nsource\n"), 0o600); err != nil {
 		t.Fatal(err)
 	}
-	if err := WriteShebangRuntime(file, orchd.Deno); err != nil {
+	if err := doctor.WriteShebangRuntime(file, orchd.Deno); err != nil {
 		t.Fatal(err)
 	}
 	contents, err := os.ReadFile(file)
@@ -93,7 +94,7 @@ func TestCheckRuntimeNamesNodeAsTheRuntimeAGoBinaryRunsUnder(t *testing.T) {
 		Resolve:    func(string) *string { return nil },
 		Entrypoint: func() *types.EntrypointObservation { return nil },
 	}
-	got := CheckRuntime(settings, nothingInstalled, func(string) string { return "" })
+	got := doctor.CheckRuntime(settings, nothingInstalled, func(string) string { return "" })
 	want := "declared runtime bun is not on PATH, so every harness shim spawn will fail; fix: orch doctor --fix, or re-record with orch setup --runtime node"
 	if got.Status != types.CheckStatusFail || got.Detail != want {
 		t.Fatalf("check = %+v, want detail %q", got, want)

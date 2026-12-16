@@ -1,9 +1,10 @@
-package client
+package client_test
 
 import (
 	"bufio"
 	"context"
 	"encoding/json"
+	"github.com/BryanCE/orch/packages/orch-go/internal/daemon/client"
 	"github.com/BryanCE/orch/packages/orch-go/internal/orchd"
 	"io"
 	"net"
@@ -16,7 +17,7 @@ import (
 
 func TestServeHostLinkHandshakeAndPipe(t *testing.T) {
 	orchDir := types.OrchDir(t.TempDir())
-	paths := DaemonRuntimeFiles(orchDir)
+	paths := client.DaemonRuntimeFiles(orchDir)
 	if err := os.WriteFile(paths.Token, []byte("peer-token\n"), 0o600); err != nil {
 		t.Fatal(err)
 	}
@@ -53,8 +54,8 @@ func TestServeHostLinkHandshakeAndPipe(t *testing.T) {
 		}
 		serverErr <- remote.Close()
 	}()
-	options := ServeOptions{OrchDir: orchDir, Origin: orchd.HostId("host-origin"), Dial: func(context.Context) (net.Conn, error) { return local, nil }}
-	if err := ServeHostLink(context.Background(), reader, &output, options); err != nil {
+	options := client.ServeOptions{OrchDir: orchDir, Origin: orchd.HostId("host-origin"), Dial: func(context.Context) (net.Conn, error) { return local, nil }}
+	if err := client.ServeHostLink(context.Background(), reader, &output, options); err != nil {
 		t.Fatal(err)
 	}
 	if err := <-serverErr; err != nil {
@@ -77,8 +78,8 @@ func TestServeHostLinkReadFailure(t *testing.T) {
 	orchDir := types.OrchDir(t.TempDir())
 	local, remote := net.Pipe()
 	t.Cleanup(func() { _ = remote.Close() })
-	options := ServeOptions{OrchDir: orchDir, Dial: func(context.Context) (net.Conn, error) { return local, nil }}
-	if err := ServeHostLink(context.Background(), strings.NewReader(""), io.Discard, options); err == nil {
+	options := client.ServeOptions{OrchDir: orchDir, Dial: func(context.Context) (net.Conn, error) { return local, nil }}
+	if err := client.ServeHostLink(context.Background(), strings.NewReader(""), io.Discard, options); err == nil {
 		t.Fatal("expected missing token error")
 	}
 

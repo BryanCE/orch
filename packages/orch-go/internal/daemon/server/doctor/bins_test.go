@@ -1,8 +1,9 @@
-package doctor
+package doctor_test
 
 import (
 	"context"
 	"errors"
+	"github.com/BryanCE/orch/packages/orch-go/internal/daemon/server/doctor"
 	"os"
 	"path/filepath"
 	"reflect"
@@ -17,9 +18,9 @@ func TestBinsParity(t *testing.T) {
 	for _, c := range parity.Calls(t, "scripts/parity/daemon/server/doctor/bins.ts") {
 		switch c.Fn {
 		case "CheckBins":
-			parity.Same(t, c, checkBins(parity.Arg[types.BinaryStatus](t, c, 0), parity.Arg[[]string](t, c, 1)))
+			parity.Same(t, c, doctor.CheckBins(parity.Arg[types.BinaryStatus](t, c, 0), parity.Arg[[]string](t, c, 1)))
 		case "CheckSingleInstall":
-			parity.Same(t, c, checkSingleInstall(parity.Arg[[]string](t, c, 0)))
+			parity.Same(t, c, doctor.CheckSingleInstall(parity.Arg[[]string](t, c, 0)))
 		default:
 			t.Fatalf("unknown parity function %q", c.Fn)
 		}
@@ -27,64 +28,64 @@ func TestBinsParity(t *testing.T) {
 }
 
 type fakeBindingProbe struct {
-	identity bindingIdentity
+	identity doctor.BindingIdentity
 	err      error
 	got      types.AcpRole
 	timeout  int64
 }
 
-func (f *fakeBindingProbe) Probe(_ context.Context, binding types.AcpRole, timeout int64) (bindingIdentity, error) {
+func (f *fakeBindingProbe) Probe(_ context.Context, binding types.AcpRole, timeout int64) (doctor.BindingIdentity, error) {
 	f.got = binding
 	f.timeout = timeout
 	return f.identity, f.err
 }
 
 type fakeServerProbe struct {
-	identity bindingIdentity
+	identity doctor.BindingIdentity
 	err      error
 	got      types.SessionOpenContext
 }
 
-func (f *fakeServerProbe) Probe(_ context.Context, value types.SessionOpenContext) (bindingIdentity, error) {
+func (f *fakeServerProbe) Probe(_ context.Context, value types.SessionOpenContext) (doctor.BindingIdentity, error) {
 	f.got = value
 	return f.identity, f.err
 }
 
 func TestBindingPrerequisites(t *testing.T) {
-	prerequisites, err := CheckBindingPrerequisites([]doctorAdapter{{ID: "a", Binding: &bindingDefinition{Argv: []string{"bind"}}}, {ID: "b", Binding: &bindingDefinition{Argv: []string{"bind"}}}}, func(string) *string { return nil })
+	prerequisites, err := doctor.CheckBindingPrerequisites([]doctor.DoctorAdapter{{ID: "a", Binding: &doctor.BindingDefinition{Argv: []string{"bind"}}}, {ID: "b", Binding: &doctor.BindingDefinition{Argv: []string{"bind"}}}}, func(string) *string { return nil })
 	if err != nil || len(prerequisites) != 1 || prerequisites[0].Status != types.CheckStatusWarn {
 		t.Fatalf("prerequisites %#v, err %v", prerequisites, err)
 	}
-	if _, err := CheckBindingPrerequisites([]doctorAdapter{{ID: "bad", Binding: &bindingDefinition{}}}, func(string) *string { return nil }); err == nil || err.Error() != "bad declares an empty binding argv" {
+	if _, err := doctor.CheckBindingPrerequisites([]doctor.DoctorAdapter{{ID: "bad", Binding: &doctor.BindingDefinition{}}}, func(string) *string { return nil }); err == nil || err.Error() != "bad declares an empty binding argv" {
 		t.Fatalf("empty argv error %v", err)
 	}
 }
 
 func TestBindingAnswers(t *testing.T) {
 	found := "/usr/bin/bind"
-	probe := &fakeBindingProbe{identity: bindingIdentity{ProtocolVersion: 1}}
-	adapters := []doctorAdapter{{ID: "one", Binding: &bindingDefinition{Argv: []string{"bind"}, Value: nil}}, {ID: "two", Binding: &bindingDefinition{Argv: []string{"bind"}, Value: nil}}}
-	results, err := checkBindingAnswers(context.Background(), adapters, probe, 2000, func(string) *string { return &found })
+	probe := &fakeBindingProbe{identity: doctor.BindingIdentity{ProtocolVersion: 1}}
+	adapters := []doctor.DoctorAdapter{{ID: "one", Binding: &doctor.BindingDefinition{Argv: []string{"bind"}, Value: nil}}, {ID: "two", Binding: &doctor.BindingDefinition{Argv: []string{"bind"}, Value: nil}}}
+	results, err := doctor.CheckBindingAnswers(context.Background(), adapters, probe, 2000, func(string) *string { return &found })
 	if err != nil || len(results) != 1 || probe.got != nil || probe.timeout != 2000 || results[0].Status != types.CheckStatusOk {
 		t.Fatalf("binding results %#v, probe %#v, err %v", results, probe, err)
 	}
 	probe.err = errors.New("offline")
-	results, err = checkBindingAnswers(context.Background(), adapters, probe, 1000, func(string) *string { return &found })
+	results, err = doctor.CheckBindingAnswers(context.Background(), adapters, probe, 1000, func(string) *string { return &found })
 	if err != nil || results[0].Detail != "bind found at /usr/bin/bind; not answering: offline" {
 		t.Fatalf("result %#v, err %v", results, err)
 	}
 }
 
 func TestServerAnswers(t *testing.T) {
-	server := &fakeServerProbe{identity: bindingIdentity{Name: orchd.Some("agent"), Version: orchd.Some("1")}}
+	server := &fakeServerProbe{identity: doctor.BindingIdentity{Name: orchd.Some("agent"), Version: orchd.Some("1")}}
 	open := types.SessionOpenContext{Settings: func() types.GlobalSettings { return types.GlobalSettings{} }}
-	got := checkServerAnswers(context.Background(), []doctorAdapter{{ID: "h", Server: server}}, open)
+	got := doctor.CheckServerAnswers(context.Background(), []doctor.DoctorAdapter{{ID: "h", Server: server}}, open)
 	want := []types.CheckResult{{CheckFinding: orchd.CheckFinding{Id: "server-h", Label: "h server", Status: types.CheckStatusOk, Detail: "agent 1 serves its API to orchd"}}}
 	if !reflect.DeepEqual(got, want) || server.got.Settings == nil || server.got.Logger != open.Logger || server.got.Pipes != open.Pipes {
 		t.Fatalf("server got %#v, want %#v", server.got, open)
 	}
 	server.err = errors.New("failed")
-	got = checkServerAnswers(context.Background(), []doctorAdapter{{ID: "h", Server: server}}, open)
+	got = doctor.CheckServerAnswers(context.Background(), []doctor.DoctorAdapter{{ID: "h", Server: server}}, open)
 	if len(got) != 1 || got[0].Status != types.CheckStatusFail || got[0].Detail != "orchd could not start h's server: failed" {
 		t.Fatalf("server failure %#v", got)
 	}
@@ -96,10 +97,10 @@ func TestBinaryAndInstallPathHelpers(t *testing.T) {
 	if err := os.WriteFile(executable, []byte("x"), 0o700); err != nil {
 		t.Fatal(err)
 	}
-	if got := binaryPaths("tool", dir); !reflect.DeepEqual(got, []string{executable}) {
+	if got := doctor.BinaryPaths("tool", dir); !reflect.DeepEqual(got, []string{executable}) {
 		t.Fatalf("paths %v", got)
 	}
-	if got := orchInstalls([]string{"/one/bin/orch", "/one/bin/shim", "/two/orch"}); !reflect.DeepEqual(got, []string{"/one/bin", "/two"}) {
+	if got := doctor.OrchInstalls([]string{"/one/bin/orch", "/one/bin/shim", "/two/orch"}); !reflect.DeepEqual(got, []string{"/one/bin", "/two"}) {
 		t.Fatalf("installs %v", got)
 	}
 }

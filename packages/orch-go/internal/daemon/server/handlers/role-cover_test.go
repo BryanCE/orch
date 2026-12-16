@@ -1,7 +1,8 @@
-package handlers
+package handlers_test
 
 import (
 	"context"
+	"github.com/BryanCE/orch/packages/orch-go/internal/daemon/server/handlers"
 	"testing"
 	"time"
 
@@ -16,7 +17,7 @@ func TestCoversAgentMissing(t *testing.T) {
 		t.Fatal(err)
 	}
 	t.Cleanup(func() { _ = db.Close() })
-	covered, err := CoversAgent(ctx, db, []types.Role{types.RoleOrch}, types.AgentId("missing"))
+	covered, err := handlers.CoversAgent(ctx, db, []types.Role{types.RoleOrch}, types.AgentId("missing"))
 	if err != nil {
 		t.Fatal(err)
 	}

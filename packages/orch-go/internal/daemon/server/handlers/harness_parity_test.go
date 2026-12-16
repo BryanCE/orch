@@ -1,6 +1,7 @@
-package handlers
+package handlers_test
 
 import (
+	"github.com/BryanCE/orch/packages/orch-go/internal/daemon/server/handlers"
 	"testing"
 
 	"github.com/BryanCE/orch/packages/orch-go/internal/daemon/server/servertest"
@@ -18,7 +19,7 @@ func TestHarnessParity(t *testing.T) {
 			switch call.Fn {
 			case "harnessCatalogues":
 				params := parity.Arg[wire.HarnessCataloguesParams](t, call, 0)
-				got, err := HarnessCatalogues(ctx, state, params, types.RpcRequestContext{})
+				got, err := handlers.HarnessCatalogues(ctx, state, params, types.RpcRequestContext{})
 				parity.SameResult(t, call, got, err)
 			default:
 				t.Fatalf("unknown parity function %q", call.Fn)

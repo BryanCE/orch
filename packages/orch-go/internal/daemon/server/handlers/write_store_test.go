@@ -1,7 +1,8 @@
-package handlers
+package handlers_test
 
 import (
 	"context"
+	"github.com/BryanCE/orch/packages/orch-go/internal/daemon/server/handlers"
 	"testing"
 	"time"
 
@@ -13,7 +14,7 @@ import (
 // while another write is queued, must come back: the gate joins the unit, so it never waits on it.
 func TestAcceptTextWriteReturnsWhileAWriteIsQueued(t *testing.T) {
 	ctx, state := servertest.IdleState(t, t.TempDir())
-	db := dbOf(state)
+	db := handlers.XDbOf(state)
 	gate := func(ctx context.Context, _ string) error {
 		if err := db.InsertOutboxMessage(ctx, types.OutboxMessageInput{ID: "queued", Target: "nobody", Payload: types.AbortPayload{}}); err != nil {
 			return err
@@ -24,7 +25,7 @@ func TestAcceptTextWriteReturnsWhileAWriteIsQueued(t *testing.T) {
 	returned := make(chan error, 1)
 	go func() {
 		// The target does not exist, so the delivery fails: the test holds only that the call returns.
-		_, err := acceptTextWrite(ctx, state, "nobody", types.DispatchPayload{Text: "task"}, "write-1", gate)
+		_, err := handlers.XAcceptTextWrite(ctx, state, "nobody", types.DispatchPayload{Text: "task"}, "write-1", gate)
 		returned <- err
 	}()
 	select {

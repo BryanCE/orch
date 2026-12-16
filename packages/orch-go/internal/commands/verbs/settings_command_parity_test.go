@@ -40,7 +40,7 @@ func TestCmdSettingsCommandParity(t *testing.T) {
 			if err != nil {
 				t.Fatal(err)
 			}
-			err = CmdSettings(context.Background(), reg, services, args, run.Runner(nil), setup.Prompter(nil))
+			err = verbs.CmdSettings(context.Background(), reg, services, args, run.Runner(nil), setup.Prompter(nil))
 			commands.Stdout = previous
 			var message *string
 			if err != nil {

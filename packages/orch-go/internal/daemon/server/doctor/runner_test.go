@@ -1,9 +1,10 @@
-package doctor
+package doctor_test
 
 import (
 	"context"
 	"errors"
 	"github.com/BryanCE/orch/packages/orch-go/internal/backends/registry"
+	"github.com/BryanCE/orch/packages/orch-go/internal/daemon/server/doctor"
 	"github.com/BryanCE/orch/packages/orch-go/internal/orchd"
 	testprobe "github.com/BryanCE/orch/packages/orch-go/internal/processidentity/processtest"
 	"github.com/BryanCE/orch/packages/orch-go/internal/processplace"
@@ -19,14 +20,14 @@ import (
 
 func TestIsolatedTurnsAnErrorIntoItsOwnFailure(t *testing.T) {
 	ok := types.CheckResult{CheckFinding: orchd.CheckFinding{Id: "x", Label: "X", Status: types.CheckStatusOk, Detail: "fine"}}
-	if got := isolated("x", "X", func() (types.CheckResult, error) { return ok, nil }); !reflect.DeepEqual(got, ok) {
+	if got := doctor.Isolated("x", "X", func() (types.CheckResult, error) { return ok, nil }); !reflect.DeepEqual(got, ok) {
 		t.Fatalf("a passing check changed: %+v", got)
 	}
-	got := isolated("x", "X", func() (types.CheckResult, error) { return types.CheckResult{}, errors.New("boom") })
+	got := doctor.Isolated("x", "X", func() (types.CheckResult, error) { return types.CheckResult{}, errors.New("boom") })
 	if got.Status != types.CheckStatusFail || got.Detail != "boom" || got.Id != "x" || got.Label != "X" {
 		t.Fatalf("an error became %+v", got)
 	}
-	plainResult := isolated("x", "X", runnerPlain(func() types.CheckResult { return ok }))
+	plainResult := doctor.Isolated("x", "X", doctor.RunnerPlain(func() types.CheckResult { return ok }))
 	if !reflect.DeepEqual(plainResult, ok) {
 		t.Fatalf("a plain check changed: %+v", plainResult)
 	}
@@ -39,7 +40,7 @@ func TestSettingsDependentRunsTheCheckWhenNoKeyIsUnreadable(t *testing.T) {
 	}
 	var seen *types.OrchSettings
 	current := &types.OrchSettings{}
-	got := settingsDependent(reg, types.OrchDir(t.TempDir()), current, "x", "X", func(settings *types.OrchSettings) (types.CheckResult, error) {
+	got := doctor.SettingsDependent(reg, types.OrchDir(t.TempDir()), current, "x", "X", func(settings *types.OrchSettings) (types.CheckResult, error) {
 		seen = settings
 		return types.CheckResult{CheckFinding: orchd.CheckFinding{Id: "x", Label: "X", Status: types.CheckStatusOk}}, nil
 	})
@@ -55,11 +56,11 @@ func TestReadDoctorSettingsReadsNoneWhenThereIsNoFile(t *testing.T) {
 	}
 	handler := orchsettings.CreateSettingsHandler(reg, orchsettings.FileSettingsManager(reg, types.OrchDir(t.TempDir())), func(string) {})
 	t.Cleanup(handler.Stop)
-	read, err := readDoctorSettings(DoctorContext{settingsRegistry: reg, SettingsFor: handler.ForProject, Project: t.TempDir()})
+	read, err := doctor.ReadDoctorSettings(doctor.WithSettingsRegistry(doctor.DoctorContext{SettingsFor: handler.ForProject, Project: t.TempDir()}, reg))
 	if err != nil {
 		t.Fatal(err)
 	}
-	if read.settings != nil || read.projectFile != nil || len(read.enabledAdapters) != 0 || len(read.enabledBackends) != 0 || read.configuredBackend.Set {
+	if !doctor.DoctorSettingsRead(read).None() {
 		t.Fatalf("read = %+v", read)
 	}
 }
@@ -75,7 +76,7 @@ func TestGlobalSettingsOfCarriesTheInstallKeys(t *testing.T) {
 }
 
 func TestDoctorAdaptersOfAnAdapterWithNoRoles(t *testing.T) {
-	doctors := DoctorAdaptersOf([]types.AgentAdapter{{Id: "pi"}})
+	doctors := doctor.DoctorAdaptersOf([]types.AgentAdapter{{Id: "pi"}})
 	if len(doctors) != 1 || doctors[0].ID != "pi" || doctors[0].Binding != nil || doctors[0].Server != nil {
 		t.Fatalf("doctors = %+v", doctors)
 	}
@@ -95,19 +96,19 @@ func TestApplyFixesAppliesEachFixInOrder(t *testing.T) {
 	fix := func(id, name string) types.CheckResult {
 		return fixable(id, name, false, func() error { order = append(order, name); return nil })
 	}
-	applied, err := ApplyFixes([]types.CheckResult{fix("a", "first"), {CheckFinding: orchd.CheckFinding{Id: "b"}}, fix("c", "second")})
+	applied, err := doctor.ApplyFixes([]types.CheckResult{fix("a", "first"), {CheckFinding: orchd.CheckFinding{Id: "b"}}, fix("c", "second")})
 	if err != nil {
 		t.Fatal(err)
 	}
 	if len(applied.Applied) != 2 || applied.Applied[0] != "first" || applied.Applied[1] != "second" || len(order) != 2 {
 		t.Fatalf("applied = %+v, order = %v", applied, order)
 	}
-	empty, err := ApplyFixes(nil)
+	empty, err := doctor.ApplyFixes(nil)
 	if err != nil || len(empty.Applied) != 0 {
 		t.Fatalf("nothing to fix: %+v %v", empty, err)
 	}
 	failing := fixable("b", "bad", false, func() error { return errors.New("no") })
-	partial, err := ApplyFixes([]types.CheckResult{fix("a", "first"), failing})
+	partial, err := doctor.ApplyFixes([]types.CheckResult{fix("a", "first"), failing})
 	if err == nil || len(partial.Applied) != 1 {
 		t.Fatalf("a failing fix: %+v %v", partial, err)
 	}
@@ -126,7 +127,7 @@ func TestApplyFixesUntilSettledStopsWhenNothingNewIsFixable(t *testing.T) {
 		rounds++
 		return []types.CheckResult{fixes["a"], fixes["b"], fixes["d"]}, nil
 	}
-	settled, err := ApplyFixesUntilSettled([]types.CheckResult{fixes["a"], fixes["d"]}, rerun)
+	settled, err := doctor.ApplyFixesUntilSettled([]types.CheckResult{fixes["a"], fixes["d"]}, rerun)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -134,20 +135,20 @@ func TestApplyFixesUntilSettledStopsWhenNothingNewIsFixable(t *testing.T) {
 		t.Fatalf("count = %d, rounds = %d, settled = %+v", count, rounds, settled)
 	}
 	rerunFails := func() ([]types.CheckResult, error) { return nil, errors.New("rerun failed") }
-	if _, err := ApplyFixesUntilSettled([]types.CheckResult{fixes["a"]}, rerunFails); err == nil {
+	if _, err := doctor.ApplyFixesUntilSettled([]types.CheckResult{fixes["a"]}, rerunFails); err == nil {
 		t.Fatal("a failing rerun was swallowed")
 	}
-	untouched, err := ApplyFixesUntilSettled(nil, rerun)
+	untouched, err := doctor.ApplyFixesUntilSettled(nil, rerun)
 	if err != nil || len(untouched.Applied) != 0 {
 		t.Fatalf("nothing to fix: %+v %v", untouched, err)
 	}
 }
 
 func TestRefreshStaleShimsRefreshesNothingWithoutSettings(t *testing.T) {
-	if refreshed := RefreshStaleShims(types.OrchDir(t.TempDir()), nil, []string{"pi"}, nil, "", nil); len(refreshed) != 0 {
+	if refreshed := doctor.RefreshStaleShims(types.OrchDir(t.TempDir()), nil, []string{"pi"}, nil, "", nil); len(refreshed) != 0 {
 		t.Fatalf("refreshed = %v", refreshed)
 	}
-	if refreshed := RefreshStaleShims(types.OrchDir(t.TempDir()), nil, []string{"pi"}, &types.OrchSettings{}, "", nil); len(refreshed) != 0 {
+	if refreshed := doctor.RefreshStaleShims(types.OrchDir(t.TempDir()), nil, []string{"pi"}, &types.OrchSettings{}, "", nil); len(refreshed) != 0 {
 		t.Fatalf("refreshed = %v", refreshed)
 	}
 }
@@ -164,12 +165,12 @@ func TestRunDoctorWithNoSettingsReportsEveryCheckItCanRun(t *testing.T) {
 	}
 	handler := orchsettings.CreateSettingsHandler(reg, orchsettings.FileSettingsManager(reg, types.OrchDir(dir)), func(string) {})
 	t.Cleanup(handler.Stop)
-	services := DoctorContext{
-		OrchDir: types.OrchDir(dir), settingsRegistry: reg, SettingsFor: handler.ForProject, Project: t.TempDir(), Store: db, Presence: presence.NewBook(handle, types.OrchDir(dir), processplace.NewLiveness(testprobe.Process{}, handle), func(error) {}), Backends: registry.NewRegistryOf(), Lookup: none, HostOS: "linux",
+	services := doctor.WithSettingsRegistry(doctor.DoctorContext{
+		OrchDir: types.OrchDir(dir), SettingsFor: handler.ForProject, Project: t.TempDir(), Store: db, Presence: presence.NewBook(handle, types.OrchDir(dir), processplace.NewLiveness(testprobe.Process{}, handle), func(error) {}), Backends: registry.NewRegistryOf(), Lookup: none, HostOS: "linux",
 		Getenv: func(string) string { return "" }, TempDir: t.TempDir(), Home: t.TempDir(),
 		Alive: func(int64) bool { return false }, Now: time.Now,
-	}
-	results, err := RunDoctor(ctx, processplace.NewLiveness(testprobe.Process{}, handle), services)
+	}, reg)
+	results, err := doctor.RunDoctor(ctx, processplace.NewLiveness(testprobe.Process{}, handle), services)
 	if err != nil {
 		t.Fatal(err)
 	}

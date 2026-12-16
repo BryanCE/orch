@@ -1,6 +1,7 @@
-package handlers
+package handlers_test
 
 import (
+	"github.com/BryanCE/orch/packages/orch-go/internal/daemon/server/handlers"
 	"testing"
 
 	"github.com/BryanCE/orch/packages/orch-go/internal/daemon/server/servertest"
@@ -19,7 +20,7 @@ func TestOwnedAgentsParity(t *testing.T) {
 			switch call.Fn {
 			case "ownedAgents":
 				params := parity.Arg[wire.OwnedAgentsParams](t, call, 0)
-				got, err := OwnedAgents(ctx, state, params)
+				got, err := handlers.OwnedAgents(ctx, state, params)
 				parity.SameResult(t, call, got, err)
 			default:
 				t.Fatalf("unknown parity function %q", call.Fn)

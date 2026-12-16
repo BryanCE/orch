@@ -1,7 +1,8 @@
-package doctor
+package doctor_test
 
 import (
 	"context"
+	"github.com/BryanCE/orch/packages/orch-go/internal/daemon/server/doctor"
 	"testing"
 	"time"
 
@@ -23,7 +24,7 @@ func TestCheckProvenanceDepthParity(t *testing.T) {
 			t.Fatalf("unknown parity function %q", c.Fn)
 		}
 		settings := parity.Arg[*types.OrchSettings](t, c, 0)
-		got, err := checkProvenanceDepth(context.Background(), s, settings)
+		got, err := doctor.CheckProvenanceDepth(context.Background(), s, settings)
 		if err != nil {
 			t.Fatal(err)
 		}

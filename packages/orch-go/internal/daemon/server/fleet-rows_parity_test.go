@@ -1,6 +1,7 @@
-package server
+package server_test
 
 import (
+	"github.com/BryanCE/orch/packages/orch-go/internal/daemon/server"
 	"testing"
 
 	"github.com/BryanCE/orch/packages/orch-go/internal/orchd"
@@ -15,7 +16,7 @@ func TestFleetNamesParity(t *testing.T) {
 				rows := parity.Arg[[]orchd.StatusRow](t, call, 0)
 				views := parity.Arg[map[string]orchd.AgentView](t, call, 1)
 				spaces := parity.Arg[map[string]string](t, call, 2)
-				parity.Same(t, call, FleetNames(rows, views, spaces))
+				parity.Same(t, call, server.FleetNames(rows, views, spaces))
 			default:
 				t.Fatalf("unknown parity function %q", call.Fn)
 			}

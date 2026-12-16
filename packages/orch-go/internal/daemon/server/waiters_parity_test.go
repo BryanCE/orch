@@ -1,7 +1,8 @@
-package server
+package server_test
 
 import (
 	"context"
+	"github.com/BryanCE/orch/packages/orch-go/internal/daemon/server"
 	"sync/atomic"
 	"testing"
 	"time"
@@ -16,19 +17,19 @@ func TestWaitersParity(t *testing.T) {
 		t.Run(call.Fn, func(t *testing.T) {
 			switch call.Fn {
 			case "settledAtOnce":
-				held, err := createWaiters().SettledWithin(ctx, keys, 0, func() (bool, error) { return true, nil })
+				held, err := server.CreateWaiters().SettledWithin(ctx, keys, 0, func() (bool, error) { return true, nil })
 				if err != nil {
 					t.Fatalf("SettledWithin: %v", err)
 				}
 				parity.Same(t, call, held)
 			case "notSettledInTime":
-				held, err := createWaiters().SettledWithin(ctx, keys, 0, func() (bool, error) { return false, nil })
+				held, err := server.CreateWaiters().SettledWithin(ctx, keys, 0, func() (bool, error) { return false, nil })
 				if err != nil {
 					t.Fatalf("SettledWithin: %v", err)
 				}
 				parity.Same(t, call, held)
 			case "settledAfterChange":
-				waiters := createWaiters()
+				waiters := server.CreateWaiters()
 				var ready atomic.Bool
 				go func() {
 					ready.Store(true)

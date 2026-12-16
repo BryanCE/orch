@@ -1,6 +1,7 @@
-package server
+package server_test
 
 import (
+	"github.com/BryanCE/orch/packages/orch-go/internal/daemon/server"
 	"io"
 	"net/http"
 	"net/http/httptest"
@@ -14,7 +15,7 @@ import (
 )
 
 func TestIsRepeatTransitionParity(t *testing.T) {
-	events := NewEvents()
+	events := server.NewEvents()
 	for _, call := range parity.Calls(t, "scripts/parity/daemon/server/events.ts") {
 		switch call.Fn {
 		case "isRepeatTransition":
@@ -39,7 +40,7 @@ func TestDeliverEventPostsTheEventToAConfiguredWebhook(t *testing.T) {
 		t.Fatal(err)
 	}
 	orchDir := types.OrchDir(t.TempDir())
-	deliverEvent(&DaemonState{Events: NewEvents()}, nil, []types.NotifyEntry{{ID: "webhook", URL: orchd.Some(hook.URL)}}, event, &orchDir, timeoutSettings{}, nil)
+	server.DeliverEvent(&server.DaemonState{Events: server.NewEvents()}, nil, []types.NotifyEntry{{ID: "webhook", URL: orchd.Some(hook.URL)}}, event, &orchDir, server.TimeoutSettings{}, nil)
 	select {
 	case body := <-posted:
 		if !strings.Contains(body, "claude:webhook-delivery") {

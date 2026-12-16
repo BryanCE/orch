@@ -1,7 +1,8 @@
-package doctor
+package doctor_test
 
 import (
 	"context"
+	"github.com/BryanCE/orch/packages/orch-go/internal/daemon/server/doctor"
 	"testing"
 	"time"
 
@@ -22,7 +23,7 @@ func TestCheckUnrunnableTasksParity(t *testing.T) {
 			t.Fatalf("unknown parity function %q", c.Fn)
 		}
 		at := parity.Arg[float64](t, c, 0)
-		got, err := checkUnrunnableTasks(context.Background(), s, time.UnixMilli(int64(at)))
+		got, err := doctor.CheckUnrunnableTasks(context.Background(), s, time.UnixMilli(int64(at)))
 		if err != nil {
 			t.Fatal(err)
 		}

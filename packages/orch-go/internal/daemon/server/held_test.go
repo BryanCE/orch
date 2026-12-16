@@ -1,7 +1,8 @@
-package server
+package server_test
 
 import (
 	"context"
+	"github.com/BryanCE/orch/packages/orch-go/internal/daemon/server"
 	"testing"
 
 	"github.com/BryanCE/orch/packages/orch-go/internal/log/logtest"
@@ -55,7 +56,7 @@ func (f *fakeHeldProvider) last() *fakeHeldPty { return f.ptys[len(f.ptys)-1] }
 func TestHeldProgramExitCallsExitedOnce(t *testing.T) {
 	provider := &fakeHeldProvider{}
 	exits := 0
-	hold := NewPtyHold(provider, pty.HeldScreens, func() types.HeldPtySettings {
+	hold := server.NewPtyHold(provider, pty.HeldScreens, func() types.HeldPtySettings {
 		return types.HeldPtySettings{ScrollbackLines: 100, Cols: 80, Rows: 24, Term: "xterm-256color"}
 	}, nil, func() { exits++ }, logtest.NewRecorder())
 	if _, err := hold.Start(context.Background(), "agent-a", types.HeldStartRequest{File: "sh"}); err != nil {
@@ -73,7 +74,7 @@ func TestHeldProgramExitCallsExitedOnce(t *testing.T) {
 func TestHeldRelaunchDoesNotCallExited(t *testing.T) {
 	provider := &fakeHeldProvider{}
 	exits := 0
-	hold := NewPtyHold(provider, pty.HeldScreens, func() types.HeldPtySettings {
+	hold := server.NewPtyHold(provider, pty.HeldScreens, func() types.HeldPtySettings {
 		return types.HeldPtySettings{ScrollbackLines: 100, Cols: 80, Rows: 24, Term: "xterm-256color"}
 	}, nil, func() { exits++ }, logtest.NewRecorder())
 	started, err := hold.Start(context.Background(), "agent-a", types.HeldStartRequest{File: "sh"})

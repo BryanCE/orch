@@ -1,8 +1,9 @@
-package client
+package client_test
 
 import (
 	"encoding/json"
 	"errors"
+	"github.com/BryanCE/orch/packages/orch-go/internal/daemon/client"
 	"os"
 	"path/filepath"
 	"strings"
@@ -61,7 +62,7 @@ type withSent struct {
 // outcome is what a call that returns undefined in TypeScript records: nothing when the call found no answer, else its
 // value.
 func outcome[T any](value T, err error) any {
-	if errors.Is(err, ErrNoAnswer) {
+	if errors.Is(err, client.ErrNoAnswer) {
 		return nil
 	}
 	if err != nil {

@@ -1,7 +1,8 @@
-package handlers
+package handlers_test
 
 import (
 	"context"
+	"github.com/BryanCE/orch/packages/orch-go/internal/daemon/server/handlers"
 	"testing"
 	"time"
 
@@ -27,26 +28,26 @@ func queueParityChecks(ctx context.Context, s *store.Store) map[string]func(*tes
 	epoch := time.UnixMilli(0)
 	return map[string]func(*testing.T, parity.Call){
 		"ListQueued": func(t *testing.T, c parity.Call) {
-			got, err := ListQueued(ctx, s, parity.Arg[orchd.QueueListParams](t, c, 1), epoch)
+			got, err := handlers.ListQueued(ctx, s, parity.Arg[orchd.QueueListParams](t, c, 1), epoch)
 			if err != nil {
 				t.Fatal(err)
 			}
 			parity.Same(t, c, got)
 		},
 		"CancelQueued": func(t *testing.T, c parity.Call) {
-			checkQueueCall(t, c, func(p CancelQueuedParams) (any, error) { return CancelQueued(ctx, s, p, epoch) })
+			checkQueueCall(t, c, func(p handlers.CancelQueuedParams) (any, error) { return handlers.CancelQueued(ctx, s, p, epoch) })
 		},
 		"EditQueued": func(t *testing.T, c parity.Call) {
-			checkQueueCall(t, c, func(p EditQueuedParams) (any, error) { return EditQueued(ctx, s, p, epoch) })
+			checkQueueCall(t, c, func(p handlers.EditQueuedParams) (any, error) { return handlers.EditQueued(ctx, s, p, epoch) })
 		},
 		"TakeOnQueued": func(t *testing.T, c parity.Call) {
-			checkQueueCall(t, c, func(p TakeOnQueuedParams) (any, error) { return TakeOnQueued(ctx, s, p, epoch) })
+			checkQueueCall(t, c, func(p handlers.TakeOnQueuedParams) (any, error) { return handlers.TakeOnQueued(ctx, s, p, epoch) })
 		},
 		"ReapQueued": func(t *testing.T, c parity.Call) {
-			checkQueueCall(t, c, func(p ReapQueuedParams) (any, error) { return ReapQueued(ctx, s, p) })
+			checkQueueCall(t, c, func(p handlers.ReapQueuedParams) (any, error) { return handlers.ReapQueued(ctx, s, p) })
 		},
 		"IntakeQueued": func(t *testing.T, c parity.Call) {
-			checkQueueCall(t, c, func(p orchd.QueueIntakeBody) (any, error) { return IntakeQueued(ctx, s, p, epoch) })
+			checkQueueCall(t, c, func(p orchd.QueueIntakeBody) (any, error) { return handlers.IntakeQueued(ctx, s, p, epoch) })
 		},
 	}
 }

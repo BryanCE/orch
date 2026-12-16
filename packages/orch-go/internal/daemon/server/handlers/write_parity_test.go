@@ -1,7 +1,8 @@
-package handlers
+package handlers_test
 
 import (
 	"encoding/json"
+	"github.com/BryanCE/orch/packages/orch-go/internal/daemon/server/handlers"
 	"github.com/BryanCE/orch/packages/orch-go/internal/log/logtest"
 	"testing"
 
@@ -36,7 +37,7 @@ func TestGovernWriteParity(t *testing.T) {
 			case "governWrite":
 				target := parity.Arg[string](t, call, 0)
 				params := parity.Arg[orchd.Governance](t, call, 1)
-				err := GovernWrite(ctx, state, target, params, state.Services.Logger)
+				err := handlers.GovernWrite(ctx, state, target, params, state.Services.Logger)
 				parity.SameError(t, call, err)
 			default:
 				t.Fatalf("unknown parity function %q", call.Fn)

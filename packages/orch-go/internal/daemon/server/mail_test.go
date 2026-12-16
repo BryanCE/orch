@@ -1,7 +1,8 @@
-package server
+package server_test
 
 import (
 	"context"
+	"github.com/BryanCE/orch/packages/orch-go/internal/daemon/server"
 	"os"
 	"strings"
 	"testing"
@@ -23,7 +24,7 @@ func mailStore(t *testing.T) *store.Store {
 }
 
 func TestLeadOfAnUnknownAgentIsNull(t *testing.T) {
-	lead, err := LeadOf(context.Background(), mailStore(t), "no-such-agent")
+	lead, err := server.LeadOf(context.Background(), mailStore(t), "no-such-agent")
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -33,12 +34,12 @@ func TestLeadOfAnUnknownAgentIsNull(t *testing.T) {
 }
 
 func TestMessageEdgeValid(t *testing.T) {
-	for _, edge := range []MessageEdge{MessageEdgeAcross, MessageEdgeUp, MessageEdgeDown} {
+	for _, edge := range []server.MessageEdge{server.MessageEdgeAcross, server.MessageEdgeUp, server.MessageEdgeDown} {
 		if !edge.Valid() {
 			t.Errorf("%q is not valid", edge)
 		}
 	}
-	if MessageEdge("sideways").Valid() {
+	if server.MessageEdge("sideways").Valid() {
 		t.Error("sideways is valid")
 	}
 }
@@ -46,7 +47,7 @@ func TestMessageEdgeValid(t *testing.T) {
 func TestQueueMessageWritesTheOutboxRow(t *testing.T) {
 	ctx := context.Background()
 	db := mailStore(t)
-	queued, err := queueMessage(ctx, CreateWakeSignal(), db, types.OrchSettingsFleet{CrossSpace: true}, "target", messageBody{From: "from", Sender: "sender", Text: "result"}, time.UnixMilli(0), nil)
+	queued, err := server.QueueMessage(ctx, server.CreateWakeSignal(), db, types.OrchSettingsFleet{CrossSpace: true}, "target", server.MessageBody{From: "from", Sender: "sender", Text: "result"}, time.UnixMilli(0), nil)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -67,7 +68,7 @@ func TestQueueMessageWritesTheOutboxRow(t *testing.T) {
 }
 
 func TestReadMailRefusesAnUnregisteredCaller(t *testing.T) {
-	_, err := ReadMail(context.Background(), mailStore(t), orchd.Caller{Pid: int64(os.Getpid())}, "abc")
+	_, err := server.ReadMail(context.Background(), mailStore(t), orchd.Caller{Pid: int64(os.Getpid())}, "abc")
 	if err == nil {
 		t.Fatal("ReadMail answered for a caller orchd does not know")
 	}

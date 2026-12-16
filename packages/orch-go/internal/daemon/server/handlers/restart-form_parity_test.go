@@ -1,6 +1,7 @@
-package handlers
+package handlers_test
 
 import (
+	"github.com/BryanCE/orch/packages/orch-go/internal/daemon/server/handlers"
 	"testing"
 
 	"github.com/BryanCE/orch/packages/orch-go/internal/adapters"
@@ -27,7 +28,7 @@ func TestRestartPipesParity(t *testing.T) {
 		t.Run(call.Fn, func(t *testing.T) {
 			switch call.Fn {
 			case "restartPipes":
-				got, err := RestartPipes(ctx, state, agent, *adapter)
+				got, err := handlers.RestartPipes(ctx, state, agent, *adapter)
 				parity.SameResult(t, call, got, err)
 			default:
 				t.Fatalf("unknown parity function %q", call.Fn)

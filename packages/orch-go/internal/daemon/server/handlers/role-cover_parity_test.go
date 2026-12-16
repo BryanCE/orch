@@ -1,6 +1,7 @@
-package handlers
+package handlers_test
 
 import (
+	"github.com/BryanCE/orch/packages/orch-go/internal/daemon/server/handlers"
 	"testing"
 
 	"github.com/BryanCE/orch/packages/orch-go/internal/daemon/server/servertest"
@@ -19,7 +20,7 @@ func TestCoversAgentParity(t *testing.T) {
 			case "coversAgent":
 				appliesTo := parity.Arg[[]types.Role](t, call, 0)
 				agent := parity.Arg[string](t, call, 1)
-				got, err := CoversAgent(ctx, db, appliesTo, types.AgentId(agent))
+				got, err := handlers.CoversAgent(ctx, db, appliesTo, types.AgentId(agent))
 				parity.SameResult(t, call, got, err)
 			default:
 				t.Fatalf("unknown parity function %q", call.Fn)

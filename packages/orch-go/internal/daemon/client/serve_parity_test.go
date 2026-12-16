@@ -1,7 +1,8 @@
-package client
+package client_test
 
 import (
 	"context"
+	"github.com/BryanCE/orch/packages/orch-go/internal/daemon/client"
 	"github.com/BryanCE/orch/packages/orch-go/internal/orchd"
 	"io"
 	"net"
@@ -36,20 +37,20 @@ func TestServeHostLinkParity(t *testing.T) {
 		t.Run(call.Fn, func(t *testing.T) {
 			dir := t.TempDir()
 			orchDir := types.OrchDir(dir)
-			paths := DaemonRuntimeFiles(orchDir)
+			paths := client.DaemonRuntimeFiles(orchDir)
 			if err := os.WriteFile(paths.Token, []byte("peer-token\n"), 0o600); err != nil {
 				t.Fatal(err)
 			}
 			fake := clienttest.Serve(t, dir, clienttest.ModeAccept, "unix")
 			reader, writer := io.Pipe()
 			output := &serveOutput{received: make(chan struct{}, 1)}
-			options := ServeOptions{
+			options := client.ServeOptions{
 				OrchDir: orchDir,
 				Origin:  orchd.HostId("host-origin"),
 				Dial:    func(context.Context) (net.Conn, error) { return net.Dial("unix", filepath.Join(dir, "orchd.sock")) },
 			}
 			serveErr := make(chan error, 1)
-			go func() { serveErr <- ServeHostLink(context.Background(), reader, output, options) }()
+			go func() { serveErr <- client.ServeHostLink(context.Background(), reader, output, options) }()
 			<-output.received
 			if err := writer.Close(); err != nil {
 				t.Fatal(err)

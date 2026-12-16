@@ -1,6 +1,7 @@
-package server
+package server_test
 
 import (
+	"github.com/BryanCE/orch/packages/orch-go/internal/daemon/server"
 	"math"
 	"testing"
 )
@@ -20,7 +21,7 @@ func TestRetryDelay(t *testing.T) {
 		{attempts: math.Inf(1), want: 500},
 	}
 	for _, test := range cases {
-		if got := retryDelay(test.attempts); got != test.want {
+		if got := server.RetryDelay(test.attempts); got != test.want {
 			t.Errorf("retryDelay(%v) = %v, want %v", test.attempts, got, test.want)
 		}
 	}
@@ -38,7 +39,7 @@ func TestRetryAt(t *testing.T) {
 		{now: 9007199254740991, attempts: 6, want: 9007199254740991},
 	}
 	for _, test := range cases {
-		if got := retryAt(test.now, test.attempts); got != test.want {
+		if got := server.RetryAt(test.now, test.attempts); got != test.want {
 			t.Errorf("retryAt(%v, %v) = %v, want %v", test.now, test.attempts, got, test.want)
 		}
 	}

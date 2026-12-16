@@ -1,6 +1,7 @@
-package client
+package client_test
 
 import (
+	"github.com/BryanCE/orch/packages/orch-go/internal/daemon/client"
 	"os"
 	"path/filepath"
 	"testing"
@@ -20,12 +21,12 @@ func TestRuntimeFilesParity(t *testing.T) {
 				}
 				return ""
 			}
-			parity.Same(t, call, DaemonDiscoveryFiles(getenv, "linux", "", ""))
+			parity.Same(t, call, client.DaemonDiscoveryFiles(getenv, "linux", "", ""))
 		case "daemonRuntimeFiles":
-			got := DaemonRuntimeFiles(types.OrchDir(parity.Arg[string](t, call, 0)))
+			got := client.DaemonRuntimeFiles(types.OrchDir(parity.Arg[string](t, call, 0)))
 			parity.Same(t, call, got)
 		case "daemonOwnershipFiles":
-			got := DaemonOwnershipFiles(types.OrchDir(parity.Arg[string](t, call, 0)))
+			got := client.DaemonOwnershipFiles(types.OrchDir(parity.Arg[string](t, call, 0)))
 			parity.Same(t, call, got)
 		default:
 			t.Fatalf("unknown parity function %q", call.Fn)
@@ -43,7 +44,7 @@ func TestReadPortPath(t *testing.T) {
 		if err := os.WriteFile(file, []byte(test.input), 0600); err != nil {
 			t.Fatal(err)
 		}
-		got := readPortPath(file)
+		got := client.ReadPortPath(file)
 		if (got != nil) != test.ok || got != nil && *got != test.want {
 			t.Errorf("ReadPortPath(%q) = %v", test.input, got)
 		}

@@ -1,8 +1,9 @@
-package handlers
+package handlers_test
 
 import (
 	"context"
 	"encoding/json"
+	"github.com/BryanCE/orch/packages/orch-go/internal/daemon/server/handlers"
 	"testing"
 
 	"github.com/BryanCE/orch/packages/orch-go/internal/orchd"
@@ -23,21 +24,21 @@ func TestPaneHereRefusesAnUnknownAction(t *testing.T) {
 	if err := json.Unmarshal([]byte(`{"kind":"nope"}`), &action); err != nil {
 		t.Fatal(err)
 	}
-	_, err := PaneHere(context.Background(), nil, types.HereAgent{}, action)
+	_, err := handlers.PaneHere(context.Background(), nil, types.HereAgent{}, action)
 	if err == nil || err.Error() != "unknown pane action nope" {
 		t.Fatalf("unexpected error %v", err)
 	}
 }
 
 func TestGroupOfWithoutInventory(t *testing.T) {
-	group, err := groupOf(context.Background(), noInventoryBackend{}, types.PlacedHandle("h"))
+	group, err := handlers.XGroupOf(context.Background(), noInventoryBackend{}, types.PlacedHandle("h"))
 	if err != nil || group.Set {
 		t.Fatalf("a backend with no inventory has no group, got %v %v", group, err)
 	}
 }
 
 func TestPaneNeedValues(t *testing.T) {
-	if PaneNeedInput != "input" || PaneNeedPane != "pane" {
+	if handlers.PaneNeedInput != "input" || handlers.PaneNeedPane != "pane" {
 		t.Fatal("pane needs changed")
 	}
 }

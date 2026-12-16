@@ -1,6 +1,7 @@
-package handlers
+package handlers_test
 
 import (
+	"github.com/BryanCE/orch/packages/orch-go/internal/daemon/server/handlers"
 	"testing"
 
 	"github.com/BryanCE/orch/packages/orch-go/internal/daemon/server/servertest"
@@ -17,7 +18,7 @@ func TestCloseTargetsParity(t *testing.T) {
 			switch call.Fn {
 			case "closeTargets":
 				params := parity.Arg[wire.CloseTargetsParams](t, call, 0)
-				got, err := CloseTargets(ctx, state, params)
+				got, err := handlers.CloseTargets(ctx, state, params)
 				parity.SameResult(t, call, got, err)
 			default:
 				t.Fatalf("unknown parity function %q", call.Fn)

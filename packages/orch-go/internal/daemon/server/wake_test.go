@@ -1,14 +1,15 @@
-package server
+package server_test
 
 import (
 	"context"
+	"github.com/BryanCE/orch/packages/orch-go/internal/daemon/server"
 	"sync"
 	"testing"
 	"time"
 )
 
 func TestWakeSignalBroadcastReleasesExactlyCurrentWaiters(t *testing.T) {
-	wake := CreateWakeSignal()
+	wake := server.CreateWakeSignal()
 	const count = 24
 	results := make(chan int, count+1)
 	var ready sync.WaitGroup

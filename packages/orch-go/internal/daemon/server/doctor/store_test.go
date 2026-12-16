@@ -1,6 +1,7 @@
-package doctor
+package doctor_test
 
 import (
+	"github.com/BryanCE/orch/packages/orch-go/internal/daemon/server/doctor"
 	"os"
 	"path/filepath"
 	"testing"
@@ -21,10 +22,10 @@ func makeParityStore(t *testing.T, dir string, withMigrations bool, omit string)
 	statements := make([]string, 0)
 	if withMigrations {
 		statements = append(statements,
-			"CREATE TABLE "+drizzleMigrationsTable+" (applied_at INTEGER)",
-			"INSERT INTO "+drizzleMigrationsTable+" (applied_at) VALUES (1), (2)")
+			"CREATE TABLE "+doctor.DrizzleMigrationsTable+" (applied_at INTEGER)",
+			"INSERT INTO "+doctor.DrizzleMigrationsTable+" (applied_at) VALUES (1), (2)")
 	}
-	for _, table := range declaredStoreTables() {
+	for _, table := range doctor.DeclaredStoreTables() {
 		if table != omit {
 			statements = append(statements, `CREATE TABLE "`+table+`" (id TEXT)`)
 		}
@@ -47,7 +48,7 @@ func TestCheckStoreParity(t *testing.T) {
 		case "healthy":
 			makeParityStore(t, dir, true, "")
 		}
-		parity.Same(t, c, checkStore(dir))
+		parity.Same(t, c, doctor.CheckStore(dir))
 		if err := os.RemoveAll(dir); err != nil {
 			t.Fatal(err)
 		}

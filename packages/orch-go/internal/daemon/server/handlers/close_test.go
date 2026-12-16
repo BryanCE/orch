@@ -1,7 +1,8 @@
-package handlers
+package handlers_test
 
 import (
 	"context"
+	"github.com/BryanCE/orch/packages/orch-go/internal/daemon/server/handlers"
 	"testing"
 
 	"github.com/BryanCE/orch/packages/orch-go/internal/daemon/server"
@@ -9,5 +10,5 @@ import (
 )
 
 func TestCloseTargetsSignature(t *testing.T) {
-	var _ func(context.Context, *server.DaemonState, wire.CloseTargetsParams) (wire.CloseTargetsResult, error) = CloseTargets
+	var _ func(context.Context, *server.DaemonState, wire.CloseTargetsParams) (wire.CloseTargetsResult, error) = handlers.CloseTargets
 }

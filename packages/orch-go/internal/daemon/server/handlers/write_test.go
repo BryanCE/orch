@@ -1,9 +1,10 @@
-package handlers
+package handlers_test
 
 import (
 	"context"
 	"encoding/json"
 	"github.com/BryanCE/orch/packages/orch-go/internal/control/links"
+	"github.com/BryanCE/orch/packages/orch-go/internal/daemon/server/handlers"
 	"testing"
 
 	dispatch "github.com/BryanCE/orch/packages/orch-go/internal/control/dispatch"
@@ -21,20 +22,20 @@ func TestDeliveryAck(t *testing.T) {
 		types.WriteAckNone:     types.DeliveryAckSent,
 	}
 	for ack, want := range cases {
-		if got := deliveryAck(ack); got != want {
+		if got := handlers.XDeliveryAck(ack); got != want {
 			t.Errorf("deliveryAck(%q) = %q, want %q", ack, got, want)
 		}
 	}
 }
 
 func TestTextWriteOf(t *testing.T) {
-	if write := textWriteOf(json.RawMessage(`{"action":"dispatch","text":"go"}`)); write == nil || write.Text != "go" {
+	if write := handlers.XTextWriteOf(json.RawMessage(`{"action":"dispatch","text":"go"}`)); write == nil || write.Text != "go" {
 		t.Fatalf("a dispatch is a text write, got %v", write)
 	}
-	if write := textWriteOf(json.RawMessage(`{"action":"abort"}`)); write != nil {
+	if write := handlers.XTextWriteOf(json.RawMessage(`{"action":"abort"}`)); write != nil {
 		t.Fatalf("an abort carries no text, got %v", write)
 	}
-	if write := textWriteOf(json.RawMessage(`not json`)); write != nil {
+	if write := handlers.XTextWriteOf(json.RawMessage(`not json`)); write != nil {
 		t.Fatalf("malformed payload must be refused, got %v", write)
 	}
 }
@@ -42,16 +43,16 @@ func TestTextWriteOf(t *testing.T) {
 func TestUsesSessionStream(t *testing.T) {
 	agent := "agent"
 	session := "session"
-	if usesSessionStream(&links.Held{}, nil, "k", nil) || usesSessionStream(&links.Held{}, &agent, "k", nil) {
+	if handlers.XUsesSessionStream(&links.Held{}, nil, "k", nil) || handlers.XUsesSessionStream(&links.Held{}, &agent, "k", nil) {
 		t.Fatal("an agent row or no kind never uses the session stream")
 	}
-	if !usesSessionStream(&links.Held{}, &session, "k", (*dispatch.TargetRoute)(nil)) {
+	if !handlers.XUsesSessionStream(&links.Held{}, &session, "k", (*dispatch.TargetRoute)(nil)) {
 		t.Fatal("a raw session with no route uses the session stream")
 	}
 }
 
 func TestMessageHeaderWorkerPeerToolsWording(t *testing.T) {
-	row := textPayload{Action: "message", Sender: "lead", From: "id-1", Text: "hi"}
+	row := handlers.XTextPayload{Action: "message", Sender: "lead", From: "id-1", Text: "hi"}
 	stream, text, err := writeFormsPlain(row)
 	if err != nil || stream.Text != "hi" || text != "hi" {
 		t.Fatalf("a non-message write has no header, got %v %q %v", stream, text, err)
@@ -59,18 +60,18 @@ func TestMessageHeaderWorkerPeerToolsWording(t *testing.T) {
 }
 
 // writeFormsPlain is writeForms for a write that needs no store: a task.
-func writeFormsPlain(row textPayload) (sessionMail, string, error) {
+func writeFormsPlain(row handlers.XTextPayload) (handlers.XSessionMail, string, error) {
 	row.Action = "dispatch"
-	return writeForms(context.Background(), nil, row, "target", false, false)
+	return handlers.XWriteForms(context.Background(), nil, row, "target", false, false)
 }
 
 func TestExportedWriteHandlersHaveTheirSignatures(t *testing.T) {
-	var _ func(context.Context, *server.DaemonState, types.HereAgent, json.RawMessage, string) (types.OutboxDelivery, error) = deliverWrite
-	var _ func(*server.DaemonState) server.Outbox = Outbox
-	var _ func(context.Context, *server.DaemonState, string, orchd.Governance, types.Logger) error = GovernWrite
-	var _ func(context.Context, *server.DaemonState, string, string, string) (types.DeliveryAck, error) = DeliverTaskPrompt
-	var _ func(context.Context, *server.DaemonState, types.HereAgent, types.OutboxPayload, writeGate) (Accepted, error) = confirmTextWrite
-	var _ func(context.Context, *server.DaemonState, wire.DispatchParams) (Accepted, error) = Dispatch
-	var _ func(context.Context, *server.DaemonState, wire.MessageParams) (messageSent, error) = Message
-	var _ func(context.Context, *server.DaemonState, types.HereAgent, messageBody, bool, string) (messageSent, error) = messageHere
+	var _ func(context.Context, *server.DaemonState, types.HereAgent, json.RawMessage, string) (types.OutboxDelivery, error) = handlers.XDeliverWrite
+	var _ func(*server.DaemonState) server.Outbox = handlers.Outbox
+	var _ func(context.Context, *server.DaemonState, string, orchd.Governance, types.Logger) error = handlers.GovernWrite
+	var _ func(context.Context, *server.DaemonState, string, string, string) (types.DeliveryAck, error) = handlers.DeliverTaskPrompt
+	var _ func(context.Context, *server.DaemonState, types.HereAgent, types.OutboxPayload, handlers.XWriteGate) (handlers.Accepted, error) = handlers.XConfirmTextWrite
+	var _ func(context.Context, *server.DaemonState, wire.DispatchParams) (handlers.Accepted, error) = handlers.Dispatch
+	var _ func(context.Context, *server.DaemonState, wire.MessageParams) (handlers.XMessageSent, error) = handlers.Message
+	var _ func(context.Context, *server.DaemonState, types.HereAgent, handlers.XMessageBody, bool, string) (handlers.XMessageSent, error) = handlers.XMessageHere
 }

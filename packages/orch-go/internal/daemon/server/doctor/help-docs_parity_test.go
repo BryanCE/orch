@@ -1,6 +1,7 @@
-package doctor
+package doctor_test
 
 import (
+	"github.com/BryanCE/orch/packages/orch-go/internal/daemon/server/doctor"
 	"path/filepath"
 	"testing"
 
@@ -25,7 +26,7 @@ func TestCheckHelpDocsParity(t *testing.T) {
 			switch call.Fn {
 			case "checkHelpDocs":
 				root := filepath.Join("..", "..", "..", "..", "..", "..", "packages", "orch")
-				got := CheckHelpDocs(root, names)
+				got := doctor.CheckHelpDocs(root, names)
 				parity.SameResult(t, call, got, nil)
 			default:
 				t.Fatalf("unknown parity function %q", call.Fn)

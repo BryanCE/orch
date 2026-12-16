@@ -1,7 +1,8 @@
-package handlers
+package handlers_test
 
 import (
 	"encoding/json"
+	"github.com/BryanCE/orch/packages/orch-go/internal/daemon/server/handlers"
 	"testing"
 
 	"github.com/BryanCE/orch/packages/orch-go/internal/daemon/server/servertest"
@@ -36,7 +37,7 @@ func TestReadSettingsParity(t *testing.T) {
 			switch call.Fn {
 			case "readSettings":
 				params := parity.Arg[wire.SettingsReadParams](t, call, 0)
-				got, err := ReadSettings(ctx, state, params, types.RpcRequestContext{Transport: "unix"})
+				got, err := handlers.ReadSettings(ctx, state, params, types.RpcRequestContext{Transport: "unix"})
 				parity.SameResult(t, call, got, err)
 			default:
 				t.Fatalf("unknown parity function %q", call.Fn)

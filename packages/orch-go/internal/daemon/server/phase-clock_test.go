@@ -1,6 +1,7 @@
-package server
+package server_test
 
 import (
+	"github.com/BryanCE/orch/packages/orch-go/internal/daemon/server"
 	"testing"
 	"time"
 
@@ -15,7 +16,7 @@ func TestPhaseClockParity(t *testing.T) {
 		times := parity.Arg[[]float64](t, c, 0)
 		phases := parity.Arg[[]string](t, c, 1)
 		index := 0
-		clock := NewPhaseClock(func() time.Time {
+		clock := server.NewPhaseClock(func() time.Time {
 			if index >= len(times) {
 				return time.Unix(0, 0)
 			}

@@ -1,8 +1,9 @@
-package server
+package server_test
 
 import (
 	"context"
 	"encoding/json"
+	"github.com/BryanCE/orch/packages/orch-go/internal/daemon/server"
 	testprobe "github.com/BryanCE/orch/packages/orch-go/internal/processidentity/processtest"
 	"github.com/BryanCE/orch/packages/orch-go/internal/processplace"
 	"github.com/BryanCE/orch/packages/orch-go/internal/store/storetest"
@@ -28,7 +29,7 @@ func TestRecordControlOutcomeParity(t *testing.T) {
 		switch call.Fn {
 		case "RecordControlOutcome":
 			report := parity.Arg[types.ControlOutcomeReport](t, call, 0)
-			if err := RecordControlOutcome(context.Background(), report, db, presence.NewBook(handle, types.OrchDir(directory), processplace.NewLiveness(testprobe.Process{}, handle), func(error) {}), control.NewPrompts(), func() time.Time {
+			if err := server.RecordControlOutcome(context.Background(), report, db, presence.NewBook(handle, types.OrchDir(directory), processplace.NewLiveness(testprobe.Process{}, handle), func(error) {}), control.NewPrompts(), func() time.Time {
 				return time.UnixMilli(100)
 			}); err != nil {
 				t.Fatalf("%s: %v", call.Fn, err)

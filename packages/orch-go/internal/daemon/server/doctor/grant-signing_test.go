@@ -1,7 +1,8 @@
-package doctor
+package doctor_test
 
 import (
 	"context"
+	"github.com/BryanCE/orch/packages/orch-go/internal/daemon/server/doctor"
 	"testing"
 	"time"
 
@@ -9,8 +10,8 @@ import (
 )
 
 func TestCheckGrantSigningUnreadableSettings(t *testing.T) {
-	got := CheckGrantSigning(context.Background(), "/orch", nil, nil, time.Now, nil, nil, "", "", "", nil)
-	if got.Id != grantSigningID || got.Label != grantSigningLabel || got.Status != types.CheckStatusSkip || got.Detail != "settings.json is unreadable, so orch cannot ask garm" {
+	got := doctor.CheckGrantSigning(context.Background(), "/orch", nil, nil, time.Now, nil, nil, "", "", "", nil)
+	if got.Id != doctor.GrantSigningID || got.Label != doctor.GrantSigningLabel || got.Status != types.CheckStatusSkip || got.Detail != "settings.json is unreadable, so orch cannot ask garm" {
 		t.Fatalf("unexpected result: %#v", got)
 	}
 }
@@ -30,7 +31,7 @@ func TestGrantSigningResults(t *testing.T) {
 	}
 	for _, testCase := range cases {
 		t.Run(testCase.name, func(t *testing.T) {
-			got := grantSigningResult(testCase.signing, testCase.failure)
+			got := doctor.GrantSigningResult(testCase.signing, testCase.failure)
 			if got.Status != testCase.status || got.Detail != testCase.detail {
 				t.Fatalf("unexpected result: %#v", got)
 			}

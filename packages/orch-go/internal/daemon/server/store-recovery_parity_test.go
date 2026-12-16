@@ -1,8 +1,9 @@
-package server
+package server_test
 
 import (
 	"context"
 	"github.com/BryanCE/orch/packages/orch-go/internal/control/links"
+	"github.com/BryanCE/orch/packages/orch-go/internal/daemon/server"
 	"github.com/BryanCE/orch/packages/orch-go/internal/log/logtest"
 	"github.com/BryanCE/orch/packages/orch-go/internal/store/storetest"
 	"testing"
@@ -21,7 +22,7 @@ func TestReopenReplacedStoreParity(t *testing.T) {
 			switch call.Fn {
 			case "reopenReplacedStore":
 				orchDir := parity.Arg[types.OrchDir](t, call, 0)
-				parity.SameError(t, call, ReopenReplacedStore(ctx, &links.Held{}, handle, orchDir, logtest.Discard{}))
+				parity.SameError(t, call, server.ReopenReplacedStore(ctx, &links.Held{}, handle, orchDir, logtest.Discard{}))
 			default:
 				t.Fatalf("unknown parity function %q", call.Fn)
 			}

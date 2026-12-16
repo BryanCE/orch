@@ -1,7 +1,8 @@
-package server
+package server_test
 
 import (
 	"encoding/json"
+	"github.com/BryanCE/orch/packages/orch-go/internal/daemon/server"
 	"testing"
 
 	"github.com/BryanCE/orch/packages/orch-go/internal/parity"
@@ -12,9 +13,9 @@ func TestEventBusParity(t *testing.T) {
 		t.Run(call.Fn, func(t *testing.T) {
 			switch call.Fn {
 			case "CreateEventBus":
-				parity.Same(t, call, createEventBus())
+				parity.Same(t, call, server.CreateEventBus())
 			case "Emit":
-				bus := createEventBus()
+				bus := server.CreateEventBus()
 				bus.On(func(json.RawMessage) {})
 				bus.Emit(parity.Arg[json.RawMessage](t, call, 0))
 				parity.Same(t, call, json.RawMessage("null"))

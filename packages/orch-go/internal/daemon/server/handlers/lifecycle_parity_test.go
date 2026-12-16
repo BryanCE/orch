@@ -1,6 +1,7 @@
-package handlers
+package handlers_test
 
 import (
+	"github.com/BryanCE/orch/packages/orch-go/internal/daemon/server/handlers"
 	"testing"
 
 	"github.com/BryanCE/orch/packages/orch-go/internal/daemon/server/servertest"
@@ -17,15 +18,15 @@ func TestLifecycleParity(t *testing.T) {
 			switch call.Fn {
 			case "moveHandle":
 				params := parity.Arg[wire.SetHandleParams](t, call, 0)
-				got, err := MoveHandle(ctx, state.Store.Get(), params, state.Clock())
+				got, err := handlers.MoveHandle(ctx, state.Store.Get(), params, state.Clock())
 				parity.SameResult(t, call, got, err)
 			case "recordAgentQuestion":
 				params := parity.Arg[wire.QuestionParams](t, call, 0)
-				got, err := RecordAgentQuestion(ctx, state, params)
+				got, err := handlers.RecordAgentQuestion(ctx, state, params)
 				parity.SameResult(t, call, got, err)
 			case "listPendingQuestions":
 				params := parity.Arg[wire.QuestionsParams](t, call, 0)
-				got, err := ListPendingQuestions(ctx, state, params)
+				got, err := handlers.ListPendingQuestions(ctx, state, params)
 				parity.SameResult(t, call, got, err)
 			default:
 				t.Fatalf("unknown parity function %q", call.Fn)

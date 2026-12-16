@@ -38,17 +38,17 @@ func sessionOpenCwd(open types.SessionOpen) (string, error) {
 type opencodeDriver struct{ owner *opencodeServerOwner }
 
 // OpencodeDriver drives opencode through the servers `owner` lends.
-func OpencodeDriver(owner *opencodeServerOwner) types.HeldSessionDriver {
+func OpencodeDriver(owner *opencodeServerOwner) opencodeDriver {
 	return opencodeDriver{owner: owner}
 }
 
 var (
 	serverDriverOnce sync.Once
-	serverDriver     types.HeldSessionDriver
+	serverDriver     opencodeDriver
 )
 
 // opencodeServerDriver is orchd's one opencode server owner, and the driver every opencode agent runs on.
-func opencodeServerDriver() types.HeldSessionDriver {
+func opencodeServerDriver() opencodeDriver {
 	serverDriverOnce.Do(func() { serverDriver = OpencodeDriver(newOpencodeServerOwner()) })
 	return serverDriver
 }

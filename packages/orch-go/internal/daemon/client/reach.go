@@ -169,8 +169,10 @@ const logTailBytes int64 = 4_096
 func describeRecord(record orchd.LogRecord) string {
 	if record.Fields != nil {
 		if value := record.Fields["message"]; value != nil {
-			if message, ok := (*value).(string); ok {
+			switch message := (*value).(type) {
+			case string:
 				return record.Event + ": " + util.Collapse(message)
+			case nil, bool, float64, []any, map[string]any:
 			}
 		}
 	}

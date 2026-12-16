@@ -46,7 +46,7 @@ func verifiedSessionProcess(ctx context.Context, db *store.Store, claim orchd.Se
 	}
 	switch local := place.(type) {
 	case types.LocalProcessPlace:
-		startToken, ok := processidentity.FreshStartToken(int(local.Process.Pid))
+		startToken, ok := processidentity.ProcessStartToken(int(local.Process.Pid))
 		if !ok {
 			return verifiedProcess{}, client.NewRpcError("IDENTITY_UNAVAILABLE", "session registration could not verify the caller's session process")
 		}

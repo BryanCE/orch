@@ -13,10 +13,10 @@ import (
 
 // ReopenReplacedStore closes the connection to a replaced store so the next read opens the new file,
 // and drops every bridge link so each bridge attaches again to the new rows.
-func ReopenReplacedStore(ctx context.Context, handle *store.Handle, orchDir types.OrchDir, logger types.Logger) error {
+func ReopenReplacedStore(ctx context.Context, held *links.Held, handle *store.Handle, orchDir types.OrchDir, logger types.Logger) error {
 	if err := handle.Reopen(ctx); err != nil {
 		return err
 	}
-	logger.Warn("store.replaced", orchlog.Text("path", filepath.Join(string(orchDir), orchd.StoreFilesDatabase)), orchlog.Int("bridgesDropped", int64(links.DropLinks())))
+	logger.Warn("store.replaced", orchlog.Text("path", filepath.Join(string(orchDir), orchd.StoreFilesDatabase)), orchlog.Int("bridgesDropped", int64(held.DropLinks())))
 	return nil
 }

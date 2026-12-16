@@ -13,7 +13,6 @@ import (
 	"github.com/BryanCE/orch/packages/orch-go/internal/backends"
 	"github.com/BryanCE/orch/packages/orch-go/internal/backends/headless"
 	"github.com/BryanCE/orch/packages/orch-go/internal/backends/held"
-	"github.com/BryanCE/orch/packages/orch-go/internal/control/links"
 	"github.com/BryanCE/orch/packages/orch-go/internal/orchd"
 	"github.com/BryanCE/orch/packages/orch-go/internal/processplace"
 	sharedsession "github.com/BryanCE/orch/packages/orch-go/internal/shared/session"
@@ -355,7 +354,7 @@ func (events *sessionLinkEvents) OnReset(newSessionID string) {
 func reportAttached(ctx context.Context, state *DaemonState, key string, link types.AgentLink, sessionID string) error {
 	db := state.Store.Get()
 	logPath := headless.LogPathOf(string(state.Directory), key)
-	attached, err := links.AttachLink(ctx, db, state.Presence, key, link)
+	attached, err := state.Links.AttachLink(ctx, db, state.Presence, key, link)
 	if err != nil {
 		return err
 	}
@@ -437,7 +436,7 @@ func StartSessionAgent(ctx context.Context, state *DaemonState, adapter types.Ag
 		state.Sessions.remove(key, entry)
 		step("detach", func() error {
 			if current != nil {
-				if released := links.DetachLink(background, db, state.Presence, key, current); released != nil {
+				if released := state.Links.DetachLink(background, db, state.Presence, key, current); released != nil {
 					AgentStatusChanged(state, *released)
 				}
 			}
@@ -575,7 +574,7 @@ func adoptTerminal(ctx context.Context, state *DaemonState, adapter types.AgentA
 			}
 			ended = true
 			mu.Unlock()
-			if released := links.DetachLink(endCtx, db, state.Presence, key, link); released != nil {
+			if released := state.Links.DetachLink(endCtx, db, state.Presence, key, link); released != nil {
 				AgentStatusChanged(state, *released)
 			}
 			state.Sessions.remove(key, entry)

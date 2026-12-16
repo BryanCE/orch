@@ -2,6 +2,7 @@ package server
 
 import (
 	"context"
+	"github.com/BryanCE/orch/packages/orch-go/internal/control/links"
 	"github.com/BryanCE/orch/packages/orch-go/internal/log/logtest"
 	"github.com/BryanCE/orch/packages/orch-go/internal/store/storetest"
 	"path/filepath"
@@ -15,7 +16,7 @@ func TestReopenReplacedStoreLogsAndReopens(t *testing.T) {
 	dir := t.TempDir()
 	handle := storetest.Handle(t, dir)
 	logger := logtest.NewRecorder()
-	if err := ReopenReplacedStore(ctx, handle, types.OrchDir(dir), logger); err != nil {
+	if err := ReopenReplacedStore(ctx, &links.Held{}, handle, types.OrchDir(dir), logger); err != nil {
 		t.Fatal(err)
 	}
 	record, logged := logger.Last("store.replaced")

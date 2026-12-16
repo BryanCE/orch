@@ -226,7 +226,7 @@ func deliverWrite(ctx context.Context, state *server.DaemonState, agent types.He
 		kindOfView := string(view.Kind)
 		caller = &kindOfView
 	}
-	if usesSessionStream(caller, canonicalTarget, route) {
+	if usesSessionStream(&state.Links, caller, canonicalTarget, route) {
 		return deliverToSessionStream(ctx, state, agent, write.Action, id, stream, log)
 	}
 	adapter, err := dispatch.ResolveTargetAdapter(ctx, db, state.Presence, state.PackageRoot(), types.AgentId(canonicalTarget))
@@ -248,8 +248,8 @@ func deliverWrite(ctx context.Context, state *server.DaemonState, agent types.He
 
 // usesSessionStream reports whether a registered raw session without another input route receives
 // stream mail.
-func usesSessionStream(caller *string, key string, route *dispatch.TargetRoute) bool {
-	return caller != nil && *caller != "agent" && !links.LinkAttached(key) && !routeHasInput(route)
+func usesSessionStream(held *links.Held, caller *string, key string, route *dispatch.TargetRoute) bool {
+	return caller != nil && *caller != "agent" && !held.LinkAttached(key) && !routeHasInput(route)
 }
 
 // routeHasInput reports whether the route's backend has an agent input role.

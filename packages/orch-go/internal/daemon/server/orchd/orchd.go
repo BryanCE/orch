@@ -387,7 +387,7 @@ func StartDaemon(ctx context.Context, reg *settings.Registry, asMain bool, exit 
 	capacity := server.NewCapacityCache(directory, db.Get(), book)
 	state.Capacity = capacity
 	state.Presence = book
-	state.Fleet = server.NewFleet(db, book, liveness, state.Census, daemonServices.GlobalSettings, root, daemonServices.Logger, clock)
+	state.Fleet = server.NewFleet(&state.Links, db, book, liveness, state.Census, daemonServices.GlobalSettings, root, daemonServices.Logger, clock)
 	currentSettings := func() types.GlobalSettings {
 		current, _ := daemonServices.Settings.Current()
 		return current

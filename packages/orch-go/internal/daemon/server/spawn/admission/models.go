@@ -161,7 +161,7 @@ func AdmitModelFor(ctx context.Context, state *server.DaemonState, packageRoot s
 	// A running agent driven through a link orchd holds takes a new model when its link does.
 	linked := false
 	if params.Agent.Set {
-		linked, err = links.LinkTakes(ctx, db, state.Presence, params.Agent.Value, "model")
+		linked, err = state.Links.LinkTakes(ctx, db, state.Presence, params.Agent.Value, "model")
 		if err != nil {
 			return wire.AdmitModelResult{}, err
 		}

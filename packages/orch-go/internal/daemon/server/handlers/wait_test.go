@@ -6,7 +6,6 @@ import (
 	"github.com/BryanCE/orch/packages/orch-go/internal/log/logtest"
 	"testing"
 
-	"github.com/BryanCE/orch/packages/orch-go/internal/control/links"
 	"github.com/BryanCE/orch/packages/orch-go/internal/daemon/server"
 	"github.com/BryanCE/orch/packages/orch-go/internal/daemon/server/servertest"
 	"github.com/BryanCE/orch/packages/orch-go/internal/orchd"
@@ -135,9 +134,9 @@ func TestWaitHereBridgeUpResolvesOnceALinkAttaches(t *testing.T) {
 	db := state.Store.Get()
 	leaseTestAgent(t, ctx, db, "agent-bridge", orchd.Optional[string]{})
 	link := &waitTestLink{}
-	t.Cleanup(func() { links.DetachLink(ctx, db, state.Presence, "agent-bridge", link) })
+	t.Cleanup(func() { state.Links.DetachLink(ctx, db, state.Presence, "agent-bridge", link) })
 	waited := waitAsync(ctx, state, "agent-bridge", untilBridgeUp(t), 2000)
-	attached, err := links.AttachLink(ctx, db, state.Presence, "agent-bridge", link)
+	attached, err := state.Links.AttachLink(ctx, db, state.Presence, "agent-bridge", link)
 	if err != nil {
 		t.Fatal(err)
 	}

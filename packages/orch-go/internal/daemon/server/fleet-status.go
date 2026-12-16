@@ -25,13 +25,14 @@ type Fleet struct {
 	packageRoot string
 	logger      types.Logger
 	now         func() time.Time
+	links       *links.Held
 }
 
 // NewFleet builds the fleet status over orchd's store, presence and backend census. settings reads the
 // current global settings, so an edit counts at the next status. packageRoot is where the harness
 // adapters load from; now times the phases of each status.
-func NewFleet(handle *store.Handle, book *presence.Book, liveness *processplace.Liveness, census *entities.Census, settings func() (types.OrchSettings, error), packageRoot string, logger types.Logger, now func() time.Time) *Fleet {
-	return &Fleet{handle: handle, book: book, liveness: liveness, census: census, settings: settings, packageRoot: packageRoot, logger: logger, now: now}
+func NewFleet(held *links.Held, handle *store.Handle, book *presence.Book, liveness *processplace.Liveness, census *entities.Census, settings func() (types.OrchSettings, error), packageRoot string, logger types.Logger, now func() time.Time) *Fleet {
+	return &Fleet{handle: handle, book: book, liveness: liveness, census: census, settings: settings, packageRoot: packageRoot, logger: logger, now: now, links: held}
 }
 
 // processLookup returns each agent row's open process, read once on the first row that has one, so a
@@ -96,7 +97,7 @@ func (fleet *Fleet) Status(ctx context.Context, caller orchd.Optional[string]) (
 	fleet.logger.Trace("status.phases", clock.LogFields()...)
 	rows := make([]orchd.StatusRow, 0, len(built.Rows))
 	for _, row := range built.Rows {
-		attached := links.LinkAttached(row.Key)
+		attached := fleet.links.LinkAttached(row.Key)
 		row.BridgeAttached = orchd.Some(attached)
 		rows = append(rows, row)
 	}

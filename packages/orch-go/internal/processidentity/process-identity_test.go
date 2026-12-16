@@ -31,7 +31,7 @@ func TestProcessIdentityParity(t *testing.T) {
 				parity.Same(t, call, json.RawMessage("null"))
 			}
 		case "freshStartToken":
-			token, ok := FreshStartToken(pid)
+			token, ok := ProcessStartToken(pid)
 			if ok {
 				parity.Same(t, call, token)
 			} else {

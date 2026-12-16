@@ -3,6 +3,7 @@ package server
 import (
 	"context"
 	"github.com/BryanCE/orch/packages/orch-go/internal/backends/registry"
+	"github.com/BryanCE/orch/packages/orch-go/internal/control/links"
 	"github.com/BryanCE/orch/packages/orch-go/internal/entities"
 	"github.com/BryanCE/orch/packages/orch-go/internal/log/logtest"
 	"github.com/BryanCE/orch/packages/orch-go/internal/orchd"
@@ -27,7 +28,7 @@ func emptyFleet(t *testing.T) (*Fleet, *logtest.Recorder) {
 	logger := logtest.NewRecorder()
 	settings := func() (types.OrchSettings, error) { return types.OrchSettings{}, nil }
 	still := func() time.Time { return time.UnixMilli(0) }
-	return NewFleet(handle, book, processplace.NewLiveness(testprobe.Process{}, handle), entities.NewCensus(registry.NewRegistryOf()), settings, "", logger, still), logger
+	return NewFleet(&links.Held{}, handle, book, processplace.NewLiveness(testprobe.Process{}, handle), entities.NewCensus(registry.NewRegistryOf()), settings, "", logger, still), logger
 }
 
 func TestFleetBuildOfAnEmptyStoreLapsEachPhase(t *testing.T) {

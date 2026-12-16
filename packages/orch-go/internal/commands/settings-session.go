@@ -42,7 +42,7 @@ func ProjectDirectoryOf(manager types.SettingsManager) *string {
 }
 
 type heldFile struct {
-	storage settings.HeldSettingsStorage
+	storage *settings.HeldSettingsStorage
 	// project is the project directory this file belongs to, or nil for the global file.
 	project orchd.Optional[string]
 }

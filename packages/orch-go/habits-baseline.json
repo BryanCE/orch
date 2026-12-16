@@ -6,8 +6,6 @@
   "internal/adapters string-id 28",
   "internal/agent discard 12",
   "internal/agent string-id 26",
-  "internal/apigen any 1",
-  "internal/apigen assert 1",
   "internal/apigen string-id 2",
   "internal/backends string-id 2",
   "internal/backends/herdr assert 1",

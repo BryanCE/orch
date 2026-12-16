@@ -122,7 +122,7 @@ func (h Habit) Pattern() (Pattern, bool) {
 	case HabitStringID:
 		return Pattern{
 			Name:   "Named id",
-			Shape:  "A new id takes its named type from internal/types. An id the generator emits stays: the named id pass of internal/apigen changes it.",
+			Shape:  "An id takes its named type from internal/types.",
 			NotFix: "a hand-written copy of a generated type.",
 		}, true
 	default:

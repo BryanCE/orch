@@ -1,11 +1,9 @@
-// Command apigen writes package orchd (internal/orchd) and package wire's method types from the
-// OpenAPI document, package store's
-// generated files from the store schema and the migrations, and, from the settings file schemas,
-// package fileschema's copy of them and package types' declaration of the file and of the settings
-// as orch reads them, with the defaults of the OpenAPI document filled. Run it from
-// packages/orch-go. It also copies the help text, packaged skills and WSL toast script from
-// packages/orch into package assets. With -check it writes nothing and fails when
-// a file is not what its source says now.
+// Command apigen copies into the Go module what must equal the TypeScript side value for value: from the
+// OpenAPI document, package orchd's constants, enum values, route table and JSON schemas; from the
+// Drizzle folder, package store's migrations; from the settings file schemas, package fileschema's
+// copy of them; and from packages/orch, the help text, packaged skills and WSL toast script of
+// package assets. It writes no struct and no union: the Go types are Go's own source. Run it from
+// packages/orch-go. With -check it writes nothing and fails when a file is not what its source says now.
 package main
 
 import (
@@ -25,13 +23,10 @@ import (
 func main() {
 	spec := flag.String("spec", "../orch/protocol/openapi.json", "the OpenAPI document to read")
 	out := flag.String("out", "internal/orchd", "the package directory to write")
-	wireOut := flag.String("wire-out", "internal/protocol/wire", "the directory of package wire")
-	storeSpec := flag.String("store-spec", "../orch/protocol/store-schema.json", "the store schema to read")
 	storeOut := flag.String("store-out", "internal/store", "the directory of package store")
 	migrations := flag.String("migrations", "../orch/drizzle", "the Drizzle migrations folder")
 	settingsSpec := flag.String("settings-spec", "../orch/protocol/settings-schema.json", "the settings file schemas to read")
 	settingsOut := flag.String("settings-out", "internal/settings/fileschema", "the directory of package fileschema")
-	typesOut := flag.String("types-out", "internal/types", "the directory of package types")
 	orch := flag.String("orch", "../orch", "the packages/orch directory to copy the help, skills and WSL toast script from")
 	assetsOut := flag.String("assets-out", "internal/assets", "the directory of package assets")
 	check := flag.Bool("check", false, "fail when a file is out of date instead of writing it")
@@ -40,29 +35,11 @@ func main() {
 		fmt.Fprintln(os.Stderr, "apigen:", err)
 		os.Exit(1)
 	}
-	if err := run(*spec, *wireOut, apigen.WireFiles, *check); err != nil {
-		fmt.Fprintln(os.Stderr, "apigen:", err)
-		os.Exit(1)
-	}
-	if err := run(*storeSpec, *storeOut, apigen.StoreFiles, *check); err != nil {
-		fmt.Fprintln(os.Stderr, "apigen:", err)
-		os.Exit(1)
-	}
 	if err := run(*migrations, *storeOut, apigen.MigrationFiles, *check); err != nil {
 		fmt.Fprintln(os.Stderr, "apigen:", err)
 		os.Exit(1)
 	}
 	if err := run(*settingsSpec, *settingsOut, apigen.SettingsFiles, *check); err != nil {
-		fmt.Fprintln(os.Stderr, "apigen:", err)
-		os.Exit(1)
-	}
-	if err := run(*settingsSpec, *typesOut, apigen.SettingsTypes, *check); err != nil {
-		fmt.Fprintln(os.Stderr, "apigen:", err)
-		os.Exit(1)
-	}
-	if err := run(*settingsSpec, *typesOut, func(schemaPath string) (map[string][]byte, error) {
-		return apigen.SettingsValues(schemaPath, *spec)
-	}, *check); err != nil {
 		fmt.Fprintln(os.Stderr, "apigen:", err)
 		os.Exit(1)
 	}

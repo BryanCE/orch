@@ -131,15 +131,16 @@ Shape: a sealed interface (an unexported marker method) with one type for each v
 title: An optional is not a pointer
 covers: habits:pointer-field
 method: program bash /tmp/claude-1000/s/256241897944/scratchpad/opttool/run.sh <module dir> -hand
-point: internal/apigen/apigen.go: the passes optionalStrings and optionalContainers are written and off in wired. Switch them on and generate; hand code follows the generated field. 669 sites.
-proof: cd packages/orch-go && grep -qE 'optionalStrings: +true' internal/apigen/apigen.go && test "$(jq '[.[]|select(test(" pointer-field "))|split(" ")[2]|tonumber]|add // 0' habits-baseline.json)" -eq 0
+point: Go owns its types: the copier copies values and data, never a type. internal/apigen loses each pass that writes a Go type; the six type files keep their names and are hand code that the guards skip. Then each pointer field of those files becomes an Optional by the program, and each conversion between an Optional and a pointer goes.
+opens: packages/orch-go/internal/apigen/*_test.go, packages/orch/test/store-schema-export.test.ts, packages/orch-go/tools/gate/pattern.go, packages/orch/scripts/check-parity.ts
+proof: cd packages/orch-go && test "$(jq '[.[]|select(test(" pointer-field "))|split(" ")[2]|tonumber]|add // 0' habits-baseline.json)" -eq 0 && ! grep -rqE 'OfPointer\(|\.Pointer\(\)' internal cmd
 measure: jq '[.[]|select(test(" pointer-field "))|split(" ")[2]|tonumber]|add // 0' packages/orch-go/habits-baseline.json
 from: 669
 to: 0
 
 Pattern (decided 2026-12-15 by the lead; the first list left it open): an optional holds a value, never a pointer to a string, a number or a bool.
 1. **Zero means absent**: a string where the empty string has no other meaning, a list, a map. The field has the plain type and `omitempty`. The passes `optionalStrings` and `optionalContainers` write this for the API types.
-2. **Zero is a value of its own**: a number, a bool, a string where the empty string is legal. The field is `orchd.Optional[T]`, a value type with `Value T` and `Set bool`, and the tag `omitzero`. One hand file holds it: `internal/orchd/optional.go`, with `Some(value)`, `Or(fallback)` and the JSON methods. A generator pass writes it for each such optional of the API types, and the generator of the settings file types (`internal/apigen/settings-types.go`) writes it for `settings-file.gen.go` (174 fields).
+2. **Zero is a value of its own**: a number, a bool, a string where the empty string is legal. The field is `orchd.Optional[T]`, a value type with `Value T` and `Set bool`, and the tag `omitzero`. One hand file holds it: `internal/orchd/optional.go`, with `Some(value)`, `Else(fallback)` and the JSON methods. A generator pass writes it for each such optional of the API types, and the generator of the settings file types (`internal/apigen/settings-types.go`) writes it for `settings-file.gen.go` (174 fields).
 3. **Hand structs follow the same two rules.** A hand struct that copies a generated type is a twin: delete it (chunk 1).
 4. **Outside struct fields**, a function that can have no answer returns `(value, ok)`: `lockStateOf`, `processLookup`. A parameter that can be absent is two functions or a plain value.
 

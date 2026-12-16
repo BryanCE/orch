@@ -517,6 +517,11 @@ def read_text(path):
     return path.read_text(errors="replace") if path.exists() else ""
 
 
+def held_tests(changed, cause):
+    """The changed test files whose test count a landing keeps. A test file that the cause opens goes with the code the cause deletes."""
+    return [path for path in changed if TEST_FILE.search(path) and not opened(path, cause)]
+
+
 def refusals_before_check(cause, cell, changed):
     """The reasons that refuse a landing before the check runs: guard files, a grown baseline, fewer tests."""
     reasons = [f"guard file changed: {path}" for path in changed
@@ -524,7 +529,7 @@ def refusals_before_check(cause, cell, changed):
     reasons += [f"baseline grew: {path}" for path in changed
                 if path.endswith("-baseline.json") and not opened(path, cause)
                 and baseline_grew(read_lines(MAIN / path), read_lines(cell / path))]
-    tests = [path for path in changed if TEST_FILE.search(path)]
+    tests = held_tests(changed, cause)
     before = "".join(read_text(MAIN / path) for path in tests)
     after = "".join(read_text(cell / path) for path in tests)
     if len(TEST_CASE.findall(after)) < len(TEST_CASE.findall(before)):

@@ -118,6 +118,12 @@ class FastCheck(unittest.TestCase):
         self.assertEqual(f.counts_line(row), "committed: 0 of 45 · fixed by the owner, not committed yet: 35 · 10 to do")
         self.assertEqual(f.counts_line({**row, "now": 17}), "committed: 35 of 45 · 10 to do")
 
+    def test_a_cause_that_opens_a_test_file_may_delete_it(self):
+        changed = ["packages/orch-go/internal/apigen/unions_test.go", "packages/orch-go/internal/store/rows_test.go", "packages/orch-go/internal/store/rows.go"]
+        cause = {"opens": ["packages/orch-go/internal/apigen/*_test.go"]}
+        self.assertEqual(f.held_tests(changed, cause), ["packages/orch-go/internal/store/rows_test.go"])
+        self.assertEqual(f.held_tests(changed, {}), changed[:2])
+
     def test_an_owner_command_is_narrow(self):
         env = f.owner_env()
         self.assertTrue(env["GOFLAGS"].endswith(f"-p={f.CONFIG['run_width']}"))

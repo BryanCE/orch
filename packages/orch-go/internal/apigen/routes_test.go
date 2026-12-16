@@ -144,3 +144,13 @@ func TestRoutesSourceReadsTheFieldsOfAMethod(t *testing.T) {
 		`Fields: []RouteField{{Name: "depth", Kind: "number", Array: false}, {Name: "names", Kind: "text", Array: true}}},`,
 	)
 }
+
+// assertContains fails the test for each wanted text that source lacks.
+func assertContains(t *testing.T, source string, wants ...string) {
+	t.Helper()
+	for _, want := range wants {
+		if !strings.Contains(source, want) {
+			t.Errorf("source lacks %q:\n%s", want, source)
+		}
+	}
+}

@@ -29,7 +29,9 @@ func TestModelCatalogueForgetParity(t *testing.T) {
 	for _, call := range calls {
 		switch call.Fn {
 		case "forget":
-			catalogue.Forget()
+			if err := catalogue.Forget(); err != nil {
+				t.Fatal(err)
+			}
 			got, err := database.ReadCatalogues(ctx)
 			if err != nil {
 				t.Fatal(err)

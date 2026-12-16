@@ -323,3 +323,4 @@
 {"at": "2026-12-15 22:15:05", "event": "progress", "cause": null, "percent": 54, "counts": {"named-ids": 457, "errors": 98, "middle-men": 6, "globals": 80, "lint-small": 18, "assert": 44, "cyclop": 342, "ireturn": 213, "testpackage": 723, "exported": 1472, "oneimpl": 17, "twins": 8}}
 {"at": "2026-12-15 22:15:05", "event": "committed", "cause": null, "commit": "cc047117", "title": "Go port: optionals lands; 0 left, goal 0", "failed": ""}
 {"at": "2026-12-15 22:15:30", "event": "proved", "cause": "optionals", "proved": true}
+{"at": "2026-12-15 22:19:22", "event": "committed", "cause": null, "commit": "58bfede6", "title": "Go port: system cut to the list, the work, the mark; rescued patches i", "failed": ""}

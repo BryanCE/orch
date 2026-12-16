@@ -111,7 +111,8 @@ The CLI talks to this machine's orchd and nothing else. Everything that touches 
 Run without asking: `bun run laws`, `bun scripts/laws/facts.ts <topic>`, `cargo run --example facts` in `packages/garm/`, and `bend` on a file in either `laws/` (with `--verdict`, or `bend guide` and `bend base` to read). Each extractor writes only `laws/*Facts.bend` and a temp store it deletes.
 
 # RULE 23. GO PORT WORK IS DONE IN THE CHECKOUT, IN GIT, BY WHOEVER IS AT THE PROBLEM. A CLAIM HAS ITS OUTPUT.
-The list is `go-port/todo.md`. `go-port/SYSTEM.md` is three steps: the list, the work, the mark. The work is the causes in the list the checks print, on WSL.
+The list is `go-port/todo.md`. `go-port/SYSTEM.md` is three steps: the list, the work, the mark. The work is the causes in the list the checks print.
+- The checks run on the side that owns the checkout's disk (Rule 0.1). A checkout on the Windows disk is never copied to the Linux disk to make Go fast: that copy is how a day of work ended up outside git. The fast place is a git clone on the WSL disk.
 - Every edit is made in the checkout, or in a git worktree when Bryan orders a second problem at the same time. Never in a temp dir, a scratchpad or a copy of the repo, on any machine. Work that git cannot see is lost work.
 - Fix the code directly: read it, edit it, check it, land it. No role, plan, agent or tool stands between a problem and its fix.
 - A tool that does a change at many sites is a file in the repo under `go-port/factory/programs/`.

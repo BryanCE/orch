@@ -140,7 +140,7 @@ func WaitAnywhere(ctx context.Context, state *server.DaemonState, params wire.Ag
 			if err != nil {
 				return wire.AgentWaitResult{}, err
 			}
-			waited, err := expectVariant[orchd.PeerDriveResultWait](answer)
+			waited, err := orchd.ExpectVariant[orchd.PeerDriveResultWait](answer)
 			if err != nil {
 				return wire.AgentWaitResult{}, err
 			}

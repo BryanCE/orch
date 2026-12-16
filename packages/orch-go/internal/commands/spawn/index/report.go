@@ -91,7 +91,7 @@ func confirmAgentsCameUp(ctx context.Context, services types.DaemonClient, trait
 // harness cannot say.
 type harnessConfirmation struct {
 	traits orchd.HarnessTraits
-	Agents []spawnedAgent
+	agents []spawnedAgent
 	Up     []spawnedAgent
 	Known  bool
 }
@@ -122,7 +122,7 @@ func confirmFleetCameUp(ctx context.Context, services types.DaemonClient, spawne
 		if err != nil {
 			return harnessConfirmation{}, err
 		}
-		return harnessConfirmation{traits: *traits, Agents: agents, Up: up, Known: known}, nil
+		return harnessConfirmation{traits: *traits, agents: agents, Up: up, Known: known}, nil
 	})
 }
 
@@ -256,7 +256,7 @@ func takesModelGroups(confirmed []harnessConfirmation) []harnessConfirmation {
 func pinTargetsOf(logger types.Logger, groups []harnessConfirmation) []spawn.ModelPin {
 	pins := []spawn.ModelPin{}
 	for _, group := range groups {
-		warnUnregisteredAgents(logger, group.Agents, group.Up)
+		warnUnregisteredAgents(logger, group.agents, group.Up)
 		pins = append(pins, pinTargets(group.Up, group.traits.Startup)...)
 	}
 	return pins

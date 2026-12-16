@@ -14,16 +14,16 @@ const fieldsSource = `package lib
 
 import "encoding/json"
 
-type counter struct{ Count int }
+type Counter struct{ Count int }
 
-type wire struct{ Name string }
+type Wire struct{ Name string }
 
 func Tally() int {
-	held := counter{Count: 1}
+	held := Counter{Count: 1}
 	return held.Count
 }
 
-func Encode() ([]byte, error) { return json.Marshal(wire{Name: "a"}) }
+func Encode() ([]byte, error) { return json.Marshal(Wire{Name: "a"}) }
 `
 
 // TestFieldOfAnInternalStructIsUnexported runs the rename on a copy of the fixture: a field no reflection

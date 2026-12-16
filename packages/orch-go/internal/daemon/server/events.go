@@ -94,7 +94,7 @@ func (e *events) isRepeatTransition(event types.NotifyEvent) bool {
 type eventStamp struct {
 	Agent orchd.Optional[string]
 	Space string
-	Seq   float64
+	seq   float64
 }
 
 func (s eventStamp) apply(event types.NotifyEvent) (types.NotifyEvent, error) {
@@ -121,42 +121,42 @@ func (s eventStamp) apply(event types.NotifyEvent) (types.NotifyEvent, error) {
 
 // stampTransitionEvent sets the sequence number and fills the agent and space of a transition event.
 func (s eventStamp) stampTransitionEvent(v orchd.NotifyEventTransition) (types.NotifyEvent, error) {
-	v.Seq = orchd.Some(s.Seq)
+	v.Seq = orchd.Some(s.seq)
 	s.fill(&v.Agent, &v.Space)
 	return orchd.NewNotifyEventTransition(v)
 }
 
 // stampAskingEvent sets the sequence number and fills the agent and space of an asking event.
 func (s eventStamp) stampAskingEvent(v orchd.NotifyEventAsking) (types.NotifyEvent, error) {
-	v.Seq = orchd.Some(s.Seq)
+	v.Seq = orchd.Some(s.seq)
 	s.fill(&v.Agent, &v.Space)
 	return orchd.NewNotifyEventAsking(v)
 }
 
 // stampMessageEvent sets the sequence number and fills the agent and space of a message event.
 func (s eventStamp) stampMessageEvent(v orchd.NotifyEventMessage) (types.NotifyEvent, error) {
-	v.Seq = orchd.Some(s.Seq)
+	v.Seq = orchd.Some(s.seq)
 	s.fill(&v.Agent, &v.Space)
 	return orchd.NewNotifyEventMessage(v)
 }
 
 // stampClosedEvent sets the sequence number and fills the agent and space of a closed event.
 func (s eventStamp) stampClosedEvent(v orchd.NotifyEventClosed) (types.NotifyEvent, error) {
-	v.Seq = orchd.Some(s.Seq)
+	v.Seq = orchd.Some(s.seq)
 	s.fill(&v.Agent, &v.Space)
 	return orchd.NewNotifyEventClosed(v)
 }
 
 // stampHarnessEvent sets the sequence number and fills the agent and space of a harness event.
 func (s eventStamp) stampHarnessEvent(v orchd.NotifyEventHarness) (types.NotifyEvent, error) {
-	v.Seq = orchd.Some(s.Seq)
+	v.Seq = orchd.Some(s.seq)
 	s.fill(&v.Agent, &v.Space)
 	return orchd.NewNotifyEventHarness(v)
 }
 
 // stampTaskEvent sets the sequence number and fills the agent and space of a task event.
 func (s eventStamp) stampTaskEvent(v orchd.NotifyEventTask) (types.NotifyEvent, error) {
-	v.Seq = orchd.Some(s.Seq)
+	v.Seq = orchd.Some(s.seq)
 	s.fill(&v.Agent, &v.Space)
 	return orchd.NewNotifyEventTask(v)
 }
@@ -183,7 +183,7 @@ func deliverEvent(state *DaemonState, emit func(types.NotifyEvent), entries []ty
 	seq := state.Events.published[head.Key]
 	state.Events.mu.Unlock()
 	label := notify.AbstractAgentLabel(space, head.Key)
-	canonical, err := eventStamp{Agent: orchd.Some(label), Space: space, Seq: float64(seq)}.apply(event)
+	canonical, err := eventStamp{Agent: orchd.Some(label), Space: space, seq: float64(seq)}.apply(event)
 	if err != nil {
 		return
 	}

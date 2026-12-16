@@ -40,8 +40,8 @@ type viewerPlan struct {
 	labeling    *types.LabelRole[types.BackendHandle]
 	// workspace is the plexer coordinate the places open in, or nil when orch resolved none.
 	workspace orchd.Optional[string]
-	// Tab is the tab to fill: an open one, or the label of one to open.
-	Tab        viewerTab
+	// tab is the tab to fill: an open one, or the label of one to open.
+	tab        viewerTab
 	firstSplit types.TileFirstSplit
 }
 
@@ -167,7 +167,7 @@ func PlanViewers(ctx context.Context, request ViewerPlanRequest) (*viewerPlan, e
 	}
 	return &viewerPlan{
 		Backend: roles.backend, role: roles.role, groupHome: roles.groupHome, groupLayout: roles.groupLayout, labeling: roles.labeling,
-		workspace: placement.Workspace, Tab: tab, firstSplit: settings.Tiling.FirstSplit,
+		workspace: placement.Workspace, tab: tab, firstSplit: settings.Tiling.FirstSplit,
 	}, nil
 }
 
@@ -269,8 +269,8 @@ func OpenViewers(ctx context.Context, plan viewerPlan, where ViewerContext, host
 	// The pane's own orch reaches this machine's orchd, wherever the plexer server was started.
 	env := map[string]string{"ORCH_DIR": string(where.OrchDir)}
 	var group orchd.Optional[string]
-	if plan.Tab.Group != nil {
-		group = orchd.Some(plan.Tab.Group.Id)
+	if plan.tab.Group != nil {
+		group = orchd.Some(plan.tab.Group.Id)
 	}
 	for _, agent := range agents {
 		command, err := attachCommand(agent.Key)
@@ -296,8 +296,8 @@ func openViewer(ctx context.Context, plan viewerPlan, group *orchd.Optional[stri
 	if !group.Set {
 		// A new tab is born with a root place; the first pane is that place, never a split beside it.
 		var label orchd.Optional[string]
-		if plan.Tab.Group == nil {
-			label = orchd.Some(plan.Tab.Label)
+		if plan.tab.Group == nil {
+			label = orchd.Some(plan.tab.Label)
 		}
 		created, err := plan.groupHome.Create(ctx, types.CreateGroupRequest{Workspace: plan.workspace, Cwd: cwd, Label: label, Env: env})
 		if err != nil {

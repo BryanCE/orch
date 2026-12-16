@@ -130,7 +130,7 @@ func driveOnHost(ctx context.Context, state *server.DaemonState, hostLink *link.
 
 // driveThere is an agentHostActs There arm: it sends one drive to the agent's host, reads the answer
 // as its arm R, and shapes that as T.
-func driveThere[R, T any](state *server.DaemonState, build func() (orchd.PeerDrive, error), read func(orchd.PeerDriveResult) (R, error), shape func(R) T) func(context.Context, *link.HostLink, types.LinkedHost) (T, error) {
+func driveThere[R, T any](state *server.DaemonState, build func() (orchd.PeerDrive, error), shape func(R) T) func(context.Context, *link.HostLink, types.LinkedHost) (T, error) {
 	return func(ctx context.Context, hostLink *link.HostLink, _ types.LinkedHost) (T, error) {
 		var zero T
 		drive, err := build()
@@ -141,7 +141,7 @@ func driveThere[R, T any](state *server.DaemonState, build func() (orchd.PeerDri
 		if err != nil {
 			return zero, err
 		}
-		arm, err := read(answer)
+		arm, err := orchd.ExpectVariant[R](answer)
 		if err != nil {
 			return zero, err
 		}
@@ -160,20 +160,6 @@ func hostLinkName(hostLink *link.HostLink) string {
 
 func answeredFor(answered orchd.PeerDriveResultKind, asked orchd.PeerDriveKind) bool {
 	return string(answered) == string(asked)
-}
-
-// expectVariant reads a linked host's drive answer as the variant V that its drive gets. Any other variant is a refusal.
-func expectVariant[V orchd.PeerDriveResultVariant](answer orchd.PeerDriveResult) (V, error) {
-	var zero V
-	variant, err := answer.Variant()
-	if err != nil {
-		return zero, err
-	}
-	switch typed := variant.(type) {
-	case V:
-		return typed, nil
-	}
-	return zero, fmt.Errorf("a linked host answered %T, not %T", variant, zero)
 }
 
 // AgentReaderOf is the reader of the agents this orchd runs.

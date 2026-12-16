@@ -33,9 +33,9 @@ type exchangeSocket interface {
 // restCall is one REST call: its params from the path, the query and the JSON body in, its answer out.
 type restCall struct {
 	match  wire.RouteMatch
-	Verb   string
+	verb   string
 	query  url.Values
-	Caller orchd.Optional[string]
+	caller orchd.Optional[string]
 }
 
 // httpExchange is one REST call whose body is being read.
@@ -189,7 +189,7 @@ func (r *envelopeReader) readStartLine(line string) envelopePhase {
 	switch found := r.options.Routing.match(verb, path).(type) {
 	case wire.RouteMatch:
 		query, _ := url.ParseQuery(search)
-		r.head = envelopeHead{call: restCall{match: found, Verb: verb, query: query}}
+		r.head = envelopeHead{call: restCall{match: found, verb: verb, query: query}}
 		return phaseHead
 	case wire.NoVerb:
 		return r.refuse("405 Method Not Allowed")
@@ -225,7 +225,7 @@ func (r *envelopeReader) withHeader(line string) {
 
 func (r *envelopeReader) openExchange() envelopePhase {
 	length := r.head.length
-	if !length.Set && wire.IsBodylessVerb(r.head.call.Verb) {
+	if !length.Set && wire.IsBodylessVerb(r.head.call.verb) {
 		length = orchd.Some(0)
 	}
 	if !length.Set {
@@ -235,7 +235,7 @@ func (r *envelopeReader) openExchange() envelopePhase {
 		return r.refuse("401 Unauthorized")
 	}
 	call := r.head.call
-	call.Caller = r.head.caller
+	call.caller = r.head.caller
 	exchange := &httpExchange{unread: length.Value, Call: call}
 	r.exchange = exchange
 	if r.options.OnExchange != nil {
@@ -258,7 +258,7 @@ func envelopeTakesNoParams(method string) bool {
 // decodeBodyParams reads the JSON object a call's body carries; a bodyless verb or an empty body carries none.
 func decodeBodyParams(call restCall, text string) (map[string]json.RawMessage, bool) {
 	bodyParams := map[string]json.RawMessage{}
-	if wire.IsBodylessVerb(call.Verb) || strings.TrimSpace(text) == "" {
+	if wire.IsBodylessVerb(call.verb) || strings.TrimSpace(text) == "" {
 		return bodyParams, true
 	}
 	if orchjson.Kind([]byte(text)) != '{' || !json.Valid([]byte(text)) || json.Unmarshal([]byte(text), &bodyParams) != nil {
@@ -269,13 +269,13 @@ func decodeBodyParams(call restCall, text string) (map[string]json.RawMessage, b
 
 // parseCallerParam returns the raw caller header a call carries, nil when it carries none.
 func parseCallerParam(call restCall) (json.RawMessage, bool) {
-	if !call.Caller.Set {
+	if !call.caller.Set {
 		return nil, true
 	}
-	if !json.Valid([]byte(call.Caller.Value)) {
+	if !json.Valid([]byte(call.caller.Value)) {
 		return nil, false
 	}
-	return json.RawMessage(call.Caller.Value), true
+	return json.RawMessage(call.caller.Value), true
 }
 
 // readBody validates the complete body before it sends a success header or dispatches a line.
@@ -291,7 +291,7 @@ func (r *envelopeReader) readBody() envelopePhase {
 	if !callerOK {
 		return r.refuse("400 Bad Request")
 	}
-	callerPresent := call.Caller.Set
+	callerPresent := call.caller.Set
 	method := call.match.Method
 	params := wire.RouteParams(r.options.Routing.fields[method], call.query, bodyParams, call.match.PathParams, caller, callerPresent)
 	exchange.unread = 0

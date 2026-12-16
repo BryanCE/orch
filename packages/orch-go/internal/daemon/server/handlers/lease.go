@@ -505,7 +505,7 @@ func Rename(ctx context.Context, state *server.DaemonState, params wire.RenamePa
 		},
 		There: driveThere(state, func() (orchd.PeerDrive, error) {
 			return orchd.NewPeerDriveRename(orchd.PeerDriveRename{Action: orchd.PeerDriveRenameActionRename, Key: renamed.Id, Name: renamed.Name, Actor: orchd.NonEmpty(params.Actor)})
-		}, orchd.PeerDriveResult.AsRename, func(shown orchd.PeerDriveResultRename) chromeOutcome {
+		}, func(shown orchd.PeerDriveResultRename) chromeOutcome {
 			return chromeOutcome{Chrome: shown.Chrome, ChromeError: shown.ChromeError}
 		}),
 	})

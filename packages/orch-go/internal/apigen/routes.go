@@ -14,7 +14,7 @@ import (
 // route is one RPC method and the REST route that reaches it, read from one operation of paths.
 type route struct {
 	Method   string
-	Verb     string
+	verb     string
 	Path     string
 	tag      string
 	summary  string
@@ -120,7 +120,7 @@ func routeOf(path, verb string, op, schemas *schema.Value) (route, error) {
 	}
 	return route{
 		Method:   method,
-		Verb:     verb,
+		verb:     verb,
 		Path:     path,
 		tag:      tags.Items[0].Str,
 		summary:  summary,
@@ -287,7 +287,7 @@ func routesSource(data []byte) ([]byte, error) {
 	}
 	out.WriteString("var Routes = []Route{\n")
 	for _, r := range routes {
-		fmt.Fprintf(&out, "\t{Method: %q, Verb: %q, Path: %q, Tag: %q, Summary: %q, Internal: %t, Stream: %t, Fields: []RouteField{", r.Method, r.Verb, r.Path, r.tag, r.summary, r.internal, r.stream)
+		fmt.Fprintf(&out, "\t{Method: %q, Verb: %q, Path: %q, Tag: %q, Summary: %q, Internal: %t, Stream: %t, Fields: []RouteField{", r.Method, r.verb, r.Path, r.tag, r.summary, r.internal, r.stream)
 		for i, f := range r.Fields {
 			if i > 0 {
 				out.WriteString(", ")

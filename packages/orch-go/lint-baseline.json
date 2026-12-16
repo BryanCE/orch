@@ -2,7 +2,6 @@
   "internal/buildstamp gochecknoglobals 2",
   "internal/extensions/omp gochecknoglobals 2",
   "internal/protocol/wire gochecknoglobals 1",
-  "internal/pty ireturn 1",
   "internal/schema gochecknoglobals 1",
   "tools/check gochecknoglobals 3",
   "tools/habits gochecknoglobals 3",

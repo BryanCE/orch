@@ -160,7 +160,7 @@ type presenceQuestion struct {
 type presenceOptions struct {
 	Identity         types.HarnessIdentity
 	extensionHash    string
-	Daemon           types.DaemonLink
+	daemon           types.DaemonLink
 	now              func() time.Time
 	getenv           func(string) string
 	cwd              string
@@ -221,7 +221,7 @@ func createAgentPresence(options presenceOptions) *agentPresence {
 		}
 		return options.setModel(types.HarnessResolvedModel(model))
 	}, options.getThinkingLevel, options.setThinkingLevel, func(outcome orchd.ControlOutcomeBody) error {
-		_, err := options.Daemon.PostControlOutcome(context.Background(), types.ControlOutcomeReport{ControlOutcomeBody: outcome, Key: presence.State.Key})
+		_, err := options.daemon.PostControlOutcome(context.Background(), types.ControlOutcomeReport{ControlOutcomeBody: outcome, Key: presence.State.Key})
 		return err
 	}, func() {
 		presence.mu.Lock()
@@ -269,7 +269,7 @@ func (p *agentPresence) initPresence(ctx context.Context, harness types.HarnessC
 	if p.options.getSessionID != nil {
 		sessionID = p.options.getSessionID(harness)
 	}
-	key, err := p.options.Daemon.Identify(ctx, string(p.options.Identity.AgentID), sessionID)
+	key, err := p.options.daemon.Identify(ctx, string(p.options.Identity.AgentID), sessionID)
 	p.mu.Lock()
 	defer p.mu.Unlock()
 	p.identifying = false
@@ -277,7 +277,7 @@ func (p *agentPresence) initPresence(ctx context.Context, harness types.HarnessC
 		return err
 	}
 	p.State.Key = key.Value
-	p.options.Daemon.Attach(key.Value, func(delivery types.BridgeDelivery) {
+	p.options.daemon.Attach(key.Value, func(delivery types.BridgeDelivery) {
 		p.report("presence.delivery-failed", p.routeDelivery(context.Background(), delivery))
 	}, func() { p.report("presence.forget-key-failed", p.forgetKey(context.Background())) })
 	if err := p.writeStatusLocked(ctx); err != nil {
@@ -306,7 +306,7 @@ func (p *agentPresence) loadName(ctx context.Context) error {
 	if err != nil {
 		return err
 	}
-	response, err := p.options.Daemon.Ask(ctx, types.RpcMethod("self"), data)
+	response, err := p.options.daemon.Ask(ctx, types.RpcMethod("self"), data)
 	if err != nil {
 		return err
 	}
@@ -385,7 +385,7 @@ func (p *agentPresence) writeStatusLocked(ctx context.Context) error {
 		FinishedAt:     p.State.FinishedAt.PatchOrReset(),
 		BlockedMessage: blockedMessage.PatchOrReset(),
 	}
-	_, err := p.options.Daemon.ReportStatus(ctx, p.State.Key, patch)
+	_, err := p.options.daemon.ReportStatus(ctx, p.State.Key, patch)
 	return err
 }
 
@@ -401,7 +401,7 @@ func (p *agentPresence) writeResult(ctx context.Context, text string) error {
 		finished = orchd.Some(float64(p.options.now().UnixMilli()))
 	}
 	result := orchd.ResultReport{Text: text, DispatchId: p.State.DispatchID.PatchOrKeep(), Task: p.State.Task.PatchOrKeep(), Model: orchd.PatchSetOrKeep(p.State.Model), Thinking: p.State.Thinking.PatchOrKeep(), Tokens: orchd.PatchSet(p.State.Tokens), Cost: orchd.PatchSet(p.State.Cost), Turns: orchd.PatchSet(p.State.Turns), SessionPath: p.State.SessionPath.PatchOrKeep(), FinishedAt: finished.Value}
-	_, err := p.options.Daemon.ReportResult(ctx, p.State.Key, result)
+	_, err := p.options.daemon.ReportResult(ctx, p.State.Key, result)
 	return err
 }
 
@@ -542,11 +542,11 @@ func usageCount(count orchd.Optional[float64]) float64 {
 }
 
 // stopPresence detaches this session from orchd.
-func (p *agentPresence) stopPresence() { p.options.Daemon.Detach() }
+func (p *agentPresence) stopPresence() { p.options.daemon.Detach() }
 
 // forgetKey drops a key orchd no longer recognizes so the session can identify again.
 func (p *agentPresence) forgetKey(ctx context.Context) error {
-	p.options.Daemon.Detach()
+	p.options.daemon.Detach()
 	p.mu.Lock()
 	p.State.Key = ""
 	last := p.lastCtx
@@ -566,8 +566,8 @@ func (p *agentPresence) routeDelivery(ctx context.Context, delivery types.Bridge
 	if message.Action == "abort" {
 		return nil
 	}
-	if p.options.Daemon.IsAcked(delivery.Id) {
-		_, err := p.options.Daemon.PostAck(ctx, types.DeliveryId(delivery.Id))
+	if p.options.daemon.IsAcked(delivery.Id) {
+		_, err := p.options.daemon.PostAck(ctx, types.DeliveryId(delivery.Id))
 		return err
 	}
 	switch message.Action {
@@ -584,8 +584,8 @@ func (p *agentPresence) routeDelivery(ctx context.Context, delivery types.Bridge
 	default:
 		return nil
 	}
-	p.options.Daemon.MarkAcked(delivery.Id)
-	_, err = p.options.Daemon.PostAck(ctx, types.DeliveryId(delivery.Id))
+	p.options.daemon.MarkAcked(delivery.Id)
+	_, err = p.options.daemon.PostAck(ctx, types.DeliveryId(delivery.Id))
 	if err != nil {
 		return err
 	}

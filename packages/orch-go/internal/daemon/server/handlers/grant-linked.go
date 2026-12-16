@@ -49,7 +49,7 @@ func linkedRequests(ctx context.Context, state *server.DaemonState) ([]linkedReq
 	linked := []linkedRequest{}
 	for _, answered := range asked.answers {
 		for _, request := range answered.Answer {
-			linked = append(linked, linkedRequest{host: answered.Host, request: request})
+			linked = append(linked, linkedRequest{host: answered.host, request: request})
 		}
 	}
 	unreachable := []unreachableGrantHost{}

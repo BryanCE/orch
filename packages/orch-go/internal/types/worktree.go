@@ -60,15 +60,16 @@ const (
 	WorktreeLandingRebase      = orchd.Rebase
 )
 
-// WorktreeProvider is one tool's whole surface. A method that the TypeScript throws from returns its error last.
-type WorktreeProvider interface {
-	ID() WorktreeProviderId
-	RepositoryDirectory() *string
-	Unavailable() *string
-	Create(request WorktreeCreateRequest) (string, error)
-	Provision(request WorktreeProvisionRequest) error
-	Land(request WorktreeLandRequest) (WorktreeLanding, error)
-	Remove(request WorktreeRemoveRequest) error
+// WorktreeProvider is one tool's whole surface: each field is one of its operations. An operation that the TypeScript
+// throws from returns its error last.
+type WorktreeProvider struct {
+	ID                  func() WorktreeProviderId
+	RepositoryDirectory func() *string
+	Unavailable         func() *string
+	Create              func(request WorktreeCreateRequest) (string, error)
+	Provision           func(request WorktreeProvisionRequest) error
+	Land                func(request WorktreeLandRequest) (WorktreeLanding, error)
+	Remove              func(request WorktreeRemoveRequest) error
 }
 
 // WorktreeExec runs one command and returns its stdout. It returns an error when the command fails.

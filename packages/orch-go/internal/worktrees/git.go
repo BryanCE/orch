@@ -76,7 +76,6 @@ type gitProvider struct {
 	exec   types.WorktreeExec
 }
 
-var _ types.WorktreeProvider = (*gitProvider)(nil)
 
 // gitWorktrees returns plain `git worktree`, in a directory orch keeps under the repository root.
 func gitWorktrees(config types.WorktreeConfig, exec types.WorktreeExec) *gitProvider {
@@ -90,6 +89,11 @@ func (p *gitProvider) git(directory string, args ...string) (string, error) {
 }
 
 // ID is the provider's identity.
+// handle lends the provider's operations as a types.WorktreeProvider.
+func (p *gitProvider) handle() types.WorktreeProvider {
+	return types.WorktreeProvider{ID: p.ID, RepositoryDirectory: p.RepositoryDirectory, Unavailable: p.Unavailable, Create: p.Create, Provision: p.Provision, Land: p.Land, Remove: p.Remove}
+}
+
 func (p *gitProvider) ID() types.WorktreeProviderId { return orchd.Git }
 
 // RepositoryDirectory is the directory under the repository root this provider fills.

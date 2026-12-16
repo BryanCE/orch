@@ -1080,7 +1080,7 @@ type provenanceRow struct {
 	key     string
 	Value   types.SettingValue
 	Source  types.SettingSource
-	Display string
+	display string
 	// agentWritable is whether `agents.writable_settings` lets an agent write this key.
 	agentWritable bool
 }
@@ -1114,7 +1114,7 @@ func collectSettingsProvenance(session *commands.SettingsSession, current types.
 			model = installed
 			source = types.SettingSourceGlobal
 		}
-		modelRows = append(modelRows, provenanceRow{key: fmt.Sprintf("model (%s)", harness), Value: types.TextValue(model), Source: source, Display: model})
+		modelRows = append(modelRows, provenanceRow{key: fmt.Sprintf("model (%s)", harness), Value: types.TextValue(model), Source: source, display: model})
 	}
 
 	provenance := []provenanceRow{}
@@ -1143,7 +1143,7 @@ func collectSettingsProvenance(session *commands.SettingsSession, current types.
 			source = types.SettingSourceGlobal
 		}
 		display := settings.DisplaySetting(value, spec.Type)
-		provenance = append(provenance, provenanceRow{key: spec.Key, Value: value, Source: source, Display: display, agentWritable: policy.AgentMayWriteSetting(agentInput(current), spec.Key)})
+		provenance = append(provenance, provenanceRow{key: spec.Key, Value: value, Source: source, display: display, agentWritable: policy.AgentMayWriteSetting(agentInput(current), spec.Key)})
 	}
 	return append(provenance, modelRows...), nil
 }
@@ -1198,7 +1198,7 @@ func printSettingsRows(session *commands.SettingsSession, provenance []provenanc
 	width, valueWidth, sourceWidth := 0, 0, 0
 	for _, row := range provenance {
 		width = max(width, unitsOf(row.key))
-		valueWidth = max(valueWidth, unitsOf(row.Display))
+		valueWidth = max(valueWidth, unitsOf(row.display))
 		sourceWidth = max(sourceWidth, unitsOf(settings.SourceLabels[row.Source]))
 	}
 	printSettingsFiles(session, project)
@@ -1208,7 +1208,7 @@ func printSettingsRows(session *commands.SettingsSession, provenance []provenanc
 		if row.agentWritable {
 			writable = agentColumn
 		}
-		commands.Stdout.Print(fmt.Sprintf("  %s  %s  %s  %s\n", padUTF16(row.key, width), padUTF16(row.Display, valueWidth), padUTF16(settings.SourceLabels[row.Source], sourceWidth), writable))
+		commands.Stdout.Print(fmt.Sprintf("  %s  %s  %s  %s\n", padUTF16(row.key, width), padUTF16(row.display, valueWidth), padUTF16(settings.SourceLabels[row.Source], sourceWidth), writable))
 	}
 	commands.Stdout.Print(fmt.Sprintf("\n  %s: an agent may write that row. Change it: orch settings allow|disallow <key>\n", agentColumn))
 }

@@ -78,7 +78,7 @@ var RegisterAgentTools = registerAgentTools
 
 // NewPresenceOptions is the presence options a test gives: the identity, the daemon and the logger.
 func NewPresenceOptions(identity types.HarnessIdentity, daemon types.DaemonLink, logger types.Logger) presenceOptions {
-	return presenceOptions{Identity: identity, Daemon: daemon, logger: logger}
+	return presenceOptions{Identity: identity, daemon: daemon, logger: logger}
 }
 
 func (p *agentPresence) SettleAnswer(deliveryID types.DeliveryId, questionID types.QuestionId, answer string) bool {

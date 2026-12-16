@@ -146,7 +146,7 @@ type requiredTargets struct {
 	Invocation cli.Invocation
 	self       commands.CallerSelf
 	Targets    []string
-	All        bool
+	all        bool
 	json       bool
 	steal      bool
 	selection  types.AgentFlags
@@ -171,7 +171,7 @@ func lifecycleCall(ctx context.Context, services types.DaemonClient, verb string
 	}
 	flags := invocation.Flags
 	return requiredTargets{
-		Invocation: invocation, self: self, Targets: targets, All: all,
+		Invocation: invocation, self: self, Targets: targets, all: all,
 		json: flags.Has("--json"), steal: flags.Has("--steal"), selection: commands.AgentFlags(flags),
 	}, nil
 }

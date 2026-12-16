@@ -96,22 +96,19 @@ type fakeTransport struct{}
 func (fakeTransport) Done() <-chan struct{} { return nil }
 func (fakeTransport) Close()                {}
 
-func TestStartEventsLiveStream(t *testing.T) {
+func TestWriteEventsNotices(t *testing.T) {
 	var notices []string
-	started := false
-	terminal := false
 	ports := verbs.EventsLiveStreamPorts{
-		WriteNotice:    func(line string) { notices = append(notices, line) },
-		StartTransport: func() verbs.EventsTransport { started = true; return fakeTransport{} },
-		ToTerminal:     orchd.Some(terminal),
+		WriteNotice: func(line string) { notices = append(notices, line) },
+		ToTerminal:  orchd.Some(false),
 	}
-	verbs.StartEventsLiveStream(verbs.EventsOptions{}, policy.ResolvedCallerScope{Mine: true}, ports)
-	if !started || len(notices) != 1 || !strings.HasPrefix(notices[0], "orch events: you own no agents yet") {
-		t.Fatalf("started %v notices %q", started, notices)
+	verbs.WriteEventsNotices(verbs.EventsOptions{}, policy.ResolvedCallerScope{Mine: true}, ports)
+	if len(notices) != 1 || !strings.HasPrefix(notices[0], "orch events: you own no agents yet") {
+		t.Fatalf("notices %q", notices)
 	}
 	notices = nil
 	ports.OwnedAgents = func() int { return 2 }
-	verbs.StartEventsLiveStream(verbs.EventsOptions{}, policy.ResolvedCallerScope{Mine: true}, ports)
+	verbs.WriteEventsNotices(verbs.EventsOptions{}, policy.ResolvedCallerScope{Mine: true}, ports)
 	if len(notices) != 0 {
 		t.Fatalf("an owner is told nothing: %q", notices)
 	}

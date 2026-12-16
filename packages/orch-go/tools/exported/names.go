@@ -169,8 +169,8 @@ func positionKey(fset *token.FileSet, object types.Object) string {
 	return fmt.Sprintf("%s:%d:%d", position.Filename, position.Line, position.Column)
 }
 
-// declarationsOf is each exported package-level name, and each exported method and struct field of the
-// types, declared in a hand-written non-test file under internal.
+// declarationsOf is each exported package-level name, and each exported method and struct field of its
+// exported types (no other package reaches a member of an unexported type), declared in a hand-written non-test file under internal.
 func declarationsOf(whole []*packages.Package, root string) []declared {
 	var found []declared
 	for _, pkg := range whole {
@@ -195,7 +195,7 @@ func declarationsOf(whole []*packages.Package, root string) []declared {
 				add(object, object.Name(), false, nil)
 			}
 			typeName, ok := object.(*types.TypeName)
-			if !ok || typeName.IsAlias() {
+			if !ok || typeName.IsAlias() || !typeName.Exported() {
 				continue
 			}
 			if named, ok := typeName.Type().(*types.Named); ok {

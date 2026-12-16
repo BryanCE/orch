@@ -65,7 +65,7 @@ type resetPlan struct {
 type ownedTarget struct {
 	Target  string
 	key     string
-	Tuning  policy.AgentTuning
+	tuning  policy.AgentTuning
 	Harness orchd.Optional[string]
 }
 
@@ -104,7 +104,7 @@ func resolveOwnedResetTargets(ctx context.Context, services types.DaemonClient, 
 			tuning = policy.PinnedTuning(*resolved.View)
 			harness = orchd.Some(resolved.View.HarnessId)
 		}
-		return ownedTarget{Target: target, key: resolved.Key, Tuning: tuning, Harness: harness}, nil
+		return ownedTarget{Target: target, key: resolved.Key, tuning: tuning, Harness: harness}, nil
 	})
 }
 
@@ -118,7 +118,7 @@ func planResetTargets(ctx context.Context, services types.DaemonClient, required
 		if err != nil {
 			return resetPlan{}, err
 		}
-		pinned := item.Tuning
+		pinned := item.tuning
 		tuning, err := session.ResolveTuningOrDie(flags, settings, adapter, &pinned)
 		if err != nil {
 			return resetPlan{}, err

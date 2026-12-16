@@ -66,7 +66,7 @@ type councilSent struct {
 // sittingMember is a member that still runs, with the name it sits under.
 type sittingMember struct {
 	Member types.CouncilMember
-	View   orchd.AgentView
+	view   orchd.AgentView
 }
 
 // dbOf is the store orchd holds.
@@ -133,7 +133,7 @@ func sittingMembers(ctx context.Context, db *store.Store, council types.CouncilR
 			return nil, err
 		}
 		if view != nil && !view.EndedAt.Set {
-			sitting = append(sitting, sittingMember{Member: member, View: *view})
+			sitting = append(sitting, sittingMember{Member: member, view: *view})
 		}
 	}
 	return sitting, nil
@@ -433,7 +433,7 @@ type roundDispatch struct {
 
 // dispatchTo sends the round to one sitting member, and records the review the dispatch asks for.
 func (r roundDispatch) dispatchTo(ctx context.Context, seat sittingMember) (accepted, error) {
-	member, view := seat.Member, seat.View
+	member, view := seat.Member, seat.view
 	if r.contextMode == types.CouncilContextFresh && r.round > 1 {
 		if err := clearMemberSession(ctx, r.state, r.params, member); err != nil {
 			return accepted{}, err

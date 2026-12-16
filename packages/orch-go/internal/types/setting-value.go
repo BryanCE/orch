@@ -47,10 +47,10 @@ type SinksValue struct{ Tree *schema.Value }
 type ModelsValue struct{ Tree *schema.Value }
 
 // CompactionValue is the compaction table's JSON.
-type CompactionValue struct{ Tree *schema.Value }
+type CompactionValue struct{ tree *schema.Value }
 
 // LineupValue is the council lineup's JSON.
-type LineupValue struct{ Tree *schema.Value }
+type LineupValue struct{ tree *schema.Value }
 
 // ListValue is a list or object setting's JSON.
 type ListValue struct{ Tree *schema.Value }
@@ -79,10 +79,10 @@ func (v SinksValue) MarshalJSON() ([]byte, error) { return schema.Encode(v.Tree)
 func (v ModelsValue) MarshalJSON() ([]byte, error) { return schema.Encode(v.Tree), nil }
 
 // MarshalJSON writes the table as the JSON it holds.
-func (v CompactionValue) MarshalJSON() ([]byte, error) { return schema.Encode(v.Tree), nil }
+func (v CompactionValue) MarshalJSON() ([]byte, error) { return schema.Encode(v.tree), nil }
 
 // MarshalJSON writes the lineup as the JSON it holds.
-func (v LineupValue) MarshalJSON() ([]byte, error) { return schema.Encode(v.Tree), nil }
+func (v LineupValue) MarshalJSON() ([]byte, error) { return schema.Encode(v.tree), nil }
 
 // MarshalJSON writes the list as the JSON it holds.
 func (v ListValue) MarshalJSON() ([]byte, error) { return schema.Encode(v.Tree), nil }
@@ -132,9 +132,9 @@ func buildHeldValueTree(value SettingValue) (*schema.Value, bool) {
 	case ModelsValue:
 		return held.Tree, true
 	case CompactionValue:
-		return held.Tree, true
+		return held.tree, true
 	case LineupValue:
-		return held.Tree, true
+		return held.tree, true
 	case ListValue:
 		return held.Tree, true
 	case UnsetValue, BooleanValue, NumberValue, ChoiceValue, MultiValue, TextValue, PromptValue, SignerValue:
@@ -206,9 +206,9 @@ func readStructuredValue(kind SettingKindName, tree *schema.Value) (SettingValue
 	case SettingKindModels:
 		return ModelsValue{Tree: tree}, nil
 	case SettingKindCompaction:
-		return CompactionValue{Tree: tree}, nil
+		return CompactionValue{tree: tree}, nil
 	case SettingKindLineup:
-		return LineupValue{Tree: tree}, nil
+		return LineupValue{tree: tree}, nil
 	case SettingKindList:
 		return ListValue{Tree: tree}, nil
 	case SettingKindBoolean, SettingKindNumber, SettingKindChoice, SettingKindPrompt, SettingKindSigner, SettingKindText:
@@ -406,7 +406,7 @@ func CompactionValueOf(table CompactionTable) CompactionValue {
 		}
 		tree.Set(harness, models)
 	}
-	return CompactionValue{Tree: tree}
+	return CompactionValue{tree: tree}
 }
 
 // LineupValueOf is the council lineup as a setting value, its keys in alphabetical order.
@@ -415,7 +415,7 @@ func LineupValueOf(lineup map[string][]string) LineupValue {
 	for _, harness := range slices.Sorted(maps.Keys(lineup)) {
 		tree.Set(harness, TextTree(lineup[harness]))
 	}
-	return LineupValue{Tree: tree}
+	return LineupValue{tree: tree}
 }
 
 // TextTree is a JSON array of strings.

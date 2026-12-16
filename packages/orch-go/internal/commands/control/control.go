@@ -53,7 +53,7 @@ type dispatchSettings struct {
 	view  *orchd.AgentView
 	// Handle is what the caller called the agent back to itself: its handle, else its key.
 	Handle      string
-	Prompt      string
+	prompt      string
 	keepContext bool
 }
 
@@ -645,7 +645,7 @@ func CmdDispatch(ctx context.Context, services types.DaemonClient, args []string
 		return err
 	}
 	headerContext := placement.WorkerHeaderContextOf(self, current, dispatchWorkerPlace(resolved))
-	result, err := DispatchToAgent(ctx, services, services.Logger, key, resolved.Prompt, types.DispatchToAgentOptions{Raw: resolved.raw, Harness: resolved.adapter, Context: &headerContext, Gov: &gov})
+	result, err := DispatchToAgent(ctx, services, services.Logger, key, resolved.prompt, types.DispatchToAgentOptions{Raw: resolved.raw, Harness: resolved.adapter, Context: &headerContext, Gov: &gov})
 	if err != nil {
 		return err
 	}
@@ -734,7 +734,7 @@ func resolveDispatchSettings(ctx context.Context, services types.DaemonClient, s
 	if err != nil {
 		return dispatchSettings{}, err
 	}
-	return dispatchSettings{adapter: adapter, model: session.RequestedModel(flags.AgentFlags).Value, raw: flags.Raw, json: flags.JSON, ent: ent, view: resolved.View, Handle: handle, Prompt: workerprompt.TaskWithReferences(prompt, references), keepContext: flags.KeepContext}, nil
+	return dispatchSettings{adapter: adapter, model: session.RequestedModel(flags.AgentFlags).Value, raw: flags.Raw, json: flags.JSON, ent: ent, view: resolved.View, Handle: handle, prompt: workerprompt.TaskWithReferences(prompt, references), keepContext: flags.KeepContext}, nil
 }
 
 // dispatchTargetAndPrompt reads the dispatch target (the first positional) and the prompt body; both are required.

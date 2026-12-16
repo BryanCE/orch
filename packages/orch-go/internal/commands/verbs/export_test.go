@@ -77,7 +77,7 @@ var PickedSpec = pickedSpec
 var RenderEvent = renderEvent
 var RenderSections = renderSections
 var SettingsEditorMode = settingsEditorMode
-var StartEventsLiveStream = startEventsLiveStream
+var WriteEventsNotices = writeEventsNotices
 
 type PaneAnswer = paneAnswer
 var PrintPromptEntries = printPromptEntries

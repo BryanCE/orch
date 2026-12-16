@@ -52,8 +52,8 @@ type EventsOptions struct {
 
 // eventsContext is what one running stream filters and writes with.
 type eventsContext struct {
-	Options EventsOptions
-	Accepts func(event orchd.NotifyEvent) bool
+	options EventsOptions
+	accepts func(event orchd.NotifyEvent) bool
 	Emit    func(event orchd.NotifyEvent, streamSeq int64) bool
 }
 
@@ -244,20 +244,20 @@ func streamEvents(ctx context.Context, services types.Services, verb orchd.Strea
 	if err != nil {
 		return err
 	}
-	eventsContext := eventsContext{Options: options, Accepts: accepts, Emit: eventWriter(options, shows, settings.Monitor.SummaryChars)}
+	eventsContext := eventsContext{options: options, accepts: accepts, Emit: eventWriter(options, shows, settings.Monitor.SummaryChars)}
 	// Notification delivery is orchd's, not the client's: the daemon fans every
 	// transition out to the sinks configured in settings.json whether or not
 	// anyone is streaming. `orch events` only renders.
 	ports := eventsLiveStreamPorts{
-		Verb:        verb,
+		verb:        verb,
 		WriteNotice: commands.Stdout.Print,
-		StartTransport: func() EventsTransport {
+		startTransport: func() EventsTransport {
 			return startEventsTransport(ctx, eventsContext, daemon, verb)
 		},
 		OwnedAgents: func() int { return ownedAgentCount(scope, fleet.Views) },
 	}
 	writeEventsNotices(options, scope, ports)
-	transport := ports.StartTransport()
+	transport := ports.startTransport()
 	signals, stopSignals := commands.TerminationSignals()
 	defer stopSignals()
 	go func() {
@@ -329,11 +329,11 @@ func testedState(invocation cli.Invocation) (string, error) {
 
 // eventsLiveStreamPorts is what startEventsLiveStream reaches the machine through.
 type eventsLiveStreamPorts struct {
-	// Verb is the verb that armed the stream, named in the notice so a person knows which one is silent. Empty means events.
-	Verb orchd.StreamVerb
+	// verb is the verb that armed the stream, named in the notice so a person knows which one is silent. Empty means events.
+	verb orchd.StreamVerb
 
 	WriteNotice    func(line string)
-	StartTransport func() EventsTransport
+	startTransport func() EventsTransport
 
 	// ToTerminal is whether stdout is a terminal, so the banner reaches a person rather than a parser. Nil asks stdout.
 	ToTerminal orchd.Optional[bool]
@@ -352,7 +352,7 @@ func writeEventsNotices(options EventsOptions, scope policy.ResolvedCallerScope,
 		owned = ports.OwnedAgents()
 	}
 	if !options.JSON && scope.Mine && owned == 0 {
-		verb := ports.Verb
+		verb := ports.verb
 		if verb == "" {
 			verb = orchd.StreamVerbEvents
 		}
@@ -707,10 +707,10 @@ func startEventsTransport(ctx context.Context, eventsContext eventsContext, serv
 			event := value
 			delivery.Lock()
 			defer delivery.Unlock()
-			if !eventsContext.Accepts(event) {
+			if !eventsContext.accepts(event) {
 				return
 			}
-			if eventsContext.Emit(event, streamSeq) && eventsContext.Options.Once {
+			if eventsContext.Emit(event, streamSeq) && eventsContext.options.Once {
 				go transport.Close()
 			}
 		}, func(refusal string) {
@@ -718,10 +718,10 @@ func startEventsTransport(ctx context.Context, eventsContext eventsContext, serv
 			go transport.Close()
 		})
 	}
-	if !eventsContext.Options.SinceSeq.Set {
+	if !eventsContext.options.SinceSeq.Set {
 		openSubscription(nil)
 	} else {
-		sinceSeq := eventsContext.Options.SinceSeq.Value
+		sinceSeq := eventsContext.options.SinceSeq.Value
 		go func() {
 			subscribed, err := client.RpcCall(ctx, orchDir, wire.SubscribeEventsCall(wire.SubscribeEventsParams{}), timeoutMs)
 			if err != nil {
@@ -742,10 +742,10 @@ func startEventsTransport(ctx context.Context, eventsContext eventsContext, serv
 		for _, question := range result.answer.Questions {
 			event := pendingQuestionEvent(question)
 			delivery.Lock()
-			accepted := eventsContext.Accepts(event)
+			accepted := eventsContext.accepts(event)
 			emitted := accepted && eventsContext.Emit(event, 0)
 			delivery.Unlock()
-			if emitted && eventsContext.Options.Once {
+			if emitted && eventsContext.options.Once {
 				transport.Close()
 				break
 			}

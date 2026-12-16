@@ -359,7 +359,7 @@ func SetModel(ctx context.Context, state *server.DaemonState, params wire.SetMod
 			if err != nil {
 				return wire.SetModelResult{}, err
 			}
-			model, err := expectVariant[orchd.PeerDriveResultModel](answer)
+			model, err := orchd.ExpectVariant[orchd.PeerDriveResultModel](answer)
 			if err != nil {
 				return wire.SetModelResult{}, err
 			}
@@ -491,7 +491,7 @@ func ClearSession(ctx context.Context, state *server.DaemonState, params wire.Cl
 			if err != nil {
 				return wire.ClearSessionResult{}, err
 			}
-			cleared, err := expectVariant[orchd.PeerDriveResultClear](answer)
+			cleared, err := orchd.ExpectVariant[orchd.PeerDriveResultClear](answer)
 			if err != nil {
 				return wire.ClearSessionResult{}, err
 			}
@@ -807,7 +807,7 @@ func linkedHostsRunningAgents(ctx context.Context, state *server.DaemonState) ([
 
 // hostAnswer is what one linked host answered.
 type hostAnswer[T any] struct {
-	Host   string
+	host   string
 	Answer T
 }
 
@@ -836,7 +836,7 @@ func askLinkedHosts[T any](ctx context.Context, state *server.DaemonState, ask f
 	result := linkedAnswers[T]{answers: []hostAnswer[T]{}, unreachable: []hostUnreachable{}}
 	for index, host := range asked {
 		if errs[index] == nil {
-			result.answers = append(result.answers, hostAnswer[T]{Host: host.Name, Answer: answers[index]})
+			result.answers = append(result.answers, hostAnswer[T]{host: host.Name, Answer: answers[index]})
 		} else {
 			result.unreachable = append(result.unreachable, hostUnreachable{Host: host.Name, reason: errs[index].Error()})
 		}

@@ -688,16 +688,22 @@ func CmdMove(ctx context.Context, services types.Services, args []string) error 
 	if acted == nil {
 		return nil
 	}
-	if options.json {
+	printMoved(*acted, options.json, newTab)
+	return nil
+}
+
+// printMoved reports a done move: as JSON, or as the group it went to.
+func printMoved(acted actedPane, asJSON, newTab bool) {
+	switch {
+	case asJSON:
 		commands.Print(orchjson.Text(orchd.MoveOutput{Target: acted.done.Handle, Moved: orchd.MoveOutputMovedTrue, NewTab: newTab, Tab: acted.done.Group}, false) + "\n")
-	} else if newTab {
+	case newTab:
 		commands.Print(fmt.Sprintf("Moved %sto a new group.\n", acted.name))
-	} else {
+	default:
 		groupID := "<nil>"
 		if acted.done.Group.Set {
 			groupID = acted.done.Group.Value
 		}
 		commands.Print(fmt.Sprintf("Moved %sto group %s.\n", acted.name, groupID))
 	}
-	return nil
 }

@@ -110,5 +110,10 @@ The CLI talks to this machine's orchd and nothing else. Everything that touches 
 `packages/orch/laws/` states what orch's code must keep true, and `packages/garm/laws/` what garm's must, as Bend laws with proofs, checked by `bun check`. Its header in `LAWS.bend` explains the layout. A failing law names what breaks it: change the code until it holds. A law changes only when Bryan changes what the code means.
 Run without asking: `bun run laws`, `bun scripts/laws/facts.ts <topic>`, `cargo run --example facts` in `packages/garm/`, and `bend` on a file in either `laws/` (with `--verdict`, or `bend guide` and `bend base` to read). Each extractor writes only `laws/*Facts.bend` and a temp store it deletes.
 
-# RULE 23. GO PORT WORK RUNS BY THE SYSTEM: ONE PROBLEM, ONE OWNER, SMALL CHECKED TASKS, ONE GATE.
-Read `go-port/SYSTEM.md` before any work on the list `go-port/todo.md`: it is the system, and its "Banned" table lists each method that failed. Read it before the first edit under `packages/orch-go/`, and before the first edit of a parity script or a parity case file. The work is the causes in the list the checks print, on WSL. The class a change covers is each place where its cause lives. A change of one kind at many sites (a type, a name, a signature) is done by a program that rewrites each site by type information, in one pass over the module; a hand edit or a helper takes only a site that the program cannot decide. The lead asks "which program does this change?" before an owner starts, and the factory refuses a work copy for a problem of more than 30 sites that names no program. Nothing in the loop waits for a person.
+# RULE 23. GO PORT WORK IS DONE IN THE CHECKOUT, IN GIT, BY WHOEVER IS AT THE PROBLEM. A CLAIM HAS ITS OUTPUT.
+The list is `go-port/todo.md`. `go-port/SYSTEM.md` is three steps: the list, the work, the mark. The work is the causes in the list the checks print, on WSL.
+- Every edit is made in the checkout, or in a git worktree when Bryan orders a second problem at the same time. Never in a temp dir, a scratchpad or a copy of the repo, on any machine. Work that git cannot see is lost work.
+- Fix the code directly: read it, edit it, check it, land it. No role, plan, agent or tool stands between a problem and its fix.
+- A tool that does a change at many sites is a file in the repo under `go-port/factory/programs/`.
+- "Done", "passes" and "landed" are said only with the check's output from this checkout, run after the last edit. The proof of the cause is run and shown.
+- Nothing in the loop waits for a person.

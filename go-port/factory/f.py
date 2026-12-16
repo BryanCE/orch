@@ -531,10 +531,10 @@ def not_ready(cause):
     name = cause["id"]
     if not (HERE / "sites" / f"{name}.tsv").exists():
         return (f"factory: banned: work with no decided fix. Find the shared point of '{name}' and write the decision per site group in "
-                f"go-port/factory/sites/{name}.tsv first. See go-port/SYSTEM.md, outer loop, steps 1 and 2.")
+                f"go-port/factory/sites/{name}.tsv first.")
     sites = site_count(cause)
     if sites > CONFIG["program_sites"] and not has_method(cause):
-        return (f"NO PROGRAM: {name} has {sites} sites. A change at many sites is one rewrite program (go-port/SYSTEM.md, \"The lesson of optionals\"). "
+        return (f"NO PROGRAM: {name} has {sites} sites. A change at many sites is one rewrite program. "
                 'Write the line "method: program <command>" in go-port/todo.md, or "method: hand <reason>".')
     return None
 
@@ -559,7 +559,7 @@ def make_cell(cause):
         record("cell", name, place=where)
     said = "the checkout: this cause is the subject" if tree == REPO else f"a git worktree on the branch {branch_of(name)}: this cause is not the subject"
     print(f"place  {tree}   ({said})\ncause  {name}: {cause['title']}\npoint  {cause['point']}\nproof  {cause['proof']}\n"
-          f"The system and the rules: go-port/SYSTEM.md. The shape of this cause: go-port/todo.md.\n"
+          f"The shape of this cause: go-port/todo.md.\n"
           f"Edit only below {tree}/packages. Run a command there: {TOOL} run {name} packages/orch-go go test ./internal/<package>/...\n"
           f"The fast check: {TOOL} check {name}\n"
           f"Land a round: {TOOL} land {name}   (one full check; a round that passes is one commit)")
@@ -887,9 +887,7 @@ def loop_lines():
     name = subject()
     if not name:
         return ["subject: none. Name one in go-port/todo.md with the line `subject: <cause>`."]
-    states = task_states(name)
-    return [f"SUBJECT (outer loop): {name}, worked in the checkout. Tasks (inner loop): " + ", ".join(f"{owner} {last['state']}" for owner, last in states.items()),
-            f"  one task: edit its files below {REPO}/packages, then {TOOL} check {name} <its package folders>. All verified: {TOOL} close"]
+    return [f"subject: {name}, worked in the checkout {REPO}. Fast check: {TOOL} check {name} <package folders>. Land: {TOOL} land {name}"]
 
 
 def outcome(cause):
@@ -968,14 +966,14 @@ def checkout_line():
 
 
 def status():
-    lines = ["FACTORY: read go-port/SYSTEM.md first: the system and what is banned. The list is go-port/todo.md. One problem, one owner, small checked tasks, one gate, one commit per landing.",
+    lines = ["FACTORY: the list is go-port/todo.md. Work in the checkout, in git, never in a temp dir or a copy. Fix the code directly. One gate, one commit per landing. A claim has its output.",
              *alarms(), *loop_lines(), checkout_line()]
     for row in rows():
         lines.append(f"  {row['state']:6} {row['id']:18} landed {row['landed']}  refused {row['refused']}  {row['title']}")
     worked = ", ".join(f"{name} in {'the checkout' if tree == REPO else tree}" for name, tree in places().items())
     lines.append(f"places of work: {worked or 'none'}")
     lines += [f"  {entry['at'][5:16]} {entry['event']:8} {entry['cause'] or ''} {entry.get('reason', '')}"[:150] for entry in events()[-5:]]
-    lines.append(f"commands: {TOOL} cell|run|check|rebase|land|park|report. An owner of a problem is Opus on Bryan's order; a helper is haiku. "
+    lines.append(f"commands: {TOOL} cell|run|check|rebase|land|park|report. "
                  "The subject is worked in the checkout; a second problem gets a git worktree. Bryan's page: bun factory (runs in his terminal; Ctrl+C stops it).")
     return "\n".join(lines)
 
@@ -1363,7 +1361,7 @@ def denial(tool, asked, cwd):
         if inside in OWNED:
             return f"{inside} is not yours to edit. It is written by {TOOL}."
         if tool == "Write" and inside.startswith("go-port/") and inside.endswith(".md") and inside not in DOCS and not path.exists():
-            return "Banned: a new document below go-port/. The system is go-port/SYSTEM.md and the list is go-port/todo.md. Put the text there."
+            return "A new document below go-port/: the list is go-port/todo.md. Put the text there."
     if tool in AGENT_TOOLS and asked.get("model") not in CONFIG["agent_models"]:
         return f"A sub agent names its model, and the model is one of: {', '.join(CONFIG['agent_models'])}. This call has model={asked.get('model')!r}."
     if tool == "Bash":

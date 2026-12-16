@@ -101,44 +101,42 @@ func eventFieldsOf(event orchd.NotifyEvent) eventFields {
 	}
 	switch kind {
 	case orchd.NotifyEventKindTransition:
-		value, err := event.AsTransition()
-		if err != nil {
-			return eventFields{}
-		}
-		return eventFields{key: value.Key, kind: kind, newState: string(value.NewState), oldState: string(value.OldState), space: value.Space, holder: value.Holder, spawnedBy: value.SpawnedBy}
+		return decodedFields(event.AsTransition, func(value orchd.NotifyEventTransition) eventFields {
+			return eventFields{key: value.Key, kind: kind, newState: string(value.NewState), oldState: string(value.OldState), space: value.Space, holder: value.Holder, spawnedBy: value.SpawnedBy}
+		})
 	case orchd.NotifyEventKindAsking:
-		value, err := event.AsAsking()
-		if err != nil {
-			return eventFields{}
-		}
-		return eventFields{key: value.Key, kind: kind, newState: string(value.NewState), oldState: string(value.OldState), space: value.Space, holder: value.Holder, spawnedBy: value.SpawnedBy}
+		return decodedFields(event.AsAsking, func(value orchd.NotifyEventAsking) eventFields {
+			return eventFields{key: value.Key, kind: kind, newState: string(value.NewState), oldState: string(value.OldState), space: value.Space, holder: value.Holder, spawnedBy: value.SpawnedBy}
+		})
 	case orchd.NotifyEventKindMessage:
-		value, err := event.AsMessage()
-		if err != nil {
-			return eventFields{}
-		}
-		return eventFields{key: value.Key, kind: kind, newState: string(value.NewState), space: value.Space, holder: value.Holder, spawnedBy: value.SpawnedBy}
+		return decodedFields(event.AsMessage, func(value orchd.NotifyEventMessage) eventFields {
+			return eventFields{key: value.Key, kind: kind, newState: string(value.NewState), space: value.Space, holder: value.Holder, spawnedBy: value.SpawnedBy}
+		})
 	case orchd.NotifyEventKindClosed:
-		value, err := event.AsClosed()
-		if err != nil {
-			return eventFields{}
-		}
-		return eventFields{key: value.Key, kind: kind, newState: string(value.NewState), oldState: string(value.OldState), space: value.Space, holder: value.Holder, spawnedBy: value.SpawnedBy}
+		return decodedFields(event.AsClosed, func(value orchd.NotifyEventClosed) eventFields {
+			return eventFields{key: value.Key, kind: kind, newState: string(value.NewState), oldState: string(value.OldState), space: value.Space, holder: value.Holder, spawnedBy: value.SpawnedBy}
+		})
 	case orchd.NotifyEventKindHarness:
-		value, err := event.AsHarness()
-		if err != nil {
-			return eventFields{}
-		}
-		return eventFields{key: value.Key, kind: kind, newState: string(value.NewState), space: value.Space, holder: value.Holder, spawnedBy: value.SpawnedBy}
+		return decodedFields(event.AsHarness, func(value orchd.NotifyEventHarness) eventFields {
+			return eventFields{key: value.Key, kind: kind, newState: string(value.NewState), space: value.Space, holder: value.Holder, spawnedBy: value.SpawnedBy}
+		})
 	case orchd.NotifyEventKindTask:
-		value, err := event.AsTask()
-		if err != nil {
-			return eventFields{}
-		}
-		return eventFields{key: value.Key, kind: kind, newState: string(value.NewState), oldState: string(value.OldState), space: value.Space, holder: value.Holder, spawnedBy: value.SpawnedBy}
+		return decodedFields(event.AsTask, func(value orchd.NotifyEventTask) eventFields {
+			return eventFields{key: value.Key, kind: kind, newState: string(value.NewState), oldState: string(value.OldState), space: value.Space, holder: value.Holder, spawnedBy: value.SpawnedBy}
+		})
 	default:
 		return eventFields{}
 	}
+}
+
+// decodedFields is the fields build reads from the event as decode decodes it, or none when it does
+// not decode.
+func decodedFields[T any](decode func() (T, error), build func(T) eventFields) eventFields {
+	value, err := decode()
+	if err != nil {
+		return eventFields{}
+	}
+	return build(value)
 }
 
 func inWatcherScope(event orchd.NotifyEvent, scope policy.ResolvedCallerScope, callerSpace orchd.Optional[string]) bool {

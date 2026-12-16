@@ -236,6 +236,4 @@ func (w *Waiters) KeyCount() int {
 	return len(w.waiting)
 }
 
-func SetEntrypoint(b *Boot, entrypoint string) { b.entrypoint = entrypoint }
-
 func EntrypointOf(b Boot) string { return b.entrypoint }

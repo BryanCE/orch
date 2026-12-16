@@ -276,7 +276,7 @@ func TestScreenOf(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if !screen.Files.Local.Set || screen.Files.Local.Value != "/project/settings.json" || screen.Editing != "local" || !screen.Status.Set || screen.Status.Value != "saved" {
+	if screen.Files.Local != orchd.Some("/project/settings.json") || screen.Editing != "local" || screen.Status != orchd.Some("saved") {
 		t.Fatalf("screen = %+v", screen)
 	}
 }
@@ -329,11 +329,11 @@ func TestWritableFocusSaysWhyItRefuses(t *testing.T) {
 	signer := editorRow(grantSignerKey, "grants", true)
 	signer.Spec.Type = types.SettingKind{Kind: types.SettingKindSigner}
 	session := stubSession(reg, GlobalSaveMode{}, &savedWrites{}, signer)
-	if entry := writableFocus(session, "is read-only"); entry != nil || !session.Status.Set || session.Status.Value != signerFixed {
+	if entry := writableFocus(session, "is read-only"); entry != nil || session.Status != orchd.Some(signerFixed) {
 		t.Fatalf("signer row: entry %v status %v", entry, session.Status)
 	}
 	readOnly := stubSession(reg, GlobalSaveMode{}, &savedWrites{}, editorRow("a.one", "a", false))
-	if entry := writableFocus(readOnly, "is read-only"); entry != nil || !readOnly.Status.Set || readOnly.Status.Value != "a.one is read-only" {
+	if entry := writableFocus(readOnly, "is read-only"); entry != nil || readOnly.Status != orchd.Some("a.one is read-only") {
 		t.Fatalf("read-only row: entry %v status %v", entry, readOnly.Status)
 	}
 	scoped := stubSession(reg, LocalSaveMode{Local: globalManager("{}")}, &savedWrites{}, editorRow("a.one", "a", true))

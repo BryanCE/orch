@@ -61,159 +61,192 @@ func watchFile[T any](file string, opts fileWatchOptions[T]) (types.SettingsWatc
 	if err != nil {
 		return nil, err
 	}
-	name := filepath.Base(target)
-	warn := func(message string) {
-		if opts.OnWarn != nil {
-			opts.OnWarn(message)
-		}
+	w := &fileWatch[T]{opts: opts, watcher: watcher, target: target, floor: floor, loadedStat: statSignature(target)}
+	handle := settingsWatch{stop: w.stop, reload: func() { w.reload(true) }}
+	if !w.arm() {
+		return handle, nil
 	}
+	go w.run()
+	return handle, nil
+}
 
-	var mu sync.Mutex
-	stopped := false
-	standing := ""
-	loadedStat := statSignature(target)
-	badState := ""
+// fileWatch is one running watch of a file, standing in a directory on the way to it.
+type fileWatch[T any] struct {
+	opts    fileWatchOptions[T]
+	watcher *fsnotify.Watcher
+	target  string
+	floor   string
 
-	// Keeping the last-good value is the absence of a call, not a cached copy: a failed load never
-	// reaches OnChange, so the caller still holds the last value that loaded cleanly.
-	reload := func(force bool) {
-		mu.Lock()
-		if stopped {
-			mu.Unlock()
-			return
-		}
-		currentStat := statSignature(target)
-		if !force && currentStat == loadedStat {
-			mu.Unlock()
-			return
-		}
-		loaded, loadErr := opts.Load()
-		if loadErr == nil {
-			loadedStat = currentStat
-			badState = ""
-			mu.Unlock()
-			opts.OnChange(loaded)
-			return
-		}
-		state := fmt.Sprintf("%s:%s", currentStat, loadErr.Error())
-		repeat := state == badState
-		badState = state
-		mu.Unlock()
-		if !repeat {
-			warn(loadErr.Error())
-		}
-	}
-	stop := func() {
-		mu.Lock()
-		if stopped {
-			mu.Unlock()
-			return
-		}
-		stopped = true
-		mu.Unlock()
-		if err := watcher.Close(); err != nil {
-			warn(fmt.Sprintf("close settings watch: %v", err))
-		}
-	}
-	// arm moves the watch to the deepest existing directory on the way to the file. It reports false
-	// when the floor is gone and the watch has stopped.
-	arm := func() bool {
-		mu.Lock()
-		if stopped {
-			mu.Unlock()
-			return false
-		}
-		var removeErr error
-		if standing != "" {
-			removeErr = watcher.Remove(standing)
-			standing = ""
-		}
-		deepest := deepestDirectory(filepath.Dir(target), floor)
-		if !deepest.Set {
-			mu.Unlock()
-			if removeErr != nil {
-				warn(fmt.Sprintf("remove settings watch: %v", removeErr))
-			}
-			stop()
-			if opts.OnGone != nil {
-				opts.OnGone()
-			}
-			return false
-		}
-		if err := watcher.Add(deepest.Value); err != nil {
-			mu.Unlock()
-			if removeErr != nil {
-				warn(fmt.Sprintf("remove settings watch: %v", removeErr))
-			}
-			warn(err.Error())
-			return true
-		}
-		standing = deepest.Value
-		mu.Unlock()
-		if removeErr != nil {
-			warn(fmt.Sprintf("remove settings watch: %v", removeErr))
-		}
-		return true
-	}
-	moved := func() {
-		if arm() {
-			reload(false)
-		}
-	}
-	// next is the name the watch waits for in the directory it stands in: the file's own name, or the
-	// next directory down on the way to it.
-	next := func(directory string) (string, bool) {
-		if directory == filepath.Dir(target) {
-			return name, true
-		}
-		rest, err := filepath.Rel(directory, target)
-		if err != nil {
-			return name, true
-		}
-		return strings.Split(rest, string(filepath.Separator))[0], false
-	}
+	mu         sync.Mutex
+	stopped    bool
+	standing   string
+	loadedStat string
+	badState   string
+}
 
-	if !arm() {
-		return settingsWatch{stop: stop, reload: func() { reload(true) }}, nil
+// warn passes a message to the caller's warning hook, when it has one.
+func (w *fileWatch[T]) warn(message string) {
+	if w.opts.OnWarn != nil {
+		w.opts.OnWarn(message)
 	}
-	go func() {
-		for {
-			select {
-			case event, ok := <-watcher.Events:
-				if !ok {
-					return
-				}
-				mu.Lock()
-				directory := standing
-				mu.Unlock()
-				if directory == "" || !util.IsDirectory(directory) {
-					moved()
-					continue
-				}
-				wanted, atFile := next(directory)
-				base := filepath.Base(event.Name)
-				if atFile {
-					if namesFile(wanted, orchd.Some(base)) {
-						reload(false)
-					}
-				} else if base == wanted && util.IsDirectory(filepath.Join(directory, wanted)) {
-					moved()
-				}
-			case watchErr, ok := <-watcher.Errors:
-				if !ok {
-					return
-				}
-				mu.Lock()
-				directory := standing
-				mu.Unlock()
-				if util.IsDirectory(directory) {
-					warn(watchErr.Error())
-				}
-				moved()
-			}
+}
+
+// reload loads the file when its signature changed since the last clean load, or always when forced.
+// Keeping the last-good value is the absence of a call, not a cached copy: a failed load never
+// reaches OnChange, so the caller still holds the last value that loaded cleanly.
+func (w *fileWatch[T]) reload(force bool) {
+	w.mu.Lock()
+	if w.stopped {
+		w.mu.Unlock()
+		return
+	}
+	currentStat := statSignature(w.target)
+	if !force && currentStat == w.loadedStat {
+		w.mu.Unlock()
+		return
+	}
+	loaded, loadErr := w.opts.Load()
+	if loadErr == nil {
+		w.loadedStat = currentStat
+		w.badState = ""
+		w.mu.Unlock()
+		w.opts.OnChange(loaded)
+		return
+	}
+	state := fmt.Sprintf("%s:%s", currentStat, loadErr.Error())
+	repeat := state == w.badState
+	w.badState = state
+	w.mu.Unlock()
+	if !repeat {
+		w.warn(loadErr.Error())
+	}
+}
+
+// stop ends the watch once.
+func (w *fileWatch[T]) stop() {
+	w.mu.Lock()
+	if w.stopped {
+		w.mu.Unlock()
+		return
+	}
+	w.stopped = true
+	w.mu.Unlock()
+	if err := w.watcher.Close(); err != nil {
+		w.warn(fmt.Sprintf("close settings watch: %v", err))
+	}
+}
+
+// arm moves the watch to the deepest existing directory on the way to the file. It reports false
+// when the floor is gone and the watch has stopped.
+func (w *fileWatch[T]) arm() bool {
+	w.mu.Lock()
+	if w.stopped {
+		w.mu.Unlock()
+		return false
+	}
+	var removeErr error
+	if w.standing != "" {
+		removeErr = w.watcher.Remove(w.standing)
+		w.standing = ""
+	}
+	deepest := deepestDirectory(filepath.Dir(w.target), w.floor)
+	var addErr error
+	if deepest.Set {
+		addErr = w.watcher.Add(deepest.Value)
+		if addErr == nil {
+			w.standing = deepest.Value
 		}
-	}()
-	return settingsWatch{stop: stop, reload: func() { reload(true) }}, nil
+	}
+	w.mu.Unlock()
+	if removeErr != nil {
+		w.warn(fmt.Sprintf("remove settings watch: %v", removeErr))
+	}
+	if !deepest.Set {
+		w.floorGone()
+		return false
+	}
+	if addErr != nil {
+		w.warn(addErr.Error())
+	}
+	return true
+}
+
+// floorGone stops the watch and tells the caller the floor is gone.
+func (w *fileWatch[T]) floorGone() {
+	w.stop()
+	if w.opts.OnGone != nil {
+		w.opts.OnGone()
+	}
+}
+
+// moved re-arms the watch and reloads when it still stands.
+func (w *fileWatch[T]) moved() {
+	if w.arm() {
+		w.reload(false)
+	}
+}
+
+// next is the name the watch waits for in the directory it stands in: the file's own name, or the
+// next directory down on the way to it.
+func (w *fileWatch[T]) next(directory string) (string, bool) {
+	name := filepath.Base(w.target)
+	if directory == filepath.Dir(w.target) {
+		return name, true
+	}
+	rest, err := filepath.Rel(directory, w.target)
+	if err != nil {
+		return name, true
+	}
+	return strings.Split(rest, string(filepath.Separator))[0], false
+}
+
+// standingDirectory is the directory the watch stands in now.
+func (w *fileWatch[T]) standingDirectory() string {
+	w.mu.Lock()
+	defer w.mu.Unlock()
+	return w.standing
+}
+
+// run follows the watcher's events and errors until it closes.
+func (w *fileWatch[T]) run() {
+	for {
+		select {
+		case event, ok := <-w.watcher.Events:
+			if !ok {
+				return
+			}
+			w.onEvent(event)
+		case watchErr, ok := <-w.watcher.Errors:
+			if !ok {
+				return
+			}
+			if util.IsDirectory(w.standingDirectory()) {
+				w.warn(watchErr.Error())
+			}
+			w.moved()
+		}
+	}
+}
+
+// onEvent reloads on an event for the file, and moves the watch when its directory went or the next
+// directory down appeared.
+func (w *fileWatch[T]) onEvent(event fsnotify.Event) {
+	directory := w.standingDirectory()
+	if directory == "" || !util.IsDirectory(directory) {
+		w.moved()
+		return
+	}
+	wanted, atFile := w.next(directory)
+	base := filepath.Base(event.Name)
+	if atFile {
+		if namesFile(wanted, orchd.Some(base)) {
+			w.reload(false)
+		}
+		return
+	}
+	if base == wanted && util.IsDirectory(filepath.Join(directory, wanted)) {
+		w.moved()
+	}
 }
 
 // watchSettings watches the global file from its directory, which it makes private. The first load is

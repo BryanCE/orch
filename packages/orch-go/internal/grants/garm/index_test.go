@@ -33,7 +33,7 @@ func answers(t *testing.T, replies ...string) *run.Recorder {
 }
 
 // guardFor is garm as orch reaches it for /orch, with the runner.
-func guardFor(runner run.Runner) Garm {
+func guardFor(runner run.Runner) Client {
 	return GarmOf(types.OrchDir("/orch"), types.GrantSettings{KeyName: "garm", ChallengeTTLMS: 120000, CallTimeoutMS: 10000, ApprovalTTLMS: 600000}, "/bin/garm", []string{"PATH=/bin", "GARM_DIR=/old"}, runner)
 }
 

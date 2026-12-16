@@ -65,7 +65,7 @@ func writeFormsPlain(row textPayload) (sessionMail, string, error) {
 
 func TestExportedWriteHandlersHaveTheirSignatures(t *testing.T) {
 	var _ func(context.Context, *server.DaemonState, types.HereAgent, json.RawMessage, string) (types.OutboxDelivery, error) = deliverWrite
-	var _ func(*server.DaemonState) types.OutboxDeps = OutboxDeps
+	var _ func(*server.DaemonState) server.Outbox = Outbox
 	var _ func(context.Context, *server.DaemonState, string, orchd.Governance, types.Logger) error = GovernWrite
 	var _ func(context.Context, *server.DaemonState, string, string, string) (types.DeliveryAck, error) = DeliverTaskPrompt
 	var _ func(context.Context, *server.DaemonState, types.HereAgent, types.OutboxPayload, writeGate) (Accepted, error) = confirmTextWrite

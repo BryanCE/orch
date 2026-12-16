@@ -62,15 +62,18 @@ var goneHandleCodes = map[string]struct{}{
 	"terminal_not_found":    {},
 }
 
-// orcaInputRetry is the retry policy for Orca input commands.
-var orcaInputRetry = backends.RetryPolicyFor(func(err error) bool {
-	var commandError *orcaCommandError
-	if errors.As(err, &commandError) && commandError.Code.Set {
-		_, gone := goneHandleCodes[commandError.Code.Value]
-		return !gone
-	}
-	return true
-})
+// inputRetry is the retry policy for Orca input commands: every failure but a gone terminal is retried.
+func inputRetry() *types.RetryPolicy {
+	policy := backends.RetryPolicyFor(func(err error) bool {
+		var commandError *orcaCommandError
+		if errors.As(err, &commandError) && commandError.Code.Set {
+			_, gone := goneHandleCodes[commandError.Code.Value]
+			return !gone
+		}
+		return true
+	})
+	return &policy
+}
 
 // OrcaBinary returns the Orca executable name for this operating system.
 func OrcaBinary() string {

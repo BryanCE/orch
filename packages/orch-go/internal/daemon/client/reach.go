@@ -167,14 +167,19 @@ const logTailBytes int64 = 4_096
 
 // describeRecord is one record as one line a human reads: its event, and the message a crash carries.
 func describeRecord(record orchd.LogRecord) string {
-	if record.Fields != nil {
-		if value := record.Fields["message"]; value != nil {
-			if message, ok := (*value).(string); ok {
-				return record.Event + ": " + util.Collapse(message)
-			}
-		}
+	value := record.Fields["message"]
+	if value == nil || *value == nil {
+		return record.Event
 	}
-	return record.Event
+	raw, err := json.Marshal(*value)
+	if err != nil {
+		return record.Event
+	}
+	var message string
+	if err := json.Unmarshal(raw, &message); err != nil {
+		return record.Event
+	}
+	return record.Event + ": " + util.Collapse(message)
 }
 
 // orchdRecord reads one log line as an orchd record, or nil when it is none.

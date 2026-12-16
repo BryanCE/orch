@@ -102,28 +102,28 @@ type SettingsChange struct {
 // settings at start and holds each project's settings from the first time the project is asked for. A
 // settings file's directory event is the one thing that changes that state; the new value takes effect
 // at once and every subscriber is told. Nothing above it reads a settings file.
-type SettingsHandler interface {
+type SettingsHandler struct {
 	// ForProject is the held settings of directory's project file over the global file. Nil: the
 	// global file alone, every key, for a read that serves no one project.
-	ForProject(directory orchd.Optional[string]) (ProjectSettings, error)
+	ForProject func(directory orchd.Optional[string]) (ProjectSettings, error)
 	// EditGlobal is the global file's manager, for an edit of the file itself: its text as it
 	// stands, and a write. A read of a setting goes through ForProject.
-	EditGlobal() SettingsManager
+	EditGlobal func() SettingsManager
 	// EditProject is directory's project file's manager, for an edit of that file: its text as it
 	// stands, and a write. Nil where directory holds the global file, which has no project file.
-	EditProject(directory string) (SettingsManager, error)
+	EditProject func(directory string) (SettingsManager, error)
 	// Subscribe hears every change after it has taken effect. It returns the unsubscribe.
-	Subscribe(listener func(SettingsChange)) func()
+	Subscribe func(listener func(SettingsChange)) func()
 	// FollowGlobal follows the global file's directory events. orchd's root does it once; a
 	// handler over in-memory settings never does.
-	FollowGlobal() error
+	FollowGlobal func() error
 	// Following reports whether the global file's events are followed.
-	Following() bool
+	Following func() bool
 	// Reload loads every settings file now, as an edit would: `orch reload` asks for it. A settings
 	// file that will not load is the error, when the global file is not followed.
-	Reload() error
+	Reload func() error
 	// Stop ends every watch.
-	Stop()
+	Stop func()
 }
 
 // DaemonServices contains the services orchd uses for global and project settings.
@@ -132,7 +132,7 @@ type DaemonServices struct {
 	Logger          Logger                `json:"-"`
 	Host            Host                  `json:"host"`
 	Settings        GlobalSettingsManager `json:"-"`
-	SettingsHandler SettingsHandler       `json:"-"`
+	SettingsHandler *SettingsHandler      `json:"-"`
 	// SettingsFor is the handler's ForProject: the project file of directory over the global file,
 	// as held. Nil: the global file alone.
 	SettingsFor func(directory orchd.Optional[string]) (ProjectSettings, error) `json:"-"`

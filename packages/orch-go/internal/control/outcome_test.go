@@ -6,6 +6,7 @@ import (
 	"testing"
 	"time"
 
+	"github.com/BryanCE/orch/packages/orch-go/internal/orchd"
 	"github.com/BryanCE/orch/packages/orch-go/internal/parity"
 	"github.com/BryanCE/orch/packages/orch-go/internal/types"
 )
@@ -49,8 +50,8 @@ func TestAwaitControlOutcomeSettledFromAnotherGoroutine(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if got.ID != report.ID {
-		t.Fatalf("got id %q, want %q", got.ID, report.ID)
+	if got.Id != report.Id {
+		t.Fatalf("got id %q, want %q", got.Id, report.Id)
 	}
 }
 
@@ -64,18 +65,15 @@ func TestAwaitControlOutcomeTimeout(t *testing.T) {
 
 func outcomeReport(id string, failed bool) types.ControlOutcomeReport {
 	model := "provider/model"
-	report := types.ControlOutcomeReport{
-		ControlOutcome: types.ControlOutcome{
-			ID:        id,
-			Command:   "model",
-			Requested: types.ControlRequested{Model: model},
-		},
-		Key: "agent",
-	}
+	report := types.ControlOutcomeReport{ControlOutcomeBody: orchd.ControlOutcomeBody{Id: id, Command: "model"}, Key: "agent"}
+	report.Requested.Model = model
 	if failed {
 		report.Error = "rejected"
 		return report
 	}
-	report.Applied = &types.ControlApplied{Model: model}
+	report.Applied = &struct {
+		Model    string              `json:"model"`
+		Thinking orchd.ThinkingLevel `json:"thinking,omitempty"`
+	}{Model: model}
 	return report
 }

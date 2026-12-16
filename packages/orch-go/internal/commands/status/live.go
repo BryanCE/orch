@@ -46,13 +46,7 @@ func (v refreshState) Valid() bool {
 	return v == RefreshStateIdle || v == RefreshStateRunning || v == RefreshStateRunningWithPending
 }
 
-// RefreshController serializes refreshes.
-type RefreshController interface {
-	State() refreshState
-	Trigger()
-	Stop()
-}
-
+// refreshController serializes refreshes.
 type refreshController struct {
 	mu      sync.Mutex
 	state   refreshState
@@ -61,7 +55,7 @@ type refreshController struct {
 }
 
 // createRefreshController serializes refreshes while collapsing every burst during a read to one follow-up.
-func createRefreshController(read func()) RefreshController {
+func createRefreshController(read func()) *refreshController {
 	return &refreshController{state: RefreshStateIdle, read: read}
 }
 
@@ -199,7 +193,7 @@ func cmdStatusLive(ctx context.Context, services types.Services, options statusO
 		commands.Print(rendered)
 	})
 	refresh := func() { refreshController.Trigger() }
-	var subscription types.EventSubscription
+	var subscription *client.Subscription
 	stop := func() {
 		mu.Lock()
 		if stopped {

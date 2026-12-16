@@ -109,7 +109,7 @@ func CmdNew(ctx context.Context, services types.DaemonClient, args []string) err
 		if err != nil {
 			return ownedTarget{}, err
 		}
-		tuning := policy.NoTuning
+		tuning := policy.AgentTuning{}
 		var harness orchd.Optional[string]
 		if resolved.View != nil {
 			tuning = policy.PinnedTuning(*resolved.View)

@@ -17,8 +17,8 @@ func registryWith(providers []paneHudProvider) *Registry {
 
 func TestActivePaneHudIsInertWhenNoProviderClaimsTheAgent(t *testing.T) {
 	r := registryWith([]paneHudProvider{{
-		isActive: func(context.Context, types.AgentRecords, *string) bool { return false },
-		hud: func(context.Context, types.AgentRecords, *string) types.PaneHud {
+		isActive: func(context.Context, *types.AgentRecords, *string) bool { return false },
+		hud: func(context.Context, *types.AgentRecords, *string) types.PaneHud {
 			t.Fatal("an inactive provider was asked for its hud")
 			return nil
 		},
@@ -36,8 +36,8 @@ func TestActivePaneHudUsesTheFirstActiveProvider(t *testing.T) {
 	var calls []string
 	provider := func(name string, active bool) paneHudProvider {
 		return paneHudProvider{
-			isActive: func(context.Context, types.AgentRecords, *string) bool { return active },
-			hud: func(_ context.Context, _ types.AgentRecords, id *string) types.PaneHud {
+			isActive: func(context.Context, *types.AgentRecords, *string) bool { return active },
+			hud: func(_ context.Context, _ *types.AgentRecords, id *string) types.PaneHud {
 				return providerHud{
 					statusReporter: func(paneID orchd.Optional[string]) func(types.PaneStatusSnapshot) {
 						return func(snapshot types.PaneStatusSnapshot) {

@@ -33,7 +33,7 @@ func TestCheckSkillLinks(t *testing.T) {
 	if got.Status != types.CheckStatusWarn || got.Fix == nil || !strings.Contains(got.Detail, "is missing from the store") {
 		t.Fatalf("missing store: %#v", got)
 	}
-	if err := got.Fix.Apply(); err != nil {
+	if err := got.Apply(); err != nil {
 		t.Fatal(err)
 	}
 	got = CheckSkillLinks(settings, files, func(string) string { return root })

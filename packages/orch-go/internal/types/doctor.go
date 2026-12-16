@@ -2,17 +2,7 @@ package types
 
 import "github.com/BryanCE/orch/packages/orch-go/internal/orchd"
 
-// FixDescriptor is a repair a check offers. Apply makes the repair and returns the error the repair hit.
-type FixDescriptor struct {
-	Description string               `json:"description"`
-	Apply       func() error         `json:"-"`
-	Destructive orchd.Optional[bool] `json:"destructive,omitzero"`
-}
 type DoctorBackendReport = orchd.CheckBackend
-type IgnoredPresenceRecord struct {
-	Path   string `json:"path"`
-	Reason string `json:"reason"`
-}
 
 // CheckStatus is the outcome of one doctor check.
 type CheckStatus = orchd.CheckStatus
@@ -24,14 +14,12 @@ const (
 	CheckStatusSkip = orchd.CheckStatusSkip
 )
 
+// CheckResult is one check's finding, as orchd reports it, and the repair its fix describes.
 type CheckResult struct {
-	ID             string                  `json:"id"`
-	Label          string                  `json:"label"`
-	Status         CheckStatus             `json:"status"`
-	Detail         string                  `json:"detail"`
-	Fix            *FixDescriptor          `json:"fix,omitempty"`
-	Backends       []DoctorBackendReport   `json:"backends,omitzero"`
-	IgnoredRecords []IgnoredPresenceRecord `json:"ignoredRecords,omitempty"`
+	orchd.CheckFinding
+	// Apply makes the repair Fix describes and returns the error the repair hit. It is nil when the
+	// check offers no fix, and it never crosses the socket.
+	Apply func() error `json:"-"`
 }
 type BackendVersionObservation struct {
 	PlexerID  string                 `json:"plexerId"`

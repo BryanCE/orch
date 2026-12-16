@@ -7,6 +7,7 @@ import (
 	"sync"
 
 	orchlog "github.com/BryanCE/orch/packages/orch-go/internal/log"
+	heldpty "github.com/BryanCE/orch/packages/orch-go/internal/pty"
 	"github.com/BryanCE/orch/packages/orch-go/internal/types"
 )
 
@@ -24,14 +25,14 @@ type heldEntry struct {
 	pty         types.PtyProcess
 	request     types.HeldStartRequest
 	close       func()
-	screen      types.HeldScreen
+	screen      *heldpty.HeldScreen
 	subscribers map[*heldSubscriber]struct{}
 }
 
 // ptyHold is the screens fed by held PTYs or orchd writers, with one replay and live output path.
 type ptyHold struct {
 	provider types.PtyProvider
-	screens  types.HeldScreens
+	screens  func(cols, rows, scrollback int64) *heldpty.HeldScreen
 	settings func() types.HeldPtySettings
 	ended    func(key string, exit types.PtyExit, screen string)
 	exited   func()
@@ -50,7 +51,7 @@ type ptyHold struct {
 // so a program that dies at launch leaves its reason somewhere; nil hears nothing. exited hears
 // the same exit once the hold has let it go, so the liveness pass can write the agent exited at
 // once; nil hears nothing. logger gets what no caller can act on: a screen that cannot draw or end.
-func NewPtyHold(provider types.PtyProvider, screens types.HeldScreens, settings func() types.HeldPtySettings, ended func(key string, exit types.PtyExit, screen string), exited func(), logger types.Logger) *ptyHold {
+func NewPtyHold(provider types.PtyProvider, screens func(cols, rows, scrollback int64) *heldpty.HeldScreen, settings func() types.HeldPtySettings, ended func(key string, exit types.PtyExit, screen string), exited func(), logger types.Logger) *ptyHold {
 	if ended == nil {
 		ended = func(string, types.PtyExit, string) {}
 	}
@@ -93,15 +94,15 @@ func (h *ptyHold) Start(ctx context.Context, key string, request types.HeldStart
 	return pty.Pid(), nil
 }
 
-// heldWriter is a screen whose transcript orchd writes.
-type heldWriter struct {
+// HeldWriter is a screen whose transcript orchd writes.
+type HeldWriter struct {
 	hold  *ptyHold
 	entry *heldEntry
 	mu    sync.Mutex
 	done  bool
 }
 
-func (w *heldWriter) Write(text string) {
+func (w *HeldWriter) Write(text string) {
 	w.mu.Lock()
 	done := w.done
 	w.mu.Unlock()
@@ -110,10 +111,10 @@ func (w *heldWriter) Write(text string) {
 	}
 }
 
-func (w *heldWriter) Close() { w.entry.close() }
+func (w *HeldWriter) Close() { w.entry.close() }
 
 // OpenScreen opens a screen whose transcript orchd writes instead of a PTY.
-func (h *ptyHold) OpenScreen(key string, size types.PtyScreenSize) (types.PtyScreen, error) {
+func (h *ptyHold) OpenScreen(key string, size types.PtyScreenSize) (*HeldWriter, error) {
 	h.mu.Lock()
 	_, held := h.entries[key]
 	_, starting := h.starting[key]
@@ -121,7 +122,7 @@ func (h *ptyHold) OpenScreen(key string, size types.PtyScreenSize) (types.PtyScr
 		h.mu.Unlock()
 		return nil, alreadyHeld(key)
 	}
-	writer := &heldWriter{hold: h}
+	writer := &HeldWriter{hold: h}
 	entry := &heldEntry{}
 	entry.close = func() {
 		writer.mu.Lock()

@@ -248,10 +248,20 @@ type CompactionLaunch struct {
 	Args []string          `json:"args"`
 }
 
-// CompactionRole builds the launch-time compaction point.
-type CompactionRole interface {
-	EnvNames() []string
-	Launch(points map[string]float64, model orchd.Optional[string]) CompactionLaunch
+// CompactionRole builds the launch-time compaction point: the env names a launch can set, and the launch
+// for one point.
+type CompactionRole struct {
+	EnvNames []string
+	LaunchAt func(tokens float64) CompactionLaunch
+}
+
+// Launch is the compaction the model's configured point adds, or nothing when the model has none.
+func (r *CompactionRole) Launch(points map[string]float64, model orchd.Optional[string]) CompactionLaunch {
+	tokens, ok := points[model.Value]
+	if !model.Set || !ok {
+		return CompactionLaunch{Env: map[string]string{}, Args: []string{}}
+	}
+	return r.LaunchAt(tokens)
 }
 
 // InstallCommands maps host operating systems to install commands.
@@ -284,7 +294,7 @@ type AgentAdapter struct {
 	DefaultModel     defaultModelRole             `json:"-"`
 	Models           modelCatalogueRole           `json:"-"`
 	ModelWarm        ModelWarmRole                `json:"-"`
-	Compaction       CompactionRole               `json:"-"`
+	Compaction       *CompactionRole              `json:"-"`
 	Extensions       Extensions                   `json:"extensions"`
 	Version          harnessVersionRole           `json:"-"`
 	Acp              AcpRole                      `json:"-"`

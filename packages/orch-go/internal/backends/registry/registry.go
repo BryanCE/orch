@@ -18,8 +18,8 @@ import (
 )
 
 // Backend is one registered backend as the registry holds it. A backend is generic over its own handle
-// type, so the registry keeps it behind the calls a caller makes without knowing that type, and Unwrap
-// gives back the typed backend a caller that does know it asserts to.
+// type, so the registry keeps it behind the calls a caller makes without knowing that type, and Placed
+// and Headless give back the typed backend to a caller that needs its own handle type.
 type Backend interface {
 	// The backend with its handle erased to types.BackendHandle: every role takes and gives the erased handle.
 	types.Backend[types.BackendHandle]
@@ -29,13 +29,19 @@ type Backend interface {
 	HasGroupHome() bool
 	// Inventory lists the panes the backend's placement inventory holds, and reports false when the backend has none.
 	Inventory(ctx context.Context) ([]types.BackendTarget[types.BackendHandle], bool, error)
-	// Unwrap returns the typed backend the registry was given.
-	Unwrap() any
+	// Placed is the backend typed over the placed handle, and false when its handle is another.
+	Placed() (types.Backend[types.PlacedHandle], bool)
+	// Headless is the backend typed over the headless handle, and false when its handle is another.
+	Headless() (types.Backend[types.HeadlessHandle], bool)
 }
 
 // registered is a typed backend behind the registry's Backend.
 type registered[Handle types.BackendHandle] struct {
-	backend types.Backend[Handle]
+	backend  types.Backend[Handle]
+	of       convert[Handle]
+	named    func(string) (Handle, error)
+	placed   types.Backend[types.PlacedHandle]
+	headless types.Backend[types.HeadlessHandle]
 }
 
 func (r registered[Handle]) ID() types.BackendId { return r.backend.ID() }
@@ -63,7 +69,13 @@ func (r registered[Handle]) Inventory(ctx context.Context) ([]types.BackendTarge
 	return eraseTargets(listed), true, nil
 }
 
-func (r registered[Handle]) Unwrap() any { return r.backend }
+func (r registered[Handle]) Placed() (types.Backend[types.PlacedHandle], bool) {
+	return r.placed, r.placed != nil
+}
+
+func (r registered[Handle]) Headless() (types.Backend[types.HeadlessHandle], bool) {
+	return r.headless, r.headless != nil
+}
 
 // AgentBackend is the backend as the agent-facing contract, with every role taking the erased handle.
 func AgentBackend(_ context.Context, backend Backend) (types.Backend[types.BackendHandle], error) {
@@ -73,9 +85,14 @@ func AgentBackend(_ context.Context, backend Backend) (types.Backend[types.Backe
 	return backend, nil
 }
 
-// Wrap puts a typed backend behind the registry's Backend.
-func Wrap[Handle types.BackendHandle](backend types.Backend[Handle]) Backend {
-	return registered[Handle]{backend: backend}
+// WrapPlaced puts a plexer backend, typed over the placed handle, behind the registry's Backend.
+func WrapPlaced(backend types.Backend[types.PlacedHandle]) Backend {
+	return registered[types.PlacedHandle]{backend: backend, of: placedOf, named: placedNamed, placed: backend}
+}
+
+// WrapHeadless puts the headless backend behind the registry's Backend.
+func WrapHeadless(backend types.Backend[types.HeadlessHandle]) Backend {
+	return registered[types.HeadlessHandle]{backend: backend, of: headlessOf, named: headlessNamed, headless: backend}
 }
 
 // Backend validates and returns the requested registered backend.
@@ -112,15 +129,15 @@ func NewRegistryOf(backends ...Backend) *Registry {
 // now is the clock and random supplies random values. records is what orchd keeps about its agents: headless records its agents through
 // it. ptys is the PTYs orchd holds, headlessExit runs when a headless child exits, and observeToolExec is
 // told of every attempt to run a plexer CLI. Every function is required.
-func NewRegistry(ctx context.Context, getenv func(string) string, now func() time.Time, random func() float64, records types.AgentRecords, ptys types.HeldPtysByPid, headlessExit func(), observeToolExec func(types.ToolExecRecord)) *Registry {
+func NewRegistry(ctx context.Context, getenv func(string) string, now func() time.Time, random func() float64, records *types.AgentRecords, ptys types.HeldPtysByPid, headlessExit func(), observeToolExec func(types.ToolExecRecord)) *Registry {
 	herdrBackend := herdr.NewHerdrBackend(ctx, getenv, now, observeToolExec)
 	orcaBackend := orca.NewOrcaBackend(getenv, now, observeToolExec)
 	r := NewRegistryOf(
-		Wrap(herdrBackend),
-		Wrap(headless.NewHeadlessBackend(records, headlessExit)),
-		Wrap(tmux.NewTmuxBackend(getenv, now, observeToolExec)),
-		Wrap(orcaBackend),
-		Wrap(held.NewHeldBackend(ptys)),
+		WrapPlaced(herdrBackend),
+		WrapHeadless(headless.NewHeadlessBackend(records, headlessExit)),
+		WrapPlaced(tmux.NewTmuxBackend(getenv, now, observeToolExec)),
+		WrapPlaced(orcaBackend),
+		WrapPlaced(held.NewHeldBackend(ptys)),
 	)
 	r.huds = paneHudProviders(herdr.NewHerdrHud(now, random, observeToolExec), orca.NewOrcaHud(orcaBackend))
 	r.observe = observeToolExec

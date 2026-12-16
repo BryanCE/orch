@@ -18,7 +18,7 @@ func (quietEvents) OnAsk(types.SessionAsk) string         { return "" }
 func (quietEvents) OnAsksSettled()                        {}
 func (quietEvents) OnAskDropped(string)                   {}
 func (quietEvents) OnApplied(string)                      {}
-func (quietEvents) OnOutcome(types.ControlOutcome)        {}
+func (quietEvents) OnOutcome(orchd.ControlOutcomeBody)    {}
 func (quietEvents) OnError(error)                         {}
 func (quietEvents) OnLoad()                               {}
 func (quietEvents) OnReset(string)                        {}

@@ -19,7 +19,7 @@ type handlerScene struct {
 	t       *testing.T
 	global  string
 	project string
-	handler types.SettingsHandler
+	handler *types.SettingsHandler
 }
 
 func (s handlerScene) writeJSON(file string, settings map[string]any) {

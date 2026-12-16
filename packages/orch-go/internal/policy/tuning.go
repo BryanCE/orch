@@ -4,10 +4,8 @@ import (
 	"github.com/BryanCE/orch/packages/orch-go/internal/orchd"
 )
 
-// NoTuning is an agent nobody has tuned yet: no model, no thinking.
-var NoTuning = AgentTuning{}
-
-// AgentTuning is the tuning an agent already holds.
+// AgentTuning is the tuning an agent already holds. Its zero value is an agent nobody has tuned yet:
+// no model, no thinking.
 type AgentTuning struct {
 	Model    orchd.Optional[string] `json:"model"`
 	Thinking orchd.Optional[string] `json:"thinking"`

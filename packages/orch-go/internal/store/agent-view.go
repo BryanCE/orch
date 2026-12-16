@@ -61,12 +61,11 @@ type fleetFacts struct {
 }
 
 // viewIndex is the agent views by agent id, kept in the order each was first set: the order a read lists them in.
+// The zero value holds none.
 type viewIndex struct {
 	order []string
 	byID  map[string]orchd.AgentView
 }
-
-var newViewIndex viewIndex
 
 func (v *viewIndex) set(agentID string, view orchd.AgentView) {
 	if v.byID == nil {
@@ -507,7 +506,6 @@ func loadFleet(ctx context.Context, s *Store) (*fleetFacts, error) {
 		tunings:   tunings,
 		forms:     forms,
 		endings:   endings,
-		views:     newViewIndex,
 	}
 	for _, hub := range hubs {
 		facts.hubs[hub.ID] = hub
@@ -703,7 +701,7 @@ func (f *fleetFacts) composeView(hub AgentsRow) (orchd.AgentView, error) {
 	view.Environment.Cwd = environment.Cwd
 	tuning, ok := f.tunings[hub.ID]
 	if !ok {
-		tuning = policy.NoTuning
+		tuning = policy.AgentTuning{}
 	}
 	view.Tuning.Model = tuning.Model
 	view.Tuning.Thinking = tuning.Thinking

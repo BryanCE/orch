@@ -64,7 +64,7 @@ func removeExpiredLogs(ctx context.Context, orchDir types.OrchDir, book *presenc
 		if pruning == nil || logger == nil {
 			continue
 		}
-		pruned, err := (*pruning).Prune(ctx, cutoff, liveKeys, orchDir, logger)
+		pruned, err := (*pruning)(ctx, cutoff, liveKeys, orchDir, logger)
 		if err != nil {
 			logger.Warn("retention.sweep-failed", log.Text("area", "logs"), log.Text("backend", string(backend.ID())), log.Text("error", err.Error()))
 			continue

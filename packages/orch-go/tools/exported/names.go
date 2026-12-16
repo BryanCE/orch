@@ -65,7 +65,7 @@ func measure(module loader.Module) ([]name, error) {
 	loaded := module.All
 	whole := wholePackages(loaded)
 	declarations := declarationsOf(whole, absolute)
-	references := referencesOf(loaded, absolute)
+	references := referencesOf(loaded)
 	satisfied := interfaceReach(whole, absolute, references)
 	names := make([]name, 0, len(declarations))
 	for _, declaration := range declarations {

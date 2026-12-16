@@ -18,13 +18,7 @@ func TestHostParity(t *testing.T) {
 	calls := parity.Calls(t, "scripts/parity/daemon/server/handlers/host.ts", dir)
 	ctx, state := servertest.IdleState(t, dir)
 	state.Services.Logger = logtest.Discard{}
-	state.Hosts = link.NewHostLinks(ctx, link.HostLinkDeps{
-		OrchDir:  state.Directory,
-		Store:    state.Store.Get(),
-		Settings: func() types.GlobalSettings { return types.GlobalSettings{} },
-		Logger:   logtest.Discard{},
-		Now:      func() time.Time { return time.UnixMilli(0) },
-	})
+	state.Hosts = link.NewHostLinks(ctx, state.Directory, state.Store.Get(), func() types.GlobalSettings { return types.GlobalSettings{} }, logtest.Discard{}, func() time.Time { return time.UnixMilli(0) }, nil, nil, nil)
 	t.Cleanup(state.Hosts.CloseAll)
 	for _, call := range calls {
 		t.Run(call.Fn, func(t *testing.T) {

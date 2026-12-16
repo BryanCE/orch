@@ -20,13 +20,7 @@ func hostTestState(t *testing.T) (context.Context, *server.DaemonState) {
 	ctx, state := servertest.IdleState(t, t.TempDir())
 	state.Services.Logger = logtest.Discard{}
 	state.Services.SettingsFor = func(orchd.Optional[string]) (types.ProjectSettings, error) { return types.ProjectSettings{}, nil }
-	state.Hosts = link.NewHostLinks(ctx, link.HostLinkDeps{
-		OrchDir:  state.Directory,
-		Store:    state.Store.Get(),
-		Settings: func() types.GlobalSettings { return types.GlobalSettings{} },
-		Logger:   logtest.Discard{},
-		Now:      func() time.Time { return time.UnixMilli(0) },
-	})
+	state.Hosts = link.NewHostLinks(ctx, state.Directory, state.Store.Get(), func() types.GlobalSettings { return types.GlobalSettings{} }, logtest.Discard{}, func() time.Time { return time.UnixMilli(0) }, nil, nil, nil)
 	t.Cleanup(state.Hosts.CloseAll)
 	return ctx, state
 }

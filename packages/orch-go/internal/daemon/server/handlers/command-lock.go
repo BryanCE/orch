@@ -191,7 +191,7 @@ func LockCommand(state *server.DaemonState, ctx context.Context, db *store.Store
 			return ruling, nil
 		}
 		waitedMs := state.Clock().UnixMilli() - int64(params.WaitingSince)
-		held, err := server.LockWaiters.SettledWithin(ctx, []string{pattern}, time.Duration(settings.LockWaitMs-waitedMs)*time.Millisecond, func() (bool, error) {
+		held, err := state.Waits.Lock.SettledWithin(ctx, []string{pattern}, time.Duration(settings.LockWaitMs-waitedMs)*time.Millisecond, func() (bool, error) {
 			next, err := ruleLock(state, ctx, db, book, settings, params, publish)
 			if err != nil {
 				return false, err
@@ -312,14 +312,15 @@ func ruleLock(state *server.DaemonState, ctx context.Context, db *store.Store, b
 	return runVerdict(wanted)
 }
 
-// UnlockCommand releases every lock a process holds.
-func UnlockCommand(ctx context.Context, db *store.Store, process orchd.HostedProcess) (wire.CommandUnlockResult, error) {
+// UnlockCommand releases every lock a process holds, and wakes the requests waiting on locks for each
+// pattern released.
+func UnlockCommand(ctx context.Context, db *store.Store, locks *server.Waiters, process orchd.HostedProcess) (wire.CommandUnlockResult, error) {
 	patterns, err := db.ReleaseCommandLocks(ctx, process)
 	if err != nil {
 		return wire.CommandUnlockResult{}, err
 	}
 	for _, pattern := range patterns {
-		server.LockWaiters.Changed(pattern)
+		locks.Changed(pattern)
 	}
 	return wire.CommandUnlockResult{Ok: true}, nil
 }

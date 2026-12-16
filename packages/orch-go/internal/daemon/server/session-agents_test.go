@@ -64,6 +64,7 @@ func withRecordedPassword(t *testing.T, call parity.Call, env any) any {
 }
 
 func TestSessionAgentsParity(t *testing.T) {
+	var sessions HeldSessions
 	for _, call := range parity.LiveCalls(t, "scripts/parity/daemon/server/session-agents.ts") {
 		switch call.Fn {
 		case "sessionDriver":
@@ -83,9 +84,9 @@ func TestSessionAgentsParity(t *testing.T) {
 			adapter := parityAdapter(t, parity.Arg[string](t, call, 0), parity.Arg[bool](t, call, 2), parity.Arg[bool](t, call, 3))
 			parity.Same(t, call, withRecordedPassword(t, call, TerminalClientEnv(adapter, parity.Arg[*types.FormId](t, call, 1))))
 		case "sharesProcess":
-			parity.Same(t, call, SharesProcess(parity.Arg[string](t, call, 0)))
+			parity.Same(t, call, sessions.SharesProcess(parity.Arg[string](t, call, 0)))
 		case "holdsSession":
-			parity.Same(t, call, HoldsSession(parity.Arg[string](t, call, 0)))
+			parity.Same(t, call, sessions.Holds(parity.Arg[string](t, call, 0)))
 		default:
 			t.Fatalf("unknown parity function %q", call.Fn)
 		}
@@ -94,6 +95,7 @@ func TestSessionAgentsParity(t *testing.T) {
 
 // TestSessionAgentsRegistry runs the held-session registry with entries the test made, so no process starts.
 func TestSessionAgentsRegistry(t *testing.T) {
+	var sessions HeldSessions
 	var mu sync.Mutex
 	ended := map[string]int{}
 	entries := map[string]*sessionEntry{}
@@ -105,26 +107,21 @@ func TestSessionAgentsRegistry(t *testing.T) {
 			return nil
 		}}
 		entries[key] = entry
-		setHeldSession(key, entry)
+		sessions.set(key, entry)
 	}
-	t.Cleanup(func() {
-		for key, entry := range entries {
-			removeHeldSession(key, entry)
-		}
-	})
-	if !HoldsSession("agent-a") || !SharesProcess("agent-a") {
+	if !sessions.Holds("agent-a") || !sessions.SharesProcess("agent-a") {
 		t.Fatal("agent-a is held and shares its process")
 	}
-	if !HoldsSession("agent-b") || SharesProcess("agent-b") {
+	if !sessions.Holds("agent-b") || sessions.SharesProcess("agent-b") {
 		t.Fatal("agent-b is held and does not share its process")
 	}
-	if err := EndSessionAgents(context.Background()); err != nil {
+	if err := sessions.EndAll(context.Background()); err != nil {
 		t.Fatal(err)
 	}
 	if ended["agent-a"] != 1 || ended["agent-b"] != 1 {
 		t.Fatalf("ends = %v, want each held session ended once", ended)
 	}
-	if err := EndSessionAgent(context.Background(), "agent-missing"); err != nil {
+	if err := sessions.End(context.Background(), "agent-missing"); err != nil {
 		t.Fatalf("ending a key nothing holds = %v, want nil", err)
 	}
 }

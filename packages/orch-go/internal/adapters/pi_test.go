@@ -138,7 +138,7 @@ func TestPiExtensionLinkLifecycle(t *testing.T) {
 	if stale.Status != types.CheckStatusFail || stale.Fix == nil {
 		t.Fatalf("stale copy = %+v", stale)
 	}
-	if err := stale.Fix.Apply(); err != nil {
+	if err := stale.Apply(); err != nil {
 		t.Fatal(err)
 	}
 	if data, _ := os.ReadFile(destination); string(data) != "bundle v2" {

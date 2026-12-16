@@ -4,12 +4,12 @@ import (
 	"bytes"
 	"fmt"
 	"github.com/BryanCE/orch/packages/orch-go/internal/log/logtest"
+	"github.com/BryanCE/orch/packages/orch-go/internal/orchd"
 	"io"
 	"strings"
 	"testing"
 	"time"
 
-	"github.com/BryanCE/orch/packages/orch-go/internal/orchd"
 	"github.com/BryanCE/orch/packages/orch-go/internal/parity"
 	"github.com/BryanCE/orch/packages/orch-go/internal/store"
 	"github.com/BryanCE/orch/packages/orch-go/internal/types"
@@ -49,19 +49,10 @@ func TestHostLinkGreetingRefusalParity(t *testing.T) {
 			Hosts: map[string]types.HostSettings{"box": {Dest: "box"}},
 			Links: types.OrchSettingsLinks{RequestTimeoutMS: 5000, DeliverTimeoutMS: 5000, PingIntervalMS: 5000, SilenceTimeoutMS: 5000, RetryFloorMS: 5000, RetryCapMS: 5000, RetryAfterLossMS: 5000, RetryResetAfterMS: 5000, ResumeMaxAgeMS: 5000},
 		}
-		links := NewHostLinks(ctx, HostLinkDeps{
-			OrchDir:  "test-orch",
-			Store:    st,
-			Settings: func() types.GlobalSettings { return settings },
-			Logger:   logtest.Discard{},
-			Events:   func(types.LinkedHost, types.NotifyEvent) {},
-			Agents:   func(types.LinkedHost, []orchd.StatusRow, int64) {},
-			Changed:  func(string) {},
-			Now:      func() time.Time { return time.UnixMilli(0) },
-			Spawn: func(types.OrchDir, types.HostSettings, types.OrchSettingsLinks, []string) (linkProcess, error) {
-				return process, nil
-			},
-		})
+		links := NewHostLinks(ctx, "test-orch", st, func() types.GlobalSettings { return settings }, logtest.Discard{}, func() time.Time { return time.UnixMilli(0) }, func(types.LinkedHost, types.NotifyEvent) {}, func(types.LinkedHost, []orchd.StatusRow, int64) {}, func(string) {})
+		links.spawn = func(types.OrchDir, types.HostSettings, types.OrchSettingsLinks, []string) (linkProcess, error) {
+			return process, nil
+		}
 		link, err := links.Link("box")
 		if err != nil {
 			t.Fatal(err)

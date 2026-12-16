@@ -197,7 +197,7 @@ func TestPruneLogFiles(t *testing.T) {
 	b := NewHeadlessBackend(nil, func() {})
 	logger := &recordingLogger{}
 	pruning := *b.LogPruning()
-	removed, err := pruning.Prune(context.Background(), time.Now().Add(-24*time.Hour), []string{"live"}, types.OrchDir(dir), logger)
+	removed, err := pruning(context.Background(), time.Now().Add(-24*time.Hour), []string{"live"}, types.OrchDir(dir), logger)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -213,7 +213,7 @@ func TestPruneLogFiles(t *testing.T) {
 	if len(logger.warnings) != 0 {
 		t.Fatalf("warnings = %v", logger.warnings)
 	}
-	missing, err := pruning.Prune(context.Background(), time.Now(), nil, types.OrchDir(filepath.Join(dir, "nowhere")), logger)
+	missing, err := pruning(context.Background(), time.Now(), nil, types.OrchDir(filepath.Join(dir, "nowhere")), logger)
 	if err != nil || missing != 0 {
 		t.Fatalf("pruning a missing logs dir = %d, %v", missing, err)
 	}

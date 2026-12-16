@@ -36,7 +36,7 @@ func TestRenderLiveStatus(t *testing.T) {
 	}
 }
 
-func waitForState(t *testing.T, controller RefreshController, want refreshState) {
+func waitForState(t *testing.T, controller *refreshController, want refreshState) {
 	t.Helper()
 	deadline := time.Now().Add(2 * time.Second)
 	for controller.State() != want {

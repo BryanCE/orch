@@ -13,12 +13,12 @@ import (
 
 type linkModelEvents struct {
 	applied chan string
-	outcome chan types.ControlOutcome
+	outcome chan orchd.ControlOutcomeBody
 	err     chan error
 }
 
 func (events linkModelEvents) OnApplied(id string) { events.applied <- id }
-func (events linkModelEvents) OnOutcome(outcome types.ControlOutcome) {
+func (events linkModelEvents) OnOutcome(outcome orchd.ControlOutcomeBody) {
 	events.outcome <- outcome
 	close(events.outcome)
 }
@@ -32,7 +32,7 @@ func TestLinkModelParity(t *testing.T) {
 		delivery := parity.Arg[orchd.BridgeDelivery](t, call, 0)
 		model := parity.Arg[string](t, call, 1)
 		id := delivery.Id
-		events := linkModelEvents{applied: make(chan string, 1), outcome: make(chan types.ControlOutcome), err: make(chan error, 1)}
+		events := linkModelEvents{applied: make(chan string, 1), outcome: make(chan orchd.ControlOutcomeBody), err: make(chan error, 1)}
 		ApplyLinkModel(context.Background(), delivery, model, func(_ context.Context, bare string, thinking orchd.Optional[types.ThinkingLevel]) (AppliedModel, error) {
 			if model == "provider/model:bogus" {
 				return AppliedModel{}, errors.New("model rejected")
@@ -40,7 +40,7 @@ func TestLinkModelParity(t *testing.T) {
 			return AppliedModel{Model: bare, Thinking: thinking}, nil
 		}, events)
 		outcome := <-events.outcome
-		if outcome.ID != id || outcome.Command != "model" {
+		if outcome.Id != id || outcome.Command != "model" {
 			t.Errorf("unexpected outcome: %+v", outcome)
 		}
 		if outcome.Error == "" {

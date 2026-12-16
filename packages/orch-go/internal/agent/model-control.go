@@ -82,7 +82,7 @@ type ModelControl struct {
 }
 
 // createModelControl creates the extension host's model-delivery applier.
-func createModelControl(find findRegistryModel, setModel func(resolvedModel) error, getThinkingLevel func() *thinkingLevel, setThinkingLevel func(thinkingLevel), reportOutcome func(types.ControlOutcome) error, refreshPresence func()) ModelControl {
+func createModelControl(find findRegistryModel, setModel func(resolvedModel) error, getThinkingLevel func() *thinkingLevel, setThinkingLevel func(thinkingLevel), reportOutcome func(orchd.ControlOutcomeBody) error, refreshPresence func()) ModelControl {
 	var pin *resolvedModel
 	var pinThinking *thinkingLevel
 	applying := false
@@ -97,17 +97,23 @@ func createModelControl(find findRegistryModel, setModel func(resolvedModel) err
 		}
 		return nil
 	}
-	applied := func(model resolvedModel) *types.ControlApplied {
-		result := &types.ControlApplied{Model: model.Provider + "/" + model.ID}
+	modelOutcome := func(id, requested string) orchd.ControlOutcomeBody {
+		outcome := orchd.ControlOutcomeBody{Id: id, Command: "model"}
+		outcome.Requested.Model = requested
+		return outcome
+	}
+	markApplied := func(outcome *orchd.ControlOutcomeBody, model resolvedModel) {
+		outcome.Applied = &struct {
+			Model    string              `json:"model"`
+			Thinking orchd.ThinkingLevel `json:"thinking,omitempty"`
+		}{Model: model.Provider + "/" + model.ID}
 		if thinking := getThinkingLevel(); thinking != nil {
-			level := types.ThinkingLevel(*thinking)
-			result.Thinking = orchd.Some(level)
+			outcome.Applied.Thinking = types.ThinkingLevel(*thinking)
 		}
-		return result
 	}
 	applyCommand := func(model, id string) error {
 		resolved, thinking, err := resolveRegistryModel(model, find, types.RetryPolicy{Retryable: retry.EachError})
-		outcome := types.ControlOutcome{ID: id, Command: "model", Requested: types.ControlRequested{Model: fmt.Sprint(model)}}
+		outcome := modelOutcome(id, fmt.Sprint(model))
 		if err != nil {
 			outcome.Error = err.Error()
 		} else if err = apply(resolved, thinking); err != nil {
@@ -115,7 +121,7 @@ func createModelControl(find findRegistryModel, setModel func(resolvedModel) err
 		} else {
 			pin = &resolved
 			pinThinking = thinking
-			outcome.Applied = applied(resolved)
+			markApplied(&outcome, resolved)
 		}
 		if reportErr := reportOutcome(outcome); reportErr != nil {
 			return reportErr
@@ -132,11 +138,11 @@ func createModelControl(find findRegistryModel, setModel func(resolvedModel) err
 			return err
 		}
 		id := hex.EncodeToString(idBytes)
-		outcome := types.ControlOutcome{ID: id, Command: "model", Requested: types.ControlRequested{Model: policy.ModelSpec(pin.Provider+"/"+pin.ID, thinkingText(pinThinking))}}
+		outcome := modelOutcome(id, policy.ModelSpec(pin.Provider+"/"+pin.ID, thinkingText(pinThinking)))
 		if err := apply(*pin, pinThinking); err != nil {
 			outcome.Error = err.Error()
 		} else {
-			outcome.Applied = applied(*pin)
+			markApplied(&outcome, *pin)
 		}
 		refreshPresence()
 		return reportOutcome(outcome)

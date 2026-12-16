@@ -95,7 +95,7 @@ func releaseLeftLocked(t *testing.T, live orchd.HostedProcess) []string {
 	}, nil); err != nil {
 		t.Fatal(err)
 	}
-	if err := server.ReleaseDeadHolders(ctx, processplace.NewLiveness(processidentity.OSProbe{}, handle), seeded); err != nil {
+	if err := server.ReleaseDeadHolders(ctx, processplace.NewLiveness(processidentity.OSProbe{}, handle), seeded, &server.Waiters{}); err != nil {
 		t.Fatal(err)
 	}
 	rows, err := seeded.SelectAllCommandLocks(ctx)

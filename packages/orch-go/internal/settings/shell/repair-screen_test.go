@@ -9,6 +9,7 @@ import (
 	"github.com/BryanCE/orch/packages/orch-go/internal/orchd"
 	"github.com/BryanCE/orch/packages/orch-go/internal/schema"
 	"github.com/BryanCE/orch/packages/orch-go/internal/settings"
+	"github.com/BryanCE/orch/packages/orch-go/internal/tui"
 	"github.com/BryanCE/orch/packages/orch-go/internal/types"
 )
 
@@ -124,7 +125,7 @@ func TestRepairSettingsFileNeedsATerminal(t *testing.T) {
 		t.Fatal(err)
 	}
 	layers := SettingsLayers{Registry: reg, Global: globalManager("{not json")}
-	if _, err := repairSettingsFile(context.Background(), layers, nil); !errors.Is(err, errNoTerminal) {
+	if _, err := repairSettingsFile(context.Background(), layers, nil); !errors.Is(err, tui.ErrNoTerminal) {
 		t.Fatalf("error = %v", err)
 	}
 }

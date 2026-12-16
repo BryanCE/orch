@@ -293,18 +293,14 @@ func deliverControlledWrite(ctx context.Context, state *server.DaemonState, agen
 	}
 }
 
-// OutboxDeps is what the outbox delivers with, built from this orchd's state.
-func OutboxDeps(state *server.DaemonState) types.OutboxDeps {
-	logger := state.Services.Logger
-	return types.OutboxDeps{
-		// The outbox's deliver takes no context: a delivery runs on its own.
-		Deliver: func(target string, payload json.RawMessage, id string) (types.OutboxDelivery, error) {
-			return deliverOutboxWrite(context.Background(), state, target, payload, id)
-		},
-		Now:         state.Clock,
-		MaxAttempts: state.Services.Settings.Effective().Daemon.OutboxMaxAttempts,
-		Logger:      &logger,
+// Outbox is this orchd's outbox: it sends each queued write through the write handlers, by this orchd's
+// clock, with the attempts the settings give now.
+func Outbox(state *server.DaemonState) server.Outbox {
+	// The outbox's send takes no context: a delivery runs on its own.
+	send := func(target string, payload json.RawMessage, id string) (types.OutboxDelivery, error) {
+		return deliverOutboxWrite(context.Background(), state, target, payload, id)
 	}
+	return server.NewOutbox(state, send, state.Clock, state.Services.Settings.Effective().Daemon.OutboxMaxAttempts, state.Services.Logger)
 }
 
 // GovernWrite enforces the space wall, then lease authority, before a write is accepted.
@@ -442,7 +438,7 @@ func acceptTextWrite(ctx context.Context, state *server.DaemonState, target stri
 	}
 	server.OutboxQueued(ctx, state.Wake, db)
 	state.Services.Logger.ForCorrelation(id).Info("dispatch.accepted", orchlog.Text("target", target), orchlog.Text("action", payload.OutboxAction()))
-	if err := server.DeliverOutboxMessage(ctx, state, id, OutboxDeps(state)); err != nil {
+	if err := Outbox(state).Deliver(ctx, id); err != nil {
 		return "", err
 	}
 	return writeAck(ctx, state, id, target, payload.OutboxAction())
@@ -744,6 +740,6 @@ func answerHere(ctx context.Context, state *server.DaemonState, agent types.Here
 	if !settled {
 		return Accepted{}, fmt.Errorf("question %s is no longer pending", current.ID)
 	}
-	server.QuestionWaiters.Changed(string(agent.ID))
+	state.Waits.Question.Changed(string(agent.ID))
 	return Accepted{Accepted: true, Id: id, Ack: orchd.DeliveryAck(ack)}, nil
 }

@@ -29,7 +29,7 @@ import (
 )
 
 func runnerFailure(id string, label string, detail string) types.CheckResult {
-	return types.CheckResult{ID: id, Label: label, Status: types.CheckStatusFail, Detail: detail}
+	return types.CheckResult{CheckFinding: orchd.CheckFinding{Id: id, Label: label, Status: types.CheckStatusFail, Detail: detail}}
 }
 
 // isolated runs one check and turns an error it returns into the check's own failure.
@@ -53,7 +53,7 @@ func settingsDependent(reg *orchsettings.Registry, orchDir types.OrchDir, curren
 		return runnerFailure(id, label, err.Error())
 	}
 	if len(defects) > 0 {
-		return types.CheckResult{ID: id, Label: label, Status: types.CheckStatusSkip, Detail: "settings.json has " + strconv.Itoa(len(defects)) + " unreadable key(s); fix: orch settings"}
+		return types.CheckResult{CheckFinding: orchd.CheckFinding{Id: id, Label: label, Status: types.CheckStatusSkip, Detail: "settings.json has " + strconv.Itoa(len(defects)) + " unreadable key(s); fix: orch settings"}}
 	}
 	return isolated(id, label, func() (types.CheckResult, error) { return check(current) })
 }
@@ -149,14 +149,14 @@ func checkLivePair(backends *registry.Registry, orchDir types.OrchDir, book *pre
 	if _, found := backends.GetBackend(types.BackendId(backendID)); !found {
 		return runnerFailure(id, label, "unknown backend "+js.Quote(backendID))
 	}
-	diagnosis := types.CheckResult{ID: "shim-" + adapterID, Label: adapterID + " integration", Status: types.CheckStatusSkip, Detail: adapterID + " declares no integration shim"}
+	diagnosis := types.CheckResult{CheckFinding: orchd.CheckFinding{Id: "shim-" + adapterID, Label: adapterID + " integration", Status: types.CheckStatusSkip, Detail: adapterID + " declares no integration shim"}}
 	if adapter.Shim != nil {
 		diagnosis, err = adapter.Shim.DiagnoseShim(orchDir, current, logger)
 		if err != nil {
 			return runnerFailure(id, label, err.Error())
 		}
 	}
-	diagnosis.ID, diagnosis.Label = id, label
+	diagnosis.Id, diagnosis.Label = id, label
 	diagnosis.Detail = adapterID + "/" + backendID + ": " + diagnosis.Detail
 	return diagnosis
 }
@@ -294,7 +294,7 @@ func RunDoctor(ctx context.Context, liveness *processplace.Liveness, services Do
 			func() types.CheckResult {
 				return isolated("bin-"+id, id+" binary", runnerPlain(func() types.CheckResult {
 					if bins[id] {
-						return types.CheckResult{ID: "bin-" + id, Label: id + " binary", Status: types.CheckStatusOk, Detail: id + " is on PATH"}
+						return types.CheckResult{CheckFinding: orchd.CheckFinding{Id: "bin-" + id, Label: id + " binary", Status: types.CheckStatusOk, Detail: id + " is on PATH"}}
 					}
 					return runnerFailure("bin-"+id, id+" binary", id+" is not on PATH")
 				}))
@@ -308,7 +308,7 @@ func RunDoctor(ctx context.Context, liveness *processplace.Liveness, services Do
 					if adapter.Shim != nil && current != nil {
 						return adapter.Shim.DiagnoseShim(orchDir, *current, logger)
 					}
-					return types.CheckResult{ID: "shim-" + id, Label: id + " integration", Status: types.CheckStatusSkip, Detail: id + " declares no integration shim"}, nil
+					return types.CheckResult{CheckFinding: orchd.CheckFinding{Id: "shim-" + id, Label: id + " integration", Status: types.CheckStatusSkip, Detail: id + " declares no integration shim"}}, nil
 				})
 			},
 			func() types.CheckResult {
@@ -384,7 +384,7 @@ func RunDoctor(ctx context.Context, liveness *processplace.Liveness, services Do
 	add("project-settings", "Project settings", runnerPlain(func() types.CheckResult { return CheckProjectSettings(ctx, projectFile) }))
 	add("runtime", "Declared runtime", runnerPlain(func() types.CheckResult {
 		if current == nil {
-			return types.CheckResult{ID: "runtime", Label: "Declared runtime", Status: types.CheckStatusSkip, Detail: "settings unavailable"}
+			return types.CheckResult{CheckFinding: orchd.CheckFinding{Id: "runtime", Label: "Declared runtime", Status: types.CheckStatusSkip, Detail: "settings unavailable"}}
 		}
 		return CheckRuntime(*current, services.Observations, services.Getenv)
 	}))
@@ -473,8 +473,8 @@ func ApplyFixes(results []types.CheckResult) (fixesApplied, error) {
 		if result.Fix == nil {
 			continue
 		}
-		if result.Fix.Apply != nil {
-			if err := result.Fix.Apply(); err != nil {
+		if result.Apply != nil {
+			if err := result.Apply(); err != nil {
 				return fixesApplied{Applied: applied}, err
 			}
 		}
@@ -498,7 +498,7 @@ func ApplyFixesUntilSettled(initial []types.CheckResult, rerun func() ([]types.C
 	for {
 		fresh := make([]types.CheckResult, 0)
 		for _, result := range results {
-			_, already := fixed[result.ID]
+			_, already := fixed[result.Id]
 			if result.Fix != nil && !(result.Fix.Destructive.Set && result.Fix.Destructive.Value) && !already {
 				fresh = append(fresh, result)
 			}
@@ -507,7 +507,7 @@ func ApplyFixesUntilSettled(initial []types.CheckResult, rerun func() ([]types.C
 			return settledFixes{Results: results, Applied: applied}, nil
 		}
 		for _, result := range fresh {
-			fixed[result.ID] = struct{}{}
+			fixed[result.Id] = struct{}{}
 		}
 		round, err := ApplyFixes(fresh)
 		applied = append(applied, round.Applied...)
@@ -575,8 +575,8 @@ func refreshShim(orchDir types.OrchDir, logger types.Logger, id string, current 
 	if diagnosis.Fix.Destructive.Set && diagnosis.Fix.Destructive.Value {
 		return nil
 	}
-	if diagnosis.Fix.Apply != nil {
-		if err := diagnosis.Fix.Apply(); err != nil {
+	if diagnosis.Apply != nil {
+		if err := diagnosis.Apply(); err != nil {
 			return err
 		}
 	}
@@ -589,5 +589,5 @@ func withLoadError(result types.CheckResult, loadErr error) types.CheckResult {
 	if loadErr == nil || result.Status == types.CheckStatusFail {
 		return result
 	}
-	return types.CheckResult{ID: result.ID, Label: result.Label, Status: types.CheckStatusFail, Detail: "orchd could not read its settings: " + loadErr.Error()}
+	return types.CheckResult{CheckFinding: orchd.CheckFinding{Id: result.Id, Label: result.Label, Status: types.CheckStatusFail, Detail: "orchd could not read its settings: " + loadErr.Error()}}
 }

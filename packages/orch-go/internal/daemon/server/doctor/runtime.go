@@ -120,11 +120,12 @@ func CheckRuntime(settings types.OrchSettings, observations types.RuntimeObserva
 		if resolved != nil {
 			found = *resolved
 		}
-		return types.CheckResult{ID: runtimeCheckID, Label: runtimeCheckLabel, Status: types.CheckStatusOk, Detail: "running under " + string(declared) + " as declared (" + found + ")"}
+		return types.CheckResult{CheckFinding: orchd.CheckFinding{Id: runtimeCheckID, Label: runtimeCheckLabel, Status: types.CheckStatusOk, Detail: "running under " + string(declared) + " as declared (" + found + ")"}}
 	}
-	result := types.CheckResult{ID: runtimeCheckID, Label: runtimeCheckLabel, Status: types.CheckStatusFail, Detail: strings.Join(problems, "; ") + "; fix: orch doctor --fix, or re-record with orch setup --runtime " + string(running)}
+	result := types.CheckResult{CheckFinding: orchd.CheckFinding{Id: runtimeCheckID, Label: runtimeCheckLabel, Status: types.CheckStatusFail, Detail: strings.Join(problems, "; ") + "; fix: orch doctor --fix, or re-record with orch setup --runtime " + string(running)}}
 	if stale != nil {
-		result.Fix = &types.FixDescriptor{Description: "point " + stale.Path + " at " + string(declared), Apply: func() error { return WriteShebangRuntime(stale.Path, declared) }}
+		result.Fix = &orchd.CheckFix{Description: "point " + stale.Path + " at " + string(declared)}
+		result.Apply = func() error { return WriteShebangRuntime(stale.Path, declared) }
 	}
 	return result
 }

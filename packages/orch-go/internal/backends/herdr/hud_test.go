@@ -14,7 +14,7 @@ func TestNewHerdrHud(t *testing.T) {
 	if hud == nil || hud.cli.executor == nil || hud.state == nil {
 		t.Fatalf("NewHerdrHud = %#v", hud)
 	}
-	if !HerdrEnvironmentPresent(hud.deps.Environment) {
+	if !HerdrEnvironmentPresent(hud.environment) {
 		t.Fatal("the hud does not read this process's environment")
 	}
 }

@@ -60,7 +60,7 @@ func backendVerdict(id, label string, rows, failures, warnings []string, empty s
 	if len(reasons) != 0 {
 		detail = strings.Join(reasons, "; ") + "\n    " + detail
 	}
-	result := types.CheckResult{ID: id, Label: label, Status: status, Detail: detail}
+	result := types.CheckResult{CheckFinding: orchd.CheckFinding{Id: id, Label: label, Status: status, Detail: detail}}
 	if backends != nil {
 		result.Backends = append([]types.DoctorBackendReport{}, backends...)
 	}
@@ -291,7 +291,7 @@ func backendRoles(backend registry.Backend) []string {
 		{"spaceHome", offered(backend.SpaceHome())},
 		{"identity", offered(backend.Identity())},
 		{"handleLookup", offered(backend.HandleLookup())},
-		{"logPruning", offered(backend.LogPruning())},
+		{"logPruning", backend.LogPruning() != nil},
 		{"versionInfo", offered(backend.VersionInfo())},
 		{"serverInfo", offered(backend.ServerInfo())},
 	} {

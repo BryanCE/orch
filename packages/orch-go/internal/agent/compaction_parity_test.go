@@ -18,7 +18,7 @@ func TestCompactionParity(t *testing.T) {
 			var tuned orchd.TunedSettings
 			tuned.Workers.CompactAtTokens = map[string]map[string]int64{"pi": {"p/m": int64(point)}}
 			settings := compactionSettings{settings: bridgeSettings{tuned: tuned}}
-			RegisterCompaction(compactionHarness{harness: harness}, "pi", settings)
+			RegisterCompaction(compactionHarness{harness: harness}, "pi", settings.CompactAtTokens)
 			handler := harness.handlers["turn_end"]
 			usage := types.HarnessContextUsage{Tokens: orchd.Some(tokens)}
 			ctx := &bridgeContext{model: &types.HarnessResolvedModel{Provider: "p", ID: "m"}, usage: &usage}

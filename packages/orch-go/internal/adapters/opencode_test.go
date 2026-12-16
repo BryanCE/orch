@@ -51,8 +51,12 @@ func TestOpencodeAdapterDeclaredCapabilities(t *testing.T) {
 	if adapter.Server == nil {
 		t.Fatal("server driver is nil")
 	}
-	harness, ok := adapter.Harness.(*opencodeAdapter)
-	if !ok || !harness.StateFallback {
-		t.Fatal("state fallback marker is missing")
+	switch harness := adapter.Harness.(type) {
+	case *opencodeAdapter:
+		if !harness.StateFallback {
+			t.Fatal("state fallback marker is missing")
+		}
+	default:
+		t.Fatalf("harness = %T, want the opencode adapter", adapter.Harness)
 	}
 }

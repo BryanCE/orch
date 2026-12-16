@@ -85,8 +85,14 @@ func newReplyRouter() *replyRouter {
 
 // deliver hands a reply to the call waiting for its id.
 func (r *replyRouter) deliver(line wire.Line) {
-	replyLine, ok := line.(wire.ReplyLine)
-	if !ok || !replyLine.Id.Set {
+	var replyLine wire.ReplyLine
+	switch held := line.(type) {
+	case wire.ReplyLine:
+		replyLine = held
+	case wire.ErrorLine, wire.DeliveryLine, wire.EventLine, wire.MonitorLine, wire.ScreenLine, wire.SnapshotRequiredLine:
+		return
+	}
+	if !replyLine.Id.Set {
 		return
 	}
 	r.mu.Lock()
@@ -308,8 +314,8 @@ func answerValue(answer requestAnswer, err error) any {
 		return map[string]string{"error": err.Error()}
 	}
 	value := map[string]any{"kind": string(answer.Kind())}
-	if answered, ok := answer.(requestAnswered); ok {
-		value["result"] = answered.Result
+	if result, ok := answeredResult(answer); ok {
+		value["result"] = result
 	}
 	return value
 }
@@ -343,7 +349,9 @@ func TestRequestOutcomeRefused(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if _, ok := answer.(requestRefused); !ok {
+	switch answer.(type) {
+	case requestRefused:
+	default:
 		t.Fatalf("requestOutcome returned %T, want RequestRefused", answer)
 	}
 }
@@ -355,7 +363,9 @@ func TestRequestOutcomeUnreachable(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if _, ok := answer.(requestUnreachable); !ok {
+	switch answer.(type) {
+	case requestUnreachable:
+	default:
 		t.Fatalf("requestOutcome returned %T, want RequestUnreachable", answer)
 	}
 }

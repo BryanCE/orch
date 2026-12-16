@@ -50,8 +50,8 @@ func withRecordedPassword(t *testing.T, call parity.Call, env any) any {
 	if err := json.Unmarshal(call.Result, &want); err != nil {
 		return env
 	}
-	password, held := got[key].(string)
-	recorded, recordedHeld := want[key].(string)
+	password, held := textAt(got, key)
+	recorded, recordedHeld := textAt(want, key)
 	if !held || !recordedHeld {
 		return env
 	}
@@ -123,5 +123,15 @@ func TestSessionAgentsRegistry(t *testing.T) {
 	}
 	if err := sessions.End(context.Background(), "agent-missing"); err != nil {
 		t.Fatalf("ending a key nothing holds = %v, want nil", err)
+	}
+}
+
+// textAt is the text a decoded record holds at key, and false when it holds no text there.
+func textAt(record map[string]any, key string) (string, bool) {
+	switch held := record[key].(type) {
+	case string:
+		return held, true
+	default:
+		return "", false
 	}
 }

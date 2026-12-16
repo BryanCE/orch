@@ -84,8 +84,8 @@ func TestOpencodeListenStreamsEventsAndStops(t *testing.T) {
 		}
 		w.Header().Set("Content-Type", "text/event-stream")
 		_, _ = fmt.Fprint(w, "data: {\"type\":\"session.text.ended\",\"data\":{\"text\":\"hi\"}}\n\n")
-		if f, ok := w.(http.Flusher); ok {
-			f.Flush()
+		if err := http.NewResponseController(w).Flush(); err != nil {
+			t.Errorf("flush: %v", err)
 		}
 		<-r.Context().Done()
 		close(closed)

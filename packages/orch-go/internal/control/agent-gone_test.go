@@ -1,6 +1,8 @@
 package control
 
 import (
+	"encoding/json"
+	"github.com/BryanCE/orch/packages/orch-go/internal/orchd"
 	"testing"
 
 	"github.com/BryanCE/orch/packages/orch-go/internal/parity"
@@ -27,12 +29,12 @@ func TestAgentGoneParity(t *testing.T) {
 			gone := NewAgentGoneError(target, "closed")
 			parity.Same(t, call, goneView{Target: gone.Target, Message: gone.Error(), Name: "AgentGoneError"})
 		case "isAgentGone":
-			value := parity.Arg[any](t, call, 0)
+			var fields struct {
+				Target orchd.Optional[string] `json:"target"`
+			}
 			var err error
-			if fields, ok := value.(map[string]any); ok {
-				if target, exists := fields["target"].(string); exists {
-					err = NewAgentGoneError(target, "closed")
-				}
+			if json.Unmarshal(parity.Arg[json.RawMessage](t, call, 0), &fields) == nil && fields.Target.Set {
+				err = NewAgentGoneError(fields.Target.Value, "closed")
 			}
 			parity.Same(t, call, IsAgentGone(err))
 		default:

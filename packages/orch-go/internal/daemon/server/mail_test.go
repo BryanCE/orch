@@ -60,7 +60,7 @@ func TestQueueMessageWritesTheOutboxRow(t *testing.T) {
 	if row == nil || row.Target != "target" {
 		t.Fatalf("outbox row = %+v", row)
 	}
-	payload, ok := row.Payload.(types.MessagePayload)
+	payload, ok := types.MessageOf(row.Payload)
 	if !ok || payload.From != "from" || payload.Sender != "sender" || payload.Text != "result" {
 		t.Fatalf("outbox payload = %+v", payload)
 	}

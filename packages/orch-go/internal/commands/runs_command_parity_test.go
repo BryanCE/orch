@@ -25,7 +25,7 @@ func TestCmdRunsParity(t *testing.T) {
 			services := types.DaemonClient{OrchDir: types.OrchDir(dir), Settings: clienttest.DefaultSettings(t, dir)}
 			var output strings.Builder
 			previous := Stdout
-			Stdout = &output
+			Stdout = NewOutput(&output)
 			err := CmdRuns(t.Context(), services, args)
 			Stdout = previous
 			var message *string

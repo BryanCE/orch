@@ -37,7 +37,7 @@ func IdleState(t *testing.T, dir string) (context.Context, *server.DaemonState) 
 	orchDir := types.OrchDir(dir)
 	liveness := processplace.NewLiveness(processidentity.OSProbe{}, handle)
 	book := presence.NewBook(handle, orchDir, liveness, func(error) {})
-	backends := registry.NewRegistry(ctx, os.Getenv, time.Now, func() float64 { return 0.5 }, book.Records(), nil, func() {}, func(types.ToolExecRecord) {})
+	backends := registry.NewRegistry(ctx, os.Getenv, time.Now, func() float64 { return 0.5 }, book.Records(), nil, func() {}, func(types.ToolExecRecord) {}, logtest.Discard{})
 	// The text testServices in test/helpers/services.ts gives for `settings: {}`: every default.
 	global := clienttest.DefaultSettings(t, dir)
 	reg, err := settings.LoadRegistry()

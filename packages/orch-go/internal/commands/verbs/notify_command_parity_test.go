@@ -40,7 +40,7 @@ func TestCmdNotifyParity(t *testing.T) {
 					types.SettingsFilePath(filepath.Join(dir, "settings.json")),
 				),
 			}
-			output := commandstest.Capture(&commands.Stdout, func() { err = CmdNotify(t.Context(), services, args) })
+			output := commandstest.Capture(commands.Stdout, func() { err = CmdNotify(t.Context(), services, args) })
 			var message *string
 			if err != nil {
 				text := err.Error()

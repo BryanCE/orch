@@ -29,7 +29,7 @@ func TestCmdGrantParity(t *testing.T) {
 			services := types.Services{OrchDir: types.OrchDir(dir), Settings: clienttest.DefaultSettings(t, dir), Now: func() time.Time { return time.UnixMilli(0) }}
 			previous := Stdout
 			var output strings.Builder
-			Stdout = &output
+			Stdout = NewOutput(&output)
 			err := CmdGrant(t.Context(), services, args, grantTerminal{IsTerminal: func() bool { return false }})
 			Stdout = previous
 			var message *string

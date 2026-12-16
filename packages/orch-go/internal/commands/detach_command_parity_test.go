@@ -35,7 +35,7 @@ func TestCmdDetachParity(t *testing.T) {
 			})
 			services := types.Services{OrchDir: types.OrchDir(dir), Settings: clienttest.DefaultSettings(t, dir)}
 			var err error
-			output := commandstest.Capture(&Stdout, func() {
+			output := commandstest.Capture(Stdout, func() {
 				err = CmdDetach(context.Background(), services, args)
 			})
 			var message *string

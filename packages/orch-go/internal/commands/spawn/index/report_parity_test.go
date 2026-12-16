@@ -25,7 +25,7 @@ func TestReportHeadlessSpawnParity(t *testing.T) {
 			})
 			services := types.DaemonClient{OrchDir: types.OrchDir(dir), Logger: &taggedLogger{}}
 			var reportErr error
-			output := commandstest.Capture(&commands.Stdout, func() {
+			output := commandstest.Capture(commands.Stdout, func() {
 				reportErr = reportHeadlessSpawn(t.Context(), services, spawn.SpawnRequest{JSON: request.JSON}, spawned)
 			})
 			var message *string

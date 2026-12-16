@@ -47,7 +47,7 @@ func runLink(t *testing.T, endpoint Endpoint) linkRecord {
 			default:
 			}
 		},
-		OnClose: func() {
+		OnClose: func(error) {
 			mu.Lock()
 			record.Closes++
 			mu.Unlock()
@@ -60,12 +60,14 @@ func runLink(t *testing.T, endpoint Endpoint) linkRecord {
 		t.Fatal(err)
 	}
 	record.Opened = true
-	record.Requested = link.Request(ctx, 1, "daemon-status", nil)
+	record.Requested = link.Request(ctx, 1, "daemon-status", nil) == nil
 	select {
 	case <-arrived:
 	case <-time.After(replyWait):
 	}
-	link.Close()
+	if err := link.Close(); err != nil {
+		t.Fatal(err)
+	}
 	mu.Lock()
 	defer mu.Unlock()
 	return record
@@ -100,7 +102,7 @@ func (r *replyRouter) deliver(line wire.Line) {
 
 // release ends every call still waiting: each channel closes, so each call returns an error. A call that starts after
 // the release returns one at once.
-func (r *replyRouter) release() {
+func (r *replyRouter) release(error) {
 	r.mu.Lock()
 	defer r.mu.Unlock()
 	r.released = true
@@ -120,7 +122,7 @@ func (r *replyRouter) call(ctx context.Context, link JsonLineLink, id int64) (or
 	}
 	r.waiting[id] = ch
 	r.mu.Unlock()
-	if !link.Request(ctx, id, "daemon-status", nil) {
+	if link.Request(ctx, id, "daemon-status", nil) != nil {
 		r.forget(id)
 		return orchd.ServerLineReply{}, ErrNoAnswer
 	}
@@ -228,7 +230,11 @@ func TestLinkFiftyConcurrentCalls(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	defer link.Close()
+	defer func() {
+		if err := link.Close(); err != nil {
+			t.Error(err)
+		}
+	}()
 	const callers = 50
 	var wg sync.WaitGroup
 	failures := make(chan error, callers)
@@ -265,7 +271,11 @@ func TestLinkServerClosesMidCall(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	defer link.Close()
+	defer func() {
+		if err := link.Close(); err != nil {
+			t.Error(err)
+		}
+	}()
 	const callers = 50
 	var wg sync.WaitGroup
 	results := make(chan error, callers)

@@ -37,7 +37,7 @@ func TestCloseAgentQuietlyParity(t *testing.T) {
 			services := types.Services{OrchDir: types.OrchDir(dir), Settings: clienttest.DefaultSettings(t, dir)}
 			target := parity.Arg[string](t, call, 0)
 			var err error
-			output := commandstest.Capture(&commands.Stdout, func() {
+			output := commandstest.Capture(commands.Stdout, func() {
 				err = CloseAgentQuietly(t.Context(), services, target)
 			})
 			if output != "" {

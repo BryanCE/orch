@@ -28,7 +28,7 @@ func TestCmdUpdateParity(t *testing.T) {
 			services := types.Services{OrchDir: types.OrchDir(dir), Settings: clienttest.DefaultSettings(t, dir)}
 			previous := Stdout
 			var output strings.Builder
-			Stdout = &output
+			Stdout = NewOutput(&output)
 			err := CmdUpdate(t.Context(), services, args)
 			Stdout = previous
 			var message *string

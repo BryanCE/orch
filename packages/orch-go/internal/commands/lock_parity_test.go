@@ -24,7 +24,7 @@ func TestCmdLockParity(t *testing.T) {
 			var runShell shellRunner = func(context.Context, string, []string) int { return 0 }
 			var code int
 			var err error
-			output := commandstest.Capture(&Stdout, func() { code, err = CmdLock(t.Context(), services, args, runShell) })
+			output := commandstest.Capture(Stdout, func() { code, err = CmdLock(t.Context(), services, args, runShell) })
 			var message *string
 			if err != nil {
 				text := err.Error()

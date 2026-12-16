@@ -23,7 +23,7 @@ func TestCmdDoctorParity(t *testing.T) {
 			services := types.DaemonClient{OrchDir: types.OrchDir(dir), Settings: clienttest.DefaultSettings(t, dir)}
 			previous := Stdout
 			var output strings.Builder
-			Stdout = &output
+			Stdout = NewOutput(&output)
 			err := CmdDoctor(t.Context(), services, args, setup.TerminalPrompter(os.Stdout))
 			Stdout = previous
 			var message *string

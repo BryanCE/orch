@@ -45,7 +45,7 @@ func TestCmdWhoamiParity(t *testing.T) {
 			services := types.Services{OrchDir: types.OrchDir(dir), Settings: clienttest.DefaultSettings(t, dir)}
 			var output strings.Builder
 			previous := Stdout
-			Stdout = &output
+			Stdout = NewOutput(&output)
 			commandErr := CmdWhoami(t.Context(), services, []string{"--json"})
 			Stdout = previous
 			if sent := fake.Sent(); len(sent) != 2 || !strings.Contains(sent[0], `"method":"daemon-status"`) || !strings.Contains(sent[1], `"method":"self"`) {

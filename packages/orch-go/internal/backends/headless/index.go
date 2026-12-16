@@ -121,7 +121,7 @@ func headlessPidOfRecorded(recorded string) orchd.Optional[int64] {
 type headlessBackend struct {
 	records      *types.AgentRecords
 	now          func() time.Time
-	onExit       func()
+	onExit       func(error)
 	process      types.ProcessRole[types.HeadlessHandle]
 	handleLookup types.HandleLookupRole[types.HeadlessHandle]
 	logPruning   types.LogPruningRole
@@ -131,7 +131,7 @@ var _ types.Backend[types.HeadlessHandle] = (*headlessBackend)(nil)
 
 // NewHeadlessBackend composes the headless backend on this operating system: records holds its
 // agents, and onExit is told of every child exit.
-func NewHeadlessBackend(records *types.AgentRecords, onExit func()) *headlessBackend {
+func NewHeadlessBackend(records *types.AgentRecords, onExit func(error)) *headlessBackend {
 	b := &headlessBackend{records: records, now: time.Now, onExit: onExit}
 	b.process = backends.NewLocalProcessRole[types.HeadlessHandle](headlessPid, backends.SystemOS{})
 	b.handleLookup = headlessHandleLookup{backend: b}
@@ -371,8 +371,7 @@ func (b *headlessBackend) launch(ctx context.Context, adapter types.AgentAdapter
 	// The child is not waited on for its result. Reaping it keeps it from lingering as a zombie, and
 	// its exit wakes the exit listener, which is the liveness pass in orchd.
 	go func() {
-		cmd.Wait()
-		b.onExit()
+		b.onExit(cmd.Wait())
 	}()
 
 	pid := int64(cmd.Process.Pid)

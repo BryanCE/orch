@@ -75,7 +75,7 @@ func TestCommandHandlersNames(t *testing.T) {
 	}
 	var buffer = new(captured)
 	previous := commands.Stdout
-	commands.Stdout = buffer
+	commands.Stdout = commands.NewOutput(buffer)
 	defer func() { commands.Stdout = previous }()
 	if err := handlers["version"](context.Background(), types.Services{}, nil); err != nil || buffer.text != "orch 9.9.9\n" {
 		t.Fatalf("version: %q %v", buffer.text, err)

@@ -32,7 +32,7 @@ func runSmokeParityCase(t *testing.T, name string) smokeParityResult {
 	t.Helper()
 	var output bytes.Buffer
 	previous := commands.Stdout
-	commands.Stdout = &output
+	commands.Stdout = commands.NewOutput(&output)
 	t.Cleanup(func() { commands.Stdout = previous })
 	logger := &recordingLogger{}
 	services := types.Services{Logger: logger, Settings: setupSmokeSettings(1_000)}

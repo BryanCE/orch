@@ -27,7 +27,7 @@ func TestCmdSetupParity(t *testing.T) {
 				t.Fatal(err)
 			}
 			services := types.Services{OrchDir: types.OrchDir(dir), Settings: clienttest.DefaultSettings(t, dir)}
-			output := commandstest.Capture(&commands.Stdout, func() {
+			output := commandstest.Capture(commands.Stdout, func() {
 				err = cmdSetup(t.Context(), reg, services, args, setup.TerminalPrompter(os.Stdout), false)
 			})
 			var message *string

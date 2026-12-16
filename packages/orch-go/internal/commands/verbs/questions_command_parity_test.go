@@ -40,7 +40,7 @@ func TestCmdQuestionsParity(t *testing.T) {
 			services := types.Services{OrchDir: types.OrchDir(dir), Settings: clienttest.DefaultSettings(t, dir), Now: func() time.Time { return time.UnixMilli(0) }}
 			previous := commands.Stdout
 			var output strings.Builder
-			commands.Stdout = &output
+			commands.Stdout = commands.NewOutput(&output)
 			err := CmdQuestions(t.Context(), services, args)
 			commands.Stdout = previous
 			var message *string

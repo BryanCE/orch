@@ -43,7 +43,7 @@ func TestCmdSpaceParity(t *testing.T) {
 			services := types.DaemonClient{OrchDir: types.OrchDir(dir), Settings: clienttest.DefaultSettings(t, dir)}
 			previous := commands.Stdout
 			var output strings.Builder
-			commands.Stdout = &output
+			commands.Stdout = commands.NewOutput(&output)
 			err := runSpace(t.Context(), services, nil)
 			commands.Stdout = previous
 			var message *string

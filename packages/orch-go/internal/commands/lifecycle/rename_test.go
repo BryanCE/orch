@@ -43,7 +43,7 @@ func TestRenameAgentRefusesAnUnmanagedAgent(t *testing.T) {
 	}
 	var outcome *orchd.RenameResult
 	var err error
-	got := commandstest.Capture(&commands.Stdout, func() {
+	got := commandstest.Capture(commands.Stdout, func() {
 		outcome, err = RenameAgent(context.Background(), types.DaemonClient{Logger: quietLogger{}}, resolved, "new", types.WriteGovernance{})
 	})
 	if err != nil || outcome != nil {
@@ -73,7 +73,7 @@ func TestWriteRenameOutput(t *testing.T) {
 		{"unmanaged", false, false, renamed, nil, "%3 → named \"new\".\n"},
 	}
 	for _, c := range cases {
-		got := commandstest.Capture(&commands.Stdout, func() { writeRenameOutput("old", "%3", "k1", "new", c.paneLabel, c.json, c.outcome, c.view) })
+		got := commandstest.Capture(commands.Stdout, func() { writeRenameOutput("old", "%3", "k1", "new", c.paneLabel, c.json, c.outcome, c.view) })
 		if got != c.want {
 			t.Errorf("%s: output = %q, want %q", c.label, got, c.want)
 		}

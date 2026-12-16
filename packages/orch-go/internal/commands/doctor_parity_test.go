@@ -36,7 +36,7 @@ func TestAskDoctorParity(t *testing.T) {
 			services := types.DaemonClient{OrchDir: types.OrchDir(dir), Settings: clienttest.DefaultSettings(t, dir)}
 			var got wire.DoctorResult
 			var callErr error
-			commandstest.Capture(&Stdout, func() {
+			commandstest.Capture(Stdout, func() {
 				got, callErr = AskDoctor(t.Context(), services, params)
 			})
 			if callErr != nil {

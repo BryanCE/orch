@@ -30,6 +30,9 @@ func main() {
 		Prompter:   setup.TerminalPrompter(os.Stdout),
 	}.Run(context.Background(), os.Args[1:])
 	// The exit code is read after the command unwinds, so buffered output has been written.
+	if err := commands.Stdout.Err(); err != nil {
+		fail(err)
+	}
 	os.Exit(commands.ExitCode)
 }
 

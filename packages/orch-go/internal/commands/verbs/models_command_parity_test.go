@@ -37,7 +37,7 @@ func TestCmdModelsParity(t *testing.T) {
 				Settings: settings.InMemorySettingsManager(reg, orchd.Some(settingsText), types.SettingsFilePath(filepath.Join(dir, "settings.json"))),
 			}
 			var message *string
-			output := commandstest.Capture(&commands.Stdout, func() {
+			output := commandstest.Capture(commands.Stdout, func() {
 				if err := CmdModels(t.Context(), services, args); err != nil {
 					text := err.Error()
 					message = &text

@@ -12,7 +12,7 @@ func captureStdout(t *testing.T) *strings.Builder {
 	t.Helper()
 	var out strings.Builder
 	saved := Stdout
-	Stdout = &out
+	Stdout = NewOutput(&out)
 	t.Cleanup(func() { Stdout = saved })
 	return &out
 }

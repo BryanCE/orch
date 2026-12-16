@@ -32,7 +32,7 @@ func TestCmdPeekParity(t *testing.T) {
 			})
 			services := types.Services{OrchDir: types.OrchDir(dir), Settings: clienttest.DefaultSettings(t, dir)}
 			var err error
-			output := commandstest.Capture(&commands.Stdout, func() { err = CmdPeek(t.Context(), services, args) })
+			output := commandstest.Capture(commands.Stdout, func() { err = CmdPeek(t.Context(), services, args) })
 			var message *string
 			if err != nil {
 				text := err.Error()

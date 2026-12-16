@@ -2,6 +2,7 @@ package tui
 
 import (
 	"bufio"
+	"errors"
 	"fmt"
 	"io"
 	"os"
@@ -64,7 +65,7 @@ func OpenTerminal() (Terminal, func() error, error) {
 		return nil, func() error { return nil }, err
 	}
 	terminal := &consoleTerminal{in: bufio.NewReader(os.Stdin), out: os.Stdout, restore: restore}
-	return terminal, func() error { return terminal.restore() }, nil
+	return terminal, func() error { return errors.Join(terminal.restore(), terminal.written) }, nil
 }
 
 // consoleTerminal reads keys from a raw-mode input and writes to the screen.
@@ -73,6 +74,8 @@ type consoleTerminal struct {
 	out *os.File
 	// restore puts the keyboard back in the mode it had before the terminal took it.
 	restore func() error
+	// written is the first write to the screen that failed. Closing the terminal returns it.
+	written error
 }
 
 func (c *consoleTerminal) size() (int, int) {
@@ -93,7 +96,12 @@ func (c *consoleTerminal) Rows() int {
 	return rows
 }
 
-func (c *consoleTerminal) Write(text string) { _, _ = io.WriteString(c.out, text) }
+// Write writes text to the screen. The first failed write is kept, and closing the terminal returns it.
+func (c *consoleTerminal) Write(text string) {
+	if _, err := io.WriteString(c.out, text); err != nil && c.written == nil {
+		c.written = fmt.Errorf("write to terminal: %w", err)
+	}
+}
 
 func (c *consoleTerminal) ReadKey() (Key, error) { return readKey(c.in) }
 

@@ -130,24 +130,30 @@ func (r *Registry) kindFor(key string) (types.SettingKind, error) {
 	if node.Type.Set {
 		nodeType = node.Type.Value
 	}
-	switch {
-	case nodeType == "boolean":
+	switch nodeType {
+	case "boolean":
 		return types.SettingKind{Kind: types.SettingKindBoolean}, nil
-	case nodeType == "integer" || nodeType == "number":
+	case "integer", "number":
 		return numberKind(*node), nil
-	case nodeType == "array":
-		if item := r.jsonSchemaNode(node.Items); item != nil && item.Enum != nil {
-			choices, err := choicesFor(key, *item)
-			if err != nil {
-				return types.SettingKind{}, err
-			}
-			return types.SettingKind{Kind: types.SettingKindMulti, Choices: choices}, nil
-		}
-		return types.SettingKind{Kind: types.SettingKindList}, nil
-	case nodeType == "string":
+	case "array":
+		return r.arrayKind(key, *node)
+	case "string":
 		return types.SettingKind{Kind: types.SettingKindText}, nil
 	}
 	return types.SettingKind{Kind: types.SettingKindList}, nil
+}
+
+// arrayKind is a multiple choice when the array's items are an enum, else a free list.
+func (r *Registry) arrayKind(key string, node JsonSchemaNode) (types.SettingKind, error) {
+	item := r.jsonSchemaNode(node.Items)
+	if item == nil || item.Enum == nil {
+		return types.SettingKind{Kind: types.SettingKindList}, nil
+	}
+	choices, err := choicesFor(key, *item)
+	if err != nil {
+		return types.SettingKind{}, err
+	}
+	return types.SettingKind{Kind: types.SettingKindMulti, Choices: choices}, nil
 }
 
 // readSetting reads the setting at a dotted key as a value of its declared kind. The settings are validated

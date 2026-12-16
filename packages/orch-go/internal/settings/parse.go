@@ -73,16 +73,23 @@ func ParseNumberSetting(kind types.SettingKind, input string) settingValueResult
 		return rejected("expected " + noun)
 	}
 	value, _ := strconv.ParseFloat(input, 64)
-	if kind.Whole.Set && kind.Whole.Value && !js.IsSafeInteger(value) {
-		return rejected("expected a safe integer")
-	}
-	if kind.Min.Set && value < kind.Min.Value {
-		return rejected("expected " + noun + " >= " + js.Number(kind.Min.Value))
-	}
-	if kind.Max.Set && value > kind.Max.Value {
-		return rejected("expected " + noun + " <= " + js.Number(kind.Max.Value))
+	if problem := numberOutOfBounds(kind, noun, value); problem != "" {
+		return rejected(problem)
 	}
 	return accepted(types.NumberValue(value))
+}
+
+// numberOutOfBounds says why value breaks the kind's wholeness or range, or is empty when it does not.
+func numberOutOfBounds(kind types.SettingKind, noun string, value float64) string {
+	switch {
+	case kind.Whole.Set && kind.Whole.Value && !js.IsSafeInteger(value):
+		return "expected a safe integer"
+	case kind.Min.Set && value < kind.Min.Value:
+		return "expected " + noun + " >= " + js.Number(kind.Min.Value)
+	case kind.Max.Set && value > kind.Max.Value:
+		return "expected " + noun + " <= " + js.Number(kind.Max.Value)
+	}
+	return ""
 }
 
 // parseChoiceSetting reads exactly one of the kind's choices.

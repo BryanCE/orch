@@ -15,7 +15,6 @@ import (
 	"syscall"
 
 	"github.com/BryanCE/orch/packages/orch-go/internal/orchd"
-	"github.com/BryanCE/orch/packages/orch-go/internal/processidentity"
 	"github.com/BryanCE/orch/packages/orch-go/internal/protocol/wire"
 	"github.com/BryanCE/orch/packages/orch-go/internal/retry"
 	"github.com/BryanCE/orch/packages/orch-go/internal/shared"
@@ -105,7 +104,7 @@ func recordedDaemonIsLive(record *orchd.DaemonRegistration) bool {
 	if !util.PIDAlive(int(record.Pid)) {
 		return false
 	}
-	token, ok := processidentity.ProcessStartToken(int(record.Pid))
+	token, ok := util.StartToken(int(record.Pid))
 	return ok && token == record.StartToken
 }
 
@@ -137,7 +136,7 @@ func ProvenDaemonPid(orchDir types.OrchDir, getenv func(string) string, hostOS s
 		if lock.StartToken == "" || !util.PIDAlive(int(lock.Pid)) {
 			return nil
 		}
-		token, ok := processidentity.ProcessStartToken(int(lock.Pid))
+		token, ok := util.StartToken(int(lock.Pid))
 		if ok && token == lock.StartToken {
 			return &lock.Pid
 		}
@@ -170,7 +169,7 @@ func ReadDaemonLock(orchDir types.OrchDir) *orchd.LockRecord {
 		return nil
 	}
 	if util.PIDAlive(int(record.Pid)) && record.StartToken != "" {
-		token, ok := processidentity.ProcessStartToken(int(record.Pid))
+		token, ok := util.StartToken(int(record.Pid))
 		if ok && token != record.StartToken {
 			return nil
 		}
@@ -188,7 +187,7 @@ func LockHolderIsLive(orchDir types.OrchDir) bool {
 	if record.StartToken == "" {
 		return true
 	}
-	token, ok := processidentity.ProcessStartToken(int(record.Pid))
+	token, ok := util.StartToken(int(record.Pid))
 	return !ok || token == record.StartToken
 }
 

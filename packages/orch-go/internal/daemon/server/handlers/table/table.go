@@ -597,7 +597,7 @@ func RpcHandlers(state *server.DaemonState, facts launch.HostFacts) (types.RpcHa
 	typed.NotifierProbe = machine.NotifierProbe
 	typed.PlexersAvailable = machine.PlexersAvailable
 	typed.NotifyTest = machine.NotifyTestMethod
-	screens := handlers.ScreenHandlers(state, func() types.PtyHolder { return state.Held })
+	screens := handlers.ScreenHandlers(state, func() handlers.HeldPtys { return state.Held })
 	typed.AttachScreen = screens.AttachScreen
 	typed.PeerAttachScreen = screens.PeerAttachScreen
 	typed.ScreenInput = screens.ScreenInput

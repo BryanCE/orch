@@ -222,22 +222,18 @@ func windows(path string, seen map[uint64][]occurrence) error {
 // normalized is a token as the comparison sees it: a local name is any name, a member name after a dot
 // is itself, a literal is its kind, and the rest is the token.
 func normalized(kind token.Token, previous token.Token, source []byte, file *token.File, position token.Pos) string {
-	switch kind {
-	case token.IDENT:
-		if previous == token.PERIOD {
-			offset := file.Offset(position)
-			end := offset
-			for end < len(source) && (source[end] == '_' || source[end] >= 'a' && source[end] <= 'z' || source[end] >= 'A' && source[end] <= 'Z' || source[end] >= '0' && source[end] <= '9' || source[end] >= 0x80) {
-				end++
-			}
-			return string(source[offset:end])
-		}
-		return "name"
-	case token.STRING, token.CHAR, token.INT, token.FLOAT, token.IMAG:
-		return kind.String()
-	default:
+	if kind != token.IDENT {
 		return kind.String()
 	}
+	if previous != token.PERIOD {
+		return "name"
+	}
+	offset := file.Offset(position)
+	end := offset
+	for end < len(source) && (source[end] == '_' || source[end] >= 'a' && source[end] <= 'z' || source[end] >= 'A' && source[end] <= 'Z' || source[end] >= '0' && source[end] <= '9' || source[end] >= 0x80) {
+		end++
+	}
+	return string(source[offset:end])
 }
 
 func receiverName(expr ast.Expr) string {

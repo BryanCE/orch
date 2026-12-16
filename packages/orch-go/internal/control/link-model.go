@@ -14,15 +14,8 @@ type AppliedModel struct {
 	Thinking orchd.Optional[orchd.ThinkingLevel] `json:"thinking,omitzero"`
 }
 
-// LinkModelEvents receives applied, outcome and error events for a link model change.
-type LinkModelEvents interface {
-	OnApplied(deliveryID string)
-	OnOutcome(outcome types.ControlOutcome)
-	OnError(err error)
-}
-
 // ApplyLinkModel applies model, its thinking suffix split off, through apply, and reports the outcome.
-func ApplyLinkModel(ctx context.Context, delivery orchd.BridgeDelivery, model string, apply func(context.Context, string, orchd.Optional[types.ThinkingLevel]) (AppliedModel, error), events LinkModelEvents) {
+func ApplyLinkModel(ctx context.Context, delivery orchd.BridgeDelivery, model string, apply func(context.Context, string, orchd.Optional[types.ThinkingLevel]) (AppliedModel, error), events types.DeliveryEvents) {
 	parts := policy.SplitThinkingSuffix(model)
 	var thinking orchd.Optional[types.ThinkingLevel]
 	if parts.Thinking.Set {

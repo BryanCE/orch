@@ -249,156 +249,203 @@ func ViewScreen(ctx context.Context, services types.DaemonClient, conn net.Conn,
 		return screenEnd{}, err
 	}
 	fallback := ScreenSize{Cols: int(settings.Pty.Cols), Rows: int(settings.Pty.Rows)}
-	restoreTerminal := func() error { return nil }
-	key := screen.Key
-	var (
-		mutex    sync.Mutex
-		nextID   = attachID
-		closed   bool
-		finished bool
-	)
-	done := make(chan screenEnd, 1)
-	stop := make(chan struct{})
-	var finish func(end screenEnd)
-	send := func(request screenRequest) {
-		mutex.Lock()
-		if closed {
-			mutex.Unlock()
-			return
-		}
-		id := nextID
-		nextID++
-		_, err := io.WriteString(conn, wire.EncodeRequest(id, request.method, request.params, orchd.Optional[string]{}))
-		mutex.Unlock()
-		if err != nil {
-			finish(screenEnd{Kind: "ended", Reason: "the connection to orchd failed: " + err.Error()})
-		}
+	v := &screenViewer{
+		logger: services.Logger, conn: conn, screen: screen, nextID: attachID,
+		restoreTerminal: func() error { return nil }, done: make(chan screenEnd, 1), stop: make(chan struct{}),
 	}
-	finish = func(end screenEnd) {
-		mutex.Lock()
-		if finished {
-			mutex.Unlock()
-			return
-		}
-		finished = true
-		closed = true
-		restoreNow := restoreTerminal
-		mutex.Unlock()
-		close(stop)
-		if err := restoreNow(); err != nil {
-			end.Message = strings.TrimPrefix(end.Message+"; restoring the terminal failed: "+err.Error(), "; ")
-		}
-		Print(resetModes + popTitle + "\r\n")
-		if err := conn.Close(); err != nil && !errors.Is(err, net.ErrClosed) {
-			end.Message = strings.TrimPrefix(end.Message+"; closing the connection to orchd failed: "+err.Error(), "; ")
-		}
-		done <- end
-	}
-	onScreen := func(chunk orchd.ScreenChunk) {
-		piece, ok := pieceOf(chunk)
-		if !ok {
-			return
-		}
-		if piece.Kind == "end" {
-			finish(screenEnd{Kind: "ended", Reason: piece.Reason})
-			return
-		}
-		if screen.Output != nil {
-			screen.Output(piece.Data)
-		}
-		if screen.Replace {
-			Print(ScreenOutput(chunk))
-		} else {
-			Print(piece.Data)
-		}
-	}
-	onLine := func(line wire.Line) {
-		switch held := line.(type) {
-		case wire.ReplyLine:
-			if held.Id.Set && held.Id.Value == attachID {
-				result, err := wire.DecodeResult[orchd.AttachScreenResult]("attach-screen", held.Result)
-				if err != nil {
-					finish(screenEnd{Kind: "refused", Message: err.Error()})
-					return
-				}
-				if screen.Opened != nil {
-					screen.Opened(result)
-				}
-			}
-		case wire.ErrorLine:
-			if held.Id.Set && held.Id.Value == attachID {
-				finish(screenEnd{Kind: "refused", Message: held.Error.Message})
-			} else {
-				services.Logger.Debug("attach.request-refused", orchlog.Text("key", key), orchlog.Text("error", held.Error.Message))
-			}
-		case wire.ScreenLine:
-			if held.Key == key {
-				onScreen(held.Chunk)
-			}
-		case wire.DeliveryLine, wire.EventLine, wire.MonitorLine, wire.SnapshotRequiredLine:
-			services.Logger.Error("attach.unexpected-line", orchlog.Text("key", key), orchlog.Text("type", fmt.Sprintf("%T", line)))
-		}
-	}
-
-	go func() {
-		reader := bufio.NewReader(conn)
-		for {
-			raw, err := reader.ReadString('\n')
-			if err != nil {
-				if errors.Is(err, io.EOF) {
-					finish(screenEnd{Kind: "ended", Reason: "orchd closed the connection"})
-				} else {
-					finish(screenEnd{Kind: "ended", Reason: "the connection to orchd failed: " + err.Error()})
-				}
-				return
-			}
-			if line := wire.DecodeLine(strings.TrimSuffix(raw, "\n")); line != nil {
-				onLine(line)
-			}
-		}
-	}()
+	go v.readLines()
 
 	Print(pushTitle)
 	restore, err := tui.SetRawMode(os.Stdin)
 	if err != nil {
-		finish(screenEnd{Kind: "ended", Reason: "the terminal could not be put in raw mode: " + err.Error()})
-		return <-done, nil
+		v.finish(screenEnd{Kind: "ended", Reason: "the terminal could not be put in raw mode: " + err.Error()})
+		return <-v.done, nil
 	}
-	mutex.Lock()
-	if finished {
-		mutex.Unlock()
-		return <-done, restore()
+	if !v.holdRestore(restore) {
+		return <-v.done, restore()
 	}
-	restoreTerminal = restore
-	mutex.Unlock()
-	go func() {
-		var pending []byte
-		buffer := make([]byte, 4096)
-		for {
-			count, err := os.Stdin.Read(buffer)
-			if count > 0 {
-				select {
-				case <-stop:
-					return
-				default:
-				}
-				forward, detached := cli.SplitAtDetach(buffer[:count], detach)
-				var data string
-				data, pending = decodeUTF8(pending, forward)
-				if len(data) > 0 {
-					SendCall(send, wire.ScreenInputCall(wire.ScreenInputParams{Key: key, Data: data}))
-				}
-				if detached {
-					finish(screenEnd{Kind: "detached"})
-					return
-				}
+	go v.forwardInput(detach)
+	size := terminalSize(fallback)
+	v.followResize(size)
+	screen.Open(v.send, size)
+	select {
+	case end := <-v.done:
+		return end, nil
+	case <-ctx.Done():
+		v.finish(screenEnd{Kind: "ended", Reason: "attach was cancelled"})
+		return <-v.done, nil
+	}
+}
+
+// screenViewer is one terminal viewing one screen over a connection to orchd.
+type screenViewer struct {
+	logger types.Logger
+	conn   net.Conn
+	screen ScreenView
+	done   chan screenEnd
+	stop   chan struct{}
+
+	mutex           sync.Mutex
+	nextID          int64
+	closed          bool
+	finished        bool
+	restoreTerminal func() error
+}
+
+// send writes one request on the connection, and ends the view when the write fails.
+func (v *screenViewer) send(request screenRequest) {
+	v.mutex.Lock()
+	if v.closed {
+		v.mutex.Unlock()
+		return
+	}
+	id := v.nextID
+	v.nextID++
+	_, err := io.WriteString(v.conn, wire.EncodeRequest(id, request.method, request.params, orchd.Optional[string]{}))
+	v.mutex.Unlock()
+	if err != nil {
+		v.finish(screenEnd{Kind: "ended", Reason: "the connection to orchd failed: " + err.Error()})
+	}
+}
+
+// finish ends the view once: it restores the terminal, closes the connection and reports how it ended.
+func (v *screenViewer) finish(end screenEnd) {
+	v.mutex.Lock()
+	if v.finished {
+		v.mutex.Unlock()
+		return
+	}
+	v.finished = true
+	v.closed = true
+	restoreNow := v.restoreTerminal
+	v.mutex.Unlock()
+	close(v.stop)
+	if err := restoreNow(); err != nil {
+		end.Message = strings.TrimPrefix(end.Message+"; restoring the terminal failed: "+err.Error(), "; ")
+	}
+	Print(resetModes + popTitle + "\r\n")
+	if err := v.conn.Close(); err != nil && !errors.Is(err, net.ErrClosed) {
+		end.Message = strings.TrimPrefix(end.Message+"; closing the connection to orchd failed: "+err.Error(), "; ")
+	}
+	v.done <- end
+}
+
+// holdRestore keeps the terminal's restore for finish, and reports false when the view already ended.
+func (v *screenViewer) holdRestore(restore func() error) bool {
+	v.mutex.Lock()
+	defer v.mutex.Unlock()
+	if v.finished {
+		return false
+	}
+	v.restoreTerminal = restore
+	return true
+}
+
+// onScreen draws one chunk of the screen, or ends the view on its end.
+func (v *screenViewer) onScreen(chunk orchd.ScreenChunk) {
+	piece, ok := pieceOf(chunk)
+	if !ok {
+		return
+	}
+	if piece.Kind == "end" {
+		v.finish(screenEnd{Kind: "ended", Reason: piece.Reason})
+		return
+	}
+	if v.screen.Output != nil {
+		v.screen.Output(piece.Data)
+	}
+	if v.screen.Replace {
+		Print(ScreenOutput(chunk))
+	} else {
+		Print(piece.Data)
+	}
+}
+
+// onLine takes one line orchd sent: the answer to the open, a refusal, or a chunk of the screen.
+func (v *screenViewer) onLine(line wire.Line) {
+	key := v.screen.Key
+	switch held := line.(type) {
+	case wire.ReplyLine:
+		if held.Id.Set && held.Id.Value == attachID {
+			v.onOpened(held)
+		}
+	case wire.ErrorLine:
+		if held.Id.Set && held.Id.Value == attachID {
+			v.finish(screenEnd{Kind: "refused", Message: held.Error.Message})
+		} else {
+			v.logger.Debug("attach.request-refused", orchlog.Text("key", key), orchlog.Text("error", held.Error.Message))
+		}
+	case wire.ScreenLine:
+		if held.Key == key {
+			v.onScreen(held.Chunk)
+		}
+	case wire.DeliveryLine, wire.EventLine, wire.MonitorLine, wire.SnapshotRequiredLine:
+		v.logger.Error("attach.unexpected-line", orchlog.Text("key", key), orchlog.Text("type", fmt.Sprintf("%T", line)))
+	}
+}
+
+// onOpened hands orchd's answer to the open to the screen, or ends the view when it does not decode.
+func (v *screenViewer) onOpened(reply wire.ReplyLine) {
+	result, err := wire.DecodeResult[orchd.AttachScreenResult]("attach-screen", reply.Result)
+	if err != nil {
+		v.finish(screenEnd{Kind: "refused", Message: err.Error()})
+		return
+	}
+	if v.screen.Opened != nil {
+		v.screen.Opened(result)
+	}
+}
+
+// readLines reads orchd's lines until the connection ends.
+func (v *screenViewer) readLines() {
+	reader := bufio.NewReader(v.conn)
+	for {
+		raw, err := reader.ReadString('\n')
+		if errors.Is(err, io.EOF) {
+			v.finish(screenEnd{Kind: "ended", Reason: "orchd closed the connection"})
+			return
+		}
+		if err != nil {
+			v.finish(screenEnd{Kind: "ended", Reason: "the connection to orchd failed: " + err.Error()})
+			return
+		}
+		if line := wire.DecodeLine(strings.TrimSuffix(raw, "\n")); line != nil {
+			v.onLine(line)
+		}
+	}
+}
+
+// forwardInput sends what the viewer types to the screen until the detach key or the view's end.
+func (v *screenViewer) forwardInput(detach byte) {
+	var pending []byte
+	buffer := make([]byte, 4096)
+	for {
+		count, err := os.Stdin.Read(buffer)
+		if count > 0 {
+			select {
+			case <-v.stop:
+				return
+			default:
 			}
-			if err != nil {
+			forward, detached := cli.SplitAtDetach(buffer[:count], detach)
+			var data string
+			data, pending = decodeUTF8(pending, forward)
+			if len(data) > 0 {
+				SendCall(v.send, wire.ScreenInputCall(wire.ScreenInputParams{Key: v.screen.Key, Data: data}))
+			}
+			if detached {
+				v.finish(screenEnd{Kind: "detached"})
 				return
 			}
 		}
-	}()
-	size := terminalSize(fallback)
+		if err != nil {
+			return
+		}
+	}
+}
+
+// followResize sends the terminal's new size to the screen on each resize, until the view ends.
+func (v *screenViewer) followResize(size ScreenSize) {
 	last := size
 	var resizeMutex sync.Mutex
 	stopResize := tui.OnResize(func() {
@@ -407,19 +454,11 @@ func ViewScreen(ctx context.Context, services types.DaemonClient, conn net.Conn,
 		current := terminalSize(last)
 		if current != last {
 			last = current
-			SendCall(send, wire.ScreenResizeCall(wire.ScreenResizeParams{Key: key, Cols: int64(current.Cols), Rows: int64(current.Rows)}))
+			SendCall(v.send, wire.ScreenResizeCall(wire.ScreenResizeParams{Key: v.screen.Key, Cols: int64(current.Cols), Rows: int64(current.Rows)}))
 		}
 	})
 	go func() {
-		<-stop
+		<-v.stop
 		stopResize()
 	}()
-	screen.Open(send, size)
-	select {
-	case end := <-done:
-		return end, nil
-	case <-ctx.Done():
-		finish(screenEnd{Kind: "ended", Reason: "attach was cancelled"})
-		return <-done, nil
-	}
 }

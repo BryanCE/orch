@@ -17,7 +17,8 @@ import (
 // versionCommand runs the binary and gives what it prints.
 type versionCommand func(file string, timeoutMs int64) (string, error)
 
-var versionCache struct {
+// versionCache is the version last read, by the stamp of the binary it was read from. The zero value holds none.
+type versionCache struct {
 	sync.Mutex
 	stamp   string
 	version orchd.Optional[string]
@@ -36,7 +37,8 @@ func contextWithTimeout(timeoutMs int64) (context.Context, context.CancelFunc) {
 }
 
 // installedBinaryVersion returns the version `bin --version` prints, absent when the binary is absent or prints none.
-func installedBinaryVersion(getenv func(string) string, bin, hostOS string, timeoutMs int64, run versionCommand) orchd.Optional[string] {
+// cache answers again while the binary's stamp is the same.
+func installedBinaryVersion(cache *versionCache, getenv func(string) string, bin, hostOS string, timeoutMs int64, run versionCommand) orchd.Optional[string] {
 	found, exists := util.BinaryPath(getenv, bin, hostOS)
 	if !exists {
 		return orchd.Optional[string]{}
@@ -49,10 +51,10 @@ func installedBinaryVersion(getenv func(string) string, bin, hostOS string, time
 	if stamp == "" {
 		return orchd.Optional[string]{}
 	}
-	versionCache.Lock()
-	defer versionCache.Unlock()
-	if versionCache.stamp == stamp {
-		return versionCache.version
+	cache.Lock()
+	defer cache.Unlock()
+	if cache.stamp == stamp {
+		return cache.version
 	}
 	if run == nil {
 		run = runClaudeVersion
@@ -62,7 +64,7 @@ func installedBinaryVersion(getenv func(string) string, bin, hostOS string, time
 	if err == nil {
 		version = shared.ExtractVersion(js.Trim(output))
 	}
-	versionCache.stamp = stamp
-	versionCache.version = version
+	cache.stamp = stamp
+	cache.version = version
 	return version
 }

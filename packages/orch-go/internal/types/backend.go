@@ -289,24 +289,24 @@ func (o BackendSpawnOpts) HeadlessOpts() SpawnOpts {
 	}
 }
 
-// BackendHandleKind distinguishes a placed string handle from a detached process handle.
-type BackendHandleKind string
+// backendHandleKind distinguishes a placed string handle from a detached process handle.
+type backendHandleKind string
 
 const (
-	BackendHandlePlaced   BackendHandleKind = "placed"
-	BackendHandleHeadless BackendHandleKind = "headless"
+	backendHandlePlaced   backendHandleKind = "placed"
+	backendHandleHeadless backendHandleKind = "headless"
 )
 
 // BackendHandle is either a native placed handle or a headless process handle.
 type BackendHandle interface {
-	Kind() BackendHandleKind
+	Kind() backendHandleKind
 	isBackendHandle()
 }
 
 // PlacedHandle is a native coordinate string.
 type PlacedHandle string
 
-func (PlacedHandle) Kind() BackendHandleKind { return BackendHandlePlaced }
+func (PlacedHandle) Kind() backendHandleKind { return backendHandlePlaced }
 func (PlacedHandle) isBackendHandle()        {}
 
 // BackendId names one supported backend.

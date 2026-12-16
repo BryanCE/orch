@@ -73,8 +73,8 @@ func pieceOf(chunk orchd.ScreenChunk) (screenPiece, bool) {
 	}
 }
 
-// ScreenOutput is what one screen chunk writes to the viewer's terminal.
-func ScreenOutput(chunk orchd.ScreenChunk) string {
+// screenOutput is what one screen chunk writes to the viewer's terminal.
+func screenOutput(chunk orchd.ScreenChunk) string {
 	value, ok := pieceOf(chunk)
 	if !ok {
 		return ""
@@ -85,8 +85,8 @@ func ScreenOutput(chunk orchd.ScreenChunk) string {
 	return value.Data
 }
 
-// AttachTitle is the terminal title while attached.
-func AttachTitle(name, host string) string { return "\x1b]0;" + name + " on " + host + "\x07" }
+// attachTitle is the terminal title while attached.
+func attachTitle(name, host string) string { return "\x1b]0;" + name + " on " + host + "\x07" }
 
 // screenEnd describes how a viewing session ended.
 type screenEnd struct {
@@ -194,7 +194,7 @@ func attachTerminal(ctx context.Context, services types.DaemonClient, target str
 		},
 		Opened: func(result orchd.AttachScreenResult) {
 			host, linked = result.Host, result.Linked
-			Stdout.Print(AttachTitle(name, host))
+			Stdout.Print(attachTitle(name, host))
 		},
 	})
 	if err != nil {
@@ -355,7 +355,7 @@ func (v *screenViewer) onScreen(chunk orchd.ScreenChunk) {
 		v.screen.Output(piece.Data)
 	}
 	if v.screen.Replace {
-		Stdout.Print(ScreenOutput(chunk))
+		Stdout.Print(screenOutput(chunk))
 	} else {
 		Stdout.Print(piece.Data)
 	}

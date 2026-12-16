@@ -26,13 +26,13 @@ type sessionData struct {
 	Entries       []*schema.Value        `json:"entries"`
 }
 
-// IsToolCallContentBlock reports whether a value is a tool-call content block.
-func IsToolCallContentBlock(block *schema.Value) bool {
+// isToolCallContentBlock reports whether a value is a tool-call content block.
+func isToolCallContentBlock(block *schema.Value) bool {
 	return block != nil && block.Kind == schema.Object && block.Text("type") == "toolCall"
 }
 
-// BlockText joins text blocks, or returns string content unchanged.
-func BlockText(content *schema.Value) string {
+// blockText joins text blocks, or returns string content unchanged.
+func blockText(content *schema.Value) string {
 	if content == nil {
 		return ""
 	}
@@ -52,8 +52,8 @@ func BlockText(content *schema.Value) string {
 	return strings.Join(values, "\n")
 }
 
-// ParseSession parses a harness session file, returning an empty session when its path is absent or unreadable.
-func ParseSession(sessionPath orchd.Optional[string]) sessionData {
+// parseSession parses a harness session file, returning an empty session when its path is absent or unreadable.
+func parseSession(sessionPath orchd.Optional[string]) sessionData {
 	path := sessionPath.Value
 	empty := sessionData{Path: path, Tokens: orchd.ReportedTokens{}, Entries: []*schema.Value{}}
 	if path == "" {
@@ -115,7 +115,7 @@ func (scan *sessionScan) fold(entry *schema.Value) {
 func (scan *sessionScan) foldMessage(message *schema.Value) {
 	switch message.Text("role") {
 	case "user":
-		if text := BlockText(message.Get("content")); js.Trim(text) != "" {
+		if text := blockText(message.Get("content")); js.Trim(text) != "" {
 			scan.data.Task = orchd.Some(text)
 		}
 	case "assistant":
@@ -126,7 +126,7 @@ func (scan *sessionScan) foldMessage(message *schema.Value) {
 		if v := nonempty(message.Get("provider")); v.Set {
 			scan.lastAsstProvider = v
 		}
-		if text := BlockText(message.Get("content")); js.Trim(text) != "" {
+		if text := blockText(message.Get("content")); js.Trim(text) != "" {
 			scan.data.LastAssistant = orchd.Some(text)
 		}
 		addUsage(&scan.data, message.Get("usage"))

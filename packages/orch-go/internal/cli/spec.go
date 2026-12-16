@@ -90,10 +90,10 @@ func (f *UndeclaredFlag) UnmarshalJSON(body []byte) error {
 	return nil
 }
 
-// UsageError is an argv refusal with a user-facing usage message.
-type UsageError struct{ Message string }
+// usageError is an argv refusal with a user-facing usage message.
+type usageError struct{ Message string }
 
-func (e UsageError) Error() string { return e.Message }
+func (e usageError) Error() string { return e.Message }
 
 // CommandAt is a command reached by its words: the spec and its command path.
 type CommandAt struct {

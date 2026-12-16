@@ -67,8 +67,8 @@ func ShebangRuntime(file string) orchd.Optional[orchd.OrchRuntime] {
 	return orchd.Optional[orchd.OrchRuntime]{}
 }
 
-// CheckRuntime verifies the DECLARED runtime against installed reality — the check the runtime key exists for.
-func CheckRuntime(settings types.OrchSettings, observations types.RuntimeObservations, getenv func(string) string) types.CheckResult {
+// checkRuntime verifies the DECLARED runtime against installed reality — the check the runtime key exists for.
+func checkRuntime(settings types.OrchSettings, observations types.RuntimeObservations, getenv func(string) string) types.CheckResult {
 	resolve := runtimeResolver(observations, getenv)
 	// A Go binary runs under no JavaScript runtime: it has no version table to read.
 	running := runtime.RunningRuntime(nil)

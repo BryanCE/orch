@@ -53,7 +53,7 @@ func (p *hookPayload) UnmarshalJSON(data []byte) error {
 
 func payloadOf(raw *Record) hookPayload {
 	toolName, hasTool := raw.Text("tool_name")
-	toolInput, hasInput := raw.Object("tool_input")
+	toolInput, hasInput := raw.object("tool_input")
 	payload := hookPayload{
 		raw:            raw,
 		transcriptPath: firstText(raw, "transcript_path", "transcriptPath"),
@@ -66,7 +66,7 @@ func payloadOf(raw *Record) hookPayload {
 		lastAssistant:  firstText(raw, "last_assistant_message"),
 		errorText:      firstText(raw, "error"),
 		errorDetails:   firstText(raw, "error_details"),
-		wakesLater:     raw.ListLength("background_tasks")+raw.ListLength("session_crons") > 0,
+		wakesLater:     raw.listLength("background_tasks")+raw.listLength("session_crons") > 0,
 	}
 	payload.source, _ = raw.Text("source")
 	if hasTool && hasInput {
@@ -79,10 +79,10 @@ func payloadOf(raw *Record) hookPayload {
 // firstSet is the value under the first of keys that is present and not null.
 func firstSet(raw *Record, keys ...string) Value {
 	for _, key := range keys {
-		switch raw.Get(key).(type) {
+		switch raw.get(key).(type) {
 		case nil, nullValue:
 		case *Record, boolValue, listValue, numberValue, textValue:
-			return raw.Get(key)
+			return raw.get(key)
 		}
 	}
 	return nil
@@ -175,19 +175,19 @@ func RunHook(ctx context.Context, reg *settings.Registry, args []string, stdin i
 	}
 	cliEvent := CliEvent(args)
 	handlers := map[string]func() error{
-		"pretooluse":       h.GateToolCall,
-		"sessionstart":     h.ReportStart,
-		"userpromptsubmit": h.ReportPrompt,
-		"notification":     h.ReportNotification,
-		"stop":             h.ReportStop,
-		"stopfailure":      h.ReportStopFailure,
+		"pretooluse":       h.gateToolCall,
+		"sessionstart":     h.reportStart,
+		"userpromptsubmit": h.reportPrompt,
+		"notification":     h.reportNotification,
+		"stop":             h.reportStop,
+		"stopfailure":      h.reportStopFailure,
 	}
 	if handle, known := handlers[eventName(cliEvent, input)]; known {
 		if err := handle(); err != nil {
 			return err
 		}
 	}
-	return h.ReportEvent(cliEvent)
+	return h.reportEvent(cliEvent)
 }
 
 // readJsonStdin reads the hook payload Claude sends on stdin as a JSON object. Input that is no object, or no
@@ -286,9 +286,9 @@ func (h *hook) reportStatus(status orchd.StatusPatch) error {
 	return err
 }
 
-// GateToolCall asks orchd to rule on a PreToolUse call and prints what the ruling means to Claude.
-func (h *hook) GateToolCall() error {
-	call, ok := HookToolCall(h.input)
+// gateToolCall asks orchd to rule on a PreToolUse call and prints what the ruling means to Claude.
+func (h *hook) gateToolCall() error {
+	call, ok := hookToolCall(h.input)
 	if !ok {
 		return nil
 	}
@@ -296,7 +296,7 @@ func (h *hook) GateToolCall() error {
 	if h.input.cwd.Set {
 		dir = h.input.cwd.Value
 	}
-	params, err := GateRequest(h.key, dir, readOnlyLaunchEnv(), call)
+	params, err := gateRequest(h.key, dir, readOnlyLaunchEnv(), call)
 	if err != nil {
 		return err
 	}
@@ -305,7 +305,7 @@ func (h *hook) GateToolCall() error {
 	if err != nil {
 		return err
 	}
-	output, err := PreToolUseOutput(call, ruling)
+	output, err := preToolUseOutput(call, ruling)
 	if err != nil || output == nil {
 		return err
 	}
@@ -319,9 +319,9 @@ func (h *hook) GateToolCall() error {
 	return err
 }
 
-// ReportStart reports a new, resumed or cleared session as waiting for its first prompt. A compaction happens
+// reportStart reports a new, resumed or cleared session as waiting for its first prompt. A compaction happens
 // mid-run and keeps the state. The session can start before its spawn registers it, so the report waits for it.
-func (h *hook) ReportStart() error {
+func (h *hook) reportStart() error {
 	status := h.sessionStatus()
 	if h.input.source != "compact" {
 		idle := orchd.AgentStateIdle
@@ -341,8 +341,8 @@ func (h *hook) ReportStart() error {
 	return err
 }
 
-// ReportPrompt reports each prompt Claude takes. orchd matches it to the delivery it typed by its echo.
-func (h *hook) ReportPrompt() error {
+// reportPrompt reports each prompt Claude takes. orchd matches it to the delivery it typed by its echo.
+func (h *hook) reportPrompt() error {
 	if !h.input.prompt.Set {
 		return nil
 	}
@@ -350,8 +350,8 @@ func (h *hook) ReportPrompt() error {
 	return err
 }
 
-// ReportNotification reports a notification the hook's matcher passes, which waits on the human.
-func (h *hook) ReportNotification() error {
+// reportNotification reports a notification the hook's matcher passes, which waits on the human.
+func (h *hook) reportNotification() error {
 	blocked := "Claude is waiting for input"
 	if h.input.message.Set {
 		blocked = h.input.message.Value
@@ -363,11 +363,11 @@ func (h *hook) ReportNotification() error {
 	return h.reportStatus(status)
 }
 
-// ReportStop reports how a turn ended. A turn that ends on a question waits for its answer, and work in flight
+// reportStop reports how a turn ended. A turn that ends on a question waits for its answer, and work in flight
 // wakes the session later, so neither ends the run. Every other turn end settles the run.
-func (h *hook) ReportStop() error {
+func (h *hook) reportStop() error {
 	transcript := shared.FileText(textOptional(h.input.transcriptPath))
-	usage := TranscriptUsage(transcript)
+	usage := transcriptUsage(transcript)
 	final := textOptional(h.input.lastAssistant)
 	if !final.Set {
 		final = shared.LastAssistantFromJsonl(transcript)
@@ -378,8 +378,8 @@ func (h *hook) ReportStop() error {
 	}
 	switch {
 	case final.Set && question.Set:
-		return h.ReportQuestion(question.Value, final.Value, usage)
-	case StopWakesLater(h.input):
+		return h.reportQuestion(question.Value, final.Value, usage)
+	case stopWakesLater(h.input):
 		working := orchd.AgentStateWorking
 		status := h.sessionStatus()
 		status.State = working
@@ -387,12 +387,12 @@ func (h *hook) ReportStop() error {
 		status.Tokens, status.Turns = usagePatches(usage)
 		return h.reportStatus(status)
 	default:
-		return h.ReportDone(final, usage)
+		return h.reportDone(final, usage)
 	}
 }
 
-// ReportQuestion records the question a turn ends on and marks the session as asking it.
-func (h *hook) ReportQuestion(question, reply string, usage *transcriptUsageTotals) error {
+// reportQuestion records the question a turn ends on and marks the session as asking it.
+func (h *hook) reportQuestion(question, reply string, usage *transcriptUsageTotals) error {
 	asked := text.Truncate(question, int(h.settings.Daemon.ReportTextChars))
 	notice := orchd.AgentNotice{
 		Notice:     orchd.AgentNoticeNoticeQuestion,
@@ -414,8 +414,8 @@ func (h *hook) ReportQuestion(question, reply string, usage *transcriptUsageTota
 	return h.reportStatus(status)
 }
 
-// ReportDone settles the run as done, with its final text as the result when there is one.
-func (h *hook) ReportDone(reply orchd.Optional[string], usage *transcriptUsageTotals) error {
+// reportDone settles the run as done, with its final text as the result when there is one.
+func (h *hook) reportDone(reply orchd.Optional[string], usage *transcriptUsageTotals) error {
 	finishedAt := types.Millis(h.now())
 	done := orchd.AgentStateDone
 	status := h.sessionStatus()
@@ -440,8 +440,8 @@ func (h *hook) ReportDone(reply orchd.Optional[string], usage *transcriptUsageTo
 	return err
 }
 
-// ReportStopFailure reports a turn Claude ended on an API error, with the error as the session's last error.
-func (h *hook) ReportStopFailure() error {
+// reportStopFailure reports a turn Claude ended on an API error, with the error as the session's last error.
+func (h *hook) reportStopFailure() error {
 	var parts []string
 	for _, part := range []types.Null[string]{h.input.errorText, h.input.errorDetails} {
 		if part.Set {
@@ -461,8 +461,8 @@ func (h *hook) ReportStopFailure() error {
 	return h.reportStatus(status)
 }
 
-// ReportEvent reports the hook event that ran, under the name the mod reports it by, with what its payload carries.
-func (h *hook) ReportEvent(cliEvent *string) error {
+// reportEvent reports the hook event that ran, under the name the mod reports it by, with what its payload carries.
+func (h *hook) reportEvent(cliEvent *string) error {
 	name := cliEvent
 	if h.input.hookEvent.Set {
 		event := h.input.hookEvent.Value
@@ -478,7 +478,7 @@ func (h *hook) ReportEvent(cliEvent *string) error {
 	}{{
 		Event:   classicEventPrefix + *name,
 		At:      h.now().UnixMilli(),
-		Summary: EventSummary(h.input.raw, int(h.settings.Daemon.HarnessEventChars)),
+		Summary: eventSummary(h.input.raw, int(h.settings.Daemon.HarnessEventChars)),
 	}}}
 	_, err := report(h, wire.ReportHarnessEventCall(params))
 	return err

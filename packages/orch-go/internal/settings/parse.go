@@ -47,8 +47,8 @@ func parseBooleanSetting(input string) settingValueResult {
 	return rejected("expected true or false")
 }
 
-// NumberNoun names what a number setting takes, as words: "an integer" or "a number".
-func NumberNoun(kind types.SettingKind) string {
+// numberNoun names what a number setting takes, as words: "an integer" or "a number".
+func numberNoun(kind types.SettingKind) string {
 	if kind.Whole.Set && kind.Whole.Value {
 		return "an integer"
 	}
@@ -58,7 +58,7 @@ func NumberNoun(kind types.SettingKind) string {
 // ParseNumberSetting parses one typed-in value against a number kind: `none` when the kind takes it,
 // a whole number when the kind is whole, and within the kind's minimum and maximum.
 func ParseNumberSetting(kind types.SettingKind, input string) settingValueResult {
-	noun := NumberNoun(kind)
+	noun := numberNoun(kind)
 	if kind.None.Set && kind.None.Value && input == "none" {
 		return accepted(types.UnsetValue{})
 	}

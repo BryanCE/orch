@@ -28,14 +28,14 @@ func claudeHookMatcher(event string) (string, bool) {
 	return "", false
 }
 
-// ClaudeHooksSettingsPath returns the settings file a hooks launch reads.
-func ClaudeHooksSettingsPath(orchDir types.OrchDir) string {
+// claudeHooksSettingsPath returns the settings file a hooks launch reads.
+func claudeHooksSettingsPath(orchDir types.OrchDir) string {
 	return filepath.Join(string(orchDir), "claude", "settings.hooks.json")
 }
 
-// ClaudeHookCommand builds the exact settings.json command for one orch Claude hook event: the hook binary
+// claudeHookCommand builds the exact settings.json command for one orch Claude hook event: the hook binary
 // followed by the event name.
-func ClaudeHookCommand(event string) (string, error) {
+func claudeHookCommand(event string) (string, error) {
 	binary, err := util.Sibling(util.BinaryClaudeHook)
 	if err != nil {
 		return "", err

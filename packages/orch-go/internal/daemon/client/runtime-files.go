@@ -65,8 +65,8 @@ func DaemonRuntimeFiles(orchDir types.OrchDir) types.DaemonRuntimeFiles {
 	}
 }
 
-// DaemonOwnershipFiles lists files a departed daemon must remove, excluding its log.
-func DaemonOwnershipFiles(orchDir types.OrchDir) []string {
+// daemonOwnershipFiles lists files a departed daemon must remove, excluding its log.
+func daemonOwnershipFiles(orchDir types.OrchDir) []string {
 	files := DaemonRuntimeFiles(orchDir)
 	return []string{files.Lock, files.Socket, files.Port, files.Token}
 }

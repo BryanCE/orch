@@ -183,13 +183,13 @@ func (l *HostLink) Current() linkState {
 	return l.state
 }
 
-// IsUp reports whether the link is up.
-func (l *HostLink) IsUp() bool {
+// isUp reports whether the link is up.
+func (l *HostLink) isUp() bool {
 	return l.Current().Kind == orchd.HostLinkStateUp
 }
 
-// Retarget makes the link reach host as settings now say. A changed destination drops the link.
-func (l *HostLink) Retarget(host types.HostSettings) {
+// retarget makes the link reach host as settings now say. A changed destination drops the link.
+func (l *HostLink) retarget(host types.HostSettings) {
 	l.mu.Lock()
 	defer l.mu.Unlock()
 	if host.Dest == l.host.Dest && host.OrchDir == l.host.OrchDir {
@@ -208,7 +208,7 @@ func (l *HostLink) killProcess(process linkProcess) {
 	}
 }
 
-// Connect brings the link up, or joins the attempt already running. It fails with why the link is down.
+// connect brings the link up, or joins the attempt already running. It fails with why the link is down.
 func (l *HostLink) Connect(ctx context.Context) (orchd.HostGreeting, error) {
 	d, greeting := l.joinOrStart()
 	if greeting != nil {
@@ -268,8 +268,8 @@ func (l *HostLink) RequireUp(ctx context.Context) (orchd.HostGreeting, error) {
 	return orchd.HostGreeting{}, fmt.Errorf("%s is offline: %s. %s", l.name, err, tail)
 }
 
-// Ping proves the far orchd answers.
-func (l *HostLink) Ping(ctx context.Context) (orchd.DaemonStatusResult, error) {
+// ping proves the far orchd answers.
+func (l *HostLink) ping(ctx context.Context) (orchd.DaemonStatusResult, error) {
 	return ask(ctx, l, wire.DaemonStatusCall(), 0)
 }
 
@@ -363,7 +363,7 @@ func (l *HostLink) lastSeen(ctx context.Context) (*int64, error) {
 	if err != nil || link == nil {
 		return nil, err
 	}
-	if !link.Until.Set && l.IsUp() {
+	if !link.Until.Set && l.isUp() {
 		now := l.now()
 		return &now, nil
 	}
@@ -375,7 +375,7 @@ func (l *HostLink) lastSeen(ctx context.Context) (*int64, error) {
 // orchd's refusal. waitMs is how long the far orchd may take on top of the link's own request time:
 // a verb that waits on its agent there answers only once that wait ends.
 func Call[R any](ctx context.Context, l *HostLink, call wire.Call[R], waitMs int64) (R, error) {
-	if !l.IsUp() {
+	if !l.isUp() {
 		var zero R
 		return zero, fmt.Errorf("%s is not linked, so orch cannot ask it", l.name)
 	}
@@ -1233,7 +1233,7 @@ func (l *HostLink) startPinging(hostID orchd.HostId, drop func(reason string)) {
 			drop(fmt.Sprintf("%s sent nothing for %dms, past the %dms links.silence_timeout_ms allows", l.name, silent, links.SilenceTimeoutMS))
 			return
 		}
-		if _, err := l.Ping(l.ctx); err != nil {
+		if _, err := l.ping(l.ctx); err != nil {
 			l.links.logger.Warn("host.ping-failed", orchlog.Text("host", l.name), orchlog.Text("error", err.Error()))
 			return
 		}
@@ -1430,7 +1430,7 @@ func (h *HostLinks) Link(name string) (*HostLink, error) {
 		link = newHostLink(h.ctx, name, host, h)
 		h.links[name] = link
 	} else {
-		link.Retarget(host)
+		link.retarget(host)
 	}
 	return link, nil
 }
@@ -1513,7 +1513,7 @@ func (h *HostLinks) Reconcile(settings types.GlobalSettings) {
 			delete(h.links, name)
 			continue
 		}
-		link.Retarget(host)
+		link.retarget(host)
 	}
 }
 

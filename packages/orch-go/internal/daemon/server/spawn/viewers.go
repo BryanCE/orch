@@ -243,8 +243,8 @@ func resolveViewerTab(ctx context.Context, roles *viewerRoles, workspace orchd.O
 	return viewerTab{Group: existing}, nil
 }
 
-// AttachCommand is the command a viewer pane runs: the orch binary at entrypoint attaching to one agent.
-func AttachCommand(key string) ([]string, error) {
+// attachCommand is the command a viewer pane runs: the orch binary at entrypoint attaching to one agent.
+func attachCommand(key string) ([]string, error) {
 	entrypoint, err := util.Sibling(util.BinaryOrch)
 	if err != nil {
 		return nil, err
@@ -273,7 +273,7 @@ func OpenViewers(ctx context.Context, plan viewerPlan, where ViewerContext, host
 		group = orchd.Some(plan.Tab.Group.Id)
 	}
 	for _, agent := range agents {
-		command, err := AttachCommand(agent.Key)
+		command, err := attachCommand(agent.Key)
 		var handle string
 		if err == nil {
 			handle, err = openViewer(ctx, plan, &group, cwd, env, command)

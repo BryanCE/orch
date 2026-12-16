@@ -11,8 +11,8 @@ import (
 // PresenceRoot returns the root holding every agent's presence directory.
 func PresenceRoot(root types.OrchDir) string { return filepath.Join(string(root), "agents") }
 
-// PresenceAgentDir returns the presence directory for one agent. The presence key IS the directory name.
-func PresenceAgentDir(key string, root types.OrchDir) string {
+// presenceAgentDir returns the presence directory for one agent. The presence key IS the directory name.
+func presenceAgentDir(key string, root types.OrchDir) string {
 	return filepath.Join(PresenceRoot(root), key)
 }
 
@@ -22,7 +22,7 @@ func (book *Book) queuePresenceLine(key string, name string, record types.Presen
 		book.reportFailure(err)
 		return
 	}
-	file := filepath.Join(PresenceAgentDir(key, book.orchDir), name)
+	file := filepath.Join(presenceAgentDir(key, book.orchDir), name)
 	book.historyMu.Lock()
 	book.pending[file] = append(book.pending[file], string(data)+"\n")
 	book.historyMu.Unlock()

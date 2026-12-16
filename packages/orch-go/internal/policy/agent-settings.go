@@ -13,12 +13,12 @@ const WritableSettingsKey = orchd.SettingsKeysWritableSettings
 // guardSections are the settings that guard what an agent may do.
 var guardSections = []string{"gated_commands", "denied_commands", "agents", "grants", "update"}
 
-// IsGuardSetting reports whether key, a dotted settings path, guards what an agent may do.
-func IsGuardSetting(key string) bool { return text.IsNameUnderAny(key, guardSections, ".") }
+// isGuardSetting reports whether key, a dotted settings path, guards what an agent may do.
+func isGuardSetting(key string) bool { return text.IsNameUnderAny(key, guardSections, ".") }
 
 // GuardSettingRefusal explains why key is never agent-writable, absent when the human may allow it.
 func GuardSettingRefusal(key string) orchd.Optional[string] {
-	return orchd.Maybe(key+" guards what agents may do: only you write it, and no agent is ever allowed to write it.", IsGuardSetting(key))
+	return orchd.Maybe(key+" guards what agents may do: only you write it, and no agent is ever allowed to write it.", isGuardSetting(key))
 }
 
 // AgentSettings is the part of settings that controls what an agent may write.
@@ -33,7 +33,7 @@ type AgentSettingsInput struct {
 
 // AgentMayWriteSetting reports whether a spawned agent or harness session may write key.
 func AgentMayWriteSetting(settings AgentSettingsInput, key string) bool {
-	if IsGuardSetting(key) {
+	if isGuardSetting(key) {
 		return false
 	}
 	for _, allowed := range settings.Agents.WritableSettings {
@@ -47,7 +47,7 @@ func AgentMayWriteSetting(settings AgentSettingsInput, key string) bool {
 func agentWritableKeys(settings AgentSettingsInput) []string {
 	keys := make([]string, 0, len(settings.Agents.WritableSettings))
 	for _, key := range settings.Agents.WritableSettings {
-		if !IsGuardSetting(key) {
+		if !isGuardSetting(key) {
 			keys = append(keys, key)
 		}
 	}

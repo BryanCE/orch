@@ -10,16 +10,16 @@ import (
 	"github.com/BryanCE/orch/packages/orch-go/internal/store"
 )
 
-// EntitySpace returns the space of an entity, using its explicit space before looking up its key.
-func EntitySpace(ctx context.Context, db *store.Store, entity orchd.Entity) (orchd.Optional[string], error) {
+// entitySpace returns the space of an entity, using its explicit space before looking up its key.
+func entitySpace(ctx context.Context, db *store.Store, entity orchd.Entity) (orchd.Optional[string], error) {
 	if entity.Space.Set {
 		return entity.Space, nil
 	}
 	return authority.SpaceOf(ctx, db, entity.Key)
 }
 
-// ScopeEntitiesToSpaceFor scopes entities to the caller's space unless explicitly unscoped.
-func ScopeEntitiesToSpaceFor(ctx context.Context, db *store.Store, credential orchd.Caller, entities []orchd.Entity, all bool) ([]orchd.Entity, error) {
+// scopeEntitiesToSpaceFor scopes entities to the caller's space unless explicitly unscoped.
+func scopeEntitiesToSpaceFor(ctx context.Context, db *store.Store, credential orchd.Caller, entities []orchd.Entity, all bool) ([]orchd.Entity, error) {
 	current, err := selfid.CallerSpaceOf(ctx, db, credential)
 	if err != nil {
 		return nil, err
@@ -29,7 +29,7 @@ func ScopeEntitiesToSpaceFor(ctx context.Context, db *store.Store, credential or
 	}
 	filtered := make([]orchd.Entity, 0, len(entities))
 	for _, entity := range entities {
-		space, err := EntitySpace(ctx, db, entity)
+		space, err := entitySpace(ctx, db, entity)
 		if err != nil {
 			return nil, err
 		}

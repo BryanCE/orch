@@ -14,8 +14,8 @@ import (
 	"github.com/BryanCE/orch/packages/orch-go/internal/types"
 )
 
-// DeliverTaskResult sends a settled task's result to its enqueuer, not its runner.
-func DeliverTaskResult(ctx context.Context, wake *WakeSignal, db *store.Store, install *types.GlobalSettings, taskID string, at time.Time, logger types.Logger) error {
+// deliverTaskResult sends a settled task's result to its enqueuer, not its runner.
+func deliverTaskResult(ctx context.Context, wake *wakeSignal, db *store.Store, install *types.GlobalSettings, taskID string, at time.Time, logger types.Logger) error {
 	task, err := db.TaskByID(ctx, taskID)
 	if err != nil || task == nil {
 		return err

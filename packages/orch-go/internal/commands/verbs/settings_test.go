@@ -31,7 +31,7 @@ func TestSettingsEditorMode(t *testing.T) {
 		{nil, false, "", false},
 	}
 	for _, c := range cases {
-		mode, ok := SettingsEditorMode(c.args, c.tty)
+		mode, ok := settingsEditorMode(c.args, c.tty)
 		if mode != c.mode || ok != c.ok {
 			t.Errorf("SettingsEditorMode(%v, %v) = %q, %v; want %q, %v", c.args, c.tty, mode, ok, c.mode, c.ok)
 		}
@@ -56,7 +56,7 @@ func TestBareSettingsWithoutTerminalTakesPrintPath(t *testing.T) {
 	if util.IsTerminal(os.Stdin) {
 		t.Fatal("stdin is a terminal for /dev/null")
 	}
-	if mode, ok := SettingsEditorMode(nil, util.IsTerminal(os.Stdin)); ok {
+	if mode, ok := settingsEditorMode(nil, util.IsTerminal(os.Stdin)); ok {
 		t.Fatalf("a bare call without a terminal opens the editor in mode %q", mode)
 	}
 }

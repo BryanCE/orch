@@ -36,7 +36,7 @@ type SpawnFlags struct {
 	// DirFlag is what --dir said, or unset when it said nothing.
 	DirFlag  orchd.Optional[string]
 	Space    orchd.Optional[string]
-	Worktree WorktreeFlags
+	Worktree worktreeFlags
 	// PromptFlags is the initial task each agent starts on.
 	PromptFlags []string
 	// PromptFiles are the paths the initial tasks are read from, or "-" for stdin.
@@ -57,15 +57,15 @@ type SpawnFlags struct {
 	Positional []string
 }
 
-// WorktreeFlags is what the worktree flags of `spawn` and `tile` said.
-type WorktreeFlags struct {
+// worktreeFlags is what the worktree flags of `spawn` and `tile` said.
+type worktreeFlags struct {
 	Wanted   bool                   `json:"wanted"`
 	Provider orchd.Optional[string] `json:"provider"`
 }
 
 // WorktreeFlagsOf reads what the worktree flags said from parsed flags.
-func WorktreeFlagsOf(flags cli.ParsedFlags) WorktreeFlags {
-	return WorktreeFlags{Wanted: flags.Has("--worktree"), Provider: orchd.Maybe(flags.Value("--worktree-provider"))}
+func WorktreeFlagsOf(flags cli.ParsedFlags) worktreeFlags {
+	return worktreeFlags{Wanted: flags.Has("--worktree"), Provider: orchd.Maybe(flags.Value("--worktree-provider"))}
 }
 
 // worktreeIntent is the worktree an invocation asks orchd to make.
@@ -83,7 +83,7 @@ func commandAt(invocation cli.Invocation) cli.CommandAt {
 
 // ResolveWorktreeIntent says whether a worktree is wanted. Naming a provider asks for a worktree; `defaults.worktree` asks for one on every launch.
 // orchd makes it, with its own worktree settings.
-func ResolveWorktreeIntent(at cli.CommandAt, flags WorktreeFlags, settings types.OrchSettings) (*worktreeIntent, error) {
+func ResolveWorktreeIntent(at cli.CommandAt, flags worktreeFlags, settings types.OrchSettings) (*worktreeIntent, error) {
 	if flags.Provider.Set && !types.WorktreeProviderId(flags.Provider.Value).Valid() {
 		providers := []string{string(orchd.Git), string(orchd.Worktrunk)}
 		return nil, usage(at, "--worktree-provider takes one of "+strings.Join(providers, ", "))

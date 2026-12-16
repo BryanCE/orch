@@ -99,7 +99,7 @@ func SelectDefaultModel(p Prompter, harnessID string, offered []orchd.HarnessMod
 	var answer *string
 	var err error
 	if mode == "autocomplete" {
-		answer, err = PromptAutocomplete(p, message, options, &initial, modelPickerMaxItems)
+		answer, err = promptAutocomplete(p, message, options, &initial, modelPickerMaxItems)
 	} else {
 		answer, err = PromptSelect(p, message, options, &initial)
 	}
@@ -151,7 +151,7 @@ func pickFromCatalogue(p Prompter, harnessID, message, none string, offered []or
 	markCheckedOptions(options, offered, checked)
 	message = addPickerHint(message, len(offered), none)
 	if len(offered) > modelPickerMaxItems {
-		return PromptAutocompleteMultiselect(p, message, options, modelPickerMaxItems)
+		return promptAutocompleteMultiselect(p, message, options, modelPickerMaxItems)
 	}
 	return PromptMultiselect(p, message, options)
 }

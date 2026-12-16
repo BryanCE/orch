@@ -102,11 +102,11 @@ func ApplyHostEvent(ctx context.Context, state *DaemonState, host types.LinkedHo
 			return err
 		}
 	}
-	relayed, err := RelayedEvent(ctx, db, event)
+	relayed, err := relayedEvent(ctx, db, event)
 	if err != nil {
 		return err
 	}
-	PublishRelayed(state, relayed)
+	publishRelayed(state, relayed)
 	return nil
 }
 
@@ -169,9 +169,9 @@ func endHostAgent(ctx context.Context, state *DaemonState, db *store.Store, host
 	return nil
 }
 
-// RelayedEvent returns a linked host's event as this host publishes it: what that host said, with the agent's
+// relayedEvent returns a linked host's event as this host publishes it: what that host said, with the agent's
 // spawner and holder as this host's store has them.
-func RelayedEvent(ctx context.Context, db *store.Store, event orchd.NotifyEvent) (orchd.NotifyEvent, error) {
+func relayedEvent(ctx context.Context, db *store.Store, event orchd.NotifyEvent) (orchd.NotifyEvent, error) {
 	view, err := db.AgentView(ctx, eventKey(event))
 	if err != nil {
 		return orchd.NotifyEvent{}, err

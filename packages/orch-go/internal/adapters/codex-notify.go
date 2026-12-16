@@ -17,8 +17,8 @@ type codexNotifyEdit struct {
 	ForeignValue string `json:"foreignValue,omitempty"`
 }
 
-// CodexNotifyArgv returns argv codex's notify config key should invoke: the notify binary with no arguments of its own.
-func CodexNotifyArgv() ([]string, error) {
+// codexNotifyArgv returns argv codex's notify config key should invoke: the notify binary with no arguments of its own.
+func codexNotifyArgv() ([]string, error) {
 	binary, err := util.Sibling(util.BinaryCodexNotify)
 	if err != nil {
 		return nil, err
@@ -30,8 +30,8 @@ var codexNotifyPattern = regexp.MustCompile(`^notify[` + js.SpaceClass + `]*=[` 
 var malformedNotifyPrefix = regexp.MustCompile(`^notify[` + js.SpaceClass + `]*=`)
 var codexConfigLineBreak = regexp.MustCompile(`\r?\n`)
 
-// EditCodexNotifyConfig performs a targeted single-line edit of the top-level notify key.
-func EditCodexNotifyConfig(raw string, argv []string) codexNotifyEdit {
+// editCodexNotifyConfig performs a targeted single-line edit of the top-level notify key.
+func editCodexNotifyConfig(raw string, argv []string) codexNotifyEdit {
 	desiredJSON, _ := json.Marshal(argv)
 	desired := "notify = " + string(desiredJSON)
 	var lines []string

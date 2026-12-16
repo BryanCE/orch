@@ -175,10 +175,10 @@ func detachAgent(ctx context.Context, liveness *processplace.Liveness, db *store
 	return wire.DetachResult{Id: row.ID, Name: displayName(row), Released: true}, nil
 }
 
-// AdoptAgent adopts an unleased agent, one whose holder is no longer alive, or - with --steal - one a
+// adoptAgent adopts an unleased agent, one whose holder is no longer alive, or - with --steal - one a
 // live orch still holds. C5: this writes lease rows and nothing else, so the agent is not reset, not
 // re-attached, and loses no context.
-func AdoptAgent(ctx context.Context, liveness *processplace.Liveness, db *store.Store, target, orchID string, opts types.LeaseOptions) (adoptedAgent, error) {
+func adoptAgent(ctx context.Context, liveness *processplace.Liveness, db *store.Store, target, orchID string, opts types.LeaseOptions) (adoptedAgent, error) {
 	now := opts.Now
 	row, err := resolveTarget(ctx, db, target)
 	if err != nil {
@@ -325,8 +325,8 @@ func reapResolved(ctx context.Context, db *store.Store, prompts *control.Prompts
 	return orchd.LeaseResult{Id: row.ID, Name: displayName(row)}, nil
 }
 
-// ReapCandidates classifies a candidate without reading the store or inspecting processes.
-func ReapCandidates(rows []orchd.ReapCandidate) ([]orchd.ReapCandidate, error) {
+// reapCandidates classifies a candidate without reading the store or inspecting processes.
+func reapCandidates(rows []orchd.ReapCandidate) ([]orchd.ReapCandidate, error) {
 	candidates := make([]orchd.ReapCandidate, 0, len(rows))
 	for _, row := range rows {
 		classification := orchd.ReapCandidateClassificationDead
@@ -409,7 +409,7 @@ func classifiedReapCandidates(ctx context.Context, liveness *processplace.Livene
 			ProcessLive: processLive,
 		})
 	}
-	return ReapCandidates(inputs)
+	return reapCandidates(inputs)
 }
 
 // Detach releases the caller's lease on a target.
@@ -447,7 +447,7 @@ func adoptNamedTargets(ctx context.Context, state *server.DaemonState, params wi
 	}
 	results := []adoptedAgent{}
 	for _, target := range params.Targets {
-		adopted, err := AdoptAgent(ctx, state.Liveness, state.Store.Get(), target, orchID, types.LeaseOptions{Now: state.Clock().UnixMilli(), Steal: params.Steal})
+		adopted, err := adoptAgent(ctx, state.Liveness, state.Store.Get(), target, orchID, types.LeaseOptions{Now: state.Clock().UnixMilli(), Steal: params.Steal})
 		if err != nil {
 			return nil, err
 		}
@@ -475,7 +475,7 @@ func adoptAllOrphans(ctx context.Context, state *server.DaemonState, orchID stri
 		if !orphan {
 			continue
 		}
-		adopted, err := AdoptAgent(ctx, state.Liveness, db, row.ID, orchID, types.LeaseOptions{Now: state.Clock().UnixMilli()})
+		adopted, err := adoptAgent(ctx, state.Liveness, db, row.ID, orchID, types.LeaseOptions{Now: state.Clock().UnixMilli()})
 		if err != nil {
 			return nil, err
 		}

@@ -137,7 +137,7 @@ func (tool askTool) Execute(_ string, raw json.RawMessage, _ json.RawMessage, _ 
 	})
 	publishStatus(presence)
 	tool.notify(notification)
-	_, answer, err := presence.WaitAnswer(context.Background(), questionID)
+	_, answer, err := presence.waitAnswer(context.Background(), questionID)
 	if err != nil {
 		return tool.timedOut()
 	}
@@ -183,10 +183,10 @@ func registerAgentTools(harness types.HarnessApi, presence *agentPresence, optio
 	// ---- lifecycle ----
 	// A handler whose identify or status write fails leaves the state as it is; the next lifecycle event tries again.
 	harness.On("session_start", func(_ json.RawMessage, harnessCtx types.HarnessContext) json.RawMessage {
-		presence.SetLastCtx(harnessCtx)
-		presence.report("presence.init-failed", presence.InitPresence(context.Background(), harnessCtx))
-		presence.UpdateSessionRef(harnessCtx)
-		presence.UpdateModel(harnessCtx)
+		presence.setLastCtx(harnessCtx)
+		presence.report("presence.init-failed", presence.initPresence(context.Background(), harnessCtx))
+		presence.updateSessionRef(harnessCtx)
+		presence.updateModel(harnessCtx)
 		publishStatus(presence)
 		presence.report("presence.session-start-control-failed", presence.ModelControl.OnSessionStart())
 		refreshLabels()
@@ -200,8 +200,8 @@ func registerAgentTools(harness types.HarnessApi, presence *agentPresence, optio
 	harness.On("before_agent_start", buildTaskStartHook(presence))
 
 	harness.On("agent_start", func(_ json.RawMessage, harnessCtx types.HarnessContext) json.RawMessage {
-		presence.SetLastCtx(harnessCtx)
-		presence.report("presence.init-failed", presence.InitPresence(context.Background(), harnessCtx))
+		presence.setLastCtx(harnessCtx)
+		presence.report("presence.init-failed", presence.initPresence(context.Background(), harnessCtx))
 		withPresenceLock(presence, func() {
 			started := float64(presence.options.Now().UnixMilli())
 			presence.State.State = orchd.AgentStateWorking
@@ -212,19 +212,19 @@ func registerAgentTools(harness types.HarnessApi, presence *agentPresence, optio
 			presence.State.LastError = orchd.Optional[string]{}
 			presence.RunFull = orchd.Optional[string]{}
 		})
-		presence.UpdateSessionRef(harnessCtx)
-		presence.UpdateModel(harnessCtx)
+		presence.updateSessionRef(harnessCtx)
+		presence.updateModel(harnessCtx)
 		publishStatus(presence)
 		refreshLabels()
 		return nil
 	})
 
 	harness.On("turn_end", func(_ json.RawMessage, harnessCtx types.HarnessContext) json.RawMessage {
-		presence.SetLastCtx(harnessCtx)
+		presence.setLastCtx(harnessCtx)
 		withPresenceLock(presence, func() {
 			presence.State.Turns++
 		})
-		presence.UpdateContextUsage(harnessCtx)
+		presence.updateContextUsage(harnessCtx)
 		publishStatus(presence)
 		return nil
 	})
@@ -254,7 +254,7 @@ func registerAgentTools(harness types.HarnessApi, presence *agentPresence, optio
 	// process is still here. Exit is the daemon's finding from the recorded
 	// process, never a claim the agent writes about itself.
 	harness.On("session_shutdown", func(json.RawMessage, types.HarnessContext) json.RawMessage {
-		presence.StopPresence()
+		presence.stopPresence()
 		publishStatus(presence)
 		return nil
 	})
@@ -301,11 +301,11 @@ func buildThinkingSelectHook(presence *agentPresence) func(json.RawMessage, type
 // buildTaskStartHook is the before_agent_start hook: it records the task the prompt starts.
 func buildTaskStartHook(presence *agentPresence) func(json.RawMessage, types.HarnessContext) json.RawMessage {
 	return func(event json.RawMessage, harnessCtx types.HarnessContext) json.RawMessage {
-		presence.SetLastCtx(harnessCtx)
+		presence.setLastCtx(harnessCtx)
 		if fields, ok := eventHas(event, "prompt"); ok {
 			if prompt, isString := decodeAs[string](fields["prompt"]); isString && js.Trim(prompt) != "" {
 				task := workerprompt.PrepareWorkerTask(prompt)
-				dispatchID := presence.DispatchIDFor(prompt)
+				dispatchID := presence.dispatchIDFor(prompt)
 				withPresenceLock(presence, func() {
 					presence.State.Task = orchd.Some(task)
 					presence.State.DispatchID = dispatchID
@@ -319,16 +319,16 @@ func buildTaskStartHook(presence *agentPresence) func(json.RawMessage, types.Har
 // buildMessageEndHook is the message_end hook: it records an assistant message's text and token usage.
 func buildMessageEndHook(presence *agentPresence) func(json.RawMessage, types.HarnessContext) json.RawMessage {
 	return func(event json.RawMessage, harnessCtx types.HarnessContext) json.RawMessage {
-		presence.SetLastCtx(harnessCtx)
+		presence.setLastCtx(harnessCtx)
 		fields, ok := eventHas(event, "message")
-		if !ok || !IsAssistantMessageLike(fields["message"]) {
+		if !ok || !isAssistantMessageLike(fields["message"]) {
 			return nil
 		}
 		message, ok := decodeAs[types.AssistantMessageLike](fields["message"])
 		if !ok {
 			return nil
 		}
-		body := ExtractText(message.Content)
+		body := extractText(message.Content)
 		if js.Trim(body) != "" {
 			recordFullText(presence, body)
 		}
@@ -381,7 +381,7 @@ func buildToolStartHook(presence *agentPresence) func(json.RawMessage, types.Har
 // buildAgentEndHook is the agent_end hook: it records a run that ended on a failed assistant message.
 func buildAgentEndHook(presence *agentPresence) func(json.RawMessage, types.HarnessContext) json.RawMessage {
 	return func(event json.RawMessage, harnessCtx types.HarnessContext) json.RawMessage {
-		presence.SetLastCtx(harnessCtx)
+		presence.setLastCtx(harnessCtx)
 		fields, ok := eventHas(event, "messages")
 		if !ok {
 			return nil
@@ -400,7 +400,7 @@ func buildAgentEndHook(presence *agentPresence) func(json.RawMessage, types.Harn
 // publishStatus writes the presence's current status to orchd. A failed write is logged, as the status is
 // rewritten on every lifecycle event.
 func publishStatus(presence *agentPresence) {
-	presence.report("presence.status-write-failed", presence.WriteStatus(context.Background()))
+	presence.report("presence.status-write-failed", presence.writeStatus(context.Background()))
 }
 
 // withPresenceLock runs fn with the presence's state lock held. fn must not call a presence method, which takes the same lock.
@@ -523,7 +523,7 @@ func messageStopReason(message types.AssistantMessageLike) string {
 // finalFailedAssistantMessage is the last assistant message of a run, when that message stopped on an error or an abort.
 func finalFailedAssistantMessage(messages []json.RawMessage) (types.AssistantMessageLike, bool) {
 	for i := len(messages) - 1; i >= 0; i-- {
-		if !IsAssistantMessageLike(messages[i]) {
+		if !isAssistantMessageLike(messages[i]) {
 			continue
 		}
 		message, ok := decodeAs[types.AssistantMessageLike](messages[i])
@@ -556,20 +556,20 @@ func recordFailedAgentRun(presence *agentPresence, message types.AssistantMessag
 		stopReason = orchd.AgentStateAborted
 	}
 	errorText := failedAssistantError(message)
-	partial := ExtractText(message.Content)
+	partial := extractText(message.Content)
 	finished := float64(presence.options.Now().UnixMilli())
 	withPresenceLock(presence, func() {
 		presence.State.State = stopReason
 		presence.State.LastError = orchd.Some(errorText)
 		presence.State.FinishedAt = orchd.Some(finished)
 	})
-	presence.UpdateContextUsage(harnessCtx)
+	presence.updateContextUsage(harnessCtx)
 	finalText := "[" + string(stopReason) + "] " + errorText
 	if trimmed := js.Trim(partial); trimmed != "" {
 		finalText = trimmed + "\n\n" + finalText
 	}
 	recordFullText(presence, finalText)
-	presence.report("presence.result-write-failed", presence.WriteResult(context.Background(), finalText))
+	presence.report("presence.result-write-failed", presence.writeResult(context.Background(), finalText))
 	publishStatus(presence)
 }
 
@@ -591,10 +591,10 @@ func completeSettledAgentRun(presence *agentPresence, harnessCtx types.HarnessCo
 		presence.State.FinishedAt = orchd.Some(finished)
 	})
 	if harnessCtx != nil {
-		presence.UpdateContextUsage(harnessCtx)
+		presence.updateContextUsage(harnessCtx)
 	}
 	if finalText != "" {
-		if err := presence.WriteResult(context.Background(), finalText); err != nil {
+		if err := presence.writeResult(context.Background(), finalText); err != nil {
 			withPresenceLock(presence, func() {
 				message := err.Error()
 				presence.State.LastError = orchd.Some(message)
@@ -609,7 +609,7 @@ func completeSettledAgentRun(presence *agentPresence, harnessCtx types.HarnessCo
 // that state; the context is refreshed and the status published.
 func settleAgentRun(presence *agentPresence, harnessCtx types.HarnessContext) {
 	if harnessCtx != nil {
-		presence.SetLastCtx(harnessCtx)
+		presence.setLastCtx(harnessCtx)
 	}
 	var terminal bool
 	withPresenceLock(presence, func() {
@@ -617,7 +617,7 @@ func settleAgentRun(presence *agentPresence, harnessCtx types.HarnessContext) {
 	})
 	if terminal {
 		if harnessCtx != nil {
-			presence.UpdateContextUsage(harnessCtx)
+			presence.updateContextUsage(harnessCtx)
 		}
 		publishStatus(presence)
 		return

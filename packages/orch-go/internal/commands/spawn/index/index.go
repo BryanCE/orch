@@ -49,7 +49,7 @@ func LaunchBudgetMs(settings types.OrchSettings, agents int, worktree bool) int6
 
 // ReportSpawned reports a launched fleet: what orchd noted, then each agent as it comes up, its model pin and its launch prompt.
 func ReportSpawned(ctx context.Context, services types.Services, request spawn.SpawnRequest, spawned Spawned) error {
-	WriteNotes(spawned.Notes)
+	writeNotes(spawned.Notes)
 	if spawned.Headless {
 		return reportHeadlessSpawn(ctx, daemonClientOf(services), request, spawned)
 	}
@@ -140,8 +140,8 @@ func padEnd(text string, width int) string {
 
 func utf16Length(text string) int { return len(utf16.Encode([]rune(text))) }
 
-// ReportTiled reports the tiled agent, and the tab's tiling when a person reads it.
-func ReportTiled(asJSON bool, tiled orchd.TileResultTiled) {
+// reportTiled reports the tiled agent, and the tab's tiling when a person reads it.
+func reportTiled(asJSON bool, tiled orchd.TileResultTiled) {
 	agent := tiled.Agent
 	if asJSON {
 		commands.Stdout.Print(orchjson.Text(struct {
@@ -243,7 +243,7 @@ func reportTileResult(ctx context.Context, services types.Services, result wire.
 	if err != nil {
 		return err
 	}
-	ReportTiled(asJSON, tiled)
+	reportTiled(asJSON, tiled)
 	// A harness that cannot change a running session's model launched on it already.
 	if tiled.Harness.TakesModel {
 		spawn.PinModels(ctx, daemonClientOf(services), services.Logger, pinTargets([]spawnedAgent{tiled.Agent}, tiled.Harness.Startup))

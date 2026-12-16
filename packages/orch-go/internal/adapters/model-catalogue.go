@@ -41,8 +41,8 @@ type catalogueQuery struct {
 	stdin   orchd.Optional[string]
 }
 
-// ModelCatalogue reads and refreshes the model list of each harness, one refresh at a time per harness.
-type ModelCatalogue struct {
+// modelCatalogue reads and refreshes the model list of each harness, one refresh at a time per harness.
+type modelCatalogue struct {
 	ctx    context.Context
 	deps   CatalogueDependencies
 	mu     sync.Mutex
@@ -52,7 +52,7 @@ type ModelCatalogue struct {
 
 // CreateModelCatalogue builds one model catalogue for one composed process. Its in-memory answers
 // and in-flight queries are deliberately private to this instance.
-func CreateModelCatalogue(ctx context.Context, _ types.OrchDir, deps CatalogueDependencies) *ModelCatalogue {
+func CreateModelCatalogue(ctx context.Context, _ types.OrchDir, deps CatalogueDependencies) *modelCatalogue {
 	if deps.Now == nil {
 		deps.Now = time.Now
 	}
@@ -68,10 +68,10 @@ func CreateModelCatalogue(ctx context.Context, _ types.OrchDir, deps CatalogueDe
 			}
 		}
 	}
-	return &ModelCatalogue{ctx: ctx, deps: deps, active: make(map[string]chan struct{})}
+	return &modelCatalogue{ctx: ctx, deps: deps, active: make(map[string]chan struct{})}
 }
 
-func (c *ModelCatalogue) query(bin string, argv []string, stdin orchd.Optional[string]) catalogueQuery {
+func (c *modelCatalogue) query(bin string, argv []string, stdin orchd.Optional[string]) catalogueQuery {
 	command := bin + " " + strings.Join(argv, " ")
 	var stamp orchd.Optional[string]
 	if c.deps.BinaryStamp != nil {
@@ -80,7 +80,7 @@ func (c *ModelCatalogue) query(bin string, argv []string, stdin orchd.Optional[s
 	return catalogueQuery{command: command, binary: stamp, bin: bin, argv: append([]string{}, argv...), stdin: stdin}
 }
 
-func (c *ModelCatalogue) cataloguesLocked() error {
+func (c *modelCatalogue) cataloguesLocked() error {
 	if c.stored != nil {
 		return nil
 	}
@@ -92,7 +92,7 @@ func (c *ModelCatalogue) cataloguesLocked() error {
 	return nil
 }
 
-func (c *ModelCatalogue) stale(entry types.StoredCatalogue) bool {
+func (c *modelCatalogue) stale(entry types.StoredCatalogue) bool {
 	limit := catalogueRefresh
 	if entry.Stdout == "" {
 		limit = catalogueRetry
@@ -100,7 +100,7 @@ func (c *ModelCatalogue) stale(entry types.StoredCatalogue) bool {
 	return c.deps.Now().Sub(time.UnixMilli(int64(entry.At))) >= limit
 }
 
-func (c *ModelCatalogue) cached(query catalogueQuery) (types.StoredCatalogue, bool, error) {
+func (c *modelCatalogue) cached(query catalogueQuery) (types.StoredCatalogue, bool, error) {
 	c.mu.Lock()
 	defer c.mu.Unlock()
 	if err := c.cataloguesLocked(); err != nil {
@@ -113,7 +113,7 @@ func (c *ModelCatalogue) cached(query catalogueQuery) (types.StoredCatalogue, bo
 	return entry, true, nil
 }
 
-func (c *ModelCatalogue) record(query catalogueQuery, binary orchd.Optional[string], stdout string) error {
+func (c *modelCatalogue) record(query catalogueQuery, binary orchd.Optional[string], stdout string) error {
 	entry := types.StoredCatalogue{Binary: binary, At: float64(c.deps.Now().UnixMilli()), Stdout: stdout}
 	c.mu.Lock()
 	if err := c.cataloguesLocked(); err != nil {
@@ -125,7 +125,7 @@ func (c *ModelCatalogue) record(query catalogueQuery, binary orchd.Optional[stri
 	return c.deps.Store.WriteCatalogue(c.ctx, query.command, entry)
 }
 
-func (c *ModelCatalogue) execute(ctx context.Context, query catalogueQuery) (string, error) {
+func (c *modelCatalogue) execute(ctx context.Context, query catalogueQuery) (string, error) {
 	if c.deps.Runner == nil {
 		return "", fmt.Errorf("model catalogue runner is required")
 	}
@@ -149,7 +149,7 @@ func (c *ModelCatalogue) execute(ctx context.Context, query catalogueQuery) (str
 	return string(output), nil
 }
 
-func (c *ModelCatalogue) retry(ctx context.Context, query catalogueQuery) (string, error) {
+func (c *modelCatalogue) retry(ctx context.Context, query catalogueQuery) (string, error) {
 	var last error
 	for attempt := 0; attempt < 2; attempt++ {
 		value, err := c.execute(ctx, query)
@@ -166,7 +166,7 @@ func (c *ModelCatalogue) retry(ctx context.Context, query catalogueQuery) (strin
 	return "", last
 }
 
-func (c *ModelCatalogue) startQuery(ctx context.Context, query catalogueQuery) <-chan struct{} {
+func (c *modelCatalogue) startQuery(ctx context.Context, query catalogueQuery) <-chan struct{} {
 	c.mu.Lock()
 	if running := c.active[query.command]; running != nil {
 		c.mu.Unlock()
@@ -202,7 +202,7 @@ func (c *ModelCatalogue) startQuery(ctx context.Context, query catalogueQuery) <
 
 // Read returns a harness's cached model catalogue or asks it synchronously when no matching
 // binary answer is stored. An unanswerable harness lists nothing rather than failing the caller.
-func (c *ModelCatalogue) Read(bin string, argv []string, stdin orchd.Optional[string]) string {
+func (c *modelCatalogue) Read(bin string, argv []string, stdin orchd.Optional[string]) string {
 	query := c.query(bin, argv, stdin)
 	entry, ok, err := c.cached(query)
 	if err == nil && ok {
@@ -223,14 +223,14 @@ func (c *ModelCatalogue) Read(bin string, argv []string, stdin orchd.Optional[st
 
 // reportRecord logs a catalogue write that failed where no caller waits on it: a background query, or a read
 // that answers from the harness even when the store refuses the answer.
-func (c *ModelCatalogue) reportRecord(err error) {
+func (c *modelCatalogue) reportRecord(err error) {
 	if err != nil {
 		c.deps.Logger.Warn("models.record-failed", orchlog.Err(err))
 	}
 }
 
 // Warm reads a harness's catalogue into the store without blocking unrelated callers.
-func (c *ModelCatalogue) Warm(ctx context.Context, bin string, argv []string, stdin orchd.Optional[string]) error {
+func (c *modelCatalogue) Warm(ctx context.Context, bin string, argv []string, stdin orchd.Optional[string]) error {
 	query := c.query(bin, argv, stdin)
 	if !query.binary.Set {
 		return nil
@@ -243,7 +243,7 @@ func (c *ModelCatalogue) Warm(ctx context.Context, bin string, argv []string, st
 }
 
 // Forget removes every answer, in memory and on disk.
-func (c *ModelCatalogue) Forget() error {
+func (c *modelCatalogue) Forget() error {
 	c.mu.Lock()
 	c.stored = make(map[string]types.StoredCatalogue)
 	c.mu.Unlock()

@@ -16,8 +16,8 @@ type blockedSignal struct {
 	Label  orchd.Optional[string] `json:"label,omitzero"`
 }
 
-// ParseBlockedSignal decodes a blocked signal; ok is false when the payload has no boolean `active` or a `label` that is not text.
-func ParseBlockedSignal(raw []byte) (blockedSignal, bool) {
+// parseBlockedSignal decodes a blocked signal; ok is false when the payload has no boolean `active` or a `label` that is not text.
+func parseBlockedSignal(raw []byte) (blockedSignal, bool) {
 	var wire struct {
 		Active orchd.Optional[bool]   `json:"active"`
 		Label  orchd.Optional[string] `json:"label"`
@@ -50,8 +50,8 @@ func EnvironmentStamp(environment EnvironmentRoles) map[string]string {
 	return map[string]string{environmentEnv: string(b)}
 }
 
-// AgentEnvironment returns the roles orch stamped at spawn. An unstamped process composes nothing.
-func AgentEnvironment(getenv func(string) string) EnvironmentRoles {
+// agentEnvironment returns the roles orch stamped at spawn. An unstamped process composes nothing.
+func agentEnvironment(getenv func(string) string) EnvironmentRoles {
 	raw := getenv(environmentEnv)
 	if raw == "" {
 		return EnvironmentRoles{}

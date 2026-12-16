@@ -65,3 +65,25 @@ var TokensOf = tokensOf
 
 type CallResponse = callResponse
 type TimeoutSettings = timeoutSettings
+
+const MessageEdgeAcross = messageEdgeAcross
+const MessageEdgeUp = messageEdgeUp
+
+type InputPane = inputPane
+type ReportAccepted = reportAccepted
+type StatusStamp = statusStamp
+type SweepSettings = sweepSettings
+
+var CallAnswer = callAnswer
+var ClaimIdentity = claimIdentity
+var DeliverTaskResult = deliverTaskResult
+var EventHost = eventHost
+var FleetNames = fleetNames
+var NewReplayBuffer = newReplayBuffer
+var ReaskQuestions = reaskQuestions
+var RegisterSession = registerSession
+var RelayedEvent = relayedEvent
+var ReopenReplacedStore = reopenReplacedStore
+var StatusSpeaksForTask = statusSpeaksForTask
+var SweepExpiredRows = sweepExpiredRows
+var WakeOutbox = wakeOutbox

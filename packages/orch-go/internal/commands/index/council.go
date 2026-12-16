@@ -344,9 +344,9 @@ func reviewsOfRound(reviews []orchd.CouncilReview, number int64) []orchd.Council
 	return out
 }
 
-// RenderScores renders a council's scores: a row per member, a column per round, and under the table what was
+// renderScores renders a council's scores: a row per member, a column per round, and under the table what was
 // wrong with each round file that carried no score.
-func RenderScores(scores orchd.CouncilScoresResult) (string, error) {
+func renderScores(scores orchd.CouncilScoresResult) (string, error) {
 	rounds := councilRoundNumbers(scores.Reviews)
 	state := "closed"
 	if !scores.ClosedAt.Set {
@@ -472,7 +472,7 @@ func scoresCommand(ctx context.Context, services types.Services, invocation cli.
 		commands.Stdout.Print(string(encoded) + "\n")
 		return nil
 	}
-	text, err := RenderScores(result)
+	text, err := renderScores(result)
 	if err != nil {
 		return err
 	}

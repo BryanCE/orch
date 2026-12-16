@@ -30,10 +30,10 @@ func editSigner(ctx context.Context, session *Session) error {
 	if signer == nil {
 		message := "orchd did not answer, so the signer cannot be read or set"
 		session.Status = orchd.Some(message)
-		return ReloadRows(session, grantSignerKey)
+		return reloadRows(session, grantSignerKey)
 	}
-	choices := []string{Orch}
-	notes := map[string]string{Orch: orchNote}
+	choices := []string{orch}
+	notes := map[string]string{orch: orchNote}
 	for _, kind := range orchd.SignerKindValues {
 		choices = append(choices, string(kind))
 		notes[string(kind)] = signerNote(kind)
@@ -43,8 +43,8 @@ func editSigner(ctx context.Context, session *Session) error {
 	if err != nil {
 		return err
 	}
-	if picked == nil || *picked == shownChoice || !IsSignerChoice(*picked) {
-		return ReloadRows(session, grantSignerKey)
+	if picked == nil || *picked == shownChoice || !isSignerChoice(*picked) {
+		return reloadRows(session, grantSignerKey)
 	}
 	terminal := session.Terminal
 	terminal.Write(tui.ExitAltScreen)
@@ -65,7 +65,7 @@ func editSigner(ctx context.Context, session *Session) error {
 	if err != nil {
 		return err
 	}
-	return ReloadRows(session, grantSignerKey)
+	return reloadRows(session, grantSignerKey)
 }
 
 // shown leaves the outcome on the plain terminal, beside garm's prompt, until the human goes back.

@@ -24,8 +24,8 @@ func OneLine(text string) string {
 // OneLineError returns an error's message with whitespace collapsed to one line.
 func OneLineError(err error) string { return OneLine(err.Error()) }
 
-// SpaceColor returns the stable palette color for a space.
-func SpaceColor(space string) string {
+// spaceColor returns the stable palette color for a space.
+func spaceColor(space string) string {
 	// FNV-1a over UTF-16 code units, as JavaScript charCodeAt does.
 	value := uint32(2166136261)
 	for _, r := range space {
@@ -51,8 +51,8 @@ func AbstractAgentLabel(space, key string) string {
 	return fmt.Sprintf("%s/agent-%s", space, key)
 }
 
-// SpaceTag formats a space name, optionally coloring it with its stable ANSI color.
-func SpaceTag(space string, colorize bool) string {
+// spaceTag formats a space name, optionally coloring it with its stable ANSI color.
+func spaceTag(space string, colorize bool) string {
 	if !colorize {
 		return "[" + space + "]"
 	}
@@ -61,7 +61,7 @@ func SpaceTag(space string, colorize bool) string {
 
 func spaceColorIndex(space string) int {
 	for index, color := range spaceColors {
-		if color == SpaceColor(space) { // duplicate colors are not present
+		if color == spaceColor(space) { // duplicate colors are not present
 			return index
 		}
 	}
@@ -190,7 +190,7 @@ type Text struct {
 }
 
 func notificationDetails(event View, space, title string) []string {
-	details := []string{title, fmt.Sprintf("Space: %s (%s)", space, SpaceColor(space))}
+	details := []string{title, fmt.Sprintf("Space: %s (%s)", space, spaceColor(space))}
 	for _, field := range []struct{ label, value string }{{"Tab", event.Tab.Value}, {"Model", event.Model.Value}} {
 		if field.value != "" {
 			details = append(details, field.label+": "+field.value)
@@ -217,7 +217,7 @@ func NotificationText(event View, colorize bool, summaryChars int) Text {
 	}
 	heading := strings.ToUpper(OneLine(state)) + " "
 	if space != "" {
-		heading += SpaceTag(space, colorize) + " "
+		heading += spaceTag(space, colorize) + " "
 	}
 	title := heading + eventAgent(event, space) + ": " + safeSummary(summary(event), summaryChars)
 	return Text{Title: title, Body: strings.Join(notificationDetails(event, space, title), "\n")}
@@ -257,7 +257,7 @@ func Payload(event View, summaryChars int) string {
 		Title:      notification.Title,
 		Body:       notification.Body,
 		Space:      space,
-		SpaceColor: SpaceColor(space),
+		SpaceColor: spaceColor(space),
 		Host:       event.Host.Name,
 		Key:        event.Key,
 		Agent:      eventAgent(event, space),

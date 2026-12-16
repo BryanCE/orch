@@ -40,10 +40,10 @@ func checkNotifications(backends *registry.Registry, _ types.BinaryStatus) types
 	return types.CheckResult{CheckFinding: orchd.CheckFinding{Id: id, Label: label, Status: types.CheckStatusWarn, Detail: "no desktop notification tier is available"}}
 }
 
-// CheckNotifiers validates configured notifier entries and probes each adapter in isolation. One that is set
+// checkNotifiers validates configured notifier entries and probes each adapter in isolation. One that is set
 // up and whose program is not running now is a warning: the same settings are right on a machine used at its
 // desk and reached over ssh. notifiers replaces the built-in ones.
-func CheckNotifiers(ctx context.Context, orchDir types.OrchDir, current *types.OrchSettings, logger types.Logger, notifiers ...types.Notifier) (types.CheckResult, error) {
+func checkNotifiers(ctx context.Context, orchDir types.OrchDir, current *types.OrchSettings, logger types.Logger, notifiers ...types.Notifier) (types.CheckResult, error) {
 	const id, label = "notifiers", "Notifiers"
 	if current == nil || len(current.Notify) == 0 {
 		return types.CheckResult{CheckFinding: orchd.CheckFinding{Id: id, Label: label, Status: types.CheckStatusOk, Detail: "no notifiers configured"}}, nil
@@ -155,8 +155,8 @@ func notifierRemediation(notifierRegistry *sinks.NotifierRegistry, entry types.N
 	return sinks.NotifierRemediation(entry.ID, command, declared)
 }
 
-// CheckNotifySinks reports each configured sink that cannot deliver on this host.
-func CheckNotifySinks(backends *registry.Registry, current *types.OrchSettings, bins types.BinaryStatus) types.CheckResult {
+// checkNotifySinks reports each configured sink that cannot deliver on this host.
+func checkNotifySinks(backends *registry.Registry, current *types.OrchSettings, bins types.BinaryStatus) types.CheckResult {
 	const id, label = "notify-sinks", "Notification sinks"
 	var entries []types.NotifyEntry
 	if current != nil {

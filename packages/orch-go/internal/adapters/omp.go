@@ -86,9 +86,9 @@ type ompAdapter struct {
 	packageRoot string
 }
 
-// NewOmpAdapter builds omp's adapter. packageRoot is the installed orch package, which ships the bridge bundle.
+// newOmpAdapter builds omp's adapter. packageRoot is the installed orch package, which ships the bridge bundle.
 // book is the presence the adapter reads.
-func NewOmpAdapter(packageRoot string, book *presence.Book) *ompAdapter {
+func newOmpAdapter(packageRoot string, book *presence.Book) *ompAdapter {
 	adapter := &ompAdapter{packageRoot: packageRoot}
 	adapter.PiBridgeAdapter = PiBridgeAdapter{resumeFlag: "--resume", harness: adapter, book: book}
 	return adapter

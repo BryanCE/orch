@@ -79,7 +79,7 @@ func TestForegroundSourceWithoutARole(t *testing.T) {
 func TestClearPromptSendsEscape(t *testing.T) {
 	state := stateWithResetTimeouts(1, 1)
 	input := &recordingInput{}
-	if err := ClearPrompt(context.Background(), state, InputPane{Input: input, Handle: types.PlacedHandle("h")}); err != nil {
+	if err := ClearPrompt(context.Background(), state, inputPane{Input: input, Handle: types.PlacedHandle("h")}); err != nil {
 		t.Fatal(err)
 	}
 	if !reflect.DeepEqual(input.keys, [][]string{{"Escape"}}) {

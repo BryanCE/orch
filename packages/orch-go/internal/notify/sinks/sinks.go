@@ -96,8 +96,8 @@ func toastWithScript(ctx context.Context, script, title, body string, runner run
 	return runCommand(ctx, runner, []string{"powershell.exe", "-NoProfile", "-ExecutionPolicy", "Bypass", "-File", windowsPath, "-Title", title, "-Body", body}, nil)
 }
 
-// DesktopTier is one way to show a desktop notification on this host.
-type DesktopTier struct {
+// desktopTier is one way to show a desktop notification on this host.
+type desktopTier struct {
 	Name      string
 	Available func() bool
 	Deliver   func(ctx context.Context, title, body string) bool
@@ -105,14 +105,14 @@ type DesktopTier struct {
 
 var appleScriptNotify = []string{"-e", "on run argv", "-e", "display notification (item 2 of argv) with title (item 1 of argv)", "-e", "end run"}
 
-func desktopTiers(getenv func(string) string, exists func(string) bool, runner run.Runner) []DesktopTier {
+func desktopTiers(getenv func(string) string, exists func(string) bool, runner run.Runner) []desktopTier {
 	available := func(command string) bool { return commandOnPath(getenv, command) }
 	deliver := func(command string) func(context.Context, string, string) bool {
 		return func(ctx context.Context, title, body string) bool {
 			return runCommand(ctx, runner, []string{command, title, body}, nil)
 		}
 	}
-	return []DesktopTier{
+	return []desktopTier{
 		{Name: "notify-send", Available: func() bool { return available("notify-send") }, Deliver: deliver("notify-send")},
 		{Name: "wsl-notify-send", Available: func() bool { return available("wsl-notify-send") }, Deliver: deliver("wsl-notify-send")},
 		{Name: "osascript", Available: func() bool { return available("osascript") }, Deliver: func(ctx context.Context, title, body string) bool {
@@ -137,7 +137,7 @@ func desktopTiers(getenv func(string) string, exists func(string) bool, runner r
 }
 
 // FirstDesktopTier returns the first desktop tier this host can use, or nil when it has none.
-func FirstDesktopTier(getenv func(string) string, exists func(string) bool, runner run.Runner) *DesktopTier {
+func FirstDesktopTier(getenv func(string) string, exists func(string) bool, runner run.Runner) *desktopTier {
 	for _, tier := range desktopTiers(getenv, exists, runner) {
 		if tier.Available() {
 			return &tier
@@ -146,7 +146,7 @@ func FirstDesktopTier(getenv func(string) string, exists func(string) bool, runn
 	return nil
 }
 
-func deliverDesktop(ctx context.Context, event types.NotifyEvent, titleChars int64, tiers []DesktopTier) bool {
+func deliverDesktop(ctx context.Context, event types.NotifyEvent, titleChars int64, tiers []desktopTier) bool {
 	view, err := notify.ViewOf(event)
 	if err != nil {
 		return false

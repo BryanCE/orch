@@ -49,8 +49,8 @@ type herdrServerStatus struct {
 	EndpointCompatible orchd.Optional[bool]   `json:"endpointCompatible"`
 }
 
-// HerdrCLI runs commands through the Herdr CLI.
-type HerdrCLI struct {
+// herdrCLI runs commands through the Herdr CLI.
+type herdrCLI struct {
 	ctx      context.Context
 	executor herdrExecutor
 	now      func() time.Time
@@ -59,16 +59,16 @@ type HerdrCLI struct {
 
 // CreateHerdrCli creates a herdr CLI backed by the supplied process runner. observe is told of every
 // attempt to run herdr.
-func CreateHerdrCli(ctx context.Context, runner run.Runner, now func() time.Time, observe func(types.ToolExecRecord)) HerdrCLI {
-	return HerdrCLI{ctx: ctx, executor: backends.RunnerPlexerExecutor(runner, now, observe), now: now, cache: map[string]backends.CliCacheEntry{}}
+func CreateHerdrCli(ctx context.Context, runner run.Runner, now func() time.Time, observe func(types.ToolExecRecord)) herdrCLI {
+	return herdrCLI{ctx: ctx, executor: backends.RunnerPlexerExecutor(runner, now, observe), now: now, cache: map[string]backends.CliCacheEntry{}}
 }
 
 // newHerdrCli creates a herdr CLI using a supplied executor, useful when the command boundary is already adapted.
-func newHerdrCli(ctx context.Context, executor herdrExecutor, now func() time.Time) HerdrCLI {
-	return HerdrCLI{ctx: ctx, executor: executor, now: now, cache: map[string]backends.CliCacheEntry{}}
+func newHerdrCli(ctx context.Context, executor herdrExecutor, now func() time.Time) herdrCLI {
+	return herdrCLI{ctx: ctx, executor: executor, now: now, cache: map[string]backends.CliCacheEntry{}}
 }
 
-func (c *HerdrCLI) herdr(args []string, policy types.RetryPolicy) (json.RawMessage, error) {
+func (c *herdrCLI) herdr(args []string, policy types.RetryPolicy) (json.RawMessage, error) {
 	return backends.CachedRead(c.cache, c.now, args, func() (json.RawMessage, error) {
 		output, err := backends.RunPlexer(c.ctx, c.executor, "herdr", "herdr", args, backends.PlexerListMs, policy)
 		if err != nil {
@@ -80,7 +80,7 @@ func (c *HerdrCLI) herdr(args []string, policy types.RetryPolicy) (json.RawMessa
 
 // list runs a herdr read and decodes its unwrapped result as T. A reply that does not decode, or
 // that complete rejects, is "herdr <args> answered an unexpected shape".
-func list[T any](c *HerdrCLI, args []string, complete func(T) bool) (T, error) {
+func list[T any](c *herdrCLI, args []string, complete func(T) bool) (T, error) {
 	var value T
 	raw, err := c.herdr(args, types.RetryPolicy{Retryable: retry.EachError})
 	if err != nil {
@@ -92,7 +92,7 @@ func list[T any](c *HerdrCLI, args []string, complete func(T) bool) (T, error) {
 	return value, nil
 }
 
-func (c *HerdrCLI) herdrOutput(args []string, timeoutMs *int, policy types.RetryPolicy) (string, error) {
+func (c *herdrCLI) herdrOutput(args []string, timeoutMs *int, policy types.RetryPolicy) (string, error) {
 	clear(c.cache)
 	timeout := backends.PlexerCommandMs
 	if timeoutMs != nil {
@@ -105,7 +105,7 @@ func (c *HerdrCLI) herdrOutput(args []string, timeoutMs *int, policy types.Retry
 	return output, nil
 }
 
-func (c *HerdrCLI) JSON(args []string) (json.RawMessage, error) {
+func (c *herdrCLI) JSON(args []string) (json.RawMessage, error) {
 	output, err := c.herdrOutput(args, nil, types.RetryPolicy{Retryable: retry.EachError})
 	if err != nil {
 		return nil, err
@@ -117,7 +117,7 @@ func (c *HerdrCLI) JSON(args []string) (json.RawMessage, error) {
 	return unwrapResult(value), nil
 }
 
-func (c *HerdrCLI) Ack(args []string, timeoutMs *int, policy *types.RetryPolicy) error {
+func (c *herdrCLI) ack(args []string, timeoutMs *int, policy *types.RetryPolicy) error {
 	selected := types.RetryPolicy{Retryable: retry.EachError}
 	if policy != nil {
 		selected = *policy
@@ -125,10 +125,10 @@ func (c *HerdrCLI) Ack(args []string, timeoutMs *int, policy *types.RetryPolicy)
 	_, err := c.herdrOutput(args, timeoutMs, selected)
 	return err
 }
-func (c *HerdrCLI) Answer(args []string, timeoutMs *int) (string, error) {
+func (c *herdrCLI) Answer(args []string, timeoutMs *int) (string, error) {
 	return c.herdrOutput(args, timeoutMs, types.RetryPolicy{Retryable: retry.EachError})
 }
-func (c *HerdrCLI) StartAgent(args []string, agentArgs []string) error {
+func (c *herdrCLI) StartAgent(args []string, agentArgs []string) error {
 	fullArgs := append([]string{}, args...)
 	fullArgs = append(fullArgs, "--timeout", fmt.Sprint(backends.PlexerAgentStartMs))
 	if len(agentArgs) > 0 {
@@ -146,14 +146,14 @@ func (c *HerdrCLI) StartAgent(args []string, agentArgs []string) error {
 	}
 	return nil
 }
-func (c *HerdrCLI) Version() orchd.Optional[string] {
+func (c *herdrCLI) Version() orchd.Optional[string] {
 	output, err := c.Exec([]string{"--version"}, nil)
 	if err != nil {
 		return orchd.Optional[string]{}
 	}
 	return shared.ExtractVersion(output)
 }
-func (c *HerdrCLI) ServerStatus() (herdrServerStatus, error) {
+func (c *herdrCLI) serverStatus() (herdrServerStatus, error) {
 	raw, err := c.herdr([]string{"status", "server", "--json"}, types.RetryPolicy{Attempts: 1, DelayMs: 0, Backoff: 1, Retryable: retry.EachError})
 	if err != nil {
 		return herdrServerStatus{}, err
@@ -168,15 +168,15 @@ func (c *HerdrCLI) ServerStatus() (herdrServerStatus, error) {
 	status.EndpointCompatible = rawOptionalBool(record["endpoint_compatible"])
 	return status, nil
 }
-func (c *HerdrCLI) Reachable() (bool, error) { _, err := c.Panes(); return err == nil, err }
-func (c *HerdrCLI) Panes() ([]herdrPane, error) {
+func (c *herdrCLI) Reachable() (bool, error) { _, err := c.Panes(); return err == nil, err }
+func (c *herdrCLI) Panes() ([]herdrPane, error) {
 	value, err := list(c, []string{"pane", "list"}, func(v paneListReply) bool { return v.Panes != nil })
 	if err != nil {
 		return nil, err
 	}
 	return value.Panes, nil
 }
-func (c *HerdrCLI) Names() (map[types.PlacedHandle]string, error) {
+func (c *herdrCLI) Names() (map[types.PlacedHandle]string, error) {
 	value, err := list(c, []string{"agent", "list"}, func(v agentListReply) bool { return v.Agents != nil })
 	if err != nil {
 		return nil, err
@@ -189,7 +189,7 @@ func (c *HerdrCLI) Names() (map[types.PlacedHandle]string, error) {
 	}
 	return result, nil
 }
-func (c *HerdrCLI) Tabs() (map[string]herdrTab, error) {
+func (c *herdrCLI) Tabs() (map[string]herdrTab, error) {
 	value, err := list(c, []string{"tab", "list"}, func(v tabListReply) bool { return v.Tabs != nil })
 	if err != nil {
 		return nil, err
@@ -200,7 +200,7 @@ func (c *HerdrCLI) Tabs() (map[string]herdrTab, error) {
 	}
 	return result, nil
 }
-func (c *HerdrCLI) ShownPanes() ([]types.PlacedHandle, error) {
+func (c *herdrCLI) shownPanes() ([]types.PlacedHandle, error) {
 	value, err := list(c, []string{"api", "snapshot"}, func(v shownPanesReply) bool { return v.Snapshot.Workspaces != nil && v.Snapshot.Layouts != nil })
 	if err != nil {
 		return nil, err
@@ -219,7 +219,7 @@ func (c *HerdrCLI) ShownPanes() ([]types.PlacedHandle, error) {
 	}
 	return shown, nil
 }
-func (c *HerdrCLI) Exec(args []string, options *types.ExecFileSyncOptionsWithStringEncoding) (string, error) {
+func (c *herdrCLI) Exec(args []string, options *types.ExecFileSyncOptionsWithStringEncoding) (string, error) {
 	selected := backends.PlexerExecOptions()
 	if options != nil {
 		selected = *options

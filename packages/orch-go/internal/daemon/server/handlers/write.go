@@ -329,7 +329,7 @@ func Outbox(state *server.DaemonState) server.Outbox {
 	return server.NewOutbox(state, send, state.Clock, state.Services.Settings.Effective().Daemon.OutboxMaxAttempts, state.Services.Logger)
 }
 
-// GovernWrite enforces the space wall, then lease authority, before a write is accepted.
+// governWrite enforces the space wall, then lease authority, before a write is accepted.
 //
 // A1: ownership IS the lease. There is no second `ownership` id space beside `agent_leases` for
 // this gate to consult, so the whole rule is stated once, on the one lease. An open lease is mutual
@@ -344,7 +344,7 @@ func Outbox(state *server.DaemonState) server.Outbox {
 // cannot make a write refuse here: the link refuses it, by name, after the gate. A holder that
 // itself runs on a linked host reads as alive while its liveness is unknown (unknown is never
 // dead), so a foreign live-or-unknown holder still excludes, exactly as a local live one does.
-func GovernWrite(ctx context.Context, state *server.DaemonState, target string, params orchd.Governance, logger types.Logger) error {
+func governWrite(ctx context.Context, state *server.DaemonState, target string, params orchd.Governance, logger types.Logger) error {
 	db := dbOf(state)
 	actor := params.Actor
 	cross := crossesSpaces(state, params)
@@ -544,11 +544,11 @@ func Dispatch(ctx context.Context, state *server.DaemonState, params wire.Dispat
 				}
 			}
 			return confirmTextWrite(ctx, state, agent, types.DispatchPayload{Text: body}, func(ctx context.Context, id string) error {
-				return GovernWrite(ctx, state, target, governance, state.Services.Logger.ForCorrelation(id))
+				return governWrite(ctx, state, target, governance, state.Services.Logger.ForCorrelation(id))
 			})
 		},
 		There: func(ctx context.Context, hostLink *link.HostLink, host types.LinkedHost) (Accepted, error) {
-			if err := GovernWrite(ctx, state, target, governance, state.Services.Logger); err != nil {
+			if err := governWrite(ctx, state, target, governance, state.Services.Logger); err != nil {
 				return Accepted{}, err
 			}
 			return driveThere(state, func() (orchd.PeerDrive, error) {
@@ -647,7 +647,7 @@ func messageEdge(ctx context.Context, state *server.DaemonState, from string, ta
 	if edge != nil {
 		return *edge, nil
 	}
-	if err := GovernWrite(ctx, state, target, params, state.Services.Logger); err != nil {
+	if err := governWrite(ctx, state, target, params, state.Services.Logger); err != nil {
 		return "", err
 	}
 	return server.MessageEdgeDown, nil

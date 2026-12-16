@@ -11,18 +11,18 @@ import (
 
 type HerdrHandle string
 
-type Rect struct {
+type rect struct {
 	Width  float64 `json:"width"`
 	Height float64 `json:"height"`
 	X      float64 `json:"x"`
 	Y      float64 `json:"y"`
 }
 
-func (r Rect) BackendRect() types.BackendRect {
+func (r rect) backendRect() types.BackendRect {
 	return types.BackendRect{Width: r.Width, Height: r.Height, X: r.X, Y: r.Y}
 }
 
-type AgentSession struct {
+type agentSession struct {
 	Kind  string `json:"kind"`
 	Value string `json:"value"`
 }
@@ -35,8 +35,8 @@ type herdrPane struct {
 	WorkspaceID  orchd.Optional[string] `json:"workspace_id,omitzero"`
 	Name         orchd.Optional[string] `json:"name,omitzero"`
 	Agent        orchd.Optional[string] `json:"agent,omitzero"`
-	AgentSession *AgentSession          `json:"agent_session,omitempty"`
-	Rect         *Rect                  `json:"rect,omitempty"`
+	AgentSession *agentSession          `json:"agent_session,omitempty"`
+	Rect         *rect                  `json:"rect,omitempty"`
 }
 type herdrTab struct {
 	Label       orchd.Optional[string]  `json:"label,omitzero"`
@@ -69,7 +69,7 @@ type tabListReply struct {
 type agentListReply struct {
 	Agents []herdrAgent `json:"agents"`
 }
-type ProcessInfo struct {
+type processInfo struct {
 	ShellPID                 orchd.Optional[float64] `json:"shell_pid,omitzero"`
 	ForegroundProcessGroupID orchd.Optional[float64] `json:"foreground_process_group_id,omitzero"`
 	ForegroundProcesses      []struct {
@@ -77,7 +77,7 @@ type ProcessInfo struct {
 	} `json:"foreground_processes,omitempty"`
 }
 type processInfoReply struct {
-	ProcessInfo *ProcessInfo `json:"process_info,omitempty"`
+	ProcessInfo *processInfo `json:"process_info,omitempty"`
 }
 type notificationAnswer struct {
 	Shown  bool                   `json:"shown"`
@@ -87,7 +87,7 @@ type tabOpenReply struct {
 	Tab      herdrTab  `json:"tab"`
 	RootPane herdrPane `json:"root_pane"`
 }
-type MoveResult struct {
+type moveResult struct {
 	Changed orchd.Optional[bool]   `json:"changed,omitzero"`
 	Reason  orchd.Optional[string] `json:"reason,omitzero"`
 	Pane    *struct {
@@ -95,7 +95,7 @@ type MoveResult struct {
 	} `json:"pane,omitempty"`
 }
 type moveReply struct {
-	MoveResult *MoveResult `json:"move_result,omitempty"`
+	MoveResult *moveResult `json:"move_result,omitempty"`
 }
 type paneOpenReply struct {
 	Pane     *herdrPane `json:"pane,omitempty"`
@@ -103,7 +103,7 @@ type paneOpenReply struct {
 }
 type layoutPane struct {
 	PaneID types.PlacedHandle `json:"pane_id"`
-	Rect   Rect               `json:"rect"`
+	Rect   rect               `json:"rect"`
 }
 type Layout struct {
 	TabID string       `json:"tab_id"`
@@ -195,11 +195,11 @@ func (w *herdrWorkspace) UnmarshalJSON(data []byte) error {
 	return json.Unmarshal(data, (*plain)(w))
 }
 
-func (r *Rect) UnmarshalJSON(data []byte) error {
+func (r *rect) UnmarshalJSON(data []byte) error {
 	if err := requireFields(data, "width", "height", "x", "y"); err != nil {
 		return err
 	}
-	type plain Rect
+	type plain rect
 	return json.Unmarshal(data, (*plain)(r))
 }
 
@@ -324,8 +324,8 @@ func parseNotificationAnswer(data json.RawMessage) (notificationAnswer, error) {
 	return parse[notificationAnswer](unwrapped)
 }
 
-// ReadNotificationAnswer returns a valid notification answer, or nil for invalid JSON or data.
-func ReadNotificationAnswer(output string) *notificationAnswer {
+// readNotificationAnswer returns a valid notification answer, or nil for invalid JSON or data.
+func readNotificationAnswer(output string) *notificationAnswer {
 	answer, err := parseNotificationAnswer([]byte(output))
 	if err != nil {
 		return nil

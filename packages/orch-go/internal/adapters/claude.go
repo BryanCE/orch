@@ -292,7 +292,7 @@ func WorkerSettingsFile(install string, current *schema.Value, worker types.Work
 func claudeHooks() (*schema.Value, error) {
 	hooks := newObjectValue()
 	err := eachClaudeHookEvent(func(event string) error {
-		commandLine, err := ClaudeHookCommand(event)
+		commandLine, err := claudeHookCommand(event)
 		if err != nil {
 			return err
 		}
@@ -344,7 +344,7 @@ func launchInstall(opts types.SpawnOpts, orchDir types.OrchDir) claudeInstall {
 		file := claudeSettingsPath(orchDir)
 		return claudeInstall{File: file, Value: func() (*schema.Value, error) { return installSettingsForLaunch(file) }}
 	}
-	file := ClaudeHooksSettingsPath(orchDir)
+	file := claudeHooksSettingsPath(orchDir)
 	return claudeInstall{File: file, Value: func() (*schema.Value, error) { return hooksSettingsForLaunch(file) }}
 }
 
@@ -450,7 +450,7 @@ func syncWorkerSettings(root string, orchDir types.OrchDir, settingsValue types.
 	if err != nil {
 		return nil, err
 	}
-	hooksWrote, err := syncDerivedFile(ClaudeHooksSettingsPath(orchDir), expectedHooks)
+	hooksWrote, err := syncDerivedFile(claudeHooksSettingsPath(orchDir), expectedHooks)
 	if err != nil {
 		return nil, err
 	}
@@ -570,7 +570,7 @@ func writeClaudeSettings(out io.Writer, orchDir types.OrchDir, settingsValue typ
 	if err := writeWorkerSettings(settingsPath, expected); err != nil {
 		return err
 	}
-	hooksPath := ClaudeHooksSettingsPath(orchDir)
+	hooksPath := claudeHooksSettingsPath(orchDir)
 	hooks, err := expectedHooksSettings(expected)
 	if err != nil {
 		return err
@@ -691,7 +691,7 @@ func diagnoseClaudeShim(getenv func(string) string, root string, orchDir types.O
 // diagnoseClaudeHooks checks orch's hooks settings file and the hook shim it runs against what setup would write.
 func diagnoseClaudeHooks(getenv func(string) string, root string, orchDir types.OrchDir, settingsValue types.OrchSettings, logger types.Logger) types.CheckResult {
 	check := claudeDiagnosticCheck("claude-hooks", "Claude hooks shim")
-	hooksPath := ClaudeHooksSettingsPath(orchDir)
+	hooksPath := claudeHooksSettingsPath(orchDir)
 	fileSettings, err := installSettingsOrEmpty(claudeSettingsPath(orchDir))
 	if err != nil {
 		return check(types.CheckStatusFail, err.Error()+"; fix the JSON by hand")
@@ -796,9 +796,9 @@ type claudeAdapter struct {
 	book *presence.Book
 }
 
-// NewClaudeAdapter builds Claude's adapter. packageRoot is the installed orch package, which ships the mod and the hook shim;
+// newClaudeAdapter builds Claude's adapter. packageRoot is the installed orch package, which ships the mod and the hook shim;
 // book is the presence its reads go through.
-func NewClaudeAdapter(packageRoot string, book *presence.Book) *claudeAdapter {
+func newClaudeAdapter(packageRoot string, book *presence.Book) *claudeAdapter {
 	return &claudeAdapter{packageRoot: packageRoot, book: book}
 }
 

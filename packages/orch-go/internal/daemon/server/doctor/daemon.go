@@ -38,8 +38,8 @@ func checkOsExecutors(getenv func(string) string, hostOS string, tempDir, home s
 	return types.CheckResult{CheckFinding: orchd.CheckFinding{Id: id, Label: label, Status: types.CheckStatusOk, Detail: "orch runs processes on the " + here + " side, where the registered daemon (pid " + itoa(registration.Pid) + ") is live."}}
 }
 
-// CheckDaemonPresence reports whether orchd is absent, invalid, stale, or running.
-func CheckDaemonPresence(orchDir types.OrchDir, alive func(int64) bool) types.CheckResult {
+// checkDaemonPresence reports whether orchd is absent, invalid, stale, or running.
+func checkDaemonPresence(orchDir types.OrchDir, alive func(int64) bool) types.CheckResult {
 	files := client.DaemonRuntimeFiles(orchDir)
 	_, statErr := os.Stat(files.Lock)
 	exists := statErr == nil
@@ -56,8 +56,8 @@ func CheckDaemonPresence(orchDir types.OrchDir, alive func(int64) bool) types.Ch
 	return types.CheckResult{CheckFinding: orchd.CheckFinding{Id: "orchd", Label: "orchd presence", Status: types.CheckStatusOk, Detail: "orchd is running (pid " + itoa(lock.Pid) + ")"}}
 }
 
-// CheckDaemonStaleness reports whether the running daemon's code differs from the file it runs from.
-func CheckDaemonStaleness(orchDir types.OrchDir) (types.CheckResult, error) {
+// checkDaemonStaleness reports whether the running daemon's code differs from the file it runs from.
+func checkDaemonStaleness(orchDir types.OrchDir) (types.CheckResult, error) {
 	code, err := client.ReadDaemonCode(orchDir)
 	if err != nil {
 		return types.CheckResult{}, err
@@ -78,8 +78,8 @@ func staleLockResult(lockFile, why string) types.CheckResult {
 	return types.CheckResult{CheckFinding: orchd.CheckFinding{Id: "orchd-lock", Label: "orchd lock", Status: types.CheckStatusFail, Detail: "stale orchd lock " + lockFile + " (" + why + ")", Fix: &orchd.CheckFix{Description: "Remove stale orchd lock " + lockFile + " (" + why + ")"}}, Apply: func() error { return os.Remove(lockFile) }}
 }
 
-// CheckDaemonLock reports whether the orchd lock belongs to a live daemon.
-func CheckDaemonLock(orchDir types.OrchDir, alive func(int64) bool) types.CheckResult {
+// checkDaemonLock reports whether the orchd lock belongs to a live daemon.
+func checkDaemonLock(orchDir types.OrchDir, alive func(int64) bool) types.CheckResult {
 	files := client.DaemonRuntimeFiles(orchDir)
 	_, statErr := os.Stat(files.Lock)
 	if os.IsNotExist(statErr) {

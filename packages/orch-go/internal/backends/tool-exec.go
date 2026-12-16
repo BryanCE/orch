@@ -116,8 +116,8 @@ func RunTool(binary string, args []string, policy types.RetryPolicy, options typ
 	return retry.RetryingSync(fmt.Sprintf("%s %s", binary, strings.Join(args, " ")), operation, policy, retry.Options[string]{Sleep: sleep})
 }
 
-// RunToolBestEffort answers nil instead of an execution error.
-func RunToolBestEffort(binary string, args []string, policy types.RetryPolicy, options types.ExecFileSyncOptionsWithStringEncoding, executor toolExecFunc, observe func(types.ToolExecRecord), now func() time.Time, sleep func(float64)) *string {
+// runToolBestEffort answers nil instead of an execution error.
+func runToolBestEffort(binary string, args []string, policy types.RetryPolicy, options types.ExecFileSyncOptionsWithStringEncoding, executor toolExecFunc, observe func(types.ToolExecRecord), now func() time.Time, sleep func(float64)) *string {
 	result, err := RunTool(binary, args, policy, options, executor, observe, now, sleep)
 	if err != nil {
 		return nil

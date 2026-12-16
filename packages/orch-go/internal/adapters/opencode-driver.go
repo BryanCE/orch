@@ -116,7 +116,7 @@ func (c opencodeConnection) Open(ctx context.Context, open types.SessionOpen, ev
 // opencodeTerminal attaches opencode's terminal program to the shared server.
 type opencodeTerminal struct{ owner *opencodeServerOwner }
 
-// Attach opens the session and returns the terminal program that attaches to it. A session that
+// attach opens the session and returns the terminal program that attaches to it. A session that
 // fails to open gives the borrowed server back.
 func (t opencodeTerminal) Attach(ctx context.Context, opts types.BackendSpawnOpts, env map[string]string, open types.SessionOpen, openContext types.SessionOpenContext) (*types.TerminalSession, error) {
 	server, release, err := t.owner.Borrow(ctx, openContext)
@@ -135,7 +135,7 @@ func (t opencodeTerminal) Attach(ctx context.Context, opts types.BackendSpawnOpt
 		return nil, err
 	}
 	session := opencodeTerminalSession{server: server, release: release, sessionID: sessionID, cwd: cwd, launch: launch, openContext: openContext}
-	return &types.TerminalSession{Argv: session.Argv(), Env: session.Env(), SessionId: session.SessionId(), Open: session.Open, Release: session.Release}, nil
+	return &types.TerminalSession{Argv: session.Argv(), Env: session.Env(), SessionId: session.sessionId(), Open: session.Open, Release: session.Release}, nil
 }
 
 // opencodeTerminalSession is one agent's session on the shared server, with a terminal program to attach.
@@ -154,8 +154,8 @@ func (s opencodeTerminalSession) Argv() []string { return terminalArgv(s.server,
 // Env is the variables the terminal program runs with.
 func (s opencodeTerminalSession) Env() map[string]string { return s.server.ClientEnv() }
 
-// SessionId is the session the terminal program attaches to.
-func (s opencodeTerminalSession) SessionId() string { return s.sessionID }
+// sessionId is the session the terminal program attaches to.
+func (s opencodeTerminalSession) sessionId() string { return s.sessionID }
 
 // Open drives the session; a session that restarts moves the terminal program to the fresh one.
 func (s opencodeTerminalSession) Open(ctx context.Context, events types.SessionLinkEvents, relaunch types.TerminalRelaunch) (types.HeldSession, error) {

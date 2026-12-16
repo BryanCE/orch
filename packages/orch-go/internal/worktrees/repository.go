@@ -204,8 +204,8 @@ func afterPrefix(lines []string, prefix string) (string, bool) {
 	return "", false
 }
 
-// LinkedWorktrees returns every checkout of a repository, as `git worktree list --porcelain` states them.
-func LinkedWorktrees(root string, exec types.WorktreeExec) ([]linkedWorktree, error) {
+// linkedWorktrees returns every checkout of a repository, as `git worktree list --porcelain` states them.
+func linkedWorktrees(root string, exec types.WorktreeExec) ([]linkedWorktree, error) {
 	output, err := exec("git", []string{"-C", root, "worktree", "list", "--porcelain"}, nil)
 	if err != nil {
 		return nil, err

@@ -191,7 +191,7 @@ func ResolveTargetFor(ctx context.Context, db *store.Store, book *presence.Book,
 	}
 	crossSpace := opts != nil && opts.CrossSpace
 	crossWall := crossSpace || (opts != nil && opts.All)
-	pool, err := ScopeEntitiesToSpaceFor(ctx, db, credential, everything, crossWall)
+	pool, err := scopeEntitiesToSpaceFor(ctx, db, credential, everything, crossWall)
 	if err != nil {
 		return orchd.Entity{}, err
 	}

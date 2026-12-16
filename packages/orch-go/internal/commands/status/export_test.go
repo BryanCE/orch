@@ -29,3 +29,23 @@ type StatusOptions = statusOptions
 type StatusRow = statusRow
 type StatusTableOptions = statusTableOptions
 type TableFlags = tableFlags
+
+const RefreshStateIdle = refreshStateIdle
+const RefreshStateRunning = refreshStateRunning
+const RefreshStateRunningWithPending = refreshStateRunningWithPending
+
+type CallerScope = callerScope
+type FleetStatus = fleetStatus
+
+var CallerNameLabel = callerNameLabel
+var FilterRowKeys = filterRowKeys
+var FormatNoRowsMessage = formatNoRowsMessage
+var FormatSpace = formatSpace
+var FormatStatusTable = formatStatusTable
+var NormalizeStatusRow = normalizeStatusRow
+var OwnerLabel = ownerLabel
+var OwnsLiveWorker = ownsLiveWorker
+var ParseStatusOptions = parseStatusOptions
+var RenderStatusTable = renderStatusTable
+var RowCounts = rowCounts
+var ScopeFleetRows = scopeFleetRows

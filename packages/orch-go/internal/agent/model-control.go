@@ -72,8 +72,8 @@ func resolveRegistryModelJSON(requested json.RawMessage, find findRegistryModel,
 	return resolveRegistryModel(value, find, retry)
 }
 
-// ModelControl exposes the model control commands and harness-selection callbacks.
-type ModelControl struct {
+// modelControl exposes the model control commands and harness-selection callbacks.
+type modelControl struct {
 	ApplyControlCommand   func(model, id string) error
 	OnSessionStart        func() error
 	OnModelSelect         func(resolvedModel) error
@@ -82,7 +82,7 @@ type ModelControl struct {
 }
 
 // createModelControl creates the extension host's model-delivery applier.
-func createModelControl(find findRegistryModel, setModel func(resolvedModel) error, getThinkingLevel func() *thinkingLevel, setThinkingLevel func(thinkingLevel), reportOutcome func(orchd.ControlOutcomeBody) error, refreshPresence func()) ModelControl {
+func createModelControl(find findRegistryModel, setModel func(resolvedModel) error, getThinkingLevel func() *thinkingLevel, setThinkingLevel func(thinkingLevel), reportOutcome func(orchd.ControlOutcomeBody) error, refreshPresence func()) modelControl {
 	var pin *resolvedModel
 	var pinThinking *thinkingLevel
 	applying := false
@@ -126,7 +126,7 @@ func createModelControl(find findRegistryModel, setModel func(resolvedModel) err
 		refreshPresence()
 		return reportOutcome(outcome)
 	}
-	return ModelControl{ApplyControlCommand: applyCommand, OnSessionStart: reassert, OnModelSelect: func(model resolvedModel) error {
+	return modelControl{ApplyControlCommand: applyCommand, OnSessionStart: reassert, OnModelSelect: func(model resolvedModel) error {
 		if !decideModelReassert(model, pin, applying) {
 			return nil
 		}

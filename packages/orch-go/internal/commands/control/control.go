@@ -62,8 +62,8 @@ func resolveDriveTarget(ctx context.Context, services types.DaemonClient, self c
 	return commands.ResolveOwnedTarget(ctx, services, self, target, commands.ResolveOwnedOptions{ResolveOptions: commands.ResolveOptions{CrossSpace: gov.CrossSpace}, Override: gov.Steal})
 }
 
-// PipedText is the text the second agent of a pipe receives.
-func PipedText(sourceName, instruction, result string) string {
+// pipedText is the text the second agent of a pipe receives.
+func pipedText(sourceName, instruction, result string) string {
 	body := ""
 	if instruction != "" {
 		body = instruction + "\n"
@@ -144,7 +144,7 @@ func CmdPipe(ctx context.Context, services types.DaemonClient, args []string) er
 	}
 	destinationKey := resolvedDestination.Entity.Key
 	sourceName := commands.TargetName(resolvedSource)
-	body := PipedText(sourceName, instruction, resultTextValue)
+	body := pipedText(sourceName, instruction, resultTextValue)
 	result, err := commands.WriteRpc(ctx, services, wire.MessageCall(wire.MessageParams{Target: destinationKey, Text: body}), types.WriteGovernance{}, nil)
 	if err != nil {
 		return err
@@ -476,8 +476,8 @@ func setAgentModel(ctx context.Context, services types.DaemonClient, agentKey, m
 	return modelChange{Old: previous, Now: modelArg, Unchanged: previous == orchd.Some(modelArg)}, nil
 }
 
-// Dispatched is what orchd accepted for one dispatch.
-type Dispatched struct {
+// dispatched is what orchd accepted for one dispatch.
+type dispatched struct {
 	Accepted bool
 	ID       string
 	Ack      types.DeliveryAck
@@ -491,7 +491,7 @@ func governanceValue(value *types.WriteGovernance) types.WriteGovernance {
 }
 
 // DispatchToAgent delivers a prompt through orchd's canonical dispatch path.
-func DispatchToAgent(ctx context.Context, services types.DaemonClient, logger types.Logger, key, body string, options types.DispatchToAgentOptions) (Dispatched, error) {
+func DispatchToAgent(ctx context.Context, services types.DaemonClient, logger types.Logger, key, body string, options types.DispatchToAgentOptions) (dispatched, error) {
 	params := wire.DispatchParams{Target: key, Text: body}
 	if !options.Raw {
 		worker := orchd.WorkerRequest{}
@@ -506,13 +506,13 @@ func DispatchToAgent(ctx context.Context, services types.DaemonClient, logger ty
 	}
 	delivered, err := commands.WriteRpc(ctx, services, wire.DispatchCall(params), governanceValue(options.Gov), nil)
 	if err != nil {
-		return Dispatched{}, err
+		return dispatched{}, err
 	}
 	// The CLI end of the correlation chain. The id is minted by the daemon, so this is the first moment
 	// the CLI can name the dispatch it just made — without this record half the system writes nothing
 	// anywhere, ever.
 	logger.ForCorrelation(delivered.Id).ForAgent(key).Info("dispatch.cli-accepted", orchlog.Text("target", key))
-	return Dispatched{Accepted: true, ID: delivered.Id, Ack: types.DeliveryAck(delivered.Ack)}, nil
+	return dispatched{Accepted: true, ID: delivered.Id, Ack: types.DeliveryAck(delivered.Ack)}, nil
 }
 
 // recordAdoptedAgent records the row for an agent this dispatch just adopted. A spawned agent already
@@ -625,7 +625,7 @@ func CmdDispatch(ctx context.Context, services types.DaemonClient, args []string
 		return err
 	}
 	gov := commands.GovernanceFlags(invocation.Flags)
-	flags := DispatchFlags(invocation)
+	flags := dispatchFlags(invocation)
 	resolved, err := resolveDispatchSettings(ctx, services, self, invocation, flags, gov)
 	if err != nil {
 		return err
@@ -688,8 +688,8 @@ func dispatchWorkerPlace(resolved dispatchSettings) *placement.WorkerPlace {
 	return place
 }
 
-// DispatchFlags is the dispatch spec's flags as the resolvers read them.
-func DispatchFlags(invocation cli.Invocation) dispatchFlagSet {
+// dispatchFlags is the dispatch spec's flags as the resolvers read them.
+func dispatchFlags(invocation cli.Invocation) dispatchFlagSet {
 	flags := invocation.Flags
 	return dispatchFlagSet{
 		AgentFlags:  commands.AgentFlags(flags),

@@ -96,8 +96,8 @@ type SessionViewInput struct {
 	Output      orchd.Optional[string] `json:"output,omitzero"`
 }
 
-// ThinkingStrategy translates and applies harness-specific thinking effort.
-type ThinkingStrategy interface {
+// thinkingStrategy translates and applies harness-specific thinking effort.
+type thinkingStrategy interface {
 	LaunchArgs(level ThinkingLevel) []string
 	Set(level ThinkingLevel)
 }
@@ -137,8 +137,8 @@ type LifecycleCommand struct {
 	Text string `json:"text"`
 }
 
-// SessionViewRole reads a native session tail.
-type SessionViewRole interface {
+// sessionViewRole reads a native session tail.
+type sessionViewRole interface {
 	ReadSessionView(input SessionViewInput) *orchd.SessionView
 }
 
@@ -283,11 +283,11 @@ type AgentAdapter struct {
 	Install          Prerequisite                 `json:"install"`
 	PreferredForm    orchd.Optional[orchd.FormId] `json:"preferredForm"`
 	SkillsDir        orchd.Optional[string]       `json:"skillsDir"`
-	Thinking         ThinkingStrategy             `json:"-"`
+	Thinking         thinkingStrategy             `json:"-"`
 	WorkerLaunch     WorkerLaunchRole             `json:"-"`
 	ModelControl     modelControlRole             `json:"-"`
 	LifecycleControl lifecycleControlRole         `json:"-"`
-	SessionView      SessionViewRole              `json:"-"`
+	SessionView      sessionViewRole              `json:"-"`
 	WorkspaceTrust   workspaceTrustRole           `json:"-"`
 	Shim             ShimRole                     `json:"-"`
 	SettingsFile     settingsFileRole             `json:"-"`

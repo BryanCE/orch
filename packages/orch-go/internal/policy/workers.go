@@ -7,18 +7,18 @@ import (
 	"github.com/BryanCE/orch/packages/orch-go/internal/types"
 )
 
-// WorkerEnv is set on a launch that may not spawn.
-const WorkerEnv = orchd.EnvWorker
+// workerEnv is set on a launch that may not spawn.
+const workerEnv = orchd.EnvWorker
 
-// IsWorkerLaunch reports whether this process was launched as a worker.
-func IsWorkerLaunch(env map[string]string) bool { return env[WorkerEnv] == "1" }
+// isWorkerLaunch reports whether this process was launched as a worker.
+func isWorkerLaunch(env map[string]string) bool { return env[workerEnv] == "1" }
 
 // RoleEnv returns the env that tells a launched process its role.
 func RoleEnv(leads bool) map[string]string {
 	if leads {
 		return map[string]string{}
 	}
-	return map[string]string{WorkerEnv: "1"}
+	return map[string]string{workerEnv: "1"}
 }
 
 // OrchTools are every tool orch itself registers in a worker.
@@ -101,7 +101,7 @@ func PolicyEnv(adapter types.AgentAdapter, model orchd.Optional[string], policy 
 	}
 	if policy != nil {
 		if policy.ReadOnly != nil {
-			for key, value := range ReadOnlyEnv(*policy.ReadOnly) {
+			for key, value := range readOnlyEnv(*policy.ReadOnly) {
 				result[key] = value
 			}
 		}
@@ -111,7 +111,7 @@ func PolicyEnv(adapter types.AgentAdapter, model orchd.Optional[string], policy 
 
 // PolicyEnvNames returns every env name a launch policy can set for an adapter.
 func PolicyEnvNames(adapter types.AgentAdapter) []string {
-	names := []string{ReadOnlyEnvName, OutDirEnv, WorkerEnv}
+	names := []string{ReadOnlyEnvName, OutDirEnv, workerEnv}
 	if adapter.Compaction != nil {
 		names = append(adapter.Compaction.EnvNames, names...)
 	}

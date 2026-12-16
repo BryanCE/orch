@@ -65,8 +65,8 @@ func (value *OptionalString) UnmarshalJSON(data []byte) error {
 	return nil
 }
 
-// PacksUsed returns the live members across every pack.
-func PacksUsed(capacity orchd.FleetCapacity) float64 {
+// packsUsed returns the live members across every pack.
+func packsUsed(capacity orchd.FleetCapacity) float64 {
 	var used float64
 	if capacity.Packs != nil {
 		for _, pack := range capacity.Packs {

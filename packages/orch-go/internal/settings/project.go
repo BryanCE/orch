@@ -70,8 +70,8 @@ func globalOnlyKeysIn(reg *Registry, root *schema.Value) []string {
 	return found
 }
 
-// ParseProjectSettingsRoot validates a project file's root, the one check every read and every write of a project file passes.
-func ParseProjectSettingsRoot(reg *Registry, raw *schema.Value, file string, globalFile string) (projectSettingsFile, error) {
+// parseProjectSettingsRoot validates a project file's root, the one check every read and every write of a project file passes.
+func parseProjectSettingsRoot(reg *Registry, raw *schema.Value, file string, globalFile string) (projectSettingsFile, error) {
 	if raw.Kind == schema.Object {
 		globalOnly := globalOnlyKeysIn(reg, raw)
 		if len(globalOnly) > 0 {
@@ -82,7 +82,7 @@ func ParseProjectSettingsRoot(reg *Registry, raw *schema.Value, file string, glo
 			if singular {
 				verb, pronoun, belongs = "is", "it", "It belongs"
 			}
-			return projectSettingsFile{}, fmt.Errorf("%s: %s %s global-only, so a project file cannot set %s. %s in %s. The global-only keys: %s.", file, keys, verb, pronoun, belongs, globalFile, strings.Join(GlobalOnlyKeys(reg.specs, reg.globalOnlyOrder), ", "))
+			return projectSettingsFile{}, fmt.Errorf("%s: %s %s global-only, so a project file cannot set %s. %s in %s. The global-only keys: %s.", file, keys, verb, pronoun, belongs, globalFile, strings.Join(globalOnlyKeys(reg.specs, reg.globalOnlyOrder), ", "))
 		}
 	}
 	output, err := reg.files.Project(schema.Encode(raw))
@@ -96,17 +96,17 @@ func ParseProjectSettingsRoot(reg *Registry, raw *schema.Value, file string, glo
 	return orchjson.Decode[projectSettingsFile](output)
 }
 
-// ParseProjectSettingsText parses and validates a project file's text.
-func ParseProjectSettingsText(reg *Registry, text string, file string, globalFile string) (projectSettingsFile, error) {
+// parseProjectSettingsText parses and validates a project file's text.
+func parseProjectSettingsText(reg *Registry, text string, file string, globalFile string) (projectSettingsFile, error) {
 	root, err := decodeSettingsText(text, file)
 	if err != nil {
 		return projectSettingsFile{}, err
 	}
-	return ParseProjectSettingsRoot(reg, root, file, globalFile)
+	return parseProjectSettingsRoot(reg, root, file, globalFile)
 }
 
-// MergeProjectSettings merges a project file's keys over the global file's settings.
-func MergeProjectSettings(file string, global types.OrchSettings, project projectSettingsFile) (types.OrchSettings, error) {
+// mergeProjectSettings merges a project file's keys over the global file's settings.
+func mergeProjectSettings(file string, global types.OrchSettings, project projectSettingsFile) (types.OrchSettings, error) {
 	runtime := string(global.Runtime)
 	enabled := &types.SettingsFileEnabled{Adapters: []string{}, Backends: []string{}}
 	for _, adapter := range global.Enabled.Adapters {
@@ -158,12 +158,12 @@ func ProjectSettings(reg *Registry, directory string, global types.SettingsManag
 	if !held.Set {
 		return types.ProjectSettings{File: file, State: types.ProjectSettingsState{Kind: "none"}, Settings: base}, nil
 	}
-	values, parseErr := ParseProjectSettingsText(reg, held.Value, file.Value, string(global.File()))
+	values, parseErr := parseProjectSettingsText(reg, held.Value, file.Value, string(global.File()))
 	if parseErr != nil {
 		message := parseErr.Error()
 		return types.ProjectSettings{File: file, State: types.ProjectSettingsState{Kind: "invalid", Message: orchd.Some(message)}, Settings: base}, nil
 	}
-	merged, mergeErr := MergeProjectSettings(file.Value, base, values)
+	merged, mergeErr := mergeProjectSettings(file.Value, base, values)
 	if mergeErr != nil {
 		message := mergeErr.Error()
 		return types.ProjectSettings{File: file, State: types.ProjectSettingsState{Kind: "invalid", Message: orchd.Some(message)}, Settings: base}, nil

@@ -11,9 +11,9 @@ import (
 	"github.com/BryanCE/orch/packages/orch-go/internal/types"
 )
 
-// ReopenReplacedStore closes the connection to a replaced store so the next read opens the new file,
+// reopenReplacedStore closes the connection to a replaced store so the next read opens the new file,
 // and drops every bridge link so each bridge attaches again to the new rows.
-func ReopenReplacedStore(ctx context.Context, held *links.Held, handle *store.Handle, orchDir types.OrchDir, logger types.Logger) error {
+func reopenReplacedStore(ctx context.Context, held *links.Held, handle *store.Handle, orchDir types.OrchDir, logger types.Logger) error {
 	if err := handle.Reopen(ctx); err != nil {
 		return err
 	}

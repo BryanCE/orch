@@ -27,11 +27,11 @@ func IsRunEndState(state orchd.AgentState) bool {
 
 // ParseAgentState returns the declared state a text names, or `unknown`.
 func ParseAgentState(text string) orchd.AgentState {
-	return AgentStateFrom(orchd.AgentState(text))
+	return agentStateFrom(orchd.AgentState(text))
 }
 
-// AgentStateFrom returns the state when it is a declared one, or `unknown`.
-func AgentStateFrom(state orchd.AgentState) orchd.AgentState {
+// agentStateFrom returns the state when it is a declared one, or `unknown`.
+func agentStateFrom(state orchd.AgentState) orchd.AgentState {
 	if state.Valid() {
 		return state
 	}

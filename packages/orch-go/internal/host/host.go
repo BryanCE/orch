@@ -21,16 +21,16 @@ type Host struct {
 // shellArgv is the argv prefix that runs a shell line on a host.
 type shellArgv []string
 
-// HostShellDialect is the dialect of the host shell.
-type HostShellDialect string
+// hostShellDialect is the dialect of the host shell.
+type hostShellDialect string
 
 const (
-	HostShellDialectPosix HostShellDialect = "posix"
-	HostShellDialectCmd   HostShellDialect = "cmd"
+	hostShellDialectPosix hostShellDialect = "posix"
+	hostShellDialectCmd   hostShellDialect = "cmd"
 )
 
-// HostIdFrom validates and returns a host id.
-func HostIdFrom(value string) (orchd.HostId, error) {
+// hostIdFrom validates and returns a host id.
+func hostIdFrom(value string) (orchd.HostId, error) {
 	if !isHostId(value) {
 		encoded, _ := json.Marshal(value)
 		return "", fmt.Errorf("not a host id: %s", encoded)
@@ -49,8 +49,8 @@ func IsHostId(value orchd.JsonValue) bool {
 	return ok && isHostId(text)
 }
 
-// IsHostOs reports whether a value is one of the supported host operating systems.
-func IsHostOs(value orchd.JsonValue) bool {
+// isHostOs reports whether a value is one of the supported host operating systems.
+func isHostOs(value orchd.JsonValue) bool {
 	text, ok := orchjson.JsonValueText(value)
 	return ok && IsHostOsName(orchd.HostOs(text))
 }
@@ -62,7 +62,7 @@ func IsHostOsName(value orchd.HostOs) bool {
 
 // HostOsCurrent returns the operating system for the current Go runtime.
 func HostOsCurrent() orchd.HostOs {
-	os, _ := HostOsOf(NodePlatform(runtime.GOOS))
+	os, _ := hostOsOf(NodePlatform(runtime.GOOS))
 	return os
 }
 
@@ -87,8 +87,8 @@ func NodeArch(goarch string) string {
 	return goarch
 }
 
-// HostOsOf returns the host operating system for a runtime platform name.
-func HostOsOf(platform string) (orchd.HostOs, error) {
+// hostOsOf returns the host operating system for a runtime platform name.
+func hostOsOf(platform string) (orchd.HostOs, error) {
 	switch platform {
 	case "win32":
 		return orchd.HostOsWindows, nil
@@ -110,11 +110,11 @@ func HostShellOf(os orchd.HostOs) shellArgv {
 }
 
 // HostShellDialectOf returns the dialect of the shell HostShellOf runs.
-func HostShellDialectOf(os orchd.HostOs) HostShellDialect {
+func HostShellDialectOf(os orchd.HostOs) hostShellDialect {
 	if os == orchd.HostOsWindows {
-		return HostShellDialectCmd
+		return hostShellDialectCmd
 	}
-	return HostShellDialectPosix
+	return hostShellDialectPosix
 }
 
 // Release returns the operating system release string, as node's os.release does: the kernel release

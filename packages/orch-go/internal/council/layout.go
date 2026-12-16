@@ -12,5 +12,5 @@ func CouncilDirectory(cwd, base, name string) string {
 
 // RoundFilePath is the file a member writes for one round.
 func RoundFilePath(council, member string, round int) string {
-	return filepath.Join(council, member, RoundFileName(round))
+	return filepath.Join(council, member, roundFileName(round))
 }

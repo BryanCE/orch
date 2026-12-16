@@ -288,7 +288,7 @@ func AgentWorktree(ctx context.Context, state *server.DaemonState, params wire.A
 func PeerWorktreeHandler(state *server.DaemonState, runner run.Runner) func(ctx context.Context, params wire.PeerWorktreeParams, emit types.RpcEventEmitter, request types.RpcRequestContext) (wire.PeerWorktreeResult, error) {
 	return func(ctx context.Context, params wire.PeerWorktreeParams, _ types.RpcEventEmitter, request types.RpcRequestContext) (wire.PeerWorktreeResult, error) {
 		db := state.Store.Get()
-		if _, err := RequireOriginPeer(ctx, db, request, params.Key); err != nil {
+		if _, err := requireOriginPeer(ctx, db, request, params.Key); err != nil {
 			return wire.PeerWorktreeResult{}, err
 		}
 		settings, err := server.AgentSettings(ctx, state, params.Key)

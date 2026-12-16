@@ -74,7 +74,7 @@ func TestDriverSharesAndReopens(t *testing.T) {
 	if err != nil || !reopens {
 		t.Fatalf("reopens = %v, err = %v", reopens, err)
 	}
-	if driver.Terminal().ClientEnv()[PasswordEnv] == "" {
+	if driver.Terminal().ClientEnv()[passwordEnv] == "" {
 		t.Fatal("the terminal client carries no server password")
 	}
 }
@@ -106,8 +106,8 @@ func TestTerminalSessionAttachesProgramAndReleases(t *testing.T) {
 	if !slices.Equal(session.Argv(), []string{"opencode", "--server", "http://127.0.0.1:4096", "--session", "ses_1", "/work"}) {
 		t.Fatalf("argv = %#v", session.Argv())
 	}
-	if session.Env()["A"] != "1" || session.SessionId() != "ses_1" {
-		t.Fatalf("env = %#v, id = %q", session.Env(), session.SessionId())
+	if session.Env()["A"] != "1" || session.sessionId() != "ses_1" {
+		t.Fatalf("env = %#v, id = %q", session.Env(), session.sessionId())
 	}
 	session.Release()
 	if !released {

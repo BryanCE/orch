@@ -200,8 +200,8 @@ func (b *entryBuilder) Push(update acpgo.SessionUpdate) []orchd.SessionViewEntry
 	return entries
 }
 
-// OutcomeOf maps every protocol stop reason to a presence outcome.
-func OutcomeOf(stop acpgo.StopReason) types.TurnOutcome {
+// outcomeOf maps every protocol stop reason to a presence outcome.
+func outcomeOf(stop acpgo.StopReason) types.TurnOutcome {
 	switch stop {
 	case acpgo.StopReasonEndTurn:
 		return types.TurnOutcome{State: orchd.AgentState("done")}

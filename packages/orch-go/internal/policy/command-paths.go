@@ -14,8 +14,8 @@ var mountPathPattern = regexp.MustCompile(`^/mnt/([A-Za-z])(/.*)?$`)
 // FixedPathMessage tells the user to use the working-directory tokens.
 const FixedPathMessage = "a command names no fixed directory; write {cwd} (or {wincwd} for a Windows tool) and orch fills in each agent's own directory"
 
-// WindowsPath renders a directory in Windows form.
-func WindowsPath(directory string, distro *string) string {
+// windowsPath renders a directory in Windows form.
+func windowsPath(directory string, distro *string) string {
 	match := mountPathPattern.FindStringSubmatch(directory)
 	if match != nil {
 		rest := `\`
@@ -33,5 +33,5 @@ func WindowsPath(directory string, distro *string) string {
 // CommandIn replaces the working-directory tokens with the agent's directory.
 func CommandIn(command, cwd string, distro *string) string {
 	command = strings.ReplaceAll(command, "{cwd}", cwd)
-	return strings.ReplaceAll(command, "{wincwd}", WindowsPath(cwd, distro))
+	return strings.ReplaceAll(command, "{wincwd}", windowsPath(cwd, distro))
 }

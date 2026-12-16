@@ -138,9 +138,9 @@ func SettingsEdits(file string, base orchd.Optional[string], next string) ([]set
 	return edits, nil
 }
 
-// EditedKey is the registry key an edited leaf belongs to, or the leaf's own path when no
+// editedKey is the registry key an edited leaf belongs to, or the leaf's own path when no
 // registered key holds it.
-func EditedKey(reg *Registry, path string) string {
+func editedKey(reg *Registry, path string) string {
 	held := ""
 	found := false
 	for _, spec := range reg.specs {
@@ -161,7 +161,7 @@ func EditedKeys(reg *Registry, edits []settingsEdit) []string {
 	keys := []string{}
 	seen := map[string]bool{}
 	for _, edit := range edits {
-		key := EditedKey(reg, edit.Path.Value)
+		key := editedKey(reg, edit.Path.Value)
 		if !seen[key] {
 			seen[key] = true
 			keys = append(keys, key)

@@ -18,8 +18,8 @@ import (
 	"github.com/BryanCE/orch/packages/orch-go/internal/types"
 )
 
-// RenderQueueTasks prints the queue as a table, or says it is empty.
-func RenderQueueTasks(tasks []types.TaskRec) {
+// renderQueueTasks prints the queue as a table, or says it is empty.
+func renderQueueTasks(tasks []types.TaskRec) {
 	if len(tasks) == 0 {
 		Stdout.Print("No queue tasks.\n")
 		return
@@ -58,7 +58,7 @@ func writeQueueTasks(tasks []types.TaskRec, jsonOut bool) {
 		}
 		Stdout.Print(orchjson.Text(tasks, true) + "\n")
 	} else {
-		RenderQueueTasks(tasks)
+		renderQueueTasks(tasks)
 	}
 }
 

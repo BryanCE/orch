@@ -63,7 +63,7 @@ func newRecord() *Record {
 	return &Record{values: map[string]Value{}}
 }
 
-// Set sets key to value. A key already present keeps its place.
+// set sets key to value. A key already present keeps its place.
 func (r *Record) Set(key string, value Value) {
 	if _, ok := r.values[key]; !ok {
 		r.keys = append(r.keys, key)
@@ -71,8 +71,8 @@ func (r *Record) Set(key string, value Value) {
 	r.values[key] = value
 }
 
-// Get returns the value under key, or nil when the key is absent.
-func (r *Record) Get(key string) Value {
+// get returns the value under key, or nil when the key is absent.
+func (r *Record) get(key string) Value {
 	if r == nil {
 		return nil
 	}
@@ -81,7 +81,7 @@ func (r *Record) Get(key string) Value {
 
 // Text returns the string under key, untrimmed, and whether the key holds one.
 func (r *Record) Text(key string) (string, bool) {
-	switch value := r.Get(key).(type) {
+	switch value := r.get(key).(type) {
 	case textValue:
 		return string(value), true
 	case nullValue, boolValue, numberValue, listValue, *Record, nil:
@@ -92,7 +92,7 @@ func (r *Record) Text(key string) (string, bool) {
 
 // Number returns the number under key and whether the key holds one.
 func (r *Record) Number(key string) (float64, bool) {
-	switch value := r.Get(key).(type) {
+	switch value := r.get(key).(type) {
 	case numberValue:
 		return float64(value), true
 	case nullValue, boolValue, listValue, textValue, *Record, nil:
@@ -101,9 +101,9 @@ func (r *Record) Number(key string) (float64, bool) {
 	return 0, false
 }
 
-// Object returns the record under key and whether the key holds one.
-func (r *Record) Object(key string) (*Record, bool) {
-	switch value := r.Get(key).(type) {
+// object returns the record under key and whether the key holds one.
+func (r *Record) object(key string) (*Record, bool) {
+	switch value := r.get(key).(type) {
 	case *Record:
 		return value, true
 	case nullValue, boolValue, numberValue, textValue, listValue, nil:
@@ -112,9 +112,9 @@ func (r *Record) Object(key string) (*Record, bool) {
 	return nil, false
 }
 
-// ListLength is the number of items in the list under key, or zero when the key holds no list.
-func (r *Record) ListLength(key string) int {
-	return len(listOf(r.Get(key)))
+// listLength is the number of items in the list under key, or zero when the key holds no list.
+func (r *Record) listLength(key string) int {
+	return len(listOf(r.get(key)))
 }
 
 func listOf(value Value) listValue {
@@ -157,8 +157,8 @@ func (r *Record) Keys() []string {
 	return append(indexes, named...)
 }
 
-// Clone returns a shallow copy of r with its keys in the same order.
-func (r *Record) Clone() *Record {
+// clone returns a shallow copy of r with its keys in the same order.
+func (r *Record) clone() *Record {
 	copied := newRecord()
 	for _, key := range r.keys {
 		copied.Set(key, r.values[key])

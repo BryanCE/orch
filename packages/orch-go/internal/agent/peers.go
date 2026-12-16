@@ -311,7 +311,7 @@ func sendPeerMessage(ctx context.Context, daemon types.DaemonAsker, target, mess
 	if err := json.Unmarshal(data, &response); err != nil {
 		return "", err
 	}
-	label := RecipientLabel(types.Recipient{Name: peer.Name, Harness: orchd.Some(peer.Harness), TransportID: peer.Key})
+	label := recipientLabel(types.Recipient{Name: peer.Name, Harness: orchd.Some(peer.Harness), TransportID: peer.Key})
 	if response.Ack == "sent" {
 		return "sent to " + label, nil
 	}
@@ -347,8 +347,8 @@ func driveSuffix(peer types.PeerSummary) string {
 	return peer.Drive.Owner
 }
 
-// FormatPeerLines renders live work separately from unleased peers.
-func FormatPeerLines(peers []types.PeerSummary) string {
+// formatPeerLines renders live work separately from unleased peers.
+func formatPeerLines(peers []types.PeerSummary) string {
 	driven, unleased := []string{}, []string{}
 	for _, peer := range peers {
 		line := peerLine(peer) + " — " + driveSuffix(peer)
@@ -368,7 +368,7 @@ func FormatPeerLines(peers []types.PeerSummary) string {
 	return strings.Join(sections, "\n\n")
 }
 
-// ToolResult wraps text in the bridge's standard tool result.
-func ToolResult(value string) types.BridgeToolResult {
+// toolResult wraps text in the bridge's standard tool result.
+func toolResult(value string) types.BridgeToolResult {
 	return types.BridgeToolResult{Content: []types.BridgeTextContent{{Type: "text", Text: value}}}
 }

@@ -30,8 +30,8 @@ func (c *usageCost) UnmarshalJSON(raw []byte) error {
 	return nil
 }
 
-// IsSessionUsage reports whether raw is token usage and cost: an object whose counts and cost, when present, are numbers.
-func IsSessionUsage(raw []byte) bool {
+// isSessionUsage reports whether raw is token usage and cost: an object whose counts and cost, when present, are numbers.
+func isSessionUsage(raw []byte) bool {
 	var usage struct {
 		Input      orchd.Optional[float64] `json:"input"`
 		Output     orchd.Optional[float64] `json:"output"`

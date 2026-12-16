@@ -58,3 +58,8 @@ var ForgetReplaced = forgetReplaced
 var Keyed = keyed
 var WhoamiJSON = whoamiJSON
 var WhoamiText = whoamiText
+
+var AttachTitle = attachTitle
+var RenderQueueTasks = renderQueueTasks
+var RenderRuns = renderRuns
+var ScreenOutput = screenOutput

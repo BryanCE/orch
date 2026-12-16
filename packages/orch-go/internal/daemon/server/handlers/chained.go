@@ -10,8 +10,8 @@ import (
 	"github.com/BryanCE/orch/packages/orch-go/internal/types"
 )
 
-// RefuseChained rejects a linked host asking this orchd to reach another host.
-func RefuseChained(context types.RpcRequestContext, host string) error {
+// refuseChained rejects a linked host asking this orchd to reach another host.
+func refuseChained(context types.RpcRequestContext, host string) error {
 	if context.Peer.Set {
 		return fmt.Errorf("a linked host's orchd cannot ask this one to reach %s", host)
 	}
@@ -22,7 +22,7 @@ func RefuseChained(context types.RpcRequestContext, host string) error {
 // further host.
 func forwardTo[R any](ctx context.Context, state *server.DaemonState, request types.RpcRequestContext, host string, call wire.Call[R]) (R, error) {
 	var none R
-	if err := RefuseChained(request, host); err != nil {
+	if err := refuseChained(request, host); err != nil {
 		return none, err
 	}
 	hostLink, err := state.Hosts.Link(host)

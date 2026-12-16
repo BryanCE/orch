@@ -141,7 +141,7 @@ func editPrompt(ctx context.Context, session *Session) error {
 			return err
 		}
 		if picked == nil {
-			return ReloadRows(session, settings.APPEND_SYSTEM_KEY)
+			return reloadRows(session, settings.APPEND_SYSTEM_KEY)
 		}
 		if err := runPick(ctx, session, *picked); err != nil {
 			return err

@@ -6,3 +6,5 @@ var ResolveProviderSet = resolveProviderSet[types.AdapterId]
 var ResolveActiveDefault = resolveActiveDefault[types.AdapterId]
 var ModelListsNote = modelListsNote
 var EmptyCatalogueHint = emptyCatalogueHint
+
+var ResolveModelAssignments = resolveModelAssignments

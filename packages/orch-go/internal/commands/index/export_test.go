@@ -17,3 +17,7 @@ type ReviewItem = reviewItem
 
 var ScoreCell = scoreCell
 var TotalCost = totalCost
+
+var HelpTopic = helpTopic
+var NeedsFirstRunSetup = needsFirstRunSetup
+var RenderScores = renderScores

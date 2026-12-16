@@ -35,17 +35,17 @@ func sectionTitle(section orchd.HelpSection) string {
 	return string(section)
 }
 
-// MapSynopsis renders a command for the orch help map.
-func MapSynopsis(spec orchd.CommandSpec) string {
-	line := Synopsis(spec, []string{spec.Name})
-	if len(UnnamedFlags(spec)) > 0 {
+// mapSynopsis renders a command for the orch help map.
+func mapSynopsis(spec orchd.CommandSpec) string {
+	line := synopsis(spec, []string{spec.Name})
+	if len(unnamedFlags(spec)) > 0 {
 		return line + " [flags]"
 	}
 	return line
 }
 func textLength(value string) int { return len(utf16.Encode([]rune(value))) }
 func mapLine(spec orchd.CommandSpec) string {
-	usage := "  " + MapSynopsis(spec)
+	usage := "  " + mapSynopsis(spec)
 	if textLength(usage) < 48 {
 		return usage + strings.Repeat(" ", 48-textLength(usage)) + spec.Summary + "\n"
 	}
@@ -116,7 +116,7 @@ func subcommandBlock(child orchd.CommandSpec, parentPath []string, indent string
 	for _, grandchild := range child.Subcommands {
 		nested += subcommandBlock(grandchild, path, indent+"  ")
 	}
-	return indent + UsageLine(child, path) + "\n" + indent + "    " + child.Summary + "\n" + flagRows(child.Flags, indent+"    ") + nested
+	return indent + usageLine(child, path) + "\n" + indent + "    " + child.Summary + "\n" + flagRows(child.Flags, indent+"    ") + nested
 }
 func docBlock(doc helpDoc) string {
 	if doc.Missing != "" {
@@ -146,5 +146,5 @@ func RenderTopic(spec orchd.CommandSpec, doc helpDoc, globals []orchd.FlagSpec) 
 			kept = append(kept, section)
 		}
 	}
-	return UsageLine(spec, []string{spec.Name}) + "\n\n" + strings.Join(kept, "\n")
+	return usageLine(spec, []string{spec.Name}) + "\n\n" + strings.Join(kept, "\n")
 }

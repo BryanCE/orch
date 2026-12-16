@@ -60,15 +60,15 @@ type HeldTerminal interface {
 type heldTerminalKind string
 
 const (
-	HeldTerminalKindAgent heldTerminalKind = "agent"
-	HeldTerminalKindLogin heldTerminalKind = "login"
+	heldTerminalKindAgent heldTerminalKind = "agent"
+	heldTerminalKindLogin heldTerminalKind = "login"
 )
 
 type AgentHeldTerminal struct {
 	Agent HereAgent `json:"agent"`
 }
 
-func (AgentHeldTerminal) Kind() heldTerminalKind { return HeldTerminalKindAgent }
+func (AgentHeldTerminal) Kind() heldTerminalKind { return heldTerminalKindAgent }
 
 func (terminal AgentHeldTerminal) HeldId() string { return string(terminal.Agent.ID) }
 
@@ -76,7 +76,7 @@ type LoginHeldTerminal struct {
 	ID string `json:"id"`
 }
 
-func (LoginHeldTerminal) Kind() heldTerminalKind { return HeldTerminalKindLogin }
+func (LoginHeldTerminal) Kind() heldTerminalKind { return heldTerminalKindLogin }
 
 func (terminal LoginHeldTerminal) HeldId() string { return terminal.ID }
 

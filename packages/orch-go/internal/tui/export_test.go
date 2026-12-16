@@ -7,3 +7,5 @@ var (
 	CursorMove = cursorMove
 	ReadKey    = readKey
 )
+
+var Wrapped = wrapped

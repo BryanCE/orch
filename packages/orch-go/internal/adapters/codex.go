@@ -67,7 +67,7 @@ func installCodexNotifyShim(getenv func(string) string, out io.Writer, logger ty
 	if err != nil {
 		return err
 	}
-	argv, err := CodexNotifyArgv()
+	argv, err := codexNotifyArgv()
 	if err != nil {
 		return err
 	}
@@ -78,7 +78,7 @@ func installCodexNotifyShim(getenv func(string) string, out io.Writer, logger ty
 		_, err = fmt.Fprintf(out, "  warning: could not read %s; Codex notify not changed (%s)\n", configPath, err.Error())
 		return err
 	}
-	edit := EditCodexNotifyConfig(string(raw), argv)
+	edit := editCodexNotifyConfig(string(raw), argv)
 	if reported, err := reportKeptNotify(out, logger, configPath, edit); reported || err != nil {
 		return err
 	}

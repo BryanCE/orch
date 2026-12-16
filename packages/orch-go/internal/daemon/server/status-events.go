@@ -22,8 +22,8 @@ type ReportedHarnessEvent struct {
 	Summary string  `json:"summary"`
 }
 
-// EventHost returns the host the agent named by key runs on, or nil when no agent with that id is held in the store.
-func EventHost(ctx context.Context, db *store.Store, key string) (*orchd.HostIdentity, error) {
+// eventHost returns the host the agent named by key runs on, or nil when no agent with that id is held in the store.
+func eventHost(ctx context.Context, db *store.Store, key string) (*orchd.HostIdentity, error) {
 	view, err := db.AgentView(ctx, key)
 	if err != nil || view == nil {
 		return nil, err
@@ -34,7 +34,7 @@ func EventHost(ctx context.Context, db *store.Store, key string) (*orchd.HostIde
 
 // HeldAgentHost returns the host of an agent the caller read from a row that references it.
 func HeldAgentHost(ctx context.Context, db *store.Store, key string) (orchd.HostIdentity, error) {
-	host, err := EventHost(ctx, db, key)
+	host, err := eventHost(ctx, db, key)
 	if err != nil {
 		return orchd.HostIdentity{}, err
 	}

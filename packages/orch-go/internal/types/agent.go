@@ -37,13 +37,13 @@ type HarnessNoticeLevel string
 
 const (
 	HarnessNoticeLevelInfo    HarnessNoticeLevel = "info"
-	HarnessNoticeLevelWarning HarnessNoticeLevel = "warning"
+	harnessNoticeLevelWarning HarnessNoticeLevel = "warning"
 	HarnessNoticeLevelError   HarnessNoticeLevel = "error"
 )
 
 // Valid reports whether the notification level is declared.
 func (v HarnessNoticeLevel) Valid() bool {
-	return v == HarnessNoticeLevelInfo || v == HarnessNoticeLevelWarning || v == HarnessNoticeLevelError
+	return v == HarnessNoticeLevelInfo || v == harnessNoticeLevelWarning || v == HarnessNoticeLevelError
 }
 
 // harnessEventBus is the shared event bus the plexer HUD may subscribe to.
@@ -114,12 +114,12 @@ type harnessDeliveryMode string
 
 const (
 	HarnessDeliveryModeSteer    harnessDeliveryMode = "steer"
-	HarnessDeliveryModeFollowUp harnessDeliveryMode = "followUp"
+	harnessDeliveryModeFollowUp harnessDeliveryMode = "followUp"
 )
 
 // Valid reports whether the delivery mode is declared.
 func (v harnessDeliveryMode) Valid() bool {
-	return v == HarnessDeliveryModeSteer || v == HarnessDeliveryModeFollowUp
+	return v == HarnessDeliveryModeSteer || v == harnessDeliveryModeFollowUp
 }
 
 // HarnessIdentity identifies one harness build and its settle signal.
@@ -169,12 +169,12 @@ type PeerResolution interface{ peerResolutionKind() peerResolutionKind }
 type peerResolutionKind string
 
 const (
-	PeerResolutionKindError peerResolutionKind = "error"
-	PeerResolutionKindPeer  peerResolutionKind = "peer"
+	peerResolutionKindError peerResolutionKind = "error"
+	peerResolutionKindPeer  peerResolutionKind = "peer"
 )
 
-func (PeerResolutionError) peerResolutionKind() peerResolutionKind { return PeerResolutionKindError }
-func (PeerResolutionPeer) peerResolutionKind() peerResolutionKind  { return PeerResolutionKindPeer }
+func (PeerResolutionError) peerResolutionKind() peerResolutionKind { return peerResolutionKindError }
+func (PeerResolutionPeer) peerResolutionKind() peerResolutionKind  { return peerResolutionKindPeer }
 
 // BridgeToolResult is the tool result returned by the bridge.
 type BridgeToolResult struct {
@@ -212,7 +212,7 @@ type AgentToolsOptions struct {
 	Identity      HarnessIdentity  `json:"identity"`
 	Notify        BridgeNotifier   `json:"-"`
 	RefreshLabels func() error     `json:"-"`
-	ReadOnly      *ReadOnlyGate    `json:"readOnly"`
+	ReadOnly      *readOnlyGate    `json:"readOnly"`
 	Worker        bool             `json:"worker"`
 }
 

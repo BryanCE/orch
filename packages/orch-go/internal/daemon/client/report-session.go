@@ -13,17 +13,17 @@ import (
 type presenceSessionKind string
 
 const (
-	PresenceSessionKindNotOrch presenceSessionKind = "not-orch"
-	PresenceSessionKindOK      presenceSessionKind = "ok"
+	presenceSessionKindNotOrch presenceSessionKind = "not-orch"
+	presenceSessionKindOK      presenceSessionKind = "ok"
 )
 
 // Valid reports whether a presence-session kind is declared.
 func (kind presenceSessionKind) Valid() bool {
-	return kind == PresenceSessionKindNotOrch || kind == PresenceSessionKindOK
+	return kind == presenceSessionKindNotOrch || kind == presenceSessionKindOK
 }
 
-// PresenceSession is the reporting session's identity, orch root and settings, or that it is not orch.
-type PresenceSession interface {
+// presenceSession is the reporting session's identity, orch root and settings, or that it is not orch.
+type presenceSession interface {
 	Kind() presenceSessionKind
 }
 
@@ -31,7 +31,7 @@ type PresenceSession interface {
 type presenceSessionNotOrch struct{}
 
 // Kind identifies a session with no orch launch credential or settings.
-func (presenceSessionNotOrch) Kind() presenceSessionKind { return PresenceSessionKindNotOrch }
+func (presenceSessionNotOrch) Kind() presenceSessionKind { return presenceSessionKindNotOrch }
 
 // PresenceSessionOK carries the reporting session's resolved identity, orch root and settings.
 type PresenceSessionOK struct {
@@ -41,11 +41,11 @@ type PresenceSessionOK struct {
 }
 
 // Kind identifies a reporting session with a launch credential and readable settings.
-func (PresenceSessionOK) Kind() presenceSessionKind { return PresenceSessionKindOK }
+func (PresenceSessionOK) Kind() presenceSessionKind { return presenceSessionKindOK }
 
-// PresenceSession resolves the reporting session's identity, orch root and settings. Only an agent orch spawned
+// presenceSession resolves the reporting session's identity, orch root and settings. Only an agent orch spawned
 // carries a launch credential; any other session has nothing to report.
-func ResolvePresenceSession(reg *settings.Registry, getenv func(string) string) (PresenceSession, error) {
+func ResolvePresenceSession(reg *settings.Registry, getenv func(string) string) (presenceSession, error) {
 	key, err := launch.LaunchCredentialValue(getenv)
 	if err != nil {
 		return nil, err

@@ -47,7 +47,7 @@ func ConnectDaemon(ctx context.Context, orchDir string, timeoutMs int64) (net.Co
 	if notListening {
 		return nil, newDaemonAbsentError(types.OrchDir(orchDir), orchd.Optional[string]{})
 	}
-	return nil, newDaemonUnreachableError(daemonSilence{Stage: DaemonSilenceStageConnect, TimeoutMs: timeoutMs})
+	return nil, newDaemonUnreachableError(daemonSilence{Stage: daemonSilenceStageConnect, TimeoutMs: timeoutMs})
 }
 
 // receiveResponse reads the connection's reply lines to onLine until it stops or the daemon goes
@@ -57,7 +57,7 @@ func receiveResponse(conn net.Conn, timeoutMs int64, onLine func(line wire.Line)
 	finished := make(chan error, 1)
 	finish := func(err error) { once.Do(func() { finished <- err }) }
 	timer := time.AfterFunc(dialTimeout(timeoutMs), func() {
-		err := error(newDaemonUnreachableError(daemonSilence{Stage: DaemonSilenceStageResponse, TimeoutMs: timeoutMs}))
+		err := error(newDaemonUnreachableError(daemonSilence{Stage: daemonSilenceStageResponse, TimeoutMs: timeoutMs}))
 		finish(closeConn(conn, err))
 	})
 	defer timer.Stop()

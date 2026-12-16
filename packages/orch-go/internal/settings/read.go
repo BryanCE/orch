@@ -113,7 +113,7 @@ type parsedSettings struct {
 
 // parseSettingsValue validates a raw settings root. Fails on a bad value or a misspelled key.
 func parseSettingsValue(reg *Registry, raw *schema.Value, file string) (parsedSettings, error) {
-	check, err := CheckSettingsKeys(reg, raw)
+	check, err := checkSettingsKeys(reg, raw)
 	if err != nil {
 		return parsedSettings{}, err
 	}

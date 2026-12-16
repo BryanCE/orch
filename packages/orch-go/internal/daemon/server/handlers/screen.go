@@ -109,9 +109,9 @@ func (s heldScreenSource) Refresh() { s.refresh() }
 // Release lets the screen go.
 func (s heldScreenSource) Release() { s.release() }
 
-// AttachHeld streams a screen this orchd holds to one connection: a snapshot, then every chunk
+// attachHeld streams a screen this orchd holds to one connection: a snapshot, then every chunk
 // after it. An agent's screen outlives its viewer; `ending` is for one that does not.
-func AttachHeld(holder HeldPtys, screens types.ScreenConnection, terminal types.HeldTerminal, size screenSize, queueBytes int64, ending *heldScreenEnding, logger types.Logger) error {
+func attachHeld(holder HeldPtys, screens types.ScreenConnection, terminal types.HeldTerminal, size screenSize, queueBytes int64, ending *heldScreenEnding, logger types.Logger) error {
 	key := terminal.HeldId()
 	push := func(chunk orchd.ScreenChunk, err error) {
 		if err != nil {
@@ -181,7 +181,7 @@ func heldScreenHandlers(state *server.DaemonState, holder func() HeldPtys, queue
 	return HeldScreenHandlerSet{
 		PeerAttachScreen: func(ctx context.Context, params wire.PeerAttachScreenParams, _ types.RpcEventEmitter, request types.RpcRequestContext) (wire.PeerAttachScreenResult, error) {
 			db := state.Store.Get()
-			if _, err := RequireOriginPeer(ctx, db, request, params.Key); err != nil {
+			if _, err := requireOriginPeer(ctx, db, request, params.Key); err != nil {
 				return wire.PeerAttachScreenResult{}, err
 			}
 			agent, err := processplace.PlaceHere(ctx, db, params.Key)
@@ -189,7 +189,7 @@ func heldScreenHandlers(state *server.DaemonState, holder func() HeldPtys, queue
 				return wire.PeerAttachScreenResult{}, err
 			}
 			terminal := types.AgentHeldTerminal{Agent: agent}
-			if err := AttachHeld(holder(), request.Screens, terminal, screenSize{Cols: params.Cols, Rows: params.Rows}, queueBytes(), nil, state.Services.Logger); err != nil {
+			if err := attachHeld(holder(), request.Screens, terminal, screenSize{Cols: params.Cols, Rows: params.Rows}, queueBytes(), nil, state.Services.Logger); err != nil {
 				return wire.PeerAttachScreenResult{}, err
 			}
 			return wire.PeerAttachScreenResult{Ok: true}, nil
@@ -255,7 +255,7 @@ func ScreenHandlers(state *server.DaemonState, holder func() HeldPtys) screenHan
 			return AtAgentHost(ctx, state, params.Key, agentHostActs[wire.AttachScreenResult]{
 				Here: func(_ context.Context, agent types.HereAgent) (wire.AttachScreenResult, error) {
 					terminal := types.AgentHeldTerminal{Agent: agent}
-					if err := AttachHeld(holder(), request.Screens, terminal, size, queueBytes(), nil, state.Services.Logger); err != nil {
+					if err := attachHeld(holder(), request.Screens, terminal, size, queueBytes(), nil, state.Services.Logger); err != nil {
 						return wire.AttachScreenResult{}, err
 					}
 					identity, err := hosts.HostIdentity()

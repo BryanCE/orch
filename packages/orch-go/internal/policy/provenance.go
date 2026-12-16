@@ -16,8 +16,8 @@ func ProvenanceOf(views map[string]orchd.AgentView) map[string]ProvenanceNode {
 	return lookup
 }
 
-// AncestorsOf walks up the provenance tree, parent first and root last.
-func AncestorsOf(lookup map[string]ProvenanceNode, id string) []string {
+// ancestorsOf walks up the provenance tree, parent first and root last.
+func ancestorsOf(lookup map[string]ProvenanceNode, id string) []string {
 	chain := []string{}
 	seen := map[string]bool{id: true}
 	node, ok := lookup[id]
@@ -39,11 +39,11 @@ func AncestorsOf(lookup map[string]ProvenanceNode, id string) []string {
 }
 
 // DepthOf returns the number of hops from an agent up to its root.
-func DepthOf(lookup map[string]ProvenanceNode, id string) int { return len(AncestorsOf(lookup, id)) }
+func DepthOf(lookup map[string]ProvenanceNode, id string) int { return len(ancestorsOf(lookup, id)) }
 
 // IsDescendantOf reports whether ancestorId appears above id.
 func IsDescendantOf(lookup map[string]ProvenanceNode, id, ancestorID string) bool {
-	for _, ancestor := range AncestorsOf(lookup, id) {
+	for _, ancestor := range ancestorsOf(lookup, id) {
 		if ancestor == ancestorID {
 			return true
 		}

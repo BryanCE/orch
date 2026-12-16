@@ -20,7 +20,7 @@ func TestRpcParity(t *testing.T) {
 			if len(call.Args) > 1 {
 				limit = parity.Arg[*int64](t, call, 1)
 			}
-			parity.Same(t, call, SubscriberBehind(queued, limit))
+			parity.Same(t, call, subscriberBehind(queued, limit))
 		default:
 			t.Fatalf("no Go port for parity function %q", call.Fn)
 		}
@@ -61,10 +61,10 @@ func TestWriteThenRunsWrittenAfterBytesLeave(t *testing.T) {
 	client, server := net.Pipe()
 	defer client.Close()
 	w := newSocketWriter(server, logtest.Discard{})
-	defer w.Destroy()
+	defer w.destroy()
 	written := make(chan struct{})
 	const reply = "reply\n"
-	w.WriteThen(reply, func() { close(written) })
+	w.writeThen(reply, func() { close(written) })
 	buf := make([]byte, len(reply))
 	if _, err := io.ReadFull(client, buf); err != nil {
 		t.Fatalf("reading the reply: %v", err)

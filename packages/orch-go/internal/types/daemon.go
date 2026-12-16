@@ -96,21 +96,21 @@ type OsExecutor interface {
 
 // OsSideExecution is an execution on one OS side, or an answer that nothing can run there.
 type OsSideExecution[T any] interface {
-	Kind() OsSideExecutionKind
+	Kind() osSideExecutionKind
 	Value() (T, error)
-	Answer() *OsSideAnswer
+	Answer() *osSideAnswer
 }
 
-// OsSideExecutionKind identifies an execution result shape.
-type OsSideExecutionKind string
+// osSideExecutionKind identifies an execution result shape.
+type osSideExecutionKind string
 
 const (
-	OsSideExecutionRan    OsSideExecutionKind = "ran"
-	OsSideExecutionAnswer OsSideExecutionKind = "answer"
+	OsSideExecutionRan    osSideExecutionKind = "ran"
+	OsSideExecutionAnswer osSideExecutionKind = "answer"
 )
 
-// OsSideAnswer describes an unavailable execution side.
-type OsSideAnswer struct {
+// osSideAnswer describes an unavailable execution side.
+type osSideAnswer struct {
 	Reason   string `json:"reason"`
 	ExitCode int64  `json:"exitCode"`
 	Text     string `json:"text"`

@@ -4,8 +4,8 @@ package backends
 const (
 	PlexerCommandMs    = 5000
 	PlexerListMs       = 3000
-	PlexerHudMs        = 2000
+	plexerHudMs        = 2000
 	PlexerHudSocketMs  = 500
 	PlexerAgentStartMs = 30000
-	PlexerListCacheMs  = 1500
+	plexerListCacheMs  = 1500
 )

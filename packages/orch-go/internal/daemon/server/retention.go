@@ -17,10 +17,10 @@ import (
 // orch_log_max_bytes is the maximum size for each orch-owned JSONL log before the next retention sweep.
 const orch_log_max_bytes = 10 * units.BytesPerKiB * units.KiBPerMiB
 
-// SweepSettings is the part of the settings a sweep reads: the retention section. A parameter
+// sweepSettings is the part of the settings a sweep reads: the retention section. A parameter
 // wider than its use forces every caller that is not the daemon to build a whole settings value
 // it has no opinion about.
-type SweepSettings struct {
+type sweepSettings struct {
 	Retention types.OrchSettingsRetention
 }
 
@@ -88,12 +88,12 @@ func pruneLogBackends(ctx context.Context, backends *registry.Registry, cutoff t
 	return backendRemoved
 }
 
-// SweepExpiredRows removes rows and disk artifacts outside each configured retention window.
+// sweepExpiredRows removes rows and disk artifacts outside each configured retention window.
 // Each entry is independent: one broken table or filesystem sweep never stops the remaining
 // entries.
 //
 // Takes the retention section rather than the whole settings because that is all it reads.
-func SweepExpiredRows(ctx context.Context, orchDir types.OrchDir, db *store.Store, book *presence.Book, backends *registry.Registry, settings SweepSettings, now time.Time, logger types.Logger) types.SweepCounts {
+func sweepExpiredRows(ctx context.Context, orchDir types.OrchDir, db *store.Store, book *presence.Book, backends *registry.Registry, settings sweepSettings, now time.Time, logger types.Logger) types.SweepCounts {
 	var counts types.SweepCounts
 	cutoff := func(days float64) time.Time {
 		return time.UnixMilli(now.UnixMilli() - int64(days*units.MSPerDay))

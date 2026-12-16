@@ -18,7 +18,7 @@ func TestOpenCodeServerParity(t *testing.T) {
 	for _, recorded := range parity.Calls(t, "scripts/parity/adapters/opencode-server.ts") {
 		switch recorded.Fn {
 		case "passwordEnv":
-			parity.Same(t, recorded, PasswordEnv)
+			parity.Same(t, recorded, passwordEnv)
 		case "recordAt":
 			// Typed decoding of each response replaces the untyped record lookup.
 		case "dataOf":

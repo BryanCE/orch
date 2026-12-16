@@ -225,8 +225,8 @@ func viewProvenance(view *orchd.AgentView) provenance {
 	return provenance{spawnedBy: view.SpawnedBy, worktree: view.Environment.Worktree, branch: view.Environment.Branch, cwd: orchd.Some(cwd)}
 }
 
-// FleetNames resolves every id a row points at to its display name once.
-func FleetNames(rows []orchd.StatusRow, views map[string]orchd.AgentView, spaces map[string]string) types.FleetNames {
+// fleetNames resolves every id a row points at to its display name once.
+func fleetNames(rows []orchd.StatusRow, views map[string]orchd.AgentView, spaces map[string]string) types.FleetNames {
 	agents := map[string]string{}
 	spaceNames := map[string]string{}
 	nameAgent := func(id string) {

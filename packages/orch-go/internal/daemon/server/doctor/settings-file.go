@@ -19,8 +19,8 @@ import (
 	"github.com/BryanCE/orch/packages/orch-go/internal/worktrees"
 )
 
-// CheckSpawnLimits reports whether the configured per-space caps fit under the total fleet cap.
-func CheckSpawnLimits(_ context.Context, configured *types.OrchSettings) types.CheckResult {
+// checkSpawnLimits reports whether the configured per-space caps fit under the total fleet cap.
+func checkSpawnLimits(_ context.Context, configured *types.OrchSettings) types.CheckResult {
 	c := check{"spawn-limits", "Spawn limits"}
 	violations := make([]string, 0)
 	if configured != nil && configured.Fleet.MaxAgentsTotal.Set {
@@ -38,8 +38,8 @@ func CheckSpawnLimits(_ context.Context, configured *types.OrchSettings) types.C
 	return c.warn(strings.Join(violations, "; "))
 }
 
-// CheckCommandLocks reports whether every enabled harness asks orchd's tool gate before a shell command runs.
-func CheckCommandLocks(_ context.Context, configured *types.OrchSettings, gatesCommands func(adapterID string) bool) types.CheckResult {
+// checkCommandLocks reports whether every enabled harness asks orchd's tool gate before a shell command runs.
+func checkCommandLocks(_ context.Context, configured *types.OrchSettings, gatesCommands func(adapterID string) bool) types.CheckResult {
 	label := "Command locks"
 	count := 0
 	if configured != nil {
@@ -138,8 +138,8 @@ func settingsDefectLine(defect types.SettingsDefect) string {
 	return fmt.Sprintf("%s = %s  %s%s", key, settings.DisplayTree(defect.Value), problem, suggestion)
 }
 
-// IsDrvFsPath reports whether resolved is under WSL's DrvFs mount root.
-func IsDrvFsPath(resolved string) bool {
+// isDrvFsPath reports whether resolved is under WSL's DrvFs mount root.
+func isDrvFsPath(resolved string) bool {
 	return strings.HasPrefix(strings.ToLower(resolved), "/mnt/")
 }
 
@@ -158,7 +158,7 @@ func checkOrchDirLocation(_ context.Context, getenv func(string) string, orchDir
 	if resolved == "" {
 		resolved = filepath.Clean(string(orchDir))
 	}
-	if !host.IsWsl(host.Release(), getenv("WSL_DISTRO_NAME")) || !IsDrvFsPath(resolved) {
+	if !host.IsWsl(host.Release(), getenv("WSL_DISTRO_NAME")) || !isDrvFsPath(resolved) {
 		return c.verdict(nil, "ORCH_DIR is on the Linux filesystem")
 	}
 	return c.warn(fmt.Sprintf("ORCH_DIR resolves to %s; move $ORCH_DIR onto the Linux filesystem (e.g. under $HOME) because SQLite WAL on DrvFs (/mnt) is slow and unsafe", resolved))
@@ -200,7 +200,7 @@ func checkWorktreeGitignore(ctx context.Context, getenv func(string) string, con
 		if _, err := os.Stat(worktreesPath); err != nil {
 			return c.skip(fmt.Sprintf("%s does not exist", *directory))
 		}
-		ok, _ := CommandOutput(ctx, "git", []string{"-C", project, "check-ignore", "-q", *directory}, runner)
+		ok, _ := commandOutput(ctx, "git", []string{"-C", project, "check-ignore", "-q", *directory}, runner)
 		if ok {
 			return c.verdict(nil, *directory+" is gitignored")
 		}
@@ -208,8 +208,8 @@ func checkWorktreeGitignore(ctx context.Context, getenv func(string) string, con
 	})
 }
 
-// CheckProjectSettings reports whether the asking CLI's project settings are valid.
-func CheckProjectSettings(_ context.Context, project *types.ProjectSettings) types.CheckResult {
+// checkProjectSettings reports whether the asking CLI's project settings are valid.
+func checkProjectSettings(_ context.Context, project *types.ProjectSettings) types.CheckResult {
 	id := "project-settings"
 	label := "Project settings"
 	if project == nil {

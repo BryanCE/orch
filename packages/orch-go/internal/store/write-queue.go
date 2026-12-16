@@ -151,11 +151,11 @@ func (s *Store) ReportDrains(report func(DrainRecord)) {
 	s.writes.mu.Unlock()
 }
 
-// QueueWrite queues a row write. It lands with the next drain: before the next statement any
+// queueWrite queues a row write. It lands with the next drain: before the next statement any
 // caller runs on this store, or on the queue's own goroutine, whichever comes first. A failed
 // write is reported and dropped; the caller never sees its error. Code that already holds a
 // transaction writes through that transaction and does not queue.
-func (s *Store) QueueWrite(ctx context.Context, write rowWrite) error {
+func (s *Store) queueWrite(ctx context.Context, write rowWrite) error {
 	if s.unitOf(ctx) != nil {
 		return write(ctx, s.db)
 	}
@@ -191,7 +191,7 @@ func (s *Store) drainLoop() {
 	}
 }
 
-// stopDrainLoop ends the queue's goroutine, when QueueWrite ever started it.
+// stopDrainLoop ends the queue's goroutine, when queueWrite ever started it.
 func (s *Store) stopDrainLoop() {
 	q := &s.writes
 	started := true

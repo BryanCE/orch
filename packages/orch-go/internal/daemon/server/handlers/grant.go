@@ -34,8 +34,8 @@ func pendingRequest(ctx context.Context, guard types.Guard, target string) (orch
 	return orchd.GrantRequest{}, fmt.Errorf("no pending request %s; 'orch grant list' shows what is waiting.", target)
 }
 
-// NotTheHuman is the refusal of a decision an agent made.
-func NotTheHuman(id string) error {
+// notTheHuman is the refusal of a decision an agent made.
+func notTheHuman(id string) error {
 	return fmt.Errorf("only the human decides grant %s: run it in your own terminal, never from an agent.", id)
 }
 
@@ -52,7 +52,7 @@ func operatorsRequest(ctx context.Context, guard types.Guard, target string, act
 		return orchd.GrantRequest{}, err
 	}
 	if !actorIsOperator.Set || !actorIsOperator.Value {
-		return orchd.GrantRequest{}, NotTheHuman(request.Id)
+		return orchd.GrantRequest{}, notTheHuman(request.Id)
 	}
 	return request, nil
 }
@@ -70,7 +70,7 @@ func decideGrant(ctx context.Context, state *server.DaemonState, settings types.
 	operator := params.ActorIsOperator.Set && params.ActorIsOperator.Value
 	if string(params.Decision) == "deny" {
 		if !operator {
-			return wire.GrantResult{}, NotTheHuman(request.Id)
+			return wire.GrantResult{}, notTheHuman(request.Id)
 		}
 		if err := guard.Deny(ctx, request.Id); err != nil {
 			return wire.GrantResult{}, err
@@ -78,7 +78,7 @@ func decideGrant(ctx context.Context, state *server.DaemonState, settings types.
 		return wire.GrantResult{Id: request.Id, Decision: params.Decision}, nil
 	}
 	if !operator {
-		return wire.GrantResult{}, NotTheHuman(request.Id)
+		return wire.GrantResult{}, notTheHuman(request.Id)
 	}
 	expiresAt, err := approveFor(ctx, guard, request.Id, request.Id)
 	if err != nil {

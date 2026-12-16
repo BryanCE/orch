@@ -15,8 +15,8 @@ import (
 	"github.com/BryanCE/orch/packages/orch-go/internal/types"
 )
 
-// FormatSpace shows a space as its name and id, or whichever it has, or a dash.
-func FormatSpace(id orchd.Optional[string], name orchd.Optional[string]) string {
+// formatSpace shows a space as its name and id, or whichever it has, or a dash.
+func formatSpace(id orchd.Optional[string], name orchd.Optional[string]) string {
 	if id.Value == "" {
 		return "-"
 	}
@@ -31,11 +31,11 @@ func FormatSpace(id orchd.Optional[string], name orchd.Optional[string]) string 
 
 // DisplaySpace shows a space by the name the settings give its id.
 func DisplaySpace(id orchd.Optional[string], resolver map[string]string) string {
-	return FormatSpace(id, shared.SpaceName(id, resolver))
+	return formatSpace(id, shared.SpaceName(id, resolver))
 }
 
-// CallerScope is who is asking, and how far they may see.
-type CallerScope struct {
+// callerScope is who is asking, and how far they may see.
+type callerScope struct {
 	// ID is the caller's agent id, or nil for an operator without an agent row.
 	ID orchd.Optional[string]
 	// Ceiling is the space a session or agent caller may never see past.
@@ -44,12 +44,12 @@ type CallerScope struct {
 }
 
 // callerScopeOf is the scope a caller's self gives it.
-func callerScopeOf(self commands.CallerSelf) CallerScope {
+func callerScopeOf(self commands.CallerSelf) callerScope {
 	var ceiling orchd.Optional[string]
 	if string(self.Kind) != "operator" && self.Id.Set {
 		ceiling = self.Space
 	}
-	return CallerScope{ID: self.Id, Ceiling: ceiling, Kind: self.Kind}
+	return callerScope{ID: self.Id, Ceiling: ceiling, Kind: self.Kind}
 }
 
 // fleetScope is which rows of the fleet a caller asked for.
@@ -62,7 +62,7 @@ type fleetScope struct {
 	// AgentKey is the row key `--agent` resolved to; nil means the fleet.
 	AgentKey orchd.Optional[string]
 	Space    orchd.Optional[string]
-	Caller   *CallerScope
+	Caller   *callerScope
 }
 
 // keepsState is whether a row's state survives `--only` and `--hide`.
@@ -82,14 +82,14 @@ func matchesRequestedRow(row orchd.StatusRow, opts fleetScope) bool {
 	return spaceMatches && (!opts.AgentKey.Set || row.Key == opts.AgentKey.Value)
 }
 
-func belongsToCallerFleet(row orchd.StatusRow, opts fleetScope, caller CallerScope) bool {
+func belongsToCallerFleet(row orchd.StatusRow, opts fleetScope, caller callerScope) bool {
 	space, _ := row.SpaceId.Value()
 	return (opts.All || row.Managed) &&
 		shared.WithinSpaceCeiling(space, caller.Ceiling) &&
 		(opts.All || row.Owned)
 }
 
-func isCurrentFleetRow(row orchd.StatusRow, opts fleetScope, caller CallerScope) bool {
+func isCurrentFleetRow(row orchd.StatusRow, opts fleetScope, caller callerScope) bool {
 	// The table is the fleet as it is NOW. An agent that has exited is history:
 	// `orch result` and `orch tail` still read it, and keeping every dead one
 	// that ever recorded a line buried ten working agents under thirty corpses.
@@ -101,16 +101,16 @@ func isCaller(row orchd.StatusRow, callerID orchd.Optional[string]) bool {
 	return callerID == orchd.Some(row.Key)
 }
 
-func keepsFleetRow(row orchd.StatusRow, opts fleetScope, caller CallerScope) bool {
+func keepsFleetRow(row orchd.StatusRow, opts fleetScope, caller callerScope) bool {
 	return matchesRequestedRow(row, opts) &&
 		belongsToCallerFleet(row, opts, caller) &&
 		keepsState(row, opts.Only, opts.Hide) &&
 		isCurrentFleetRow(row, opts, caller)
 }
 
-// ScopeFleetRows keeps the rows the scope asks for, the caller's own first.
-func ScopeFleetRows(rows []orchd.StatusRow, opts fleetScope) []orchd.StatusRow {
-	caller := CallerScope{Kind: orchd.CallerKindOperator}
+// scopeFleetRows keeps the rows the scope asks for, the caller's own first.
+func scopeFleetRows(rows []orchd.StatusRow, opts fleetScope) []orchd.StatusRow {
+	caller := callerScope{Kind: orchd.CallerKindOperator}
 	if opts.Caller != nil {
 		caller = *opts.Caller
 	}
@@ -126,8 +126,8 @@ func ScopeFleetRows(rows []orchd.StatusRow, opts fleetScope) []orchd.StatusRow {
 	return kept
 }
 
-// OwnsLiveWorker is whether the caller holds a live agent other than itself.
-func OwnsLiveWorker(rows []orchd.StatusRow, callerID orchd.Optional[string]) bool {
+// ownsLiveWorker is whether the caller holds a live agent other than itself.
+func ownsLiveWorker(rows []orchd.StatusRow, callerID orchd.Optional[string]) bool {
 	for _, row := range rows {
 		if row.Owned && !isCaller(row, callerID) && row.Alive && !row.Exited {
 			return true
@@ -136,8 +136,8 @@ func OwnsLiveWorker(rows []orchd.StatusRow, callerID orchd.Optional[string]) boo
 	return false
 }
 
-// CallerNameLabel marks the caller's own row.
-func CallerNameLabel(name string, row orchd.StatusRow, callerID orchd.Optional[string], ownsOthers bool) string {
+// callerNameLabel marks the caller's own row.
+func callerNameLabel(name string, row orchd.StatusRow, callerID orchd.Optional[string], ownsOthers bool) string {
 	if !isCaller(row, callerID) {
 		return name
 	}
@@ -192,8 +192,8 @@ type noRowsInfo struct {
 	Roots     rootTally
 }
 
-// FormatNoRowsMessage says why the caller holds no agents.
-func FormatNoRowsMessage(info noRowsInfo) string {
+// formatNoRowsMessage says why the caller holds no agents.
+func formatNoRowsMessage(info noRowsInfo) string {
 	singular := info.OtherLive == 1
 	noun, verb := "live agents", "belong"
 	if singular {
@@ -307,8 +307,8 @@ type statusOptions struct {
 	Space    orchd.Optional[string]
 }
 
-// ParseStatusOptions reads the flags of one `status` call.
-func ParseStatusOptions(args []string) (statusOptions, error) {
+// parseStatusOptions reads the flags of one `status` call.
+func parseStatusOptions(args []string) (statusOptions, error) {
 	invocation, flags, err := commands.ParseCommandWithoutPositionals("status", args)
 	if err != nil {
 		return statusOptions{}, err

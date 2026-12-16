@@ -18,7 +18,7 @@ type AcpLink struct {
 	// Link is the control link orchd pushes deliveries down.
 	Link types.AgentLink
 	// Session is the session the link drives.
-	Session *AcpSession
+	Session *acpSession
 }
 
 // queuedPrompt is a prompt waiting for its turn.
@@ -37,7 +37,7 @@ type pendingAsk struct {
 // makes on the session.
 type acpLink struct {
 	ctx     context.Context
-	session *AcpSession
+	session *acpSession
 	events  types.SessionLinkEvents
 	builder *entryBuilder
 
@@ -187,7 +187,7 @@ func (l *acpLink) runPrompt(prompt queuedPrompt) {
 		failure := l.reportError(err).Error()
 		outcome = types.TurnOutcome{State: orchd.AgentState("error"), Error: orchd.Some(failure)}
 	} else {
-		outcome = OutcomeOf(stop)
+		outcome = outcomeOf(stop)
 	}
 	l.emit(l.builder.Flush())
 	l.mu.Lock()

@@ -31,5 +31,5 @@ func (roles HudPaneRoleSet) PaneHandle(ctx context.Context, records *types.Agent
 
 // HudActive reports whether the agent has a pane under this role set's plexer.
 func (roles HudPaneRoleSet) HudActive(ctx context.Context, records *types.AgentRecords, id *string) bool {
-	return HasPaneHandle(ctx, records, id, roles.plexer)
+	return hasPaneHandle(ctx, records, id, roles.plexer)
 }

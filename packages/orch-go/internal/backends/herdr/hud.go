@@ -54,7 +54,7 @@ type socketRequest func(ctx context.Context, socket string, payload json.RawMess
 // HerdrHud is the Herdr plexer-side pane HUD provider.
 type HerdrHud struct {
 	backends.HudPaneRoleSet
-	cli         HerdrCLI
+	cli         herdrCLI
 	environment shared.PlexerEnv
 	now         func() time.Time
 	request     socketRequest
@@ -65,7 +65,7 @@ type HerdrHud struct {
 
 // createHerdrHud builds the Herdr pane HUD provider over a herdr CLI, the process environment, a clock,
 // the request that reaches herdr's socket, and a random source.
-func createHerdrHud(cli HerdrCLI, environment shared.PlexerEnv, now func() time.Time, request socketRequest, random func() float64, logger types.Logger) *HerdrHud {
+func createHerdrHud(cli herdrCLI, environment shared.PlexerEnv, now func() time.Time, request socketRequest, random func() float64, logger types.Logger) *HerdrHud {
 	return &HerdrHud{
 		HudPaneRoleSet: backends.HudPaneRoles(types.BackendIdHerdr),
 		cli:            cli,
@@ -160,7 +160,7 @@ func (h *HerdrHud) Notify(ctx context.Context, event types.BridgeNotifyEvent, di
 }
 
 func (h *HerdrHud) socketPath() *string {
-	if HerdrEnvironmentPresent(h.environment) {
+	if herdrEnvironmentPresent(h.environment) {
 		if socket, ok := h.environment["HERDR_SOCKET_PATH"]; ok && socket != "" {
 			return &socket
 		}
@@ -170,7 +170,7 @@ func (h *HerdrHud) socketPath() *string {
 	defer h.state.mu.Unlock()
 	if !h.state.resolved {
 		h.state.resolved = true
-		if status, err := h.cli.ServerStatus(); err == nil && status.Socket.Set {
+		if status, err := h.cli.serverStatus(); err == nil && status.Socket.Set {
 			h.state.reported = types.Null[string]{Set: true, Value: status.Socket.Value}
 		}
 	}

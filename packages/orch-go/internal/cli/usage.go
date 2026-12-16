@@ -20,8 +20,8 @@ func commandArgs(spec orchd.CommandSpec) string {
 	return "<" + strings.Join(names, "|") + ">"
 }
 
-// FlagUsage formats one flag's optional usage spelling.
-func FlagUsage(flag orchd.FlagSpec) string {
+// flagUsage formats one flag's optional usage spelling.
+func flagUsage(flag orchd.FlagSpec) string {
 	if flag.Arity == orchd.FlagArity("none") {
 		return "[" + flag.Name + "]"
 	}
@@ -32,8 +32,8 @@ func FlagUsage(flag orchd.FlagSpec) string {
 	return shown
 }
 
-// Synopsis renders command words and positional grammar without optional flags.
-func Synopsis(spec orchd.CommandSpec, path []string) string {
+// synopsis renders command words and positional grammar without optional flags.
+func synopsis(spec orchd.CommandSpec, path []string) string {
 	words := append([]string{"orch"}, path...)
 	args := commandArgs(spec)
 	if args != "" {
@@ -59,8 +59,8 @@ func namedInArgs(args string, flag orchd.FlagSpec) bool {
 	return false
 }
 
-// UnnamedFlags returns declared flags not already named in the positional grammar.
-func UnnamedFlags(spec orchd.CommandSpec) []orchd.FlagSpec {
+// unnamedFlags returns declared flags not already named in the positional grammar.
+func unnamedFlags(spec orchd.CommandSpec) []orchd.FlagSpec {
 	args := commandArgs(spec)
 	out := make([]orchd.FlagSpec, 0)
 	for _, flag := range spec.Flags {
@@ -71,20 +71,20 @@ func UnnamedFlags(spec orchd.CommandSpec) []orchd.FlagSpec {
 	return out
 }
 
-// UsageLine renders the synopsis and every declared flag it does not already name.
-func UsageLine(spec orchd.CommandSpec, path []string) string {
-	words := []string{Synopsis(spec, path)}
-	for _, flag := range UnnamedFlags(spec) {
-		words = append(words, FlagUsage(flag))
+// usageLine renders the synopsis and every declared flag it does not already name.
+func usageLine(spec orchd.CommandSpec, path []string) string {
+	words := []string{synopsis(spec, path)}
+	for _, flag := range unnamedFlags(spec) {
+		words = append(words, flagUsage(flag))
 	}
 	return strings.Join(words, " ")
 }
 
 // UsageErrorFor formats the refusal for a malformed invocation.
-func UsageErrorFor(spec orchd.CommandSpec, path []string, reason string) UsageError {
-	usage := "usage: " + UsageLine(spec, path)
+func UsageErrorFor(spec orchd.CommandSpec, path []string, reason string) usageError {
+	usage := "usage: " + usageLine(spec, path)
 	if reason == "" {
-		return UsageError{Message: usage}
+		return usageError{Message: usage}
 	}
-	return UsageError{Message: reason + "\n" + usage}
+	return usageError{Message: reason + "\n" + usage}
 }

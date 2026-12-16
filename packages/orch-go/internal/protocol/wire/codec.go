@@ -17,11 +17,11 @@ func DecodeLine(text string) Line {
 	if trimmed == "" {
 		return nil
 	}
-	return ParseRpcLine([]byte(trimmed))
+	return parseRpcLine([]byte(trimmed))
 }
 
-// ParseRpcLine accepts JSON that is a valid server line, or returns nil.
-func ParseRpcLine(data []byte) Line {
+// parseRpcLine accepts JSON that is a valid server line, or returns nil.
+func parseRpcLine(data []byte) Line {
 	var envelope map[string]json.RawMessage
 	if json.Unmarshal(data, &envelope) != nil {
 		return nil

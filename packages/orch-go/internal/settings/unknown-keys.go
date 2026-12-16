@@ -212,8 +212,8 @@ func withoutKeys(root *schema.Value, keys []unknownKey) *schema.Value {
 	return copyKeys(root, keys, false)
 }
 
-// WithKeys is a deep copy of root with the keys put back, where their parent still exists.
-func WithKeys(root *schema.Value, keys []unknownKey) *schema.Value {
+// withKeys is a deep copy of root with the keys put back, where their parent still exists.
+func withKeys(root *schema.Value, keys []unknownKey) *schema.Value {
 	return copyKeys(root, keys, true)
 }
 
@@ -239,8 +239,8 @@ func typoMaxEdits(reg *Registry, file *types.SettingsFile) int {
 	return int(reg.Defaults().SettingsFile.TypoMaxEdits)
 }
 
-// CheckSettingsKeys validates the declared keys, and sorts each unknown key into a typo or an ignored key.
-func CheckSettingsKeys(reg *Registry, raw *schema.Value) (settingsKeyCheck, error) {
+// checkSettingsKeys validates the declared keys, and sorts each unknown key into a typo or an ignored key.
+func checkSettingsKeys(reg *Registry, raw *schema.Value) (settingsKeyCheck, error) {
 	unknown, err := reg.unknownKeys(raw)
 	if err != nil {
 		return settingsKeyCheck{}, err
@@ -257,7 +257,7 @@ func CheckSettingsKeys(reg *Registry, raw *schema.Value) (settingsKeyCheck, erro
 	typos := []Typo{}
 	ignored := []unknownKey{}
 	for _, key := range unknown {
-		meant := MisspelledKey(strings.Join(key.At, "."), reg.schemaKeyPaths(), maxEdits)
+		meant := misspelledKey(strings.Join(key.At, "."), reg.schemaKeyPaths(), maxEdits)
 		if !meant.Set {
 			ignored = append(ignored, key)
 		} else {

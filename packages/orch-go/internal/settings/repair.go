@@ -8,8 +8,8 @@ import (
 	"github.com/BryanCE/orch/packages/orch-go/internal/types"
 )
 
-// RepairChoicesFor returns the choices that are meaningful for one settings defect.
-func RepairChoicesFor(defect types.SettingsDefect) []types.RepairChoice {
+// repairChoicesFor returns the choices that are meaningful for one settings defect.
+func repairChoicesFor(defect types.SettingsDefect) []types.RepairChoice {
 	choices := []types.RepairChoice{}
 	if defect.Suggestion.Set {
 		choices = append(choices, types.RepairChoiceRename)
@@ -32,12 +32,12 @@ func CreateRepairState(defects []types.SettingsDefect) types.RepairState {
 	return types.RepairState{Defects: defects, Choices: choices, FocusedIndex: 0}
 }
 
-// AutomaticRepairState sets every defect to its first meaningful choice: rename a typo, set a pinned
+// automaticRepairState sets every defect to its first meaningful choice: rename a typo, set a pinned
 // value, else drop the key so its default applies. Nil when a defect has no fix but leaving it (bad JSON).
-func AutomaticRepairState(defects []types.SettingsDefect) *types.RepairState {
+func automaticRepairState(defects []types.SettingsDefect) *types.RepairState {
 	choices := make([]types.RepairChoice, 0, len(defects))
 	for _, defect := range defects {
-		choices = append(choices, RepairChoicesFor(defect)[0])
+		choices = append(choices, repairChoicesFor(defect)[0])
 	}
 	if slices.Contains(choices, types.RepairChoiceLeave) {
 		return nil
@@ -64,7 +64,7 @@ func RepairReducer(state types.RepairState, action types.RepairAction) (types.Re
 			return state, nil
 		}
 		defect := state.Defects[state.FocusedIndex]
-		if !slices.Contains(RepairChoicesFor(defect), action.Choice) {
+		if !slices.Contains(repairChoicesFor(defect), action.Choice) {
 			state.Reason = refusedChoiceReason(defect, action.Choice)
 			return state, nil
 		}

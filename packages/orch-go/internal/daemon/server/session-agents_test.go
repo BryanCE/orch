@@ -64,7 +64,7 @@ func withRecordedPassword(t *testing.T, call parity.Call, env any) any {
 }
 
 func TestSessionAgentsParity(t *testing.T) {
-	var sessions HeldSessions
+	var sessions heldSessions
 	for _, call := range parity.LiveCalls(t, "scripts/parity/daemon/server/session-agents.ts") {
 		switch call.Fn {
 		case "sessionDriver":
@@ -73,7 +73,7 @@ func TestSessionAgentsParity(t *testing.T) {
 		case "requireSessionDriver":
 			adapter := parityAdapter(t, parity.Arg[string](t, call, 0), parity.Arg[bool](t, call, 2), parity.Arg[bool](t, call, 3))
 			var got any = true
-			if _, err := RequireSessionDriver(adapter, parity.Arg[types.FormId](t, call, 1)); err != nil {
+			if _, err := requireSessionDriver(adapter, parity.Arg[types.FormId](t, call, 1)); err != nil {
 				got = err
 			}
 			parity.Same(t, call, got)
@@ -86,7 +86,7 @@ func TestSessionAgentsParity(t *testing.T) {
 		case "sharesProcess":
 			parity.Same(t, call, sessions.SharesProcess(parity.Arg[string](t, call, 0)))
 		case "holdsSession":
-			parity.Same(t, call, sessions.Holds(parity.Arg[string](t, call, 0)))
+			parity.Same(t, call, sessions.holds(parity.Arg[string](t, call, 0)))
 		default:
 			t.Fatalf("unknown parity function %q", call.Fn)
 		}
@@ -95,7 +95,7 @@ func TestSessionAgentsParity(t *testing.T) {
 
 // TestSessionAgentsRegistry runs the held-session registry with entries the test made, so no process starts.
 func TestSessionAgentsRegistry(t *testing.T) {
-	var sessions HeldSessions
+	var sessions heldSessions
 	var mu sync.Mutex
 	ended := map[string]int{}
 	entries := map[string]*sessionEntry{}
@@ -109,10 +109,10 @@ func TestSessionAgentsRegistry(t *testing.T) {
 		entries[key] = entry
 		sessions.set(key, entry)
 	}
-	if !sessions.Holds("agent-a") || !sessions.SharesProcess("agent-a") {
+	if !sessions.holds("agent-a") || !sessions.SharesProcess("agent-a") {
 		t.Fatal("agent-a is held and shares its process")
 	}
-	if !sessions.Holds("agent-b") || sessions.SharesProcess("agent-b") {
+	if !sessions.holds("agent-b") || sessions.SharesProcess("agent-b") {
 		t.Fatal("agent-b is held and does not share its process")
 	}
 	if err := sessions.EndAll(context.Background()); err != nil {

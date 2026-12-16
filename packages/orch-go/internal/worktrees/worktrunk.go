@@ -104,12 +104,12 @@ type Worktrunk struct {
 
 var _ types.WorktreeProvider = (*Worktrunk)(nil)
 
-// WorktrunkWorktrees returns worktrunk. Its `worktree-path` template picks the location and its project hooks
+// worktrunkWorktrees returns worktrunk. Its `worktree-path` template picks the location and its project hooks
 // run on create, merge and remove, which is the reason to choose it.
 //
 // `--yes` because no human answers a prompt here: a spawn has no stdin to ask on. Merges keep the agent's
 // commits: without an LLM configured for it, worktrunk squashes them under a message that says nothing.
-func WorktrunkWorktrees(getenv func(string) string, config types.WorktreeConfig, exec types.WorktreeExec) *Worktrunk {
+func worktrunkWorktrees(getenv func(string) string, config types.WorktreeConfig, exec types.WorktreeExec) *Worktrunk {
 	return &Worktrunk{getenv: getenv, config: config, exec: exec}
 }
 

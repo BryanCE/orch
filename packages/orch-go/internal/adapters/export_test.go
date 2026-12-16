@@ -83,3 +83,16 @@ var XwithLeadPlugin = withLeadPlugin
 var XwithWorkerPlugin = withWorkerPlugin
 var XwriteTrustEntry = writeTrustEntry
 var XwriteWorkerSettings = writeWorkerSettings
+
+var AllAdapters = allAdapters
+var BlockText = blockText
+var ClaudeHookCommand = claudeHookCommand
+var ClaudeHooksSettingsPath = claudeHooksSettingsPath
+var CodexNotifyArgv = codexNotifyArgv
+var EditCodexNotifyConfig = editCodexNotifyConfig
+var ExtensionBundlePath = extensionBundlePath
+var IsToolCallContentBlock = isToolCallContentBlock
+var NewClaudeAdapter = newClaudeAdapter
+var NewOmpAdapter = newOmpAdapter
+var NewPiAdapter = newPiAdapter
+var ParseSession = parseSession

@@ -51,3 +51,22 @@ type DoctorSettingsRead doctorSettings
 func (read DoctorSettingsRead) None() bool {
 	return read.settings == nil && read.projectFile == nil && len(read.enabledAdapters) == 0 && len(read.enabledBackends) == 0 && !read.configuredBackend.Set
 }
+
+var BackendCapabilitiesVerdict = backendCapabilitiesVerdict
+var BackendVersionsVerdict = backendVersionsVerdict
+var CheckCommandLocks = checkCommandLocks
+var CheckDaemonLock = checkDaemonLock
+var CheckDaemonPresence = checkDaemonPresence
+var CheckDaemonStaleness = checkDaemonStaleness
+var CheckDeclaredVsReality = checkDeclaredVsReality
+var CheckExtensionStaleness = checkExtensionStaleness
+var CheckGrantSigning = checkGrantSigning
+var CheckHelpDocs = checkHelpDocs
+var CheckNotifiers = checkNotifiers
+var CheckNotifySinks = checkNotifySinks
+var CheckProjectSettings = checkProjectSettings
+var CheckRuntime = checkRuntime
+var CheckSkillLinks = checkSkillLinks
+var CheckSpawnLimits = checkSpawnLimits
+var CommandOutput = commandOutput
+var IsDrvFsPath = isDrvFsPath

@@ -139,9 +139,9 @@ func withoutHost(args []string) []string {
 	return kept
 }
 
-// SettingsEditorMode is the editor a call opens on a TTY: editing the global file for a bare call, the
+// settingsEditorMode is the editor a call opens on a TTY: editing the global file for a bare call, the
 // local file for a bare `--local`. False takes the print path, as every other flag and a pipe do.
-func SettingsEditorMode(args []string, isTTY bool) (shell.SaveModeKind, bool) {
+func settingsEditorMode(args []string, isTTY bool) (shell.SaveModeKind, bool) {
 	if !isTTY {
 		return "", false
 	}
@@ -1310,7 +1310,7 @@ func wantsLocal(invocation cli.Invocation, editing bool, mode shell.SaveModeKind
 
 // CmdSettings is `orch settings` and every subcommand under it, then each harness file the settings build is brought in step.
 func CmdSettings(ctx context.Context, reg *settings.Registry, services types.Services, args []string, runner run.Runner, prompter setup.Prompter) error {
-	mode, editing := SettingsEditorMode(args, util.IsTerminal(os.Stdin))
+	mode, editing := settingsEditorMode(args, util.IsTerminal(os.Stdin))
 	invocation, err := commands.ParseCommand("settings", args)
 	if err != nil {
 		return err

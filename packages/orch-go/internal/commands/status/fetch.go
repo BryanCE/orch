@@ -12,7 +12,7 @@ import (
 
 // fleetSnapshot is the fleet as one status run counts it.
 type fleetSnapshot struct {
-	FleetStatus
+	orchd.FleetStatus
 	AgentsSeen int
 	Alive      int
 	OtherLive  int
@@ -31,8 +31,8 @@ type statusResult struct {
 
 var emptyFleetNames = orchd.FleetNames{Agents: map[string]string{}, Spaces: map[string]string{}}
 
-// NormalizeStatusRow returns the row with the state a person reads.
-func NormalizeStatusRow(row statusRow) statusRow {
+// normalizeStatusRow returns the row with the state a person reads.
+func normalizeStatusRow(row statusRow) statusRow {
 	row.State = agentstate.DisplayStatusState(row)
 	return row
 }
@@ -65,8 +65,8 @@ type rowCountsResult struct {
 	BackendAnswered bool
 }
 
-// RowCounts returns the counts a status run reports about rows, as `callerId` sees them.
-func RowCounts(rows []statusRow, callerId orchd.Optional[string]) rowCountsResult {
+// rowCounts returns the counts a status run reports about rows, as `callerId` sees them.
+func rowCounts(rows []statusRow, callerId orchd.Optional[string]) rowCountsResult {
 	counts := rowCountsResult{
 		Roots: rootTally{Terminals: rootCount(rows, "operator", callerId), Sessions: rootCount(rows, "session", callerId)},
 	}
@@ -86,14 +86,14 @@ func RowCounts(rows []statusRow, callerId orchd.Optional[string]) rowCountsResul
 	return counts
 }
 
-func snapshot(fleet FleetStatus, callerId orchd.Optional[string]) fleetSnapshot {
+func snapshot(fleet fleetStatus, callerId orchd.Optional[string]) fleetSnapshot {
 	normalized := make([]statusRow, len(fleet.Rows))
 	for i, row := range fleet.Rows {
-		normalized[i] = NormalizeStatusRow(row)
+		normalized[i] = normalizeStatusRow(row)
 	}
-	counts := RowCounts(normalized, callerId)
+	counts := rowCounts(normalized, callerId)
 	return fleetSnapshot{
-		FleetStatus:     FleetStatus{Names: fleet.Names, Rows: normalized},
+		FleetStatus:     fleetStatus{Names: fleet.Names, Rows: normalized},
 		AgentsSeen:      len(normalized),
 		Alive:           counts.Alive,
 		OtherLive:       counts.OtherLive,
@@ -104,7 +104,7 @@ func snapshot(fleet FleetStatus, callerId orchd.Optional[string]) fleetSnapshot 
 
 func readFleet(ctx context.Context, settings *types.OrchSettings, services types.DaemonClient, caller orchd.Optional[string]) (fleetSnapshot, error) {
 	if settings == nil {
-		return snapshot(FleetStatus{Names: emptyFleetNames, Rows: []statusRow{}}, caller), nil
+		return snapshot(fleetStatus{Names: emptyFleetNames, Rows: []statusRow{}}, caller), nil
 	}
 	fleet, err := commands.ReadRpc(ctx, services, wire.StatusCall(wire.StatusParams{Caller: caller}), nil)
 	if err != nil {
@@ -134,12 +134,12 @@ func localStatus(ctx context.Context, settings *types.OrchSettings, services typ
 	if err != nil {
 		return fleetSnapshot{}, err
 	}
-	fleet.Rows = ScopeFleetRows(fleet.Rows, scope)
+	fleet.Rows = scopeFleetRows(fleet.Rows, scope)
 	return fleet, nil
 }
 
 // statusScope returns the rows `status` keeps, from its flags, its caller, and the key `--agent` resolved to.
-func statusScope(options statusOptions, caller CallerScope, agentKey orchd.Optional[string]) fleetScope {
+func statusScope(options statusOptions, caller callerScope, agentKey orchd.Optional[string]) fleetScope {
 	return fleetScope{
 		All:      options.All,
 		Only:     options.Only,
@@ -151,7 +151,7 @@ func statusScope(options statusOptions, caller CallerScope, agentKey orchd.Optio
 }
 
 // readStatusResult reads the fleet from orchd and keeps the rows the options and the caller allow.
-func readStatusResult(ctx context.Context, services types.DaemonClient, options statusOptions, caller CallerScope, agentKey orchd.Optional[string]) (statusResult, error) {
+func readStatusResult(ctx context.Context, services types.DaemonClient, options statusOptions, caller callerScope, agentKey orchd.Optional[string]) (statusResult, error) {
 	settings, err := services.Settings.CurrentOrNull()
 	if err != nil {
 		return statusResult{}, err

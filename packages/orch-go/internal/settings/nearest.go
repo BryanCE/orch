@@ -123,8 +123,8 @@ func NearestKeys(needle string, candidates []string, limit int) []string {
 	return keys
 }
 
-// MisspelledKey returns the key needle misspells within maxEdits edits, or absent when every key is further.
-func MisspelledKey(needle string, candidates []string, maxEdits int) orchd.Optional[string] {
+// misspelledKey returns the key needle misspells within maxEdits edits, or absent when every key is further.
+func misspelledKey(needle string, candidates []string, maxEdits int) orchd.Optional[string] {
 	nearest := NearestKeys(needle, candidates, 1)
 	if len(nearest) == 0 || editDistance(needle, nearest[0]) > maxEdits {
 		return orchd.Optional[string]{}

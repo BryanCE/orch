@@ -221,8 +221,8 @@ func dispatchResult(subject readSubject, dispatchID string) (types.ResultLookup,
 	return types.FoundResultLookup{Source: types.ResultSourceDispatch, Payload: *run.Result.Ptr()}, nil
 }
 
-// ReadAgentResult returns the agent's current dispatch's result, then its reported result, newest run, or session text.
-func ReadAgentResult(ctx context.Context, orchDir types.OrchDir, packageRoot string, db *store.Store, book *presence.Book, agent types.HereAgent, logger types.Logger) (types.ResultLookup, error) {
+// readAgentResult returns the agent's current dispatch's result, then its reported result, newest run, or session text.
+func readAgentResult(ctx context.Context, orchDir types.OrchDir, packageRoot string, db *store.Store, book *presence.Book, agent types.HereAgent, logger types.Logger) (types.ResultLookup, error) {
 	subject, err := subjectOf(ctx, orchDir, packageRoot, db, book, agent, logger)
 	if err != nil {
 		return nil, err
@@ -286,8 +286,8 @@ func historyResult(ctx context.Context, db *store.Store, subject readSubject) (t
 	return types.FoundResultLookup{Source: types.ResultSourceHistory, Payload: *historical[0].Result.Ptr()}, true, nil
 }
 
-// ReadAgentTail returns the agent's transcript with only its last lines entries.
-func ReadAgentTail(ctx context.Context, orchDir types.OrchDir, packageRoot string, db *store.Store, book *presence.Book, agent types.HereAgent, lines int64, logger types.Logger) (types.TailLookup, error) {
+// readAgentTail returns the agent's transcript with only its last lines entries.
+func readAgentTail(ctx context.Context, orchDir types.OrchDir, packageRoot string, db *store.Store, book *presence.Book, agent types.HereAgent, lines int64, logger types.Logger) (types.TailLookup, error) {
 	subject, err := subjectOf(ctx, orchDir, packageRoot, db, book, agent, logger)
 	if err != nil {
 		return nil, err
@@ -406,7 +406,7 @@ func ReadAgent(ctx context.Context, reader AgentReader, agent types.HereAgent, r
 
 // readResultReading answers a result read of the agent.
 func readResultReading(ctx context.Context, reader AgentReader, agent types.HereAgent) (orchd.AgentReading, error) {
-	lookup, err := ReadAgentResult(ctx, reader.OrchDir, reader.PackageRoot, reader.Store, reader.Presence, agent, reader.Logger)
+	lookup, err := readAgentResult(ctx, reader.OrchDir, reader.PackageRoot, reader.Store, reader.Presence, agent, reader.Logger)
 	if err != nil {
 		return orchd.AgentReading{}, err
 	}
@@ -419,7 +419,7 @@ func readTailReading(ctx context.Context, reader AgentReader, agent types.HereAg
 	if err != nil {
 		return orchd.AgentReading{}, err
 	}
-	lookup, err := ReadAgentTail(ctx, reader.OrchDir, reader.PackageRoot, reader.Store, reader.Presence, agent, tail.Lines, reader.Logger)
+	lookup, err := readAgentTail(ctx, reader.OrchDir, reader.PackageRoot, reader.Store, reader.Presence, agent, tail.Lines, reader.Logger)
 	if err != nil {
 		return orchd.AgentReading{}, err
 	}

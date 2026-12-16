@@ -19,9 +19,9 @@ type AgentPlace interface{ Kind() agentPlaceKind }
 type agentPlaceKind string
 
 const (
-	AgentPlaceKindHere        agentPlaceKind = "here"
-	AgentPlaceKindLinked      agentPlaceKind = "linked"
-	AgentPlaceKindUnreachable agentPlaceKind = "unreachable"
+	agentPlaceKindHere        agentPlaceKind = "here"
+	agentPlaceKindLinked      agentPlaceKind = "linked"
+	agentPlaceKindUnreachable agentPlaceKind = "unreachable"
 )
 
 // HereAgentPlace is an agent on this orchd's host.
@@ -30,7 +30,7 @@ type HereAgentPlace struct {
 }
 
 // Kind identifies the place as here.
-func (HereAgentPlace) Kind() agentPlaceKind { return AgentPlaceKindHere }
+func (HereAgentPlace) Kind() agentPlaceKind { return agentPlaceKindHere }
 
 // LinkedAgentPlace is an agent on a linked host.
 type LinkedAgentPlace struct {
@@ -39,7 +39,7 @@ type LinkedAgentPlace struct {
 }
 
 // Kind identifies the place as linked.
-func (LinkedAgentPlace) Kind() agentPlaceKind { return AgentPlaceKindLinked }
+func (LinkedAgentPlace) Kind() agentPlaceKind { return agentPlaceKindLinked }
 
 // UnreachableAgentPlace is an agent on a host this orchd cannot reach.
 type UnreachableAgentPlace struct {
@@ -48,7 +48,7 @@ type UnreachableAgentPlace struct {
 }
 
 // Kind identifies the place as unreachable.
-func (UnreachableAgentPlace) Kind() agentPlaceKind { return AgentPlaceKindUnreachable }
+func (UnreachableAgentPlace) Kind() agentPlaceKind { return agentPlaceKindUnreachable }
 
 // AgentLocation is an agent's open agent_hosts row.
 type AgentLocation struct {

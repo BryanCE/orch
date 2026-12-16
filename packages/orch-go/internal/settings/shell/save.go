@@ -20,7 +20,7 @@ func commitAndFlush(ctx context.Context, session *Session, editing types.Editing
 		if committed.Reason.Set {
 			status = committed.Reason.Value
 		}
-		CancelEdit(session, editing, orchd.Some(status))
+		cancelEdit(session, editing, orchd.Some(status))
 		return nil
 	}
 	return writeCommitted(ctx, session, asBrowsing(committed), key)
@@ -30,7 +30,7 @@ func commitAndFlush(ctx context.Context, session *Session, editing types.Editing
 func commitPick(ctx context.Context, session *Session, editing types.EditingState, picked types.SettingValue) error {
 	switch picked.(type) {
 	case types.UnsetValue:
-		CancelEdit(session, editing, orchd.Optional[string]{})
+		cancelEdit(session, editing, orchd.Optional[string]{})
 		return nil
 	case types.BooleanValue, types.NumberValue, types.ChoiceValue, types.MultiValue, types.TextValue, types.PromptValue, types.SignerValue, types.SinksValue, types.ModelsValue, types.CompactionValue, types.LineupValue, types.ListValue:
 	}

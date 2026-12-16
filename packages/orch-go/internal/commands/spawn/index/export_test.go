@@ -10,3 +10,6 @@ var PadEnd = padEnd
 
 type SpawnedAgent = spawnedAgent
 type HarnessConfirmation = harnessConfirmation
+
+var ReportTiled = reportTiled
+var WriteNotes = writeNotes

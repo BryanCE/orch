@@ -6,9 +6,9 @@ import (
 	"github.com/BryanCE/orch/packages/orch-go/internal/types"
 )
 
-// NotifyStatus is the status a Codex notify event reports to orchd. Absent fields are left out of the JSON,
+// notifyStatus is the status a Codex notify event reports to orchd. Absent fields are left out of the JSON,
 // as the TypeScript leaves undefined fields out.
-type NotifyStatus struct {
+type notifyStatus struct {
 	State       orchd.AgentState       `json:"state"`
 	LastText    orchd.Optional[string] `json:"lastText,omitzero"`
 	SessionPath orchd.Optional[string] `json:"sessionPath,omitzero"`
@@ -16,8 +16,8 @@ type NotifyStatus struct {
 	FinishedAt  int64                  `json:"finishedAt"`
 }
 
-// NotifyResult is the final result a Codex notify event reports to orchd, untruncated.
-type NotifyResult struct {
+// notifyResult is the final result a Codex notify event reports to orchd, untruncated.
+type notifyResult struct {
 	Text        string                 `json:"text"`
 	SessionPath orchd.Optional[string] `json:"sessionPath,omitzero"`
 	FinishedAt  int64                  `json:"finishedAt"`
@@ -25,8 +25,8 @@ type NotifyResult struct {
 
 // notifyReport is what one Codex notify event reports: its status always, and its result when the event carries a final text.
 type notifyReport struct {
-	Status NotifyStatus
-	Result *NotifyResult
+	Status notifyStatus
+	Result *notifyResult
 }
 
 // NotifySessionPath returns the headless log path the backend recorded at spawn, read from ORCH_AGENT_LOG,
@@ -42,7 +42,7 @@ func NotifyReports(output orchd.Optional[string], sessionPath orchd.Optional[str
 	exitCode := 0
 	state := DetectCodexState(types.StateDetectionInput{Output: output, ExitCode: orchd.Some(exitCode)})
 	resultText := ExtractCodexResult(CodexResultExtractionInput{Output: output})
-	report := notifyReport{Status: NotifyStatus{
+	report := notifyReport{Status: notifyStatus{
 		State:       state,
 		SessionPath: sessionPath,
 		Project:     project,
@@ -50,7 +50,7 @@ func NotifyReports(output orchd.Optional[string], sessionPath orchd.Optional[str
 	}}
 	if resultText.Set {
 		report.Status.LastText = text.TruncateStringOptional(resultText.Value, int(reportTextChars))
-		report.Result = &NotifyResult{Text: resultText.Value, SessionPath: sessionPath, FinishedAt: finishedAt}
+		report.Result = &notifyResult{Text: resultText.Value, SessionPath: sessionPath, FinishedAt: finishedAt}
 	}
 	return report
 }

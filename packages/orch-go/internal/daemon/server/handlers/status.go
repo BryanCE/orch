@@ -136,7 +136,7 @@ func StatusAnywhere(ctx context.Context, state *server.DaemonState, params wire.
 // place in this orchd's event log they were read at. Read in one turn, so every event after that place
 // is newer than the rows.
 func PeerStatus(ctx context.Context, state *server.DaemonState, request types.RpcRequestContext) (wire.PeerStatusResult, error) {
-	peer, err := RequirePeer(request)
+	peer, err := requirePeer(request)
 	if err != nil {
 		return wire.PeerStatusResult{}, err
 	}

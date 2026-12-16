@@ -30,7 +30,7 @@ func AutomaticSettingsRepair(reg *Registry, manager types.SettingsManager) (*aut
 	if len(defects) == 0 {
 		return nil, nil
 	}
-	state := AutomaticRepairState(defects)
+	state := automaticRepairState(defects)
 	if state == nil {
 		return nil, nil
 	}
@@ -44,7 +44,7 @@ func AutomaticSettingsRepair(reg *Registry, manager types.SettingsManager) (*aut
 		if index < len(state.Choices) {
 			choice = state.Choices[index]
 		}
-		changes[index] = defect.Path + ": " + RepairActionLabel(ViewDefectOf(defect), choice)
+		changes[index] = defect.Path + ": " + repairActionLabel(ViewDefectOf(defect), choice)
 	}
 	return &automaticRepair{
 		Changes: changes,

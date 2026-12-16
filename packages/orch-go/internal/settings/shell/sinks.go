@@ -276,7 +276,7 @@ func editSinks(ctx context.Context, session *Session, editing types.EditingState
 		}
 		switch outcome.Done {
 		case "cancel":
-			CancelEdit(session, editing, orchd.Optional[string]{})
+			cancelEdit(session, editing, orchd.Optional[string]{})
 			return nil
 		case "edit":
 			if _, err := editSinkValue(ctx, session, kind, &pick, outcome.ID); err != nil {

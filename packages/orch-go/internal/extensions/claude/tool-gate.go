@@ -15,8 +15,8 @@ const (
 	shellMaxTimeoutMs     = 600000
 )
 
-// IsGatedTool reports whether orch rules on a tool: the shells, and the tools that write.
-func IsGatedTool(tool string) bool {
+// isGatedTool reports whether orch rules on a tool: the shells, and the tools that write.
+func isGatedTool(tool string) bool {
 	return isShellTool(tool) || isWriteTool(tool)
 }
 
@@ -27,9 +27,9 @@ type toolCall struct {
 	Input *Record
 }
 
-// GateRequest is what the hook asks orchd about one call. cwd is the session's directory, and env is the
+// gateRequest is what the hook asks orchd about one call. cwd is the session's directory, and env is the
 // read-only env of its launch. The command is the call's command for a shell, and null for any other tool.
-func GateRequest(key, cwd string, env map[string]string, call toolCall) (orchd.ToolGateRequest, error) {
+func gateRequest(key, cwd string, env map[string]string, call toolCall) (orchd.ToolGateRequest, error) {
 	var input orchd.JsonValue
 	if err := input.UnmarshalJSON(call.Input.JSON()); err != nil {
 		return orchd.ToolGateRequest{}, err
@@ -41,13 +41,13 @@ func GateRequest(key, cwd string, env map[string]string, call toolCall) (orchd.T
 	return orchd.ToolGateRequest{Key: key, Cwd: cwd, Tool: call.Tool, Input: &input, Command: command, Env: env}, nil
 }
 
-// HookToolCall is the call a PreToolUse payload names: its tool, and its arguments beside it, as the mod sees a
+// hookToolCall is the call a PreToolUse payload names: its tool, and its arguments beside it, as the mod sees a
 // call. A payload with no tool name or no argument object names no call.
-func HookToolCall(input hookPayload) (toolCall, bool) {
+func hookToolCall(input hookPayload) (toolCall, bool) {
 	if !input.toolName.Set || input.toolInput == nil {
 		return toolCall{}, false
 	}
-	call := input.toolInput.Clone()
+	call := input.toolInput.clone()
 	call.Set("tool", textValue(input.toolName.Value))
 	return toolCall{Tool: input.toolName.Value, Input: call}, true
 }
@@ -78,9 +78,9 @@ func (callRuns) callRuling()      {}
 func (callRewritten) callRuling() {}
 func (callRefused) callRuling()   {}
 
-// RuledCall is what orchd's ruling on a call means in Claude's terms. A run keeps the same call; a lock runs the
+// ruledCall is what orchd's ruling on a call means in Claude's terms. A run keeps the same call; a lock runs the
 // call with its command replaced by the locked command and its timeout extended for the lock wait.
-func RuledCall(call toolCall, ruling orchd.ToolGateResult) (CallRuling, error) {
+func ruledCall(call toolCall, ruling orchd.ToolGateResult) (CallRuling, error) {
 	kind, err := ruling.Kind()
 	if err != nil {
 		return nil, err
@@ -99,7 +99,7 @@ func RuledCall(call toolCall, ruling orchd.ToolGateResult) (CallRuling, error) {
 		if err != nil {
 			return nil, err
 		}
-		locked := call.Input.Clone()
+		locked := call.Input.clone()
 		locked.Set("command", textValue(lock.Command))
 		var own *float64
 		if number, ok := call.Input.Number("timeout"); ok {
@@ -142,14 +142,14 @@ func denyOutput(reason string) refusalOutput {
 	return refusalOutput{refusal{HookEventName: "PreToolUse", PermissionDecision: "deny", PermissionDecisionReason: reason}}
 }
 
-// PreToolUseOutput is what the PreToolUse hook prints for one call orchd ruled on, or nil to let the call run as
+// preToolUseOutput is what the PreToolUse hook prints for one call orchd ruled on, or nil to let the call run as
 // it is. A refusal denies the call. A rewrite carries no permission decision, so the user's own rules still
 // judge the new command. A call orchd gave no ruling on (a nil ruling) is refused.
-func PreToolUseOutput(call toolCall, ruling *orchd.ToolGateResult) (HookOutput, error) {
+func preToolUseOutput(call toolCall, ruling *orchd.ToolGateResult) (HookOutput, error) {
 	if ruling == nil {
 		return denyOutput(policy.NoRuling), nil
 	}
-	ruled, err := RuledCall(call, *ruling)
+	ruled, err := ruledCall(call, *ruling)
 	if err != nil {
 		return nil, err
 	}
@@ -159,7 +159,7 @@ func PreToolUseOutput(call toolCall, ruling *orchd.ToolGateResult) (HookOutput, 
 	case callRuns:
 		return nil, nil
 	case callRewritten:
-		updated := ruled.Call.Input.Clone()
+		updated := ruled.Call.Input.clone()
 		updated.Delete("tool")
 		return rewriteOutput{rewrite{HookEventName: "PreToolUse", UpdatedInput: updated}}, nil
 	default:

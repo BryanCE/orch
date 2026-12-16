@@ -98,7 +98,7 @@ func DiscardFreshWorktree(getenv func(string) string, worktree types.AgentWorktr
 // ListAgentWorktrees returns every worktree orch made in a repository, whichever tool made it and wherever
 // that tool put it: orch's are the ones on a branch under its prefix.
 func ListAgentWorktrees(root, branchPrefix string, runner run.Runner) ([]string, error) {
-	linked, err := LinkedWorktrees(root, RunWorktreeCommand(runner))
+	linked, err := linkedWorktrees(root, RunWorktreeCommand(runner))
 	if err != nil {
 		return nil, err
 	}

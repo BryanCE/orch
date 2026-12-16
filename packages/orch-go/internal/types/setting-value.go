@@ -273,8 +273,8 @@ type rawRow[S any] struct {
 	AgentWritable bool `json:"agentWritable"`
 }
 
-// Values reads the row's value and the value it overrides as the kind holds them. No overrides is nil.
-func (r rawRow[S]) Values(kind SettingKindName) (SettingValue, SettingValue, error) {
+// values reads the row's value and the value it overrides as the kind holds them. No overrides is nil.
+func (r rawRow[S]) values(kind SettingKindName) (SettingValue, SettingValue, error) {
 	held, err := DecodeSettingValue(kind, r.Value)
 	if err != nil {
 		return nil, nil, err
@@ -292,7 +292,7 @@ func DecodeRow[S any](data []byte, kindOf func(S) SettingKindName) (S, SettingVa
 	if err := json.Unmarshal(data, &raw); err != nil {
 		return raw.Spec, nil, RowSource{}, false, err
 	}
-	value, overrides, err := raw.Values(kindOf(raw.Spec))
+	value, overrides, err := raw.values(kindOf(raw.Spec))
 	return raw.Spec, value, RowSource{Kind: raw.Source.Kind, Overrides: overrides}, raw.AgentWritable, err
 }
 

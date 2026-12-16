@@ -83,7 +83,7 @@ func waitingOn(ctx context.Context, state *server.DaemonState, settings types.Gr
 		}
 	}
 	if !actorIsOperator.Set || !actorIsOperator.Value {
-		return waiting{}, NotTheHuman(target)
+		return waiting{}, notTheHuman(target)
 	}
 	requests, _, err := linkedRequests(ctx, state)
 	if err != nil {
@@ -241,7 +241,7 @@ func ApproveSignedAnywhere(ctx context.Context, state *server.DaemonState, setti
 
 // PeerGrants lists the requests this host holds for the asking host's human.
 func PeerGrants(ctx context.Context, db *store.Store, request types.RpcRequestContext) (wire.PeerGrantsResult, error) {
-	peer, err := RequirePeer(request)
+	peer, err := requirePeer(request)
 	if err != nil {
 		return wire.PeerGrantsResult{}, err
 	}
@@ -272,7 +272,7 @@ func peerDecisionOf(decided orchd.OriginDecision) (decision string, ttlMs float6
 
 // PeerGrant records the asking host's human's decision on one of those requests. Only that host decides it.
 func PeerGrant(ctx context.Context, db *store.Store, params wire.PeerGrantParams, request types.RpcRequestContext, now time.Time) (wire.PeerGrantResult, error) {
-	peer, err := RequirePeer(request)
+	peer, err := requirePeer(request)
 	if err != nil {
 		return wire.PeerGrantResult{}, err
 	}

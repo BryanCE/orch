@@ -163,8 +163,8 @@ func enclosingIdentity(ctx context.Context, db *store.Store, id string) (orchd.R
 	return orchd.RegisteredSession{Id: id, Label: label, Kind: orchd.RegisteredSessionKind("session"), Unleased: []orchd.Orphan{}}, nil
 }
 
-// RegisterSession resolves a caller that registers this session with orchd.
-func RegisterSession(ctx context.Context, state *DaemonState, params orchd.SessionClaim, daemonToken string, logger types.Logger) (orchd.RegisteredSession, error) {
+// registerSession resolves a caller that registers this session with orchd.
+func registerSession(ctx context.Context, state *DaemonState, params orchd.SessionClaim, daemonToken string, logger types.Logger) (orchd.RegisteredSession, error) {
 	db := state.Store.Get()
 	facts, err := getCallerFacts(ctx, state.Backends, db, params, daemonToken, state.Clock)
 	if err != nil {
@@ -238,8 +238,8 @@ func unleasedOrphans(ctx context.Context, state *DaemonState, db *store.Store, f
 	return unleased, nil
 }
 
-// ClaimIdentity claims the agent identity declared by a caller's session.
-func ClaimIdentity(ctx context.Context, state *DaemonState, params wire.ClaimIdentityParams, daemonToken string) (orchd.ClaimIdentityResult, error) {
+// claimIdentity claims the agent identity declared by a caller's session.
+func claimIdentity(ctx context.Context, state *DaemonState, params wire.ClaimIdentityParams, daemonToken string) (orchd.ClaimIdentityResult, error) {
 	db := state.Store.Get()
 	sessionToken := params.SessionToken
 	claim := orchd.SessionClaim{

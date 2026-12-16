@@ -8,8 +8,8 @@ import (
 	"github.com/BryanCE/orch/packages/orch-go/internal/run"
 )
 
-// CommandOutput runs a command and returns its successful output or its error text.
-func CommandOutput(ctx context.Context, command string, args []string, runner run.Runner) (bool, string) {
+// commandOutput runs a command and returns its successful output or its error text.
+func commandOutput(ctx context.Context, command string, args []string, runner run.Runner) (bool, string) {
 	out, err := runner(ctx, run.Command{Name: command, Args: args})
 	if err != nil {
 		if len(out) == 0 {

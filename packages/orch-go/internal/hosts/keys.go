@@ -29,7 +29,7 @@ type hostScan struct {
 	Banner orchd.Optional[string] `json:"banner"`
 }
 
-// OrchSshFiles names orch's SSH key and known_hosts files.
+// orchSshFiles names orch's SSH key and known_hosts files.
 type sshFiles struct {
 	Dir        string `json:"dir"`
 	Key        string `json:"key"`
@@ -37,18 +37,18 @@ type sshFiles struct {
 	KnownHosts string `json:"knownHosts"`
 }
 
-// OrchSshFiles returns the paths to orch's SSH key and known_hosts files.
-func OrchSshFiles(orchDir types.OrchDir) sshFiles {
+// orchSshFiles returns the paths to orch's SSH key and known_hosts files.
+func orchSshFiles(orchDir types.OrchDir) sshFiles {
 	dir := filepath.Join(string(orchDir), "ssh")
 	return sshFiles{Dir: dir, Key: filepath.Join(dir, "id_ed25519"), PublicKey: filepath.Join(dir, "id_ed25519.pub"), KnownHosts: filepath.Join(dir, "known_hosts")}
 }
 
-// DestinationHost returns the machine a destination names, without the user.
-func DestinationHost(dest string) string { return dest[strings.LastIndex(dest, "@")+1:] }
+// destinationHost returns the machine a destination names, without the user.
+func destinationHost(dest string) string { return dest[strings.LastIndex(dest, "@")+1:] }
 
 // OrchPublicKey returns orch's public key, made the first time it is asked for.
 func OrchPublicKey(ctx context.Context, orchDir types.OrchDir, links Links, name func() string, runner run.Runner) (string, error) {
-	files := OrchSshFiles(orchDir)
+	files := orchSshFiles(orchDir)
 	if _, err := os.Stat(files.Key); errors.Is(err, os.ErrNotExist) {
 		if err := ensureSshDir(files); err != nil {
 			return "", err
@@ -73,7 +73,7 @@ func ScanHostKeys(ctx context.Context, host orchd.Host, links Links, runner run.
 	if host.Port.Set {
 		args = append(args, "-p", strconv.FormatInt(host.Port.Value, 10))
 	}
-	args = append(args, DestinationHost(host.Dest))
+	args = append(args, destinationHost(host.Dest))
 	scanned, err := runner(ctx, run.Command{Name: links.SshKeyscanCommand, Args: args})
 	if err != nil {
 		return hostScan{}, err
@@ -111,7 +111,7 @@ func ScanHostKeys(ctx context.Context, host orchd.Host, links Links, runner run.
 
 // TrustHostKeys trusts these keys for a host's links from now on, replacing what it presented before.
 func TrustHostKeys(ctx context.Context, orchDir types.OrchDir, host orchd.Host, links Links, keys []orchd.HostKey, runner run.Runner) error {
-	files := OrchSshFiles(orchDir)
+	files := orchSshFiles(orchDir)
 	if err := ensureSshDir(files); err != nil {
 		return err
 	}
@@ -142,7 +142,7 @@ func ensureSshDir(files sshFiles) error {
 }
 
 func knownHostsName(host orchd.Host) string {
-	name := DestinationHost(host.Dest)
+	name := destinationHost(host.Dest)
 	if !host.Port.Set || host.Port.Value == 22 {
 		return name
 	}

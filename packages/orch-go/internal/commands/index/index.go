@@ -39,8 +39,8 @@ func usage() error {
 	return nil
 }
 
-// HelpTopic is one command's help from its spec and its `help/<name>.md`, or nil for a word no command owns.
-func HelpTopic(files fs.FS, word string) (*string, error) {
+// helpTopic is one command's help from its spec and its `help/<name>.md`, or nil for a word no command owns.
+func helpTopic(files fs.FS, word string) (*string, error) {
 	spec, err := commands.CommandSpec(word)
 	if err != nil || spec == nil {
 		return nil, err
@@ -133,10 +133,10 @@ func exemptFromSetupGate(cmd *string) bool {
 	return false
 }
 
-// NeedsFirstRunSetup is true on a clean slate: no selections recorded yet, a TTY to prompt on, and a command that needs them.
+// needsFirstRunSetup is true on a clean slate: no selections recorded yet, a TTY to prompt on, and a command that needs them.
 // Settings are read only past the exemption: an exempt command is how a person mends a file that
 // will not load, so reading it first would refuse them with the very error they came to fix.
-func NeedsFirstRunSetup(settingsOf func() (*types.OrchSettings, error), cmd *string, stdinIsTTY bool) (bool, error) {
+func needsFirstRunSetup(settingsOf func() (*types.OrchSettings, error), cmd *string, stdinIsTTY bool) (bool, error) {
 	if exemptFromSetupGate(cmd) {
 		return false, nil
 	}
@@ -156,10 +156,10 @@ func requestedHelpTopic(files fs.FS, cmd *string, rest []string) (*string, error
 		return nil, nil
 	}
 	if len(rest) > 0 && (rest[0] == "-h" || rest[0] == "--help") {
-		return HelpTopic(files, *cmd)
+		return helpTopic(files, *cmd)
 	}
 	if *cmd == "help" && len(rest) > 0 {
-		return HelpTopic(files, rest[0])
+		return helpTopic(files, rest[0])
 	}
 	return nil, nil
 }
@@ -329,7 +329,7 @@ func (c CommandLine) handleSetupGate(ctx context.Context, reg *settings.Registry
 	// The setup gate never surfaces a raw config error. Either it routes into the wizard, or it
 	// prints exactly what is missing and the command that fixes it. A refusal ends the run, so
 	// the dispatch is only ever reached with a real recorded configuration.
-	needsSetup, err := NeedsFirstRunSetup(created.Settings.CurrentOrNull, cmd, c.StdinIsTTY)
+	needsSetup, err := needsFirstRunSetup(created.Settings.CurrentOrNull, cmd, c.StdinIsTTY)
 	if err != nil {
 		reportCommandFailure(created.Logger, err)
 		return true

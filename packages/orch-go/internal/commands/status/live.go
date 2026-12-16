@@ -36,14 +36,14 @@ func liveHeader(rowCount int, date time.Time) string {
 type refreshState string
 
 const (
-	RefreshStateIdle               refreshState = "idle"
-	RefreshStateRunning            refreshState = "running"
-	RefreshStateRunningWithPending refreshState = "running-with-pending"
+	refreshStateIdle               refreshState = "idle"
+	refreshStateRunning            refreshState = "running"
+	refreshStateRunningWithPending refreshState = "running-with-pending"
 )
 
 // Valid reports whether the refresh state is declared.
 func (v refreshState) Valid() bool {
-	return v == RefreshStateIdle || v == RefreshStateRunning || v == RefreshStateRunningWithPending
+	return v == refreshStateIdle || v == refreshStateRunning || v == refreshStateRunningWithPending
 }
 
 // refreshController serializes refreshes.
@@ -56,7 +56,7 @@ type refreshController struct {
 
 // createRefreshController serializes refreshes while collapsing every burst during a read to one follow-up.
 func createRefreshController(read func()) *refreshController {
-	return &refreshController{state: RefreshStateIdle, read: read}
+	return &refreshController{state: refreshStateIdle, read: read}
 }
 
 // settle runs after a read ends: a stopped controller goes idle, a burst during the read gets one follow-up.
@@ -64,19 +64,19 @@ func (c *refreshController) settle() {
 	c.mu.Lock()
 	defer c.mu.Unlock()
 	if c.stopped {
-		c.state = RefreshStateIdle
+		c.state = refreshStateIdle
 		return
 	}
-	if c.state == RefreshStateRunningWithPending {
+	if c.state == refreshStateRunningWithPending {
 		c.startLocked()
 		return
 	}
-	c.state = RefreshStateIdle
+	c.state = refreshStateIdle
 }
 
 // startLocked begins one read; the caller holds the lock.
 func (c *refreshController) startLocked() {
-	c.state = RefreshStateRunning
+	c.state = refreshStateRunning
 	go func() {
 		c.read()
 		c.settle()
@@ -95,24 +95,24 @@ func (c *refreshController) Trigger() {
 	if c.stopped {
 		return
 	}
-	if c.state == RefreshStateIdle {
+	if c.state == refreshStateIdle {
 		c.startLocked()
 		return
 	}
-	c.state = RefreshStateRunningWithPending
+	c.state = refreshStateRunningWithPending
 }
 
 func (c *refreshController) Stop() {
 	c.mu.Lock()
 	defer c.mu.Unlock()
 	c.stopped = true
-	c.state = RefreshStateIdle
+	c.state = refreshStateIdle
 }
 
 // renderLiveStatus renders one frame of the live view: the header, an error line when there is one, and the table.
 func renderLiveStatus(fleet orchd.FleetStatus, options statusTableOptions, date time.Time, errorText *string) string {
 	options.Now = float64(date.UnixMilli())
-	rendered := FormatStatusTable(fleet, options)
+	rendered := formatStatusTable(fleet, options)
 	errorLine := ""
 	if errorText != nil {
 		errorLine = *errorText + "\n"
@@ -181,7 +181,7 @@ func cmdStatusLive(ctx context.Context, services types.Services, options statusO
 type liveView struct {
 	services types.Services
 	options  statusOptions
-	caller   CallerScope
+	caller   callerScope
 	agentKey orchd.Optional[string]
 	done     chan struct{}
 

@@ -241,8 +241,8 @@ func RingBell(device string) (err error) {
 	return nil
 }
 
-// EmitAndNotify publishes one event to the RPC stream and every configured sink.
-func EmitAndNotify(state *DaemonState, emit func(types.NotifyEvent), entries []types.NotifyEntry, event types.NotifyEvent, orchDir *types.OrchDir, settings types.GlobalSettingsManager, logger types.Logger) {
+// emitAndNotify publishes one event to the RPC stream and every configured sink.
+func emitAndNotify(state *DaemonState, emit func(types.NotifyEvent), entries []types.NotifyEntry, event types.NotifyEvent, orchDir *types.OrchDir, settings types.GlobalSettingsManager, logger types.Logger) {
 	if state.Events.IsRepeatTransition(event) {
 		return
 	}
@@ -271,10 +271,10 @@ func publishAs(state *DaemonState, event types.NotifyEvent, deliver func(state *
 
 // PublishFromOrchd publishes one event as orchd: to every subscriber on its socket and every configured sink.
 func PublishFromOrchd(state *DaemonState, event types.NotifyEvent) {
-	publishAs(state, event, EmitAndNotify)
+	publishAs(state, event, emitAndNotify)
 }
 
-// PublishRelayed publishes, as orchd, an event a linked host's orchd published about its own agent.
-func PublishRelayed(state *DaemonState, event types.NotifyEvent) {
+// publishRelayed publishes, as orchd, an event a linked host's orchd published about its own agent.
+func publishRelayed(state *DaemonState, event types.NotifyEvent) {
 	publishAs(state, event, deliverEvent)
 }

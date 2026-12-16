@@ -52,9 +52,9 @@ func openConnection(ctx context.Context, endpoint Endpoint) (net.Conn, error) {
 	return nil, ErrNoAnswer
 }
 
-// ReadPortFile reads the loopback TCP port orchd advertises in its port file, or nil when the file is absent,
+// readPortFile reads the loopback TCP port orchd advertises in its port file, or nil when the file is absent,
 // unparseable, or holds an out-of-range port.
-func ReadPortFile(orchDir types.OrchDir) *int64 {
+func readPortFile(orchDir types.OrchDir) *int64 {
 	return readPortPath(DaemonRuntimeFiles(orchDir).Port)
 }
 
@@ -66,7 +66,7 @@ func DaemonEndpoints(orchDir types.OrchDir) []Endpoint {
 	if _, err := os.Stat(socket); err == nil {
 		endpoints = append(endpoints, SocketPath(socket))
 	}
-	if port := ReadPortFile(orchDir); port != nil {
+	if port := readPortFile(orchDir); port != nil {
 		endpoints = append(endpoints, tcpPort(*port))
 	}
 	return endpoints
@@ -138,9 +138,9 @@ func ReportOnce[R any](ctx context.Context, orchDir types.OrchDir, call wire.Cal
 type requestOutcomeKind string
 
 const (
-	RequestOutcomeKindResult      requestOutcomeKind = "result"
-	RequestOutcomeKindRefused     requestOutcomeKind = "refused"
-	RequestOutcomeKindUnreachable requestOutcomeKind = "unreachable"
+	requestOutcomeKindResult      requestOutcomeKind = "result"
+	requestOutcomeKindRefused     requestOutcomeKind = "refused"
+	requestOutcomeKindUnreachable requestOutcomeKind = "unreachable"
 )
 
 // requestAnswer is how one request to the daemon ended: its typed result, a refusal, or no endpoint answering.
@@ -169,19 +169,19 @@ type requestAnswered struct {
 }
 
 // Kind identifies an answer that carries the daemon's result.
-func (requestAnswered) Kind() requestOutcomeKind { return RequestOutcomeKindResult }
+func (requestAnswered) Kind() requestOutcomeKind { return requestOutcomeKindResult }
 
 // requestRefused is an answer orchd refused with an error line.
 type requestRefused struct{}
 
 // Kind identifies a request orchd refused.
-func (requestRefused) Kind() requestOutcomeKind { return RequestOutcomeKindRefused }
+func (requestRefused) Kind() requestOutcomeKind { return requestOutcomeKindRefused }
 
 // requestUnreachable says no endpoint answered the request.
 type requestUnreachable struct{}
 
 // Kind identifies a request no endpoint answered.
-func (requestUnreachable) Kind() requestOutcomeKind { return RequestOutcomeKindUnreachable }
+func (requestUnreachable) Kind() requestOutcomeKind { return requestOutcomeKindUnreachable }
 
 // requestOutcome sends one call to the daemon, trying its unix socket before its TCP port, and says how it ended: its
 // typed result, a refusal it answered with an error line, or requestUnreachable when no endpoint answered. It returns an
@@ -232,7 +232,7 @@ func sendRequest(ctx context.Context, orchDir types.OrchDir, method string, para
 
 // orchdAnswered is true for every answer orchd gave, a refusal included. Only an unreachable endpoint is not an answer.
 func orchdAnswered(answer requestAnswer) bool {
-	return answer.Kind() != RequestOutcomeKindUnreachable
+	return answer.Kind() != requestOutcomeKindUnreachable
 }
 
 // untilReached sends one attempt at a time until reached takes an outcome or deadline passes, and returns the last
@@ -277,14 +277,14 @@ func RequestUntilAnswered[R any](ctx context.Context, orchDir types.OrchDir, cal
 		if err != nil {
 			return requestTry[R]{}, err
 		}
-		return requestTry[R]{kind: RequestOutcomeKindResult, result: result}, nil
+		return requestTry[R]{kind: requestOutcomeKindResult, result: result}, nil
 	}, func(tried requestTry[R]) bool {
-		return tried.kind == RequestOutcomeKindRefused || (tried.kind == RequestOutcomeKindResult && accept(tried.result))
+		return tried.kind == requestOutcomeKindRefused || (tried.kind == requestOutcomeKindResult && accept(tried.result))
 	})
 	if err != nil {
 		return nil, err
 	}
-	if attempt.kind == RequestOutcomeKindResult && accept(attempt.result) {
+	if attempt.kind == requestOutcomeKindResult && accept(attempt.result) {
 		return &attempt.result, nil
 	}
 	return nil, nil
@@ -322,12 +322,12 @@ type LineHandlers struct {
 // OpenJsonLineLink opens a newline-framed connection that remains open until either side closes it. The reader of its
 // lines is one goroutine per connection; each line reaches OnLine from that goroutine. It returns ErrNoAnswer when
 // nothing accepted the dial.
-func OpenJsonLineLink(ctx context.Context, endpoint Endpoint, handlers LineHandlers) (*LineLink, error) {
+func OpenJsonLineLink(ctx context.Context, endpoint Endpoint, handlers LineHandlers) (*lineLink, error) {
 	conn, err := openConnection(ctx, endpoint)
 	if err != nil {
 		return nil, ErrNoAnswer
 	}
-	link := &LineLink{conn: conn, handlers: handlers}
+	link := &lineLink{conn: conn, handlers: handlers}
 	go decodeScan(conn, handlers.OnLine, link.closeOnce)
 	return link, nil
 }
@@ -379,8 +379,8 @@ func encodeRequestLine(id int64, method string, params json.RawMessage) (string,
 	return wire.EncodeRequest(id, method, compact.Bytes(), orchd.Optional[string]{}), nil
 }
 
-// LineLink is the connection behind a JsonLineLink. Writes from any goroutine are safe: each request is one write.
-type LineLink struct {
+// lineLink is the connection behind a JsonLineLink. Writes from any goroutine are safe: each request is one write.
+type lineLink struct {
 	conn     net.Conn
 	handlers LineHandlers
 	mu       sync.Mutex
@@ -391,7 +391,7 @@ type LineLink struct {
 
 // Request writes one typed daemon request. It fails when ctx has ended, the link is closed, the
 // params do not encode, or the write fails; a failed write closes the link.
-func (l *LineLink) Request(ctx context.Context, id int64, method string, params json.RawMessage) error {
+func (l *lineLink) Request(ctx context.Context, id int64, method string, params json.RawMessage) error {
 	if err := ctx.Err(); err != nil {
 		return err
 	}
@@ -410,26 +410,26 @@ func (l *LineLink) Request(ctx context.Context, id int64, method string, params 
 }
 
 // Close closes the connection and returns the error the close met.
-func (l *LineLink) Close() error {
+func (l *lineLink) Close() error {
 	l.closeOnce()
 	return l.closedWith()
 }
 
 // closedWith is the error closing the connection met.
-func (l *LineLink) closedWith() error {
+func (l *lineLink) closedWith() error {
 	l.mu.Lock()
 	defer l.mu.Unlock()
 	return l.closeErr
 }
 
-func (l *LineLink) isClosed() bool {
+func (l *lineLink) isClosed() bool {
 	l.mu.Lock()
 	defer l.mu.Unlock()
 	return l.closed
 }
 
 // closeOnce closes the connection and calls the close handler, the first time only.
-func (l *LineLink) closeOnce() {
+func (l *lineLink) closeOnce() {
 	l.mu.Lock()
 	if l.closed {
 		l.mu.Unlock()

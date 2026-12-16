@@ -87,8 +87,8 @@ func dim(text string) string        { return esc + "[2m" + text + esc + "[22m" }
 
 var sgrPattern = regexp.MustCompile("\\x1b\\[[0-9;]*m")
 
-// StripAnsi drops SGR styling so tests and width math can reason about the plain text.
-func StripAnsi(text string) string { return sgrPattern.ReplaceAllString(text, "") }
+// stripAnsi drops SGR styling so tests and width math can reason about the plain text.
+func stripAnsi(text string) string { return sgrPattern.ReplaceAllString(text, "") }
 func fitView(text string, width int) string {
 	if width <= 0 {
 		return ""
@@ -116,8 +116,8 @@ func VisibleEntryIndices(entries []ViewEntry, filter string) []int {
 	return out
 }
 
-// WindowBounds returns the window of total lines that keeps focus visible inside budget rows.
-func WindowBounds(total, focus, budget int) (int, int) {
+// windowBounds returns the window of total lines that keeps focus visible inside budget rows.
+func windowBounds(total, focus, budget int) (int, int) {
 	if total <= budget {
 		return 0, total
 	}
@@ -212,7 +212,7 @@ func InputOverlay(key, input string, err, example orchd.Optional[string]) []stri
 	}
 	return lines
 }
-func RepairActionLabel(defect ViewDefect, choice types.RepairChoice) string {
+func repairActionLabel(defect ViewDefect, choice types.RepairChoice) string {
 	switch choice {
 	case types.RepairChoiceRename:
 		s := ""
@@ -230,7 +230,7 @@ func RepairActionLabel(defect ViewDefect, choice types.RepairChoice) string {
 }
 
 func visibleWindow(lines []string, focus, budget int) []string {
-	start, end := WindowBounds(len(lines), focus, budget)
+	start, end := windowBounds(len(lines), focus, budget)
 	result := append([]string{}, lines[start:end]...)
 	if start > 0 && len(result) > 0 {
 		result[0] = dim(fmt.Sprintf(" ^ %d more", start))
@@ -324,7 +324,7 @@ func repairLine(d ViewDefect, choice types.RepairChoice, focused bool, pathWidth
 		value = "= " + DisplayTree(d.Value)
 	}
 	text := fmt.Sprintf("%s%s  %s  %s", map[bool]string{true: " > ", false: "   "}[focused], path, value, d.Problem)
-	tag := "[" + RepairActionLabel(d, choice) + "]"
+	tag := "[" + repairActionLabel(d, choice) + "]"
 	text = fitView(text, columns-1-len([]rune(tag))-2)
 	if focused {
 		return inverse(text + "  " + tag)

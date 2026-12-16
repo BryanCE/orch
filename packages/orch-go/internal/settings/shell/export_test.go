@@ -61,3 +61,9 @@ var XTokensRefusal = tokensRefusal
 var XWithPair = withPair
 var XWritableFocus = writableFocus
 var XWriteCommitted = writeCommitted
+
+var CancelEdit = cancelEdit
+var IsSignerChoice = isSignerChoice
+var RefocusVisible = refocusVisible
+var ReloadRows = reloadRows
+var WithSignerRow = withSignerRow

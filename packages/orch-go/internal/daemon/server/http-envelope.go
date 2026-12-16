@@ -112,8 +112,8 @@ type callResponse struct {
 	Error  *orchd.RPCError `json:"error,omitempty"`
 }
 
-// CallAnswer formats the whole HTTP response to a one-reply call.
-func CallAnswer(response callResponse) (string, error) {
+// callAnswer formats the whole HTTP response to a one-reply call.
+func callAnswer(response callResponse) (string, error) {
 	var status int
 	var encoded []byte
 	var err error

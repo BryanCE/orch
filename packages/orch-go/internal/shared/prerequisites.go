@@ -37,20 +37,20 @@ func BindingPrerequisites(adapters []types.AgentAdapter) ([]struct {
 	return result, nil
 }
 
-// Posix builds install commands for Linux and macOS.
-func Posix(command string) types.InstallCommands {
-	install := Everywhere(command)
+// posix builds install commands for Linux and macOS.
+func posix(command string) types.InstallCommands {
+	install := everywhere(command)
 	delete(install, types.HostOsWindows)
 	return install
 }
 
-// Everywhere builds install commands for every supported host OS.
-func Everywhere(command string) types.InstallCommands {
+// everywhere builds install commands for every supported host OS.
+func everywhere(command string) types.InstallCommands {
 	return types.InstallCommands{types.HostOsLinux: command, types.HostOsDarwin: command, types.HostOsWindows: command}
 }
 
 func bunInstall() *types.InstallCommands {
-	install := Posix("curl -fsSL https://bun.sh/install | bash")
+	install := posix("curl -fsSL https://bun.sh/install | bash")
 	install[types.HostOsWindows] = "irm bun.sh/install.ps1 | iex"
 	return &install
 }
@@ -61,7 +61,7 @@ func Prerequisite(name string) (types.Prerequisite, bool) {
 	case "bun":
 		return types.Prerequisite{Install: bunInstall()}, true
 	case "notify-send":
-		install := Everywhere("sudo apt install libnotify-bin")
+		install := everywhere("sudo apt install libnotify-bin")
 		delete(install, types.HostOsDarwin)
 		delete(install, types.HostOsWindows)
 		return types.Prerequisite{Install: &install}, true

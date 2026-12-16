@@ -39,7 +39,7 @@ func findFreshCacheEntry(now float64, cache map[string]CliCacheEntry, args []str
 // CachedRead answers args from cache while its entry is younger than the plexer list cache, and
 // otherwise calls read and caches what it returns. An error from read caches nothing.
 func CachedRead(cache map[string]CliCacheEntry, now func() time.Time, args []string, read func() (json.RawMessage, error)) (json.RawMessage, error) {
-	lookup := findFreshCacheEntry(float64(now().UnixMilli()), cache, args, float64(PlexerListCacheMs))
+	lookup := findFreshCacheEntry(float64(now().UnixMilli()), cache, args, float64(plexerListCacheMs))
 	if lookup.Kind == "hit" {
 		return lookup.Value, nil
 	}

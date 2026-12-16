@@ -17,7 +17,7 @@ func ResolvePaneHandle(ctx context.Context, records *types.AgentRecords, id *str
 	return records.PaneHandle(ctx, *id, backendID)
 }
 
-// HasPaneHandle reports whether ResolvePaneHandle finds a pane handle.
-func HasPaneHandle(ctx context.Context, records *types.AgentRecords, id *string, backendID types.BackendId) bool {
+// hasPaneHandle reports whether ResolvePaneHandle finds a pane handle.
+func hasPaneHandle(ctx context.Context, records *types.AgentRecords, id *string, backendID types.BackendId) bool {
 	return ResolvePaneHandle(ctx, records, id, backendID).Set
 }

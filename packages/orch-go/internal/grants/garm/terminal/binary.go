@@ -9,8 +9,8 @@ import (
 	"github.com/BryanCE/orch/packages/orch-go/internal/types"
 )
 
-// ExecutableName returns the file a program named base is on this platform: Windows names it with .exe.
-func ExecutableName(base, goos string) string {
+// executableName returns the file a program named base is on this platform: Windows names it with .exe.
+func executableName(base, goos string) string {
 	if goos == "windows" {
 		return base + ".exe"
 	}
@@ -29,11 +29,11 @@ func GarmBinary(getenv func(string) string, packageRoot, goos, goarch string) st
 // garmFileName returns the file name of the garm shipped for goos and goarch, named the way Node
 // names the platform and the processor: garm-linux-x64, garm-darwin-arm64, garm-win32-x64.exe.
 func garmFileName(goos, goarch string) string {
-	return ExecutableName("garm-"+host.NodePlatform(goos)+"-"+host.NodeArch(goarch), goos)
+	return executableName("garm-"+host.NodePlatform(goos)+"-"+host.NodeArch(goarch), goos)
 }
 
-// GarmDir returns the folder garm keeps its history and the pin signer's sealed key in, for this orch dir.
-func GarmDir(orchDir types.OrchDir) string {
+// garmDir returns the folder garm keeps its history and the pin signer's sealed key in, for this orch dir.
+func garmDir(orchDir types.OrchDir) string {
 	return filepath.Join(string(orchDir), "garm")
 }
 
@@ -45,5 +45,5 @@ func GarmEnv(environment []string, orchDir types.OrchDir) []string {
 			out = append(out, entry)
 		}
 	}
-	return append(out, "GARM_DIR="+GarmDir(orchDir))
+	return append(out, "GARM_DIR="+garmDir(orchDir))
 }

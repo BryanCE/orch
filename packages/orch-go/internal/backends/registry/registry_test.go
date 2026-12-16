@@ -62,9 +62,9 @@ func TestNewRegistryOwnsTheHerdrNotifier(t *testing.T) {
 
 func TestNewRegistryOfKeepsOrderAndReplaces(t *testing.T) {
 	r := NewRegistryOf(
-		WrapPlaced(fakeBackend{id: "alpha"}),
-		WrapPlaced(fakeBackend{id: "beta"}),
-		WrapPlaced(fakeBackend{id: "alpha", inside: true}),
+		wrapPlaced(fakeBackend{id: "alpha"}),
+		wrapPlaced(fakeBackend{id: "beta"}),
+		wrapPlaced(fakeBackend{id: "alpha", inside: true}),
 	)
 	if got := strings.Join(ids(r.AllBackends()), ","); got != "alpha,beta" {
 		t.Fatalf("order = %s", got)
@@ -80,8 +80,8 @@ func TestNewRegistryOfKeepsOrderAndReplaces(t *testing.T) {
 
 func TestDetectBackends(t *testing.T) {
 	r := NewRegistryOf(
-		WrapPlaced(fakeBackend{id: "alpha", available: true, inside: true}),
-		WrapPlaced(fakeBackend{id: "beta"}),
+		wrapPlaced(fakeBackend{id: "alpha", available: true, inside: true}),
+		wrapPlaced(fakeBackend{id: "beta"}),
 	)
 	detections, err := r.detectBackends(context.Background())
 	if err != nil {
@@ -94,9 +94,9 @@ func TestDetectBackends(t *testing.T) {
 
 func TestResolveBackend(t *testing.T) {
 	r := NewRegistryOf(
-		WrapPlaced(fakeBackend{id: "alpha", available: false, group: true}),
-		WrapPlaced(fakeBackend{id: "beta", available: true, group: false}),
-		WrapPlaced(fakeBackend{id: "gamma", available: true, group: true}),
+		wrapPlaced(fakeBackend{id: "alpha", available: false, group: true}),
+		wrapPlaced(fakeBackend{id: "beta", available: true, group: false}),
+		wrapPlaced(fakeBackend{id: "gamma", available: true, group: true}),
 	)
 	ctx := context.Background()
 	explicit, configured := "beta", "alpha"
@@ -122,7 +122,7 @@ func TestResolveBackend(t *testing.T) {
 
 func TestResolveBackendFallsBackToHeadless(t *testing.T) {
 	r := NewRegistryOf(
-		WrapPlaced(fakeBackend{id: "alpha", available: false, group: true}),
+		wrapPlaced(fakeBackend{id: "alpha", available: false, group: true}),
 		WrapHeadless(headless.NewHeadlessBackend(nil, func(error) {})),
 	)
 	chosen, err := r.ResolveBackend(context.Background(), ResolveBackendOptions{})
@@ -132,11 +132,11 @@ func TestResolveBackendFallsBackToHeadless(t *testing.T) {
 }
 
 func TestWrapHasGroupHomeAndInventory(t *testing.T) {
-	grouped := WrapPlaced(fakeBackend{id: "alpha", group: true})
+	grouped := wrapPlaced(fakeBackend{id: "alpha", group: true})
 	if !grouped.HasGroupHome() {
 		t.Fatal("a backend with a group home reports none")
 	}
-	bare := WrapPlaced(fakeBackend{id: "beta"})
+	bare := wrapPlaced(fakeBackend{id: "beta"})
 	if bare.HasGroupHome() {
 		t.Fatal("a backend with no group home reports one")
 	}

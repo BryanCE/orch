@@ -75,8 +75,8 @@ func inputRetry() *types.RetryPolicy {
 	return &policy
 }
 
-// OrcaBinary returns the Orca executable name for this operating system.
-func OrcaBinary() string {
+// orcaBinary returns the Orca executable name for this operating system.
+func orcaBinary() string {
 	if runtime.GOOS == "linux" {
 		return "orca-ide"
 	}
@@ -132,7 +132,7 @@ func envelope(output string) (json.RawMessage, orchd.Optional[string], error) {
 	return result, orchd.Optional[string]{}, nil
 }
 func (c *cli) run(args []string, ms int, policy types.RetryPolicy) (json.RawMessage, error) {
-	output, err := backends.RunPlexer(c.ctx, c.executor, OrcaBinary(), "orca", withJSON(args), ms, policy)
+	output, err := backends.RunPlexer(c.ctx, c.executor, orcaBinary(), "orca", withJSON(args), ms, policy)
 	if err != nil {
 		return nil, err
 	}
@@ -159,7 +159,7 @@ func (c *cli) mutation(args []string, timeout *int, policy *types.RetryPolicy) (
 func (c *cli) JSON(args []string) (json.RawMessage, error) {
 	return c.read(args, types.RetryPolicy{Retryable: retry.EachError})
 }
-func (c *cli) Ack(args []string, timeout *int, policy *types.RetryPolicy) error {
+func (c *cli) ack(args []string, timeout *int, policy *types.RetryPolicy) error {
 	_, err := c.mutation(args, timeout, policy)
 	return err
 }
@@ -170,7 +170,7 @@ func (c *cli) Version() orchd.Optional[string] {
 	}
 	return shared.ExtractVersion(out)
 }
-func (c *cli) ServerStatus() (orcaServerStatus, error) {
+func (c *cli) serverStatus() (orcaServerStatus, error) {
 	raw, err := c.read([]string{"status"}, types.RetryPolicy{Attempts: 1, Backoff: 1, Retryable: retry.EachError})
 	if err != nil {
 		var commandError *orcaCommandError
@@ -185,7 +185,7 @@ func (c *cli) ServerStatus() (orcaServerStatus, error) {
 	}
 	return orcaServerStatus{Running: true, Version: rawString(row["appVersion"])}, nil
 }
-func (c *cli) Reachable() (bool, error) { status, err := c.ServerStatus(); return status.Running, err }
+func (c *cli) Reachable() (bool, error) { status, err := c.serverStatus(); return status.Running, err }
 func (c *cli) Terminals(worktree orchd.Optional[string]) ([]orcaTerminal, error) {
 	args := []string{"terminal", "list"}
 	if worktree.Set {
@@ -220,7 +220,7 @@ func (c *cli) Exec(args []string, options *types.ExecFileSyncOptionsWithStringEn
 	if options != nil {
 		selected = *options
 	}
-	out, err := c.executor(c.ctx, OrcaBinary(), args, selected, types.RetryPolicy{Retryable: retry.EachError})
+	out, err := c.executor(c.ctx, orcaBinary(), args, selected, types.RetryPolicy{Retryable: retry.EachError})
 	if err != nil {
 		return "", fmt.Errorf("%s", backends.BuildCommandFailure("orca", args, backends.ToolErrorDetail(backends.ToolErrorRecordFromError(err))))
 	}

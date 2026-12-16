@@ -47,8 +47,8 @@ func (b harnessBridge) Worker() bool { return b.worker }
 // compactionHarness shows a harness's turn-end event to the compaction watcher.
 type compactionHarness struct{ harness types.HarnessApi }
 
-// OnTurnEnd runs the handler as each turn ends.
-func (h compactionHarness) OnTurnEnd(handler func(compactionContext)) {
+// onTurnEnd runs the handler as each turn ends.
+func (h compactionHarness) onTurnEnd(handler func(compactionContext)) {
 	h.harness.On("turn_end", func(_ json.RawMessage, ctx types.HarnessContext) json.RawMessage {
 		handler(compactionContext{ctx: ctx})
 		return nil
@@ -79,8 +79,8 @@ func (c compactionContext) Tokens() orchd.Optional[float64] {
 	return usage.Tokens
 }
 
-// RequestCompact asks the harness to compact, and calls onSettle when it finishes or fails.
-func (c compactionContext) RequestCompact(onSettle func()) {
+// requestCompact asks the harness to compact, and calls onSettle when it finishes or fails.
+func (c compactionContext) requestCompact(onSettle func()) {
 	c.ctx.Compact(types.HarnessCompactOptions{OnComplete: onSettle, OnError: func(error) { onSettle() }})
 }
 

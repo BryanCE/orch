@@ -11,3 +11,5 @@ const OutcomesFile = outcomes_file
 const ScoresFile = scores_file
 
 var IsForeignKeyRefusal = isForeignKeyRefusal
+
+var PresenceAgentDir = presenceAgentDir

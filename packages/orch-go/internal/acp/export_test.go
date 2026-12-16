@@ -10,3 +10,7 @@ var OptionKind = optionKind
 var RawText = rawText
 var SelectValues = selectValues
 var SelectedValue = selectedValue
+
+type AcpSession = acpSession
+
+var OutcomeOf = outcomeOf

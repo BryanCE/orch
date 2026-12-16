@@ -72,3 +72,18 @@ var XWithHostFacts = withHostFacts
 var XWriteForms = writeForms
 
 type XWriteGate = writeGate
+
+const PaneNeedInput = paneNeedInput
+const PaneNeedPane = paneNeedPane
+
+var AdoptAgent = adoptAgent
+var AttachHeld = attachHeld
+var CoversAgent = coversAgent
+var GovernWrite = governWrite
+var LiveWorktreeOwner = liveWorktreeOwner
+var NotTheHuman = notTheHuman
+var ReapCandidates = reapCandidates
+var RefuseChained = refuseChained
+var RequireOriginPeer = requireOriginPeer
+var RequirePeer = requirePeer
+var RestartPipes = restartPipes

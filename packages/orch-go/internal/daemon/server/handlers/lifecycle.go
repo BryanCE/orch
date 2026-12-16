@@ -335,7 +335,7 @@ func spawnOnHost(ctx context.Context, state *server.DaemonState, hostName string
 }
 
 func governLifecycle(ctx context.Context, state *server.DaemonState, target string, caller *orchd.Caller, actor, actorSpace string, operator, steal, crossSpace orchd.Optional[bool]) error {
-	return GovernWrite(ctx, state, target, writeGovernance(caller, actor, actorSpace, operator, steal, crossSpace), state.Services.Logger)
+	return governWrite(ctx, state, target, writeGovernance(caller, actor, actorSpace, operator, steal, crossSpace), state.Services.Logger)
 }
 
 // SetModel switches the model of an agent, here or on its host. It errors when the agent refuses

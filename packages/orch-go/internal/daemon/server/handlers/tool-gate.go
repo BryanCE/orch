@@ -66,7 +66,7 @@ func runRuling(ruling orchd.ToolGateResultRunRuling) (wire.ToolGateResult, error
 // grant.
 func deniedRuling(ctx context.Context, db *store.Store, settings types.OrchSettings, call shellCall) (*wire.ToolGateResult, error) {
 	denied := settings.DeniedCommands
-	covered, err := CoversAgent(ctx, db, denied.AppliesTo, types.AgentId(call.request.Key))
+	covered, err := coversAgent(ctx, db, denied.AppliesTo, types.AgentId(call.request.Key))
 	if err != nil {
 		return nil, err
 	}

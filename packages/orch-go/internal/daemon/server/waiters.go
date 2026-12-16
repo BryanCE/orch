@@ -9,9 +9,9 @@ import (
 	"github.com/BryanCE/orch/packages/orch-go/internal/store"
 )
 
-// Waits are the waiters orchd's requests hold open, one orchd's own. Each is keyed as its comment says.
+// waits are the waiters orchd's requests hold open, one orchd's own. Each is keyed as its comment says.
 // The zero value holds no waiter and is ready to use.
-type Waits struct {
+type waits struct {
 	// Question is keyed by agent id. Changed when a question of the agent is asked, answered or dropped.
 	Question Waiters
 	// Status is keyed by agent id. Changed when the agent's status row is written or its bridge attaches or detaches.
@@ -28,28 +28,28 @@ const outboxKey = "outbox"
 // NoDeadline is the wait that has no deadline: it ends only when its settled function holds or its context ends.
 const NoDeadline = time.Duration(math.MaxInt64)
 
-// WakeOutbox wakes the outbox loop. It is called where a write enters the outbox, where a delivery
+// wakeOutbox wakes the outbox loop. It is called where a write enters the outbox, where a delivery
 // attempt ends and sets its row's retry time, and where an agent's status or link changes.
-func WakeOutbox(wake *WakeSignal) {
+func wakeOutbox(wake *wakeSignal) {
 	wake.wakes.Add(1)
 	wake.outbox.Changed(outboxKey)
 }
 
 // OutboxQueued is called after a row is inserted into the outbox. The insert is a queued write,
 // so it is landed first, and then the loop is woken to read it.
-func OutboxQueued(ctx context.Context, wake *WakeSignal, db *store.Store) {
+func OutboxQueued(ctx context.Context, wake *wakeSignal, db *store.Store) {
 	db.DrainWrites(ctx)
-	WakeOutbox(wake)
+	wakeOutbox(wake)
 }
 
-// OutboxWakeCount returns how many times WakeOutbox has been called.
-func OutboxWakeCount(wake *WakeSignal) uint64 {
+// OutboxWakeCount returns how many times wakeOutbox has been called.
+func OutboxWakeCount(wake *wakeSignal) uint64 {
 	return wake.wakes.Load()
 }
 
-// OutboxWaitSince waits until WakeOutbox has been called past seen, or until wait passes. It returns
+// OutboxWaitSince waits until wakeOutbox has been called past seen, or until wait passes. It returns
 // true when the outbox was woken and false when wait passed first, and ctx's error when ctx ends first.
-func OutboxWaitSince(ctx context.Context, wake *WakeSignal, seen uint64, wait time.Duration) (bool, error) {
+func OutboxWaitSince(ctx context.Context, wake *wakeSignal, seen uint64, wait time.Duration) (bool, error) {
 	return wake.outbox.SettledWithin(ctx, []string{outboxKey}, wait, func() (bool, error) {
 		return OutboxWakeCount(wake) != seen, nil
 	})
@@ -59,7 +59,7 @@ func OutboxWaitSince(ctx context.Context, wake *WakeSignal, seen uint64, wait ti
 // link attaches or detaches, and wakes the outbox, which may now deliver to that agent.
 func AgentStatusChanged(state *DaemonState, key string) {
 	state.Waits.Status.Changed(key)
-	WakeOutbox(state.Wake)
+	wakeOutbox(state.Wake)
 }
 
 // Waiters holds requests open until something changes, by key. The zero value holds none.

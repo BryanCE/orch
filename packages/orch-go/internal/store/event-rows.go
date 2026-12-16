@@ -42,7 +42,7 @@ func (s *Store) AppendEvent(ctx context.Context, ts float64, event types.NotifyE
 		return types.StoredEvent{}, err
 	}
 	seq := last + 1
-	if err := s.QueueWrite(ctx, func(ctx context.Context, q queryer) error {
+	if err := s.queueWrite(ctx, func(ctx context.Context, q queryer) error {
 		_, err := q.Exec(ctx, stmt("INSERT INTO events (seq, ts, payload) VALUES (?, ?, ?)", seq, int64(ts), string(payload)))
 		return err
 	}); err != nil {

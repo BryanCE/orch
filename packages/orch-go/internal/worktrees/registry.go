@@ -14,7 +14,7 @@ func WorktreeProvider(getenv func(string) string, id types.WorktreeProviderId, c
 	case orchd.Git:
 		return gitWorktrees(config, exec), nil
 	case orchd.Worktrunk:
-		return WorktrunkWorktrees(getenv, config, exec), nil
+		return worktrunkWorktrees(getenv, config, exec), nil
 	}
 	return nil, errors.New("PROVIDERS[id] is not a function")
 }

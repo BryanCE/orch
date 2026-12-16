@@ -8,7 +8,7 @@ import (
 
 // InsertControlOutcome records what an agent did with a control command.
 func (s *Store) InsertControlOutcome(ctx context.Context, outcome types.ControlOutcomeRecord) error {
-	if err := s.QueueWrite(ctx, func(ctx context.Context, q queryer) error {
+	if err := s.queueWrite(ctx, func(ctx context.Context, q queryer) error {
 		_, err := q.Exec(ctx, stmt("INSERT INTO control_outcomes (id, agent_id, command, requested, settled_at, error) VALUES (?, ?, ?, ?, ?, ?)", outcome.ID, outcome.AgentID, outcome.Command, string(outcome.Requested), outcome.SettledAt, outcome.Error))
 		return err
 	}); err != nil {

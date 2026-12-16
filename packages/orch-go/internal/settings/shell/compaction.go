@@ -20,7 +20,7 @@ const harnessDefault = "harness default"
 
 // cancelWith closes the edit with the value unchanged and says why.
 func cancelWith(session *Session, editing types.EditingState, status string) {
-	CancelEdit(session, editing, orchd.Some(status))
+	cancelEdit(session, editing, orchd.Some(status))
 }
 
 // tokenText prints a token count the way JavaScript prints a number.
@@ -209,7 +209,7 @@ func pickCompactingHarness(ctx context.Context, session *Session, offers composi
 		return nil, err
 	}
 	if id == nil {
-		CancelEdit(session, editing, orchd.Optional[string]{})
+		cancelEdit(session, editing, orchd.Optional[string]{})
 	}
 	return id, nil
 }
@@ -240,7 +240,7 @@ func editCompaction(ctx context.Context, session *Session, offers composition.Ha
 		return err
 	}
 	if model == nil {
-		CancelEdit(session, editing, orchd.Optional[string]{})
+		cancelEdit(session, editing, orchd.Optional[string]{})
 		return nil
 	}
 	initial := ""
@@ -252,7 +252,7 @@ func editCompaction(ctx context.Context, session *Session, offers composition.Ha
 		return err
 	}
 	if !typed.Set {
-		CancelEdit(session, editing, orchd.Optional[string]{})
+		cancelEdit(session, editing, orchd.Optional[string]{})
 		return nil
 	}
 	tokens, err := parseTokens(typed.Value)

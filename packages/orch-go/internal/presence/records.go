@@ -20,19 +20,19 @@ type storeRecords struct {
 func (book *Book) Records() *types.AgentRecords {
 	records := storeRecords{db: book.db}
 	return &types.AgentRecords{
-		RegisterSpawned: records.RegisterSpawned,
-		RecordRelaunch:  records.RecordRelaunch,
-		RecordedHandle:  records.RecordedHandle,
+		RegisterSpawned: records.registerSpawned,
+		RecordRelaunch:  records.recordRelaunch,
+		RecordedHandle:  records.recordedHandle,
 		PaneHandle:      records.PaneHandle,
 	}
 }
 
-func (r storeRecords) RegisterSpawned(ctx context.Context, input types.SpawnRegistration) error {
+func (r storeRecords) registerSpawned(ctx context.Context, input types.SpawnRegistration) error {
 	_, err := registration.RegisterSpawnedAgent(ctx, r.db(), input)
 	return err
 }
 
-func (r storeRecords) RecordRelaunch(ctx context.Context, key string, process types.ProcessInstance, handle string, at time.Time) error {
+func (r storeRecords) recordRelaunch(ctx context.Context, key string, process types.ProcessInstance, handle string, at time.Time) error {
 	db := r.db()
 	agent, err := processplace.PlaceHere(ctx, db, key)
 	if err != nil {
@@ -45,7 +45,7 @@ func (r storeRecords) RecordRelaunch(ctx context.Context, key string, process ty
 	return db.SetHandle(ctx, agent, now, handle)
 }
 
-func (r storeRecords) RecordedHandle(ctx context.Context, agent types.HereAgent) (orchd.Optional[string], error) {
+func (r storeRecords) recordedHandle(ctx context.Context, agent types.HereAgent) (orchd.Optional[string], error) {
 	pane, err := r.db().PaneOf(ctx, agent)
 	if err != nil {
 		return orchd.Optional[string]{}, err

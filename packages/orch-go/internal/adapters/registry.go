@@ -11,13 +11,13 @@ import (
 	"github.com/BryanCE/orch/packages/orch-go/internal/types"
 )
 
-// AllAdapters returns every registered agent adapter in registration order.
-func AllAdapters(packageRoot string, book *presence.Book) []types.AgentAdapter {
+// allAdapters returns every registered agent adapter in registration order.
+func allAdapters(packageRoot string, book *presence.Book) []types.AgentAdapter {
 	return []types.AgentAdapter{
-		NewPiAdapter(packageRoot, book).Declared(),
-		NewOmpAdapter(packageRoot, book).Declared(),
+		newPiAdapter(packageRoot, book).Declared(),
+		newOmpAdapter(packageRoot, book).Declared(),
 		CodexAdapterValue(),
-		NewClaudeAdapter(packageRoot, book).Declared(),
+		newClaudeAdapter(packageRoot, book).Declared(),
 		OpencodeAdapterValue(),
 	}
 }
@@ -25,7 +25,7 @@ func AllAdapters(packageRoot string, book *presence.Book) []types.AgentAdapter {
 // WarmAdapterCatalogues starts every harness's registry query at once and waits for none of them.
 // A harness whose warm-up fails is logged: nothing waits on it, and a spawn asks the harness again.
 func WarmAdapterCatalogues(ctx context.Context, catalogue types.ModelCatalogue, packageRoot string, book *presence.Book, logger types.Logger) {
-	for _, adapter := range AllAdapters(packageRoot, book) {
+	for _, adapter := range allAdapters(packageRoot, book) {
 		if adapter.ModelWarm != nil {
 			warm := adapter.ModelWarm
 			go func() {
@@ -42,7 +42,7 @@ func RefreshAdapterCatalogues(ctx context.Context, catalogue types.ModelCatalogu
 	if err := catalogue.Forget(); err != nil {
 		return err
 	}
-	adapters := AllAdapters(packageRoot, book)
+	adapters := allAdapters(packageRoot, book)
 	errors := make([]error, len(adapters))
 	var wait sync.WaitGroup
 	for i := range adapters {
@@ -85,7 +85,7 @@ func SyncAdapterSettingsFiles(orchDir types.OrchDir, settings types.OrchSettings
 
 // GetAdapter finds an adapter by id.
 func GetAdapter(id types.AdapterId, packageRoot string, book *presence.Book) (*types.AgentAdapter, bool) {
-	for _, adapter := range AllAdapters(packageRoot, book) {
+	for _, adapter := range allAdapters(packageRoot, book) {
 		if adapter.Id == id {
 			return &adapter, true
 		}
@@ -99,7 +99,7 @@ func ResolveAdapter(id types.AdapterId, packageRoot string, book *presence.Book)
 	if found {
 		return *adapter, nil
 	}
-	ids := AllAdapters(packageRoot, book)
+	ids := allAdapters(packageRoot, book)
 	supported := make([]string, 0, len(ids))
 	for _, candidate := range ids {
 		supported = append(supported, string(candidate.Id))

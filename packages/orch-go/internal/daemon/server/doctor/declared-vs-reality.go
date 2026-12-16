@@ -194,9 +194,9 @@ func nullableText(value orchd.Optional[string]) string {
 	return value.Value
 }
 
-// CheckDeclaredVsReality compares recorded state with the process, plexer, and harness facts that
+// checkDeclaredVsReality compares recorded state with the process, plexer, and harness facts that
 // can be observed now.
-func CheckDeclaredVsReality(ctx context.Context, liveness *processplace.Liveness, backends *registry.Registry, orchDir types.OrchDir, db *store.Store, dependencies *types.DeclaredVsRealityDependencies) (types.CheckResult, error) {
+func checkDeclaredVsReality(ctx context.Context, liveness *processplace.Liveness, backends *registry.Registry, orchDir types.OrchDir, db *store.Store, dependencies *types.DeclaredVsRealityDependencies) (types.CheckResult, error) {
 	c := check{"declared-vs-reality", "Declared vs reality"}
 	if _, err := os.Stat(store.DatabasePath(orchDir)); os.IsNotExist(err) {
 		return c.verdict(nil, "no store to compare"), nil

@@ -314,7 +314,7 @@ func RunDoctor(ctx context.Context, liveness *processplace.Liveness, services Do
 	}))
 	add("backend-versions", "Backend versions", runnerPlain(func() types.CheckResult { return checkBackendVersions(ctx, services.Backends) }))
 	add("declared-vs-reality", "Declared vs reality", func() (types.CheckResult, error) {
-		return CheckDeclaredVsReality(ctx, liveness, services.Backends, orchDir, db, nil)
+		return checkDeclaredVsReality(ctx, liveness, services.Backends, orchDir, db, nil)
 	})
 	add("malformed-presence", "Malformed presence records", func() (types.CheckResult, error) { return checkMalformedPresenceRecords(orchDir) })
 	add("dead-agents", "Dead agent rows", func() (types.CheckResult, error) { return checkDeadAgents(ctx, db, services.Presence, now()) })
@@ -322,30 +322,30 @@ func RunDoctor(ctx context.Context, liveness *processplace.Liveness, services Do
 	add("unscoped-tasks", "Unscoped queue tasks", runnerPlain(func() types.CheckResult { return checkUnscopedTasks(ctx, db, now()) }))
 	add("unrunnable-tasks", "Unrunnable queue tasks", func() (types.CheckResult, error) { return checkUnrunnableTasks(ctx, db, now()) })
 	add("extension-staleness", "Extension staleness", func() (types.CheckResult, error) {
-		return CheckExtensionStaleness(ctx, orchDir, services.Presence, services.PackageRoot, services.BundlePath)
+		return checkExtensionStaleness(ctx, orchDir, services.Presence, services.PackageRoot, services.BundlePath)
 	})
 	add("help-docs", "Help docs", func() (types.CheckResult, error) {
 		names, err := services.CommandNames()
 		if err != nil {
 			return types.CheckResult{}, err
 		}
-		return CheckHelpDocs(services.PackageRoot, names), nil
+		return checkHelpDocs(services.PackageRoot, names), nil
 	})
 	add("settings", "Settings validity", runnerPlain(func() types.CheckResult {
 		return withLoadError(checkSettingsFile(ctx, services.settingsRegistry, orchDir), read.loadErr)
 	}))
-	add("project-settings", "Project settings", runnerPlain(func() types.CheckResult { return CheckProjectSettings(ctx, projectFile) }))
+	add("project-settings", "Project settings", runnerPlain(func() types.CheckResult { return checkProjectSettings(ctx, projectFile) }))
 	add("runtime", "Declared runtime", runnerPlain(func() types.CheckResult {
 		if current == nil {
 			return types.CheckResult{CheckFinding: orchd.CheckFinding{Id: "runtime", Label: "Declared runtime", Status: types.CheckStatusSkip, Detail: "settings unavailable"}}
 		}
-		return CheckRuntime(*current, services.Observations, services.Getenv)
+		return checkRuntime(*current, services.Observations, services.Getenv)
 	}))
 	addSettingsDependent(current, "skill-links", "Skill links", func(settings *types.OrchSettings) (types.CheckResult, error) {
-		return CheckSkillLinks(settings, assets.Files, services.Getenv), nil
+		return checkSkillLinks(settings, assets.Files, services.Getenv), nil
 	})
 	addSettingsDependent(current, "spawn-limits", "Spawn limits", func(settings *types.OrchSettings) (types.CheckResult, error) {
-		return CheckSpawnLimits(ctx, settings), nil
+		return checkSpawnLimits(ctx, settings), nil
 	})
 	addSettingsDependent(current, "provenance-depth", "Provenance depth", func(settings *types.OrchSettings) (types.CheckResult, error) {
 		return checkProvenanceDepth(ctx, db, settings)
@@ -355,7 +355,7 @@ func RunDoctor(ctx context.Context, liveness *processplace.Liveness, services Do
 	})
 	addSettingsDependent(merged, "command-locks", "Command locks", func(settings *types.OrchSettings) (types.CheckResult, error) {
 		var unresolved error
-		result := CheckCommandLocks(ctx, settings, func(id string) bool {
+		result := checkCommandLocks(ctx, settings, func(id string) bool {
 			adapter, err := adapters.ResolveAdapter(types.AdapterId(id), services.PackageRoot, services.Presence)
 			if err != nil {
 				unresolved = err
@@ -370,7 +370,7 @@ func RunDoctor(ctx context.Context, liveness *processplace.Liveness, services Do
 		if settings != nil {
 			grants = &settings.Grants
 		}
-		return CheckGrantSigning(ctx, orchDir, grants, db, now, services.Getenv, os.Environ(), services.PackageRoot, runtime.GOOS, runtime.GOARCH, services.Runner), nil
+		return checkGrantSigning(ctx, orchDir, grants, db, now, services.Getenv, os.Environ(), services.PackageRoot, runtime.GOOS, runtime.GOARCH, services.Runner), nil
 	})
 	addSettingsDependent(current, "orch-release", "orch release", func(settings *types.OrchSettings) (types.CheckResult, error) {
 		var update *types.UpdateSettings
@@ -381,16 +381,16 @@ func RunDoctor(ctx context.Context, liveness *processplace.Liveness, services Do
 	})
 	add("notifications", "Desktop notifications", runnerPlain(func() types.CheckResult { return checkNotifications(services.Backends, bins) }))
 	addSettingsDependent(current, "notify-sinks", "Notification sinks", func(settings *types.OrchSettings) (types.CheckResult, error) {
-		return CheckNotifySinks(services.Backends, settings, bins), nil
+		return checkNotifySinks(services.Backends, settings, bins), nil
 	})
-	add("notifiers", "Notifiers", func() (types.CheckResult, error) { return CheckNotifiers(ctx, orchDir, current, logger) })
+	add("notifiers", "Notifiers", func() (types.CheckResult, error) { return checkNotifiers(ctx, orchDir, current, logger) })
 	add("orchdir-location", "ORCH_DIR location", runnerPlain(func() types.CheckResult { return checkOrchDirLocation(ctx, services.Getenv, orchDir) }))
 	add("orchd-registration", "orchd registration", runnerPlain(func() types.CheckResult {
 		return checkDaemonRegistration(services.Getenv, services.HostOS, services.TempDir, services.Home, services.Alive)
 	}))
-	add("orchd", "orchd presence", runnerPlain(func() types.CheckResult { return CheckDaemonPresence(orchDir, services.Alive) }))
-	add("orchd-staleness", "orchd code", func() (types.CheckResult, error) { return CheckDaemonStaleness(orchDir) })
-	add("orchd-lock", "orchd lock", runnerPlain(func() types.CheckResult { return CheckDaemonLock(orchDir, services.Alive) }))
+	add("orchd", "orchd presence", runnerPlain(func() types.CheckResult { return checkDaemonPresence(orchDir, services.Alive) }))
+	add("orchd-staleness", "orchd code", func() (types.CheckResult, error) { return checkDaemonStaleness(orchDir) })
+	add("orchd-lock", "orchd lock", runnerPlain(func() types.CheckResult { return checkDaemonLock(orchDir, services.Alive) }))
 	add("orchd-socket", "orchd socket", runnerPlain(func() types.CheckResult { return checkDaemonSocket(services.Socket, int64(os.Getpid())) }))
 	add("os-executors", "OS-side executors", runnerPlain(func() types.CheckResult {
 		return checkOsExecutors(services.Getenv, services.HostOS, services.TempDir, services.Home, services.Alive)

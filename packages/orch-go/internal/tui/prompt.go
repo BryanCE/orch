@@ -163,8 +163,8 @@ func cursorMove(key Key) int {
 	return 0
 }
 
-// Wrapped is the cursor after a move of delta in a list of total rows, past either end onto the other.
-func Wrapped(cursor, delta, total int) int {
+// wrapped is the cursor after a move of delta in a list of total rows, past either end onto the other.
+func wrapped(cursor, delta, total int) int {
 	if total == 0 {
 		return 0
 	}
@@ -208,7 +208,7 @@ func Select(ctx context.Context, screen Screen, choices []string, initial *strin
 		if key.Name == "return" {
 			return Submit
 		}
-		cursor = Wrapped(cursor, cursorMove(key), len(choices))
+		cursor = wrapped(cursor, cursorMove(key), len(choices))
 		return Continue
 	})
 	if err != nil {
@@ -254,9 +254,9 @@ func choiceEnabled(disabled []bool) func(index int) bool {
 
 // skipDisabled is the cursor moved delta places, wrapping, past any disabled choices.
 func skipDisabled(choices []string, enabled func(int) bool, cursor, delta int) int {
-	next := Wrapped(cursor, delta, len(choices))
+	next := wrapped(cursor, delta, len(choices))
 	for steps := 1; delta != 0 && !enabled(next) && steps < len(choices); steps++ {
-		next = Wrapped(next, delta, len(choices))
+		next = wrapped(next, delta, len(choices))
 	}
 	return next
 }
@@ -542,9 +542,9 @@ func (a *autocomplete) edit(key Key) {
 func (a *autocomplete) move(key Key) bool {
 	switch key.Name {
 	case "up":
-		a.cursor = Wrapped(a.cursor, -1, len(a.matches))
+		a.cursor = wrapped(a.cursor, -1, len(a.matches))
 	case "down":
-		a.cursor = Wrapped(a.cursor, 1, len(a.matches))
+		a.cursor = wrapped(a.cursor, 1, len(a.matches))
 	default:
 		return false
 	}

@@ -25,8 +25,8 @@ const (
 	// settings_check_relative_path is the schema check for relative paths.
 	settings_check_relative_path = "relative-path"
 
-	// SETTINGS_FILE is the settings filename.
-	SETTINGS_FILE = "settings.json"
+	// settings_FILE is the settings filename.
+	settings_FILE = "settings.json"
 )
 
 // NOTIFY_DEFAULT_ON are the states a notify entry delivers on when it declares no on list.
@@ -59,9 +59,9 @@ func notifySimpleIDs() []string {
 }
 
 // isGlobalOnlyKey reports whether key, a dotted settings path, may live only in the global file: it is a
-// global-only section or a global-only setting, as GlobalOnlyKeys lists them, or under one of them.
+// global-only section or a global-only setting, as globalOnlyKeys lists them, or under one of them.
 func (r *Registry) isGlobalOnlyKey(key string) bool {
-	for _, root := range GlobalOnlyKeys(r.specs, r.globalOnlyOrder) {
+	for _, root := range globalOnlyKeys(r.specs, r.globalOnlyOrder) {
 		if key == root || strings.HasPrefix(key, root+".") {
 			return true
 		}
@@ -71,7 +71,7 @@ func (r *Registry) isGlobalOnlyKey(key string) bool {
 
 // SettingsPath returns the path of an orch dir's settings.json.
 func SettingsPath(orchDir string) types.SettingsFilePath {
-	return types.SettingsFilePath(filepath.Join(orchDir, SETTINGS_FILE))
+	return types.SettingsFilePath(filepath.Join(orchDir, settings_FILE))
 }
 
 // SettingsTemporaryPath returns the temporary path used while writing a settings file.

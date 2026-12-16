@@ -32,14 +32,14 @@ func (fakeHarness) ExtractResult(context.Context, types.ResultExtractionInput) (
 }
 
 // newTestBackend composes a backend inside a tmux pane whose tmux runs through a recorder.
-func newTestBackend(reply func(run.Command) ([]byte, error)) (*TmuxBackend, *run.Recorder) {
+func newTestBackend(reply func(run.Command) ([]byte, error)) (*tmuxBackend, *run.Recorder) {
 	recorder := &run.Recorder{Reply: reply}
 	env := map[string]string{"TMUX": "/tmp/tmux-1000/default,1,0", "TMUX_PANE": "%0"}
 	backend := testBackend(recorder.Run, func(name string) string { return env[name] })
 	return backend, recorder
 }
 
-func testBackend(runner run.Runner, getenv func(string) string) *TmuxBackend {
+func testBackend(runner run.Runner, getenv func(string) string) *tmuxBackend {
 	observe := func(types.ToolExecRecord) {}
 	now := time.Now
 	homeExec := func(ctx context.Context, args []string) (string, error) {

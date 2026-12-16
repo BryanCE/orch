@@ -22,8 +22,8 @@ import (
 	"github.com/BryanCE/orch/packages/orch-go/internal/types"
 )
 
-// PasswordEnv is the variable an OpenCode 2 client uses for its password.
-const PasswordEnv = "OPENCODE_PASSWORD"
+// passwordEnv is the variable an OpenCode 2 client uses for its password.
+const passwordEnv = "OPENCODE_PASSWORD"
 
 const legacyPasswordEnv = "OPENCODE_SERVER_PASSWORD"
 
@@ -70,9 +70,9 @@ func newOpencodeServerOwner() *opencodeServerOwner {
 	return &opencodeServerOwner{password: rand.Text()}
 }
 
-// ClientEnv returns the variables a client of this owner's server needs.
+// clientEnv returns the variables a client of this owner's server needs.
 func (o *opencodeServerOwner) ClientEnv() map[string]string {
-	return map[string]string{PasswordEnv: o.password}
+	return map[string]string{passwordEnv: o.password}
 }
 
 // Shutdown closes the owner's server, whoever borrows it.
@@ -359,7 +359,7 @@ func serverEnv(password string) map[string]string {
 			env[key] = value
 		}
 	}
-	env[PasswordEnv] = password
+	env[passwordEnv] = password
 	return env
 }
 
@@ -431,7 +431,7 @@ func (o *opencodeServerOwner) start(ctx context.Context, open types.SessionOpenC
 	server := &runningOpencodeServer{
 		url:           url,
 		pid:           int(child.PID),
-		env:           map[string]string{PasswordEnv: password},
+		env:           map[string]string{passwordEnv: password},
 		exited:        make(chan struct{}),
 		child:         child,
 		logger:        open.Logger,

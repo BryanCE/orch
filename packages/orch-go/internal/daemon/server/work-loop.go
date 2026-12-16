@@ -95,25 +95,25 @@ func currentAttempt(task orchd.Task) *orchd.TaskAttempt {
 	return &task.Attempts[len(task.Attempts)-1]
 }
 
-// StatusStamp is what an agent's reported status says about the dispatch it answers.
-type StatusStamp struct {
+// statusStamp is what an agent's reported status says about the dispatch it answers.
+type statusStamp struct {
 	DispatchId orchd.Optional[string]
 	UpdatedAt  orchd.Optional[float64]
 }
 
-func stampOf(entry orchd.PresenceEntry) *StatusStamp {
+func stampOf(entry orchd.PresenceEntry) *statusStamp {
 	if entry.Status == nil {
 		return nil
 	}
 	updatedAt := entry.Status.UpdatedAt
-	return &StatusStamp{DispatchId: entry.Status.DispatchId, UpdatedAt: orchd.Some(updatedAt)}
+	return &statusStamp{DispatchId: entry.Status.DispatchId, UpdatedAt: orchd.Some(updatedAt)}
 }
 
-// StatusSpeaksForTask is true when the agent's reported status speaks for THIS task's dispatch:
+// statusSpeaksForTask is true when the agent's reported status speaks for THIS task's dispatch:
 // the ids match, or the bridge reports none at all (hook-based harnesses cannot attribute one). A
 // status carrying a DIFFERENT id is another prompt's, an orchestrator's own dispatch, say, and
 // settling from it is how results crossed wires.
-func StatusSpeaksForTask(status *StatusStamp, task orchd.Task) bool {
+func statusSpeaksForTask(status *statusStamp, task orchd.Task) bool {
 	if status == nil {
 		return false
 	}
@@ -344,7 +344,7 @@ func taskEvent(ctx context.Context, db *store.Store, entry orchd.PresenceEntry, 
 	}
 	// A task is held by this orchd: its event names the enqueuer's host while the store holds
 	// the enqueuer, and this orchd's own host once it does not.
-	host, err := EventHost(ctx, db, task.EnqueuedBy)
+	host, err := eventHost(ctx, db, task.EnqueuedBy)
 	if err != nil {
 		return orchd.NotifyEvent{}, err
 	}
@@ -404,7 +404,7 @@ func settleOneClaimedTask(ctx context.Context, state *DaemonState, install types
 	if !held || runner.entry.Liveness == "dead" {
 		return failOrphanedClaim(ctx, state, task, attempt, runner, held, emit)
 	}
-	if !StatusSpeaksForTask(stampOf(runner.entry), task) {
+	if !statusSpeaksForTask(stampOf(runner.entry), task) {
 		return nil
 	}
 	return settleReportedStatus(ctx, state, install, emit, logger, runner.entry, task)
@@ -469,7 +469,7 @@ type questionReaskState struct {
 	GaveUp      bool
 }
 
-// reaskQuestionsOptions are the open questions, the clock, the policy and the memory ReaskQuestions decides with.
+// reaskQuestionsOptions are the open questions, the clock, the policy and the memory reaskQuestions decides with.
 type reaskQuestionsOptions struct {
 	Questions  []store.PendingQuestionRow
 	NowMs      int64
@@ -479,9 +479,9 @@ type reaskQuestionsOptions struct {
 	Emit       func(question store.PendingQuestionRow, askCount int64, gaveUp bool)
 }
 
-// ReaskQuestions decides which open questions need another asking event. The store and clock are
+// reaskQuestions decides which open questions need another asking event. The store and clock are
 // injected so this policy remains deterministic and does not sleep in its tests.
-func ReaskQuestions(options reaskQuestionsOptions) {
+func reaskQuestions(options reaskQuestionsOptions) {
 	pending := map[string]bool{}
 	for _, question := range options.Questions {
 		pending[question.ID] = true
@@ -532,12 +532,12 @@ func reaskEvent(ctx context.Context, db *store.Store, question store.PendingQues
 	return &asked, nil
 }
 
-func settleAndReport(ctx context.Context, wake *WakeSignal, db *store.Store, install types.GlobalSettings, taskID string, logger types.Logger, clock func() time.Time, record func() (orchd.Task, error)) (orchd.Task, error) {
+func settleAndReport(ctx context.Context, wake *wakeSignal, db *store.Store, install types.GlobalSettings, taskID string, logger types.Logger, clock func() time.Time, record func() (orchd.Task, error)) (orchd.Task, error) {
 	settled, err := record()
 	if err != nil {
 		return orchd.Task{}, err
 	}
-	if err := DeliverTaskResult(ctx, wake, db, &install, taskID, clock(), logger); err != nil {
+	if err := deliverTaskResult(ctx, wake, db, &install, taskID, clock(), logger); err != nil {
 		return orchd.Task{}, err
 	}
 	return settled, nil
@@ -648,7 +648,7 @@ func workLoopEmitter(state *DaemonState, options types.WorkOptions) emitter {
 		if err != nil {
 			return err
 		}
-		EmitAndNotify(state, func(types.NotifyEvent) {}, current.Notify, event, &orchDir, options.Settings, options.Logger)
+		emitAndNotify(state, func(types.NotifyEvent) {}, current.Notify, event, &orchDir, options.Settings, options.Logger)
 		return nil
 	})
 }
@@ -659,7 +659,7 @@ func sweepRetentionIfDue(ctx context.Context, state *DaemonState, options types.
 	if !interval.Set || (swept && nowMs-lastSweepAt < interval.Value) {
 		return lastSweepAt, swept
 	}
-	counts := SweepExpiredRows(ctx, state.Directory, storeOf(state), state.Presence, state.Backends, SweepSettings{Retention: install.Retention}, time.UnixMilli(nowMs), options.Logger)
+	counts := sweepExpiredRows(ctx, state.Directory, storeOf(state), state.Presence, state.Backends, sweepSettings{Retention: install.Retention}, time.UnixMilli(nowMs), options.Logger)
 	if anySwept(counts) {
 		options.Logger.Info("retention.swept", orchlog.Int("queue", counts.Queue), orchlog.Int("outbox", counts.Outbox), orchlog.Int("control_outcomes", counts.ControlOutcomes), orchlog.Int("events", counts.Events), orchlog.Int("runs", counts.Runs), orchlog.Int("ended_agents", counts.EndedAgents), orchlog.Int("logs", counts.Logs))
 	}
@@ -673,7 +673,7 @@ func reaskDueQuestions(ctx context.Context, db *store.Store, install types.Globa
 		return err
 	}
 	var reaskErr error
-	ReaskQuestions(reaskQuestionsOptions{
+	reaskQuestions(reaskQuestionsOptions{
 		Questions:  pending,
 		NowMs:      nowMs,
 		IntervalMs: install.Questions.RenagMS,

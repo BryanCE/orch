@@ -99,8 +99,8 @@ func resolveActiveDefault[Id ~string](selected []Id, flagProvided bool, interact
 	return pick(selected)
 }
 
-// ResolveModelAssignments resolves repeatable model flags to the selected harnesses without crossing vocabularies.
-func ResolveModelAssignments(flags []string, harnesses []types.AdapterId) (map[types.AdapterId]string, error) {
+// resolveModelAssignments resolves repeatable model flags to the selected harnesses without crossing vocabularies.
+func resolveModelAssignments(flags []string, harnesses []types.AdapterId) (map[types.AdapterId]string, error) {
 	assignments := make(map[types.AdapterId]string)
 	bare := []string{}
 	for _, value := range flags {
@@ -186,7 +186,7 @@ func ResolveHarnessModels(ctx context.Context, p setup.Prompter, current *types.
 	if interactive {
 		listed = Announced(offers, p)
 	}
-	assignments, err := ResolveModelAssignments(flags, harnesses)
+	assignments, err := resolveModelAssignments(flags, harnesses)
 	if err != nil {
 		return nil, err
 	}

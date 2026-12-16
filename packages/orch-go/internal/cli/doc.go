@@ -13,12 +13,12 @@ type helpDoc struct {
 	Missing string `json:"missing,omitempty"`
 }
 
-// HelpDocPath returns the path of a top-level command's doctrine.
-func HelpDocPath(name string) string { return path.Join("help", name+".md") }
+// helpDocPath returns the path of a top-level command's doctrine.
+func helpDocPath(name string) string { return path.Join("help", name+".md") }
 
 // ReadHelpDoc returns doctrine text or the missing path; it never returns a read error.
 func ReadHelpDoc(files fs.FS, name string) helpDoc {
-	file := HelpDocPath(name)
+	file := helpDocPath(name)
 	data, err := fs.ReadFile(files, file)
 	if err != nil {
 		return helpDoc{Missing: file}

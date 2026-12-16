@@ -18,8 +18,8 @@ import (
 	"github.com/BryanCE/orch/packages/orch-go/internal/worktrees"
 )
 
-// LiveWorktreeOwner reports whether worktreePath belongs to a live agent worktree.
-func LiveWorktreeOwner(worktreePath string, liveWorktrees []string) bool {
+// liveWorktreeOwner reports whether worktreePath belongs to a live agent worktree.
+func liveWorktreeOwner(worktreePath string, liveWorktrees []string) bool {
 	resolved, err := filepath.Abs(worktreePath)
 	if err != nil {
 		return false
@@ -94,7 +94,7 @@ func cleanWorktrees(ctx context.Context, db *store.Store, book *presence.Book, c
 	}
 	cleaned := []orchd.WorktreeCleaned{}
 	for _, path := range paths {
-		if LiveWorktreeOwner(path, live) {
+		if liveWorktreeOwner(path, live) {
 			continue
 		}
 		cleaned = append(cleaned, cleanOneWorktree(path, root, baseBranch, all, provider, logger, runner))

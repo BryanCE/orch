@@ -41,10 +41,10 @@ func CreateSettingsHandler(reg *Registry, global types.SettingsManager, onWarn f
 	}
 	return &types.SettingsHandler{
 		ForProject:   h.ForProject,
-		EditGlobal:   h.EditGlobal,
-		EditProject:  h.EditProject,
+		EditGlobal:   h.editGlobal,
+		EditProject:  h.editProject,
 		Subscribe:    h.Subscribe,
-		FollowGlobal: h.FollowGlobal,
+		FollowGlobal: h.followGlobal,
 		Following:    h.Following,
 		Reload:       h.Reload,
 		Stop:         h.Stop,
@@ -159,11 +159,11 @@ func (h *Handler) followProject(key, file string, value types.ProjectSettings) (
 	return value, nil
 }
 
-func (h *Handler) EditGlobal() types.SettingsManager {
+func (h *Handler) editGlobal() types.SettingsManager {
 	return h.global
 }
 
-func (h *Handler) EditProject(directory string) (types.SettingsManager, error) {
+func (h *Handler) editProject(directory string) (types.SettingsManager, error) {
 	file, err := projectFilePath(directory, h.global)
 	if err != nil || !file.Set {
 		return nil, err
@@ -188,7 +188,7 @@ func (h *Handler) Subscribe(listener func(types.SettingsChange)) func() {
 	}
 }
 
-func (h *Handler) FollowGlobal() error {
+func (h *Handler) followGlobal() error {
 	h.mu.Lock()
 	if h.globalWatch != nil || h.stopped {
 		h.mu.Unlock()
@@ -203,7 +203,7 @@ func (h *Handler) FollowGlobal() error {
 				return types.OrchSettings{}, err
 			}
 			if next == nil {
-				return types.OrchSettings{}, errors.New(AbsentSettingsMessage(string(h.global.File())))
+				return types.OrchSettings{}, errors.New(absentSettingsMessage(string(h.global.File())))
 			}
 			return *next, nil
 		},

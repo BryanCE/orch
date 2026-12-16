@@ -26,11 +26,11 @@ var scoreLine = regexp.MustCompile(`^Score:[` + js.SpaceClass + `]*(\d+)[` + js.
 var improvementLine = regexp.MustCompile(`^\d+\.[` + js.SpaceClass + `]+(.*)$`)
 var headingLine = regexp.MustCompile(`^#{1,6}[` + js.SpaceClass + `]`)
 
-// RoundFileName is the name of a member's file for one round, inside the member's directory.
-func RoundFileName(round int) string { return fmt.Sprintf("round-%d.md", round) }
+// roundFileName is the name of a member's file for one round, inside the member's directory.
+func roundFileName(round int) string { return fmt.Sprintf("round-%d.md", round) }
 
-// RoundFileLayout is the layout a member is told to write, for a council that scores out of scale.
-func RoundFileLayout(scale int) string {
+// roundFileLayout is the layout a member is told to write, for a council that scores out of scale.
+func roundFileLayout(scale int) string {
 	return fmt.Sprintf("Score: <a whole number from 0 to %d>/%d\n\n## Checks\n\n- <check id> <PASS, FAIL or N/A> <file:line> <what it shows>\n\n## Improvements\n\n1. <the FAIL it clears, and the change that clears it>\n2. <the next one>\n\n## Notes\n\n- <a nit, or a question for the convener; it leaves the score as it is>", scale, scale)
 }
 

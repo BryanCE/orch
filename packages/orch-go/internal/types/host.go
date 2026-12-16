@@ -34,8 +34,8 @@ const (
 	HostShellWindows = orchd.HostShellWindows
 )
 
-// IsHostId reports whether value is non-blank text with no surrounding space.
-func IsHostId(value orchd.JsonValue) bool {
+// isHostId reports whether value is non-blank text with no surrounding space.
+func isHostId(value orchd.JsonValue) bool {
 	text, ok := orchjson.JsonValueText(value)
 	return ok && IsHostIdText(text)
 }

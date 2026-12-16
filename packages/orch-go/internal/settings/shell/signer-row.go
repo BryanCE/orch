@@ -12,8 +12,8 @@ import (
 // grantSignerKey is the settings key for the grant signer.
 const grantSignerKey = orchd.SettingsKeysSigner
 
-// Orch is orch's own grant signer.
-const Orch = "orch"
+// orch is orch's own grant signer.
+const orch = "orch"
 
 // Unchosen is what the row shows before the human chooses.
 const Unchosen = "not chosen"
@@ -30,13 +30,13 @@ type SignerRow struct {
 	Set   func(SignerChoice) (string, error)
 }
 
-// IsSignerChoice reports whether value names a supported signer.
-func IsSignerChoice(value string) bool {
-	return value == Orch || value == "tpm" || value == "pin" || value == "hello"
+// isSignerChoice reports whether value names a supported signer.
+func isSignerChoice(value string) bool {
+	return value == orch || value == "tpm" || value == "pin" || value == "hello"
 }
 
-// WithSignerRow returns rows with the signer's row first among the grants rows.
-func WithSignerRow(rows []types.EditorSetting, signer SignerRow) []types.EditorSetting {
+// withSignerRow returns rows with the signer's row first among the grants rows.
+func withSignerRow(rows []types.EditorSetting, signer SignerRow) []types.EditorSetting {
 	row := types.EditorSetting{
 		Spec: types.SettingSpec{Key: grantSignerKey, Group: "grants", Help: "How you approve a grant. Until you choose, no grant is approved. orch is level 1: orch's own grants, approved by your answer in your own terminal. tpm, pin and hello are level 2, recommended: garm, a separate program, holds every grant and your key, and only your signature approves. Enter picks one and asks for its PIN here. Once a garm signer is set, changing it or going back to orch's own grants takes its signature first.", Type: types.SettingKind{Kind: types.SettingKindSigner}, Scope: types.SettingScopeGlobal,
 			// The row opens on enter and is set by the signer's picker: no value is ever written to it.

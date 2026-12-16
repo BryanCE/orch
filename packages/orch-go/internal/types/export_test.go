@@ -21,3 +21,5 @@ const SignerKindHello = signerKindHello
 const TileFirstSplitColumns = tileFirstSplitColumns
 const TileFirstSplitLongestEdge = tileFirstSplitLongestEdge
 const TileFirstSplitRows = tileFirstSplitRows
+
+var IsHostId = isHostId

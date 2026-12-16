@@ -56,7 +56,7 @@ func clearFilter(session *Session) {
 	session.Filter = ""
 	session.Searching = false
 	session.FilterKeySpent = true
-	RefocusVisible(session)
+	refocusVisible(session)
 }
 
 // searchKey handles a key while searching: Enter keeps matches, Escape clears them, everything else types.
@@ -77,12 +77,12 @@ func searchKey(session *Session, char *string, info keyInfo) {
 		if len(units) > 0 {
 			session.Filter = string(utf16.Decode(units[:len(units)-1]))
 		}
-		RefocusVisible(session)
+		refocusVisible(session)
 		return
 	}
 	if isPrintable(char, info) {
 		session.Filter += *char
-		RefocusVisible(session)
+		refocusVisible(session)
 	}
 }
 
@@ -103,7 +103,7 @@ func browseKey(session *Session, char *string, info keyInfo) {
 		return
 	case "d":
 		if info.Ctrl {
-			session.Queued = orchd.Some(QueuedWriteReset)
+			session.Queued = orchd.Some(queuedWriteReset)
 		}
 		return
 	}
@@ -111,7 +111,7 @@ func browseKey(session *Session, char *string, info keyInfo) {
 		return
 	}
 	if *char == agentRune {
-		session.Queued = orchd.Some(QueuedWriteAgent)
+		session.Queued = orchd.Some(queuedWriteAgent)
 		return
 	}
 	if *char == searchRune {
@@ -140,8 +140,8 @@ func browsingKey(session *Session, key Key) {
 // setting, or a toggle of whether agents may write it.
 func runQueuedWrite(ctx context.Context, session *Session) error {
 	queued := session.Queued.Value
-	session.Queued = orchd.Optional[QueuedWrite]{}
-	if queued == QueuedWriteReset {
+	session.Queued = orchd.Optional[queuedWrite]{}
+	if queued == queuedWriteReset {
 		return resetFocused(ctx, session)
 	}
 	return toggleAgentWritable(ctx, session)
@@ -274,12 +274,12 @@ func editText(ctx context.Context, session *Session, editing types.EditingState)
 		return err
 	}
 	if !answer.Set {
-		CancelEdit(session, editing, orchd.Optional[string]{})
+		cancelEdit(session, editing, orchd.Optional[string]{})
 		return nil
 	}
 	parsed := settings.ParseSettingValue(spec, answer.Value)
 	if !parsed.Ok {
-		CancelEdit(session, editing, orchd.Some(spec.Key+": "+parsed.Reason))
+		cancelEdit(session, editing, orchd.Some(spec.Key+": "+parsed.Reason))
 		return nil
 	}
 	return commitAndFlush(ctx, session, editing, parsed.Value)
@@ -305,13 +305,13 @@ func openFocused(session *Session) *types.EditingState {
 		current, err := editTarget(session).Current()
 		if err != nil {
 			editing := editingState(reduced)
-			CancelEdit(session, editing, orchd.Some(err.Error()))
+			cancelEdit(session, editing, orchd.Some(err.Error()))
 			return nil
 		}
 		focused := *reduced.Focused
 		draft, err := focused.Spec.Read(current)
 		if err != nil {
-			CancelEdit(session, editingState(reduced), orchd.Some(err.Error()))
+			cancelEdit(session, editingState(reduced), orchd.Some(err.Error()))
 			return nil
 		}
 		return &types.EditingState{
@@ -319,7 +319,7 @@ func openFocused(session *Session) *types.EditingState {
 			Focused: focused, Draft: draft, PendingWrites: reduced.PendingWrites,
 		}
 	}
-	CancelEdit(session, editingState(reduced), refusal)
+	cancelEdit(session, editingState(reduced), refusal)
 	return nil
 }
 

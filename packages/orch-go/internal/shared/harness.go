@@ -107,8 +107,8 @@ func runsOnGo(extension types.ExtensionRole, installed orchd.Optional[string]) b
 // IsAdapterId reports whether value names a supported harness adapter.
 func IsAdapterId(value string) bool { return types.AdapterId(value).Valid() }
 
-// IsLifecycleVerb reports whether value names a declared session-lifecycle verb.
-func IsLifecycleVerb(value string) bool { return types.LifecycleVerb(value).Valid() }
+// isLifecycleVerb reports whether value names a declared session-lifecycle verb.
+func isLifecycleVerb(value string) bool { return types.LifecycleVerb(value).Valid() }
 
 func contains[T comparable](items []T, item T) bool {
 	for _, candidate := range items {

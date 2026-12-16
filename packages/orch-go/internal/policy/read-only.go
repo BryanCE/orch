@@ -9,7 +9,7 @@ import (
 	"github.com/BryanCE/orch/packages/orch-go/internal/types"
 )
 
-// ReadOnlyEnv is the env var orchd sets on a read-only agent.
+// readOnlyEnv is the env var orchd sets on a read-only agent.
 const ReadOnlyEnvName = orchd.EnvReadOnly
 
 // OutDirEnv is the env var orchd sets on a read-only agent that has an output directory.
@@ -26,7 +26,7 @@ type ReadOnlyGateData struct {
 }
 
 // ReadOnlyEnvVars returns the env that tells an agent's process it is read-only, and where it may write.
-func ReadOnlyEnv(readOnly ReadOnly) map[string]string {
+func readOnlyEnv(readOnly ReadOnly) map[string]string {
 	result := map[string]string{ReadOnlyEnvName: "1"}
 	if readOnly.Out.Set {
 		result[OutDirEnv] = readOnly.Out.Value

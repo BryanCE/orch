@@ -13,14 +13,14 @@ import (
 // orcaPaneKey is the environment variable that identifies the caller's Orca pane.
 const orcaPaneKey = "ORCA_PANE_KEY"
 
-// CallerOrcaPaneKey returns the caller's Orca pane key, if set and non-empty.
-func CallerOrcaPaneKey(env shared.PlexerEnv) orchd.Optional[string] {
+// callerOrcaPaneKey returns the caller's Orca pane key, if set and non-empty.
+func callerOrcaPaneKey(env shared.PlexerEnv) orchd.Optional[string] {
 	return orchd.NonEmpty(env[orcaPaneKey])
 }
 
 // currentOrcaTerminal finds the terminal identified by the caller's pane key.
 func currentOrcaTerminal(cli *cli, env shared.PlexerEnv) *orcaTerminal {
-	key := CallerOrcaPaneKey(env)
+	key := callerOrcaPaneKey(env)
 	if !key.Set {
 		return nil
 	}
@@ -38,7 +38,7 @@ func currentOrcaTerminal(cli *cli, env shared.PlexerEnv) *orcaTerminal {
 
 // DetectOrca reports the Orca containing the caller, if any.
 func DetectOrca(ctx context.Context, env shared.PlexerEnv, now func() time.Time, runner run.Runner, observe func(types.ToolExecRecord)) *types.DetectedPlexer {
-	if !CallerOrcaPaneKey(env).Set {
+	if !callerOrcaPaneKey(env).Set {
 		return nil
 	}
 	cli := createOrcaCli(ctx, runner, now, observe)

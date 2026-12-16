@@ -10,12 +10,12 @@ import (
 )
 
 // createHerdrNotifier returns Herdr's native notification sink.
-func createHerdrNotifier(cli HerdrCLI) herdrNotifier {
+func createHerdrNotifier(cli herdrCLI) herdrNotifier {
 	return herdrNotifier{cli: cli}
 }
 
 type herdrNotifier struct {
-	cli HerdrCLI
+	cli herdrCLI
 }
 
 func (h herdrNotifier) Id() string    { return "herdr" }
@@ -64,12 +64,12 @@ func (h herdrNotifier) Deliver(_ context.Context, event types.NotifyEvent, _ typ
 	}
 	io := types.NotificationIo{Send: func(args []string) (string, error) { return h.cli.Answer(args, nil) }}
 	text := notify.NotificationText(view, false, int(settings.Notification.TitleChars))
-	return DeliverHerdrNotification(text, settings.Notification.Position, io)
+	return deliverHerdrNotification(text, settings.Notification.Position, io)
 }
 
-// IsNotificationShown reports whether Herdr accepted a notification.
-func IsNotificationShown(output string) bool {
-	answer := ReadNotificationAnswer(output)
+// isNotificationShown reports whether Herdr accepted a notification.
+func isNotificationShown(output string) bool {
+	answer := readNotificationAnswer(output)
 	return answer != nil && answer.Shown
 }
 
@@ -84,8 +84,8 @@ const busyWaitMs = 2500
 // transientReason is the one refusal waiting fixes: another toast holds the screen right now.
 const transientReason = "busy"
 
-// DeliverHerdrNotification delivers one toast, waiting out a busy screen instead of dropping it.
-func DeliverHerdrNotification(text notify.Text, position types.NotificationPosition, io types.NotificationIo) (bool, error) {
+// deliverHerdrNotification delivers one toast, waiting out a busy screen instead of dropping it.
+func deliverHerdrNotification(text notify.Text, position types.NotificationPosition, io types.NotificationIo) (bool, error) {
 	args := []string{"notification", "show", text.Title, "--body", text.Body, "--position", string(position)}
 	options := retry.Options[*notificationAnswer]{
 		// An answer that could not be read, or a busy screen, is worth the next try. Any other refusal is a final
@@ -105,7 +105,7 @@ func DeliverHerdrNotification(text notify.Text, position types.NotificationPosit
 		if err != nil {
 			return nil, err
 		}
-		return ReadNotificationAnswer(output), nil
+		return readNotificationAnswer(output), nil
 	}, busy, options)
 	if err != nil {
 		return false, err

@@ -9,7 +9,7 @@ import (
 // CmdStatusVerb is the `status` verb: `--live` runs the terminal view, every other form the one-shot
 // table. The split lives here so status modules never import the live view that imports them.
 func CmdStatusVerb(ctx context.Context, services types.Services, args []string) error {
-	options, err := ParseStatusOptions(args)
+	options, err := parseStatusOptions(args)
 	if err != nil {
 		return err
 	}

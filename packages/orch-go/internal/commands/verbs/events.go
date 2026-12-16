@@ -59,8 +59,8 @@ type EventsContext struct {
 	Emit    func(event orchd.NotifyEvent, streamSeq int64) bool
 }
 
-// EventAcceptor is whether one streamed event belongs on this caller's stream.
-func EventAcceptor(options EventsOptions, items map[string]struct{}, scope policy.ResolvedCallerScope, callerSpace orchd.Optional[string]) func(orchd.NotifyEvent) bool {
+// eventAcceptor is whether one streamed event belongs on this caller's stream.
+func eventAcceptor(options EventsOptions, items map[string]struct{}, scope policy.ResolvedCallerScope, callerSpace orchd.Optional[string]) func(orchd.NotifyEvent) bool {
 	return func(event orchd.NotifyEvent) bool {
 		fields := eventFieldsOf(event)
 		if len(options.Targets) == 0 {
@@ -156,8 +156,8 @@ func inWatcherScope(event orchd.NotifyEvent, scope policy.ResolvedCallerScope, c
 	})
 }
 
-// PassesStates is whether one event survives the caller's `--only` and `--hide`.
-func PassesStates(options EventsOptions) func(orchd.NotifyEvent) bool {
+// passesStates is whether one event survives the caller's `--only` and `--hide`.
+func passesStates(options EventsOptions) func(orchd.NotifyEvent) bool {
 	return func(event orchd.NotifyEvent) bool {
 		state := eventFieldsOf(event).newState
 		if options.Only != nil {
@@ -181,16 +181,16 @@ func both(first, second func(orchd.NotifyEvent) bool) func(orchd.NotifyEvent) bo
 
 // CmdEvents is `orch events`: every state transition, mid-turn flips included.
 func CmdEvents(ctx context.Context, services types.Services, args []string) error {
-	options, err := ParseEventsOptions(args, orchd.StreamVerbEvents)
+	options, err := parseEventsOptions(args, orchd.StreamVerbEvents)
 	if err != nil {
 		return err
 	}
-	return streamEvents(ctx, services, orchd.StreamVerbEvents, options, PassesStates(options))
+	return streamEvents(ctx, services, orchd.StreamVerbEvents, options, passesStates(options))
 }
 
 // CmdMonitor is `orch monitor`: the push stream of the states an orch acts on.
 func CmdMonitor(ctx context.Context, services types.Services, args []string) error {
-	options, err := ParseEventsOptions(args, orchd.StreamVerbMonitor)
+	options, err := parseEventsOptions(args, orchd.StreamVerbMonitor)
 	if err != nil {
 		return err
 	}
@@ -222,7 +222,7 @@ func CmdMonitor(ctx context.Context, services types.Services, args []string) err
 		}
 		return false
 	}
-	shows := both(listed, PassesStates(options))
+	shows := both(listed, passesStates(options))
 	return streamEvents(ctx, services, orchd.StreamVerbMonitor, options, shows)
 }
 
@@ -242,7 +242,7 @@ func streamEvents(ctx context.Context, services types.Services, verb orchd.Strea
 	scope := policy.ResolveCallerScopeOf(options.Scope, struct {
 		ID orchd.Optional[string] `json:"id"`
 	}{self.Id})
-	accepts := EventAcceptor(options, items, scope, self.Space)
+	accepts := eventAcceptor(options, items, scope, self.Space)
 	settings, err := services.Settings.Current()
 	if err != nil {
 		return err
@@ -251,7 +251,7 @@ func streamEvents(ctx context.Context, services types.Services, verb orchd.Strea
 	// Notification delivery is orchd's, not the client's: the daemon fans every
 	// transition out to the sinks configured in settings.json whether or not
 	// anyone is streaming. `orch events` only renders.
-	transport := StartEventsLiveStream(options, scope, eventsLiveStreamPorts{
+	transport := startEventsLiveStream(options, scope, eventsLiveStreamPorts{
 		Verb:        verb,
 		WriteNotice: commands.Stdout.Print,
 		StartTransport: func() EventsTransport {
@@ -329,7 +329,7 @@ func testedState(invocation cli.Invocation) (string, error) {
 	return state, nil
 }
 
-// eventsLiveStreamPorts is what StartEventsLiveStream reaches the machine through.
+// eventsLiveStreamPorts is what startEventsLiveStream reaches the machine through.
 type eventsLiveStreamPorts struct {
 	// Verb is the verb that armed the stream, named in the notice so a person knows which one is silent. Empty means events.
 	Verb orchd.StreamVerb
@@ -344,8 +344,8 @@ type eventsLiveStreamPorts struct {
 	OwnedAgents func() int
 }
 
-// StartEventsLiveStream writes the notices a stream owes, then starts its transport.
-func StartEventsLiveStream(options EventsOptions, scope policy.ResolvedCallerScope, ports eventsLiveStreamPorts) EventsTransport {
+// startEventsLiveStream writes the notices a stream owes, then starts its transport.
+func startEventsLiveStream(options EventsOptions, scope policy.ResolvedCallerScope, ports eventsLiveStreamPorts) EventsTransport {
 	// Ahead of the banner, and never suppressed: a parser and a person are equally
 	// misled by a stream that cannot fire, and the harness reading it is the one
 	// that will sit on it for an hour.
@@ -451,8 +451,8 @@ func namedTarget(invocation cli.Invocation, value string) (string, error) {
 	return trimmed, nil
 }
 
-// ParseEventsOptions reads what `orch events` or `orch monitor` was asked for.
-func ParseEventsOptions(args []string, verb orchd.StreamVerb) (EventsOptions, error) {
+// parseEventsOptions reads what `orch events` or `orch monitor` was asked for.
+func parseEventsOptions(args []string, verb orchd.StreamVerb) (EventsOptions, error) {
 	// Bare `orch events` is every state of every agent you own, in readable lines,
 	// self-contained enough to act on without a second command. Flags narrow the states
 	// (`--only`, `--hide`) or widen it to the rest of your space (`--all`).
@@ -521,9 +521,9 @@ func eventsItems(ctx context.Context, services types.DaemonClient, options Event
 	return items, nil
 }
 
-// RenderEvent is one event as a line. summaryChars is `monitor.summary_chars`: how much of a report a text line keeps.
+// renderEvent is one event as a line. summaryChars is `monitor.summary_chars`: how much of a report a text line keeps.
 // The space defaults to the event's own; a nil space passed in is no space.
-func RenderEvent(event orchd.NotifyEvent, asJSON bool, streamSeq int64, summaryChars int64, space ...string) string {
+func renderEvent(event orchd.NotifyEvent, asJSON bool, streamSeq int64, summaryChars int64, space ...string) string {
 	fields := eventFieldsOf(event)
 	spaceName := fields.space
 	if len(space) > 0 {
@@ -613,7 +613,7 @@ func eventWriter(options EventsOptions, shows func(orchd.NotifyEvent) bool, summ
 		if !shows(event) {
 			return false
 		}
-		commands.Stdout.Print(RenderEvent(event, options.JSON, streamSeq, summaryChars) + "\n")
+		commands.Stdout.Print(renderEvent(event, options.JSON, streamSeq, summaryChars) + "\n")
 		return true
 	}
 }

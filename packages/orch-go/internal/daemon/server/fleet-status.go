@@ -156,7 +156,7 @@ func (fleet *Fleet) Build(ctx context.Context, caller orchd.Optional[string], la
 	}
 	lap("rows")
 	// Names come off the whole index: an ended spawner or holder is still named.
-	names := FleetNames(rows, index, settings.Spaces)
+	names := fleetNames(rows, index, settings.Spaces)
 	lap("names")
 	return orchd.FleetStatus{Names: orchd.FleetNames{Agents: names.Agents, Spaces: names.Spaces}, Rows: rows}, nil
 }

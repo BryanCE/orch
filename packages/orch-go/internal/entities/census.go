@@ -12,20 +12,20 @@ import (
 	"github.com/BryanCE/orch/packages/orch-go/internal/types"
 )
 
-// CensusSnapshot is what each environment answers it still holds, by handle, keyed by backend id.
-type CensusSnapshot map[string]map[string]types.BackendTarget[types.BackendHandle]
+// censusSnapshot is what each environment answers it still holds, by handle, keyed by backend id.
+type censusSnapshot map[string]map[string]types.BackendTarget[types.BackendHandle]
 
 // Census owns the held backend answers for one daemon, asked of the backends it composed.
 type Census struct {
 	backends    *registry.Registry
 	mu          sync.Mutex
-	held        CensusSnapshot
+	held        censusSnapshot
 	watchedByID map[*store.Store]bool
 }
 
 // NewCensus builds a daemon's held-backend census over its backends.
 func NewCensus(backends *registry.Registry) *Census {
-	return &Census{backends: backends, held: make(CensusSnapshot), watchedByID: make(map[*store.Store]bool)}
+	return &Census{backends: backends, held: make(censusSnapshot), watchedByID: make(map[*store.Store]bool)}
 }
 
 // clearHeld drops every environment's held answer, so the next census lists the panes again.
@@ -112,9 +112,9 @@ func (c *Census) hold(id string, panes map[string]types.BackendTarget[types.Back
 
 // HeldCensus is the census as orch holds it: listed once per plexer in use, trusted until an agent record changes.
 // The store is the one whose agent refreshes end that trust; nil watches none.
-func (c *Census) HeldCensus(ctx context.Context, db *store.Store, settings types.OrchSettings, views map[string]orchd.AgentView) (CensusSnapshot, error) {
+func (c *Census) HeldCensus(ctx context.Context, db *store.Store, settings types.OrchSettings, views map[string]orchd.AgentView) (censusSnapshot, error) {
 	c.watchRefreshes(db)
-	census := CensusSnapshot{}
+	census := censusSnapshot{}
 	for _, backend := range c.plexersInUse(settings, views) {
 		id := string(backend.ID())
 		current, found := c.heldFor(id)

@@ -50,3 +50,25 @@ var ObjectPathValue = objectPathValue
 var DeleteSettingsPath = deleteSettingsPath
 var WithoutEmptySections = withoutEmptySections
 var WithoutEmptyLists = withoutEmptyLists
+
+const SETTINGS_FILE = settings_FILE
+
+type ResolveOptions = resolveOptions
+
+var AbsentSettingsMessage = absentSettingsMessage
+var AutomaticRepairState = automaticRepairState
+var CheckSettingsKeys = checkSettingsKeys
+var DeclaredRuntime = declaredRuntime
+var EditedKey = editedKey
+var MergeProjectSettings = mergeProjectSettings
+var MisspelledKey = misspelledKey
+var NumberNoun = numberNoun
+var ParseProjectSettingsRoot = parseProjectSettingsRoot
+var ParseProjectSettingsText = parseProjectSettingsText
+var RepairActionLabel = repairActionLabel
+var RepairChoicesFor = repairChoicesFor
+var ResolveSetting = resolveSetting
+var ResolveWithSource = resolveWithSource
+var StripAnsi = stripAnsi
+var WindowBounds = windowBounds
+var WithKeys = withKeys

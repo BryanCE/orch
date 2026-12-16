@@ -9,8 +9,8 @@ import (
 	"github.com/BryanCE/orch/packages/orch-go/internal/types"
 )
 
-// CheckHelpDocs reports registered commands whose packaged help document is missing.
-func CheckHelpDocs(pkgRoot string, commandNames []string) types.CheckResult {
+// checkHelpDocs reports registered commands whose packaged help document is missing.
+func checkHelpDocs(pkgRoot string, commandNames []string) types.CheckResult {
 	missing := make([]string, 0)
 	for _, name := range commandNames {
 		path := filepath.Join(pkgRoot, "help", name+".md")

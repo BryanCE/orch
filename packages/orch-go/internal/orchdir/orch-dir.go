@@ -9,9 +9,9 @@ import (
 	"github.com/BryanCE/orch/packages/orch-go/internal/types"
 )
 
-// OrchDirAt is path as an orch dir, or an error: an orch dir is a non-empty path. It is the one place a path
+// orchDirAt is path as an orch dir, or an error: an orch dir is a non-empty path. It is the one place a path
 // becomes an orch dir, called where a path crosses in from outside the type system.
-func OrchDirAt(path string) (types.OrchDir, error) {
+func orchDirAt(path string) (types.OrchDir, error) {
 	if path == "" {
 		return "", errors.New("An orch dir is a non-empty path.")
 	}
@@ -30,7 +30,7 @@ func EnvOrchDir(getenv func(string) string) (types.OrchDir, error) {
 // a set ORCH_DIR wins even when it is empty, as the TypeScript `??` read does.
 func envOrchDirLookup(getenv func(string) string, lookup func(string) (string, bool)) (types.OrchDir, error) {
 	if value, ok := lookup("ORCH_DIR"); ok {
-		return OrchDirAt(value)
+		return orchDirAt(value)
 	}
-	return OrchDirAt(filepath.Join(shared.HomeDir(getenv), ".orch"))
+	return orchDirAt(filepath.Join(shared.HomeDir(getenv), ".orch"))
 }

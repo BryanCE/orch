@@ -23,8 +23,8 @@ type hostLinkRecord struct {
 	LastSeen int64                 `json:"lastSeen"`
 }
 
-// HostOffline reports when a host was last seen, or null when its link is up.
-type HostOffline struct {
+// hostOffline reports when a host was last seen, or null when its link is up.
+type hostOffline struct {
 	LastSeen orchd.Optional[int64] `json:"lastSeen"`
 }
 
@@ -263,16 +263,16 @@ func (s *Store) LatestHostLink(ctx context.Context, hostID orchd.HostId) (*hostL
 	}, func(link hostLinkRecord) (hostLinkRecord, error) { return link, nil })
 }
 
-// HostOffline reports whether a host's link is down, with when the host was last seen; null while its link is up.
-func (s *Store) HostOffline(ctx context.Context, hostID orchd.HostId) (*HostOffline, error) {
+// hostOffline reports whether a host's link is down, with when the host was last seen; null while its link is up.
+func (s *Store) HostOffline(ctx context.Context, hostID orchd.HostId) (*hostOffline, error) {
 	link, err := s.LatestHostLink(ctx, hostID)
 	if err != nil || link == nil {
-		return &HostOffline{}, err
+		return &hostOffline{}, err
 	}
 	if !link.Until.Set {
 		return nil, nil
 	}
-	return &HostOffline{LastSeen: orchd.Some(link.LastSeen)}, nil
+	return &hostOffline{LastSeen: orchd.Some(link.LastSeen)}, nil
 }
 
 // LinkedHosts returns every linked host by id, with the name it is bound to.

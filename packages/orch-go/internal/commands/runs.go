@@ -74,8 +74,8 @@ func formatTokens(run orchd.RunRecord) string {
 	return formatCount(run.TokensIn) + "/" + formatCount(run.TokensOut)
 }
 
-// RenderRuns converts stored rows into the glanceable table used by `orch runs`.
-func RenderRuns(runs []orchd.RunRecord) string {
+// renderRuns converts stored rows into the glanceable table used by `orch runs`.
+func renderRuns(runs []orchd.RunRecord) string {
 	if len(runs) == 0 {
 		return "No runs."
 	}
@@ -137,6 +137,6 @@ func CmdRuns(ctx context.Context, services types.DaemonClient, args []string) er
 		}
 		return PrintJSON(runs, true)
 	}
-	Stdout.Print(RenderRuns(answer.Runs) + "\n")
+	Stdout.Print(renderRuns(answer.Runs) + "\n")
 	return nil
 }

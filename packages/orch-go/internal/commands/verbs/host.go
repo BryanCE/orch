@@ -114,9 +114,9 @@ func reasonCell(view orchd.HostLinkView, local LocalBuild, now float64) string {
 	return fmt.Sprintf("%s. Dial %d in %.0fs", reason, attempt+1, seconds)
 }
 
-// FormatHostsTable is the table `orch hosts` prints: one row per configured host. now is the instant a
+// formatHostsTable is the table `orch hosts` prints: one row per configured host. now is the instant a
 // wait until the next dial is counted from.
-func FormatHostsTable(hosts []orchd.HostLinkView, local LocalBuild, now float64) string {
+func formatHostsTable(hosts []orchd.HostLinkView, local LocalBuild, now float64) string {
 	rows := make([][]string, len(hosts))
 	for i, view := range hosts {
 		hostCell := "-"
@@ -149,7 +149,7 @@ func listHosts(ctx context.Context, services types.DaemonClient, json bool, cloc
 	if err != nil {
 		return err
 	}
-	commands.Stdout.Print(FormatHostsTable(answer.Hosts, local, types.Millis(clock())) + "\n")
+	commands.Stdout.Print(formatHostsTable(answer.Hosts, local, types.Millis(clock())) + "\n")
 	return nil
 }
 

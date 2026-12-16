@@ -257,7 +257,7 @@ func (p PiBridgeAdapter) ExtractResult(ctx context.Context, input types.ResultEx
 	if !input.SessionPath.Set || input.SessionPath.Value == "" {
 		return orchd.Optional[string]{}, nil
 	}
-	data := ParseSession(input.SessionPath)
+	data := parseSession(input.SessionPath)
 	return orchd.Maybe(js.Trim(data.LastAssistant.Value), data.LastAssistant.Set), nil
 }
 
@@ -266,7 +266,7 @@ func (PiBridgeAdapter) ReadSessionView(input types.SessionViewInput) *orchd.Sess
 	if !input.SessionPath.Set || input.SessionPath.Value == "" {
 		return nil
 	}
-	data := ParseSession(input.SessionPath)
+	data := parseSession(input.SessionPath)
 	if !data.Exists {
 		return nil
 	}
@@ -318,7 +318,7 @@ func piViewEntries(entries []*schema.Value) []orchd.SessionViewEntry {
 func piViewEntry(message *schema.Value, timestamp string) (orchd.SessionViewEntry, bool) {
 	switch message.Text("role") {
 	case "user":
-		text := BlockText(message.Get("content"))
+		text := blockText(message.Get("content"))
 		return orchd.SessionViewEntry{Role: orchd.User, Text: text, Timestamp: timestamp}, js.Trim(text) != ""
 	case "assistant":
 		return piAssistantEntry(message, timestamp)
@@ -327,7 +327,7 @@ func piViewEntry(message *schema.Value, timestamp string) (orchd.SessionViewEntr
 		if value := message.Get("isError"); value != nil && value.Kind == schema.Bool {
 			isError = orchd.Some(value.Bool)
 		}
-		text := BlockText(message.Get("content"))
+		text := blockText(message.Get("content"))
 		return orchd.SessionViewEntry{Role: orchd.Tool, Tool: stringOr(message, "toolName", "tool"), Text: text, IsError: isError, Timestamp: timestamp}, true
 	}
 	return orchd.SessionViewEntry{}, false
@@ -335,7 +335,7 @@ func piViewEntry(message *schema.Value, timestamp string) (orchd.SessionViewEntr
 
 // piAssistantEntry is an assistant turn's text, else its tool calls, absent when it has neither.
 func piAssistantEntry(message *schema.Value, timestamp string) (orchd.SessionViewEntry, bool) {
-	if text := BlockText(message.Get("content")); js.Trim(text) != "" {
+	if text := blockText(message.Get("content")); js.Trim(text) != "" {
 		return orchd.SessionViewEntry{Role: orchd.Assistant, Text: text, Timestamp: timestamp}, true
 	}
 	blocks := toolCallBlocks(message.Get("content"))
@@ -356,7 +356,7 @@ func toolCallBlocks(content *schema.Value) []*schema.Value {
 		return blocks
 	}
 	for _, item := range content.Items {
-		if IsToolCallContentBlock(item) {
+		if isToolCallContentBlock(item) {
 			blocks = append(blocks, item)
 		}
 	}
@@ -460,7 +460,7 @@ func diagnoseExtensionLink(packageRoot, harness, extensionDir string, extension 
 	id := harness + "-extensions"
 	label := harness + " extensions"
 	file := string(extension) + ".js"
-	source := ExtensionBundlePath(packageRoot, extension)
+	source := extensionBundlePath(packageRoot, extension)
 	destination := filepath.Join(extensionDir, file)
 
 	bundleMissing := false
@@ -502,7 +502,7 @@ func installExtensionLink(packageRoot, harness, extensionDir string, extension t
 	if _, err := fmt.Fprintf(os.Stdout, "%s extensions:\n", harness); err != nil {
 		return err
 	}
-	bundle := ExtensionBundlePath(packageRoot, extension)
+	bundle := extensionBundlePath(packageRoot, extension)
 	info, err := os.Stat(bundle)
 	if err != nil || !info.Mode().IsRegular() {
 		fix, err := reinstallCommand()
@@ -597,9 +597,9 @@ func (*piAdapter) tools() types.ToolVocabulary {
 	return types.ToolVocabulary{Reads: []string{"read", "grep", "find", "ls"}, Writes: []string{"edit", "write"}, PathField: "path", Shells: []string{"bash", "powershell"}}
 }
 
-// NewPiAdapter builds pi's adapter. packageRoot is the installed orch package, which ships the bridge bundle.
+// newPiAdapter builds pi's adapter. packageRoot is the installed orch package, which ships the bridge bundle.
 // book is the presence the adapter reads.
-func NewPiAdapter(packageRoot string, book *presence.Book) *piAdapter {
+func newPiAdapter(packageRoot string, book *presence.Book) *piAdapter {
 	adapter := &piAdapter{packageRoot: packageRoot}
 	adapter.PiBridgeAdapter = PiBridgeAdapter{resumeFlag: "--session", harness: adapter, book: book}
 	return adapter

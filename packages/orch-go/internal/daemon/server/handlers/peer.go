@@ -14,18 +14,18 @@ import (
 	"github.com/BryanCE/orch/packages/orch-go/internal/types"
 )
 
-// RequirePeer is the peer asking, refused unless the request came from a linked host's orchd.
-func RequirePeer(request types.RpcRequestContext) (orchd.HostId, error) {
+// requirePeer is the peer asking, refused unless the request came from a linked host's orchd.
+func requirePeer(request types.RpcRequestContext) (orchd.HostId, error) {
 	if !request.Peer.Set {
 		return "", client.NewRpcError(orchd.IDENTITYREQUIRED, "only a linked host's orchd may ask this")
 	}
 	return request.Peer.Value, nil
 }
 
-// RequireOriginPeer is the peer asking, refused unless its host is the one that asked this host to
+// requireOriginPeer is the peer asking, refused unless its host is the one that asked this host to
 // run `key`.
-func RequireOriginPeer(ctx context.Context, db *store.Store, request types.RpcRequestContext, key string) (orchd.HostId, error) {
-	peer, err := RequirePeer(request)
+func requireOriginPeer(ctx context.Context, db *store.Store, request types.RpcRequestContext, key string) (orchd.HostId, error) {
+	peer, err := requirePeer(request)
 	if err != nil {
 		return "", err
 	}
@@ -73,7 +73,7 @@ func NewPeerHandlers(here func() orchd.HostIdentity, reader agent.AgentReader, p
 			return answerPeerAlive(here, probe, params, request)
 		},
 		PeerRead: func(ctx context.Context, params wire.PeerReadParams, _ types.RpcEventEmitter, request types.RpcRequestContext) (wire.PeerReadResult, error) {
-			if _, err := RequireOriginPeer(ctx, reader.Store, request, params.Key); err != nil {
+			if _, err := requireOriginPeer(ctx, reader.Store, request, params.Key); err != nil {
 				return wire.PeerReadResult{}, err
 			}
 			placed, err := processplace.PlaceHere(ctx, reader.Store, params.Key)
@@ -90,7 +90,7 @@ func NewPeerHandlers(here func() orchd.HostIdentity, reader agent.AgentReader, p
 
 // answerPeerAlive answers whether each process a peer recorded on this host is still live.
 func answerPeerAlive(here func() orchd.HostIdentity, probe processidentity.InstanceProbe, params wire.PeerAliveParams, request types.RpcRequestContext) (wire.PeerAliveResult, error) {
-	if _, err := RequirePeer(request); err != nil {
+	if _, err := requirePeer(request); err != nil {
 		return wire.PeerAliveResult{}, err
 	}
 	alive := make([]bool, 0, len(params.Processes))
@@ -106,7 +106,7 @@ func answerPeerAlive(here func() orchd.HostIdentity, probe processidentity.Insta
 
 // answerPeerQuestions lists the pending questions of the agents the asking peer asked this host to run.
 func answerPeerQuestions(ctx context.Context, reader agent.AgentReader, request types.RpcRequestContext) (wire.PeerQuestionsResult, error) {
-	peer, err := RequirePeer(request)
+	peer, err := requirePeer(request)
 	if err != nil {
 		return wire.PeerQuestionsResult{}, err
 	}

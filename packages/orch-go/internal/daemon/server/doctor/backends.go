@@ -82,8 +82,8 @@ func backendVerdict(id, label string, rows, failures, warnings []string, empty s
 	return result
 }
 
-// BackendCapabilitiesVerdict checks that enabled backends are detected and the active backend is inside its session.
-func BackendCapabilitiesVerdict(backends []types.DoctorBackendReport, configured orchd.Optional[string]) types.CheckResult {
+// backendCapabilitiesVerdict checks that enabled backends are detected and the active backend is inside its session.
+func backendCapabilitiesVerdict(backends []types.DoctorBackendReport, configured orchd.Optional[string]) types.CheckResult {
 	active := activeBackend(backends, configured)
 	unavailable := make([]string, 0)
 	for index := range backends {
@@ -170,8 +170,8 @@ func serverMismatch(plexerID string, server *types.ServerReport) *string {
 	return &message
 }
 
-// BackendVersionsVerdict compares supported versions separately from host discovery.
-func BackendVersionsVerdict(observations []types.BackendVersionObservation) types.CheckResult {
+// backendVersionsVerdict compares supported versions separately from host discovery.
+func backendVersionsVerdict(observations []types.BackendVersionObservation) types.CheckResult {
 	rows := make([]string, 0, len(observations))
 	failures := make([]string, 0)
 	unreadable := make([]string, 0)
@@ -232,7 +232,7 @@ func checkBackendVersions(ctx context.Context, backends *registry.Registry) type
 		observation := types.BackendVersionObservation{PlexerID: string(backend.ID()), Range: role.Supported(), Detected: detected, Installed: installed, Server: server}
 		observations = append(observations, observation)
 	}
-	verdict := BackendVersionsVerdict(observations)
+	verdict := backendVersionsVerdict(observations)
 	if len(probeFailures) != 0 {
 		verdict.Status = types.CheckStatusFail
 		verdict.Detail = strings.Join(probeFailures, "; ") + "\n    " + verdict.Detail
@@ -278,7 +278,7 @@ func describeBackendEnvironments(ctx context.Context, backends *registry.Registr
 			reports[index].Active = orchd.Some(&reports[index] == active)
 		}
 	}
-	return BackendCapabilitiesVerdict(reports, configured)
+	return backendCapabilitiesVerdict(reports, configured)
 }
 
 // offered reports whether a role accessor answered a role the backend offers.

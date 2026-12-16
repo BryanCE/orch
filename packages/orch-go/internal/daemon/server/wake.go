@@ -20,8 +20,8 @@ func waitForSignal(ctx context.Context, signal <-chan struct{}, timeout time.Dur
 	}
 }
 
-// WakeSignal broadcasts a wake to every goroutine parked on Next.
-type WakeSignal struct {
+// wakeSignal broadcasts a wake to every goroutine parked on Next.
+type wakeSignal struct {
 	mu      sync.Mutex
 	pending chan struct{}
 	wakes   atomic.Uint64
@@ -30,12 +30,12 @@ type WakeSignal struct {
 }
 
 // CreateWakeSignal constructs a broadcast wake signal.
-func CreateWakeSignal() *WakeSignal {
-	return &WakeSignal{pending: make(chan struct{})}
+func CreateWakeSignal() *wakeSignal {
+	return &wakeSignal{pending: make(chan struct{})}
 }
 
 // Wake releases every goroutine waiting on the current signal.
-func (w *WakeSignal) Wake() {
+func (w *wakeSignal) Wake() {
 	w.mu.Lock()
 	close(w.pending)
 	w.pending = make(chan struct{})
@@ -43,7 +43,7 @@ func (w *WakeSignal) Wake() {
 }
 
 // Next waits for the next wake, cancellation, or timeout.
-func (w *WakeSignal) Next(ctx context.Context, timeout time.Duration) error {
+func (w *wakeSignal) Next(ctx context.Context, timeout time.Duration) error {
 	w.mu.Lock()
 	pending := w.pending
 	w.mu.Unlock()

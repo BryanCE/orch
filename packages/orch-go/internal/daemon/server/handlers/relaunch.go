@@ -475,7 +475,7 @@ func runFormRestart(ctx context.Context, state *server.DaemonState, agent types.
 	if request.Form.Set && switching {
 		return switchForm(ctx, state, agent, recorded, types.FormId(request.Form.Value))
 	}
-	return RestartPipes(ctx, state, agent, recorded)
+	return restartPipes(ctx, state, agent, recorded)
 }
 
 // restartHere restarts an agent this orchd runs. A place whose program is the harness itself is
@@ -586,7 +586,7 @@ func lifecycleHere(ctx context.Context, state *server.DaemonState, agent types.H
 // that host's orchd; this host's row then follows it onto the harness and tuning it moved to.
 func ApplyLifecycle(ctx context.Context, state *server.DaemonState, params wire.LifecycleParams) (orchd.LifecycleOutcome, error) {
 	target, request := params.Target, params.Request
-	if err := GovernWrite(ctx, state, target, governanceOfLifecycle(params), state.Services.Logger); err != nil {
+	if err := governWrite(ctx, state, target, governanceOfLifecycle(params), state.Services.Logger); err != nil {
 		return orchd.LifecycleOutcome{}, err
 	}
 	return AtAgentHost(ctx, state, target, agentHostActs[orchd.LifecycleOutcome]{

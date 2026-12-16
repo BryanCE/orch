@@ -13,8 +13,8 @@ import (
 
 const installSkillsHint = "fix: orch settings skills --skills"
 
-// CheckSkillLinks verifies the skill store and every harness directory link it references.
-func CheckSkillLinks(settings *types.OrchSettings, files fs.FS, getenv func(string) string) types.CheckResult {
+// checkSkillLinks verifies the skill store and every harness directory link it references.
+func checkSkillLinks(settings *types.OrchSettings, files fs.FS, getenv func(string) string) types.CheckResult {
 	id, label := "skill-links", "Skill links"
 	if settings == nil {
 		return types.CheckResult{CheckFinding: orchd.CheckFinding{Id: id, Label: label, Status: types.CheckStatusSkip, Detail: "no settings.json; orch has installed no skills"}}

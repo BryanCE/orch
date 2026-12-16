@@ -45,7 +45,7 @@ type ReviewOutcome interface{ Kind() reviewOutcomeKind }
 type reviewOutcomeKind string
 
 const (
-	ReviewOutcomeScore   reviewOutcomeKind = "score"
+	reviewOutcomeScore   reviewOutcomeKind = "score"
 	ReviewOutcomeProblem reviewOutcomeKind = "problem"
 )
 
@@ -54,7 +54,7 @@ type ReviewOutcomeScored struct {
 	Score float64 `json:"score"`
 }
 
-func (ReviewOutcomeScored) Kind() reviewOutcomeKind { return ReviewOutcomeScore }
+func (ReviewOutcomeScored) Kind() reviewOutcomeKind { return reviewOutcomeScore }
 
 // ReviewOutcomeProblemValue is a review with a problem.
 type ReviewOutcomeProblemValue struct {

@@ -194,7 +194,7 @@ func LockHolderIsLive(orchDir types.OrchDir) bool {
 // ClearDaemonRuntime removes the daemon ownership files and returns the paths removed.
 func ClearDaemonRuntime(orchDir types.OrchDir) ([]string, error) {
 	removed := make([]string, 0, 4)
-	for _, file := range DaemonOwnershipFiles(orchDir) {
+	for _, file := range daemonOwnershipFiles(orchDir) {
 		err := os.Remove(file)
 		if err == nil {
 			removed = append(removed, file)
@@ -233,8 +233,8 @@ func UnprovenLockRefusal(orchDir types.OrchDir, pid int64) string {
 	return fmt.Sprintf("orchd.lock names live pid %d, which orch cannot verify is its daemon - refusing to signal it. Stop that process yourself, or delete %s if it is stale.", pid, DaemonRuntimeFiles(orchDir).Lock)
 }
 
-// DaemonEnv removes package-runner node_modules/.bin directories from PATH.
-func DaemonEnv(env map[string]*string, pathListSeparator string) map[string]*string {
+// daemonEnv removes package-runner node_modules/.bin directories from PATH.
+func daemonEnv(env map[string]*string, pathListSeparator string) map[string]*string {
 	out := make(map[string]*string, len(env))
 	for k, v := range env {
 		out[k] = v

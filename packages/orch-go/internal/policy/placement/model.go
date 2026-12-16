@@ -42,8 +42,8 @@ type modelExpansion struct {
 	Candidates []string               `json:"candidates,omitempty"`
 }
 
-// ExpandModelSpec expands a short model name to the one listed, allowed spec that contains it.
-func ExpandModelSpec(config types.OrchSettings, harness types.AdapterId, offered []orchd.HarnessModel, bare string) modelExpansion {
+// expandModelSpec expands a short model name to the one listed, allowed spec that contains it.
+func expandModelSpec(config types.OrchSettings, harness types.AdapterId, offered []orchd.HarnessModel, bare string) modelExpansion {
 	if len(offered) == 0 {
 		return modelExpansion{Kind: "listed", Spec: orchd.Some(bare)}
 	}
@@ -160,7 +160,7 @@ func AdmitModel(config types.OrchSettings, adapter types.AgentAdapter, catalogue
 	offered := adapter.Models.ListModels(catalogue)
 	split := policy.SplitThinkingSuffix(model)
 	bare := split.Bare
-	expansion := ExpandModelSpec(config, adapter.Id, offered, bare)
+	expansion := expandModelSpec(config, adapter.Id, offered, bare)
 	if err := refuseExpansion(config, adapter.Id, offered, bare, expansion); err != nil {
 		return "", err
 	}

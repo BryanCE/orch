@@ -86,8 +86,8 @@ func AgentBackend(_ context.Context, backend Backend) (types.Backend[types.Backe
 	return backend, nil
 }
 
-// WrapPlaced puts a plexer backend, typed over the placed handle, behind the registry's Backend.
-func WrapPlaced(backend types.Backend[types.PlacedHandle]) Backend {
+// wrapPlaced puts a plexer backend, typed over the placed handle, behind the registry's Backend.
+func wrapPlaced(backend types.Backend[types.PlacedHandle]) Backend {
 	return registered[types.PlacedHandle]{backend: backend, of: placedOf, named: placedNamed, placed: backend}
 }
 
@@ -134,16 +134,16 @@ func NewRegistry(ctx context.Context, getenv func(string) string, now func() tim
 	herdrBackend := herdr.NewHerdrBackend(ctx, getenv, now, observeToolExec)
 	orcaBackend := orca.NewOrcaBackend(getenv, now, observeToolExec)
 	r := NewRegistryOf(
-		WrapPlaced(herdrBackend),
+		wrapPlaced(herdrBackend),
 		WrapHeadless(headless.NewHeadlessBackend(records, func(exitErr error) {
 			if exitErr != nil {
 				logger.Debug("headless.child-exited", orchlog.Err(exitErr))
 			}
 			headlessExit()
 		})),
-		WrapPlaced(tmux.NewTmuxBackend(getenv, now, observeToolExec)),
-		WrapPlaced(orcaBackend),
-		WrapPlaced(held.NewHeldBackend(ptys)),
+		wrapPlaced(tmux.NewTmuxBackend(getenv, now, observeToolExec)),
+		wrapPlaced(orcaBackend),
+		wrapPlaced(held.NewHeldBackend(ptys)),
 	)
 	r.huds = paneHudProviders(herdr.NewHerdrHud(now, random, observeToolExec, logger), orca.NewOrcaHud(orcaBackend))
 	r.observe = observeToolExec

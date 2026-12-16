@@ -6,8 +6,8 @@ import (
 	"github.com/BryanCE/orch/packages/orch-go/internal/types"
 )
 
-// DeclaredRuntime returns the declared JS runtime for this install.
-func DeclaredRuntime(settings types.OrchSettings) orchd.OrchRuntime {
+// declaredRuntime returns the declared JS runtime for this install.
+func declaredRuntime(settings types.OrchSettings) orchd.OrchRuntime {
 	return settings.Runtime
 }
 
@@ -17,16 +17,16 @@ type settingResolution struct {
 	Source types.SettingSource `json:"source"`
 }
 
-// ResolveOptions gives a setting's optional values and fallback.
-type ResolveOptions struct {
+// resolveOptions gives a setting's optional values and fallback.
+type resolveOptions struct {
 	Flag     *orchd.JsonValue `json:"flag,omitempty"`
 	Project  *orchd.JsonValue `json:"project,omitempty"`
 	Global   *orchd.JsonValue `json:"global,omitempty"`
 	Fallback orchd.JsonValue  `json:"fallback"`
 }
 
-// ResolveWithSource resolves a setting with flag, project, global, and fallback precedence.
-func ResolveWithSource(opts ResolveOptions) settingResolution {
+// resolveWithSource resolves a setting with flag, project, global, and fallback precedence.
+func resolveWithSource(opts resolveOptions) settingResolution {
 	if opts.Flag != nil {
 		return settingResolution{Value: *opts.Flag, Source: types.SettingSourceFlag}
 	}
@@ -39,9 +39,9 @@ func ResolveWithSource(opts ResolveOptions) settingResolution {
 	return settingResolution{Value: opts.Fallback, Source: types.SettingSourceDefault}
 }
 
-// ResolveSetting resolves a setting with flag, project, global, and fallback precedence.
-func ResolveSetting(opts ResolveOptions) orchd.JsonValue {
-	return ResolveWithSource(opts).Value
+// resolveSetting resolves a setting with flag, project, global, and fallback precedence.
+func resolveSetting(opts resolveOptions) orchd.JsonValue {
+	return resolveWithSource(opts).Value
 }
 
 func hasFallbackShape(value, fallback orchd.JsonValue) bool {
@@ -53,8 +53,8 @@ func hasFallbackShape(value, fallback orchd.JsonValue) bool {
 	return valueKind == fallbackKind
 }
 
-// AbsentSettingsMessage is the message shown when settings.json is absent.
-func AbsentSettingsMessage(file string) string {
+// absentSettingsMessage is the message shown when settings.json is absent.
+func absentSettingsMessage(file string) string {
 	return file + " does not exist - orch has no built-in settings and does nothing by default.\nRun: orch setup"
 }
 

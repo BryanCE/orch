@@ -15,9 +15,9 @@ import (
 // includeFileName is the file that names the gitignored files a new worktree gets.
 const includeFileName = ".worktreeinclude"
 
-// IncludedIgnored returns what is both gitignored and included. git collapses each list to whole
+// includedIgnored returns what is both gitignored and included. git collapses each list to whole
 // directories where it can, so one side may hold `pkg/` and the other `pkg/gen.ts`: the narrower wins.
-func IncludedIgnored(included, ignored []string) []string {
+func includedIgnored(included, ignored []string) []string {
 	inside := func(entry, directory string) bool {
 		return strings.HasSuffix(directory, "/") && strings.HasPrefix(entry, directory)
 	}
@@ -128,7 +128,7 @@ func (p *gitProvider) Provision(request types.WorktreeProvisionRequest) error {
 	if err != nil {
 		return err
 	}
-	for _, entry := range IncludedIgnored(lines(includedOut), lines(ignoredOut)) {
+	for _, entry := range includedIgnored(lines(includedOut), lines(ignoredOut)) {
 		if strings.HasPrefix(entry, p.config.Directory+"/") {
 			continue
 		}
@@ -178,7 +178,7 @@ func (p *gitProvider) fastForward(request types.WorktreeLandRequest) (types.Work
 
 // Land puts the branch's commits on the base. Refusing leaves both branches as they were.
 func (p *gitProvider) Land(request types.WorktreeLandRequest) (types.WorktreeLanding, error) {
-	linked, err := LinkedWorktrees(request.Root, p.exec)
+	linked, err := linkedWorktrees(request.Root, p.exec)
 	if err != nil {
 		return "", err
 	}

@@ -14,24 +14,24 @@ import (
 	"github.com/BryanCE/orch/packages/orch-go/internal/types"
 )
 
-// HerePanes is the pane of every agent that runs here, by id (herePanes). An agent on another
+// herePanes is the pane of every agent that runs here, by id (herePanes). An agent on another
 // host has no pane here, so no handle addresses it.
-type HerePanes map[string]store.AgentPane
+type herePanes map[string]store.AgentPane
 
-// AgentTargetMatches reports whether target names the agent by its id, mutable name, or current
+// agentTargetMatches reports whether target names the agent by its id, mutable name, or current
 // pane handle when it runs here. Only the id is identity; the other two are lookups, and the
 // handle is environment — it changes when the agent moves.
-func AgentTargetMatches(view orchd.AgentView, panes HerePanes, target string) bool {
+func agentTargetMatches(view orchd.AgentView, panes herePanes, target string) bool {
 	pane, ok := panes[view.Id]
 	return view.Id == target || view.Name == target || ok && pane.Handle.Set && pane.Handle.Value == target
 }
 
-// ResolveAgentView resolves a target against composed agent views, preferring live matches and
+// resolveAgentView resolves a target against composed agent views, preferring live matches and
 // refusing an ambiguous target.
-func ResolveAgentView(views []orchd.AgentView, panes HerePanes, presence map[string]orchd.PresenceEntry, target string) (*orchd.AgentView, error) {
+func resolveAgentView(views []orchd.AgentView, panes herePanes, presence map[string]orchd.PresenceEntry, target string) (*orchd.AgentView, error) {
 	return oneTarget(views, target,
 		func(view orchd.AgentView) bool {
-			return AgentTargetMatches(view, panes, target) || shared.AddressOf(view, presence) == target
+			return agentTargetMatches(view, panes, target) || shared.AddressOf(view, presence) == target
 		},
 		func(view orchd.AgentView) bool {
 			entry, found := presence[view.Id]
@@ -117,7 +117,7 @@ func canonicalForStalePane(entities []orchd.Entity, entity orchd.Entity) *orchd.
 	return nil
 }
 
-func resolveFromInventory(entities []orchd.Entity, views map[string]orchd.AgentView, panes HerePanes, target string) (targetResolution, error) {
+func resolveFromInventory(entities []orchd.Entity, views map[string]orchd.AgentView, panes herePanes, target string) (targetResolution, error) {
 	entity, err := directEntity(entities, target)
 	if err != nil || entity == nil {
 		return targetResolution{}, err
@@ -140,12 +140,12 @@ func resolveFromInventory(entities []orchd.Entity, views map[string]orchd.AgentV
 	return targetResolution{Ent: canonical, View: view}, nil
 }
 
-func resolveFromViews(entities []orchd.Entity, views map[string]orchd.AgentView, panes HerePanes, presence map[string]orchd.PresenceEntry, target string) (targetResolution, error) {
+func resolveFromViews(entities []orchd.Entity, views map[string]orchd.AgentView, panes herePanes, presence map[string]orchd.PresenceEntry, target string) (targetResolution, error) {
 	ordered := make([]orchd.AgentView, 0, len(views))
 	for _, view := range views {
 		ordered = append(ordered, view)
 	}
-	found, err := ResolveAgentView(ordered, panes, presence, target)
+	found, err := resolveAgentView(ordered, panes, presence, target)
 	if err != nil || found == nil {
 		return targetResolution{}, err
 	}
@@ -302,7 +302,7 @@ func callerEntitiesFor(ctx context.Context, db *store.Store, credential orchd.Ca
 
 // resolveComposedTarget resolves a target from inventory, falling back to the agent views when the
 // inventory has no entity for it.
-func resolveComposedTarget(filtered []orchd.Entity, views map[string]orchd.AgentView, panes HerePanes, presence map[string]orchd.PresenceEntry, target string) (targetResolution, error) {
+func resolveComposedTarget(filtered []orchd.Entity, views map[string]orchd.AgentView, panes herePanes, presence map[string]orchd.PresenceEntry, target string) (targetResolution, error) {
 	inventory, err := resolveFromInventory(filtered, views, panes, target)
 	if err != nil {
 		return targetResolution{}, err
@@ -323,7 +323,7 @@ func viewForResolution(composed targetResolution, views map[string]orchd.AgentVi
 
 // entityForResolution is the entity a resolution names, built from its view when it has none; nil when
 // the resolution names neither.
-func entityForResolution(composed targetResolution, panes HerePanes, presence map[string]orchd.PresenceEntry) *orchd.Entity {
+func entityForResolution(composed targetResolution, panes herePanes, presence map[string]orchd.PresenceEntry) *orchd.Entity {
 	if composed.Ent != nil {
 		return composed.Ent
 	}
@@ -335,7 +335,7 @@ func entityForResolution(composed targetResolution, panes HerePanes, presence ma
 }
 
 // paneForView is the pane listed for a view, or nil when there is no view or no pane.
-func paneForView(panes HerePanes, view *orchd.AgentView) *store.AgentPane {
+func paneForView(panes herePanes, view *orchd.AgentView) *store.AgentPane {
 	if view == nil {
 		return nil
 	}

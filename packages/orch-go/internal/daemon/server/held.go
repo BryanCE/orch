@@ -94,15 +94,15 @@ func (h *ptyHold) Start(ctx context.Context, key string, request types.HeldStart
 	return pty.Pid(), nil
 }
 
-// HeldWriter is a screen whose transcript orchd writes.
-type HeldWriter struct {
+// heldWriter is a screen whose transcript orchd writes.
+type heldWriter struct {
 	hold  *ptyHold
 	entry *heldEntry
 	mu    sync.Mutex
 	done  bool
 }
 
-func (w *HeldWriter) Write(text string) {
+func (w *heldWriter) Write(text string) {
 	w.mu.Lock()
 	done := w.done
 	w.mu.Unlock()
@@ -111,10 +111,10 @@ func (w *HeldWriter) Write(text string) {
 	}
 }
 
-func (w *HeldWriter) Close() { w.entry.close() }
+func (w *heldWriter) Close() { w.entry.close() }
 
 // OpenScreen opens a screen whose transcript orchd writes instead of a PTY.
-func (h *ptyHold) OpenScreen(key string, size types.PtyScreenSize) (*HeldWriter, error) {
+func (h *ptyHold) OpenScreen(key string, size types.PtyScreenSize) (*heldWriter, error) {
 	h.mu.Lock()
 	_, held := h.entries[key]
 	_, starting := h.starting[key]
@@ -122,7 +122,7 @@ func (h *ptyHold) OpenScreen(key string, size types.PtyScreenSize) (*HeldWriter,
 		h.mu.Unlock()
 		return nil, alreadyHeld(key)
 	}
-	writer := &HeldWriter{hold: h}
+	writer := &heldWriter{hold: h}
 	entry := &heldEntry{}
 	entry.close = func() {
 		writer.mu.Lock()
@@ -353,7 +353,7 @@ func (h *ptyHold) RelaunchPid(ctx context.Context, pid int64, args []string, env
 	}
 	if next.pty != nil {
 		if err := next.pty.Resize(cols, rows); err != nil {
-			h.report("held.relaunch-resize-failed", err)
+			h.report("held.Relaunch-resize-failed", err)
 		}
 	}
 	next.screen.Resize(cols, rows)

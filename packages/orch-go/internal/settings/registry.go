@@ -472,9 +472,9 @@ func (r *Registry) findSettingRow(key string) (settingRow, bool) {
 	return settingRow{}, false
 }
 
-// GlobalOnlyKeys lists the global-only paths, in the order given. A section is global-only when every setting
+// globalOnlyKeys lists the global-only paths, in the order given. A section is global-only when every setting
 // under it is; a name with a dot is global-only when its setting is and its section also has project settings.
-func GlobalOnlyKeys(specs []types.SettingSpec, order []string) []string {
+func globalOnlyKeys(specs []types.SettingSpec, order []string) []string {
 	total := map[string]int{}
 	global := map[string]int{}
 	for _, spec := range specs {
@@ -515,8 +515,8 @@ func (r *Registry) registeredRow(key string) (settingRow, error) {
 	return row, nil
 }
 
-// RegisteredSetting finds one declared setting or fails with a plain settings error.
-func (r *Registry) RegisteredSetting(key string) (types.SettingSpec, error) {
+// registeredSetting finds one declared setting or fails with a plain settings error.
+func (r *Registry) registeredSetting(key string) (types.SettingSpec, error) {
 	row, err := r.registeredRow(key)
 	if err != nil {
 		return types.SettingSpec{}, err

@@ -7,17 +7,17 @@ import (
 	"github.com/BryanCE/orch/packages/orch-go/internal/types"
 )
 
-// ToolClass is a group of Claude's built-in tools.
-type ToolClass int
+// toolClass is a group of Claude's built-in tools.
+type toolClass int
 
 const (
-	ToolClassRead ToolClass = iota
+	ToolClassRead toolClass = iota
 	ToolClassWrite
 	ToolClassShell
 )
 
 // Names are the tools of the class, in Claude's names. This is the one place the tool names are spelled.
-func (c ToolClass) Names() []string {
+func (c toolClass) Names() []string {
 	var names []string
 	switch c {
 	case ToolClassRead:

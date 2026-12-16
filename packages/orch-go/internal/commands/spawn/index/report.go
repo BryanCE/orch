@@ -138,8 +138,8 @@ func registeredCount(confirmed []harnessConfirmation) *int {
 	return &total
 }
 
-// WriteNotes prints what orchd reported while it launched: warnings and why a launch went headless.
-func WriteNotes(notes []string) {
+// writeNotes prints what orchd reported while it launched: warnings and why a launch went headless.
+func writeNotes(notes []string) {
 	for _, note := range notes {
 		commands.Stdout.Print(fmt.Sprintf("%s\n", note))
 	}

@@ -33,3 +33,15 @@ var ResolvePeer = resolvePeer
 const Last_text_max = last_text_max
 
 var ParseSessionLog = parseSessionLog
+
+type RecipientStatus = recipientStatus
+
+var ExtractText = extractText
+var FormatPeerLines = formatPeerLines
+var IsAssistantMessageLike = isAssistantMessageLike
+var ReadAgentResult = readAgentResult
+var ReadAgentTail = readAgentTail
+var RecipientFromStatus = recipientFromStatus
+var RecipientLabel = recipientLabel
+var RegisterCompaction = registerCompaction
+var ToolResult = toolResult

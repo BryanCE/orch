@@ -205,8 +205,8 @@ func (c compiledRoute) match(segments []string) (map[string]string, bool) {
 	return params, true
 }
 
-// QueryParams converts query values according to the fields declared by a method's params schema.
-func QueryParams(fields []orchd.RouteField, search url.Values) map[string]json.RawMessage {
+// queryParams converts query values according to the fields declared by a method's params schema.
+func queryParams(fields []orchd.RouteField, search url.Values) map[string]json.RawMessage {
 	declared := make(map[string]orchd.RouteField, len(fields))
 	for _, field := range fields {
 		declared[field.Name] = field
@@ -323,7 +323,7 @@ func infinityNumber(text string) (float64, bool) {
 
 // RouteParams merges the query, body, path params and caller in that order.
 func RouteParams(fields []orchd.RouteField, search url.Values, body map[string]json.RawMessage, pathParams map[string]string, caller json.RawMessage, callerPresent bool) map[string]json.RawMessage {
-	params := QueryParams(fields, search)
+	params := queryParams(fields, search)
 	for key, value := range body {
 		params[key] = value
 	}

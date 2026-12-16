@@ -168,7 +168,7 @@ func serializeSettingsRoot(reg *Registry, file string, candidate *schema.Value) 
 	if err := requireEnabledComposition(file, parsed.Settings); err != nil {
 		return "", err
 	}
-	return writeEncodeValue(WithKeys(updated, parsed.Ignored)), nil
+	return writeEncodeValue(withKeys(updated, parsed.Ignored)), nil
 }
 
 // writeProjectScopeOf returns the project scope a settings scope is, when it is one.
@@ -187,7 +187,7 @@ func writeProjectScopeOf(scope types.SettingsScope) (types.ProjectSettingsScope,
 // serializeProjectRoot validates and serializes a project file's root. A global-only key is refused by name.
 // It writes the root as the write made it, not a typed copy of it: a typed copy drops every empty list and object.
 func serializeProjectRoot(reg *Registry, file string, scope types.ProjectSettingsScope, candidate *schema.Value) (string, error) {
-	if _, err := ParseProjectSettingsRoot(reg, candidate, file, string(scope.Global.File())); err != nil {
+	if _, err := parseProjectSettingsRoot(reg, candidate, file, string(scope.Global.File())); err != nil {
 		return "", err
 	}
 	return writeEncodeValue(writeWith(candidate, schema_version_key, numberValue(SETTINGS_SCHEMA))), nil
@@ -223,7 +223,7 @@ func updateSettingsFile(reg *Registry, ctx context.Context, settings settingsUpd
 		return settings.Update(ctx, func(current orchd.Optional[string]) (string, error) {
 			root := newSettingsRoot()
 			if current.Set {
-				if _, err := ParseProjectSettingsText(reg, current.Value, file, globalFile); err != nil {
+				if _, err := parseProjectSettingsText(reg, current.Value, file, globalFile); err != nil {
 					return "", err
 				}
 				// The record is the file as written, so an empty list or object already in it survives the write.
@@ -254,7 +254,7 @@ func updateSettingsFile(reg *Registry, ctx context.Context, settings settingsUpd
 		if err != nil {
 			return "", err
 		}
-		return serializeSettingsRoot(reg, file, WithKeys(mutated, ignored))
+		return serializeSettingsRoot(reg, file, withKeys(mutated, ignored))
 	})
 }
 

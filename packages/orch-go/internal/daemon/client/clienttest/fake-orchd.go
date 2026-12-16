@@ -30,16 +30,16 @@ const (
 	ModeAccept Mode = "accept"
 	// ModeRefuse answers every request with an INVALID_PARAMS error line.
 	ModeRefuse Mode = "refuse"
-	// ModeSilent reads each request and never answers it.
-	ModeSilent Mode = "silent"
+	// modeSilent reads each request and never answers it.
+	modeSilent Mode = "silent"
 	// ModeClose closes the connection on the first request.
 	ModeClose Mode = "close"
-	// ModeAnswers answers each request by its method, through the answer function the test gives. The TypeScript fake
+	// modeAnswers answers each request by its method, through the answer function the test gives. The TypeScript fake
 	// has no such mode: the parity cases use the four above.
-	ModeAnswers Mode = "answers"
+	modeAnswers Mode = "answers"
 )
 
-// Reply is what a ModeAnswers Fake gives one request: a result, a refusal, or a hang up before any reply.
+// Reply is what a modeAnswers Fake gives one request: a result, a refusal, or a hang up before any reply.
 type Reply struct {
 	// Hangup closes the connection without a reply.
 	Hangup bool
@@ -79,7 +79,7 @@ func ServeAnswers(t *testing.T, dir string, answer func(method string) Reply) *F
 // can read the request's params. The Fake stops when the test ends.
 func ServeRequests(t *testing.T, dir string, answer func(request string) Reply) *Fake {
 	t.Helper()
-	return serveFake(t, dir, &Fake{mode: ModeAnswers, answer: answer}, "unix")
+	return serveFake(t, dir, &Fake{mode: modeAnswers, answer: answer}, "unix")
 }
 
 // serveFake starts fake on the transport, as Serve describes.
@@ -165,9 +165,9 @@ func (f *Fake) answerLine(t *testing.T, conn net.Conn, line string) (answer stri
 	case ModeClose:
 		closeFakeConn(t, conn)
 		return "", true
-	case ModeAnswers:
+	case modeAnswers:
 		return f.answersLine(t, conn, line)
-	case ModeSilent:
+	case modeSilent:
 		return "", false
 	}
 	return "", false
@@ -205,7 +205,7 @@ func (f *Fake) Sent() []string {
 	f.mu.Lock()
 	defer f.mu.Unlock()
 	sent := append([]string{}, f.sent...)
-	if f.mode == ModeAnswers {
+	if f.mode == modeAnswers {
 		for i, line := range sent {
 			sent[i] = recordedLine(line)
 		}

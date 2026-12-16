@@ -162,7 +162,7 @@ func loadEntries(layers SettingsLayers) ([]types.EditorSetting, error) {
 	if layers.Signer == nil {
 		return rows, nil
 	}
-	return WithSignerRow(rows, *layers.Signer), nil
+	return withSignerRow(rows, *layers.Signer), nil
 }
 
 // fileProblem is the project file's error when it is there but invalid, or nil. Its rows show the
@@ -195,16 +195,16 @@ func fileProblem(layers SettingsLayers) (orchd.Optional[string], error) {
 	return orchd.Some(notify.OneLine(message) + " - fix the file to save to it"), nil
 }
 
-// QueuedWrite is a write a key asked for while browsing.
-type QueuedWrite string
+// queuedWrite is a write a key asked for while browsing.
+type queuedWrite string
 
 const (
-	QueuedWriteReset QueuedWrite = "reset"
-	QueuedWriteAgent QueuedWrite = "agent"
+	queuedWriteReset queuedWrite = "reset"
+	queuedWriteAgent queuedWrite = "agent"
 )
 
 // Valid reports whether the write is declared.
-func (v QueuedWrite) Valid() bool { return v == QueuedWriteReset || v == QueuedWriteAgent }
+func (v queuedWrite) Valid() bool { return v == queuedWriteReset || v == queuedWriteAgent }
 
 // Session is everything one editor run carries between prompts. Key handlers change it mid-render.
 type Session struct {
@@ -219,7 +219,7 @@ type Session struct {
 	// triggered opens nothing and quits nothing.
 	FilterKeySpent bool
 	// Queued is a write a key asked for while browsing: the browse prompt closes, and the loop runs it.
-	Queued orchd.Optional[QueuedWrite]
+	Queued orchd.Optional[queuedWrite]
 	Layers SettingsLayers
 	Save   SaveMode
 	// Terminal is the keyboard and the screen the prompts run on.
@@ -320,8 +320,8 @@ func stepFocus(state types.BrowsingState, filter string, direction types.MoveDir
 	return moveTo(state, visible[target])
 }
 
-// RefocusVisible snaps focus onto a visible row after the filter changes, if it fell off.
-func RefocusVisible(session *Session) {
+// refocusVisible snaps focus onto a visible row after the filter changes, if it fell off.
+func refocusVisible(session *Session) {
 	visible := settings.VisibleEntryIndices(viewEntries(session.State.Settings), session.Filter)
 	if len(visible) == 0 {
 		return
@@ -359,8 +359,8 @@ func screenOf(session *Session) (settings.SettingsScreen, error) {
 	return screen, nil
 }
 
-// ReloadRows rebuilds rows from disk and restores focus to focusKey.
-func ReloadRows(session *Session, focusKey string) error {
+// reloadRows rebuilds rows from disk and restores focus to focusKey.
+func reloadRows(session *Session, focusKey string) error {
 	entries, err := loadEntries(session.Layers)
 	if err != nil {
 		return err
@@ -444,7 +444,7 @@ func applyWrite(ctx context.Context, session *Session, key string, write func() 
 	} else {
 		session.Status = orchd.Some(status)
 	}
-	return ReloadRows(session, key)
+	return reloadRows(session, key)
 }
 
 // applyPrompts runs one prompt change, shows status or its refusal, and re-reads the rows.
@@ -457,7 +457,7 @@ func applyPrompts(ctx context.Context, session *Session, change orchd.PromptChan
 		message = status(listed)
 	}
 	session.Status = orchd.Some(message)
-	return ReloadRows(session, settings.APPEND_SYSTEM_KEY)
+	return reloadRows(session, settings.APPEND_SYSTEM_KEY)
 }
 
 // toggleAgentWritable flips whether an agent may write the focused setting, in the file the allow
@@ -493,8 +493,8 @@ func toggleAgentWritable(ctx context.Context, session *Session) error {
 	}, status)
 }
 
-// CancelEdit closes the edit with the value unchanged; status says why, when there is a reason to show.
-func CancelEdit(session *Session, editing types.EditingState, status orchd.Optional[string]) {
+// cancelEdit closes the edit with the value unchanged; status says why, when there is a reason to show.
+func cancelEdit(session *Session, editing types.EditingState, status orchd.Optional[string]) {
 	if status.Set {
 		session.Status = status
 	}

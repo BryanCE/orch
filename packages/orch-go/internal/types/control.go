@@ -11,10 +11,10 @@ type ControlActionKind string
 const (
 	ControlActionRun       ControlActionKind = "run"
 	ControlActionMessage   ControlActionKind = "message"
-	ControlActionAnswer    ControlActionKind = "answer"
-	ControlActionModel     ControlActionKind = "model"
-	ControlActionLifecycle ControlActionKind = "lifecycle"
-	ControlActionAbort     ControlActionKind = "abort"
+	controlActionAnswer    ControlActionKind = "answer"
+	controlActionModel     ControlActionKind = "model"
+	controlActionLifecycle ControlActionKind = "lifecycle"
+	controlActionAbort     ControlActionKind = "abort"
 )
 
 // ControlRun is a run action.
@@ -40,7 +40,7 @@ type ControlAnswer struct {
 	Id       string                 `json:"id"`
 }
 
-func (ControlAnswer) Kind() ControlActionKind { return ControlActionAnswer }
+func (ControlAnswer) Kind() ControlActionKind { return controlActionAnswer }
 
 // ControlModel is a model action.
 type ControlModel struct {
@@ -48,19 +48,19 @@ type ControlModel struct {
 	Id    string `json:"id"`
 }
 
-func (ControlModel) Kind() ControlActionKind { return ControlActionModel }
+func (ControlModel) Kind() ControlActionKind { return controlActionModel }
 
 // ControlLifecycle is a lifecycle action.
 type ControlLifecycle struct {
 	Verb LifecycleVerb `json:"verb"`
 }
 
-func (ControlLifecycle) Kind() ControlActionKind { return ControlActionLifecycle }
+func (ControlLifecycle) Kind() ControlActionKind { return controlActionLifecycle }
 
 // ControlAbort is an abort action.
 type ControlAbort struct{}
 
-func (ControlAbort) Kind() ControlActionKind { return ControlActionAbort }
+func (ControlAbort) Kind() ControlActionKind { return controlActionAbort }
 
 // ControlAck tells whether the caller should wait for an acknowledgement.
 type ControlAck string
@@ -108,8 +108,8 @@ type ControlBoundaryOutcome interface {
 type controlBoundaryOutcomeKind string
 
 const (
-	ControlBoundaryInvoke controlBoundaryOutcomeKind = "invoke"
-	ControlBoundaryAnswer controlBoundaryOutcomeKind = "answer"
+	controlBoundaryInvoke controlBoundaryOutcomeKind = "invoke"
+	controlBoundaryAnswer controlBoundaryOutcomeKind = "answer"
 )
 
 // ControlBoundaryInvokeOutcome invokes a control action with an acknowledgement mode.
@@ -117,7 +117,7 @@ type ControlBoundaryInvokeOutcome struct {
 	Ack ControlAck `json:"ack"`
 }
 
-func (ControlBoundaryInvokeOutcome) Kind() controlBoundaryOutcomeKind { return ControlBoundaryInvoke }
+func (ControlBoundaryInvokeOutcome) Kind() controlBoundaryOutcomeKind { return controlBoundaryInvoke }
 
 // ControlBoundaryAnswerOutcome answers without invoking a control action.
 type ControlBoundaryAnswerOutcome struct {
@@ -125,4 +125,4 @@ type ControlBoundaryAnswerOutcome struct {
 	Reason string `json:"reason"`
 }
 
-func (ControlBoundaryAnswerOutcome) Kind() controlBoundaryOutcomeKind { return ControlBoundaryAnswer }
+func (ControlBoundaryAnswerOutcome) Kind() controlBoundaryOutcomeKind { return controlBoundaryAnswer }

@@ -66,7 +66,7 @@ func SettingsDefectsIn(reg *Registry, text orchd.Optional[string]) ([]types.Sett
 	if raw.broken.Set {
 		return []types.SettingsDefect{{Path: "", Problem: "not valid JSON: " + raw.broken.Value}}, nil
 	}
-	check, err := CheckSettingsKeys(reg, raw.parsed)
+	check, err := checkSettingsKeys(reg, raw.parsed)
 	if err != nil {
 		return nil, err
 	}
@@ -109,7 +109,7 @@ func IgnoredSettingsKeys(reg *Registry, file string) ([]string, error) {
 	if !raw.found || raw.broken.Set {
 		return []string{}, nil
 	}
-	check, err := CheckSettingsKeys(reg, raw.parsed)
+	check, err := checkSettingsKeys(reg, raw.parsed)
 	if err != nil {
 		return nil, err
 	}

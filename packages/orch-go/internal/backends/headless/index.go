@@ -139,7 +139,7 @@ func NewHeadlessBackend(records *types.AgentRecords, onExit func(error)) *headle
 	return b
 }
 
-// ID is the backend's id.
+// id is the backend's id.
 func (b *headlessBackend) ID() types.BackendId { return headlessBackendID }
 
 // Offers is the stdio a detached agent runs on: none.
@@ -150,7 +150,7 @@ func (b *headlessBackend) Offers() []types.StdioKind {
 // Install is what a headless agent needs installed: nothing.
 func (b *headlessBackend) Install() types.Prerequisite { return types.Prerequisite{} }
 
-// IsAvailable reports that headless is a detached process; it needs no external binary.
+// isAvailable reports that headless is a detached process; it needs no external binary.
 func (b *headlessBackend) IsAvailable(ctx context.Context) (bool, error) {
 	if err := ctx.Err(); err != nil {
 		return false, err
@@ -158,13 +158,13 @@ func (b *headlessBackend) IsAvailable(ctx context.Context) (bool, error) {
 	return true, nil
 }
 
-// IsInsideSession reports that headless has no session concept; it is always usable.
+// isInsideSession reports that headless has no session concept; it is always usable.
 func (b *headlessBackend) IsInsideSession() bool { return true }
 
 // Process is the process role over the detached processes.
 func (b *headlessBackend) Process() types.ProcessRole[types.HeadlessHandle] { return b.process }
 
-// Identity is nil: a detached agent is inside nothing, so there is no identity to report.
+// identity is nil: a detached agent is inside nothing, so there is no identity to report.
 func (b *headlessBackend) Identity() *types.EnvironmentIdentityRole { return nil }
 
 // HandleLookup is the one public address for the handle of a live detached agent. A detached handle
@@ -176,54 +176,54 @@ func (b *headlessBackend) HandleLookup() *types.HandleLookupRole[types.HeadlessH
 // LogPruning removes old headless logs.
 func (b *headlessBackend) LogPruning() *types.LogPruningRole { return &b.logPruning }
 
-// VersionInfo is nil: a detached process has no plexer integration to version.
-func (b *headlessBackend) VersionInfo() *types.VersionRole { return nil }
+// versionInfo is nil: a detached process has no plexer integration to version.
+func (b *headlessBackend) versionInfo() *types.VersionRole { return nil }
 
-// ServerInfo is nil: a detached process has no plexer integration to version.
-func (b *headlessBackend) ServerInfo() *types.ServerInfoRole { return nil }
+// serverInfo is nil: a detached process has no plexer integration to version.
+func (b *headlessBackend) serverInfo() *types.ServerInfoRole { return nil }
 
 // Placement is nil: a detached agent is in no space.
 func (b *headlessBackend) Placement() *types.PlacementRole[types.HeadlessHandle] { return nil }
 
-// CommandPlacement is nil: a detached process opens no place a person can look at.
-func (b *headlessBackend) CommandPlacement() *types.CommandPlacementRole[types.HeadlessHandle] {
+// commandPlacement is nil: a detached process opens no place a person can look at.
+func (b *headlessBackend) commandPlacement() *types.CommandPlacementRole[types.HeadlessHandle] {
 	return nil
 }
 
-// PlacementInventory is nil: a detached agent is in no space, so `current` has no answer to give.
-func (b *headlessBackend) PlacementInventory() *types.PlacementInventoryRole[types.HeadlessHandle] {
+// placementInventory is nil: a detached agent is in no space, so `current` has no answer to give.
+func (b *headlessBackend) placementInventory() *types.PlacementInventoryRole[types.HeadlessHandle] {
 	return nil
 }
 
-// AgentInput is nil: a detached agent takes no input.
-func (b *headlessBackend) AgentInput() *types.AgentInputRole[types.HeadlessHandle] { return nil }
+// agentInput is nil: a detached agent takes no input.
+func (b *headlessBackend) agentInput() *types.AgentInputRole[types.HeadlessHandle] { return nil }
 
-// Foreground is nil: a detached agent has no shell to read.
+// foreground is nil: a detached agent has no shell to read.
 func (b *headlessBackend) Foreground() *types.ForegroundRole[types.HeadlessHandle] { return nil }
 
-// Relaunching is nil: its process is the harness itself and it takes no input, so nothing relaunches in place.
-func (b *headlessBackend) Relaunching() *types.RelaunchRole[types.HeadlessHandle] { return nil }
+// relaunching is nil: its process is the harness itself and it takes no input, so nothing relaunches in place.
+func (b *headlessBackend) relaunching() *types.RelaunchRole[types.HeadlessHandle] { return nil }
 
-// Screen is nil: a detached agent has no screen.
-func (b *headlessBackend) Screen() *types.ScreenRole[types.HeadlessHandle] { return nil }
+// screen is nil: a detached agent has no screen.
+func (b *headlessBackend) screen() *types.ScreenRole[types.HeadlessHandle] { return nil }
 
-// Zooming is nil: a detached agent has no place to zoom.
-func (b *headlessBackend) Zooming() *types.ZoomRole[types.HeadlessHandle] { return nil }
+// zooming is nil: a detached agent has no place to zoom.
+func (b *headlessBackend) zooming() *types.ZoomRole[types.HeadlessHandle] { return nil }
 
-// Labeling is nil: a detached agent has no place to label.
-func (b *headlessBackend) Labeling() *types.LabelRole[types.HeadlessHandle] { return nil }
+// labeling is nil: a detached agent has no place to label.
+func (b *headlessBackend) labeling() *types.LabelRole[types.HeadlessHandle] { return nil }
 
-// AgentNaming is nil: a detached agent has no place to name.
-func (b *headlessBackend) AgentNaming() *types.AgentNamingRole[types.HeadlessHandle] { return nil }
+// agentNaming is nil: a detached agent has no place to name.
+func (b *headlessBackend) agentNaming() *types.AgentNamingRole[types.HeadlessHandle] { return nil }
 
-// GroupHome is nil: a detached agent is in no group.
-func (b *headlessBackend) GroupHome() *types.GroupHomeRole[types.HeadlessHandle] { return nil }
+// groupHome is nil: a detached agent is in no group.
+func (b *headlessBackend) groupHome() *types.GroupHomeRole[types.HeadlessHandle] { return nil }
 
-// GroupLayout is nil: a detached agent is in no group.
-func (b *headlessBackend) GroupLayout() *types.GroupLayoutRole[types.HeadlessHandle] { return nil }
+// groupLayout is nil: a detached agent is in no group.
+func (b *headlessBackend) groupLayout() *types.GroupLayoutRole[types.HeadlessHandle] { return nil }
 
-// SpaceHome is nil: a detached agent is in no space.
-func (b *headlessBackend) SpaceHome() *types.SpaceHomeRole[types.HeadlessHandle] { return nil }
+// spaceHome is nil: a detached agent is in no space.
+func (b *headlessBackend) spaceHome() *types.SpaceHomeRole[types.HeadlessHandle] { return nil }
 
 // Spawn starts the agent and records it in this orch dir's store.
 func (b *headlessBackend) Spawn(ctx context.Context, adapter types.AgentAdapter, opts types.BackendSpawnOpts) (types.HeadlessHandle, error) {
@@ -498,25 +498,25 @@ func keyText(key orchd.Optional[string]) string {
 	return js.Quote(key.Value)
 }
 
-// Roles is each capability this backend has beyond spawning.
+// roles is each capability this backend has beyond spawning.
 func (b *headlessBackend) Roles() types.BackendRoles[types.HeadlessHandle] {
 	return types.BackendRoles[types.HeadlessHandle]{
 		HandleLookup:       b.HandleLookup(),
 		LogPruning:         b.LogPruning(),
-		VersionInfo:        b.VersionInfo(),
-		ServerInfo:         b.ServerInfo(),
+		VersionInfo:        b.versionInfo(),
+		ServerInfo:         b.serverInfo(),
 		Placement:          b.Placement(),
-		CommandPlacement:   b.CommandPlacement(),
-		PlacementInventory: b.PlacementInventory(),
-		AgentInput:         b.AgentInput(),
+		CommandPlacement:   b.commandPlacement(),
+		PlacementInventory: b.placementInventory(),
+		AgentInput:         b.agentInput(),
 		Foreground:         b.Foreground(),
-		Relaunching:        b.Relaunching(),
-		Screen:             b.Screen(),
-		Zooming:            b.Zooming(),
-		Labeling:           b.Labeling(),
-		AgentNaming:        b.AgentNaming(),
-		GroupHome:          b.GroupHome(),
-		GroupLayout:        b.GroupLayout(),
-		SpaceHome:          b.SpaceHome(),
+		Relaunching:        b.relaunching(),
+		Screen:             b.screen(),
+		Zooming:            b.zooming(),
+		Labeling:           b.labeling(),
+		AgentNaming:        b.agentNaming(),
+		GroupHome:          b.groupHome(),
+		GroupLayout:        b.groupLayout(),
+		SpaceHome:          b.spaceHome(),
 	}
 }

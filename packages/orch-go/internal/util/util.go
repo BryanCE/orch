@@ -295,8 +295,8 @@ func DefinedEnv(source map[string]*string) map[string]string {
 	return result
 }
 
-// OptionalString returns a string, or empty when absent or the wrong type.
-func OptionalString(value orchd.JsonValue) string {
+// optionalString returns a string, or empty when absent or the wrong type.
+func optionalString(value orchd.JsonValue) string {
 	result, _ := orchjson.JsonValueText(value)
 	return result
 }

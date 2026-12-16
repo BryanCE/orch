@@ -106,7 +106,7 @@ func registerPeersCommand(harness types.HarnessApi, presence peerToolsPresence, 
 					invocation.Notify("no live peers", types.HarnessNoticeLevelInfo)
 					return
 				}
-				invocation.Notify(FormatPeerLines(peers), types.HarnessNoticeLevelInfo)
+				invocation.Notify(formatPeerLines(peers), types.HarnessNoticeLevelInfo)
 			}()
 			return nil
 		},
@@ -211,6 +211,6 @@ func peerToolError(name string) string {
 }
 
 func peerToolResult(value string) json.RawMessage {
-	data, _ := json.Marshal(ToolResult(value))
+	data, _ := json.Marshal(toolResult(value))
 	return data
 }

@@ -38,14 +38,14 @@ func (e *DaemonAbsentError) Error() string {
 type daemonSilenceStage string
 
 const (
-	DaemonSilenceStageConnect  daemonSilenceStage = "connect"  // orchd never saw the request: the dial outran its budget
-	DaemonSilenceStageResponse daemonSilenceStage = "response" // orchd holds the request and may have acted on it
+	daemonSilenceStageConnect  daemonSilenceStage = "connect"  // orchd never saw the request: the dial outran its budget
+	daemonSilenceStageResponse daemonSilenceStage = "response" // orchd holds the request and may have acted on it
 )
 
 // Valid reports whether the stage is one of the declared stages.
 func (s daemonSilenceStage) Valid() bool {
 	switch s {
-	case DaemonSilenceStageConnect, DaemonSilenceStageResponse:
+	case daemonSilenceStageConnect, daemonSilenceStageResponse:
 		return true
 	default:
 		return false
@@ -101,15 +101,15 @@ func EndpointPaths(getenv func(string) string, hostOS string, tempDir, home stri
 	return types.EndpointPaths{Socket: files.Socket, Port: files.Port, Token: files.Token}
 }
 
-// WriteEncodedLine writes one already-encoded line to a live socket. A write to a socket that is gone is dropped.
-func WriteEncodedLine(conn net.Conn, encoded string) error {
+// writeEncodedLine writes one already-encoded line to a live socket. A write to a socket that is gone is dropped.
+func writeEncodedLine(conn net.Conn, encoded string) error {
 	_, err := io.WriteString(conn, encoded)
 	return err
 }
 
-// LineResponse encodes a server line and writes it to the socket.
-func LineResponse(conn net.Conn, line json.RawMessage) error {
-	return WriteEncodedLine(conn, wire.EncodeRawLine(line))
+// lineResponse encodes a server line and writes it to the socket.
+func lineResponse(conn net.Conn, line json.RawMessage) error {
+	return writeEncodedLine(conn, wire.EncodeRawLine(line))
 }
 
 // ResponseError is the error an error line carries, as an RpcError.

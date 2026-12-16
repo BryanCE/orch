@@ -171,7 +171,7 @@ func AuthorizeHostHandler(state *server.DaemonState) func(ctx context.Context, p
 				}
 			},
 		}
-		if err := AttachHeld(held, request.Screens, login, screenSize{Cols: params.Cols, Rows: params.Rows}, settings.Attach.QueueBytes, ending, state.Services.Logger); err != nil {
+		if err := attachHeld(held, request.Screens, login, screenSize{Cols: params.Cols, Rows: params.Rows}, settings.Attach.QueueBytes, ending, state.Services.Logger); err != nil {
 			return wire.HostAuthorizeResult{}, err
 		}
 		return wire.HostAuthorizeResult{Ok: true}, nil

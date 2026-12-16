@@ -6,8 +6,8 @@ import "github.com/BryanCE/orch/packages/orch-go/internal/orchd"
 type OrchRuntime = orchd.OrchRuntime
 
 const (
-	OrchRuntimeNode OrchRuntime = orchd.Node
+	orchRuntimeNode OrchRuntime = orchd.Node
 	OrchRuntimeDeno OrchRuntime = orchd.Deno
 	OrchRuntimeBun  OrchRuntime = orchd.Bun
-	DefaultRuntime  OrchRuntime = OrchRuntimeNode
+	DefaultRuntime  OrchRuntime = orchRuntimeNode
 )

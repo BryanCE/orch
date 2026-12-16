@@ -30,7 +30,7 @@ func TestRegistryDeclaresNamedKinds(t *testing.T) {
 		"notify":                    types.SettingKindSinks,
 	}
 	for key, want := range cases {
-		spec, err := testRegistry(t).RegisteredSetting(key)
+		spec, err := testRegistry(t).registeredSetting(key)
 		if err != nil {
 			t.Fatal(err)
 		}
@@ -41,7 +41,7 @@ func TestRegistryDeclaresNamedKinds(t *testing.T) {
 }
 
 func TestRuntimeIsReadOnly(t *testing.T) {
-	spec, err := testRegistry(t).RegisteredSetting("runtime")
+	spec, err := testRegistry(t).registeredSetting("runtime")
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -54,7 +54,7 @@ func TestRuntimeIsReadOnly(t *testing.T) {
 }
 
 func TestUnknownSettingIsRefused(t *testing.T) {
-	_, err := testRegistry(t).RegisteredSetting("nope")
+	_, err := testRegistry(t).registeredSetting("nope")
 	if err == nil || err.Error() != `unknown setting "nope"` {
 		t.Fatalf("error = %v, want unknown setting", err)
 	}
@@ -99,7 +99,7 @@ func TestRegistryParity(t *testing.T) {
 				parity.Same(t, call, helps)
 			case "registeredSetting":
 				key := parity.Arg[string](t, call, 0)
-				spec, err := testRegistry(t).RegisteredSetting(key)
+				spec, err := testRegistry(t).registeredSetting(key)
 				if err != nil {
 					parity.Same(t, call, map[string]string{"error": err.Error()})
 					return

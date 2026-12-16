@@ -22,8 +22,8 @@ type placeContext struct {
 	WorktreeBranch string `json:"worktreeBranch,omitempty"`
 }
 
-// WorkerPlaceContext returns the cwd and worktree branch for a worker header.
-func WorkerPlaceContext(place *placement.WorkerPlace) placeContext {
+// workerPlaceContext returns the cwd and worktree branch for a worker header.
+func workerPlaceContext(place *placement.WorkerPlace) placeContext {
 	if place == nil {
 		return placeContext{}
 	}

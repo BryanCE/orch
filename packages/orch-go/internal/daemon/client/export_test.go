@@ -33,3 +33,14 @@ type RequestUnreachable = requestUnreachable
 
 var ScanLines = scanLines
 var DecodeScan = decodeScan
+
+const DaemonProbeNotListening = daemonProbeNotListening
+const DaemonSilenceStageConnect = daemonSilenceStageConnect
+const DaemonSilenceStageResponse = daemonSilenceStageResponse
+const PresenceSessionKindNotOrch = presenceSessionKindNotOrch
+
+var DaemonEnv = daemonEnv
+var DaemonOwnershipFiles = daemonOwnershipFiles
+var LineResponse = lineResponse
+var ReadPortFile = readPortFile
+var WriteEncodedLine = writeEncodedLine

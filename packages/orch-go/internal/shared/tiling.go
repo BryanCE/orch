@@ -67,7 +67,7 @@ func PlanTilePlacement(layout BackendGroupLayout, policy string) tilePlacement {
 		return a.Handle < b.Handle
 	})
 	if len(places) == 0 {
-		return OpeningPlacement(policy)
+		return openingPlacement(policy)
 	}
 	split := halvingSplit(places[0].Rect)
 	if len(places) == 1 {
@@ -79,8 +79,8 @@ func PlanTilePlacement(layout BackendGroupLayout, policy string) tilePlacement {
 	return tilePlacement{TargetHandle: orchd.Some(handle), Split: split}
 }
 
-// OpeningPlacement selects the policy's opening split, or a column by default.
-func OpeningPlacement(policy string) tilePlacement {
+// openingPlacement selects the policy's opening split, or a column by default.
+func openingPlacement(policy string) tilePlacement {
 	split := openingSplit(policy)
 	if split == "" {
 		split = "right"

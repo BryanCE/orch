@@ -9,12 +9,12 @@ import (
 func statusJSONText(names orchd.FleetNames, rows []orchd.StatusRow, hide map[string]struct{}) string {
 	visible := make([]orchd.StatusOutputRow, len(rows))
 	for i, row := range rows {
-		visible[i] = FilterRowKeys(row, hide)
+		visible[i] = filterRowKeys(row, hide)
 	}
 	return orchjson.Text(orchd.StatusOutput{Names: names, Rows: visible}, true)
 }
 
-func FilterRowKeys(row orchd.StatusRow, hidden map[string]struct{}) orchd.StatusOutputRow {
+func filterRowKeys(row orchd.StatusRow, hidden map[string]struct{}) orchd.StatusOutputRow {
 	output := orchd.StatusOutputRow{
 		Key: row.Key, PaneId: row.PaneId.PatchOrReset(), Managed: orchd.Some(row.Managed),
 		Name: row.Name.PatchOrReset(), Agent: row.Agent.PatchOrReset(), Focused: orchd.Some(row.Focused),

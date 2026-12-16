@@ -162,8 +162,8 @@ func prepareFormRestart(ctx context.Context, state *server.DaemonState, agent ty
 	return opts, err
 }
 
-// RestartPipes starts an agent that runs on pipes again, on its recorded session when it has one.
-func RestartPipes(ctx context.Context, state *server.DaemonState, agent types.HereAgent, adapter types.AgentAdapter) (formRestart, error) {
+// restartPipes starts an agent that runs on pipes again, on its recorded session when it has one.
+func restartPipes(ctx context.Context, state *server.DaemonState, agent types.HereAgent, adapter types.AgentAdapter) (formRestart, error) {
 	view, err := viewOf(ctx, state, agent)
 	if err != nil {
 		return formRestart{}, err

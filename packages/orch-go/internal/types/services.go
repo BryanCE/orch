@@ -16,21 +16,21 @@ type SettingsScope interface {
 type SettingsScopeKind string
 
 const (
-	SettingsScopeKindGlobal  SettingsScopeKind = "global"
+	settingsScopeKindGlobal  SettingsScopeKind = "global"
 	SettingsScopeKindProject SettingsScopeKind = "project"
 	SettingsScopeKindView    SettingsScopeKind = "view"
 )
 
 // Valid reports whether the settings-scope kind is declared.
 func (v SettingsScopeKind) Valid() bool {
-	return v == SettingsScopeKindGlobal || v == SettingsScopeKindProject || v == SettingsScopeKindView
+	return v == settingsScopeKindGlobal || v == SettingsScopeKindProject || v == SettingsScopeKindView
 }
 
 // GlobalSettingsScope writes the global settings file.
 type GlobalSettingsScope struct{}
 
 // Kind identifies the global settings scope.
-func (GlobalSettingsScope) Kind() SettingsScopeKind { return SettingsScopeKindGlobal }
+func (GlobalSettingsScope) Kind() SettingsScopeKind { return settingsScopeKindGlobal }
 func (GlobalSettingsScope) isSettingsScope()        {}
 
 // ProjectSettingsScope writes a project settings file over its global settings.

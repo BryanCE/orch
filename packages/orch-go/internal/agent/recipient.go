@@ -8,8 +8,8 @@ import (
 	"github.com/BryanCE/orch/packages/orch-go/internal/types"
 )
 
-// RecipientLabel returns the one human-facing spelling of an agent.
-func RecipientLabel(recipient types.Recipient) string {
+// recipientLabel returns the one human-facing spelling of an agent.
+func recipientLabel(recipient types.Recipient) string {
 	routing := ""
 	if recipient.Harness.Set && recipient.Harness.Value != "" {
 		routing = recipient.Harness.Value
@@ -26,14 +26,14 @@ func RecipientLabel(recipient types.Recipient) string {
 	return routing + ": " + recipient.Name
 }
 
-// RecipientStatus is the fixed presence data used to describe a recipient.
-type RecipientStatus struct {
+// recipientStatus is the fixed presence data used to describe a recipient.
+type recipientStatus struct {
 	Label json.RawMessage `json:"label"`
 	Agent json.RawMessage `json:"agent"`
 }
 
-// RecipientFromStatus builds the recipient an agent's own presence record describes.
-func RecipientFromStatus(key, space string, status RecipientStatus) types.Recipient {
+// recipientFromStatus builds the recipient an agent's own presence record describes.
+func recipientFromStatus(key, space string, status recipientStatus) types.Recipient {
 	name, hasName := statusString(status.Label)
 	if !hasName {
 		name = notify.AbstractAgentLabel(space, key)

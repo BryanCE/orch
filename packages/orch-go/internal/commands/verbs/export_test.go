@@ -62,3 +62,14 @@ var UnitsOf = unitsOf
 var UnusableOrch = unusableOrch
 var WithoutHost = withoutHost
 var WriteSessionText = writeSessionText
+
+var BuildSections = buildSections
+var EventAcceptor = eventAcceptor
+var FormatHostsTable = formatHostsTable
+var ParseEventsOptions = parseEventsOptions
+var PassesStates = passesStates
+var PickedSpec = pickedSpec
+var RenderEvent = renderEvent
+var RenderSections = renderSections
+var SettingsEditorMode = settingsEditorMode
+var StartEventsLiveStream = startEventsLiveStream

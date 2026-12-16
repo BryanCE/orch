@@ -71,9 +71,9 @@ func schemaAnswers() map[string]func(*testing.T, parity.Call) any {
 		"NOTIFY_SINK_FIELD":              func(t *testing.T, call parity.Call) any { return notify_sink_field },
 		"NOTIFY_SIMPLE_IDS":              func(t *testing.T, call parity.Call) any { return notifySimpleIDs() },
 		"GLOBAL_ONLY_KEYS": func(t *testing.T, call parity.Call) any {
-			return GlobalOnlyKeys(testRegistry(t).Specs(), testRegistry(t).globalOnlyOrder)
+			return globalOnlyKeys(testRegistry(t).Specs(), testRegistry(t).globalOnlyOrder)
 		},
-		"SETTINGS_FILE": func(t *testing.T, call parity.Call) any { return SETTINGS_FILE },
+		"SETTINGS_FILE": func(t *testing.T, call parity.Call) any { return settings_FILE },
 		"IsGlobalOnlyKey": func(t *testing.T, call parity.Call) any {
 			return testRegistry(t).isGlobalOnlyKey(parity.Arg[string](t, call, 0))
 		},

@@ -79,12 +79,12 @@ func NewOrcaBackend(getenv func(string) string, now func() time.Time, observe fu
 // ID is the backend's id.
 func (b *orcaBackend) ID() types.BackendId { return types.BackendIdOrca }
 
-// Offers is the stdio an Orca agent runs on: a terminal.
+// offers is the stdio an Orca agent runs on: a terminal.
 func (b *orcaBackend) Offers() []types.StdioKind {
 	return []types.StdioKind{types.StdioKindTerminal}
 }
 
-// Install is where to get Orca.
+// install is where to get Orca.
 func (b *orcaBackend) Install() types.Prerequisite {
 	url := installDocsURL
 	return types.Prerequisite{DocsUrl: orchd.Some(url)}
@@ -95,12 +95,12 @@ func (b *orcaBackend) IsAvailable(ctx context.Context) (bool, error) {
 	if err := ctx.Err(); err != nil {
 		return false, err
 	}
-	return util.BinaryOnPath(b.getenv, OrcaBinary(), string(host.HostOsCurrent())), nil
+	return util.BinaryOnPath(b.getenv, orcaBinary(), string(host.HostOsCurrent())), nil
 }
 
-// IsInsideSession reports whether the caller runs inside an Orca pane.
+// isInsideSession reports whether the caller runs inside an Orca pane.
 func (b *orcaBackend) IsInsideSession() bool {
-	return CallerOrcaPaneKey(b.env()).Set
+	return callerOrcaPaneKey(b.env()).Set
 }
 
 // Spawn starts the adapter's launch argv in a terminal: a terminal the caller names, the target
@@ -151,24 +151,24 @@ func (b *orcaBackend) Process() types.ProcessRole[orcaHandle] {
 	})
 }
 
-// Identity is the role that reads the calling agent's identity from the environment.
+// identity is the role that reads the calling agent's identity from the environment.
 func (b *orcaBackend) Identity() *types.EnvironmentIdentityRole {
 	return types.RoleOf[types.EnvironmentIdentityRole](orcaIdentity{orca: b})
 }
 
-// HandleLookup is nil: Orca terminals are directly addressed by their native handle.
-func (b *orcaBackend) HandleLookup() *types.HandleLookupRole[orcaHandle] { return nil }
+// handleLookup is nil: Orca terminals are directly addressed by their native handle.
+func (b *orcaBackend) handleLookup() *types.HandleLookupRole[orcaHandle] { return nil }
 
-// LogPruning is nil: Orca keeps no logs orch owns.
-func (b *orcaBackend) LogPruning() *types.LogPruningRole { return nil }
+// logPruning is nil: Orca keeps no logs orch owns.
+func (b *orcaBackend) logPruning() *types.LogPruningRole { return nil }
 
-// VersionInfo reports the installed Orca and the oldest one this integration speaks to.
-func (b *orcaBackend) VersionInfo() *types.VersionRole {
+// versionInfo reports the installed Orca and the oldest one this integration speaks to.
+func (b *orcaBackend) versionInfo() *types.VersionRole {
 	return types.RoleOf[types.VersionRole](orcaVersion{orca: b})
 }
 
-// ServerInfo reports the running Orca server.
-func (b *orcaBackend) ServerInfo() *types.ServerInfoRole {
+// serverInfo reports the running Orca server.
+func (b *orcaBackend) serverInfo() *types.ServerInfoRole {
 	return types.RoleOf[types.ServerInfoRole](orcaServerInfo{orca: b})
 }
 
@@ -177,18 +177,18 @@ func (b *orcaBackend) Placement() *types.PlacementRole[orcaHandle] {
 	return types.RoleOf[types.PlacementRole[orcaHandle]](orcaPlacement{orca: b})
 }
 
-// CommandPlacement opens terminals that run a command.
-func (b *orcaBackend) CommandPlacement() *types.CommandPlacementRole[orcaHandle] {
+// commandPlacement opens terminals that run a command.
+func (b *orcaBackend) commandPlacement() *types.CommandPlacementRole[orcaHandle] {
 	return types.RoleOf[types.CommandPlacementRole[orcaHandle]](orcaCommandPlacement{orca: b})
 }
 
-// PlacementInventory lists the terminals and the caller's own terminal.
-func (b *orcaBackend) PlacementInventory() *types.PlacementInventoryRole[orcaHandle] {
+// placementInventory lists the terminals and the caller's own terminal.
+func (b *orcaBackend) placementInventory() *types.PlacementInventoryRole[orcaHandle] {
 	return types.RoleOf[types.PlacementInventoryRole[orcaHandle]](orcaPlacementInventory{orca: b})
 }
 
-// AgentInput sends input to a terminal.
-func (b *orcaBackend) AgentInput() *types.AgentInputRole[orcaHandle] {
+// agentInput sends input to a terminal.
+func (b *orcaBackend) agentInput() *types.AgentInputRole[orcaHandle] {
 	return types.RoleOf[types.AgentInputRole[orcaHandle]](orcaAgentInput{orca: b})
 }
 
@@ -197,37 +197,37 @@ func (b *orcaBackend) Foreground() *types.ForegroundRole[orcaHandle] {
 	return types.RoleOf[types.ForegroundRole[orcaHandle]](orcaForeground{orca: b})
 }
 
-// Relaunching is nil: a shell sits under the harness in its place, so a relaunch is typed at it.
-func (b *orcaBackend) Relaunching() *types.RelaunchRole[orcaHandle] { return nil }
+// relaunching is nil: a shell sits under the harness in its place, so a relaunch is typed at it.
+func (b *orcaBackend) relaunching() *types.RelaunchRole[orcaHandle] { return nil }
 
-// Screen reads a terminal's screen.
-func (b *orcaBackend) Screen() *types.ScreenRole[orcaHandle] {
+// screen reads a terminal's screen.
+func (b *orcaBackend) screen() *types.ScreenRole[orcaHandle] {
 	return types.RoleOf[types.ScreenRole[orcaHandle]](orcaScreen{orca: b})
 }
 
-// Zooming is nil: Orca has no zoom role in its terminal CLI.
-func (b *orcaBackend) Zooming() *types.ZoomRole[orcaHandle] { return nil }
+// zooming is nil: Orca has no zoom role in its terminal CLI.
+func (b *orcaBackend) zooming() *types.ZoomRole[orcaHandle] { return nil }
 
-// Labeling sets a terminal's title.
-func (b *orcaBackend) Labeling() *types.LabelRole[orcaHandle] {
+// labeling sets a terminal's title.
+func (b *orcaBackend) labeling() *types.LabelRole[orcaHandle] {
 	return types.RoleOf[types.LabelRole[orcaHandle]](orcaLabel{orca: b})
 }
 
-// AgentNaming is nil: Orca has no separate agent name operation.
-func (b *orcaBackend) AgentNaming() *types.AgentNamingRole[orcaHandle] { return nil }
+// agentNaming is nil: Orca has no separate agent name operation.
+func (b *orcaBackend) agentNaming() *types.AgentNamingRole[orcaHandle] { return nil }
 
-// GroupHome inventories and changes Orca tabs.
-func (b *orcaBackend) GroupHome() *types.GroupHomeRole[orcaHandle] {
+// groupHome inventories and changes Orca tabs.
+func (b *orcaBackend) groupHome() *types.GroupHomeRole[orcaHandle] {
 	return types.RoleOf[types.GroupHomeRole[orcaHandle]](orcaGroupHome{orca: b})
 }
 
-// GroupLayout reads a tab's terminals.
-func (b *orcaBackend) GroupLayout() *types.GroupLayoutRole[orcaHandle] {
+// groupLayout reads a tab's terminals.
+func (b *orcaBackend) groupLayout() *types.GroupLayoutRole[orcaHandle] {
 	return types.RoleOf[types.GroupLayoutRole[orcaHandle]](orcaGroupLayout{orca: b})
 }
 
-// SpaceHome is nil: Orca has no folder-workspace verb on its CLI, so a space has no Orca home.
-func (b *orcaBackend) SpaceHome() *types.SpaceHomeRole[orcaHandle] { return nil }
+// spaceHome is nil: Orca has no folder-workspace verb on its CLI, so a space has no Orca home.
+func (b *orcaBackend) spaceHome() *types.SpaceHomeRole[orcaHandle] { return nil }
 
 // env is the caller's environment as the Orca helpers read it: ORCA_PANE_KEY, when set.
 func (b *orcaBackend) env() shared.PlexerEnv {
@@ -425,7 +425,7 @@ type orcaIdentity struct{ orca *orcaBackend }
 // Current returns the id orch minted for the caller, or nil when the caller is not in an Orca pane or
 // the id is not one orch minted.
 func (r orcaIdentity) Current(id *string) *types.AgentId {
-	if !CallerOrcaPaneKey(r.orca.env()).Set || id == nil || !shared.IsAgentId(*id) {
+	if !callerOrcaPaneKey(r.orca.env()).Set || id == nil || !shared.IsAgentId(*id) {
 		return nil
 	}
 	return js.Convert(id, func(value string) types.AgentId { return types.AgentId(value) })
@@ -453,7 +453,7 @@ func (r orcaServerInfo) Running(ctx context.Context) (*types.ServerReport, error
 	if err := ctx.Err(); err != nil {
 		return nil, err
 	}
-	status, err := r.orca.cli.ServerStatus()
+	status, err := r.orca.cli.serverStatus()
 	if err != nil {
 		return nil, err
 	}
@@ -469,12 +469,12 @@ type orcaAgentInput struct{ orca *orcaBackend }
 // Shell is the posix dialect: an Orca terminal runs a POSIX shell.
 func (r orcaAgentInput) Shell() types.ShellDialect { return types.ShellDialectPosix }
 
-// Submit types the text into the terminal and presses Enter.
+// submit types the text into the terminal and presses Enter.
 func (r orcaAgentInput) Submit(ctx context.Context, handle orcaHandle, text string) error {
 	if err := ctx.Err(); err != nil {
 		return err
 	}
-	err := r.orca.cli.Ack([]string{"terminal", "send", "--terminal", string(handle), "--text", text, "--enter"}, nil, inputRetry())
+	err := r.orca.cli.ack([]string{"terminal", "send", "--terminal", string(handle), "--text", text, "--enter"}, nil, inputRetry())
 	return reportGoneHandle(handle, err)
 }
 
@@ -484,14 +484,14 @@ func (r orcaAgentInput) SendKeys(ctx context.Context, handle orcaHandle, keys []
 		return err
 	}
 	if len(keys) == 1 && keys[0] == "C-c" {
-		err := r.orca.cli.Ack([]string{"terminal", "send", "--terminal", string(handle), "--interrupt"}, nil, inputRetry())
+		err := r.orca.cli.ack([]string{"terminal", "send", "--terminal", string(handle), "--interrupt"}, nil, inputRetry())
 		return reportGoneHandle(handle, err)
 	}
 	var text strings.Builder
 	for _, key := range keys {
 		text.WriteString(keyBytesOf(key))
 	}
-	err := r.orca.cli.Ack([]string{"terminal", "send", "--terminal", string(handle), "--text", text.String()}, nil, inputRetry())
+	err := r.orca.cli.ack([]string{"terminal", "send", "--terminal", string(handle), "--text", text.String()}, nil, inputRetry())
 	return reportGoneHandle(handle, err)
 }
 
@@ -500,7 +500,7 @@ func (r orcaAgentInput) Focus(ctx context.Context, handle orcaHandle) error {
 	if err := ctx.Err(); err != nil {
 		return err
 	}
-	err := r.orca.cli.Ack([]string{"terminal", "switch", "--terminal", string(handle)}, nil, nil)
+	err := r.orca.cli.ack([]string{"terminal", "switch", "--terminal", string(handle)}, nil, nil)
 	return reportGoneHandle(handle, err)
 }
 
@@ -526,7 +526,7 @@ func (r orcaForeground) Read(ctx context.Context, handle orcaHandle) (types.Fore
 // orcaPlacement opens and closes single terminals.
 type orcaPlacement struct{ orca *orcaBackend }
 
-// Open splits the target terminal, or a terminal on the group's tab, or creates a terminal.
+// open splits the target terminal, or a terminal on the group's tab, or creates a terminal.
 func (r orcaPlacement) Open(ctx context.Context, request types.PlacementRequest[orcaHandle]) (types.Placement[orcaHandle], error) {
 	if err := ctx.Err(); err != nil {
 		return types.Placement[orcaHandle]{}, err
@@ -559,7 +559,7 @@ func (r orcaPlacement) Open(ctx context.Context, request types.PlacementRequest[
 
 // Close closes the terminal, as a best effort.
 func (r orcaPlacement) Close(ctx context.Context, handle orcaHandle) error {
-	return r.orca.cli.Ack([]string{"terminal", "close", "--terminal", string(handle)}, nil, nil)
+	return r.orca.cli.ack([]string{"terminal", "close", "--terminal", string(handle)}, nil, nil)
 }
 
 // orcaCommandPlacement opens terminals that run a command. Orca opens no terminal with a command, so
@@ -567,7 +567,7 @@ func (r orcaPlacement) Close(ctx context.Context, handle orcaHandle) error {
 // again when that fails.
 type orcaCommandPlacement struct{ orca *orcaBackend }
 
-// Open types the command into the given terminal, or into a newly placed one.
+// open types the command into the given terminal, or into a newly placed one.
 func (r orcaCommandPlacement) Open(ctx context.Context, request types.CommandPlacementRequest[orcaHandle]) (types.Placement[orcaHandle], error) {
 	var handle orcaHandle
 	adopted := request.IntoHandle != nil
@@ -682,7 +682,7 @@ func (r orcaLabel) SetLabel(ctx context.Context, handle orcaHandle, name string)
 	if err := ctx.Err(); err != nil {
 		return err
 	}
-	return r.orca.cli.Ack([]string{"terminal", "rename", "--terminal", string(handle), "--title", name}, nil, nil)
+	return r.orca.cli.ack([]string{"terminal", "rename", "--terminal", string(handle), "--title", name}, nil, nil)
 }
 
 // orcaGroupHome inventories and changes Orca tabs, which are the groups here.
@@ -749,7 +749,7 @@ func (r orcaGroupHome) Close(ctx context.Context, coordinate string) error {
 	if err := ctx.Err(); err != nil {
 		return err
 	}
-	return r.orca.cli.Ack([]string{"terminal", "close", "--tab", coordinate}, nil, nil)
+	return r.orca.cli.ack([]string{"terminal", "close", "--tab", coordinate}, nil, nil)
 }
 
 // Focus switches to the first terminal of the tab.
@@ -767,7 +767,7 @@ func (r orcaGroupHome) tabTerminalAction(ctx context.Context, coordinate string,
 	if err != nil {
 		return err
 	}
-	return r.orca.cli.Ack(args(row.Handle), nil, nil)
+	return r.orca.cli.ack(args(row.Handle), nil, nil)
 }
 
 // Move always fails: Orca cannot move a terminal between tabs.
@@ -790,25 +790,25 @@ func (r orcaGroupLayout) Read(ctx context.Context, group string) (types.BackendG
 	})
 }
 
-// Roles is each capability this backend has beyond spawning.
+// roles is each capability this backend has beyond spawning.
 func (b *orcaBackend) Roles() types.BackendRoles[orcaHandle] {
 	return types.BackendRoles[orcaHandle]{
-		HandleLookup:       b.HandleLookup(),
-		LogPruning:         b.LogPruning(),
-		VersionInfo:        b.VersionInfo(),
-		ServerInfo:         b.ServerInfo(),
+		HandleLookup:       b.handleLookup(),
+		LogPruning:         b.logPruning(),
+		VersionInfo:        b.versionInfo(),
+		ServerInfo:         b.serverInfo(),
 		Placement:          b.Placement(),
-		CommandPlacement:   b.CommandPlacement(),
-		PlacementInventory: b.PlacementInventory(),
-		AgentInput:         b.AgentInput(),
+		CommandPlacement:   b.commandPlacement(),
+		PlacementInventory: b.placementInventory(),
+		AgentInput:         b.agentInput(),
 		Foreground:         b.Foreground(),
-		Relaunching:        b.Relaunching(),
-		Screen:             b.Screen(),
-		Zooming:            b.Zooming(),
-		Labeling:           b.Labeling(),
-		AgentNaming:        b.AgentNaming(),
-		GroupHome:          b.GroupHome(),
-		GroupLayout:        b.GroupLayout(),
-		SpaceHome:          b.SpaceHome(),
+		Relaunching:        b.relaunching(),
+		Screen:             b.screen(),
+		Zooming:            b.zooming(),
+		Labeling:           b.labeling(),
+		AgentNaming:        b.agentNaming(),
+		GroupHome:          b.groupHome(),
+		GroupLayout:        b.groupLayout(),
+		SpaceHome:          b.spaceHome(),
 	}
 }

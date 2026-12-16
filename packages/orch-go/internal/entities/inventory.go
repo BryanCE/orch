@@ -29,7 +29,7 @@ type fleet struct {
 	presence     map[string]orchd.PresenceEntry
 	presenceKeys []string
 	presenceByID map[string]orchd.PresenceEntry
-	census       CensusSnapshot
+	census       censusSnapshot
 }
 
 // handleString is a pane handle as the TypeScript String() reads it: a placed handle is its coordinate,
@@ -260,7 +260,7 @@ func entitiesFromPresence(f fleet, usedPresence map[string]struct{}) ([]orchd.En
 // confirmedHandle is the handle the environment confirms it still has, else nil. Only an
 // environment that answered, and did not list the handle, takes it away.
 // An agent with no handle keeps its id and its link (Rule 11).
-func confirmedHandle(census CensusSnapshot, plexer orchd.Optional[string], handle orchd.Optional[string]) orchd.Optional[string] {
+func confirmedHandle(census censusSnapshot, plexer orchd.Optional[string], handle orchd.Optional[string]) orchd.Optional[string] {
 	if !handle.Set {
 		return orchd.Optional[string]{}
 	}

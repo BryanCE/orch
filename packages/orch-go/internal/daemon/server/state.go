@@ -36,15 +36,15 @@ type DaemonState struct {
 	// Work ends when orchd stops its work, and StopWork ends it: the TypeScript workController.
 	Work     context.Context
 	StopWork context.CancelFunc
-	Wake     *WakeSignal
+	Wake     *wakeSignal
 	// outboxInFlight is the outbox rows a delivery attempt of this orchd holds now.
 	outboxInFlight inFlight
 	// Links is the link each attached bridge holds.
 	Links links.Held
 	// Sessions is the session orchd holds for each agent it runs over a session link.
-	Sessions HeldSessions
-	// Waits holds the requests that wait on a change open, until it comes.
-	Waits Waits
+	Sessions heldSessions
+	// waits holds the requests that wait on a change open, until it comes.
+	Waits waits
 	// Hosts is the SSH links to every host settings names.
 	Hosts *link.HostLinks
 	// Receipts is what this orchd answered to requests linked hosts sent to be done once.
@@ -58,8 +58,8 @@ type DaemonState struct {
 	Root string
 	// Capacity is the fleet's held capacity, cached until the store refreshes an agent.
 	Capacity *capacityCache
-	// StatusCache keeps linked-host environment facts for offline rows.
-	StatusCache *StatusCache
+	// statusCache keeps linked-host environment facts for offline rows.
+	StatusCache *statusCache
 	// Census owns the backend inventories held for this daemon.
 	Census *entities.Census
 	// Fleet is the fleet status orchd answers `orch status` with.
@@ -78,8 +78,8 @@ type DaemonState struct {
 	Presence *presence.Book
 	// Events owns event publication sequence and deduplication state.
 	Events *Events
-	// StatusLog owns the last rows written to status history.
-	StatusLog *StatusLog
+	// statusLog owns the last rows written to status history.
+	StatusLog *statusLog
 
 	Mu sync.Mutex
 	// Server is nil until orchd listens.

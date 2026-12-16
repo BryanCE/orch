@@ -44,14 +44,14 @@ func LeadOf(ctx context.Context, db *store.Store, id string) (orchd.Optional[str
 type MessageEdge string
 
 const (
-	MessageEdgeAcross MessageEdge = "across"
-	MessageEdgeUp     MessageEdge = "up"
+	messageEdgeAcross MessageEdge = "across"
+	messageEdgeUp     MessageEdge = "up"
 	MessageEdgeDown   MessageEdge = "down"
 )
 
 // Valid reports whether the edge is one of the declared edges.
 func (v MessageEdge) Valid() bool {
-	return v == MessageEdgeAcross || v == MessageEdgeUp || v == MessageEdgeDown
+	return v == messageEdgeAcross || v == messageEdgeUp || v == MessageEdgeDown
 }
 
 // PeerEdge is the edge a message travels when it is `across` or `up`, ruled on here: two leading
@@ -66,7 +66,7 @@ func PeerEdge(ctx context.Context, db *store.Store, fleet types.OrchSettingsFlee
 		if err := requirePaired(ctx, db, from, target); err != nil {
 			return nil, err
 		}
-		edge := MessageEdgeAcross
+		edge := messageEdgeAcross
 		return &edge, nil
 	}
 	lead, err := LeadOf(ctx, db, from)
@@ -79,7 +79,7 @@ func PeerEdge(ctx context.Context, db *store.Store, fleet types.OrchSettingsFlee
 	if err := authority.SpaceWall(ctx, db, from, target, fleet.CrossSpace); err != nil {
 		return nil, err
 	}
-	edge := MessageEdgeUp
+	edge := messageEdgeUp
 	return &edge, nil
 }
 
@@ -214,7 +214,7 @@ type queuedMessage struct {
 // queueMessage queues a message orchd sends on an agent's behalf: a settled task's result to its
 // enqueuer. The task was ruled on when it was queued, so only the space wall rules here. The outbox
 // drain delivers the row, and MessageLanding picks its route then. The logger may be nil.
-func queueMessage(ctx context.Context, wake *WakeSignal, db *store.Store, fleet types.OrchSettingsFleet, target string, row messageBody, at time.Time, logger types.Logger) (queuedMessage, error) {
+func queueMessage(ctx context.Context, wake *wakeSignal, db *store.Store, fleet types.OrchSettingsFleet, target string, row messageBody, at time.Time, logger types.Logger) (queuedMessage, error) {
 	if err := authority.SpaceWall(ctx, db, row.From, target, fleet.CrossSpace); err != nil {
 		return queuedMessage{}, err
 	}

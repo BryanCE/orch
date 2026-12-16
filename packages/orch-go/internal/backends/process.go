@@ -47,8 +47,8 @@ func SignalOtherProcess(target types.LocalProcess, signal string, signalProcess 
 	return signalProcess(int(target.Pid), signalValue(signal))
 }
 
-// LocalOS is the operating system a local process role starts, probes and signals processes on.
-type LocalOS interface {
+// localOS is the operating system a local process role starts, probes and signals processes on.
+type localOS interface {
 	IsAlive(pid int64) bool
 	StartToken(pid int64) orchd.Optional[string]
 	Spawn(request types.StartRequest) (types.StartedProcess, error)
@@ -58,11 +58,11 @@ type LocalOS interface {
 // localProcessRole implements process operations for one backend's handles.
 type localProcessRole[Handle comparable] struct {
 	pidOf  func(Handle) orchd.Optional[int64]
-	system LocalOS
+	system localOS
 }
 
 // NewLocalProcessRole composes a process role for backend handles on an operating system.
-func NewLocalProcessRole[Handle comparable](pidOf func(Handle) orchd.Optional[int64], system LocalOS) *localProcessRole[Handle] {
+func NewLocalProcessRole[Handle comparable](pidOf func(Handle) orchd.Optional[int64], system localOS) *localProcessRole[Handle] {
 	return &localProcessRole[Handle]{pidOf: pidOf, system: system}
 }
 

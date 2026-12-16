@@ -260,7 +260,7 @@ func PeerDrive(ctx context.Context, state *server.DaemonState, params wire.PeerD
 	if err != nil {
 		return wire.PeerDriveResult{}, err
 	}
-	peer, err := RequireOriginPeer(ctx, dbOf(state), request, head.Key)
+	peer, err := requireOriginPeer(ctx, dbOf(state), request, head.Key)
 	if err != nil {
 		return wire.PeerDriveResult{}, err
 	}

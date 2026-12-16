@@ -146,7 +146,7 @@ func blockedVerdict(state *server.DaemonState, ctx context.Context, db *store.St
 // `locked_commands.applies_to` holds none; the human's own `orch lock` always waits.
 func wantedPatterns(ctx context.Context, db *store.Store, locked types.OrchSettingsCommandPolicy, params LockRequest, agent orchd.Optional[string]) ([]string, error) {
 	if agent.Set {
-		covered, err := CoversAgent(ctx, db, locked.AppliesTo, types.AgentId(agent.Value))
+		covered, err := coversAgent(ctx, db, locked.AppliesTo, types.AgentId(agent.Value))
 		if err != nil {
 			return nil, err
 		}

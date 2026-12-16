@@ -84,8 +84,8 @@ func PromptSelect(p Prompter, message string, options []PromptOption, initial *s
 	return &value, err
 }
 
-// PromptAutocomplete runs a bounded searchable single-select prompt.
-func PromptAutocomplete(p Prompter, message string, options []PromptOption, initial *string, maxItems int) (*string, error) {
+// promptAutocomplete runs a bounded searchable single-select prompt.
+func promptAutocomplete(p Prompter, message string, options []PromptOption, initial *string, maxItems int) (*string, error) {
 	answer, err := p.PromptAutocomplete(message, options, initial, maxItems)
 	if err != nil || answer == nil {
 		return answer, err
@@ -107,8 +107,8 @@ func PromptMultiselect(p Prompter, message string, options []PromptOption) ([]st
 	return validatePromptSelections(values, optionValues(options))
 }
 
-// PromptAutocompleteMultiselect runs a bounded searchable multi-select prompt. Nil on cancel.
-func PromptAutocompleteMultiselect(p Prompter, message string, options []PromptOption, maxItems int) ([]string, error) {
+// promptAutocompleteMultiselect runs a bounded searchable multi-select prompt. Nil on cancel.
+func promptAutocompleteMultiselect(p Prompter, message string, options []PromptOption, maxItems int) ([]string, error) {
 	values, err := p.PromptAutocompleteMultiselect(message, options, maxItems)
 	if err != nil || values == nil {
 		return values, err

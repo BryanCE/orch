@@ -41,8 +41,8 @@ type tmuxPaneRect struct {
 	} `json:"rect"`
 }
 
-// NoTmuxServer reports whether tmux answered that no server runs: an empty plexer, not a fault.
-func NoTmuxServer(err error) bool {
+// noTmuxServer reports whether tmux answered that no server runs: an empty plexer, not a fault.
+func noTmuxServer(err error) bool {
 	return err != nil && noServerDetail(err.Error())
 }
 
@@ -53,7 +53,7 @@ func noServerDetail(detail string) bool {
 
 // execTmux runs tmux and lets a failure return as an error.
 func execTmux(ctx context.Context, runner run.Runner, observe func(types.ToolExecRecord), now func() time.Time, args []string) (string, error) {
-	policy := backends.RetryPolicyFor(func(err error) bool { return !NoTmuxServer(err) })
+	policy := backends.RetryPolicyFor(func(err error) bool { return !noTmuxServer(err) })
 	stdout, err := backends.RunTool("tmux", args, policy, backends.PlexerExecOptions(backends.PlexerCommandMs), backends.RunnerExec(ctx, runner), observe, now, util.Sleep)
 	if err != nil {
 		return "", err

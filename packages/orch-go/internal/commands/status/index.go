@@ -62,16 +62,16 @@ func capacityLine(ctx context.Context, services types.Services, orchID orchd.Opt
 	}, nil
 }
 
-func resolveCaller(ctx context.Context, services types.Services) (CallerScope, commands.CallerSelf, orchd.Optional[string], error) {
+func resolveCaller(ctx context.Context, services types.Services) (callerScope, commands.CallerSelf, orchd.Optional[string], error) {
 	if err := client.EnsureDaemonOrWarn(ctx, services.Settings, os.Getenv, services.OrchDir, services.Logger, commands.Stdout); err != nil {
-		return CallerScope{}, commands.CallerSelf{}, orchd.Optional[string]{}, err
+		return callerScope{}, commands.CallerSelf{}, orchd.Optional[string]{}, err
 	}
 	if err := commands.RegisterCaller(ctx, commands.DaemonClientOf(services)); err != nil {
-		return CallerScope{}, commands.CallerSelf{}, orchd.Optional[string]{}, err
+		return callerScope{}, commands.CallerSelf{}, orchd.Optional[string]{}, err
 	}
 	self, err := commands.WhoAmI(ctx, commands.DaemonClientOf(services))
 	if err != nil {
-		return CallerScope{}, commands.CallerSelf{}, orchd.Optional[string]{}, err
+		return callerScope{}, commands.CallerSelf{}, orchd.Optional[string]{}, err
 	}
 	return callerScopeOf(self), self, self.Id, nil
 }
@@ -100,7 +100,7 @@ func writeCapacityStatus(ctx context.Context, services types.Services, options s
 	return writeStdout(output.Line + "\n")
 }
 
-func writeStatusRows(ctx context.Context, services types.Services, options statusOptions, caller CallerScope, orchID orchd.Optional[string]) error {
+func writeStatusRows(ctx context.Context, services types.Services, options statusOptions, caller callerScope, orchID orchd.Optional[string]) error {
 	agent, err := resolveStatusAgent(ctx, commands.DaemonClientOf(services), options)
 	if err != nil {
 		return err
@@ -125,11 +125,11 @@ func writeStatusRows(ctx context.Context, services types.Services, options statu
 		footer = &output.Line
 	}
 	if shouldShowNoRows(options, result.Rows, caller.ID) {
-		if err := writeStdout(FormatNoRowsMessage(noRowsInfo{OtherLive: result.OtherLive, Roots: result.Roots})); err != nil {
+		if err := writeStdout(formatNoRowsMessage(noRowsInfo{OtherLive: result.OtherLive, Roots: result.Roots})); err != nil {
 			return err
 		}
 	} else {
-		table := FormatStatusTable(result.FleetStatus, statusTableOptions{All: options.All, Host: result.Host, CallerId: caller.ID, Human: options.Human, Columns: columnNames(options.Hide.Columns), Now: types.Millis(services.Now())})
+		table := formatStatusTable(result.FleetStatus, statusTableOptions{All: options.All, Host: result.Host, CallerId: caller.ID, Human: options.Human, Columns: columnNames(options.Hide.Columns), Now: types.Millis(services.Now())})
 		if err := writeStdout(table + "\n"); err != nil {
 			return err
 		}
@@ -160,7 +160,7 @@ func columnNames(columns map[string]struct{}) []string {
 }
 
 func shouldShowNoRows(options statusOptions, rows []statusRow, callerID orchd.Optional[string]) bool {
-	return (!options.Agent.Set && !options.All && !OwnsLiveWorker(rows, callerID)) || len(rows) == 0
+	return (!options.Agent.Set && !options.All && !ownsLiveWorker(rows, callerID)) || len(rows) == 0
 }
 
 // cmdStatus prints the fleet's status, or its capacity.

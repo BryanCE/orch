@@ -96,7 +96,7 @@ func (o Outbox) attempt(ctx context.Context, message types.OutboxMessage) (attem
 	}
 	// Deferred before the key is released, so it runs after: the attempt has set this row's state or
 	// retry time, and the loop must read that time once the key is free.
-	defer WakeOutbox(state.Wake)
+	defer wakeOutbox(state.Wake)
 	defer releaseOutboxAttempt(state, key)
 
 	log := o.logger.ForCorrelation(message.ID)

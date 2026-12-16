@@ -21,3 +21,10 @@ var ParseLayoutReply = parse[layoutReply]
 var ParseWorkspaceOpenReply = parse[workspaceOpenReply]
 var ParseWorkspaceListReply = parse[workspaceListReply]
 var ParseShownPanesReply = parse[shownPanesReply]
+
+var CallerPaneHandle = callerPaneHandle
+var DeliverHerdrNotification = deliverHerdrNotification
+var HerdrEnvironmentPresent = herdrEnvironmentPresent
+var InsideHerdr = insideHerdr
+var IsNotificationShown = isNotificationShown
+var ReadNotificationAnswer = readNotificationAnswer

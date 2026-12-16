@@ -11,7 +11,7 @@ import (
 )
 
 // transcriptUsageTotals are a session's token totals and the number of model calls it made. It is the
-// TypeScript TranscriptUsage interface; the function that returns it is TranscriptUsage.
+// TypeScript transcriptUsage interface; the function that returns it is transcriptUsage.
 type transcriptUsageTotals struct {
 	Tokens orchd.ReportedTokens `json:"tokens"`
 	Turns  int                  `json:"turns"`
@@ -45,9 +45,9 @@ type transcriptLine struct {
 	} `json:"message"`
 }
 
-// TranscriptUsage returns a session's totals from its raw Claude transcript, or nil when no line carries usage.
+// transcriptUsage returns a session's totals from its raw Claude transcript, or nil when no line carries usage.
 // A message counts once, by id, with the figures of its last line.
-func TranscriptUsage(raw orchd.Optional[string]) *transcriptUsageTotals {
+func transcriptUsage(raw orchd.Optional[string]) *transcriptUsageTotals {
 	if js.Trim(raw.Value) == "" {
 		return nil
 	}

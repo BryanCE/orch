@@ -94,7 +94,7 @@ func rubric(scale int) string {
 func MemberPrompt(round MemberRound) string {
 	return opening(round) + "\n\n" + conveners(round) + "\n\n" + round.Subject + previousClause(round) + othersClause(round) + "\n\n" +
 		fmt.Sprintf("Write your review to %s in exactly this layout:\n\n", RoundFilePath(round.Council, round.Member, round.Round)) +
-		RoundFileLayout(round.Scale) + "\n\n" + rubric(round.Scale) + "\n\n" +
+		roundFileLayout(round.Scale) + "\n\n" + rubric(round.Scale) + "\n\n" +
 		"Score the subject against the user's goal as well: a goal the subject misses is a FAIL under the check it reaches." +
 		fmt.Sprintf(" `## Improvements` is the path from your score to %d: one improvement for each FAIL, each naming the FAIL it clears, the most important first.", round.Scale) +
 		" The first is the core fix for the worst FAIL: what to build or change, in the part that owns it, the established pattern that fits, and what the fix lets the subject delete." +

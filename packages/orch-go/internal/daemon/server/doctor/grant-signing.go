@@ -15,8 +15,8 @@ import (
 const grantSigningID = "grant-signing"
 const grantSigningLabel = "Grants"
 
-// CheckGrantSigning reports how this host approves grants, for the human to see in orch doctor.
-func CheckGrantSigning(ctx context.Context, orchDir types.OrchDir, grants *types.GrantSettings, db *store.Store, now func() time.Time, getenv func(string) string, environment []string, packageRoot, goos, goarch string, runner run.Runner) types.CheckResult {
+// checkGrantSigning reports how this host approves grants, for the human to see in orch doctor.
+func checkGrantSigning(ctx context.Context, orchDir types.OrchDir, grants *types.GrantSettings, db *store.Store, now func() time.Time, getenv func(string) string, environment []string, packageRoot, goos, goarch string, runner run.Runner) types.CheckResult {
 	if grants == nil {
 		return types.CheckResult{CheckFinding: orchd.CheckFinding{Id: grantSigningID, Label: grantSigningLabel, Status: types.CheckStatusSkip, Detail: "settings.json is unreadable, so orch cannot ask garm"}}
 	}

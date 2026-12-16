@@ -44,9 +44,9 @@ func windowsLocateOrch(host orchd.Host) []string {
 	return []string{"$s=((wsl.exe -e getent passwd (wsl.exe -e id -un)) -split ':')[6]", "$k=$k.Replace(" + powershellQuote(loginShellSlot) + ",$s)", "$o=wsl.exe -e $s -lic 'command -v orch' 2>$null | Select-Object -Last 1"}
 }
 
-// AuthorizedKeysLine builds the forced authorized_keys entry for orch.
-func AuthorizedKeysLine(host orchd.Host, publicKey string, origin orchd.HostId) (string, error) {
-	forced, err := RemoteOrchCommand(host, []string{"host", "serve", "--origin", string(origin)})
+// authorizedKeysLine builds the forced authorized_keys entry for orch.
+func authorizedKeysLine(host orchd.Host, publicKey string, origin orchd.HostId) (string, error) {
+	forced, err := remoteOrchCommand(host, []string{"host", "serve", "--origin", string(origin)})
 	if err != nil {
 		return "", err
 	}
@@ -55,7 +55,7 @@ func AuthorizedKeysLine(host orchd.Host, publicKey string, origin orchd.HostId) 
 }
 
 func windowsCommand(host orchd.Host, publicKey string, origin orchd.HostId) (string, error) {
-	key, err := AuthorizedKeysLine(host, publicKey, origin)
+	key, err := authorizedKeysLine(host, publicKey, origin)
 	if err != nil {
 		return "", err
 	}
@@ -71,7 +71,7 @@ func windowsCommand(host orchd.Host, publicKey string, origin orchd.HostId) (str
 }
 
 func posixCommand(host orchd.Host, publicKey string, origin orchd.HostId) (string, error) {
-	key, err := AuthorizedKeysLine(host, publicKey, origin)
+	key, err := authorizedKeysLine(host, publicKey, origin)
 	if err != nil {
 		return "", err
 	}
@@ -125,7 +125,7 @@ func AuthorizeArgv(orchDir types.OrchDir, host orchd.Host, links LinkSshSettings
 	if err != nil {
 		return nil, err
 	}
-	files := OrchSshFiles(orchDir)
+	files := orchSshFiles(orchDir)
 	argv := []string{"-o", `UserKnownHostsFile="` + files.KnownHosts + `"`, "-o", "StrictHostKeyChecking=yes", "-o", "ConnectTimeout=" + itoa(links.ConnectTimeoutS)}
 	if host.Port.Set {
 		argv = append(argv, "-p", itoa(host.Port.Value))

@@ -13,35 +13,35 @@ import (
 type launchCredentialKind string
 
 const (
-	LaunchAbsent    launchCredentialKind = "absent"
+	launchAbsent    launchCredentialKind = "absent"
 	LaunchMalformed launchCredentialKind = "malformed"
-	LaunchOK        launchCredentialKind = "ok"
+	launchOK        launchCredentialKind = "ok"
 )
 
-// LaunchCredential is the credential supplied to an agent at launch.
-type LaunchCredential struct {
+// launchCredential is the credential supplied to an agent at launch.
+type launchCredential struct {
 	Kind  launchCredentialKind `json:"kind"`
 	Value string               `json:"value,omitempty"`
 	ID    types.AgentId        `json:"id,omitempty"`
 }
 
-func ReadLaunchCredential(getenv func(string) string) LaunchCredential {
+func ReadLaunchCredential(getenv func(string) string) launchCredential {
 	value := getenv(orchd.LaunchEnv)
 	if value == "" {
-		return LaunchCredential{Kind: LaunchAbsent}
+		return launchCredential{Kind: launchAbsent}
 	}
 	if shared.IsAgentId(value) {
-		return LaunchCredential{Kind: LaunchOK, ID: types.AgentId(value)}
+		return launchCredential{Kind: launchOK, ID: types.AgentId(value)}
 	}
-	return LaunchCredential{Kind: LaunchMalformed, Value: value}
+	return launchCredential{Kind: LaunchMalformed, Value: value}
 }
 
 func LaunchCredentialValue(getenv func(string) string) (orchd.Optional[string], error) {
 	launch := ReadLaunchCredential(getenv)
 	switch launch.Kind {
-	case LaunchAbsent:
+	case launchAbsent:
 		return orchd.Optional[string]{}, nil
-	case LaunchOK:
+	case launchOK:
 		return orchd.Some(string(launch.ID)), nil
 	case LaunchMalformed:
 		value, _ := json.Marshal(launch.Value)

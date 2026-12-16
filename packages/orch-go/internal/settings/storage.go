@@ -73,36 +73,9 @@ func (s fileStorage) WithLock(policy settingsLockPolicy, fn func(orchd.Optional[
 		return err
 	}
 	lock := string(s.file) + ".lock"
-	var handle *os.File
-	failures := 0
-	for handle == nil {
-		opened, err := os.OpenFile(lock, os.O_WRONLY|os.O_CREATE|os.O_EXCL, 0o600)
-		if err == nil {
-			handle = opened
-			_, err = fmt.Fprint(handle, os.Getpid())
-			if err != nil {
-				return errors.Join(err, handle.Close(), os.Remove(lock))
-			}
-			break
-		}
-		if !os.IsExist(err) {
-			return err
-		}
-		info, statErr := os.Stat(lock)
-		if statErr == nil && time.Since(info.ModTime()) > time.Duration(policy.StaleMs)*time.Millisecond {
-			if removeErr := os.Remove(lock); removeErr != nil && !os.IsNotExist(removeErr) {
-				return removeErr
-			}
-			continue
-		}
-		if statErr != nil && !os.IsNotExist(statErr) {
-			return statErr
-		}
-		failures++
-		if failures >= policy.Retries {
-			return fmt.Errorf("%s: locked by another orch process (%s); retry, or delete the lock file if no orch is running", s.file, lock)
-		}
-		time.Sleep(time.Duration(policy.IntervalMs) * time.Millisecond)
+	handle, err := s.acquireLock(lock, policy)
+	if err != nil {
+		return err
 	}
 	defer func() {
 		closeErr := handle.Close()
@@ -115,6 +88,56 @@ func (s fileStorage) WithLock(policy settingsLockPolicy, fn func(orchd.Optional[
 	if err := s.ensureDir(); err != nil {
 		return err
 	}
+	return s.rewrite(fn)
+}
+
+// acquireLock creates the lock file with this process's id in it, clearing a stale one and retrying
+// a held one as the policy says.
+func (s fileStorage) acquireLock(lock string, policy settingsLockPolicy) (*os.File, error) {
+	failures := 0
+	for {
+		handle, err := os.OpenFile(lock, os.O_WRONLY|os.O_CREATE|os.O_EXCL, 0o600)
+		if err == nil {
+			if _, err := fmt.Fprint(handle, os.Getpid()); err != nil {
+				return nil, errors.Join(err, handle.Close(), os.Remove(lock))
+			}
+			return handle, nil
+		}
+		if !os.IsExist(err) {
+			return nil, err
+		}
+		cleared, err := clearStaleLock(lock, policy)
+		if err != nil {
+			return nil, err
+		}
+		if cleared {
+			continue
+		}
+		failures++
+		if failures >= policy.Retries {
+			return nil, fmt.Errorf("%s: locked by another orch process (%s); retry, or delete the lock file if no orch is running", s.file, lock)
+		}
+		time.Sleep(time.Duration(policy.IntervalMs) * time.Millisecond)
+	}
+}
+
+// clearStaleLock removes a lock file older than the policy's stale age and reports whether it did.
+func clearStaleLock(lock string, policy settingsLockPolicy) (bool, error) {
+	info, statErr := os.Stat(lock)
+	if statErr == nil && time.Since(info.ModTime()) > time.Duration(policy.StaleMs)*time.Millisecond {
+		if removeErr := os.Remove(lock); removeErr != nil && !os.IsNotExist(removeErr) {
+			return false, removeErr
+		}
+		return true, nil
+	}
+	if statErr != nil && !os.IsNotExist(statErr) {
+		return false, statErr
+	}
+	return false, nil
+}
+
+// rewrite replaces the file with what fn makes of its current text, through a temporary file.
+func (s fileStorage) rewrite(fn func(orchd.Optional[string]) (string, error)) error {
 	current, err := s.Read()
 	if err != nil {
 		return err

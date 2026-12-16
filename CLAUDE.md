@@ -110,11 +110,14 @@ The CLI talks to this machine's orchd and nothing else. Everything that touches 
 `packages/orch/laws/` states what orch's code must keep true, and `packages/garm/laws/` what garm's must, as Bend laws with proofs, checked by `bun check`. Its header in `LAWS.bend` explains the layout. A failing law names what breaks it: change the code until it holds. A law changes only when Bryan changes what the code means.
 Run without asking: `bun run laws`, `bun scripts/laws/facts.ts <topic>`, `cargo run --example facts` in `packages/garm/`, and `bend` on a file in either `laws/` (with `--verdict`, or `bend guide` and `bend base` to read). Each extractor writes only `laws/*Facts.bend` and a temp store it deletes.
 
-# RULE 23. GO PORT WORK IS DONE IN THE CHECKOUT, IN GIT, BY WHOEVER IS AT THE PROBLEM. A CLAIM HAS ITS OUTPUT.
-The list is `go-port/todo.md`. `go-port/SYSTEM.md` is three steps: the list, the work, the mark. The work is the causes in the list the checks print.
-- The checks run on the side that owns the checkout's disk (Rule 0.1). A checkout on the Windows disk is never copied to the Linux disk to make Go fast: that copy is how a day of work ended up outside git. The fast place is a git clone on the WSL disk.
-- Every edit is made in the checkout, or in a git worktree when Bryan orders a second problem at the same time. Never in a temp dir, a scratchpad or a copy of the repo, on any machine. Work that git cannot see is lost work.
-- Fix the code directly: read it, edit it, check it, land it. No role, plan, agent or tool stands between a problem and its fix.
+# RULE 23. GO PORT: THE LIST, THE WORK, THE MARK.
+The list is `go-port/todo.md`. Take the subject, fix its code in the checkout, check it, land it with `python3 go-port/factory/f.py land <cause>`, run its proof, take the next. `bun factory` shows where we are.
+- The checkout stays where it is. At the office it is on the Windows disk, and there each tool (`go`, `gofmt`, `bun`) runs through PowerShell 7 on the Windows side (Rule 0.1).
 - A tool that does a change at many sites is a file in the repo under `go-port/factory/programs/`.
-- "Done", "passes" and "landed" are said only with the check's output from this checkout, run after the last edit. The proof of the cause is run and shown.
 - Nothing in the loop waits for a person.
+
+# RULE 24. ALL CODE FOLLOWS TWO SKILLS: `quality` AND `injection`. READ BOTH BEFORE THE FIRST EDIT.
+These two decide what the code becomes, in every language of this repo. No other skill stands in for them.
+- `quality`: `~/.claude/skills/quality/SKILL.md`, with `LANGUAGES.md`, `GUARDS.md` and `DEEPENING.md` beside it. Find the owner, write it in the owner, check, report. The pattern comes first: no check result outranks it, and an error is never patched in place with a cast, a nil check, a shim or a suppression.
+- `injection`: `~/.claude/skills/injection/SKILL.md`, with `MECHANISMS.md`, `LIFETIMES.md` and `LANGUAGES.md` beside it. A component receives what it uses through its signature, the consumer shapes the contract, and one root builds everything. A `deps` object only hides the shape.
+Read both files at the start of each session that edits code, and work each change by their steps. The reply for a change ends as `quality` step 4 says: the owner, the checks with their output, the Done-check rows.

@@ -284,7 +284,7 @@ func (h *recordingHandlers) received() []acpgo.SessionUpdate {
 var testClientInfo = AcpClientInfo{Name: "orch", Version: "1.0.0"}
 
 // openTestSession opens a session on a scripted agent.
-func openTestSession(t *testing.T, config *agentConfig, handlers acpSessionHandlers, open AcpOpen) (*fakeAgent, AcpSession) {
+func openTestSession(t *testing.T, config *agentConfig, handlers acpSessionHandlers, open AcpOpen) (*fakeAgent, *AcpSession) {
 	t.Helper()
 	agent, streams := newFakeAgent(t, config.reply)
 	session, err := openAcpSession(t.Context(), streams, open, handlers, testClientInfo)

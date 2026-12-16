@@ -15,7 +15,7 @@ func TestCheckNotifiersWithNothingConfigured(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if got.ID != "notifiers" || got.Status != types.CheckStatusOk || got.Detail != "no notifiers configured" {
+	if got.Id != "notifiers" || got.Status != types.CheckStatusOk || got.Detail != "no notifiers configured" {
 		t.Fatalf("unconfigured notifiers = %+v", got)
 	}
 	got, err = CheckNotifiers(context.Background(), types.OrchDir(t.TempDir()), &types.OrchSettings{}, nil)
@@ -51,7 +51,7 @@ func TestCheckNotifySinks(t *testing.T) {
 		{ID: "command"},
 	}}
 	got := CheckNotifySinks(registry.NewRegistryOf(), current, types.BinaryStatus{})
-	if got.Status != types.CheckStatusWarn || got.ID != "notify-sinks" {
+	if got.Status != types.CheckStatusWarn || got.Id != "notify-sinks" {
 		t.Fatalf("undeliverable sinks = %+v", got)
 	}
 	for _, want := range []string{
@@ -73,7 +73,7 @@ func TestCheckNotifySinks(t *testing.T) {
 
 func TestCheckNotificationsNamesItsCheck(t *testing.T) {
 	got := checkNotifications(registry.NewRegistryOf(), types.BinaryStatus{})
-	if got.ID != "notifications" || got.Label != "Desktop notifications" {
+	if got.Id != "notifications" || got.Label != "Desktop notifications" {
 		t.Fatalf("notifications = %+v", got)
 	}
 	if got.Status != types.CheckStatusOk && got.Status != types.CheckStatusWarn {

@@ -200,7 +200,9 @@ func TestEnsureDaemonOrWarnWarnsInsteadOfFailing(t *testing.T) {
 	source := settings.FileSettingsManager(reg, directory)
 	var out bytes.Buffer
 	logger := logtest.NewRecorder()
-	EnsureDaemonOrWarn(context.Background(), source, getenv, directory, logger, &out)
+	if err := EnsureDaemonOrWarn(context.Background(), source, getenv, directory, logger, &out); err != nil {
+		t.Fatal(err)
+	}
 	if !strings.HasPrefix(out.String(), "warning: ") || !strings.HasSuffix(out.String(), "\n") {
 		t.Fatalf("output = %q", out.String())
 	}

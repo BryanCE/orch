@@ -249,7 +249,7 @@ func ViewScreen(ctx context.Context, services types.DaemonClient, conn net.Conn,
 		return screenEnd{}, err
 	}
 	fallback := ScreenSize{Cols: int(settings.Pty.Cols), Rows: int(settings.Pty.Rows)}
-	restoreTerminal := func() {}
+	restoreTerminal := func() error { return nil }
 	key := screen.Key
 	var (
 		mutex    sync.Mutex
@@ -259,17 +259,22 @@ func ViewScreen(ctx context.Context, services types.DaemonClient, conn net.Conn,
 	)
 	done := make(chan screenEnd, 1)
 	stop := make(chan struct{})
+	var finish func(end screenEnd)
 	send := func(request screenRequest) {
 		mutex.Lock()
-		defer mutex.Unlock()
 		if closed {
+			mutex.Unlock()
 			return
 		}
 		id := nextID
 		nextID++
-		_, _ = io.WriteString(conn, wire.EncodeRequest(id, request.method, request.params, orchd.Optional[string]{}))
+		_, err := io.WriteString(conn, wire.EncodeRequest(id, request.method, request.params, orchd.Optional[string]{}))
+		mutex.Unlock()
+		if err != nil {
+			finish(screenEnd{Kind: "ended", Reason: "the connection to orchd failed: " + err.Error()})
+		}
 	}
-	finish := func(end screenEnd) {
+	finish = func(end screenEnd) {
 		mutex.Lock()
 		if finished {
 			mutex.Unlock()
@@ -280,9 +285,13 @@ func ViewScreen(ctx context.Context, services types.DaemonClient, conn net.Conn,
 		restoreNow := restoreTerminal
 		mutex.Unlock()
 		close(stop)
-		restoreNow()
+		if err := restoreNow(); err != nil {
+			end.Message = strings.TrimPrefix(end.Message+"; restoring the terminal failed: "+err.Error(), "; ")
+		}
 		Print(resetModes + popTitle + "\r\n")
-		_ = conn.Close()
+		if err := conn.Close(); err != nil && !errors.Is(err, net.ErrClosed) {
+			end.Message = strings.TrimPrefix(end.Message+"; closing the connection to orchd failed: "+err.Error(), "; ")
+		}
 		done <- end
 	}
 	onScreen := func(chunk orchd.ScreenChunk) {
@@ -358,8 +367,7 @@ func ViewScreen(ctx context.Context, services types.DaemonClient, conn net.Conn,
 	mutex.Lock()
 	if finished {
 		mutex.Unlock()
-		restore()
-		return <-done, nil
+		return <-done, restore()
 	}
 	restoreTerminal = restore
 	mutex.Unlock()

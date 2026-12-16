@@ -129,13 +129,21 @@ func shellPath() string {
 // shellRunner runs the command under the caller's shell and returns its exit code.
 type shellRunner func(ctx context.Context, command string, held []string) int
 
-// startShell builds the process RunShell runs under the shell. It is exec.CommandContext, and a test
-// replaces it so that no test starts a real shell.
-var startShell = exec.CommandContext
+// shellStarter builds the process a shell runner runs under the shell: exec.CommandContext, or a test's
+// stand-in that starts no real shell.
+type shellStarter func(ctx context.Context, name string, args ...string) *exec.Cmd
 
-// RunShell runs the command under the caller's shell, passing signals through; it returns its exit code.
-func RunShell(ctx context.Context, command string, held []string) int {
-	child := startShell(ctx, shellPath(), "-c", command)
+// ShellOn is the shell runner that builds its process with start: it runs the command under the
+// caller's shell, passing signals through, and returns its exit code.
+func ShellOn(start shellStarter) func(ctx context.Context, command string, held []string) int {
+	return func(ctx context.Context, command string, held []string) int {
+		return runShell(ctx, start, command, held)
+	}
+}
+
+// runShell runs the command under the caller's shell, passing signals through; it returns its exit code.
+func runShell(ctx context.Context, start shellStarter, command string, held []string) int {
+	child := start(ctx, shellPath(), "-c", command)
 	child.Stdin, child.Stdout, child.Stderr = os.Stdin, os.Stdout, os.Stderr
 	child.Env = append(os.Environ(), policy.HeldLocksEnv+"="+strings.Join(held, "\n"))
 	signals := make(chan os.Signal, 1)
@@ -150,7 +158,9 @@ func RunShell(ctx context.Context, command string, held []string) int {
 		for {
 			select {
 			case received := <-signals:
-				_ = child.Process.Signal(received)
+				if err := child.Process.Signal(received); err != nil && !errors.Is(err, os.ErrProcessDone) {
+					Print(fmt.Sprintf("orch lock: forward %s: %s\n", received, err.Error()))
+				}
 			case <-done:
 				return
 			}
@@ -161,7 +171,8 @@ func RunShell(ctx context.Context, command string, held []string) int {
 	if err == nil {
 		return 0
 	}
-	if exit, ok := err.(*exec.ExitError); ok {
+	var exit *exec.ExitError
+	if errors.As(err, &exit) {
 		if code := exit.ExitCode(); code >= 0 {
 			return code
 		}

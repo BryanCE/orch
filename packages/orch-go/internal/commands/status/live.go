@@ -2,6 +2,7 @@ package status
 
 import (
 	"context"
+	"errors"
 	"fmt"
 	"github.com/BryanCE/orch/packages/orch-go/internal/refusal"
 	"os"
@@ -45,13 +46,7 @@ func (v refreshState) Valid() bool {
 	return v == RefreshStateIdle || v == RefreshStateRunning || v == RefreshStateRunningWithPending
 }
 
-// RefreshController serializes refreshes.
-type RefreshController interface {
-	State() refreshState
-	Trigger()
-	Stop()
-}
-
+// refreshController serializes refreshes.
 type refreshController struct {
 	mu      sync.Mutex
 	state   refreshState
@@ -60,7 +55,7 @@ type refreshController struct {
 }
 
 // createRefreshController serializes refreshes while collapsing every burst during a read to one follow-up.
-func createRefreshController(read func()) RefreshController {
+func createRefreshController(read func()) *refreshController {
 	return &refreshController{state: RefreshStateIdle, read: read}
 }
 
@@ -130,7 +125,7 @@ func renderLiveStatus(fleet orchd.FleetStatus, options statusTableOptions, date 
 }
 
 // cmdStatusLive runs the terminal-bound live status view until the user quits or the process is signalled.
-func cmdStatusLive(ctx context.Context, services types.Services, options statusOptions) error {
+func cmdStatusLive(ctx context.Context, services types.Services, options statusOptions) (err error) {
 	if options.JSON {
 		return refusal.Die("--live renders a terminal table; drop --json")
 	}
@@ -158,7 +153,7 @@ func cmdStatusLive(ctx context.Context, services types.Services, options statusO
 	if err != nil {
 		return err
 	}
-	defer restore()
+	defer func() { err = errors.Join(err, restore()) }()
 	go view.watchKeys()
 	stopResize := tui.OnResize(view.refresh)
 	defer stopResize()
@@ -190,13 +185,13 @@ type liveView struct {
 	agentKey orchd.Optional[string]
 	done     chan struct{}
 
-	refresher RefreshController
+	refresher *refreshController
 
 	mu           sync.Mutex
 	stopped      bool
 	fleet        orchd.FleetStatus
 	host         bool
-	subscription types.EventSubscription
+	subscription *client.Subscription
 }
 
 // openLiveView reaches the daemon as a registered caller, checks the caller may use the options, and

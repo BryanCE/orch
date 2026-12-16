@@ -119,7 +119,7 @@ func headlessPidOfRecorded(recorded string) orchd.Optional[int64] {
 // headlessBackend is the detached process backend. Dead entries stay observable in the agent store,
 // while close can only signal a registered process with matching presence ownership.
 type headlessBackend struct {
-	records      types.AgentRecords
+	records      *types.AgentRecords
 	now          func() time.Time
 	onExit       func()
 	process      types.ProcessRole[types.HeadlessHandle]
@@ -131,11 +131,11 @@ var _ types.Backend[types.HeadlessHandle] = (*headlessBackend)(nil)
 
 // NewHeadlessBackend composes the headless backend on this operating system: records holds its
 // agents, and onExit is told of every child exit.
-func NewHeadlessBackend(records types.AgentRecords, onExit func()) *headlessBackend {
+func NewHeadlessBackend(records *types.AgentRecords, onExit func()) *headlessBackend {
 	b := &headlessBackend{records: records, now: time.Now, onExit: onExit}
 	b.process = backends.NewLocalProcessRole[types.HeadlessHandle](headlessPid, backends.SystemOS{})
 	b.handleLookup = headlessHandleLookup{backend: b}
-	b.logPruning = headlessLogPruning{backend: b}
+	b.logPruning = b.pruneLogFiles
 	return b
 }
 
@@ -413,14 +413,6 @@ type headlessHandleLookup struct{ backend *headlessBackend }
 // HandleFor is the recorded handle of a local agent while its process lives.
 func (l headlessHandleLookup) HandleFor(ctx context.Context, agent types.HereAgent, orchDir types.OrchDir) (*types.HeadlessHandle, error) {
 	return l.backend.liveHandle(ctx, agent)
-}
-
-// headlessLogPruning is the log pruning role of the headless backend.
-type headlessLogPruning struct{ backend *headlessBackend }
-
-// Prune removes old headless logs, retaining every log belonging to a live presence.
-func (p headlessLogPruning) Prune(ctx context.Context, cutoff time.Time, liveKeys []string, orchDir types.OrchDir, logger types.Logger) (int64, error) {
-	return p.backend.pruneLogFiles(ctx, cutoff, liveKeys, orchDir, logger)
 }
 
 // pruneLogFiles removes old headless logs, retaining every log belonging to a live presence.

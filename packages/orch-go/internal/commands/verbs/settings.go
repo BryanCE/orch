@@ -1022,7 +1022,7 @@ func signerRow(ctx context.Context, services types.DaemonClient, runner run.Runn
 	return row
 }
 
-func launchSettingsEditor(ctx context.Context, services types.Services, session *commands.SettingsSession, mode shell.SaveModeKind, runner run.Runner) error {
+func launchSettingsEditor(ctx context.Context, services types.Services, session *commands.SettingsSession, mode shell.SaveModeKind, runner run.Runner) (err error) {
 	client := settingsDaemon(services)
 	var saveMode shell.SaveMode = shell.GlobalSaveMode{}
 	var project orchd.Optional[string]
@@ -1067,7 +1067,7 @@ func launchSettingsEditor(ctx context.Context, services types.Services, session 
 	if err != nil {
 		return refusal.Die(err.Error())
 	}
-	defer restore()
+	defer func() { err = errors.Join(err, restore()) }()
 	if err := shell.RunSettingsEditor(ctx, layers, saveMode, commands.SetupProbes(client, session.Host).Offers, terminal); err != nil {
 		return refusal.Die(err.Error())
 	}

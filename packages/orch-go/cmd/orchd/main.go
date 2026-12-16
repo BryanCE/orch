@@ -18,7 +18,7 @@ func main() {
 		fmt.Fprintln(os.Stderr, err)
 		os.Exit(protocolorchd.ExitCodeFailure)
 	}
-	state, err := orchd.StartDaemon(context.Background(), reg, true)
+	state, err := orchd.StartDaemon(context.Background(), reg, true, os.Exit)
 	if err != nil {
 		fmt.Fprintln(os.Stderr, err)
 		os.Exit(protocolorchd.ExitCodeFailure)

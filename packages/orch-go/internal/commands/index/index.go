@@ -7,6 +7,7 @@ import (
 	"github.com/BryanCE/orch/packages/orch-go/internal/refusal"
 	"io/fs"
 	"os"
+	"os/exec"
 	"strings"
 
 	"github.com/BryanCE/orch/packages/orch-go/internal/cli"
@@ -200,7 +201,7 @@ func commandHandlers(reg *settings.Registry, version string, prompter setup.Prom
 		return commands.CmdGrant(ctx, services, args, commands.GrantTerminalOn(os.Stdin))
 	}
 	lock := func(ctx context.Context, services types.Services, args []string) error {
-		code, err := commands.CmdLock(ctx, services, args, commands.RunShell)
+		code, err := commands.CmdLock(ctx, services, args, commands.ShellOn(exec.CommandContext))
 		if err != nil {
 			return err
 		}
@@ -224,19 +225,21 @@ func commandHandlers(reg *settings.Registry, version string, prompter setup.Prom
 		"runs":      onDaemon(commands.CmdRuns),
 		"queue":     commands.CmdQueue,
 		"daemon":    commands.CmdDaemon,
-		"doctor":    onDaemon(commands.CmdDoctor),
-		"update":    commands.CmdUpdate,
-		"work":      commands.CmdWork,
-		"review":    cmdReview,
-		"result":    verbs.CmdResult,
-		"message":   onDaemon(control.CmdMessage),
-		"orchs":     commands.CmdOrchs,
-		"pipe":      onDaemon(control.CmdPipe),
-		"tail":      verbs.CmdTail,
-		"session":   verbs.CmdSession,
-		"pane":      verbs.CmdPane,
-		"spawn":     spawnindex.CmdSpawn,
-		"tile":      spawnindex.CmdTile,
+		"doctor": onDaemon(func(ctx context.Context, services types.DaemonClient, args []string) error {
+			return commands.CmdDoctor(ctx, services, args, prompter)
+		}),
+		"update":  commands.CmdUpdate,
+		"work":    commands.CmdWork,
+		"review":  cmdReview,
+		"result":  verbs.CmdResult,
+		"message": onDaemon(control.CmdMessage),
+		"orchs":   commands.CmdOrchs,
+		"pipe":    onDaemon(control.CmdPipe),
+		"tail":    verbs.CmdTail,
+		"session": verbs.CmdSession,
+		"pane":    verbs.CmdPane,
+		"spawn":   spawnindex.CmdSpawn,
+		"tile":    spawnindex.CmdTile,
 		"council": func(ctx context.Context, services types.Services, args []string) error {
 			return cmdCouncil(ctx, reg, services, args)
 		},
@@ -264,7 +267,7 @@ func commandHandlers(reg *settings.Registry, version string, prompter setup.Prom
 		"move":     verbs.CmdMove,
 		"space":    verbs.CmdSpace,
 		"host": func(ctx context.Context, services types.Services, args []string) error {
-			return verbs.CmdHost(ctx, reg, services, args)
+			return verbs.CmdHost(ctx, reg, services, args, prompter)
 		},
 		"clean":     onDaemon(commands.CmdClean),
 		"grant":     grant,
@@ -280,8 +283,9 @@ func commandHandlers(reg *settings.Registry, version string, prompter setup.Prom
 	}
 }
 
-// Deps is everything RunCommand reads from the machine.
-type Deps struct {
+// CommandLine is the orch command line program over one machine: its environment, the directory it was
+// started in, its help documents, its terminal and the person at it.
+type CommandLine struct {
 	Getenv func(string) string
 	Cwd    string
 	// Files holds the help documents under help/.
@@ -292,8 +296,8 @@ type Deps struct {
 	Prompter setup.Prompter
 }
 
-// RunCommand runs one command line as the caller and reports its failure. It returns when the command has finished.
-func RunCommand(ctx context.Context, deps Deps, argv []string) {
+// Run runs one command line as the caller and reports its failure. It returns when the command has finished.
+func (c CommandLine) Run(ctx context.Context, argv []string) {
 	var cmd *string
 	rest := []string{}
 	if len(argv) > 0 {
@@ -301,12 +305,12 @@ func RunCommand(ctx context.Context, deps Deps, argv []string) {
 		rest = argv[1:]
 	}
 	// Help must never require setup, a daemon, or a current install to read.
-	if topic := requestedHelpTopic(deps.Files, cmd, rest); topic != nil {
+	if topic := requestedHelpTopic(c.Files, cmd, rest); topic != nil {
 		commands.Print(*topic)
 		return
 	}
 	// No logger exists before the orch dir is known, so a bad ORCH_DIR is printed and nothing else.
-	orchDir, err := orchdir.EnvOrchDir(deps.Getenv)
+	orchDir, err := orchdir.EnvOrchDir(c.Getenv)
 	if err != nil {
 		commands.Print(err.Error() + "\n")
 		commands.ExitCode = orchd.ExitCodeFailure
@@ -321,7 +325,7 @@ func RunCommand(ctx context.Context, deps Deps, argv []string) {
 	installed := settings.FileSettingsManager(reg, orchDir)
 	created, err := services.CreateServices(reg, services.ServicesOptions{
 		OrchDir:  orchd.Some(orchDir),
-		Settings: settings.ProjectViewSettingsManager(reg, util.ProjectRoot(deps.Getenv, deps.Cwd), installed),
+		Settings: settings.ProjectViewSettingsManager(reg, util.ProjectRoot(c.Getenv, c.Cwd), installed),
 	})
 	if err != nil {
 		commands.Print(err.Error() + "\n")
@@ -338,14 +342,14 @@ func RunCommand(ctx context.Context, deps Deps, argv []string) {
 	// The setup gate never surfaces a raw config error. Either it routes into the wizard, or it
 	// prints exactly what is missing and the command that fixes it. A refusal ends the run, so
 	// the dispatch below is only ever reached with a real recorded configuration.
-	needsSetup, err := NeedsFirstRunSetup(created.Settings.CurrentOrNull, cmd, deps.StdinIsTTY)
+	needsSetup, err := NeedsFirstRunSetup(created.Settings.CurrentOrNull, cmd, c.StdinIsTTY)
 	if err != nil {
 		reportCommandFailure(created.Logger, err)
 		return
 	}
 	if needsSetup {
-		runner := func(next []string) { RunCommand(ctx, deps, next) }
-		if err := runFirstTimeSetup(ctx, reg, created, argv, runner, deps.Prompter, deps.StdinIsTTY); err != nil {
+		runner := func(next []string) { c.Run(ctx, next) }
+		if err := runFirstTimeSetup(ctx, reg, created, argv, runner, c.Prompter, c.StdinIsTTY); err != nil {
 			reportCommandFailure(created.Logger, err)
 		}
 		return
@@ -375,7 +379,7 @@ func RunCommand(ctx context.Context, deps Deps, argv []string) {
 		}
 		return
 	}
-	if handler, ok := commandHandlers(reg, version, deps.Prompter, deps.StdinIsTTY)[*cmd]; ok {
+	if handler, ok := commandHandlers(reg, version, c.Prompter, c.StdinIsTTY)[*cmd]; ok {
 		if err := runAsCaller(ctx, created, *cmd, handler, rest); err != nil {
 			reportCommandFailure(created.Logger, err)
 		}

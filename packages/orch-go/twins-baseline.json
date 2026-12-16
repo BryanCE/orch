@@ -2,8 +2,6 @@
   "internal/grants/garm.challengeReply ~ internal/orchd.GrantChallengeResult",
   "internal/protocol/wire.Request ~ internal/orchd.RequestLine",
   "internal/shared.Delivery ~ internal/orchd.DispatchOutput",
-  "internal/types.CheckResult ~ internal/orchd.CheckFinding",
-  "internal/types.ControlOutcome ~ internal/orchd.ControlOutcomeBody",
   "internal/types.SessionAgentIdentity ~ internal/orchd.QuestionOption",
   "internal/types.SpawnRegistration ~ internal/orchd.AdoptAgentBody",
   "internal/types.WorktreeConfig ~ internal/types.SettingsFileWorktrees"

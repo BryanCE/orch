@@ -39,7 +39,7 @@ type screens struct {
 }
 
 // screenConnection manages the screens attached to one connection writing to out.
-func screenConnection(out screenOutput) types.ScreenConnection {
+func screenConnection(out screenOutput) *screens {
 	s := &screens{out: out, attached: make(map[string]*attachedScreen)}
 	out.OnDrain(s.drain)
 	return s

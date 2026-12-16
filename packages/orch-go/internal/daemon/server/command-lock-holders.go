@@ -19,8 +19,8 @@ func HolderIsDead(liveness *processplace.Liveness, linked map[orchd.HostId]store
 }
 
 // ReleaseDeadHolders releases every lock whose holder is dead, and wakes the requests waiting on each
-// pattern released.
-func ReleaseDeadHolders(ctx context.Context, liveness *processplace.Liveness, db *store.Store) error {
+// pattern released on locks.
+func ReleaseDeadHolders(ctx context.Context, liveness *processplace.Liveness, db *store.Store, locks *Waiters) error {
 	rows, err := db.SelectAllCommandLocks(ctx)
 	if err != nil {
 		return err
@@ -42,7 +42,7 @@ func ReleaseDeadHolders(ctx context.Context, liveness *processplace.Liveness, db
 			return err
 		}
 		for _, pattern := range patterns {
-			LockWaiters.Changed(pattern)
+			locks.Changed(pattern)
 		}
 	}
 	return nil

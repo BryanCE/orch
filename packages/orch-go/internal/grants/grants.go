@@ -11,7 +11,7 @@ import (
 )
 
 // StoreGrants asks, gates and spends grants in the store.
-func StoreGrants(ctx context.Context, db *store.Store, now func() time.Time) types.GrantLayerGuard {
+func StoreGrants(ctx context.Context, db *store.Store, now func() time.Time) StoreGuard {
 	request := func(ctx context.Context, action types.GrantAction, by orchd.Optional[string], reuse bool) (orchd.GrantRequest, error) {
 		if reuse {
 			pending, err := db.PendingGrantFor(ctx, action)
@@ -28,18 +28,19 @@ func StoreGrants(ctx context.Context, db *store.Store, now func() time.Time) typ
 		}
 		return *request, nil
 	}
-	return storeGuard{db: db, now: now, request: request}
+	return StoreGuard{db: db, now: now, request: request}
 }
 
-type storeGuard struct {
+// StoreGuard asks, gates and spends grants in the store, with no signer.
+type StoreGuard struct {
 	db      *store.Store
 	now     func() time.Time
 	request func(context.Context, types.GrantAction, orchd.Optional[string], bool) (orchd.GrantRequest, error)
 }
 
-func (g storeGuard) Signing(context.Context) (*types.GrantSigning, error) { return nil, nil }
-func (g storeGuard) Signer(context.Context) (*types.GrantSigner, error)   { return nil, nil }
-func (g storeGuard) Pending(ctx context.Context) ([]orchd.GrantRequest, error) {
+func (g StoreGuard) Signing(context.Context) (*types.GrantSigning, error) { return nil, nil }
+func (g StoreGuard) Signer(context.Context) (*types.GrantSigner, error)   { return nil, nil }
+func (g StoreGuard) Pending(ctx context.Context) ([]orchd.GrantRequest, error) {
 	rows, err := g.db.PendingGrantRequests(ctx)
 	if err != nil {
 		return nil, err
@@ -50,10 +51,10 @@ func (g storeGuard) Pending(ctx context.Context) ([]orchd.GrantRequest, error) {
 	}
 	return result, nil
 }
-func (g storeGuard) Request(ctx context.Context, action types.GrantAction, by orchd.Optional[string], reuse bool) (orchd.GrantRequest, error) {
+func (g StoreGuard) Request(ctx context.Context, action types.GrantAction, by orchd.Optional[string], reuse bool) (orchd.GrantRequest, error) {
 	return g.request(ctx, action, by, reuse)
 }
-func (g storeGuard) Gate(ctx context.Context, action types.GrantAction, by orchd.Optional[string]) (types.GateVerdict, error) {
+func (g StoreGuard) Gate(ctx context.Context, action types.GrantAction, by orchd.Optional[string]) (types.GateVerdict, error) {
 	now := g.now().UnixMilli()
 	id, err := g.db.AdmissibleGrant(ctx, action, now)
 	if err != nil {
@@ -68,7 +69,7 @@ func (g storeGuard) Gate(ctx context.Context, action types.GrantAction, by orchd
 	}
 	return types.GateVerdict{Granted: false, RequestID: request.Id}, nil
 }
-func (g storeGuard) Spend(ctx context.Context, action types.GrantAction, by orchd.Optional[string]) (bool, error) {
+func (g StoreGuard) Spend(ctx context.Context, action types.GrantAction, by orchd.Optional[string]) (bool, error) {
 	spent := false
 	now := g.now().UnixMilli()
 	err := g.db.Atomically(ctx, func(ctx context.Context) error {
@@ -84,16 +85,16 @@ func (g storeGuard) Spend(ctx context.Context, action types.GrantAction, by orch
 	})
 	return spent, err
 }
-func (g storeGuard) Approve(context.Context, string) (float64, error) {
+func (g StoreGuard) Approve(context.Context, string) (float64, error) {
 	return 0, refusalError("approval is not available")
 }
-func (g storeGuard) Deny(context.Context, string) error {
+func (g StoreGuard) Deny(context.Context, string) error {
 	return refusalError("denial is not available")
 }
-func (g storeGuard) Challenge(context.Context, string) (types.GuardChallenge, error) {
+func (g StoreGuard) Challenge(context.Context, string) (types.GuardChallenge, error) {
 	return types.GuardChallenge{}, refusalError("signing is not available")
 }
-func (g storeGuard) ApproveSigned(context.Context, string, string, string) (float64, error) {
+func (g StoreGuard) ApproveSigned(context.Context, string, string, string) (float64, error) {
 	return 0, refusalError("signing is not available")
 }
 

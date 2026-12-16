@@ -19,7 +19,7 @@ func RecordControlOutcome(ctx context.Context, report types.ControlOutcomeReport
 		return err
 	}
 	if err := db.InsertControlOutcome(ctx, types.ControlOutcomeRecord{
-		ID:        report.ID,
+		ID:        report.Id,
 		AgentID:   report.Key,
 		Command:   report.Command,
 		Requested: requested,
@@ -40,7 +40,7 @@ func RecordControlOutcome(ctx context.Context, report types.ControlOutcomeReport
 // controlOutcomeRecord is the line a control outcome writes: the report's own fields, and when orchd recorded it.
 func controlOutcomeRecord(report types.ControlOutcomeReport, recordedAt int64) (types.PresenceRecord, error) {
 	line := NewPresenceLine()
-	line.Field("id")(json.Marshal(report.ID))
+	line.Field("id")(json.Marshal(report.Id))
 	line.Field("command")(json.Marshal(report.Command))
 	line.Field("requested")(json.Marshal(report.Requested))
 	if report.Applied != nil {

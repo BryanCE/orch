@@ -26,13 +26,6 @@ type SettingsStorage interface {
 	WithLock(policy settingsLockPolicy, fn func(orchd.Optional[string]) (string, error)) error
 }
 
-// HeldSettingsStorage is settings text held in memory as a copy of a file another process owns.
-type HeldSettingsStorage interface {
-	SettingsStorage
-	Change() *settingsChange
-	Settle(text orchd.Optional[string])
-}
-
 // settingsChange holds the original and edited settings text.
 type settingsChange struct {
 	Base orchd.Optional[string]
@@ -45,7 +38,7 @@ type fileStorage struct {
 }
 
 // fileSettingsStorage reads and writes $orchDir/settings.json.
-func fileSettingsStorage(orchDir types.OrchDir) SettingsStorage {
+func fileSettingsStorage(orchDir types.OrchDir) fileStorage {
 	file := types.SettingsFilePath(filepath.Join(string(orchDir), "settings.json"))
 	return fileStorage{file: file, ensureDir: func() error { return util.EnsurePrivateDir(string(orchDir), 0o700) }}
 }
@@ -156,30 +149,31 @@ func (s fileStorage) rewrite(fn func(orchd.Optional[string]) (string, error)) er
 	return nil
 }
 
-type memoryStorage struct {
+// HeldSettingsStorage is settings text held in memory as a copy of a file another process owns.
+type HeldSettingsStorage struct {
 	file types.SettingsFilePath
 	base orchd.Optional[string]
 	held orchd.Optional[string]
 }
 
 // InMemorySettingsStorage holds settings text without reading or writing a file.
-func InMemorySettingsStorage(text orchd.Optional[string], file types.SettingsFilePath) HeldSettingsStorage {
-	return &memoryStorage{file: file, base: text, held: text}
+func InMemorySettingsStorage(text orchd.Optional[string], file types.SettingsFilePath) *HeldSettingsStorage {
+	return &HeldSettingsStorage{file: file, base: text, held: text}
 }
 
-func (s *memoryStorage) File() types.SettingsFilePath          { return s.file }
-func (s *memoryStorage) Read() (orchd.Optional[string], error) { return s.held, nil }
-func (s *memoryStorage) WithLock(_ settingsLockPolicy, fn func(orchd.Optional[string]) (string, error)) error {
+func (s *HeldSettingsStorage) File() types.SettingsFilePath          { return s.file }
+func (s *HeldSettingsStorage) Read() (orchd.Optional[string], error) { return s.held, nil }
+func (s *HeldSettingsStorage) WithLock(_ settingsLockPolicy, fn func(orchd.Optional[string]) (string, error)) error {
 	next, err := fn(s.held)
 	if err == nil {
 		s.held = orchd.Some(next)
 	}
 	return err
 }
-func (s *memoryStorage) Change() *settingsChange {
+func (s *HeldSettingsStorage) Change() *settingsChange {
 	if !s.held.Set || s.held == s.base {
 		return nil
 	}
 	return &settingsChange{Base: s.base, Next: s.held.Value}
 }
-func (s *memoryStorage) Settle(text orchd.Optional[string]) { s.base, s.held = text, text }
+func (s *HeldSettingsStorage) Settle(text orchd.Optional[string]) { s.base, s.held = text, text }

@@ -47,10 +47,8 @@ const (
 	storeBusyTimeout = 5 * time.Second
 )
 
-// exit ends the process. Tests swap it.
-var exit = os.Exit
-
-func logFatalAndExit(state *server.DaemonState, kind string, failure error) {
+// logFatalAndExit logs the crash and ends the process through exit.
+func logFatalAndExit(state *server.DaemonState, kind string, failure error, exit func(int)) {
 	state.FatalLogged = true
 	state.Services.Logger.Error("daemon.crashed", orchlog.Text("kind", kind), orchlog.Text("message", failure.Error()), orchlog.Text("trace", util.ErrorTrace(failure)))
 	exit(1)
@@ -63,9 +61,9 @@ func warnOf(logger types.Logger, event string, err error) {
 
 // releaseOwnership lets go of this store's daemon lock and the machine registration.
 func releaseOwnership(directory types.OrchDir, probe processidentity.InstanceProbe) error {
-	deps := server.DefaultOwnershipDeps(probe)
+	owner := server.NewDaemonOwner(probe)
 	lockErr := server.ReleaseDaemonLock(directory)
-	registrationErr := server.ReleaseDaemonRegistration(deps)
+	registrationErr := owner.ReleaseRegistration()
 	return errors.Join(lockErr, registrationErr)
 }
 
@@ -81,7 +79,7 @@ func runOutboxLoop(ctx context.Context, state *server.DaemonState) {
 	logger := state.Services.Logger
 	for {
 		seen := server.OutboxWakeCount(state.Wake)
-		if _, err := server.DrainOutbox(ctx, state, handlers.OutboxDeps(state)); err != nil {
+		if _, err := handlers.Outbox(state).Drain(ctx); err != nil {
 			logger.Error("outbox.drain-failed", orchlog.Text("error", err.Error()))
 		}
 		if ctx.Err() != nil {
@@ -101,7 +99,8 @@ func runOutboxLoop(ctx context.Context, state *server.DaemonState) {
 	}
 }
 
-func shutDown(ctx context.Context, state *server.DaemonState, reason string) {
+// shutDown stops every part of orchd, then ends the process through exit.
+func shutDown(ctx context.Context, state *server.DaemonState, reason string, exit func(int)) {
 	directory := state.Directory
 	logger := state.Services.Logger
 	logger.Info("daemon.stopping", orchlog.Text("reason", reason))
@@ -114,7 +113,7 @@ func shutDown(ctx context.Context, state *server.DaemonState, reason string) {
 	if err := server.EndHeldAgents(ctx, state, fmt.Sprintf("stopped (%s)", reason), state.Clock); err != nil {
 		warnOf(logger, "held.end-failed", err)
 	}
-	if err := server.EndSessionAgents(ctx); err != nil {
+	if err := state.Sessions.EndAll(ctx); err != nil {
 		warnOf(logger, "held-session.end-failed", err)
 	}
 	state.Held.KillAll()
@@ -163,8 +162,8 @@ func modelChoicesOf(current *types.OrchSettings) (string, error) {
 func claimDaemonOwnership(ctx context.Context, state *server.DaemonState) (bool, error) {
 	directory := state.Directory
 	answers := server.SocketAnswers(ctx, directory)
-	deps := server.DefaultOwnershipDeps(state.Probe)
-	registration, err := server.AcquireDaemonRegistration(directory, deps)
+	owner := server.NewDaemonOwner(state.Probe)
+	registration, err := owner.AcquireRegistration(directory)
 	if err != nil {
 		return false, err
 	}
@@ -178,15 +177,15 @@ func claimDaemonOwnership(ctx context.Context, state *server.DaemonState) (bool,
 		state.Services.Logger.Warn("daemon.refused", fields...)
 		return false, nil
 	}
-	deps.SocketProbe = func(string) bool { return answers }
-	locked, err := server.AcquireDaemonLock(directory, state.Boot, deps)
+	owner.SocketProbe = func(string) bool { return answers }
+	locked, err := owner.AcquireLock(directory, state.Boot)
 	if err != nil {
-		return false, errors.Join(err, server.ReleaseDaemonRegistration(deps))
+		return false, errors.Join(err, owner.ReleaseRegistration())
 	}
 	if locked {
 		return true, nil
 	}
-	if err := server.ReleaseDaemonRegistration(deps); err != nil {
+	if err := owner.ReleaseRegistration(); err != nil {
 		return false, err
 	}
 	state.Services.Logger.Warn("daemon.refused", orchlog.Text("reason", "backing store lock"))
@@ -272,8 +271,9 @@ func presenceEventOf(event proto.NotifyEvent) (presenceEvent, error) {
 
 // StartDaemon boots orchd and returns its state. A daemon that another holds, or that is refused its
 // claim, comes back with nothing started. asMain is whether this process is the daemon itself: only
-// then do crashes end the process. reg declares the settings orchd serves.
-func StartDaemon(ctx context.Context, reg *settings.Registry, asMain bool) (*server.DaemonState, error) {
+// then do crashes end the process. reg declares the settings orchd serves. exit ends the process when
+// orchd stops or crashes.
+func StartDaemon(ctx context.Context, reg *settings.Registry, asMain bool, exit func(int)) (*server.DaemonState, error) {
 	clock := time.Now
 	proc := proto.Orchd
 	clientServices, err := services.CreateServices(reg, services.ServicesOptions{Proc: proto.Some(proc), Now: clock})
@@ -388,43 +388,38 @@ func StartDaemon(ctx context.Context, reg *settings.Registry, asMain bool) (*ser
 	state.Capacity = capacity
 	state.Presence = book
 	state.Fleet = server.NewFleet(db, book, liveness, state.Census, daemonServices.GlobalSettings, root, daemonServices.Logger, clock)
-	state.Hosts = link.NewHostLinks(ctx, link.HostLinkDeps{
-		OrchDir: directory,
-		Store:   db.Get(),
-		Settings: func() types.GlobalSettings {
-			current, _ := daemonServices.Settings.Current()
-			return current
-		},
-		Logger: daemonServices.Logger,
-		Now:    clock,
-		Changed: func(string) {
-			probed, err := book.ProbeAllProcesses(ctx)
-			if err != nil {
-				warnOf(daemonServices.Logger, "presence.probe-failed", err)
-				return
-			}
-			if probed {
-				capacity.ForgetCapacity(directory)
-			}
-		},
-		Events: func(host types.LinkedHost, event types.NotifyEvent) {
-			if err := server.ApplyHostEvent(ctx, state, host, event, clock()); err != nil {
-				warnOf(daemonServices.Logger, "host.event-failed", err)
-			}
-		},
-		Agents: func(host types.LinkedHost, rows []proto.StatusRow, askedAt int64) {
-			if err := server.ReconcileHostAgents(ctx, state, host, rows, askedAt, clock()); err != nil {
-				warnOf(daemonServices.Logger, "host.agents-failed", err)
-			}
-		},
-	})
+	currentSettings := func() types.GlobalSettings {
+		current, _ := daemonServices.Settings.Current()
+		return current
+	}
+	hostEvents := func(host types.LinkedHost, event types.NotifyEvent) {
+		if err := server.ApplyHostEvent(ctx, state, host, event, clock()); err != nil {
+			warnOf(daemonServices.Logger, "host.event-failed", err)
+		}
+	}
+	hostAgents := func(host types.LinkedHost, rows []proto.StatusRow, askedAt int64) {
+		if err := server.ReconcileHostAgents(ctx, state, host, rows, askedAt, clock()); err != nil {
+			warnOf(daemonServices.Logger, "host.agents-failed", err)
+		}
+	}
+	hostChanged := func(string) {
+		probed, err := book.ProbeAllProcesses(ctx)
+		if err != nil {
+			warnOf(daemonServices.Logger, "presence.probe-failed", err)
+			return
+		}
+		if probed {
+			capacity.ForgetCapacity(directory)
+		}
+	}
+	state.Hosts = link.NewHostLinks(ctx, directory, db.Get(), currentSettings, daemonServices.Logger, clock, hostEvents, hostAgents, hostChanged)
 
 	if asMain {
 		crashes := make(chan os.Signal, 1)
 		signal.Notify(crashes, syscall.SIGABRT)
 		go func() {
 			for range crashes {
-				logFatalAndExit(state, "uncaught exception", errors.New("aborted"))
+				logFatalAndExit(state, "uncaught exception", errors.New("aborted"), exit)
 			}
 		}()
 	}
@@ -477,7 +472,7 @@ func StartDaemon(ctx context.Context, reg *settings.Registry, asMain bool) (*ser
 		},
 		OnBridgeAttached: func(key string) {
 			go func() {
-				if err := server.RedeliverOpenRows(ctx, state, key, handlers.OutboxDeps(state)); err != nil {
+				if err := handlers.Outbox(state).Redeliver(ctx, key); err != nil {
 					state.Services.Logger.Error("outbox.redeliver-failed", orchlog.Text("target", key), orchlog.Text("error", err.Error()))
 				}
 			}()
@@ -503,7 +498,7 @@ func StartDaemon(ctx context.Context, reg *settings.Registry, asMain bool) (*ser
 
 	// orchd gates every spawn on the catalogues; reading them at boot keeps that gate off the
 	// harness binaries, and re-stamps whatever went stale while no daemon was running.
-	adapters.WarmAdapterCatalogues(workCtx, state.Services.Models, root, book)
+	adapters.WarmAdapterCatalogues(workCtx, state.Services.Models, root, book, clientServices.Logger)
 
 	// Each subsystem that holds something a setting shaped is told of the change and applies it at
 	// once. The rest read the handler's held state when they act.
@@ -618,7 +613,7 @@ func StartDaemon(ctx context.Context, reg *settings.Registry, asMain bool) (*ser
 		if fields.Type == "transition" && fields.NewState == "exited" {
 			key := fields.Key
 			go func() {
-				if err := server.EndSessionAgent(ctx, key); err != nil {
+				if err := state.Sessions.End(ctx, key); err != nil {
 					state.Services.Logger.ForAgent(key).Warn("held-session.end-failed", orchlog.Text("message", err.Error()))
 				}
 			}()
@@ -670,7 +665,7 @@ func StartDaemon(ctx context.Context, reg *settings.Registry, asMain bool) (*ser
 		state.Mu.Unlock()
 		if err != nil && state.Work.Err() == nil {
 			if asMain {
-				logFatalAndExit(state, "unhandled rejection", err)
+				logFatalAndExit(state, "unhandled rejection", err, exit)
 				return
 			}
 			state.Services.Logger.Error("work-loop.failed", orchlog.Text("error", err.Error()))
@@ -688,7 +683,7 @@ func StartDaemon(ctx context.Context, reg *settings.Registry, asMain bool) (*ser
 		if received == syscall.SIGINT {
 			name = "SIGINT"
 		}
-		shutDown(ctx, state, name)
+		shutDown(ctx, state, name, exit)
 	}()
 	transport := "unknown"
 	tcp := orchlog.Null("tcp")

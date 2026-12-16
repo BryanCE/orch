@@ -28,7 +28,7 @@ const (
 type formRole struct {
 	Stdio  formStdio
 	Driver types.HeldSessionDriver
-	Attach types.TerminalAttachRole
+	Attach *types.TerminalAttachRole
 	Role   types.ResumeRole
 }
 
@@ -85,7 +85,7 @@ func requireReopen(ctx context.Context, state *server.DaemonState, view orchd.Ag
 // under its key.
 func endHeldProcess(ctx context.Context, state *server.DaemonState, agent types.HereAgent) error {
 	key := string(agent.ID)
-	if err := server.EndSessionAgent(ctx, key); err != nil {
+	if err := state.Sessions.End(ctx, key); err != nil {
 		return err
 	}
 	var terminal types.HeldTerminal = types.AgentHeldTerminal{Agent: agent}
@@ -224,9 +224,7 @@ func planSwitch(ctx context.Context, state *server.DaemonState, view orchd.Agent
 	var offers []types.StdioKind
 	if backendID.Set {
 		if backend, ok := state.Backends.GetBackend(types.BackendId(backendID.Value)); ok {
-			if offering, ok := backend.Unwrap().(interface{ Offers() []types.StdioKind }); ok {
-				offers = offering.Offers()
-			}
+			offers = backend.Offers()
 		}
 	}
 	if offers == nil || !types.OffersForm(offers, form) {

@@ -10,6 +10,7 @@ import (
 	"strings"
 
 	"github.com/BryanCE/orch/packages/orch-go/internal/host"
+	"github.com/BryanCE/orch/packages/orch-go/internal/orchd"
 	"github.com/BryanCE/orch/packages/orch-go/internal/policy"
 	"github.com/BryanCE/orch/packages/orch-go/internal/run"
 	"github.com/BryanCE/orch/packages/orch-go/internal/schema"
@@ -45,7 +46,7 @@ func CheckCommandLocks(_ context.Context, configured *types.OrchSettings, gatesC
 		count = len(policy.GatedPatterns(*configured))
 	}
 	if configured == nil || count == 0 {
-		return types.CheckResult{ID: "command-locks", Label: label, Status: types.CheckStatusSkip, Detail: "no locked_commands, gated_commands or denied_commands configured"}
+		return types.CheckResult{CheckFinding: orchd.CheckFinding{Id: "command-locks", Label: label, Status: types.CheckStatusSkip, Detail: "no locked_commands, gated_commands or denied_commands configured"}}
 	}
 	open := make([]string, 0)
 	for _, id := range configured.Enabled.Adapters {
@@ -54,35 +55,35 @@ func CheckCommandLocks(_ context.Context, configured *types.OrchSettings, gatesC
 		}
 	}
 	if len(open) == 0 {
-		return types.CheckResult{ID: "command-locks", Label: label, Status: types.CheckStatusOk, Detail: fmt.Sprintf("%d command pattern(s): every enabled harness asks orchd's tool gate", count)}
+		return types.CheckResult{CheckFinding: orchd.CheckFinding{Id: "command-locks", Label: label, Status: types.CheckStatusOk, Detail: fmt.Sprintf("%d command pattern(s): every enabled harness asks orchd's tool gate", count)}}
 	}
-	return types.CheckResult{ID: "command-locks", Label: label, Status: types.CheckStatusWarn, Detail: fmt.Sprintf("%s cannot gate commands: an agent there runs locked, gated and denied commands freely", strings.Join(open, ", "))}
+	return types.CheckResult{CheckFinding: orchd.CheckFinding{Id: "command-locks", Label: label, Status: types.CheckStatusWarn, Detail: fmt.Sprintf("%s cannot gate commands: an agent there runs locked, gated and denied commands freely", strings.Join(open, ", "))}}
 }
 
 // checkSettingsFile checks settings.json and offers its automatic repair when one is available.
 func checkSettingsFile(_ context.Context, reg *settings.Registry, orchDir types.OrchDir) (result types.CheckResult) {
 	file := string(settings.SettingsPath(string(orchDir)))
 	if _, err := os.Stat(file); err != nil {
-		return types.CheckResult{ID: "settings", Label: "Settings validity", Status: types.CheckStatusOk, Detail: "no settings.json"}
+		return types.CheckResult{CheckFinding: orchd.CheckFinding{Id: "settings", Label: "Settings validity", Status: types.CheckStatusOk, Detail: "no settings.json"}}
 	}
 	try := func() types.CheckResult {
 		defects, err := settings.SettingsDefects(reg, file)
 		if err != nil {
-			return types.CheckResult{ID: "settings", Label: "Settings validity", Status: types.CheckStatusFail, Detail: err.Error()}
+			return types.CheckResult{CheckFinding: orchd.CheckFinding{Id: "settings", Label: "Settings validity", Status: types.CheckStatusFail, Detail: err.Error()}}
 		}
 		ignored, err := settings.IgnoredSettingsKeys(reg, file)
 		if err != nil {
-			return types.CheckResult{ID: "settings", Label: "Settings validity", Status: types.CheckStatusFail, Detail: err.Error()}
+			return types.CheckResult{CheckFinding: orchd.CheckFinding{Id: "settings", Label: "Settings validity", Status: types.CheckStatusFail, Detail: err.Error()}}
 		}
 		if len(defects) == 0 && len(ignored) > 0 {
-			return types.CheckResult{ID: "settings", Label: "Settings validity", Status: types.CheckStatusWarn, Detail: fmt.Sprintf("this orch ignores %s: another orch build wrote them, newer or older. Delete them from %s once no build you run reads them", strings.Join(ignored, ", "), file)}
+			return types.CheckResult{CheckFinding: orchd.CheckFinding{Id: "settings", Label: "Settings validity", Status: types.CheckStatusWarn, Detail: fmt.Sprintf("this orch ignores %s: another orch build wrote them, newer or older. Delete them from %s once no build you run reads them", strings.Join(ignored, ", "), file)}}
 		}
 		if len(defects) == 0 {
-			return types.CheckResult{ID: "settings", Label: "Settings validity", Status: types.CheckStatusOk, Detail: file}
+			return types.CheckResult{CheckFinding: orchd.CheckFinding{Id: "settings", Label: "Settings validity", Status: types.CheckStatusOk, Detail: file}}
 		}
 		repair, err := settings.AutomaticSettingsRepair(reg, settings.FileSettingsManager(reg, orchDir))
 		if err != nil {
-			return types.CheckResult{ID: "settings", Label: "Settings validity", Status: types.CheckStatusFail, Detail: err.Error()}
+			return types.CheckResult{CheckFinding: orchd.CheckFinding{Id: "settings", Label: "Settings validity", Status: types.CheckStatusFail, Detail: err.Error()}}
 		}
 		fixHint := "orch settings"
 		if repair != nil {
@@ -110,9 +111,10 @@ func checkSettingsFile(_ context.Context, reg *settings.Registry, orchDir types.
 			}
 			details = append(details, fmt.Sprintf("%s = %s  %s%s", key, settings.DisplayTree(defect.Value), problem, suggestion))
 		}
-		result := types.CheckResult{ID: "settings", Label: "Settings validity", Status: types.CheckStatusFail, Detail: headline + "\n    " + strings.Join(details, "\n    ")}
+		result := types.CheckResult{CheckFinding: orchd.CheckFinding{Id: "settings", Label: "Settings validity", Status: types.CheckStatusFail, Detail: headline + "\n    " + strings.Join(details, "\n    ")}}
 		if repair != nil {
-			result.Fix = &types.FixDescriptor{Description: "Repair settings.json (" + strings.Join(repair.Changes, "; ") + ")", Apply: repair.Apply}
+			result.Fix = &orchd.CheckFix{Description: "Repair settings.json (" + strings.Join(repair.Changes, "; ") + ")"}
+			result.Apply = repair.Apply
 		}
 		return result
 	}
@@ -194,20 +196,20 @@ func CheckProjectSettings(_ context.Context, project *types.ProjectSettings) typ
 	id := "project-settings"
 	label := "Project settings"
 	if project == nil {
-		return types.CheckResult{ID: id, Label: label, Status: types.CheckStatusSkip, Detail: "settings unavailable"}
+		return types.CheckResult{CheckFinding: orchd.CheckFinding{Id: id, Label: label, Status: types.CheckStatusSkip, Detail: "settings unavailable"}}
 	}
 	if !project.File.Set {
-		return types.CheckResult{ID: id, Label: label, Status: types.CheckStatusOk, Detail: "this directory holds the global file, so it has no project file"}
+		return types.CheckResult{CheckFinding: orchd.CheckFinding{Id: id, Label: label, Status: types.CheckStatusOk, Detail: "this directory holds the global file, so it has no project file"}}
 	}
 	if project.State.Kind == "none" {
-		return types.CheckResult{ID: id, Label: label, Status: types.CheckStatusOk, Detail: "no " + project.File.Value}
+		return types.CheckResult{CheckFinding: orchd.CheckFinding{Id: id, Label: label, Status: types.CheckStatusOk, Detail: "no " + project.File.Value}}
 	}
 	if project.State.Kind == "invalid" {
 		message := ""
 		if project.State.Message.Set {
 			message = project.State.Message.Value
 		}
-		return types.CheckResult{ID: id, Label: label, Status: types.CheckStatusFail, Detail: message + "\nThe global settings apply until it is fixed."}
+		return types.CheckResult{CheckFinding: orchd.CheckFinding{Id: id, Label: label, Status: types.CheckStatusFail, Detail: message + "\nThe global settings apply until it is fixed."}}
 	}
-	return types.CheckResult{ID: id, Label: label, Status: types.CheckStatusOk, Detail: project.File.Value}
+	return types.CheckResult{CheckFinding: orchd.CheckFinding{Id: id, Label: label, Status: types.CheckStatusOk, Detail: project.File.Value}}
 }

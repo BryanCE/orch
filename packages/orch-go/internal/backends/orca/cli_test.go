@@ -19,7 +19,7 @@ func TestOrcaCliParity(t *testing.T) {
 		case "GONE_HANDLE_CODES":
 			parity.Same(t, call, []string{"terminal_gone", "terminal_handle_stale", "terminal_not_found"})
 		case "ORCA_INPUT_RETRY":
-			parity.Same(t, call, orcaInputRetry)
+			parity.Same(t, call, *inputRetry())
 		default:
 			t.Fatalf("unknown parity function %q", call.Fn)
 		}

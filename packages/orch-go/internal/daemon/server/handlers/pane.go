@@ -225,8 +225,10 @@ func movePane(ctx context.Context, state *server.DaemonState, agent types.HereAg
 		}
 		split = placement.Split
 		if placement.TargetHandle != nil {
-			if target, ok := (*placement.TargetHandle).(types.PlacedHandle); ok {
+			switch target := (*placement.TargetHandle).(type) {
+			case types.PlacedHandle:
 				against = &target
+			case types.HeadlessHandle:
 			}
 		}
 	}

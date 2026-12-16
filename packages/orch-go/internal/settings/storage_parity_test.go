@@ -31,8 +31,8 @@ func TestSettingsStorageParity(t *testing.T) {
 		"held":    InMemorySettingsStorage(orchd.Some(held), fixed),
 		"empty":   InMemorySettingsStorage(orchd.Optional[string]{}, fixed),
 	}
-	holder := func(name string) HeldSettingsStorage {
-		store, ok := stores[name].(HeldSettingsStorage)
+	holder := func(name string) *HeldSettingsStorage {
+		store, ok := stores[name].(*HeldSettingsStorage)
 		if !ok {
 			t.Fatalf("%s is not a held storage", name)
 		}

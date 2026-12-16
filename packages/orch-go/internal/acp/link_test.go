@@ -55,10 +55,10 @@ func (e *linkEvents) OnAsk(ask types.SessionAsk) string {
 	e.record("ask " + ask.ToolCallId)
 	return "q-" + ask.ToolCallId
 }
-func (e *linkEvents) OnAsksSettled()                 { e.record("asks-settled") }
-func (e *linkEvents) OnAskDropped(id string)         { e.record("ask-dropped " + id) }
-func (e *linkEvents) OnApplied(id string)            { e.record("applied " + id) }
-func (e *linkEvents) OnOutcome(types.ControlOutcome) { e.record("outcome") }
+func (e *linkEvents) OnAsksSettled()                     { e.record("asks-settled") }
+func (e *linkEvents) OnAskDropped(id string)             { e.record("ask-dropped " + id) }
+func (e *linkEvents) OnApplied(id string)                { e.record("applied " + id) }
+func (e *linkEvents) OnOutcome(orchd.ControlOutcomeBody) { e.record("outcome") }
 func (e *linkEvents) OnError(err error) {
 	e.mu.Lock()
 	e.errs = append(e.errs, err)

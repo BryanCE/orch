@@ -82,7 +82,7 @@ func ResolveTargetRoute(ctx context.Context, backends *registry.Registry, db *st
 	}
 	if pane.Plexer.Set && pane.Handle.Set {
 		if registered, found := backends.GetBackend(types.BackendId(pane.Plexer.Value)); found {
-			if backend, typed := registered.Unwrap().(types.Backend[types.PlacedHandle]); typed {
+			if backend, typed := registered.Placed(); typed {
 				return &TargetRoute{Backend: backend, Handle: types.PlacedHandle(pane.Handle.Value)}, nil
 			}
 		}
@@ -188,12 +188,12 @@ func bridgeDelivery[Message bridgeMessage](id string, message Message, from func
 }
 
 // invoke is the outcome of a delivery that went through, with its acknowledgement mode.
-func invoke(ack types.ControlAck) types.ControlBoundaryOutcome {
+func invoke(ack types.ControlAck) types.ControlBoundaryInvokeOutcome {
 	return types.ControlBoundaryInvokeOutcome{Ack: ack}
 }
 
 // answer is the outcome of a boundary that answers instead of delivering.
-func answer(reason, text string) types.ControlBoundaryOutcome {
+func answer(reason, text string) types.ControlBoundaryAnswerOutcome {
 	return types.ControlBoundaryAnswerOutcome{Reason: reason, Text: text}
 }
 
@@ -365,8 +365,8 @@ func deliverModel(ctx context.Context, liveness *processplace.Liveness, db *stor
 	reportedText := "missing applied result"
 	if applied != nil {
 		reportedText = applied.Model
-		if applied.Thinking.Set {
-			text := string(applied.Thinking.Value)
+		if applied.Thinking != "" {
+			text := string(applied.Thinking)
 			reported = orchd.Some(text)
 			reportedText += ":" + text
 		}
@@ -396,7 +396,7 @@ func resolveBackendHandle(ctx context.Context, backends *registry.Registry, orch
 	if !found {
 		return nil, nil
 	}
-	backend, typed := registered.Unwrap().(types.Backend[types.PlacedHandle])
+	backend, typed := registered.Placed()
 	if !typed {
 		return nil, nil
 	}
@@ -506,8 +506,10 @@ func deliverAbort(ctx context.Context, backends *registry.Registry, db *store.St
 // DeliverControl applies one control action to an agent this orchd runs through its recorded adapter,
 // failing loudly on any gap.
 func DeliverControl(ctx context.Context, liveness *processplace.Liveness, backends *registry.Registry, orchDir types.OrchDir, db *store.Store, book *presence.Book, prompts *control.Prompts, packageRoot string, settings types.OrchSettings, catalogue types.ModelCatalogue, agent types.HereAgent, action types.ControlAction, now func() time.Time, runner run.Runner) (types.ControlBoundaryOutcome, error) {
-	if _, abort := action.(types.ControlAbort); abort {
+	switch action.(type) {
+	case types.ControlAbort:
 		return deliverAbort(ctx, backends, db, agent, settings.Timeouts)
+	case types.ControlRun, types.ControlMessage, types.ControlAnswer, types.ControlModel, types.ControlLifecycle:
 	}
 	timeoutMs := settings.Timeouts.AdapterCommandMS
 	resolved, err := ResolveTargetAdapter(ctx, db, book, packageRoot, agent.ID)

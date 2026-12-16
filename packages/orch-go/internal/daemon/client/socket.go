@@ -102,12 +102,12 @@ func ReportUntilAccepted[R any](ctx context.Context, orchDir types.OrchDir, repo
 	if err != nil {
 		return false, err
 	}
-	answered, ok := waited.(requestAnswered)
+	answered, ok := answeredResult(waited)
 	if !ok {
 		return false, nil
 	}
 	var result wire.AgentWaitResult
-	if err := json.Unmarshal(answered.Result, &result); err != nil {
+	if err := json.Unmarshal(answered, &result); err != nil {
 		return false, err
 	}
 	if !result.Reached {
@@ -119,7 +119,7 @@ func ReportUntilAccepted[R any](ctx context.Context, orchDir types.OrchDir, repo
 	if err != nil {
 		return false, err
 	}
-	_, accepted := reported.(requestAnswered)
+	_, accepted := answeredResult(reported)
 	return accepted, nil
 }
 
@@ -130,7 +130,7 @@ func ReportOnce[R any](ctx context.Context, orchDir types.OrchDir, call wire.Cal
 	if err != nil {
 		return false, err
 	}
-	_, accepted := answer.(requestAnswered)
+	_, accepted := answeredResult(answer)
 	return accepted, nil
 }
 
@@ -146,6 +146,21 @@ const (
 // requestAnswer is how one request to the daemon ended: its typed result, a refusal, or no endpoint answering.
 type requestAnswer interface {
 	Kind() requestOutcomeKind
+	isRequestAnswer()
+}
+
+func (requestAnswered) isRequestAnswer()    {}
+func (requestRefused) isRequestAnswer()     {}
+func (requestUnreachable) isRequestAnswer() {}
+
+// answeredResult is the result orchd answered with, and false for a refusal or no endpoint answering.
+func answeredResult(answer requestAnswer) (json.RawMessage, bool) {
+	switch held := answer.(type) {
+	case requestAnswered:
+		return held.Result, true
+	case requestRefused, requestUnreachable:
+	}
+	return nil, false
 }
 
 // requestAnswered is the result orchd answered the request with.
@@ -254,11 +269,11 @@ func RequestUntilAnswered[R any](ctx context.Context, orchDir types.OrchDir, cal
 		if err != nil {
 			return requestTry[R]{}, err
 		}
-		answered, ok := answer.(requestAnswered)
+		answered, ok := answeredResult(answer)
 		if !ok {
 			return requestTry[R]{kind: answer.Kind()}, nil
 		}
-		result, err := wire.DecodeResult[R](call.Method(), answered.Result)
+		result, err := wire.DecodeResult[R](call.Method(), answered)
 		if err != nil {
 			return requestTry[R]{}, err
 		}
@@ -282,11 +297,11 @@ func RelayOnce(ctx context.Context, orchDir types.OrchDir, method types.RpcMetho
 	if err != nil {
 		return nil, err
 	}
-	answered, ok := answer.(requestAnswered)
+	answered, ok := answeredResult(answer)
 	if !ok {
 		return nil, ErrNoAnswer
 	}
-	return answered.Result, nil
+	return answered, nil
 }
 
 // JsonLineLink is a newline-framed connection that stays open until either side closes it.
@@ -325,14 +340,14 @@ func RequestJsonLine(ctx context.Context, endpoint Endpoint, payload json.RawMes
 
 // requestEncodedLine connects once, writes the encoded line, and returns the first response line. The connection is
 // closed when the budget runs out or ctx ends.
-func requestEncodedLine(ctx context.Context, endpoint Endpoint, encoded string, timeoutMs int64) (string, error) {
+func requestEncodedLine(ctx context.Context, endpoint Endpoint, encoded string, timeoutMs int64) (answer string, err error) {
 	ctx, cancel := context.WithTimeout(ctx, time.Duration(timeoutMs)*time.Millisecond)
 	defer cancel()
 	conn, err := openConnection(ctx, endpoint)
 	if err != nil {
 		return "", ErrNoAnswer
 	}
-	defer func() { _ = conn.Close() }()
+	defer func() { err = closeConn(conn, err) }()
 	stop := context.AfterFunc(ctx, func() { _ = conn.Close() })
 	defer stop()
 	if _, err := io.WriteString(conn, encoded); err != nil {

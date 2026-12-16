@@ -10,7 +10,6 @@ import (
 	"regexp"
 	"strconv"
 	"strings"
-	"sync"
 
 	"github.com/BryanCE/orch/packages/orch-go/internal/js"
 	orchjson "github.com/BryanCE/orch/packages/orch-go/internal/json"
@@ -54,6 +53,8 @@ type envelopeOptions struct {
 	OnExchange func(httpExchange)
 	// OnLine is called with each request line, and with the request line a REST call becomes.
 	OnLine func(string)
+	// Routing is the route table a REST call is matched against.
+	Routing envelopeRouting
 }
 
 type envelopeHead struct {
@@ -75,21 +76,24 @@ const (
 
 var (
 	envelopeStartLine = regexp.MustCompile(`^([A-Z]+) ([^` + js.SpaceClass + `]+) HTTP/1\.[01]$`)
-	envelopeAccepted  = "HTTP/1.1 200 OK\r\nContent-Type: " + orchd.ContentTypesLines + "\r\nConnection: close\r\n\r\n"
 	envelopeBearer    = regexp.MustCompile(`(?i)^Bearer +`)
 	envelopeDigits    = regexp.MustCompile(`^[0-9]+$`)
 )
 
+// envelopeAccepted is the head a stream call is answered with before its lines.
+const envelopeAccepted = "HTTP/1.1 200 OK\r\nContent-Type: " + orchd.ContentTypesLines + "\r\nConnection: close\r\n\r\n"
+
+// envelopeRouting is every method's route as the router reads it, and the fields of each method's params.
 type envelopeRouting struct {
 	match  func(verb, path string) wire.RouteOutcome
 	fields map[string][]orchd.RouteField
 }
 
-// envelopeRoutes is every method's route as the router reads it, and the fields of each method's params.
-var envelopeRoutes = sync.OnceValues(func() (envelopeRouting, error) {
-	table := make(map[string]wire.Route, len(orchd.Routes))
-	fields := make(map[string][]orchd.RouteField, len(orchd.Routes))
-	for _, route := range orchd.Routes {
+// envelopeRoutingOf builds the routing of routes. A route table that does not build is the error.
+func envelopeRoutingOf(routes []orchd.Route) (envelopeRouting, error) {
+	table := make(map[string]wire.Route, len(routes))
+	fields := make(map[string][]orchd.RouteField, len(routes))
+	for _, route := range routes {
 		method := string(route.Method)
 		table[method] = wire.Route{Verb: route.Verb, Path: route.Path, Tag: route.Tag, Summary: route.Summary, Internal: route.Internal}
 		fields[method] = route.Fields
@@ -99,7 +103,7 @@ var envelopeRoutes = sync.OnceValues(func() (envelopeRouting, error) {
 		return envelopeRouting{}, fmt.Errorf("server: the route table does not build: %w", err)
 	}
 	return envelopeRouting{match: match, fields: fields}, nil
-})
+}
 
 // callResponse is the one-reply result or error carried by a REST call.
 type callResponse struct {
@@ -182,12 +186,7 @@ func (r *envelopeReader) readStartLine(line string) envelopePhase {
 	if !wire.IsHTTPVerb(verb) {
 		return r.refuse("405 Method Not Allowed")
 	}
-	routing, err := envelopeRoutes()
-	if err != nil {
-		r.err = fmt.Errorf("server: match HTTP route: %w", err)
-		return r.refuse("500 Internal Server Error")
-	}
-	switch found := routing.match(verb, path).(type) {
+	switch found := r.options.Routing.match(verb, path).(type) {
 	case wire.RouteMatch:
 		query, _ := url.ParseQuery(search)
 		r.head = envelopeHead{call: restCall{Match: found, Verb: verb, Query: query}}
@@ -276,12 +275,7 @@ func (r *envelopeReader) readBody() envelopePhase {
 		caller = json.RawMessage(call.Caller.Value)
 	}
 	method := call.Match.Method
-	routing, err := envelopeRoutes()
-	if err != nil {
-		r.err = fmt.Errorf("server: read HTTP route fields: %w", err)
-		return r.refuse("500 Internal Server Error")
-	}
-	params := wire.RouteParams(routing.fields[method], call.Query, bodyParams, call.Match.PathParams, caller, callerPresent)
+	params := wire.RouteParams(r.options.Routing.fields[method], call.Query, bodyParams, call.Match.PathParams, caller, callerPresent)
 	exchange.Unread = 0
 	if wire.IsStreamMethod(method) {
 		r.socket.Write(envelopeAccepted)

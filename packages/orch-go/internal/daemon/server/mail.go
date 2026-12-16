@@ -177,7 +177,7 @@ func ReadMail(ctx context.Context, db *store.Store, credential orchd.Caller, cod
 	}
 	mine := []Mail{}
 	for _, row := range rows {
-		payload, ok := row.Payload.(types.MessagePayload)
+		payload, ok := types.MessageOf(row.Payload)
 		if !ok {
 			continue
 		}

@@ -52,7 +52,7 @@ func RequireSessionDriver(adapter types.AgentAdapter, form types.FormId) (types.
 
 // TerminalAttach is the role that attaches a harness's terminal program to a session orchd holds, or nil
 // when the harness's terminal program keeps its own session.
-func TerminalAttach(adapter types.AgentAdapter) types.TerminalAttachRole {
+func TerminalAttach(adapter types.AgentAdapter) *types.TerminalAttachRole {
 	if adapter.Server == nil {
 		return nil
 	}
@@ -69,67 +69,71 @@ type sessionEntry struct {
 	end func(ctx context.Context) error
 }
 
-// heldSessions is the session orchd holds for each agent. It is daemon-only state, read and written under heldSessionsMu.
-var (
-	heldSessionsMu sync.Mutex
-	heldSessions   = map[string]*sessionEntry{}
-)
+// HeldSessions is the session orchd holds for each agent, keyed by agent. It is one orchd's own; the zero
+// value holds none.
+type HeldSessions struct {
+	mu      sync.Mutex
+	entries map[string]*sessionEntry
+}
 
-func heldSession(key string) (*sessionEntry, bool) {
-	heldSessionsMu.Lock()
-	defer heldSessionsMu.Unlock()
-	entry, ok := heldSessions[key]
+func (h *HeldSessions) get(key string) (*sessionEntry, bool) {
+	h.mu.Lock()
+	defer h.mu.Unlock()
+	entry, ok := h.entries[key]
 	return entry, ok
 }
 
-func setHeldSession(key string, entry *sessionEntry) {
-	heldSessionsMu.Lock()
-	defer heldSessionsMu.Unlock()
-	heldSessions[key] = entry
+func (h *HeldSessions) set(key string, entry *sessionEntry) {
+	h.mu.Lock()
+	defer h.mu.Unlock()
+	if h.entries == nil {
+		h.entries = make(map[string]*sessionEntry)
+	}
+	h.entries[key] = entry
 }
 
-// removeHeldSession drops the key's session when it is still entry.
-func removeHeldSession(key string, entry *sessionEntry) {
-	heldSessionsMu.Lock()
-	defer heldSessionsMu.Unlock()
-	if heldSessions[key] == entry {
-		delete(heldSessions, key)
+// remove drops the key's session when it is still entry.
+func (h *HeldSessions) remove(key string, entry *sessionEntry) {
+	h.mu.Lock()
+	defer h.mu.Unlock()
+	if h.entries[key] == entry {
+		delete(h.entries, key)
 	}
 }
 
 // SharesProcess reports whether the agent's recorded process is shared with other agents' sessions.
-func SharesProcess(key string) bool {
-	entry, ok := heldSession(key)
+func (h *HeldSessions) SharesProcess(key string) bool {
+	entry, ok := h.get(key)
 	return ok && entry.shared
 }
 
-// EndSessionAgent ends the session orchd holds for an agent, when it holds one.
-func EndSessionAgent(ctx context.Context, key string) error {
-	entry, ok := heldSession(key)
+// End ends the session orchd holds for an agent, when it holds one.
+func (h *HeldSessions) End(ctx context.Context, key string) error {
+	entry, ok := h.get(key)
 	if !ok {
 		return nil
 	}
 	return entry.end(ctx)
 }
 
-// HoldsSession reports whether orchd holds a session for the agent.
-func HoldsSession(key string) bool {
-	_, ok := heldSession(key)
+// Holds reports whether orchd holds a session for the agent.
+func (h *HeldSessions) Holds(key string) bool {
+	_, ok := h.get(key)
 	return ok
 }
 
-// EndSessionAgents ends every session orchd holds: orchd is going. The ends run together under ctx, and the
+// EndAll ends every session orchd holds: orchd is going. The ends run together under ctx, and the
 // errors of the ones that fail are joined.
-func EndSessionAgents(ctx context.Context) error {
-	heldSessionsMu.Lock()
-	keys := make([]string, 0, len(heldSessions))
-	for key := range heldSessions {
+func (h *HeldSessions) EndAll(ctx context.Context) error {
+	h.mu.Lock()
+	keys := make([]string, 0, len(h.entries))
+	for key := range h.entries {
 		keys = append(keys, key)
 	}
-	heldSessionsMu.Unlock()
+	h.mu.Unlock()
 	slices.Sort(keys)
 	_, errs := util.Concurrently(keys, func(_ int, key string) (struct{}, error) {
-		return struct{}{}, EndSessionAgent(ctx, key)
+		return struct{}{}, h.End(ctx, key)
 	})
 	return errors.Join(errs...)
 }
@@ -186,7 +190,7 @@ func mergeEnv(base, extra map[string]string) map[string]string {
 type sessionLinkEvents struct {
 	state    *DaemonState
 	key      string
-	screen   types.PtyScreen
+	screen   *HeldWriter
 	setAside *setAsideSlot
 	logger   types.Logger
 	logPath  string
@@ -196,7 +200,7 @@ type sessionLinkEvents struct {
 
 // newSessionLinkEvents makes the event sink of one agent's session. screen is nil when the agent has no
 // screen orchd paints.
-func newSessionLinkEvents(state *DaemonState, key string, screen types.PtyScreen, setAside *setAsideSlot) *sessionLinkEvents {
+func newSessionLinkEvents(state *DaemonState, key string, screen *HeldWriter, setAside *setAsideSlot) *sessionLinkEvents {
 	return &sessionLinkEvents{
 		state:    state,
 		key:      key,
@@ -281,7 +285,7 @@ func (events *sessionLinkEvents) OnAsk(ask types.SessionAsk) string {
 		}, false); err != nil {
 			return err
 		}
-		QuestionWaiters.Changed(events.key)
+		events.state.Waits.Question.Changed(events.key)
 		return nil
 	})
 	asking := orchd.AgentStateAsking
@@ -302,7 +306,7 @@ func (events *sessionLinkEvents) OnAskDropped(questionID string) {
 		if err := events.state.Store.Get().DropQuestion(context.Background(), questionID, events.state.Clock().UnixMilli()); err != nil {
 			return err
 		}
-		QuestionWaiters.Changed(events.key)
+		events.state.Waits.Question.Changed(events.key)
 		return nil
 	})
 }
@@ -316,9 +320,9 @@ func (events *sessionLinkEvents) OnApplied(deliveryID string) {
 }
 
 // OnOutcome records what an agent did with one control command.
-func (events *sessionLinkEvents) OnOutcome(outcome types.ControlOutcome) {
+func (events *sessionLinkEvents) OnOutcome(outcome orchd.ControlOutcomeBody) {
 	events.guarded("outcome", func() error {
-		return RecordControlOutcome(context.Background(), types.ControlOutcomeReport{ControlOutcome: outcome, Key: events.key}, events.state.Store.Get(), events.state.Presence, events.state.Control, events.state.Clock)
+		return RecordControlOutcome(context.Background(), types.ControlOutcomeReport{ControlOutcomeBody: outcome, Key: events.key}, events.state.Store.Get(), events.state.Presence, events.state.Control, events.state.Clock)
 	})
 }
 
@@ -377,7 +381,7 @@ func StartSessionAgent(ctx context.Context, state *DaemonState, adapter types.Ag
 	if err != nil {
 		return backends.LaunchedAgent{}, err
 	}
-	if HoldsSession(key) {
+	if state.Sessions.Holds(key) {
 		return backends.LaunchedAgent{}, fmt.Errorf("a session is already held for %s", key)
 	}
 	db := state.Store.Get()
@@ -394,7 +398,7 @@ func StartSessionAgent(ctx context.Context, state *DaemonState, adapter types.Ag
 	process := connection.Process()
 	initialSettings := sessionCtx.Settings()
 	cols, rows := initialSettings.Pty.Cols, initialSettings.Pty.Rows
-	var screen types.PtyScreen
+	var screen *HeldWriter
 	launched, err := held.RecordHeld(ctx, state.Records(), recording, adapter, opts, key, process.Pid, state.Clock)
 	if err == nil {
 		screen, err = state.Held.OpenScreen(key, types.PtyScreenSize{Cols: cols, Rows: rows})
@@ -430,7 +434,7 @@ func StartSessionAgent(ctx context.Context, state *DaemonState, adapter types.Ag
 		finished = true
 		current := link
 		mu.Unlock()
-		removeHeldSession(key, entry)
+		state.Sessions.remove(key, entry)
 		step("detach", func() error {
 			if current != nil {
 				if released := links.DetachLink(background, db, state.Presence, key, current); released != nil {
@@ -472,7 +476,7 @@ func StartSessionAgent(ctx context.Context, state *DaemonState, adapter types.Ag
 		finish()
 		return nil
 	}
-	setHeldSession(key, entry)
+	state.Sessions.set(key, entry)
 	go func() {
 		<-process.Exited
 		finish()
@@ -539,8 +543,8 @@ func (terminal terminalControl) Relaunch(ctx context.Context, argv []string) err
 
 // adoptTerminal drives a terminal agent's session once the agent is recorded: a reset relaunches its
 // terminal program on a fresh session, through the text its harness quits on.
-func adoptTerminal(ctx context.Context, state *DaemonState, adapter types.AgentAdapter, key string, session types.TerminalSession, opts types.BackendSpawnOpts) error {
-	if HoldsSession(key) {
+func adoptTerminal(ctx context.Context, state *DaemonState, adapter types.AgentAdapter, key string, session *types.TerminalSession, opts types.BackendSpawnOpts) error {
+	if state.Sessions.Holds(key) {
 		return fmt.Errorf("a session is already held for %s", key)
 	}
 	db := state.Store.Get()
@@ -551,7 +555,7 @@ func adoptTerminal(ctx context.Context, state *DaemonState, adapter types.AgentA
 		}
 	}
 	terminal := terminalControl{state: state, adapter: adapter, key: key, quit: quit, opts: opts}
-	opened, err := session.Open(ctx, newSessionLinkEvents(state, key, nil, &setAsideSlot{}), terminal)
+	opened, err := session.Open(ctx, newSessionLinkEvents(state, key, nil, &setAsideSlot{}), terminal.Relaunch)
 	if err != nil {
 		session.Release()
 		return err
@@ -574,7 +578,7 @@ func adoptTerminal(ctx context.Context, state *DaemonState, adapter types.AgentA
 			if released := links.DetachLink(endCtx, db, state.Presence, key, link); released != nil {
 				AgentStatusChanged(state, *released)
 			}
-			removeHeldSession(key, entry)
+			state.Sessions.remove(key, entry)
 			if err := opened.Close(endCtx); err != nil {
 				return err
 			}
@@ -582,28 +586,13 @@ func adoptTerminal(ctx context.Context, state *DaemonState, adapter types.AgentA
 			return nil
 		},
 	}
-	setHeldSession(key, entry)
+	state.Sessions.set(key, entry)
 	return reportAttached(ctx, state, key, link, opened.SessionId)
 }
 
-// preparedTerminal is a terminal agent's session, opened before its terminal program starts.
-type preparedTerminal struct {
-	program []string
-	env     map[string]string
-	opts    types.BackendSpawnOpts
-	adopt   func(ctx context.Context) error
-	abandon func()
-}
-
-func (prepared *preparedTerminal) Program() []string               { return prepared.program }
-func (prepared *preparedTerminal) Env() map[string]string          { return prepared.env }
-func (prepared *preparedTerminal) Opts() types.BackendSpawnOpts    { return prepared.opts }
-func (prepared *preparedTerminal) Adopt(ctx context.Context) error { return prepared.adopt(ctx) }
-func (prepared *preparedTerminal) Abandon()                        { prepared.abandon() }
-
 // PrepareTerminal opens a terminal agent's session on its harness's server: a fresh one, or the one
 // sessionID names. What the terminal runs and needs comes back with it.
-func PrepareTerminal(ctx context.Context, state *DaemonState, adapter types.AgentAdapter, role types.TerminalAttachRole, opts types.BackendSpawnOpts, sessionID orchd.Optional[string]) (types.PreparedTerminal, error) {
+func PrepareTerminal(ctx context.Context, state *DaemonState, adapter types.AgentAdapter, role *types.TerminalAttachRole, opts types.BackendSpawnOpts, sessionID orchd.Optional[string]) (*types.PreparedTerminal, error) {
 	key, err := held.HeldKeyOf(adapter, opts)
 	if err != nil {
 		return nil, err
@@ -629,31 +618,31 @@ func PrepareTerminal(ctx context.Context, state *DaemonState, adapter types.Agen
 		return nil, err
 	}
 	launched := opts
-	launched.Env = mergeEnv(opts.Env, session.Env())
-	return &preparedTerminal{
-		program: session.Argv(),
-		env:     session.Env(),
-		opts:    launched,
-		adopt: func(ctx context.Context) error {
+	launched.Env = mergeEnv(opts.Env, session.Env)
+	return &types.PreparedTerminal{
+		Program: session.Argv,
+		Env:     session.Env,
+		Opts:    launched,
+		Adopt: func(ctx context.Context) error {
 			return adoptTerminal(ctx, state, adapter, key, session, launched)
 		},
-		abandon: session.Release,
+		Abandon: session.Release,
 	}, nil
 }
 
 // StartAttachedTerminal starts a terminal agent in a PTY orchd holds, its terminal program attached to its
 // session on the harness's server: the one sessionID names, or a fresh one.
-func StartAttachedTerminal(ctx context.Context, state *DaemonState, adapter types.AgentAdapter, role types.TerminalAttachRole, opts types.BackendSpawnOpts, sessionID orchd.Optional[string], recording held.HeldRecording) (backends.LaunchedAgent, error) {
+func StartAttachedTerminal(ctx context.Context, state *DaemonState, adapter types.AgentAdapter, role *types.TerminalAttachRole, opts types.BackendSpawnOpts, sessionID orchd.Optional[string], recording held.HeldRecording) (backends.LaunchedAgent, error) {
 	prepared, err := PrepareTerminal(ctx, state, adapter, role, opts, sessionID)
 	if err != nil {
 		return backends.LaunchedAgent{}, err
 	}
-	program := prepared.Program()
+	program := prepared.Program
 	if len(program) == 0 {
 		prepared.Abandon()
 		return backends.LaunchedAgent{}, fmt.Errorf("harness %s gave an empty terminal program", adapter.Id)
 	}
-	launched, err := held.StartHeldAgent(ctx, state.Records(), state.Held, adapter, prepared.Opts(), recording, &held.HeldProgram{File: program[0], Args: program[1:]}, state.Clock)
+	launched, err := held.StartHeldAgent(ctx, state.Records(), state.Held, adapter, prepared.Opts, recording, &held.HeldProgram{File: program[0], Args: program[1:]}, state.Clock)
 	if err != nil {
 		prepared.Abandon()
 		return backends.LaunchedAgent{}, err
@@ -667,7 +656,7 @@ func StartAttachedTerminal(ctx context.Context, state *DaemonState, adapter type
 // TerminalPreparer is the spawn path's preparer: a terminal agent whose harness attaches its terminal program
 // to a server orchd holds gets its session first.
 func TerminalPreparer(state *DaemonState) types.TerminalPreparer {
-	return func(ctx context.Context, adapter types.AgentAdapter, opts types.BackendSpawnOpts) (types.PreparedTerminal, error) {
+	return func(ctx context.Context, adapter types.AgentAdapter, opts types.BackendSpawnOpts) (*types.PreparedTerminal, error) {
 		role := TerminalAttach(adapter)
 		if role == nil || types.FormStdio(opts.Form) != types.StdioKindTerminal {
 			return nil, nil

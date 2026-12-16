@@ -45,7 +45,7 @@ func (w settingsWatch) Reload() { w.reload() }
 // go. One save raises several directory events. Each reloads at once; an event for a file whose
 // signature the last load already read is skipped, so a save publishes once. An invalid file keeps the
 // last-good value and warns once per distinct failure. The first load is the caller's.
-func watchFile[T any](file string, opts fileWatchOptions[T]) (types.SettingsWatch, error) {
+func watchFile[T any](file string, opts fileWatchOptions[T]) (*settingsWatch, error) {
 	if opts.Load == nil {
 		return nil, errors.New("a file watch requires a load function")
 	}
@@ -62,7 +62,7 @@ func watchFile[T any](file string, opts fileWatchOptions[T]) (types.SettingsWatc
 		return nil, err
 	}
 	w := &fileWatch[T]{opts: opts, watcher: watcher, target: target, floor: floor, loadedStat: statSignature(target)}
-	handle := settingsWatch{stop: w.stop, reload: func() { w.reload(true) }}
+	handle := &settingsWatch{stop: w.stop, reload: func() { w.reload(true) }}
 	if !w.arm() {
 		return handle, nil
 	}
@@ -252,7 +252,7 @@ func (w *fileWatch[T]) onEvent(event fsnotify.Event) {
 // watchSettings watches the global file from its directory, which it makes private. The first load is
 // deliberately unguarded: settings that cannot be read at startup is fatal to the caller, not something
 // to warn about and continue on.
-func watchSettings[T any](file types.SettingsFilePath, opts types.SettingsWatchOptions[T]) (types.SettingsWatch, error) {
+func watchSettings[T any](file types.SettingsFilePath, opts types.SettingsWatchOptions[T]) (*settingsWatch, error) {
 	if opts.Load == nil {
 		return nil, errors.New("settings watcher requires a load function")
 	}

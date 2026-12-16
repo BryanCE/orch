@@ -8,6 +8,7 @@ import (
 	"path/filepath"
 	"testing"
 
+	"github.com/BryanCE/orch/packages/orch-go/internal/log/logtest"
 	"github.com/BryanCE/orch/packages/orch-go/internal/orchd"
 	"github.com/BryanCE/orch/packages/orch-go/internal/types"
 )
@@ -81,7 +82,7 @@ func TestCompactionHarnessRegistersTurnEndAndCompacts(t *testing.T) {
 	harness := &bridgeHarness{handlers: map[string]types.HarnessEventHandler{}}
 	var tuned orchd.TunedSettings
 	tuned.Workers.CompactAtTokens = map[string]map[string]int64{"pi": {"p/m": 100}}
-	RegisterCompaction(compactionHarness{harness: harness}, "pi", compactionSettings{settings: bridgeSettings{tuned: tuned}})
+	RegisterCompaction(compactionHarness{harness: harness}, "pi", compactionSettings{settings: bridgeSettings{tuned: tuned}}.CompactAtTokens)
 	handler := harness.handlers["turn_end"]
 	if handler == nil {
 		t.Fatal("no turn_end handler")
@@ -126,7 +127,7 @@ func TestCompactionContextReportsModelAndTokens(t *testing.T) {
 }
 
 func TestHarnessBridgeOwnKeyIsNilUntilIdentified(t *testing.T) {
-	presence := createAgentPresence(presenceOptions{})
+	presence := createAgentPresence(presenceOptions{Logger: logtest.Discard{}})
 	bridge := harnessBridge{presence: presence, worker: true}
 	if bridge.OwnKey() != nil || !bridge.Worker() {
 		t.Fatal("a bridge with no key reported one")

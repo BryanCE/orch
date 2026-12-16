@@ -126,14 +126,14 @@ func closeHere(ctx context.Context, state *server.DaemonState, agent types.HereA
 	endSession := func() {
 		sessionCtx := context.WithoutCancel(ctx)
 		go func() {
-			if err := server.EndSessionAgent(sessionCtx, string(agent.ID)); err != nil {
+			if err := state.Sessions.End(sessionCtx, string(agent.ID)); err != nil {
 				state.Services.Logger.ForAgent(string(agent.ID)).Warn("held-session.end-failed", orchlog.Text("message", err.Error()))
 			}
 		}()
 	}
 	// An agent that is one session on a process other agents share ends with its session: the
 	// process is not its own to signal.
-	if server.SharesProcess(string(agent.ID)) {
+	if state.Sessions.SharesProcess(string(agent.ID)) {
 		endSession()
 		if err := closeAgent(ctx, state, record); err != nil {
 			return "", err

@@ -5,6 +5,7 @@ import (
 	"testing"
 	"time"
 
+	"github.com/BryanCE/orch/packages/orch-go/internal/log/logtest"
 	"github.com/BryanCE/orch/packages/orch-go/internal/orchd"
 	"github.com/BryanCE/orch/packages/orch-go/internal/parity"
 	"github.com/BryanCE/orch/packages/orch-go/internal/store"
@@ -24,11 +25,13 @@ func TestModelCatalogueForgetParity(t *testing.T) {
 	if err := database.WriteCatalogue(ctx, "fixture models", types.StoredCatalogue{Binary: orchd.Some(binary), At: 7, Stdout: "model-a\n"}); err != nil {
 		t.Fatal(err)
 	}
-	catalogue := CreateModelCatalogue(ctx, types.OrchDir(dir), CatalogueDependencies{Store: database})
+	catalogue := CreateModelCatalogue(ctx, types.OrchDir(dir), CatalogueDependencies{Store: database, Logger: logtest.Discard{}})
 	for _, call := range calls {
 		switch call.Fn {
 		case "forget":
-			catalogue.Forget()
+			if err := catalogue.Forget(); err != nil {
+				t.Fatal(err)
+			}
 			got, err := database.ReadCatalogues(ctx)
 			if err != nil {
 				t.Fatal(err)

@@ -30,6 +30,7 @@ func (s *Store) SelectAgentStatuses(ctx context.Context) ([]orchd.AgentStatusRow
 func statusRecord(row AgentStatusRow) *orchd.AgentStatusRow {
 	return &orchd.AgentStatusRow{AgentId: row.AgentID, State: row.State, LastError: row.LastError, ModelProvider: row.ModelProvider, ModelId: row.ModelID, Thinking: row.Thinking, Task: row.Task, DispatchId: row.DispatchID, LastText: row.LastText, CurrentFile: row.CurrentFile, FilesTouched: row.FilesTouched, TokensIn: floatColumn(row.TokensIn), TokensOut: floatColumn(row.TokensOut), CacheRead: floatColumn(row.CacheRead), CacheWrite: floatColumn(row.CacheWrite), Cost: row.Cost, ContextTokens: floatColumn(row.ContextTokens), ContextPercent: row.ContextPercent, Turns: floatColumn(row.Turns), SessionPath: row.SessionPath, SessionId: row.SessionID, Project: row.Project, ExtensionHash: row.ExtensionHash, StartedAt: floatColumn(row.StartedAt), FinishedAt: floatColumn(row.FinishedAt), UpdatedAt: float64(row.UpdatedAt), BlockedMessage: row.BlockedMessage}
 }
+
 // floatInt is a number of the protocol as the integer its column holds.
 func floatInt(value orchd.Optional[float64]) orchd.Optional[int64] {
 	return orchd.Maybe(int64(value.Value), value.Set)

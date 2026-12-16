@@ -1,0 +1,41 @@
+//go:build !windows
+
+package util
+
+import (
+	"context"
+	"os/exec"
+	"runtime"
+	"strconv"
+	"time"
+
+	"github.com/BryanCE/orch/packages/orch-go/internal/js"
+)
+
+// psFieldTimeout bounds one ps read on a system with no /proc.
+const psFieldTimeout = 5 * time.Second
+
+// PsField reads one ps column of a process, absent when ps fails or prints nothing.
+func PsField(pid int, field string) (string, bool) {
+	ctx, cancel := context.WithTimeout(context.Background(), psFieldTimeout)
+	defer cancel()
+	output, err := exec.CommandContext(ctx, "ps", "-o", field+"=", "-p", strconv.Itoa(pid)).Output()
+	if err != nil {
+		return "", false
+	}
+	trimmed := js.Trim(string(output))
+	return trimmed, trimmed != ""
+}
+
+// StartToken reads the start token of a process from the operating system here: its start ticks on
+// Linux, its start time from ps on a system with no /proc.
+func StartToken(pid int) (string, bool) {
+	if runtime.GOOS == "linux" {
+		fields, ok := LinuxStatFields(pid)
+		if !ok || len(fields) <= 19 {
+			return "", false
+		}
+		return fields[19], true
+	}
+	return PsField(pid, "lstart")
+}

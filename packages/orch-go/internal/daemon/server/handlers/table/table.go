@@ -78,12 +78,12 @@ func onceReply[R any](receipts *server.Receipts, id string, run func() (R, error
 	return result, err
 }
 
-// withDeps binds a handler that takes the daemon state, what a spawn reads from the machine and the
-// method's params to the signature the handler table takes.
-func withDeps[P, R any](state *server.DaemonState, handler func(ctx context.Context, state *server.DaemonState, deps spawnindex.Deps, params P) (R, error)) func(context.Context, P, types.RpcEventEmitter, types.RpcRequestContext) (R, error) {
+// withProcess binds a handler that takes the daemon state, the process a spawn starts worktrees and
+// commands with, and the method's params to the signature the handler table takes.
+func withProcess[P, R any](state *server.DaemonState, handler func(ctx context.Context, state *server.DaemonState, process spawn.Process, params P) (R, error)) func(context.Context, P, types.RpcEventEmitter, types.RpcRequestContext) (R, error) {
 	return func(ctx context.Context, params P, _ types.RpcEventEmitter, _ types.RpcRequestContext) (R, error) {
 		process := spawn.Process{Getenv: os.Getenv, Exec: worktrees.RunWorktreeCommand(run.Exec), Runner: run.Exec}
-		return handler(ctx, state, spawnindex.Deps{Process: process, Runner: run.Exec, OrchRoot: state.PackageRoot()}, params)
+		return handler(ctx, state, process, params)
 	}
 }
 
@@ -333,7 +333,7 @@ func RpcHandlers(state *server.DaemonState, facts launch.HostFacts) (types.RpcHa
 			if err != nil {
 				return wire.CommandUnlockResult{}, err
 			}
-			return handlers.UnlockCommand(ctx, state.Store.Get(), process)
+			return handlers.UnlockCommand(ctx, state.Store.Get(), &state.Waits.Lock, process)
 		},
 		Status: withState(state, handlers.StatusAnywhere),
 		PeerStatus: withContext(state, func(ctx context.Context, state *server.DaemonState, _ wire.PeerStatusParams, request types.RpcRequestContext) (wire.PeerStatusResult, error) {
@@ -356,9 +356,9 @@ func RpcHandlers(state *server.DaemonState, facts launch.HostFacts) (types.RpcHa
 		SpawnHeadless: withContext(state, func(ctx context.Context, state *server.DaemonState, params wire.SpawnHeadlessParams, request types.RpcRequestContext) (wire.SpawnHeadlessResult, error) {
 			return handlers.SpawnHeadless(ctx, state, params, request.Peer)
 		}),
-		Spawn:          withDeps(state, spawnindex.SpawnAgents),
-		Tile:           withDeps(state, spawnindex.TileAgent),
-		CouncilConvene: withDeps(state, council.ConveneCouncil),
+		Spawn:          withProcess(state, spawnindex.SpawnAgents),
+		Tile:           withProcess(state, spawnindex.TileAgent),
+		CouncilConvene: withProcess(state, council.ConveneCouncil),
 		CouncilRound:   withState(state, council.CouncilRound),
 		CouncilMessage: withState(state, council.CouncilMessage),
 		CouncilClose:   withState(state, council.CloseCouncilNamed),
@@ -528,9 +528,9 @@ func RpcHandlers(state *server.DaemonState, facts launch.HostFacts) (types.RpcHa
 			}
 			return wire.MailTextResult{Id: mail.ID, Text: mail.Text}, nil
 		}),
-		Question:     withStore(state, handlers.RecordAgentQuestion),
-		AwaitAnswer:  withStore(state, handlers.AwaitAnswer),
-		DropQuestion: withStoreAt(state, handlers.DropAgentQuestion),
+		Question:     withState(state, handlers.RecordAgentQuestion),
+		AwaitAnswer:  withState(state, handlers.AwaitAnswer),
+		DropQuestion: withState(state, handlers.DropAgentQuestion),
 		Questions:    withState(state, handlers.ListPendingQuestions),
 		Ack: withState(state, func(ctx context.Context, state *server.DaemonState, params wire.AckParams) (wire.AckResult, error) {
 			acked, err := server.AckOutboxRow(ctx, state, params.Id)
@@ -540,17 +540,9 @@ func RpcHandlers(state *server.DaemonState, facts launch.HostFacts) (types.RpcHa
 			return wire.AckResult{Ok: orchd.OkOk(acked["ok"])}, nil
 		}),
 		ControlOutcome: withStore(state, func(ctx context.Context, db *store.Store, params wire.ControlOutcomeParams) (wire.ControlOutcomeResult, error) {
-			var applied *types.ControlApplied
-			if params.Applied != nil {
-				applied = &types.ControlApplied{Model: params.Applied.Model}
-				if params.Applied.Thinking != "" {
-					thinking := types.ThinkingLevel(params.Applied.Thinking)
-					applied.Thinking = orchd.Some(thinking)
-				}
-			}
 			report := types.ControlOutcomeReport{
-				ControlOutcome: types.ControlOutcome{ID: params.Id, Command: params.Command, Requested: types.ControlRequested{Model: params.Requested.Model}, Applied: applied, Error: params.Error},
-				Key:            params.Key,
+				ControlOutcomeBody: orchd.ControlOutcomeBody{Id: params.Id, Command: params.Command, Requested: params.Requested, Applied: params.Applied, Error: params.Error},
+				Key:                params.Key,
 			}
 			if err := server.RecordControlOutcome(ctx, report, db, state.Presence, state.Control, state.Clock); err != nil {
 				return wire.ControlOutcomeResult{}, err
@@ -558,7 +550,7 @@ func RpcHandlers(state *server.DaemonState, facts launch.HostFacts) (types.RpcHa
 			return wire.ControlOutcomeResult{Ok: true}, nil
 		}),
 		Reload: func(ctx context.Context, _ types.RpcEventEmitter, _ types.RpcRequestContext) (wire.ReloadResult, error) {
-			server.AfterReply(ctx, func() { server.RestartOrchd(state, server.DefaultOwnershipDeps(state.Probe)) })
+			server.AfterReply(ctx, func() { server.NewDaemonOwner(state.Probe).Restart(state) })
 			return wire.ReloadResult{Ok: true}, nil
 		},
 		UpdateCheck: func(ctx context.Context, _ types.RpcEventEmitter, _ types.RpcRequestContext) (wire.UpdateCheckResult, error) {
@@ -583,7 +575,7 @@ func RpcHandlers(state *server.DaemonState, facts launch.HostFacts) (types.RpcHa
 			}
 			update := server.UpdateParams{Version: params.Version, ActorIsOperator: params.ActorIsOperator.Set && params.ActorIsOperator.Value}
 			return server.UpdateOrch(ctx, install.Update, manifest, nil, update, run.Exec, func() {
-				server.AfterReply(ctx, func() { server.RestartOrchd(state, server.DefaultOwnershipDeps(state.Probe)) })
+				server.AfterReply(ctx, func() { server.NewDaemonOwner(state.Probe).Restart(state) })
 			})
 		},
 	}
@@ -597,7 +589,7 @@ func RpcHandlers(state *server.DaemonState, facts launch.HostFacts) (types.RpcHa
 	typed.NotifierProbe = machine.NotifierProbe
 	typed.PlexersAvailable = machine.PlexersAvailable
 	typed.NotifyTest = machine.NotifyTestMethod
-	screens := handlers.ScreenHandlers(state, func() types.PtyHolder { return state.Held })
+	screens := handlers.ScreenHandlers(state, func() handlers.HeldPtys { return state.Held })
 	typed.AttachScreen = screens.AttachScreen
 	typed.PeerAttachScreen = screens.PeerAttachScreen
 	typed.ScreenInput = screens.ScreenInput

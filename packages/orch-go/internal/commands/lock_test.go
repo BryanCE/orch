@@ -83,29 +83,25 @@ func TestLockHelperProcess(t *testing.T) {
 
 func TestRunShellExitCodeAndHeldEnv(t *testing.T) {
 	t.Setenv(lockHelperEnv, "1")
-	previous := startShell
-	startShell = helperShell
-	t.Cleanup(func() { startShell = previous })
-	if code := RunShell(context.Background(), "exit 3", nil); code != 3 {
+	run := ShellOn(helperShell)
+	if code := run(context.Background(), "exit 3", nil); code != 3 {
 		t.Fatalf("code = %d", code)
 	}
-	if code := RunShell(context.Background(), "held", []string{"a", "b"}); code != 0 {
+	if code := run(context.Background(), "held", []string{"a", "b"}); code != 0 {
 		t.Fatalf("held env code = %d", code)
 	}
 	if runtime.GOOS != "windows" {
-		if code := RunShell(context.Background(), "kill", nil); code != exitSignalBase {
+		if code := run(context.Background(), "kill", nil); code != exitSignalBase {
 			t.Fatalf("signal code = %d", code)
 		}
 	}
 }
 
 func TestRunShellStartFailure(t *testing.T) {
-	previous := startShell
-	startShell = func(ctx context.Context, _ string, _ ...string) *exec.Cmd {
+	run := ShellOn(func(ctx context.Context, _ string, _ ...string) *exec.Cmd {
 		return exec.CommandContext(ctx, "/no/such/command")
-	}
-	t.Cleanup(func() { startShell = previous })
-	if code := RunShell(context.Background(), "true", nil); code != exitCommandNotFound {
+	})
+	if code := run(context.Background(), "true", nil); code != exitCommandNotFound {
 		t.Fatalf("code = %d", code)
 	}
 }

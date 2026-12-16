@@ -111,7 +111,7 @@ func checkUnrunnableTasks(ctx context.Context, s *store.Store, now time.Time) (t
 		}
 		lines = append(lines, fmt.Sprintf("task %s | %s | %s: queued for %s and still claimable (stale, not unrunnable). Fix: dispatch or claim it; never delete it on age", task.Id, task.State, text.Truncate(task.Text, 60), age))
 	}
-	result := types.CheckResult{ID: "unrunnable-tasks", Label: "Unrunnable queue tasks", Status: types.CheckStatusOk, Detail: "no unrunnable or stale tasks"}
+	result := types.CheckResult{CheckFinding: orchd.CheckFinding{Id: "unrunnable-tasks", Label: "Unrunnable queue tasks", Status: types.CheckStatusOk, Detail: "no unrunnable or stale tasks"}}
 	if len(lines) > 0 {
 		result.Status = types.CheckStatusWarn
 		result.Detail = strings.Join(lines, "\n    ")

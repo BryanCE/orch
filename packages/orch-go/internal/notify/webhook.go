@@ -2,13 +2,14 @@ package notify
 
 import (
 	"context"
+	"errors"
 	"net/http"
 	"strings"
 	"time"
 )
 
 // PostWebhook posts a notification payload to a webhook and reports whether it answered with a success status.
-func PostWebhook(ctx context.Context, url, contentType, body string, timeout time.Duration) (bool, error) {
+func PostWebhook(ctx context.Context, url, contentType, body string, timeout time.Duration) (delivered bool, err error) {
 	if timeout > 0 {
 		var cancel context.CancelFunc
 		ctx, cancel = context.WithTimeout(ctx, timeout)
@@ -23,6 +24,6 @@ func PostWebhook(ctx context.Context, url, contentType, body string, timeout tim
 	if err != nil {
 		return false, err
 	}
-	defer response.Body.Close()
+	defer func() { err = errors.Join(err, response.Body.Close()) }()
 	return response.StatusCode >= 200 && response.StatusCode < 300, nil
 }

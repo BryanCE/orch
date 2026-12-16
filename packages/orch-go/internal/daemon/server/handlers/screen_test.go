@@ -42,7 +42,7 @@ func TestExitReason(t *testing.T) {
 }
 
 func TestScreenHandlersAttachRefusesPeer(t *testing.T) {
-	handlers := ScreenHandlers(&server.DaemonState{}, func() types.PtyHolder { return nil })
+	handlers := ScreenHandlers(&server.DaemonState{}, func() HeldPtys { return nil })
 	peer := orchd.HostId("far")
 	_, err := handlers.AttachScreen(context.Background(), wire.AttachScreenParams{Key: "a"}, nil, types.RpcRequestContext{Peer: orchd.Some(peer)})
 	if err == nil || err.Error() != "a linked host's orchd attaches with peer-attach-screen" {
@@ -51,7 +51,7 @@ func TestScreenHandlersAttachRefusesPeer(t *testing.T) {
 }
 
 func TestHeldScreenHandlersBuilds(t *testing.T) {
-	handlers := heldScreenHandlers(&server.DaemonState{}, func() types.PtyHolder { return nil }, func() int64 { return 0 })
+	handlers := heldScreenHandlers(&server.DaemonState{}, func() HeldPtys { return nil }, func() int64 { return 0 })
 	if handlers.PeerAttachScreen == nil || handlers.ScreenInput == nil || handlers.ScreenResize == nil || handlers.ScreenDetach == nil {
 		t.Error("a held screen method has no handler")
 	}

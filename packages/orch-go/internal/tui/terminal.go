@@ -58,13 +58,13 @@ const longestSequence = 32
 
 // OpenTerminal is the terminal on os.Stdin and os.Stdout, with stdin in raw mode so each key arrives
 // as it is pressed. The returned func puts the terminal back as it was.
-func OpenTerminal() (Terminal, func(), error) {
+func OpenTerminal() (Terminal, func() error, error) {
 	restore, err := SetRawMode(os.Stdin)
 	if err != nil {
-		return nil, func() {}, err
+		return nil, func() error { return nil }, err
 	}
 	terminal := &consoleTerminal{in: bufio.NewReader(os.Stdin), out: os.Stdout, restore: restore}
-	return terminal, func() { terminal.restore() }, nil
+	return terminal, func() error { return terminal.restore() }, nil
 }
 
 // consoleTerminal reads keys from a raw-mode input and writes to the screen.
@@ -72,7 +72,7 @@ type consoleTerminal struct {
 	in  *bufio.Reader
 	out *os.File
 	// restore puts the keyboard back in the mode it had before the terminal took it.
-	restore func()
+	restore func() error
 }
 
 func (c *consoleTerminal) size() (int, int) {
@@ -98,8 +98,10 @@ func (c *consoleTerminal) Write(text string) { _, _ = io.WriteString(c.out, text
 func (c *consoleTerminal) ReadKey() (Key, error) { return readKey(c.in) }
 
 func (c *consoleTerminal) Plain(run func() error) error {
-	c.restore()
-	c.restore = func() {}
+	if err := c.restore(); err != nil {
+		return err
+	}
+	c.restore = func() error { return nil }
 	err := run()
 	restore, rawErr := SetRawMode(os.Stdin)
 	if rawErr != nil {

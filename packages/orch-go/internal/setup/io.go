@@ -17,7 +17,7 @@ import (
 	"github.com/BryanCE/orch/packages/orch-go/internal/tui"
 )
 
-// Prompter supplies the interactive setup operations. DefaultPrompter runs them on the terminal;
+// Prompter supplies the interactive setup operations. TerminalPrompter runs them on the terminal;
 // the settings editor answers them on its own screen.
 type Prompter interface {
 	PromptText(message string, suggested *string) (orchd.Optional[string], error)
@@ -266,39 +266,41 @@ func window(total, focus, limit int) (int, int) {
 
 // terminalPrompter runs each prompt on its bound terminal, as @clack/prompts does.
 type terminalPrompter struct {
-	open func() (tui.Terminal, func(), error)
+	open func() (tui.Terminal, func() error, error)
 	line func(text string)
 }
 
-// DefaultPrompter is the Prompter that asks on the terminal, each prompt drawn below what the
-// terminal already shows and left there once answered.
-var DefaultPrompter Prompter = terminalPrompter{
-	open: tui.OpenTerminal,
-	line: func(text string) {
-		if _, err := io.WriteString(os.Stdout, text); err != nil {
-			log.Printf("write setup prompt: %v", err)
-		}
-	},
+// TerminalPrompter is the Prompter that asks on the terminal, each prompt drawn below what the
+// terminal already shows and left there once answered. out is where its plain lines go.
+func TerminalPrompter(out io.Writer) terminalPrompter {
+	return terminalPrompter{
+		open: tui.OpenTerminal,
+		line: func(text string) {
+			if _, err := io.WriteString(out, text); err != nil {
+				log.Printf("write setup prompt: %v", err)
+			}
+		},
+	}
 }
 
 // PrompterOn asks on a terminal that is already open.
-func PrompterOn(terminal tui.Terminal) Prompter {
+func PrompterOn(terminal tui.Terminal) terminalPrompter {
 	return terminalPrompter{
-		open: func() (tui.Terminal, func(), error) { return terminal, func() {}, nil },
+		open: func() (tui.Terminal, func() error, error) { return terminal, func() error { return nil }, nil },
 		line: func(text string) { terminal.Write(strings.ReplaceAll(text, "\n", "\r\n")) },
 	}
 }
 
 // onTerminal runs one prompt on the prompter's terminal, writes the cancel line when answered says
 // it was cancelled, and puts the terminal back. It returns the answer, or the zero answer and the error.
-func onTerminal[T any](p terminalPrompter, ask func(screen tui.Screen) (T, error), answered func(T) bool) (T, error) {
+func onTerminal[T any](p terminalPrompter, ask func(screen tui.Screen) (T, error), answered func(T) bool) (answer T, err error) {
 	var zero T
 	terminal, restore, err := p.open()
 	if err != nil {
 		return zero, err
 	}
-	defer restore()
-	answer, err := ask(tui.Screen{Terminal: terminal, Inline: true})
+	defer func() { err = errors.Join(err, restore()) }()
+	answer, err = ask(tui.Screen{Terminal: terminal, Inline: true})
 	if err != nil {
 		return zero, err
 	}

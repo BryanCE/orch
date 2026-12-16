@@ -20,7 +20,7 @@ func TestProbeNotifiersParity(t *testing.T) {
 		func(string) bool { return false },
 		run.Runner(nil),
 		func() bool { return false },
-		func(context.Context) bool { return false },
+		func(context.Context) (bool, error) { return false, nil },
 		func(context.Context, string, string, string, time.Duration) (bool, error) { return false, nil },
 	)
 	for _, call := range calls {

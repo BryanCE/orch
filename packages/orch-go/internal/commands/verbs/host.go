@@ -315,10 +315,10 @@ func installKey(ctx context.Context, services types.DaemonClient, host types.Hos
 
 // askWindowsShell asks where orch runs on a Windows host. The person says; WSL first, the way orch is
 // usually run there.
-func askWindowsShell(name string) (types.HostShell, error) {
+func askWindowsShell(name string, prompter setup.Prompter) (types.HostShell, error) {
 	initial := "wsl"
 	options := []setup.PromptOption{{Value: "wsl", Label: "Inside WSL"}, {Value: "windows", Label: "On Windows"}}
-	answer, err := setup.PromptSelect(setup.DefaultPrompter, name+" runs Windows. Where is the orch you want it to run?", options, &initial)
+	answer, err := setup.PromptSelect(prompter, name+" runs Windows. Where is the orch you want it to run?", options, &initial)
 	if err != nil {
 		return "", err
 	}
@@ -357,7 +357,7 @@ func unusableOrch(name string, host types.HostSettings, orch *string) *string {
 // addHost adds a host: confirm the key it presents, trust it, log in once to put orch's key in place,
 // and check that the orch it will start answers. It is the human's alone, at a terminal: it decides
 // which machines orch may reach.
-func addHost(ctx context.Context, reg *settings.Registry, services types.DaemonClient, invocation cli.Invocation) error {
+func addHost(ctx context.Context, reg *settings.Registry, services types.DaemonClient, invocation cli.Invocation, prompter setup.Prompter) error {
 	if err := requireHostAdder(ctx, services); err != nil {
 		return err
 	}
@@ -372,7 +372,7 @@ func addHost(ctx context.Context, reg *settings.Registry, services types.DaemonC
 	if err := confirmKeys(name, stated, scan); err != nil {
 		return err
 	}
-	shell, err := hostShell(name, stated, scan)
+	shell, err := hostShell(name, stated, scan, prompter)
 	if err != nil {
 		return err
 	}
@@ -443,12 +443,12 @@ func confirmKeys(name string, stated types.HostSettings, scan wire.HostScanResul
 }
 
 // hostShell is the shell the flags name, else the one the human picks for a Windows host, else posix.
-func hostShell(name string, stated types.HostSettings, scan wire.HostScanResult) (types.HostShell, error) {
+func hostShell(name string, stated types.HostSettings, scan wire.HostScanResult, prompter setup.Prompter) (types.HostShell, error) {
 	if stated.Shell != "" {
 		return types.HostShell(stated.Shell), nil
 	}
 	if scan.Windows {
-		return askWindowsShell(name)
+		return askWindowsShell(name, prompter)
 	}
 	return types.HostShellPosix, nil
 }
@@ -534,7 +534,7 @@ func serveHost(ctx context.Context, services types.Services, invocation cli.Invo
 }
 
 // CmdHost is `orch host`.
-func CmdHost(ctx context.Context, reg *settings.Registry, services types.Services, args []string) error {
+func CmdHost(ctx context.Context, reg *settings.Registry, services types.Services, args []string, prompter setup.Prompter) error {
 	invocation, json, err := commands.ParseCommandJson("host", args)
 	if err != nil {
 		return err
@@ -542,7 +542,7 @@ func CmdHost(ctx context.Context, reg *settings.Registry, services types.Service
 	daemon := commands.DaemonClientOf(services)
 	switch invocation.Command.Name {
 	case "add":
-		return addHost(ctx, reg, daemon, invocation)
+		return addHost(ctx, reg, daemon, invocation, prompter)
 	case "key":
 		name, err := commands.FirstPositional(invocation)
 		if err != nil {

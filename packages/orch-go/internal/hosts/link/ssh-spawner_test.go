@@ -7,6 +7,7 @@ import (
 	"strings"
 	"testing"
 
+	"github.com/BryanCE/orch/packages/orch-go/internal/log/logtest"
 	"github.com/BryanCE/orch/packages/orch-go/internal/types"
 )
 
@@ -26,7 +27,7 @@ func TestSshSpawnerStartsTheSshCommandTheSettingsName(t *testing.T) {
 	t.Setenv(sshStandInEnv, "1")
 	links := types.OrchSettingsLinks{SSHCommand: os.Args[0], ConnectTimeoutS: 10, KeepaliveIntervalS: 15, KeepaliveCount: 3}
 	serveArgs := []string{"host", "serve"}
-	proc, err := sshSpawner(types.OrchDir(t.TempDir()), types.HostSettings{Dest: "agent@example.test"}, links, serveArgs)
+	proc, err := sshSpawner(logtest.Discard{})(types.OrchDir(t.TempDir()), types.HostSettings{Dest: "agent@example.test"}, links, serveArgs)
 	if err != nil {
 		t.Fatal(err)
 	}

@@ -53,7 +53,7 @@ func (f *farSide) Stdin() io.Writer      { return f.stdinW }
 func (f *farSide) Stdout() io.Reader     { return f.stdoutR }
 func (f *farSide) Stderr() io.Reader     { return f.stderrR }
 func (f *farSide) Exited() <-chan *int64 { return f.exit }
-func (f *farSide) Kill()                 { f.stop(nil) }
+func (f *farSide) Kill() error           { f.stop(nil); return nil }
 
 // stop ends the process once, with its exit code, or nil for a signal.
 func (f *farSide) stop(code *int64) {
@@ -143,35 +143,26 @@ func startFar(t *testing.T) (*HostLinks, *HostLink, *farSide) {
 	t.Cleanup(func() { _ = st.Close() })
 	far := newFarSide()
 	far.run("h-far")
-	links := NewHostLinks(ctx, HostLinkDeps{
-		OrchDir: "test-orch",
-		Store:   st,
-		// One host and link timers long enough that no test sees a ping, a silence or a redial it did not ask for.
-		Settings: func() types.GlobalSettings {
-			return types.GlobalSettings{
-				Hosts: map[string]types.HostSettings{"far": {Dest: "far.example"}},
-				Links: types.OrchSettingsLinks{
-					RequestTimeoutMS:  5000,
-					DeliverTimeoutMS:  5000,
-					PingIntervalMS:    60000,
-					SilenceTimeoutMS:  60000,
-					ResumeMaxAgeMS:    60000,
-					RetryFloorMS:      60000,
-					RetryCapMS:        60000,
-					RetryAfterLossMS:  60000,
-					RetryResetAfterMS: 60000,
-				},
-			}
-		},
-		Logger:  logtest.Discard{},
-		Events:  func(types.LinkedHost, types.NotifyEvent) {},
-		Agents:  func(types.LinkedHost, []orchd.StatusRow, int64) {},
-		Changed: func(string) {},
-		Now:     func() time.Time { return time.UnixMilli(0) },
-		Spawn: func(types.OrchDir, types.HostSettings, types.OrchSettingsLinks, []string) (linkProcess, error) {
-			return far, nil
-		},
-	})
+	settings := func() types.GlobalSettings {
+		return types.GlobalSettings{
+			Hosts: map[string]types.HostSettings{"far": {Dest: "far.example"}},
+			Links: types.OrchSettingsLinks{
+				RequestTimeoutMS:  5000,
+				DeliverTimeoutMS:  5000,
+				PingIntervalMS:    60000,
+				SilenceTimeoutMS:  60000,
+				ResumeMaxAgeMS:    60000,
+				RetryFloorMS:      60000,
+				RetryCapMS:        60000,
+				RetryAfterLossMS:  60000,
+				RetryResetAfterMS: 60000,
+			},
+		}
+	}
+	links := NewHostLinks(ctx, "test-orch", st, settings, logtest.Discard{}, func() time.Time { return time.UnixMilli(0) }, func(types.LinkedHost, types.NotifyEvent) {}, func(types.LinkedHost, []orchd.StatusRow, int64) {}, func(string) {})
+	links.spawn = func(types.OrchDir, types.HostSettings, types.OrchSettingsLinks, []string) (linkProcess, error) {
+		return far, nil
+	}
 	t.Cleanup(links.CloseAll)
 	link, err := links.Link("far")
 	if err != nil {

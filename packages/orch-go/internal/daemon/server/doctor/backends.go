@@ -60,7 +60,7 @@ func backendVerdict(id, label string, rows, failures, warnings []string, empty s
 	if len(reasons) != 0 {
 		detail = strings.Join(reasons, "; ") + "\n    " + detail
 	}
-	result := types.CheckResult{ID: id, Label: label, Status: status, Detail: detail}
+	result := types.CheckResult{CheckFinding: orchd.CheckFinding{Id: id, Label: label, Status: status, Detail: detail}}
 	if backends != nil {
 		result.Backends = append([]types.DoctorBackendReport{}, backends...)
 	}
@@ -183,27 +183,43 @@ func BackendVersionsVerdict(observations []types.BackendVersionObservation) type
 func checkBackendVersions(ctx context.Context, backends *registry.Registry) types.CheckResult {
 	all := backends.AllBackends()
 	observations := make([]types.BackendVersionObservation, 0)
+	var probeFailures []string
+	probeFailed := func(id types.BackendId, probe string, err error) {
+		probeFailures = append(probeFailures, fmt.Sprintf("%s: %s failed: %v", id, probe, err))
+	}
 	for _, backend := range all {
 		versionInfo := backend.VersionInfo()
 		if !offered(versionInfo) {
 			continue
 		}
 		role := *versionInfo
-		detected, _ := backend.IsAvailable(ctx)
+		detected, err := backend.IsAvailable(ctx)
+		if err != nil {
+			probeFailed(backend.ID(), "availability probe", err)
+		}
 		var installed orchd.Optional[string]
 		if detected {
-			installed, _ = role.Installed(ctx)
+			if installed, err = role.Installed(ctx); err != nil {
+				probeFailed(backend.ID(), "installed version probe", err)
+			}
 		}
 		var server *types.ServerReport
 		if detected {
 			if serverInfo := backend.ServerInfo(); offered(serverInfo) {
-				server, _ = (*serverInfo).Running(ctx)
+				if server, err = (*serverInfo).Running(ctx); err != nil {
+					probeFailed(backend.ID(), "server probe", err)
+				}
 			}
 		}
 		observation := types.BackendVersionObservation{PlexerID: string(backend.ID()), Range: role.Supported(), Detected: detected, Installed: installed, Server: server}
 		observations = append(observations, observation)
 	}
-	return BackendVersionsVerdict(observations)
+	verdict := BackendVersionsVerdict(observations)
+	if len(probeFailures) != 0 {
+		verdict.Status = types.CheckStatusFail
+		verdict.Detail = strings.Join(probeFailures, "; ") + "\n    " + verdict.Detail
+	}
+	return verdict
 }
 
 // describeBackendEnvironments reports what each backend offers and which one orch would pick.
@@ -275,7 +291,7 @@ func backendRoles(backend registry.Backend) []string {
 		{"spaceHome", offered(backend.SpaceHome())},
 		{"identity", offered(backend.Identity())},
 		{"handleLookup", offered(backend.HandleLookup())},
-		{"logPruning", offered(backend.LogPruning())},
+		{"logPruning", backend.LogPruning() != nil},
 		{"versionInfo", offered(backend.VersionInfo())},
 		{"serverInfo", offered(backend.ServerInfo())},
 	} {

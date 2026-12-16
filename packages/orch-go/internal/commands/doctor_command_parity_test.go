@@ -2,6 +2,8 @@ package commands
 
 import (
 	"fmt"
+	"github.com/BryanCE/orch/packages/orch-go/internal/setup"
+	"os"
 	"strings"
 	"testing"
 
@@ -22,7 +24,7 @@ func TestCmdDoctorParity(t *testing.T) {
 			previous := Stdout
 			var output strings.Builder
 			Stdout = &output
-			err := CmdDoctor(t.Context(), services, args)
+			err := CmdDoctor(t.Context(), services, args, setup.TerminalPrompter(os.Stdout))
 			Stdout = previous
 			var message *string
 			if err != nil {

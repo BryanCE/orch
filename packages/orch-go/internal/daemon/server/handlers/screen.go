@@ -75,9 +75,19 @@ type screenSize struct {
 	Rows int64
 }
 
+// HeldPtys is what a screen viewer reads and drives of the PTYs this orchd holds. A method that names a
+// terminal no PTY is held for fails.
+type HeldPtys interface {
+	Has(terminal types.HeldTerminal) bool
+	Snapshot(terminal types.HeldTerminal) (string, error)
+	Subscribe(terminal types.HeldTerminal, onData func(data string), onExit func(exit types.PtyExit)) (func(), error)
+	Write(terminal types.HeldTerminal, data string) error
+	Resize(terminal types.HeldTerminal, cols, rows int64) error
+}
+
 // heldScreenSource is the source of a screen this orchd holds.
 type heldScreenSource struct {
-	holder   types.PtyHolder
+	holder   HeldPtys
 	terminal types.HeldTerminal
 	refresh  func()
 	release  func()
@@ -101,7 +111,7 @@ func (s heldScreenSource) Release() { s.release() }
 
 // AttachHeld streams a screen this orchd holds to one connection: a snapshot, then every chunk
 // after it. An agent's screen outlives its viewer; `ending` is for one that does not.
-func AttachHeld(holder types.PtyHolder, screens types.ScreenConnection, terminal types.HeldTerminal, size screenSize, queueBytes int64, ending *heldScreenEnding, logger types.Logger) error {
+func AttachHeld(holder HeldPtys, screens types.ScreenConnection, terminal types.HeldTerminal, size screenSize, queueBytes int64, ending *heldScreenEnding, logger types.Logger) error {
 	key := terminal.HeldId()
 	push := func(chunk orchd.ScreenChunk, err error) {
 		if err != nil {
@@ -167,7 +177,7 @@ type HeldScreenHandlerSet struct {
 }
 
 // heldScreenHandlers builds the methods that need only the holder.
-func heldScreenHandlers(state *server.DaemonState, holder func() types.PtyHolder, queueBytes func() int64) HeldScreenHandlerSet {
+func heldScreenHandlers(state *server.DaemonState, holder func() HeldPtys, queueBytes func() int64) HeldScreenHandlerSet {
 	return HeldScreenHandlerSet{
 		PeerAttachScreen: func(ctx context.Context, params wire.PeerAttachScreenParams, _ types.RpcEventEmitter, request types.RpcRequestContext) (wire.PeerAttachScreenResult, error) {
 			db := state.Store.Get()
@@ -219,7 +229,7 @@ type screenHandlerSet struct {
 
 // ScreenHandlers builds the screen methods: streaming from `holder` when the agent runs here, and
 // over its host's link when it runs there.
-func ScreenHandlers(state *server.DaemonState, holder func() types.PtyHolder) screenHandlerSet {
+func ScreenHandlers(state *server.DaemonState, holder func() HeldPtys) screenHandlerSet {
 	queueBytes := func() int64 {
 		settings, err := state.Services.Settings.Current()
 		if err != nil {

@@ -24,7 +24,7 @@ func (parityCatalogue) Read(bin string, argv []string, stdin orchd.Optional[stri
 func (parityCatalogue) Warm(context.Context, string, []string, orchd.Optional[string]) error {
 	return nil
 }
-func (parityCatalogue) Forget() {}
+func (parityCatalogue) Forget() error { return nil }
 
 func TestDaemonServicesOfParity(t *testing.T) {
 	calls := parity.Calls(t, "scripts/parity/services.ts")

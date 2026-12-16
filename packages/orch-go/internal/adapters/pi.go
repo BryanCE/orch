@@ -476,22 +476,22 @@ func diagnoseExtensionLink(packageRoot, harness, extensionDir string, extension 
 		if err != nil {
 			return types.CheckResult{}, err
 		}
-		return types.CheckResult{ID: id, Label: label, Status: types.CheckStatusWarn,
-			Detail: fmt.Sprintf("shipped extension bundle is missing from the install: %s; fix: %s", source, fix)}, nil
+		return types.CheckResult{CheckFinding: orchd.CheckFinding{Id: id, Label: label, Status: types.CheckStatusWarn, Detail: fmt.Sprintf("shipped extension bundle is missing from the install: %s; fix: %s", source, fix)}}, nil
 	}
 	stale, fixable := linkState(source, destination)
 	if !stale {
-		return types.CheckResult{ID: id, Label: label, Status: types.CheckStatusOk, Detail: "bundled " + string(extension) + " extension is current"}, nil
+		return types.CheckResult{CheckFinding: orchd.CheckFinding{Id: id, Label: label, Status: types.CheckStatusOk, Detail: "bundled " + string(extension) + " extension is current"}}, nil
 	}
-	result := types.CheckResult{ID: id, Label: label, Status: types.CheckStatusFail, Detail: "missing or stale: " + file}
+	result := types.CheckResult{CheckFinding: orchd.CheckFinding{Id: id, Label: label, Status: types.CheckStatusFail, Detail: "missing or stale: " + file}}
 	if fixable {
 		description := "Redeploy: " + file
 		if extensionDirMissing {
 			description = "Create missing extension dir and redeploy: " + file
 		}
-		result.Fix = &types.FixDescriptor{Description: description, Apply: func() error {
+		result.Fix = &orchd.CheckFix{Description: description}
+		result.Apply = func() error {
 			return installExtensionLink(packageRoot, harness, extensionDir, extension, &types.ShimInstallOpts{Copy: orchd.Some(deployedAsCopy(destination))})
-		}}
+		}
 	}
 	return result, nil
 }

@@ -1362,6 +1362,8 @@ def denial(tool, asked, cwd):
             return f"{inside} is not yours to edit. It is written by {TOOL}."
         if tool == "Write" and inside.startswith("go-port/") and inside.endswith(".md") and inside not in DOCS and not path.exists():
             return "A new document below go-port/: the list is go-port/todo.md. Put the text there."
+    if tool in AGENT_TOOLS and asked.get("subagent_type") == "fork":
+        return "A fork runs on Fable. No Fable sub agent runs unless Bryan names one."
     if tool in AGENT_TOOLS and asked.get("model") not in CONFIG["agent_models"]:
         return f"A sub agent names its model, and the model is one of: {', '.join(CONFIG['agent_models'])}. This call has model={asked.get('model')!r}."
     if tool == "Bash":

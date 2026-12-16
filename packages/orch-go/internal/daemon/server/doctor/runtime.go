@@ -1,6 +1,7 @@
 package doctor
 
 import (
+	"errors"
 	"os"
 	"path/filepath"
 	"regexp"
@@ -32,19 +33,28 @@ func WriteShebangRuntime(file string, runtimeName orchd.OrchRuntime) error {
 	return os.Chmod(file, 0o755)
 }
 
-// ShebangRuntime returns the runtime named by an executable's shebang, or absent when the file is not a shebang script (a real binary, or unreadable). It recognizes both #!/usr/bin/env node and a direct interpreter path like #!/usr/local/bin/node.
-func ShebangRuntime(file string) orchd.Optional[orchd.OrchRuntime] {
+// readFileStart is the first bytes of file, enough to hold a shebang line.
+func readFileStart(file string) (start []byte, err error) {
 	f, err := os.Open(file)
 	if err != nil {
-		return orchd.Optional[orchd.OrchRuntime]{}
+		return nil, err
 	}
-	defer func() { _ = f.Close() }()
+	defer func() { err = errors.Join(err, f.Close()) }()
 	buffer := make([]byte, 256)
 	n, err := f.Read(buffer)
 	if err != nil && n == 0 {
+		return nil, err
+	}
+	return buffer[:n], nil
+}
+
+// ShebangRuntime returns the runtime named by an executable's shebang, or absent when the file is not a shebang script (a real binary, or unreadable). It recognizes both #!/usr/bin/env node and a direct interpreter path like #!/usr/local/bin/node.
+func ShebangRuntime(file string) orchd.Optional[orchd.OrchRuntime] {
+	start, err := readFileStart(file)
+	if err != nil || len(start) == 0 {
 		return orchd.Optional[orchd.OrchRuntime]{}
 	}
-	head := strings.Split(strings.SplitN(string(buffer[:n]), "\n", 2)[0], "\r")[0]
+	head := strings.Split(strings.SplitN(string(start), "\n", 2)[0], "\r")[0]
 	if !strings.HasPrefix(head, "#!") {
 		return orchd.Optional[orchd.OrchRuntime]{}
 	}
@@ -110,11 +120,12 @@ func CheckRuntime(settings types.OrchSettings, observations types.RuntimeObserva
 		if resolved != nil {
 			found = *resolved
 		}
-		return types.CheckResult{ID: runtimeCheckID, Label: runtimeCheckLabel, Status: types.CheckStatusOk, Detail: "running under " + string(declared) + " as declared (" + found + ")"}
+		return types.CheckResult{CheckFinding: orchd.CheckFinding{Id: runtimeCheckID, Label: runtimeCheckLabel, Status: types.CheckStatusOk, Detail: "running under " + string(declared) + " as declared (" + found + ")"}}
 	}
-	result := types.CheckResult{ID: runtimeCheckID, Label: runtimeCheckLabel, Status: types.CheckStatusFail, Detail: strings.Join(problems, "; ") + "; fix: orch doctor --fix, or re-record with orch setup --runtime " + string(running)}
+	result := types.CheckResult{CheckFinding: orchd.CheckFinding{Id: runtimeCheckID, Label: runtimeCheckLabel, Status: types.CheckStatusFail, Detail: strings.Join(problems, "; ") + "; fix: orch doctor --fix, or re-record with orch setup --runtime " + string(running)}}
 	if stale != nil {
-		result.Fix = &types.FixDescriptor{Description: "point " + stale.Path + " at " + string(declared), Apply: func() error { return WriteShebangRuntime(stale.Path, declared) }}
+		result.Fix = &orchd.CheckFix{Description: "point " + stale.Path + " at " + string(declared)}
+		result.Apply = func() error { return WriteShebangRuntime(stale.Path, declared) }
 	}
 	return result
 }

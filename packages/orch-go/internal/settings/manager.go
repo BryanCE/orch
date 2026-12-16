@@ -16,14 +16,15 @@ type snapshot struct {
 	tuned    types.TunedSettings
 }
 
-func (m *settingsManager) snapshotOf(settings *types.OrchSettings) snapshot {
+func (m *Manager) snapshotOf(settings *types.OrchSettings) snapshot {
 	if settings == nil {
 		return snapshot{tuned: m.registry.Defaults()}
 	}
 	return snapshot{settings: settings, tuned: tunedOf(settings)}
 }
 
-type settingsManager struct {
+// Manager is a settings manager over one file: the global file, a project file over it, or a project view.
+type Manager struct {
 	file     types.SettingsFilePath
 	scope    types.SettingsScope
 	storage  SettingsStorage
@@ -46,8 +47,8 @@ type settingsManager struct {
 // SettingsManagerOver creates a settings manager for one storage. One parse until Reload. A malformed
 // file is an error from CurrentOrNull every time it is asked, never held, so the next call after a fix
 // succeeds. A Reload that meets a malformed file is the error, and the value held before stays.
-func SettingsManagerOver(reg *Registry, storage SettingsStorage) types.SettingsManager {
-	manager := &settingsManager{file: storage.File(), scope: types.GlobalSettingsScope{}, storage: storage, registry: reg, holds: true, holdsAbsence: true}
+func SettingsManagerOver(reg *Registry, storage SettingsStorage) *Manager {
+	manager := &Manager{file: storage.File(), scope: types.GlobalSettingsScope{}, storage: storage, registry: reg, holds: true, holdsAbsence: true}
 	manager.read = storage.Read
 	manager.load = func() (*types.OrchSettings, error) {
 		text, err := storage.Read()
@@ -89,17 +90,17 @@ func SettingsManagerOver(reg *Registry, storage SettingsStorage) types.SettingsM
 }
 
 // FileSettingsManager creates a manager for the global settings file.
-func FileSettingsManager(reg *Registry, orchDir types.OrchDir) types.SettingsManager {
+func FileSettingsManager(reg *Registry, orchDir types.OrchDir) *Manager {
 	return SettingsManagerOver(reg, fileSettingsStorage(orchDir))
 }
 
 // InMemorySettingsManager creates a manager that reads and writes settings without touching a file.
-func InMemorySettingsManager(reg *Registry, text orchd.Optional[string], file types.SettingsFilePath) types.SettingsManager {
+func InMemorySettingsManager(reg *Registry, text orchd.Optional[string], file types.SettingsFilePath) *Manager {
 	return SettingsManagerOver(reg, InMemorySettingsStorage(text, file))
 }
 
 // ProjectSettingsManager creates a manager for one project's settings file over its global file's.
-func ProjectSettingsManager(reg *Registry, directory string, global types.SettingsManager, storageOf ...func(file types.SettingsFilePath) SettingsStorage) (types.SettingsManager, error) {
+func ProjectSettingsManager(reg *Registry, directory string, global types.SettingsManager, storageOf ...func(file types.SettingsFilePath) SettingsStorage) (*Manager, error) {
 	resolved, err := projectFilePath(directory, global)
 	if err != nil {
 		return nil, err
@@ -112,7 +113,7 @@ func ProjectSettingsManager(reg *Registry, directory string, global types.Settin
 		makeStorage = storageOf[0]
 	}
 	storage := makeStorage(types.SettingsFilePath(resolved.Value))
-	manager := &settingsManager{file: storage.File(), scope: types.ProjectSettingsScope{Directory: directory, Global: global}, storage: storage, registry: reg}
+	manager := &Manager{file: storage.File(), scope: types.ProjectSettingsScope{Directory: directory, Global: global}, storage: storage, registry: reg}
 	manager.read = storage.Read
 	manager.reloadFirst = reloaderOf(global)
 	manager.load = mergedLoaderOf(reg, directory, global, func(string) (orchd.Optional[string], error) { return storage.Read() })
@@ -131,8 +132,8 @@ func ProjectSettingsManager(reg *Registry, directory string, global types.Settin
 // ProjectViewSettingsManager creates the settings of a process that acts for one project, the CLI or an
 // agent's own process: a read gives the merged settings of directory, read once and held until Reload or
 // a write; a write goes to the global file.
-func ProjectViewSettingsManager(reg *Registry, directory string, global types.SettingsManager) types.SettingsManager {
-	manager := &settingsManager{file: global.File(), scope: types.ViewSettingsScope{Directory: directory, Global: global}, registry: reg, holds: true}
+func ProjectViewSettingsManager(reg *Registry, directory string, global types.SettingsManager) *Manager {
+	manager := &Manager{file: global.File(), scope: types.ViewSettingsScope{Directory: directory, Global: global}, registry: reg, holds: true}
 	manager.read = global.Text
 	manager.reloadFirst = reloaderOf(global)
 	manager.update = func(ctx context.Context, mutate func(orchd.Optional[string]) (string, error)) error {
@@ -186,14 +187,14 @@ func GlobalManagerOf(settings types.SettingsManager) types.SettingsManager {
 }
 
 // forget drops the held snapshot, so the next read loads it again.
-func (m *settingsManager) forget() {
+func (m *Manager) forget() {
 	m.mu.Lock()
 	m.held = nil
 	m.mu.Unlock()
 }
 
 // loadLocked loads, converts and remembers one snapshot as the last good one; the caller holds the lock.
-func (m *settingsManager) loadLocked() (snapshot, error) {
+func (m *Manager) loadLocked() (snapshot, error) {
 	settings, err := m.load()
 	if err != nil {
 		return snapshot{}, err
@@ -207,7 +208,7 @@ func (m *settingsManager) loadLocked() (snapshot, error) {
 }
 
 // snapshot gives the held snapshot, or loads one.
-func (m *settingsManager) snapshot() (snapshot, error) {
+func (m *Manager) snapshot() (snapshot, error) {
 	m.mu.Lock()
 	defer m.mu.Unlock()
 	if m.held != nil {
@@ -216,10 +217,10 @@ func (m *settingsManager) snapshot() (snapshot, error) {
 	return m.loadLocked()
 }
 
-func (m *settingsManager) File() types.SettingsFilePath { return m.file }
-func (m *settingsManager) Scope() types.SettingsScope   { return m.scope }
+func (m *Manager) File() types.SettingsFilePath { return m.file }
+func (m *Manager) Scope() types.SettingsScope   { return m.scope }
 
-func (m *settingsManager) CurrentOrNull() (*types.OrchSettings, error) {
+func (m *Manager) CurrentOrNull() (*types.OrchSettings, error) {
 	loaded, err := m.snapshot()
 	if err != nil {
 		return nil, err
@@ -227,7 +228,7 @@ func (m *settingsManager) CurrentOrNull() (*types.OrchSettings, error) {
 	return cloneSettings(loaded.settings), nil
 }
 
-func (m *settingsManager) Current() (types.OrchSettings, error) {
+func (m *Manager) Current() (types.OrchSettings, error) {
 	settings, err := m.CurrentOrNull()
 	if err != nil {
 		return types.OrchSettings{}, err
@@ -239,7 +240,7 @@ func (m *settingsManager) Current() (types.OrchSettings, error) {
 }
 
 // Effective cannot fail: the tuned settings of the current snapshot, else of the last good one, else the defaults.
-func (m *settingsManager) Effective() types.TunedSettings {
+func (m *Manager) Effective() types.TunedSettings {
 	if loaded, err := m.snapshot(); err == nil {
 		return loaded.tuned
 	}
@@ -252,7 +253,7 @@ func (m *settingsManager) Effective() types.TunedSettings {
 }
 
 // Timeouts is the timeouts of the settings file, or the defaults when no file is written.
-func (m *settingsManager) Timeouts() (types.OrchSettingsTimeouts, error) {
+func (m *Manager) Timeouts() (types.OrchSettingsTimeouts, error) {
 	current, err := m.CurrentOrNull()
 	if err != nil {
 		return types.OrchSettingsTimeouts{}, err
@@ -263,11 +264,11 @@ func (m *settingsManager) Timeouts() (types.OrchSettingsTimeouts, error) {
 	return current.Timeouts, nil
 }
 
-func (m *settingsManager) Text() (orchd.Optional[string], error) {
+func (m *Manager) Text() (orchd.Optional[string], error) {
 	return m.read()
 }
 
-func (m *settingsManager) Reload() (*types.OrchSettings, error) {
+func (m *Manager) Reload() (*types.OrchSettings, error) {
 	if m.reloadFirst != nil {
 		if err := m.reloadFirst(); err != nil {
 			return nil, err
@@ -282,7 +283,7 @@ func (m *settingsManager) Reload() (*types.OrchSettings, error) {
 	return cloneSettings(loaded.settings), nil
 }
 
-func (m *settingsManager) Update(ctx context.Context, mutate func(current orchd.Optional[string]) (string, error)) error {
+func (m *Manager) Update(ctx context.Context, mutate func(current orchd.Optional[string]) (string, error)) error {
 	return m.update(ctx, mutate)
 }
 
@@ -337,13 +338,13 @@ func GlobalSettingsOf(value types.OrchSettings) types.GlobalSettings {
 	}
 }
 
-// globalSettingsView is a process's settings manager as orchd reads it: the global keys of what the
+// GlobalView is a process's settings manager as orchd reads it: the global keys of what the
 // manager holds.
-type globalSettingsView struct {
+type GlobalView struct {
 	types.SettingsManager
 }
 
-func (m globalSettingsView) Current() (types.GlobalSettings, error) {
+func (m GlobalView) Current() (types.GlobalSettings, error) {
 	value, err := m.SettingsManager.Current()
 	if err != nil {
 		return types.GlobalSettings{}, err
@@ -351,7 +352,7 @@ func (m globalSettingsView) Current() (types.GlobalSettings, error) {
 	return GlobalSettingsOf(value), nil
 }
 
-func (m globalSettingsView) CurrentOrNull() (*types.GlobalSettings, error) {
+func (m GlobalView) CurrentOrNull() (*types.GlobalSettings, error) {
 	value, err := m.SettingsManager.CurrentOrNull()
 	if err != nil || value == nil {
 		return nil, err
@@ -360,7 +361,7 @@ func (m globalSettingsView) CurrentOrNull() (*types.GlobalSettings, error) {
 	return &global, nil
 }
 
-func (m globalSettingsView) Reload() (*types.GlobalSettings, error) {
+func (m GlobalView) Reload() (*types.GlobalSettings, error) {
 	value, err := m.SettingsManager.Reload()
 	if err != nil || value == nil {
 		return nil, err
@@ -370,6 +371,6 @@ func (m globalSettingsView) Reload() (*types.GlobalSettings, error) {
 }
 
 // GlobalSettingsView is a process's settings manager as orchd reads it: the global keys alone.
-func GlobalSettingsView(manager types.SettingsManager) types.GlobalSettingsManager {
-	return globalSettingsView{manager}
+func GlobalSettingsView(manager types.SettingsManager) GlobalView {
+	return GlobalView{manager}
 }

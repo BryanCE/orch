@@ -205,7 +205,13 @@ func OutcomeOf(stop acpgo.StopReason) types.TurnOutcome {
 		return types.TurnOutcome{State: orchd.AgentState("done")}
 	case acpgo.StopReasonCancelled:
 		return types.TurnOutcome{State: orchd.AgentState("aborted")}
+	case acpgo.StopReasonMaxTokens, acpgo.StopReasonMaxTurnRequests, acpgo.StopReasonRefusal:
+		return failedOutcome(stop)
 	}
-	reason := string(stop)
-	return types.TurnOutcome{State: orchd.AgentState("error"), Error: orchd.Some(reason)}
+	return failedOutcome(stop)
+}
+
+// failedOutcome is the error outcome that names the stop reason, for a known reason or an unknown one off the wire.
+func failedOutcome(stop acpgo.StopReason) types.TurnOutcome {
+	return types.TurnOutcome{State: orchd.AgentState("error"), Error: orchd.Some(string(stop))}
 }

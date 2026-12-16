@@ -56,7 +56,7 @@ type pipesBindingProbe struct {
 }
 
 // PipesBindingProbe is how doctor starts an ACP binding on these pipes to ask who it is.
-func PipesBindingProbe(pipes types.PipesProvider) bindingProbe {
+func PipesBindingProbe(pipes types.PipesProvider) pipesBindingProbe {
 	return pipesBindingProbe{pipes: pipes}
 }
 
@@ -73,16 +73,16 @@ func (p pipesBindingProbe) Probe(ctx context.Context, role types.AcpRole, timeou
 func bindingLine(command string, found *string, answer *bindingAnswer) types.CheckResult {
 	id, label := "binding-"+command, command+" binding"
 	if found == nil || *found == "" {
-		return types.CheckResult{ID: id, Label: label, Status: types.CheckStatusWarn, Detail: command + " is not on PATH; other harness forms remain available"}
+		return types.CheckResult{CheckFinding: orchd.CheckFinding{Id: id, Label: label, Status: types.CheckStatusWarn, Detail: command + " is not on PATH; other harness forms remain available"}}
 	}
 	if answer == nil {
-		return types.CheckResult{ID: id, Label: label, Status: types.CheckStatusOk, Detail: command + " found at " + *found}
+		return types.CheckResult{CheckFinding: orchd.CheckFinding{Id: id, Label: label, Status: types.CheckStatusOk, Detail: command + " found at " + *found}}
 	}
 	status := types.CheckStatusWarn
 	if answer.answering {
 		status = types.CheckStatusOk
 	}
-	return types.CheckResult{ID: id, Label: label, Status: status, Detail: command + " found at " + *found + "; " + answer.text}
+	return types.CheckResult{CheckFinding: orchd.CheckFinding{Id: id, Label: label, Status: status, Detail: command + " found at " + *found + "; " + answer.text}}
 }
 
 type bindingAnswer struct {
@@ -187,7 +187,7 @@ func checkServerAnswers(ctx context.Context, adapters []doctorAdapter, session t
 			id, label := "server-"+adapter.ID, adapter.ID+" server"
 			identity, err := adapter.Server.Probe(ctx, session)
 			if err != nil {
-				results[resultIndex] = types.CheckResult{ID: id, Label: label, Status: types.CheckStatusFail, Detail: "orchd could not start " + adapter.ID + "'s server: " + err.Error()}
+				results[resultIndex] = types.CheckResult{CheckFinding: orchd.CheckFinding{Id: id, Label: label, Status: types.CheckStatusFail, Detail: "orchd could not start " + adapter.ID + "'s server: " + err.Error()}}
 				return
 			}
 			name, version := "", ""
@@ -197,7 +197,7 @@ func checkServerAnswers(ctx context.Context, adapters []doctorAdapter, session t
 			if identity.Version.Set {
 				version = identity.Version.Value
 			}
-			results[resultIndex] = types.CheckResult{ID: id, Label: label, Status: types.CheckStatusOk, Detail: name + " " + version + " serves its API to orchd"}
+			results[resultIndex] = types.CheckResult{CheckFinding: orchd.CheckFinding{Id: id, Label: label, Status: types.CheckStatusOk, Detail: name + " " + version + " serves its API to orchd"}}
 		}()
 	}
 	wait.Wait()
@@ -230,13 +230,13 @@ func checkBins(bins types.BinaryStatus, ids []string) types.CheckResult {
 			}
 			detail = strings.Join(ids, " and ") + " " + verb + " on PATH"
 		}
-		return types.CheckResult{ID: "bins", Label: "Required binaries", Status: types.CheckStatusOk, Detail: detail}
+		return types.CheckResult{CheckFinding: orchd.CheckFinding{Id: "bins", Label: "Required binaries", Status: types.CheckStatusOk, Detail: detail}}
 	}
 	verb := "are"
 	if len(missing) == 1 {
 		verb = "is"
 	}
-	return types.CheckResult{ID: "bins", Label: "Required binaries", Status: types.CheckStatusFail, Detail: strings.Join(missing, " and ") + " " + verb + " not on PATH"}
+	return types.CheckResult{CheckFinding: orchd.CheckFinding{Id: "bins", Label: "Required binaries", Status: types.CheckStatusFail, Detail: strings.Join(missing, " and ") + " " + verb + " not on PATH"}}
 }
 
 // checkSingleInstall reports whether one orch install is on PATH.
@@ -246,9 +246,9 @@ func checkSingleInstall(installs []string) types.CheckResult {
 		if len(installs) == 1 {
 			detail = "orch is installed once, in " + installs[0]
 		}
-		return types.CheckResult{ID: "orch-install", Label: "One orch install", Status: types.CheckStatusOk, Detail: detail}
+		return types.CheckResult{CheckFinding: orchd.CheckFinding{Id: "orch-install", Label: "One orch install", Status: types.CheckStatusOk, Detail: detail}}
 	}
-	return types.CheckResult{ID: "orch-install", Label: "One orch install", Status: types.CheckStatusFail, Detail: "orch is installed " + intString(int64(len(installs))) + " times, in " + strings.Join(installs, ", ") + ". Remove every install but the one bun run build:orch:dev writes, with npm uninstall -g @bryance/orch on the system that holds it."}
+	return types.CheckResult{CheckFinding: orchd.CheckFinding{Id: "orch-install", Label: "One orch install", Status: types.CheckStatusFail, Detail: "orch is installed " + intString(int64(len(installs))) + " times, in " + strings.Join(installs, ", ") + ". Remove every install but the one bun run build:orch:dev writes, with npm uninstall -g @bryance/orch on the system that holds it."}}
 }
 
 // orchInstalls finds the directories containing orch executables on PATH.

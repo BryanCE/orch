@@ -218,10 +218,9 @@ type ServerInfoRole interface {
 	Running(ctx context.Context) (*ServerReport, error)
 }
 
-// LogPruningRole prunes an environment's logs.
-type LogPruningRole interface {
-	Prune(ctx context.Context, cutoff time.Time, liveKeys []string, orchDir OrchDir, logger Logger) (int64, error)
-}
+// LogPruningRole prunes an environment's logs older than cutoff, keeping every log of liveKeys, and
+// answers how many it removed.
+type LogPruningRole func(ctx context.Context, cutoff time.Time, liveKeys []string, orchDir OrchDir, logger Logger) (int64, error)
 
 // StartRequest asks an environment to launch one process.
 type StartRequest struct {

@@ -15,4 +15,4 @@ func (fakeCatalogue) Warm(context.Context, string, []string, orchd.Optional[stri
 	return nil
 }
 
-func (fakeCatalogue) Forget() {}
+func (fakeCatalogue) Forget() error { return nil }

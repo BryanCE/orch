@@ -9,17 +9,18 @@ import (
 )
 
 // LaunchCompaction builds a compaction role that sets one point per launch.
-func LaunchCompaction(launchAt func(float64) types.CompactionLaunch, envNames []string) types.CompactionRole {
-	return compactionRole{launchAt: launchAt, envNames: envNames}
+func LaunchCompaction(launchAt func(float64) types.CompactionLaunch, envNames []string) Compaction {
+	return Compaction{launchAt: launchAt, envNames: envNames}
 }
 
-type compactionRole struct {
+// Compaction sets one compaction point per launch, through the env names it holds.
+type Compaction struct {
 	launchAt func(float64) types.CompactionLaunch
 	envNames []string
 }
 
-func (r compactionRole) EnvNames() []string { return r.envNames }
-func (r compactionRole) Launch(points map[string]float64, model orchd.Optional[string]) types.CompactionLaunch {
+func (r Compaction) EnvNames() []string { return r.envNames }
+func (r Compaction) Launch(points map[string]float64, model orchd.Optional[string]) types.CompactionLaunch {
 	tokens, ok := points[model.Value]
 	if !model.Set || !ok {
 		return types.CompactionLaunch{Env: map[string]string{}, Args: []string{}}

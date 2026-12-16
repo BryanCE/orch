@@ -10,7 +10,7 @@ import (
 )
 
 // createHerdrNotifier returns Herdr's native notification sink.
-func createHerdrNotifier(cli HerdrCLI) types.Notifier {
+func createHerdrNotifier(cli HerdrCLI) herdrNotifier {
 	return herdrNotifier{cli: cli}
 }
 

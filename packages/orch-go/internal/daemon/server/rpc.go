@@ -523,7 +523,7 @@ func (s *RpcServer) detachConnectionBridge(state *connectionState) {
 }
 
 // bridgeLink builds the link for one agent: its bridge takes what the agent's harness extension takes.
-func (s *RpcServer) bridgeLink(key string, push func(orchd.BridgeDelivery), closeFn func()) (types.AgentLink, error) {
+func (s *RpcServer) bridgeLink(key string, push func(orchd.BridgeDelivery), closeFn func()) (*serverLink, error) {
 	canonical, err := links.NormalizeControlTarget(s.ctx, s.database(), s.state.Presence, key)
 	if err != nil {
 		return nil, err

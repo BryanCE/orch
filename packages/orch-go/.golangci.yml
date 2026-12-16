@@ -43,10 +43,10 @@ linters:
         - client\.presenceSession$
         - client\.requestAnswer$
         - wire\.Line$
-        - claude\.HookOutput$
-        - claude\.CallRuling$
-        - claude\.Value$
-        - sinks\.Reachability$
+        - claude\.hookOutput$
+        - claude\.callRuling$
+        - claude\.value$
+        - sinks\.reachability$
         - acp-go\.SessionUpdate$
         - adapters\.sessionEvent$
         - acp\.AcpOpen$

@@ -39,7 +39,7 @@ func main() {
 	prune := flag.Bool("prune", false, "lower the baseline to the current counts, or create it")
 	landing := flag.String("land", "", "write the first baseline lines of this linter, in the change that enables it")
 	flag.Parse()
-	counts, err := counted(".", *path)
+	counts, err := counted(".", *path, packageDirs(flag.Args()))
 	if err != nil {
 		os.Exit(gate.Fail(os.Stdout, "lint", err))
 	}
@@ -49,9 +49,20 @@ func main() {
 	os.Exit(gate.RunCounts(os.Stdout, counts, *prune))
 }
 
-// counted lints the module at root and counts each linter's findings, against the baseline at baselinePath.
-func counted(root string, baselinePath string) (gate.Counts, error) {
-	issues, err := lint(root)
+// packageDirs is each package argument as the directory a baseline line names: "./internal/acp/" is
+// "internal/acp".
+func packageDirs(arguments []string) []string {
+	dirs := make([]string, len(arguments))
+	for i, argument := range arguments {
+		dirs[i] = path.Clean(filepath.ToSlash(argument))
+	}
+	return dirs
+}
+
+// counted lints the package directories dirs of the module at root, or the whole module when dirs is
+// empty, and counts each linter's findings against the baseline at baselinePath.
+func counted(root string, baselinePath string, dirs []string) (gate.Counts, error) {
+	issues, err := lint(root, dirs)
 	if err != nil {
 		return gate.Counts{}, err
 	}
@@ -65,18 +76,26 @@ func counted(root string, baselinePath string) (gate.Counts, error) {
 		Found:    tallies(issues),
 		Summary:  totals(issues),
 		PruneCmd: "go run ./tools/lint -prune",
+		Scope:    dirs,
 	}, nil
 }
 
-// lint runs the linter program on the module at root, built with the Go version the module names, and
-// returns each finding.
-func lint(root string) ([]issue, error) {
+// lint runs the linter program on the package directories dirs of the module at root, or on the whole
+// module when dirs is empty, built with the Go version the module names, and returns each finding.
+func lint(root string, dirs []string) ([]issue, error) {
 	version, err := goVersion(root)
 	if err != nil {
 		return nil, err
 	}
 	var printed, failure bytes.Buffer
-	command := exec.Command("go", "run", linter, "run", "--output.json.path", "stdout", "--output.text.path", os.DevNull, "./...")
+	targets := []string{"./..."}
+	if len(dirs) > 0 {
+		targets = make([]string, len(dirs))
+		for i, dir := range dirs {
+			targets[i] = "./" + dir
+		}
+	}
+	command := exec.Command("go", append([]string{"run", linter, "run", "--output.json.path", "stdout", "--output.text.path", os.DevNull}, targets...)...)
 	command.Dir = root
 	command.Env = append(os.Environ(), "GOTOOLCHAIN="+version)
 	command.Stdout, command.Stderr = &printed, &failure

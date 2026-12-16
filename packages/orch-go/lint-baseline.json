@@ -1,5 +1,4 @@
 [
-  "internal/acp cyclop 3",
   "internal/acp errcheck 6",
   "internal/acp gochecknoglobals 1",
   "internal/acp testpackage 6",

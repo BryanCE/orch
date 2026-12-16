@@ -152,6 +152,9 @@ type Counts struct {
 	Found    []Counted
 	Summary  string
 	PruneCmd string
+	// Scope is the package directories the count covers. Empty means the whole module. A baseline line
+	// of a directory outside the scope is kept as it is.
+	Scope []string
 }
 
 // RunCounts fails when a key counts more than its baseline line, and writes the pattern of each guard
@@ -169,22 +172,49 @@ func RunCounts(out io.Writer, report Counts, prune bool) int {
 	if err != nil {
 		return Fail(out, report.Tool, err)
 	}
+	held, outside := splitByScope(held, report.Scope)
 	rose, fell := compareTallies(report.Found, held)
 	if prune && (!exists || len(rose) == 0) {
-		if err := baseline.Write(report.Path, tallyLines(report.Found)); err != nil {
+		if err := baseline.Write(report.Path, withLines(tallyLines(report.Found), outside)); err != nil {
 			return Fail(out, report.Tool, err)
 		}
 		Say(out, "check:%s baseline written: %d lines, %d lower\n", report.Tool, len(report.Found), len(fell))
 		return 0
 	}
 	if prune {
-		if err := baseline.Write(report.Path, loweredLines(report.Found, rose, held)); err != nil {
+		if err := baseline.Write(report.Path, withLines(loweredLines(report.Found, rose, held), outside)); err != nil {
 			return Fail(out, report.Tool, err)
 		}
 		Say(out, "check:%s baseline written: %d lower, %d still above\n", report.Tool, len(fell), len(rose))
 		return countVerdict(out, report, rose, nil)
 	}
 	return countVerdict(out, report, rose, fell)
+}
+
+// splitByScope splits the held tallies into those of a directory in scope and those outside it. A key
+// starts with its directory and a space. An empty scope holds every tally.
+func splitByScope(held []Tally, scope []string) (inside, outside []Tally) {
+	if len(scope) == 0 {
+		return held, nil
+	}
+	for _, tally := range held {
+		dir, _, _ := strings.Cut(tally.Key, " ")
+		if slices.Contains(scope, dir) {
+			inside = append(inside, tally)
+		} else {
+			outside = append(outside, tally)
+		}
+	}
+	return inside, outside
+}
+
+// withLines is lines plus the line of each kept tally, sorted.
+func withLines(lines []string, kept []Tally) []string {
+	for _, tally := range kept {
+		lines = append(lines, tally.line())
+	}
+	slices.Sort(lines)
+	return lines
 }
 
 // loweredLines is the baseline to write while some counts rose: each count the code holds now, except

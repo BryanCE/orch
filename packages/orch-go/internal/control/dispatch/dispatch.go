@@ -506,8 +506,10 @@ func deliverAbort(ctx context.Context, backends *registry.Registry, db *store.St
 // DeliverControl applies one control action to an agent this orchd runs through its recorded adapter,
 // failing loudly on any gap.
 func DeliverControl(ctx context.Context, liveness *processplace.Liveness, backends *registry.Registry, orchDir types.OrchDir, db *store.Store, book *presence.Book, prompts *control.Prompts, packageRoot string, settings types.OrchSettings, catalogue types.ModelCatalogue, agent types.HereAgent, action types.ControlAction, now func() time.Time, runner run.Runner) (types.ControlBoundaryOutcome, error) {
-	if _, abort := action.(types.ControlAbort); abort {
+	switch action.(type) {
+	case types.ControlAbort:
 		return deliverAbort(ctx, backends, db, agent, settings.Timeouts)
+	case types.ControlRun, types.ControlMessage, types.ControlAnswer, types.ControlModel, types.ControlLifecycle:
 	}
 	timeoutMs := settings.Timeouts.AdapterCommandMS
 	resolved, err := ResolveTargetAdapter(ctx, db, book, packageRoot, agent.ID)

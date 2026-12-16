@@ -572,8 +572,11 @@ func copyEventJSONFields(decoder *json.Decoder, out *bytes.Buffer, first *bool) 
 		if err != nil {
 			break
 		}
-		key, ok := token.(string)
-		if !ok {
+		var key string
+		switch held := token.(type) {
+		case string:
+			key = held
+		case json.Delim, bool, float64, json.Number, nil:
 			return fmt.Errorf("event JSON key is not a string")
 		}
 		var raw json.RawMessage

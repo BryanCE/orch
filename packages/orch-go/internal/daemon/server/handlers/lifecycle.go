@@ -380,8 +380,10 @@ func applyModel(ctx context.Context, state *server.DaemonState, agent types.Here
 		return wire.SetModelResult{}, err
 	}
 	// A boundary answer is the refusal itself: reporting the model applied would hide it.
-	if refusal, answered := outcome.(types.ControlBoundaryAnswerOutcome); answered {
-		return wire.SetModelResult{}, errors.New(refusal.Text)
+	switch held := outcome.(type) {
+	case types.ControlBoundaryAnswerOutcome:
+		return wire.SetModelResult{}, errors.New(held.Text)
+	case types.ControlBoundaryInvokeOutcome:
 	}
 	return wire.SetModelResult{Ok: true, Applied: model}, nil
 }
@@ -553,8 +555,10 @@ func applyVerb(ctx context.Context, state *server.DaemonState, agent types.HereA
 		return err
 	}
 	// A boundary answer is the refusal itself: waiting on a verb never sent only times out.
-	if refusal, answered := outcome.(types.ControlBoundaryAnswerOutcome); answered {
-		return fmt.Errorf("cannot %s %s: %s", verb, string(agent.ID), refusal.Text)
+	switch held := outcome.(type) {
+	case types.ControlBoundaryAnswerOutcome:
+		return fmt.Errorf("cannot %s %s: %s", verb, string(agent.ID), held.Text)
+	case types.ControlBoundaryInvokeOutcome:
 	}
 	return nil
 }

@@ -19,17 +19,22 @@ type SessionAsk struct {
 	Options    []orchd.QuestionOption `json:"options"`
 }
 
+// DeliveryEvents receives what became of one control delivery: applied, its outcome, or an error.
+type DeliveryEvents interface {
+	OnApplied(deliveryId string)
+	OnOutcome(outcome ControlOutcome)
+	OnError(error error)
+}
+
 // SessionLinkEvents receives transcript, turn, permission and delivery events from a held session.
 type SessionLinkEvents interface {
+	DeliveryEvents
 	OnTurnStarted(deliveryId string)
 	OnEntries(entries []orchd.SessionViewEntry)
 	OnTurnEnded(outcome TurnOutcome, text string)
 	OnAsk(ask SessionAsk) string
 	OnAsksSettled()
 	OnAskDropped(questionId string)
-	OnApplied(deliveryId string)
-	OnOutcome(outcome ControlOutcome)
-	OnError(error error)
 	OnLoad()
 	OnReset(sessionId string)
 }

@@ -82,7 +82,7 @@ func ResolveTargetRoute(ctx context.Context, backends *registry.Registry, db *st
 	}
 	if pane.Plexer.Set && pane.Handle.Set {
 		if registered, found := backends.GetBackend(types.BackendId(pane.Plexer.Value)); found {
-			if backend, typed := registered.Unwrap().(types.Backend[types.PlacedHandle]); typed {
+			if backend, typed := registered.Placed(); typed {
 				return &TargetRoute{Backend: backend, Handle: types.PlacedHandle(pane.Handle.Value)}, nil
 			}
 		}
@@ -396,7 +396,7 @@ func resolveBackendHandle(ctx context.Context, backends *registry.Registry, orch
 	if !found {
 		return nil, nil
 	}
-	backend, typed := registered.Unwrap().(types.Backend[types.PlacedHandle])
+	backend, typed := registered.Placed()
 	if !typed {
 		return nil, nil
 	}

@@ -224,9 +224,7 @@ func planSwitch(ctx context.Context, state *server.DaemonState, view orchd.Agent
 	var offers []types.StdioKind
 	if backendID.Set {
 		if backend, ok := state.Backends.GetBackend(types.BackendId(backendID.Value)); ok {
-			if offering, ok := backend.Unwrap().(interface{ Offers() []types.StdioKind }); ok {
-				offers = offering.Offers()
-			}
+			offers = backend.Offers()
 		}
 	}
 	if offers == nil || !types.OffersForm(offers, form) {

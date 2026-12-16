@@ -49,11 +49,7 @@ func heldBackend(backends *registry.Registry) (types.Backend[types.BackendHandle
 	if err != nil {
 		return nil, err
 	}
-	held, ok := registered.Unwrap().(types.Backend[types.BackendHandle])
-	if !ok {
-		return nil, errors.New("held backend does not implement the selected backend handle")
-	}
-	return held, nil
+	return registered, nil
 }
 
 // headlessBackend is the headless backend the registry holds, typed as the detached spawn runs it.
@@ -62,7 +58,7 @@ func headlessBackend(backends *registry.Registry) (types.Backend[types.HeadlessH
 	if err != nil {
 		return nil, err
 	}
-	headless, ok := registered.Unwrap().(types.Backend[types.HeadlessHandle])
+	headless, ok := registered.Headless()
 	if !ok {
 		return nil, errors.New("headless backend does not implement the headless handle")
 	}

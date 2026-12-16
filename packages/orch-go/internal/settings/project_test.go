@@ -1,8 +1,9 @@
-package settings
+package settings_test
 
 import (
 	"encoding/json"
 	"github.com/BryanCE/orch/packages/orch-go/internal/orchd"
+	"github.com/BryanCE/orch/packages/orch-go/internal/settings"
 	"path/filepath"
 	"strings"
 	"testing"
@@ -32,17 +33,17 @@ func TestProjectSettingsParity(t *testing.T) {
 	for _, recorded := range parity.Calls(t, "scripts/parity/settings/project.ts") {
 		switch recorded.Fn {
 		case "parseProjectSettingsRoot":
-			got, err := ParseProjectSettingsRoot(testRegistry(t), parity.Arg[*schema.Value](t, recorded, 0), parity.Arg[string](t, recorded, 1), parity.Arg[string](t, recorded, 2))
+			got, err := settings.ParseProjectSettingsRoot(settings.TestRegistry(t), parity.Arg[*schema.Value](t, recorded, 0), parity.Arg[string](t, recorded, 1), parity.Arg[string](t, recorded, 2))
 			parity.SameResult(t, recorded, got, err)
 		case "parseProjectSettingsText":
 			sameParsedText(t, recorded)
 		case "mergeProjectSettings":
 			sameMerged(t, recorded)
 		case "globalOnlySettings":
-			got, err := GlobalOnlySettings(testProjectManager(t))
+			got, err := settings.GlobalOnlySettings(testProjectManager(t))
 			parity.SameResult(t, recorded, got, err)
 		case "validProjectSettings":
-			got, err := ValidProjectSettings(parity.Arg[types.ProjectSettings](t, recorded, 0))
+			got, err := settings.ValidProjectSettings(parity.Arg[types.ProjectSettings](t, recorded, 0))
 			parity.SameResult(t, recorded, got, err)
 		default:
 			t.Fatalf("unknown parity function %q", recorded.Fn)
@@ -53,7 +54,7 @@ func TestProjectSettingsParity(t *testing.T) {
 // sameParsedText compares ParseProjectSettingsText. The JSON syntax message is the JS engine's own
 // wording and differs by runtime and by decoder; the text before it is orch's and must match.
 func sameParsedText(t *testing.T, recorded parity.Call) {
-	got, err := ParseProjectSettingsText(testRegistry(t), parity.Arg[string](t, recorded, 0), parity.Arg[string](t, recorded, 1), parity.Arg[string](t, recorded, 2))
+	got, err := settings.ParseProjectSettingsText(settings.TestRegistry(t), parity.Arg[string](t, recorded, 0), parity.Arg[string](t, recorded, 1), parity.Arg[string](t, recorded, 2))
 	if err == nil {
 		parity.Same(t, recorded, got)
 		return
@@ -74,22 +75,22 @@ func sameParsedText(t *testing.T, recorded parity.Call) {
 // sameMerged compares MergeProjectSettings over the values its root parses to.
 func sameMerged(t *testing.T, recorded parity.Call) {
 	root := parity.Arg[*schema.Value](t, recorded, 2)
-	values, err := ParseProjectSettingsRoot(testRegistry(t), root, parity.Arg[string](t, recorded, 0), "")
+	values, err := settings.ParseProjectSettingsRoot(settings.TestRegistry(t), root, parity.Arg[string](t, recorded, 0), "")
 	if err != nil {
 		parity.SameError(t, recorded, err)
 		return
 	}
-	got, err := MergeProjectSettings(parity.Arg[string](t, recorded, 0), parity.Arg[types.OrchSettings](t, recorded, 1), values)
+	got, err := settings.MergeProjectSettings(parity.Arg[string](t, recorded, 0), parity.Arg[types.OrchSettings](t, recorded, 1), values)
 	parity.SameResult(t, recorded, got, err)
 }
 
 func TestProjectFileReadPaths(t *testing.T) {
 	directory := t.TempDir()
-	settings := types.OrchSettings{}
-	settings.Project.File = ".orch/settings.json"
-	manager := projectSettingsManager{file: types.SettingsFilePath(filepath.Join(directory, "settings.json")), settings: settings}
+	cfg := types.OrchSettings{}
+	cfg.Project.File = ".orch/settings.json"
+	manager := projectSettingsManager{file: types.SettingsFilePath(filepath.Join(directory, "settings.json")), settings: cfg}
 
-	file, err := projectFilePath(directory, manager)
+	file, err := settings.ProjectFilePath(directory, manager)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -98,21 +99,21 @@ func TestProjectFileReadPaths(t *testing.T) {
 		t.Fatalf("ProjectFilePath() = %v, want %q", file, want)
 	}
 
-	project, err := ProjectSettings(testRegistry(t), directory, manager, ReadProjectFile)
+	project, err := settings.ProjectSettings(settings.TestRegistry(t), directory, manager, settings.ReadProjectFile)
 	if err != nil {
 		t.Fatal(err)
 	}
 	if project.State.Kind != "none" || project.File != orchd.Some(want) {
 		t.Fatalf("ProjectSettings(testRegistry(t), ) = %#v, want absent project file at %q", project, want)
 	}
-	managed, err := ManagedProjectSettings(testRegistry(t), manager, types.ProjectSettingsScope{Directory: directory, Global: manager})
+	managed, err := settings.ManagedProjectSettings(settings.TestRegistry(t), manager, types.ProjectSettingsScope{Directory: directory, Global: manager})
 	if err != nil {
 		t.Fatal(err)
 	}
 	if managed.State.Kind != "none" {
 		t.Fatalf("ManagedProjectSettings(testRegistry(t), ) state = %q, want none", managed.State.Kind)
 	}
-	all, err := CreateSettingsHandler(testRegistry(t), manager, func(string) {}).ForProject(orchd.Optional[string]{})
+	all, err := settings.CreateSettingsHandler(settings.TestRegistry(t), manager, func(string) {}).ForProject(orchd.Optional[string]{})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -123,17 +124,17 @@ func TestProjectFileReadPaths(t *testing.T) {
 
 func TestProjectFileIsAbsentWhenItIsTheGlobalFile(t *testing.T) {
 	directory := t.TempDir()
-	settings := types.OrchSettings{}
-	settings.Project.File = "settings.json"
-	manager := projectSettingsManager{file: types.SettingsFilePath(filepath.Join(directory, "settings.json")), settings: settings}
-	file, err := projectFilePath(directory, manager)
+	cfg := types.OrchSettings{}
+	cfg.Project.File = "settings.json"
+	manager := projectSettingsManager{file: types.SettingsFilePath(filepath.Join(directory, "settings.json")), settings: cfg}
+	file, err := settings.ProjectFilePath(directory, manager)
 	if err != nil {
 		t.Fatal(err)
 	}
 	if file.Set {
 		t.Fatalf("ProjectFilePath() = %q, want absent for global file", file.Value)
 	}
-	globalOnly, err := GlobalOnlySettings(manager)
+	globalOnly, err := settings.GlobalOnlySettings(manager)
 	if err != nil {
 		t.Fatal(err)
 	}

@@ -1,7 +1,8 @@
-package settings
+package settings_test
 
 import (
 	"encoding/json"
+	"github.com/BryanCE/orch/packages/orch-go/internal/settings"
 	"testing"
 
 	"github.com/BryanCE/orch/packages/orch-go/internal/orchd"
@@ -11,9 +12,9 @@ import (
 func TestViewDefectForRepair(t *testing.T) {
 	expected := json.RawMessage(`"current"`)
 	suggestion := "current"
-	got := ViewDefectOf(types.SettingsDefect{
+	got := settings.ViewDefectOf(types.SettingsDefect{
 		Path:       "defaults.model",
-		Value:      textValue("old"),
+		Value:      settings.TextValue("old"),
 		Problem:    "invalid value",
 		Suggestion: orchd.Some(suggestion),
 		Expected:   expected,

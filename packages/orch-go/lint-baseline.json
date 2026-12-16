@@ -65,7 +65,7 @@
   "internal/settings depguard 1",
   "internal/settings gochecknoglobals 5",
   "internal/settings ireturn 4",
-  "internal/settings testpackage 28",
+  "internal/settings testpackage 3",
   "internal/settings/shell ireturn 2",
   "internal/shared/session gochecknoglobals 1",
   "internal/store cyclop 2",

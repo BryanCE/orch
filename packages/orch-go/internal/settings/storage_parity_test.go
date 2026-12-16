@@ -1,8 +1,9 @@
-package settings
+package settings_test
 
 import (
 	"encoding/json"
 	"github.com/BryanCE/orch/packages/orch-go/internal/orchd"
+	"github.com/BryanCE/orch/packages/orch-go/internal/settings"
 	"os"
 	"path/filepath"
 	"strings"
@@ -13,7 +14,7 @@ import (
 )
 
 // replayWithLock writes the call's text under the lock and compares what the write saw and left.
-func replayWithLock(t *testing.T, call parity.Call, store SettingsStorage, policy settingsLockPolicy) {
+func replayWithLock(t *testing.T, call parity.Call, store settings.SettingsStorage, policy settings.SettingsLockPolicy) {
 	next := parity.Arg[string](t, call, 1)
 	var seen orchd.Optional[string]
 	err := store.WithLock(policy, func(current orchd.Optional[string]) (string, error) {
@@ -30,7 +31,7 @@ func replayWithLock(t *testing.T, call parity.Call, store SettingsStorage, polic
 
 // replayHeldLock writes while another process holds the lock, and compares the refusal with the
 // working directory masked.
-func replayHeldLock(t *testing.T, call parity.Call, store SettingsStorage, policy settingsLockPolicy, work string) {
+func replayHeldLock(t *testing.T, call parity.Call, store settings.SettingsStorage, policy settings.SettingsLockPolicy, work string) {
 	lockFile := string(store.File()) + ".lock"
 	if err := os.WriteFile(lockFile, []byte("1"), 0o600); err != nil {
 		t.Fatal(err)
@@ -45,7 +46,7 @@ func replayHeldLock(t *testing.T, call parity.Call, store SettingsStorage, polic
 }
 
 // sameChange compares a held storage's change, or null when it has none.
-func sameChange(t *testing.T, call parity.Call, change *settingsChange) {
+func sameChange(t *testing.T, call parity.Call, change *settings.SettingsChange) {
 	if change == nil {
 		parity.Same(t, call, json.RawMessage("null"))
 		return
@@ -61,21 +62,21 @@ func TestSettingsStorageParity(t *testing.T) {
 	if err := os.MkdirAll(work, 0o755); err != nil {
 		t.Fatal(err)
 	}
-	policy := settingsLockPolicy{Retries: 2, IntervalMs: 1, StaleMs: 3_600_000}
+	policy := settings.SettingsLockPolicy{Retries: 2, IntervalMs: 1, StaleMs: 3_600_000}
 	projectFile := filepath.Join(work, "project", ".orch", "settings.json")
 	held := "one\n"
-	file := fileSettingsStorage(types.OrchDir(filepath.Join(work, "orch")))
+	file := settings.FileSettingsStorage(types.OrchDir(filepath.Join(work, "orch")))
 	fixed := types.SettingsFilePath("/orch/settings.json")
-	stores := map[string]SettingsStorage{
+	stores := map[string]settings.SettingsStorage{
 		"file":    file,
-		"project": projectSettingsStorage(types.SettingsFilePath(projectFile)),
-		"held":    InMemorySettingsStorage(orchd.Some(held), fixed),
-		"empty":   InMemorySettingsStorage(orchd.Optional[string]{}, fixed),
+		"project": settings.ProjectSettingsStorage(types.SettingsFilePath(projectFile)),
+		"held":    settings.InMemorySettingsStorage(orchd.Some(held), fixed),
+		"empty":   settings.InMemorySettingsStorage(orchd.Optional[string]{}, fixed),
 	}
-	holder := func(name string) *HeldSettingsStorage {
-		var store *HeldSettingsStorage
+	holder := func(name string) *settings.HeldSettingsStorage {
+		var store *settings.HeldSettingsStorage
 		switch held := stores[name].(type) {
-		case *HeldSettingsStorage:
+		case *settings.HeldSettingsStorage:
 			store = held
 		default:
 			t.Fatalf("%s is not a held storage", name)

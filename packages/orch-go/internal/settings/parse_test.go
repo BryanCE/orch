@@ -1,6 +1,7 @@
-package settings
+package settings_test
 
 import (
+	"github.com/BryanCE/orch/packages/orch-go/internal/settings"
 	"testing"
 
 	"github.com/BryanCE/orch/packages/orch-go/internal/parity"
@@ -14,14 +15,14 @@ func TestParseParity(t *testing.T) {
 			case "parseSettingValue":
 				spec := parity.Arg[types.SettingSpec](t, call, 0)
 				input := parity.Arg[string](t, call, 1)
-				parity.Same(t, call, ParseSettingValue(spec, input))
+				parity.Same(t, call, settings.ParseSettingValue(spec, input))
 			case "parseNumberSetting":
 				kind := parity.Arg[types.SettingKind](t, call, 0)
 				input := parity.Arg[string](t, call, 1)
-				parity.Same(t, call, ParseNumberSetting(kind, input))
+				parity.Same(t, call, settings.ParseNumberSetting(kind, input))
 			case "numberNoun":
 				kind := parity.Arg[types.SettingKind](t, call, 0)
-				parity.Same(t, call, NumberNoun(kind))
+				parity.Same(t, call, settings.NumberNoun(kind))
 			default:
 				t.Fatalf("unknown parity function %q", call.Fn)
 			}

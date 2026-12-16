@@ -1,6 +1,7 @@
-package settings
+package settings_test
 
 import (
+	"github.com/BryanCE/orch/packages/orch-go/internal/settings"
 	"os"
 	"path/filepath"
 	"strconv"
@@ -35,10 +36,10 @@ func readNumber(file string) (int, error) {
 }
 
 func TestWatchSettingsReloadsOnTheDirectoryEvent(t *testing.T) {
-	file := filepath.Join(t.TempDir(), SETTINGS_FILE)
+	file := filepath.Join(t.TempDir(), settings.SETTINGS_FILE)
 	writeSettings(t, file, "1")
 	updates := make(chan int, 4)
-	watch, err := watchSettings(types.SettingsFilePath(file), types.SettingsWatchOptions[int]{
+	watch, err := settings.WatchSettings(types.SettingsFilePath(file), types.SettingsWatchOptions[int]{
 		Load:     func() (int, error) { return readNumber(file) },
 		OnChange: func(value int) { updates <- value },
 	})
@@ -61,11 +62,11 @@ func TestWatchSettingsReloadsOnTheDirectoryEvent(t *testing.T) {
 }
 
 func TestWatchSettingsKeepsLastGoodOnLoadError(t *testing.T) {
-	file := filepath.Join(t.TempDir(), SETTINGS_FILE)
+	file := filepath.Join(t.TempDir(), settings.SETTINGS_FILE)
 	writeSettings(t, file, "1")
 	warnings := make(chan string, 4)
 	updates := make(chan int, 4)
-	watch, err := watchSettings(types.SettingsFilePath(file), types.SettingsWatchOptions[int]{
+	watch, err := settings.WatchSettings(types.SettingsFilePath(file), types.SettingsWatchOptions[int]{
 		Load:     func() (int, error) { return readNumber(file) },
 		OnChange: func(value int) { updates <- value },
 		OnWarn:   func(message string) { warnings <- message },
@@ -96,11 +97,11 @@ func TestWatchSettingsKeepsLastGoodOnLoadError(t *testing.T) {
 }
 
 func TestWatchSettingsReloadsWhenAsked(t *testing.T) {
-	file := filepath.Join(t.TempDir(), SETTINGS_FILE)
+	file := filepath.Join(t.TempDir(), settings.SETTINGS_FILE)
 	writeSettings(t, file, "1")
 	var loads atomic.Int64
 	updates := make(chan int64, 4)
-	watch, err := watchSettings(types.SettingsFilePath(file), types.SettingsWatchOptions[int64]{
+	watch, err := settings.WatchSettings(types.SettingsFilePath(file), types.SettingsWatchOptions[int64]{
 		Load:     func() (int64, error) { return loads.Add(1), nil },
 		OnChange: func(value int64) { updates <- value },
 	})

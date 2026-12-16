@@ -1,7 +1,8 @@
-package settings
+package settings_test
 
 import (
 	"encoding/json"
+	"github.com/BryanCE/orch/packages/orch-go/internal/settings"
 	"os"
 	"path/filepath"
 	"testing"
@@ -22,7 +23,7 @@ func TestSettingsWatchParity(t *testing.T) {
 			case "DeepestDirectory":
 				start := parity.Arg[string](t, call, 0)
 				floor := parity.Arg[string](t, call, 1)
-				found := deepestDirectory(filepath.Join(root, start), filepath.Join(root, floor))
+				found := settings.DeepestDirectory(filepath.Join(root, start), filepath.Join(root, floor))
 				if !found.Set {
 					parity.Same(t, call, json.RawMessage("null"))
 					return

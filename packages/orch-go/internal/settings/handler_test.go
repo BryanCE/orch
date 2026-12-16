@@ -1,7 +1,8 @@
-package settings
+package settings_test
 
 import (
 	"encoding/json"
+	"github.com/BryanCE/orch/packages/orch-go/internal/settings"
 	"os"
 	"path/filepath"
 	"testing"
@@ -22,10 +23,10 @@ type handlerScene struct {
 	handler *types.SettingsHandler
 }
 
-func (s handlerScene) writeJSON(file string, settings map[string]any) {
+func (s handlerScene) writeJSON(file string, values map[string]any) {
 	s.t.Helper()
-	body := map[string]any{"schemaVersion": SETTINGS_SCHEMA}
-	for key, value := range settings {
+	body := map[string]any{"schemaVersion": settings.SETTINGS_SCHEMA}
+	for key, value := range values {
 		body[key] = value
 	}
 	data, err := json.MarshalIndent(body, "", "  ")
@@ -40,15 +41,15 @@ func (s handlerScene) writeJSON(file string, settings map[string]any) {
 	}
 }
 
-func (s handlerScene) writeGlobal(settings map[string]any) {
+func (s handlerScene) writeGlobal(values map[string]any) {
 	s.t.Helper()
-	settings["runtime"] = "node"
-	s.writeJSON(string(SettingsPath(s.global)), settings)
+	values["runtime"] = "node"
+	s.writeJSON(string(settings.SettingsPath(s.global)), values)
 }
 
-func (s handlerScene) writeProject(settings map[string]any) {
+func (s handlerScene) writeProject(values map[string]any) {
 	s.t.Helper()
-	s.writeJSON(filepath.Join(s.project, ".orch", "settings.json"), settings)
+	s.writeJSON(filepath.Join(s.project, ".orch", "settings.json"), values)
 }
 
 func (s handlerScene) forProject() types.ProjectSettings {
@@ -95,7 +96,7 @@ func runHandlerScenario(t *testing.T, global map[string]any, run func(handlerSce
 		t.Fatal(err)
 	}
 	scene.writeGlobal(global)
-	scene.handler = CreateSettingsHandler(testRegistry(t), FileSettingsManager(testRegistry(t), types.OrchDir(orchDir)), func(string) {})
+	scene.handler = settings.CreateSettingsHandler(settings.TestRegistry(t), settings.FileSettingsManager(settings.TestRegistry(t), types.OrchDir(orchDir)), func(string) {})
 	defer scene.handler.Stop()
 	return run(scene)
 }
@@ -149,7 +150,7 @@ var handlerScenarios = map[string]func(*testing.T) []any{
 				return []any{global.Settings.Fleet.MaxAgentsPerTab, s.forProject().Settings.Fleet.MaxDepth}
 			}
 			before := held()
-			if err := os.WriteFile(string(SettingsPath(s.global)), []byte("{not json"), 0o644); err != nil {
+			if err := os.WriteFile(string(settings.SettingsPath(s.global)), []byte("{not json"), 0o644); err != nil {
 				t.Fatal(err)
 			}
 			if err := s.handler.Reload(); err != nil {

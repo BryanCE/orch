@@ -7,6 +7,7 @@ import (
 
 	"github.com/BryanCE/orch/packages/orch-go/internal/orchd"
 	"github.com/BryanCE/orch/packages/orch-go/internal/parity"
+	"github.com/BryanCE/orch/packages/orch-go/internal/schema"
 	"github.com/BryanCE/orch/packages/orch-go/internal/types"
 )
 
@@ -119,4 +120,13 @@ func testRegistry(t testing.TB) *Registry {
 		t.Fatal(err)
 	}
 	return reg
+}
+
+func treeOf(t *testing.T, text string) *schema.Value {
+	t.Helper()
+	root, err := schema.Decode([]byte(text))
+	if err != nil {
+		t.Fatal(err)
+	}
+	return root
 }

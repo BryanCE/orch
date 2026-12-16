@@ -1,6 +1,7 @@
-package settings
+package settings_test
 
 import (
+	"github.com/BryanCE/orch/packages/orch-go/internal/settings"
 	"os"
 	"path/filepath"
 	"testing"
@@ -12,9 +13,9 @@ func TestAppendSystemParity(t *testing.T) {
 	for _, call := range parity.LiveCalls(t, "scripts/parity/settings/append-system.ts") {
 		switch call.Fn {
 		case "PromptEntry":
-			parity.Same(t, call, PromptEntryFromText(parity.Arg[string](t, call, 0)))
+			parity.Same(t, call, settings.PromptEntryFromText(parity.Arg[string](t, call, 0)))
 		case "PromptPath":
-			parity.Same(t, call, promptPathFrom(parity.Arg[string](t, call, 0), parity.Arg[string](t, call, 1), os.Getenv))
+			parity.Same(t, call, settings.PromptPathFrom(parity.Arg[string](t, call, 0), parity.Arg[string](t, call, 1), os.Getenv))
 		default:
 			t.Fatalf("unknown parity function %s", call.Fn)
 		}
@@ -23,8 +24,8 @@ func TestAppendSystemParity(t *testing.T) {
 
 func TestPromptEntriesReadWriteAndDefaultRemoval(t *testing.T) {
 	root := t.TempDir()
-	file := DefaultPromptFile{Path: promptPath(filepath.Join(root, "APPEND_SYSTEM.md"))}
-	written, err := writePromptEntries(file, []PromptEntry{"first", "second\nline"})
+	file := settings.DefaultPromptFile{Path: settings.PromptPath(filepath.Join(root, "APPEND_SYSTEM.md"))}
+	written, err := settings.WritePromptEntries(file, []settings.PromptEntry{"first", "second\nline"})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -38,14 +39,14 @@ func TestPromptEntriesReadWriteAndDefaultRemoval(t *testing.T) {
 	if string(data) != "first\n\nsecond\nline\n" {
 		t.Fatalf("file contents %q", data)
 	}
-	read, err := readPromptEntries(file)
+	read, err := settings.ReadPromptEntries(file)
 	if err != nil {
 		t.Fatal(err)
 	}
 	if len(read) != 2 || read[1] != "second\nline" {
 		t.Fatalf("read entries: %#v", read)
 	}
-	if _, err := writePromptEntries(file, []PromptEntry{}); err != nil {
+	if _, err := settings.WritePromptEntries(file, []settings.PromptEntry{}); err != nil {
 		t.Fatal(err)
 	}
 	if _, err := os.Stat(string(file.Path)); !os.IsNotExist(err) {

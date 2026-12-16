@@ -1,7 +1,8 @@
-package settings
+package settings_test
 
 import (
 	"github.com/BryanCE/orch/packages/orch-go/internal/orchd"
+	"github.com/BryanCE/orch/packages/orch-go/internal/settings"
 	"testing"
 
 	"github.com/BryanCE/orch/packages/orch-go/internal/parity"
@@ -13,27 +14,27 @@ func TestReadParity(t *testing.T) {
 		t.Run(call.Fn, func(t *testing.T) {
 			switch call.Fn {
 			case "declaredRuntime":
-				parity.Same(t, call, DeclaredRuntime(parity.Arg[types.OrchSettings](t, call, 0)))
+				parity.Same(t, call, settings.DeclaredRuntime(parity.Arg[types.OrchSettings](t, call, 0)))
 			case "resolveWithSource":
-				options := parity.Arg[ResolveOptions](t, call, 0)
-				parity.Same(t, call, ResolveWithSource(options))
+				options := parity.Arg[settings.ResolveOptions](t, call, 0)
+				parity.Same(t, call, settings.ResolveWithSource(options))
 			case "resolveSetting":
-				options := parity.Arg[ResolveOptions](t, call, 0)
-				parity.Same(t, call, ResolveSetting(options))
+				options := parity.Arg[settings.ResolveOptions](t, call, 0)
+				parity.Same(t, call, settings.ResolveSetting(options))
 			case "logLevelFor":
 				parity.Same(t, call, logLevelAnswer(t, call))
 			case "absentSettingsMessage":
-				parity.Same(t, call, AbsentSettingsMessage(parity.Arg[string](t, call, 0)))
+				parity.Same(t, call, settings.AbsentSettingsMessage(parity.Arg[string](t, call, 0)))
 			case "allowlistWithDefault":
 				patterns := parity.Arg[[]string](t, call, 0)
 				recorded := parity.Arg[string](t, call, 1)
-				parity.Same(t, call, AllowlistWithDefault(patterns, orchd.Some(recorded)))
+				parity.Same(t, call, settings.AllowlistWithDefault(patterns, orchd.Some(recorded)))
 			case "matchesModelPattern":
-				parity.Same(t, call, MatchesModelPattern(parity.Arg[[]string](t, call, 0), parity.Arg[string](t, call, 1)))
+				parity.Same(t, call, settings.MatchesModelPattern(parity.Arg[[]string](t, call, 0), parity.Arg[string](t, call, 1)))
 			case "allowedModelPatterns":
-				settings := parity.Arg[types.OrchSettings](t, call, 0)
+				cfg := parity.Arg[types.OrchSettings](t, call, 0)
 				harness := parity.Arg[types.AdapterId](t, call, 1)
-				parity.Same(t, call, AllowedModelPatterns(settings, harness))
+				parity.Same(t, call, settings.AllowedModelPatterns(cfg, harness))
 			default:
 				t.Fatalf("unknown parity function %q", call.Fn)
 			}
@@ -48,6 +49,6 @@ func logLevelAnswer(t *testing.T, call parity.Call) types.LogLevel {
 	if len(call.Args) == 2 {
 		env, settingsIndex = parity.Arg[string](t, call, 0), 1
 	}
-	settings := parity.Arg[LogSettings](t, call, settingsIndex)
-	return LogLevelFor(func(string) string { return env }, settings)
+	cfg := parity.Arg[settings.LogSettings](t, call, settingsIndex)
+	return settings.LogLevelFor(func(string) string { return env }, cfg)
 }

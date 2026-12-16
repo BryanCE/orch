@@ -1,7 +1,8 @@
-package settings
+package settings_test
 
 import (
 	"github.com/BryanCE/orch/packages/orch-go/internal/orchd"
+	"github.com/BryanCE/orch/packages/orch-go/internal/settings"
 	"os"
 	"path/filepath"
 	"strings"
@@ -12,7 +13,7 @@ import (
 
 func mustDefects(t *testing.T, text orchd.Optional[string]) []types.SettingsDefect {
 	t.Helper()
-	defects, err := SettingsDefectsIn(testRegistry(t), text)
+	defects, err := settings.SettingsDefectsIn(settings.TestRegistry(t), text)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -49,7 +50,7 @@ func TestSettingsDefectsInAcceptsAnEmptyObject(t *testing.T) {
 
 func TestSettingsDefectsReadsTheFile(t *testing.T) {
 	dir := t.TempDir()
-	missing, err := SettingsDefects(testRegistry(t), filepath.Join(dir, "absent.json"))
+	missing, err := settings.SettingsDefects(settings.TestRegistry(t), filepath.Join(dir, "absent.json"))
 	if err != nil || len(missing) != 0 {
 		t.Fatalf("a missing file = %+v, %v", missing, err)
 	}
@@ -57,7 +58,7 @@ func TestSettingsDefectsReadsTheFile(t *testing.T) {
 	if err := os.WriteFile(file, []byte("["), 0o600); err != nil {
 		t.Fatal(err)
 	}
-	defects, err := SettingsDefects(testRegistry(t), file)
+	defects, err := settings.SettingsDefects(settings.TestRegistry(t), file)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -67,14 +68,14 @@ func TestSettingsDefectsReadsTheFile(t *testing.T) {
 }
 
 func TestSettingsDefectsRefusesAFileItCannotRead(t *testing.T) {
-	if _, err := SettingsDefects(testRegistry(t), t.TempDir()); err == nil {
+	if _, err := settings.SettingsDefects(settings.TestRegistry(t), t.TempDir()); err == nil {
 		t.Fatal("a directory read as a settings file")
 	}
 }
 
 func TestIgnoredSettingsKeysNeedsAReadableFile(t *testing.T) {
 	dir := t.TempDir()
-	keys, err := IgnoredSettingsKeys(testRegistry(t), filepath.Join(dir, "absent.json"))
+	keys, err := settings.IgnoredSettingsKeys(settings.TestRegistry(t), filepath.Join(dir, "absent.json"))
 	if err != nil || len(keys) != 0 {
 		t.Fatalf("a missing file = %v, %v", keys, err)
 	}
@@ -82,7 +83,7 @@ func TestIgnoredSettingsKeysNeedsAReadableFile(t *testing.T) {
 	if err := os.WriteFile(file, []byte("{broken"), 0o600); err != nil {
 		t.Fatal(err)
 	}
-	keys, err = IgnoredSettingsKeys(testRegistry(t), file)
+	keys, err = settings.IgnoredSettingsKeys(settings.TestRegistry(t), file)
 	if err != nil || len(keys) != 0 {
 		t.Fatalf("a broken file = %v, %v", keys, err)
 	}

@@ -1,8 +1,9 @@
-package settings
+package settings_test
 
 import (
 	"encoding/json"
 	"errors"
+	"github.com/BryanCE/orch/packages/orch-go/internal/settings"
 	"os"
 	"path/filepath"
 	"strings"
@@ -32,9 +33,9 @@ func TestAutomaticSettingsRepairParity(t *testing.T) {
 					t.Fatal(err)
 				}
 			}
-			reg := testRegistry(t)
-			manager := FileSettingsManager(reg, types.OrchDir(work))
-			repair, err := AutomaticSettingsRepair(reg, manager)
+			reg := settings.TestRegistry(t)
+			manager := settings.FileSettingsManager(reg, types.OrchDir(work))
+			repair, err := settings.AutomaticSettingsRepair(reg, manager)
 			if err != nil {
 				parity.SameError(t, call, errors.New(strings.ReplaceAll(err.Error(), work, "<dir>")))
 				return

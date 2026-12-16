@@ -1,9 +1,10 @@
-package settings
+package settings_test
 
 import (
 	"context"
 	"encoding/json"
 	"github.com/BryanCE/orch/packages/orch-go/internal/orchd"
+	"github.com/BryanCE/orch/packages/orch-go/internal/settings"
 	"testing"
 
 	"github.com/BryanCE/orch/packages/orch-go/internal/parity"
@@ -44,18 +45,18 @@ func TestDisplayParity(t *testing.T) {
 			} else {
 				manager.scope = types.GlobalSettingsScope{}
 			}
-			parity.Same(t, call, LayerLabel(manager))
+			parity.Same(t, call, settings.LayerLabel(manager))
 		case "displayValue":
-			parity.Same(t, call, DisplayTree(parity.Arg[*schema.Value](t, call, 0)))
+			parity.Same(t, call, settings.DisplayTree(parity.Arg[*schema.Value](t, call, 0)))
 		case "displaySetting":
 			kind := parity.Arg[types.SettingKind](t, call, 1)
 			value, err := types.DecodeSettingValue(kind.Kind, parity.Arg[json.RawMessage](t, call, 0))
 			if err != nil {
 				// A value of another kind than the setting's cannot be held, so it can only be shown as JSON.
-				parity.Same(t, call, DisplayTree(parity.Arg[*schema.Value](t, call, 0)))
+				parity.Same(t, call, settings.DisplayTree(parity.Arg[*schema.Value](t, call, 0)))
 				continue
 			}
-			parity.Same(t, call, DisplaySetting(value, kind))
+			parity.Same(t, call, settings.DisplaySetting(value, kind))
 		default:
 			t.Errorf("unknown parity function %q", call.Fn)
 		}

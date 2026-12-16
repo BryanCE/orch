@@ -54,10 +54,29 @@ type declared struct {
 	json   bool
 	// parent is the interface type an interface method belongs to; the method is as used as the type.
 	parent types.Object
+	// implements says the method satisfies an interface that has a method of its name.
+	implements bool
 }
 
 // measure is every exported name declared under internal in the module at root, classified.
 func measure(module loader.Module) ([]name, error) {
+	declarations, err := classified(module)
+	if err != nil {
+		return nil, err
+	}
+	names := make([]name, 0, len(declarations))
+	for _, declaration := range declarations {
+		names = append(names, declaration.name)
+	}
+	slices.SortFunc(names, func(a, b name) int {
+		return cmp.Or(cmp.Compare(a.file, b.file), cmp.Compare(a.line, b.line), cmp.Compare(a.label, b.label))
+	})
+	return names, nil
+}
+
+// classified is every exported declaration under internal in the module, with its class and whether an
+// interface reaches it.
+func classified(module loader.Module) ([]declared, error) {
 	absolute, err := filepath.Abs(module.Root)
 	if err != nil {
 		return nil, err
@@ -67,16 +86,11 @@ func measure(module loader.Module) ([]name, error) {
 	declarations := declarationsOf(whole, absolute)
 	references := referencesOf(loaded)
 	satisfied := interfaceReach(whole, absolute, references)
-	names := make([]name, 0, len(declarations))
-	for _, declaration := range declarations {
-		leaked := declaration.name
-		leaked.class = classify(loaded[0].Fset, declaration, references, satisfied)
-		names = append(names, leaked)
+	for index, declaration := range declarations {
+		declarations[index].name.class = classify(loaded[0].Fset, declaration, references, satisfied)
+		_, declarations[index].implements = satisfied[declaration.key]
 	}
-	slices.SortFunc(names, func(a, b name) int {
-		return cmp.Or(cmp.Compare(a.file, b.file), cmp.Compare(a.line, b.line), cmp.Compare(a.label, b.label))
-	})
-	return names, nil
+	return declarations, nil
 }
 
 // classify is the class of a declared name given every reference to it.

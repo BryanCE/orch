@@ -1,7 +1,8 @@
-package settings
+package settings_test
 
 import (
 	"encoding/json"
+	"github.com/BryanCE/orch/packages/orch-go/internal/settings"
 	"testing"
 
 	"github.com/BryanCE/orch/packages/orch-go/internal/parity"
@@ -14,11 +15,11 @@ func TestUnknownKeysParity(t *testing.T) {
 			switch call.Fn {
 			case "withKeys":
 				root := decodeParityValue(t, call.Args[0])
-				keys := parity.Arg[[]unknownKey](t, call, 1)
-				parity.Same(t, call, WithKeys(root, keys))
+				keys := parity.Arg[[]settings.UnknownKey](t, call, 1)
+				parity.Same(t, call, settings.WithKeys(root, keys))
 			case "checkSettingsKeys":
 				raw := decodeParityValue(t, call.Args[0])
-				check, err := CheckSettingsKeys(testRegistry(t), raw)
+				check, err := settings.CheckSettingsKeys(settings.TestRegistry(t), raw)
 				if err != nil {
 					t.Fatal(err)
 				}
@@ -30,9 +31,9 @@ func TestUnknownKeysParity(t *testing.T) {
 	}
 }
 
-func checkSettingsKeysParity(t *testing.T, check settingsKeyCheck) map[string]any {
+func checkSettingsKeysParity(t *testing.T, check settings.SettingsKeyCheck) map[string]any {
 	t.Helper()
-	unknownKeys := func(keys []unknownKey) []any {
+	unknownKeys := func(keys []settings.UnknownKey) []any {
 		result := make([]any, len(keys))
 		for i, key := range keys {
 			var value any
@@ -45,7 +46,7 @@ func checkSettingsKeysParity(t *testing.T, check settingsKeyCheck) map[string]an
 	}
 	typos := make([]any, len(check.Typos))
 	for i, typo := range check.Typos {
-		key := unknownKeys([]unknownKey{typo.Key})[0]
+		key := unknownKeys([]settings.UnknownKey{typo.Key})[0]
 		typos[i] = map[string]any{"key": key, "meant": typo.Meant}
 	}
 	result := map[string]any{"success": check.Result.Success}

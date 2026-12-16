@@ -19,7 +19,11 @@ import (
 func main() {
 	prune := flag.Bool("prune", false, "lower each baseline to what the code holds now, or create it")
 	list := flag.Bool("list", false, "list each exported name that no other package uses")
+	unexport := flag.Bool("unexport", false, "rename each name that nothing outside its package uses to its unexported form")
 	flag.Parse()
+	if *unexport {
+		os.Exit(exported.UnexportRoot(".", os.Stdout))
+	}
 	os.Exit(run(".", *prune, *list, os.Stdout))
 }
 

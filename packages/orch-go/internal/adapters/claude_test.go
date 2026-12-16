@@ -107,7 +107,7 @@ func TestClaudeVersionParity(t *testing.T) {
 			}
 			return ""
 		}
-		got := installedBinaryVersion(&versionCache{}, getenv, bin, "linux", timeout, func(string, int64) (string, error) { return "Claude Code 2.3.4", nil })
+		got := installedBinaryVersion(getenv, bin, "linux", timeout, func(string, int64) (string, error) { return "Claude Code 2.3.4", nil })
 		parity.Same(t, c, got)
 	}
 }
@@ -124,7 +124,7 @@ func TestClaudeVersionWithFakeRunner(t *testing.T) {
 		}
 		return ""
 	}
-	got := installedBinaryVersion(&versionCache{}, getenv, "claude", "linux", 50, func(file string, _ int64) (string, error) {
+	got := installedBinaryVersion(getenv, "claude", "linux", 50, func(file string, _ int64) (string, error) {
 		if file != binary {
 			t.Fatalf("file %s", file)
 		}

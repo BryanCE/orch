@@ -774,8 +774,6 @@ type claudeAdapter struct {
 	packageRoot string
 	// book is the presence the presence and result reads go through.
 	book *presence.Book
-	// version is the installed Claude's version, read once per binary.
-	version versionCache
 }
 
 // NewClaudeAdapter builds Claude's adapter. packageRoot is the installed orch package, which ships the mod and the hook shim;
@@ -1013,7 +1011,7 @@ func (a *claudeAdapter) Sync(orchDir types.OrchDir, settingsValue types.OrchSett
 
 // Installed is the installed Claude's version, absent when it is not installed or does not say.
 func (a *claudeAdapter) Installed(timeoutMs int64) orchd.Optional[string] {
-	return installedBinaryVersion(&a.version, os.Getenv, claudeBin, stdruntime.GOOS, timeoutMs, runClaudeVersion)
+	return installedBinaryVersion(os.Getenv, claudeBin, stdruntime.GOOS, timeoutMs, runClaudeVersion)
 }
 
 // ListModels reads Claude's models from the initialize answer of its model query.

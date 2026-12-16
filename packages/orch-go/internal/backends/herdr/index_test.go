@@ -140,7 +140,7 @@ func TestSpaceHomeCreateLabelsWorkspaceForSubject(t *testing.T) {
 
 func TestReportGoneHandleBecomesAgentGone(t *testing.T) {
 	code := "pane_not_found"
-	err := backends.GoneHandle[*herdrCommandError](func() error { return &herdrCommandError{Code: orchd.Some(code), Message: "gone"} }, "p1", "herdr", isGoneHandleCode, func(command *herdrCommandError) orchd.Optional[string] { return command.Code })
+	err := backends.GoneHandle[*herdrCommandError](func() error { return &herdrCommandError{Code: orchd.Some(code), message: "gone"} }, "p1", "herdr", isGoneHandleCode, func(command *herdrCommandError) orchd.Optional[string] { return command.Code })
 	var gone *control.AgentGoneError
 	if !errors.As(err, &gone) {
 		t.Fatalf("err = %#v, want an AgentGoneError", err)

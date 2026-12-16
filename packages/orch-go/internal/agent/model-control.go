@@ -75,9 +75,9 @@ func resolveRegistryModelJSON(requested json.RawMessage, find findRegistryModel,
 // modelControl exposes the model control commands and harness-selection callbacks.
 type modelControl struct {
 	ApplyControlCommand   func(model, id string) error
-	OnSessionStart        func() error
-	OnModelSelect         func(resolvedModel) error
-	OnThinkingLevelSelect func(thinkingLevel) error
+	onSessionStart        func() error
+	onModelSelect         func(resolvedModel) error
+	onThinkingLevelSelect func(thinkingLevel) error
 	Reassert              func() error
 }
 
@@ -126,12 +126,12 @@ func createModelControl(find findRegistryModel, setModel func(resolvedModel) err
 		refreshPresence()
 		return reportOutcome(outcome)
 	}
-	return modelControl{ApplyControlCommand: applyCommand, OnSessionStart: reassert, OnModelSelect: func(model resolvedModel) error {
+	return modelControl{ApplyControlCommand: applyCommand, onSessionStart: reassert, onModelSelect: func(model resolvedModel) error {
 		if !decideModelReassert(model, pin, applying) {
 			return nil
 		}
 		return reassert()
-	}, OnThinkingLevelSelect: func(level thinkingLevel) error {
+	}, onThinkingLevelSelect: func(level thinkingLevel) error {
 		if !decideThinkingReassert(level, pin, pinThinking, applying) {
 			return nil
 		}

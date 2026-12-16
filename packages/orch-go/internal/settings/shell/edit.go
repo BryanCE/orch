@@ -55,7 +55,7 @@ func keyOf(key Key) (*string, keyInfo) {
 func clearFilter(session *session) {
 	session.Filter = ""
 	session.Searching = false
-	session.FilterKeySpent = true
+	session.filterKeySpent = true
 	refocusVisible(session)
 }
 
@@ -64,7 +64,7 @@ func searchKey(session *session, char *string, info keyInfo) {
 	switch info.Name {
 	case "return":
 		session.Searching = false
-		session.FilterKeySpent = true
+		session.filterKeySpent = true
 		return
 	case "escape":
 		clearFilter(session)
@@ -178,8 +178,8 @@ func browseOnce(ctx context.Context, session *session) (string, error) {
 		}
 		return string(browseAgain), nil
 	}
-	if session.FilterKeySpent {
-		session.FilterKeySpent = false
+	if session.filterKeySpent {
+		session.filterKeySpent = false
 		return string(browseAgain), nil
 	}
 	if cancelled {

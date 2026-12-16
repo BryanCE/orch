@@ -106,9 +106,9 @@ func invalidSettingsError(file string, parsed *schema.Value, issues []schema.Iss
 
 // parsedSettings are the declared settings, and the keys another build wrote that this build keeps but ignores.
 type parsedSettings struct {
-	Settings types.SettingsFile
-	// Output is the declared settings with their keys in the schema's order, empty lists and all.
-	Output  *schema.Value
+	settings types.SettingsFile
+	// output is the declared settings with their keys in the schema's order, empty lists and all.
+	output  *schema.Value
 	Ignored []unknownKey
 }
 
@@ -128,7 +128,7 @@ func parseSettingsValue(reg *Registry, raw *schema.Value, file string) (parsedSe
 		}
 		return parsedSettings{}, fmt.Errorf("%s: not a settings key: %s\nFix the key by hand, or run: orch settings", file, strings.Join(named, ", "))
 	}
-	return parsedSettings{Settings: check.Result.Data, Output: check.Result.Output, Ignored: check.Ignored}, nil
+	return parsedSettings{settings: check.Result.Data, output: check.Result.Output, Ignored: check.Ignored}, nil
 }
 
 func validateSettingsJSON(text, file string) error {
@@ -173,7 +173,7 @@ func ReadSettingsFile(reg *Registry, file string) (*types.SettingsFile, error) {
 	if err != nil {
 		return nil, err
 	}
-	return &parsed.Settings, nil
+	return &parsed.settings, nil
 }
 
 // ReapUnreadableSettings moves an unreadable settings.json aside so `orch setup` can re-record from

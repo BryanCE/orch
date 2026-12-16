@@ -814,7 +814,7 @@ type hostAnswer[T any] struct {
 // hostUnreachable is why one linked host gave no answer.
 type hostUnreachable struct {
 	Host   string
-	Reason string
+	reason string
 }
 
 // linkedAnswers is what each linked host answered, and why each other host gave no answer.
@@ -838,7 +838,7 @@ func askLinkedHosts[T any](ctx context.Context, state *server.DaemonState, ask f
 		if errs[index] == nil {
 			result.Answers = append(result.Answers, hostAnswer[T]{Host: host.Name, Answer: answers[index]})
 		} else {
-			result.Unreachable = append(result.Unreachable, hostUnreachable{Host: host.Name, Reason: errs[index].Error()})
+			result.Unreachable = append(result.Unreachable, hostUnreachable{Host: host.Name, reason: errs[index].Error()})
 		}
 	}
 	return result, nil
@@ -863,7 +863,7 @@ func linkedQuestions(ctx context.Context, state *server.DaemonState) ([]orchd.Pe
 		return nil, err
 	}
 	for _, missed := range linked.Unreachable {
-		state.Services.Logger.Warn("questions.host-unanswered", orchlog.Text("host", missed.Host), orchlog.Text("error", missed.Reason))
+		state.Services.Logger.Warn("questions.host-unanswered", orchlog.Text("host", missed.Host), orchlog.Text("error", missed.reason))
 	}
 	questions := []orchd.PendingQuestion{}
 	for _, answer := range linked.Answers {

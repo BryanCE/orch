@@ -426,7 +426,7 @@ func answerWritten(w *socketWriter, state *connectionState, line wire.Line, writ
 	state.mu.Lock()
 	exchange := state.exchange
 	state.mu.Unlock()
-	if exchange == nil || wire.IsStreamMethod(exchange.Call.Match.Method) {
+	if exchange == nil || wire.IsStreamMethod(exchange.Call.match.Method) {
 		w.writeThen(wire.EncodeLine(line), written)
 		return
 	}

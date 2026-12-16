@@ -254,7 +254,7 @@ func (v *liveView) redraw(ctx context.Context) {
 		return
 	}
 	v.fleet = result.FleetStatus
-	v.host = result.Host
+	v.host = result.host
 	rendered := renderLiveStatus(v.fleet, v.tableOptions(), v.services.Now(), nil)
 	v.mu.Unlock()
 	commands.Stdout.Print(rendered)

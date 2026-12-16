@@ -36,7 +36,7 @@ type dispatchFlagSet struct {
 	PromptFile orchd.Optional[string]
 	// WithPaths is where the agent's context lives; each --with adds one. Orch checks each exists and never reads it.
 	WithPaths []string
-	// KeepContext sends the work onto the session the agent already has, instead of a clean one.
+	// keepContext sends the work onto the session the agent already has, instead of a clean one.
 	KeepContext bool
 	Positional  []string
 	Rename      orchd.Optional[string]
@@ -45,16 +45,16 @@ type dispatchFlagSet struct {
 // dispatchSettings is what one dispatch resolved before it sends.
 type dispatchSettings struct {
 	Adapter types.AdapterId
-	// Model is set only when this dispatch named a model; "" leaves the agent on the one it spawned with.
-	Model string
-	Raw   bool
-	JSON  bool
+	// model is set only when this dispatch named a model; "" leaves the agent on the one it spawned with.
+	model string
+	raw   bool
+	json  bool
 	Ent   orchd.Entity
-	View  *orchd.AgentView
+	view  *orchd.AgentView
 	// Handle is what the caller called the agent back to itself: its handle, else its key.
 	Handle      string
 	Prompt      string
-	KeepContext bool
+	keepContext bool
 }
 
 // resolveDriveTarget is a target a drive verb may take from a live holder with --steal, and the handle that
@@ -78,8 +78,8 @@ func pipedText(sourceName, instruction, result string) string {
 
 // deliveryIdentity is who a delivery went to and what it was.
 type deliveryIdentity struct {
-	Target string
-	Name   string
+	target string
+	name   string
 	Action shared.DeliveryAction
 }
 
@@ -87,20 +87,20 @@ func reportDelivery(identity deliveryIdentity, id string, ack types.DeliveryAck,
 	if json {
 		switch identity.Action {
 		case shared.DeliveryActionDispatch:
-			return commands.PrintJSON(orchd.DispatchOutput{Target: identity.Target, Name: identity.Name, Action: orchd.DispatchOutputActionDispatch, Id: string(id), Ack: orchd.DeliveryAck(ack)}, false)
+			return commands.PrintJSON(orchd.DispatchOutput{Target: identity.target, Name: identity.name, Action: orchd.DispatchOutputActionDispatch, Id: string(id), Ack: orchd.DeliveryAck(ack)}, false)
 		case shared.DeliveryActionMessage, shared.DeliveryActionAnswer:
 			action := orchd.MessageSentOutputActionMessage
 			if identity.Action == shared.DeliveryActionAnswer {
 				action = orchd.MessageSentOutputActionAnswer
 			}
-			return commands.PrintJSON(orchd.MessageSentOutput{Target: identity.Target, Name: identity.Name, Action: action, Id: string(id), Ack: orchd.DeliveryAck(ack)}, false)
+			return commands.PrintJSON(orchd.MessageSentOutput{Target: identity.target, Name: identity.name, Action: action, Id: string(id), Ack: orchd.DeliveryAck(ack)}, false)
 		case shared.DeliveryActionPipe:
-			return commands.PrintJSON(orchd.PipeOutput{Target: identity.Target, Name: identity.Name, Action: orchd.Pipe, Id: string(id), Ack: orchd.DeliveryAck(ack)}, false)
+			return commands.PrintJSON(orchd.PipeOutput{Target: identity.target, Name: identity.name, Action: orchd.Pipe, Id: string(id), Ack: orchd.DeliveryAck(ack)}, false)
 		case shared.DeliveryActionTask:
 			return fmt.Errorf("unsupported delivery action %s", identity.Action)
 		}
 	}
-	return shared.WriteDelivery(commands.Stdout, shared.Delivery{Target: identity.Target, Name: identity.Name, Action: identity.Action, ID: types.DeliveryId(id), Ack: ack}, shared.DeliveryOptions{JSON: false, Suffix: orchd.Some(suffix)})
+	return shared.WriteDelivery(commands.Stdout, shared.Delivery{Target: identity.target, Name: identity.name, Action: identity.Action, ID: types.DeliveryId(id), Ack: ack}, shared.DeliveryOptions{JSON: false, Suffix: orchd.Some(suffix)})
 }
 
 // CmdPipe hands the first agent's result to the second.
@@ -154,7 +154,7 @@ func CmdPipe(ctx context.Context, services types.DaemonClient, args []string) er
 	if err != nil {
 		return err
 	}
-	return reportDelivery(deliveryIdentity{Target: destinationKey, Name: commands.TargetName(resolvedDestination), Action: shared.DeliveryActionPipe}, result.Id, types.DeliveryAck(result.Ack), json, " from "+sourceName)
+	return reportDelivery(deliveryIdentity{target: destinationKey, name: commands.TargetName(resolvedDestination), Action: shared.DeliveryActionPipe}, result.Id, types.DeliveryAck(result.Ack), json, " from "+sourceName)
 }
 
 func readMessage(ctx context.Context, services types.DaemonClient, invocation cli.Invocation) error {
@@ -175,11 +175,11 @@ func readMessage(ctx context.Context, services types.DaemonClient, invocation cl
 
 // messageOutcome is what one message of a fan-out did: it was sent, or it was refused.
 type messageOutcome struct {
-	Sent   bool
-	Key    string
+	sent   bool
+	key    string
 	Name   string
 	Result wire.MessageResult
-	Reason string
+	reason string
 }
 
 // namedTarget is an agent a message goes to.
@@ -258,9 +258,9 @@ func messageEach(ctx context.Context, services types.DaemonClient, targets []nam
 	return util.MapWithLimit(ctx.Done(), targets, max(1, len(targets)), func(target namedTarget) (messageOutcome, error) {
 		result, err := commands.WriteRpc(ctx, services, wire.MessageCall(wire.MessageParams{Target: target.Key, Text: body}), gov, nil)
 		if err != nil {
-			return messageOutcome{Key: target.Key, Name: target.Name, Reason: err.Error()}, nil
+			return messageOutcome{key: target.Key, Name: target.Name, reason: err.Error()}, nil
 		}
-		return messageOutcome{Sent: true, Key: target.Key, Name: target.Name, Result: result}, nil
+		return messageOutcome{sent: true, key: target.Key, Name: target.Name, Result: result}, nil
 	})
 }
 
@@ -323,7 +323,7 @@ func splitMessageArgs(positional []string, all bool) ([]string, string) {
 func reportMessageOutcomes(services types.DaemonClient, outcomes []messageOutcome, suffix string, json bool) error {
 	allRefused := true
 	for _, outcome := range outcomes {
-		if outcome.Sent {
+		if outcome.sent {
 			allRefused = false
 			if err := reportSentMessage(outcome, suffix, json); err != nil {
 				return err
@@ -346,16 +346,16 @@ func reportSentMessage(outcome messageOutcome, suffix string, json bool) error {
 	if outcome.Result.Answered {
 		action = shared.DeliveryActionAnswer
 	}
-	return reportDelivery(deliveryIdentity{Target: outcome.Key, Name: outcome.Name, Action: action}, outcome.Result.Id, types.DeliveryAck(outcome.Result.Ack), json, suffix)
+	return reportDelivery(deliveryIdentity{target: outcome.key, name: outcome.Name, Action: action}, outcome.Result.Id, types.DeliveryAck(outcome.Result.Ack), json, suffix)
 }
 
 // reportRefusedMessage logs and reports a target that refused the message.
 func reportRefusedMessage(services types.DaemonClient, outcome messageOutcome, json bool) error {
-	services.Logger.ForAgent(types.AgentId(outcome.Key)).Warn("message.refused", orchlog.Text("reason", outcome.Reason), orchlog.Text("target", outcome.Key))
+	services.Logger.ForAgent(types.AgentId(outcome.key)).Warn("message.refused", orchlog.Text("reason", outcome.reason), orchlog.Text("target", outcome.key))
 	if json {
-		return commands.PrintJSON(orchd.MessageRefusedOutput{Target: outcome.Key, Name: outcome.Name, Refused: outcome.Reason}, false)
+		return commands.PrintJSON(orchd.MessageRefusedOutput{Target: outcome.key, Name: outcome.Name, Refused: outcome.reason}, false)
 	}
-	commands.Stdout.Print(fmt.Sprintf("Refused %s: %s\n", outcome.Name, outcome.Reason))
+	commands.Stdout.Print(fmt.Sprintf("Refused %s: %s\n", outcome.Name, outcome.reason))
 	return nil
 }
 
@@ -387,17 +387,17 @@ func CmdModel(ctx context.Context, services types.DaemonClient, args []string) e
 		return err
 	}
 	if json {
-		return commands.PrintJSON(orchd.ModelOutput{Target: handle, Name: label, Requested: modelArg, Old: result.Old, Now: result.Now, Unchanged: result.Unchanged}, false)
+		return commands.PrintJSON(orchd.ModelOutput{Target: handle, Name: label, Requested: modelArg, Old: result.old, Now: result.now, Unchanged: result.unchanged}, false)
 	}
-	if result.Unchanged {
-		commands.Stdout.Print(fmt.Sprintf("Kept %s on %s; no change.\n", label, result.Now))
+	if result.unchanged {
+		commands.Stdout.Print(fmt.Sprintf("Kept %s on %s; no change.\n", label, result.now))
 		return nil
 	}
 	previous := "(unknown)"
-	if result.Old.Set {
-		previous = result.Old.Value
+	if result.old.Set {
+		previous = result.old.Value
 	}
-	commands.Stdout.Print(fmt.Sprintf("Changed %s's model: %s %s %s.\n", label, previous, util.ARROW, result.Now))
+	commands.Stdout.Print(fmt.Sprintf("Changed %s's model: %s %s %s.\n", label, previous, util.ARROW, result.now))
 	return nil
 }
 
@@ -433,9 +433,9 @@ func modelSpecFor(ctx context.Context, services types.DaemonClient, resolved com
 // modelChange is what retargeting an agent's model found: the model it held, the one it holds now,
 // and whether the two are the same.
 type modelChange struct {
-	Old       orchd.Optional[string]
-	Now       string
-	Unchanged bool
+	old       orchd.Optional[string]
+	now       string
+	unchanged bool
 }
 
 // setAgentModel retargets an agent's model. It returns the agent's own reason when it refuses — the
@@ -463,12 +463,12 @@ func setAgentModel(ctx context.Context, services types.DaemonClient, agentKey, m
 	if _, err := commands.WriteRpc(ctx, services, wire.SetModelCall(wire.SetModelParams{Target: agentKey, Model: modelArg}), gov, nil); err != nil {
 		return modelChange{}, err
 	}
-	return modelChange{Old: previous, Now: modelArg, Unchanged: previous == orchd.Some(modelArg)}, nil
+	return modelChange{old: previous, now: modelArg, unchanged: previous == orchd.Some(modelArg)}, nil
 }
 
 // dispatched is what orchd accepted for one dispatch.
 type dispatched struct {
-	Accepted bool
+	accepted bool
 	ID       types.DispatchId
 	Ack      types.DeliveryAck
 }
@@ -502,7 +502,7 @@ func DispatchToAgent(ctx context.Context, services types.DaemonClient, logger ty
 	// the CLI can name the dispatch it just made — without this record half the system writes nothing
 	// anywhere, ever.
 	logger.ForCorrelation(types.CorrelationId(delivered.Id)).ForAgent(types.AgentId(key)).Info("dispatch.cli-accepted", orchlog.Text("target", key))
-	return dispatched{Accepted: true, ID: types.DispatchId(delivered.Id), Ack: types.DeliveryAck(delivered.Ack)}, nil
+	return dispatched{accepted: true, ID: types.DispatchId(delivered.Id), Ack: types.DeliveryAck(delivered.Ack)}, nil
 }
 
 // recordAdoptedAgent records the row for an agent this dispatch just adopted. A spawned agent already
@@ -547,7 +547,7 @@ func renameBeforeDispatch(ctx context.Context, services types.DaemonClient, sett
 	if outcome == nil {
 		return refusal.Die(fmt.Sprintf("Could not rename %s.", currentName))
 	}
-	if !settings.JSON {
+	if !settings.json {
 		commands.Stdout.Print(fmt.Sprintf("%s\n", lifecycle.RenamedLine(currentName, newName, *outcome)))
 	}
 	return nil
@@ -556,7 +556,7 @@ func renameBeforeDispatch(ctx context.Context, services types.DaemonClient, sett
 // admittedTuning is the tuning a dispatch runs on, and whether its harness takes a pin.
 type admittedTuning struct {
 	Tuning     policy.Tuning
-	TakesModel bool
+	takesModel bool
 }
 
 // admitDispatchTuning is the tuning this dispatch runs on: the one the agent holds unless the dispatch
@@ -570,8 +570,8 @@ func admitDispatchTuning(ctx context.Context, services types.DaemonClient, setti
 	adapter := settings.Adapter
 	pinned := policy.AgentTuning{}
 	var pinnedModel orchd.Optional[string]
-	if settings.View != nil {
-		pinned = policy.PinnedTuning(*settings.View)
+	if settings.view != nil {
+		pinned = policy.PinnedTuning(*settings.view)
 		pinnedModel = pinned.Model
 	}
 	tuning, err := session.ResolveTuningOrDie(flags.AgentFlags, current, adapter, &pinned)
@@ -585,19 +585,19 @@ func admitDispatchTuning(ctx context.Context, services types.DaemonClient, setti
 	if err := spawn.RefuseModelChange(adapter, admitted, pinnedModel, admitted.Model); err != nil {
 		return admittedTuning{}, err
 	}
-	return admittedTuning{Tuning: policy.Tuning{Model: admitted.Model, Thinking: tuning.Thinking}, TakesModel: admitted.TakesModel}, nil
+	return admittedTuning{Tuning: policy.Tuning{Model: admitted.Model, Thinking: tuning.Thinking}, takesModel: admitted.TakesModel}, nil
 }
 
 // prepareSession gives new work a clean session unless the caller asked to keep the old one. The model
 // is pinned AFTER the clear, because a clear drops it.
 func prepareSession(ctx context.Context, services types.DaemonClient, settings dispatchSettings, admitted admittedTuning, key, name string, steal bool) (policy.Tuning, error) {
 	tuning := admitted.Tuning
-	if !settings.KeepContext {
+	if !settings.keepContext {
 		if _, err := lifecycle.ClearSession(ctx, services, key, steal); err != nil {
 			return policy.Tuning{}, err
 		}
 	}
-	if !admitted.TakesModel {
+	if !admitted.takesModel {
 		return tuning, nil
 	}
 	pin := spawn.ModelPin{Key: key, Handle: settings.Handle, Name: name, Model: tuning.Model, Thinking: types.ThinkingLevel(tuning.Thinking)}
@@ -620,7 +620,7 @@ func CmdDispatch(ctx context.Context, services types.DaemonClient, args []string
 	if err != nil {
 		return err
 	}
-	currentName := commands.TargetName(commands.ResolvedTarget{View: resolved.View, Entity: resolved.Ent})
+	currentName := commands.TargetName(commands.ResolvedTarget{View: resolved.view, Entity: resolved.Ent})
 	effectiveName := currentName
 	if flags.Rename.Set {
 		effectiveName = flags.Rename.Value
@@ -645,18 +645,18 @@ func CmdDispatch(ctx context.Context, services types.DaemonClient, args []string
 		return err
 	}
 	headerContext := placement.WorkerHeaderContextOf(self, current, dispatchWorkerPlace(resolved))
-	result, err := DispatchToAgent(ctx, services, services.Logger, key, resolved.Prompt, types.DispatchToAgentOptions{Raw: resolved.Raw, Harness: resolved.Adapter, Context: &headerContext, Gov: &gov})
+	result, err := DispatchToAgent(ctx, services, services.Logger, key, resolved.Prompt, types.DispatchToAgentOptions{Raw: resolved.raw, Harness: resolved.Adapter, Context: &headerContext, Gov: &gov})
 	if err != nil {
 		return err
 	}
-	if resolved.View == nil {
+	if resolved.view == nil {
 		if err := recordAdoptedAgent(ctx, services, self, key, resolved, tuning); err != nil {
 			return err
 		}
 	}
 	// The id names this dispatch in `orch status` (.dispatchId): matching the two proves the agent runs
 	// the prompt this command sent, not some other delivery.
-	return reportDelivery(deliveryIdentity{Target: key, Name: effectiveName, Action: shared.DeliveryActionDispatch}, string(result.ID), result.Ack, resolved.JSON, "")
+	return reportDelivery(deliveryIdentity{target: key, name: effectiveName, Action: shared.DeliveryActionDispatch}, string(result.ID), result.Ack, resolved.json, "")
 }
 
 // renameForDispatch renames the agent before the dispatch, when --rename was given.
@@ -669,12 +669,12 @@ func renameForDispatch(ctx context.Context, services types.DaemonClient, resolve
 
 // dispatchWorkerPlace is the checkout the dispatched worker runs in: the recorded view's, when the agent has one.
 func dispatchWorkerPlace(resolved dispatchSettings) *placement.WorkerPlace {
-	if resolved.View == nil {
+	if resolved.view == nil {
 		return nil
 	}
 	place := &placement.WorkerPlace{}
-	place.Environment.Cwd = resolved.View.Environment.Cwd
-	place.Environment.Branch = resolved.View.Environment.Branch
+	place.Environment.Cwd = resolved.view.Environment.Cwd
+	place.Environment.Branch = resolved.view.Environment.Branch
 	return place
 }
 
@@ -734,7 +734,7 @@ func resolveDispatchSettings(ctx context.Context, services types.DaemonClient, s
 	if err != nil {
 		return dispatchSettings{}, err
 	}
-	return dispatchSettings{Adapter: adapter, Model: session.RequestedModel(flags.AgentFlags).Value, Raw: flags.Raw, JSON: flags.JSON, Ent: ent, View: resolved.View, Handle: handle, Prompt: workerprompt.TaskWithReferences(prompt, references), KeepContext: flags.KeepContext}, nil
+	return dispatchSettings{Adapter: adapter, model: session.RequestedModel(flags.AgentFlags).Value, raw: flags.Raw, json: flags.JSON, Ent: ent, view: resolved.View, Handle: handle, Prompt: workerprompt.TaskWithReferences(prompt, references), keepContext: flags.KeepContext}, nil
 }
 
 // dispatchTargetAndPrompt reads the dispatch target (the first positional) and the prompt body; both are required.

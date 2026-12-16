@@ -16,10 +16,10 @@ type route struct {
 	Method   string
 	Verb     string
 	Path     string
-	Tag      string
+	tag      string
 	Summary  string
 	Internal bool
-	Stream   bool
+	stream   bool
 	Fields   []field
 }
 
@@ -122,10 +122,10 @@ func routeOf(path, verb string, op, schemas *schema.Value) (route, error) {
 		Method:   method,
 		Verb:     verb,
 		Path:     path,
-		Tag:      tags.Items[0].Str,
+		tag:      tags.Items[0].Str,
 		Summary:  summary,
 		Internal: internal != nil && internal.Kind == schema.Bool && internal.Bool,
-		Stream:   op.Get("responses").Get("200").Get("content").Get("application/x-ndjson") != nil,
+		stream:   op.Get("responses").Get("200").Get("content").Get("application/x-ndjson") != nil,
 		Fields:   fields,
 	}, nil
 }
@@ -287,7 +287,7 @@ func routesSource(data []byte) ([]byte, error) {
 	}
 	out.WriteString("var Routes = []Route{\n")
 	for _, r := range routes {
-		fmt.Fprintf(&out, "\t{Method: %q, Verb: %q, Path: %q, Tag: %q, Summary: %q, Internal: %t, Stream: %t, Fields: []RouteField{", r.Method, r.Verb, r.Path, r.Tag, r.Summary, r.Internal, r.Stream)
+		fmt.Fprintf(&out, "\t{Method: %q, Verb: %q, Path: %q, Tag: %q, Summary: %q, Internal: %t, Stream: %t, Fields: []RouteField{", r.Method, r.Verb, r.Path, r.tag, r.Summary, r.Internal, r.stream)
 		for i, f := range r.Fields {
 			if i > 0 {
 				out.WriteString(", ")

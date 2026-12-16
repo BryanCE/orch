@@ -82,7 +82,7 @@ func targetMatches[T any](items []T, matches func(T) bool, live func(T) bool) []
 // agent it found, or neither. Both halves travel together because a step can learn one without
 // the other.
 type targetResolution struct {
-	Ent  *orchd.Entity
+	ent  *orchd.Entity
 	View *orchd.AgentView
 }
 
@@ -125,7 +125,7 @@ func resolveFromInventory(entities []orchd.Entity, views map[string]orchd.AgentV
 	view := shared.ViewForKey(views, entity.Key)
 	canonical := canonicalForStalePane(entities, *entity)
 	if canonical == nil {
-		return targetResolution{Ent: entity, View: view}, nil
+		return targetResolution{ent: entity, View: view}, nil
 	}
 	if view == nil {
 		for _, row := range views {
@@ -137,7 +137,7 @@ func resolveFromInventory(entities []orchd.Entity, views map[string]orchd.AgentV
 			}
 		}
 	}
-	return targetResolution{Ent: canonical, View: view}, nil
+	return targetResolution{ent: canonical, View: view}, nil
 }
 
 func resolveFromViews(entities []orchd.Entity, views map[string]orchd.AgentView, panes herePanes, presence map[string]orchd.PresenceEntry, target string) (targetResolution, error) {
@@ -155,7 +155,7 @@ func resolveFromViews(entities []orchd.Entity, views map[string]orchd.AgentView,
 	if hasPane {
 		handle = pane.Handle
 	}
-	return targetResolution{Ent: soleLinkedEntity(entities, address, handle, found.Name), View: found}, nil
+	return targetResolution{ent: soleLinkedEntity(entities, address, handle, found.Name), View: found}, nil
 }
 
 // soleLinkedEntity is the one entity that belongs to the view at address, pane handle or name; nil when
@@ -313,7 +313,7 @@ func resolveComposedTarget(filtered []orchd.Entity, views map[string]orchd.Agent
 	if err != nil {
 		return targetResolution{}, err
 	}
-	if inventory.Ent != nil {
+	if inventory.ent != nil {
 		return inventory, nil
 	}
 	return resolveFromViews(filtered, views, panes, presence, target)
@@ -321,17 +321,17 @@ func resolveComposedTarget(filtered []orchd.Entity, views map[string]orchd.Agent
 
 // viewForResolution is the view a resolution names, or the one held under its entity's key.
 func viewForResolution(composed targetResolution, views map[string]orchd.AgentView) *orchd.AgentView {
-	if composed.View != nil || composed.Ent == nil {
+	if composed.View != nil || composed.ent == nil {
 		return composed.View
 	}
-	return shared.ViewForKey(views, composed.Ent.Key)
+	return shared.ViewForKey(views, composed.ent.Key)
 }
 
 // entityForResolution is the entity a resolution names, built from its view when it has none; nil when
 // the resolution names neither.
 func entityForResolution(composed targetResolution, panes herePanes, presence map[string]orchd.PresenceEntry) *orchd.Entity {
-	if composed.Ent != nil {
-		return composed.Ent
+	if composed.ent != nil {
+		return composed.ent
 	}
 	if composed.View == nil {
 		return nil

@@ -11,6 +11,17 @@ import (
 	"github.com/BryanCE/orch/packages/orch-go/internal/orchd"
 )
 
+// removeStoreFiles removes the store file and its sidecars, as a reset does.
+func removeStoreFiles(t *testing.T, orchDir string) {
+	t.Helper()
+	path := filepath.Join(orchDir, orchd.StoreFilesDatabase)
+	for _, suffix := range []string{"", "-wal", "-shm"} {
+		if err := os.Remove(path + suffix); err != nil && !os.IsNotExist(err) {
+			t.Fatal(err)
+		}
+	}
+}
+
 func TestHandleReopenFollowsTheReplacedFile(t *testing.T) {
 	ctx := context.Background()
 	orchDir := t.TempDir()
@@ -33,12 +44,7 @@ func TestHandleReopenFollowsTheReplacedFile(t *testing.T) {
 	if err := handle.Close(); err != nil {
 		t.Fatal(err)
 	}
-	path := filepath.Join(orchDir, orchd.StoreFilesDatabase)
-	for _, suffix := range []string{"", "-wal", "-shm"} {
-		if err := os.Remove(path + suffix); err != nil && !os.IsNotExist(err) {
-			t.Fatal(err)
-		}
-	}
+	removeStoreFiles(t, orchDir)
 	if err := handle.Reopen(ctx); err != nil {
 		t.Fatal(err)
 	}

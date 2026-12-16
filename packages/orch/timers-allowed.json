@@ -16,10 +16,6 @@
       "count": 1,
       "reason": "deadline: The timer bounds an external command that normally exits by process event but could hang indefinitely."
     },
-    "sleep": {
-      "count": 1,
-      "reason": "backoff: The second catalogue attempt follows an outside command failure; no event indicates that the failed harness is ready to retry."
-    },
     "time.NewTimer": {
       "count": 1,
       "reason": "backoff: The second catalogue attempt follows an outside command failure; no event indicates that the failed harness is ready to retry."

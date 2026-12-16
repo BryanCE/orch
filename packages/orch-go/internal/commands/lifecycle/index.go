@@ -147,9 +147,9 @@ type requiredTargets struct {
 	Self       commands.CallerSelf
 	Targets    []string
 	All        bool
-	JSON       bool
-	Steal      bool
-	Selection  types.AgentFlags
+	json       bool
+	steal      bool
+	selection  types.AgentFlags
 }
 
 // lifecycleCall parses a lifecycle call, resolves its caller and targets, and gathers its flags.
@@ -172,7 +172,7 @@ func lifecycleCall(ctx context.Context, services types.DaemonClient, verb string
 	flags := invocation.Flags
 	return requiredTargets{
 		Invocation: invocation, Self: self, Targets: targets, All: all,
-		JSON: flags.Has("--json"), Steal: flags.Has("--steal"), Selection: commands.AgentFlags(flags),
+		json: flags.Has("--json"), steal: flags.Has("--steal"), selection: commands.AgentFlags(flags),
 	}, nil
 }
 

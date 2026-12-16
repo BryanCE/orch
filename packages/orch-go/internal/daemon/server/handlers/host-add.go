@@ -163,7 +163,7 @@ func AuthorizeHostHandler(state *server.DaemonState) func(ctx context.Context, p
 		ending := &heldScreenEnding{
 			Reason: loginEnded,
 			// Nobody is left to type into the login once its viewer lets go.
-			Release: func() {
+			release: func() {
 				if held.Has(login) {
 					if err := held.Kill(key); err != nil {
 						state.Services.Logger.Warn("host.login-release-failed", orchlog.Text("error", err.Error()))

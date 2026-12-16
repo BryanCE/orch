@@ -17,8 +17,6 @@ const (
 	deleteAccess          = 0x10000
 )
 
-var setFileInformationByHandle = syscall.NewLazyDLL("kernel32.dll").NewProc("SetFileInformationByHandle")
-
 // renameAttempts bounds the retries of a rename that another process blocks for a moment, as cmd/go's robustio
 // does: an antivirus scan opens a new file without delete sharing. 12 attempts wait about one second in all.
 const renameAttempts = 12
@@ -57,6 +55,7 @@ func renameOnce(from, to string) (err error) {
 	if err != nil {
 		return err
 	}
+	setFileInformationByHandle := syscall.NewLazyDLL("kernel32.dll").NewProc("SetFileInformationByHandle")
 	if done, _, callErr := setFileInformationByHandle.Call(uintptr(handle), fileRenameInfoEx, uintptr(unsafe.Pointer(&info[0])), uintptr(len(info))); done == 0 {
 		return callErr
 	}

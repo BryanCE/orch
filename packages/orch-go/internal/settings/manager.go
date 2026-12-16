@@ -59,7 +59,7 @@ func SettingsManagerOver(reg *Registry, storage SettingsStorage) *Manager {
 		if err != nil {
 			return nil, err
 		}
-		value, err := SettingsFromFile(string(manager.file), parsed.Settings)
+		value, err := SettingsFromFile(string(manager.file), parsed.settings)
 		if err != nil {
 			return nil, err
 		}
@@ -74,7 +74,7 @@ func SettingsManagerOver(reg *Registry, storage SettingsStorage) *Manager {
 		policy := settingsLockPolicy{Retries: int(defaults.Retries), IntervalMs: defaults.IntervalMs, StaleMs: defaults.StaleMs}
 		if text.Set {
 			if parsed, parseErr := parseSettingsText(reg, text.Value, string(manager.file)); parseErr == nil {
-				if value, valueErr := SettingsFromFile(string(manager.file), parsed.Settings); valueErr == nil {
+				if value, valueErr := SettingsFromFile(string(manager.file), parsed.settings); valueErr == nil {
 					policy = settingsLockPolicy{Retries: int(value.Lock.Retries), IntervalMs: value.Lock.IntervalMS, StaleMs: value.Lock.StaleMS}
 				}
 			}

@@ -25,7 +25,7 @@ type capacityMemory struct {
 type capacityOutput struct {
 	Capacity wire.CapacityResult `json:"capacity"`
 	Memory   capacityMemory      `json:"memory"`
-	Line     string              `json:"-"`
+	line     string              `json:"-"`
 }
 
 // fleetCapacityOf reads orchd's held capacity as the policy measures it, field by field.
@@ -58,7 +58,7 @@ func capacityLine(ctx context.Context, services types.Services, orchID orchd.Opt
 	return capacityOutput{
 		Capacity: capacity,
 		Memory:   capacityMemory{AvailableMb: availableMb, FloorMb: settings.Fleet.MinFreeMemoryMB},
-		Line:     policy.FormatCapacityLine(fleetCapacity, orchID) + " - " + policy.FormatMemoryLine(settings, availableMb),
+		line:     policy.FormatCapacityLine(fleetCapacity, orchID) + " - " + policy.FormatMemoryLine(settings, availableMb),
 	}, nil
 }
 
@@ -97,7 +97,7 @@ func writeCapacityStatus(ctx context.Context, services types.Services, options s
 			},
 		}, true) + "\n")
 	}
-	return writeStdout(output.Line + "\n")
+	return writeStdout(output.line + "\n")
 }
 
 func writeStatusRows(ctx context.Context, services types.Services, options statusOptions, caller callerScope, orchID orchd.Optional[string]) error {
@@ -122,14 +122,14 @@ func writeStatusRows(ctx context.Context, services types.Services, options statu
 		if err != nil {
 			return err
 		}
-		footer = &output.Line
+		footer = &output.line
 	}
 	if shouldShowNoRows(options, result.Rows, caller.ID) {
 		if err := writeStdout(formatNoRowsMessage(noRowsInfo{OtherLive: result.OtherLive, Roots: result.Roots})); err != nil {
 			return err
 		}
 	} else {
-		table := formatStatusTable(result.FleetStatus, statusTableOptions{All: options.All, Host: result.Host, CallerId: caller.ID, Human: options.Human, Columns: columnNames(options.Hide.Columns), Now: types.Millis(services.Now())})
+		table := formatStatusTable(result.FleetStatus, statusTableOptions{All: options.All, Host: result.host, CallerId: caller.ID, Human: options.Human, Columns: columnNames(options.Hide.Columns), Now: types.Millis(services.Now())})
 		if err := writeStdout(table + "\n"); err != nil {
 			return err
 		}

@@ -47,8 +47,8 @@ func memberAgent(member orchd.TileAgent, directory string) orchd.SpawnAgent {
 
 // councilRef is what every council request names: the council, and the directory it was convened from.
 type councilRef struct {
-	Name string
-	Cwd  string
+	name string
+	cwd  string
 }
 
 // accepted is the write that carried a text to a member.
@@ -97,11 +97,11 @@ func sendToEach(ctx context.Context, members []sittingMember, send func(ctx cont
 
 // directoryOf is where the council a request names keeps its files.
 func directoryOf(state *server.DaemonState, ref councilRef) (string, error) {
-	project, err := state.Services.SettingsFor(orchd.Some(ref.Cwd))
+	project, err := state.Services.SettingsFor(orchd.Some(ref.cwd))
 	if err != nil {
 		return "", err
 	}
-	return js.ResolvePath(ref.Cwd, project.Settings.Council.Directory, ref.Name), nil
+	return js.ResolvePath(ref.cwd, project.Settings.Council.Directory, ref.name), nil
 }
 
 // councilNamed is the council a request names. One that was never convened from that directory is refused.
@@ -115,7 +115,7 @@ func councilNamed(ctx context.Context, state *server.DaemonState, ref councilRef
 		return types.CouncilRecord{}, err
 	}
 	if found == nil {
-		return types.CouncilRecord{}, refusal.Die(fmt.Sprintf("no council named %s was convened here: %s belongs to none", ref.Name, directory))
+		return types.CouncilRecord{}, refusal.Die(fmt.Sprintf("no council named %s was convened here: %s belongs to none", ref.name, directory))
 	}
 	return *found, nil
 }
@@ -233,7 +233,7 @@ func ConveneCouncil(ctx context.Context, state *server.DaemonState, process spaw
 	}
 	settings := project.Settings
 	scale := settings.Council.Scale
-	directory, err := directoryOf(state, councilRef{Name: params.Name, Cwd: params.Cwd})
+	directory, err := directoryOf(state, councilRef{name: params.Name, cwd: params.Cwd})
 	if err != nil {
 		return none, err
 	}
@@ -377,7 +377,7 @@ func councilMembersOf(spawned spawnindex.SpawnedFleet) []types.CouncilMember {
 func CouncilRound(ctx context.Context, state *server.DaemonState, params wire.CouncilRoundParams) (wire.CouncilRoundResult, error) {
 	var none wire.CouncilRoundResult
 	db := dbOf(state)
-	open, err := openCouncil(ctx, state, councilRef{Name: params.Name, Cwd: params.Cwd})
+	open, err := openCouncil(ctx, state, councilRef{name: params.Name, cwd: params.Cwd})
 	if err != nil {
 		return none, err
 	}
@@ -505,7 +505,7 @@ func noDeliveryError(round int64, councilName string, refused []orchd.CouncilRef
 // text is where it hears it. Who may message a member is the message verb's ruling.
 func CouncilMessage(ctx context.Context, state *server.DaemonState, params wire.CouncilMessageParams) (wire.CouncilMessageResult, error) {
 	var none wire.CouncilMessageResult
-	open, err := openCouncil(ctx, state, councilRef{Name: params.Name, Cwd: params.Cwd})
+	open, err := openCouncil(ctx, state, councilRef{name: params.Name, cwd: params.Cwd})
 	if err != nil {
 		return none, err
 	}
@@ -563,7 +563,7 @@ func mapCouncilReview(review types.ReviewRecord, run *orchd.RunRecord) orchd.Cou
 func CouncilScores(ctx context.Context, state *server.DaemonState, params wire.CouncilScoresParams) (wire.CouncilScoresResult, error) {
 	var none wire.CouncilScoresResult
 	db := dbOf(state)
-	council, err := councilNamed(ctx, state, councilRef{Name: params.Name, Cwd: params.Cwd})
+	council, err := councilNamed(ctx, state, councilRef{name: params.Name, cwd: params.Cwd})
 	if err != nil {
 		return none, err
 	}
@@ -613,7 +613,7 @@ func CouncilScores(ctx context.Context, state *server.DaemonState, params wire.C
 // Who may close a member is the close verb's ruling.
 func CloseCouncilNamed(ctx context.Context, state *server.DaemonState, params wire.CouncilCloseParams) (wire.CouncilCloseResult, error) {
 	var none wire.CouncilCloseResult
-	council, err := councilNamed(ctx, state, councilRef{Name: params.Name, Cwd: params.Cwd})
+	council, err := councilNamed(ctx, state, councilRef{name: params.Name, cwd: params.Cwd})
 	if err != nil {
 		return none, err
 	}

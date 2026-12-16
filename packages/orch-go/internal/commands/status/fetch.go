@@ -25,8 +25,8 @@ type fleetSnapshot struct {
 // statusResult is what a status run reads.
 type statusResult struct {
 	fleetSnapshot
-	// Host is whether the table needs the HOST column: the fleet runs on more than one host.
-	Host bool
+	// host is whether the table needs the HOST column: the fleet runs on more than one host.
+	host bool
 }
 
 var emptyFleetNames = orchd.FleetNames{Agents: map[string]string{}, Spaces: map[string]string{}}
@@ -160,7 +160,7 @@ func readStatusResult(ctx context.Context, services types.DaemonClient, options 
 	if err != nil {
 		return statusResult{}, err
 	}
-	return statusResult{fleetSnapshot: local, Host: spansHosts(local.Rows)}, nil
+	return statusResult{fleetSnapshot: local, host: spansHosts(local.Rows)}, nil
 }
 
 // spansHosts says whether a fleet whose agents run on more than one host needs the HOST column to tell them apart.

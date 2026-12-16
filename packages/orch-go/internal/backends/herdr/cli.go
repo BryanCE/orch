@@ -34,10 +34,10 @@ func inputRetry() *types.RetryPolicy {
 // herdrCommandError is a failed herdr command, carrying the code herdr answered with.
 type herdrCommandError struct {
 	Code    orchd.Optional[string]
-	Message string
+	message string
 }
 
-func (e *herdrCommandError) Error() string { return e.Message }
+func (e *herdrCommandError) Error() string { return e.message }
 
 // herdrExecutor executes a herdr command with its options and retry policy.
 type herdrExecutor = backends.PlexerExecutor
@@ -101,7 +101,7 @@ func (c *herdrCLI) herdrOutput(args []string, timeoutMs *int, policy types.Retry
 	}
 	output, err := c.executor(c.ctx, "herdr", args, backends.PlexerExecOptions(timeout), policy)
 	if err != nil {
-		return "", &herdrCommandError{Code: herdrErrorCode(err), Message: backends.BuildCommandFailure("herdr", args, backends.ToolErrorDetail(backends.ToolErrorRecordFromError(err)))}
+		return "", &herdrCommandError{Code: herdrErrorCode(err), message: backends.BuildCommandFailure("herdr", args, backends.ToolErrorDetail(backends.ToolErrorRecordFromError(err)))}
 	}
 	return output, nil
 }

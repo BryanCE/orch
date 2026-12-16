@@ -17,15 +17,15 @@ import (
 
 // fileWatchOptions is what a file watch loads and hands on.
 type fileWatchOptions[T any] struct {
-	// Load reads the file now. An error keeps the last value and warns once per distinct failure.
-	Load     func() (T, error)
-	OnChange func(T)
-	OnWarn   func(string)
-	// Floor is the highest directory the watch may stand in. While a directory between it and the
+	// load reads the file now. An error keeps the last value and warns once per distinct failure.
+	load     func() (T, error)
+	onChange func(T)
+	onWarn   func(string)
+	// floor is the highest directory the watch may stand in. While a directory between it and the
 	// file is missing, the watch stands in the deepest one that exists and moves down as each appears.
-	Floor string
-	// OnGone hears that the floor itself is gone: the watch has stopped.
-	OnGone func()
+	floor string
+	// onGone hears that the floor itself is gone: the watch has stopped.
+	onGone func()
 }
 
 type settingsWatch struct {
@@ -41,19 +41,19 @@ func (w settingsWatch) Reload() { w.reload() }
 //
 // It watches a directory, not the file: a settings file is written tmp+rename, so a file watch follows
 // the old inode and goes deaf after the first write. It stands in the file's directory, or, while that
-// is missing, in the deepest existing directory at or below Floor, and moves as directories appear and
+// is missing, in the deepest existing directory at or below floor, and moves as directories appear and
 // go. One save raises several directory events. Each reloads at once; an event for a file whose
 // signature the last load already read is skipped, so a save publishes once. An invalid file keeps the
 // last-good value and warns once per distinct failure. The first load is the caller's.
 func watchFile[T any](file string, opts fileWatchOptions[T]) (*settingsWatch, error) {
-	if opts.Load == nil {
+	if opts.load == nil {
 		return nil, errors.New("a file watch requires a load function")
 	}
 	target, err := filepath.Abs(file)
 	if err != nil {
 		return nil, err
 	}
-	floor, err := filepath.Abs(opts.Floor)
+	floor, err := filepath.Abs(opts.floor)
 	if err != nil {
 		return nil, err
 	}
@@ -86,14 +86,14 @@ type fileWatch[T any] struct {
 
 // warn passes a message to the caller's warning hook, when it has one.
 func (w *fileWatch[T]) warn(message string) {
-	if w.opts.OnWarn != nil {
-		w.opts.OnWarn(message)
+	if w.opts.onWarn != nil {
+		w.opts.onWarn(message)
 	}
 }
 
 // reload loads the file when its signature changed since the last clean load, or always when forced.
 // Keeping the last-good value is the absence of a call, not a cached copy: a failed load never
-// reaches OnChange, so the caller still holds the last value that loaded cleanly.
+// reaches onChange, so the caller still holds the last value that loaded cleanly.
 func (w *fileWatch[T]) reload(force bool) {
 	w.mu.Lock()
 	if w.stopped {
@@ -109,7 +109,7 @@ func (w *fileWatch[T]) reload(force bool) {
 		w.loadedStat = currentStat
 		w.badState = ""
 		w.mu.Unlock()
-		w.opts.OnChange(loaded)
+		w.opts.onChange(loaded)
 		return
 	}
 	state := fmt.Sprintf("%s:%s", currentStat, loadErr.Error())
@@ -128,14 +128,14 @@ const stableLoadAttempts = 3
 // and the load makes the load run again, so one broken write warns once.
 func (w *fileWatch[T]) stableLoad() (string, T, error) {
 	before := statSignature(w.target)
-	loaded, err := w.opts.Load()
+	loaded, err := w.opts.load()
 	for attempt := 1; attempt < stableLoadAttempts; attempt++ {
 		after := statSignature(w.target)
 		if after == before {
 			break
 		}
 		before = after
-		loaded, err = w.opts.Load()
+		loaded, err = w.opts.load()
 	}
 	return before, loaded, err
 }
@@ -192,8 +192,8 @@ func (w *fileWatch[T]) arm() bool {
 // floorGone stops the watch and tells the caller the floor is gone.
 func (w *fileWatch[T]) floorGone() {
 	w.stop()
-	if w.opts.OnGone != nil {
-		w.opts.OnGone()
+	if w.opts.onGone != nil {
+		w.opts.onGone()
 	}
 }
 
@@ -283,11 +283,11 @@ func watchSettings[T any](file types.SettingsFilePath, opts types.SettingsWatchO
 		return nil, err
 	}
 	watch, err := watchFile(string(file), fileWatchOptions[T]{
-		Load:     opts.Load,
-		OnChange: opts.OnChange,
-		OnWarn:   opts.OnWarn,
-		Floor:    directory,
-		OnGone: func() {
+		load:     opts.Load,
+		onChange: opts.OnChange,
+		onWarn:   opts.OnWarn,
+		floor:    directory,
+		onGone: func() {
 			if opts.OnWarn != nil {
 				opts.OnWarn(directory + " is gone: settings changes are no longer followed")
 			}

@@ -113,7 +113,7 @@ func (tool askTool) Execute(_ types.ToolCallId, raw json.RawMessage, _ json.RawM
 		return tool.timedOut()
 	}
 	questionID := types.QuestionId(questionIDText)
-	now := presence.options.Now()
+	now := presence.options.now()
 	askedAt := float64(now.UnixMilli())
 	ts := now.UTC().Format(isoMilliLayout)
 	question := text.Truncate(params.Question, askQuestionMax)
@@ -189,7 +189,7 @@ func registerAgentTools(harness types.HarnessApi, presence *agentPresence, optio
 		presence.updateSessionRef(harnessCtx)
 		presence.updateModel(harnessCtx)
 		publishStatus(presence)
-		presence.report("presence.session-start-control-failed", presence.ModelControl.OnSessionStart())
+		presence.report("presence.session-start-control-failed", presence.ModelControl.onSessionStart())
 		refreshLabels()
 		return nil
 	})
@@ -204,14 +204,14 @@ func registerAgentTools(harness types.HarnessApi, presence *agentPresence, optio
 		presence.setLastCtx(harnessCtx)
 		presence.report("presence.init-failed", presence.initPresence(context.Background(), harnessCtx))
 		withPresenceLock(presence, func() {
-			started := float64(presence.options.Now().UnixMilli())
+			started := float64(presence.options.now().UnixMilli())
 			presence.State.State = orchd.AgentStateWorking
 			presence.State.StartedAt = orchd.Some(started)
 			presence.State.FinishedAt = orchd.Optional[float64]{}
 			presence.State.CurrentFile = orchd.Optional[string]{}
 			presence.State.FilesTouched = []string{}
 			presence.State.LastError = orchd.Optional[string]{}
-			presence.RunFull = orchd.Optional[string]{}
+			presence.runFull = orchd.Optional[string]{}
 		})
 		presence.updateSessionRef(harnessCtx)
 		presence.updateModel(harnessCtx)
@@ -274,7 +274,7 @@ func buildModelSelectHook(presence *agentPresence) func(json.RawMessage, types.H
 					withPresenceLock(presence, func() {
 						presence.State.Model = &orchd.ModelRef{Provider: provider, Id: id}
 					})
-					presence.report("presence.model-select-control-failed", presence.ModelControl.OnModelSelect(resolvedModel{Provider: provider, ID: types.ModelId(id)}))
+					presence.report("presence.model-select-control-failed", presence.ModelControl.onModelSelect(resolvedModel{Provider: provider, ID: types.ModelId(id)}))
 				}
 			}
 		}
@@ -291,7 +291,7 @@ func buildThinkingSelectHook(presence *agentPresence) func(json.RawMessage, type
 				withPresenceLock(presence, func() {
 					presence.State.Thinking = orchd.Some(level)
 				})
-				presence.report("presence.thinking-select-control-failed", presence.ModelControl.OnThinkingLevelSelect(types.ThinkingLevel(level)))
+				presence.report("presence.thinking-select-control-failed", presence.ModelControl.onThinkingLevelSelect(types.ThinkingLevel(level)))
 			}
 		}
 		publishStatus(presence)
@@ -414,8 +414,8 @@ func withPresenceLock(presence *agentPresence, fn func()) {
 // recordFullText records full as the agent's last full text, and its clipped form as the last text.
 func recordFullText(presence *agentPresence, full string) {
 	withPresenceLock(presence, func() {
-		presence.LastFull = orchd.Some(full)
-		presence.RunFull = orchd.Some(full)
+		presence.lastFull = orchd.Some(full)
+		presence.runFull = orchd.Some(full)
 		presence.State.LastText = orchd.Some(text.Truncate(full, last_text_max))
 	})
 }
@@ -558,7 +558,7 @@ func recordFailedAgentRun(presence *agentPresence, message types.AssistantMessag
 	}
 	errorText := failedAssistantError(message)
 	partial := extractText(message.Content)
-	finished := float64(presence.options.Now().UnixMilli())
+	finished := float64(presence.options.now().UnixMilli())
 	withPresenceLock(presence, func() {
 		presence.State.State = stopReason
 		presence.State.LastError = orchd.Some(errorText)
@@ -581,14 +581,14 @@ func completeSettledAgentRun(presence *agentPresence, harnessCtx types.HarnessCo
 	var finalText string
 	withPresenceLock(presence, func() {
 		state := orchd.AgentStateIdle
-		if presence.RunFull.Set {
-			finalText = presence.RunFull.Value
+		if presence.runFull.Set {
+			finalText = presence.runFull.Value
 		}
 		if finalText != "" {
 			state = orchd.AgentStateDone
 		}
 		presence.State.State = state
-		finished := float64(presence.options.Now().UnixMilli())
+		finished := float64(presence.options.now().UnixMilli())
 		presence.State.FinishedAt = orchd.Some(finished)
 	})
 	if harnessCtx != nil {

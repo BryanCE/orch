@@ -29,7 +29,7 @@ import (
 
 // hostedResult is a result lookup, and the linked host it came from: nil when the agent runs here.
 type hostedResult struct {
-	Host   orchd.Optional[string]
+	host   orchd.Optional[string]
 	Lookup types.ResultLookup
 }
 
@@ -47,7 +47,7 @@ func readResult(ctx context.Context, services types.DaemonClient, key string) (h
 	if err != nil {
 		return hostedResult{}, err
 	}
-	return hostedResult{Host: reading.Host, Lookup: lookup}, nil
+	return hostedResult{host: reading.Host, Lookup: lookup}, nil
 }
 
 func missingResult(reason string) hostedResult {
@@ -124,7 +124,7 @@ func printHumanBody(entry resultEntry) {
 	case types.MissingResultLookup:
 		commands.Stdout.Print("error: " + lookup.Reason + "\n")
 	case types.FoundResultLookup:
-		commands.Stdout.Print(commands.HostLine(entry.Host))
+		commands.Stdout.Print(commands.HostLine(entry.host))
 		if lookup.Source == types.ResultSourceHistory {
 			commands.Stdout.Print("(result from run history)\n")
 		}
@@ -148,13 +148,13 @@ func jsonEntry(entry resultEntry) (json.RawMessage, error) {
 			Host   orchd.Optional[string] `json:"host"`
 			Source types.ResultSource     `json:"source"`
 			Result orchd.JsonValue        `json:"result"`
-		}{entry.Target, entry.Host, lookup.Source, lookup.Payload})
+		}{entry.Target, entry.host, lookup.Source, lookup.Payload})
 	case types.MissingResultLookup:
 		return json.Marshal(struct {
 			Target string                 `json:"target"`
 			Host   orchd.Optional[string] `json:"host"`
 			Error  string                 `json:"error"`
-		}{entry.Target, entry.Host, lookup.Reason})
+		}{entry.Target, entry.host, lookup.Reason})
 	default:
 		return nil, fmt.Errorf("unknown result lookup kind %q", entry.Lookup.Kind())
 	}

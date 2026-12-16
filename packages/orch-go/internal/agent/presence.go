@@ -159,24 +159,24 @@ type presenceQuestion struct {
 // presenceOptions supplies the harness, daemon, and machine operations used by presence.
 type presenceOptions struct {
 	Identity         types.HarnessIdentity
-	ExtensionHash    string
+	extensionHash    string
 	Daemon           types.DaemonLink
-	Now              func() time.Time
-	Getenv           func(string) string
-	Cwd              string
-	Project          orchd.Optional[string]
-	HasUI            func(types.HarnessContext) bool
-	IsIdle           func(types.HarnessContext) bool
-	GetModel         func(types.HarnessContext) *types.HarnessResolvedModel
-	GetSessionFile   func(types.HarnessContext) orchd.Optional[string]
-	GetSessionID     func(types.HarnessContext) orchd.Optional[string]
-	GetBranch        func(types.HarnessContext) []json.RawMessage
-	GetContextUsage  func(types.HarnessContext) *types.HarnessContextUsage
-	GetThinkingLevel func() *types.ThinkingLevel
-	SendUserMessage  func(string, *types.HarnessSendOptions)
-	SetModel         func(types.HarnessResolvedModel) error
-	SetThinkingLevel func(types.ThinkingLevel)
-	FindModel        findRegistryModel
+	now              func() time.Time
+	getenv           func(string) string
+	cwd              string
+	project          orchd.Optional[string]
+	hasUI            func(types.HarnessContext) bool
+	isIdle           func(types.HarnessContext) bool
+	getModel         func(types.HarnessContext) *types.HarnessResolvedModel
+	getSessionFile   func(types.HarnessContext) orchd.Optional[string]
+	getSessionID     func(types.HarnessContext) orchd.Optional[string]
+	getBranch        func(types.HarnessContext) []json.RawMessage
+	getContextUsage  func(types.HarnessContext) *types.HarnessContextUsage
+	getThinkingLevel func() *types.ThinkingLevel
+	sendUserMessage  func(string, *types.HarnessSendOptions)
+	setModel         func(types.HarnessResolvedModel) error
+	setThinkingLevel func(types.ThinkingLevel)
+	findModel        findRegistryModel
 	logger           types.Logger
 }
 
@@ -193,34 +193,34 @@ type agentPresence struct {
 	mu             sync.Mutex
 	options        presenceOptions
 	State          agentPresenceState
-	BlockedCount   int
+	blockedCount   int
 	BlockedMessage orchd.Optional[string]
-	LastFull       orchd.Optional[string]
-	RunFull        orchd.Optional[string]
-	DeliveredID    orchd.Optional[string]
-	DeliveredText  orchd.Optional[string]
-	LastCtx        types.HarnessContext
-	Identifying    bool
-	PendingAnswer  *presenceAnswer
+	lastFull       orchd.Optional[string]
+	runFull        orchd.Optional[string]
+	deliveredID    orchd.Optional[string]
+	deliveredText  orchd.Optional[string]
+	lastCtx        types.HarnessContext
+	identifying    bool
+	pendingAnswer  *presenceAnswer
 	ModelControl   modelControl
 }
 
 // createAgentPresence creates the extension host's binding to the live presence record.
 func createAgentPresence(options presenceOptions) *agentPresence {
-	if options.Now == nil {
-		options.Now = time.Now
+	if options.now == nil {
+		options.now = time.Now
 	}
-	if options.Getenv == nil {
-		options.Getenv = func(string) string { return "" }
+	if options.getenv == nil {
+		options.getenv = func(string) string { return "" }
 	}
-	state := agentPresenceState{Agent: options.Identity.AgentID, Cwd: options.Cwd, Project: options.Project, State: orchd.AgentStateIdle, FilesTouched: []string{}, UpdatedAt: float64(options.Now().UnixMilli()), Tokens: orchd.ReportedTokens{}}
+	state := agentPresenceState{Agent: options.Identity.AgentID, Cwd: options.cwd, Project: options.project, State: orchd.AgentStateIdle, FilesTouched: []string{}, UpdatedAt: float64(options.now().UnixMilli()), Tokens: orchd.ReportedTokens{}}
 	presence := &agentPresence{options: options, State: state}
-	presence.ModelControl = createModelControl(options.FindModel, func(model resolvedModel) error {
-		if options.SetModel == nil {
+	presence.ModelControl = createModelControl(options.findModel, func(model resolvedModel) error {
+		if options.setModel == nil {
 			return nil
 		}
-		return options.SetModel(types.HarnessResolvedModel(model))
-	}, options.GetThinkingLevel, options.SetThinkingLevel, func(outcome orchd.ControlOutcomeBody) error {
+		return options.setModel(types.HarnessResolvedModel(model))
+	}, options.getThinkingLevel, options.setThinkingLevel, func(outcome orchd.ControlOutcomeBody) error {
 		_, err := options.Daemon.PostControlOutcome(context.Background(), types.ControlOutcomeReport{ControlOutcomeBody: outcome, Key: presence.State.Key})
 		return err
 	}, func() {
@@ -243,36 +243,36 @@ func (p *agentPresence) report(event string, err error) {
 func (p *agentPresence) setLastCtx(ctx types.HarnessContext) {
 	p.mu.Lock()
 	defer p.mu.Unlock()
-	p.LastCtx = ctx
+	p.lastCtx = ctx
 }
 
 // initPresence starts identification when this session is ready to be announced.
 func (p *agentPresence) initPresence(ctx context.Context, harness types.HarnessContext) error {
 	p.mu.Lock()
-	p.LastCtx = harness
-	if p.State.Key != "" || p.Identifying {
+	p.lastCtx = harness
+	if p.State.Key != "" || p.identifying {
 		p.mu.Unlock()
 		return nil
 	}
-	credential, credentialErr := launch.LaunchCredentialValue(p.options.Getenv)
+	credential, credentialErr := launch.LaunchCredentialValue(p.options.getenv)
 	if credentialErr != nil {
 		p.mu.Unlock()
 		return credentialErr
 	}
-	if !credential.Set && p.options.HasUI != nil && !p.options.HasUI(harness) {
+	if !credential.Set && p.options.hasUI != nil && !p.options.hasUI(harness) {
 		p.mu.Unlock()
 		return nil
 	}
-	p.Identifying = true
+	p.identifying = true
 	p.mu.Unlock()
 	var sessionID orchd.Optional[string]
-	if p.options.GetSessionID != nil {
-		sessionID = p.options.GetSessionID(harness)
+	if p.options.getSessionID != nil {
+		sessionID = p.options.getSessionID(harness)
 	}
 	key, err := p.options.Daemon.Identify(ctx, string(p.options.Identity.AgentID), sessionID)
 	p.mu.Lock()
 	defer p.mu.Unlock()
-	p.Identifying = false
+	p.identifying = false
 	if err != nil || !key.Set || p.State.Key != "" {
 		return err
 	}
@@ -299,7 +299,7 @@ func (p *agentPresence) OwnPresenceKey(ctx context.Context, harness types.Harnes
 
 // loadName loads orch's recorded display name when a pane label has not arrived first.
 func (p *agentPresence) loadName(ctx context.Context) error {
-	credential := identity.CallerCredential(p.options.Getenv)
+	credential := identity.CallerCredential(p.options.getenv)
 	data, err := json.Marshal(struct {
 		Caller orchd.Caller `json:"caller"`
 	}{credential})
@@ -332,8 +332,8 @@ func (p *agentPresence) loadName(ctx context.Context) error {
 func (p *agentPresence) dispatchIDFor(prompt string) orchd.Optional[string] {
 	p.mu.Lock()
 	defer p.mu.Unlock()
-	if p.DeliveredID.Set && p.DeliveredText.Set && js.Trim(p.DeliveredText.Value) == js.Trim(prompt) {
-		return p.DeliveredID
+	if p.deliveredID.Set && p.deliveredText.Set && js.Trim(p.deliveredText.Value) == js.Trim(prompt) {
+		return p.deliveredID
 	}
 	return orchd.Optional[string]{}
 }
@@ -348,15 +348,15 @@ func (p *agentPresence) writeStatusLocked(ctx context.Context) error {
 	if p.State.Key == "" {
 		return nil
 	}
-	p.State.UpdatedAt = float64(p.options.Now().UnixMilli())
+	p.State.UpdatedAt = float64(p.options.now().UnixMilli())
 	state := p.State.State
-	if p.BlockedCount > 0 {
+	if p.blockedCount > 0 {
 		state = orchd.AgentStateBlocked
 	}
 	// Mirrors writeStatus in presence.ts field by field: a field TypeScript sends as `x ?? null` is
 	// always stated, so nil resets it; a field it sends as is may be left out, so nil keeps it.
 	var blockedMessage orchd.Optional[string]
-	if p.BlockedCount > 0 {
+	if p.blockedCount > 0 {
 		blockedMessage = p.BlockedMessage
 	}
 	usage := orchd.PatchReset[orchd.ContextUse]()
@@ -380,7 +380,7 @@ func (p *agentPresence) writeStatusLocked(ctx context.Context) error {
 		SessionPath:    p.State.SessionPath.PatchOrKeep(),
 		SessionId:      p.State.SessionID.PatchOrKeep(),
 		Project:        p.State.Project.PatchOrReset(),
-		ExtensionHash:  orchd.PatchSet(p.options.ExtensionHash),
+		ExtensionHash:  orchd.PatchSet(p.options.extensionHash),
 		StartedAt:      p.State.StartedAt.PatchOrReset(),
 		FinishedAt:     p.State.FinishedAt.PatchOrReset(),
 		BlockedMessage: blockedMessage.PatchOrReset(),
@@ -398,7 +398,7 @@ func (p *agentPresence) writeResult(ctx context.Context, text string) error {
 	}
 	finished := p.State.FinishedAt
 	if !finished.Set {
-		finished = orchd.Some(float64(p.options.Now().UnixMilli()))
+		finished = orchd.Some(float64(p.options.now().UnixMilli()))
 	}
 	result := orchd.ResultReport{Text: text, DispatchId: p.State.DispatchID.PatchOrKeep(), Task: p.State.Task.PatchOrKeep(), Model: orchd.PatchSetOrKeep(p.State.Model), Thinking: p.State.Thinking.PatchOrKeep(), Tokens: orchd.PatchSet(p.State.Tokens), Cost: orchd.PatchSet(p.State.Cost), Turns: orchd.PatchSet(p.State.Turns), SessionPath: p.State.SessionPath.PatchOrKeep(), FinishedAt: finished.Value}
 	_, err := p.options.Daemon.ReportResult(ctx, p.State.Key, result)
@@ -409,15 +409,15 @@ func (p *agentPresence) writeResult(ctx context.Context, text string) error {
 func (p *agentPresence) updateSessionRef(ctx types.HarnessContext) {
 	p.mu.Lock()
 	defer p.mu.Unlock()
-	if p.options.GetSessionFile != nil {
-		if path := p.options.GetSessionFile(ctx); path.Set {
+	if p.options.getSessionFile != nil {
+		if path := p.options.getSessionFile(ctx); path.Set {
 			if file := util.SessionFilePath(path.Value); file != "" {
 				p.State.SessionPath = orchd.Some(file)
 			}
 		}
 	}
-	if p.options.GetSessionID != nil {
-		if id := p.options.GetSessionID(ctx); id.Set && id.Value != "" {
+	if p.options.getSessionID != nil {
+		if id := p.options.getSessionID(ctx); id.Set && id.Value != "" {
 			p.State.SessionID = id
 		}
 	}
@@ -427,13 +427,13 @@ func (p *agentPresence) updateSessionRef(ctx types.HarnessContext) {
 func (p *agentPresence) updateModel(ctx types.HarnessContext) {
 	p.mu.Lock()
 	defer p.mu.Unlock()
-	if p.options.GetModel != nil {
-		if model := p.options.GetModel(ctx); model != nil {
+	if p.options.getModel != nil {
+		if model := p.options.getModel(ctx); model != nil {
 			p.State.Model = &orchd.ModelRef{Provider: model.Provider, Id: string(model.ID)}
 		}
 	}
-	if p.options.GetThinkingLevel != nil {
-		if level := p.options.GetThinkingLevel(); level != nil {
+	if p.options.getThinkingLevel != nil {
+		if level := p.options.getThinkingLevel(); level != nil {
 			text := string(*level)
 			p.State.Thinking = orchd.Some(text)
 		}
@@ -444,16 +444,16 @@ func (p *agentPresence) updateModel(ctx types.HarnessContext) {
 func (p *agentPresence) updateContextUsage(ctx types.HarnessContext) {
 	p.mu.Lock()
 	defer p.mu.Unlock()
-	if p.options.GetContextUsage != nil {
-		if usage := p.options.GetContextUsage(ctx); usage != nil && usage.Tokens.Set {
+	if p.options.getContextUsage != nil {
+		if usage := p.options.getContextUsage(ctx); usage != nil && usage.Tokens.Set {
 			p.State.Context = &presenceContext{Tokens: usage.Tokens.Value, Percent: usage.Percent}
 		}
 	}
-	if p.options.GetBranch == nil {
+	if p.options.getBranch == nil {
 		return
 	}
 	var tally branchTally
-	for _, raw := range p.options.GetBranch(ctx) {
+	for _, raw := range p.options.getBranch(ctx) {
 		tally.tallyEntry(raw)
 	}
 	if tally.hasUsage {
@@ -462,9 +462,9 @@ func (p *agentPresence) updateContextUsage(ctx types.HarnessContext) {
 	if js.Trim(tally.latest) != "" {
 		p.recordLatestText(tally.latest)
 	}
-	if p.State.State == orchd.AgentStateWorking && p.options.IsIdle != nil && p.options.IsIdle(ctx) {
+	if p.State.State == orchd.AgentStateWorking && p.options.isIdle != nil && p.options.isIdle(ctx) {
 		p.finishIdleWork(tally.latest)
-		p.State.FinishedAt = orchd.Some(float64(p.options.Now().UnixMilli()))
+		p.State.FinishedAt = orchd.Some(float64(p.options.now().UnixMilli()))
 	}
 }
 
@@ -518,8 +518,8 @@ func (p *agentPresence) applyUsageTotals(t branchTally) {
 
 // recordLatestText stores the latest assistant text in full and clipped form.
 func (p *agentPresence) recordLatestText(latest string) {
-	p.LastFull = orchd.Some(latest)
-	p.RunFull = orchd.Some(latest)
+	p.lastFull = orchd.Some(latest)
+	p.runFull = orchd.Some(latest)
 	clipped := text.Truncate(latest, last_text_max)
 	p.State.LastText = orchd.Some(clipped)
 }
@@ -549,7 +549,7 @@ func (p *agentPresence) forgetKey(ctx context.Context) error {
 	p.options.Daemon.Detach()
 	p.mu.Lock()
 	p.State.Key = ""
-	last := p.LastCtx
+	last := p.lastCtx
 	p.mu.Unlock()
 	if last != nil {
 		return p.initPresence(ctx, last)
@@ -616,22 +616,22 @@ func decodeDeliveryPayload(raw orchd.BridgeMessage) (deliveryPayload, error) {
 // deliverUserMessage records a delivered user message and sends it to the harness.
 func (p *agentPresence) deliverUserMessage(deliveryID types.DeliveryId, text string) {
 	p.mu.Lock()
-	p.DeliveredID = orchd.Some(string(deliveryID))
-	p.DeliveredText = orchd.Some(text)
+	p.deliveredID = orchd.Some(string(deliveryID))
+	p.deliveredText = orchd.Some(text)
 	p.State.MessagesReceived++
-	harnessCtx := p.LastCtx
+	harnessCtx := p.lastCtx
 	p.mu.Unlock()
 	idle := true
-	if harnessCtx != nil && p.options.IsIdle != nil {
-		idle = p.options.IsIdle(harnessCtx)
+	if harnessCtx != nil && p.options.isIdle != nil {
+		idle = p.options.isIdle(harnessCtx)
 	}
-	if p.options.SendUserMessage != nil {
+	if p.options.sendUserMessage != nil {
 		var opts *types.HarnessSendOptions
 		if !idle {
 			mode := types.HarnessDeliveryModeSteer
 			opts = &types.HarnessSendOptions{DeliverAs: orchd.Some(mode)}
 		}
-		p.options.SendUserMessage(text, opts)
+		p.options.sendUserMessage(text, opts)
 	}
 }
 
@@ -639,13 +639,13 @@ func (p *agentPresence) deliverUserMessage(deliveryID types.DeliveryId, text str
 func (p *agentPresence) settleAnswer(deliveryID types.DeliveryId, questionID types.QuestionId, answer string) bool {
 	p.mu.Lock()
 	defer p.mu.Unlock()
-	waiter := p.PendingAnswer
+	waiter := p.pendingAnswer
 	if waiter == nil || waiter.questionID != questionID {
 		return false
 	}
 	waiter.deliveryID, waiter.text = deliveryID, answer
 	close(waiter.done)
-	p.PendingAnswer = nil
+	p.pendingAnswer = nil
 	return true
 }
 
@@ -653,17 +653,17 @@ func (p *agentPresence) settleAnswer(deliveryID types.DeliveryId, questionID typ
 func (p *agentPresence) waitAnswer(ctx context.Context, questionID types.QuestionId) (string, string, error) {
 	waiter := &presenceAnswer{questionID: questionID, done: make(chan struct{})}
 	p.mu.Lock()
-	if p.PendingAnswer != nil {
-		p.PendingAnswer.err = context.Canceled
-		close(p.PendingAnswer.done)
+	if p.pendingAnswer != nil {
+		p.pendingAnswer.err = context.Canceled
+		close(p.pendingAnswer.done)
 	}
-	p.PendingAnswer = waiter
+	p.pendingAnswer = waiter
 	p.mu.Unlock()
 	select {
 	case <-ctx.Done():
 		p.mu.Lock()
-		if p.PendingAnswer == waiter {
-			p.PendingAnswer = nil
+		if p.pendingAnswer == waiter {
+			p.pendingAnswer = nil
 		}
 		p.mu.Unlock()
 		return "", "", ctx.Err()

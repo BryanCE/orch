@@ -46,7 +46,7 @@ func discard(string) {}
 // HostFacts are the host identity setup prerequisite operations use.
 type HostFacts struct {
 	Os    orchd.HostOs
-	NixOs bool
+	nixOs bool
 }
 
 // NewHostFacts reads the host identity and NixOS marker once for daemon setup.
@@ -54,7 +54,7 @@ func NewHostFacts() HostFacts {
 	hostOs := host.HostOsCurrent()
 	return HostFacts{
 		Os:    hostOs,
-		NixOs: host.IsNixOs(hostOs, func(path string) bool { _, err := os.Stat(path); return err == nil }),
+		nixOs: host.IsNixOs(hostOs, func(path string) bool { _, err := os.Stat(path); return err == nil }),
 	}
 }
 
@@ -156,7 +156,7 @@ func pathLookup(facts HostFacts, getenv func(string) string) func(string) *strin
 
 // installCommand is the install command for this host, or nil when there is none.
 func installCommand(facts HostFacts, entry *types.Prerequisite) *string {
-	return shared.InstallCommand(entry, facts.NixOs, facts.Os)
+	return shared.InstallCommand(entry, facts.nixOs, facts.Os)
 }
 
 // installQueue collects install commands and manual instructions for missing prerequisites.

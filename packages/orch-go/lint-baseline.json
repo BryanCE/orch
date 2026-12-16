@@ -57,7 +57,6 @@
   "internal/shared/session gochecknoglobals 1",
   "internal/store forbidigo 2",
   "internal/store gochecknoglobals 4",
-  "internal/tui errcheck 1",
   "internal/tui ireturn 1",
   "internal/util gochecknoglobals 1",
   "internal/worktrees ireturn 1",

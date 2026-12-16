@@ -50,24 +50,26 @@ func referencesOf(loaded []*packages.Package) map[string]reference {
 	return references
 }
 
-// productionImported is each package that a non-test file imports. A package no production file imports
-// is test support: a test use is the use it exists for.
+// productionImported is each package a main package reaches through the imports of its non-test files. Any
+// other package is test support: a test use is the use it exists for.
 func productionImported(loaded []*packages.Package) map[string]bool {
-	imported := map[string]bool{}
-	for _, pkg := range loaded {
-		if strings.HasSuffix(pkg.PkgPath, ".test") {
-			continue
+	reached := map[string]bool{}
+	var visit func(pkg *packages.Package)
+	visit = func(pkg *packages.Package) {
+		if reached[pkg.PkgPath] {
+			return
 		}
-		for _, file := range pkg.Syntax {
-			if loader.IsTest(pkg.Fset.Position(file.Pos()).Filename) {
-				continue
-			}
-			for _, spec := range file.Imports {
-				imported[strings.Trim(spec.Path.Value, `"`)] = true
-			}
+		reached[pkg.PkgPath] = true
+		for _, imported := range pkg.Imports {
+			visit(imported)
 		}
 	}
-	return imported
+	for _, pkg := range loaded {
+		if pkg.Name == "main" && pkg.ID == pkg.PkgPath && !strings.HasSuffix(pkg.PkgPath, ".test") {
+			visit(pkg)
+		}
+	}
+	return reached
 }
 
 // originOf is the declaration an instantiated method or field comes from.

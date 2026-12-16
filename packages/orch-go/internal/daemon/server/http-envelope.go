@@ -32,7 +32,7 @@ type exchangeSocket interface {
 
 // restCall is one REST call: its params from the path, the query and the JSON body in, its answer out.
 type restCall struct {
-	Match  wire.RouteMatch
+	match  wire.RouteMatch
 	Verb   string
 	Query  url.Values
 	Caller orchd.Optional[string]
@@ -40,8 +40,8 @@ type restCall struct {
 
 // httpExchange is one REST call whose body is being read.
 type httpExchange struct {
-	// Unread is the body bytes not yet read.
-	Unread int
+	// unread is the body bytes not yet read.
+	unread int
 	Call   restCall
 }
 
@@ -189,7 +189,7 @@ func (r *envelopeReader) readStartLine(line string) envelopePhase {
 	switch found := r.options.Routing.match(verb, path).(type) {
 	case wire.RouteMatch:
 		query, _ := url.ParseQuery(search)
-		r.head = envelopeHead{call: restCall{Match: found, Verb: verb, Query: query}}
+		r.head = envelopeHead{call: restCall{match: found, Verb: verb, Query: query}}
 		return phaseHead
 	case wire.NoVerb:
 		return r.refuse("405 Method Not Allowed")
@@ -236,7 +236,7 @@ func (r *envelopeReader) openExchange() envelopePhase {
 	}
 	call := r.head.call
 	call.Caller = r.head.caller
-	exchange := &httpExchange{Unread: length.Value, Call: call}
+	exchange := &httpExchange{unread: length.Value, Call: call}
 	r.exchange = exchange
 	if r.options.OnExchange != nil {
 		r.options.OnExchange(*exchange)
@@ -281,7 +281,7 @@ func parseCallerParam(call restCall) (json.RawMessage, bool) {
 // readBody validates the complete body before it sends a success header or dispatches a line.
 func (r *envelopeReader) readBody() envelopePhase {
 	exchange := r.exchange
-	text := string(r.buffer[:exchange.Unread])
+	text := string(r.buffer[:exchange.unread])
 	call := exchange.Call
 	bodyParams, bodyOK := decodeBodyParams(call, text)
 	if !bodyOK {
@@ -292,9 +292,9 @@ func (r *envelopeReader) readBody() envelopePhase {
 		return r.refuse("400 Bad Request")
 	}
 	callerPresent := call.Caller.Set
-	method := call.Match.Method
-	params := wire.RouteParams(r.options.Routing.fields[method], call.Query, bodyParams, call.Match.PathParams, caller, callerPresent)
-	exchange.Unread = 0
+	method := call.match.Method
+	params := wire.RouteParams(r.options.Routing.fields[method], call.Query, bodyParams, call.match.PathParams, caller, callerPresent)
+	exchange.unread = 0
 	if wire.IsStreamMethod(method) {
 		r.socket.Write(envelopeAccepted)
 	}
@@ -340,7 +340,7 @@ func (r *envelopeReader) read(chunk []byte) error {
 	r.buffer = append(r.buffer, chunk...)
 	for {
 		if r.phase == phaseBody {
-			if len(r.buffer) < r.exchange.Unread {
+			if len(r.buffer) < r.exchange.unread {
 				return nil
 			}
 			r.phase = r.readBody()

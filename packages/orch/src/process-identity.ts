@@ -126,11 +126,23 @@ function windowsAncestorPids(pid: number): number[] {
   return chain;
 }
 
-/** One powershell spawn for the whole chain: each spawn costs about a second. */
+/** One powershell spawn reads the parent of every process, as one snapshot: each spawn costs about a
+ *  second, and a query per level of the chain outruns the read timeout under load. */
 function probeWindowsAncestors(pid: number): number[] {
-  const script = `$p=${pid}; $seen=@{}; while ($true) { $p=(Get-CimInstance Win32_Process -Filter "ProcessId=$p").ParentProcessId; if (-not $p -or $seen[$p]) { break }; $seen[$p]=1; $p }`;
+  const script = 'Get-CimInstance Win32_Process | ForEach-Object { "$($_.ProcessId) $($_.ParentProcessId)" }';
   const output = readProcessField("powershell", ["-NoProfile", "-NonInteractive", "-Command", script]) ?? "";
-  return output.split(/\s+/).map(Number).filter((parent) => Number.isSafeInteger(parent) && parent > 0);
+  const parents = new Map<number, number>();
+  for (const line of output.split(/\r?\n/)) {
+    const [child, parent] = line.trim().split(/\s+/).map(Number);
+    if (child !== undefined && parent !== undefined && Number.isSafeInteger(child) && Number.isSafeInteger(parent)) parents.set(child, parent);
+  }
+  const chain: number[] = [];
+  let parent = parents.get(pid);
+  while (parent !== undefined && parent > 0 && !chain.includes(parent)) {
+    chain.push(parent);
+    parent = parents.get(parent);
+  }
+  return chain;
 }
 
 /** The pids above a process, nearest first, up to the root. */

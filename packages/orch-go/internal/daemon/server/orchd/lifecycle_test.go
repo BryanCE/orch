@@ -166,20 +166,50 @@ func (m fakeModel) answer(t *testing.T, reply string) {
 	}
 }
 
+// release lets the fake harness exit once its run is done. A real harness keeps its session until the orch lets
+// it go, so its process is alive while the agent reads done.
+func (m fakeModel) release(t *testing.T) {
+	t.Helper()
+	if err := os.WriteFile(holdFile(m.file), nil, 0o600); err != nil {
+		t.Error(err)
+	}
+}
+
+// holdFile is the file that releases a fake harness held after its run is done.
+func holdFile(answer string) string { return answer + ".release" }
+
 // fakeHarness puts a program named name first on PATH. It is this test binary, which answers as the harness does.
 // The program is a hard link to the binary under the harness's name, keeping the binary's extension: Windows finds
 // a program on PATH only by its extension, and a shell script is no program there.
 func fakeHarness(t *testing.T, name string) fakeModel {
 	t.Helper()
 	bin := t.TempDir()
-	if err := os.Link(os.Args[0], filepath.Join(bin, name+filepath.Ext(os.Args[0]))); err != nil {
+	link := filepath.Join(bin, name+filepath.Ext(os.Args[0]))
+	if err := os.Link(os.Args[0], link); err != nil {
 		t.Fatal(err)
 	}
 	t.Setenv(fakeHarnessEnv, name)
 	model := fakeModel{file: filepath.Join(t.TempDir(), "answer")}
 	t.Setenv(fakeModelEnv, model.file)
 	t.Setenv("PATH", bin+string(os.PathListSeparator)+os.Getenv("PATH"))
+	// Registered last, so it runs before the bin directory goes and after the daemon stops.
+	t.Cleanup(func() {
+		model.release(t)
+		unlinkWhenExited(t, link)
+	})
 	return model
+}
+
+// unlinkWhenExited removes the fake harness's link once no process runs it. Windows keeps a running program's file
+// locked, and the fake exits a moment after its release.
+func unlinkWhenExited(t *testing.T, link string) {
+	t.Helper()
+	for deadline := time.Now().Add(10 * time.Second); time.Now().Before(deadline); time.Sleep(20 * time.Millisecond) {
+		if err := os.Remove(link); err == nil || os.IsNotExist(err) {
+			return
+		}
+	}
+	t.Errorf("the fake harness still runs: %s is locked", link)
 }
 
 // fakeModelAnswer waits for the test to answer the run, and returns the answer.
@@ -192,6 +222,17 @@ func fakeModelAnswer() (string, error) {
 		}
 	}
 	return "", fmt.Errorf("the test never answered the run: no %s", file)
+}
+
+// fakeHoldSession keeps the fake harness alive after its run is done, until the test releases it.
+func fakeHoldSession() error {
+	file := holdFile(os.Getenv(fakeModelEnv))
+	for deadline := time.Now().Add(time.Minute); time.Now().Before(deadline); time.Sleep(20 * time.Millisecond) {
+		if _, err := os.Stat(file); err == nil {
+			return nil
+		}
+	}
+	return fmt.Errorf("the test never released the session: no %s", file)
 }
 
 // fakePiModels is the table `pi --list-models` prints: one model, fake/model.
@@ -283,7 +324,7 @@ func fakePiRun(reg *settings.Registry, prompt string) error {
 		return err
 	}
 	fmt.Println(reply)
-	return nil
+	return fakeHoldSession()
 }
 
 // fakePiSession is the file pi writes for one turn, each message stamped with a millisecond number as pi does: the model chosen, the prompt, and the answer with its usage.

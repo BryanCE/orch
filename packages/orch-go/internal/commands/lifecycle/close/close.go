@@ -25,8 +25,8 @@ type closeTargetWire = orchd.CloseTarget
 
 // targetClosed is one target's close: whether it failed and why, and whether this close stopped it.
 type targetClosed struct {
-	Failure error
-	Stopped bool
+	failure error
+	stopped bool
 }
 
 // closeServices is what a close needs.
@@ -38,13 +38,13 @@ type closeServices = types.DaemonClient
 func closeOne(ctx context.Context, services closeServices, target closeTargetWire) targetClosed {
 	timeoutMs, err := verbs.HostCallTimeoutMs(services)
 	if err != nil {
-		return targetClosed{Failure: err}
+		return targetClosed{failure: err}
 	}
 	closed, err := commands.CallDaemon(ctx, services, wire.AgentClosedCall(wire.AgentClosedParams{Key: target.Key}), types.WriteGovernance{}, &timeoutMs)
 	if err != nil {
-		return targetClosed{Failure: err}
+		return targetClosed{failure: err}
 	}
-	return targetClosed{Stopped: closed.Outcome == "signalled"}
+	return targetClosed{stopped: closed.Outcome == "signalled"}
 }
 
 // closeOutcome is one target's result from a multi-target close, with the reason it failed.
@@ -75,8 +75,8 @@ func closeEachTarget(ctx context.Context, services closeServices, targets []clos
 		handle := target.Handle
 		name := target.Name
 		result := closeOne(ctx, services, target)
-		if result.Failure != nil {
-			failure := result.Failure.Error()
+		if result.failure != nil {
+			failure := result.failure.Error()
 			logger.Error("close.failed", orchlog.Text("target", target.Key), orchlog.TextOrNull("handle", handle), orchlog.Text("error", failure))
 			sweep.results = append(sweep.results, closeOutcome{Target: target.Key, Handle: handle, Outcome: "error", Error: orchd.Some(failure)})
 			if !asJSON {
@@ -88,7 +88,7 @@ func closeEachTarget(ctx context.Context, services closeServices, targets []clos
 		sweep.results = append(sweep.results, closeOutcome{Target: target.Key, Handle: handle, Outcome: "done"})
 		if !asJSON {
 			ending := " (already stopped)."
-			if result.Stopped {
+			if result.stopped {
 				ending = "."
 			}
 			commands.Stdout.Print(fmt.Sprintf("Closed %s%s\n", name, ending))

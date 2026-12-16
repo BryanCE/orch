@@ -36,11 +36,11 @@ const popTitle = "\x1b[23;0t"
 const resetModes = "\x1b[?1049l\x1b[?1000l\x1b[?1002l\x1b[?1003l\x1b[?1006l\x1b[?2004l\x1b[?25h\x1b[0m"
 const attachID int64 = 1
 
-// screenPiece is one screen chunk: a snapshot or output carries Data, the end of the stream carries Reason.
+// screenPiece is one screen chunk: a snapshot or output carries Data, the end of the stream carries reason.
 type screenPiece struct {
 	Kind   string
 	Data   string
-	Reason string
+	reason string
 }
 
 // pieceOf reads one screen chunk as the piece the viewer writes. A chunk it cannot read gives false.
@@ -67,7 +67,7 @@ func pieceOf(chunk orchd.ScreenChunk) (screenPiece, bool) {
 		if err != nil {
 			return screenPiece{}, false
 		}
-		return screenPiece{Kind: string(kind), Reason: end.Reason}, true
+		return screenPiece{Kind: string(kind), reason: end.Reason}, true
 	default:
 		return screenPiece{}, false
 	}
@@ -348,7 +348,7 @@ func (v *screenViewer) onScreen(chunk orchd.ScreenChunk) {
 		return
 	}
 	if piece.Kind == "end" {
-		v.finish(screenEnd{Kind: "ended", Reason: piece.Reason})
+		v.finish(screenEnd{Kind: "ended", Reason: piece.reason})
 		return
 	}
 	if v.screen.Output != nil {

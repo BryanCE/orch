@@ -92,7 +92,7 @@ func selectedRecords(ctx context.Context, services types.Services, options types
 	if err != nil {
 		return orchd.Optional[string]{}, nil, err
 	}
-	reading, err := answer.Reading.AsLog()
+	reading, err := answer.reading.AsLog()
 	if err != nil {
 		return orchd.Optional[string]{}, nil, err
 	}

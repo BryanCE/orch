@@ -56,20 +56,20 @@ type clearedTuning struct {
 
 // resetPlan is what one reset does once its model is admitted.
 type resetPlan struct {
-	Target   string
-	Pinnable bool
+	target   string
+	pinnable bool
 	Tuning   policy.Tuning
 }
 
 // ownedTarget is one reset target whose ownership was checked.
 type ownedTarget struct {
 	Target  string
-	Key     string
+	key     string
 	Tuning  policy.AgentTuning
 	Harness orchd.Optional[string]
 }
 
-// resetResults is the JSON a reset prints: the one result when one agent was reset, else the list.
+// resetResults is the json a reset prints: the one result when one agent was reset, else the list.
 func resetResults(cleared []clearedTuning) (orchd.ResetOutput, error) {
 	results := make([]orchd.ResetResult, len(cleared))
 	for i, agent := range cleared {
@@ -94,7 +94,7 @@ func pinTarget(agent clearedTuning) spawn.ModelPin {
 // resolveOwnedResetTargets checks that each reset target is owned by this caller before any model is resolved.
 func resolveOwnedResetTargets(ctx context.Context, services types.DaemonClient, required requiredTargets) ([]ownedTarget, error) {
 	return util.MapWithLimit(ctx.Done(), required.Targets, max(1, len(required.Targets)), func(target string) (ownedTarget, error) {
-		resolved, err := commands.ResolveOwnedLifecycle(ctx, services, required.Self, target, required.Steal)
+		resolved, err := commands.ResolveOwnedLifecycle(ctx, services, required.Self, target, required.steal)
 		if err != nil {
 			return ownedTarget{}, err
 		}
@@ -104,7 +104,7 @@ func resolveOwnedResetTargets(ctx context.Context, services types.DaemonClient, 
 			tuning = policy.PinnedTuning(*resolved.View)
 			harness = orchd.Some(resolved.View.HarnessId)
 		}
-		return ownedTarget{Target: target, Key: resolved.Key, Tuning: tuning, Harness: harness}, nil
+		return ownedTarget{Target: target, key: resolved.Key, Tuning: tuning, Harness: harness}, nil
 	})
 }
 
@@ -112,7 +112,7 @@ func resolveOwnedResetTargets(ctx context.Context, services types.DaemonClient, 
 // Each agent keeps the tuning it holds unless this reset names another: a reset clears the session,
 // never the model the orchestrator chose.
 func planResetTargets(ctx context.Context, services types.DaemonClient, required requiredTargets, settings types.OrchSettings, owned []ownedTarget) ([]resetPlan, error) {
-	flags := required.Selection
+	flags := required.selection
 	return util.MapWithLimit(ctx.Done(), owned, max(1, len(owned)), func(item ownedTarget) (resetPlan, error) {
 		adapter, err := commands.AgentAdapter(flags, settings, item.Harness)
 		if err != nil {
@@ -131,7 +131,7 @@ func planResetTargets(ctx context.Context, services types.DaemonClient, required
 			return resetPlan{}, err
 		}
 		tuning.Model = admitted.Model
-		return resetPlan{Target: item.Target, Pinnable: admitted.TakesModel, Tuning: tuning}, nil
+		return resetPlan{target: item.Target, pinnable: admitted.TakesModel, Tuning: tuning}, nil
 	})
 }
 
@@ -141,13 +141,13 @@ func clearResetSessions(ctx context.Context, services types.DaemonClient, plans 
 	cleared := []clearedTuning{}
 	pins := []spawn.ModelPin{}
 	for _, plan := range plans {
-		agent, err := ClearSession(ctx, services, plan.Target, steal)
+		agent, err := ClearSession(ctx, services, plan.target, steal)
 		if err != nil {
 			return nil, nil, err
 		}
 		item := clearedTuning{clearedAgent: agent, Tuning: plan.Tuning}
 		cleared = append(cleared, item)
-		if plan.Pinnable {
+		if plan.pinnable {
 			pins = append(pins, pinTarget(item))
 		}
 		if !asJSON {
@@ -177,7 +177,7 @@ func CmdNew(ctx context.Context, services types.DaemonClient, args []string) err
 	if err != nil {
 		return err
 	}
-	cleared, pins, err := clearResetSessions(ctx, services, plans, lifecycleTargets.Steal, lifecycleTargets.JSON)
+	cleared, pins, err := clearResetSessions(ctx, services, plans, lifecycleTargets.steal, lifecycleTargets.json)
 	if err != nil {
 		return err
 	}
@@ -186,7 +186,7 @@ func CmdNew(ctx context.Context, services types.DaemonClient, args []string) err
 	if warnings := spawn.PinModels(ctx, services, services.Logger, pins); len(warnings) > 0 {
 		commands.ExitCode = orchd.ExitCodeFailure
 	}
-	if lifecycleTargets.JSON {
+	if lifecycleTargets.json {
 		output, err := resetResults(cleared)
 		if err != nil {
 			return err

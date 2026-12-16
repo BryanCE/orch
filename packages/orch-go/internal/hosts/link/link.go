@@ -64,17 +64,17 @@ type hostEventSink func(host types.LinkedHost, event types.NotifyEvent)
 // its link came up. askedAt is when they were asked for: an agent made here since is not in them.
 type hostAgentsSink func(host types.LinkedHost, rows []orchd.StatusRow, askedAt int64)
 
-// linkState is where a link stands. Greeting is set while synchronizing and up, Since once up,
-// Reason while backing off, down or blocked, At when that state began, RetryAt while backing off,
-// and Attempt while connecting, synchronizing or backing off.
+// linkState is where a link stands. Greeting is set while synchronizing and up, since once up,
+// Reason while backing off, down or blocked, at when that state began, retryAt while backing off,
+// and attempt while connecting, synchronizing or backing off.
 type linkState struct {
 	Kind     orchd.HostLinkState
 	Greeting *orchd.HostGreeting
-	Since    int64
+	since    int64
 	Reason   string
-	At       int64
-	RetryAt  int64
-	Attempt  int64
+	at       int64
+	retryAt  int64
+	attempt  int64
 }
 
 // linkUnanswered is a request the far orchd may or may not have taken: the link was not up,
@@ -243,7 +243,7 @@ func (l *HostLink) joinOrStart() (*dial, *orchd.HostGreeting) {
 	d := &dial{done: make(chan struct{})}
 	l.dial = d
 	l.redials++
-	l.state = linkState{Kind: orchd.HostLinkStateConnecting, Attempt: l.failures + 1}
+	l.state = linkState{Kind: orchd.HostLinkStateConnecting, attempt: l.failures + 1}
 	host := l.host
 	l.mu.Unlock()
 	l.startProcess(d, host, l.links.settings().Links)
@@ -303,7 +303,7 @@ func (l *HostLink) Close() {
 	if l.process != nil {
 		l.killProcess(l.process)
 	} else if l.state.Kind == orchd.HostLinkStateBackoff {
-		l.state = linkState{Kind: orchd.HostLinkStateDown, Reason: l.state.Reason, At: l.state.At}
+		l.state = linkState{Kind: orchd.HostLinkStateDown, Reason: l.state.Reason, at: l.state.at}
 	}
 }
 
@@ -340,11 +340,11 @@ func (l *HostLink) View(ctx context.Context) (orchd.HostLinkView, error) {
 		view.Reason = orchd.Some(reason)
 	}
 	if state.Kind == orchd.HostLinkStateBackoff {
-		retryAt := float64(state.RetryAt)
+		retryAt := float64(state.retryAt)
 		view.RetryAt = orchd.Some(retryAt)
 	}
 	if state.Kind == orchd.HostLinkStateConnecting || state.Kind == orchd.HostLinkStateSynchronizing || state.Kind == orchd.HostLinkStateBackoff {
-		attempt := state.Attempt
+		attempt := state.attempt
 		view.Attempt = orchd.Some(attempt)
 	}
 	return view, nil
@@ -883,7 +883,7 @@ func (l *HostLink) acceptFarLine(d *dial, greetingTimer *time.Timer, raw string)
 		// Another machine answered on this route. Redialing reaches it again, so the link waits for a person.
 		l.mu.Lock()
 		l.wanted = false
-		l.state = linkState{Kind: orchd.HostLinkStateBlocked, Reason: outcome.reason, At: l.now()}
+		l.state = linkState{Kind: orchd.HostLinkStateBlocked, Reason: outcome.reason, at: l.now()}
 		l.mu.Unlock()
 		l.endDial(d, outcome.reason)
 		return
@@ -1035,7 +1035,7 @@ func (l *HostLink) greeted(greeting orchd.HostGreeting, drop func(reason string)
 	}
 	l.mu.Lock()
 	l.far = &greeting
-	l.state = linkState{Kind: orchd.HostLinkStateSynchronizing, Greeting: &greeting, Attempt: l.failures + 1}
+	l.state = linkState{Kind: orchd.HostLinkStateSynchronizing, Greeting: &greeting, attempt: l.failures + 1}
 	l.mu.Unlock()
 	l.links.changed(l.name)
 	l.startPinging(greeting.Host.Id, drop)
@@ -1064,7 +1064,7 @@ func (l *HostLink) finishDial(d *dial, greeting orchd.HostGreeting, synced <-cha
 // linkUp makes the link up: this orchd is in step with the far one.
 func (l *HostLink) linkUp(greeting orchd.HostGreeting) {
 	l.mu.Lock()
-	l.state = linkState{Kind: orchd.HostLinkStateUp, Greeting: &greeting, Since: l.now()}
+	l.state = linkState{Kind: orchd.HostLinkStateUp, Greeting: &greeting, since: l.now()}
 	l.mu.Unlock()
 	l.reattachScreens()
 	l.links.logger.Info("host.link-up", orchlog.Text("host", l.name), orchlog.Text("hostId", string(greeting.Host.Id)), orchlog.Text("version", greeting.Version), orchlog.TextOrNull("commit", greeting.Commit))
@@ -1275,7 +1275,7 @@ func (l *HostLink) linkDown(proc linkProcess, reason string) {
 	l.far = nil
 	l.place = nil
 	l.heldEvents = nil
-	if was.Kind == orchd.HostLinkStateUp && now-was.Since >= l.links.settings().Links.RetryResetAfterMS {
+	if was.Kind == orchd.HostLinkStateUp && now-was.since >= l.links.settings().Links.RetryResetAfterMS {
 		l.failures = 0
 	}
 	pending := l.pending
@@ -1298,7 +1298,7 @@ func (l *HostLink) settleDownLocked(reason string, now int64, established bool) 
 		return
 	}
 	if l.state.Kind != orchd.HostLinkStateBlocked {
-		l.state = linkState{Kind: orchd.HostLinkStateDown, Reason: reason, At: now}
+		l.state = linkState{Kind: orchd.HostLinkStateDown, Reason: reason, at: now}
 	}
 }
 
@@ -1360,7 +1360,7 @@ func (l *HostLink) scheduleRetryLocked(reason string, now int64, established boo
 	}
 	waitMs := int64(math.Ceil(ceiling * (0.5 + mathrand.Float64()/2)))
 	l.failures++
-	l.state = linkState{Kind: orchd.HostLinkStateBackoff, Reason: reason, At: now, RetryAt: now + waitMs, Attempt: l.failures}
+	l.state = linkState{Kind: orchd.HostLinkStateBackoff, Reason: reason, at: now, retryAt: now + waitMs, attempt: l.failures}
 	go l.redialAfter(l.redials, ms(waitMs))
 }
 

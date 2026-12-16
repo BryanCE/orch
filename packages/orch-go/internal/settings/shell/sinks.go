@@ -28,7 +28,7 @@ type sinkPick struct {
 
 // pickOutcome is one pass of the sink picker: save, cancel, edit a value, or edit its states.
 type pickOutcome struct {
-	Done string
+	done string
 	ID   types.NotifySinkId
 }
 
@@ -167,10 +167,10 @@ func sinkKey(kind sinksKind, pick *sinkPick, key Key, outcome *pickOutcome) prom
 	}
 	switch strings.ToLower(key.Char) {
 	case "e":
-		*outcome = pickOutcome{Done: "edit", ID: id}
+		*outcome = pickOutcome{done: "edit", ID: id}
 		return promptSubmit
 	case "w":
-		*outcome = pickOutcome{Done: "when", ID: id}
+		*outcome = pickOutcome{done: "when", ID: id}
 		return promptSubmit
 	}
 	return promptContinue
@@ -178,7 +178,7 @@ func sinkKey(kind sinksKind, pick *sinkPick, key Key, outcome *pickOutcome) prom
 
 func pickSinks(ctx context.Context, session *session, kind sinksKind, pick *sinkPick) (pickOutcome, error) {
 	clearScreen(session.Terminal)
-	outcome := pickOutcome{Done: "save"}
+	outcome := pickOutcome{done: "save"}
 	drawer := &frameDrawer{session: session, keybar: settingsroot.SinksKeybar}
 	checked := make([]string, len(pick.Checked))
 	for i, id := range pick.Checked {
@@ -200,7 +200,7 @@ func pickSinks(ctx context.Context, session *session, kind sinksKind, pick *sink
 		return pickOutcome{}, drawer.err
 	}
 	if cancelled {
-		return pickOutcome{Done: "cancel"}, nil
+		return pickOutcome{done: "cancel"}, nil
 	}
 	return outcome, nil
 }
@@ -280,7 +280,7 @@ func editSinks(ctx context.Context, session *session, editing types.EditingState
 		if err != nil {
 			return err
 		}
-		switch outcome.Done {
+		switch outcome.done {
 		case "cancel":
 			cancelEdit(session, editing, orchd.Optional[string]{})
 			return nil

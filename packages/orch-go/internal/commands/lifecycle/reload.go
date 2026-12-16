@@ -110,7 +110,7 @@ func reportReloads(results []reloadResult, asJSON bool) {
 		}
 		commands.Stdout.Print("SIGNALED settings\n")
 	}
-	// The exit code is set, never exited on: the JSON above is buffered, so
+	// The exit code is set, never exited on: the json above is buffered, so
 	// exiting here truncates the very payload a caller reads to find out WHICH
 	// target failed.
 	if ok != len(results) {
@@ -124,7 +124,7 @@ func CmdReload(ctx context.Context, services types.Services, args []string) erro
 	if err != nil {
 		return err
 	}
-	asJSON, steal, self, targets := required.JSON, required.Steal, required.Self, required.Targets
+	asJSON, steal, self, targets := required.json, required.steal, required.Self, required.Targets
 	client := commands.DaemonClientOf(services)
 	results := []reloadResult{}
 	// orchd reloads each agent where it runs, redeploying that harness's stale shims there first.
@@ -156,19 +156,19 @@ func restartLine(name string, outcome wire.LifecycleResult) string {
 
 // restartOneTarget relaunches one target, prints its line for a text run, and reports whether it restarted.
 func restartOneTarget(ctx context.Context, services types.Services, required requiredTargets, target string, request orchd.LifecycleRequest) (reloadResult, bool) {
-	done, err := relaunch(ctx, services, required.Self, target, required.Steal, request)
+	done, err := relaunch(ctx, services, required.Self, target, required.steal, request)
 	if err != nil {
 		reason := err.Error()
-		if !required.JSON {
+		if !required.json {
 			commands.Stdout.Print("FAILED " + target + ": " + reason + "\n")
 		}
 		return reloadResult{Handle: target, OK: false, Reason: orchd.Some(reason)}, false
 	}
-	if !required.JSON && done.outcome.Command.Set {
+	if !required.json && done.outcome.Command.Set {
 		commands.Stdout.Print(fmt.Sprintf("Restarting %s (%s)...\n", done.name, done.outcome.Command.Value))
 	}
 	if done.outcome.Ok {
-		if !required.JSON {
+		if !required.json {
 			commands.Stdout.Print(restartLine(done.name, done.outcome))
 		}
 		return reloadResult{Handle: target, OK: true}, true
@@ -189,7 +189,7 @@ func CmdRestart(ctx context.Context, services types.Services, args []string) err
 	if err != nil {
 		return err
 	}
-	request, err := restartRequest(required.Selection, form)
+	request, err := restartRequest(required.selection, form)
 	if err != nil {
 		return err
 	}
@@ -202,7 +202,7 @@ func CmdRestart(ctx context.Context, services types.Services, args []string) err
 		}
 		results = append(results, result)
 	}
-	if required.JSON {
+	if required.json {
 		commands.Stdout.Print(orchjson.Text(struct {
 			Results []reloadResult `json:"results"`
 			Targets []string       `json:"targets"`

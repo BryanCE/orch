@@ -694,7 +694,7 @@ def fast_check(cell, packages, tier):
     """One tier of the fast check of the packages, on `run_width` owner cores. quick: the build beside the parser guards in turn. full: build, vet, each guard and typed, all at one time."""
     module = cell / CONFIG["gate_dir"]
     targets = [f"./{package}" for package in packages]
-    compiles = ([["go", "build", "-o", os.devnull, *targets]] + ([["go", "vet", *targets]] if tier == "full" else [])) if targets else []
+    compiles = ([["go", "build", "-o", "NUL" if CONFIG.get("host_shell") else os.devnull, *targets]] + ([["go", "vet", *targets]] if tier == "full" else [])) if targets else []
     guards = [*CONFIG["quick_guards"].values(), *(CONFIG["land_guards"].values() if tier == "full" else [])]
     in_turn = lambda commands: [run_low(guard_command(command), module) for command in commands]
     cores = take_cores(CONFIG["run_width"])

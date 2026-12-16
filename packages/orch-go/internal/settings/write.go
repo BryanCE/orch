@@ -164,8 +164,8 @@ func serializeSettingsRoot(reg *Registry, file string, candidate *schema.Value) 
 	if err != nil {
 		return "", err
 	}
-	updated := withDefaultsAllowed(parsed.Output)
-	if err := requireEnabledComposition(file, parsed.Settings); err != nil {
+	updated := withDefaultsAllowed(parsed.output)
+	if err := requireEnabledComposition(file, parsed.settings); err != nil {
 		return "", err
 	}
 	return writeEncodeValue(withKeys(updated, parsed.Ignored)), nil
@@ -249,7 +249,7 @@ func updateSettingsFile(reg *Registry, ctx context.Context, settings settingsUpd
 			if err != nil {
 				return "", err
 			}
-			root = parsed.Output
+			root = parsed.output
 			ignored = parsed.Ignored
 		}
 		mutated, err := mutate(cloneValue(root))

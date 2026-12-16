@@ -60,10 +60,10 @@ func (DefaultPromptFile) PromptFileKind() string       { return "default" }
 func (f DefaultPromptFile) PromptFilePath() promptPath { return f.Path }
 
 // namedPromptFile is a file the user named in settings, which clear never deletes.
-type namedPromptFile struct{ Path promptPath }
+type namedPromptFile struct{ path promptPath }
 
 func (namedPromptFile) PromptFileKind() string       { return "named" }
-func (f namedPromptFile) PromptFilePath() promptPath { return f.Path }
+func (f namedPromptFile) PromptFilePath() promptPath { return f.path }
 
 // PromptEntries are one level's prompt file and its entries in order.
 type PromptEntries struct {
@@ -86,7 +86,7 @@ func promptLevelFor(reg *Registry, settingsFile string, named orchd.Optional[str
 	if !named.Set || named.Value == defaultName {
 		return promptLevel{directory: directory, file: defaultPromptFile(reg, directory)}
 	}
-	return promptLevel{directory: directory, file: namedPromptFile{Path: promptPathFrom(directory, named.Value, func(string) string { return "" })}}
+	return promptLevel{directory: directory, file: namedPromptFile{path: promptPathFrom(directory, named.Value, func(string) string { return "" })}}
 }
 
 func projectPromptLevel(reg *Registry, project types.ProjectSettings) (*promptLevel, error) {

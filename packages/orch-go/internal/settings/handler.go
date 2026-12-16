@@ -126,16 +126,16 @@ func (h *handler) followProject(key, file string, value types.ProjectSettings) (
 	entry := &heldProject{value: value}
 	watch, err := watchFile(file, fileWatchOptions[types.ProjectSettings]{
 		// A file that will not parse, such as one caught mid-save, keeps the last good value.
-		Load: func() (types.ProjectSettings, error) { return h.readValidProject(key) },
-		OnChange: func(next types.ProjectSettings) {
+		load: func() (types.ProjectSettings, error) { return h.readValidProject(key) },
+		onChange: func(next types.ProjectSettings) {
 			h.mu.Lock()
 			entry.value = next
 			h.mu.Unlock()
 			h.emit(types.SettingsChange{Kind: types.SettingsChangeProject, Directory: key})
 		},
-		OnWarn: h.onWarn,
-		Floor:  key,
-		OnGone: func() {
+		onWarn: h.onWarn,
+		floor:  key,
+		onGone: func() {
 			h.mu.Lock()
 			if h.projects[key] == entry {
 				delete(h.projects, key)

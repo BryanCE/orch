@@ -1075,12 +1075,12 @@ func switchSettingsDefaults(ctx context.Context, session *commands.SettingsSessi
 
 // provenanceRow is one settings row and where its value comes from.
 type provenanceRow struct {
-	Key     string
+	key     string
 	Value   types.SettingValue
 	Source  types.SettingSource
 	Display string
-	// AgentWritable is whether `agents.writable_settings` lets an agent write this key.
-	AgentWritable bool
+	// agentWritable is whether `agents.writable_settings` lets an agent write this key.
+	agentWritable bool
 }
 
 func projectHasValue(values map[string]json.RawMessage, path []string) bool {
@@ -1112,7 +1112,7 @@ func collectSettingsProvenance(session *commands.SettingsSession, current types.
 			model = installed
 			source = types.SettingSourceGlobal
 		}
-		modelRows = append(modelRows, provenanceRow{Key: fmt.Sprintf("model (%s)", harness), Value: types.TextValue(model), Source: source, Display: model})
+		modelRows = append(modelRows, provenanceRow{key: fmt.Sprintf("model (%s)", harness), Value: types.TextValue(model), Source: source, Display: model})
 	}
 
 	provenance := []provenanceRow{}
@@ -1141,7 +1141,7 @@ func collectSettingsProvenance(session *commands.SettingsSession, current types.
 			source = types.SettingSourceGlobal
 		}
 		display := settings.DisplaySetting(value, spec.Type)
-		provenance = append(provenance, provenanceRow{Key: spec.Key, Value: value, Source: source, Display: display, AgentWritable: policy.AgentMayWriteSetting(agentInput(current), spec.Key)})
+		provenance = append(provenance, provenanceRow{key: spec.Key, Value: value, Source: source, Display: display, agentWritable: policy.AgentMayWriteSetting(agentInput(current), spec.Key)})
 	}
 	return append(provenance, modelRows...), nil
 }
@@ -1162,7 +1162,7 @@ func printSettingsJSON(current types.OrchSettings, provenance []provenanceRow, p
 		out = append(out, orchjson.OrderedField[orchd.SettingProvenance]{Key: key, Value: entry})
 	}
 	for _, row := range provenance {
-		put(row.Key, orchd.SettingProvenance{Value: row.Value, Source: orchd.SettingProvenanceSource(row.Source), AgentWritable: row.AgentWritable})
+		put(row.key, orchd.SettingProvenance{Value: row.Value, Source: orchd.SettingProvenanceSource(row.Source), AgentWritable: row.agentWritable})
 	}
 	enabledSource := orchd.SettingProvenanceSource("default")
 	if enabledSet {
@@ -1195,7 +1195,7 @@ func printSettingsFiles(session *commands.SettingsSession, project types.Project
 func printSettingsRows(session *commands.SettingsSession, provenance []provenanceRow, project types.ProjectSettings) {
 	width, valueWidth, sourceWidth := 0, 0, 0
 	for _, row := range provenance {
-		width = max(width, unitsOf(row.Key))
+		width = max(width, unitsOf(row.key))
 		valueWidth = max(valueWidth, unitsOf(row.Display))
 		sourceWidth = max(sourceWidth, unitsOf(settings.SourceLabels[row.Source]))
 	}
@@ -1203,10 +1203,10 @@ func printSettingsRows(session *commands.SettingsSession, provenance []provenanc
 	commands.Stdout.Print("\n")
 	for _, row := range provenance {
 		writable := ""
-		if row.AgentWritable {
+		if row.agentWritable {
 			writable = agentColumn
 		}
-		commands.Stdout.Print(fmt.Sprintf("  %s  %s  %s  %s\n", padUTF16(row.Key, width), padUTF16(row.Display, valueWidth), padUTF16(settings.SourceLabels[row.Source], sourceWidth), writable))
+		commands.Stdout.Print(fmt.Sprintf("  %s  %s  %s  %s\n", padUTF16(row.key, width), padUTF16(row.Display, valueWidth), padUTF16(settings.SourceLabels[row.Source], sourceWidth), writable))
 	}
 	commands.Stdout.Print(fmt.Sprintf("\n  %s: an agent may write that row. Change it: orch settings allow|disallow <key>\n", agentColumn))
 }

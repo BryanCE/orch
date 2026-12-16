@@ -58,6 +58,8 @@ linters:
         - types\.Logger$
     cyclop:
       max-complexity: 12
+    testpackage:
+      skip-regexp: (export|internal)(_\w+)?_test\.go
     depguard:
       rules:
         libraries:

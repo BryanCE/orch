@@ -169,20 +169,26 @@ func (r reach) mark(fset *token.FileSet, held types.Type, seen map[types.Type]bo
 		r.mark(fset, typed.Underlying(), seen)
 	case *types.Alias:
 		r.mark(fset, types.Unalias(typed), seen)
-	case *types.Struct:
-		for index := range typed.NumFields() {
-			r.mark(fset, typed.Field(index).Type(), seen)
+	default:
+		for _, inner := range heldTypes(held) {
+			r.mark(fset, inner, seen)
 		}
-	case *types.Pointer:
-		r.mark(fset, typed.Elem(), seen)
-	case *types.Slice:
-		r.mark(fset, typed.Elem(), seen)
-	case *types.Array:
-		r.mark(fset, typed.Elem(), seen)
-	case *types.Map:
-		r.mark(fset, typed.Key(), seen)
-		r.mark(fset, typed.Elem(), seen)
-	case *types.Chan:
-		r.mark(fset, typed.Elem(), seen)
 	}
+}
+
+// heldTypes is each type a value of held holds directly: its fields, or its element and key.
+func heldTypes(held types.Type) []types.Type {
+	switch typed := held.(type) {
+	case *types.Struct:
+		inner := make([]types.Type, 0, typed.NumFields())
+		for index := range typed.NumFields() {
+			inner = append(inner, typed.Field(index).Type())
+		}
+		return inner
+	case *types.Map:
+		return []types.Type{typed.Key(), typed.Elem()}
+	case interface{ Elem() types.Type }:
+		return []types.Type{typed.Elem()}
+	}
+	return nil
 }

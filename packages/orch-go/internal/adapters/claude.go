@@ -107,8 +107,8 @@ func textOf(value orchd.Optional[string]) orchd.Optional[string] {
 }
 
 type workerSettingsRead struct {
-	Kind   string
-	Reason string
+	kind   string
+	reason string
 	Value  *schema.Value
 }
 
@@ -116,36 +116,36 @@ func readWorkerSettings(path string) workerSettingsRead {
 	data, err := os.ReadFile(path)
 	if err != nil {
 		if errors.Is(err, os.ErrNotExist) {
-			return workerSettingsRead{Kind: "absent"}
+			return workerSettingsRead{kind: "absent"}
 		}
-		return workerSettingsRead{Kind: "unreadable", Reason: "cannot read " + path + ": " + err.Error()}
+		return workerSettingsRead{kind: "unreadable", reason: "cannot read " + path + ": " + err.Error()}
 	}
 	value, err := schema.Decode(data)
 	if err != nil || value.Kind != schema.Object {
-		return workerSettingsRead{Kind: "malformed", Reason: "malformed " + path}
+		return workerSettingsRead{kind: "malformed", reason: "malformed " + path}
 	}
-	return workerSettingsRead{Kind: "ok", Value: value}
+	return workerSettingsRead{kind: "ok", Value: value}
 }
 
 func installSettingsOrEmpty(path string) (*schema.Value, error) {
 	read := readWorkerSettings(path)
-	switch read.Kind {
+	switch read.kind {
 	case "ok":
 		return read.Value, nil
 	case "absent":
 		return newObjectValue(), nil
 	default:
-		return nil, errors.New(read.Reason)
+		return nil, errors.New(read.reason)
 	}
 }
 
 func installSettingsForLaunch(path string) (*schema.Value, error) {
 	read := readWorkerSettings(path)
-	if read.Kind == "absent" {
+	if read.kind == "absent" {
 		return nil, errors.New("no " + path + "; run orch setup")
 	}
-	if read.Kind != "ok" {
-		return nil, errors.New(read.Reason + "; fix the JSON by hand, then run orch setup")
+	if read.kind != "ok" {
+		return nil, errors.New(read.reason + "; fix the JSON by hand, then run orch setup")
 	}
 	return read.Value, nil
 }
@@ -335,23 +335,23 @@ func runsHooks(opts types.SpawnOpts) bool {
 // claudeInstall is the install file a launch reads, and the function that reads it with the checks its extension needs.
 type claudeInstall struct {
 	File  string
-	Value func() (*schema.Value, error)
+	value func() (*schema.Value, error)
 }
 
 // launchInstall is the install file a launch under opts reads.
 func launchInstall(opts types.SpawnOpts, orchDir types.OrchDir) claudeInstall {
 	if !runsHooks(opts) {
 		file := claudeSettingsPath(orchDir)
-		return claudeInstall{File: file, Value: func() (*schema.Value, error) { return installSettingsForLaunch(file) }}
+		return claudeInstall{File: file, value: func() (*schema.Value, error) { return installSettingsForLaunch(file) }}
 	}
 	file := claudeHooksSettingsPath(orchDir)
-	return claudeInstall{File: file, Value: func() (*schema.Value, error) { return hooksSettingsForLaunch(file) }}
+	return claudeInstall{File: file, value: func() (*schema.Value, error) { return hooksSettingsForLaunch(file) }}
 }
 
 // workerSettingsFile is the settings file a launch under worker passes Claude: the install file with the worker's
 // connector switch and plugin, named for the digest of its text.
 func workerSettingsFile(install claudeInstall, worker types.WorkerPolicy) (string, error) {
-	current, err := install.Value()
+	current, err := install.value()
 	if err != nil {
 		return "", err
 	}
@@ -366,7 +366,7 @@ func settingsArgv(opts types.SpawnOpts) ([]string, error) {
 	install := launchInstall(opts, opts.OrchDir.Value)
 	if opts.Workers == nil {
 		if runsHooks(opts) {
-			if _, err := install.Value(); err != nil {
+			if _, err := install.value(); err != nil {
 				return nil, err
 			}
 		}

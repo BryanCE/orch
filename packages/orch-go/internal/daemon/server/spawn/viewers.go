@@ -34,15 +34,15 @@ type viewerTab struct {
 // started there with nowhere to show them.
 type viewerPlan struct {
 	Backend     types.Backend[types.BackendHandle]
-	Role        types.CommandPlacementRole[types.BackendHandle]
-	GroupHome   types.GroupHomeRole[types.BackendHandle]
-	GroupLayout types.GroupLayoutRole[types.BackendHandle]
-	Labeling    *types.LabelRole[types.BackendHandle]
-	// Workspace is the plexer coordinate the places open in, or nil when orch resolved none.
-	Workspace orchd.Optional[string]
+	role        types.CommandPlacementRole[types.BackendHandle]
+	groupHome   types.GroupHomeRole[types.BackendHandle]
+	groupLayout types.GroupLayoutRole[types.BackendHandle]
+	labeling    *types.LabelRole[types.BackendHandle]
+	// workspace is the plexer coordinate the places open in, or nil when orch resolved none.
+	workspace orchd.Optional[string]
 	// Tab is the tab to fill: an open one, or the label of one to open.
 	Tab        viewerTab
-	FirstSplit types.TileFirstSplit
+	firstSplit types.TileFirstSplit
 }
 
 // ViewerPlanRequest is what planning the viewer panes reads.
@@ -166,8 +166,8 @@ func PlanViewers(ctx context.Context, request ViewerPlanRequest) (*viewerPlan, e
 		return nil, err
 	}
 	return &viewerPlan{
-		Backend: roles.backend, Role: roles.role, GroupHome: roles.groupHome, GroupLayout: roles.groupLayout, Labeling: roles.labeling,
-		Workspace: placement.Workspace, Tab: tab, FirstSplit: settings.Tiling.FirstSplit,
+		Backend: roles.backend, role: roles.role, groupHome: roles.groupHome, groupLayout: roles.groupLayout, labeling: roles.labeling,
+		workspace: placement.Workspace, Tab: tab, firstSplit: settings.Tiling.FirstSplit,
 	}, nil
 }
 
@@ -285,7 +285,7 @@ func OpenViewers(ctx context.Context, plan viewerPlan, where ViewerContext, host
 			continue
 		}
 		panes[agent.Key] = handle
-		labelViewer(ctx, plan.Labeling, logger, handle, viewerLabel(agent.Name, host))
+		labelViewer(ctx, plan.labeling, logger, handle, viewerLabel(agent.Name, host))
 	}
 	return panes
 }
@@ -299,17 +299,17 @@ func openViewer(ctx context.Context, plan viewerPlan, group *orchd.Optional[stri
 		if plan.Tab.Group == nil {
 			label = orchd.Some(plan.Tab.Label)
 		}
-		created, err := plan.GroupHome.Create(ctx, types.CreateGroupRequest{Workspace: plan.Workspace, Cwd: cwd, Label: label, Env: env})
+		created, err := plan.groupHome.Create(ctx, types.CreateGroupRequest{Workspace: plan.workspace, Cwd: cwd, Label: label, Env: env})
 		if err != nil {
 			return "", err
 		}
 		root := created.RootHandle
-		opened, err := plan.Role.Open(ctx, types.CommandPlacementRequest[types.BackendHandle]{
-			PlacementRequest: types.PlacementRequest[types.BackendHandle]{Cwd: cwd, Workspace: plan.Workspace, Group: orchd.Some(created.Group.Id), Env: env},
+		opened, err := plan.role.Open(ctx, types.CommandPlacementRequest[types.BackendHandle]{
+			PlacementRequest: types.PlacementRequest[types.BackendHandle]{Cwd: cwd, Workspace: plan.workspace, Group: orchd.Some(created.Group.Id), Env: env},
 			Command:          command, IntoHandle: &root,
 		})
 		if err != nil {
-			if closeErr := plan.GroupHome.Close(ctx, created.Group.Id); closeErr != nil {
+			if closeErr := plan.groupHome.Close(ctx, created.Group.Id); closeErr != nil {
 				return "", errors.Join(err, fmt.Errorf("close failed group: %w", closeErr))
 			}
 			return "", err
@@ -317,12 +317,12 @@ func openViewer(ctx context.Context, plan viewerPlan, group *orchd.Optional[stri
 		*group = orchd.Some(created.Group.Id)
 		return fmt.Sprint(opened.Handle), nil
 	}
-	tile, err := backends.NextTilePlacement(ctx, plan.GroupLayout, types.GroupId(group.Value), plan.FirstSplit)
+	tile, err := backends.NextTilePlacement(ctx, plan.groupLayout, types.GroupId(group.Value), plan.firstSplit)
 	if err != nil {
 		return "", err
 	}
-	opened, err := plan.Role.Open(ctx, types.CommandPlacementRequest[types.BackendHandle]{
-		PlacementRequest: types.PlacementRequest[types.BackendHandle]{Cwd: cwd, Workspace: plan.Workspace, Group: *group, Split: orchd.Some(tile.Split), TargetHandle: tile.TargetHandle, Env: env},
+	opened, err := plan.role.Open(ctx, types.CommandPlacementRequest[types.BackendHandle]{
+		PlacementRequest: types.PlacementRequest[types.BackendHandle]{Cwd: cwd, Workspace: plan.workspace, Group: *group, Split: orchd.Some(tile.Split), TargetHandle: tile.TargetHandle, Env: env},
 		Command:          command,
 	})
 	if err != nil {

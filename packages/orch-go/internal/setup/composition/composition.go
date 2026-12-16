@@ -240,17 +240,17 @@ func chooseHarnessModels(p setup.Prompter, current *types.OrchSettings, id types
 // councilPickers are the two questions the council picker asks of one harness: which models sit, and the
 // thinking level each one runs at. A nil answer is a cancel.
 type councilPickers struct {
-	Models   func(ctx context.Context, harness types.AdapterId, launchable []orchd.HarnessModel, recorded []string) ([]string, error)
-	Thinking func(ctx context.Context, harness types.AdapterId, spec string, initial string) (*string, error)
+	models   func(ctx context.Context, harness types.AdapterId, launchable []orchd.HarnessModel, recorded []string) ([]string, error)
+	thinking func(ctx context.Context, harness types.AdapterId, spec string, initial string) (*string, error)
 }
 
 // CouncilPickersOn binds both council questions to one prompter.
 func CouncilPickersOn(p setup.Prompter) councilPickers {
 	return councilPickers{
-		Models: func(_ context.Context, harness types.AdapterId, launchable []orchd.HarnessModel, recorded []string) ([]string, error) {
+		models: func(_ context.Context, harness types.AdapterId, launchable []orchd.HarnessModel, recorded []string) ([]string, error) {
 			return setup.SelectCouncilModels(p, harness, launchable, recorded)
 		},
-		Thinking: func(_ context.Context, harness types.AdapterId, spec string, initial string) (*string, error) {
+		thinking: func(_ context.Context, harness types.AdapterId, spec string, initial string) (*string, error) {
 			return setup.SelectMemberThinking(p, harness, spec, initial)
 		},
 	}
@@ -272,7 +272,7 @@ func ResolveCouncilModels(ctx context.Context, current types.OrchSettings, offer
 			continue
 		}
 		recorded, keys := readRecordedThinking(lineup[id])
-		picked, err := pick.Models(ctx, id, launchable, keys)
+		picked, err := pick.models(ctx, id, launchable, keys)
 		if err != nil {
 			return nil, err
 		}
@@ -328,7 +328,7 @@ func pickCouncilMembers(ctx context.Context, current types.OrchSettings, id type
 	members := []string{}
 	for _, spec := range picked {
 		suffix := readRecordedSuffix(findLaunchableModel(launchable, spec), recorded)
-		level, err := pick.Thinking(ctx, id, spec, resolveStartingThinking(current, id, suffix))
+		level, err := pick.thinking(ctx, id, spec, resolveStartingThinking(current, id, suffix))
 		if err != nil {
 			return nil, false, err
 		}

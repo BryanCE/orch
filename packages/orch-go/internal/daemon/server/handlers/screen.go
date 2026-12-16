@@ -66,7 +66,7 @@ func awaitScreen(ctx context.Context, done <-chan error) error {
 // its viewer lets go.
 type heldScreenEnding struct {
 	Reason  func(exit types.PtyExit) string
-	Release func()
+	release func()
 }
 
 // screenSize is the columns and rows a viewer's screen has.
@@ -106,7 +106,7 @@ func (s heldScreenSource) Resize(cols, rows int64) <-chan error {
 // Refresh pushes a fresh snapshot.
 func (s heldScreenSource) Refresh() { s.refresh() }
 
-// Release lets the screen go.
+// release lets the screen go.
 func (s heldScreenSource) Release() { s.release() }
 
 // attachHeld streams a screen this orchd holds to one connection: a snapshot, then every chunk
@@ -140,7 +140,7 @@ func attachHeld(holder HeldPtys, screens types.ScreenConnection, terminal types.
 				unsubscribe()
 			}
 			if ending != nil {
-				ending.Release()
+				ending.release()
 			}
 		},
 	}

@@ -54,7 +54,7 @@ func (provider NodePtyProvider) Spawn(ctx context.Context, request types.PtySpaw
 	return provider.spawn(request)
 }
 
-func (provider NodePtyProvider) spawn(request types.PtySpawnRequest) (result types.PtyProcess, err error) {
+func (provider NodePtyProvider) spawn(request types.PtySpawnRequest) (result *windowsPtyProcess, err error) {
 	kernel32 := syscall.NewLazyDLL("kernel32.dll")
 	createPseudoConsole := kernel32.NewProc("CreatePseudoConsole")
 	closePseudoConsole := kernel32.NewProc("ClosePseudoConsole")

@@ -585,7 +585,6 @@ func (r sessionRegistration) MarshalJSON() ([]byte, error) {
 	}{identity: agent, Repointed: r.Repointed, Agent: agent})
 }
 
-
 // recordPlexer records the plexer a registering session observed, and the version of it on this host. The
 // plexer and handle name a pane on one machine, so they are written only for a session placed here.
 func (s *Store) recordPlexer(ctx context.Context, input types.SessionAgentInput, now int64) error {

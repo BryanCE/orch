@@ -4,6 +4,7 @@ import type { Logger, OrchDir } from "./core.ts";
 import type { Host } from "./host.ts";
 import type { SettingsFilePath, TunedSettings } from "../settings/schema.ts";
 import type { ModelCatalogue } from "./adapter.ts";
+import type { Machine } from "../machine.ts";
 
 /** Which file a manager writes: the global file; one project directory's file over its global file's; or, for a view, the global file under a project's merged reads. */
 export type SettingsScope =
@@ -39,6 +40,7 @@ export interface SettingsManager {
 /** Everything a process is composed from. Built once per root (CLI, daemon,
  * extension registration), passed down, never rebuilt below a root. */
 export interface Services {
+  readonly machine: Machine;
   readonly orchDir: OrchDir;
   readonly settings: SettingsManager;
   readonly logger: Logger;

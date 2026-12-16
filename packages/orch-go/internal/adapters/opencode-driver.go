@@ -110,7 +110,7 @@ func (c opencodeConnection) Open(ctx context.Context, open types.SessionOpen, ev
 	if err != nil {
 		return types.HeldSession{}, err
 	}
-	return driveSession(c.server, sessionID, cwd, c.launch, followNothing, events, c.openContext), nil
+	return driveSession(ctx, c.server, sessionID, cwd, c.launch, followNothing, events, c.openContext), nil
 }
 
 // opencodeTerminal attaches opencode's terminal program to the shared server.
@@ -162,7 +162,7 @@ func (s opencodeTerminalSession) Open(ctx context.Context, events types.SessionL
 	follow := func(next types.SessionId) error {
 		return relaunch(ctx, terminalArgv(s.server, next, s.cwd))
 	}
-	return driveSession(s.server, s.sessionID, s.cwd, s.launch, follow, events, s.openContext), nil
+	return driveSession(ctx, s.server, s.sessionID, s.cwd, s.launch, follow, events, s.openContext), nil
 }
 
 // Release gives the borrowed server back.

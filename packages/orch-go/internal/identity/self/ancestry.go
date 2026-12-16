@@ -25,11 +25,11 @@ func EnclosingAgent(ctx context.Context, s *store.Store, process orchd.HostedPro
 			set[pid] = struct{}{}
 		}
 	}
-	for _, ancestor := range processidentity.AncestorPids(int(local.Pid)) {
+	for _, ancestor := range processidentity.AncestorPids(ctx, int(local.Pid)) {
 		if _, ok := set[int64(ancestor)]; !ok {
 			continue
 		}
-		token, ok := processidentity.OSProbe{}.StartToken(ancestor)
+		token, ok := processidentity.OSProbe{}.StartToken(ctx, ancestor)
 		if !ok {
 			continue
 		}

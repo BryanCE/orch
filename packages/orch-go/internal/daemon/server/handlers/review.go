@@ -49,15 +49,15 @@ func actOnWorktreeHere(ctx context.Context, db *store.Store, config types.Worktr
 	if err != nil {
 		return orchd.WorktreeActed{}, err
 	}
-	provider, err := worktrees.WorktreeProvider(os.Getenv, worktree.Provider, config, worktrees.RunWorktreeCommand(runner))
+	provider, err := worktrees.WorktreeProvider(os.Getenv, worktree.Provider, config, worktrees.RunWorktreeCommand(ctx, runner))
 	if err != nil {
 		return orchd.WorktreeActed{}, err
 	}
 	switch action {
 	case worktreeActionReview:
-		return reviewWorktree(*worktree, runner)
+		return reviewWorktree(ctx, *worktree, runner)
 	case worktreeActionLand:
-		return landWorktree(view.Name, *worktree, root, provider, runner)
+		return landWorktree(ctx, view.Name, *worktree, root, provider, runner)
 	case worktreeActionRemove:
 		if err := provider.Remove(types.WorktreeRemoveRequest{Root: root, Worktree: worktree.Path, Branch: worktree.Branch, Discard: true}); err != nil {
 			return orchd.WorktreeActed{}, err
@@ -69,8 +69,8 @@ func actOnWorktreeHere(ctx context.Context, db *store.Store, config types.Worktr
 }
 
 // reviewWorktree reads how far a worktree's branch is ahead of its base, its last subject and its diff.
-func reviewWorktree(worktree types.AgentWorktree, runner run.Runner) (orchd.WorktreeActed, error) {
-	review, err := worktrees.WorktreeReviewSummary(worktree.Path, worktree.Base, worktree.Branch, runner)
+func reviewWorktree(ctx context.Context, worktree types.AgentWorktree, runner run.Runner) (orchd.WorktreeActed, error) {
+	review, err := worktrees.WorktreeReviewSummary(ctx, worktree.Path, worktree.Base, worktree.Branch, runner)
 	if err != nil {
 		return orchd.WorktreeActed{}, err
 	}
@@ -81,8 +81,8 @@ func reviewWorktree(worktree types.AgentWorktree, runner run.Runner) (orchd.Work
 }
 
 // landWorktree lands a worktree's branch on its base, refusing one with uncommitted changes.
-func landWorktree(name string, worktree types.AgentWorktree, root string, provider types.WorktreeProvider, runner run.Runner) (orchd.WorktreeActed, error) {
-	changed, err := worktrees.WorktreeHasChanges(worktree.Path, runner)
+func landWorktree(ctx context.Context, name string, worktree types.AgentWorktree, root string, provider types.WorktreeProvider, runner run.Runner) (orchd.WorktreeActed, error) {
+	changed, err := worktrees.WorktreeHasChanges(ctx, worktree.Path, runner)
 	if err != nil {
 		return orchd.WorktreeActed{}, err
 	}
@@ -107,14 +107,14 @@ func removeEmptyWorktreeHere(ctx context.Context, db *store.Store, config types.
 	if worktree == nil {
 		return "none", nil
 	}
-	held, err := worktrees.WorktreeHeldWork(worktree.Path, worktree.Base, runner)
+	held, err := worktrees.WorktreeHeldWork(ctx, worktree.Path, worktree.Base, runner)
 	if err != nil {
 		return "", err
 	}
 	if held != "" {
 		return "kept", nil
 	}
-	provider, err := worktrees.WorktreeProvider(os.Getenv, worktree.Provider, config, worktrees.RunWorktreeCommand(runner))
+	provider, err := worktrees.WorktreeProvider(os.Getenv, worktree.Provider, config, worktrees.RunWorktreeCommand(ctx, runner))
 	if err != nil {
 		return "", err
 	}

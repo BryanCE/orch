@@ -20,7 +20,7 @@ func statusReportStore(t *testing.T) (context.Context, types.OrchDir, *store.Sto
 	if err != nil {
 		t.Fatal(err)
 	}
-	t.Cleanup(func() { _ = db.Close() })
+	t.Cleanup(func() { _ = db.Close(t.Context()) })
 	return ctx, types.OrchDir(dir), db
 }
 

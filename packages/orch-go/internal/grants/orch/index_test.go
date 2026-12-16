@@ -20,7 +20,7 @@ func openGrantStore(t *testing.T) (*store.Store, context.Context) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	t.Cleanup(func() { _ = db.Close() })
+	t.Cleanup(func() { _ = db.Close(t.Context()) })
 	return db, ctx
 }
 

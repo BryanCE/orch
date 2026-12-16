@@ -74,7 +74,7 @@ function readOnlyLaunchEnv(): Record<string, string> {
 }
 
 const input = readJsonStdin();
-const session = presenceSession();
+const session = presenceSession((name) => process.env[name]);
 if (session.kind === "not-orch") process.exit(0);
 const { key, orchDir, settings } = session;
 const cliEvent = process.argv.slice(2).find((argument) => !argument.startsWith("-"));

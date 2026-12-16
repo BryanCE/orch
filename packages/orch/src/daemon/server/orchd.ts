@@ -19,6 +19,7 @@ import { startRpcServer } from "./rpc.ts";
 import { Receipts } from "./receipts.ts";
 import { logLevelFor } from "../../settings/read.ts";
 import { createServices, daemonServicesOf } from "../../services.ts";
+import { machineFromProcess } from "../../machine.ts";
 import { createModelCatalogue } from "../../adapters/model-catalogue.ts";
 import { runWorkLoop } from "./work-loop.ts";
 import { publishFromOrchd } from "./events.ts";
@@ -60,7 +61,7 @@ async function runOutboxLoop(state: DaemonState): Promise<void> {
     let waitMs: number | undefined;
     try {
       await drainOutbox(directory, outboxDeps(state));
-      const now = Date.now();
+      const now = state.services.machine.now();
       const retryAt = selectNextOutboxAttempt(directory, now);
       waitMs = retryAt === undefined ? undefined : retryAt - now;
     } catch (error: unknown) {
@@ -151,7 +152,7 @@ function validateDaemonLaunch(state: DaemonState): void {
 }
 
 export async function startDaemon(): Promise<DaemonState> {
-  const client = createServices({ proc: "orchd" });
+  const client = createServices({ machine: machineFromProcess(), proc: "orchd" });
   // Settings are the base layer: composed first, held as state, and every subsystem above is
   // served from them or told of their changes.
   const services = daemonServicesOf(client, createModelCatalogue(client.orchDir, client.logger));

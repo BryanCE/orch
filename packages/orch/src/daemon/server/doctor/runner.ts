@@ -79,7 +79,7 @@ async function checkLiveFleetPairs(orchDir: OrchDir, settings: OrchSettings, log
 }
 
 /** What orchd runs doctor with: its own services, and the transport its server answers on. */
-export interface DoctorContext extends Pick<DaemonServices, "orchDir" | "logger" | "models" | "settingsFor"> {
+export interface DoctorContext extends Pick<DaemonServices, "machine" | "orchDir" | "logger" | "models" | "settingsFor"> {
   /** The project directory doctor checks the project file of: the asking CLI's. */
   readonly project: string;
   readonly socket: string | null;
@@ -159,10 +159,10 @@ export async function runDoctor(services: DoctorContext): Promise<CheckResult[]>
     isolated("backend-versions", "Backend versions", checkBackendVersions),
     isolated("declared-vs-reality", "Declared vs reality", () => checkDeclaredVsReality(orchDir)),
     isolated("malformed-presence", "Malformed presence records", () => checkMalformedPresenceRecords(orchDir)),
-    isolated("dead-agents", "Dead agent rows", () => checkDeadAgents(orchDir)),
+    isolated("dead-agents", "Dead agent rows", () => checkDeadAgents(orchDir, services.machine.now)),
     isolated("store", "Store", () => checkStore(orchDir)),
-    isolated("unscoped-tasks", "Unscoped queue tasks", () => checkUnscopedTasks(orchDir)),
-    isolated("unrunnable-tasks", "Unrunnable queue tasks", () => checkUnrunnableTasks(orchDir)),
+    isolated("unscoped-tasks", "Unscoped queue tasks", () => checkUnscopedTasks(orchDir, services.machine.now)),
+    isolated("unrunnable-tasks", "Unrunnable queue tasks", () => checkUnrunnableTasks(orchDir, services.machine.now)),
     isolated("extension-staleness", "Extension staleness", () => checkExtensionStaleness(orchDir)),
     isolated("help-docs", "Help docs", checkHelpDocs),
     isolated("settings", "Settings validity", () => checkSettingsFile(orchDir)),
@@ -173,7 +173,7 @@ export async function runDoctor(services: DoctorContext): Promise<CheckResult[]>
     settingsDependent(orchDir, settings, "skill-links", "Skill links", (current) => checkSkillLinks(current)),
     settingsDependent(orchDir, settings, "spawn-limits", "Spawn limits", (current) => checkSpawnLimits(current)),
     settingsDependent(orchDir, settings, "provenance-depth", "Provenance depth", (current) => checkProvenanceDepth(orchDir, current)),
-    settingsDependent(orchDir, settings, "unclaimed-agents", "Unclaimed agents", (current) => checkUnclaimedAgents(orchDir, current, Date.now())),
+    settingsDependent(orchDir, settings, "unclaimed-agents", "Unclaimed agents", (current) => checkUnclaimedAgents(orchDir, current, services.machine.now())),
     settingsDependent(orchDir, merged, "command-locks", "Command locks", (current) => checkCommandLocks(current, (id) => resolveAdapter(id).commandGate)),
     settingsDependent(orchDir, settings, "grant-signing", "Grant signing", (current) => checkGrantSigning(orchDir, current?.grants ?? null)),
     settingsDependent(orchDir, settings, "orch-release", "orch release", (current) => checkOrchRelease(current?.update ?? null, services.fetcher)),

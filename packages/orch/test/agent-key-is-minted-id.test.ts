@@ -98,6 +98,7 @@ function fakeContext(): HarnessContext {
 
 function presenceFor(daemon: DaemonLink) {
   return createAgentPresence({
+    now: Date.now,
     harness: fakeHarness(),
     identity: PI_IDENTITY,
     extensionHash: "test",

@@ -8,13 +8,13 @@ import (
 	"fmt"
 	orchlog "github.com/BryanCE/orch/packages/orch-go/internal/log"
 	"math"
-	"time"
 
 	"github.com/BryanCE/orch/packages/orch-go/internal/commands"
 	spawnindex "github.com/BryanCE/orch/packages/orch-go/internal/commands/spawn/index"
 	"github.com/BryanCE/orch/packages/orch-go/internal/commands/verbs"
 	"github.com/BryanCE/orch/packages/orch-go/internal/identity"
 	"github.com/BryanCE/orch/packages/orch-go/internal/orchd"
+	"github.com/BryanCE/orch/packages/orch-go/internal/output"
 	"github.com/BryanCE/orch/packages/orch-go/internal/protocol/wire"
 	"github.com/BryanCE/orch/packages/orch-go/internal/types"
 	"github.com/BryanCE/orch/packages/orch-go/internal/units"
@@ -26,11 +26,11 @@ const smokeAgentName = "orch-smoke"
 // spawnHeadlessSmokeAgent spawns one headless agent through the real `orch spawn` path and returns the
 // newly-recorded key.
 func spawnHeadlessSmokeAgent(ctx context.Context, services types.Services, cwd, prompt string) (string, error) {
-	if err := commands.RegisterCaller(ctx, commands.DaemonClientOf(services)); err != nil {
+	if err := commands.RegisterCaller(ctx, out, commands.DaemonClientOf(services)); err != nil {
 		return "", err
 	}
 	client := commands.DaemonClientOf(services)
-	first, err := commands.ReadFleet(ctx, client, true)
+	first, err := commands.ReadFleet(ctx, out, client, true)
 	if err != nil {
 		return "", err
 	}
@@ -38,10 +38,10 @@ func spawnHeadlessSmokeAgent(ctx context.Context, services types.Services, cwd, 
 	for _, view := range first.Views {
 		before[view.Id] = struct{}{}
 	}
-	if err := spawnindex.CmdSpawn(ctx, services, []string{smokeAgentName, "--form", "oneshot", "--dir", cwd, "--prompt", prompt}); err != nil {
+	if err := spawnindex.CmdSpawn(ctx, out, services, []string{smokeAgentName, "--form", "oneshot", "--dir", cwd, "--prompt", prompt}); err != nil {
 		return "", err
 	}
-	second, err := commands.ReadFleet(ctx, client, true)
+	second, err := commands.ReadFleet(ctx, out, client, true)
 	if err != nil {
 		return "", err
 	}
@@ -65,7 +65,7 @@ func readSmokeResult(ctx context.Context, getenv func(string) string, services t
 	if err != nil {
 		return nil, err
 	}
-	answer, err := commands.AskDaemon(ctx, commands.DaemonClientOf(services), wire.AgentReadCall(wire.AgentReadParams{
+	answer, err := commands.AskDaemon(ctx, out, commands.DaemonClientOf(services), wire.AgentReadCall(wire.AgentReadParams{
 		Caller: identity.CallerCredential(getenv), Key: key, Read: read,
 	}), nil)
 	if err != nil {
@@ -140,7 +140,7 @@ func payloadText[T any](payload T) (*string, error) {
 // closeSmokeAgent closes the headless smoke agent through orchd, as a best effort. A leaked headless
 // process is reaped by `orch clean`; teardown never masks the verdict.
 func closeSmokeAgent(ctx context.Context, services types.Services, key string) error {
-	if _, err := commands.CallDaemon(ctx, commands.DaemonClientOf(services), wire.AgentClosedCall(wire.AgentClosedParams{Key: key}), types.WriteGovernance{}, nil); err != nil {
+	if _, err := commands.CallDaemon(ctx, out, commands.DaemonClientOf(services), wire.AgentClosedCall(wire.AgentClosedParams{Key: key}), types.WriteGovernance{}, nil); err != nil {
 		services.Logger.Error("setup.smoke-close-failed", orchlog.Text("key", key), orchlog.Text("error", err.Error()))
 	}
 	return nil
@@ -159,7 +159,7 @@ func awaitSmokeResult(ctx context.Context, getenv func(string) string, services 
 	if err != nil {
 		return false, err
 	}
-	waited, err := commands.AskDaemon(ctx, client, wire.AgentWaitCall(wire.AgentWaitParams{
+	waited, err := commands.AskDaemon(ctx, out, client, wire.AgentWaitCall(wire.AgentWaitParams{
 		Caller: identity.CallerCredential(getenv), Target: key, Until: until, TimeoutMs: waitMs,
 	}), &callTimeout)
 	if err != nil {
@@ -184,7 +184,7 @@ func defaultSmokeSteps(ctx context.Context, getenv func(string) string, services
 		},
 		ReadResultText: func(key string) (*string, error) { return readSmokeResult(ctx, getenv, services, key) },
 		Cleanup:        func(key string) error { return closeSmokeAgent(ctx, services, key) },
-		Now:            time.Now,
+		Now:            services.Now,
 		TimeoutMs:      orchd.Some(timeoutMs),
 	}, nil
 }
@@ -223,7 +223,7 @@ func withOverrides(defaults, overrides types.SmokeSteps) types.SmokeSteps {
 // exits. It reports the verdict and returns it; setup's exit code is never touched. Every step is
 // injectable so the failure paths are testable without a live agent: a step left unset in steps runs
 // the real one.
-func RunSetupSmoke(ctx context.Context, getenv func(string) string, services types.Services, cwd string, steps types.SmokeSteps) (bool, error) {
+func RunSetupSmoke(ctx context.Context, out *output.Output, getenv func(string) string, services types.Services, cwd string, steps types.SmokeSteps) (bool, error) {
 	defaults, err := defaultSmokeSteps(ctx, getenv, services)
 	if err != nil {
 		return false, err
@@ -235,7 +235,7 @@ func RunSetupSmoke(ctx context.Context, getenv func(string) string, services typ
 	if err != nil {
 		message := err.Error()
 		services.Logger.Error("setup.smoke-spawn-failed", orchlog.Text("error", message))
-		commands.Stdout.Print("Smoke failed: orch could not deliver work - the headless spawn was rejected (" + message + ").\n" +
+		out.Print("Smoke failed: orch could not deliver work - the headless spawn was rejected (" + message + ").\n" +
 			"  \"setup completed\" does not yet mean orch can deliver work; check 'orch daemon status'.\n")
 		return false, nil
 	}
@@ -260,10 +260,10 @@ func RunSetupSmoke(ctx context.Context, getenv func(string) string, services typ
 	if result == nil || *result == "" {
 		services.Logger.Error("setup.smoke-timeout", orchlog.Text("key", key), orchlog.Int("timeoutMs", timeoutMs))
 		seconds := int64(math.Floor(float64(timeoutMs)/float64(units.MSPerSecond) + 0.5))
-		commands.Stdout.Print(fmt.Sprintf("Smoke failed: the agent launched but no result came back within %ds - orch did not complete a work round-trip.\n"+
+		out.Print(fmt.Sprintf("Smoke failed: the agent launched but no result came back within %ds - orch did not complete a work round-trip.\n"+
 			"  Check the harness auth and 'orch tail %s'.\n", seconds, key))
 		return false, nil
 	}
-	commands.Stdout.Print("Smoke ok - orch spawned a headless agent on a prompt and read its result back. orch can deliver work.\n")
+	out.Print("Smoke ok - orch spawned a headless agent on a prompt and read its result back. orch can deliver work.\n")
 	return true, nil
 }

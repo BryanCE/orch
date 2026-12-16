@@ -54,7 +54,7 @@ func TestListedHomeHandle(t *testing.T) {
 		t.Fatal(err)
 	}
 	defer func() {
-		if err := db.Close(); err != nil {
+		if err := db.Close(t.Context()); err != nil {
 			t.Error(err)
 		}
 	}()
@@ -88,7 +88,7 @@ func TestRecordSubjectHomeRefusesASpentApproval(t *testing.T) {
 		t.Fatal(err)
 	}
 	defer func() {
-		if err := db.Close(); err != nil {
+		if err := db.Close(t.Context()); err != nil {
 			t.Error(err)
 		}
 	}()

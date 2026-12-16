@@ -33,7 +33,7 @@ func TestReadDaemonLockChecksEveryField(t *testing.T) {
 			if err := os.WriteFile(client.DaemonRuntimeFiles(dir).Lock, []byte(fmt.Sprintf(test.body, os.Getpid())+"\n"), 0o600); err != nil {
 				t.Fatal(err)
 			}
-			if got := client.ReadDaemonLock(dir) != nil; got != test.ok {
+			if got := client.ReadDaemonLock(t.Context(), dir) != nil; got != test.ok {
 				t.Fatalf("ReadDaemonLock accepted the lock = %v, want %v", got, test.ok)
 			}
 		})
@@ -55,7 +55,7 @@ func TestLockHolderIsLive(t *testing.T) {
 			if err := os.WriteFile(client.DaemonRuntimeFiles(dir).Lock, []byte(fmt.Sprintf(test.body, os.Getpid())+"\n"), 0o600); err != nil {
 				t.Fatal(err)
 			}
-			if got := client.LockHolderIsLive(dir); got != test.want {
+			if got := client.LockHolderIsLive(t.Context(), dir); got != test.want {
 				t.Fatalf("LockHolderIsLive = %v, want %v", got, test.want)
 			}
 		})

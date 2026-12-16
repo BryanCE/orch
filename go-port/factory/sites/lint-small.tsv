@@ -1,0 +1,7 @@
+file	site	decision	owner
+block `exhaustive` in lint-sites.txt (16)	a switch over an enum that misses a case	each case is written; a set that is closed becomes a sealed type where the sum-types cause seals it; no `default` added only to silence the linter	exhaustive
+block `depguard` in lint-sites.txt (13)	an import that the layer rules forbid (apigen 10, pty 2, settings 1)	the code moves to the layer that may import it, or takes the thing through a parameter; read the depguard rule in .golangci.yml for the allowed side	depguard
+block `forcetypeassert` in lint-sites.txt (7)	`x.(T)` with no check	the type carries the fact (a sealed type and a type switch), or the checked form returns an error; never a blank `_`	assert
+block `unparam` in lint-sites.txt (10 listed, baseline 6)	a parameter or result that is always the same	delete it and fix the callers	unparam
+block `unused` in lint-sites.txt (4)	dead code	delete it	unused
+block `interfacebloat` in lint-sites.txt (4, internal/types)	an interface with too many methods	split by consumer: each consumer takes the narrow interface it calls (injection: the consumer shapes the contract)	interfaces

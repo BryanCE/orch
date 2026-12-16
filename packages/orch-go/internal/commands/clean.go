@@ -3,10 +3,11 @@ package commands
 import (
 	"context"
 	"fmt"
-	"github.com/BryanCE/orch/packages/orch-go/internal/refusal"
 	"io"
 	"os"
 	"strings"
+
+	"github.com/BryanCE/orch/packages/orch-go/internal/refusal"
 
 	"github.com/BryanCE/orch/packages/orch-go/internal/cli"
 	orchjson "github.com/BryanCE/orch/packages/orch-go/internal/json"
@@ -154,7 +155,7 @@ func CmdClean(ctx context.Context, out *output.Output, services types.DaemonClie
 	// A sweep reaps records and worktrees the caller does not own, which is destructive maintenance:
 	// the user's or the pack orch's call, never a slave's. It refuses before reading anything, so
 	// nothing is mutated.
-	self, err := WhoAmI(ctx, services)
+	self, err := WhoAmI(ctx, out, services)
 	if err != nil {
 		return err
 	}

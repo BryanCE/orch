@@ -27,11 +27,11 @@ func (f *peerDaemonFake) Ask(_ context.Context, method types.RpcMethod, params j
 	f.method, f.params = method, params
 	return f.answer, f.err
 }
-func (f *peerDaemonFake) Attach(string, func(types.BridgeDelivery), func())     {}
-func (f *peerDaemonFake) Detach()                                               {}
-func (f *peerDaemonFake) Attached() bool                                        { return false }
-func (f *peerDaemonFake) PostAck(context.Context, string) (bool, error)         { return false, nil }
-func (f *peerDaemonFake) PostQuestion(context.Context, types.AgentNotice) error { return nil }
+func (f *peerDaemonFake) Attach(context.Context, string, func(types.BridgeDelivery), func()) {}
+func (f *peerDaemonFake) Detach()                                                            {}
+func (f *peerDaemonFake) Attached() bool                                                     { return false }
+func (f *peerDaemonFake) PostAck(context.Context, string) (bool, error)                      { return false, nil }
+func (f *peerDaemonFake) PostQuestion(context.Context, types.AgentNotice) error              { return nil }
 func (f *peerDaemonFake) PostControlOutcome(context.Context, types.ControlOutcomeReport) (bool, error) {
 	return false, nil
 }

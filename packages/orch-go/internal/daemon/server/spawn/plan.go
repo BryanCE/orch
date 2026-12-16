@@ -30,16 +30,16 @@ type LocalSpawnAgentPlan struct {
 }
 
 // SelectBackend returns the plexer a launch names, else the configured one, else the first that can take an agent.
-func SelectBackend(backends *registry.Registry, explicit string, settings types.OrchSettings) (types.Backend[types.BackendHandle], error) {
+func SelectBackend(ctx context.Context, backends *registry.Registry, explicit string, settings types.OrchSettings) (types.Backend[types.BackendHandle], error) {
 	var configured orchd.Optional[string]
 	if settings.Defaults.Backend.Set {
 		configured = orchd.Some(string(settings.Defaults.Backend.Value))
 	}
-	backend, err := backends.ResolveBackend(context.Background(), registry.ResolveBackendOptions{Explicit: explicit, Configured: configured})
+	backend, err := backends.ResolveBackend(ctx, registry.ResolveBackendOptions{Explicit: explicit, Configured: configured})
 	if err != nil {
 		return nil, refusal.NewSpawnRefusalError(err.Error())
 	}
-	return registry.AgentBackend(context.Background(), backend)
+	return registry.AgentBackend(ctx, backend)
 }
 
 // selectedForm is the form a launch runs and the backend that holds it.
@@ -94,10 +94,10 @@ type plexerRequested struct {
 
 // PlexerRequest returns the plexer a spawn asks for, and whether the human chose it: the one
 // reading both spawn paths share.
-func PlexerRequest(backends *registry.Registry, params wire.SpawnParams, settings types.OrchSettings) (plexerRequested, error) {
+func PlexerRequest(ctx context.Context, backends *registry.Registry, params wire.SpawnParams, settings types.OrchSettings) (plexerRequested, error) {
 	var backend types.Backend[types.BackendHandle]
 	if !params.Host.Set {
-		selected, err := SelectBackend(backends, params.Plexer.Value, settings)
+		selected, err := SelectBackend(ctx, backends, params.Plexer.Value, settings)
 		if err != nil {
 			return plexerRequested{}, err
 		}
@@ -107,7 +107,7 @@ func PlexerRequest(backends *registry.Registry, params wire.SpawnParams, setting
 		if err != nil {
 			return plexerRequested{}, err
 		}
-		backend, err = registry.AgentBackend(context.Background(), held)
+		backend, err = registry.AgentBackend(ctx, held)
 		if err != nil {
 			return plexerRequested{}, err
 		}
@@ -134,8 +134,8 @@ func WorktreeIntentOf(requested *orchd.SpawnWorktree, settings types.OrchSetting
 
 // PlanSpawn returns the settings a spawn runs on. On another host the agents run with no pane: the
 // backend that places nothing. A nil chosen takes the requested backend.
-func PlanSpawn(backends *registry.Registry, params wire.SpawnParams, settings types.OrchSettings, maySpawn bool, chosen types.Backend[types.BackendHandle], packageRoot string, book *presence.Book) (SpawnSettings, error) {
-	requested, err := PlexerRequest(backends, params, settings)
+func PlanSpawn(ctx context.Context, backends *registry.Registry, params wire.SpawnParams, settings types.OrchSettings, maySpawn bool, chosen types.Backend[types.BackendHandle], packageRoot string, book *presence.Book) (SpawnSettings, error) {
+	requested, err := PlexerRequest(ctx, backends, params, settings)
 	if err != nil {
 		return SpawnSettings{}, err
 	}
@@ -143,7 +143,7 @@ func PlanSpawn(backends *registry.Registry, params wire.SpawnParams, settings ty
 	if backend == nil {
 		backend = requested.Backend
 	}
-	agents, err := planSpawnAgents(backends, params, settings, backend, packageRoot, book)
+	agents, err := planSpawnAgents(ctx, backends, params, settings, backend, packageRoot, book)
 	if err != nil {
 		return SpawnSettings{}, err
 	}
@@ -179,10 +179,10 @@ func PlanSpawn(backends *registry.Registry, params wire.SpawnParams, settings ty
 }
 
 // planSpawnAgents plans each agent a spawn launches, on the backend the spawn runs on.
-func planSpawnAgents(backends *registry.Registry, params wire.SpawnParams, settings types.OrchSettings, backend types.Backend[types.BackendHandle], packageRoot string, book *presence.Book) ([]SpawnAgentPlan, error) {
+func planSpawnAgents(ctx context.Context, backends *registry.Registry, params wire.SpawnParams, settings types.OrchSettings, backend types.Backend[types.BackendHandle], packageRoot string, book *presence.Book) ([]SpawnAgentPlan, error) {
 	agents := make([]SpawnAgentPlan, 0, len(params.Agents))
 	for _, agent := range params.Agents {
-		plan, err := planSpawnAgent(backends, params, settings, backend, packageRoot, book, agent)
+		plan, err := planSpawnAgent(ctx, backends, params, settings, backend, packageRoot, book, agent)
 		if err != nil {
 			return nil, err
 		}
@@ -193,7 +193,7 @@ func planSpawnAgents(backends *registry.Registry, params wire.SpawnParams, setti
 
 // planSpawnAgent plans one agent a spawn launches: its form and backend when it runs here, and nothing
 // more when it runs on a linked host.
-func planSpawnAgent(backends *registry.Registry, params wire.SpawnParams, settings types.OrchSettings, backend types.Backend[types.BackendHandle], packageRoot string, book *presence.Book, agent orchd.SpawnAgent) (SpawnAgentPlan, error) {
+func planSpawnAgent(ctx context.Context, backends *registry.Registry, params wire.SpawnParams, settings types.OrchSettings, backend types.Backend[types.BackendHandle], packageRoot string, book *presence.Book, agent orchd.SpawnAgent) (SpawnAgentPlan, error) {
 	var requestedForm orchd.Optional[types.FormId]
 	if params.Form.Set {
 		requestedForm = orchd.Some(types.FormId(params.Form.Value))
@@ -215,7 +215,7 @@ func planSpawnAgent(backends *registry.Registry, params wire.SpawnParams, settin
 	if err := launch.RequireReadOnlyAble(adapter, agent.Name, agent.ReadOnly, refusal.NewSpawnRefusalError, packageRoot, book); err != nil {
 		return SpawnAgentPlan{}, err
 	}
-	selected, err := selectAgentForm(backends, requestedForm, settings, adapter, backend)
+	selected, err := selectAgentForm(ctx, backends, requestedForm, settings, adapter, backend)
 	if err != nil {
 		return SpawnAgentPlan{}, err
 	}
@@ -225,12 +225,12 @@ func planSpawnAgent(backends *registry.Registry, params wire.SpawnParams, settin
 }
 
 // selectAgentForm picks the form an agent runs and the backend that holds it, matched against the held backend.
-func selectAgentForm(backends *registry.Registry, requested orchd.Optional[types.FormId], settings types.OrchSettings, adapter types.AgentAdapter, backend types.Backend[types.BackendHandle]) (selectedForm, error) {
+func selectAgentForm(ctx context.Context, backends *registry.Registry, requested orchd.Optional[types.FormId], settings types.OrchSettings, adapter types.AgentAdapter, backend types.Backend[types.BackendHandle]) (selectedForm, error) {
 	held, err := backends.Backend(types.BackendIdHeld)
 	if err != nil {
 		return selectedForm{}, err
 	}
-	heldBackend, err := registry.AgentBackend(context.Background(), held)
+	heldBackend, err := registry.AgentBackend(ctx, held)
 	if err != nil {
 		return selectedForm{}, err
 	}

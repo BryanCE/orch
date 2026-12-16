@@ -75,7 +75,7 @@ func TestOpenSessionOnExistingAppliesModelAndEnvironment(t *testing.T) {
 func TestDriveSessionReadsEventsAndClosesStreamReader(t *testing.T) {
 	server := &fakeOpencodeSessionServer{responses: []any{map[string]any{"data": map[string]any{"id": "inbox-1"}}}}
 	events := &fakeSessionLinkEvents{started: make(chan string, 1), applied: make(chan string, 1), entries: make(chan []orchd.SessionViewEntry, 1)}
-	held := adapters.XdriveSession(adapters.XlendServer(server), "session", "/work", adapters.XsessionLaunch{Env: map[string]string{}}, nil, events, types.SessionOpenContext{Settings: func() types.GlobalSettings { return types.GlobalSettings{} }})
+	held := adapters.XdriveSession(context.Background(), adapters.XlendServer(server), "session", "/work", adapters.XsessionLaunch{Env: map[string]string{}}, nil, events, types.SessionOpenContext{Settings: func() types.GlobalSettings { return types.GlobalSettings{} }})
 	server.listener.Event(adapters.XserverEvent{Type: "session.execution.started", Data: json.RawMessage(`{"sessionID":"session"}`)})
 	select {
 	case <-events.started:
@@ -133,7 +133,7 @@ func (server *fakeOpencodeSessionServer) Pid() int                     { return 
 func (server *fakeOpencodeSessionServer) ClientEnv() map[string]string { return map[string]string{} }
 func (server *fakeOpencodeSessionServer) Exited() <-chan struct{}      { return make(chan struct{}) }
 func (server *fakeOpencodeSessionServer) OnStderr(func(string))        {}
-func (server *fakeOpencodeSessionServer) Listen(listener adapters.XserverListener) func() {
+func (server *fakeOpencodeSessionServer) Listen(_ context.Context, listener adapters.XserverListener) func() {
 	server.listener = listener
 	return func() {}
 }

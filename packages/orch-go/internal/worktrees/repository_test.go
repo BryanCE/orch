@@ -35,7 +35,7 @@ func recordedGit(reply func(subcommand string) string) *run.Recorder {
 
 func TestCheckedOutBranchRefusesDetachedHead(t *testing.T) {
 	recorder := recordedGit(func(string) string { return "\n" })
-	if _, err := worktrees.CheckedOutBranch("/repo/wt", recorder.Run); err == nil || err.Error() != "Worktree mode requires a branch; HEAD is detached at /repo/wt" {
+	if _, err := worktrees.CheckedOutBranch(t.Context(), "/repo/wt", recorder.Run); err == nil || err.Error() != "Worktree mode requires a branch; HEAD is detached at /repo/wt" {
 		t.Fatalf("detached HEAD: %v", err)
 	}
 	want := []string{"-C", "/repo/wt", "branch", "--show-current"}
@@ -54,7 +54,7 @@ func TestWorktreeHeldWorkNamesBoth(t *testing.T) {
 		}
 		return ""
 	})
-	got, err := worktrees.WorktreeHeldWork("/repo/wt", "main", recorder.Run)
+	got, err := worktrees.WorktreeHeldWork(t.Context(), "/repo/wt", "main", recorder.Run)
 	if err != nil || got != "unmerged commits and uncommitted changes" {
 		t.Fatalf("held work %q, %v", got, err)
 	}
@@ -63,7 +63,7 @@ func TestWorktreeHeldWorkNamesBoth(t *testing.T) {
 // TestRunWorktreeCommandTrims checks that a command's output comes back without the whitespace around it.
 func TestRunWorktreeCommandTrims(t *testing.T) {
 	var runner run.Runner = func(_ context.Context, _ run.Command) ([]byte, error) { return []byte(" main \n"), nil }
-	got, err := worktrees.RunWorktreeCommand(runner)("git", []string{"branch"}, nil)
+	got, err := worktrees.RunWorktreeCommand(t.Context(), runner)("git", []string{"branch"}, nil)
 	if err != nil || got != "main" {
 		t.Fatalf("output %q, %v", got, err)
 	}

@@ -3,8 +3,9 @@ package commands_test
 import (
 	"context"
 	"encoding/json"
-	"github.com/BryanCE/orch/packages/orch-go/internal/commands"
 	"testing"
+
+	"github.com/BryanCE/orch/packages/orch-go/internal/commands"
 
 	"github.com/BryanCE/orch/packages/orch-go/internal/orchd"
 	"github.com/BryanCE/orch/packages/orch-go/internal/run"

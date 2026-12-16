@@ -1,0 +1,4 @@
+bin/
+errors.txt
+sites.txt
+__pycache__/

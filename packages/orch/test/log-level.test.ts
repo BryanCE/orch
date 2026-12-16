@@ -7,6 +7,7 @@ import { createLogger } from "../src/log.ts";
 import { LOG_RECORD } from "../src/protocol/shapes/log.ts";
 import { testServices } from "./helpers/services.ts";
 import { createServices } from "../src/services.ts";
+import { machineFromProcess } from "../src/machine.ts";
 import { writeSettingsFixture } from "./helpers/settings.ts";
 import { removeTempDir, tempOrchDir } from "./helpers/tempdir.ts";
 import type { OrchDir } from "../src/types/core.ts";
@@ -81,7 +82,7 @@ describe("the configured log level reaches every logger", () => {
   test("the daemon logger resolves through the same helper", () => {
     const dir = fixture({ logging: { level: "debug" } });
     delete process.env.ORCH_LOG_LEVEL;
-    createServices({ orchDir: dir, proc: "orchd" }).logger.debug("daemon.debug.record", {});
+    createServices({ machine: machineFromProcess(), orchDir: dir, proc: "orchd" }).logger.debug("daemon.debug.record", {});
     expect(events(join(dir, "orch.log"))).toContain("daemon.debug.record");
   });
 

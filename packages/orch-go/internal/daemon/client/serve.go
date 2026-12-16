@@ -8,6 +8,7 @@ import (
 	"net"
 	"os"
 	"runtime"
+	"time"
 
 	"github.com/BryanCE/orch/packages/orch-go/internal/js"
 	"github.com/BryanCE/orch/packages/orch-go/internal/orchd"
@@ -22,11 +23,12 @@ type ServeOptions struct {
 	Origin           orchd.HostId
 	Logger           types.Logger
 	ConnectTimeoutMs int64
+	Now              func() time.Time
 	dial             func(context.Context) (net.Conn, error)
 }
 
 func dialOrchd(ctx context.Context, options ServeOptions) (net.Conn, error) {
-	if err := EnsureDaemon(ctx, options.Timeouts, os.Getenv, options.OrchDir, options.Logger, io.Discard); err != nil {
+	if err := EnsureDaemon(ctx, options.Now, options.Timeouts, os.Getenv, options.OrchDir, options.Logger, io.Discard); err != nil {
 		return nil, err
 	}
 	return ConnectDaemon(ctx, string(options.OrchDir), options.ConnectTimeoutMs)
@@ -45,7 +47,7 @@ func ServeHostLink(ctx context.Context, input io.Reader, output io.Writer, optio
 	}
 	defer func() { err = errors.Join(err, conn.Close()) }()
 	home, _ := os.UserHomeDir()
-	paths := EndpointPaths(os.Getenv, runtime.GOOS, os.TempDir(), home, options.OrchDir)
+	paths := EndpointPaths(ctx, os.Getenv, runtime.GOOS, os.TempDir(), home, options.OrchDir)
 	tokenData, err := os.ReadFile(paths.Token)
 	if err != nil {
 		return err

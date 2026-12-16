@@ -8,7 +8,6 @@ import (
 	"testing"
 	"time"
 
-	"github.com/BryanCE/orch/packages/orch-go/internal/commands"
 	"github.com/BryanCE/orch/packages/orch-go/internal/orchd"
 	outputpkg "github.com/BryanCE/orch/packages/orch-go/internal/output"
 	"github.com/BryanCE/orch/packages/orch-go/internal/setup/smoke"
@@ -46,17 +45,15 @@ func setupSmokeSettings(timeoutMs int64) fixedSettings {
 // captured, and returns its verdict and what it wrote.
 func smokeRun(t *testing.T, steps types.SmokeSteps) (bool, string, *recordingLogger) {
 	t.Helper()
-	var out bytes.Buffer
-	previous := commands.Stdout
-	commands.Stdout = outputpkg.New(&out)
-	t.Cleanup(func() { commands.Stdout = previous })
+	var buffer bytes.Buffer
+	out := outputpkg.New(&buffer)
 	logger := &recordingLogger{}
 	services := types.Services{Logger: logger, Settings: setupSmokeSettings(60_000)}
-	ok, err := smoke.RunSetupSmoke(context.Background(), func(string) string { return "" }, services, "/work", steps)
+	ok, err := smoke.RunSetupSmoke(context.Background(), out, func(string) string { return "" }, services, "/work", steps)
 	if err != nil {
 		t.Fatal(err)
 	}
-	return ok, out.String(), logger
+	return ok, buffer.String(), logger
 }
 
 func TestSmokePassesWhenTheResultIsStored(t *testing.T) {
@@ -231,7 +228,7 @@ func TestSmokeReturnsAnErrorWhenTheSettingsCannotBeRead(t *testing.T) {
 		spawned = true
 		return "key-6", nil
 	}}
-	if _, err := smoke.RunSetupSmoke(context.Background(), func(string) string { return "" }, services, "/work", steps); err == nil {
+	if _, err := smoke.RunSetupSmoke(context.Background(), outputpkg.New(&bytes.Buffer{}), func(string) string { return "" }, services, "/work", steps); err == nil {
 		t.Fatal("no error when the settings cannot be read")
 	}
 	if spawned {

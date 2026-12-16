@@ -89,7 +89,7 @@ func FleetLeaseFacts(ctx context.Context, liveness *processplace.Liveness, s *st
 			process, exists := processes[string(holderID)]
 			alive := false
 			if exists {
-				state, err := liveness.Process(process.HostedProcess, linked)
+				state, err := liveness.Process(ctx, process.HostedProcess, linked)
 				if err != nil {
 					return false, err
 				}

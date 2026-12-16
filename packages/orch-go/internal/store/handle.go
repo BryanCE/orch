@@ -36,7 +36,7 @@ func openStore(ctx context.Context, orchDir string, busyTimeout time.Duration) (
 	}
 	file, err := os.Stat(DatabasePath(types.OrchDir(orchDir)))
 	if err != nil {
-		return nil, errors.Join(err, opened.Close())
+		return nil, errors.Join(err, opened.Close(ctx))
 	}
 	return &openedStore{store: opened, file: file}, nil
 }
@@ -72,8 +72,8 @@ func (h *Handle) Reopen(ctx context.Context) error {
 		return err
 	}
 	replaced := h.current.Swap(opened)
-	return replaced.store.Close()
+	return replaced.store.Close(ctx)
 }
 
 // Close closes the open store.
-func (h *Handle) Close() error { return h.current.Load().store.Close() }
+func (h *Handle) Close(ctx context.Context) error { return h.current.Load().store.Close(ctx) }

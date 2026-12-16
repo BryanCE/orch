@@ -140,6 +140,7 @@ async function setup(): Promise<{
   const harness = fakeHarness();
   const daemon = fakeDaemon();
   const presence = createAgentPresence({
+    now: Date.now,
     harness,
     identity: PI_IDENTITY,
     extensionHash: "test",
@@ -151,6 +152,7 @@ async function setup(): Promise<{
   await flush();
   const settings = testServices({ orchDir: root, settings: null }).settings;
   registerAgentTools(harness, {
+    now: Date.now,
     presence,
     daemon: daemon.daemon,
     identity: PI_IDENTITY,

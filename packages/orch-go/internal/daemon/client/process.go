@@ -2,6 +2,7 @@
 package client
 
 import (
+	"context"
 	"encoding/json"
 	"errors"
 	"fmt"
@@ -64,8 +65,8 @@ func (code daemonCode) Disk() string { return code.disk }
 // ReadDaemonCode returns the code the live orchd runs against the file it runs from as that file is on
 // disk now. The lock names the file, so either CLI gets the same answer for either orchd. A file that is
 // gone has no hash to compare: that is an error naming the fix.
-func ReadDaemonCode(orchDir types.OrchDir) (daemonCode, error) {
-	lock := ReadDaemonLock(orchDir)
+func ReadDaemonCode(ctx context.Context, orchDir types.OrchDir) (daemonCode, error) {
+	lock := ReadDaemonLock(ctx, orchDir)
 	if lock == nil || !util.PIDAlive(int(lock.Pid)) {
 		return daemonCode{}, nil
 	}
@@ -99,18 +100,18 @@ func ReadDaemonRegistration(getenv func(string) string, hostOS string, tempDir, 
 	return &record
 }
 
-func recordedDaemonIsLive(record *orchd.DaemonRegistration) bool {
+func recordedDaemonIsLive(ctx context.Context, record *orchd.DaemonRegistration) bool {
 	if !util.PIDAlive(int(record.Pid)) {
 		return false
 	}
-	token, ok := util.StartToken(int(record.Pid))
+	token, ok := util.StartToken(ctx, int(record.Pid))
 	return ok && token == record.StartToken
 }
 
 // LiveDaemonRegistration returns the registration only while its recorded process is live.
-func LiveDaemonRegistration(getenv func(string) string, hostOS string, tempDir, home string, orchDir *types.OrchDir) *orchd.DaemonRegistration {
+func LiveDaemonRegistration(ctx context.Context, getenv func(string) string, hostOS string, tempDir, home string, orchDir *types.OrchDir) *orchd.DaemonRegistration {
 	record := ReadDaemonRegistration(getenv, hostOS, tempDir, home)
-	if record == nil || !recordedDaemonIsLive(record) {
+	if record == nil || !recordedDaemonIsLive(ctx, record) {
 		return nil
 	}
 	if orchDir != nil {
@@ -129,19 +130,19 @@ func DaemonStartRefusal(live orchd.DaemonRegistration) string {
 }
 
 // ProvenDaemonPid returns a pid only when the process is proven to own the daemon lock.
-func ProvenDaemonPid(orchDir types.OrchDir, getenv func(string) string, hostOS string, tempDir, home string) *int64 {
+func ProvenDaemonPid(ctx context.Context, orchDir types.OrchDir, getenv func(string) string, hostOS string, tempDir, home string) *int64 {
 	lock := readLock(DaemonRuntimeFiles(orchDir).Lock)
 	if lock != nil {
 		if lock.StartToken == "" || !util.PIDAlive(int(lock.Pid)) {
 			return nil
 		}
-		token, ok := util.StartToken(int(lock.Pid))
+		token, ok := util.StartToken(ctx, int(lock.Pid))
 		if ok && token == lock.StartToken {
 			return &lock.Pid
 		}
 		return nil
 	}
-	registration := LiveDaemonRegistration(getenv, hostOS, tempDir, home, &orchDir)
+	registration := LiveDaemonRegistration(ctx, getenv, hostOS, tempDir, home, &orchDir)
 	if registration != nil {
 		return &registration.Pid
 	}
@@ -162,13 +163,13 @@ func readLock(file string) *orchd.LockRecord {
 }
 
 // ReadDaemonLock reads the lock identity, returning nil when absent or recycled.
-func ReadDaemonLock(orchDir types.OrchDir) *orchd.LockRecord {
+func ReadDaemonLock(ctx context.Context, orchDir types.OrchDir) *orchd.LockRecord {
 	record := readLock(DaemonRuntimeFiles(orchDir).Lock)
 	if record == nil {
 		return nil
 	}
 	if util.PIDAlive(int(record.Pid)) && record.StartToken != "" {
-		token, ok := util.StartToken(int(record.Pid))
+		token, ok := util.StartToken(ctx, int(record.Pid))
 		if ok && token != record.StartToken {
 			return nil
 		}
@@ -178,7 +179,7 @@ func ReadDaemonLock(orchDir types.OrchDir) *orchd.LockRecord {
 
 // LockHolderIsLive reports whether a readable lock names a live process. A lock without a start
 // token, or whose process has a start token the OS cannot report, is live when its pid is running.
-func LockHolderIsLive(orchDir types.OrchDir) bool {
+func LockHolderIsLive(ctx context.Context, orchDir types.OrchDir) bool {
 	record := readLock(DaemonRuntimeFiles(orchDir).Lock)
 	if record == nil || !util.PIDAlive(int(record.Pid)) {
 		return false
@@ -186,7 +187,7 @@ func LockHolderIsLive(orchDir types.OrchDir) bool {
 	if record.StartToken == "" {
 		return true
 	}
-	token, ok := util.StartToken(int(record.Pid))
+	token, ok := util.StartToken(ctx, int(record.Pid))
 	return !ok || token == record.StartToken
 }
 

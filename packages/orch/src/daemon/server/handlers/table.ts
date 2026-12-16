@@ -93,7 +93,7 @@ export function rpcHandlers(state: DaemonState): RpcHandlers {
     "daemon-status": () => ({
       pid: process.pid,
       startedAt: boot.startedAt.toISOString(),
-      uptimeSec: Math.floor((Date.now() - boot.startedAt.getTime()) / MS_PER_SECOND),
+      uptimeSec: Math.floor((services.machine.now() - boot.startedAt.getTime()) / MS_PER_SECOND),
       codeHash: boot.codeHash,
       socket: state.server?.transport ?? "unknown",
       tcpEndpoint: state.server?.tcpEndpoint,
@@ -139,7 +139,7 @@ export function rpcHandlers(state: DaemonState): RpcHandlers {
       return { ok: true };
     },
     "tool-gate": (params) => gateToolCall(directory, lockRulingSettings(state, params.key, params.cwd), params),
-    "command-lock": ({ pid, ...params }) => lockCommand(directory, lockRulingSettings(state, params.agent, params.cwd), { ...params, process: hostedPid(pid) }, publish),
+    "command-lock": ({ pid, ...params }) => lockCommand(directory, lockRulingSettings(state, params.agent, params.cwd), { ...params, process: hostedPid(pid), now: services.machine.now }, publish),
     "command-unlock": (params) => unlockCommand(directory, hostedPid(params.pid)),
     status: (params) => statusAnywhere(state, params),
     "peer-status": (_params, _emit, context) => peerStatus(state, context),
@@ -174,8 +174,8 @@ export function rpcHandlers(state: DaemonState): RpcHandlers {
     rename: governed(state, (params) => rename(state, params)),
     reap: governed(state, (params) => reap(state, params)),
     "reap-candidates": governed(state, (params) => reapCandidateList(state, params)),
-    reclaim: governed(state, (params) => reclaim(directory, params)),
-    "set-handle": governed(state, (params) => moveHandle(directory, params)),
+    reclaim: governed(state, (params) => reclaim(directory, params, services.machine.now)),
+    "set-handle": governed(state, (params) => moveHandle(directory, params, services.machine.now)),
     spaces: () => spaceListings(state),
     "space-focus": (params) => focusSpace(state, params),
     "space-create": governed(state, (params) => createSpace(state, params)),
@@ -218,7 +218,7 @@ export function rpcHandlers(state: DaemonState): RpcHandlers {
     ...screenHandlers(state, () => state.held),
     ...peerHandlers(hostIdentity, agentReaderOf(state)),
     "peer-grants": (_params, _emit, context) => peerGrants(directory, context),
-    "peer-grant": (params, _emit, context) => peerGrant(directory, params, context),
+    "peer-grant": (params, _emit, context) => peerGrant(directory, params, context, services.machine.now),
     "peer-drive": async (params, _emit, context) => {
       const id = receiptId(context);
       if (id === null) return await peerDrive(state, params, context);
@@ -235,7 +235,7 @@ export function rpcHandlers(state: DaemonState): RpcHandlers {
     "queue-take-on": governed(state, (params) => takeOnQueued(directory, params)),
     "queue-reap": governed(state, (params) => reapQueued(directory, params)),
     "queue-intake": governed(state, (params) => intakeQueued(directory, params)),
-    clean: governed(state, (params) => cleanStore(directory, globalSettings(state).worktrees, services.logger, params)),
+    clean: governed(state, (params) => cleanStore(directory, globalSettings(state).worktrees, services.logger, params, services.machine.now)),
     fleet: (params) => fleetSnapshot(state, params),
     capacity: (params) => capacityOf(state, params),
     runs: (params) => runsOf(state, params),
@@ -254,7 +254,7 @@ export function rpcHandlers(state: DaemonState): RpcHandlers {
     "mail-text": (params) => readMail(directory, params.caller, params.code),
     question: (params) => recordAgentQuestion(directory, params),
     "await-answer": (params) => awaitAnswer(directory, params),
-    "drop-question": (params) => dropAgentQuestion(directory, params),
+    "drop-question": (params) => dropAgentQuestion(directory, params, services.machine.now),
     questions: (params) => listPendingQuestions(state, params),
     ack: (params) => ackOutboxRow(state, params.id),
     "control-outcome": (params) => {

@@ -14,6 +14,7 @@ import type { OutboxDelivery, OutboxDeps } from "../src/types/daemon.ts";
 import type { OrchDir } from "../src/types/core.ts";
 import type { LogRecord } from "../src/protocol/shapes/log.ts";
 import { createServices } from "../src/services.ts";
+import { machineFromProcess } from "../src/machine.ts";
 import type { Logger } from "../src/types/core.ts";
 
 const dirs: OrchDir[] = [];
@@ -27,7 +28,7 @@ function fixture(): OrchDir {
   const dir = tempOrchDir("orch-outbox-ack-");
   dirs.push(dir);
   process.env.ORCH_LOG_LEVEL = "debug";
-  currentLogger = createServices({ orchDir: dir, proc: "orchd" }).logger;
+  currentLogger = createServices({ machine: machineFromProcess(), orchDir: dir, proc: "orchd" }).logger;
   return dir;
 }
 

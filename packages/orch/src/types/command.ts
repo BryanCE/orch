@@ -259,7 +259,7 @@ export interface OpenFleetHomeRequest {
 /** Every lease operation takes the same two options: when it happened, and
  *  whether the caller is deliberately taking the agent from a LIVE orch (C4). */
 export interface LeaseOptions {
-  readonly now?: number;
+  readonly now?: () => number;
   readonly steal?: boolean;
 }
 

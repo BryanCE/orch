@@ -150,7 +150,7 @@ type workspaceTrustRole interface {
 // ShimRole installs and diagnoses an adapter shim.
 type ShimRole interface {
 	InstallShim(orchDir OrchDir, settings OrchSettings, logger Logger, opts *ShimInstallOpts) error
-	DiagnoseShim(orchDir OrchDir, settings OrchSettings, logger Logger) (CheckResult, error)
+	DiagnoseShim(ctx context.Context, orchDir OrchDir, settings OrchSettings, logger Logger) (CheckResult, error)
 }
 
 // settingsFileRole keeps a harness file in step with settings.
@@ -236,7 +236,7 @@ type Extensions []ExtensionRole
 
 // harnessVersionRole reports the installed version of a harness.
 type harnessVersionRole interface {
-	Installed(timeoutMs int64) orchd.Optional[string]
+	Installed(ctx context.Context, timeoutMs int64) orchd.Optional[string]
 }
 
 // CompactionLaunch describes what a launch adds to compact at a configured point.

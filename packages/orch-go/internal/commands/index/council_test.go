@@ -1,6 +1,7 @@
 package index_test
 
 import (
+	"bytes"
 	"context"
 	"encoding/json"
 	"github.com/BryanCE/orch/packages/orch-go/internal/commands/index"
@@ -8,6 +9,7 @@ import (
 	"testing"
 
 	"github.com/BryanCE/orch/packages/orch-go/internal/orchd"
+	"github.com/BryanCE/orch/packages/orch-go/internal/output"
 	"github.com/BryanCE/orch/packages/orch-go/internal/settings"
 	"github.com/BryanCE/orch/packages/orch-go/internal/types"
 )
@@ -92,23 +94,24 @@ func TestSubjectOfWithoutReferences(t *testing.T) {
 		t.Fatal(err)
 	}
 	// Parsing happens in cmdCouncil; an unknown subcommand is a usage refusal before any RPC.
-	err = index.CmdCouncil(context.Background(), reg, types.Services{}, []string{"convene"})
+	out := output.New(&bytes.Buffer{})
+	err = index.CmdCouncil(context.Background(), out, reg, types.Services{}, []string{"convene"})
 	if err == nil || !strings.HasPrefix(err.Error(), "usage: orch council convene") {
 		t.Fatalf("err = %v", err)
 	}
-	err = index.CmdCouncil(context.Background(), reg, types.Services{}, []string{"scores"})
+	err = index.CmdCouncil(context.Background(), out, reg, types.Services{}, []string{"scores"})
 	if err == nil || !strings.HasPrefix(err.Error(), "usage: orch council scores") {
 		t.Fatalf("err = %v", err)
 	}
-	err = index.CmdCouncil(context.Background(), reg, types.Services{}, []string{"close", "a", "b"})
+	err = index.CmdCouncil(context.Background(), out, reg, types.Services{}, []string{"close", "a", "b"})
 	if err == nil || !strings.HasPrefix(err.Error(), "usage: orch council close") {
 		t.Fatalf("err = %v", err)
 	}
-	err = index.CmdCouncil(context.Background(), reg, types.Services{}, []string{"round", "a"})
+	err = index.CmdCouncil(context.Background(), out, reg, types.Services{}, []string{"round", "a"})
 	if err == nil || !strings.HasPrefix(err.Error(), "usage: orch council round") {
 		t.Fatalf("err = %v", err)
 	}
-	err = index.CmdCouncil(context.Background(), reg, types.Services{}, nil)
+	err = index.CmdCouncil(context.Background(), out, reg, types.Services{}, nil)
 	if err == nil || !strings.HasPrefix(err.Error(), "usage: orch council") {
 		t.Fatalf("err = %v", err)
 	}

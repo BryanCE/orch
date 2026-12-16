@@ -20,7 +20,7 @@ export async function cmdWait(services: Services, args: string[]): Promise<void>
   const status = flags.value("--status") ?? "done";
   if (!isAgentState(status)) throw usageError(invocation, `--status takes one of ${AGENT_STATES.join(", ")}, not "${status}"`);
   const timeoutText = flags.value("--timeout");
-  const timeout = timeoutText === undefined ? services.settings.current().timeouts.wait_ms : durationSpan(timeoutText, Date.now());
+  const timeout = timeoutText === undefined ? services.settings.current().timeouts.wait_ms : durationSpan(timeoutText, services.machine.now());
   const json = flags.has("--json");
   const target = positional[0];
   if (!target) throw usageError(invocation);

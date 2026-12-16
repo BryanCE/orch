@@ -39,18 +39,18 @@ func unreachedOrchd(err error) orchd.CheckFinding {
 	return orchd.CheckFinding{Id: "orchd-reach", Label: "orchd reach", Status: "fail", Detail: "this CLI could not reach orchd: " + err.Error()}
 }
 
-func currentProjectRoot() (string, error) {
+func currentProjectRoot(getenv func(string) string) (string, error) {
 	cwd, err := os.Getwd()
 	if err != nil {
 		return "", err
 	}
-	return util.ProjectRoot(os.Getenv, cwd), nil
+	return util.ProjectRoot(getenv, cwd), nil
 }
 
 func runInteractiveDoctor(ctx context.Context, out *output.Output, initial []orchd.CheckFinding, services types.DaemonClient, prompter setup.Prompter) error {
 	results := initial
 	setup.RenderDoctorResults(out, results)
-	selected, err := setup.PickFixes(prompter, fixableFindings(results))
+	selected, err := setup.PickFixes(ctx, prompter, fixableFindings(results))
 	if err != nil {
 		return err
 	}
@@ -96,7 +96,7 @@ func applyChosenFixes(ctx context.Context, out *output.Output, services types.Da
 	if len(toApply) == 1 {
 		plural = ""
 	}
-	root, err := currentProjectRoot()
+	root, err := currentProjectRoot(services.Getenv)
 	if err != nil {
 		return nil, err
 	}
@@ -129,7 +129,7 @@ func CmdDoctor(ctx context.Context, out *output.Output, services types.DaemonCli
 	interactive := !json && !yes && util.IsTerminal(os.Stdin)
 	// Unattended: -y (or --fix with no TTY to prompt on) applies every fix, and every fix those uncover.
 	fix := !interactive && (flags.Has("--fix") || yes)
-	root, err := currentProjectRoot()
+	root, err := currentProjectRoot(services.Getenv)
 	if err != nil {
 		return err
 	}

@@ -37,7 +37,7 @@ func emit[T any](out *output.Output, value T, text string, asJSON bool) {
 }
 
 func listSpaces(ctx context.Context, out *output.Output, services types.DaemonClient, asJSON bool) error {
-	listed, err := commands.AskDaemon(ctx, services, wire.SpacesCall(), nil)
+	listed, err := commands.AskDaemon(ctx, out, services, wire.SpacesCall(), nil)
 	if err != nil {
 		return err
 	}
@@ -65,7 +65,7 @@ func createSpace(ctx context.Context, out *output.Output, services types.DaemonC
 	if err != nil {
 		return err
 	}
-	created, err := commands.CallDaemon(ctx, services, wire.SpaceCreateCall(wire.SpaceCreateParams{Name: name, Cwd: cwd}), types.WriteGovernance{}, nil)
+	created, err := commands.CallDaemon(ctx, out, services, wire.SpaceCreateCall(wire.SpaceCreateParams{Name: name, Cwd: cwd}), types.WriteGovernance{}, nil)
 	if err != nil {
 		return err
 	}
@@ -75,7 +75,7 @@ func createSpace(ctx context.Context, out *output.Output, services types.DaemonC
 }
 
 func renameSpace(ctx context.Context, out *output.Output, services types.DaemonClient, target, name string, asJSON bool) error {
-	renamed, err := commands.CallDaemon(ctx, services, wire.SpaceRenameCall(wire.SpaceRenameParams{Target: target, Name: name}), types.WriteGovernance{}, nil)
+	renamed, err := commands.CallDaemon(ctx, out, services, wire.SpaceRenameCall(wire.SpaceRenameParams{Target: target, Name: name}), types.WriteGovernance{}, nil)
 	if err != nil {
 		return err
 	}
@@ -86,7 +86,7 @@ func renameSpace(ctx context.Context, out *output.Output, services types.DaemonC
 
 func deleteSpace(ctx context.Context, out *output.Output, services types.DaemonClient, target string, asJSON bool) error {
 	// orchd refuses an occupied space before any plexer window closes.
-	deleted, err := commands.CallDaemon(ctx, services, wire.SpaceDeleteCall(wire.SpaceDeleteParams{Target: target}), types.WriteGovernance{}, nil)
+	deleted, err := commands.CallDaemon(ctx, out, services, wire.SpaceDeleteCall(wire.SpaceDeleteParams{Target: target}), types.WriteGovernance{}, nil)
 	if err != nil {
 		return err
 	}
@@ -96,7 +96,7 @@ func deleteSpace(ctx context.Context, out *output.Output, services types.DaemonC
 }
 
 func focusSpace(ctx context.Context, out *output.Output, services types.DaemonClient, target string, asJSON bool) error {
-	result, err := commands.AskDaemon(ctx, services, wire.SpaceFocusCall(wire.SpaceFocusParams{Target: target}), nil)
+	result, err := commands.AskDaemon(ctx, out, services, wire.SpaceFocusCall(wire.SpaceFocusParams{Target: target}), nil)
 	if err != nil {
 		return err
 	}

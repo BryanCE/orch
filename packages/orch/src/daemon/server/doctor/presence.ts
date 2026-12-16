@@ -57,9 +57,9 @@ export function checkMalformedPresenceRecords(orchDir: OrchDir): CheckResult {
 }
 
 /** One human-legible line for a malformed-scope task — id, state, age, task snippet. */
-function describeUnscopedTask(task: TaskRec): string {
+function describeUnscopedTask(task: TaskRec, now: () => number): string {
   const age = Date.parse(task.createdAt);
-  const seen = Number.isFinite(age) ? humanAge(Date.now() - age) : "unknown";
+  const seen = Number.isFinite(age) ? humanAge(now() - age) : "unknown";
   return `${task.id} | ${task.state} | queued ${seen} | ${truncate(task.text, 60)}`;
 }
 
@@ -67,7 +67,7 @@ function describeUnscopedTask(task: TaskRec): string {
  * Report tasks that violate exactly-one typed scope. The current schema rejects
  * these rows; this remains report-only for a store damaged outside orch.
  */
-export function checkUnscopedTasks(orchDir: OrchDir): CheckResult {
+export function checkUnscopedTasks(orchDir: OrchDir, now: () => number): CheckResult {
   let tasks: TaskRec[];
   try {
     tasks = listTasks(orchDir);
@@ -84,12 +84,12 @@ export function checkUnscopedTasks(orchDir: OrchDir): CheckResult {
     id: "unscoped-tasks",
     label: "Unscoped queue tasks",
     status: "warn",
-    detail: `${countOf(unscoped.length, "malformed-scope task")} (exactly one scope is required; orch clean can reap them):\n    ${unscoped.map(describeUnscopedTask).join("\n    ")}`,
+    detail: `${countOf(unscoped.length, "malformed-scope task")} (exactly one scope is required; orch clean can reap them):\n    ${unscoped.map((task) => describeUnscopedTask(task, now)).join("\n    ")}`,
   };
 }
 
 /** One dead agent as a human reads it: name, project, last report. */
-function describeDeadAgent(orchDir: OrchDir, entry: PresenceEntry): string {
+function describeDeadAgent(orchDir: OrchDir, entry: PresenceEntry, now: () => number): string {
   const view = agentView(orchDir, entry.key);
   const name = view === null ? entry.key : view.name;
   const statusProject = entry.status?.project;
@@ -97,13 +97,13 @@ function describeDeadAgent(orchDir: OrchDir, entry: PresenceEntry): string {
     ? statusProject
     : view === null ? "unknown" : basename(view.environment.cwd);
   const updatedAt = entry.status?.updatedAt;
-  const seen = updatedAt === undefined || updatedAt === null ? "unknown" : humanAge(Date.now() - updatedAt);
+  const seen = updatedAt === undefined || updatedAt === null ? "unknown" : humanAge(now() - updatedAt);
   return `${name} | project ${project} | last seen ${seen}`;
 }
 
 /** Dead agents whose rows are still in the store. orchd reaps them on its
  *  liveness tick; a row that stays is held by a task or grant still in flight. */
-export async function checkDeadAgents(orchDir: OrchDir): Promise<CheckResult> {
+export async function checkDeadAgents(orchDir: OrchDir, now: () => number): Promise<CheckResult> {
   await Promise.resolve();
   const dead = [...loadPresence(orchDir).values()].filter((entry) => entry.liveness === "dead");
   if (!dead.length) return { id: "dead-agents", label: "Dead agent rows", status: "ok", detail: "no dead agents in the store" };
@@ -111,6 +111,6 @@ export async function checkDeadAgents(orchDir: OrchDir): Promise<CheckResult> {
     id: "dead-agents",
     label: "Dead agent rows",
     status: "warn",
-    detail: `${countOf(dead.length, "dead agent")} still in the store; orchd reaps each one once no queued task or open grant holds it:\n    ${dead.map((entry) => describeDeadAgent(orchDir, entry)).join("\n    ")}`,
+    detail: `${countOf(dead.length, "dead agent")} still in the store; orchd reaps each one once no queued task or open grant holds it:\n    ${dead.map((entry) => describeDeadAgent(orchDir, entry, now)).join("\n    ")}`,
   };
 }

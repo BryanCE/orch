@@ -53,9 +53,9 @@ async function gatedCall(ruling: ResultOf<"tool-gate"> | undefined, toolName: st
   const asked: ParamsOf<"tool-gate">[] = [];
   const stub = stubDaemonLink();
   const daemon = ruling === undefined ? stub : { ...stub, ask: askFrom({ "tool-gate": (params) => { asked.push(params); return ruling; } }) };
-  const presence = createAgentPresence({ harness, identity: PI_IDENTITY, extensionHash: "test", daemon });
+  const presence = createAgentPresence({ now: Date.now, harness, identity: PI_IDENTITY, extensionHash: "test", daemon });
   presence.state.key = key;
-  registerAgentTools(harness, { presence, daemon, identity: PI_IDENTITY, notify: () => undefined, refreshLabels: () => Promise.resolve(), readOnly: null, worker: false }, settings);
+  registerAgentTools(harness, { now: Date.now, presence, daemon, identity: PI_IDENTITY, notify: () => undefined, refreshLabels: () => Promise.resolve(), readOnly: null, worker: false }, settings);
   try {
     const event = { toolName, input: { ...input } };
     let answer: unknown;

@@ -123,7 +123,7 @@ export async function cmdQuestions(services: Services, args: string[]): Promise<
   const options: QuestionOptions = { all: flags.has("--all"), json: flags.has("--json") };
   const self = await whoAmI(services);
   if (options.all) refuseNonOperatorOverride(self, "--all");
-  await writeQuestions(services, options, Date.now());
+  await writeQuestions(services, options, services.machine.now());
 }
 
 interface PendingQuestion { view: PendingQuestionView }

@@ -23,7 +23,7 @@ if (!isAgentId(key) || pidText === undefined || !/^[1-9][0-9]*$/.test(pidText)) 
   process.exit(2);
 }
 
-const root = envOrchDir();
+const root = envOrchDir((name) => process.env[name]);
 const now = new Date().toISOString();
 const startedAt = Date.parse(now);
 const dispatchId = "smoke-fixture";

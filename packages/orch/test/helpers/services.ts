@@ -1,4 +1,6 @@
 import type { LogProc, OrchDir } from "../../src/types/core.ts";
+import { machineFromProcess } from "../../src/machine.ts";
+import type { Machine } from "../../src/machine.ts";
 import { createServices, daemonServicesOf } from "../../src/services.ts";
 import { inMemorySettingsManager } from "../../src/settings/manager.ts";
 import { settingsPath } from "../../src/settings/schema.ts";
@@ -12,6 +14,7 @@ export interface TestServicesOptions {
   /** Fixture body as `writeSettingsFixture` takes it; `null` means no settings file. */
   settings?: Record<string, unknown> | null;
   proc?: LogProc;
+  machine?: Machine;
   /** The model listing every harness answers; the real catalogue runs the harness to ask. */
   models?: ModelCatalogue;
 }
@@ -21,7 +24,7 @@ export interface TestServicesOptions {
 export function testServices(options: TestServicesOptions): Services {
   const file = settingsPath(options.orchDir);
   const text = options.settings === null ? null : settingsFixtureText(options.settings);
-  return createServices({ orchDir: options.orchDir, settings: inMemorySettingsManager(text, file), proc: options.proc });
+  return createServices({ machine: options.machine ?? machineFromProcess(), orchDir: options.orchDir, settings: inMemorySettingsManager(text, file), proc: options.proc });
 }
 
 /** orchd's services over {@link testServices}: the given model listing, or the real catalogue. */

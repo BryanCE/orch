@@ -49,8 +49,8 @@ func OutboxWakeCount(wake *wakeSignal) uint64 {
 
 // OutboxWaitSince waits until wakeOutbox has been called past seen, or until wait passes. It returns
 // true when the outbox was woken and false when wait passed first, and ctx's error when ctx ends first.
-func OutboxWaitSince(ctx context.Context, wake *wakeSignal, seen uint64, wait time.Duration) (bool, error) {
-	return wake.outbox.SettledWithin(ctx, []string{outboxKey}, wait, func() (bool, error) {
+func OutboxWaitSince(ctx context.Context, wake *wakeSignal, seen uint64, wait time.Duration, now func() time.Time) (bool, error) {
+	return wake.outbox.SettledWithin(ctx, []string{outboxKey}, wait, now, func() (bool, error) {
 		return OutboxWakeCount(wake) != seen, nil
 	})
 }
@@ -88,8 +88,8 @@ func (w *Waiters) Changed(key string) {
 // SettledWithin waits until settled holds. settled is read at once, then after each change of any
 // of keys. It returns true when settled holds and false when wait passes first, and it returns
 // ctx's error when ctx ends first.
-func (w *Waiters) SettledWithin(ctx context.Context, keys []string, wait time.Duration, settled func() (bool, error)) (bool, error) {
-	deadline := time.Now().Add(wait)
+func (w *Waiters) SettledWithin(ctx context.Context, keys []string, wait time.Duration, now func() time.Time, settled func() (bool, error)) (bool, error) {
+	deadline := now().Add(wait)
 	held, err := settled()
 	if err != nil || held {
 		return held, err
@@ -102,7 +102,7 @@ func (w *Waiters) SettledWithin(ctx context.Context, keys []string, wait time.Du
 			release()
 			return held, err
 		}
-		remaining := time.Until(deadline)
+		remaining := deadline.Sub(now())
 		if remaining <= 0 {
 			release()
 			return false, nil

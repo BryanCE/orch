@@ -111,12 +111,14 @@ describe("bridge terminal turn seam", () => {
     const harness = fakeHarness();
     const daemon = fakeDaemonLink(root);
     const presence = createAgentPresence({
+      now: Date.now,
       harness,
       identity: PI_IDENTITY,
       extensionHash: "test",
       daemon,
     });
     registerAgentTools(harness, {
+      now: Date.now,
       presence,
       daemon,
       identity: PI_IDENTITY,

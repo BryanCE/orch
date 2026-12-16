@@ -6,6 +6,7 @@ import (
 	"context"
 
 	"github.com/BryanCE/orch/packages/orch-go/internal/orchd"
+	"github.com/BryanCE/orch/packages/orch-go/internal/output"
 	"github.com/BryanCE/orch/packages/orch-go/internal/protocol/wire"
 	"github.com/BryanCE/orch/packages/orch-go/internal/types"
 )
@@ -14,8 +15,8 @@ import (
 type FleetSnapshot = wire.FleetResult
 
 // ReadCallerFleet resolves the caller and reads the fleet, enforcing the operator-only all override.
-func ReadCallerFleet(ctx context.Context, services types.DaemonClient, all bool) (CallerSelf, FleetSnapshot, error) {
-	self, err := WhoAmI(ctx, services)
+func ReadCallerFleet(ctx context.Context, out *output.Output, services types.DaemonClient, all bool) (CallerSelf, FleetSnapshot, error) {
+	self, err := WhoAmI(ctx, out, services)
 	if err != nil {
 		return CallerSelf{}, FleetSnapshot{}, err
 	}
@@ -24,15 +25,15 @@ func ReadCallerFleet(ctx context.Context, services types.DaemonClient, all bool)
 			return CallerSelf{}, FleetSnapshot{}, err
 		}
 	}
-	fleet, err := ReadFleet(ctx, services, true)
+	fleet, err := ReadFleet(ctx, out, services, true)
 	return self, fleet, err
 }
 
 // ReadFleet reads the fleet from orchd once.
-func ReadFleet(ctx context.Context, services types.DaemonClient, skipBackends bool) (FleetSnapshot, error) {
+func ReadFleet(ctx context.Context, out *output.Output, services types.DaemonClient, skipBackends bool) (FleetSnapshot, error) {
 	if skipBackends {
 		skip := true
-		return ReadRpc(ctx, services, wire.FleetCall(wire.FleetParams{SkipBackends: orchd.Some(skip)}), nil)
+		return ReadRpc(ctx, out, services, wire.FleetCall(wire.FleetParams{SkipBackends: orchd.Some(skip)}), nil)
 	}
-	return ReadRpc(ctx, services, wire.FleetCall(wire.FleetParams{}), nil)
+	return ReadRpc(ctx, out, services, wire.FleetCall(wire.FleetParams{}), nil)
 }

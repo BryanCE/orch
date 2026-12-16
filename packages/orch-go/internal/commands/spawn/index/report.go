@@ -154,8 +154,8 @@ func writeNotes(out *output.Output, notes []string) {
 // without orchd are UNMANAGED: no message, model pin, or result reaches them, and printing "spawned N
 // agent(s)" over that silence is what sent an operator dispatching into a fleet that answered nothing.
 // It returns an empty string when orchd answers.
-func reportControlPlaneOutage(ctx context.Context, out *output.Output, source client.TimeoutsSource, orchDir types.OrchDir, logger types.Logger, placementCount int) (string, error) {
-	found, err := client.DaemonOutage(ctx, source, os.Getenv, orchDir)
+func reportControlPlaneOutage(ctx context.Context, out *output.Output, getenv func(string) string, source client.TimeoutsSource, orchDir types.OrchDir, logger types.Logger, placementCount int) (string, error) {
+	found, err := client.DaemonOutage(ctx, source, getenv, orchDir)
 	if err != nil {
 		return "", err
 	}
@@ -210,7 +210,7 @@ func dispatchSpawnPrompts(ctx context.Context, out *output.Output, services type
 		cwd := agent.Cwd
 		repliable := self.Id.Set
 		workerContext := orchd.WorkerCallerContext{MaySpawn: maySpawn, Cwd: cwd, WorktreeBranch: agent.Branch.Value, SpawnerRepliable: orchd.Some(repliable)}
-		dispatched, err := control.DispatchToAgent(ctx, services, logger, agent.Key, prompt.Value, types.DispatchToAgentOptions{Harness: agent.Harness, Context: &workerContext})
+		dispatched, err := control.DispatchToAgent(ctx, out, services, logger, agent.Key, prompt.Value, types.DispatchToAgentOptions{Harness: agent.Harness, Context: &workerContext})
 		if err != nil {
 			message := err.Error()
 			shared.AgentLogger(logger, agent.Key).Error("spawn.dispatch-failed", orchlog.Text("name", agent.Name), orchlog.Text("error", message))
@@ -281,25 +281,27 @@ func optionalRegistered(registered *int) orchd.Optional[float64] {
 
 // reportSpawnResults confirms a placed fleet came up, pins each model a running session takes,
 // dispatches the launch prompts, and reports.
-func reportSpawnResults(ctx context.Context, services types.DaemonClient, self commands.CallerSelf, request spawn.SpawnRequest, spawned spawned) error {
+func reportSpawnResults(ctx context.Context, out *output.Output, services types.DaemonClient, self commands.CallerSelf, request spawn.SpawnRequest, spawned spawned) error {
 	logger := services.Logger
 	created := spawned.Agents
-	reportShortfall(logger, spawned.Requested, int64(len(created)))
-	confirmed, err := confirmFleetCameUp(ctx, services, spawned, request.JSON)
+	if err := reportShortfall(out, logger, spawned.Requested, int64(len(created))); err != nil {
+		return err
+	}
+	confirmed, err := confirmFleetCameUp(ctx, out, services, spawned, request.JSON)
 	if err != nil {
 		return err
 	}
 	registered := registeredCount(confirmed)
 	// A harness that cannot change a running session's model launched on it already.
-	pins := pinTargetsOf(logger, takesModelGroups(confirmed))
-	warnings := spawn.PinModels(ctx, services, logger, pins)
-	dispatches, err := dispatchSpawnPrompts(ctx, services, self, request, created)
+	pins := pinTargetsOf(out, logger, takesModelGroups(confirmed))
+	warnings := spawn.PinModels(ctx, out, services, logger, pins)
+	dispatches, err := dispatchSpawnPrompts(ctx, out, services, self, request, created)
 	if err != nil {
 		return err
 	}
 	outage := ""
 	if len(warnings) > 0 {
-		outage, err = reportControlPlaneOutage(ctx, services.Settings, services.OrchDir, logger, len(created))
+		outage, err = reportControlPlaneOutage(ctx, out, services.Getenv, services.Settings, services.OrchDir, logger, len(created))
 		if err != nil {
 			return err
 		}
@@ -315,7 +317,7 @@ func reportSpawnResults(ctx context.Context, services types.DaemonClient, self c
 		warnings = []string{}
 	}
 	registeredOutput := optionalRegistered(registered)
-	return commands.PrintJSON(orchd.SpawnPlaced{Backend: string(spawned.Backend), Tab: spawned.Tab, Agents: createdAgents(created), Requested: float64(spawned.Requested), Created: float64(len(created)), Registered: registeredOutput, Warnings: warnings, Dispatches: dispatches, Daemon: daemon}, false)
+	return commands.PrintJSON(out, orchd.SpawnPlaced{Backend: string(spawned.Backend), Tab: spawned.Tab, Agents: createdAgents(created), Requested: float64(spawned.Requested), Created: float64(len(created)), Registered: registeredOutput, Warnings: warnings, Dispatches: dispatches, Daemon: daemon}, false)
 }
 
 // reportHeadlessSpawn reports a headless fleet: the same gate the placed path uses, since returning
@@ -323,14 +325,16 @@ func reportSpawnResults(ctx context.Context, services types.DaemonClient, self c
 // comes up to that host's orchd, never this one, so nothing here watches for it.
 func reportHeadlessSpawn(ctx context.Context, out *output.Output, services types.DaemonClient, request spawn.SpawnRequest, spawned spawned) error {
 	created := spawned.Agents
-	reportShortfall(services.Logger, spawned.Requested, int64(len(created)))
+	if err := reportShortfall(out, services.Logger, spawned.Requested, int64(len(created))); err != nil {
+		return err
+	}
 	if spawned.Host.Set {
 		if request.JSON {
 			panes := make([]orchd.SpawnPaneOutput, len(spawned.Panes))
 			for i, pane := range spawned.Panes {
 				panes[i] = orchd.SpawnPaneOutput{Key: pane.Key, Handle: pane.Handle}
 			}
-			return commands.PrintJSON(orchd.SpawnRemote{Backend: string(spawned.Backend), Host: spawned.Host.Value, Agents: createdAgents(created), Panes: panes, Requested: float64(spawned.Requested), Created: float64(len(created)), Registered: nil}, false)
+			return commands.PrintJSON(out, orchd.SpawnRemote{Backend: string(spawned.Backend), Host: spawned.Host.Value, Agents: createdAgents(created), Panes: panes, Requested: float64(spawned.Requested), Created: float64(len(created)), Registered: nil}, false)
 		}
 		for _, agent := range created {
 			shown := ""
@@ -344,7 +348,7 @@ func reportHeadlessSpawn(ctx context.Context, out *output.Output, services types
 		}
 		return nil
 	}
-	confirmed, err := confirmFleetCameUp(ctx, services, spawned, request.JSON)
+	confirmed, err := confirmFleetCameUp(ctx, out, services, spawned, request.JSON)
 	if err != nil {
 		return err
 	}
@@ -357,5 +361,5 @@ func reportHeadlessSpawn(ctx context.Context, out *output.Output, services types
 		value := float64(*registered)
 		registeredOutput = orchd.Some(value)
 	}
-	return commands.PrintJSON(orchd.SpawnHeadless{Backend: string(spawned.Backend), Agents: createdAgents(created), Requested: float64(spawned.Requested), Created: float64(len(created)), Registered: registeredOutput}, false)
+	return commands.PrintJSON(out, orchd.SpawnHeadless{Backend: string(spawned.Backend), Agents: createdAgents(created), Requested: float64(spawned.Requested), Created: float64(len(created)), Registered: registeredOutput}, false)
 }

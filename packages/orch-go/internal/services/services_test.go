@@ -5,11 +5,19 @@ import (
 	"time"
 
 	"github.com/BryanCE/orch/packages/orch-go/internal/log"
+	"github.com/BryanCE/orch/packages/orch-go/internal/machine"
 	"github.com/BryanCE/orch/packages/orch-go/internal/orchd"
 	"github.com/BryanCE/orch/packages/orch-go/internal/services"
 	"github.com/BryanCE/orch/packages/orch-go/internal/settings"
 	"github.com/BryanCE/orch/packages/orch-go/internal/types"
 )
+
+func testFacts(env map[string]string) machine.Facts {
+	return machine.Facts{
+		Getenv: func(key string) string { return env[key] },
+		Now:    func() time.Time { return time.UnixMilli(1_700_000_000_000) },
+	}
+}
 
 func TestCreateServicesUsesProvidedServices(t *testing.T) {
 	orchDir := types.OrchDir(t.TempDir())
@@ -22,7 +30,7 @@ func TestCreateServicesUsesProvidedServices(t *testing.T) {
 	host := types.Host{Os: types.HostOsLinux, Wsl: true}
 	options := services.ServicesOptions{OrchDir: orchd.Some(orchDir), Settings: manager, Logger: logger}
 	services.SetHost(&options, &host)
-	services, err := services.CreateServices(reg, options)
+	services, err := services.CreateServices(reg, testFacts(map[string]string{"ORCH_DIR": string(orchDir)}), options)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -45,7 +53,8 @@ func TestCreateServicesBuildsMissingServices(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	services, err := services.CreateServices(reg)
+	orchDir := t.TempDir()
+	services, err := services.CreateServices(reg, testFacts(map[string]string{"ORCH_DIR": orchDir}))
 	if err != nil {
 		t.Fatal(err)
 	}

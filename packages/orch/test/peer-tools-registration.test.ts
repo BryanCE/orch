@@ -37,6 +37,7 @@ function fakeHarness(): { harness: HarnessApi; toolNames: string[] } {
 
 function fakePresence(harness: HarnessApi) {
   return createAgentPresence({
+    now: Date.now,
     harness,
     identity: PI_IDENTITY,
     extensionHash: "test",

@@ -30,7 +30,7 @@ func AgentCameUp(ctx context.Context, services types.DaemonClient, key string, s
 	}
 	timeoutMs := settings.Timeouts.SpawnAttachMS
 	call := wire.AgentWaitCall(wire.AgentWaitParams{
-		Caller:    identity.CallerCredential(os.Getenv),
+		Caller:    identity.CallerCredential(services.Getenv),
 		Target:    key,
 		Until:     until,
 		TimeoutMs: timeoutMs,

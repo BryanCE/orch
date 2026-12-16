@@ -14,6 +14,7 @@ import (
 	lifeclose "github.com/BryanCE/orch/packages/orch-go/internal/commands/lifecycle/close"
 	"github.com/BryanCE/orch/packages/orch-go/internal/js"
 	"github.com/BryanCE/orch/packages/orch-go/internal/orchd"
+	"github.com/BryanCE/orch/packages/orch-go/internal/output"
 	"github.com/BryanCE/orch/packages/orch-go/internal/protocol/wire"
 	"github.com/BryanCE/orch/packages/orch-go/internal/shared"
 	"github.com/BryanCE/orch/packages/orch-go/internal/text"
@@ -24,31 +25,37 @@ import (
 type reviewItem = orchd.ReviewItem
 
 // cmdReview reviews finished worktree agents.
-func cmdReview(ctx context.Context, services types.Services, args []string) error {
+func cmdReview(ctx context.Context, out *output.Output, services types.Services, args []string) error {
 	return commands.RunSubcommand(ctx, services, "review", args, commands.Subcommands{
-		"list":    reviewList,
-		"approve": reviewApprove,
-		"reject":  reviewReject,
+		"list": func(ctx context.Context, services types.Services, invocation cli.Invocation) error {
+			return reviewList(ctx, out, services, invocation)
+		},
+		"approve": func(ctx context.Context, services types.Services, invocation cli.Invocation) error {
+			return reviewApprove(ctx, out, services, invocation)
+		},
+		"reject": func(ctx context.Context, services types.Services, invocation cli.Invocation) error {
+			return reviewReject(ctx, out, services, invocation)
+		},
 		"review": func(ctx context.Context, services types.Services, invocation cli.Invocation) error {
 			if len(invocation.Positional) > 0 {
 				return cli.UsageErrorFor(invocation.Command, invocation.Path, "")
 			}
-			return reviewInteractive(ctx, services)
+			return reviewInteractive(ctx, out, services)
 		},
 	})
 }
 
-func reviewList(ctx context.Context, services types.Services, invocation cli.Invocation) error {
+func reviewList(ctx context.Context, out *output.Output, services types.Services, invocation cli.Invocation) error {
 	flags, positional := invocation.Flags, invocation.Positional
 	if len(positional) > 0 {
 		return cli.UsageErrorFor(invocation.Command, invocation.Path, "")
 	}
-	items, err := reviewItems(ctx, services)
+	items, err := reviewItems(ctx, out, services)
 	if err != nil {
 		return err
 	}
 	if flags.Has("--json") {
-		return commands.PrintJSON(items, true)
+		return commands.PrintJSON(out, items, true)
 	}
 	if len(items) == 0 {
 		out.Print("No worktree reviews pending.\n")
@@ -63,12 +70,12 @@ func reviewList(ctx context.Context, services types.Services, invocation cli.Inv
 }
 
 // reviewedItem is the one review target a subcommand names, or its usage line.
-func reviewedItem(ctx context.Context, services types.Services, invocation cli.Invocation) (reviewItem, error) {
+func reviewedItem(ctx context.Context, out *output.Output, services types.Services, invocation cli.Invocation) (reviewItem, error) {
 	positional := invocation.Positional
 	if len(positional) != 1 || positional[0] == "" {
 		return reviewItem{}, cli.UsageErrorFor(invocation.Command, invocation.Path, "")
 	}
-	items, err := reviewItems(ctx, services)
+	items, err := reviewItems(ctx, out, services)
 	if err != nil {
 		return reviewItem{}, err
 	}
@@ -89,15 +96,15 @@ func landOf(landed orchd.WorktreeActed) (orchd.WorktreeActedLand, error) {
 	return orchd.WorktreeActedLand{}, refusal.Die("orchd did not answer land with a land outcome: run it again.")
 }
 
-func reviewApprove(ctx context.Context, services types.Services, invocation cli.Invocation) error {
+func reviewApprove(ctx context.Context, out *output.Output, services types.Services, invocation cli.Invocation) error {
 	flags := invocation.Flags
 	client := commands.DaemonClientOf(services)
-	item, err := reviewedItem(ctx, services, invocation)
+	item, err := reviewedItem(ctx, out, services, invocation)
 	if err != nil {
 		return err
 	}
 	base := item.Base
-	landed, err := commands.WriteRpc(ctx, client, wire.AgentWorktreeCall(wire.AgentWorktreeParams{Key: item.Key, Action: "land"}), types.WriteGovernance{}, nil)
+	landed, err := commands.WriteRpc(ctx, out, client, wire.AgentWorktreeCall(wire.AgentWorktreeParams{Key: item.Key, Action: "land"}), types.WriteGovernance{}, nil)
 	if err != nil {
 		return err
 	}
@@ -107,15 +114,15 @@ func reviewApprove(ctx context.Context, services types.Services, invocation cli.
 	}
 	// The agent's directory is about to go: nothing it does after this lands anywhere.
 	if !item.Ended {
-		if err := lifeclose.CloseAgentQuietly(ctx, services, item.Key); err != nil {
+		if err := lifeclose.CloseAgentQuietly(ctx, out, services, item.Key); err != nil {
 			return err
 		}
 	}
-	if _, err := commands.WriteRpc(ctx, client, wire.AgentWorktreeCall(wire.AgentWorktreeParams{Key: item.Key, Action: "remove"}), types.WriteGovernance{}, nil); err != nil {
+	if _, err := commands.WriteRpc(ctx, out, client, wire.AgentWorktreeCall(wire.AgentWorktreeParams{Key: item.Key, Action: "remove"}), types.WriteGovernance{}, nil); err != nil {
 		return err
 	}
 	if flags.Has("--json") {
-		return commands.PrintJSON(orchd.ReviewApproveOutput{Target: item.Target, Approved: orchd.ReviewApproveOutputApprovedTrue, Strategy: land.Strategy}, false)
+		return commands.PrintJSON(out, orchd.ReviewApproveOutput{Target: item.Target, Approved: orchd.ReviewApproveOutputApprovedTrue, Strategy: land.Strategy}, false)
 	}
 	out.Print(fmt.Sprintf("Approved %s: landed on %s (%s), closed the agent and removed the worktree.\n", item.Target, base, land.Strategy))
 	return nil
@@ -127,7 +134,7 @@ type rejectedReport struct {
 	Rejected bool   `json:"rejected"`
 }
 
-func reviewReject(ctx context.Context, services types.Services, invocation cli.Invocation) error {
+func reviewReject(ctx context.Context, out *output.Output, services types.Services, invocation cli.Invocation) error {
 	flags := invocation.Flags
 	client := commands.DaemonClientOf(services)
 	feedback, given := flags.Value("-m")
@@ -135,11 +142,11 @@ func reviewReject(ctx context.Context, services types.Services, invocation cli.I
 		reason := "-m needs the feedback to send"
 		return cli.UsageErrorFor(invocation.Command, invocation.Path, reason)
 	}
-	fleet, err := commands.ReadFleet(ctx, client, false)
+	fleet, err := commands.ReadFleet(ctx, out, client, false)
 	if err != nil {
 		return err
 	}
-	item, err := reviewedItem(ctx, services, invocation)
+	item, err := reviewedItem(ctx, out, services, invocation)
 	if err != nil {
 		return err
 	}
@@ -149,18 +156,18 @@ func reviewReject(ctx context.Context, services types.Services, invocation cli.I
 	if _, present := shared.IndexPresenceByID(fleet.Presence)[item.Key]; !present {
 		return refusal.Die(fmt.Sprintf("Cannot reject %s: agent presence is missing.", item.Target))
 	}
-	if _, err := commands.WriteRpc(ctx, client, wire.MessageCall(wire.MessageParams{Target: item.Key, Text: feedback}), types.WriteGovernance{}, nil); err != nil {
+	if _, err := commands.WriteRpc(ctx, out, client, wire.MessageCall(wire.MessageParams{Target: item.Key, Text: feedback}), types.WriteGovernance{}, nil); err != nil {
 		return err
 	}
 	if flags.Has("--json") {
-		return commands.PrintJSON(rejectedReport{Target: item.Target, Rejected: true}, false)
+		return commands.PrintJSON(out, rejectedReport{Target: item.Target, Rejected: true}, false)
 	}
 	out.Print(fmt.Sprintf("Rejected %s; feedback re-dispatched in the same worktree.\n", item.Target))
 	return nil
 }
 
 // question writes a prompt and reads one line the way a readline interface does.
-func question(reader *bufio.Reader, prompt string) (string, error) {
+func question(out *output.Output, reader *bufio.Reader, prompt string) (string, error) {
 	out.Print(prompt)
 	line, err := reader.ReadString('\n')
 	if err != nil && !(err == io.EOF && line != "") {
@@ -170,7 +177,7 @@ func question(reader *bufio.Reader, prompt string) (string, error) {
 }
 
 // printReviewItem prints one review's target, branch, task, summary and diff.
-func printReviewItem(item reviewItem) {
+func printReviewItem(out *output.Output, item reviewItem) {
 	out.Print(fmt.Sprintf("\n=== %s: %s vs %s ===\n", item.Target, item.Branch, item.Base))
 	if item.Task != "" {
 		out.Print(fmt.Sprintf("Task: %s\n", item.Task))
@@ -190,10 +197,10 @@ func printReviewItem(item reviewItem) {
 }
 
 // askReviewAction asks until the person answers approve, reject or skip, and returns that letter.
-func askReviewAction(reader *bufio.Reader) (string, error) {
+func askReviewAction(out *output.Output, reader *bufio.Reader) (string, error) {
 	action := ""
 	for action != "a" && action != "r" && action != "s" {
-		answer, err := question(reader, "Action [a]pprove/[r]eject/[s]kip: ")
+		answer, err := question(out, reader, "Action [a]pprove/[r]eject/[s]kip: ")
 		if err != nil {
 			return "", err
 		}
@@ -203,11 +210,11 @@ func askReviewAction(reader *bufio.Reader) (string, error) {
 }
 
 // askRejectFeedback asks until the person gives non-blank feedback, and returns it.
-func askRejectFeedback(reader *bufio.Reader) (string, error) {
+func askRejectFeedback(out *output.Output, reader *bufio.Reader) (string, error) {
 	feedback := ""
 	for js.Trim(feedback) == "" {
 		var err error
-		feedback, err = question(reader, "Feedback: ")
+		feedback, err = question(out, reader, "Feedback: ")
 		if err != nil {
 			return "", err
 		}
@@ -215,8 +222,8 @@ func askRejectFeedback(reader *bufio.Reader) (string, error) {
 	return feedback, nil
 }
 
-func reviewInteractive(ctx context.Context, services types.Services) error {
-	items, err := reviewItems(ctx, services)
+func reviewInteractive(ctx context.Context, out *output.Output, services types.Services) error {
+	items, err := reviewItems(ctx, out, services)
 	if err != nil {
 		return err
 	}
@@ -226,8 +233,8 @@ func reviewInteractive(ctx context.Context, services types.Services) error {
 	}
 	reader := bufio.NewReader(os.Stdin)
 	for _, item := range items {
-		printReviewItem(item)
-		action, err := askReviewAction(reader)
+		printReviewItem(out, item)
+		action, err := askReviewAction(out, reader)
 		if err != nil {
 			return err
 		}
@@ -235,24 +242,24 @@ func reviewInteractive(ctx context.Context, services types.Services) error {
 			continue
 		}
 		if action == "a" {
-			if err := cmdReview(ctx, services, []string{"approve", item.Target}); err != nil {
+			if err := cmdReview(ctx, out, services, []string{"approve", item.Target}); err != nil {
 				return err
 			}
 			continue
 		}
-		feedback, err := askRejectFeedback(reader)
+		feedback, err := askRejectFeedback(out, reader)
 		if err != nil {
 			return err
 		}
-		if err := cmdReview(ctx, services, []string{"reject", item.Target, "-m", feedback}); err != nil {
+		if err := cmdReview(ctx, out, services, []string{"reject", item.Target, "-m", feedback}); err != nil {
 			return err
 		}
 	}
 	return nil
 }
 
-func reviewItems(ctx context.Context, services types.Services) ([]reviewItem, error) {
-	answer, err := commands.ReadRpc(ctx, commands.DaemonClientOf(services), wire.ReviewsCall(), nil)
+func reviewItems(ctx context.Context, out *output.Output, services types.Services) ([]reviewItem, error) {
+	answer, err := commands.ReadRpc(ctx, out, commands.DaemonClientOf(services), wire.ReviewsCall(), nil)
 	if err != nil {
 		return nil, err
 	}

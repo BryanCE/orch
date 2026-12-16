@@ -51,9 +51,9 @@ type relaunched struct {
 }
 
 // relaunch resolves one target, refuses a foreign holder, and has orchd reload or restart it where it runs.
-func relaunch(ctx context.Context, services types.Services, self commands.CallerSelf, target string, steal bool, request orchd.LifecycleRequest) (relaunched, error) {
+func relaunch(ctx context.Context, out *output.Output, services types.Services, self commands.CallerSelf, target string, steal bool, request orchd.LifecycleRequest) (relaunched, error) {
 	client := commands.DaemonClientOf(services)
-	resolved, err := commands.ResolveOwnedLifecycle(ctx, client, self, target, steal)
+	resolved, err := commands.ResolveOwnedLifecycle(ctx, out, client, self, target, steal)
 	if err != nil {
 		return relaunched{}, err
 	}
@@ -61,20 +61,20 @@ func relaunch(ctx context.Context, services types.Services, self commands.Caller
 	if err != nil {
 		return relaunched{}, err
 	}
-	outcome, err := commands.WriteRpc(ctx, client, wire.LifecycleCall(wire.LifecycleParams{Target: resolved.Key, Request: request}), types.WriteGovernance{Steal: steal}, &wait)
+	outcome, err := commands.WriteRpc(ctx, out, client, wire.LifecycleCall(wire.LifecycleParams{Target: resolved.Key, Request: request}), types.WriteGovernance{Steal: steal}, &wait)
 	if err != nil {
 		return relaunched{}, err
 	}
 	return relaunched{name: commands.LifecycleTargetName(resolved), label: commands.PlaceLabel(resolved), outcome: outcome}, nil
 }
 
-func reloadOne(ctx context.Context, services types.Services, self commands.CallerSelf, target string, steal bool) reloadResult {
+func reloadOne(ctx context.Context, out *output.Output, services types.Services, self commands.CallerSelf, target string, steal bool) reloadResult {
 	request, err := orchd.NewLifecycleRequestReload(orchd.LifecycleRequestReload{Verb: orchd.Reload})
 	if err != nil {
 		reason := err.Error()
 		return reloadResult{Handle: target, OK: false, Reason: orchd.Some(reason)}
 	}
-	done, err := relaunch(ctx, services, self, target, steal, request)
+	done, err := relaunch(ctx, out, services, self, target, steal, request)
 	if err != nil {
 		reason := err.Error()
 		return reloadResult{Handle: target, OK: false, Reason: orchd.Some(reason)}
@@ -122,7 +122,7 @@ func reportReloads(out *output.Output, results []reloadResult, asJSON bool) erro
 
 // CmdReload is `orch reload`: live-reload code after a rebuild.
 func CmdReload(ctx context.Context, out *output.Output, services types.Services, args []string) error {
-	required, err := lifecycleCall(ctx, commands.DaemonClientOf(services), "reload", args)
+	required, err := lifecycleCall(ctx, out, commands.DaemonClientOf(services), "reload", args)
 	if err != nil {
 		return err
 	}
@@ -131,9 +131,9 @@ func CmdReload(ctx context.Context, out *output.Output, services types.Services,
 	results := []reloadResult{}
 	// orchd reloads each agent where it runs, redeploying that harness's stale shims there first.
 	for _, target := range targets {
-		results = append(results, reloadOne(ctx, services, self, target, steal))
+		results = append(results, reloadOne(ctx, out, services, self, target, steal))
 	}
-	if _, err := commands.AskDaemon(ctx, client, wire.SettingsReloadCall(), nil); err != nil {
+	if _, err := commands.AskDaemon(ctx, out, client, wire.SettingsReloadCall(), nil); err != nil {
 		return err
 	}
 	return reportReloads(out, results, asJSON)
@@ -157,7 +157,7 @@ func restartLine(name string, outcome wire.LifecycleResult) string {
 
 // restartOneTarget relaunches one target, prints its line for a text run, and reports whether it restarted.
 func restartOneTarget(ctx context.Context, out *output.Output, services types.Services, required requiredTargets, target string, request orchd.LifecycleRequest) (reloadResult, bool) {
-	done, err := relaunch(ctx, services, required.self, target, required.steal, request)
+	done, err := relaunch(ctx, out, services, required.self, target, required.steal, request)
 	if err != nil {
 		reason := err.Error()
 		if !required.json {
@@ -182,7 +182,7 @@ func restartOneTarget(ctx context.Context, out *output.Output, services types.Se
 
 // CmdRestart is `orch restart`: relaunch the harness process.
 func CmdRestart(ctx context.Context, out *output.Output, services types.Services, args []string) error {
-	required, err := requireLifecycleTargets(ctx, commands.DaemonClientOf(services), "restart", args)
+	required, err := requireLifecycleTargets(ctx, out, commands.DaemonClientOf(services), "restart", args)
 	if err != nil {
 		return err
 	}

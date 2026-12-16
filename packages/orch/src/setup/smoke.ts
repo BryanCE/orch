@@ -60,7 +60,7 @@ function defaultSmokeSteps(services: Services): SmokeSteps {
     awaitResult: (key, waitMs) => awaitSmokeResult(services, key, waitMs),
     readResultText: (key) => readSmokeResult(services, key),
     cleanup: (key) => closeSmokeAgent(services, key),
-    now: () => Date.now(),
+    now: () => services.machine.now(),
     timeoutMs: services.settings.current().timeouts.setup_smoke_ms,
   };
 }

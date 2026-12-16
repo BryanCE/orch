@@ -10,6 +10,7 @@ import { registeredSetting, writeRegisteredSetting } from "../src/settings/regis
 import { writeSettingsFixture } from "./helpers/settings.ts";
 import { removeTempDir, tempOrchDir } from "./helpers/tempdir.ts";
 import { createServices } from "../src/services.ts";
+import { machineFromProcess } from "../src/machine.ts";
 import { serveDaemon } from "./helpers/daemon-state.ts";
 import type { RpcServer } from "../src/types/daemon.ts";
 import type { Services } from "../src/types/services.ts";
@@ -32,7 +33,7 @@ beforeEach(async () => {
     enabled: { adapters: ["pi"], backends: ["headless"] },
     defaults: { adapter: "pi", backend: "headless" },
   });
-  services = createServices({ orchDir: root, settings: fileSettingsManager(root) });
+  services = createServices({ machine: machineFromProcess(), orchDir: root, settings: fileSettingsManager(root) });
   servers.push(await serveDaemon(services));
 });
 

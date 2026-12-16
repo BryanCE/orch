@@ -45,7 +45,7 @@ func hasReadOnlyRole(adapter types.AgentAdapter) bool {
 }
 
 // LaunchPolicy returns the launch's policy from its project's settings, writing nothing: for a preview, and inside prepareLaunch.
-func launchPolicy(services types.DaemonServices, request types.LaunchRequest, refusal launchRefusal, packageRoot string, book *presence.Book) (types.LaunchPolicy, error) {
+func launchPolicy(ctx context.Context, services types.DaemonServices, request types.LaunchRequest, refusal launchRefusal, packageRoot string, book *presence.Book) (types.LaunchPolicy, error) {
 	adapter, readOnly := request.Adapter, request.ReadOnly
 	if err := RequireReadOnlyAble(adapter, request.Name, readOnly, refusal, packageRoot, book); err != nil {
 		return types.LaunchPolicy{}, err
@@ -79,7 +79,7 @@ func launchPolicy(services types.DaemonServices, request types.LaunchRequest, re
 	if value, ok := config.Defaults.Extensions[adapter.Id]; ok {
 		chosen = orchd.Some(value)
 	}
-	extension, err := shared.SpawnExtension(adapter, chosen, config.Timeouts.AdapterCommandMS, refusal)
+	extension, err := shared.SpawnExtension(ctx, adapter, chosen, config.Timeouts.AdapterCommandMS, refusal)
 	if err != nil {
 		return types.LaunchPolicy{}, err
 	}
@@ -93,7 +93,7 @@ func RefreshShim(ctx context.Context, state *server.DaemonState, adapter types.A
 	if err != nil {
 		return err
 	}
-	doctor.RefreshStaleShims(state.Directory, state.Services.Logger, []string{string(adapter.Id)}, &install, state.PackageRoot(), state.Presence)
+	doctor.RefreshStaleShims(ctx, state.Directory, state.Services.Logger, []string{string(adapter.Id)}, &install, state.PackageRoot(), state.Presence)
 	return nil
 }
 
@@ -103,7 +103,7 @@ func PrepareLaunch(ctx context.Context, state *server.DaemonState, request types
 	if err := RefreshShim(ctx, state, request.Adapter); err != nil {
 		return types.LaunchPolicy{}, err
 	}
-	return launchPolicy(state.Services, request, refusal, state.PackageRoot(), state.Presence)
+	return launchPolicy(ctx, state.Services, request, refusal, state.PackageRoot(), state.Presence)
 }
 
 func relaunchProject(ctx context.Context, state *server.DaemonState, view orchd.AgentView) (string, error) {

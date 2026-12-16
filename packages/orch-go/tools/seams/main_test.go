@@ -7,13 +7,19 @@ import (
 	"testing"
 )
 
-func TestCheckReportsEachWriteAroundTheSeam(t *testing.T) {
-	root := t.TempDir()
-	dir := filepath.Join(root, commandsDir, "verbs")
-	if err := os.MkdirAll(dir, 0o755); err != nil {
+func plant(t *testing.T, root, dir, name, source string) {
+	t.Helper()
+	if err := os.MkdirAll(filepath.Join(root, dir), 0o755); err != nil {
 		t.Fatal(err)
 	}
-	source := `package verbs
+	if err := os.WriteFile(filepath.Join(root, dir, name), []byte(source), 0o600); err != nil {
+		t.Fatal(err)
+	}
+}
+
+func TestCheckReportsEachReachAroundTheSeam(t *testing.T) {
+	root := t.TempDir()
+	plant(t, root, "internal/commands/verbs", "show.go", `package verbs
 
 import (
 	"fmt"
@@ -30,24 +36,30 @@ func show(out io.Writer) {
 	child := struct{ Stdout io.Writer }{}
 	child.Stdout = os.Stdout
 }
-`
-	if err := os.WriteFile(filepath.Join(dir, "show.go"), []byte(source), 0o600); err != nil {
-		t.Fatal(err)
-	}
-	if err := os.WriteFile(filepath.Join(dir, "show_test.go"), []byte("package verbs\n\nimport \"fmt\"\n\nfunc init() { fmt.Println(\"a test may print\") }\n"), 0o600); err != nil {
-		t.Fatal(err)
-	}
+`)
+	plant(t, root, "internal/commands/verbs", "show_test.go", "package verbs\n\nimport \"fmt\"\n\nfunc init() { fmt.Println(\"a test may print\") }\n")
+	plant(t, root, "internal/daemon/server", "env.go", `package server
+
+import "os"
+
+func home(getenv func(string) string) string { return getenv("HOME") + os.Getenv("USER") }
+`)
+	plant(t, root, "internal/backends", "env.go", "package backends\n\nimport \"os\"\n\nfunc env() []string { return os.Environ() }\n")
+	plant(t, root, "internal/notify", "out.go", "package notify\n\nimport (\n\t\"os\"\n\n\t\"x/internal/output\"\n)\n\nvar Stdout = output.New(os.Stdout)\n")
 	got, err := check(root)
 	if err != nil {
 		t.Fatal(err)
 	}
 	want := []string{
-		"internal/commands/verbs/show.go:10 fmt.Println writes around commands.Stdout",
-		"internal/commands/verbs/show.go:11 fmt.Fprintf(os.Stdout, ...) writes around commands.Stdout",
-		"internal/commands/verbs/show.go:12 io.WriteString(os.Stdout, ...) writes around commands.Stdout",
-		"internal/commands/verbs/show.go:13 os.Stdout.WriteString writes around commands.Stdout",
+		"internal/backends/env.go:5 os.Environ goes around machine.Facts",
+		"internal/commands/verbs/show.go:10 fmt.Println goes around the command's out",
+		"internal/commands/verbs/show.go:11 fmt.Fprintf(os.Stdout, ...) goes around the command's out",
+		"internal/commands/verbs/show.go:12 io.WriteString(os.Stdout, ...) goes around the command's out",
+		"internal/commands/verbs/show.go:13 os.Stdout.WriteString goes around the command's out",
+		"internal/daemon/server/env.go:5 os.Getenv goes around machine.Facts",
+		"internal/notify/out.go:9 the package variable Stdout = output.New(...) goes around an out its caller passes",
 	}
 	if !slices.Equal(got, want) {
-		t.Fatalf("check = %q, want %q", got, want)
+		t.Fatalf("check =\n%q\nwant\n%q", got, want)
 	}
 }

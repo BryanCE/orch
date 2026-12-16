@@ -300,8 +300,8 @@ func (h *hook) gateToolCall() error {
 	if err != nil {
 		return err
 	}
-	deadline := time.Now().Add(time.Duration(h.settings.Daemon.RequestTimeoutMS) * time.Millisecond).UnixMilli()
-	ruling, err := client.RequestUntilAnswered(h.ctx, h.orchDir, wire.ToolGateCall(params), deadline, h.settings.Daemon.RequestTimeoutMS, h.settings.Daemon.BridgeReconnectMS, func(orchd.ToolGateResult) bool { return true })
+	deadline := h.now().Add(time.Duration(h.settings.Daemon.RequestTimeoutMS) * time.Millisecond).UnixMilli()
+	ruling, err := client.RequestUntilAnswered(h.ctx, h.now, h.orchDir, wire.ToolGateCall(params), deadline, h.settings.Daemon.RequestTimeoutMS, h.settings.Daemon.BridgeReconnectMS, func(orchd.ToolGateResult) bool { return true })
 	if err != nil {
 		return err
 	}
@@ -333,7 +333,7 @@ func (h *hook) reportStart() error {
 		status.Model = orchd.PatchSet(*h.input.model)
 	}
 	params := orchd.ReportStatusRequest{Key: h.key, Status: status}
-	_, err := client.ReportUntilAccepted(h.ctx, h.orchDir, client.Reporter{Key: h.key, Caller: identity.CallerCredential(os.Getenv)}, wire.ReportStatusCall(params), client.ReportTiming{
+	_, err := client.ReportUntilAccepted(h.ctx, h.now, h.orchDir, client.Reporter{Key: h.key, Caller: identity.CallerCredential(os.Getenv)}, wire.ReportStatusCall(params), client.ReportTiming{
 		TimeoutMs: h.settings.Daemon.ReportTimeoutMS,
 		WaitMs:    h.settings.Timeouts.SpawnAttachMS,
 		PollMs:    h.settings.Timeouts.SpawnAttachPollMS,

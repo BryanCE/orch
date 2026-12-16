@@ -27,10 +27,10 @@ import (
 var notifyRequiredField = regexp.MustCompile(`requires (\\w+)$`)
 
 // checkNotifications reports whether this host has a way to show a desktop notification.
-func checkNotifications(backends *registry.Registry, _ types.BinaryStatus) types.CheckResult {
+func checkNotifications(ctx context.Context, backends *registry.Registry, _ types.BinaryStatus) types.CheckResult {
 	const id, label = "notifications", "Desktop notifications"
 	for _, backend := range backends.AllBackends() {
-		available, err := backend.IsAvailable(context.Background())
+		available, err := backend.IsAvailable(ctx)
 		if err == nil && available && backend.IsInsideSession() {
 			return types.CheckResult{CheckFinding: orchd.CheckFinding{Id: id, Label: label, Status: types.CheckStatusOk, Detail: "native backend notification tier is available"}}
 		}
@@ -144,7 +144,7 @@ func notifierRemediation(notifierRegistry *sinks.NotifierRegistry, entry types.N
 }
 
 // checkNotifySinks reports each configured sink that cannot deliver on this host.
-func checkNotifySinks(backends *registry.Registry, current *types.OrchSettings, bins types.BinaryStatus) types.CheckResult {
+func checkNotifySinks(ctx context.Context, backends *registry.Registry, current *types.OrchSettings, bins types.BinaryStatus) types.CheckResult {
 	const id, label = "notify-sinks", "Notification sinks"
 	var entries []types.NotifyEntry
 	if current != nil {
@@ -154,7 +154,7 @@ func checkNotifySinks(backends *registry.Registry, current *types.OrchSettings, 
 		return types.CheckResult{CheckFinding: orchd.CheckFinding{Id: id, Label: label, Status: types.CheckStatusOk, Detail: "no notify sinks configured"}}
 	}
 
-	desktop := checkNotifications(backends, bins)
+	desktop := checkNotifications(ctx, backends, bins)
 	unavailable := []string{}
 	for index, sink := range entries {
 		if problem := sinkProblem(sink, desktop); problem != "" {

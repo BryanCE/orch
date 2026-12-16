@@ -211,7 +211,7 @@ export function closeAgent(state: DaemonState, params: ParamsOf<"agent-closed">)
   const reported = presenceEntry(directory, key)?.status?.state;
   const oldState = isAgentState(reported) ? reported : "exited";
   const closedBy = params.actor !== undefined && agentView(directory, params.actor) !== null ? params.actor : null;
-  endAgent(directory, key, Date.now(), closedBy);
+  endAgent(directory, key, state.services.machine.now(), closedBy);
   const event: NotifyEvent = {
     type: "closed",
     key,
@@ -223,7 +223,7 @@ export function closeAgent(state: DaemonState, params: ParamsOf<"agent-closed">)
     model: null,
     oldState,
     newState: "closed",
-    ts: new Date().toISOString(),
+    ts: new Date(state.services.machine.now()).toISOString(),
   };
   publishFromOrchd(state, event);
   return { ok: true };
@@ -259,7 +259,7 @@ export async function clearHere(state: DaemonState, agent: HereAgent): Promise<R
   const before = selectAgentStatus(directory, key);
   // A session mid-turn queues the clear behind its turn, so the wait below would only time out.
   if (before?.state === "working") throw new Error(`${name} is mid-turn (working), so its session cannot be cleared. ${abortHint(name)}`);
-  const sentAt = Date.now();
+  const sentAt = state.services.machine.now();
   reclaimAgent(directory, key);
   await applyVerb(state, agent, "reset");
   const { reset_ready_ms: readyMs, reset_poll_ms: pollMs } = state.services.settings.current().timeouts;
@@ -287,24 +287,24 @@ export async function applyVerb(state: DaemonState, agent: HereAgent, verb: Life
 }
 
 
-export function reclaim(directory: OrchDir, params: ParamsOf<"reclaim">): { ok: true } {
+export function reclaim(directory: OrchDir, params: ParamsOf<"reclaim">, now: () => number): { ok: true } {
   reclaimAgent(directory, params.target);
   const { relaunch } = params;
   if (relaunch) {
-    const now = Date.now();
-    setHarness(directory, params.target, relaunch.harnessId, now);
-    setExtension(directory, params.target, now, relaunch.extension);
-    setTuning(directory, params.target, now, { model: relaunch.model, thinking: relaunch.thinking });
+    const at = now();
+    setHarness(directory, params.target, relaunch.harnessId, at);
+    setExtension(directory, params.target, at, relaunch.extension);
+    setTuning(directory, params.target, at, { model: relaunch.model, thinking: relaunch.thinking });
   }
   return { ok: true };
 }
 
 /** The pane moved; the agent did not become a different agent. The handle is an
  *  interval on its own axis, so the old one closes and a new one opens. */
-export function moveHandle(directory: OrchDir, params: ParamsOf<"set-handle">): { ok: true } {
+export function moveHandle(directory: OrchDir, params: ParamsOf<"set-handle">, now: () => number): { ok: true } {
   if (agentView(directory, params.target) === null) throw new Error(`agent ${params.target} does not exist`);
   // A handle names a pane on this machine: only an agent here has one.
-  setHandle(directory, placeHere(directory, params.target), Date.now(), params.handle);
+  setHandle(directory, placeHere(directory, params.target), now(), params.handle);
   return { ok: true };
 }
 
@@ -321,8 +321,8 @@ export function recordAgentQuestion(directory: OrchDir, params: ParamsOf<"questi
   });
 }
 
-export function dropAgentQuestion(directory: OrchDir, params: ParamsOf<"drop-question">): { ok: true } {
-  return changeQuestion(directory, params.agentId, () => dropQuestion(directory, params.questionId, Date.now()));
+export function dropAgentQuestion(directory: OrchDir, params: ParamsOf<"drop-question">, now: () => number): { ok: true } {
+  return changeQuestion(directory, params.agentId, () => dropQuestion(directory, params.questionId, now()));
 }
 
 /** Hold one request open until its question settles or the caller's wait elapses. */

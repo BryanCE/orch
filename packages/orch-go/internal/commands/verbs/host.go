@@ -139,7 +139,7 @@ func localBuild() (runningBuild, error) {
 }
 
 func listHosts(ctx context.Context, out *output.Output, services types.DaemonClient, json bool, clock func() time.Time) error {
-	answer, err := commands.ReadRpc(ctx, services, wire.HostsCall(), nil)
+	answer, err := commands.ReadRpc(ctx, out, services, wire.HostsCall(), nil)
 	if err != nil {
 		return err
 	}
@@ -159,7 +159,7 @@ func checkHost(ctx context.Context, out *output.Output, services types.DaemonCli
 	if err != nil {
 		return err
 	}
-	view, err := commands.ReadRpc(ctx, services, wire.HostCheckCall(wire.HostCheckParams{Name: name}), &timeout)
+	view, err := commands.ReadRpc(ctx, out, services, wire.HostCheckCall(wire.HostCheckParams{Name: name}), &timeout)
 	if err != nil {
 		return err
 	}
@@ -183,7 +183,7 @@ func checkHost(ctx context.Context, out *output.Output, services types.DaemonCli
 }
 
 func forgetHost(ctx context.Context, out *output.Output, services types.DaemonClient, name string, json bool) error {
-	result, err := commands.ReadRpc(ctx, services, wire.HostForgetCall(wire.HostForgetParams{Name: name}), nil)
+	result, err := commands.ReadRpc(ctx, out, services, wire.HostForgetCall(wire.HostForgetParams{Name: name}), nil)
 	if err != nil {
 		return err
 	}
@@ -260,7 +260,7 @@ func presentedKeys(ctx context.Context, services types.DaemonClient, host types.
 	if err != nil {
 		return wire.HostScanResult{}, err
 	}
-	scan, err := commands.AskDaemon(ctx, services, wire.HostScanCall(wire.HostScanParams{Caller: identity.CallerCredential(os.Getenv), Host: host}), &timeout)
+	scan, err := commands.AskDaemon(ctx, out, services, wire.HostScanCall(wire.HostScanParams{Caller: identity.CallerCredential(services.Getenv), Host: host}), &timeout)
 	if err != nil {
 		return wire.HostScanResult{}, refusal.Die(fmt.Sprintf("could not fetch %s's host key: %s", host.Dest, err.Error()))
 	}
@@ -296,7 +296,7 @@ func installKey(ctx context.Context, services types.DaemonClient, host types.Hos
 	var output strings.Builder
 	view := commands.ScreenView{Key: key, Replace: false}
 	view.Open = func(send commands.ScreenSend, size commands.ScreenSize) {
-		commands.SendCall(send, wire.HostAuthorizeCall(wire.HostAuthorizeParams{Caller: identity.CallerCredential(os.Getenv), Host: host, Key: key, Cols: int64(size.Cols), Rows: int64(size.Rows)}))
+		commands.SendCall(send, wire.HostAuthorizeCall(wire.HostAuthorizeParams{Caller: identity.CallerCredential(services.Getenv), Host: host, Key: key, Cols: int64(size.Cols), Rows: int64(size.Rows)}))
 	}
 	view.Opened = func(orchd.AttachScreenResult) {}
 	view.Output = func(data string) { output.WriteString(data) }
@@ -319,7 +319,7 @@ func installKey(ctx context.Context, services types.DaemonClient, host types.Hos
 func askWindowsShell(name string, prompter setup.Prompter) (types.HostShell, error) {
 	initial := "wsl"
 	options := []setup.PromptOption{{Value: "wsl", Label: "Inside WSL"}, {Value: "windows", Label: "On Windows"}}
-	answer, err := setup.PromptSelect(prompter, name+" runs Windows. Where is the orch you want it to run?", options, &initial)
+	answer, err := setup.PromptSelect(ctx, prompter, name+" runs Windows. Where is the orch you want it to run?", options, &initial)
 	if err != nil {
 		return "", err
 	}
@@ -381,7 +381,7 @@ func addHost(ctx context.Context, out *output.Output, reg *settings.Registry, se
 	if shell != types.HostShellPosix {
 		host.Shell = orchd.HostShell(shell)
 	}
-	if _, err := commands.ReadRpc(ctx, services, wire.HostTrustCall(wire.HostTrustParams{Caller: identity.CallerCredential(os.Getenv), Host: host, Keys: scan.Keys}), nil); err != nil {
+	if _, err := commands.ReadRpc(ctx, out, services, wire.HostTrustCall(wire.HostTrustParams{Caller: identity.CallerCredential(services.Getenv), Host: host, Keys: scan.Keys}), nil); err != nil {
 		return err
 	}
 	if err := saveHost(ctx, reg, services, name, host); err != nil {
@@ -392,7 +392,7 @@ func addHost(ctx context.Context, out *output.Output, reg *settings.Registry, se
 
 // requireHostAdder refuses anyone but the human at a terminal.
 func requireHostAdder(ctx context.Context, services types.DaemonClient) error {
-	self, err := commands.WhoAmI(ctx, services)
+	self, err := commands.WhoAmI(ctx, out, services)
 	if err != nil {
 		return err
 	}
@@ -456,7 +456,7 @@ func hostShell(name string, stated types.HostSettings, scan wire.HostScanResult,
 
 // saveHost records the host in the global settings.
 func saveHost(ctx context.Context, reg *settings.Registry, services types.DaemonClient, name string, host types.HostSettings) error {
-	session, err := commands.OpenSettingsSession(ctx, reg, services, orchd.Optional[string]{}, nil)
+	session, err := commands.OpenSettingsSession(ctx, out, reg, services, orchd.Optional[string]{}, nil)
 	if err != nil {
 		return refusal.Die(err.Error())
 	}
@@ -475,7 +475,7 @@ func installAndCheck(ctx context.Context, out *output.Output, services types.Dae
 		return err
 	}
 	if output == nil {
-		step, err := commands.ReadRpc(ctx, services, wire.HostKeyCall(wire.HostKeyParams{Host: host}), nil)
+		step, err := commands.ReadRpc(ctx, out, services, wire.HostKeyCall(wire.HostKeyParams{Host: host}), nil)
 		if err != nil {
 			return err
 		}
@@ -504,7 +504,7 @@ func printHostKey(ctx context.Context, out *output.Output, services types.Daemon
 	if !present {
 		return refusal.Die(fmt.Sprintf("no host named %s in settings.hosts; add it with orch host add %s --dest user@host", name, name))
 	}
-	step, err := commands.ReadRpc(ctx, services, wire.HostKeyCall(wire.HostKeyParams{Host: host}), nil)
+	step, err := commands.ReadRpc(ctx, out, services, wire.HostKeyCall(wire.HostKeyParams{Host: host}), nil)
 	if err != nil {
 		return err
 	}
@@ -531,7 +531,7 @@ func serveHost(ctx context.Context, services types.Services, invocation cli.Invo
 	if err != nil {
 		return err
 	}
-	return client.ServeHostLink(ctx, os.Stdin, os.Stdout, client.ServeOptions{Timeouts: services.Settings, OrchDir: services.OrchDir, Origin: origin, Logger: services.Logger, ConnectTimeoutMs: current.Links.RequestTimeoutMS})
+	return client.ServeHostLink(ctx, os.Stdin, os.Stdout, client.ServeOptions{Timeouts: services.Settings, OrchDir: services.OrchDir, Origin: origin, Logger: services.Logger, ConnectTimeoutMs: current.Links.RequestTimeoutMS, Now: services.Now})
 }
 
 // CmdHost is `orch host`.

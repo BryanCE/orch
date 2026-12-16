@@ -62,7 +62,7 @@ describe("holder death costs a driver, not a life (D2)", () => {
 
     // Clause 3. `detachAgent` by a different orch is the path that clears a dead
     // holder's lease; a dead holder is not a collision, so it is never refused.
-    detachAgent(d, "worker", "adopter", { now: 40 });
+    detachAgent(d, "worker", "adopter", { now: () => 40 });
 
     expect(currentLease(d, "worker")).toBeNull();
     const closed = leaseHistory(d, "worker").at(-1);
@@ -74,7 +74,7 @@ describe("holder death costs a driver, not a life (D2)", () => {
     const d = fixture();
     acquireLease(d, "worker", "orch", 5);
     killHolder(d);
-    detachAgent(d, "worker", "adopter", { now: 40 });
+    detachAgent(d, "worker", "adopter", { now: () => 40 });
 
     // Clauses 4 and 5. Losing a driver is not an ending, and no sweep may make
     // it one: the agent is still live, still listed, and now unheld.
@@ -89,7 +89,7 @@ describe("holder death costs a driver, not a life (D2)", () => {
     insertAgent(d, { host: hostIdentity(), id: "grandparent", spawnedBy: null, harnessId: "pi", cwd: "/repo", name: "grandparent", createdAt: 0 });
     acquireLease(d, "worker", "orch", 5);
     killHolder(d);
-    detachAgent(d, "worker", "adopter", { now: 40 });
+    detachAgent(d, "worker", "adopter", { now: () => 40 });
 
     // Clause 2. Work reaches an agent through a driver, and there is now no
     // driver: no lease is minted for anyone, least of all the spawner's own
@@ -104,7 +104,7 @@ describe("holder death costs a driver, not a life (D2)", () => {
     const d = fixture();
     acquireLease(d, "worker", "orch", 5);
     killHolder(d);
-    detachAgent(d, "worker", "adopter", { now: 40 });
+    detachAgent(d, "worker", "adopter", { now: () => 40 });
 
     // History is the record of ownership over time. Expiring a lease closes the
     // row; it never deletes it, or the fleet loses who was driving and when.
@@ -118,10 +118,10 @@ describe("holder death costs a driver, not a life (D2)", () => {
     acquireLease(d, "worker", "orch", 5);
     killHolder(d);
 
-    expect(detachAgent(d, "worker", "adopter", { now: 40 }).released).toBe(true);
+    expect(detachAgent(d, "worker", "adopter", { now: () => 40 }).released).toBe(true);
     // Already unleased: a friendly no-op, never an error. An agent must never be
     // strandable by asking twice.
-    expect(detachAgent(d, "worker", "adopter", { now: 41 }).released).toBe(false);
+    expect(detachAgent(d, "worker", "adopter", { now: () => 41 }).released).toBe(false);
     expect(leaseHistory(d, "worker")).toHaveLength(1);
   });
 });

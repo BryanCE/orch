@@ -4,7 +4,6 @@ package commands
 import (
 	"context"
 	"fmt"
-	"os"
 	"strings"
 
 	"github.com/BryanCE/orch/packages/orch-go/internal/format"
@@ -169,8 +168,8 @@ func CmdWhoami(ctx context.Context, out *output.Output, services types.Services,
 	if err != nil {
 		return err
 	}
-	caller := identity.CallerCredential(os.Getenv)
-	self, err := WhoAmI(ctx, DaemonClientOf(services), &caller)
+	caller := identity.CallerCredential(services.Getenv)
+	self, err := WhoAmI(ctx, out, DaemonClientOf(services), &caller)
 	if err != nil {
 		return err
 	}

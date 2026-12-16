@@ -61,12 +61,12 @@ func checkCommandLocks(_ context.Context, configured *types.OrchSettings, gatesC
 }
 
 // checkSettingsFile checks settings.json and offers its automatic repair when one is available.
-func checkSettingsFile(_ context.Context, reg *settings.Registry, orchDir types.OrchDir) (result types.CheckResult) {
+func checkSettingsFile(ctx context.Context, reg *settings.Registry, orchDir types.OrchDir) (result types.CheckResult) {
 	file := string(settings.SettingsPath(string(orchDir)))
 	if _, err := os.Stat(file); err != nil {
 		return types.CheckResult{CheckFinding: orchd.CheckFinding{Id: "settings", Label: "Settings validity", Status: types.CheckStatusOk, Detail: "no settings.json"}}
 	}
-	return settingsFileResult(reg, orchDir, file)
+	return settingsFileResult(ctx, reg, orchDir, file)
 }
 
 // settingsFailure is a failed settings check that says why.
@@ -75,7 +75,7 @@ func settingsFailure(detail string) types.CheckResult {
 }
 
 // settingsFileResult reads settings.json's defects and ignored keys and rules on them.
-func settingsFileResult(reg *settings.Registry, orchDir types.OrchDir, file string) types.CheckResult {
+func settingsFileResult(ctx context.Context, reg *settings.Registry, orchDir types.OrchDir, file string) types.CheckResult {
 	defects, err := settings.SettingsDefects(reg, file)
 	if err != nil {
 		return settingsFailure(err.Error())
@@ -90,12 +90,12 @@ func settingsFileResult(reg *settings.Registry, orchDir types.OrchDir, file stri
 	if len(defects) == 0 {
 		return types.CheckResult{CheckFinding: orchd.CheckFinding{Id: "settings", Label: "Settings validity", Status: types.CheckStatusOk, Detail: file}}
 	}
-	return settingsDefectResult(reg, orchDir, defects)
+	return settingsDefectResult(ctx, reg, orchDir, defects)
 }
 
 // settingsDefectResult fails on settings.json's defects, offering the automatic repair when one is available.
-func settingsDefectResult(reg *settings.Registry, orchDir types.OrchDir, defects []types.SettingsDefect) types.CheckResult {
-	repair, err := settings.AutomaticSettingsRepair(reg, settings.FileSettingsManager(reg, orchDir))
+func settingsDefectResult(ctx context.Context, reg *settings.Registry, orchDir types.OrchDir, defects []types.SettingsDefect) types.CheckResult {
+	repair, err := settings.AutomaticSettingsRepair(ctx, reg, settings.FileSettingsManager(reg, orchDir))
 	if err != nil {
 		return settingsFailure(err.Error())
 	}
@@ -165,11 +165,11 @@ func checkOrchDirLocation(_ context.Context, getenv func(string) string, orchDir
 }
 
 // onWorktreeProvider runs a worktree check on the configured provider, skipped when there is no settings.json.
-func onWorktreeProvider(c check, getenv func(string) string, configured *types.OrchSettings, runner run.Runner, judge func(types.WorktreeProvider) types.CheckResult) (types.CheckResult, error) {
+func onWorktreeProvider(ctx context.Context, c check, getenv func(string) string, configured *types.OrchSettings, runner run.Runner, judge func(types.WorktreeProvider) types.CheckResult) (types.CheckResult, error) {
 	if configured == nil {
 		return c.skip("no settings.json"), nil
 	}
-	provider, err := worktrees.WorktreeProvider(getenv, configured.Worktrees.Provider, configured.Worktrees, worktrees.RunWorktreeCommand(runner))
+	provider, err := worktrees.WorktreeProvider(getenv, configured.Worktrees.Provider, configured.Worktrees, worktrees.RunWorktreeCommand(ctx, runner))
 	if err != nil {
 		return types.CheckResult{}, err
 	}
@@ -177,9 +177,9 @@ func onWorktreeProvider(c check, getenv func(string) string, configured *types.O
 }
 
 // checkWorktreeProvider reports whether the configured worktree tool is available on this machine.
-func checkWorktreeProvider(getenv func(string) string, configured *types.OrchSettings, runner run.Runner) (types.CheckResult, error) {
+func checkWorktreeProvider(ctx context.Context, getenv func(string) string, configured *types.OrchSettings, runner run.Runner) (types.CheckResult, error) {
 	c := check{"worktree-provider", "Worktree provider"}
-	return onWorktreeProvider(c, getenv, configured, runner, func(provider types.WorktreeProvider) types.CheckResult {
+	return onWorktreeProvider(ctx, c, getenv, configured, runner, func(provider types.WorktreeProvider) types.CheckResult {
 		reason := provider.Unavailable()
 		if reason == nil {
 			return c.verdict(nil, string(provider.ID())+" is available")
@@ -191,7 +191,7 @@ func checkWorktreeProvider(getenv func(string) string, configured *types.OrchSet
 // checkWorktreeGitignore reports whether the configured repository-local worktree directory is ignored by git.
 func checkWorktreeGitignore(ctx context.Context, getenv func(string) string, configured *types.OrchSettings, project string, runner run.Runner) (types.CheckResult, error) {
 	c := check{"worktree-gitignore", "Worktree gitignore"}
-	return onWorktreeProvider(c, getenv, configured, runner, func(worktreeProvider types.WorktreeProvider) types.CheckResult {
+	return onWorktreeProvider(ctx, c, getenv, configured, runner, func(worktreeProvider types.WorktreeProvider) types.CheckResult {
 		directory := worktreeProvider.RepositoryDirectory()
 		if directory == nil {
 			return c.skip(fmt.Sprintf("%s keeps worktrees outside the repository", configured.Worktrees.Provider))

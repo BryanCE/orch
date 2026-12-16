@@ -16,6 +16,7 @@ import type { DaemonServices, Services } from "../../src/types/services.ts";
 import { createModelCatalogue } from "../../src/adapters/model-catalogue.ts";
 import { testServices, type TestServicesOptions } from "./services.ts";
 import { createServices, daemonServicesOf } from "../../src/services.ts";
+import { machineFromProcess } from "../../src/machine.ts";
 
 /** The real handler table on this dir's socket, in-process, so a command under
  *  test reaches orchd the way it does in use. No loop, no timers; close it after. */
@@ -38,7 +39,7 @@ export async function servedServices(options: TestServicesOptions, servers: RpcS
 /** The real handler table on this dir's socket, reading settings.json from disk as orchd does,
  *  for a command under test that writes the file and expects orchd to act on it. */
 export async function serveFileDaemon(orchDir: OrchDir, servers: RpcServer[]): Promise<void> {
-  servers.push(await serveDaemon(createServices({ orchDir })));
+  servers.push(await serveDaemon(createServices({ machine: machineFromProcess(), orchDir })));
 }
 
 /** A daemon that has booted nothing: no server, no loop, no timers. Its held PTYs come

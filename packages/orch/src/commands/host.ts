@@ -87,7 +87,7 @@ async function listHosts(services: Services, json: boolean): Promise<void> {
   const { hosts } = await readRpc(services, "hosts", undefined);
   const output: HostListOutput = hosts;
   if (writeEmptyOrJson(output, json, "No hosts configured. Add one under hosts in settings.json.")) return;
-  process.stdout.write(formatHostsTable(hosts, { version: packageManifest().version, commit: buildCommit() }, Date.now()) + "\n");
+  process.stdout.write(formatHostsTable(hosts, { version: packageManifest().version, commit: buildCommit() }, services.machine.now()) + "\n");
 }
 
 async function checkHost(services: Services, name: string, json: boolean): Promise<void> {

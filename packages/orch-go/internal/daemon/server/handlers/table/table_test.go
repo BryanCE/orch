@@ -19,7 +19,7 @@ import (
 
 func tableTestState(t *testing.T) (context.Context, *server.DaemonState) {
 	t.Helper()
-	return servertest.IdleState(t, t.TempDir())
+	return servertest.IdleState(t.Context(), t, t.TempDir())
 }
 
 func TestWakingWakesTheWorkLoopAfterTheHandlerRan(t *testing.T) {

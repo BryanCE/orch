@@ -8,6 +8,7 @@
 package agent
 
 import (
+	"context"
 	"encoding/json"
 
 	"github.com/BryanCE/orch/packages/orch-go/internal/orchd"
@@ -49,7 +50,7 @@ type compactionHarness struct{ harness types.HarnessApi }
 
 // onTurnEnd runs the handler as each turn ends.
 func (h compactionHarness) onTurnEnd(handler func(compactionContext)) {
-	h.harness.On("turn_end", func(_ json.RawMessage, ctx types.HarnessContext) json.RawMessage {
+	h.harness.On("turn_end", func(_ context.Context, _ json.RawMessage, ctx types.HarnessContext) json.RawMessage {
 		handler(compactionContext{ctx: ctx})
 		return nil
 	})

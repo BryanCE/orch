@@ -2,7 +2,9 @@ package index_test
 
 import (
 	"bufio"
+	"bytes"
 	"github.com/BryanCE/orch/packages/orch-go/internal/commands/index"
+	"github.com/BryanCE/orch/packages/orch-go/internal/output"
 	"strings"
 	"testing"
 )
@@ -31,15 +33,15 @@ func TestFindReviewItem(t *testing.T) {
 
 func TestQuestion(t *testing.T) {
 	reader := bufio.NewReader(strings.NewReader("yes\r\nlast"))
-	first, err := index.Question(reader, "")
+	first, err := index.Question(output.New(&bytes.Buffer{}), reader, "")
 	if err != nil || first != "yes" {
 		t.Errorf("first = %q, %v", first, err)
 	}
-	last, err := index.Question(reader, "")
+	last, err := index.Question(output.New(&bytes.Buffer{}), reader, "")
 	if err != nil || last != "last" {
 		t.Errorf("last = %q, %v", last, err)
 	}
-	if _, err := index.Question(reader, ""); err == nil {
+	if _, err := index.Question(output.New(&bytes.Buffer{}), reader, ""); err == nil {
 		t.Error("a closed input is an error")
 	}
 }

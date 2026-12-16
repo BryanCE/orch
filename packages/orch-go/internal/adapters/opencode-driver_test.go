@@ -14,12 +14,12 @@ import (
 // silentServer is an opencode server that answers nothing: only its address, pid, environment and exit are read.
 type silentServer struct{ exited <-chan struct{} }
 
-func (silentServer) URL() string                            { return "http://127.0.0.1:4096" }
-func (silentServer) Pid() int                               { return 4242 }
-func (silentServer) ClientEnv() map[string]string           { return map[string]string{"A": "1"} }
-func (server silentServer) Exited() <-chan struct{}         { return server.exited }
-func (silentServer) OnStderr(func(text string))             {}
-func (silentServer) Listen(adapters.XserverListener) func() { return func() {} }
+func (silentServer) URL() string                                             { return "http://127.0.0.1:4096" }
+func (silentServer) Pid() int                                                { return 4242 }
+func (silentServer) ClientEnv() map[string]string                            { return map[string]string{"A": "1"} }
+func (server silentServer) Exited() <-chan struct{}                          { return server.exited }
+func (silentServer) OnStderr(func(text string))                              {}
+func (silentServer) Listen(context.Context, adapters.XserverListener) func() { return func() {} }
 func (silentServer) Call(context.Context, string, string, adapters.XrequestBody) (json.RawMessage, error) {
 	return nil, nil
 }

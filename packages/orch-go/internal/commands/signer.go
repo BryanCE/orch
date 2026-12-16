@@ -10,9 +10,10 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
-	orchlog "github.com/BryanCE/orch/packages/orch-go/internal/log"
 	"os"
 	"runtime"
+
+	orchlog "github.com/BryanCE/orch/packages/orch-go/internal/log"
 
 	"github.com/BryanCE/orch/packages/orch-go/internal/grants/garm/terminal"
 	"github.com/BryanCE/orch/packages/orch-go/internal/orchd"
@@ -24,8 +25,8 @@ import (
 )
 
 // CurrentSigning is how this machine's orchd approves grants, or nil when the human has not chosen.
-func CurrentSigning(ctx context.Context, services types.DaemonClient) (*orchd.SigningView, error) {
-	answer, err := AskDaemon(ctx, services, wire.GrantSignerCall(), nil)
+func CurrentSigning(ctx context.Context, out *output.Output, services types.DaemonClient) (*orchd.SigningView, error) {
+	answer, err := AskDaemon(ctx, out, services, wire.GrantSignerCall(), nil)
 	if err != nil {
 		return nil, err
 	}
@@ -66,17 +67,17 @@ func keyed(signing *orchd.SigningView) *types.GuardSigner {
 }
 
 // garmBinaryPath is the garm orch runs: ORCH_GARM_BINARY, else the one shipped beside this executable.
-func garmBinaryPath() string {
+func garmBinaryPath(getenv func(string) string) string {
 	executable, err := util.Executable()
 	if err != nil {
 		executable = ""
 	}
-	return terminal.GarmBinary(os.Getenv, util.OrchRootAbove(executable), runtime.GOOS, runtime.GOARCH)
+	return terminal.GarmBinary(getenv, util.OrchRootAbove(executable), runtime.GOOS, runtime.GOARCH)
 }
 
 // runGuardHere runs garm's verb as signer on this terminal.
 func runGuardHere(ctx context.Context, services types.DaemonClient, verb string, signer types.GuardSigner, input string, runner run.Runner) (string, error) {
-	return terminal.RunGuard(ctx, services.OrchDir, verb, signer, input, garmBinaryPath(), os.Environ(), os.Stderr, runner)
+	return terminal.RunGuard(ctx, services.OrchDir, verb, signer, input, garmBinaryPath(services.Getenv), services.Environ(), os.Stderr, runner)
 }
 
 func forgetReplaced(ctx context.Context, services types.DaemonClient, before, after *types.GuardSigner, runner run.Runner) {
@@ -92,8 +93,8 @@ func forgetReplaced(ctx context.Context, services types.DaemonClient, before, af
 }
 
 // signGrant approves grant id with the signer's signature over orchd's challenge. Returns when it expires.
-func signGrant(ctx context.Context, services types.DaemonClient, id string, runner run.Runner) (int64, error) {
-	challenge, err := CallDaemon(ctx, services, wire.GrantChallengeCall(wire.GrantChallengeParams{Target: id}), types.WriteGovernance{}, nil)
+func signGrant(ctx context.Context, out *output.Output, services types.DaemonClient, id string, runner run.Runner) (int64, error) {
+	challenge, err := CallDaemon(ctx, out, services, wire.GrantChallengeCall(wire.GrantChallengeParams{Target: id}), types.WriteGovernance{}, nil)
 	if err != nil {
 		return 0, err
 	}
@@ -112,7 +113,7 @@ func signGrant(ctx context.Context, services types.DaemonClient, id string, runn
 	if err != nil {
 		return 0, err
 	}
-	signed, err := CallDaemon(ctx, services, wire.GrantSignedCall(wire.GrantSignedParams{Target: id, Nonce: challenge.Nonce, Signature: signature}), types.WriteGovernance{}, nil)
+	signed, err := CallDaemon(ctx, out, services, wire.GrantSignedCall(wire.GrantSignedParams{Target: id, Nonce: challenge.Nonce, Signature: signature}), types.WriteGovernance{}, nil)
 	if err != nil {
 		return 0, err
 	}
@@ -128,7 +129,7 @@ func SetSigner(ctx context.Context, out *output.Output, services types.DaemonCli
 	if err := RegisterCaller(ctx, out, services); err != nil {
 		return "", err
 	}
-	current, err := CurrentSigning(ctx, services)
+	current, err := CurrentSigning(ctx, out, services)
 	if err != nil {
 		return "", err
 	}
@@ -147,7 +148,7 @@ func SetSigner(ctx context.Context, out *output.Output, services types.DaemonCli
 
 // settleSignerSet drives grant-signer-set until orchd reports the signer as set, taking the current signer's approval and enrolling a new key on the way.
 func settleSignerSet(ctx context.Context, out *output.Output, services types.DaemonClient, to types.SigningChoice, before *types.GuardSigner, runner run.Runner) (orchd.SigningView, error) {
-	step, state, err := requestSignerSet(ctx, services, to, nil)
+	step, state, err := requestSignerSet(ctx, out, services, to, nil)
 	if err != nil {
 		return orchd.SigningView{}, err
 	}
@@ -155,7 +156,7 @@ func settleSignerSet(ctx context.Context, out *output.Output, services types.Dae
 		if err := approveSignerChange(ctx, out, services, step, before, runner); err != nil {
 			return orchd.SigningView{}, err
 		}
-		step, state, err = requestSignerSet(ctx, services, to, nil)
+		step, state, err = requestSignerSet(ctx, out, services, to, nil)
 		if err != nil {
 			return orchd.SigningView{}, err
 		}
@@ -179,8 +180,8 @@ func settleSignerSet(ctx context.Context, out *output.Output, services types.Dae
 }
 
 // requestSignerSet sends grant-signer-set for `to`, with the enrolled key when there is one, and returns orchd's answer and its kind.
-func requestSignerSet(ctx context.Context, services types.DaemonClient, to types.SigningChoice, key *orchd.EnrolledKey) (orchd.GrantSignerSetResult, orchd.GrantSignerSetResultKind, error) {
-	step, err := CallDaemon(ctx, services, wire.GrantSignerSetCall(wire.GrantSignerSetParams{To: orchd.GrantSignerSetRequestTo(to), Key: key}), types.WriteGovernance{}, nil)
+func requestSignerSet(ctx context.Context, out *output.Output, services types.DaemonClient, to types.SigningChoice, key *orchd.EnrolledKey) (orchd.GrantSignerSetResult, orchd.GrantSignerSetResultKind, error) {
+	step, err := CallDaemon(ctx, out, services, wire.GrantSignerSetCall(wire.GrantSignerSetParams{To: orchd.GrantSignerSetRequestTo(to), Key: key}), types.WriteGovernance{}, nil)
 	if err != nil {
 		return step, "", err
 	}
@@ -201,7 +202,7 @@ func approveSignerChange(ctx context.Context, out *output.Output, services types
 			kind = string(before.Kind)
 		}
 		out.Print(fmt.Sprintf("\nChanging the signer takes your current %s's signature.\n", kind))
-		_, err = signGrant(ctx, services, pending.RequestId, runner)
+		_, err = signGrant(ctx, out, services, pending.RequestId, runner)
 		return err
 	case orchd.GrantSignerSetResultReady, orchd.GrantSignerSetResultSet:
 	}
@@ -225,7 +226,7 @@ func enrollSignerKey(ctx context.Context, out *output.Output, services types.Dae
 		if err := json.Unmarshal([]byte(enrolled), &key); err != nil {
 			return step, "", err
 		}
-		return requestSignerSet(ctx, services, to, &key)
+		return requestSignerSet(ctx, out, services, to, &key)
 	case orchd.GrantSignerSetResultNeedsApproval, orchd.GrantSignerSetResultSet:
 	}
 	return step, "", errors.New("orchd did not ask for a signer key: run it again.")

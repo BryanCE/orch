@@ -1,4 +1,5 @@
 import { SETTINGS_DEFAULTS } from "../src/settings/schema.ts";
+import { machineFromProcess } from "../src/machine.ts";
 import {
   clearDaemonRuntime,
   provenDaemonPid,
@@ -16,7 +17,7 @@ import { pidAlive } from "../src/util.ts";
 // for real, `--dry-run` only previews.
 const isDryRun = process.argv.includes("--dry-run");
 const prefix = isDryRun ? "[dry-run] would " : "";
-const directory = createServices().orchDir;
+const directory = createServices({ machine: machineFromProcess() }).orchDir;
 
 /** A live pid orch cannot tie to its own daemon is a stranger: clearing its lock
  *  would hand a second daemon the same orch dir. Warn, never fail the build. */

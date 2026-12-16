@@ -30,9 +30,9 @@ function toolNames(worker: boolean, workerPeerTools: boolean): string[] {
     events: { on: () => undefined },
   };
   const daemon = stubDaemonLink();
-  const presence = createAgentPresence({ harness, identity: PI_IDENTITY, extensionHash: "test", daemon });
+  const presence = createAgentPresence({ now: Date.now, harness, identity: PI_IDENTITY, extensionHash: "test", daemon });
   const settings = testServices({ orchDir: root, settings: { fleet: { worker_peer_tools: workerPeerTools } } }).settings;
-  registerAgentTools(harness, { presence, daemon, identity: PI_IDENTITY, notify: () => undefined, refreshLabels: () => Promise.resolve(), readOnly: null, worker }, settings);
+  registerAgentTools(harness, { now: Date.now, presence, daemon, identity: PI_IDENTITY, notify: () => undefined, refreshLabels: () => Promise.resolve(), readOnly: null, worker }, settings);
   presence.stopPresence();
   return names;
 }

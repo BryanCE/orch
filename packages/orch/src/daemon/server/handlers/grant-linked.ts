@@ -51,7 +51,7 @@ function askedHere(guard: Guard, linked: LinkedRequest): GrantRequest {
 async function approveLinked(state: DaemonState, guard: Guard, linked: LinkedRequest, approve: (id: string) => number): Promise<number> {
   const expiresAt = approve(askedHere(guard, linked).id);
   if (!guard.spend(forHostAction(linked.request, linked.host), null)) throw new Error(`grant ${linked.request.id} was approved here but the approval did not pass: report this, it is a bug in orch.`);
-  const ttlMs = expiresAt - Date.now();
+  const ttlMs = expiresAt - state.services.machine.now();
   if (ttlMs <= 0) throw new Error(`grant ${linked.request.id} expired before it reached ${linked.host}: approve it again.`);
   await state.hosts.link(linked.host).call("peer-grant", { id: linked.request.id, decided: { decision: "approve", ttlMs } });
   return expiresAt;
@@ -99,6 +99,6 @@ export function peerGrants(orchDir: OrchDir, context: RpcRequestContext): Result
 }
 
 /** `peer-grant`: the asking host's human decided one of them. Only that host decides it. */
-export function peerGrant(orchDir: OrchDir, params: ParamsOf<"peer-grant">, context: RpcRequestContext, now: number = Date.now()): ResultOf<"peer-grant"> {
-  return { id: params.id, expiresAt: decideOriginRequest(orchDir, params.id, requirePeer(context), params.decided, now) };
+export function peerGrant(orchDir: OrchDir, params: ParamsOf<"peer-grant">, context: RpcRequestContext, now: () => number): ResultOf<"peer-grant"> {
+  return { id: params.id, expiresAt: decideOriginRequest(orchDir, params.id, requirePeer(context), params.decided, now()) };
 }

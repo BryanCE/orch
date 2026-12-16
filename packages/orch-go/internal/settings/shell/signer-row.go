@@ -2,6 +2,7 @@
 package shell
 
 import (
+	"context"
 	"errors"
 	"strings"
 
@@ -41,7 +42,7 @@ func withSignerRow(rows []types.EditorSetting, signer SignerRow) []types.EditorS
 		Spec: types.SettingSpec{Key: grantSignerKey, Group: "grants", Help: "How you approve a grant. Until you choose, no grant is approved. orch is level 1: orch's own grants, approved by your answer in your own terminal. tpm, pin and hello are level 2, recommended: garm, a separate program, holds every grant and your key, and only your signature approves. Enter picks one and asks for its PIN here. Once a garm signer is set, changing it or going back to orch's own grants takes its signature first.", Type: types.SettingKind{Kind: types.SettingKindSigner}, Scope: types.SettingScopeGlobal,
 			// The row opens on enter and is set by the signer's picker: no value is ever written to it.
 			Read:  func(types.OrchSettings) (types.SettingValue, error) { return types.UnsetValue{}, nil },
-			Write: func(types.SettingsManager, types.SettingValue) error { return errors.New(signerFixed) },
+			Write: func(context.Context, types.SettingsManager, types.SettingValue) error { return errors.New(signerFixed) },
 		},
 		Value: types.SignerValue(signer.Shown), Source: types.RowSource{Kind: "default"}, AgentWritable: false,
 	}

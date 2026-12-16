@@ -75,7 +75,7 @@ func TestWriteThenRunsWrittenAfterBytesLeave(t *testing.T) {
 // A request that waits, as a spawn waits on its plexer, keeps no other request waiting: of two
 // requests on one connection, one is answered while the other is still held.
 func TestHeldRequestKeepsNoOtherRequestWaiting(t *testing.T) {
-	ctx, state := servertest.IdleState(t, t.TempDir())
+	ctx, state := servertest.IdleState(t.Context(), t, t.TempDir())
 	release := make(chan struct{})
 	var calls atomic.Int64
 	handlers := types.RpcHandlers{

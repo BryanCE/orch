@@ -415,7 +415,7 @@ func resetFocused(ctx context.Context, session *session) error {
 		cleared = "local value cleared, the global value applies"
 	}
 	key := entry.Spec.Key
-	return applyWrite(ctx, session, key, func() error { return session.Layers.Registry.ClearRegisteredSetting(target, key) }, key+": "+cleared+shadowNote(session))
+	return applyWrite(ctx, session, key, func() error { return session.Layers.Registry.ClearRegisteredSetting(ctx, target, key) }, key+": "+cleared+shadowNote(session))
 }
 
 // shadowNote is what a global write to the focused row leaves in force: a local value still wins in
@@ -484,7 +484,7 @@ func toggleAgentWritable(ctx context.Context, session *session) error {
 		status = key + ": the human alone writes it " + where
 	}
 	return applyWrite(ctx, session, key, func() error {
-		return session.Layers.Registry.WriteRegisteredSetting(holder, policy.WritableSettingsKey, types.TextListValue(keys))
+		return session.Layers.Registry.WriteRegisteredSetting(ctx, holder, policy.WritableSettingsKey, types.TextListValue(keys))
 	}, status)
 }
 
@@ -502,7 +502,7 @@ func writeCommitted(ctx context.Context, session *session, committed types.Brows
 	target := session.Edit
 	write := func() error {
 		for _, pending := range committed.PendingWrites {
-			if err := session.Layers.Registry.WriteRegisteredSetting(target, pending.Key, pending.Value); err != nil {
+			if err := session.Layers.Registry.WriteRegisteredSetting(ctx, target, pending.Key, pending.Value); err != nil {
 				return err
 			}
 		}

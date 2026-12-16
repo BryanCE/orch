@@ -4,13 +4,13 @@ package commands
 import (
 	"context"
 	"fmt"
-	"github.com/BryanCE/orch/packages/orch-go/internal/identity"
-	orchjson "github.com/BryanCE/orch/packages/orch-go/internal/json"
-	"github.com/BryanCE/orch/packages/orch-go/internal/refusal"
-	"os"
 	"path/filepath"
 	"slices"
 	"strings"
+
+	"github.com/BryanCE/orch/packages/orch-go/internal/identity"
+	orchjson "github.com/BryanCE/orch/packages/orch-go/internal/json"
+	"github.com/BryanCE/orch/packages/orch-go/internal/refusal"
 
 	"github.com/BryanCE/orch/packages/orch-go/internal/cli"
 	"github.com/BryanCE/orch/packages/orch-go/internal/orchd"
@@ -34,8 +34,8 @@ func pairDone(verb string) (string, bool) {
 }
 
 // ReadOrchs asks orchd for the leading orchs the caller may reach.
-func ReadOrchs(ctx context.Context, services types.Services) ([]orchd.PeerOrch, error) {
-	answer, err := ReadRpc(ctx, DaemonClientOf(services), wire.OrchsCall(wire.OrchsParams{Caller: identity.CallerCredential(os.Getenv)}), nil)
+func ReadOrchs(ctx context.Context, out *output.Output, services types.Services) ([]orchd.PeerOrch, error) {
+	answer, err := ReadRpc(ctx, out, DaemonClientOf(services), wire.OrchsCall(wire.OrchsParams{Caller: identity.CallerCredential(services.Getenv)}), nil)
 	if err != nil {
 		return nil, err
 	}
@@ -60,7 +60,7 @@ func changePair(ctx context.Context, out *output.Output, services types.Services
 		return cli.UsageErrorFor(invocation.Command, invocation.Path, "")
 	}
 	first, second := invocation.Positional[0], invocation.Positional[1]
-	orchs, err := ReadOrchs(ctx, services)
+	orchs, err := ReadOrchs(ctx, out, services)
 	if err != nil {
 		return err
 	}
@@ -76,13 +76,13 @@ func changePair(ctx context.Context, out *output.Output, services types.Services
 	var call wire.Call[wire.OrchPairResult]
 	switch verb {
 	case "pair":
-		call = wire.OrchPairCall(wire.OrchPairParams{Caller: identity.CallerCredential(os.Getenv), Orchs: orchsPair})
+		call = wire.OrchPairCall(wire.OrchPairParams{Caller: identity.CallerCredential(services.Getenv), Orchs: orchsPair})
 	case "unpair":
-		call = wire.OrchUnpairCall(wire.OrchUnpairParams{Caller: identity.CallerCredential(os.Getenv), Orchs: orchsPair})
+		call = wire.OrchUnpairCall(wire.OrchUnpairParams{Caller: identity.CallerCredential(services.Getenv), Orchs: orchsPair})
 	default:
 		return cli.UsageErrorFor(invocation.Command, invocation.Path, "")
 	}
-	if _, err := ReadRpc(ctx, DaemonClientOf(services), call, nil); err != nil {
+	if _, err := ReadRpc(ctx, out, DaemonClientOf(services), call, nil); err != nil {
 		return err
 	}
 	done, _ := pairDone(verb)
@@ -101,7 +101,7 @@ func CmdOrchs(ctx context.Context, out *output.Output, services types.Services, 
 		return changePair(ctx, out, services, verb, invocation)
 	}
 	asJSON := invocation.Flags.Has("--json")
-	orchs, err := ReadOrchs(ctx, services)
+	orchs, err := ReadOrchs(ctx, out, services)
 	if err != nil {
 		return err
 	}

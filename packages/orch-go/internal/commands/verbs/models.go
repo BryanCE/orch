@@ -52,7 +52,7 @@ func readCatalogues(ctx context.Context, out *output.Output, services types.Daem
 		return nil, err
 	}
 	commandMs := settings.Timeouts.AdapterCommandMS
-	answer, err := commands.ReadRpc(ctx, services, wire.HarnessCataloguesCall(wire.HarnessCataloguesParams{Harnesses: targets}), &commandMs)
+	answer, err := commands.ReadRpc(ctx, out, services, wire.HarnessCataloguesCall(wire.HarnessCataloguesParams{Harnesses: targets}), &commandMs)
 	if err != nil {
 		return nil, err
 	}

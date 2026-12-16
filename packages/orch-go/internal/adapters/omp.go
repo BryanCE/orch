@@ -141,7 +141,7 @@ func (a *ompAdapter) RestrictedHeadlessCmd(prompt string, opts types.SpawnOpts) 
 }
 
 // DiagnoseShim verifies the extension link and bundle written by InstallShim.
-func (a *ompAdapter) DiagnoseShim(_ types.OrchDir, _ types.OrchSettings, _ types.Logger) (types.CheckResult, error) {
+func (a *ompAdapter) DiagnoseShim(_ context.Context, _ types.OrchDir, _ types.OrchSettings, _ types.Logger) (types.CheckResult, error) {
 	return diagnoseExtensionLink(a.packageRoot, string(orchd.Omp), filepath.Join(ompAgentDir(os.Getenv), "extensions"), ompExtension)
 }
 

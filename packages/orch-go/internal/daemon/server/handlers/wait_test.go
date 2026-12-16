@@ -16,7 +16,7 @@ import (
 )
 
 func TestReportedStateOfAnAgentThatReportedNothing(t *testing.T) {
-	ctx, state := servertest.IdleState(t, t.TempDir())
+	ctx, state := servertest.IdleState(t.Context(), t, t.TempDir())
 	got, err := handlers.XReportedState(ctx, state, "agent-a")
 	if err != nil || got.Set {
 		t.Fatalf("reportedState = %v, %v", got, err)
@@ -79,7 +79,7 @@ func untilBridgeUp(t *testing.T) orchd.WaitUntil {
 }
 
 func TestWaitHereResultResolvesOnceAResultIsStored(t *testing.T) {
-	ctx, state := servertest.IdleState(t, t.TempDir())
+	ctx, state := servertest.IdleState(t.Context(), t, t.TempDir())
 	leaseTestAgent(t, ctx, state.Store.Get(), "agent-result", orchd.Optional[string]{})
 	waited := waitAsync(ctx, state, "agent-result", untilResult(t), 2000)
 	dispatchID := "dispatch-1"
@@ -92,7 +92,7 @@ func TestWaitHereResultResolvesOnceAResultIsStored(t *testing.T) {
 }
 
 func TestWaitHereRegisteredResolvesForAnAgentThatExistsOnly(t *testing.T) {
-	ctx, state := servertest.IdleState(t, t.TempDir())
+	ctx, state := servertest.IdleState(t.Context(), t, t.TempDir())
 	leaseTestAgent(t, ctx, state.Store.Get(), "agent-registered", orchd.Optional[string]{})
 	got, err := handlers.XWaitHere(ctx, state, "agent-registered", untilRegistered(t), 2000)
 	if err != nil || !got.Reached {
@@ -105,7 +105,7 @@ func TestWaitHereRegisteredResolvesForAnAgentThatExistsOnly(t *testing.T) {
 }
 
 func TestWaitAnywhereRegisteredAnswersWithoutACallerCheck(t *testing.T) {
-	ctx, state := servertest.IdleState(t, t.TempDir())
+	ctx, state := servertest.IdleState(t.Context(), t, t.TempDir())
 	leaseTestAgent(t, ctx, state.Store.Get(), "agent-anywhere", orchd.Optional[string]{})
 	got, err := handlers.WaitAnywhere(ctx, state, wire.AgentWaitParams{Caller: orchd.Caller{Pid: 1}, Target: "agent-anywhere", Until: untilRegistered(t), TimeoutMs: 2000})
 	if err != nil || !got.Reached {
@@ -119,7 +119,7 @@ func TestWaitHereBridgeUpResolvesOnceALinkAttaches(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	ctx, state := servertest.IdleState(t, dir)
+	ctx, state := servertest.IdleState(t.Context(), t, dir)
 	version := float64(settings.SETTINGS_SCHEMA)
 	runtime := string(orchd.Node)
 	textBytes, err := json.Marshal(types.SettingsFile{SchemaVersion: orchd.Some(version), Runtime: orchd.Some(runtime)})

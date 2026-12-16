@@ -1,9 +1,10 @@
 package commands_test
 
 import (
-	"github.com/BryanCE/orch/packages/orch-go/internal/commands"
 	"os"
 	"testing"
+
+	"github.com/BryanCE/orch/packages/orch-go/internal/commands"
 )
 
 func TestCurrentDirectory(t *testing.T) {

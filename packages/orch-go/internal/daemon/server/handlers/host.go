@@ -123,7 +123,7 @@ func driveOnHost(ctx context.Context, state *server.DaemonState, hostLink *link.
 		return orchd.PeerDriveResult{}, err
 	}
 	if !answeredFor(answered, asked) {
-		return orchd.PeerDriveResult{}, fmt.Errorf("%s answered %s to %s", hostLinkName(hostLink), answered, asked)
+		return orchd.PeerDriveResult{}, fmt.Errorf("%s answered %s to %s", hostLinkName(ctx, hostLink), answered, asked)
 	}
 	return answer, nil
 }
@@ -150,8 +150,8 @@ func driveThere[R orchd.PeerDriveResultVariant, T any](state *server.DaemonState
 }
 
 // hostLinkName is the name of the host a link goes to, read from its view.
-func hostLinkName(hostLink *link.HostLink) string {
-	view, err := hostLink.View(context.Background())
+func hostLinkName(ctx context.Context, hostLink *link.HostLink) string {
+	view, err := hostLink.View(ctx)
 	if err != nil {
 		return ""
 	}

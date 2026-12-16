@@ -79,7 +79,7 @@ async function movePane(state: DaemonState, agent: HereAgent, action: Extract<Pa
     against = placement.targetHandle;
   }
   await home.move({ handle, group, split, against, label: action.label });
-  setHandle(state.directory, agent, Date.now(), String(handle));
+  setHandle(state.directory, agent, state.services.machine.now(), String(handle));
   return group;
 }
 

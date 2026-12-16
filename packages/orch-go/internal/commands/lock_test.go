@@ -3,13 +3,14 @@ package commands_test
 import (
 	"context"
 	"encoding/json"
-	"github.com/BryanCE/orch/packages/orch-go/internal/commands"
 	"os"
 	"os/exec"
 	"runtime"
 	"strings"
 	"testing"
 	"time"
+
+	"github.com/BryanCE/orch/packages/orch-go/internal/commands"
 
 	"github.com/BryanCE/orch/packages/orch-go/internal/output"
 	"github.com/BryanCE/orch/packages/orch-go/internal/policy"
@@ -36,8 +37,8 @@ func TestJsRoundHalfUp(t *testing.T) {
 
 func TestShellPathFollowsShell(t *testing.T) {
 	t.Setenv("SHELL", "/bin/custom")
-	if commands.ShellPath() != "/bin/custom" {
-		t.Fatalf("shell = %s", commands.ShellPath())
+	if commands.ShellPath(os.Getenv) != "/bin/custom" {
+		t.Fatalf("shell = %s", commands.ShellPath(os.Getenv))
 	}
 }
 
@@ -85,7 +86,7 @@ func TestLockHelperProcess(t *testing.T) {
 
 func TestRunShellExitCodeAndHeldEnv(t *testing.T) {
 	t.Setenv(lockHelperEnv, "1")
-	run := commands.ShellOn(helperShell)
+	run := commands.ShellOn(helperShell, os.Getenv, os.Environ)
 	out := output.New(&strings.Builder{})
 	if code := run(context.Background(), out, "exit 3", nil); code != 3 {
 		t.Fatalf("code = %d", code)
@@ -103,7 +104,7 @@ func TestRunShellExitCodeAndHeldEnv(t *testing.T) {
 func TestRunShellStartFailure(t *testing.T) {
 	run := commands.ShellOn(func(ctx context.Context, _ string, _ ...string) *exec.Cmd {
 		return exec.CommandContext(ctx, "/no/such/command")
-	})
+	}, os.Getenv, os.Environ)
 	if code := run(context.Background(), output.New(&strings.Builder{}), "true", nil); code != commands.ExitCommandNotFound {
 		t.Fatalf("code = %d", code)
 	}
@@ -113,7 +114,7 @@ func TestCmdLockRefusesAnEmptyCommand(t *testing.T) {
 	ran := false
 	runner := func(context.Context, *output.Output, string, []string) int { ran = true; return 0 }
 	for _, args := range [][]string{{}, {"--"}, {"--", "  "}, {"extra", "--", "ls"}} {
-		err := commands.CmdLock(context.Background(), output.New(&strings.Builder{}), types.Services{Now: func() time.Time { return time.UnixMilli(0) }}, args, runner)
+		_, err := commands.CmdLock(context.Background(), output.New(&strings.Builder{}), types.Services{Now: func() time.Time { return time.UnixMilli(0) }}, args, runner)
 		if err == nil || !strings.HasPrefix(err.Error(), "usage: orch lock -- '<command>'") {
 			t.Fatalf("%v: err = %v", args, err)
 		}

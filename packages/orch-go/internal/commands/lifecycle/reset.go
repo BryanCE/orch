@@ -25,12 +25,12 @@ type clearedAgent struct {
 
 // ClearSession clears one agent's session and waits for it to come back ready. orchd does both where
 // the agent runs: here, or through its host's orchd, which clears and waits on its own agent.
-func ClearSession(ctx context.Context, services types.DaemonClient, target string, steal bool) (clearedAgent, error) {
-	self, err := commands.WhoAmI(ctx, services)
+func ClearSession(ctx context.Context, out *output.Output, services types.DaemonClient, target string, steal bool) (clearedAgent, error) {
+	self, err := commands.WhoAmI(ctx, out, services)
 	if err != nil {
 		return clearedAgent{}, err
 	}
-	resolved, err := commands.ResolveOwnedLifecycle(ctx, services, self, target, steal)
+	resolved, err := commands.ResolveOwnedLifecycle(ctx, out, services, self, target, steal)
 	if err != nil {
 		return clearedAgent{}, err
 	}
@@ -43,7 +43,7 @@ func ClearSession(ctx context.Context, services types.DaemonClient, target strin
 		return clearedAgent{}, err
 	}
 	waitMs := settings.Timeouts.ResetReadyMS + hostWait
-	if _, err := commands.WriteRpc(ctx, services, wire.ClearSessionCall(wire.ClearSessionParams{Target: resolved.Key}), types.WriteGovernance{Steal: steal}, &waitMs); err != nil {
+	if _, err := commands.WriteRpc(ctx, out, services, wire.ClearSessionCall(wire.ClearSessionParams{Target: resolved.Key}), types.WriteGovernance{Steal: steal}, &waitMs); err != nil {
 		return clearedAgent{}, err
 	}
 	return clearedAgent{Key: resolved.Key, Handle: commands.PlaceLabel(resolved), Name: commands.LifecycleTargetName(resolved)}, nil
@@ -93,9 +93,9 @@ func pinTarget(agent clearedTuning) spawn.ModelPin {
 }
 
 // resolveOwnedResetTargets checks that each reset target is owned by this caller before any model is resolved.
-func resolveOwnedResetTargets(ctx context.Context, services types.DaemonClient, required requiredTargets) ([]ownedTarget, error) {
+func resolveOwnedResetTargets(ctx context.Context, out *output.Output, services types.DaemonClient, required requiredTargets) ([]ownedTarget, error) {
 	return util.MapWithLimit(ctx.Done(), required.Targets, max(1, len(required.Targets)), func(target string) (ownedTarget, error) {
-		resolved, err := commands.ResolveOwnedLifecycle(ctx, services, required.self, target, required.steal)
+		resolved, err := commands.ResolveOwnedLifecycle(ctx, out, services, required.self, target, required.steal)
 		if err != nil {
 			return ownedTarget{}, err
 		}
@@ -112,7 +112,7 @@ func resolveOwnedResetTargets(ctx context.Context, services types.DaemonClient, 
 // planResetTargets resolves and admits each owned target's model before any session is cleared.
 // Each agent keeps the tuning it holds unless this reset names another: a reset clears the session,
 // never the model the orchestrator chose.
-func planResetTargets(ctx context.Context, services types.DaemonClient, required requiredTargets, settings types.OrchSettings, owned []ownedTarget) ([]resetPlan, error) {
+func planResetTargets(ctx context.Context, out *output.Output, services types.DaemonClient, required requiredTargets, settings types.OrchSettings, owned []ownedTarget) ([]resetPlan, error) {
 	flags := required.selection
 	return util.MapWithLimit(ctx.Done(), owned, max(1, len(owned)), func(item ownedTarget) (resetPlan, error) {
 		adapter, err := commands.AgentAdapter(flags, settings, item.Harness)
@@ -124,7 +124,7 @@ func planResetTargets(ctx context.Context, services types.DaemonClient, required
 		if err != nil {
 			return resetPlan{}, err
 		}
-		admitted, err := spawn.AdmitModel(ctx, services, adapter, tuning.Model, orchd.Some(item.Target))
+		admitted, err := spawn.AdmitModel(ctx, out, services, adapter, tuning.Model, orchd.Some(item.Target))
 		if err != nil {
 			return resetPlan{}, err
 		}
@@ -142,7 +142,7 @@ func clearResetSessions(ctx context.Context, out *output.Output, services types.
 	cleared := []clearedTuning{}
 	pins := []spawn.ModelPin{}
 	for _, plan := range plans {
-		agent, err := ClearSession(ctx, services, plan.target, steal)
+		agent, err := ClearSession(ctx, out, services, plan.target, steal)
 		if err != nil {
 			return nil, nil, err
 		}
@@ -160,7 +160,7 @@ func clearResetSessions(ctx context.Context, out *output.Output, services types.
 
 // CmdNew gives each target a fresh session; the same agent keeps the tuning it holds.
 func CmdNew(ctx context.Context, out *output.Output, services types.DaemonClient, args []string) error {
-	lifecycleTargets, err := requireLifecycleTargets(ctx, services, "reset", args)
+	lifecycleTargets, err := requireLifecycleTargets(ctx, out, services, "reset", args)
 	if err != nil {
 		return err
 	}
@@ -170,15 +170,15 @@ func CmdNew(ctx context.Context, out *output.Output, services types.DaemonClient
 	}
 	// Check ownership before resolving model configuration: a driving verb must name a live foreign
 	// holder even when this caller has no model selected.
-	owned, err := resolveOwnedResetTargets(ctx, services, lifecycleTargets)
+	owned, err := resolveOwnedResetTargets(ctx, out, services, lifecycleTargets)
 	if err != nil {
 		return err
 	}
-	plans, err := planResetTargets(ctx, services, lifecycleTargets, settings, owned)
+	plans, err := planResetTargets(ctx, out, services, lifecycleTargets, settings, owned)
 	if err != nil {
 		return err
 	}
-	cleared, pins, err := clearResetSessions(ctx, services, plans, lifecycleTargets.steal, lifecycleTargets.json)
+	cleared, pins, err := clearResetSessions(ctx, out, services, plans, lifecycleTargets.steal, lifecycleTargets.json)
 	if err != nil {
 		return err
 	}

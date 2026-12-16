@@ -18,6 +18,14 @@ import (
 	"github.com/BryanCE/orch/packages/orch-go/internal/types"
 )
 
+func advancingClock() func() time.Time {
+	current := time.Date(2025, 1, 1, 0, 0, 0, 0, time.UTC)
+	return func() time.Time {
+		current = current.Add(24 * time.Hour)
+		return current
+	}
+}
+
 // reachEnvironment is an environment whose home is a directory of its own and whose orchd entrypoint
 // is a file that does not exist, so nothing it starts can run.
 func reachEnvironment(t *testing.T) (func(string) string, types.OrchDir) {
@@ -29,10 +37,10 @@ func reachEnvironment(t *testing.T) (func(string) string, types.OrchDir) {
 
 func TestDaemonLockPidWithNoDaemon(t *testing.T) {
 	getenv, directory := reachEnvironment(t)
-	if pid := client.DaemonLockPid(getenv, directory); pid != nil {
+	if pid := client.DaemonLockPid(t.Context(), getenv, directory); pid != nil {
 		t.Fatalf("DaemonLockPid = %d with nothing running", *pid)
 	}
-	if pid := client.LiveDaemonPid(getenv, directory); pid != nil {
+	if pid := client.LiveDaemonPid(t.Context(), getenv, directory); pid != nil {
 		t.Fatalf("LiveDaemonPid = %d with nothing running", *pid)
 	}
 }
@@ -58,13 +66,14 @@ func TestProbeDaemonFindsNothingListening(t *testing.T) {
 }
 
 func TestAwaitDaemonProbeStopsAtThePassedDeadline(t *testing.T) {
+	fixedNow := time.Date(2025, 1, 1, 0, 0, 0, 0, time.UTC)
 	getenv, directory := reachEnvironment(t)
 	reg, err := settings.LoadRegistry()
 	if err != nil {
 		t.Fatal(err)
 	}
 	source := settings.FileSettingsManager(reg, directory)
-	verdict, err := client.AwaitDaemonProbe(context.Background(), source, getenv, directory, time.Now().UnixMilli()-1)
+	verdict, err := client.AwaitDaemonProbe(context.Background(), func() time.Time { return fixedNow }, source, getenv, directory, fixedNow.UnixMilli()-1)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -141,7 +150,7 @@ func TestUnreachableRefusalNamesADepartedDaemon(t *testing.T) {
 	if err := os.WriteFile(orchlog.LogFile(directory), []byte(line), 0o600); err != nil {
 		t.Fatal(err)
 	}
-	got := client.UnreachableRefusal(getenv, directory, client.DaemonSilence{Stage: client.DaemonSilenceStageConnect, TimeoutMs: 10})
+	got := client.UnreachableRefusal(t.Context(), getenv, directory, client.DaemonSilence{Stage: client.DaemonSilenceStageConnect, TimeoutMs: 10})
 	want := "orchd holds no lock and nothing answered; its endpoint is stale, not busy. orchd last logged daemon.stopped. " +
 		"Start a fresh one with 'orch daemon start'; " + orchlog.LogFile(directory) + " has the rest."
 	if got != want {
@@ -186,7 +195,7 @@ func TestEnsureDaemonReportsAnEntrypointThatCannotStart(t *testing.T) {
 	}
 	source := settings.FileSettingsManager(reg, directory)
 	var out bytes.Buffer
-	err = client.EnsureDaemon(context.Background(), source, getenv, directory, logtest.NewRecorder(), &out)
+	err = client.EnsureDaemon(context.Background(), advancingClock(), source, getenv, directory, logtest.NewRecorder(), &out)
 	if err == nil {
 		t.Fatal("EnsureDaemon reached a daemon that was never started")
 	}
@@ -201,7 +210,7 @@ func TestEnsureDaemonOrWarnWarnsInsteadOfFailing(t *testing.T) {
 	source := settings.FileSettingsManager(reg, directory)
 	var out bytes.Buffer
 	logger := logtest.NewRecorder()
-	if err := client.EnsureDaemonOrWarn(context.Background(), source, getenv, directory, logger, &out); err != nil {
+	if err := client.EnsureDaemonOrWarn(context.Background(), advancingClock(), source, getenv, directory, logger, &out); err != nil {
 		t.Fatal(err)
 	}
 	if !strings.HasPrefix(out.String(), "warning: ") || !strings.HasSuffix(out.String(), "\n") {
@@ -220,25 +229,25 @@ func TestTranslateDaemonError(t *testing.T) {
 	}
 	source := settings.FileSettingsManager(reg, directory)
 	absent := client.NewDaemonAbsentError(directory, orchd.Optional[string]{})
-	got := client.TranslateDaemonError(source, getenv, directory, absent)
+	got := client.TranslateDaemonError(t.Context(), source, getenv, directory, absent)
 	want := "orch daemon unavailable; run 'orch daemon start': " + absent.Error()
 	if got == nil || got.Error() != want {
 		t.Fatalf("absent = %v, want %q", got, want)
 	}
 	event := "daemon.crashed"
 	started := client.NewDaemonAbsentError(directory, orchd.Some(event))
-	got = client.TranslateDaemonError(source, getenv, directory, started)
+	got = client.TranslateDaemonError(t.Context(), source, getenv, directory, started)
 	want = "orch daemon unavailable; orchd did not start: " + started.Error()
 	if got == nil || got.Error() != want {
 		t.Fatalf("absent with an event = %v, want %q", got, want)
 	}
 	silence := client.DaemonSilence{Stage: client.DaemonSilenceStageResponse, TimeoutMs: 7}
-	got = client.TranslateDaemonError(source, getenv, directory, client.NewDaemonUnreachableError(silence))
-	if got == nil || got.Error() != client.UnreachableRefusal(getenv, directory, silence) {
+	got = client.TranslateDaemonError(t.Context(), source, getenv, directory, client.NewDaemonUnreachableError(silence))
+	if got == nil || got.Error() != client.UnreachableRefusal(t.Context(), getenv, directory, silence) {
 		t.Fatalf("unreachable = %v", got)
 	}
 	other := os.ErrClosed
-	if client.TranslateDaemonError(source, getenv, directory, other) != other {
+	if client.TranslateDaemonError(t.Context(), source, getenv, directory, other) != other {
 		t.Fatal("an error that is no liveness failure was changed")
 	}
 }
@@ -251,7 +260,7 @@ func TestRpcRegisterSessionReportsAnEntrypointThatCannotStart(t *testing.T) {
 	}
 	source := settings.FileSettingsManager(reg, directory)
 	var out bytes.Buffer
-	_, err = client.RpcRegisterSession(context.Background(), source, getenv, directory, logtest.NewRecorder(), 100, "", &out)
+	_, err = client.RpcRegisterSession(context.Background(), advancingClock(), source, getenv, directory, logtest.NewRecorder(), 100, "", &out)
 	if err == nil {
 		t.Fatal("RpcRegisterSession registered with no daemon")
 	}

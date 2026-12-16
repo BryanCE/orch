@@ -154,7 +154,7 @@ func listPanes(ctx context.Context, out *output.Output, services types.Services,
 	all := flags.Has("--all")
 	jsonOut := flags.Has("--json")
 	client := commands.DaemonClientOf(services)
-	self, fleet, err := commands.ReadCallerFleet(ctx, client, all)
+	self, fleet, err := commands.ReadCallerFleet(ctx, out, client, all)
 	if err != nil {
 		return err
 	}
@@ -212,14 +212,14 @@ type actedPane struct {
 // actOnPane does a pane verb to an agent's pane where it runs, after the lease gate. An answer is printed here and comes back nil.
 func actOnPane(ctx context.Context, out *output.Output, services types.Services, self commands.CallerSelf, options paneOptions, action orchd.PaneAction) (*actedPane, error) {
 	client := commands.DaemonClientOf(services)
-	resolved, err := commands.ResolveLifecycle(ctx, client, options.target)
+	resolved, err := commands.ResolveLifecycle(ctx, out, client, options.target)
 	if err != nil {
 		return nil, err
 	}
 	if err := commands.RefuseForeignHolder(self, options.target, resolved.Holder, resolved.CallerOwns, options.steal); err != nil {
 		return nil, err
 	}
-	reply, err := commands.WriteRpc(ctx, client, wire.AgentPaneCall(wire.AgentPaneParams{Target: resolved.Key, Action: action}), types.WriteGovernance{Steal: options.steal}, nil)
+	reply, err := commands.WriteRpc(ctx, out, client, wire.AgentPaneCall(wire.AgentPaneParams{Target: resolved.Key, Action: action}), types.WriteGovernance{Steal: options.steal}, nil)
 	if err != nil {
 		return nil, err
 	}
@@ -257,7 +257,7 @@ func countOr(services types.Services, invocation cli.Invocation, setting func(ty
 }
 
 func runPaneAction[T any](ctx context.Context, out *output.Output, services types.Services, options paneOptions, action orchd.PaneAction, report func(*actedPane) (T, string)) error {
-	self, err := commands.WhoAmI(ctx, commands.DaemonClientOf(services))
+	self, err := commands.WhoAmI(ctx, out, commands.DaemonClientOf(services))
 	if err != nil {
 		return err
 	}
@@ -303,7 +303,7 @@ func CmdPeek(ctx context.Context, out *output.Output, services types.Services, a
 		return err
 	}
 	client := commands.DaemonClientOf(services)
-	resolved, err := commands.ResolveLifecycle(ctx, client, options.target)
+	resolved, err := commands.ResolveLifecycle(ctx, out, client, options.target)
 	if err != nil {
 		return err
 	}
@@ -311,7 +311,7 @@ func CmdPeek(ctx context.Context, out *output.Output, services types.Services, a
 	if err != nil {
 		return err
 	}
-	read, err := commands.ReadAgentThroughOrchd(ctx, client, resolved.Key, request)
+	read, err := commands.ReadAgentThroughOrchd(ctx, out, client, resolved.Key, request)
 	if err != nil {
 		return err
 	}
@@ -372,7 +372,7 @@ func tabVerb(ctx context.Context, out *output.Output, services types.Services, a
 	if steal {
 		gov.Steal = true
 	}
-	result, err := commands.WriteRpc(ctx, commands.DaemonClientOf(services), wire.TabCall(wire.TabParams{Action: action}), gov, nil)
+	result, err := commands.WriteRpc(ctx, out, commands.DaemonClientOf(services), wire.TabCall(wire.TabParams{Action: action}), gov, nil)
 	if err != nil {
 		return err
 	}
@@ -652,7 +652,7 @@ func CmdMove(ctx context.Context, out *output.Output, services types.Services, a
 		return err
 	}
 	// Who the caller is is asked first, and its refusal is reported as it is: only the move itself is a failed move.
-	self, err := commands.WhoAmI(ctx, commands.DaemonClientOf(services))
+	self, err := commands.WhoAmI(ctx, out, commands.DaemonClientOf(services))
 	if err != nil {
 		return err
 	}

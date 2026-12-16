@@ -1,8 +1,9 @@
 package commands_test
 
 import (
-	"github.com/BryanCE/orch/packages/orch-go/internal/commands"
 	"testing"
+
+	"github.com/BryanCE/orch/packages/orch-go/internal/commands"
 )
 
 func TestFleetSnapshotIsTheFleetResult(t *testing.T) {

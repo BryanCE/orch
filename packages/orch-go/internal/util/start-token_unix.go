@@ -16,8 +16,8 @@ import (
 const psFieldTimeout = 5 * time.Second
 
 // PsField reads one ps column of a process, absent when ps fails or prints nothing.
-func PsField(pid int, field string) (string, bool) {
-	ctx, cancel := context.WithTimeout(context.Background(), psFieldTimeout)
+func PsField(ctx context.Context, pid int, field string) (string, bool) {
+	ctx, cancel := context.WithTimeout(ctx, psFieldTimeout)
 	defer cancel()
 	output, err := exec.CommandContext(ctx, "ps", "-o", field+"=", "-p", strconv.Itoa(pid)).Output()
 	if err != nil {
@@ -29,7 +29,7 @@ func PsField(pid int, field string) (string, bool) {
 
 // StartToken reads the start token of a process from the operating system here: its start ticks on
 // Linux, its start time from ps on a system with no /proc.
-func StartToken(pid int) (string, bool) {
+func StartToken(ctx context.Context, pid int) (string, bool) {
 	if runtime.GOOS == "linux" {
 		fields, ok := LinuxStatFields(pid)
 		if !ok || len(fields) <= 19 {
@@ -37,5 +37,5 @@ func StartToken(pid int) (string, bool) {
 		}
 		return fields[19], true
 	}
-	return PsField(pid, "lstart")
+	return PsField(ctx, pid, "lstart")
 }

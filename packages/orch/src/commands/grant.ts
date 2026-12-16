@@ -59,7 +59,7 @@ async function reviewRequest(services: Services, request: ListedRequest, signed:
     return;
   }
   const expiresAt = await approve(services, request, signed);
-  const minutes = Math.round(((expiresAt ?? Date.now()) - Date.now()) / MS_PER_MINUTE);
+  const minutes = Math.round(((expiresAt ?? services.machine.now()) - services.machine.now()) / MS_PER_MINUTE);
   writeLine(`granted ${request.id} - one use, expires in ${minutes}m. The agent may now retry that exact command.`);
 }
 

@@ -26,7 +26,7 @@ func CmdUpdate(ctx context.Context, out *output.Output, services types.Services,
 	update := services.Settings.Effective().Update
 	machineMs := MachineMs(client)
 	checkMs := update.FetchTimeoutMs + machineMs
-	release, err := ReadRpc(ctx, client, wire.UpdateCheckCall(), &checkMs)
+	release, err := ReadRpc(ctx, out, client, wire.UpdateCheckCall(), &checkMs)
 	if err != nil {
 		return err
 	}
@@ -53,7 +53,7 @@ func CmdUpdate(ctx context.Context, out *output.Output, services types.Services,
 	}
 	out.Print(fmt.Sprintf("Installing %s@%s. orchd restarts on it when it is in.\n", release.Name, release.Latest))
 	installMs := update.FetchTimeoutMs + update.InstallTimeoutMs
-	done, err := WriteRpc(ctx, client, wire.UpdateCall(wire.UpdateParams{Version: release.Latest}), types.WriteGovernance{}, &installMs)
+	done, err := WriteRpc(ctx, out, client, wire.UpdateCall(wire.UpdateParams{Version: release.Latest}), types.WriteGovernance{}, &installMs)
 	if err != nil {
 		return err
 	}
@@ -62,7 +62,7 @@ func CmdUpdate(ctx context.Context, out *output.Output, services types.Services,
 		return nil
 	}
 	startedAt := fmt.Sprint(before.StartedAt)
-	after, err := waitForDaemon(ctx, services.Settings, services.OrchDir, &startedAt)
+	after, err := waitForDaemon(ctx, services.Now, services.Settings, services.OrchDir, &startedAt)
 	if err != nil {
 		return err
 	}
@@ -73,8 +73,8 @@ func CmdUpdate(ctx context.Context, out *output.Output, services types.Services,
 // reportDoctorAfterUpdate runs doctor's fixes on the freshly installed orch, prints what it changed, and
 // sets the exit code when checks still fail.
 func reportDoctorAfterUpdate(ctx context.Context, out *output.Output, client types.DaemonClient) error {
-	project := util.ProjectRoot(os.Getenv, currentDirectory())
-	doctor, err := AskDoctor(ctx, client, wire.DoctorParams{Fix: true, Project: project})
+	project := util.ProjectRoot(client.Getenv, currentDirectory())
+	doctor, err := AskDoctor(ctx, out, client, wire.DoctorParams{Fix: true, Project: project})
 	if err != nil {
 		return err
 	}

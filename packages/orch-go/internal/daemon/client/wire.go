@@ -2,6 +2,7 @@ package client
 
 import (
 	"bufio"
+	"context"
 	"encoding/json"
 	"fmt"
 	"io"
@@ -83,8 +84,8 @@ func (e *RpcError) Error() string {
 
 // EndpointPaths returns the endpoint paths of the daemon: the live registration's when one is running for this orch
 // dir, else the paths the runtime files of the orch dir name.
-func EndpointPaths(getenv func(string) string, hostOS string, tempDir, home string, orchDir types.OrchDir) types.EndpointPaths {
-	if registration := LiveDaemonRegistration(getenv, hostOS, tempDir, home, &orchDir); registration != nil {
+func EndpointPaths(ctx context.Context, getenv func(string) string, hostOS string, tempDir, home string, orchDir types.OrchDir) types.EndpointPaths {
+	if registration := LiveDaemonRegistration(ctx, getenv, hostOS, tempDir, home, &orchDir); registration != nil {
 		return types.EndpointPaths{Socket: registration.Socket, Port: registration.Port, Token: registration.Token}
 	}
 	files := DaemonRuntimeFiles(orchDir)

@@ -5,5 +5,5 @@ import type { OrchDir } from "../../src/types/core.ts";
  *  the same file a published install would. It is wherever this install's home is —
  *  Windows, WSL, or a machine running both — and ORCH_DIR names one outright. */
 export function targetStoreDir(): OrchDir {
-  return envOrchDir();
+  return envOrchDir((name) => process.env[name]);
 }

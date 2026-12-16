@@ -728,7 +728,7 @@ func drainTimer(timer *time.Timer) {
 // livenessPass is one liveness pass: it reopens the store if it was replaced, exits the dead agents,
 // releases dead holders, ends the agents that are gone, and reaps their records.
 func livenessPass(ctx context.Context, state *DaemonState, handle *store.Handle, orchDir types.OrchDir, capacity *capacityCache, prompts *control.Prompts, publish func(orchd.NotifyEvent), logger types.Logger, endedRowsMs func() int64) error {
-	startedAt := time.Now().UnixMilli()
+	startedAt := state.Clock().UnixMilli()
 	if err := reopenStoreIfReplaced(ctx, state, handle, orchDir, logger); err != nil {
 		return err
 	}
@@ -765,7 +765,7 @@ func livenessPass(ctx context.Context, state *DaemonState, handle *store.Handle,
 	if len(reaped) > 0 {
 		logger.Info("agents.reaped", orchlog.Text("agents", strings.Join(reaped, ",")))
 	}
-	logger.Trace("tick.liveness", orchlog.Int("exited", int64(exited)), orchlog.Int("ended", int64(len(ended))), orchlog.Int("reaped", int64(len(reaped))), orchlog.Int("elapsedMs", time.Now().UnixMilli()-startedAt))
+	logger.Trace("tick.liveness", orchlog.Int("exited", int64(exited)), orchlog.Int("ended", int64(len(ended))), orchlog.Int("reaped", int64(len(reaped))), orchlog.Int("elapsedMs", state.Clock().UnixMilli()-startedAt))
 	return nil
 }
 

@@ -42,7 +42,7 @@ export function applyHostEvent(state: DaemonState, host: LinkedHost, event: Noti
   const directory = state.directory;
   // Only the host an agent runs on speaks for it.
   if (agentLocation(directory, event.key)?.host === host.id) {
-    const now = Date.now();
+    const now = state.services.machine.now();
     if (event.type === "transition" || event.type === "asking") writeAgentState(directory, event.key, activityPatch(event), now);
     if (endsAgent(event)) {
       if (agentView(directory, event.key)?.endedAt === null) endAgent(directory, event.key, now, null);

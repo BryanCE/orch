@@ -49,31 +49,31 @@ func LaunchBudgetMs(settings types.OrchSettings, agents int, worktree bool) int6
 }
 
 // ReportSpawned reports a launched fleet: what orchd noted, then each agent as it comes up, its model pin and its launch prompt.
-func ReportSpawned(ctx context.Context, services types.Services, request spawn.SpawnRequest, spawned spawned) error {
-	writeNotes(spawned.Notes)
+func ReportSpawned(ctx context.Context, out *output.Output, services types.Services, request spawn.SpawnRequest, spawned spawned) error {
+	writeNotes(out, spawned.Notes)
 	if spawned.Headless {
-		return reportHeadlessSpawn(ctx, daemonClientOf(services), request, spawned)
+		return reportHeadlessSpawn(ctx, out, daemonClientOf(services), request, spawned)
 	}
-	self, err := commands.WhoAmI(ctx, daemonClientOf(services))
+	self, err := commands.WhoAmI(ctx, out, daemonClientOf(services))
 	if err != nil {
 		return err
 	}
-	return reportSpawnResults(ctx, daemonClientOf(services), self, request, spawned)
+	return reportSpawnResults(ctx, out, daemonClientOf(services), self, request, spawned)
 }
 
 // launchResponse writes a launch call to orchd and returns its typed result.
-func launchResponse[R any](ctx context.Context, services types.Services, call wire.Call[R], budget int64) (R, error) {
-	return commands.WriteRpc(ctx, daemonClientOf(services), call, types.WriteGovernance{}, &budget)
+func launchResponse[R any](ctx context.Context, out *output.Output, services types.Services, call wire.Call[R], budget int64) (R, error) {
+	return commands.WriteRpc(ctx, out, daemonClientOf(services), call, types.WriteGovernance{}, &budget)
 }
 
-func executeSpawn(ctx context.Context, services types.Services, request spawn.SpawnRequest) error {
+func executeSpawn(ctx context.Context, out *output.Output, services types.Services, request spawn.SpawnRequest) error {
 	settings, err := services.Settings.Current()
 	if err != nil {
 		return err
 	}
 	params := request.Params
 	budget := LaunchBudgetMs(settings, len(params.Agents), params.Worktree != nil)
-	result, err := launchResponse(ctx, services, wire.SpawnCall(params), budget)
+	result, err := launchResponse(ctx, out, services, wire.SpawnCall(params), budget)
 	if err != nil {
 		return err
 	}
@@ -83,16 +83,16 @@ func executeSpawn(ctx context.Context, services types.Services, request spawn.Sp
 	}
 	switch outcome := variant.(type) {
 	case orchd.EnvironmentAnswer:
-		AnswerNoEnvironmentRole(request.JSON, outcome.Text)
+		AnswerNoEnvironmentRole(out, request.JSON, outcome.Text)
 		return nil
 	case orchd.Spawned:
-		return ReportSpawned(ctx, services, request, outcome)
+		return ReportSpawned(ctx, out, services, request, outcome)
 	}
 	return fmt.Errorf("orchd answered spawn with an unknown outcome")
 }
 
 // CmdSpawn is `orch spawn`.
-func CmdSpawn(ctx context.Context, services types.Services, args []string) error {
+func CmdSpawn(ctx context.Context, out *output.Output, services types.Services, args []string) error {
 	flags, err := spawn.ParseSpawnFlags(args)
 	if err != nil {
 		return err
@@ -105,7 +105,7 @@ func CmdSpawn(ctx context.Context, services types.Services, args []string) error
 	if err != nil {
 		return err
 	}
-	return executeSpawn(ctx, services, request)
+	return executeSpawn(ctx, out, services, request)
 }
 
 // tileNames is the tab `orch tile` fills and the name of the agent it adds. Tile CREATES an agent, so it
@@ -158,7 +158,7 @@ func reportTiled(out *output.Output, asJSON bool, tiled orchd.TileResultTiled) {
 }
 
 // CmdTile is `orch tile`.
-func CmdTile(ctx context.Context, services types.Services, args []string) error {
+func CmdTile(ctx context.Context, out *output.Output, services types.Services, args []string) error {
 	invocation, err := commands.ParseCommand("tile", args)
 	if err != nil {
 		return err
@@ -197,11 +197,11 @@ func CmdTile(ctx context.Context, services types.Services, args []string) error 
 		params.Worktree = &orchd.SpawnWorktree{Provider: worktree.Provider}
 	}
 	budget := LaunchBudgetMs(settings, 1, worktree != nil)
-	result, err := launchResponse(ctx, services, wire.TileCall(params), budget)
+	result, err := launchResponse(ctx, out, services, wire.TileCall(params), budget)
 	if err != nil {
 		return err
 	}
-	return reportTileResult(ctx, services, result, asJSON)
+	return reportTileResult(ctx, out, services, result, asJSON)
 }
 
 // tileDirectory is the --dir the caller gave, or the working directory when none was given.
@@ -213,7 +213,7 @@ func tileDirectory(dir string, given bool) (string, error) {
 }
 
 // reportTileResult reports a tile answer, or a tiled placement and pins its model when the harness takes one.
-func reportTileResult(ctx context.Context, services types.Services, result wire.TileResult, asJSON bool) error {
+func reportTileResult(ctx context.Context, out *output.Output, services types.Services, result wire.TileResult, asJSON bool) error {
 	variant, err := result.Variant()
 	if err != nil {
 		return err
@@ -221,15 +221,17 @@ func reportTileResult(ctx context.Context, services types.Services, result wire.
 	var tiled orchd.TileResultTiled
 	switch outcome := variant.(type) {
 	case orchd.EnvironmentAnswer:
-		AnswerNoEnvironmentRole(asJSON, outcome.Text)
+		AnswerNoEnvironmentRole(out, asJSON, outcome.Text)
 		return nil
 	case orchd.TileResultTiled:
 		tiled = outcome
 	}
-	reportTiled(asJSON, tiled)
+	reportTiled(out, asJSON, tiled)
 	// A harness that cannot change a running session's model launched on it already.
 	if tiled.Harness.TakesModel {
-		spawn.PinModels(ctx, daemonClientOf(services), services.Logger, pinTargets([]spawnedAgent{tiled.Agent}, tiled.Harness.Startup))
+		if warnings := spawn.PinModels(ctx, out, daemonClientOf(services), services.Logger, pinTargets([]spawnedAgent{tiled.Agent}, tiled.Harness.Startup)); len(warnings) > 0 {
+			return commands.ExitStatus(orchd.ExitCodeFailure)
+		}
 	}
 	return nil
 }

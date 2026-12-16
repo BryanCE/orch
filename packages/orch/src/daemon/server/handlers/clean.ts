@@ -74,11 +74,11 @@ function cleanWorktrees(directory: OrchDir, config: WorktreeConfig, from: string
 
 /** Bare clean removes what names no agent and closes writes nobody will read.
  *  `all` is the operator's "now": every dead agent's rows and history go at once. */
-export function cleanStore(directory: OrchDir, config: WorktreeConfig, logger: Logger, params: ParamsOf<"clean">): ResultOf<"clean"> {
+export function cleanStore(directory: OrchDir, config: WorktreeConfig, logger: Logger, params: ParamsOf<"clean">, now: () => number): ResultOf<"clean"> {
   const malformed = reapMalformedPresenceDirs(directory);
   const closed = closeOutboxForDeadTargets(directory);
-  const reaped = params.all ? reapDeadAgentRecords(directory, 0, Date.now()) : [];
-  const removed = params.all ? reapExpiredPresenceDirs(directory, new Date()) : [];
+  const reaped = params.all ? reapDeadAgentRecords(directory, 0, now()) : [];
+  const removed = params.all ? reapExpiredPresenceDirs(directory, new Date(now())) : [];
   const live = livePresenceHolders(directory);
   const worktrees = params.worktreesIn === null ? null : cleanWorktrees(directory, config, params.worktreesIn, params.all, logger);
   return { malformed, closed, reaped, removed, liveHolders: [...live.workers, ...live.registered], worktrees };

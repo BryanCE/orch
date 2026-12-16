@@ -1,6 +1,7 @@
 package worktrees
 
 import (
+	"context"
 	"fmt"
 	"path/filepath"
 	"strings"
@@ -19,8 +20,8 @@ type placedWorktree struct {
 }
 
 // provisionFrom brings the gitignored files of the checkout from into the new worktree at worktree.
-func provisionFrom(provider types.WorktreeProvider, from, worktree, base string, runner run.Runner) error {
-	source, err := checkoutRoot(from, runner)
+func provisionFrom(ctx context.Context, provider types.WorktreeProvider, from, worktree, base string, runner run.Runner) error {
+	source, err := checkoutRoot(ctx, from, runner)
 	if err != nil {
 		return err
 	}
@@ -30,17 +31,17 @@ func provisionFrom(provider types.WorktreeProvider, from, worktree, base string,
 // CreateAgentWorktree forks a worktree off whatever is checked out at from and names its branch after the
 // agent. A branch left by an earlier agent of this name is refused here, before the tool's own error: it
 // holds work nobody has reviewed.
-func CreateAgentWorktree(getenv func(string) string, intent WorktreeIntent, from, name string, exec types.WorktreeExec, runner run.Runner) (placedWorktree, error) {
+func CreateAgentWorktree(ctx context.Context, getenv func(string) string, intent WorktreeIntent, from, name string, exec types.WorktreeExec, runner run.Runner) (placedWorktree, error) {
 	root, err := RepositoryCommonRoot(from)
 	if err != nil {
 		return placedWorktree{}, err
 	}
-	base, err := CheckedOutBranch(from, runner)
+	base, err := CheckedOutBranch(ctx, from, runner)
 	if err != nil {
 		return placedWorktree{}, err
 	}
 	branch := intent.Config.BranchPrefix + name
-	taken, err := branchExists(root, branch, runner)
+	taken, err := branchExists(ctx, root, branch, runner)
 	if err != nil {
 		return placedWorktree{}, err
 	}
@@ -56,7 +57,7 @@ func CreateAgentWorktree(getenv func(string) string, intent WorktreeIntent, from
 		return placedWorktree{}, err
 	}
 	if intent.Config.CopyIgnored {
-		if err := provisionFrom(provider, from, created, base, runner); err != nil {
+		if err := provisionFrom(ctx, provider, from, created, base, runner); err != nil {
 			// An agent in half a workspace fails later and somewhere less obvious.
 			if removeErr := provider.Remove(types.WorktreeRemoveRequest{Root: root, Worktree: created, Branch: branch, Discard: true}); removeErr != nil {
 				return placedWorktree{}, removeErr
@@ -64,7 +65,7 @@ func CreateAgentWorktree(getenv func(string) string, intent WorktreeIntent, from
 			return placedWorktree{}, fmt.Errorf("Could not bring gitignored files into %s: %s", created, err.Error())
 		}
 	}
-	subdirectory, err := checkoutSubdirectory(from, runner)
+	subdirectory, err := checkoutSubdirectory(ctx, from, runner)
 	if err != nil {
 		return placedWorktree{}, err
 	}
@@ -75,8 +76,8 @@ func CreateAgentWorktree(getenv func(string) string, intent WorktreeIntent, from
 }
 
 // discardFresh removes a worktree this launch made, through the tool that made it.
-func discardFresh(getenv func(string) string, worktree types.AgentWorktree, config types.WorktreeConfig, runner run.Runner) error {
-	provider, err := WorktreeProvider(getenv, worktree.Provider, config, RunWorktreeCommand(runner))
+func discardFresh(ctx context.Context, getenv func(string) string, worktree types.AgentWorktree, config types.WorktreeConfig, runner run.Runner) error {
+	provider, err := WorktreeProvider(getenv, worktree.Provider, config, RunWorktreeCommand(ctx, runner))
 	if err != nil {
 		return err
 	}
@@ -89,16 +90,16 @@ func discardFresh(getenv func(string) string, worktree types.AgentWorktree, conf
 
 // DiscardFreshWorktree undoes a worktree this launch made and nothing has run in. Best effort: a leftover
 // is what `orch clean --worktrees` exists for.
-func DiscardFreshWorktree(getenv func(string) string, worktree types.AgentWorktree, config types.WorktreeConfig, warn func(string), runner run.Runner) {
-	if err := discardFresh(getenv, worktree, config, runner); err != nil {
+func DiscardFreshWorktree(ctx context.Context, getenv func(string) string, worktree types.AgentWorktree, config types.WorktreeConfig, warn func(string), runner run.Runner) {
+	if err := discardFresh(ctx, getenv, worktree, config, runner); err != nil {
 		warn(fmt.Sprintf("could not remove %s: %s", worktree.Path, err.Error()))
 	}
 }
 
 // ListAgentWorktrees returns every worktree orch made in a repository, whichever tool made it and wherever
 // that tool put it: orch's are the ones on a branch under its prefix.
-func ListAgentWorktrees(root, branchPrefix string, runner run.Runner) ([]string, error) {
-	linked, err := linkedWorktrees(root, RunWorktreeCommand(runner))
+func ListAgentWorktrees(ctx context.Context, root, branchPrefix string, runner run.Runner) ([]string, error) {
+	linked, err := linkedWorktrees(root, RunWorktreeCommand(ctx, runner))
 	if err != nil {
 		return nil, err
 	}

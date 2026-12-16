@@ -379,10 +379,10 @@ func (r *Registry) buildSettingRow(decl settingDecl, group string, writable bool
 	}
 	row.write = writer
 	row.clear = clearer
-	row.spec.Write = func(manager types.SettingsManager, value types.SettingValue) error {
-		return writeSettingValue(context.Background(), manager, writer, value)
+	row.spec.Write = func(ctx context.Context, manager types.SettingsManager, value types.SettingValue) error {
+		return writeSettingValue(ctx, manager, writer, value)
 	}
-	row.spec.Clear = func(manager types.SettingsManager) error { return clearer(context.Background(), manager) }
+	row.spec.Clear = func(ctx context.Context, manager types.SettingsManager) error { return clearer(ctx, manager) }
 	return row, nil
 }
 
@@ -525,7 +525,7 @@ func (r *Registry) registeredSetting(key string) (types.SettingSpec, error) {
 }
 
 // WriteRegisteredSetting persists a value through the declaration that owns the setting.
-func (r *Registry) WriteRegisteredSetting(manager types.SettingsManager, key string, value types.SettingValue) error {
+func (r *Registry) WriteRegisteredSetting(ctx context.Context, manager types.SettingsManager, key string, value types.SettingValue) error {
 	row, err := r.registeredRow(key)
 	if err != nil {
 		return err
@@ -533,12 +533,12 @@ func (r *Registry) WriteRegisteredSetting(manager types.SettingsManager, key str
 	if row.write == nil {
 		return fmt.Errorf("%s is read-only", key)
 	}
-	return writeSettingValue(context.Background(), manager, row.write, value)
+	return writeSettingValue(ctx, manager, row.write, value)
 }
 
 // ClearRegisteredSetting clears a setting through its declaration: most keys leave settings.json so the
 // next level wins. A read-only setting has no clear and is refused.
-func (r *Registry) ClearRegisteredSetting(manager types.SettingsManager, key string) error {
+func (r *Registry) ClearRegisteredSetting(ctx context.Context, manager types.SettingsManager, key string) error {
 	row, err := r.registeredRow(key)
 	if err != nil {
 		return err
@@ -546,5 +546,5 @@ func (r *Registry) ClearRegisteredSetting(manager types.SettingsManager, key str
 	if row.clear == nil {
 		return fmt.Errorf("%s is read-only", key)
 	}
-	return row.clear(context.Background(), manager)
+	return row.clear(ctx, manager)
 }

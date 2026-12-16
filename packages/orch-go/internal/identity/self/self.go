@@ -11,8 +11,8 @@ import (
 
 // processOfCaller returns the caller's process as this host's OS sees it. A caller only ever dials its own host's
 // orchd, so its pid is this host's and orchd reads the start token itself.
-func processOfCaller(credential orchd.Caller) (orchd.HostedProcess, error) {
-	token, ok := processidentity.OSProbe{}.StartToken(int(credential.Pid))
+func processOfCaller(ctx context.Context, credential orchd.Caller) (orchd.HostedProcess, error) {
+	token, ok := processidentity.OSProbe{}.StartToken(ctx, int(credential.Pid))
 	var startToken orchd.Optional[string]
 	if ok {
 		startToken = orchd.Some(token)
@@ -52,7 +52,7 @@ func identityOf(id *string) *types.SelfIdentity {
 // processIdentityOf names the agent a credential's process is. A caller with no session that is no
 // agent itself is the agent that encloses its process.
 func processIdentityOf(ctx context.Context, s *store.Store, credential orchd.Caller) (*types.SelfIdentity, error) {
-	process, err := processOfCaller(credential)
+	process, err := processOfCaller(ctx, credential)
 	if err != nil {
 		return nil, err
 	}

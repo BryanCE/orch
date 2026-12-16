@@ -75,7 +75,7 @@ func CmdWait(ctx context.Context, out *output.Output, services types.Services, a
 	}
 	asJSON := invocation.Flags.Has("--json")
 	client := commands.DaemonClientOf(services)
-	resolved, err := commands.ResolveLifecycleArgument(ctx, client, invocation)
+	resolved, err := commands.ResolveLifecycleArgument(ctx, out, client, invocation)
 	if err != nil {
 		return err
 	}
@@ -90,7 +90,7 @@ func CmdWait(ctx context.Context, out *output.Output, services types.Services, a
 	if err != nil {
 		return err
 	}
-	waited, err := commands.ReadRpc(ctx, client, wire.AgentWaitCall(wire.AgentWaitParams{Caller: identity.CallerCredential(os.Getenv), Target: resolved.Key, Until: until, TimeoutMs: int64(timeout)}), &callTimeout)
+	waited, err := commands.ReadRpc(ctx, out, client, wire.AgentWaitCall(wire.AgentWaitParams{Caller: identity.CallerCredential(services.Getenv), Target: resolved.Key, Until: until, TimeoutMs: int64(timeout)}), &callTimeout)
 	if err != nil {
 		return err
 	}
@@ -115,15 +115,15 @@ func CmdWait(ctx context.Context, out *output.Output, services types.Services, a
 
 // ownedAgentKeys is every orch-owned live agent, addressed by identity key. Keying on paneId instead
 // silently skipped the entire detached fleet: a headless agent never has a pane.
-func ownedAgentKeys(ctx context.Context, services types.DaemonClient) ([]string, error) {
+func ownedAgentKeys(ctx context.Context, out *output.Output, services types.DaemonClient) ([]string, error) {
 	// Ownership is the OPEN lease (Rule 11). A released one is history and must
 	// stop answering here, or `--all` keeps messaging agents this orch let go.
-	return commands.OwnedAgentKeys(ctx, services, false)
+	return commands.OwnedAgentKeys(ctx, out, services, false)
 }
 
 // lifecycleTargets is the targets a lifecycle command was given: the positionals, plus every agent
 // this caller owns under `--all`, a right the caller must hold before the list is built.
-func lifecycleTargets(ctx context.Context, services types.DaemonClient, self commands.CallerSelf, invocation cli.Invocation) ([]string, bool, error) {
+func lifecycleTargets(ctx context.Context, out *output.Output, services types.DaemonClient, self commands.CallerSelf, invocation cli.Invocation) ([]string, bool, error) {
 	all := invocation.Flags.Has("--all")
 	targets := append([]string{}, invocation.Positional...)
 	if all {
@@ -133,7 +133,7 @@ func lifecycleTargets(ctx context.Context, services types.DaemonClient, self com
 		if _, err := commands.RegisteredId(self); err != nil {
 			return nil, false, err
 		}
-		keys, err := ownedAgentKeys(ctx, services)
+		keys, err := ownedAgentKeys(ctx, out, services)
 		if err != nil {
 			return nil, false, err
 		}
@@ -154,16 +154,16 @@ type requiredTargets struct {
 }
 
 // lifecycleCall parses a lifecycle call, resolves its caller and targets, and gathers its flags.
-func lifecycleCall(ctx context.Context, services types.DaemonClient, verb string, args []string) (requiredTargets, error) {
+func lifecycleCall(ctx context.Context, out *output.Output, services types.DaemonClient, verb string, args []string) (requiredTargets, error) {
 	invocation, err := commands.ParseCommand(verb, args)
 	if err != nil {
 		return requiredTargets{}, err
 	}
-	self, err := commands.WhoAmI(ctx, services)
+	self, err := commands.WhoAmI(ctx, out, services)
 	if err != nil {
 		return requiredTargets{}, err
 	}
-	targets, all, err := lifecycleTargets(ctx, services, self, invocation)
+	targets, all, err := lifecycleTargets(ctx, out, services, self, invocation)
 	if err != nil {
 		return requiredTargets{}, err
 	}
@@ -178,8 +178,8 @@ func lifecycleCall(ctx context.Context, services types.DaemonClient, verb string
 }
 
 // requireLifecycleTargets is a drive verb's caller, its targets, and the flags every drive verb reads.
-func requireLifecycleTargets(ctx context.Context, services types.DaemonClient, verb string, args []string) (requiredTargets, error) {
-	required, err := lifecycleCall(ctx, services, verb, args)
+func requireLifecycleTargets(ctx context.Context, out *output.Output, services types.DaemonClient, verb string, args []string) (requiredTargets, error) {
+	required, err := lifecycleCall(ctx, out, services, verb, args)
 	if err != nil {
 		return requiredTargets{}, err
 	}

@@ -82,7 +82,7 @@ func TestReportedRefusalNamesTheFirstError(t *testing.T) {
 
 func TestClaudeRefusalWithRunner(t *testing.T) {
 	missing := adapters.XclaudeRefusal(1000, func(context.Context, run.Command) ([]byte, error) { return nil, exec.ErrNotFound })
-	if got, err := missing("/plugin"); err != nil || got != nil {
+	if got, err := missing(context.Background(), "/plugin"); err != nil || got != nil {
 		t.Fatalf("missing claude: %v %v", got, err)
 	}
 	invalid := adapters.XclaudeRefusal(1000, func(_ context.Context, command run.Command) ([]byte, error) {
@@ -91,11 +91,11 @@ func TestClaudeRefusalWithRunner(t *testing.T) {
 		}
 		return []byte(`{"success":false,"manifest":{"errors":[{"message":"bad manifest"}]}}`), nil
 	})
-	if got, err := invalid("/plugin"); err != nil || got == nil || *got != "bad manifest" {
+	if got, err := invalid(context.Background(), "/plugin"); err != nil || got == nil || *got != "bad manifest" {
 		t.Fatalf("invalid plugin: %v %v", got, err)
 	}
 	silent := adapters.XclaudeRefusal(1000, func(context.Context, run.Command) ([]byte, error) { return []byte("not json"), nil })
-	if got, err := silent("/plugin"); err != nil || got != nil {
+	if got, err := silent(context.Background(), "/plugin"); err != nil || got != nil {
 		t.Fatalf("silent claude: %v %v", got, err)
 	}
 }

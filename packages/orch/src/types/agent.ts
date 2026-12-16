@@ -207,6 +207,7 @@ export interface AssistantMessageLike {
 export type BridgeNotifier = (event: BridgeNotification) => void;
 
 export interface AgentPresenceOptions {
+  now: () => number;
   harness: HarnessApi;
   /** Which harness build this session is, and what it calls its settle signal. */
   identity: HarnessIdentity;
@@ -227,6 +228,7 @@ export interface DriveStateOptions {
 }
 
 export interface AgentToolsOptions {
+  now: () => number;
   presence: AgentPresence;
   daemon: DaemonLink;
   /** Which harness build this session is, and what it calls its settle signal. */

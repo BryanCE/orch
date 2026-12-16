@@ -2,44 +2,42 @@ package lifecycle_test
 
 import (
 	"bytes"
-	"github.com/BryanCE/orch/packages/orch-go/internal/commands/lifecycle"
+	"errors"
 	"strings"
 	"testing"
 
 	"github.com/BryanCE/orch/packages/orch-go/internal/commands"
+	"github.com/BryanCE/orch/packages/orch-go/internal/commands/lifecycle"
 	"github.com/BryanCE/orch/packages/orch-go/internal/orchd"
-	outputpkg "github.com/BryanCE/orch/packages/orch-go/internal/output"
+	"github.com/BryanCE/orch/packages/orch-go/internal/output"
 	"github.com/BryanCE/orch/packages/orch-go/internal/protocol/wire"
 	"github.com/BryanCE/orch/packages/orch-go/internal/types"
 )
 
-func captureOut(t *testing.T) *bytes.Buffer {
-	t.Helper()
+func captureOut() (*bytes.Buffer, *output.Output) {
 	var buffer bytes.Buffer
-	previous := commands.Stdout
-	previousCode := commands.ExitCode
-	commands.Stdout = outputpkg.New(&buffer)
-	commands.ExitCode = 0
-	t.Cleanup(func() { commands.Stdout = previous; commands.ExitCode = previousCode })
-	return &buffer
+	return &buffer, output.New(&buffer)
 }
 
 func TestReportReloadsText(t *testing.T) {
-	out := captureOut(t)
+	buffer, out := captureOut()
 	reason := "boom"
-	lifecycle.ReportReloads([]lifecycle.ReloadResult{{Handle: "a", OK: true}, {Handle: "b", OK: false, Reason: orchd.Some(reason)}}, false)
+	err := lifecycle.ReportReloads(out, []lifecycle.ReloadResult{{Handle: "a", OK: true}, {Handle: "b", OK: false, Reason: orchd.Some(reason)}}, false)
+	var status commands.ExitStatus
 	want := "RELOADED a\nFAILED b: boom\nSIGNALED settings\n"
-	if out.String() != want || commands.ExitCode != 1 {
-		t.Fatalf("got %q code %d", out.String(), commands.ExitCode)
+	if !errors.As(err, &status) || status != commands.ExitStatus(1) || buffer.String() != want {
+		t.Fatalf("got %q, %v", buffer.String(), err)
 	}
 }
 
 func TestReportReloadsJSON(t *testing.T) {
-	out := captureOut(t)
-	lifecycle.ReportReloads([]lifecycle.ReloadResult{{Handle: "a", OK: true}}, true)
+	buffer, out := captureOut()
+	if err := lifecycle.ReportReloads(out, []lifecycle.ReloadResult{{Handle: "a", OK: true}}, true); err != nil {
+		t.Fatal(err)
+	}
 	want := `{"results":[{"handle":"a","ok":true}],"ok":1,"total":1,"hard":false,"signaled":"settings"}` + "\n"
-	if out.String() != want || commands.ExitCode != 0 {
-		t.Fatalf("got %q", out.String())
+	if buffer.String() != want {
+		t.Fatalf("got %q", buffer.String())
 	}
 }
 

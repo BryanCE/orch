@@ -45,7 +45,7 @@ func RenameAgent(ctx context.Context, out *output.Output, services types.DaemonC
 	if err != nil {
 		return nil, err
 	}
-	outcome, err := commands.CallDaemon(ctx, services, wire.RenameCall(wire.RenameParams{Target: key, Name: name}), gov, &hostTimeout)
+	outcome, err := commands.CallDaemon(ctx, out, services, wire.RenameCall(wire.RenameParams{Target: key, Name: name}), gov, &hostTimeout)
 	if err != nil {
 		return nil, err
 	}
@@ -80,7 +80,7 @@ func writeRenameOutput(out *output.Output, targetName, handle, key, name string,
 }
 
 // labelPane asks orchd to label the pane where the agent runs.
-func labelPane(ctx context.Context, services types.DaemonClient, key, name string, steal bool) (*orchd.RenameResult, error) {
+func labelPane(ctx context.Context, out *output.Output, services types.DaemonClient, key, name string, steal bool) (*orchd.RenameResult, error) {
 	hostTimeout, err := verbs.HostCallTimeoutMs(services)
 	if err != nil {
 		return nil, err
@@ -89,7 +89,7 @@ func labelPane(ctx context.Context, services types.DaemonClient, key, name strin
 	if err != nil {
 		return nil, err
 	}
-	reply, err := commands.CallDaemon(ctx, services, wire.AgentPaneCall(wire.AgentPaneParams{Target: key, Action: action}), types.WriteGovernance{Steal: steal}, &hostTimeout)
+	reply, err := commands.CallDaemon(ctx, out, services, wire.AgentPaneCall(wire.AgentPaneParams{Target: key, Action: action}), types.WriteGovernance{Steal: steal}, &hostTimeout)
 	if err != nil {
 		return nil, err
 	}
@@ -122,11 +122,11 @@ func CmdRename(ctx context.Context, out *output.Output, services types.Services,
 		return err
 	}
 	client := types.DaemonClient{OrchDir: services.OrchDir, Settings: services.Settings, Logger: services.Logger}
-	self, err := commands.WhoAmI(ctx, client)
+	self, err := commands.WhoAmI(ctx, out, client)
 	if err != nil {
 		return err
 	}
-	resolved, err := commands.ResolveLifecycle(ctx, client, target)
+	resolved, err := commands.ResolveLifecycle(ctx, out, client, target)
 	if err != nil {
 		return err
 	}
@@ -147,7 +147,7 @@ func CmdRename(ctx context.Context, out *output.Output, services types.Services,
 		// `--pane` is for deliberately giving the border something DIFFERENT. It
 		// leaves orch's name alone; it is never the price of a correct display.
 		// orchd labels the pane where the agent runs.
-		outcome, err = labelPane(ctx, client, key, name, steal)
+		outcome, err = labelPane(ctx, out, client, key, name, steal)
 	} else {
 		outcome, err = RenameAgent(ctx, out, client, resolved, name, types.WriteGovernance{Steal: steal})
 	}

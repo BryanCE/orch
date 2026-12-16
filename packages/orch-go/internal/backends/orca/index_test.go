@@ -44,7 +44,7 @@ func (f *fakeOrca) executor(_ context.Context, _ string, args []string, _ types.
 }
 
 func newBackend(f *fakeOrca, env map[string]string) *orca.OrcaBackend {
-	return orca.OrcaBackendOf(f.executor, func(name string) string { return env[name] }, time.Now)
+	return orca.OrcaBackendOf(context.Background(), f.executor, func(name string) string { return env[name] }, time.Now)
 }
 
 func TestIdentityNeedsPaneKeyAndAgentID(t *testing.T) {

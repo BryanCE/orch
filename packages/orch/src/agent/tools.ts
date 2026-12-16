@@ -125,7 +125,7 @@ export function registerAgentTools(
 ): {
   onBlockedChange: (active: boolean, label: string | undefined) => void;
 } {
-  const { presence, daemon, notify, refreshLabels } = options;
+  const { presence, daemon, notify, refreshLabels, now } = options;
   const { state, blocked, text: runText } = presence;
 
   let askingPreviousState: typeof state.state | undefined;
@@ -148,7 +148,7 @@ export function registerAgentTools(
         const agentId = presence.ownPresenceKey(ctx);
         if (!agentId) return noOrchestratorAnswer();
         const id = Math.random().toString(RADIX_BASE36).slice(2, 10);
-        const askedAt = Date.now();
+        const askedAt = now();
         const ts = new Date(askedAt).toISOString();
         const question = truncate(params.question, 200);
         await daemon.postQuestion({ notice: "question", agentId, questionId: id, question, askedAt, options: [] });
@@ -221,7 +221,7 @@ export function registerAgentTools(
     presence.setLastCtx(ctx);
     presence.initPresence(ctx);
     state.state = "working";
-    state.startedAt = Date.now();
+    state.startedAt = now();
     state.finishedAt = undefined;
     state.currentFile = undefined;
     state.filesTouched = [];
@@ -346,7 +346,7 @@ export function registerAgentTools(
     const partial = extractText(message.content);
     state.state = stopReason === "aborted" ? "aborted" : "error";
     state.lastError = errorText;
-    state.finishedAt = Date.now();
+    state.finishedAt = now();
     presence.updateContextUsage(ctx);
     const text = partial.trim()
       ? `${partial.trim()}\n\n[${stopReason}] ${errorText}`
@@ -377,7 +377,7 @@ export function registerAgentTools(
     // falls back to the last assistant text in the native session file.
     const finalText = runText.runFull;
     state.state = finalText ? "done" : "idle";
-    state.finishedAt = Date.now();
+    state.finishedAt = now();
     try {
       if (ctx) presence.updateContextUsage(ctx);
       if (finalText) presence.writeResult(finalText);
@@ -413,7 +413,7 @@ export function registerAgentTools(
     if (active) {
       if (blocked.count === 0 && !blockedNotified) {
         const notificationSummary = label ?? "";
-        notify(notificationFor(state, state.state, "blocked", notificationSummary, new Date().toISOString()));
+        notify(notificationFor(state, state.state, "blocked", notificationSummary, new Date(now()).toISOString()));
         blockedNotified = true;
       }
       blocked.count += 1;

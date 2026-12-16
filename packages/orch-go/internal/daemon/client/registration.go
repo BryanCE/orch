@@ -1,6 +1,7 @@
 package client
 
 import (
+	"context"
 	"fmt"
 	"os"
 	"runtime"
@@ -26,8 +27,8 @@ func AnnounceUnleasedAgents(identity orchd.RegisteredSession, write func(string)
 
 // SessionClaim builds the caller facts only the caller can know for session registration: its process,
 // its raw environment markers, its cwd and the daemon token. orchd reads the process's start token and detects the plexer itself.
-func SessionClaim(getenv func(string) string, orchDir types.OrchDir, label string, harnessSession *HarnessSession) (orchd.SessionClaim, error) {
-	paths := EndpointPaths(getenv, runtime.GOOS, os.TempDir(), getenv("HOME"), orchDir)
+func SessionClaim(ctx context.Context, getenv func(string) string, orchDir types.OrchDir, label string, harnessSession *HarnessSession) (orchd.SessionClaim, error) {
+	paths := EndpointPaths(ctx, getenv, runtime.GOOS, os.TempDir(), getenv("HOME"), orchDir)
 	tokenData, err := os.ReadFile(paths.Token)
 	if err != nil {
 		return orchd.SessionClaim{}, err

@@ -7,10 +7,10 @@ import { listTasks, type TaskRec } from "../../../queue.ts";
 import { truncate } from "../../../text.ts";
 import type { CheckResult } from "../../../types/doctor.ts";
 
-function age(task: TaskRec): string {
+function age(task: TaskRec, now: () => number): string {
   const created = Date.parse(task.createdAt);
   if (!Number.isFinite(created)) return "unknown age";
-  const days = Math.max(0, Math.floor((Date.now() - created) / MS_PER_DAY));
+  const days = Math.max(0, Math.floor((now() - created) / MS_PER_DAY));
   return `${days}d`;
 }
 
@@ -19,7 +19,7 @@ function taskLine(task: TaskRec): string {
 }
 
 /** Surface unrunnable and stale work without attaching any automatic fix. */
-export function checkUnrunnableTasks(orchDir: OrchDir): CheckResult {
+export function checkUnrunnableTasks(orchDir: OrchDir, now: () => number): CheckResult {
   if (!existsSync(databasePath(orchDir))) {
     return { id: "unrunnable-tasks", label: "Unrunnable queue tasks", status: "ok", detail: "no queue" };
   }
@@ -46,7 +46,7 @@ export function checkUnrunnableTasks(orchDir: OrchDir): CheckResult {
     lines.push(`task ${taskLine(task)}: no live agent remains in its recorded scope. Fix: deliberately take it on, leave it, or reap it (never automatic)`);
   }
   for (const task of stale) {
-    lines.push(`task ${taskLine(task)}: queued for ${age(task)} and still claimable (stale, not unrunnable). Fix: dispatch or claim it; never delete it on age`);
+    lines.push(`task ${taskLine(task)}: queued for ${age(task, now)} and still claimable (stale, not unrunnable). Fix: dispatch or claim it; never delete it on age`);
   }
   return {
     id: "unrunnable-tasks",

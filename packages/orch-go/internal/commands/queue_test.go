@@ -1,9 +1,10 @@
 package commands_test
 
 import (
-	"github.com/BryanCE/orch/packages/orch-go/internal/commands"
 	"strings"
 	"testing"
+
+	"github.com/BryanCE/orch/packages/orch-go/internal/commands"
 
 	"github.com/BryanCE/orch/packages/orch-go/internal/cli"
 	"github.com/BryanCE/orch/packages/orch-go/internal/orchd"
@@ -11,13 +12,13 @@ import (
 )
 
 func TestRenderQueueTasks(t *testing.T) {
-	out := captureStdout(t)
-	commands.RenderQueueTasks(nil)
+	out, writer := captureStdout(t)
+	commands.RenderQueueTasks(writer, nil)
 	if out.String() != "No queue tasks.\n" {
 		t.Fatalf("got %q", out.String())
 	}
 	out.Reset()
-	commands.RenderQueueTasks([]types.TaskRec{{Id: "t1", Text: "do it"}})
+	commands.RenderQueueTasks(writer, []types.TaskRec{{Id: "t1", Text: "do it"}})
 	lines := strings.Split(strings.TrimSuffix(out.String(), "\n"), "\n")
 	if len(lines) != 3 || !strings.HasPrefix(lines[0], "ID") || !strings.Contains(lines[2], "t1") || !strings.Contains(lines[2], "do it") {
 		t.Fatalf("got %q", out.String())
@@ -25,15 +26,16 @@ func TestRenderQueueTasks(t *testing.T) {
 }
 
 func TestScopeFromFlags(t *testing.T) {
-	scope, err := commands.ScopeFromFlags(t.Context(), types.DaemonClient{}, types.QueueScopeFlags{Space: orchd.Some("s1")})
+	_, writer := captureStdout(t)
+	scope, err := commands.ScopeFromFlags(t.Context(), writer, types.DaemonClient{}, types.QueueScopeFlags{Space: orchd.Some("s1")})
 	if err != nil || scope.SpaceId != "s1" {
 		t.Fatalf("got %+v, %v", scope, err)
 	}
-	scope, err = commands.ScopeFromFlags(t.Context(), types.DaemonClient{}, types.QueueScopeFlags{})
+	scope, err = commands.ScopeFromFlags(t.Context(), writer, types.DaemonClient{}, types.QueueScopeFlags{})
 	if err != nil || scope.AgentId != "" || scope.PackId != "" || scope.SpaceId != "" {
 		t.Fatalf("no flag: %+v, %v", scope, err)
 	}
-	_, err = commands.ScopeFromFlags(t.Context(), types.DaemonClient{}, types.QueueScopeFlags{Agent: orchd.Some("a"), Space: orchd.Some("s1")})
+	_, err = commands.ScopeFromFlags(t.Context(), writer, types.DaemonClient{}, types.QueueScopeFlags{Agent: orchd.Some("a"), Space: orchd.Some("s1")})
 	if err == nil || err.Error() != "Choose exactly one of --agent, --pack or --space" {
 		t.Fatalf("got %v", err)
 	}

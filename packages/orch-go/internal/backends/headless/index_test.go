@@ -96,7 +96,7 @@ func TestHeadlessPid(t *testing.T) {
 }
 
 func TestBackendDeclaration(t *testing.T) {
-	b := headless.NewHeadlessBackend(nil, func(error) {}, os.Environ)
+	b := headless.NewHeadlessBackend(nil, func(error) {}, os.Environ, time.Now)
 	assertHeadlessIdentity(t, b)
 	assertHeadlessRolesAbsent(t, b)
 	if b.Roles().HandleLookup == nil || b.Roles().LogPruning == nil || b.Process() == nil {
@@ -130,7 +130,7 @@ func assertHeadlessRolesAbsent(t *testing.T, b *headless.HeadlessBackend) {
 }
 
 func TestHandleLookupNeedsAStore(t *testing.T) {
-	b := headless.NewHeadlessBackend(nil, func(error) {}, os.Environ)
+	b := headless.NewHeadlessBackend(nil, func(error) {}, os.Environ, time.Now)
 	lookup := *b.Roles().HandleLookup
 	if _, err := lookup.HandleFor(context.Background(), types.HereAgent{ID: "a"}, types.OrchDir(t.TempDir())); err == nil {
 		t.Fatal("a handle lookup with no store answered")
@@ -138,7 +138,7 @@ func TestHandleLookupNeedsAStore(t *testing.T) {
 }
 
 func TestLaunchRefusals(t *testing.T) {
-	b := headless.NewHeadlessBackend(nil, func(error) {}, os.Environ)
+	b := headless.NewHeadlessBackend(nil, func(error) {}, os.Environ, time.Now)
 	ctx := context.Background()
 	dir := types.OrchDir(t.TempDir())
 	adapter := types.AgentAdapter{Id: "pi", Harness: fakeHarness{headless: []string{"sleep", "30"}}}
@@ -164,7 +164,7 @@ func TestLaunchRefusals(t *testing.T) {
 }
 
 func TestLaunchStartsADetachedProcess(t *testing.T) {
-	b := headless.NewHeadlessBackend(nil, func(error) {}, os.Environ)
+	b := headless.NewHeadlessBackend(nil, func(error) {}, os.Environ, time.Now)
 	ctx := context.Background()
 	dir := t.TempDir()
 	adapter := types.AgentAdapter{Id: "pi", Harness: fakeHarness{headless: []string{os.Args[0], "-test.run=^TestHeadlessProcessHelper$"}}}
@@ -198,7 +198,7 @@ func TestPruneLogFiles(t *testing.T) {
 	dir := t.TempDir()
 	logs := filepath.Join(dir, "logs")
 	seedPruneLogFiles(t, logs)
-	b := headless.NewHeadlessBackend(nil, func(error) {}, os.Environ)
+	b := headless.NewHeadlessBackend(nil, func(error) {}, os.Environ, time.Now)
 	logger := &recordingLogger{}
 	pruning := *b.Roles().LogPruning
 	removed, err := pruning(context.Background(), time.Now().Add(-24*time.Hour), []string{"live"}, types.OrchDir(dir), logger)

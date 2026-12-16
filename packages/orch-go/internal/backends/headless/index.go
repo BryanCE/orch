@@ -132,8 +132,8 @@ var _ types.Backend[types.HeadlessHandle] = (*headlessBackend)(nil)
 
 // NewHeadlessBackend composes the headless backend on this operating system: records holds its
 // agents, and onExit is told of every child exit.
-func NewHeadlessBackend(records *types.AgentRecords, onExit func(error), environ func() []string) *headlessBackend {
-	b := &headlessBackend{records: records, environ: environ, now: time.Now, onExit: onExit}
+func NewHeadlessBackend(records *types.AgentRecords, onExit func(error), environ func() []string, now func() time.Time) *headlessBackend {
+	b := &headlessBackend{records: records, environ: environ, now: now, onExit: onExit}
 	b.process = backends.NewLocalProcessRole[types.HeadlessHandle](headlessPid, backends.SystemOS{Environ: environ})
 	b.handleLookup = headlessHandleLookup{backend: b}
 	b.logPruning = b.pruneLogFiles

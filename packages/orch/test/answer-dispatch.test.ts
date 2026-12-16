@@ -117,12 +117,12 @@ describe("answer over the bridge", () => {
     const request = parseRequest(JSON.stringify({ id: 1, method: "drop-question", params: { agentId: key, questionId: "dropped" } }));
     if ("kind" in request || request.method !== "drop-question") throw new Error("drop-question request refused");
     const waiting = awaitAnswer(directory, { agentId: key, questionId: "dropped", waitMs: 1000 });
-    expect(dropAgentQuestion(directory, request.params)).toEqual({ ok: true });
+    expect(dropAgentQuestion(directory, request.params, () => Date.now())).toEqual({ ok: true });
     expect(await waiting).toEqual({ state: "dropped" });
     const state = idleDaemonState(testDaemonServices({ orchDir: directory, settings: {} }), directory);
     expect(await rejection(messageHere(state, placeHere(directory, key), messageRow("yes"), true, "dropped")))
       .toEqual(new Error(`${key} is not asking question dropped`));
-    expect(() => dropAgentQuestion(directory, { agentId: "missing", questionId: "dropped" }))
+    expect(() => dropAgentQuestion(directory, { agentId: "missing", questionId: "dropped" }, () => Date.now()))
       .toThrow("question agent missing does not exist");
   });
 

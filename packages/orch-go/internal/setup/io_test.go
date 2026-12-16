@@ -1,6 +1,7 @@
 package setup_test
 
 import (
+	"context"
 	"errors"
 	"github.com/BryanCE/orch/packages/orch-go/internal/setup"
 	"os"
@@ -40,10 +41,10 @@ func TestTerminalPrompterNeedsATerminal(t *testing.T) {
 	previous := os.Stdin
 	os.Stdin = file
 	defer func() { os.Stdin = previous }()
-	if _, err := setup.TerminalPrompter(output.New(os.Stdout)).PromptText("name", nil); err == nil {
+	if _, err := setup.TerminalPrompter(output.New(os.Stdout)).PromptText(context.Background(), "name", nil); err == nil {
 		t.Fatal("PromptText ran without a terminal")
 	}
-	if _, err := setup.TerminalPrompter(output.New(os.Stdout)).PromptMultiselect("pick", setup.IdOptions([]string{"a"})); err == nil {
+	if _, err := setup.TerminalPrompter(output.New(os.Stdout)).PromptMultiselect(context.Background(), "pick", setup.IdOptions([]string{"a"})); err == nil {
 		t.Fatal("PromptMultiselect ran without a terminal")
 	}
 }

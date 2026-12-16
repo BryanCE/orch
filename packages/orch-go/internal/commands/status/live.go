@@ -195,13 +195,13 @@ type liveView struct {
 // openLiveView reaches the daemon as a registered caller, checks the caller may use the options, and
 // names the agent the view follows.
 func openLiveView(ctx context.Context, out *output.Output, services types.Services, options statusOptions) (*liveView, error) {
-	if err := client.EnsureDaemon(ctx, services.Settings, os.Getenv, services.OrchDir, services.Logger, out); err != nil {
+	if err := client.EnsureDaemon(ctx, services.Now, services.Settings, services.Getenv, services.OrchDir, services.Logger, out); err != nil {
 		return nil, err
 	}
-	if err := commands.RegisterCaller(ctx, commands.DaemonClientOf(services)); err != nil {
+	if err := commands.RegisterCaller(ctx, out, commands.DaemonClientOf(services)); err != nil {
 		return nil, err
 	}
-	self, err := commands.WhoAmI(ctx, commands.DaemonClientOf(services))
+	self, err := commands.WhoAmI(ctx, out, commands.DaemonClientOf(services))
 	if err != nil {
 		return nil, err
 	}
@@ -210,7 +210,7 @@ func openLiveView(ctx context.Context, out *output.Output, services types.Servic
 			return nil, err
 		}
 	}
-	agentKey, err := resolveStatusAgent(ctx, commands.DaemonClientOf(services), options)
+	agentKey, err := resolveStatusAgent(ctx, out, commands.DaemonClientOf(services), options)
 	if err != nil {
 		return nil, err
 	}
@@ -241,7 +241,7 @@ func (v *liveView) redraw(ctx context.Context, out *output.Output) {
 	if v.isStopped() {
 		return
 	}
-	result, err := readStatusResult(ctx, commands.DaemonClientOf(v.services), v.options, v.caller, v.agentKey)
+	result, err := readStatusResult(ctx, out, commands.DaemonClientOf(v.services), v.options, v.caller, v.agentKey)
 	if v.isStopped() {
 		return
 	}

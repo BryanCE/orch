@@ -8,6 +8,7 @@ import { idleDaemonState } from "./helpers/daemon-state.ts";
 import { removeTempDir, tempOrchDir } from "./helpers/tempdir.ts";
 import { writeSettingsFixture } from "./helpers/settings.ts";
 import { createServices } from "../src/services.ts";
+import { machineFromProcess } from "../src/machine.ts";
 import { rejection } from "./helpers/rejection.ts";
 
 const dirs: string[] = [];
@@ -17,7 +18,7 @@ function setup() {
   const orchDir = tempOrchDir("orch-settings-prompt-");
   dirs.push(orchDir);
   writeSettingsFixture(orchDir, { fleet: { max_depth: 1 }, council: { rounds: 1 } });
-  const services = createServices({ orchDir });
+  const services = createServices({ machine: machineFromProcess(), orchDir });
   const state = idleDaemonState(services, orchDir);
   return { orchDir, state };
 }

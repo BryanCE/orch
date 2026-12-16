@@ -1,13 +1,15 @@
 package commands_test
 
 import (
-	"github.com/BryanCE/orch/packages/orch-go/internal/commands"
-	orchjson "github.com/BryanCE/orch/packages/orch-go/internal/json"
+	"errors"
 	"strings"
 	"testing"
 
+	"github.com/BryanCE/orch/packages/orch-go/internal/commands"
+	orchjson "github.com/BryanCE/orch/packages/orch-go/internal/json"
+
 	"github.com/BryanCE/orch/packages/orch-go/internal/cli"
-	outputpkg "github.com/BryanCE/orch/packages/orch-go/internal/output"
+	"github.com/BryanCE/orch/packages/orch-go/internal/output"
 	"github.com/BryanCE/orch/packages/orch-go/internal/types"
 )
 
@@ -50,13 +52,15 @@ func TestJSONTextAndReportDaemonDown(t *testing.T) {
 	if got := orchjson.Text(map[string]string{"a": "<b>"}, false); got != `{"a":"<b>"}` {
 		t.Fatalf("got %s", got)
 	}
-	var out strings.Builder
-	saved := commands.Stdout
-	commands.Stdout = outputpkg.New(&out)
-	defer func() { commands.Stdout = saved; commands.ExitCode = 0 }()
-	commands.ReportDaemonDown(true, "not running")
-	if out.String() != `{"running":false,"reason":"not running"}`+"\n" || commands.ExitCode != 1 {
-		t.Fatalf("got %q exit %d", out.String(), commands.ExitCode)
+	var buf strings.Builder
+	out := output.New(&buf)
+	err := commands.ReportDaemonDown(out, true, "not running")
+	var status commands.ExitStatus
+	if !errors.As(err, &status) || status != commands.ExitStatus(1) {
+		t.Fatalf("status = %v", err)
+	}
+	if buf.String() != `{"running":false,"reason":"not running"}`+"\n" {
+		t.Fatalf("got %q", buf.String())
 	}
 	if got := commands.EndedText(nil); got != "" {
 		t.Fatalf("got %q", got)

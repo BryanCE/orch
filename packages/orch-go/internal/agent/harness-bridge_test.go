@@ -1,6 +1,7 @@
 package agent_test
 
 import (
+	"context"
 	"crypto/sha256"
 	"encoding/hex"
 	"encoding/json"
@@ -89,23 +90,23 @@ func TestCompactionHarnessRegistersTurnEndAndCompacts(t *testing.T) {
 	}
 	tokens := 150.0
 	ctx := &bridgeContext{model: &types.HarnessResolvedModel{Provider: "p", ID: "m"}, usage: &types.HarnessContextUsage{Tokens: orchd.Some(tokens)}}
-	handler(json.RawMessage("{}"), ctx)
+	handler(context.Background(), json.RawMessage("{}"), ctx)
 	if len(ctx.compacts) != 1 {
 		t.Fatalf("compacts = %d", len(ctx.compacts))
 	}
-	handler(json.RawMessage("{}"), ctx)
+	handler(context.Background(), json.RawMessage("{}"), ctx)
 	if len(ctx.compacts) != 1 {
 		t.Fatal("a second request went out before the first settled")
 	}
 	ctx.compacts[0].OnComplete()
-	handler(json.RawMessage("{}"), ctx)
+	handler(context.Background(), json.RawMessage("{}"), ctx)
 	if len(ctx.compacts) != 2 {
 		t.Fatalf("compacts after settle = %d", len(ctx.compacts))
 	}
 	ctx.compacts[1].OnError(os.ErrClosed)
 	low := 10.0
 	ctx.usage = &types.HarnessContextUsage{Tokens: orchd.Some(low)}
-	handler(json.RawMessage("{}"), ctx)
+	handler(context.Background(), json.RawMessage("{}"), ctx)
 	if len(ctx.compacts) != 2 {
 		t.Fatal("usage under the point compacted")
 	}

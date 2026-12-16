@@ -47,7 +47,7 @@ export async function createSpace(state: DaemonState, params: ParamsOf<"space-cr
   const directory = state.directory;
   if (spaceNameTaken(directory, params.name)) throw new Error(`A space named "${params.name}" already exists.`);
   const id = mintAgentId();
-  insertSpace(directory, id, params.name, params.actor, Date.now());
+  insertSpace(directory, id, params.name, params.actor, state.services.machine.now());
   const plexer = homePlexer(state);
   if (plexer.home === null) return { id, name: params.name, home: "none" };
   await openHome({ services: state.services, subject: { kind: "space", id }, plexerId: plexer.id, home: plexer.home, cwd: params.cwd, label: params.name, actor: params.actor ?? null });

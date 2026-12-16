@@ -18,7 +18,7 @@ import (
 // hostTestState is the daemon state over an empty store, with no host configured.
 func hostTestState(t *testing.T) (context.Context, *server.DaemonState) {
 	t.Helper()
-	ctx, state := servertest.IdleState(t, t.TempDir())
+	ctx, state := servertest.IdleState(t.Context(), t, t.TempDir())
 	state.Services.Logger = logtest.Discard{}
 	state.Services.SettingsFor = func(orchd.Optional[string]) (types.ProjectSettings, error) { return types.ProjectSettings{}, nil }
 	state.Hosts = link.NewHostLinks(ctx, state.Directory, state.Store.Get(), func() types.GlobalSettings { return types.GlobalSettings{} }, logtest.Discard{}, func() time.Time { return time.UnixMilli(0) }, nil, nil, nil)

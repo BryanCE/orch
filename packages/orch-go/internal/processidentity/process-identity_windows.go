@@ -1,9 +1,13 @@
 package processidentity
 
-import "github.com/BryanCE/orch/packages/orch-go/internal/util"
+import (
+	"context"
+
+	"github.com/BryanCE/orch/packages/orch-go/internal/util"
+)
 
 // AncestorPids returns pids above a process, nearest first, from one snapshot of the process table.
-func AncestorPids(pid int) []int {
+func AncestorPids(_ context.Context, pid int) []int {
 	parents, ok := util.ProcessParents()
 	if !ok {
 		return nil

@@ -40,7 +40,8 @@ func (fake *agentToolsDaemonFake) Identify(context.Context, string, orchd.Option
 	return orchd.Some("agent-key"), nil
 }
 
-func (fake *agentToolsDaemonFake) Attach(string, func(types.BridgeDelivery), func()) {}
+func (fake *agentToolsDaemonFake) Attach(context.Context, string, func(types.BridgeDelivery), func()) {
+}
 
 func (fake *agentToolsDaemonFake) Ask(context.Context, types.RpcMethod, json.RawMessage) (json.RawMessage, error) {
 	return nil, nil
@@ -68,7 +69,7 @@ func TestRegisterAgentToolsOrchAsk(t *testing.T) {
 	harness := newAgentToolsHarness()
 	daemon := &agentToolsDaemonFake{}
 	identity := types.HarnessIdentity{AgentID: "agent"}
-	presence := agent.CreateAgentPresence(agent.NewPresenceOptions(identity, daemon, logtest.Discard{}))
+	presence := agent.CreateAgentPresence(context.Background(), agent.NewPresenceOptions(identity, daemon, logtest.Discard{}))
 	daemon.presence = presence
 	var notified []orchd.NotifyRequest
 	if err := agent.RegisterAgentTools(harness, presence, types.AgentToolsOptions{
@@ -82,7 +83,7 @@ func TestRegisterAgentToolsOrchAsk(t *testing.T) {
 	if !ok {
 		t.Fatalf("orch_ask was not registered; tools: %v", agent.ToolNames(harness.tools))
 	}
-	result := tool.Execute("call-id", json.RawMessage(`{"question":"Should I continue?"}`), nil, nil, nil)
+	result := tool.Execute(context.Background(), "call-id", json.RawMessage(`{"question":"Should I continue?"}`), nil, nil, nil)
 	var got types.BridgeToolResult
 	if err := json.Unmarshal(result, &got); err != nil {
 		t.Fatalf("tool result is invalid: %s: %v", result, err)
@@ -107,7 +108,7 @@ func TestRegisterAgentToolsOrchAsk(t *testing.T) {
 func TestToolExecutionStartRecordsWrites(t *testing.T) {
 	harness := newAgentToolsHarness()
 	identity := types.HarnessIdentity{AgentID: "agent"}
-	presence := agent.CreateAgentPresence(agent.NewPresenceOptions(identity, &agentToolsDaemonFake{}, logtest.Discard{}))
+	presence := agent.CreateAgentPresence(context.Background(), agent.NewPresenceOptions(identity, &agentToolsDaemonFake{}, logtest.Discard{}))
 	if err := agent.RegisterAgentTools(harness, presence, types.AgentToolsOptions{Daemon: &agentToolsDaemonFake{}, Identity: identity}, nil); err != nil {
 		t.Fatal(err)
 	}
@@ -115,8 +116,8 @@ func TestToolExecutionStartRecordsWrites(t *testing.T) {
 	if !ok {
 		t.Fatal("tool_execution_start was not registered")
 	}
-	handler(json.RawMessage(`{"toolName":"edit","args":{"path":"a.go"}}`), nil)
-	handler(json.RawMessage(`{"toolName":"read","args":{"file_path":"b.go"}}`), nil)
+	handler(context.Background(), json.RawMessage(`{"toolName":"edit","args":{"path":"a.go"}}`), nil)
+	handler(context.Background(), json.RawMessage(`{"toolName":"read","args":{"file_path":"b.go"}}`), nil)
 	if len(presence.State.FilesTouched) != 1 || presence.State.FilesTouched[0] != "a.go" {
 		t.Fatalf("files touched = %v, want only the written file", presence.State.FilesTouched)
 	}
@@ -129,7 +130,7 @@ func TestToolExecutionStartRecordsWrites(t *testing.T) {
 }
 
 func TestHarnessBridgeOwnKeyIsNilUntilIdentified(t *testing.T) {
-	presence := agent.CreateAgentPresence(agent.NewPresenceOptions(types.HarnessIdentity{}, nil, logtest.Discard{}))
+	presence := agent.CreateAgentPresence(context.Background(), agent.NewPresenceOptions(types.HarnessIdentity{}, nil, logtest.Discard{}))
 	bridge := agent.NewHarnessBridge(presence, true)
 	if bridge.OwnKey() != nil || !bridge.Worker() {
 		t.Fatal("a bridge with no key reported one")

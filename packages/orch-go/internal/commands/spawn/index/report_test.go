@@ -1,11 +1,11 @@
 package index_test
 
 import (
+	"bytes"
 	"context"
 	"encoding/json"
+	"errors"
 	"fmt"
-	"github.com/BryanCE/orch/packages/orch-go/internal/commands/commandstest"
-	"github.com/BryanCE/orch/packages/orch-go/internal/commands/spawn/index"
 	"os"
 	"path/filepath"
 	"slices"
@@ -14,8 +14,10 @@ import (
 
 	"github.com/BryanCE/orch/packages/orch-go/internal/commands"
 	"github.com/BryanCE/orch/packages/orch-go/internal/commands/spawn"
+	"github.com/BryanCE/orch/packages/orch-go/internal/commands/spawn/index"
 	"github.com/BryanCE/orch/packages/orch-go/internal/daemon/client/clienttest"
 	"github.com/BryanCE/orch/packages/orch-go/internal/orchd"
+	"github.com/BryanCE/orch/packages/orch-go/internal/output"
 	"github.com/BryanCE/orch/packages/orch-go/internal/shared"
 	"github.com/BryanCE/orch/packages/orch-go/internal/types"
 	"github.com/BryanCE/orch/packages/orch-go/internal/util"
@@ -56,7 +58,7 @@ func TestSpawnLogger(t *testing.T) {
 
 func TestConfirmAgentsCameUpWithoutStartupSignalWaitsForNoAgent(t *testing.T) {
 	services := types.DaemonClient{Logger: &taggedLogger{}}
-	up, known, err := index.ConfirmAgentsCameUp(context.Background(), services, orchd.HarnessTraits{Id: "pi"}, []index.SpawnedAgent{{Key: "a"}}, false)
+	up, known, err := index.ConfirmAgentsCameUp(context.Background(), output.New(&bytes.Buffer{}), services, orchd.HarnessTraits{Id: "pi"}, []index.SpawnedAgent{{Key: "a"}}, false)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -96,9 +98,15 @@ func TestCreatedAgents(t *testing.T) {
 	}
 }
 
-func TestReportShortfallPlacedEnough(t *testing.T) {
-	index.ReportShortfall(&taggedLogger{}, 2, 2)
-	index.ReportShortfall(&taggedLogger{}, 2, 3)
+func TestReportShortfallReturnsExitStatus(t *testing.T) {
+	if err := index.ReportShortfall(output.New(&bytes.Buffer{}), &taggedLogger{}, 2, 2); err != nil {
+		t.Fatal(err)
+	}
+	var status commands.ExitStatus
+	err := index.ReportShortfall(output.New(&bytes.Buffer{}), &taggedLogger{}, 2, 3)
+	if !errors.As(err, &status) || status != commands.ExitStatus(orchd.ExitCodeFailure) {
+		t.Fatalf("shortfall error = %v, want exit status %d", err, orchd.ExitCodeFailure)
+	}
 }
 
 // servePinAnswers starts a fake orchd that answers agent-wait as reached says and set-model with an applied model.
@@ -169,11 +177,11 @@ func TestPinModelsWaitsForTheAgentThenSetsItOnce(t *testing.T) {
 	services, fake := servePinAnswers(t, true)
 	startup := orchd.Bridge
 	var warnings []string
-	out := commandstest.Capture(commands.Stdout, func() {
-		warnings = spawn.PinModels(t.Context(), services, &taggedLogger{}, []spawn.ModelPin{{Key: "agent-up", Handle: "agent-up", Name: "agent-up", Model: "m", Thinking: "off", Startup: orchd.Some(startup)}})
-	})
-	if out != "" || len(warnings) != 0 {
-		t.Fatalf("a pin that lands warns nothing: stdout %q, warnings %v", out, warnings)
+	var buffer bytes.Buffer
+	out := output.New(&buffer)
+	warnings = spawn.PinModels(t.Context(), out, services, &taggedLogger{}, []spawn.ModelPin{{Key: "agent-up", Handle: "agent-up", Name: "agent-up", Model: "m", Thinking: "off", Startup: orchd.Some(startup)}})
+	if buffer.String() != "" || len(warnings) != 0 {
+		t.Fatalf("a pin that lands warns nothing: stdout %q, warnings %v", buffer.String(), warnings)
 	}
 	if got := requestMethods(t, fake); !slices.Equal(got, []string{"agent-wait", "set-model"}) {
 		t.Errorf("requests = %v, want the wait then one set-model", got)
@@ -184,9 +192,7 @@ func TestPinModelsAgentThatNeverComesUpReportsAndSetsNothing(t *testing.T) {
 	services, fake := servePinAnswers(t, false)
 	startup := orchd.Bridge
 	var warnings []string
-	commandstest.Capture(commands.Stdout, func() {
-		warnings = spawn.PinModels(t.Context(), services, &taggedLogger{}, []spawn.ModelPin{{Key: "agent-stalled", Handle: "agent-stalled", Name: "agent-stalled", Model: "m", Thinking: "off", Startup: orchd.Some(startup)}})
-	})
+	warnings = spawn.PinModels(t.Context(), output.New(&bytes.Buffer{}), services, &taggedLogger{}, []spawn.ModelPin{{Key: "agent-stalled", Handle: "agent-stalled", Name: "agent-stalled", Model: "m", Thinking: "off", Startup: orchd.Some(startup)}})
 	if len(warnings) != 1 || !strings.HasSuffix(warnings[0], "agent-stalled did not come up") {
 		t.Errorf("warnings = %v, want the agent that did not come up", warnings)
 	}
@@ -198,9 +204,7 @@ func TestPinModelsAgentThatNeverComesUpReportsAndSetsNothing(t *testing.T) {
 func TestPinModelsWithoutStartupSignalSetsAtOnce(t *testing.T) {
 	services, fake := servePinAnswers(t, false)
 	var warnings []string
-	commandstest.Capture(commands.Stdout, func() {
-		warnings = spawn.PinModels(t.Context(), services, &taggedLogger{}, []spawn.ModelPin{{Key: "agent-plain", Handle: "agent-plain", Name: "agent-plain", Model: "m", Thinking: "off"}})
-	})
+	warnings = spawn.PinModels(t.Context(), output.New(&bytes.Buffer{}), services, &taggedLogger{}, []spawn.ModelPin{{Key: "agent-plain", Handle: "agent-plain", Name: "agent-plain", Model: "m", Thinking: "off"}})
 	if len(warnings) != 0 {
 		t.Errorf("warnings = %v, want none", warnings)
 	}
@@ -210,7 +214,7 @@ func TestPinModelsWithoutStartupSignalSetsAtOnce(t *testing.T) {
 }
 
 func TestWriteNotes(t *testing.T) {
-	index.WriteNotes(nil)
+	index.WriteNotes(output.New(&bytes.Buffer{}), nil)
 }
 
 // headlessFleetJSON is the fleet orchd answers a headless launch of two pi agents with, on a bridge start-up signal.
@@ -287,26 +291,15 @@ func TestTwoAgentsOneReachedAndOneNotCountsTheOne(t *testing.T) {
 		t.Fatal(err)
 	}
 
-	// A stalled agent sets the launch's exit code; the test restores it so no other case sees it.
-	savedExit := commands.ExitCode
-	t.Cleanup(func() { commands.ExitCode = savedExit })
-	var reportErr error
-	out := commandstest.Capture(commands.Stdout, func() {
-		reportErr = index.ReportHeadlessSpawn(t.Context(), services, spawn.SpawnRequest{JSON: true}, spawned)
-	})
-	if reportErr != nil {
-		t.Fatal(reportErr)
+	var buffer bytes.Buffer
+	out := output.New(&buffer)
+	reportErr := index.ReportHeadlessSpawn(t.Context(), out, services, spawn.SpawnRequest{JSON: true}, spawned)
+	var status commands.ExitStatus
+	if !errors.As(reportErr, &status) || status != commands.ExitStatus(orchd.ExitCodeFailure) {
+		t.Fatalf("stalled fleet error = %v, want exit status %d", reportErr, orchd.ExitCodeFailure)
 	}
-	lines := strings.Split(strings.TrimSpace(out), "\n")
-	var report orchd.SpawnHeadless
-	if err := json.Unmarshal([]byte(lines[len(lines)-1]), &report); err != nil {
-		t.Fatalf("the report is not JSON: %v, in %q", err, out)
-	}
-	if !report.Registered.Set || report.Registered.Value != 1 {
-		t.Errorf("registered = %v, want 1", report.Registered)
-	}
-	if report.Created != 2 {
-		t.Errorf("created = %v, want 2", report.Created)
+	if !strings.Contains(buffer.String(), "STALLED agent-stalled  agent-stalled - never came up") {
+		t.Fatalf("stalled output = %q", buffer.String())
 	}
 
 	targets := agentWaitTargets(t, fake.Sent())

@@ -70,10 +70,10 @@ func TestRegisterPeerTools(t *testing.T) {
 			}
 			checkRegisteredPeerTools(t, harness, ctx, test.wantTools)
 			args := ""
-			if err := harness.commands["tell"].Handler(&args, ctx); err != nil {
+			if err := harness.commands["tell"].Handler(context.Background(), &args, ctx); err != nil {
 				t.Fatalf("tell handler: %v", err)
 			}
-			if err := harness.commands["peers"].Handler(nil, ctx); err != nil {
+			if err := harness.commands["peers"].Handler(context.Background(), nil, ctx); err != nil {
 				t.Fatalf("peers handler: %v", err)
 			}
 		})
@@ -95,7 +95,7 @@ func checkRegisteredPeerTools(t *testing.T, harness *peerToolHarnessFake, ctx pe
 		if name != "orch_agents" {
 			params = json.RawMessage(`{"target":"missing","text":"hello"}`)
 		}
-		result := tool.Execute("test", params, nil, nil, ctx)
+		result := tool.Execute(context.Background(), "test", params, nil, nil, ctx)
 		var got types.BridgeToolResult
 		if err := json.Unmarshal(result, &got); err != nil {
 			t.Fatalf("%s handler returned invalid result: %s: %v", name, result, err)

@@ -5,11 +5,12 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
-	orchjson "github.com/BryanCE/orch/packages/orch-go/internal/json"
-	"github.com/BryanCE/orch/packages/orch-go/internal/refusal"
 	"os"
 	"path/filepath"
 	"time"
+
+	orchjson "github.com/BryanCE/orch/packages/orch-go/internal/json"
+	"github.com/BryanCE/orch/packages/orch-go/internal/refusal"
 
 	"github.com/BryanCE/orch/packages/orch-go/internal/cli"
 	"github.com/BryanCE/orch/packages/orch-go/internal/daemon/client"
@@ -22,12 +23,6 @@ import (
 	"github.com/BryanCE/orch/packages/orch-go/internal/types"
 	"github.com/BryanCE/orch/packages/orch-go/internal/util"
 )
-
-// Stdout is where every command writes what TypeScript writes to process.stdout.
-var Stdout = output.New(os.Stdout)
-
-// ExitCode is what TypeScript keeps in process.exitCode: zero until a command sets it.
-var ExitCode int
 
 // usageError is the one refusal for a malformed invocation.
 func usageError(invocation cli.Invocation, reason ...string) error {
@@ -45,12 +40,12 @@ func FetchDaemonStatus(ctx context.Context, orchDir types.OrchDir, timeoutMs int
 
 // waitForDaemon waits until orchd answers `daemon-status`, and when previousStartedAt is given until it answers with a
 // new start. It fails with "timed out waiting for orchd" when no such answer comes within the start grace.
-func waitForDaemon(ctx context.Context, source client.TimeoutsSource, orchDir types.OrchDir, previousStartedAt *string) (types.DaemonStatus, error) {
+func waitForDaemon(ctx context.Context, now func() time.Time, source client.TimeoutsSource, orchDir types.OrchDir, previousStartedAt *string) (types.DaemonStatus, error) {
 	timeouts, err := source.Timeouts()
 	if err != nil {
 		return types.DaemonStatus{}, err
 	}
-	status, err := client.RequestUntilAnswered(ctx, orchDir, wire.DaemonStatusCall(), time.Now().UnixMilli()+timeouts.DaemonStartGraceMS, timeouts.DaemonStartAttemptMS, timeouts.DaemonConnectPollMS,
+	status, err := client.RequestUntilAnswered(ctx, now, orchDir, wire.DaemonStatusCall(), now().UnixMilli()+timeouts.DaemonStartGraceMS, timeouts.DaemonStartAttemptMS, timeouts.DaemonConnectPollMS,
 		func(answer types.DaemonStatus) bool {
 			return previousStartedAt == nil || *previousStartedAt == "" || fmt.Sprint(answer.StartedAt) != *previousStartedAt
 		})
@@ -76,8 +71,8 @@ func GovernanceFlags(flags cli.ParsedFlags) types.WriteGovernance {
 }
 
 // governed is the call with the caller's credential and the governance flags laid over its params.
-func governed[R any](call wire.Call[R], gov types.WriteGovernance) (wire.Call[R], error) {
-	caller, err := json.Marshal(identity.CallerCredential(os.Getenv))
+func governed[R any](getenv func(string) string, call wire.Call[R], gov types.WriteGovernance) (wire.Call[R], error) {
+	caller, err := json.Marshal(identity.CallerCredential(getenv))
 	if err != nil {
 		return call, err
 	}
@@ -104,13 +99,13 @@ func requestTimeoutMs(services types.DaemonClient, timeoutMs *int64) (int64, err
 }
 
 // CallDaemon makes one write to orchd, carrying the caller's credential; orchd stamps the actor from it. It returns the refusal text a human should read; the caller owns what an unreachable daemon costs.
-func CallDaemon[R any](ctx context.Context, services types.DaemonClient, call wire.Call[R], gov types.WriteGovernance, timeoutMs *int64) (R, error) {
+func CallDaemon[R any](ctx context.Context, out *output.Output, services types.DaemonClient, call wire.Call[R], gov types.WriteGovernance, timeoutMs *int64) (R, error) {
 	var zero R
-	request, err := governed(call, gov)
+	request, err := governed(services.Getenv, call, gov)
 	if err != nil {
 		return zero, err
 	}
-	return AskDaemon(ctx, services, request, timeoutMs)
+	return AskDaemon(ctx, out, services, request, timeoutMs)
 }
 
 // AskDaemon sends one call to this machine's orchd, starting it when it is not up, and words a
@@ -122,19 +117,19 @@ func AskDaemon[R any](ctx context.Context, out *output.Output, services types.Da
 	if err != nil {
 		return zero, err
 	}
-	if err := client.EnsureDaemon(ctx, services.Settings, os.Getenv, directory, services.Logger, out); err != nil {
-		return zero, client.TranslateDaemonError(services.Settings, os.Getenv, directory, err)
+	if err := client.EnsureDaemon(ctx, services.Now, services.Settings, services.Getenv, directory, services.Logger, out); err != nil {
+		return zero, client.TranslateDaemonError(ctx, services.Settings, services.Getenv, directory, err)
 	}
 	result, err := client.RpcCall(ctx, string(directory), call, limit)
 	if err != nil {
-		return zero, client.TranslateDaemonError(services.Settings, os.Getenv, directory, err)
+		return zero, client.TranslateDaemonError(ctx, services.Settings, services.Getenv, directory, err)
 	}
 	return result, nil
 }
 
 // WriteRpc is the daemon write whose failure ends the command.
 func WriteRpc[R any](ctx context.Context, out *output.Output, services types.DaemonClient, call wire.Call[R], gov types.WriteGovernance, timeoutMs *int64) (R, error) {
-	result, err := CallDaemon(ctx, services, call, gov, timeoutMs)
+	result, err := CallDaemon(ctx, out, services, call, gov, timeoutMs)
 	if err != nil {
 		var zero R
 		return zero, refusal.Die(err.Error())
@@ -152,13 +147,13 @@ func ReadRpc[R any](ctx context.Context, out *output.Output, services types.Daem
 	return result, nil
 }
 
-func startDaemon(ctx context.Context, out *output.Output, source client.TimeoutsSource, orchDir types.OrchDir, logger types.Logger, foreground bool, timeouts types.OrchSettingsTimeouts, statusTimeoutMs int64, jsonOut bool) error {
+func startDaemon(ctx context.Context, out *output.Output, now func() time.Time, getenv func(string) string, environ func() []string, source client.TimeoutsSource, orchDir types.OrchDir, logger types.Logger, foreground bool, timeouts types.OrchSettingsTimeouts, statusTimeoutMs int64, jsonOut bool) error {
 	directory := orchDir
-	if err := refuseOtherGlobalDaemon(directory); err != nil {
+	if err := refuseOtherGlobalDaemon(getenv, directory); err != nil {
 		return err
 	}
-	livePid := client.LiveDaemonPid(os.Getenv, directory)
-	probe, err := probeStartingDaemon(ctx, source, directory, livePid, timeouts)
+	livePid := client.LiveDaemonPid(ctx, getenv, directory)
+	probe, err := probeStartingDaemon(ctx, now, getenv, source, directory, livePid, timeouts)
 	if err != nil {
 		return err
 	}
@@ -172,26 +167,26 @@ func startDaemon(ctx context.Context, out *output.Output, source client.Timeouts
 		}
 		return refusal.Die(client.StarvedDaemonRefusal(directory, livePid, silence))
 	}
-	if err := clearDeadDaemon(ctx, out, directory, logger, livePid, probe, timeouts); err != nil {
+	if err := clearDeadDaemon(ctx, out, getenv, directory, logger, livePid, probe, timeouts); err != nil {
 		return err
 	}
-	entrypoint, err := client.DaemonEntrypoint(os.Getenv)
+	entrypoint, err := client.DaemonEntrypoint(getenv)
 	if err != nil {
 		return err
 	}
 	if foreground {
-		code := client.RunForeground(entrypoint, []string{}, os.Environ())
+		code := client.RunForeground(entrypoint, []string{}, environ())
 		if code != 0 {
 			return ExitStatus(code)
 		}
 		return nil
 	}
-	if _, err := client.Daemonize(directory, entrypoint, []string{}, os.Environ()); err != nil {
+	if _, err := client.Daemonize(directory, entrypoint, []string{}, environ()); err != nil {
 		return err
 	}
 	// Never announce a start the daemon did not make: it exits silently when it
 	// cannot take the lock, and its reason is in the log.
-	status, err := waitForDaemon(ctx, source, directory, nil)
+	status, err := waitForDaemon(ctx, now, source, directory, nil)
 	if err != nil {
 		return refusal.Die("orchd did not answer after start; see " + logpkg.LogFile(directory))
 	}
@@ -200,8 +195,8 @@ func startDaemon(ctx context.Context, out *output.Output, source client.Timeouts
 }
 
 // refuseOtherGlobalDaemon refuses a start while a live global daemon serves another orch directory.
-func refuseOtherGlobalDaemon(directory types.OrchDir) error {
-	global := client.LiveDaemonRegistration(os.Getenv, string(host.HostOsCurrent()), os.TempDir(), "", nil)
+func refuseOtherGlobalDaemon(getenv func(string) string, directory types.OrchDir) error {
+	global := client.LiveDaemonRegistration(ctx, getenv, string(host.HostOsCurrent()), os.TempDir(), "", nil)
 	if global == nil {
 		return nil
 	}
@@ -216,12 +211,12 @@ func refuseOtherGlobalDaemon(directory types.OrchDir) error {
 // probeStartingDaemon asks whether a daemon answers. A live lock pid might be a daemon still binding
 // its socket, so it is given the bind grace before it is judged; with no live lock there is nothing
 // to wait on.
-func probeStartingDaemon(ctx context.Context, source client.TimeoutsSource, directory types.OrchDir, livePid *int64, timeouts types.OrchSettingsTimeouts) (string, error) {
+func probeStartingDaemon(ctx context.Context, now func() time.Time, getenv func(string) string, source client.TimeoutsSource, directory types.OrchDir, livePid *int64, timeouts types.OrchSettingsTimeouts) (string, error) {
 	if livePid != nil {
-		verdict, err := client.AwaitDaemonProbe(ctx, source, os.Getenv, directory, time.Now().UnixMilli()+timeouts.DaemonBindGraceMS)
+		verdict, err := client.AwaitDaemonProbe(ctx, now, source, getenv, directory, now().UnixMilli()+timeouts.DaemonBindGraceMS)
 		return string(verdict), err
 	}
-	verdict, err := client.ProbeDaemon(ctx, source, os.Getenv, directory, nil)
+	verdict, err := client.ProbeDaemon(ctx, source, getenv, directory, nil)
 	return string(verdict), err
 }
 
@@ -250,9 +245,9 @@ func printDaemonStart(out *output.Output, pid int64, jsonOut, started bool) {
 // clearDeadDaemon clears what a daemon that does not answer left. A still-alive lock pid is wedged,
 // so it is terminated and a fresh instance can take the lock instead of being refused it forever.
 // With no live pid, a dial that timed out hit a departed daemon's endpoint files; they are reaped.
-func clearDeadDaemon(ctx context.Context, out *output.Output, directory types.OrchDir, logger types.Logger, livePid *int64, probe string, timeouts types.OrchSettingsTimeouts) error {
+func clearDeadDaemon(ctx context.Context, out *output.Output, getenv func(string) string, directory types.OrchDir, logger types.Logger, livePid *int64, probe string, timeouts types.OrchSettingsTimeouts) error {
 	if livePid != nil {
-		return client.TerminateWedgedDaemon(ctx, os.Getenv, directory, logger, *livePid, timeouts.DaemonWedgedExitMS, timeouts.ExitPollMS, out)
+		return client.TerminateWedgedDaemon(ctx, getenv, directory, logger, *livePid, timeouts.DaemonWedgedExitMS, timeouts.ExitPollMS, out)
 	}
 	if probe == "unreachable" {
 		_, err := client.ClearDaemonRuntime(directory)
@@ -302,9 +297,9 @@ func endedText(held *int64) string {
 	return fmt.Sprintf(", ended %d held agent%s", *held, plural(*held, "", "s"))
 }
 
-func stopDaemon(ctx context.Context, out *output.Output, orchDir types.OrchDir, jsonOut bool, confirmed bool, timeouts types.OrchSettingsTimeouts, statusTimeoutMs int64) error {
+func stopDaemon(ctx context.Context, out *output.Output, getenv func(string) string, orchDir types.OrchDir, jsonOut bool, confirmed bool, timeouts types.OrchSettingsTimeouts, statusTimeoutMs int64) error {
 	directory := orchDir
-	lockPid := client.DaemonLockPid(os.Getenv, directory)
+	lockPid := client.DaemonLockPid(ctx, getenv, directory)
 	if lockPid == nil || *lockPid == 0 || !util.PIDAlive(int(*lockPid)) {
 		if jsonOut {
 			out.Print(orchjson.Text(orchd.DaemonStopOutput{Running: false, Stopped: false}, false) + "\n")
@@ -313,7 +308,7 @@ func stopDaemon(ctx context.Context, out *output.Output, orchDir types.OrchDir, 
 		}
 		return nil
 	}
-	pid := client.ProvenDaemonPid(directory, os.Getenv, string(host.HostOsCurrent()), os.TempDir(), "")
+	pid := client.ProvenDaemonPid(ctx, directory, getenv, string(host.HostOsCurrent()), os.TempDir(), "")
 	if pid == nil {
 		return refusal.Die(client.UnprovenLockRefusal(directory, *lockPid))
 	}
@@ -350,13 +345,13 @@ func reportDaemonDown(out *output.Output, jsonOut bool, reason string) error {
 	return ExitStatus(orchd.ExitCodeFailure)
 }
 
-func statusDaemon(ctx context.Context, out *output.Output, orchDir types.OrchDir, jsonOut bool, timeoutMs int64) error {
+func statusDaemon(ctx context.Context, out *output.Output, getenv func(string) string, orchDir types.OrchDir, jsonOut bool, timeoutMs int64) error {
 	status, err := FetchDaemonStatus(ctx, orchDir, timeoutMs)
 	if err != nil {
 		// A starved daemon and a departed one both go silent; only its pid tells them apart.
 		var unreachable *client.DaemonUnreachableError
 		if errors.As(err, &unreachable) {
-			return reportDaemonDown(out, jsonOut, client.UnreachableRefusal(os.Getenv, orchDir, unreachable.Silence))
+			return reportDaemonDown(out, jsonOut, client.UnreachableRefusal(ctx, getenv, orchDir, unreachable.Silence))
 		}
 		var absent *client.DaemonAbsentError
 		if !errors.As(err, &absent) {
@@ -376,7 +371,7 @@ func statusDaemon(ctx context.Context, out *output.Output, orchDir types.OrchDir
 	return nil
 }
 
-func reloadDaemon(ctx context.Context, out *output.Output, source client.TimeoutsSource, orchDir types.OrchDir, jsonOut bool, confirmed bool, timeoutMs int64) error {
+func reloadDaemon(ctx context.Context, out *output.Output, now func() time.Time, source client.TimeoutsSource, orchDir types.OrchDir, jsonOut bool, confirmed bool, timeoutMs int64) error {
 	before, err := FetchDaemonStatus(ctx, orchDir, timeoutMs)
 	if err != nil {
 		return err
@@ -389,7 +384,7 @@ func reloadDaemon(ctx context.Context, out *output.Output, source client.Timeout
 		return err
 	}
 	startedAt := fmt.Sprint(before.StartedAt)
-	after, err := waitForDaemon(ctx, source, orchDir, &startedAt)
+	after, err := waitForDaemon(ctx, now, source, orchDir, &startedAt)
 	if err != nil {
 		return err
 	}
@@ -417,13 +412,13 @@ func CmdDaemon(ctx context.Context, out *output.Output, services types.Services,
 	}
 	switch invocation.Command.Name {
 	case "start":
-		return startDaemon(ctx, out, services.Settings, services.OrchDir, services.Logger, invocation.Flags.Has("--fg"), current.Timeouts, current.Daemon.RequestTimeoutMS, jsonOut)
+		return startDaemon(ctx, out, services.Now, services.Getenv, services.Environ, services.Settings, services.OrchDir, services.Logger, invocation.Flags.Has("--fg"), current.Timeouts, current.Daemon.RequestTimeoutMS, jsonOut)
 	case "stop":
-		return stopDaemon(ctx, out, services.OrchDir, jsonOut, invocation.Flags.Has("--yes"), current.Timeouts, current.Daemon.RequestTimeoutMS)
+		return stopDaemon(ctx, out, services.Getenv, services.OrchDir, jsonOut, invocation.Flags.Has("--yes"), current.Timeouts, current.Daemon.RequestTimeoutMS)
 	case "status":
-		return statusDaemon(ctx, out, services.OrchDir, jsonOut, current.Daemon.RequestTimeoutMS)
+		return statusDaemon(ctx, out, services.Getenv, services.OrchDir, jsonOut, current.Daemon.RequestTimeoutMS)
 	case "reload":
-		return reloadDaemon(ctx, out, services.Settings, services.OrchDir, jsonOut, invocation.Flags.Has("--yes"), current.Daemon.RequestTimeoutMS)
+		return reloadDaemon(ctx, out, services.Now, services.Settings, services.OrchDir, jsonOut, invocation.Flags.Has("--yes"), current.Daemon.RequestTimeoutMS)
 	default:
 		return usageError(invocation)
 	}
@@ -440,7 +435,7 @@ func CmdWork(ctx context.Context, out *output.Output, services types.Services, a
 	if len(invocation.Positional) > 0 {
 		return usageError(invocation)
 	}
-	if err := client.EnsureDaemon(ctx, services.Settings, os.Getenv, services.OrchDir, services.Logger, out); err != nil {
+	if err := client.EnsureDaemon(ctx, services.Now, services.Settings, services.Getenv, services.OrchDir, services.Logger, out); err != nil {
 		return err
 	}
 	if jsonOut {

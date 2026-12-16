@@ -136,7 +136,7 @@ func NewRegistryOf(backends ...Backend) *Registry {
 // told of every attempt to run a plexer CLI. logger takes what a headless child's exit and the HUD report. Every function is required.
 func NewRegistry(ctx context.Context, getenv func(string) string, environ func() []string, now func() time.Time, random func() float64, records *types.AgentRecords, ptys types.HeldPtysByPid, headlessExit func(), observeToolExec func(types.ToolExecRecord), logger types.Logger) *Registry {
 	herdrBackend := herdr.NewHerdrBackend(ctx, getenv, now, observeToolExec)
-	orcaBackend := orca.NewOrcaBackend(getenv, now, observeToolExec)
+	orcaBackend := orca.NewOrcaBackend(ctx, getenv, now, observeToolExec)
 	r := NewRegistryOf(
 		wrapPlaced(herdrBackend),
 		wrapHeadless(headless.NewHeadlessBackend(records, func(exitErr error) {
@@ -144,12 +144,12 @@ func NewRegistry(ctx context.Context, getenv func(string) string, environ func()
 				logger.Debug("headless.child-exited", orchlog.Err(exitErr))
 			}
 			headlessExit()
-		}, environ)),
+		}, environ, now)),
 		wrapPlaced(tmux.NewTmuxBackend(getenv, now, observeToolExec)),
 		wrapPlaced(orcaBackend),
 		wrapPlaced(held.NewHeldBackend(ptys, environ)),
 	)
-	r.huds = paneHudProviders(herdr.NewHerdrHud(environ, now, random, observeToolExec, logger), orca.NewOrcaHud(orcaBackend))
+	r.huds = paneHudProviders(herdr.NewHerdrHud(ctx, environ, now, random, observeToolExec, logger), orca.NewOrcaHud(orcaBackend))
 	r.observe = observeToolExec
 	r.notifier = herdrBackend.Notifier()
 	return r

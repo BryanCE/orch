@@ -163,7 +163,7 @@ export async function conveneCouncil(state: DaemonState, params: ParamsOf<"counc
   const spawned = joinSpawned(seated, notes);
   insertCouncil(
     state.directory,
-    { id: randomUUID(), name: params.name, directory, convenedBy, scale, convenedAt: Date.now(), closedAt: null },
+    { id: randomUUID(), name: params.name, directory, convenedBy, scale, convenedAt: state.services.machine.now(), closedAt: null },
     spawned.agents.map((agent) => ({ agentId: agent.key, name: agent.name })),
   );
   return { outcome: "convened", directory, scale, spawned };
@@ -202,7 +202,7 @@ export async function councilRound(state: DaemonState, params: ParamsOf<"council
     });
     const worker = { harness: isAdapterId(view.harnessId) ? view.harnessId : null, context: workerHeaderContextOf(self, settings, view) };
     const accepted = await dispatch(state, { ...asker(params), target: member.agentId, text, worker });
-    askReview(directory, { dispatchId: accepted.id, councilId: council.id, round, member: member.name, askedAt: Date.now() });
+    askReview(directory, { dispatchId: accepted.id, councilId: council.id, round, member: member.name, askedAt: state.services.machine.now() });
     return accepted;
   });
   if (deliveries.length === 0) throw new CommandRefusal(`round ${round} of council ${council.name} reached no member. ${refused.map((refusal) => `${refusal.member}: ${refusal.reason}`).join(". ")}`);
@@ -243,7 +243,7 @@ export async function closeCouncilNamed(state: DaemonState, params: ParamsOf<"co
   const council = councilNamed(state, params);
   const sitting = sittingMembers(state.directory, council);
   for (const { member } of sitting) await closeAnywhere(state, { ...asker(params), key: member.agentId });
-  closeCouncil(state.directory, council.id, Date.now());
+  closeCouncil(state.directory, council.id, state.services.machine.now());
   state.wake.wake();
   return { closed: sitting.map(({ member }) => member.name) };
 }

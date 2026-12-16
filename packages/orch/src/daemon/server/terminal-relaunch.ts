@@ -43,7 +43,7 @@ export async function clearPrompt(state: DaemonState, pane: InputPane): Promise<
 export async function relaunchPlace(state: DaemonState, agent: HereAgent, place: { readonly role: RelaunchRole; readonly handle: BackendHandle }, argv: readonly string[], opts: BackendSpawnOpts): Promise<void> {
   await whileSwappingProcess(state.directory, agent.id, async () => {
     const launched = await place.role.relaunch(place.handle, argv, opts);
-    const now = Date.now();
+    const now = state.services.machine.now();
     recordProcess(state.directory, agent, now, launched.process);
     setHandle(state.directory, agent, now, String(launched.handle));
   });

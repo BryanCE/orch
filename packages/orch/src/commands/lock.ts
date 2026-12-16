@@ -36,13 +36,13 @@ async function awaitLock(services: Services, params: Omit<ParamsOf<"command-lock
   return settleLock(await readRpc(services, "command-lock", { ...params, hold: true }, timeouts.lock_wait_ms + daemon.request_timeout_ms));
 }
 
-function shellPath(): string {
-  return process.env.SHELL ?? (hostOs() === "windows" ? "bash" : "/bin/sh");
+function shellPath(getenv: (name: string) => string | undefined): string {
+  return getenv("SHELL") ?? (hostOs() === "windows" ? "bash" : "/bin/sh");
 }
 
 /** Run the command under the caller's shell, passing signals through; resolves its exit code. */
-function runShell(command: string, held: readonly string[]): Promise<number> {
-  const child = spawn(shellPath(), ["-c", command], { stdio: "inherit", env: { ...process.env, [HELD_LOCKS_ENV]: held.join("\n") } });
+function runShell(command: string, held: readonly string[], getenv: (name: string) => string | undefined, environ: () => Readonly<Record<string, string | undefined>>): Promise<number> {
+  const child = spawn(shellPath(getenv), ["-c", command], { stdio: "inherit", env: { ...environ(), [HELD_LOCKS_ENV]: held.join("\n") } });
   const forward = (signal: NodeJS.Signals) => { child.kill(signal); };
   const onSigint = () => { forward("SIGINT"); };
   const onSigterm = () => { forward("SIGTERM"); };
@@ -67,10 +67,10 @@ export async function cmdLock(services: Services, args: string[]): Promise<void>
   const command = separator === -1 ? "" : args.slice(separator + 1).join(" ");
   if (invocation.positional.length || !command.trim()) throw usageError(invocation);
   const self = await whoAmI(services);
-  const held = heldPatterns(process.env);
-  const taken = await awaitLock(services, { command, cwd: process.cwd(), pid: process.pid, agent: self.id, held, waitingSince: Date.now() });
+  const held = heldPatterns(services.machine.environ());
+  const taken = await awaitLock(services, { command, cwd: process.cwd(), pid: process.pid, agent: self.id, held, waitingSince: services.machine.now() });
   try {
-    process.exitCode = await runShell(command, [...held, ...taken]);
+    process.exitCode = await runShell(command, [...held, ...taken], services.machine.getenv, services.machine.environ);
   } finally {
     // An unlock orchd never heard is stale once this process exits; the next taker replaces it.
     if (taken.length) await askDaemon(services, "command-unlock", { pid: process.pid }).catch(() => undefined);

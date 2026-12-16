@@ -18,7 +18,7 @@ func TestStoreGrantsSpend(t *testing.T) {
 		t.Fatal(err)
 	}
 	t.Cleanup(func() {
-		if err := db.Close(); err != nil {
+		if err := db.Close(t.Context()); err != nil {
 			t.Error(err)
 		}
 	})
@@ -64,7 +64,7 @@ func TestStoreGrants(t *testing.T) {
 		t.Fatal(err)
 	}
 	t.Cleanup(func() {
-		if err := db.Close(); err != nil {
+		if err := db.Close(t.Context()); err != nil {
 			t.Error(err)
 		}
 	})

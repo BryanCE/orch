@@ -1,6 +1,7 @@
 package setup
 
 import (
+	"context"
 	"fmt"
 	"strings"
 
@@ -20,7 +21,7 @@ func RenderDoctorResults(out *output.Output, results []orchd.CheckFinding) {
 }
 
 // PickFixes multi-selects fixable findings; nil means cancellation and an empty slice means none are fixable.
-func PickFixes(p Prompter, fixable []FixableFinding) ([]string, error) {
+func PickFixes(ctx context.Context, p Prompter, fixable []FixableFinding) ([]string, error) {
 	options := make([]PromptOption, len(fixable))
 	for i, finding := range fixable {
 		label := finding.Label
@@ -32,7 +33,7 @@ func PickFixes(p Prompter, fixable []FixableFinding) ([]string, error) {
 		hint := finding.Description
 		options[i] = PromptOption{Value: string(finding.ID), Label: label, Hint: orchd.Some(hint), Checked: orchd.Some(checked)}
 	}
-	return PromptMultiselect(p, "Select fixes to apply (destructive ones are unchecked - review before selecting)", options)
+	return PromptMultiselect(ctx, p, "Select fixes to apply (destructive ones are unchecked - review before selecting)", options)
 }
 
 // FixableFinding is a doctor finding that offers a selectable fix.

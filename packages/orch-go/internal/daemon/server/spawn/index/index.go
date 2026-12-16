@@ -842,15 +842,15 @@ func settingsWithPrompts(projectSettings types.ProjectSettings, params wire.Spaw
 }
 
 // planCallerSpawn resolves the backend the spawn lands on and plans every agent against it.
-func planCallerSpawn(state *server.DaemonState, params wire.SpawnParams, caller admission.CallerSelf, settingsFile types.OrchSettings, environment agentEnvironment, notes *spawn.SpawnNotes) (spawn.SpawnSettings, error) {
+func planCallerSpawn(ctx context.Context, state *server.DaemonState, params wire.SpawnParams, caller admission.CallerSelf, settingsFile types.OrchSettings, environment agentEnvironment, notes *spawn.SpawnNotes) (spawn.SpawnSettings, error) {
 	services := state.Services
-	requested, err := spawn.PlexerRequest(state.Backends, params, settingsFile)
+	requested, err := spawn.PlexerRequest(ctx, state.Backends, params, settingsFile)
 	if err != nil {
 		return spawn.SpawnSettings{}, err
 	}
 	chosen := requested.Backend
 	if !params.Host.Set {
-		chosen, err = spawn.SpawnBackend(state.Backends, services.Logger, spawn.SpawnBackendSettings{Backend: string(requested.Backend.ID()), Space: params.Space.Value, BackendChosen: requested.BackendChosen}, environment.Plexer, notes)
+		chosen, err = spawn.SpawnBackend(ctx, state.Backends, services.Logger, spawn.SpawnBackendSettings{Backend: string(requested.Backend.ID()), Space: params.Space.Value, BackendChosen: requested.BackendChosen}, environment.Plexer, notes)
 		if err != nil {
 			return spawn.SpawnSettings{}, err
 		}
@@ -859,7 +859,7 @@ func planCallerSpawn(state *server.DaemonState, params wire.SpawnParams, caller 
 	if err != nil {
 		return spawn.SpawnSettings{}, err
 	}
-	settings0, err := spawn.PlanSpawn(state.Backends, admitted, settingsFile, placement.MaySpawnBelow(caller.Depth, settingsFile.Fleet.MaxDepth), chosen, state.PackageRoot(), state.Presence)
+	settings0, err := spawn.PlanSpawn(ctx, state.Backends, admitted, settingsFile, placement.MaySpawnBelow(caller.Depth, settingsFile.Fleet.MaxDepth), chosen, state.PackageRoot(), state.Presence)
 	if err != nil {
 		return spawn.SpawnSettings{}, err
 	}
@@ -953,7 +953,7 @@ func SpawnAgents(ctx context.Context, state *server.DaemonState, process spawn.P
 		return spawnResult{}, err
 	}
 	notes := &spawn.SpawnNotes{}
-	settings0, err := planCallerSpawn(state, params, caller, settingsFile, environment, notes)
+	settings0, err := planCallerSpawn(ctx, state, params, caller, settingsFile, environment, notes)
 	if err != nil {
 		return spawnResult{}, err
 	}
@@ -1264,7 +1264,7 @@ func TileAgent(ctx context.Context, state *server.DaemonState, process spawn.Pro
 		return wire.TileResult{}, err
 	}
 	settingsFile := projectSettings.Settings
-	backend, err := spawn.SelectBackend(state.Backends, params.Plexer.Value, settingsFile)
+	backend, err := spawn.SelectBackend(ctx, state.Backends, params.Plexer.Value, settingsFile)
 	if err != nil {
 		return wire.TileResult{}, err
 	}

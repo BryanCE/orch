@@ -2,6 +2,7 @@
 package doctor
 
 import (
+	"context"
 	"fmt"
 	"os"
 	"path/filepath"
@@ -21,13 +22,13 @@ var createTableName = regexp.MustCompile("(?i)^\\s*CREATE\\s+TABLE\\s+[`\\\"]?([
 var renameTableName = regexp.MustCompile("(?i)^\\s*ALTER\\s+TABLE\\s+[`\\\"]?([^`\\\"\\s]+)[`\\\"]?\\s+RENAME\\s+TO\\s+[`\\\"]?([^`\\\"\\s;]+)")
 
 // checkStore checks that the store exists, records migrations, and has every declared table.
-func checkStore(orchDir string) types.CheckResult {
+func checkStore(ctx context.Context, orchDir string) types.CheckResult {
 	file := filepath.Join(orchDir, orchd.StoreFilesDatabase)
 	if _, err := os.Stat(file); err != nil {
 		return types.CheckResult{CheckFinding: orchd.CheckFinding{Id: storeCheckID, Label: storeCheckLabel, Status: types.CheckStatusWarn, Detail: orchd.StoreFilesDatabase + " is absent"}}
 	}
 
-	inspection, err := store.InspectStoreFile(file)
+	inspection, err := store.InspectStoreFile(ctx, file)
 	if err != nil {
 		return storeFailure("cannot open " + orchd.StoreFilesDatabase + ": " + err.Error())
 	}

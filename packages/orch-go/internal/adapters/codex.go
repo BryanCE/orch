@@ -272,6 +272,6 @@ func (a *codexAdapter) InstallShim(_ types.OrchDir, _ types.OrchSettings, logger
 }
 
 // DiagnoseShim verifies the top-level notify key InstallShim writes. Repairing it is reinstalling it: InstallShim is idempotent.
-func (a *codexAdapter) DiagnoseShim(orchDir types.OrchDir, settingsValue types.OrchSettings, logger types.Logger) (types.CheckResult, error) {
+func (a *codexAdapter) DiagnoseShim(_ context.Context, orchDir types.OrchDir, settingsValue types.OrchSettings, logger types.Logger) (types.CheckResult, error) {
 	return diagnoseCodexNotifyShim(os.Getenv, func() error { return a.InstallShim(orchDir, settingsValue, logger, nil) })
 }

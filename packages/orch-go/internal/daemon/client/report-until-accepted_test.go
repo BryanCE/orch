@@ -5,6 +5,7 @@ import (
 	"reflect"
 	"sync"
 	"testing"
+	"time"
 
 	"github.com/BryanCE/orch/packages/orch-go/internal/daemon/client/clienttest"
 	"github.com/BryanCE/orch/packages/orch-go/internal/orchd"
@@ -62,6 +63,23 @@ func notRegistered(string) clienttest.Reply {
 }
 
 // reportWaitTiming is the timing the cases send with: a one-second report and a five-second wait.
+func reportClock() func() time.Time {
+	fixed := time.Date(2025, 1, 1, 0, 0, 0, 0, time.UTC)
+	return func() time.Time { return fixed }
+}
+
+func expiringReportClock() func() time.Time {
+	fixed := time.Date(2025, 1, 1, 0, 0, 0, 0, time.UTC)
+	calls := 0
+	return func() time.Time {
+		calls++
+		if calls > 1 {
+			return fixed.Add(time.Minute)
+		}
+		return fixed
+	}
+}
+
 func reportWaitTiming(pollMs int64) client.ReportTiming {
 	return client.ReportTiming{TimeoutMs: 1000, WaitMs: 5000, PollMs: pollMs}
 }
@@ -83,7 +101,7 @@ func TestReportUntilAcceptedRegisteredThenAccepted(t *testing.T) {
 	dir := clienttest.Dir(t)
 	fake := &scriptedOrchd{answerBy: registeredAnd(clienttest.Reply{Result: `{"ok":true}`})}
 	clienttest.ServeAnswers(t, dir, fake.answer)
-	accepted, err := client.ReportUntilAccepted(t.Context(), types.OrchDir(dir), reporterOf(), wire.ReportStatusCall(reportStatusParams()), reportWaitTiming(longPollMs))
+	accepted, err := client.ReportUntilAccepted(t.Context(), reportClock(), types.OrchDir(dir), reporterOf(), wire.ReportStatusCall(reportStatusParams()), reportWaitTiming(longPollMs))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -102,7 +120,7 @@ func TestReportUntilAcceptedNotRegisteredInTime(t *testing.T) {
 	fake := &scriptedOrchd{answerBy: notRegistered}
 	clienttest.ServeAnswers(t, dir, fake.answer)
 	timing := client.ReportTiming{TimeoutMs: 1000, WaitMs: 50, PollMs: longPollMs}
-	accepted, err := client.ReportUntilAccepted(t.Context(), types.OrchDir(dir), reporterOf(), wire.ReportStatusCall(reportStatusParams()), timing)
+	accepted, err := client.ReportUntilAccepted(t.Context(), expiringReportClock(), types.OrchDir(dir), reporterOf(), wire.ReportStatusCall(reportStatusParams()), timing)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -120,7 +138,7 @@ func TestReportUntilAcceptedRefusedReportIsFalseAtOnce(t *testing.T) {
 	dir := clienttest.Dir(t)
 	fake := &scriptedOrchd{answerBy: registeredAnd(clienttest.Reply{Refused: true})}
 	clienttest.ServeAnswers(t, dir, fake.answer)
-	accepted, err := client.ReportUntilAccepted(t.Context(), types.OrchDir(dir), reporterOf(), wire.ReportStatusCall(reportStatusParams()), reportWaitTiming(longPollMs))
+	accepted, err := client.ReportUntilAccepted(t.Context(), reportClock(), types.OrchDir(dir), reporterOf(), wire.ReportStatusCall(reportStatusParams()), reportWaitTiming(longPollMs))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -138,7 +156,7 @@ func TestReportUntilAcceptedUnreachableIsTriedAgain(t *testing.T) {
 	dir := clienttest.Dir(t)
 	fake := &scriptedOrchd{hangups: 1, answerBy: registeredAnd(clienttest.Reply{Result: `{"ok":true}`})}
 	clienttest.ServeAnswers(t, dir, fake.answer)
-	accepted, err := client.ReportUntilAccepted(t.Context(), types.OrchDir(dir), reporterOf(), wire.ReportStatusCall(reportStatusParams()), reportWaitTiming(30))
+	accepted, err := client.ReportUntilAccepted(t.Context(), reportClock(), types.OrchDir(dir), reporterOf(), wire.ReportStatusCall(reportStatusParams()), reportWaitTiming(30))
 	if err != nil {
 		t.Fatal(err)
 	}

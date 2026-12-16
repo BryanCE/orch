@@ -190,7 +190,7 @@ func LockCommand(state *server.DaemonState, ctx context.Context, db *store.Store
 			return ruling, nil
 		}
 		waitedMs := state.Clock().UnixMilli() - int64(params.WaitingSince)
-		held, err := state.Waits.Lock.SettledWithin(ctx, []string{pattern}, time.Duration(settings.LockWaitMs-waitedMs)*time.Millisecond, func() (bool, error) {
+		held, err := state.Waits.Lock.SettledWithin(ctx, []string{pattern}, time.Duration(settings.LockWaitMs-waitedMs)*time.Millisecond, state.Clock, func() (bool, error) {
 			next, err := ruleLock(state, ctx, db, book, settings, params, publish)
 			if err != nil {
 				return false, err
@@ -292,7 +292,7 @@ func firstLiveBlocker(ctx context.Context, state *server.DaemonState, db *store.
 		if own(row) {
 			continue
 		}
-		dead, err := server.HolderIsDead(state.Liveness, linked, row)
+		dead, err := server.HolderIsDead(ctx, state.Liveness, linked, row)
 		if err != nil {
 			return nil, err
 		}

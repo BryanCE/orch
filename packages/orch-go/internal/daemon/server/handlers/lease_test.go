@@ -42,7 +42,7 @@ func expectError(t *testing.T, err error, want string) {
 }
 
 func TestResolveTarget(t *testing.T) {
-	ctx, state := servertest.IdleState(t, t.TempDir())
+	ctx, state := servertest.IdleState(t.Context(), t, t.TempDir())
 	db := state.Store.Get()
 	_, err := handlers.XResolveTarget(ctx, db, "nobody")
 	expectError(t, err, `No agent matches "nobody".`)
@@ -54,7 +54,7 @@ func TestResolveTarget(t *testing.T) {
 }
 
 func TestDetachAgentUnleased(t *testing.T) {
-	ctx, state := servertest.IdleState(t, t.TempDir())
+	ctx, state := servertest.IdleState(t.Context(), t, t.TempDir())
 	db := state.Store.Get()
 	leaseTestAgent(t, ctx, db, "agent-a", orchd.Optional[string]{})
 	got, err := handlers.XDetachAgent(ctx, state.Liveness, db, "agent-a", "orch-1", types.LeaseOptions{})
@@ -64,7 +64,7 @@ func TestDetachAgentUnleased(t *testing.T) {
 }
 
 func TestAdoptAgentRefusals(t *testing.T) {
-	ctx, state := servertest.IdleState(t, t.TempDir())
+	ctx, state := servertest.IdleState(t.Context(), t, t.TempDir())
 	db := state.Store.Get()
 	leaseTestAgent(t, ctx, db, "root", orchd.Optional[string]{})
 	_, err := handlers.AdoptAgent(ctx, state.Liveness, db, "root", "orch-1", types.LeaseOptions{})
@@ -85,7 +85,7 @@ func TestAdoptAgentRefusals(t *testing.T) {
 }
 
 func TestRenameTarget(t *testing.T) {
-	ctx, state := servertest.IdleState(t, t.TempDir())
+	ctx, state := servertest.IdleState(t.Context(), t, t.TempDir())
 	db := state.Store.Get()
 	leaseTestAgent(t, ctx, db, "agent-a", orchd.Optional[string]{})
 	caller := "agent-a"
@@ -96,7 +96,7 @@ func TestRenameTarget(t *testing.T) {
 }
 
 func TestReapAgent(t *testing.T) {
-	ctx, state := servertest.IdleState(t, t.TempDir())
+	ctx, state := servertest.IdleState(t.Context(), t, t.TempDir())
 	db := state.Store.Get()
 	leaseTestAgent(t, ctx, db, "agent-a", orchd.Optional[string]{})
 	got, err := handlers.XReapAgent(ctx, state.Liveness, db, state.Control, "agent-a")
@@ -150,7 +150,7 @@ func unleasedReapOwnershipForTest(t *testing.T, reason orchd.ReapOwnershipUnleas
 }
 
 func TestReapForPeerMissing(t *testing.T) {
-	ctx, state := servertest.IdleState(t, t.TempDir())
+	ctx, state := servertest.IdleState(t.Context(), t, t.TempDir())
 	got, err := handlers.XReapForPeer(ctx, state.Liveness, state.Store.Get(), state.Control, "gone")
 	if err != nil || len(got) != 0 {
 		t.Fatalf("ReapForPeer = %v, %v", got, err)
@@ -158,7 +158,7 @@ func TestReapForPeerMissing(t *testing.T) {
 }
 
 func TestLeaseVerbsNeedAnActor(t *testing.T) {
-	ctx, state := servertest.IdleState(t, t.TempDir())
+	ctx, state := servertest.IdleState(t.Context(), t, t.TempDir())
 	const noRow = "orch has no row for this caller; run orch whoami to register it."
 	_, err := handlers.Detach(ctx, state, wire.DetachParams{Target: "x"})
 	expectError(t, err, noRow)
@@ -172,7 +172,7 @@ func TestLeaseVerbsNeedAnActor(t *testing.T) {
 }
 
 func TestAdoptNamesTargetsOrAll(t *testing.T) {
-	ctx, state := servertest.IdleState(t, t.TempDir())
+	ctx, state := servertest.IdleState(t.Context(), t, t.TempDir())
 	actor := "orch-1"
 	_, err := handlers.Adopt(ctx, state, wire.AdoptParams{Actor: actor})
 	expectError(t, err, "adopt names its targets or asks for --all")
@@ -184,7 +184,7 @@ func TestAdoptNamesTargetsOrAll(t *testing.T) {
 }
 
 func TestOrphansEmpty(t *testing.T) {
-	ctx, state := servertest.IdleState(t, t.TempDir())
+	ctx, state := servertest.IdleState(t.Context(), t, t.TempDir())
 	got, err := handlers.Orphans(ctx, state)
 	if err != nil || len(got.Agents) != 0 {
 		t.Fatalf("Orphans = %+v, %v", got, err)
@@ -192,7 +192,7 @@ func TestOrphansEmpty(t *testing.T) {
 }
 
 func TestReapNamesATarget(t *testing.T) {
-	ctx, state := servertest.IdleState(t, t.TempDir())
+	ctx, state := servertest.IdleState(t.Context(), t, t.TempDir())
 	_, err := handlers.Reap(ctx, state, wire.ReapParams{})
 	expectError(t, err, "reap names a target or asks for --dead")
 	actor := "orch-1"
@@ -204,13 +204,13 @@ func TestReapNamesATarget(t *testing.T) {
 }
 
 func TestRenameMissingTarget(t *testing.T) {
-	ctx, state := servertest.IdleState(t, t.TempDir())
+	ctx, state := servertest.IdleState(t.Context(), t, t.TempDir())
 	_, err := handlers.Rename(ctx, state, wire.RenameParams{Target: "nobody", Name: "x"})
 	expectError(t, err, `No agent matches "nobody".`)
 }
 
 func TestRenameHereMissingAgent(t *testing.T) {
-	ctx, state := servertest.IdleState(t, t.TempDir())
+	ctx, state := servertest.IdleState(t.Context(), t, t.TempDir())
 	_, err := handlers.XRenameHere(ctx, state, types.HereAgent{ID: "ghost", Host: "host-a"}, "worker")
 	expectError(t, err, `No agent matches "ghost".`)
 }

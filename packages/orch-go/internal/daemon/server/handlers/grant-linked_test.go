@@ -12,14 +12,14 @@ import (
 )
 
 func TestPeerGrantsRefusesWithoutAPeer(t *testing.T) {
-	ctx, state := servertest.IdleState(t, t.TempDir())
+	ctx, state := servertest.IdleState(t.Context(), t, t.TempDir())
 	if _, err := handlers.PeerGrants(ctx, state.Store.Get(), types.RpcRequestContext{}); err == nil {
 		t.Fatal("a request with no peer was served")
 	}
 }
 
 func TestPeerGrantRefusesWithoutAPeer(t *testing.T) {
-	ctx, state := servertest.IdleState(t, t.TempDir())
+	ctx, state := servertest.IdleState(t.Context(), t, t.TempDir())
 	decided, err := orchd.NewOriginDecisionDeny(orchd.OriginDecisionDeny{})
 	if err != nil {
 		t.Fatal(err)
@@ -30,7 +30,7 @@ func TestPeerGrantRefusesWithoutAPeer(t *testing.T) {
 }
 
 func TestPeerGrantsListsNothingForAPeerWithNoRequests(t *testing.T) {
-	ctx, state := servertest.IdleState(t, t.TempDir())
+	ctx, state := servertest.IdleState(t.Context(), t, t.TempDir())
 	peer := orchd.HostId("peer-a")
 	got, err := handlers.PeerGrants(ctx, state.Store.Get(), types.RpcRequestContext{Peer: orchd.Some(peer)})
 	if err != nil || len(got.Requests) != 0 {

@@ -100,7 +100,7 @@ describe("C3 foreign agents are untouchable", () => {
     agent(dir, "worker", "worker", "zombie-orch");
     acquireLease(dir, "worker", "zombie-orch", 2);
     expect(() => governWrite(daemonState(dir), "worker", { actor: "caller-orch" })).not.toThrow();
-    expect(adoptAgent(dir, "worker", "caller-orch")).toMatchObject({ adopted: true });
+    expect(adoptAgent(dir, "worker", "caller-orch", { now: () => Date.now() })).toMatchObject({ adopted: true });
   });
 
   // A1: the lease is the ONLY ownership mechanism. There is no second id space
@@ -132,7 +132,7 @@ describe("C4 steal", () => {
     agent(dir, "worker", "worker", "live-orch");
     acquireLease(dir, "worker", "live-orch", 2);
     expect(() => adoptAgent(dir, "worker", "new-orch")).toThrow(/leased by live orch/);
-    expect(adoptAgent(dir, "worker", "new-orch", { steal: true, now: 3 })).toMatchObject({ adopted: true });
+    expect(adoptAgent(dir, "worker", "new-orch", { steal: true, now: () => 3 })).toMatchObject({ adopted: true });
     expect(currentLease(dir, "worker")?.orchId).toBe("new-orch");
     const prior = row(orm(dir), sql`SELECT release_reason AS reason FROM agent_leases WHERE orch_id = ${"live-orch"}`);
     expect(prior).toMatchObject({ reason: "adopted" });
@@ -145,7 +145,7 @@ describe("C4 steal", () => {
     agent(dir, "worker", "worker");
     acquireLease(dir, "worker", "live-orch", 2);
     expect(() => detachAgent(dir, "worker", "caller-orch")).toThrow(/leased by live orch/);
-    expect(detachAgent(dir, "worker", "caller-orch", { steal: true, now: 3 })).toMatchObject({ released: true });
+    expect(detachAgent(dir, "worker", "caller-orch", { steal: true, now: () => 3 })).toMatchObject({ released: true });
     expect(currentLease(dir, "worker")).toBeNull();
   });
 });
@@ -289,7 +289,7 @@ describe("C5 a transfer does not disturb the agent", () => {
       process: row(orm(dir), sql`SELECT * FROM agent_processes WHERE agent_id = ${"worker"}`),
       status: readFileSync(statusPath, "utf8"),
     };
-    expect(adoptAgent(dir, "worker", "new-orch", { now: 3 })).toMatchObject({ adopted: true });
+    expect(adoptAgent(dir, "worker", "new-orch", { now: () => 3 })).toMatchObject({ adopted: true });
     expect({
       agent: row(orm(dir), sql`SELECT * FROM agents WHERE id = ${"worker"}`),
       process: row(orm(dir), sql`SELECT * FROM agent_processes WHERE agent_id = ${"worker"}`),
@@ -310,7 +310,7 @@ describe("C7 live by lease, history by provenance", () => {
     expect(leasesByOrch(dir, "born-orch").map((lease) => lease.agentId)).toEqual(["worker"]);
     expect(leasesByOrch(dir, "adopter-orch")).toEqual([]);
 
-    adoptAgent(dir, "worker", "adopter-orch", { now: 3 });
+    adoptAgent(dir, "worker", "adopter-orch", { now: () => 3 });
 
     // Live view followed the lease...
     expect(leasesByOrch(dir, "adopter-orch").map((lease) => lease.agentId)).toEqual(["worker"]);

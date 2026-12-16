@@ -10,8 +10,8 @@ import (
 
 // HolderIsDead is whether a lock's holder is dead, given the linked hosts. A holder on a host orch cannot
 // ask right now is unknown, never dead.
-func HolderIsDead(liveness *processplace.Liveness, linked map[orchd.HostId]store.LinkedHost, row store.CommandLockRow) (bool, error) {
-	state, err := liveness.Process(store.LockHolder(row), linked)
+func HolderIsDead(ctx context.Context, liveness *processplace.Liveness, linked map[orchd.HostId]store.LinkedHost, row store.CommandLockRow) (bool, error) {
+	state, err := liveness.Process(ctx, store.LockHolder(row), linked)
 	if err != nil {
 		return false, err
 	}
@@ -30,7 +30,7 @@ func ReleaseDeadHolders(ctx context.Context, liveness *processplace.Liveness, db
 		return err
 	}
 	for _, row := range rows {
-		dead, err := HolderIsDead(liveness, linked, row)
+		dead, err := HolderIsDead(ctx, liveness, linked, row)
 		if err != nil {
 			return err
 		}

@@ -19,7 +19,7 @@ export function endHeldAgents(state: DaemonState, why: string): void {
   for (const id of state.held.ids()) {
     // A login terminal is held too, and is no agent.
     if (agentView(directory, id)?.endedAt !== null) continue;
-    const now = Date.now();
+    const now = state.services.machine.now();
     const { previous, current } = writeAgentStatus(directory, placeHere(directory, id), { state: "exited", lastError: reason }, now);
     const was = previous !== undefined && isAgentState(previous.state) ? previous.state : "unknown";
     publishFromOrchd(state, transitionEventFromRow(directory, current, was, "exited"));

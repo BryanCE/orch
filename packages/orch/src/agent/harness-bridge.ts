@@ -19,6 +19,7 @@ import { readOnlyGate } from "../policy/read-only.ts";
 import { nonEmpty } from "../text.ts";
 import type { HarnessApi, HarnessBridge, HarnessIdentity } from "../types/agent.ts";
 import type { SettingsManager } from "../types/services.ts";
+import type { Machine } from "../machine.ts";
 
 /** Hex characters kept from the extension file digest. */
 const HASH_LENGTH = 12;
@@ -33,7 +34,7 @@ export function registerHarnessBridge(
   harness: HarnessApi,
   identity: HarnessIdentity,
   extensionHash: string,
-  options: { orchDir: OrchDir; settings: SettingsManager },
+  options: { orchDir: OrchDir; settings: SettingsManager; machine: Machine },
 ): HarnessBridge {
   // This bridge knows no plexer. What its environment composes was decided by
   // orch at spawn and stamped into the launch env; what its environment KNOWS is
@@ -41,7 +42,7 @@ export function registerHarnessBridge(
   const environment = agentEnvironment();
   const daemon = createDaemonLink(options.orchDir, options.settings);
 
-  const presence = createAgentPresence({ harness, identity, extensionHash, daemon });
+  const presence = createAgentPresence({ harness, identity, extensionHash, daemon, now: options.machine.now });
 
   async function refreshLabels(): Promise<void> {
     if (!environment.labels) return;
@@ -54,8 +55,10 @@ export function registerHarnessBridge(
     presence.writeStatus();
   }
 
-  const worker = isWorkerLaunch(process.env);
+  const environ = options.machine.environ();
+  const worker = isWorkerLaunch(environ);
   const { onBlockedChange } = registerAgentTools(harness, {
+    now: options.machine.now,
     presence,
     daemon,
     identity,
@@ -64,7 +67,7 @@ export function registerHarnessBridge(
     },
     refreshLabels,
     // A read-only agent keeps its harness's tools that read and orch's own.
-    readOnly: readOnlyGate(process.env, process.cwd(), { ...identity.tools, reads: [...identity.tools.reads, ...ORCH_TOOLS] }),
+    readOnly: readOnlyGate(environ, process.cwd(), { ...identity.tools, reads: [...identity.tools.reads, ...ORCH_TOOLS] }),
     worker,
   }, options.settings);
   // The point is a worker setting: a session orch did not launch keeps the harness default.

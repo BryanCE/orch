@@ -4,11 +4,12 @@ package commands
 
 import (
 	"context"
+
 	"github.com/BryanCE/orch/packages/orch-go/internal/identity"
-	"os"
 
 	"github.com/BryanCE/orch/packages/orch-go/internal/cli"
 	"github.com/BryanCE/orch/packages/orch-go/internal/orchd"
+	"github.com/BryanCE/orch/packages/orch-go/internal/output"
 	"github.com/BryanCE/orch/packages/orch-go/internal/protocol/wire"
 	"github.com/BryanCE/orch/packages/orch-go/internal/refusal"
 	"github.com/BryanCE/orch/packages/orch-go/internal/shared"
@@ -41,21 +42,21 @@ func LifecycleTargetName(resolved ResolvedLifecycle) string {
 
 // ResolveLifecycle is the lifecycle resolver, answered by orchd: the agent, who holds it, and where
 // it runs. It hands out no backend. A verb that acts on the agent asks orchd, which acts where it runs.
-func ResolveLifecycle(ctx context.Context, services types.DaemonClient, target string) (ResolvedLifecycle, error) {
-	return ReadRpc(ctx, services, wire.ResolveLifecycleCall(wire.ResolveLifecycleParams{Caller: identity.CallerCredential(os.Getenv), Target: target}), nil)
+func ResolveLifecycle(ctx context.Context, out *output.Output, services types.DaemonClient, target string) (ResolvedLifecycle, error) {
+	return ReadRpc(ctx, out, services, wire.ResolveLifecycleCall(wire.ResolveLifecycleParams{Caller: identity.CallerCredential(services.Getenv), Target: target}), nil)
 }
 
 // ResolveLifecycleArgument validates and resolves the first target in a lifecycle invocation.
-func ResolveLifecycleArgument(ctx context.Context, services types.DaemonClient, invocation cli.Invocation) (ResolvedLifecycle, error) {
+func ResolveLifecycleArgument(ctx context.Context, out *output.Output, services types.DaemonClient, invocation cli.Invocation) (ResolvedLifecycle, error) {
 	if len(invocation.Positional) == 0 || invocation.Positional[0] == "" {
 		return ResolvedLifecycle{}, cli.UsageErrorFor(invocation.Command, invocation.Path, "")
 	}
-	return ResolveLifecycle(ctx, services, invocation.Positional[0])
+	return ResolveLifecycle(ctx, out, services, invocation.Positional[0])
 }
 
 // ResolveOwnedLifecycle resolves a target and refuses a foreign holder unless the caller steals it.
-func ResolveOwnedLifecycle(ctx context.Context, services types.DaemonClient, self CallerSelf, target string, steal bool) (ResolvedLifecycle, error) {
-	resolved, err := ResolveLifecycle(ctx, services, target)
+func ResolveOwnedLifecycle(ctx context.Context, out *output.Output, services types.DaemonClient, self CallerSelf, target string, steal bool) (ResolvedLifecycle, error) {
+	resolved, err := ResolveLifecycle(ctx, out, services, target)
 	if err != nil {
 		return ResolvedLifecycle{}, err
 	}
@@ -66,8 +67,8 @@ func ResolveOwnedLifecycle(ctx context.Context, services types.DaemonClient, sel
 }
 
 // OwnedAgentKeys returns the identity keys held by this orch, optionally limited to live agents.
-func OwnedAgentKeys(ctx context.Context, services types.DaemonClient, live bool) ([]string, error) {
-	owned, err := ReadRpc(ctx, services, wire.OwnedAgentsCall(wire.OwnedAgentsParams{Caller: identity.CallerCredential(os.Getenv), Live: live}), nil)
+func OwnedAgentKeys(ctx context.Context, out *output.Output, services types.DaemonClient, live bool) ([]string, error) {
+	owned, err := ReadRpc(ctx, out, services, wire.OwnedAgentsCall(wire.OwnedAgentsParams{Caller: identity.CallerCredential(services.Getenv), Live: live}), nil)
 	if err != nil {
 		return nil, err
 	}
@@ -105,15 +106,15 @@ func RefuseForeignHolder(self CallerSelf, target string, holder orchd.Optional[s
 }
 
 // ResolveEntity asks orchd to resolve one target for this caller.
-func ResolveEntity(ctx context.Context, services types.DaemonClient, target string, options ResolveOptions) (ResolvedTarget, error) {
-	params := wire.ResolveTargetParams{Caller: identity.CallerCredential(os.Getenv), Target: target}
+func ResolveEntity(ctx context.Context, out *output.Output, services types.DaemonClient, target string, options ResolveOptions) (ResolvedTarget, error) {
+	params := wire.ResolveTargetParams{Caller: identity.CallerCredential(services.Getenv), Target: target}
 	if options.All {
 		params.All = orchd.Some(options.All)
 	}
 	if options.CrossSpace {
 		params.CrossSpace = orchd.Some(options.CrossSpace)
 	}
-	return ReadRpc(ctx, services, wire.ResolveTargetCall(params), nil)
+	return ReadRpc(ctx, out, services, wire.ResolveTargetCall(params), nil)
 }
 
 // ResolveOwnedOptions are the resolution options of ResolveOwnedTarget, and whether the caller overrides a holder.
@@ -124,7 +125,7 @@ type ResolveOwnedOptions struct {
 
 // ResolveOwnedTarget resolves, then refuses a target a live foreign holder owns unless the caller passed
 // --steal. A steal or a space crossing is operator-only, refused before resolution so the message names the flag.
-func ResolveOwnedTarget(ctx context.Context, services types.DaemonClient, self CallerSelf, target string, options ResolveOwnedOptions) (ResolvedTarget, error) {
+func ResolveOwnedTarget(ctx context.Context, out *output.Output, services types.DaemonClient, self CallerSelf, target string, options ResolveOwnedOptions) (ResolvedTarget, error) {
 	if options.CrossSpace {
 		if err := RefuseNonOperatorOverride(self, "--space"); err != nil {
 			return ResolvedTarget{}, err
@@ -135,7 +136,7 @@ func ResolveOwnedTarget(ctx context.Context, services types.DaemonClient, self C
 			return ResolvedTarget{}, err
 		}
 	}
-	resolved, err := ResolveEntity(ctx, services, target, options.ResolveOptions)
+	resolved, err := ResolveEntity(ctx, out, services, target, options.ResolveOptions)
 	if err != nil {
 		return ResolvedTarget{}, err
 	}

@@ -169,9 +169,9 @@ func (d *daemonLink) stageLaunchClaim(session *client.HarnessSession, credential
 }
 
 // Attach opens the persistent link and announces this agent. Deliveries arrive until Detach.
-func (d *daemonLink) Attach(key string, onDelivery func(orchd.BridgeDelivery), onUnknownKey func()) {
+func (d *daemonLink) Attach(ctx context.Context, key string, onDelivery func(orchd.BridgeDelivery), onUnknownKey func()) {
 	d.Detach()
-	ctx, cancel := context.WithCancel(context.Background())
+	ctx, cancel := context.WithCancel(ctx)
 	d.mu.Lock()
 	d.attachWanted = true
 	d.attachedKey = orchd.Some(key)

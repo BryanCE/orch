@@ -66,14 +66,14 @@ type orcaBackend struct {
 var _ types.Backend[orcaHandle] = (*orcaBackend)(nil)
 
 // orcaBackendOf composes the Orca backend from its dependencies.
-func orcaBackendOf(executor orcaExecutor, getenv func(string) string, now func() time.Time) *orcaBackend {
-	return &orcaBackend{getenv: getenv, cli: newOrcaCli(context.Background(), executor, now)}
+func orcaBackendOf(ctx context.Context, executor orcaExecutor, getenv func(string) string, now func() time.Time) *orcaBackend {
+	return &orcaBackend{getenv: getenv, cli: newOrcaCli(ctx, executor, now)}
 }
 
 // NewOrcaBackend is the Orca backend over the real runner and the environment given, timed by now, with
 // observe told of every attempt to run Orca.
-func NewOrcaBackend(getenv func(string) string, now func() time.Time, observe func(types.ToolExecRecord)) *orcaBackend {
-	return orcaBackendOf(backends.RunnerPlexerExecutor(run.Exec, now, observe), getenv, now)
+func NewOrcaBackend(ctx context.Context, getenv func(string) string, now func() time.Time, observe func(types.ToolExecRecord)) *orcaBackend {
+	return orcaBackendOf(ctx, backends.RunnerPlexerExecutor(run.Exec, now, observe), getenv, now)
 }
 
 // ID is the backend's id.

@@ -528,13 +528,15 @@ func (book *Book) heldPresenceOf(ctx context.Context, db *store.Store) (*heldPre
 	}
 	book.held[db] = current
 	book.heldMu.Unlock()
+	// Store listeners outlive the request that first loaded presence, so detach their work from its cancellation.
+	listenerCtx := context.WithoutCancel(ctx)
 	db.OnAgentRefreshed(func(agentID types.AgentId) {
-		if err := book.refreshProcess(context.Background(), db, agentID); err != nil {
+		if err := book.refreshProcess(listenerCtx, db, agentID); err != nil {
 			book.reportFailure(err)
 		}
 	})
 	db.OnRunUpserted(func(s *store.Store, run orchd.RunRecord) {
-		if err := book.applyRun(context.Background(), s, run); err != nil {
+		if err := book.applyRun(listenerCtx, s, run); err != nil {
 			book.reportFailure(err)
 		}
 	})

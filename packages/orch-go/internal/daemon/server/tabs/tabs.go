@@ -275,7 +275,7 @@ func TabVerb(ctx context.Context, state *server.DaemonState, params wire.TabPara
 	if err != nil {
 		return tabResult{}, err
 	}
-	backend, err := spawn.SelectBackend(state.Backends, "", settings)
+	backend, err := spawn.SelectBackend(ctx, state.Backends, "", settings)
 	if err != nil {
 		return tabResult{}, err
 	}

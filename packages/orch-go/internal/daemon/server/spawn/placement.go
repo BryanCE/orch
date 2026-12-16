@@ -362,10 +362,10 @@ type agentWorkspace struct {
 
 // PrepareWorkspace makes the agent's workspace and has its harness trust it. A worktree is a
 // directory no harness has seen, so every launch path comes through here.
-func PrepareWorkspace(proc Process, from string, intent *worktrees.WorktreeIntent, name string, adapter types.AgentAdapter) (agentWorkspace, error) {
+func PrepareWorkspace(ctx context.Context, proc Process, from string, intent *worktrees.WorktreeIntent, name string, adapter types.AgentAdapter) (agentWorkspace, error) {
 	workspace := agentWorkspace{Cwd: from}
 	if intent != nil {
-		placed, err := worktrees.CreateAgentWorktree(proc.Getenv, *intent, from, name, proc.Exec, proc.Runner)
+		placed, err := worktrees.CreateAgentWorktree(ctx, proc.Getenv, *intent, from, name, proc.Exec, proc.Runner)
 		if err != nil {
 			return agentWorkspace{}, err
 		}
@@ -381,11 +381,11 @@ func PrepareWorkspace(proc Process, from string, intent *worktrees.WorktreeInten
 }
 
 // DiscardUnusedWorkspace takes back a worktree whose agent never came up, so a retry can use the name.
-func DiscardUnusedWorkspace(proc Process, logger types.Logger, intent *worktrees.WorktreeIntent, worktree *types.AgentWorktree) {
+func DiscardUnusedWorkspace(ctx context.Context, proc Process, logger types.Logger, intent *worktrees.WorktreeIntent, worktree *types.AgentWorktree) {
 	if intent == nil || worktree == nil {
 		return
 	}
-	worktrees.DiscardFreshWorktree(proc.Getenv, *worktree, intent.Config, func(message string) {
+	worktrees.DiscardFreshWorktree(ctx, proc.Getenv, *worktree, intent.Config, func(message string) {
 		logger.Warn("spawn.worktree-discard-failed", orchlog.Text("message", message))
 	}, proc.Runner)
 }
@@ -405,13 +405,13 @@ func placeAgent(ctx context.Context, proc Process, packageRoot string, db *store
 	if err != nil {
 		return orchd.SpawnCreatedAgent{}, err
 	}
-	workspace, err := PrepareWorkspace(proc, settings.Cwd, settings.Worktree, name, adapter)
+	workspace, err := PrepareWorkspace(ctx, proc, settings.Cwd, settings.Worktree, name, adapter)
 	if err != nil {
 		return orchd.SpawnCreatedAgent{}, err
 	}
 	projectDir, err := project.ProjectDirectory(ctx, db, self.Id, settings.Cwd)
 	if err != nil {
-		DiscardUnusedWorkspace(proc, services.Logger, settings.Worktree, workspace.Worktree)
+		DiscardUnusedWorkspace(ctx, proc, services.Logger, settings.Worktree, workspace.Worktree)
 		return orchd.SpawnCreatedAgent{}, err
 	}
 	thinking := plan.Thinking
@@ -438,7 +438,7 @@ func placeAgent(ctx context.Context, proc Process, packageRoot string, db *store
 		Owner:           self.Id,
 	}, settings.Tiling.FirstSplit, role)
 	if err != nil {
-		DiscardUnusedWorkspace(proc, services.Logger, settings.Worktree, workspace.Worktree)
+		DiscardUnusedWorkspace(ctx, proc, services.Logger, settings.Worktree, workspace.Worktree)
 		return orchd.SpawnCreatedAgent{}, err
 	}
 	return created, nil
@@ -514,12 +514,12 @@ type SpawnBackendSettings struct {
 // plexer the fleet lands beside the caller. A plexer the human chose, `--plexer` or `settings.json`,
 // opens its own home, and that opening is what the human grants. Outside every plexer, with none
 // chosen, the default is headless: a plexer orch only probed is a window nobody asked for.
-func SpawnBackend(backends *registry.Registry, logger types.Logger, settings SpawnBackendSettings, callerPlexer orchd.Optional[string], notes *SpawnNotes) (types.Backend[types.BackendHandle], error) {
-	backendValue, err := backends.ResolveBackend(context.Background(), registry.ResolveBackendOptions{Configured: orchd.Some(settings.Backend)})
+func SpawnBackend(ctx context.Context, backends *registry.Registry, logger types.Logger, settings SpawnBackendSettings, callerPlexer orchd.Optional[string], notes *SpawnNotes) (types.Backend[types.BackendHandle], error) {
+	backendValue, err := backends.ResolveBackend(ctx, registry.ResolveBackendOptions{Configured: orchd.Some(settings.Backend)})
 	if err != nil {
 		return nil, err
 	}
-	backend, err := registry.AgentBackend(context.Background(), backendValue)
+	backend, err := registry.AgentBackend(ctx, backendValue)
 	if err != nil {
 		return nil, err
 	}
@@ -545,5 +545,5 @@ func SpawnBackend(backends *registry.Registry, logger types.Logger, settings Spa
 	if err != nil {
 		return nil, err
 	}
-	return registry.AgentBackend(context.Background(), headless)
+	return registry.AgentBackend(ctx, headless)
 }

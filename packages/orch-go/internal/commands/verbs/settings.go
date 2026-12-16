@@ -221,7 +221,7 @@ func agentInput(current types.OrchSettings) policy.AgentSettingsInput {
 
 func writeAgentWritable(ctx context.Context, out *output.Output, session *commands.SettingsSession, keys []string) error {
 	if err := save(ctx, session, func() error {
-		return session.Registry.WriteRegisteredSetting(session.Global, policy.WritableSettingsKey, types.TextListValue(keys))
+		return session.Registry.WriteRegisteredSetting(ctx, session.Global, policy.WritableSettingsKey, types.TextListValue(keys))
 	}); err != nil {
 		return err
 	}
@@ -287,7 +287,7 @@ func setSingleSetting(ctx context.Context, out *output.Output, services types.Da
 		if err != nil {
 			return err
 		}
-		listed, err := promptChange(ctx, services, session, local, change)
+		listed, err := promptChange(ctx, out, services, session, local, change)
 		if err != nil {
 			return err
 		}
@@ -303,7 +303,7 @@ func setSingleSetting(ctx context.Context, out *output.Output, services types.Da
 		return refusal.Die(fmt.Sprintf("%s: %s.", key, parsed.Reason))
 	}
 	if err := save(ctx, session, func() error {
-		return session.Registry.WriteRegisteredSetting(scope.target, key, parsed.Value)
+		return session.Registry.WriteRegisteredSetting(ctx, scope.target, key, parsed.Value)
 	}); err != nil {
 		return err
 	}
@@ -318,7 +318,7 @@ func clearSingleSetting(ctx context.Context, out *output.Output, services types.
 		if err != nil {
 			return err
 		}
-		if _, err := promptChange(ctx, services, session, local, change); err != nil {
+		if _, err := promptChange(ctx, out, services, session, local, change); err != nil {
 			return err
 		}
 		out.Print(fmt.Sprintf("%s cleared%s\n", key, onHost(session)))
@@ -329,7 +329,7 @@ func clearSingleSetting(ctx context.Context, out *output.Output, services types.
 		return err
 	}
 	if err := save(ctx, session, func() error {
-		return session.Registry.ClearRegisteredSetting(scope.target, key)
+		return session.Registry.ClearRegisteredSetting(ctx, scope.target, key)
 	}); err != nil {
 		return err
 	}
@@ -344,13 +344,13 @@ func switchDefault(ctx context.Context, out *output.Output, session *commands.Se
 			if err != nil {
 				return err
 			}
-			return session.Registry.WriteRegisteredSetting(session.Global, "defaults.adapter", types.ChoiceValue(checked))
+			return session.Registry.WriteRegisteredSetting(ctx, session.Global, "defaults.adapter", types.ChoiceValue(checked))
 		}
 		checked, err := composition.ValidateSetupFlag(key, value, idStrings(orchd.BackendIdValues))
 		if err != nil {
 			return err
 		}
-		return session.Registry.WriteRegisteredSetting(session.Global, "defaults.backend", types.ChoiceValue(checked))
+		return session.Registry.WriteRegisteredSetting(ctx, session.Global, "defaults.backend", types.ChoiceValue(checked))
 	}); err != nil {
 		return err
 	}
@@ -398,7 +398,7 @@ func settingsModels(ctx context.Context, out *output.Output, services types.Serv
 	// needs a way to say "ask again now" rather than picking from yesterday's list.
 	if flags.Has("--refresh") {
 		commandMs := current.Timeouts.AdapterCommandMS
-		if _, err := commands.AskDaemon(ctx, client, wire.CatalogueRefreshCall(wire.CatalogueRefreshParams{Host: session.Host}), &commandMs); err != nil {
+		if _, err := commands.AskDaemon(ctx, out, client, wire.CatalogueRefreshCall(wire.CatalogueRefreshParams{Host: session.Host}), &commandMs); err != nil {
 			return err
 		}
 	}
@@ -406,7 +406,7 @@ func settingsModels(ctx context.Context, out *output.Output, services types.Serv
 	if modelGiven {
 		modelFlags = append(modelFlags, model)
 	}
-	chosen, err := composition.ResolveHarnessModels(ctx, prompter, &current, commands.SetupProbes(client, session.Host).Offers, modelFlags, targets, interactive)
+	chosen, err := composition.ResolveHarnessModels(ctx, prompter, &current, commands.SetupProbes(out, client, session.Host).Offers, modelFlags, targets, interactive)
 	if err != nil {
 		return err
 	}
@@ -492,16 +492,16 @@ func writeSkillsSettings(ctx context.Context, session *commands.SettingsSession,
 		wanted = flags.install.Value
 	}
 	if err := save(ctx, session, func() error {
-		if err := session.Registry.WriteRegisteredSetting(session.Global, "skills.install", types.BooleanValue(wanted)); err != nil {
+		if err := session.Registry.WriteRegisteredSetting(ctx, session.Global, "skills.install", types.BooleanValue(wanted)); err != nil {
 			return err
 		}
 		if flags.storeFlag.Set {
-			if err := session.Registry.WriteRegisteredSetting(session.Global, "skills.store", types.TextValue(js.Trim(flags.storeFlag.Value))); err != nil {
+			if err := session.Registry.WriteRegisteredSetting(ctx, session.Global, "skills.store", types.TextValue(js.Trim(flags.storeFlag.Value))); err != nil {
 				return err
 			}
 		}
 		if flags.link != nil {
-			return session.Registry.WriteRegisteredSetting(session.Global, "skills.link", types.MultiValue(flags.link))
+			return session.Registry.WriteRegisteredSetting(ctx, session.Global, "skills.link", types.MultiValue(flags.link))
 		}
 		return nil
 	}); err != nil {
@@ -541,7 +541,7 @@ func settingsSkills(ctx context.Context, out *output.Output, services types.Daem
 	}
 	placed := []string{}
 	if wanted {
-		installed, err := commands.WriteRpc(ctx, services, wire.SkillsInstallCall(wire.SkillsInstallParams{Host: session.Host, Store: roots.store, Link: append([]string{}, roots.link...)}), types.WriteGovernance{}, nil)
+		installed, err := commands.WriteRpc(ctx, out, services, wire.SkillsInstallCall(wire.SkillsInstallParams{Host: session.Host, Store: roots.store, Link: append([]string{}, roots.link...)}), types.WriteGovernance{}, nil)
 		if err != nil {
 			return err
 		}
@@ -667,10 +667,10 @@ func printNotifyEntries(out *output.Output, session *commands.SettingsSession, a
 }
 
 // notifierChoice is the sink named id among those the session's host offers.
-func notifierChoice(ctx context.Context, services types.Services, session *commands.SettingsSession, id string) (*orchd.NotifierChoice, error) {
+func notifierChoice(ctx context.Context, out *output.Output, services types.Services, session *commands.SettingsSession, id string) (*orchd.NotifierChoice, error) {
 	client := settingsDaemon(services)
 	machineMs := commands.MachineMs(client)
-	probe, err := commands.AskDaemon(ctx, client, wire.NotifierProbeCall(wire.NotifierProbeParams{Host: session.Host}), &machineMs)
+	probe, err := commands.AskDaemon(ctx, out, client, wire.NotifierProbeCall(wire.NotifierProbeParams{Host: session.Host}), &machineMs)
 	if err != nil {
 		return nil, err
 	}
@@ -748,7 +748,7 @@ func addNotifyEntry(ctx context.Context, out *output.Output, services types.Serv
 		return cli.UsageErrorFor(invocation.Command, invocation.Path, "")
 	}
 	id := positional[0]
-	choice, err := notifierChoice(ctx, services, session, id)
+	choice, err := notifierChoice(ctx, out, services, session, id)
 	if err != nil {
 		return err
 	}
@@ -862,7 +862,7 @@ func settingsNotify(ctx context.Context, out *output.Output, services types.Serv
 }
 
 // promptChange asks orchd to list or change one level's prompt entries: the global file, or with --local this project's.
-func promptChange(ctx context.Context, services types.DaemonClient, session *commands.SettingsSession, local bool, change orchd.PromptChange) (wire.PromptEntriesResult, error) {
+func promptChange(ctx context.Context, out *output.Output, services types.DaemonClient, session *commands.SettingsSession, local bool, change orchd.PromptChange) (wire.PromptEntriesResult, error) {
 	var project orchd.Optional[string]
 	if local {
 		if err := requireLocal(session); err != nil {
@@ -873,7 +873,7 @@ func promptChange(ctx context.Context, services types.DaemonClient, session *com
 			project = orchd.Some(directory)
 		}
 	}
-	return commands.WriteRpc(ctx, services, wire.PromptEntriesCall(wire.PromptEntriesParams{Host: session.Host, Project: project, Change: change}), types.WriteGovernance{}, nil)
+	return commands.WriteRpc(ctx, out, services, wire.PromptEntriesCall(wire.PromptEntriesParams{Host: session.Host, Project: project, Change: change}), types.WriteGovernance{}, nil)
 }
 
 func printPromptEntries(out *output.Output, listed wire.PromptEntriesResult, layer string) {
@@ -966,7 +966,7 @@ func settingsPrompt(ctx context.Context, out *output.Output, services types.Daem
 	if err != nil {
 		return err
 	}
-	listed, err := promptChange(ctx, services, session, local, change)
+	listed, err := promptChange(ctx, out, services, session, local, change)
 	if err != nil {
 		return err
 	}
@@ -989,7 +989,7 @@ func signerRow(ctx context.Context, services types.DaemonClient, runner run.Runn
 	}
 	row := &shell.SignerRow{Shown: shown(current)}
 	row.Set = func(to shell.SignerChoice) (string, error) {
-		changed, err := commands.SetSigner(ctx, services, to, runner)
+		changed, err := commands.SetSigner(ctx, out, services, to, runner)
 		if err != nil {
 			return "", err
 		}
@@ -1039,7 +1039,7 @@ func launchSettingsEditor(ctx context.Context, services types.Services, session 
 				case orchd.PromptChangeAdd, orchd.PromptChangeClear, orchd.PromptChangeList, orchd.PromptChangeRemove:
 				}
 			}
-			return commands.CallDaemon(ctx, client, wire.PromptEntriesCall(wire.PromptEntriesParams{Host: session.Host, Project: project, Change: change}), types.WriteGovernance{}, nil)
+			return commands.CallDaemon(ctx, out, client, wire.PromptEntriesCall(wire.PromptEntriesParams{Host: session.Host, Project: project, Change: change}), types.WriteGovernance{}, nil)
 		},
 	}
 	if !session.Host.Set {
@@ -1050,7 +1050,7 @@ func launchSettingsEditor(ctx context.Context, services types.Services, session 
 		return refusal.Die(err.Error())
 	}
 	defer func() { err = errors.Join(err, restore()) }()
-	if err := shell.RunSettingsEditor(ctx, layers, saveMode, commands.SetupProbes(client, session.Host).Offers, terminal); err != nil {
+	if err := shell.RunSettingsEditor(ctx, layers, saveMode, commands.SetupProbes(out, client, session.Host).Offers, terminal); err != nil {
 		return refusal.Die(err.Error())
 	}
 	return nil
@@ -1303,7 +1303,7 @@ func CmdSettings(ctx context.Context, out *output.Output, reg *settings.Registry
 		directory = commands.ProjectDirectoryOf(services.Settings)
 	}
 	client := settingsDaemon(services)
-	opened, err := commands.OpenSettingsSession(ctx, reg, client, host, directory)
+	opened, err := commands.OpenSettingsSession(ctx, out, reg, client, host, directory)
 	if err != nil {
 		return refusal.Die(err.Error())
 	}
@@ -1462,7 +1462,7 @@ func thinkingOverrides(byHarness map[types.AdapterId]types.ThinkingLevel) types.
 
 func writeThinking(ctx context.Context, out *output.Output, session *commands.SettingsSession, key string, value types.SettingValue, output string) error {
 	if err := save(ctx, session, func() error {
-		return session.Registry.WriteRegisteredSetting(session.Global, key, value)
+		return session.Registry.WriteRegisteredSetting(ctx, session.Global, key, value)
 	}); err != nil {
 		return err
 	}

@@ -64,7 +64,7 @@ type HerdrHud struct {
 
 // createHerdrHud builds the Herdr pane HUD provider over a herdr CLI, the process environment, a clock,
 // the request that reaches herdr's socket, and a random source.
-func createHerdrHud(cli herdrCLI, environment shared.PlexerEnv, now func() time.Time, request socketRequest, random func() float64, logger types.Logger) *HerdrHud {
+func createHerdrHud(ctx context.Context, cli herdrCLI, environment shared.PlexerEnv, now func() time.Time, request socketRequest, random func() float64, logger types.Logger) *HerdrHud {
 	return &HerdrHud{
 		HudPaneRoleSet: backends.HudPaneRoles(types.BackendIdHerdr),
 		cli:            cli,
@@ -79,7 +79,7 @@ func createHerdrHud(cli herdrCLI, environment shared.PlexerEnv, now func() time.
 
 // NewHerdrHud builds the HUD over the real herdr binary and this process's environment, timed by now,
 // with observe told of every attempt to run herdr.
-func NewHerdrHud(environ func() []string, now func() time.Time, random func() float64, observe func(types.ToolExecRecord), logger types.Logger) *HerdrHud {
+func NewHerdrHud(ctx context.Context, environ func() []string, now func() time.Time, random func() float64, observe func(types.ToolExecRecord), logger types.Logger) *HerdrHud {
 	environment := shared.PlexerEnv{}
 	for _, entry := range environ() {
 		if name, value, ok := strings.Cut(entry, "="); ok {
@@ -89,7 +89,7 @@ func NewHerdrHud(environ func() []string, now func() time.Time, random func() fl
 	request := func(ctx context.Context, socket string, payload json.RawMessage, timeoutMs int64) (string, error) {
 		return client.RequestJsonLine(ctx, client.SocketPath(socket), payload, timeoutMs)
 	}
-	return createHerdrHud(createHerdrCli(context.Background(), run.Exec, now, observe), environment, now, request, random, logger)
+	return createHerdrHud(ctx, createHerdrCli(ctx, run.Exec, now, observe), environment, now, request, random, logger)
 }
 
 // CreatePaneStatusReporter builds a reporter that sends changed status metadata to the current Herdr pane.

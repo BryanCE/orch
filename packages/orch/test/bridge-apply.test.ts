@@ -99,6 +99,7 @@ async function presence(daemon: DaemonLink, harness: HarnessApi) {
   process.env.ORCH_DIR = orchDir;
   directories.push(orchDir);
   const value = createAgentPresence({
+    now: Date.now,
     harness,
     identity: PI_IDENTITY,
     extensionHash: "test",

@@ -40,7 +40,7 @@ func readResult(ctx context.Context, services types.DaemonClient, key string) (h
 	if err != nil {
 		return hostedResult{}, err
 	}
-	reading, err := commands.ReadAgentThroughOrchd(ctx, services, key, read)
+	reading, err := commands.ReadAgentThroughOrchd(ctx, out, services, key, read)
 	if err != nil {
 		return hostedResult{}, err
 	}
@@ -57,7 +57,7 @@ func missingResult(reason string) hostedResult {
 
 // resolveResultTarget resolves the target to an entity, or, when the target is refused, to what run history holds of it.
 func resolveResultTarget(ctx context.Context, services types.DaemonClient, target string) (*commands.ResolvedTarget, *hostedResult, error) {
-	resolved, err := commands.ResolveEntity(ctx, services, target, commands.ResolveOptions{})
+	resolved, err := commands.ResolveEntity(ctx, out, services, target, commands.ResolveOptions{})
 	if err == nil {
 		return &resolved, nil, nil
 	}
@@ -66,7 +66,7 @@ func resolveResultTarget(ctx context.Context, services types.DaemonClient, targe
 		return nil, nil, err
 	}
 	limit := int64(1)
-	runs, runsErr := commands.ReadRpc(ctx, services, wire.RunsCall(wire.RunsParams{Caller: identity.CallerCredential(os.Getenv), Target: target, Limit: orchd.Some(limit)}), nil)
+	runs, runsErr := commands.ReadRpc(ctx, out, services, wire.RunsCall(wire.RunsParams{Caller: identity.CallerCredential(services.Getenv), Target: target, Limit: orchd.Some(limit)}), nil)
 	if runsErr == nil && len(runs.Runs) > 0 && runs.Runs[0].Result.Ptr() != nil {
 		services.Logger.Info("result.history-fallback", orchlog.Text("target", target))
 		return nil, &hostedResult{Lookup: types.FoundResultLookup{Source: types.ResultSourceHistory, Payload: *runs.Runs[0].Result.Ptr()}}, nil
@@ -83,7 +83,7 @@ func lookupResultBody(ctx context.Context, services types.DaemonClient, self com
 	if hosted != nil {
 		return *hosted, nil
 	}
-	if _, err := commands.ResolveOwnedTarget(ctx, services, self, target, commands.ResolveOwnedOptions{Override: steal}); err != nil {
+	if _, err := commands.ResolveOwnedTarget(ctx, out, services, self, target, commands.ResolveOwnedOptions{Override: steal}); err != nil {
 		return hostedResult{}, err
 	}
 	return readResult(ctx, services, entity.Entity.Key)
@@ -209,7 +209,7 @@ func CmdResult(ctx context.Context, out *output.Output, services types.Services,
 	}
 	steal := flags.Has("--steal")
 	client := commands.DaemonClientOf(services)
-	self, err := commands.WhoAmI(ctx, client)
+	self, err := commands.WhoAmI(ctx, out, client)
 	if err != nil {
 		return err
 	}
@@ -242,7 +242,7 @@ func CmdQuestions(ctx context.Context, out *output.Output, services types.Servic
 	}
 	options := questionOptions{all: invocation.Flags.Has("--all"), json: invocation.Flags.Has("--json")}
 	client := commands.DaemonClientOf(services)
-	self, err := commands.WhoAmI(ctx, client)
+	self, err := commands.WhoAmI(ctx, out, client)
 	if err != nil {
 		return err
 	}
@@ -267,7 +267,7 @@ func isoTime(millis float64) string {
 
 func writeQuestions(ctx context.Context, out *output.Output, services types.DaemonClient, options questionOptions, now float64) error {
 	// Pending questions come from orchd; the daemon owns their answerable state.
-	answer, err := commands.ReadRpc(ctx, services, wire.QuestionsCall(wire.QuestionsParams{Caller: identity.CallerCredential(os.Getenv), All: orchd.Some(options.all)}), nil)
+	answer, err := commands.ReadRpc(ctx, out, services, wire.QuestionsCall(wire.QuestionsParams{Caller: identity.CallerCredential(services.Getenv), All: orchd.Some(options.all)}), nil)
 	if err != nil {
 		return err
 	}
@@ -392,7 +392,7 @@ func readTail(ctx context.Context, services types.DaemonClient, key string, line
 	if err != nil {
 		return orchd.Optional[string]{}, orchd.Optional[string]{}, orchd.SessionView{}, err
 	}
-	reading, err := commands.ReadAgentThroughOrchd(ctx, services, key, read)
+	reading, err := commands.ReadAgentThroughOrchd(ctx, out, services, key, read)
 	if err != nil {
 		return orchd.Optional[string]{}, orchd.Optional[string]{}, orchd.SessionView{}, err
 	}
@@ -465,7 +465,7 @@ func CmdTail(ctx context.Context, out *output.Output, services types.Services, a
 	}
 	lines := int64(count)
 	client := commands.DaemonClientOf(services)
-	resolved, err := commands.ResolveEntity(ctx, client, target, commands.ResolveOptions{})
+	resolved, err := commands.ResolveEntity(ctx, out, client, target, commands.ResolveOptions{})
 	if err != nil {
 		return err
 	}
@@ -562,7 +562,7 @@ func CmdSession(ctx context.Context, out *output.Output, services types.Services
 		return err
 	}
 	client := commands.DaemonClientOf(services)
-	resolved, err := commands.ResolveEntity(ctx, client, target, commands.ResolveOptions{})
+	resolved, err := commands.ResolveEntity(ctx, out, client, target, commands.ResolveOptions{})
 	if err != nil {
 		return err
 	}
@@ -570,7 +570,7 @@ func CmdSession(ctx context.Context, out *output.Output, services types.Services
 	if err != nil {
 		return err
 	}
-	reading, err := commands.ReadAgentThroughOrchd(ctx, client, resolved.Entity.Key, read)
+	reading, err := commands.ReadAgentThroughOrchd(ctx, out, client, resolved.Entity.Key, read)
 	if err != nil {
 		return err
 	}

@@ -26,7 +26,7 @@ const PACKAGE_NAME = "@bryance/orch";
 const PACKAGE_TARBALL_PREFIX = "bryance-orch-";
 
 const HOME = homedir();
-const ORCH_DIR = envOrchDir();
+const ORCH_DIR = envOrchDir((name) => process.env[name]);
 const REPO = dirname(dirname(fileURLToPath(import.meta.url)));
 const CLAUDE_HOOK_SHIM = "claude-hooks";
 

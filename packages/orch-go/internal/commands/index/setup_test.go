@@ -1,11 +1,13 @@
 package index_test
 
 import (
+	"bytes"
 	"github.com/BryanCE/orch/packages/orch-go/internal/commands/index"
 	"strings"
 	"testing"
 
 	"github.com/BryanCE/orch/packages/orch-go/internal/orchd"
+	"github.com/BryanCE/orch/packages/orch-go/internal/output"
 	"github.com/BryanCE/orch/packages/orch-go/internal/types"
 )
 
@@ -28,7 +30,7 @@ func TestSetupRequiredMessage(t *testing.T) {
 
 func TestOfferReapMalformedRecordsWithNone(t *testing.T) {
 	results := []orchd.CheckFinding{{Id: "other"}}
-	reaped, err := index.OfferReapMalformedRecords(t.Context(), types.Services{}, results, true, func(int) (bool, error) {
+	reaped, err := index.OfferReapMalformedRecords(t.Context(), output.New(&bytes.Buffer{}), types.Services{}, results, true, func(int) (bool, error) {
 		t.Fatal("nothing to reap, nothing to ask")
 		return false, nil
 	})

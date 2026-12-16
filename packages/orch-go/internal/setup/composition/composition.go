@@ -191,7 +191,7 @@ func ResolveHarnessModels(ctx context.Context, p setup.Prompter, current *types.
 			return nil, err
 		}
 		readOffers[string(id)] = offer
-		ok, err := chooseHarnessModels(p, current, id, offer, assignments, interactive, &choices)
+		ok, err := chooseHarnessModels(ctx, p, current, id, offer, assignments, interactive, &choices)
 		if err != nil || !ok {
 			return nil, err
 		}
@@ -201,7 +201,7 @@ func ResolveHarnessModels(ctx context.Context, p setup.Prompter, current *types.
 
 // chooseHarnessModels records one harness's default model, and when the operator is picking, its allowed
 // list. The bool is false on cancel.
-func chooseHarnessModels(p setup.Prompter, current *types.OrchSettings, id types.AdapterId, offer HarnessOffer, assignments map[types.AdapterId]string, interactive bool, choices *types.HarnessModelChoices) (bool, error) {
+func chooseHarnessModels(ctx context.Context, p setup.Prompter, current *types.OrchSettings, id types.AdapterId, offer HarnessOffer, assignments map[types.AdapterId]string, interactive bool, choices *types.HarnessModelChoices) (bool, error) {
 	flag, flagged := assignments[id]
 	targeted := orchd.Maybe(flag, flagged)
 	var recorded orchd.Optional[string]
@@ -209,7 +209,7 @@ func chooseHarnessModels(p setup.Prompter, current *types.OrchSettings, id types
 		value, kept := current.Defaults.Models[id]
 		recorded = orchd.Maybe(value, kept)
 	}
-	chosen, ok, err := resolveDefaultModel(p, defaultModelRequest{flag: targeted, harnessID: id, suggested: offer.Suggested, offered: offer.Models, interactive: interactive, recorded: recorded})
+	chosen, ok, err := resolveDefaultModel(ctx, p, defaultModelRequest{flag: targeted, harnessID: id, suggested: offer.Suggested, offered: offer.Models, interactive: interactive, recorded: recorded})
 	if err != nil || !ok {
 		return false, err
 	}
@@ -225,7 +225,7 @@ func chooseHarnessModels(p setup.Prompter, current *types.OrchSettings, id types
 	if current != nil {
 		held = current.Models.Allowed[id]
 	}
-	allowed, err := setup.SelectAllowedModels(p, id, offer.Models, held)
+	allowed, err := setup.SelectAllowedModels(ctx, p, id, offer.Models, held)
 	if err != nil {
 		return false, err
 	}
@@ -246,11 +246,11 @@ type councilPickers struct {
 // CouncilPickersOn binds both council questions to one prompter.
 func CouncilPickersOn(p setup.Prompter) councilPickers {
 	return councilPickers{
-		models: func(_ context.Context, harness types.AdapterId, launchable []orchd.HarnessModel, recorded []string) ([]string, error) {
-			return setup.SelectCouncilModels(p, harness, launchable, recorded)
+		models: func(ctx context.Context, harness types.AdapterId, launchable []orchd.HarnessModel, recorded []string) ([]string, error) {
+			return setup.SelectCouncilModels(ctx, p, harness, launchable, recorded)
 		},
-		thinking: func(_ context.Context, harness types.AdapterId, spec string, initial string) (*string, error) {
-			return setup.SelectMemberThinking(p, harness, spec, initial)
+		thinking: func(ctx context.Context, harness types.AdapterId, spec string, initial string) (*string, error) {
+			return setup.SelectMemberThinking(ctx, p, harness, spec, initial)
 		},
 	}
 }
@@ -435,13 +435,13 @@ type defaultModelRequest struct {
 // run, else its own default when non-interactive. The pick opens on the recorded default, so Enter keeps
 // it. The bool is false when the user cancels; the string is empty when the harness offers nothing and the
 // operator named nothing either.
-func resolveDefaultModel(p setup.Prompter, request defaultModelRequest) (string, bool, error) {
+func resolveDefaultModel(ctx context.Context, p setup.Prompter, request defaultModelRequest) (string, bool, error) {
 	// A harness listing nothing is not signed in. ReadHarnessCatalogue already said so; asking for a model
 	// it cannot resolve would only record a broken one.
 	if !request.flag.Set && len(request.offered) == 0 {
 		return "", true, nil
 	}
-	chosen, ok, err := chooseDefaultModel(p, request)
+	chosen, ok, err := chooseDefaultModel(ctx, p, request)
 	if err != nil || !ok {
 		return "", false, err
 	}
@@ -457,7 +457,7 @@ func resolveDefaultModel(p setup.Prompter, request defaultModelRequest) (string,
 // chooseDefaultModel is the model a harness launch gets before it is checked: the flag, the operator's pick,
 // the suggestion, or the first offered model. The bool is false on cancel; the string is empty when nothing
 // applies.
-func chooseDefaultModel(p setup.Prompter, request defaultModelRequest) (string, bool, error) {
+func chooseDefaultModel(ctx context.Context, p setup.Prompter, request defaultModelRequest) (string, bool, error) {
 	switch {
 	case request.flag.Set:
 		return request.flag.Value, true, nil
@@ -466,7 +466,7 @@ func chooseDefaultModel(p setup.Prompter, request defaultModelRequest) (string, 
 		if !opening.Set {
 			opening = request.suggested
 		}
-		picked, err := setup.SelectDefaultModel(p, request.harnessID, request.offered, opening)
+		picked, err := setup.SelectDefaultModel(ctx, p, request.harnessID, request.offered, opening)
 		if err != nil {
 			return "", false, err
 		}
@@ -616,16 +616,16 @@ type SetupProbes struct {
 // ResolveSetupComposition resolves every selection setup records. A nil result with no error is a cancel.
 func ResolveSetupComposition(ctx context.Context, p setup.Prompter, current *types.OrchSettings, probes SetupProbes, options SetupOptions) (*SetupComposition, error) {
 	runtime, ok, err := resolveRuntime(options.RuntimeFlag, options.Interactive, func() (runtime.OrchRuntime, bool, error) {
-		return stringId[runtime.OrchRuntime](setup.SelectRuntime(p))
+		return stringId[runtime.OrchRuntime](setup.SelectRuntime(ctx, p))
 	})
 	if err != nil || !ok {
 		return nil, err
 	}
-	adapters, defaultAdapter, ok, err := resolveHarnessChoice(p, options)
+	adapters, defaultAdapter, ok, err := resolveHarnessChoice(ctx, p, options)
 	if err != nil || !ok {
 		return nil, err
 	}
-	backends, defaultBackend, ok, err := resolveBackendChoice(p, options, probePlexersOnce(ctx, probes.Plexers))
+	backends, defaultBackend, ok, err := resolveBackendChoice(ctx, p, options, probePlexersOnce(ctx, probes.Plexers))
 	if err != nil || !ok {
 		return nil, err
 	}
@@ -640,16 +640,16 @@ func ResolveSetupComposition(ctx context.Context, p setup.Prompter, current *typ
 }
 
 // resolveHarnessChoice picks the installed harnesses and the default among them. The bool is false on cancel.
-func resolveHarnessChoice(p setup.Prompter, options SetupOptions) ([]types.AdapterId, types.AdapterId, bool, error) {
+func resolveHarnessChoice(ctx context.Context, p setup.Prompter, options SetupOptions) ([]types.AdapterId, types.AdapterId, bool, error) {
 	adapters, err := resolveProviderSet("adapter", "--harness", options.AdapterFlag, orchd.AdapterIdValues, options.Interactive, func(ids []types.AdapterId) ([]types.AdapterId, error) {
-		picked, err := setup.SelectAdapters(p, idStrings(ids))
+		picked, err := setup.SelectAdapters(ctx, p, idStrings(ids))
 		return stringIds[types.AdapterId](picked), err
 	})
 	if err != nil || adapters == nil {
 		return nil, "", false, err
 	}
 	defaultAdapter, ok, err := resolveActiveDefault(adapters, options.AdapterFlag.Set, options.Interactive, func(ids []types.AdapterId) (types.AdapterId, bool, error) {
-		return stringId[types.AdapterId](setup.SelectDefaultAdapter(p, idStrings(ids)))
+		return stringId[types.AdapterId](setup.SelectDefaultAdapter(ctx, p, idStrings(ids)))
 	})
 	if err != nil || !ok {
 		return nil, "", false, err
@@ -658,13 +658,13 @@ func resolveHarnessChoice(p setup.Prompter, options SetupOptions) ([]types.Adapt
 }
 
 // resolveBackendChoice picks the plexers and the default among them. The bool is false on cancel.
-func resolveBackendChoice(p setup.Prompter, options SetupOptions, readPlexers func() (PlexerProbe, error)) ([]types.BackendId, types.BackendId, bool, error) {
+func resolveBackendChoice(ctx context.Context, p setup.Prompter, options SetupOptions, readPlexers func() (PlexerProbe, error)) ([]types.BackendId, types.BackendId, bool, error) {
 	backends, err := resolveProviderSet("backend", "--plexer", options.BackendFlag, orchd.BackendIdValues, options.Interactive, func(ids []types.BackendId) ([]types.BackendId, error) {
 		probed, err := readPlexers()
 		if err != nil {
 			return nil, err
 		}
-		picked, err := setup.SelectBackends(p, idStrings(ids), probed.Available, probed.Recommended)
+		picked, err := setup.SelectBackends(ctx, p, idStrings(ids), probed.Available, probed.Recommended)
 		return stringIds[types.BackendId](picked), err
 	})
 	if err != nil || backends == nil {
@@ -675,7 +675,7 @@ func resolveBackendChoice(p setup.Prompter, options SetupOptions, readPlexers fu
 		if err != nil {
 			return "", false, err
 		}
-		return stringId[types.BackendId](setup.SelectDefaultBackend(p, idStrings(ids), probed.Recommended))
+		return stringId[types.BackendId](setup.SelectDefaultBackend(ctx, p, idStrings(ids), probed.Recommended))
 	})
 	if err != nil || !ok {
 		return nil, "", false, err

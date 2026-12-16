@@ -1,6 +1,7 @@
 package shared
 
 import (
+	"context"
 	"fmt"
 	"slices"
 	"strings"
@@ -68,10 +69,10 @@ func offeredExtension(adapter types.AgentAdapter, id types.ExtensionName) *types
 }
 
 // SpawnExtension selects the extension a launch runs, or returns its refusal.
-func SpawnExtension(adapter types.AgentAdapter, chosen orchd.Optional[string], commandMs int64, refuse func(string) error) (types.ExtensionRole, error) {
+func SpawnExtension(ctx context.Context, adapter types.AgentAdapter, chosen orchd.Optional[string], commandMs int64, refuse func(string) error) (types.ExtensionRole, error) {
 	var installed orchd.Optional[string]
 	if adapter.Version != nil {
-		installed = adapter.Version.Installed(commandMs)
+		installed = adapter.Version.Installed(ctx, commandMs)
 	}
 	tooOld := func(extension types.ExtensionRole) error {
 		return refuse(fmt.Sprintf("%s %s is too old for orch's %s extension, which needs %s; update %s", adapter.Id, installed.Value, extension.Id, extension.Supported.Value, adapter.Id))

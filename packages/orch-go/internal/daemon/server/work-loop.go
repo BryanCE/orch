@@ -614,7 +614,7 @@ func RunWorkLoop(ctx context.Context, state *DaemonState, options types.WorkOpti
 	swept := false
 	for !aborted(ctx, options) {
 		db := storeOf(state)
-		passStartedAt := time.Now()
+		passStartedAt := state.Clock()
 		install, err := options.Settings.Current()
 		if err != nil {
 			return err
@@ -634,7 +634,7 @@ func RunWorkLoop(ctx context.Context, state *DaemonState, options types.WorkOpti
 		if stopWhenIdle(pass, continuous) {
 			return nil
 		}
-		options.Logger.Trace("tick.work", orchlog.Int("idle", int64(pass.idle)), orchlog.Int("claimed", int64(pass.assigned)), orchlog.Int("open", int64(len(pass.tasks))), orchlog.Int("elapsedMs", time.Since(passStartedAt).Milliseconds()))
+		options.Logger.Trace("tick.work", orchlog.Int("idle", int64(pass.idle)), orchlog.Int("claimed", int64(pass.assigned)), orchlog.Int("open", int64(len(pass.tasks))), orchlog.Int("elapsedMs", state.Clock().Sub(passStartedAt).Milliseconds()))
 		if err := waitForWork(ctx, options.Signal, options.TickMs(), nextWake); err != nil {
 			return err
 		}

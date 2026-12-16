@@ -1,6 +1,7 @@
 package adapters_test
 
 import (
+	"context"
 	"encoding/json"
 	"os"
 	"path/filepath"
@@ -80,7 +81,7 @@ func TestClaudeVersionWithFakeRunner(t *testing.T) {
 		}
 		return ""
 	}
-	got := adapters.XinstalledBinaryVersion(getenv, bin, hostOS, 50, func(file string, _ int64) (string, error) {
+	got := adapters.XinstalledBinaryVersion(context.Background(), getenv, bin, hostOS, 50, func(_ context.Context, file string, _ int64) (string, error) {
 		if filepath.Dir(file) != dir || (filepath.Base(file) != "claude" && filepath.Base(file) != "claude.exe") {
 			t.Fatalf("file %s", file)
 		}

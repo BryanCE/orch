@@ -2,10 +2,11 @@ package commands_test
 
 import (
 	"errors"
-	"github.com/BryanCE/orch/packages/orch-go/internal/commands"
 	"os"
 	"strings"
 	"testing"
+
+	"github.com/BryanCE/orch/packages/orch-go/internal/commands"
 )
 
 func TestUnreachedOrchd(t *testing.T) {
@@ -20,12 +21,12 @@ func TestUnreachedOrchd(t *testing.T) {
 
 func TestCurrentProjectRoot(t *testing.T) {
 	t.Setenv("ORCH_PROJECT", "/stamped")
-	root, err := commands.CurrentProjectRoot()
+	root, err := commands.CurrentProjectRoot(os.Getenv)
 	if err != nil || root != "/stamped" {
 		t.Errorf("root = %q, %v", root, err)
 	}
 	t.Setenv("ORCH_PROJECT", "")
-	root, err = commands.CurrentProjectRoot()
+	root, err = commands.CurrentProjectRoot(os.Getenv)
 	cwd, _ := os.Getwd()
 	if err != nil || root != cwd || strings.TrimSpace(root) == "" {
 		t.Errorf("root = %q, %v", root, err)

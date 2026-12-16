@@ -206,7 +206,7 @@ type agentPresence struct {
 }
 
 // createAgentPresence creates the extension host's binding to the live presence record.
-func createAgentPresence(options presenceOptions) *agentPresence {
+func createAgentPresence(ctx context.Context, options presenceOptions) *agentPresence {
 	if options.now == nil {
 		options.now = time.Now
 	}
@@ -215,18 +215,20 @@ func createAgentPresence(options presenceOptions) *agentPresence {
 	}
 	state := agentPresenceState{Agent: options.Identity.AgentID, Cwd: options.cwd, Project: options.project, State: orchd.AgentStateIdle, FilesTouched: []string{}, UpdatedAt: float64(options.now().UnixMilli()), Tokens: orchd.ReportedTokens{}}
 	presence := &agentPresence{options: options, State: state}
+	// Model-control callbacks may run after presence creation returns.
+	callbackCtx := context.WithoutCancel(ctx)
 	presence.modelControl = createModelControl(options.findModel, func(model resolvedModel) error {
 		if options.setModel == nil {
 			return nil
 		}
 		return options.setModel(types.HarnessResolvedModel(model))
 	}, options.getThinkingLevel, options.setThinkingLevel, func(outcome orchd.ControlOutcomeBody) error {
-		_, err := options.daemon.PostControlOutcome(context.Background(), types.ControlOutcomeReport{ControlOutcomeBody: outcome, Key: presence.State.Key})
+		_, err := options.daemon.PostControlOutcome(callbackCtx, types.ControlOutcomeReport{ControlOutcomeBody: outcome, Key: presence.State.Key})
 		return err
 	}, func() {
 		presence.mu.Lock()
 		defer presence.mu.Unlock()
-		presence.report("presence.status-write-failed", presence.writeStatusLocked(context.Background()))
+		presence.report("presence.status-write-failed", presence.writeStatusLocked(callbackCtx))
 	})
 	return presence
 }
@@ -277,13 +279,16 @@ func (p *agentPresence) initPresence(ctx context.Context, harness types.HarnessC
 		return err
 	}
 	p.State.Key = key.Value
-	p.options.daemon.Attach(key.Value, func(delivery types.BridgeDelivery) {
-		p.report("presence.delivery-failed", p.routeDelivery(context.Background(), delivery))
-	}, func() { p.report("presence.forget-key-failed", p.forgetKey(context.Background())) })
+	// Attached delivery callbacks must survive the request that established presence.
+	callbackCtx := context.WithoutCancel(ctx)
+	p.options.daemon.Attach(callbackCtx, key.Value, func(delivery types.BridgeDelivery) {
+		p.report("presence.delivery-failed", p.routeDelivery(callbackCtx, delivery))
+	}, func() { p.report("presence.forget-key-failed", p.forgetKey(callbackCtx)) })
 	if err := p.writeStatusLocked(ctx); err != nil {
 		return err
 	}
-	go func() { p.report("presence.load-name-failed", p.loadName(context.Background())) }()
+	// Name loading must finish even when the session-start request ends.
+	go func() { p.report("presence.load-name-failed", p.loadName(callbackCtx)) }()
 	return nil
 }
 

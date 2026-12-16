@@ -10,7 +10,7 @@ import (
 )
 
 func TestRunOfAndAgentStatusOfMissing(t *testing.T) {
-	ctx, state := servertest.IdleState(t, t.TempDir())
+	ctx, state := servertest.IdleState(t.Context(), t, t.TempDir())
 	db := state.Store.Get()
 	run, err := handlers.RunOf(ctx, db, wire.RunParams{DispatchId: "none"})
 	if err != nil || run.Run != nil {
@@ -23,7 +23,7 @@ func TestRunOfAndAgentStatusOfMissing(t *testing.T) {
 }
 
 func TestProcessLiveWithoutAProcess(t *testing.T) {
-	ctx, state := servertest.IdleState(t, t.TempDir())
+	ctx, state := servertest.IdleState(t.Context(), t, t.TempDir())
 	db := state.Store.Get()
 	leaseTestAgent(t, ctx, db, "agent-a", orchd.Optional[string]{})
 	got, err := handlers.ProcessLive(ctx, state.Liveness, db, wire.ProcessLiveParams{Target: "agent-a"})
@@ -33,7 +33,7 @@ func TestProcessLiveWithoutAProcess(t *testing.T) {
 }
 
 func TestRunsOfNoTarget(t *testing.T) {
-	ctx, state := servertest.IdleState(t, t.TempDir())
+	ctx, state := servertest.IdleState(t.Context(), t, t.TempDir())
 	got, err := handlers.RunsOf(ctx, state, wire.RunsParams{})
 	if err != nil || len(got.Runs) != 0 {
 		t.Fatalf("RunsOf = %+v, %v", got, err)

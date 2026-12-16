@@ -20,9 +20,10 @@ import (
 	"github.com/BryanCE/orch/packages/orch-go/internal/commands/status"
 	"github.com/BryanCE/orch/packages/orch-go/internal/commands/verbs"
 	"github.com/BryanCE/orch/packages/orch-go/internal/daemon/client"
+	"github.com/BryanCE/orch/packages/orch-go/internal/machine"
 	"github.com/BryanCE/orch/packages/orch-go/internal/orchd"
-	"github.com/BryanCE/orch/packages/orch-go/internal/output"
 	"github.com/BryanCE/orch/packages/orch-go/internal/orchdir"
+	"github.com/BryanCE/orch/packages/orch-go/internal/output"
 	"github.com/BryanCE/orch/packages/orch-go/internal/run"
 	"github.com/BryanCE/orch/packages/orch-go/internal/services"
 	"github.com/BryanCE/orch/packages/orch-go/internal/settings"
@@ -78,7 +79,7 @@ func isRegistrationExempt(cmd string) bool {
 // runAsCaller records every other command's caller first: a raw terminal gets a row like any session.
 func runAsCaller(ctx context.Context, out *output.Output, services types.Services, cmd string, handler handler, args []string) error {
 	if !isRegistrationExempt(cmd) {
-		if err := commands.RegisterCaller(ctx, commands.DaemonClientOf(services)); err != nil {
+		if err := commands.RegisterCaller(ctx, out, commands.DaemonClientOf(services)); err != nil {
 			return err
 		}
 	}
@@ -212,10 +213,10 @@ func commandHandlers(out *output.Output, reg *settings.Registry, version string,
 		return commands.CmdReap(ctx, out, services, args, prompter)
 	}
 	grant := func(ctx context.Context, out *output.Output, services types.Services, args []string) error {
-		return commands.CmdGrant(ctx, out, services, args, commands.GrantTerminalOn(os.Stdin))
+		return commands.CmdGrant(ctx, out, services, args, commands.GrantTerminalOn(out, os.Stdin))
 	}
 	lock := func(ctx context.Context, out *output.Output, services types.Services, args []string) error {
-		code, err := commands.CmdLock(ctx, out, services, args, commands.ShellOn(exec.CommandContext))
+		code, err := commands.CmdLock(ctx, out, services, args, commands.ShellOn(exec.CommandContext, services.Getenv, services.Environ))
 		if err != nil {
 			return err
 		}
@@ -244,8 +245,8 @@ func commandHandlers(out *output.Output, reg *settings.Registry, version string,
 		"doctor": onDaemon(func(ctx context.Context, out *output.Output, services types.DaemonClient, args []string) error {
 			return commands.CmdDoctor(ctx, out, services, args, prompter)
 		}),
-		"update":  commands.CmdUpdate,
-		"work":    commands.CmdWork,
+		"update": commands.CmdUpdate,
+		"work":   commands.CmdWork,
 		"review": func(ctx context.Context, out *output.Output, services types.Services, args []string) error {
 			return cmdReview(ctx, out, services, args)
 		},
@@ -304,8 +305,8 @@ func commandHandlers(out *output.Output, reg *settings.Registry, version string,
 // CommandLine is the orch command line program over one machine: its environment, the directory it was
 // started in, its help documents, its terminal and the person at it.
 type CommandLine struct {
-	Getenv func(string) string
-	Cwd    string
+	Machine machine.Facts
+	Cwd     string
 	// Files holds the help documents under help/.
 	Files fs.FS
 	// StdinIsTTY is whether stdin is a terminal.
@@ -406,7 +407,7 @@ func (c CommandLine) Run(ctx context.Context, argv []string) int {
 		return code
 	}
 	// No logger exists before the orch dir is known, so a bad ORCH_DIR is printed and nothing else.
-	orchDir, err := orchdir.EnvOrchDir(c.Getenv)
+	orchDir, err := orchdir.EnvOrchDir(c.Machine.Getenv)
 	if err != nil {
 		return reportStartupFailure(err, c.Stdout)
 	}
@@ -415,9 +416,9 @@ func (c CommandLine) Run(ctx context.Context, argv []string) int {
 		return reportStartupFailure(err, c.Stdout)
 	}
 	installed := settings.FileSettingsManager(reg, orchDir)
-	created, err := services.CreateServices(reg, services.ServicesOptions{
+	created, err := services.CreateServices(reg, c.Machine, services.ServicesOptions{
 		OrchDir:  orchd.Some(orchDir),
-		Settings: settings.ProjectViewSettingsManager(reg, util.ProjectRoot(c.Getenv, c.Cwd), installed),
+		Settings: settings.ProjectViewSettingsManager(reg, util.ProjectRoot(c.Machine.Getenv, c.Cwd), installed),
 	})
 	if err != nil {
 		return reportStartupFailure(err, c.Stdout)

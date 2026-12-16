@@ -20,7 +20,7 @@ func openRegistryTestStore(t *testing.T) (context.Context, types.OrchDir, *store
 	if err != nil {
 		t.Fatal(err)
 	}
-	t.Cleanup(func() { _ = db.Close() })
+	t.Cleanup(func() { _ = db.Close(t.Context()) })
 	settings := types.GrantSettings{KeyName: "garm", ChallengeTTLMS: 1000, CallTimeoutMS: 1000, ApprovalTTLMS: 1000}
 	getenv := func(name string) string {
 		if name == "ORCH_GARM_BINARY" {

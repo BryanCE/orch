@@ -98,7 +98,7 @@ func runOutboxLoop(ctx context.Context, state *server.DaemonState) {
 		} else if found {
 			wait = time.Duration(next-nowMs) * time.Millisecond
 		}
-		if _, err := server.OutboxWaitSince(ctx, state.Wake, seen, wait); err != nil {
+		if _, err := server.OutboxWaitSince(ctx, state.Wake, seen, wait, state.Clock); err != nil {
 			return
 		}
 	}
@@ -132,7 +132,7 @@ func shutDown(ctx context.Context, state *server.DaemonState, reason string, exi
 		}
 	}
 	state.Presence.FlushPresenceHistory()
-	if err := state.Store.Close(); err != nil {
+	if err := state.Store.Close(ctx); err != nil {
 		warnOf(logger, "store.close-failed", err)
 	}
 	if err := releaseOwnership(directory, state.Probe, factsOfState(state)); err != nil {
@@ -265,10 +265,10 @@ func StartDaemon(ctx context.Context, facts machine.Facts, reg *settings.Registr
 	}
 	claimed, err := claimAndServe(ctx, state, rt.hostFacts)
 	if err != nil {
-		return nil, errors.Join(err, state.Store.Close())
+		return nil, errors.Join(err, state.Store.Close(ctx))
 	}
 	if !claimed {
-		return state, state.Store.Close()
+		return state, state.Store.Close(ctx)
 	}
 	if err := startDaemonLoops(ctx, state, rt.clientServices.Logger, asMain, exit); err != nil {
 		return nil, err
@@ -294,7 +294,7 @@ type daemonRuntime struct {
 // openDaemonRuntime opens the client services, the store and the model catalogue a daemon starts from.
 func openDaemonRuntime(ctx context.Context, facts machine.Facts, reg *settings.Registry, clock func() time.Time) (daemonRuntime, error) {
 	proc := proto.Orchd
-	clientServices, err := services.CreateServices(reg, services.ServicesOptions{Proc: proto.Some(proc), Now: clock})
+	clientServices, err := services.CreateServices(reg, facts, services.ServicesOptions{Proc: proto.Some(proc)})
 	if err != nil {
 		return daemonRuntime{}, err
 	}
@@ -319,12 +319,13 @@ func openDaemonRuntime(ctx context.Context, facts machine.Facts, reg *settings.R
 	}
 	// Everything orchd starts runs on the work context, so stopping the work ends it: a harness the
 	// model catalogue asks is a child process, and it stops with orchd.
-	workCtx, stopWork := context.WithCancel(context.Background())
+	workCtx, stopWork := context.WithCancel(ctx)
 	hostOS := string(hostFacts.Os)
 	models := adapters.CreateModelCatalogue(workCtx, directory, adapters.CatalogueDependencies{
 		Store:  db.Get(),
 		Logger: clientServices.Logger,
 		Runner: run.Exec,
+		Now:    facts.Now,
 		BinaryStamp: func(bin string) proto.Optional[string] {
 			return proto.NonEmpty(util.BinaryStamp(facts.Getenv, bin, hostOS))
 		},

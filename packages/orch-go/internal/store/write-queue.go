@@ -167,7 +167,8 @@ func (s *Store) queueWrite(ctx context.Context, write rowWrite) error {
 		q.wake = make(chan struct{}, 1)
 		q.stop = make(chan struct{})
 		q.stopped = make(chan struct{})
-		go s.drainLoop()
+		// Queued writes must still drain after the request that queued them ends.
+		go s.drainLoop(context.WithoutCancel(ctx))
 	})
 	select {
 	case q.wake <- struct{}{}:
@@ -178,13 +179,13 @@ func (s *Store) queueWrite(ctx context.Context, write rowWrite) error {
 
 // drainLoop lands queued writes soon after they are queued, so a write no read follows still
 // reaches the file.
-func (s *Store) drainLoop() {
+func (s *Store) drainLoop(ctx context.Context) {
 	q := &s.writes
 	defer close(q.stopped)
 	for {
 		select {
 		case <-q.wake:
-			s.DrainWrites(context.Background())
+			s.DrainWrites(ctx)
 		case <-q.stop:
 			return
 		}

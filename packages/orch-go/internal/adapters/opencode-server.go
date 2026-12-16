@@ -49,7 +49,7 @@ type serverOperations interface {
 	Exited() <-chan struct{}
 	OnStderr(listener func(text string))
 	Call(ctx context.Context, method string, path string, body requestBody) (json.RawMessage, error)
-	Listen(listener serverListener) func()
+	Listen(ctx context.Context, listener serverListener) func()
 }
 
 // opencodeServer is a running opencode server: each field is one of its operations.
@@ -60,7 +60,7 @@ type opencodeServer struct {
 	Exited    func() <-chan struct{}
 	OnStderr  func(listener func(text string))
 	Call      func(ctx context.Context, method string, path string, body requestBody) (json.RawMessage, error)
-	Listen    func(listener serverListener) func()
+	Listen    func(ctx context.Context, listener serverListener) func()
 }
 
 // lendServer lends a running server's operations as an opencodeServer.
@@ -216,11 +216,11 @@ func (s *runningOpencodeServer) Call(ctx context.Context, method, path string, b
 	}
 	return data, nil
 }
-func (s *runningOpencodeServer) Listen(listener serverListener) func() {
+func (s *runningOpencodeServer) Listen(ctx context.Context, listener serverListener) func() {
 	s.mu.Lock()
 	s.listeners[listener] = struct{}{}
 	s.mu.Unlock()
-	ctx, cancel := context.WithCancel(context.Background())
+	ctx, cancel := context.WithCancel(ctx)
 	go s.follow(ctx, listener)
 	var once sync.Once
 	return func() { once.Do(func() { cancel(); s.mu.Lock(); delete(s.listeners, listener); s.mu.Unlock() }) }

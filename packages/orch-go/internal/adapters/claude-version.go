@@ -15,7 +15,7 @@ import (
 )
 
 // versionCommand runs the binary and gives what it prints.
-type versionCommand func(file string, timeoutMs int64) (string, error)
+type versionCommand func(ctx context.Context, file string, timeoutMs int64) (string, error)
 
 var versionCache struct {
 	sync.Mutex
@@ -23,20 +23,20 @@ var versionCache struct {
 	version orchd.Optional[string]
 }
 
-func runClaudeVersion(file string, timeoutMs int64) (string, error) {
-	ctx, cancel := contextWithTimeout(timeoutMs)
+func runClaudeVersion(ctx context.Context, file string, timeoutMs int64) (string, error) {
+	ctx, cancel := contextWithTimeout(ctx, timeoutMs)
 	defer cancel()
 	out, err := exec.CommandContext(ctx, file, "--version").Output()
 	return string(out), err
 }
 
 // contextWithTimeout keeps timeout handling behind one duration conversion.
-func contextWithTimeout(timeoutMs int64) (context.Context, context.CancelFunc) {
-	return context.WithTimeout(context.Background(), time.Duration(timeoutMs)*time.Millisecond)
+func contextWithTimeout(ctx context.Context, timeoutMs int64) (context.Context, context.CancelFunc) {
+	return context.WithTimeout(ctx, time.Duration(timeoutMs)*time.Millisecond)
 }
 
 // installedBinaryVersion returns the version `bin --version` prints, absent when the binary is absent or prints none.
-func installedBinaryVersion(getenv func(string) string, bin, hostOS string, timeoutMs int64, run versionCommand) orchd.Optional[string] {
+func installedBinaryVersion(ctx context.Context, getenv func(string) string, bin, hostOS string, timeoutMs int64, run versionCommand) orchd.Optional[string] {
 	found, exists := util.BinaryPath(getenv, bin, hostOS)
 	if !exists {
 		return orchd.Optional[string]{}
@@ -57,7 +57,7 @@ func installedBinaryVersion(getenv func(string) string, bin, hostOS string, time
 	if run == nil {
 		run = runClaudeVersion
 	}
-	output, err := run(resolved, timeoutMs)
+	output, err := run(ctx, resolved, timeoutMs)
 	var version orchd.Optional[string]
 	if err == nil {
 		version = shared.ExtractVersion(js.Trim(output))

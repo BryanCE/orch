@@ -78,11 +78,11 @@ function peerDecideRow(): string {
     const id = originGrants(dir, hostIdFrom("host0001"), Date.now).request(PROBE, null, false).id;
     let served = false;
     try {
-      peerGrant(dir, { id, decided: { decision: "deny" } }, localContext());
+      peerGrant(dir, { id, decided: { decision: "deny" } }, localContext(), Date.now);
       served = true;
     } catch { /* refused: this machine's caller is no linked host */ }
     try {
-      peerGrant(dir, { id, decided: { decision: "deny" } }, peerContext("host0002"));
+      peerGrant(dir, { id, decided: { decision: "deny" } }, peerContext("host0002"), Date.now);
       served = true;
     } catch { /* refused: host0002 did not ask */ }
     return `Operator.OperatorRow{${HANDLER_TERMS["peer-decide"]}, ${served ? "True{}" : "False{}"}}`;

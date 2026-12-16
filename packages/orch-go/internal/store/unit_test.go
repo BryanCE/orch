@@ -16,7 +16,7 @@ func openUnitStore(t *testing.T, busy time.Duration) *store.Store {
 	if err != nil {
 		t.Fatal(err)
 	}
-	t.Cleanup(func() { _ = s.Close() })
+	t.Cleanup(func() { _ = s.Close(t.Context()) })
 	return s
 }
 

@@ -36,12 +36,12 @@ type closeServices = types.DaemonClient
 // closeOne ends one target where it runs, and records the ending: orchd signals its process and closes
 // its pane there, through that host's orchd for one on a linked host. A refused close is this
 // target's failure, not the sweep's.
-func closeOne(ctx context.Context, services closeServices, target closeTargetWire) targetClosed {
+func closeOne(ctx context.Context, out *output.Output, services closeServices, target closeTargetWire) targetClosed {
 	timeoutMs, err := verbs.HostCallTimeoutMs(services)
 	if err != nil {
 		return targetClosed{failure: err}
 	}
-	closed, err := commands.CallDaemon(ctx, services, wire.AgentClosedCall(wire.AgentClosedParams{Key: target.Key}), types.WriteGovernance{}, &timeoutMs)
+	closed, err := commands.CallDaemon(ctx, out, services, wire.AgentClosedCall(wire.AgentClosedParams{Key: target.Key}), types.WriteGovernance{}, &timeoutMs)
 	if err != nil {
 		return targetClosed{failure: err}
 	}
@@ -75,7 +75,7 @@ func closeEachTarget(ctx context.Context, out *output.Output, services closeServ
 		seen[target.Key] = struct{}{}
 		handle := target.Handle
 		name := target.Name
-		result := closeOne(ctx, services, target)
+		result := closeOne(ctx, out, services, target)
 		if result.failure != nil {
 			failure := result.failure.Error()
 			logger.Error("close.failed", orchlog.Text("target", target.Key), orchlog.TextOrNull("handle", handle), orchlog.Text("error", failure))
@@ -114,7 +114,7 @@ func reportClose(ctx context.Context, out *output.Output, services closeServices
 	}
 	if flags.stream {
 		// orchd knows every stream subscribed to it, and ends each one.
-		answer, err := commands.ReadRpc(ctx, services, wire.EndStreamsCall(), nil)
+		answer, err := commands.ReadRpc(ctx, out, services, wire.EndStreamsCall(), nil)
 		if err != nil {
 			return err
 		}
@@ -142,7 +142,7 @@ func reportClose(ctx context.Context, out *output.Output, services closeServices
 // CloseAgentQuietly closes one agent as another command's step: refused or failed ends that command.
 func CloseAgentQuietly(ctx context.Context, out *output.Output, services types.Services, target string) error {
 	client := commands.DaemonClientOf(services)
-	answer, err := commands.ReadRpc(ctx, client, wire.CloseTargetsCall(wire.CloseTargetsParams{Caller: identity.CallerCredential(os.Getenv), Targets: []string{target}, All: false}), nil)
+	answer, err := commands.ReadRpc(ctx, out, client, wire.CloseTargetsCall(wire.CloseTargetsParams{Caller: identity.CallerCredential(services.Getenv), Targets: []string{target}, All: false}), nil)
 	if err != nil {
 		return err
 	}
@@ -174,7 +174,7 @@ func CmdClose(ctx context.Context, out *output.Output, services types.Services, 
 		return cli.UsageErrorFor(invocation.Command, invocation.Path, "")
 	}
 	client := commands.DaemonClientOf(services)
-	answer, err := commands.ReadRpc(ctx, client, wire.CloseTargetsCall(wire.CloseTargetsParams{Caller: identity.CallerCredential(os.Getenv), Targets: append([]string{}, positional...), All: shape.all}), nil)
+	answer, err := commands.ReadRpc(ctx, out, client, wire.CloseTargetsCall(wire.CloseTargetsParams{Caller: identity.CallerCredential(services.Getenv), Targets: append([]string{}, positional...), All: shape.all}), nil)
 	if err != nil {
 		return err
 	}
@@ -200,7 +200,7 @@ func CmdAbort(ctx context.Context, out *output.Output, services types.Services, 
 	// Abort itself has no close-authority gate. Lifecycle resolution still scopes a
 	// driving session by its open lease; the operator remains unscoped.
 	// orchd aborts it where it runs: here, or on its linked host over the link.
-	resolved, err := commands.ResolveLifecycleArgument(ctx, client, invocation)
+	resolved, err := commands.ResolveLifecycleArgument(ctx, out, client, invocation)
 	if err != nil {
 		return err
 	}
@@ -208,7 +208,7 @@ func CmdAbort(ctx context.Context, out *output.Output, services types.Services, 
 	if err != nil {
 		return err
 	}
-	result, err := commands.CallDaemon(ctx, client, wire.AbortCall(wire.AbortParams{Target: resolved.Key}), types.WriteGovernance{}, &timeoutMs)
+	result, err := commands.CallDaemon(ctx, out, client, wire.AbortCall(wire.AbortParams{Target: resolved.Key}), types.WriteGovernance{}, &timeoutMs)
 	if err != nil {
 		return err
 	}

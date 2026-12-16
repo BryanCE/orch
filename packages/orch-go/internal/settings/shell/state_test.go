@@ -70,7 +70,7 @@ func globalManager(text string) *stubManager {
 func editorRow(key, group string, writable bool) types.EditorSetting {
 	spec := types.SettingSpec{Key: key, Group: group, Help: "help for " + key, Type: types.SettingKind{Kind: types.SettingKindText}, Scope: types.SettingScopeGlobal}
 	if writable {
-		spec.Write = func(types.SettingsManager, types.SettingValue) error { return nil }
+		spec.Write = func(context.Context, types.SettingsManager, types.SettingValue) error { return nil }
 	}
 	return types.EditorSetting{Spec: spec, Value: types.TextValue("value of " + key), Source: types.RowSource{Kind: "default"}}
 }

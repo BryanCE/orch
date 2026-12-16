@@ -6,6 +6,7 @@ import (
 	"github.com/BryanCE/orch/packages/orch-go/internal/agentstate"
 	"github.com/BryanCE/orch/packages/orch-go/internal/commands"
 	"github.com/BryanCE/orch/packages/orch-go/internal/orchd"
+	"github.com/BryanCE/orch/packages/orch-go/internal/output"
 	"github.com/BryanCE/orch/packages/orch-go/internal/protocol/wire"
 	"github.com/BryanCE/orch/packages/orch-go/internal/types"
 )
@@ -102,11 +103,11 @@ func snapshot(fleet fleetStatus, callerId orchd.Optional[string]) fleetSnapshot 
 	}
 }
 
-func readFleet(ctx context.Context, settings *types.OrchSettings, services types.DaemonClient, caller orchd.Optional[string]) (fleetSnapshot, error) {
+func readFleet(ctx context.Context, out *output.Output, settings *types.OrchSettings, services types.DaemonClient, caller orchd.Optional[string]) (fleetSnapshot, error) {
 	if settings == nil {
 		return snapshot(fleetStatus{Names: emptyFleetNames, Rows: []statusRow{}}, caller), nil
 	}
-	fleet, err := commands.ReadRpc(ctx, services, wire.StatusCall(wire.StatusParams{Caller: caller}), nil)
+	fleet, err := commands.ReadRpc(ctx, out, services, wire.StatusCall(wire.StatusParams{Caller: caller}), nil)
 	if err != nil {
 		return fleetSnapshot{}, err
 	}
@@ -114,23 +115,23 @@ func readFleet(ctx context.Context, settings *types.OrchSettings, services types
 }
 
 // resolveStatusAgent returns the row key `--agent` names, resolved once by orchd; nil when no agent was named.
-func resolveStatusAgent(ctx context.Context, services types.DaemonClient, options statusOptions) (orchd.Optional[string], error) {
+func resolveStatusAgent(ctx context.Context, out *output.Output, services types.DaemonClient, options statusOptions) (orchd.Optional[string], error) {
 	if !options.Agent.Set {
 		return orchd.Optional[string]{}, nil
 	}
-	resolved, err := commands.ResolveEntity(ctx, services, options.Agent.Value, commands.ResolveOptions{All: options.All})
+	resolved, err := commands.ResolveEntity(ctx, out, services, options.Agent.Value, commands.ResolveOptions{All: options.All})
 	if err != nil {
 		return orchd.Optional[string]{}, err
 	}
 	return orchd.Some(resolved.Entity.Key), nil
 }
 
-func localStatus(ctx context.Context, settings *types.OrchSettings, services types.DaemonClient, scope fleetScope) (fleetSnapshot, error) {
+func localStatus(ctx context.Context, out *output.Output, settings *types.OrchSettings, services types.DaemonClient, scope fleetScope) (fleetSnapshot, error) {
 	var callerId orchd.Optional[string]
 	if scope.Caller != nil {
 		callerId = scope.Caller.ID
 	}
-	fleet, err := readFleet(ctx, settings, services, callerId)
+	fleet, err := readFleet(ctx, out, settings, services, callerId)
 	if err != nil {
 		return fleetSnapshot{}, err
 	}
@@ -151,12 +152,12 @@ func statusScope(options statusOptions, caller callerScope, agentKey orchd.Optio
 }
 
 // readStatusResult reads the fleet from orchd and keeps the rows the options and the caller allow.
-func readStatusResult(ctx context.Context, services types.DaemonClient, options statusOptions, caller callerScope, agentKey orchd.Optional[string]) (statusResult, error) {
+func readStatusResult(ctx context.Context, out *output.Output, services types.DaemonClient, options statusOptions, caller callerScope, agentKey orchd.Optional[string]) (statusResult, error) {
 	settings, err := services.Settings.CurrentOrNull()
 	if err != nil {
 		return statusResult{}, err
 	}
-	local, err := localStatus(ctx, settings, services, statusScope(options, caller, agentKey))
+	local, err := localStatus(ctx, out, settings, services, statusScope(options, caller, agentKey))
 	if err != nil {
 		return statusResult{}, err
 	}

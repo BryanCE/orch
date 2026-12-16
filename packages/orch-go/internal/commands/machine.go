@@ -7,6 +7,7 @@ import (
 	"context"
 
 	"github.com/BryanCE/orch/packages/orch-go/internal/orchd"
+	"github.com/BryanCE/orch/packages/orch-go/internal/output"
 	"github.com/BryanCE/orch/packages/orch-go/internal/protocol/wire"
 	"github.com/BryanCE/orch/packages/orch-go/internal/setup/composition"
 	"github.com/BryanCE/orch/packages/orch-go/internal/types"
@@ -32,18 +33,18 @@ func backendSet(items []orchd.BackendId) map[string]struct{} {
 }
 
 // SetupProbes are the wizard's questions, answered by orchd, which runs the adapters and the plexers.
-func SetupProbes(services types.DaemonClient, host orchd.Optional[string]) composition.SetupProbes {
+func SetupProbes(out *output.Output, services types.DaemonClient, host orchd.Optional[string]) composition.SetupProbes {
 	return composition.SetupProbes{
 		Offers: func(ctx context.Context, harnesses []types.AdapterId) ([]composition.HarnessOffer, error) {
 			timeout := adapterCommandMs(services)
-			answer, err := AskDaemon(ctx, services, wire.HarnessCataloguesCall(wire.HarnessCataloguesParams{Harnesses: append([]types.AdapterId{}, harnesses...), Host: host}), &timeout)
+			answer, err := AskDaemon(ctx, out, services, wire.HarnessCataloguesCall(wire.HarnessCataloguesParams{Harnesses: append([]types.AdapterId{}, harnesses...), Host: host}), &timeout)
 			if err != nil {
 				return nil, err
 			}
 			return answer.Catalogues, nil
 		},
 		Plexers: func(ctx context.Context) (composition.PlexerProbe, error) {
-			answer, err := AskDaemon(ctx, services, wire.PlexersAvailableCall(), nil)
+			answer, err := AskDaemon(ctx, out, services, wire.PlexersAvailableCall(), nil)
 			if err != nil {
 				return composition.PlexerProbe{}, err
 			}

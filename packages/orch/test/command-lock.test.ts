@@ -31,7 +31,7 @@ function tempDir(): OrchDir {
 }
 
 function request(command: string, pid: number, startToken: string | null = "caller", held: string[] = []): LockRequest {
-  return { command, cwd: "/repo", process: hosted(pid, startToken), agent: null, held, waitingSince: Date.now(), hold: false };
+  return { command, cwd: "/repo", process: hosted(pid, startToken), agent: null, held, waitingSince: Date.now(), hold: false, now: () => Date.now() };
 }
 
 function lock(dir: OrchDir, params: LockRequest, events: NotifyEvent[] = []): Promise<ResultOf<"command-lock">> {

@@ -125,7 +125,7 @@ func TestResolveBackend(t *testing.T) {
 func TestResolveBackendFallsBackToHeadless(t *testing.T) {
 	r := registry.NewRegistryOf(
 		registry.WrapPlaced(fakeBackend{id: "alpha", available: false, group: true}),
-		registry.WrapHeadless(headless.NewHeadlessBackend(nil, func(error) {}, os.Environ)),
+		registry.WrapHeadless(headless.NewHeadlessBackend(nil, func(error) {}, os.Environ, time.Now)),
 	)
 	chosen, err := r.ResolveBackend(context.Background(), registry.ResolveBackendOptions{})
 	if err != nil || chosen.ID() != types.BackendIdHeadless {

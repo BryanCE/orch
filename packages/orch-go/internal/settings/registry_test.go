@@ -47,7 +47,7 @@ func TestRuntimeIsReadOnly(t *testing.T) {
 	if spec.Write != nil || spec.Clear != nil {
 		t.Fatal("runtime must declare no write and no clear")
 	}
-	if err := settings.TestRegistry(t).WriteRegisteredSetting(nil, "runtime", types.TextValue("node")); err == nil || err.Error() != "runtime is read-only" {
+	if err := settings.TestRegistry(t).WriteRegisteredSetting(context.Background(), nil, "runtime", types.TextValue("node")); err == nil || err.Error() != "runtime is read-only" {
 		t.Fatalf("write error = %v, want runtime is read-only", err)
 	}
 }

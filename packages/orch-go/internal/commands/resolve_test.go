@@ -2,9 +2,10 @@ package commands_test
 
 import (
 	"encoding/json"
+	"testing"
+
 	"github.com/BryanCE/orch/packages/orch-go/internal/commands"
 	"github.com/BryanCE/orch/packages/orch-go/internal/orchd"
-	"testing"
 )
 
 func TestTargetNamePrefersTheAgentRow(t *testing.T) {

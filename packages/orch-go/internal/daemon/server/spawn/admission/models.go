@@ -182,7 +182,7 @@ func AdmitModelFor(ctx context.Context, state *server.DaemonState, packageRoot s
 func pinnedExtension(ctx context.Context, state *server.DaemonState, settings types.OrchSettings, adapter types.AgentAdapter, agent orchd.Optional[string]) (types.ExtensionRole, error) {
 	if !agent.Set {
 		value, ok := settings.Defaults.Extensions[adapter.Id]
-		return shared.SpawnExtension(adapter, orchd.Maybe(value, ok), settings.Timeouts.AdapterCommandMS, refusal.NewSpawnRefusalError)
+		return shared.SpawnExtension(ctx, adapter, orchd.Maybe(value, ok), settings.Timeouts.AdapterCommandMS, refusal.NewSpawnRefusalError)
 	}
 	db := state.Store.Get()
 	target, err := links.NormalizeControlTarget(ctx, db, state.Presence, agent.Value)

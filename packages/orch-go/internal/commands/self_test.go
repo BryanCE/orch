@@ -1,15 +1,14 @@
 package commands_test
 
 import (
-	"bytes"
+	"math"
+	"testing"
+
 	"github.com/BryanCE/orch/packages/orch-go/internal/commands"
 	orchjson "github.com/BryanCE/orch/packages/orch-go/internal/json"
 	"github.com/BryanCE/orch/packages/orch-go/internal/orchd"
 	"github.com/BryanCE/orch/packages/orch-go/internal/protocol/wire"
-	"math"
-	"testing"
 
-	outputpkg "github.com/BryanCE/orch/packages/orch-go/internal/output"
 	"github.com/BryanCE/orch/packages/orch-go/internal/types"
 )
 
@@ -33,17 +32,6 @@ func TestJsNumber(t *testing.T) {
 		if ok != c.ok || (ok && got != c.want) {
 			t.Errorf("wire.QueryNumber(%q) = %v, %v", c.text, got, ok)
 		}
-	}
-}
-
-func TestPrint(t *testing.T) {
-	var buffer bytes.Buffer
-	previous := commands.Stdout
-	commands.Stdout = outputpkg.New(&buffer)
-	defer func() { commands.Stdout = previous }()
-	commands.Stdout.Print("hi")
-	if buffer.String() != "hi" {
-		t.Fatalf("got %q", buffer.String())
 	}
 }
 

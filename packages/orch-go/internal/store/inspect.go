@@ -18,7 +18,7 @@ type storeInspection struct {
 }
 
 // InspectStoreFile reads the tables of a store file and the migrations it records, read-only.
-func InspectStoreFile(file string) (inspection storeInspection, err error) {
+func InspectStoreFile(ctx context.Context, file string) (inspection storeInspection, err error) {
 	db, err := openReadOnlyStore(file)
 	if err != nil {
 		return storeInspection{}, err
@@ -28,7 +28,6 @@ func InspectStoreFile(file string) (inspection storeInspection, err error) {
 			err = errors.Join(err, fmt.Errorf("close inspected store: %w", closeErr))
 		}
 	}()
-	ctx := context.Background()
 	rows, err := db.QueryContext(ctx, "SELECT name FROM sqlite_master WHERE type = 'table'")
 	if err != nil {
 		return storeInspection{}, err

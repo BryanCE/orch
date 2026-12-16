@@ -65,10 +65,10 @@ type HarnessContext interface {
 }
 
 // HarnessEventHandler is a handler bound to one harness event.
-type HarnessEventHandler func(event json.RawMessage, ctx HarnessContext) json.RawMessage
+type HarnessEventHandler func(ctx context.Context, event json.RawMessage, harnessCtx HarnessContext) json.RawMessage
 
 // harnessCommandHandler is a slash-command handler.
-type harnessCommandHandler func(args *string, ctx HarnessContext) error
+type harnessCommandHandler func(ctx context.Context, args *string, harnessCtx HarnessContext) error
 
 // HarnessTool is a tool the control plane registers into the agent's own toolset.
 type HarnessTool interface {
@@ -78,7 +78,7 @@ type HarnessTool interface {
 	PromptSnippet() orchd.Optional[string]
 	PromptGuidelines() []string
 	Parameters() json.RawMessage
-	Execute(toolCallID ToolCallId, params json.RawMessage, signal json.RawMessage, onUpdate json.RawMessage, ctx HarnessContext) json.RawMessage
+	Execute(ctx context.Context, toolCallID ToolCallId, params json.RawMessage, signal json.RawMessage, onUpdate json.RawMessage, harnessCtx HarnessContext) json.RawMessage
 }
 
 // HarnessApi is the harness API surface the control plane binds to.
@@ -229,7 +229,7 @@ type DaemonLink interface {
 	IsAcked(id string) bool
 	MarkAcked(id string)
 	Identify(ctx context.Context, harness string, sessionToken orchd.Optional[string]) (orchd.Optional[string], error)
-	Attach(key string, onDelivery func(BridgeDelivery), onUnknownKey func())
+	Attach(ctx context.Context, key string, onDelivery func(BridgeDelivery), onUnknownKey func())
 	Detach()
 	PostAck(ctx context.Context, id DeliveryId) (bool, error)
 	PostControlOutcome(ctx context.Context, report ControlOutcomeReport) (bool, error)

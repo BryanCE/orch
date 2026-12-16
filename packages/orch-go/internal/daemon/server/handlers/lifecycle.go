@@ -121,7 +121,7 @@ func SpawnHeadless(ctx context.Context, state *server.DaemonState, params wire.S
 	if err != nil {
 		return wire.SpawnHeadlessResult{}, err
 	}
-	extension, err := shared.SpawnExtension(adapter, orchd.Some(prepared.Extension), settings.Timeouts.AdapterCommandMS, commandrefusal.Die)
+	extension, err := shared.SpawnExtension(ctx, adapter, orchd.Some(prepared.Extension), settings.Timeouts.AdapterCommandMS, commandrefusal.Die)
 	if err != nil {
 		return wire.SpawnHeadlessResult{}, err
 	}
@@ -552,7 +552,7 @@ func awaitClearedIdle(ctx context.Context, state *server.DaemonState, key, name 
 			status.UpdatedAt >= float64(sentAt-pollMs) &&
 			status.State == "idle", nil
 	}
-	ready, err := state.Waits.Status.SettledWithin(ctx, []string{key}, time.Duration(readyMs)*time.Millisecond, idleAfterClear)
+	ready, err := state.Waits.Status.SettledWithin(ctx, []string{key}, time.Duration(readyMs)*time.Millisecond, state.Clock, idleAfterClear)
 	if err != nil || ready {
 		return err
 	}
@@ -677,7 +677,7 @@ func DropAgentQuestion(ctx context.Context, state *server.DaemonState, params wi
 func AwaitAnswer(ctx context.Context, state *server.DaemonState, params wire.AwaitAnswerParams) (wire.AwaitAnswerResult, error) {
 	db := state.Store.Get()
 	var last orchd.AwaitAnswerResult
-	settled, err := state.Waits.Question.SettledWithin(ctx, []string{params.AgentId}, time.Duration(params.WaitMs)*time.Millisecond, func() (bool, error) {
+	settled, err := state.Waits.Question.SettledWithin(ctx, []string{params.AgentId}, time.Duration(params.WaitMs)*time.Millisecond, state.Clock, func() (bool, error) {
 		row, err := db.QuestionByID(ctx, params.QuestionId)
 		if err != nil {
 			return false, err

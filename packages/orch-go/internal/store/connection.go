@@ -49,7 +49,7 @@ func StoreRebuildRemedy(orchDir types.OrchDir) string {
 }
 
 // assertStoreRecreatable refuses destructive store maintenance that the caller may not perform.
-func assertStoreRecreatable(orchDir types.OrchDir, probe processidentity.InstanceProbe) error {
+func assertStoreRecreatable(ctx context.Context, orchDir types.OrchDir, probe processidentity.InstanceProbe) error {
 	credential, err := launch.LaunchCredentialValue(os.Getenv)
 	if err != nil {
 		return err
@@ -58,7 +58,7 @@ func assertStoreRecreatable(orchDir types.OrchDir, probe processidentity.Instanc
 	if credential.Set {
 		return fmt.Errorf("orch: a spawned agent never rebuilds %s. Report the skew to the user or the pack's orch, who rebuilds it, and change nothing.", file)
 	}
-	live, err := LivePresenceHolders(orchDir, probe)
+	live, err := LivePresenceHolders(ctx, orchDir, probe)
 	if err != nil {
 		return err
 	}
@@ -202,7 +202,7 @@ type liveHolders struct {
 }
 
 // LivePresenceHolders reads the process rows from the store, treating remote and unprovable processes as live.
-func LivePresenceHolders(orchDir types.OrchDir, probe processidentity.InstanceProbe) (holders liveHolders, err error) {
+func LivePresenceHolders(ctx context.Context, orchDir types.OrchDir, probe processidentity.InstanceProbe) (holders liveHolders, err error) {
 	result := liveHolders{Workers: []string{}, Registered: []string{}}
 	path := filepath.Join(string(orchDir), orchd.StoreFilesDatabase)
 	db, err := openReadOnlyStore(path)
@@ -221,7 +221,7 @@ func LivePresenceHolders(orchDir types.OrchDir, probe processidentity.InstancePr
 		StartToken sql.NullString
 		Kind       string
 	}
-	rows, err := queryRows(context.Background(), direct{db}, stmt("SELECT p.agent_id, h.host_id, p.pid, p.start_token, a.kind FROM agent_processes p JOIN agents a ON a.id = p.agent_id JOIN agent_hosts h ON h.agent_id = p.agent_id AND h.until IS NULL WHERE p.until IS NULL"), func(scan scanRow) (presenceRow, error) {
+	rows, err := queryRows(ctx, direct{db}, stmt("SELECT p.agent_id, h.host_id, p.pid, p.start_token, a.kind FROM agent_processes p JOIN agents a ON a.id = p.agent_id JOIN agent_hosts h ON h.agent_id = p.agent_id AND h.until IS NULL WHERE p.until IS NULL"), func(scan scanRow) (presenceRow, error) {
 		var row presenceRow
 		err := scan(&row.AgentID, &row.HostID, &row.Pid, &row.StartToken, &row.Kind)
 		return row, err
@@ -232,7 +232,7 @@ func LivePresenceHolders(orchDir types.OrchDir, probe processidentity.InstancePr
 	for _, row := range rows {
 		local, err := processidentity.LocalProcessOf(orchd.HostedProcess{Host: orchd.HostId(row.HostID), Pid: row.Pid, StartToken: connectionNullableString(row.StartToken)})
 		if err == nil && local != nil {
-			if !processidentity.RecordedInstanceIsLive(types.LocalProcess{ProcessInstance: orchd.ProcessInstance{Pid: local.Pid, StartToken: local.StartToken}}, probe) {
+			if !processidentity.RecordedInstanceIsLive(ctx, types.LocalProcess{ProcessInstance: orchd.ProcessInstance{Pid: local.Pid, StartToken: local.StartToken}}, probe) {
 				continue
 			}
 		}

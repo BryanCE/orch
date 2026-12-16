@@ -2,8 +2,9 @@ package types
 
 import (
 	"context"
-	"github.com/BryanCE/orch/packages/orch-go/internal/orchd"
 	"time"
+
+	"github.com/BryanCE/orch/packages/orch-go/internal/orchd"
 )
 
 // SettingsScope identifies which settings file a manager writes.
@@ -69,6 +70,9 @@ type Services struct {
 	Host     Host            `json:"host"`
 	// Now is the one clock of the process: CreateServices sets it at the root.
 	Now func() time.Time `json:"-"`
+	// Getenv and Environ are the process's environment, as the root's machine.Facts read it.
+	Getenv  func(string) string `json:"-"`
+	Environ func() []string     `json:"-"`
 }
 
 // GlobalSettingsManager is orchd's view of the global file.
@@ -157,7 +161,10 @@ type DaemonContext struct {
 
 // DaemonClient is what a command needs to reach orchd.
 type DaemonClient struct {
-	OrchDir  OrchDir         `json:"orchDir"`
-	Settings SettingsManager `json:"-"`
-	Logger   Logger          `json:"-"`
+	OrchDir  OrchDir             `json:"orchDir"`
+	Settings SettingsManager     `json:"-"`
+	Logger   Logger              `json:"-"`
+	Now      func() time.Time    `json:"-"`
+	Getenv   func(string) string `json:"-"`
+	Environ  func() []string     `json:"-"`
 }

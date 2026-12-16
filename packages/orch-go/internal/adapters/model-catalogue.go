@@ -29,7 +29,7 @@ type CatalogueDependencies struct {
 	Logger      types.Logger
 	Runner      run.Runner
 	BinaryStamp func(string) orchd.Optional[string]
-	now         func() time.Time
+	Now         func() time.Time
 	sleep       func(context.Context, time.Duration) error
 }
 
@@ -53,8 +53,8 @@ type modelCatalogue struct {
 // CreateModelCatalogue builds one model catalogue for one composed process. Its in-memory answers
 // and in-flight queries are deliberately private to this instance.
 func CreateModelCatalogue(ctx context.Context, _ types.OrchDir, deps CatalogueDependencies) *modelCatalogue {
-	if deps.now == nil {
-		deps.now = time.Now
+	if deps.Now == nil {
+		panic("model catalogue clock is required")
 	}
 	if deps.sleep == nil {
 		deps.sleep = func(ctx context.Context, delay time.Duration) error {
@@ -97,7 +97,7 @@ func (c *modelCatalogue) stale(entry types.StoredCatalogue) bool {
 	if entry.Stdout == "" {
 		limit = catalogueRetry
 	}
-	return c.deps.now().Sub(time.UnixMilli(int64(entry.At))) >= limit
+	return c.deps.Now().Sub(time.UnixMilli(int64(entry.At))) >= limit
 }
 
 func (c *modelCatalogue) cached(query catalogueQuery) (types.StoredCatalogue, bool, error) {
@@ -114,7 +114,7 @@ func (c *modelCatalogue) cached(query catalogueQuery) (types.StoredCatalogue, bo
 }
 
 func (c *modelCatalogue) record(query catalogueQuery, binary orchd.Optional[string], stdout string) error {
-	entry := types.StoredCatalogue{Binary: binary, At: float64(c.deps.now().UnixMilli()), Stdout: stdout}
+	entry := types.StoredCatalogue{Binary: binary, At: float64(c.deps.Now().UnixMilli()), Stdout: stdout}
 	c.mu.Lock()
 	if err := c.cataloguesLocked(); err != nil {
 		c.mu.Unlock()

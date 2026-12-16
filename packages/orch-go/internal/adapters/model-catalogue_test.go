@@ -18,7 +18,7 @@ func TestCatalogueExecuteBuildsCommand(t *testing.T) {
 		return []byte("models\n"), nil
 	}}
 	stdin := "request"
-	catalogue := adapters.CreateModelCatalogue(context.Background(), types.OrchDir(""), adapters.CatalogueDependencies{Runner: recorder.Run})
+	catalogue := adapters.CreateModelCatalogue(context.Background(), types.OrchDir(""), adapters.CatalogueDependencies{Runner: recorder.Run, Now: time.Now})
 	got, err := catalogue.Execute(context.Background(), catalogue.Query("harness", []string{"models", "--json"}, orchd.Some(stdin)))
 	if err != nil {
 		t.Fatal(err)
@@ -41,7 +41,7 @@ func TestCatalogueRetryReattempts(t *testing.T) {
 		}
 		return []byte("available"), nil
 	}}
-	deps := adapters.WithCatalogueSleep(adapters.CatalogueDependencies{Runner: recorder.Run}, func(context.Context, time.Duration) error { return nil })
+	deps := adapters.WithCatalogueSleep(adapters.CatalogueDependencies{Runner: recorder.Run, Now: time.Now}, func(context.Context, time.Duration) error { return nil })
 	catalogue := adapters.CreateModelCatalogue(context.Background(), types.OrchDir(""), deps)
 	got, err := catalogue.Retry(context.Background(), catalogue.Query("harness", nil, orchd.Optional[string]{}))
 	if err != nil {

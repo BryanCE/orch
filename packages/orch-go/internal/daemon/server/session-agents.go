@@ -220,7 +220,7 @@ func (events *sessionLinkEvents) guarded(what string, run func() error) {
 
 func (events *sessionLinkEvents) report(patch types.StatusPatch) {
 	events.guarded("status", func() error {
-		_, err := AcceptStatusReport(events.state, context.Background(), events.state.Directory, events.state.Store.Get(), events.state.Control, events.key, patch, publishTo(events.state), events.state.Clock().UnixMilli())
+		_, err := AcceptStatusReport(events.state, events.state.Work, events.state.Directory, events.state.Store.Get(), events.state.Control, events.key, patch, publishTo(events.state), events.state.Clock().UnixMilli())
 		return err
 	})
 }
@@ -264,7 +264,7 @@ func (events *sessionLinkEvents) OnTurnEnded(outcome types.TurnOutcome, text str
 	events.report(types.StatusPatch{State: state, LastError: outcome.Error.PatchOrKeep(), LastText: orchd.PatchSet(text), FinishedAt: orchd.PatchSet(finished)})
 	if outcome.State == orchd.AgentStateDone {
 		events.guarded("result", func() error {
-			_, err := AcceptResultReport(events.state, context.Background(), events.state.Directory, events.state.Store.Get(), events.key, types.ResultReport{Text: text, DispatchId: events.dispatchID.PatchOrKeep(), FinishedAt: finished}, events.state.Clock().UnixMilli())
+			_, err := AcceptResultReport(events.state, events.state.Work, events.state.Directory, events.state.Store.Get(), events.key, types.ResultReport{Text: text, DispatchId: events.dispatchID.PatchOrKeep(), FinishedAt: finished}, events.state.Clock().UnixMilli())
 			return err
 		})
 	}
@@ -275,7 +275,7 @@ func (events *sessionLinkEvents) OnTurnEnded(outcome types.TurnOutcome, text str
 func (events *sessionLinkEvents) OnAsk(ask types.SessionAsk) string {
 	id := types.QuestionId(util.RandomUUID())
 	events.guarded("question", func() error {
-		if err := events.state.Store.Get().RecordQuestion(context.Background(), store.QuestionInput{
+		if err := events.state.Store.Get().RecordQuestion(events.state.Work, store.QuestionInput{
 			ID:       id,
 			AgentID:  types.AgentId(events.key),
 			Question: ask.Title,
@@ -302,7 +302,7 @@ func (events *sessionLinkEvents) OnAsksSettled() {
 // OnAskDropped drops a question the session no longer asks.
 func (events *sessionLinkEvents) OnAskDropped(questionID types.QuestionId) {
 	events.guarded("question", func() error {
-		if err := events.state.Store.Get().DropQuestion(context.Background(), string(questionID), events.state.Clock().UnixMilli()); err != nil {
+		if err := events.state.Store.Get().DropQuestion(events.state.Work, string(questionID), events.state.Clock().UnixMilli()); err != nil {
 			return err
 		}
 		events.state.Waits.Question.Changed(events.key)
@@ -313,7 +313,7 @@ func (events *sessionLinkEvents) OnAskDropped(questionID types.QuestionId) {
 // OnApplied acknowledges the outbox row a delivery came from.
 func (events *sessionLinkEvents) OnApplied(deliveryID types.DeliveryId) {
 	events.guarded("ack", func() error {
-		_, err := AckOutboxRow(context.Background(), events.state, deliveryID)
+		_, err := AckOutboxRow(events.state.Work, events.state, deliveryID)
 		return err
 	})
 }
@@ -321,7 +321,7 @@ func (events *sessionLinkEvents) OnApplied(deliveryID types.DeliveryId) {
 // OnOutcome records what an agent did with one control command.
 func (events *sessionLinkEvents) OnOutcome(outcome orchd.ControlOutcomeBody) {
 	events.guarded("outcome", func() error {
-		return RecordControlOutcome(context.Background(), types.ControlOutcomeReport{ControlOutcomeBody: outcome, Key: events.key}, events.state.Store.Get(), events.state.Presence, events.state.Control, events.state.Clock)
+		return RecordControlOutcome(events.state.Work, types.ControlOutcomeReport{ControlOutcomeBody: outcome, Key: events.key}, events.state.Store.Get(), events.state.Presence, events.state.Control, events.state.Clock)
 	})
 }
 
@@ -682,7 +682,7 @@ func StartAttachedTerminal(ctx context.Context, state *DaemonState, adapter type
 		prepared.Abandon()
 		return backends.LaunchedAgent{}, fmt.Errorf("harness %s gave an empty terminal program", adapter.Id)
 	}
-	launched, err := held.StartHeldAgent(ctx, state.Records(), state.Held, adapter, prepared.Opts, recording, &held.HeldProgram{File: program[0], Args: program[1:]}, state.Clock)
+	launched, err := held.StartHeldAgent(ctx, state.Records(), state.Held, adapter, prepared.Opts, recording, &held.HeldProgram{File: program[0], Args: program[1:]}, state.Environ, state.Clock)
 	if err != nil {
 		prepared.Abandon()
 		return backends.LaunchedAgent{}, err

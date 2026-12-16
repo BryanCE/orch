@@ -41,15 +41,15 @@ func concatArgs(base []string, extra ...string) []string {
 
 // RunWorktreeCommand returns the worktree command runner over a process runner: it runs file with args,
 // within timeoutMs when that is set, and returns its standard output with the whitespace around it removed.
-func RunWorktreeCommand(runner run.Runner) types.WorktreeExec {
+func RunWorktreeCommand(ctx context.Context, runner run.Runner) types.WorktreeExec {
 	return func(file string, args []string, timeoutMs *int64) (string, error) {
-		ctx := context.Background()
+		commandCtx := ctx
 		if timeoutMs != nil {
 			var cancel context.CancelFunc
-			ctx, cancel = context.WithTimeout(ctx, time.Duration(*timeoutMs)*time.Millisecond)
+			commandCtx, cancel = context.WithTimeout(ctx, time.Duration(*timeoutMs)*time.Millisecond)
 			defer cancel()
 		}
-		out, err := runner(ctx, run.Command{Name: file, Args: args})
+		out, err := runner(commandCtx, run.Command{Name: file, Args: args})
 		if err != nil {
 			return "", err
 		}
@@ -58,8 +58,8 @@ func RunWorktreeCommand(runner run.Runner) types.WorktreeExec {
 }
 
 // git runs git in directory with args through runner, and returns its output.
-func git(runner run.Runner, directory string, args ...string) (string, error) {
-	return RunWorktreeCommand(runner)("git", concatArgs([]string{"-C", directory}, args...), nil)
+func git(ctx context.Context, runner run.Runner, directory string, args ...string) (string, error) {
+	return RunWorktreeCommand(ctx, runner)("git", concatArgs([]string{"-C", directory}, args...), nil)
 }
 
 // linkedRoot returns the main repository behind one .git file. A submodule's has no commondir and
@@ -130,8 +130,8 @@ func RepositoryCommonRoot(directory string) (string, error) {
 }
 
 // CheckedOutBranch returns the branch checked out at directory. It throws on a detached HEAD: nothing can land there.
-func CheckedOutBranch(directory string, runner run.Runner) (string, error) {
-	branch, err := git(runner, directory, "branch", "--show-current")
+func CheckedOutBranch(ctx context.Context, directory string, runner run.Runner) (string, error) {
+	branch, err := git(ctx, runner, directory, "branch", "--show-current")
 	if err != nil {
 		return "", err
 	}
@@ -142,14 +142,14 @@ func CheckedOutBranch(directory string, runner run.Runner) (string, error) {
 }
 
 // branchExists reports whether a branch exists in the repository at root.
-func branchExists(root, branch string, runner run.Runner) (bool, error) {
-	out, err := git(runner, root, "branch", "--list", branch)
+func branchExists(ctx context.Context, root, branch string, runner run.Runner) (bool, error) {
+	out, err := git(ctx, runner, root, "branch", "--list", branch)
 	return out != "", err
 }
 
 // checkoutRoot returns the top of the checkout directory sits in, which a linked worktree has its own of.
-func checkoutRoot(directory string, runner run.Runner) (string, error) {
-	root, err := git(runner, directory, "rev-parse", "--show-toplevel")
+func checkoutRoot(ctx context.Context, directory string, runner run.Runner) (string, error) {
+	root, err := git(ctx, runner, directory, "rev-parse", "--show-toplevel")
 	if err != nil {
 		return "", err
 	}
@@ -158,8 +158,8 @@ func checkoutRoot(directory string, runner run.Runner) (string, error) {
 
 // checkoutSubdirectory returns where directory sits inside its own checkout, so an agent launched from a
 // package starts in that package of its worktree.
-func checkoutSubdirectory(directory string, runner run.Runner) (string, error) {
-	root, err := checkoutRoot(directory, runner)
+func checkoutSubdirectory(ctx context.Context, directory string, runner run.Runner) (string, error) {
+	root, err := checkoutRoot(ctx, directory, runner)
 	if err != nil {
 		return "", err
 	}
@@ -224,8 +224,8 @@ func numberOf(out string) (int64, error) {
 }
 
 // worktreeHasCommitsAheadOf reports whether a worktree has commits its base does not.
-func worktreeHasCommitsAheadOf(worktree, base string, runner run.Runner) (bool, error) {
-	out, err := git(runner, worktree, "rev-list", "--count", base+"..HEAD")
+func worktreeHasCommitsAheadOf(ctx context.Context, worktree, base string, runner run.Runner) (bool, error) {
+	out, err := git(ctx, runner, worktree, "rev-list", "--count", base+"..HEAD")
 	if err != nil {
 		return false, err
 	}
@@ -237,19 +237,19 @@ func worktreeHasCommitsAheadOf(worktree, base string, runner run.Runner) (bool, 
 }
 
 // WorktreeHasChanges reports whether a worktree has uncommitted changes.
-func WorktreeHasChanges(worktree string, runner run.Runner) (bool, error) {
-	out, err := git(runner, worktree, "status", "--porcelain")
+func WorktreeHasChanges(ctx context.Context, worktree string, runner run.Runner) (bool, error) {
+	out, err := git(ctx, runner, worktree, "status", "--porcelain")
 	return out != "", err
 }
 
 // WorktreeHeldWork returns what a worktree holds that removing it would lose, as words ("unmerged commits
 // and uncommitted changes"), or "" when it holds nothing.
-func WorktreeHeldWork(worktree, base string, runner run.Runner) (string, error) {
-	ahead, err := worktreeHasCommitsAheadOf(worktree, base, runner)
+func WorktreeHeldWork(ctx context.Context, worktree, base string, runner run.Runner) (string, error) {
+	ahead, err := worktreeHasCommitsAheadOf(ctx, worktree, base, runner)
 	if err != nil {
 		return "", err
 	}
-	changed, err := WorktreeHasChanges(worktree, runner)
+	changed, err := WorktreeHasChanges(ctx, worktree, runner)
 	if err != nil {
 		return "", err
 	}
@@ -264,8 +264,8 @@ func WorktreeHeldWork(worktree, base string, runner run.Runner) (string, error) 
 }
 
 // WorktreeReviewSummary returns a compact summary and diff for a branch under review.
-func WorktreeReviewSummary(worktree, base, branch string, runner run.Runner) (orchd.WorktreeReview, error) {
-	out, err := git(runner, worktree, "rev-list", "--count", base+".."+branch)
+func WorktreeReviewSummary(ctx context.Context, worktree, base, branch string, runner run.Runner) (orchd.WorktreeReview, error) {
+	out, err := git(ctx, runner, worktree, "rev-list", "--count", base+".."+branch)
 	if err != nil {
 		return orchd.WorktreeReview{}, err
 	}
@@ -275,11 +275,11 @@ func WorktreeReviewSummary(worktree, base, branch string, runner run.Runner) (or
 	}
 	review := orchd.WorktreeReview{CommitsAhead: commitsAhead}
 	if commitsAhead > 0 {
-		review.Summary, err = git(runner, worktree, "log", "-1", "--format=%s", branch)
+		review.Summary, err = git(ctx, runner, worktree, "log", "-1", "--format=%s", branch)
 		if err != nil {
 			return orchd.WorktreeReview{}, err
 		}
-		review.Diff, err = git(runner, worktree, "diff", base+"..."+branch)
+		review.Diff, err = git(ctx, runner, worktree, "diff", base+"..."+branch)
 		if err != nil {
 			return orchd.WorktreeReview{}, err
 		}

@@ -25,7 +25,7 @@ type peerTool struct {
 	promptSnippet    orchd.Optional[string]
 	promptGuidelines []string
 	parameters       json.RawMessage
-	execute          func(params json.RawMessage, ctx types.HarnessContext) json.RawMessage
+	execute          func(ctx context.Context, params json.RawMessage, harnessCtx types.HarnessContext) json.RawMessage
 }
 
 func (tool peerTool) Name() string                          { return tool.name }
@@ -34,8 +34,8 @@ func (tool peerTool) Description() string                   { return tool.descri
 func (tool peerTool) PromptSnippet() orchd.Optional[string] { return tool.promptSnippet }
 func (tool peerTool) PromptGuidelines() []string            { return tool.promptGuidelines }
 func (tool peerTool) Parameters() json.RawMessage           { return tool.parameters }
-func (tool peerTool) Execute(_ types.ToolCallId, params, _, _ json.RawMessage, ctx types.HarnessContext) json.RawMessage {
-	return tool.execute(params, ctx)
+func (tool peerTool) Execute(ctx context.Context, _ types.ToolCallId, params, _, _ json.RawMessage, harnessCtx types.HarnessContext) json.RawMessage {
+	return tool.execute(ctx, params, harnessCtx)
 }
 
 type peerToolOptions struct {
@@ -54,8 +54,7 @@ func registerPeerTools(harness types.HarnessApi, presence peerToolsPresence, dae
 	registerPeersCommand(harness, presence, daemon)
 	registerTellCommand(harness, presence, daemon)
 	orch := policy.Term("orch")
-	addPeerTool(harness, "orch_agents", orch+" Agents", fmt.Sprintf("List live peer agents managed by the %s.", orch), fmt.Sprintf("Discover live %s peer agents and their compact status", orch), []string{"Use orch_agents to discover live peer agents before sending or reading peer messages."}, json.RawMessage(`{"type":"object","properties":{"all_spaces":{"type":"boolean","description":"Include agents in every space"}}}`), func(options peerToolOptions, invocation types.HarnessContext) (string, error) {
-		ctx := context.Background()
+	addPeerTool(harness, "orch_agents", orch+" Agents", fmt.Sprintf("List live peer agents managed by the %s.", orch), fmt.Sprintf("Discover live %s peer agents and their compact status", orch), []string{"Use orch_agents to discover live peer agents before sending or reading peer messages."}, json.RawMessage(`{"type":"object","properties":{"all_spaces":{"type":"boolean","description":"Include agents in every space"}}}`), func(ctx context.Context, options peerToolOptions, invocation types.HarnessContext) (string, error) {
 		ownKey, err := presence.OwnPresenceKey(ctx, invocation)
 		if err != nil {
 			return "", err
@@ -73,8 +72,7 @@ func registerPeerTools(harness types.HarnessApi, presence peerToolsPresence, dae
 		return err
 	}
 	if launchValue.Set {
-		addPeerTool(harness, "orch_send", "Send to "+orch+" Agent", "Send a coordination message to a live peer agent.", "Send a finding or request to a live "+orch+" peer agent", []string{"Use orch_send to hand findings, requests, or coordination notes to another agent. Target \"spawner\" or the spawner's name reaches the session that spawned you."}, json.RawMessage(`{"type":"object","properties":{"target":{"type":"string","description":"Peer name, key, unique key suffix, or \\\"spawner\\\" (the session that spawned this agent)"},"text":{"type":"string","description":"Message to send"},"cross_spaces":{"type":"boolean","description":"Allow sending across spaces"}},"required":["target","text"]}`), func(options peerToolOptions, invocation types.HarnessContext) (string, error) {
-			ctx := context.Background()
+		addPeerTool(harness, "orch_send", "Send to "+orch+" Agent", "Send a coordination message to a live peer agent.", "Send a finding or request to a live "+orch+" peer agent", []string{"Use orch_send to hand findings, requests, or coordination notes to another agent. Target \"spawner\" or the spawner's name reaches the session that spawned you."}, json.RawMessage(`{"type":"object","properties":{"target":{"type":"string","description":"Peer name, key, unique key suffix, or \\\"spawner\\\" (the session that spawned this agent)"},"text":{"type":"string","description":"Message to send"},"cross_spaces":{"type":"boolean","description":"Allow sending across spaces"}},"required":["target","text"]}`), func(ctx context.Context, options peerToolOptions, invocation types.HarnessContext) (string, error) {
 			crossSpace := peerToolEnabled(options.CrossSpaces)
 			ownKey, err := presence.OwnPresenceKey(ctx, invocation)
 			if err != nil {
@@ -83,25 +81,26 @@ func registerPeerTools(harness types.HarnessApi, presence peerToolsPresence, dae
 			return sendPeerMessage(ctx, daemon, options.Target, options.Text, ownKey, crossSpace, os.Getenv)
 		})
 	}
-	addPeerTool(harness, "orch_read", "Read "+orch+" Agent", "Read a live peer agent's latest result or status text.", "Read a live "+orch+" peer agent's latest result or status", []string{"Use orch_read to inspect a peer agent's latest result or status text."}, json.RawMessage(`{"type":"object","properties":{"target":{"type":"string","description":"Peer name, key, unique key suffix, or \\\"spawner\\\""},"cross_spaces":{"type":"boolean","description":"Allow reading across spaces"}},"required":["target"]}`), func(options peerToolOptions, invocation types.HarnessContext) (string, error) {
-		return readPeerAgent(presence, daemon, options, invocation)
+	addPeerTool(harness, "orch_read", "Read "+orch+" Agent", "Read a live peer agent's latest result or status text.", "Read a live "+orch+" peer agent's latest result or status", []string{"Use orch_read to inspect a peer agent's latest result or status text."}, json.RawMessage(`{"type":"object","properties":{"target":{"type":"string","description":"Peer name, key, unique key suffix, or \\\"spawner\\\""},"cross_spaces":{"type":"boolean","description":"Allow reading across spaces"}},"required":["target"]}`), func(ctx context.Context, options peerToolOptions, invocation types.HarnessContext) (string, error) {
+		return readPeerAgent(ctx, presence, daemon, options, invocation)
 	})
 	return nil
 }
 
 // registerPeersCommand registers the /peers command, which lists the live peer agents.
 func registerPeersCommand(harness types.HarnessApi, presence peerToolsPresence, daemon types.DaemonAsker) {
-	ctx := context.Background()
 	harness.RegisterCommand("peers", types.HarnessCommandOptions{
 		Description: orchd.Some("List live orch peer agents"),
-		Handler: func(_ *string, invocation types.HarnessContext) error {
+		Handler: func(ctx context.Context, _ *string, invocation types.HarnessContext) error {
+			// This work must finish even after the slash-command request ends.
+			requestCtx := context.WithoutCancel(ctx)
 			go func() {
-				ownKey, err := presence.OwnPresenceKey(ctx, invocation)
+				ownKey, err := presence.OwnPresenceKey(requestCtx, invocation)
 				if err != nil {
 					invocation.Notify("no live peers", types.HarnessNoticeLevelInfo)
 					return
 				}
-				peers, err := peerSummaries(ctx, daemon, ownKey, false, os.Getenv)
+				peers, err := peerSummaries(requestCtx, daemon, ownKey, false, os.Getenv)
 				if err != nil || len(peers) == 0 {
 					invocation.Notify("no live peers", types.HarnessNoticeLevelInfo)
 					return
@@ -115,10 +114,9 @@ func registerPeersCommand(harness types.HarnessApi, presence peerToolsPresence, 
 
 // registerTellCommand registers the /tell command, which sends a message to one peer agent.
 func registerTellCommand(harness types.HarnessApi, presence peerToolsPresence, daemon types.DaemonAsker) {
-	ctx := context.Background()
 	harness.RegisterCommand("tell", types.HarnessCommandOptions{
 		Description: orchd.Some("Send a message to a peer agent: /tell <target> <message>"),
-		Handler: func(args *string, invocation types.HarnessContext) error {
+		Handler: func(ctx context.Context, args *string, invocation types.HarnessContext) error {
 			input := ""
 			if args != nil {
 				input = *args
@@ -128,13 +126,15 @@ func registerTellCommand(harness types.HarnessApi, presence peerToolsPresence, d
 				invocation.Notify("error: usage /tell <target> <message>", types.HarnessNoticeLevelError)
 				return nil
 			}
+			// This work must finish even after the slash-command request ends.
+			requestCtx := context.WithoutCancel(ctx)
 			go func() {
-				ownKey, err := presence.OwnPresenceKey(ctx, invocation)
+				ownKey, err := presence.OwnPresenceKey(requestCtx, invocation)
 				if err != nil {
 					invocation.Notify("error: unable to send peer message", types.HarnessNoticeLevelError)
 					return
 				}
-				result, err := sendPeerMessage(ctx, daemon, parts[0], strings.Join(parts[1:], " "), ownKey, false, os.Getenv)
+				result, err := sendPeerMessage(requestCtx, daemon, parts[0], strings.Join(parts[1:], " "), ownKey, false, os.Getenv)
 				if err != nil {
 					invocation.Notify("error: unable to send peer message", types.HarnessNoticeLevelError)
 					return
@@ -151,13 +151,13 @@ func registerTellCommand(harness types.HarnessApi, presence peerToolsPresence, d
 }
 
 // addPeerTool registers one peer tool whose run function produces its result text.
-func addPeerTool(harness types.HarnessApi, name, label, description, snippet string, guidelines []string, schema json.RawMessage, run func(peerToolOptions, types.HarnessContext) (string, error)) {
-	harness.RegisterTool(peerTool{name: name, label: orchd.Some(label), description: description, promptSnippet: orchd.Some(snippet), promptGuidelines: guidelines, parameters: schema, execute: func(params json.RawMessage, invocation types.HarnessContext) json.RawMessage {
+func addPeerTool(harness types.HarnessApi, name, label, description, snippet string, guidelines []string, schema json.RawMessage, run func(context.Context, peerToolOptions, types.HarnessContext) (string, error)) {
+	harness.RegisterTool(peerTool{name: name, label: orchd.Some(label), description: description, promptSnippet: orchd.Some(snippet), promptGuidelines: guidelines, parameters: schema, execute: func(ctx context.Context, params json.RawMessage, invocation types.HarnessContext) json.RawMessage {
 		var options peerToolOptions
 		if err := json.Unmarshal(params, &options); err != nil {
 			return peerToolResult("error: unable to " + name + " peer agents")
 		}
-		value, err := run(options, invocation)
+		value, err := run(ctx, options, invocation)
 		if err != nil {
 			value = peerToolError(name)
 		}
@@ -166,8 +166,7 @@ func addPeerTool(harness types.HarnessApi, name, label, description, snippet str
 }
 
 // readPeerAgent returns the latest result or status text of the targeted live peer as JSON.
-func readPeerAgent(presence peerToolsPresence, daemon types.DaemonAsker, options peerToolOptions, invocation types.HarnessContext) (string, error) {
-	ctx := context.Background()
+func readPeerAgent(ctx context.Context, presence peerToolsPresence, daemon types.DaemonAsker, options peerToolOptions, invocation types.HarnessContext) (string, error) {
 	ownKey, err := presence.OwnPresenceKey(ctx, invocation)
 	if err != nil {
 		return "", err

@@ -17,7 +17,7 @@ import { forwardTo } from "./chained.ts";
 /** Doctor's checks, run by orchd on itself and this machine; with `fix`, its fixes too. */
 export async function doctorRun(state: DaemonState, params: ParamsOf<"doctor">): Promise<ResultOf<"doctor">> {
   const { orchDir, logger, models, settingsFor, settingsHandler } = state.services;
-  const run = (): Promise<CheckResult[]> => runDoctor({ project: params.project, orchDir, logger, models, settingsFor, socket: state.server?.transport ?? null, pipes: state.pipes, fetcher: fetch });
+  const run = (): Promise<CheckResult[]> => runDoctor({ project: params.project, orchDir, logger, models, settingsFor, machine: state.services.machine, socket: state.server?.transport ?? null, pipes: state.pipes, fetcher: fetch });
   // A fix may have written a settings file: load every one before checking again, as an edit would.
   const rerun = (): Promise<CheckResult[]> => {
     settingsHandler.reload();
@@ -49,7 +49,7 @@ export async function notifyTest(state: DaemonState, params: ParamsOf<"notify-te
     oldState: "working",
     newState: params.state,
     task: "orch notify test",
-    ts: new Date().toISOString(),
+    ts: new Date(state.services.machine.now()).toISOString(),
   };
   const results = await Promise.all(settings.notify.map(async (sink) => ({ sink: notifySinkLabel(sink), ok: await deliver(orchDir, settings, sink, event, logger) })));
   return { results };

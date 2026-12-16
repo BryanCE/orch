@@ -11,14 +11,15 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
-	orchlog "github.com/BryanCE/orch/packages/orch-go/internal/log"
-	"github.com/BryanCE/orch/packages/orch-go/internal/refusal"
 	"io"
 	"net"
 	"os"
 	"strings"
 	"sync"
 	"unicode/utf8"
+
+	orchlog "github.com/BryanCE/orch/packages/orch-go/internal/log"
+	"github.com/BryanCE/orch/packages/orch-go/internal/refusal"
 
 	"github.com/BryanCE/orch/packages/orch-go/internal/cli"
 	"github.com/BryanCE/orch/packages/orch-go/internal/daemon/client"
@@ -123,8 +124,8 @@ type ScreenSize struct {
 
 // DialScreen dials this machine's orchd for one viewing connection.
 func DialScreen(ctx context.Context, out *output.Output, services types.DaemonClient) (net.Conn, error) {
-	if err := client.EnsureDaemon(ctx, services.Settings, os.Getenv, services.OrchDir, services.Logger, out); err != nil {
-		return nil, client.TranslateDaemonError(services.Settings, os.Getenv, services.OrchDir, err)
+	if err := client.EnsureDaemon(ctx, services.Now, services.Settings, services.Getenv, services.OrchDir, services.Logger, out); err != nil {
+		return nil, client.TranslateDaemonError(ctx, services.Settings, services.Getenv, services.OrchDir, err)
 	}
 	settings, err := services.Settings.Current()
 	if err != nil {
@@ -132,7 +133,7 @@ func DialScreen(ctx context.Context, out *output.Output, services types.DaemonCl
 	}
 	conn, err := client.ConnectDaemon(ctx, string(services.OrchDir), settings.Timeouts.DaemonProbeMS)
 	if err != nil {
-		return nil, client.TranslateDaemonError(services.Settings, os.Getenv, services.OrchDir, err)
+		return nil, client.TranslateDaemonError(ctx, services.Settings, services.Getenv, services.OrchDir, err)
 	}
 	return conn, nil
 }
@@ -162,7 +163,7 @@ func attachTerminal(ctx context.Context, out *output.Output, services types.Daem
 	if err != nil {
 		return err
 	}
-	resolved, err := ResolveEntity(ctx, services, target, ResolveOptions{})
+	resolved, err := ResolveEntity(ctx, out, services, target, ResolveOptions{})
 	if err != nil {
 		return err
 	}
@@ -178,7 +179,7 @@ func attachTerminal(ctx context.Context, out *output.Output, services types.Daem
 		Key:     key,
 		Replace: true,
 		Open: func(send ScreenSend, size ScreenSize) {
-			SendCall(send, wire.AttachScreenCall(wire.AttachScreenParams{Caller: identity.CallerCredential(os.Getenv), Key: key, Cols: int64(size.Cols), Rows: int64(size.Rows)}))
+			SendCall(send, wire.AttachScreenCall(wire.AttachScreenParams{Caller: identity.CallerCredential(services.Getenv), Key: key, Cols: int64(size.Cols), Rows: int64(size.Rows)}))
 		},
 		Opened: func(result orchd.AttachScreenResult) {
 			host, linked = result.Host, result.Linked

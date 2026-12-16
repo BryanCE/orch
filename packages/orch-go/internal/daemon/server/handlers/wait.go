@@ -95,7 +95,7 @@ func waitHere(ctx context.Context, state *server.DaemonState, key string, until 
 	if kind == orchd.WaitUntilKindRegistered {
 		waiters = &state.Waits.Agent
 	}
-	reached, err := waiters.SettledWithin(ctx, []string{key}, time.Duration(timeoutMs)*time.Millisecond, func() (bool, error) {
+	reached, err := waiters.SettledWithin(ctx, []string{key}, time.Duration(timeoutMs)*time.Millisecond, state.Clock, func() (bool, error) {
 		return holdsNow(ctx, state, key, until)
 	})
 	if err != nil {

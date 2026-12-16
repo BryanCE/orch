@@ -74,9 +74,9 @@ describe("grants for a linked host", () => {
   test("peer-grant takes only the asking host", () => {
     const { dir, id } = heldForA();
     const decided: ParamsOf<"peer-grant"> = { id, decided: { decision: "deny" } };
-    expect(() => peerGrant(dir, decided, localContext())).toThrow("only a linked host's orchd");
-    expect(() => peerGrant(dir, decided, peerContext("host0002"))).toThrow("no grant request");
-    expect(peerGrant(dir, decided, peerContext("host0001"))).toEqual({ id, expiresAt: null });
+    expect(() => peerGrant(dir, decided, localContext(), () => Date.now())).toThrow("only a linked host's orchd");
+    expect(() => peerGrant(dir, decided, peerContext("host0002"), () => Date.now())).toThrow("no grant request");
+    expect(peerGrant(dir, decided, peerContext("host0001"), () => Date.now())).toEqual({ id, expiresAt: null });
   });
 
   test("the human's approval here for a linked host is not listed as a request", () => {

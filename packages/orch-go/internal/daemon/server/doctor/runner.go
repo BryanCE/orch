@@ -135,14 +135,14 @@ func checkLiveFleetPairs(ctx context.Context, backends *registry.Registry, orchD
 		wait.Add(1)
 		go func(index int, pair pairKey) {
 			defer wait.Done()
-			results[index] = checkLivePair(backends, orchDir, book, packageRoot, current, logger, pair.adapter, pair.backend)
+			results[index] = checkLivePair(ctx, backends, orchDir, book, packageRoot, current, logger, pair.adapter, pair.backend)
 		}(index, pair)
 	}
 	wait.Wait()
 	return results, nil
 }
 
-func checkLivePair(backends *registry.Registry, orchDir types.OrchDir, book *presence.Book, packageRoot string, current types.OrchSettings, logger types.Logger, adapterID types.AdapterId, backendID types.BackendId) types.CheckResult {
+func checkLivePair(ctx context.Context, backends *registry.Registry, orchDir types.OrchDir, book *presence.Book, packageRoot string, current types.OrchSettings, logger types.Logger, adapterID types.AdapterId, backendID types.BackendId) types.CheckResult {
 	id := "fleet-pair-" + string(adapterID) + "-" + string(backendID)
 	label := string(adapterID) + " + " + string(backendID) + " live pair"
 	adapter, err := adapters.ResolveAdapter(adapterID, packageRoot, book)
@@ -154,7 +154,7 @@ func checkLivePair(backends *registry.Registry, orchDir types.OrchDir, book *pre
 	}
 	diagnosis := types.CheckResult{CheckFinding: orchd.CheckFinding{Id: "shim-" + string(adapterID), Label: string(adapterID) + " integration", Status: types.CheckStatusSkip, Detail: string(adapterID) + " declares no integration shim"}}
 	if adapter.Shim != nil {
-		diagnosis, err = adapter.Shim.DiagnoseShim(orchDir, current, logger)
+		diagnosis, err = adapter.Shim.DiagnoseShim(ctx, orchDir, current, logger)
 		if err != nil {
 			return runnerFailure(id, label, err.Error())
 		}
@@ -293,7 +293,7 @@ func RunDoctor(ctx context.Context, liveness *processplace.Liveness, services Do
 		},
 	}
 	for _, id := range enabledIDs {
-		head = append(head, adapterHeadChecks(services, current, bins, id)...)
+		head = append(head, adapterHeadChecks(ctx, services, current, bins, id)...)
 	}
 	var wait sync.WaitGroup
 	headResults := startTasks(&wait, head)
@@ -322,7 +322,7 @@ func RunDoctor(ctx context.Context, liveness *processplace.Liveness, services Do
 	})
 	add("malformed-presence", "Malformed presence records", func() (types.CheckResult, error) { return checkMalformedPresenceRecords(orchDir) })
 	add("dead-agents", "Dead agent rows", func() (types.CheckResult, error) { return checkDeadAgents(ctx, db, services.Presence, now()) })
-	add("store", "Store", runnerPlain(func() types.CheckResult { return checkStore(string(orchDir)) }))
+	add("store", "Store", runnerPlain(func() types.CheckResult { return checkStore(ctx, string(orchDir)) }))
 	add("unscoped-tasks", "Unscoped queue tasks", runnerPlain(func() types.CheckResult { return checkUnscopedTasks(ctx, db, now()) }))
 	add("unrunnable-tasks", "Unrunnable queue tasks", func() (types.CheckResult, error) { return checkUnrunnableTasks(ctx, db, now()) })
 	add("extension-staleness", "Extension staleness", func() (types.CheckResult, error) {
@@ -383,9 +383,9 @@ func RunDoctor(ctx context.Context, liveness *processplace.Liveness, services Do
 		}
 		return checkOrchRelease(ctx, update, services.Installed, services.Client), nil
 	})
-	add("notifications", "Desktop notifications", runnerPlain(func() types.CheckResult { return checkNotifications(services.Backends, bins) }))
+	add("notifications", "Desktop notifications", runnerPlain(func() types.CheckResult { return checkNotifications(ctx, services.Backends, bins) }))
 	addSettingsDependent(current, "notify-sinks", "Notification sinks", func(settings *types.OrchSettings) (types.CheckResult, error) {
-		return checkNotifySinks(services.Backends, settings, bins), nil
+		return checkNotifySinks(ctx, services.Backends, settings, bins), nil
 	})
 	add("notifiers", "Notifiers", func() (types.CheckResult, error) { return checkNotifiers(ctx, orchDir, current, logger) })
 	add("orchdir-location", "ORCH_DIR location", runnerPlain(func() types.CheckResult { return checkOrchDirLocation(ctx, services.Getenv, orchDir) }))
@@ -403,7 +403,7 @@ func RunDoctor(ctx context.Context, liveness *processplace.Liveness, services Do
 		return checkWorktreeGitignore(ctx, services.Getenv, settings, services.Project, services.Runner)
 	})
 	addSettingsDependent(current, "worktree-provider", "Worktree provider", func(settings *types.OrchSettings) (types.CheckResult, error) {
-		return checkWorktreeProvider(services.Getenv, settings, services.Runner)
+		return checkWorktreeProvider(ctx, services.Getenv, settings, services.Runner)
 	})
 	tailResults := startTasks(&wait, tail)
 	wait.Wait()
@@ -419,7 +419,7 @@ func RunDoctor(ctx context.Context, liveness *processplace.Liveness, services Do
 }
 
 // adapterHeadChecks are the checks of one enabled adapter: its binary, its integration shim and its models.
-func adapterHeadChecks(services DoctorContext, current *types.OrchSettings, bins map[string]bool, id string) []func() types.CheckResult {
+func adapterHeadChecks(ctx context.Context, services DoctorContext, current *types.OrchSettings, bins map[string]bool, id string) []func() types.CheckResult {
 	return []func() types.CheckResult{
 		func() types.CheckResult {
 			return isolated("bin-"+id, id+" binary", runnerPlain(func() types.CheckResult {
@@ -431,7 +431,7 @@ func adapterHeadChecks(services DoctorContext, current *types.OrchSettings, bins
 		},
 		func() types.CheckResult {
 			return isolated("shim-"+id, id+" integration", func() (types.CheckResult, error) {
-				return diagnoseAdapterShim(services, current, id)
+				return diagnoseAdapterShim(ctx, services, current, id)
 			})
 		},
 		func() types.CheckResult {
@@ -443,13 +443,13 @@ func adapterHeadChecks(services DoctorContext, current *types.OrchSettings, bins
 }
 
 // diagnoseAdapterShim runs an adapter's integration shim diagnosis, or skips one that declares none.
-func diagnoseAdapterShim(services DoctorContext, current *types.OrchSettings, id string) (types.CheckResult, error) {
+func diagnoseAdapterShim(ctx context.Context, services DoctorContext, current *types.OrchSettings, id string) (types.CheckResult, error) {
 	adapter, err := adapters.ResolveAdapter(types.AdapterId(id), services.PackageRoot, services.Presence)
 	if err != nil {
 		return types.CheckResult{}, err
 	}
 	if adapter.Shim != nil && current != nil {
-		return adapter.Shim.DiagnoseShim(services.OrchDir, *current, services.Logger)
+		return adapter.Shim.DiagnoseShim(ctx, services.OrchDir, *current, services.Logger)
 	}
 	return types.CheckResult{CheckFinding: orchd.CheckFinding{Id: "shim-" + id, Label: id + " integration", Status: types.CheckStatusSkip, Detail: id + " declares no integration shim"}}, nil
 }
@@ -562,7 +562,7 @@ func ApplyFixesUntilSettled(initial []types.CheckResult, rerun func() ([]types.C
 // run it first: a freshly updated orch must never launch agents on the last
 // version's bridge. `harnesses` is required and never widened to "every enabled
 // adapter": reloading one harness's agent has no business rewriting another harness's hooks.
-func RefreshStaleShims(orchDir types.OrchDir, logger types.Logger, harnesses []string, current *types.OrchSettings, packageRoot string, book *presence.Book) []string {
+func RefreshStaleShims(ctx context.Context, orchDir types.OrchDir, logger types.Logger, harnesses []string, current *types.OrchSettings, packageRoot string, book *presence.Book) []string {
 	refreshed := []string{}
 	if current == nil {
 		return refreshed
@@ -579,7 +579,7 @@ func RefreshStaleShims(orchDir types.OrchDir, logger types.Logger, harnesses []s
 		if !wanted {
 			continue
 		}
-		if err := refreshShim(orchDir, logger, id, *current, packageRoot, book, &refreshed); err != nil {
+		if err := refreshShim(ctx, orchDir, logger, id, *current, packageRoot, book, &refreshed); err != nil {
 			// A broken shim diagnosis warns; it never blocks the command that asked.
 			message := err.Error()
 			logger.Warn("doctor.shim-refresh-failed", orchlog.Text("adapter", id), orchlog.Text("error", message))
@@ -592,7 +592,7 @@ func RefreshStaleShims(orchDir types.OrchDir, logger types.Logger, harnesses []s
 }
 
 // refreshShim redeploys one harness's shim when its diagnosis names a safe fix.
-func refreshShim(orchDir types.OrchDir, logger types.Logger, id string, current types.OrchSettings, packageRoot string, book *presence.Book, refreshed *[]string) error {
+func refreshShim(ctx context.Context, orchDir types.OrchDir, logger types.Logger, id string, current types.OrchSettings, packageRoot string, book *presence.Book, refreshed *[]string) error {
 	adapter, err := adapters.ResolveAdapter(types.AdapterId(id), packageRoot, book)
 	if err != nil {
 		return err
@@ -600,7 +600,7 @@ func refreshShim(orchDir types.OrchDir, logger types.Logger, id string, current 
 	if adapter.Shim == nil {
 		return nil
 	}
-	diagnosis, err := adapter.Shim.DiagnoseShim(orchDir, current, logger)
+	diagnosis, err := adapter.Shim.DiagnoseShim(ctx, orchDir, current, logger)
 	if err != nil {
 		return err
 	}

@@ -3,6 +3,7 @@
 package types
 
 import (
+	"context"
 	"encoding/json"
 
 	"github.com/BryanCE/orch/packages/orch-go/internal/orchd"
@@ -220,12 +221,12 @@ const (
 
 // SettingSpec is one setting declared in the settings catalogue.
 type SettingSpec struct {
-	Key   string                                    `json:"key"`
-	Group string                                    `json:"group"`
-	Help  string                                    `json:"help"`
-	Type  SettingKind                               `json:"type"`
-	Scope SettingScope                              `json:"scope"`
-	Read  func(OrchSettings) (SettingValue, error)  `json:"-"`
-	Write func(SettingsManager, SettingValue) error `json:"-"`
-	Clear func(SettingsManager) error               `json:"-"`
+	Key   string                                                     `json:"key"`
+	Group string                                                     `json:"group"`
+	Help  string                                                     `json:"help"`
+	Type  SettingKind                                                `json:"type"`
+	Scope SettingScope                                               `json:"scope"`
+	Read  func(OrchSettings) (SettingValue, error)                   `json:"-"`
+	Write func(context.Context, SettingsManager, SettingValue) error `json:"-"`
+	Clear func(context.Context, SettingsManager) error               `json:"-"`
 }

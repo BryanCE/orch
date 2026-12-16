@@ -30,7 +30,7 @@ func TestHandleReopenFollowsTheReplacedFile(t *testing.T) {
 		t.Fatal(err)
 	}
 	t.Cleanup(func() {
-		if err := handle.Close(); err != nil {
+		if err := handle.Close(ctx); err != nil {
 			t.Errorf("close handle: %v", err)
 		}
 	})
@@ -41,7 +41,7 @@ func TestHandleReopenFollowsTheReplacedFile(t *testing.T) {
 
 	// A reset replaces the store: the old file and its sidecars go, and a new one is made in its place.
 	// Windows cannot remove an open file, so the handle closes its store first, as a daemon stop does.
-	if err := handle.Close(); err != nil {
+	if err := handle.Close(ctx); err != nil {
 		t.Fatal(err)
 	}
 	removeStoreFiles(t, orchDir)
@@ -73,7 +73,7 @@ func TestHandleReopenKeepsTheConnectionWhenTheNewFileDoesNotOpen(t *testing.T) {
 		t.Fatal(err)
 	}
 	t.Cleanup(func() {
-		if err := handle.Close(); err != nil {
+		if err := handle.Close(ctx); err != nil {
 			t.Errorf("close handle: %v", err)
 		}
 	})

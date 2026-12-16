@@ -3,11 +3,11 @@ package commands
 import (
 	"context"
 	"fmt"
-	"github.com/BryanCE/orch/packages/orch-go/internal/identity"
 	"math"
-	"os"
 	"strconv"
 	"strings"
+
+	"github.com/BryanCE/orch/packages/orch-go/internal/identity"
 
 	"github.com/BryanCE/orch/packages/orch-go/internal/cli"
 	"github.com/BryanCE/orch/packages/orch-go/internal/format"
@@ -120,7 +120,7 @@ func CmdRuns(ctx context.Context, out *output.Output, services types.DaemonClien
 		return err
 	}
 	json := flags.Has("--json")
-	params := wire.RunsParams{Caller: identity.CallerCredential(os.Getenv)}
+	params := wire.RunsParams{Caller: identity.CallerCredential(services.Getenv)}
 	if len(positional) > 0 {
 		params.Target = positional[0]
 	}
@@ -128,7 +128,7 @@ func CmdRuns(ctx context.Context, out *output.Output, services types.DaemonClien
 		count := int64(*limit)
 		params.Limit = orchd.Some(count)
 	}
-	answer, err := ReadRpc(ctx, services, wire.RunsCall(params), nil)
+	answer, err := ReadRpc(ctx, out, services, wire.RunsCall(params), nil)
 	if err != nil {
 		return err
 	}

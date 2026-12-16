@@ -34,7 +34,7 @@ import type { HereAgent } from "../../../types/agent-place.ts";
 /** End the turn of an agent orchd aborted through a channel nothing reports from. */
 async function recordAbortedTurn(state: DaemonState, key: string): Promise<void> {
   if (!isTurnState(selectAgentStatus(state.directory, key)?.state)) return;
-  await acceptStatusReport(state.directory, key, { state: "aborted", finishedAt: Date.now() }, (event) => { publishFromOrchd(state, event); });
+  await acceptStatusReport(state.directory, key, { state: "aborted", finishedAt: state.services.machine.now() }, (event) => { publishFromOrchd(state, event); });
 }
 
 /** Cancel the current turn of an agent this orchd runs through the control dispatcher. */

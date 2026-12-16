@@ -20,7 +20,7 @@ import type { HostedProcess } from "../../../protocol/shapes/caller.ts";
 import { coversAgent } from "./role-cover.ts";
 
 /** One lock request, with the caller's process as orchd read it from the OS. */
-export type LockRequest = Omit<ParamsOf<"command-lock">, "pid"> & { readonly process: HostedProcess };
+export type LockRequest = Omit<ParamsOf<"command-lock">, "pid"> & { readonly process: HostedProcess; readonly now: () => number };
 type LockParams = LockRequest;
 type LockSettings = Pick<OrchSettings, "locked_commands"> & { timeouts: Pick<OrchSettings["timeouts"], "lock_wait_ms"> };
 type Publish = (event: NotifyEvent) => void;
@@ -45,21 +45,21 @@ function stateOf(directory: OrchDir, agent: string): AgentState | undefined {
 }
 
 /** Record the agent's lock state and publish the move, with why in `reason`. */
-function moveAgent(directory: OrchDir, agent: string, from: AgentState, to: "waiting" | "working", reason: string, publish: Publish): void {
-  const now = Date.now();
-  const { current } = writeAgentState(directory, agent, { state: to }, now);
-  publish({ ...transitionEventFromRow(directory, current, from, to, new Date(now)), reason });
+function moveAgent(directory: OrchDir, agent: string, from: AgentState, to: "waiting" | "working", reason: string, publish: Publish, now: () => number): void {
+  const at = now();
+  const { current } = writeAgentState(directory, agent, { state: to }, at);
+  publish({ ...transitionEventFromRow(directory, current, from, to, new Date(at)), reason });
 }
 
 /** A live holder blocks: wait, or give up once `timeouts.lock_wait_ms` has passed. */
-function blockedVerdict(directory: OrchDir, limitMs: number, waitedMs: number, blocking: CommandLockRow, agent: string | null, publish: Publish): ResultOf<"command-lock"> {
+function blockedVerdict(directory: OrchDir, limitMs: number, waitedMs: number, blocking: CommandLockRow, agent: string | null, publish: Publish, now: () => number): ResultOf<"command-lock"> {
   const holder = holderName(directory, blocking);
   if (waitedMs >= limitMs) {
-    if (agent !== null) moveAgent(directory, agent, "waiting", "working", `gave up on "${blocking.pattern}" after ${seconds(waitedMs)}, held by ${holder}`, publish);
+    if (agent !== null) moveAgent(directory, agent, "waiting", "working", `gave up on "${blocking.pattern}" after ${seconds(waitedMs)}, held by ${holder}`, publish, now);
     return { verdict: "gave-up", pattern: blocking.pattern, holder, waitedMs };
   }
   const state = agent === null ? undefined : stateOf(directory, agent);
-  if (agent !== null && state !== undefined && state !== "waiting") moveAgent(directory, agent, state, "waiting", `waiting for "${blocking.pattern}", held by ${holder}`, publish);
+  if (agent !== null && state !== undefined && state !== "waiting") moveAgent(directory, agent, state, "waiting", `waiting for "${blocking.pattern}", held by ${holder}`, publish, now);
   return { verdict: "wait", pattern: blocking.pattern, holder, since: blocking.acquiredAt };
 }
 
@@ -77,14 +77,14 @@ function ruleLock(directory: OrchDir, settings: LockSettings, params: LockParams
   const rows = selectCommandLocks(directory, wanted);
   const own = heldBy(params);
   const blocking = rows.find((row) => !own(row) && !holderIsDead(directory, row));
-  const waitedMs = Date.now() - params.waitingSince;
-  if (blocking) return blockedVerdict(directory, settings.timeouts.lock_wait_ms, waitedMs, blocking, agent, publish);
+  const waitedMs = params.now() - params.waitingSince;
+  if (blocking) return blockedVerdict(directory, settings.timeouts.lock_wait_ms, waitedMs, blocking, agent, publish, params.now);
 
-  const acquiredAt = Date.now();
+  const acquiredAt = params.now();
   const fresh = wanted.filter((pattern) => !rows.some((row) => row.pattern === pattern && own(row)));
   const taken = fresh.map((pattern) => ({ pattern, hostId: params.process.host, pid: params.process.pid, startToken: params.process.startToken, agentId: agent, command: params.command, acquiredAt }));
   takeCommandLocks(directory, taken, rows.filter((row) => !own(row)).map((row) => row.pattern));
-  if (agent !== null && stateOf(directory, agent) === "waiting") moveAgent(directory, agent, "waiting", "working", `got "${wanted.join('", "')}" after ${seconds(waitedMs)}`, publish);
+  if (agent !== null && stateOf(directory, agent) === "waiting") moveAgent(directory, agent, "waiting", "working", `got "${wanted.join('", "')}" after ${seconds(waitedMs)}`, publish, params.now);
   return { verdict: "run", patterns: wanted };
 }
 
@@ -95,7 +95,7 @@ export async function lockCommand(directory: OrchDir, settings: LockSettings, pa
   let ruling = ruleLock(directory, settings, params, publish);
   while (params.hold && ruling.verdict === "wait") {
     const pattern = ruling.pattern;
-    const held = await lockWaiters.settledWithin([pattern], settings.timeouts.lock_wait_ms - (Date.now() - params.waitingSince), () => {
+    const held = await lockWaiters.settledWithin([pattern], settings.timeouts.lock_wait_ms - (params.now() - params.waitingSince), () => {
       ruling = ruleLock(directory, settings, params, publish);
       return ruling.verdict !== "wait" || ruling.pattern !== pattern;
     });

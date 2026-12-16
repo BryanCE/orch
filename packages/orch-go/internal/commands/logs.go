@@ -76,13 +76,13 @@ func renderLogRecord(record orchd.LogRecord) (string, error) {
 
 // selectedRecords returns the records asked for. About one agent, they are read by the orchd where that agent runs,
 // which names its host when that is not this one; else they are this machine's own.
-func selectedRecords(ctx context.Context, services types.Services, options types.LogOptions) (orchd.Optional[string], []orchd.LogRecord, error) {
+func selectedRecords(ctx context.Context, out *output.Output, services types.Services, options types.LogOptions) (orchd.Optional[string], []orchd.LogRecord, error) {
 	since := orchd.Optional[float64]{Value: float64(options.Since.Value), Set: options.Since.Set}
 	if !options.Agent.Set {
 		return orchd.Optional[string]{}, log.ReadLogRecords(services.OrchDir, log.RecordFilter{Since: since, Level: options.Level, Dispatch: options.Dispatch.Value}), nil
 	}
 	client := DaemonClientOf(services)
-	resolved, err := ResolveEntity(ctx, client, options.Agent.Value, ResolveOptions{})
+	resolved, err := ResolveEntity(ctx, out, client, options.Agent.Value, ResolveOptions{})
 	if err != nil {
 		return orchd.Optional[string]{}, nil, err
 	}
@@ -90,7 +90,7 @@ func selectedRecords(ctx context.Context, services types.Services, options types
 	if err != nil {
 		return orchd.Optional[string]{}, nil, err
 	}
-	answer, err := ReadAgentThroughOrchd(ctx, client, resolved.Entity.Key, logRead)
+	answer, err := ReadAgentThroughOrchd(ctx, out, client, resolved.Entity.Key, logRead)
 	if err != nil {
 		return orchd.Optional[string]{}, nil, err
 	}
@@ -112,7 +112,7 @@ func CmdLogs(ctx context.Context, out *output.Output, services types.Services, a
 	if err != nil {
 		return err
 	}
-	host, records, err := selectedRecords(ctx, services, options)
+	host, records, err := selectedRecords(ctx, out, services, options)
 	if err != nil {
 		return err
 	}

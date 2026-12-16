@@ -4,13 +4,14 @@ import (
 	"context"
 	"errors"
 	"fmt"
-	"github.com/BryanCE/orch/packages/orch-go/internal/refusal"
 	"math"
 	"os"
 	"os/exec"
 	"os/signal"
 	"strings"
 	"syscall"
+
+	"github.com/BryanCE/orch/packages/orch-go/internal/refusal"
 
 	"github.com/BryanCE/orch/packages/orch-go/internal/cli"
 	"github.com/BryanCE/orch/packages/orch-go/internal/host"
@@ -76,7 +77,7 @@ func settleLock(out *output.Output, verdict lockVerdict) ([]string, error) {
 // awaitLock asks orchd once; on a wait, it holds one request until the command may run or the wait limit has passed. It returns the patterns this process now holds.
 func awaitLock(ctx context.Context, out *output.Output, services types.DaemonClient, params wire.CommandLockParams) ([]string, error) {
 	params.Hold = false
-	answer, err := ReadRpc(ctx, services, wire.CommandLockCall(params), nil)
+	answer, err := ReadRpc(ctx, out, services, wire.CommandLockCall(params), nil)
 	if err != nil {
 		return nil, err
 	}
@@ -94,7 +95,7 @@ func awaitLock(ctx context.Context, out *output.Output, services types.DaemonCli
 	}
 	params.Hold = true
 	heldTimeoutMs := settings.Timeouts.LockWaitMS + settings.Daemon.RequestTimeoutMS
-	answer, err = ReadRpc(ctx, services, wire.CommandLockCall(params), &heldTimeoutMs)
+	answer, err = ReadRpc(ctx, out, services, wire.CommandLockCall(params), &heldTimeoutMs)
 	if err != nil {
 		return nil, err
 	}
@@ -105,8 +106,8 @@ func awaitLock(ctx context.Context, out *output.Output, services types.DaemonCli
 	return settleLock(out, held)
 }
 
-func shellPath() string {
-	if shell, set := os.LookupEnv("SHELL"); set {
+func shellPath(getenv func(string) string) string {
+	if shell := getenv("SHELL"); shell != "" {
 		return shell
 	}
 	if host.HostOsCurrent() == types.HostOsWindows {
@@ -124,17 +125,17 @@ type shellStarter func(ctx context.Context, name string, args ...string) *exec.C
 
 // ShellOn is the shell runner that builds its process with start: it runs the command under the
 // caller's shell, passing signals through, and returns its exit code.
-func ShellOn(start shellStarter) shellRunner {
+func ShellOn(start shellStarter, getenv func(string) string, environ func() []string) shellRunner {
 	return func(ctx context.Context, out *output.Output, command string, held []string) int {
-		return runShell(ctx, out, start, command, held)
+		return runShell(ctx, out, start, getenv, environ, command, held)
 	}
 }
 
 // runShell runs the command under the caller's shell, passing signals through; it returns its exit code.
-func runShell(ctx context.Context, out *output.Output, start shellStarter, command string, held []string) int {
-	child := start(ctx, shellPath(), "-c", command)
+func runShell(ctx context.Context, out *output.Output, start shellStarter, getenv func(string) string, environ func() []string, command string, held []string) int {
+	child := start(ctx, shellPath(getenv), "-c", command)
 	child.Stdin, child.Stdout, child.Stderr = os.Stdin, os.Stdout, os.Stderr
-	child.Env = append(os.Environ(), policy.HeldLocksEnv+"="+strings.Join(held, "\n"))
+	child.Env = append(environ(), policy.HeldLocksEnv+"="+strings.Join(held, "\n"))
 	signals := make(chan os.Signal, 1)
 	signal.Notify(signals, syscall.SIGINT, syscall.SIGTERM)
 	defer signal.Stop(signals)
@@ -170,9 +171,9 @@ func runShell(ctx context.Context, out *output.Output, start shellStarter, comma
 	return 1
 }
 
-func environMap() map[string]string {
+func environMap(environ func() []string) map[string]string {
 	env := map[string]string{}
-	for _, entry := range os.Environ() {
+	for _, entry := range environ() {
 		if name, value, found := strings.Cut(entry, "="); found {
 			env[name] = value
 		}
@@ -180,8 +181,8 @@ func environMap() map[string]string {
 	return env
 }
 
-// CmdLock parses only what precedes `--`; everything after it is the command, verbatim. It returns the command's exit code.
-func CmdLock(ctx context.Context, out *output.Output, services types.Services, args []string, runShell shellRunner) (retErr error) {
+// CmdLock parses only what precedes `--`; everything after it is the command, verbatim. It returns a nonzero shell code as ExitStatus.
+func CmdLock(ctx context.Context, out *output.Output, services types.Services, args []string, runShell shellRunner) (code int, retErr error) {
 	separator := -1
 	for i, arg := range args {
 		if arg == "--" {
@@ -203,11 +204,11 @@ func CmdLock(ctx context.Context, out *output.Output, services types.Services, a
 		return 0, cli.UsageErrorFor(invocation.Command, invocation.Path, "")
 	}
 	client := DaemonClientOf(services)
-	self, err := WhoAmI(ctx, client, nil)
+	self, err := WhoAmI(ctx, out, client, nil)
 	if err != nil {
 		return 0, err
 	}
-	held := policy.HeldPatterns(environMap())
+	held := policy.HeldPatterns(environMap(services.Environ))
 	cwd, err := os.Getwd()
 	if err != nil {
 		return 0, err
@@ -220,13 +221,10 @@ func CmdLock(ctx context.Context, out *output.Output, services types.Services, a
 	// An unlock orchd never heard is stale once this process exits; the next taker replaces it.
 	defer func() {
 		if len(taken) > 0 {
-			if _, err := AskDaemon(ctx, client, wire.CommandUnlockCall(wire.CommandUnlockParams{Pid: int64(pid)}), nil); err != nil {
+			if _, err := AskDaemon(ctx, out, client, wire.CommandUnlockCall(wire.CommandUnlockParams{Pid: int64(pid)}), nil); err != nil {
 				retErr = errors.Join(retErr, fmt.Errorf("unlock acquired command lock: %w", err))
 			}
 		}
 	}()
-	if code := runShell(ctx, out, command, append(append([]string{}, held...), taken...)); code != 0 {
-		return ExitStatus(code)
-	}
-	return nil
+	return runShell(ctx, out, command, append(append([]string{}, held...), taken...)), nil
 }

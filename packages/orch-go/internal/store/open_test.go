@@ -24,7 +24,7 @@ func TestOpenReadOnlyReadsStore(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	t.Cleanup(func() { _ = s.Close() })
+	t.Cleanup(func() { _ = s.Close(t.Context()) })
 
 	var name string
 	if err := s.DB().QueryRow(t.Context(), store.Stmt("SELECT name FROM item"))(&name); err != nil {
@@ -41,7 +41,7 @@ func TestOpenReadOnlyRejectsWrites(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	t.Cleanup(func() { _ = s.Close() })
+	t.Cleanup(func() { _ = s.Close(t.Context()) })
 
 	if _, err := s.DB().Exec(t.Context(), store.Stmt("INSERT INTO item (name) VALUES ('b')")); err == nil {
 		t.Fatal("write unexpectedly succeeded")
@@ -65,7 +65,7 @@ func TestStoreConcurrentReads(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	t.Cleanup(func() { _ = s.Close() })
+	t.Cleanup(func() { _ = s.Close(t.Context()) })
 
 	var wg sync.WaitGroup
 	errs := make(chan error, 20)

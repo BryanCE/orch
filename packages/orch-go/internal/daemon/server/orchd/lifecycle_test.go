@@ -3,7 +3,6 @@ package orchd_test
 import (
 	"context"
 	"fmt"
-	"github.com/BryanCE/orch/packages/orch-go/internal/commands/commandstest"
 	"github.com/BryanCE/orch/packages/orch-go/internal/daemon/server/orchd"
 	"net"
 	"os"
@@ -22,6 +21,7 @@ import (
 	"github.com/BryanCE/orch/packages/orch-go/internal/log/logtest"
 	"github.com/BryanCE/orch/packages/orch-go/internal/machine"
 	proto "github.com/BryanCE/orch/packages/orch-go/internal/orchd"
+	"github.com/BryanCE/orch/packages/orch-go/internal/output"
 	"github.com/BryanCE/orch/packages/orch-go/internal/services"
 	"github.com/BryanCE/orch/packages/orch-go/internal/settings"
 	"github.com/BryanCE/orch/packages/orch-go/internal/testenv"
@@ -129,12 +129,10 @@ func TestOrchdBootsAndAnswers(t *testing.T) {
 
 // orch runs one command line in this process, as the CLI does, and returns what it printed and its exit code.
 func orch(ctx context.Context, args ...string) (string, int) {
-	commands.ExitCode = 0
 	cwd, _ := os.Getwd()
-	printed := commandstest.Capture(commands.Stdout, func() {
-		index.CommandLine{Getenv: os.Getenv, Cwd: cwd, Files: assets.Files}.Run(ctx, args)
-	})
-	return printed, commands.ExitCode
+	var printed strings.Builder
+	code := index.CommandLine{Machine: machine.FromOS(), Cwd: cwd, Files: assets.Files, Stdout: output.New(&printed)}.Run(ctx, args)
+	return printed.String(), code
 }
 
 // fakeHarnessEnv names the harness this test binary stands in for when the fake on PATH runs it.
@@ -306,7 +304,7 @@ func fakePi(args []string) int {
 // the session, attaches, reports the run working, and when the model answers reports the result and done.
 func fakePiRun(reg *settings.Registry, prompt string) error {
 	ctx := context.Background()
-	composed, err := services.CreateServices(reg)
+	composed, err := services.CreateServices(reg, machine.FromOS())
 	if err != nil {
 		return err
 	}

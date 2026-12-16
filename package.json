@@ -13,6 +13,7 @@
     "check:garm": "bun --filter garm check",
     "check:go": "bun --filter orch-go check",
     "parity": "bun packages/orch/test/cli-parity.ts",
+    "factory": "wsl.exe python3 go-port/factory/f.py report",
     "check:go:changed": "bun --filter orch-go check:changed",
     "test": "bun run test:orch",
     "test:orch": "bun --filter @bryance/orch test",

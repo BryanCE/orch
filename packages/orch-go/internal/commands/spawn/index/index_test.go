@@ -1,24 +1,28 @@
 package index_test
 
 import (
+	"bytes"
 	"context"
 	"encoding/json"
-	"github.com/BryanCE/orch/packages/orch-go/internal/commands"
-	"github.com/BryanCE/orch/packages/orch-go/internal/commands/commandstest"
-	"github.com/BryanCE/orch/packages/orch-go/internal/commands/spawn/index"
 	"testing"
+
+	"github.com/BryanCE/orch/packages/orch-go/internal/commands/spawn/index"
+	"github.com/BryanCE/orch/packages/orch-go/internal/output"
 
 	"github.com/BryanCE/orch/packages/orch-go/internal/orchd"
 	"github.com/BryanCE/orch/packages/orch-go/internal/types"
 )
 
 func TestAnswerNoEnvironmentRole(t *testing.T) {
-	got := commandstest.Capture(commands.Stdout, func() { index.AnswerNoEnvironmentRole(true, "no pane role") })
-	if want := "{\"outcome\":\"answer\",\"reason\":\"no-environment-role\",\"text\":\"no pane role\"}\n"; got != want {
+	var buffer bytes.Buffer
+	out := output.New(&buffer)
+	index.AnswerNoEnvironmentRole(out, true, "no pane role")
+	if want := "{\"outcome\":\"answer\",\"reason\":\"no-environment-role\",\"text\":\"no pane role\"}\n"; buffer.String() != want {
 		t.Fatalf("json answer = %q, want %q", got, want)
 	}
-	got = commandstest.Capture(commands.Stdout, func() { index.AnswerNoEnvironmentRole(false, "no pane role") })
-	if got != "no pane role\n" {
+	buffer.Reset()
+	index.AnswerNoEnvironmentRole(out, false, "no pane role")
+	if got := buffer.String(); got != "no pane role\n" {
 		t.Fatalf("text answer = %q", got)
 	}
 }
@@ -47,13 +51,16 @@ func tiledOf(t *testing.T) orchd.TileResultTiled {
 
 func TestReportTiled(t *testing.T) {
 	tiled := tiledOf(t)
-	got := commandstest.Capture(commands.Stdout, func() { index.ReportTiled(true, tiled) })
-	if want := "{\"handle\":\"%3\",\"key\":\"k3\",\"name\":\"one\",\"tab\":\"work\",\"added\":true}\n"; got != want {
+	var buffer bytes.Buffer
+	out := output.New(&buffer)
+	index.ReportTiled(out, true, tiled)
+	if want := "{\"handle\":\"%3\",\"key\":\"k3\",\"name\":\"one\",\"tab\":\"work\",\"added\":true}\n"; buffer.String() != want {
 		t.Fatalf("json = %q, want %q", got, want)
 	}
-	got = commandstest.Capture(commands.Stdout, func() { index.ReportTiled(false, tiled) })
+	buffer.Reset()
+	index.ReportTiled(out, false, tiled)
 	want := "Added %3 (one) to group work running pi.\n\nFinal tiling:\n  %3    one   50%\n  %12   é     50%\n"
-	if got != want {
+	if got := buffer.String(); got != want {
 		t.Fatalf("text = %q, want %q", got, want)
 	}
 }
@@ -87,13 +94,13 @@ func (zeroSettings) Update(context.Context, func(current orchd.Optional[string])
 }
 
 func TestCmdTileRefusesWithoutATarget(t *testing.T) {
-	if err := index.CmdTile(context.Background(), types.Services{Settings: zeroSettings{}}, nil); err == nil {
+	if err := index.CmdTile(context.Background(), output.New(&bytes.Buffer{}), types.Services{Settings: zeroSettings{}}, nil); err == nil {
 		t.Fatal("tile without a tab and a name was accepted")
 	}
 }
 
 func TestCmdSpawnRefusesBadFlags(t *testing.T) {
-	if err := index.CmdSpawn(context.Background(), types.Services{Settings: zeroSettings{}}, []string{"--no-such-flag"}); err == nil {
+	if err := index.CmdSpawn(context.Background(), output.New(&bytes.Buffer{}), types.Services{Settings: zeroSettings{}}, []string{"--no-such-flag"}); err == nil {
 		t.Fatal("an unknown flag was accepted")
 	}
 }

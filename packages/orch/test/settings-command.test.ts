@@ -7,6 +7,7 @@ import * as registry from "../src/settings/registry.ts";
 import { SETTINGS_REGISTRY } from "../src/settings/registry.ts";
 import { cmdSettings } from "../src/commands/settings.ts";
 import { createServices } from "../src/services.ts";
+import { machineFromProcess } from "../src/machine.ts";
 import { CommandRefusal } from "../src/refusal.ts";
 import { LAUNCH_ENV } from "../src/identity/launch.ts";
 import { mintAgentId } from "../src/shared/agent-id.ts";
@@ -55,7 +56,7 @@ async function runSettingsCli(orchDir: OrchDir, extraEnv: Record<string, string>
   const tty = Object.getOwnPropertyDescriptor(process.stdin, "isTTY");
   Object.defineProperty(process.stdin, "isTTY", { value: false, configurable: true });
   try {
-    return await captureStdout(() => cmdSettings(project === null ? createServices({ orchDir }) : createServices({ orchDir, settings: projectViewSettingsManager(project, fileSettingsManager(orchDir)) }), [...args]));
+    return await captureStdout(() => cmdSettings(project === null ? createServices({ machine: machineFromProcess(), orchDir }) : createServices({ machine: machineFromProcess(), orchDir, settings: projectViewSettingsManager(project, fileSettingsManager(orchDir)) }), [...args]));
   } finally {
     if (tty === undefined) Reflect.deleteProperty(process.stdin, "isTTY");
     else Object.defineProperty(process.stdin, "isTTY", tty);

@@ -20,7 +20,7 @@ import { projectRoot } from "orch/core/util.ts";
 import { textValue, truncateOptional } from "orch/core/text.ts";
 import type { StatusPatch } from "orch/core/protocol/shapes/reports.ts";
 
-const session = presenceSession();
+const session = presenceSession((name) => process.env[name]);
 if (session.kind === "not-orch") process.exit(0);
 
 const raw = process.argv[2];

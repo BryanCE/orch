@@ -505,7 +505,7 @@ func wireBinaries(facts HostFacts, getenv func(string) string, pkgRoot string, c
 }
 
 // diagnoseAdapters validates each selected, installed adapter through its own provider port.
-func diagnoseAdapters(orchDir types.OrchDir, settings types.OrchSettings, logger types.Logger, packageRoot string, book *presence.Book, adapterIDs []types.AdapterId, say say) error {
+func diagnoseAdapters(ctx context.Context, orchDir types.OrchDir, settings types.OrchSettings, logger types.Logger, packageRoot string, book *presence.Book, adapterIDs []types.AdapterId, say say) error {
 	for _, id := range adapterIDs {
 		adapter, err := adapters.ResolveAdapter(id, packageRoot, book)
 		if err != nil {
@@ -514,7 +514,7 @@ func diagnoseAdapters(orchDir types.OrchDir, settings types.OrchSettings, logger
 		if adapter.Shim == nil {
 			continue
 		}
-		result, err := adapter.Shim.DiagnoseShim(orchDir, settings, logger)
+		result, err := adapter.Shim.DiagnoseShim(ctx, orchDir, settings, logger)
 		if err != nil {
 			return err
 		}
@@ -567,7 +567,7 @@ func SetupIntegrate(facts HostFacts, ctx context.Context, backends *registry.Reg
 		return wire.SetupIntegrateResult{}, err
 	}
 	alignEntrypointToRuntime(facts, getenv, params.Runtime, c.say)
-	if err := diagnoseAdapters(services.OrchDir, settings, services.Logger, pkgRoot, book, params.Adapters, c.say); err != nil {
+	if err := diagnoseAdapters(ctx, services.OrchDir, settings, services.Logger, pkgRoot, book, params.Adapters, c.say); err != nil {
 		return wire.SetupIntegrateResult{}, err
 	}
 	return wire.SetupIntegrateResult{Lines: c.lines, Gaps: gaps, SmokeBlocker: smokeBlocker(facts, ctx, backends, getenv, settings)}, nil

@@ -66,7 +66,7 @@ func testLockCommand(ctx context.Context, db *store.Store, book *presence.Book, 
 // holderRequest is a `command` request from the live process pid on this host.
 func holderRequest(t *testing.T, pid int, command string) handlers.LockRequest {
 	t.Helper()
-	process, err := processidentity.HostedPid(int64(pid))
+	process, err := processidentity.HostedPid(t.Context(), int64(pid))
 	if err != nil {
 		t.Fatal(err)
 	}

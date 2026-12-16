@@ -1,6 +1,9 @@
 package util
 
-import "strconv"
+import (
+	"context"
+	"strconv"
+)
 
 // A start token on Windows is the process's start time in the ticks of a .NET local DateTime: 100
 // nanoseconds each, counted from year 1, in local time. The TypeScript orch reads the same number.
@@ -10,7 +13,7 @@ const (
 )
 
 // StartToken reads the start token of a process from the kernel.
-func StartToken(pid int) (string, bool) {
+func StartToken(_ context.Context, pid int) (string, bool) {
 	created, ok := processCreated(pid)
 	if !ok {
 		return "", false

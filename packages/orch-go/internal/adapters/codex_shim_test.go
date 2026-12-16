@@ -2,6 +2,7 @@ package adapters_test
 
 import (
 	"bytes"
+	"context"
 	"encoding/json"
 	"github.com/BryanCE/orch/packages/orch-go/internal/adapters"
 	"os"
@@ -159,7 +160,7 @@ func TestCodexAdapterShimRoleInstallsAndDiagnosesInCodexHome(t *testing.T) {
 	shim := filepath.Join(stubSibling(t), "orch-codex-notify")
 	writeTestFile(t, shim, "")
 	adapter := &adapters.XcodexAdapter{}
-	before, err := adapter.DiagnoseShim("", types.OrchSettings{}, &warningLog{})
+	before, err := adapter.DiagnoseShim(context.Background(), "", types.OrchSettings{}, &warningLog{})
 	if err != nil || before.Status != types.CheckStatusWarn || before.Fix == nil {
 		t.Fatalf("diagnose before install = %+v, %v", before, err)
 	}
@@ -171,7 +172,7 @@ func TestCodexAdapterShimRoleInstallsAndDiagnosesInCodexHome(t *testing.T) {
 	if want := "notify = " + string(argv) + "\n"; err != nil || string(written) != want {
 		t.Fatalf("config = %q, %v, want %q", written, err, want)
 	}
-	after, err := adapter.DiagnoseShim("", types.OrchSettings{}, &warningLog{})
+	after, err := adapter.DiagnoseShim(context.Background(), "", types.OrchSettings{}, &warningLog{})
 	if err != nil || after.Status != types.CheckStatusOk {
 		t.Fatalf("diagnose after install = %+v, %v", after, err)
 	}

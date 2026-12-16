@@ -79,7 +79,7 @@ interface AgentPresenceState {
 }
 
 export function createAgentPresence(options: AgentPresenceOptions) {
-  const { harness, daemon, extensionHash } = options;
+  const { harness, daemon, extensionHash, now } = options;
 
   let lastCtx: HarnessContext | undefined;
   const state: AgentPresenceState = {
@@ -107,7 +107,7 @@ export function createAgentPresence(options: AgentPresenceOptions) {
     sessionId: undefined,
     startedAt: undefined,
     finishedAt: undefined,
-    updatedAt: Date.now(),
+    updatedAt: now(),
     messagesReceived: 0,
     asking: undefined,
   };
@@ -132,7 +132,7 @@ export function createAgentPresence(options: AgentPresenceOptions) {
 
   function writeStatus(): void {
     if (state.key === "") return;
-    state.updatedAt = Date.now();
+    state.updatedAt = now();
     const patch: StatusPatch = {
       state: blocked.count > 0 ? "blocked" : state.state,
       lastError: state.lastError ?? null,
@@ -170,7 +170,7 @@ export function createAgentPresence(options: AgentPresenceOptions) {
       cost: state.cost,
       turns: state.turns,
       sessionPath: state.sessionPath,
-      finishedAt: state.finishedAt ?? Date.now(),
+      finishedAt: state.finishedAt ?? now(),
     };
     void daemon.reportResult(state.key, result);
   }
@@ -256,7 +256,7 @@ export function createAgentPresence(options: AgentPresenceOptions) {
       // final turn only contained tools and has no assistant message.
       if (state.state === "working" && ctx.isIdle()) {
         state.state = latestText.trim() ? "done" : "idle";
-        state.finishedAt = Date.now();
+        state.finishedAt = now();
       }
     } catch {}
   }

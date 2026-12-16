@@ -1,11 +1,12 @@
 package commands_test
 
 import (
-	"github.com/BryanCE/orch/packages/orch-go/internal/commands"
 	"os"
 	"path/filepath"
 	"strings"
 	"testing"
+
+	"github.com/BryanCE/orch/packages/orch-go/internal/commands"
 )
 
 func TestContextReferenceFor(t *testing.T) {

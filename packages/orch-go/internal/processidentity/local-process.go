@@ -1,6 +1,7 @@
 package processidentity
 
 import (
+	"context"
 	"fmt"
 
 	"github.com/BryanCE/orch/packages/orch-go/internal/hosts"
@@ -45,9 +46,9 @@ func HostedHere(pid int64, startToken orchd.Optional[string]) (orchd.HostedProce
 
 // HostedPid records a process on this host by its pid: a caller on this machine names its own pid, and
 // orchd reads the rest from the operating system.
-func HostedPid(pid int64) (orchd.HostedProcess, error) {
+func HostedPid(ctx context.Context, pid int64) (orchd.HostedProcess, error) {
 	var token orchd.Optional[string]
-	if value, ok := (OSProbe{}).StartToken(int(pid)); ok {
+	if value, ok := (OSProbe{}).StartToken(ctx, int(pid)); ok {
 		token = orchd.Some(value)
 	}
 	return HostedHere(pid, token)

@@ -218,8 +218,8 @@ func (c Check) Pattern() (Pattern, bool) {
 		return consumerInterface(), true
 	case CheckSeams:
 		return Pattern{
-			Name:  "One stdout owner",
-			Shape: "A command writes what it shows through commands.Stdout, the one place a test reads it.",
+			Name:  "Machine facts at the root",
+			Shape: "A command writes through the out it is given, and orchd reads the machine through the machine.Facts cmd/orchd builds. Nothing below the root reaches os.Stdout, os.Getenv or a package-level output.",
 		}, true
 	case CheckSumswitch:
 		return exhaustiveMatch(), true

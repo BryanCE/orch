@@ -50,7 +50,7 @@ func CleanStore(ctx context.Context, directory types.OrchDir, db *store.Store, p
 			return orchd.CleanResult{}, err
 		}
 	}
-	live, err := store.LivePresenceHolders(directory, probe)
+	live, err := store.LivePresenceHolders(ctx, directory, probe)
 	if err != nil {
 		return orchd.CleanResult{}, err
 	}
@@ -71,15 +71,15 @@ func cleanWorktrees(ctx context.Context, db *store.Store, book *presence.Book, c
 	if err != nil {
 		return orchd.NewWorktreesCleanedRefused(orchd.WorktreesRefused{Refused: err.Error()})
 	}
-	baseBranch, err := worktrees.CheckedOutBranch(root, runner)
+	baseBranch, err := worktrees.CheckedOutBranch(ctx, root, runner)
 	if err != nil {
 		return orchd.WorktreesCleaned{}, err
 	}
-	paths, err := worktrees.ListAgentWorktrees(root, config.BranchPrefix, runner)
+	paths, err := worktrees.ListAgentWorktrees(ctx, root, config.BranchPrefix, runner)
 	if err != nil {
 		return orchd.WorktreesCleaned{}, err
 	}
-	exec := worktrees.RunWorktreeCommand(runner)
+	exec := worktrees.RunWorktreeCommand(ctx, runner)
 	provider, err := worktrees.WorktreeProvider(os.Getenv, config.Provider, config, exec)
 	if err != nil {
 		return orchd.WorktreesCleaned{}, err
@@ -93,7 +93,7 @@ func cleanWorktrees(ctx context.Context, db *store.Store, book *presence.Book, c
 		if liveWorktreeOwner(path, live) {
 			continue
 		}
-		cleaned = append(cleaned, cleanOneWorktree(path, root, baseBranch, all, provider, logger, runner))
+		cleaned = append(cleaned, cleanOneWorktree(ctx, path, root, baseBranch, all, provider, logger, runner))
 	}
 	return orchd.NewWorktreesCleanedCleaned(orchd.WorktreesCleanedDone{Found: int64(len(paths)), Cleaned: cleaned})
 }
@@ -138,15 +138,15 @@ func liveWorktreePaths(ctx context.Context, db *store.Store, book *presence.Book
 	return paths, nil
 }
 
-func cleanOneWorktree(path, root, baseBranch string, all bool, provider types.WorktreeProvider, logger types.Logger, runner run.Runner) orchd.WorktreeCleaned {
+func cleanOneWorktree(ctx context.Context, path, root, baseBranch string, all bool, provider types.WorktreeProvider, logger types.Logger, runner run.Runner) orchd.WorktreeCleaned {
 	var branch orchd.Optional[string]
 	outcome := orchd.WorktreeCleanedOutcomeRemoved
 	var reason orchd.Optional[string]
-	checked, err := worktrees.CheckedOutBranch(path, runner)
+	checked, err := worktrees.CheckedOutBranch(ctx, path, runner)
 	if err == nil {
 		branch = orchd.Some(checked)
 		var held string
-		held, err = worktrees.WorktreeHeldWork(path, baseBranch, runner)
+		held, err = worktrees.WorktreeHeldWork(ctx, path, baseBranch, runner)
 		if err == nil && held != "" {
 			reason = orchd.Some(held)
 			if !all {

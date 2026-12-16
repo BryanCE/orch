@@ -21,11 +21,11 @@ import (
 // Prompter supplies the interactive setup operations. TerminalPrompter runs them on the terminal;
 // the settings editor answers them on its own screen.
 type Prompter interface {
-	PromptText(message string, suggested *string) (orchd.Optional[string], error)
-	PromptSelect(message string, options []PromptOption, initial *string) (*string, error)
-	PromptAutocomplete(message string, options []PromptOption, initial *string, maxItems int) (*string, error)
-	PromptMultiselect(message string, options []PromptOption) ([]string, error)
-	PromptAutocompleteMultiselect(message string, options []PromptOption, maxItems int) ([]string, error)
+	PromptText(ctx context.Context, message string, suggested *string) (orchd.Optional[string], error)
+	PromptSelect(ctx context.Context, message string, options []PromptOption, initial *string) (*string, error)
+	PromptAutocomplete(ctx context.Context, message string, options []PromptOption, initial *string, maxItems int) (*string, error)
+	PromptMultiselect(ctx context.Context, message string, options []PromptOption) ([]string, error)
+	PromptAutocompleteMultiselect(ctx context.Context, message string, options []PromptOption, maxItems int) ([]string, error)
 	LogStep(message string)
 	LogWarning(message string)
 }
@@ -70,14 +70,14 @@ func idOptions(ids []string) []PromptOption {
 
 // PromptText prompts for one free-text value; the trimmed answer, absent when the user cancels.
 // suggested both hints and answers: enter on an empty field accepts it.
-func PromptText(p Prompter, message string, suggested *string) (orchd.Optional[string], error) {
-	answer, err := p.PromptText(message, suggested)
+func PromptText(ctx context.Context, p Prompter, message string, suggested *string) (orchd.Optional[string], error) {
+	answer, err := p.PromptText(ctx, message, suggested)
 	return orchd.Maybe(js.Trim(answer.Value), answer.Set), err
 }
 
 // PromptSelect runs a single-select prompt and validates its answer.
-func PromptSelect(p Prompter, message string, options []PromptOption, initial *string) (*string, error) {
-	answer, err := p.PromptSelect(message, options, initial)
+func PromptSelect(ctx context.Context, p Prompter, message string, options []PromptOption, initial *string) (*string, error) {
+	answer, err := p.PromptSelect(ctx, message, options, initial)
 	if err != nil || answer == nil {
 		return answer, err
 	}
@@ -86,8 +86,8 @@ func PromptSelect(p Prompter, message string, options []PromptOption, initial *s
 }
 
 // promptAutocomplete runs a bounded searchable single-select prompt.
-func promptAutocomplete(p Prompter, message string, options []PromptOption, initial *string, maxItems int) (*string, error) {
-	answer, err := p.PromptAutocomplete(message, options, initial, maxItems)
+func promptAutocomplete(ctx context.Context, p Prompter, message string, options []PromptOption, initial *string, maxItems int) (*string, error) {
+	answer, err := p.PromptAutocomplete(ctx, message, options, initial, maxItems)
 	if err != nil || answer == nil {
 		return answer, err
 	}
@@ -97,11 +97,11 @@ func promptAutocomplete(p Prompter, message string, options []PromptOption, init
 
 // PromptMultiselect runs a multi-select prompt; options start checked unless Checked is false.
 // Nil on cancel; empty options give an empty answer without asking.
-func PromptMultiselect(p Prompter, message string, options []PromptOption) ([]string, error) {
+func PromptMultiselect(ctx context.Context, p Prompter, message string, options []PromptOption) ([]string, error) {
 	if len(options) == 0 {
 		return []string{}, nil
 	}
-	values, err := p.PromptMultiselect(message, options)
+	values, err := p.PromptMultiselect(ctx, message, options)
 	if err != nil || values == nil {
 		return values, err
 	}
@@ -109,8 +109,8 @@ func PromptMultiselect(p Prompter, message string, options []PromptOption) ([]st
 }
 
 // promptAutocompleteMultiselect runs a bounded searchable multi-select prompt. Nil on cancel.
-func promptAutocompleteMultiselect(p Prompter, message string, options []PromptOption, maxItems int) ([]string, error) {
-	values, err := p.PromptAutocompleteMultiselect(message, options, maxItems)
+func promptAutocompleteMultiselect(ctx context.Context, p Prompter, message string, options []PromptOption, maxItems int) ([]string, error) {
+	values, err := p.PromptAutocompleteMultiselect(ctx, message, options, maxItems)
 	if err != nil || values == nil {
 		return values, err
 	}
@@ -316,13 +316,13 @@ func textAnswered(answer orchd.Optional[string]) bool { return answer.Set }
 // listAnswered is whether a multiselect prompt was answered.
 func listAnswered(answer []string) bool { return answer != nil }
 
-func (p terminalPrompter[Term]) PromptText(message string, suggested *string) (orchd.Optional[string], error) {
+func (p terminalPrompter[Term]) PromptText(ctx context.Context, message string, suggested *string) (orchd.Optional[string], error) {
 	placeholder := ""
 	if suggested != nil {
 		placeholder = *suggested
 	}
 	answer, err := onTerminal(p, func(screen tui.Screen) (orchd.Optional[string], error) {
-		return tui.Input(context.Background(), screen, "", tui.AcceptAll, func(phase tui.Phase, line string, cursor int, _ orchd.Optional[string]) string {
+		return tui.Input(ctx, screen, "", tui.AcceptAll, func(phase tui.Phase, line string, cursor int, _ orchd.Optional[string]) string {
 			if phase != tui.Active {
 				shown := line
 				if shown == "" && phase == tui.Submitted {
@@ -339,10 +339,10 @@ func (p terminalPrompter[Term]) PromptText(message string, suggested *string) (o
 	return answer, err
 }
 
-func (p terminalPrompter[Term]) PromptSelect(message string, options []PromptOption, initial *string) (*string, error) {
+func (p terminalPrompter[Term]) PromptSelect(ctx context.Context, message string, options []PromptOption, initial *string) (*string, error) {
 	values := optionValues(options)
 	return onTerminal(p, func(screen tui.Screen) (*string, error) {
-		return tui.Select(context.Background(), screen, values, initial, func(phase tui.Phase, cursor int) string {
+		return tui.Select(ctx, screen, values, initial, func(phase tui.Phase, cursor int) string {
 			if phase != tui.Active {
 				chosen := ""
 				if cursor < len(options) {
@@ -360,7 +360,7 @@ func (p terminalPrompter[Term]) PromptSelect(message string, options []PromptOpt
 	}, choiceAnswered)
 }
 
-func (p terminalPrompter[Term]) PromptMultiselect(message string, options []PromptOption) ([]string, error) {
+func (p terminalPrompter[Term]) PromptMultiselect(ctx context.Context, message string, options []PromptOption) ([]string, error) {
 	values := optionValues(options)
 	disabled := make([]bool, len(options))
 	initial := checkedValues(options)
@@ -368,7 +368,7 @@ func (p terminalPrompter[Term]) PromptMultiselect(message string, options []Prom
 		disabled[i] = option.Disabled.Set && option.Disabled.Value
 	}
 	return onTerminal(p, func(screen tui.Screen) ([]string, error) {
-		return tui.MultiSelect(context.Background(), screen, values, disabled, initial, func(phase tui.Phase, cursor int, selected []string) string {
+		return tui.MultiSelect(ctx, screen, values, disabled, initial, func(phase tui.Phase, cursor int, selected []string) string {
 			if phase != tui.Active {
 				return answeredFrame(phase, message, labelsOf(options, selected))
 			}
@@ -462,16 +462,16 @@ func autocompleteRender(message string, options []PromptOption, maxItems int, mu
 	}
 }
 
-func (p terminalPrompter[Term]) PromptAutocomplete(message string, options []PromptOption, initial *string, maxItems int) (*string, error) {
+func (p terminalPrompter[Term]) PromptAutocomplete(ctx context.Context, message string, options []PromptOption, initial *string, maxItems int) (*string, error) {
 	return onTerminal(p, func(screen tui.Screen) (*string, error) {
-		return tui.Autocomplete(context.Background(), screen, searchOptions(options), initial, autocompleteRender(message, options, maxItems, false))
+		return tui.Autocomplete(ctx, screen, searchOptions(options), initial, autocompleteRender(message, options, maxItems, false))
 	}, choiceAnswered)
 }
 
-func (p terminalPrompter[Term]) PromptAutocompleteMultiselect(message string, options []PromptOption, maxItems int) ([]string, error) {
+func (p terminalPrompter[Term]) PromptAutocompleteMultiselect(ctx context.Context, message string, options []PromptOption, maxItems int) ([]string, error) {
 	initial := checkedValues(options)
 	return onTerminal(p, func(screen tui.Screen) ([]string, error) {
-		return tui.AutocompleteMulti(context.Background(), screen, searchOptions(options), initial, autocompleteRender(message, options, maxItems, true))
+		return tui.AutocompleteMulti(ctx, screen, searchOptions(options), initial, autocompleteRender(message, options, maxItems, true))
 	}, listAnswered)
 }
 

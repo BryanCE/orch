@@ -3,8 +3,8 @@ package commands
 
 import (
 	"context"
+
 	"github.com/BryanCE/orch/packages/orch-go/internal/refusal"
-	"os"
 
 	"github.com/BryanCE/orch/packages/orch-go/internal/cli"
 	"github.com/BryanCE/orch/packages/orch-go/internal/daemon/client"
@@ -17,25 +17,25 @@ import (
 
 // DaemonClientOf is the part of the services a command needs to reach orchd.
 func DaemonClientOf(services types.Services) types.DaemonClient {
-	return types.DaemonClient{OrchDir: services.OrchDir, Settings: services.Settings, Logger: services.Logger}
+	return types.DaemonClient{OrchDir: services.OrchDir, Settings: services.Settings, Logger: services.Logger, Now: services.Now, Getenv: services.Getenv, Environ: services.Environ}
 }
 
 // CallerSelf is the caller as orchd sees it.
 type CallerSelf = wire.SelfResult
 
 // WhoAmI asks orchd who the caller is. The credential defaults to the caller's own environment.
-func WhoAmI(ctx context.Context, services types.DaemonClient, caller ...*orchd.Caller) (CallerSelf, error) {
-	credential := identity.CallerCredential(os.Getenv)
+func WhoAmI(ctx context.Context, out *output.Output, services types.DaemonClient, caller ...*orchd.Caller) (CallerSelf, error) {
+	credential := identity.CallerCredential(services.Getenv)
 	if len(caller) > 0 && caller[0] != nil {
 		credential = *caller[0]
 	}
-	return ReadRpc(ctx, services, wire.SelfCall(wire.SelfParams{Caller: credential}), nil)
+	return ReadRpc(ctx, out, services, wire.SelfCall(wire.SelfParams{Caller: credential}), nil)
 }
 
 // CallerInvocation is who the caller is and name's parse of args: the two reads a verb that acts
 // for its caller does first.
-func CallerInvocation(ctx context.Context, services types.DaemonClient, name string, args []string) (CallerSelf, cli.Invocation, error) {
-	self, err := WhoAmI(ctx, services)
+func CallerInvocation(ctx context.Context, out *output.Output, services types.DaemonClient, name string, args []string) (CallerSelf, cli.Invocation, error) {
+	self, err := WhoAmI(ctx, out, services)
 	if err != nil {
 		return CallerSelf{}, cli.Invocation{}, err
 	}
@@ -46,7 +46,7 @@ func CallerInvocation(ctx context.Context, services types.DaemonClient, name str
 // RegisterCaller registers the caller when orchd has no row for it, and prints its unleased list.
 // A raw terminal registers like a harness session; a spawned agent already has its row.
 func RegisterCaller(ctx context.Context, out *output.Output, services types.DaemonClient) error {
-	self, err := WhoAmI(ctx, services)
+	self, err := WhoAmI(ctx, out, services)
 	if err != nil {
 		return err
 	}
@@ -57,7 +57,7 @@ func RegisterCaller(ctx context.Context, out *output.Output, services types.Daem
 	if err != nil {
 		return err
 	}
-	registered, err := client.RpcRegisterSession(ctx, services.Settings, os.Getenv, services.OrchDir, services.Logger, settings.Daemon.RequestTimeoutMS, "", out)
+	registered, err := client.RpcRegisterSession(ctx, services.Now, services.Settings, services.Getenv, services.OrchDir, services.Logger, settings.Daemon.RequestTimeoutMS, "", out)
 	if err != nil {
 		return err
 	}
@@ -74,8 +74,8 @@ func RegisteredId(self CallerSelf) (string, error) {
 }
 
 // callerId asks orchd for the caller's orch id.
-func callerId(ctx context.Context, services types.DaemonClient) (string, error) {
-	self, err := WhoAmI(ctx, services)
+func callerId(ctx context.Context, out *output.Output, services types.DaemonClient) (string, error) {
+	self, err := WhoAmI(ctx, out, services)
 	if err != nil {
 		return "", err
 	}

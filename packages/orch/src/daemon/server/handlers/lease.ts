@@ -69,7 +69,7 @@ function allDescendants(directory: OrchDir, parentId: string, result: AgentRow[]
 /** C3 - the one place that answers "may this orch drive that agent?". Mutual
  *  exclusion, never authorization: only a LIVE foreign holder excludes, and only
  *  a deliberate --steal takes an agent from one. */
-function assertNotHeldByLiveForeignOrch(directory: OrchDir, agent: AgentRow, holderId: string, orchId: string | undefined, opts: LeaseOptions = {}): void {
+function assertNotHeldByLiveForeignOrch(directory: OrchDir, agent: AgentRow, holderId: string, orchId: string | undefined, opts: Pick<LeaseOptions, "steal"> = {}): void {
   if (holderId === orchId) return;
   if (opts.steal) return;
   if (!recordedProcessIsLive(directory, holderId)) return;
@@ -85,7 +85,7 @@ function assertNotHeldByLiveForeignOrch(directory: OrchDir, agent: AgentRow, hol
  *  is the only way out and must never be blocked by the thing it exists to clear.
  *  C4: taking it from a LIVE orch is deliberate, and that is what --steal is. */
 export function detachAgent(directory: OrchDir, target: string, orchId: string, opts: LeaseOptions = {}): ResultOf<"detach"> {
-  const now = opts.now ?? Date.now();
+  const now = opts.now?.() ?? 0;
   const agent = resolveTarget(directory, target);
   const lease = currentLease(directory, agent.id);
   if (!lease) return { id: agent.id, name: displayName(agent), released: false };
@@ -103,7 +103,7 @@ export function detachAgent(directory: OrchDir, target: string, orchId: string, 
  *  --steal - one a live orch still holds. C5: this writes lease rows and nothing
  *  else, so the agent is not reset, not re-attached, and loses no context. */
 export function adoptAgent(directory: OrchDir, target: string, orchId: string, opts: LeaseOptions = {}): ResultOf<"adopt">["results"][number] {
-  const now = opts.now ?? Date.now();
+  const now = opts.now?.() ?? 0;
   const agent = resolveTarget(directory, target);
   if (agent.ending) throw new Error(`${displayName(agent)} has ended and cannot be adopted.`);
   if (agent.id === orchId) throw new Error(`Cannot adopt the calling orch agent ${displayName(agent)}.`);
@@ -205,7 +205,7 @@ function classifiedReapCandidates(directory: OrchDir, callerId: string): ReapCan
 }
 
 export function detach(state: DaemonState, params: ParamsOf<"detach">): ResultOf<"detach"> {
-  return detachAgent(state.directory, params.target, actorOrDie(params), { steal: params.steal });
+  return detachAgent(state.directory, params.target, actorOrDie(params), { steal: params.steal, now: state.services.machine.now });
 }
 
 /** `--all` adopts every orphan. A live holder's agent and a root (a terminal, a harness
@@ -215,11 +215,11 @@ export function adopt(state: DaemonState, params: ParamsOf<"adopt">): ResultOf<"
   const orchId = actorOrDie(params);
   if (params.all !== true) {
     if (!params.targets?.length) throw new Error("adopt names its targets or asks for --all");
-    return { results: params.targets.map((target) => adoptAgent(directory, target, orchId, { steal: params.steal })) };
+    return { results: params.targets.map((target) => adoptAgent(directory, target, orchId, { steal: params.steal, now: state.services.machine.now })) };
   }
   const results: ResultOf<"adopt">["results"] = [];
   for (const agent of liveAgents(directory)) {
-    if (agent.id !== orchId && isOrphan(directory, agent)) results.push(adoptAgent(directory, agent.id, orchId));
+    if (agent.id !== orchId && isOrphan(directory, agent)) results.push(adoptAgent(directory, agent.id, orchId, { now: state.services.machine.now }));
   }
   return { results };
 }

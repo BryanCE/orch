@@ -648,7 +648,7 @@ func (a *piAdapter) RestrictedHeadlessCmd(prompt string, opts types.SpawnOpts) (
 }
 
 // DiagnoseShim verifies the extension link and bundle written by InstallShim.
-func (a *piAdapter) DiagnoseShim(_ types.OrchDir, _ types.OrchSettings, _ types.Logger) (types.CheckResult, error) {
+func (a *piAdapter) DiagnoseShim(_ context.Context, _ types.OrchDir, _ types.OrchSettings, _ types.Logger) (types.CheckResult, error) {
 	return diagnoseExtensionLink(a.packageRoot, string(orchd.Pi), piExtensionDir(os.Getenv), piExtension)
 }
 

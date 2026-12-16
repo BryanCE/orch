@@ -1,6 +1,7 @@
 package verbs_test
 
 import (
+	"bytes"
 	"encoding/json"
 	"errors"
 	"github.com/BryanCE/orch/packages/orch-go/internal/commands/verbs"
@@ -9,10 +10,9 @@ import (
 	"testing"
 
 	"github.com/BryanCE/orch/packages/orch-go/internal/cli"
-	"github.com/BryanCE/orch/packages/orch-go/internal/commands"
-	"github.com/BryanCE/orch/packages/orch-go/internal/commands/commandstest"
 	orchjson "github.com/BryanCE/orch/packages/orch-go/internal/json"
 	"github.com/BryanCE/orch/packages/orch-go/internal/orchd"
+	"github.com/BryanCE/orch/packages/orch-go/internal/output"
 	"github.com/BryanCE/orch/packages/orch-go/internal/protocol/wire"
 	"github.com/BryanCE/orch/packages/orch-go/internal/settings/shell"
 	"github.com/BryanCE/orch/packages/orch-go/internal/util"
@@ -154,9 +154,10 @@ func TestSinkFieldsAreReadFromDeclaredFlags(t *testing.T) {
 }
 
 func TestPrintInstalledSkills(t *testing.T) {
-	got := commandstest.Capture(commands.Stdout, func() {
-		verbs.PrintInstalledSkills(true, verbs.NewSkillRoots("/s", []string{"/a", "/b"}), []string{"placed one"})
-	})
+	var buffer bytes.Buffer
+	out := output.New(&buffer)
+	verbs.PrintInstalledSkills(out, true, verbs.NewSkillRoots("/s", []string{"/a", "/b"}), []string{"placed one"})
+	got := buffer.String()
 	want := "skills.install = true\nskills.store   = /s\nskills.link    = /a, /b\n  placed one\n"
 	if got != want {
 		t.Fatalf("printInstalledSkills = %q, want %q", got, want)
@@ -168,7 +169,10 @@ func TestPrintPromptEntries(t *testing.T) {
 	if err := json.Unmarshal([]byte(`{"file":{"path":"/p"},"host":null,"entries":["one\ntwo"]}`), &listed); err != nil {
 		t.Fatal(err)
 	}
-	got := commandstest.Capture(commands.Stdout, func() { verbs.PrintPromptEntries(listed, "global") })
+	var buffer bytes.Buffer
+	out := output.New(&buffer)
+	verbs.PrintPromptEntries(out, listed, "global")
+	got := buffer.String()
 	want := "prompt entries  /p (global)\n\n  1. one\n     two\n"
 	if got != want {
 		t.Fatalf("printPromptEntries = %q, want %q", got, want)

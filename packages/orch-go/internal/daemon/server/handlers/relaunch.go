@@ -80,7 +80,7 @@ func awaitBridge(ctx context.Context, state *server.DaemonState, agent types.Her
 	if err != nil {
 		return false, err
 	}
-	return state.Waits.Status.SettledWithin(ctx, []string{string(agent.ID)}, wait, func() (bool, error) {
+	return state.Waits.Status.SettledWithin(ctx, []string{string(agent.ID)}, wait, state.Clock, func() (bool, error) {
 		return bridgeLive(ctx, state, agent, wasUpdatedAt)
 	})
 }

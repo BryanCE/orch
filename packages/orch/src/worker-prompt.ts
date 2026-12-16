@@ -35,9 +35,9 @@ function readOnlyClause(readOnly: ReadOnly): string {
 }
 
 /** Names the commands that verify a slice; falls back to the repository's own when the user declared none. */
-function verifyCommandsClause(verifyCommands: readonly string[], cwd: string | undefined): string {
+function verifyCommandsClause(verifyCommands: readonly string[], cwd: string | undefined, getenv: (name: string) => string | undefined): string {
   if (verifyCommands.length === 0) return " Run the tests and typechecks this repository already has.";
-  const commands = cwd === undefined ? verifyCommands : verifyCommands.map((command) => commandIn(command, cwd, process.env.WSL_DISTRO_NAME));
+  const commands = cwd === undefined ? verifyCommands : verifyCommands.map((command) => commandIn(command, cwd, getenv("WSL_DISTRO_NAME")));
   return ` Verify with, over only the files you edited: ${commands.join(", ")}.` + (cwd === undefined ? "" : ` Work only inside ${cwd}.`);
 }
 
@@ -117,12 +117,12 @@ function appendedClause(entries: readonly PromptEntry[]): string {
 }
 
 /** Compose the worker header, then the user's own entries for every agent. */
-export function workerHeaderFor(extension: ExtensionRole | undefined, context: Partial<WorkerHeaderContext> = {}): string {
-  return workerRulesHeader(extension, context) + appendedClause(context.appendedEntries ?? []);
+export function workerHeaderFor(extension: ExtensionRole | undefined, context: Partial<WorkerHeaderContext> = {}, getenv: (name: string) => string | undefined = () => undefined): string {
+  return workerRulesHeader(extension, context, getenv) + appendedClause(context.appendedEntries ?? []);
 }
 
 /** The worker rules line, from the session's extension and this spawn's reachable peers. */
-function workerRulesHeader(extension: ExtensionRole | undefined, context: Partial<WorkerHeaderContext>): string {
+function workerRulesHeader(extension: ExtensionRole | undefined, context: Partial<WorkerHeaderContext>, getenv: (name: string) => string | undefined): string {
   const ask = askClause(extension);
   const spawner = extension?.bridge && context.spawnerRepliable
     ? WORKER_HEADER_SPAWNER_CLAUSE + (hasPeerTools(extension, context) ? WORKER_HEADER_SEND_CLAUSE : "")
@@ -131,7 +131,7 @@ function workerRulesHeader(extension: ExtensionRole | undefined, context: Partia
     return WORKER_HEADER_LEAD + readOnlyClause(context.readOnly) + WORKER_HEADER_RULES + workerSpawnClause(false) + ask + spawner;
   }
   return WORKER_HEADER_LEAD + WORKER_HEADER_VERIFY + WORKER_HEADER_RULES
-    + verifyCommandsClause(context.verifyCommands ?? [], context.cwd)
+    + verifyCommandsClause(context.verifyCommands ?? [], context.cwd, getenv)
     + worktreeClause(context.worktreeBranch)
     + workerSpawnClause(context.maySpawn === true)
     + ask + spawner + gatedCommandsClause(context.gatedCommands ?? []);
@@ -184,6 +184,6 @@ export function prepareWorkerTask(task: string): string {
   return truncate(instructionsFirst(stripWorkerHeader(task)), TASK_MAX);
 }
 
-export function workerPrompt(prompt: string, raw: boolean, extension: ExtensionRole | undefined, context: Partial<WorkerHeaderContext> = {}): string {
-  return raw ? prompt : `${workerHeaderFor(extension, context)}\n\n${prompt}`;
+export function workerPrompt(prompt: string, raw: boolean, extension: ExtensionRole | undefined, context: Partial<WorkerHeaderContext> = {}, getenv: (name: string) => string | undefined = () => undefined): string {
+  return raw ? prompt : `${workerHeaderFor(extension, context, getenv)}\n\n${prompt}`;
 }

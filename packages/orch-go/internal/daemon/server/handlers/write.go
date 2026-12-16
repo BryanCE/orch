@@ -324,7 +324,7 @@ func deliverControlledWrite(ctx context.Context, state *server.DaemonState, agen
 func Outbox(state *server.DaemonState) server.Outbox {
 	// The outbox's send takes no context: a delivery runs on its own.
 	send := func(target string, payload json.RawMessage, id types.DeliveryId) (types.OutboxDelivery, error) {
-		return deliverOutboxWrite(context.Background(), state, target, payload, types.DeliveryId(id))
+		return deliverOutboxWrite(state.Work, state, target, payload, types.DeliveryId(id))
 	}
 	return server.NewOutbox(state, send, state.Clock, state.Services.Settings.Effective().Daemon.OutboxMaxAttempts, state.Services.Logger)
 }

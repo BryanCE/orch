@@ -25,7 +25,7 @@ func TestWithHostFactsKeepsWhoAskedAndWhoHolds(t *testing.T) {
 }
 
 func TestPeerStatusRefusesWithoutAPeer(t *testing.T) {
-	ctx, state := servertest.IdleState(t, t.TempDir())
+	ctx, state := servertest.IdleState(t.Context(), t, t.TempDir())
 	if _, err := handlers.PeerStatus(ctx, state, types.RpcRequestContext{}); err == nil {
 		t.Fatal("a request with no peer was served")
 	}

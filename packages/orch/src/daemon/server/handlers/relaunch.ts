@@ -157,7 +157,7 @@ async function relaunchInPlace(state: DaemonState, agent: HereAgent, recorded: A
   const key = agent.id;
   const { relaunch, argv, command, opts } = await planPlacedRelaunch(state, agent, recorded, request);
   const wasUpdatedAt = selectAgentStatus(state.directory, key)?.updatedAt;
-  reclaim(state.directory, { target: key, relaunch });
+  reclaim(state.directory, { target: key, relaunch }, state.services.machine.now);
   try {
     await relaunchPlace(state, agent, place, argv, opts);
   } catch (error: unknown) {
@@ -184,7 +184,7 @@ async function restartAttached(state: DaemonState, agent: HereAgent, recorded: A
   await endSessionAgent(key);
   const prepared = await prepareTerminal(state, recorded, role, opts, sessionId);
   const command = shellCommand("posix", prepared.program);
-  reclaim(state.directory, { target: key, relaunch });
+  reclaim(state.directory, { target: key, relaunch }, state.services.machine.now);
   try {
     await relaunchTerminal(state, agent, quitText, prepared.program, prepared.opts);
   } catch (error: unknown) {
@@ -232,7 +232,7 @@ async function restartHere(state: DaemonState, agent: HereAgent, request: Restar
     const retuned = (request.harness !== null && request.harness !== recorded.id) || request.model !== null;
     if (retuned) throw new Error(`cannot relaunch ${key} on another harness or model: its environment takes no input. Close it and spawn again.`);
     // The relaunched harness claims the row afresh, so the old claim goes first.
-    reclaim(state.directory, { target: key });
+    reclaim(state.directory, { target: key }, state.services.machine.now);
     return verbAndAwaitBridge(state, agent, "restart", null);
   }
   const { adapter, relaunch, argv, command, opts } = await planPlacedRelaunch(state, agent, recorded, request);
@@ -242,7 +242,7 @@ async function restartHere(state: DaemonState, agent: HereAgent, request: Restar
     state.services.logger.warn("lifecycle.restart-exit-timeout", { command: quitText }, { agentId: key });
     return outcomeOf(state, agent, { ok: false, reason: `agent did not exit after ${quitText} - skipping relaunch`, command, relaunched: null, bridge: false });
   }
-  reclaim(state.directory, { target: key, relaunch });
+  reclaim(state.directory, { target: key, relaunch }, state.services.machine.now);
   await pane.input.submit(pane.handle, line);
   return awaitRelaunchedBridge(state, agent, undefined, command, relaunch);
 }
@@ -270,7 +270,7 @@ export async function applyLifecycle(state: DaemonState, params: ParamsOf<"lifec
     here: (agent) => lifecycleHere(state, agent, request),
     there: async (link) => {
       const { ok, reason, command, relaunched, bridge, form } = await driveOnHost(state, link, { action: "lifecycle", key: target, request, actor: params.actor ?? null });
-      if (relaunched !== null) reclaim(state.directory, { target, relaunch: relaunched });
+      if (relaunched !== null) reclaim(state.directory, { target, relaunch: relaunched }, state.services.machine.now);
       return { ok, reason, command, relaunched, bridge, form };
     },
   });

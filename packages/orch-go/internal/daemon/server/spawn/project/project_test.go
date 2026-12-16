@@ -17,7 +17,7 @@ func TestProjectDirectoryFallback(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	t.Cleanup(func() { _ = db.Close() })
+	t.Cleanup(func() { _ = db.Close(t.Context()) })
 
 	if got, err := project.ProjectDirectory(ctx, db, orchd.Optional[string]{}, "/fallback"); err != nil || got != "/fallback" {
 		t.Fatalf("ProjectDirectory(nil) = %q, %v", got, err)

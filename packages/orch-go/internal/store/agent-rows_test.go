@@ -39,7 +39,7 @@ func TestEndingAnAgentClosesItsOpenQuestion(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	t.Cleanup(func() { _ = s.Close() })
+	t.Cleanup(func() { _ = s.Close(t.Context()) })
 	version := int64(1)
 	host := orchd.HostIdentity{Id: "here", Name: "here", Os: orchd.HostOsLinux}
 	steps := []func() error{

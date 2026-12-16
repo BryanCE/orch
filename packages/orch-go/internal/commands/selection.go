@@ -2,8 +2,9 @@ package commands
 
 import (
 	"fmt"
-	"github.com/BryanCE/orch/packages/orch-go/internal/orchd"
 	"strings"
+
+	"github.com/BryanCE/orch/packages/orch-go/internal/orchd"
 
 	"github.com/BryanCE/orch/packages/orch-go/internal/cli"
 	"github.com/BryanCE/orch/packages/orch-go/internal/refusal"

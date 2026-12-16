@@ -5,6 +5,7 @@ package commands
 
 import (
 	"context"
+
 	"github.com/BryanCE/orch/packages/orch-go/internal/orchd"
 	"github.com/BryanCE/orch/packages/orch-go/internal/output"
 
@@ -74,7 +75,7 @@ func writeChanged(ctx context.Context, out *output.Output, services types.Daemon
 		if err != nil {
 			return err
 		}
-		answer, err := CallDaemon(ctx, services, wire.SettingsWriteCall(wire.SettingsWriteParams{Host: host, Project: held.project, Base: change.Base, Next: change.Next}), types.WriteGovernance{}, timeout)
+		answer, err := CallDaemon(ctx, out, services, wire.SettingsWriteCall(wire.SettingsWriteParams{Host: host, Project: held.project, Base: change.Base, Next: change.Next}), types.WriteGovernance{}, timeout)
 		if err != nil {
 			held.storage.Settle(change.Base)
 			return err
@@ -108,7 +109,7 @@ func OpenSettingsSession(ctx context.Context, out *output.Output, reg *settings.
 	if project != nil {
 		readParams.Project = *project
 	}
-	read, err := CallDaemon(ctx, services, wire.SettingsReadCall(readParams), types.WriteGovernance{}, timeout)
+	read, err := CallDaemon(ctx, out, services, wire.SettingsReadCall(readParams), types.WriteGovernance{}, timeout)
 	if err != nil {
 		return SettingsSession{}, err
 	}

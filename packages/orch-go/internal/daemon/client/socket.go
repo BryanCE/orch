@@ -89,14 +89,14 @@ type Reporter struct {
 // ReportUntilAccepted sends one report until orchd accepts it or the wait runs out. A session can start before the spawn
 // that launched it has registered the agent, so the report first holds one agent-wait request for the agent's row, then
 // sends the report once. A refusal is an answer, so it returns false at once.
-func ReportUntilAccepted[R any](ctx context.Context, orchDir types.OrchDir, reporter Reporter, call wire.Call[R], timing ReportTiming) (bool, error) {
+func ReportUntilAccepted[R any](ctx context.Context, now func() time.Time, orchDir types.OrchDir, reporter Reporter, call wire.Call[R], timing ReportTiming) (bool, error) {
 	registered, err := orchd.NewWaitUntilRegistered(orchd.WaitUntilRegistered{Kind: orchd.Registered})
 	if err != nil {
 		return false, err
 	}
-	deadline := time.Now().Add(time.Duration(timing.WaitMs) * time.Millisecond)
+	deadline := now().Add(time.Duration(timing.WaitMs) * time.Millisecond)
 	wait := wire.AgentWaitCall(wire.AgentWaitParams{Caller: reporter.Caller, Target: reporter.Key, Until: registered, TimeoutMs: timing.WaitMs})
-	waited, err := untilReached(ctx, deadline, timing.PollMs, func() (requestAnswer, error) {
+	waited, err := untilReached(ctx, now, deadline, timing.PollMs, func() (requestAnswer, error) {
 		return requestOutcome(ctx, orchDir, wait, timing.WaitMs+timing.TimeoutMs)
 	}, orchdAnswered)
 	if err != nil {
@@ -113,7 +113,7 @@ func ReportUntilAccepted[R any](ctx context.Context, orchDir types.OrchDir, repo
 	if !result.Reached {
 		return false, nil
 	}
-	reported, err := untilReached(ctx, deadline, timing.PollMs, func() (requestAnswer, error) {
+	reported, err := untilReached(ctx, now, deadline, timing.PollMs, func() (requestAnswer, error) {
 		return requestOutcome(ctx, orchDir, call, timing.TimeoutMs)
 	}, orchdAnswered)
 	if err != nil {
@@ -237,14 +237,14 @@ func orchdAnswered(answer requestAnswer) bool {
 
 // untilReached sends one attempt at a time until reached takes an outcome or deadline passes, and returns the last
 // outcome. Attempts are pollMs apart: nothing that answers can wake an attempt that found no one, so it is tried again.
-func untilReached[T any](ctx context.Context, deadline time.Time, pollMs int64, send func() (T, error), reached func(T) bool) (T, error) {
+func untilReached[T any](ctx context.Context, now func() time.Time, deadline time.Time, pollMs int64, send func() (T, error), reached func(T) bool) (T, error) {
 	for {
 		outcome, err := send()
 		if err != nil {
 			var zero T
 			return zero, err
 		}
-		if reached(outcome) || !time.Now().Before(deadline) {
+		if reached(outcome) || !now().Before(deadline) {
 			return outcome, nil
 		}
 		if err := shared.SleepWithin(ctx, pollMs); err != nil {
@@ -263,8 +263,8 @@ type requestTry[T any] struct {
 // RequestUntilAnswered sends one request to orchd until it answers with a result accept takes, or the deadline (epoch
 // milliseconds) passes. A refusal is an answer and ends the wait without a result. It returns nil when no accepted
 // result came in time.
-func RequestUntilAnswered[R any](ctx context.Context, orchDir types.OrchDir, call wire.Call[R], deadline int64, timeoutMs int64, pollMs int64, accept func(R) bool) (*R, error) {
-	attempt, err := untilReached(ctx, time.UnixMilli(deadline), pollMs, func() (requestTry[R], error) {
+func RequestUntilAnswered[R any](ctx context.Context, now func() time.Time, orchDir types.OrchDir, call wire.Call[R], deadline int64, timeoutMs int64, pollMs int64, accept func(R) bool) (*R, error) {
+	attempt, err := untilReached(ctx, now, time.UnixMilli(deadline), pollMs, func() (requestTry[R], error) {
 		answer, err := requestOutcome(ctx, orchDir, call, timeoutMs)
 		if err != nil {
 			return requestTry[R]{}, err

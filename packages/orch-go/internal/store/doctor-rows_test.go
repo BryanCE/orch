@@ -18,7 +18,7 @@ func openDoctorStore(t *testing.T) (*store.Store, string) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	t.Cleanup(func() { _ = s.Close() })
+	t.Cleanup(func() { _ = s.Close(t.Context()) })
 	return s, dir
 }
 
@@ -74,7 +74,7 @@ func TestStoreHandleDetectsReplacement(t *testing.T) {
 		t.Fatal(err)
 	}
 	t.Cleanup(func() {
-		if err := handle.Close(); err != nil {
+		if err := handle.Close(t.Context()); err != nil {
 			t.Error(err)
 		}
 	})

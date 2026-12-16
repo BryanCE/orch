@@ -35,7 +35,7 @@ import { atAgentHost, driveOnHost } from "./host.ts";
 import { workerText } from "../worker-header.ts";
 
 /** Build the event carrying mail for a live session with no bridge route. */
-function sessionMessageEvent(directory: OrchDir, agent: HereAgent, id: string, mail: SessionMail): NotifyEvent {
+function sessionMessageEvent(directory: OrchDir, agent: HereAgent, id: string, mail: SessionMail, now: () => number): NotifyEvent {
   const key = agent.id;
   const view = agentView(directory, key);
   const holder = currentLease(directory, key)?.orchId;
@@ -51,7 +51,7 @@ function sessionMessageEvent(directory: OrchDir, agent: HereAgent, id: string, m
     ...(holder === undefined ? {} : { holder }),
     newState: "message",
     dispatchId: id,
-    ts: new Date().toISOString(),
+    ts: new Date(now()).toISOString(),
     mail: { id, ...mail },
   };
 }
@@ -66,7 +66,7 @@ function deliverToSessionStream(state: DaemonState, agent: HereAgent, action: st
     log.warn("dispatch.gone", { target: agent.id, reason: "no delivery route" });
     return "gone";
   }
-  const event = sessionMessageEvent(directory, agent, id, mail);
+  const event = sessionMessageEvent(directory, agent, id, mail, state.services.machine.now);
   publishFromOrchd(state, event);
   log.info("dispatch.delivered", { target: agent.id, action, reason: "session-stream" });
   return "acked";
@@ -178,7 +178,7 @@ async function deliverControlledWrite(state: DaemonState, agent: HereAgent, kind
 export function outboxDeps(state: DaemonState): OutboxDeps {
   return {
     deliver: (target, payload, id) => deliverOutboxWrite(state, target, payload, id),
-    now: () => Date.now(),
+    now: () => state.services.machine.now(),
     maxAttempts: state.services.settings.current().daemon.outbox_max_attempts,
     logger: state.services.logger,
   };
@@ -410,7 +410,7 @@ async function answerHere(state: DaemonState, agent: HereAgent, text: string, qu
   const id = randomUUID();
   const outcome = await deliverControl(directory, agentSettings(state, agent.id), state.services.models, agent, { kind: "answer", text, optionId, id });
   if (outcome.outcome === "answer") throw new Error(outcome.text);
-  if (!settleQuestion(directory, { id: current.id, answer: text, answeredAt: Date.now() })) {
+  if (!settleQuestion(directory, { id: current.id, answer: text, answeredAt: state.services.machine.now() })) {
     throw new Error(`question ${current.id} is no longer pending`);
   }
   questionWaiters.changed(agent.id);

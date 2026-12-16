@@ -42,7 +42,7 @@ func TestWaitersChangedResumesEveryWaiterOnKey(t *testing.T) {
 	results := make(chan string, count+1)
 	for range count {
 		go func() {
-			held, err := w.SettledWithin(ctx, []string{"agent-a"}, time.Hour, func() (bool, error) { return readyA.Load(), nil })
+			held, err := w.SettledWithin(ctx, []string{"agent-a"}, time.Hour, time.Now, func() (bool, error) { return readyA.Load(), nil })
 			if err != nil || !held {
 				t.Errorf("wait on agent-a: held %v, err %v", held, err)
 			}
@@ -50,7 +50,7 @@ func TestWaitersChangedResumesEveryWaiterOnKey(t *testing.T) {
 		}()
 	}
 	go func() {
-		held, err := w.SettledWithin(ctx, []string{"agent-b"}, time.Hour, func() (bool, error) { return readyB.Load(), nil })
+		held, err := w.SettledWithin(ctx, []string{"agent-b"}, time.Hour, time.Now, func() (bool, error) { return readyB.Load(), nil })
 		if err != nil || !held {
 			t.Errorf("wait on agent-b: held %v, err %v", held, err)
 		}
@@ -85,7 +85,7 @@ func TestWaitersSettledWithinOverSeveralKeysResumesOnEither(t *testing.T) {
 		var ready atomic.Bool
 		done := make(chan bool, 1)
 		go func() {
-			held, err := w.SettledWithin(context.Background(), keys, time.Hour, func() (bool, error) { return ready.Load(), nil })
+			held, err := w.SettledWithin(context.Background(), keys, time.Hour, time.Now, func() (bool, error) { return ready.Load(), nil })
 			if err != nil {
 				t.Errorf("SettledWithin over %v: %v", keys, err)
 			}
@@ -105,11 +105,11 @@ func TestWaitersSettledWithinOverSeveralKeysResumesOnEither(t *testing.T) {
 func TestWaitersSettledWithinResumesAtDeadline(t *testing.T) {
 	w := server.CreateWaiters()
 	never := func() (bool, error) { return false, nil }
-	held, err := w.SettledWithin(context.Background(), []string{"agent-a"}, 10*time.Millisecond, never)
+	held, err := w.SettledWithin(context.Background(), []string{"agent-a"}, 10*time.Millisecond, time.Now, never)
 	if err != nil || held {
 		t.Fatalf("SettledWithin at its deadline: held %v, err %v", held, err)
 	}
-	held, err = w.SettledWithin(context.Background(), nil, 10*time.Millisecond, never)
+	held, err = w.SettledWithin(context.Background(), nil, 10*time.Millisecond, time.Now, never)
 	if err != nil || held {
 		t.Fatalf("SettledWithin with no keys at its deadline: held %v, err %v", held, err)
 	}
@@ -120,7 +120,7 @@ func TestWaitersSettledWithinReturnsWhenContextEnds(t *testing.T) {
 	w := server.CreateWaiters()
 	ctx, cancel := context.WithCancel(context.Background())
 	cancel()
-	held, err := w.SettledWithin(ctx, []string{"agent-a"}, time.Hour, func() (bool, error) { return false, nil })
+	held, err := w.SettledWithin(ctx, []string{"agent-a"}, time.Hour, time.Now, func() (bool, error) { return false, nil })
 	if !errors.Is(err, context.Canceled) || held {
 		t.Fatalf("SettledWithin after its context ended: held %v, err %v", held, err)
 	}
@@ -129,7 +129,7 @@ func TestWaitersSettledWithinReturnsWhenContextEnds(t *testing.T) {
 
 func TestWaitersZeroWaitReturnsAtOnce(t *testing.T) {
 	w := server.CreateWaiters()
-	held, err := w.SettledWithin(context.Background(), []string{"agent-a", "agent-b"}, 0, func() (bool, error) { return false, nil })
+	held, err := w.SettledWithin(context.Background(), []string{"agent-a", "agent-b"}, 0, time.Now, func() (bool, error) { return false, nil })
 	if err != nil || held {
 		t.Fatalf("SettledWithin with a zero wait: held %v, err %v", held, err)
 	}
@@ -138,7 +138,7 @@ func TestWaitersZeroWaitReturnsAtOnce(t *testing.T) {
 
 func TestWaitersSettledAtOnceNeverWaits(t *testing.T) {
 	w := server.CreateWaiters()
-	held, err := w.SettledWithin(context.Background(), []string{"agent-a"}, time.Hour, func() (bool, error) { return true, nil })
+	held, err := w.SettledWithin(context.Background(), []string{"agent-a"}, time.Hour, time.Now, func() (bool, error) { return true, nil })
 	if err != nil || !held {
 		t.Fatalf("SettledWithin on a settled state: held %v, err %v", held, err)
 	}
@@ -159,7 +159,7 @@ func TestWaitersSettledWithinKeepsChangeBetweenReads(t *testing.T) {
 		}
 		return ready, nil
 	}
-	held, err := w.SettledWithin(context.Background(), []string{"agent-a"}, time.Hour, settled)
+	held, err := w.SettledWithin(context.Background(), []string{"agent-a"}, time.Hour, time.Now, settled)
 	if err != nil || !held {
 		t.Fatalf("SettledWithin lost a change between its reads: held %v, err %v", held, err)
 	}
@@ -173,7 +173,7 @@ func TestWaitersSettledWithinWakesOnChange(t *testing.T) {
 		ready.Store(true)
 		w.Changed("agent-a")
 	}()
-	held, err := w.SettledWithin(context.Background(), []string{"agent-a"}, time.Minute, func() (bool, error) { return ready.Load(), nil })
+	held, err := w.SettledWithin(context.Background(), []string{"agent-a"}, time.Minute, time.Now, func() (bool, error) { return ready.Load(), nil })
 	if err != nil || !held {
 		t.Fatalf("SettledWithin after a change: held %v, err %v", held, err)
 	}

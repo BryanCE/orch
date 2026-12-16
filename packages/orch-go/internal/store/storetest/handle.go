@@ -1,7 +1,6 @@
 package storetest
 
 import (
-	"context"
 	"testing"
 	"time"
 
@@ -12,12 +11,12 @@ import (
 // when the test ends.
 func Handle(t *testing.T, dir string) *store.Handle {
 	t.Helper()
-	handle, err := store.OpenHandle(context.Background(), dir, time.Second)
+	handle, err := store.OpenHandle(t.Context(), dir, time.Second)
 	if err != nil {
 		t.Fatalf("open store handle: %v", err)
 	}
 	t.Cleanup(func() {
-		if err := handle.Close(); err != nil {
+		if err := handle.Close(t.Context()); err != nil {
 			t.Errorf("close store handle: %v", err)
 		}
 	})

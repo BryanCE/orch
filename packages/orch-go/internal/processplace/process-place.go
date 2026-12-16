@@ -197,10 +197,10 @@ func HereAgents(ctx context.Context, s *store.Store, ids []string) ([]types.Here
 
 // livenessAt is the liveness of a placed process. Only the OS here can say; a process anywhere else is
 // unknown, never dead.
-func livenessAt(probe processidentity.InstanceProbe, place types.ProcessPlace) (orchd.Liveness, error) {
+func livenessAt(ctx context.Context, probe processidentity.InstanceProbe, place types.ProcessPlace) (orchd.Liveness, error) {
 	switch p := place.(type) {
 	case types.LocalProcessPlace:
-		if processidentity.RecordedInstanceIsLive(p.Process, probe) {
+		if processidentity.RecordedInstanceIsLive(ctx, p.Process, probe) {
 			return orchd.LivenessAlive, nil
 		}
 		return orchd.LivenessDead, nil
@@ -224,12 +224,12 @@ func NewLiveness(probe processidentity.InstanceProbe, handle *store.Handle) *Liv
 }
 
 // Process is whether a recorded process is alive, wherever it runs, given the linked hosts.
-func (liveness *Liveness) Process(process orchd.HostedProcess, linked map[orchd.HostId]store.LinkedHost) (orchd.Liveness, error) {
+func (liveness *Liveness) Process(ctx context.Context, process orchd.HostedProcess, linked map[orchd.HostId]store.LinkedHost) (orchd.Liveness, error) {
 	place, err := PlaceProcess(process, linked)
 	if err != nil {
 		return "", err
 	}
-	return livenessAt(liveness.probe, place)
+	return livenessAt(ctx, liveness.probe, place)
 }
 
 // Placed is whether a placed agent is alive, for a fleet reader that read every process here in one query:
@@ -240,7 +240,7 @@ func (liveness *Liveness) Placed(ctx context.Context, place types.AgentPlace, pr
 		if process == nil {
 			return orchd.LivenessDead, nil
 		}
-		return liveness.Process(process.HostedProcess, linked)
+		return liveness.Process(ctx, process.HostedProcess, linked)
 	case types.LinkedAgentPlace:
 		offline, err := liveness.handle.Get().HostOffline(ctx, orchd.HostId(p.Host.ID))
 		if err != nil {

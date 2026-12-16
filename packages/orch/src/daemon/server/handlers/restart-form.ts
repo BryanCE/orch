@@ -77,9 +77,9 @@ async function swapProcess(state: DaemonState, agent: HereAgent, form: FormId | 
   const key = agent.id;
   await whileSwappingProcess(state.directory, key, async () => {
     await endHeldProcess(state, agent);
-    reclaim(state.directory, { target: key });
+    reclaim(state.directory, { target: key }, state.services.machine.now);
     await start();
-    if (form !== null) setForm(state.directory, key, Date.now(), form);
+    if (form !== null) setForm(state.directory, key, state.services.machine.now(), form);
   });
 }
 

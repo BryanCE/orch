@@ -152,7 +152,7 @@ func TestDaemonLinkReconnectsAfterConnectionDrops(t *testing.T) {
 			return &droppingLink{handlers: handlers, dropFirst: connections == 1}, nil
 		},
 	})
-	link.Attach("agent-key", nil, nil)
+	link.Attach(context.Background(), "agent-key", nil, nil)
 	waitFor(t, func() bool { return link.Attached() })
 	mu.Lock()
 	defer mu.Unlock()
@@ -177,7 +177,7 @@ func TestDaemonLinkRetriesAttachAndValidatesClaim(t *testing.T) {
 			return connected, nil
 		},
 	})
-	link.Attach("agent-key", nil, nil)
+	link.Attach(context.Background(), "agent-key", nil, nil)
 	waitFor(t, func() bool { return !link.Attached() && connected != nil && connected.requests.Load() >= 3 })
 	if got := connected.requests.Load(); got != 3 {
 		t.Fatalf("expected attach retry and claim, got %d requests", got)

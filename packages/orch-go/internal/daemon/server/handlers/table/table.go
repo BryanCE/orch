@@ -83,7 +83,7 @@ func onceReply[R any](receipts *server.Receipts, id string, run func() (R, error
 // commands with, and the method's params to the signature the handler table takes.
 func withProcess[P, R any](state *server.DaemonState, handler func(ctx context.Context, state *server.DaemonState, process spawn.Process, params P) (R, error)) func(context.Context, P, types.RpcEventEmitter, types.RpcRequestContext) (R, error) {
 	return func(ctx context.Context, params P, _ types.RpcEventEmitter, _ types.RpcRequestContext) (R, error) {
-		process := spawn.Process{Getenv: state.Getenv, Exec: worktrees.RunWorktreeCommand(run.Exec), Runner: run.Exec}
+		process := spawn.Process{Getenv: state.Getenv, Exec: worktrees.RunWorktreeCommand(ctx, run.Exec), Runner: run.Exec}
 		return handler(ctx, state, process, params)
 	}
 }
@@ -310,7 +310,9 @@ func RpcHandlers(state *server.DaemonState, facts launch.HostFacts) (types.RpcHa
 		Questions:    withState(state, handlers.ListPendingQuestions),
 		Reload: func(ctx context.Context, _ types.RpcEventEmitter, _ types.RpcRequestContext) (wire.ReloadResult, error) {
 			server.AfterReply(ctx, func() {
-				server.NewDaemonOwner(state.Probe, machine.Facts{Getenv: state.Getenv, Environ: state.Environ, Now: state.Clock, Hostname: state.Hostname}).Restart(state)
+				// Restart must outlive the request whose reply triggers it.
+				restartCtx := context.WithoutCancel(ctx)
+				server.NewDaemonOwner(state.Probe, machine.Facts{Getenv: state.Getenv, Environ: state.Environ, Now: state.Clock, Hostname: state.Hostname}).Restart(restartCtx, state)
 			})
 			return wire.ReloadResult{Ok: true}, nil
 		},
@@ -564,7 +566,7 @@ func fillNotifyHandlers(typed *wire.Handlers, state *server.DaemonState) {
 		return wire.NotifyResult{Ok: true}, nil
 	}
 	typed.CommandUnlock = func(ctx context.Context, params wire.CommandUnlockParams, _ types.RpcEventEmitter, _ types.RpcRequestContext) (wire.CommandUnlockResult, error) {
-		process, err := processidentity.HostedPid(params.Pid)
+		process, err := processidentity.HostedPid(ctx, params.Pid)
 		if err != nil {
 			return wire.CommandUnlockResult{}, err
 		}
@@ -583,7 +585,7 @@ func fillCommandHandlers(typed *wire.Handlers, state *server.DaemonState) {
 		if err != nil {
 			return wire.CommandLockResult{}, err
 		}
-		process, err := processidentity.HostedPid(params.Pid)
+		process, err := processidentity.HostedPid(ctx, params.Pid)
 		if err != nil {
 			return wire.CommandLockResult{}, err
 		}
@@ -642,7 +644,9 @@ func fillUpdateHandlers(typed *wire.Handlers, state *server.DaemonState) {
 		update := server.UpdateParams{Version: params.Version, ActorIsOperator: params.ActorIsOperator.Set && params.ActorIsOperator.Value}
 		return server.UpdateOrch(ctx, install.Update, manifest, nil, update, run.Exec, func() {
 			server.AfterReply(ctx, func() {
-				server.NewDaemonOwner(state.Probe, machine.Facts{Getenv: state.Getenv, Environ: state.Environ, Now: state.Clock, Hostname: state.Hostname}).Restart(state)
+				// Restart must outlive the request whose reply triggers it.
+				restartCtx := context.WithoutCancel(ctx)
+				server.NewDaemonOwner(state.Probe, machine.Facts{Getenv: state.Getenv, Environ: state.Environ, Now: state.Clock, Hostname: state.Hostname}).Restart(restartCtx, state)
 			})
 		})
 	}

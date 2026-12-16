@@ -208,11 +208,11 @@ func CmdMonitor(ctx context.Context, out *output.Output, services types.Services
 }
 
 func streamEvents(ctx context.Context, out *output.Output, services types.Services, verb orchd.StreamVerb, options eventStreamOptions, shows func(orchd.NotifyEvent) bool) error {
-	if err := client.EnsureDaemon(ctx, services.Settings, os.Getenv, services.OrchDir, services.Logger, out); err != nil {
+	if err := client.EnsureDaemon(ctx, services.Now, services.Settings, services.Getenv, services.OrchDir, services.Logger, out); err != nil {
 		return err
 	}
 	daemon := commands.DaemonClientOf(services)
-	self, fleet, err := commands.ReadCallerFleet(ctx, daemon, options.Scope == policy.CallerScopeAny)
+	self, fleet, err := commands.ReadCallerFleet(ctx, out, daemon, options.Scope == policy.CallerScopeAny)
 	if err != nil {
 		return err
 	}
@@ -276,7 +276,7 @@ func CmdNotify(ctx context.Context, out *output.Output, services types.Services,
 	}
 	// The sinks run where notifications are delivered: in orchd.
 	transition := orchd.TransitionState(agentstate.ParseAgentState(state))
-	tested, err := commands.ReadRpc(ctx, commands.DaemonClientOf(services), wire.NotifyTestCall(wire.NotifyTestParams{State: transition}), nil)
+	tested, err := commands.ReadRpc(ctx, out, commands.DaemonClientOf(services), wire.NotifyTestCall(wire.NotifyTestParams{State: transition}), nil)
 	if err != nil {
 		return err
 	}
@@ -481,7 +481,7 @@ func eventsItems(ctx context.Context, services types.DaemonClient, options event
 		}
 	}
 	for _, target := range options.Targets {
-		resolved, err := commands.ResolveEntity(ctx, services, target, commands.ResolveOptions{All: false})
+		resolved, err := commands.ResolveEntity(ctx, out, services, target, commands.ResolveOptions{All: false})
 		if err != nil {
 			return nil, err
 		}
@@ -649,7 +649,7 @@ func startEventsTransport(ctx context.Context, out *output.Output, eventsContext
 	daemonSettings := services.Settings.Effective().Daemon
 	timeoutMs := daemonSettings.RequestTimeoutMs
 	orchDir := string(services.OrchDir)
-	caller := identity.CallerCredential(os.Getenv)
+	caller := identity.CallerCredential(services.Getenv)
 	stream := int64(os.Getpid())
 	reconnectBaseMs := daemonSettings.ReconnectBaseMs
 	reconnectCapMs := daemonSettings.ReconnectCapMs

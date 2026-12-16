@@ -45,12 +45,14 @@ type identityServer struct {
 	response string
 }
 
-func (server identityServer) URL() string                            { return "http://example.test" }
-func (server identityServer) Pid() int                               { return 1 }
-func (server identityServer) ClientEnv() map[string]string           { return map[string]string{} }
-func (server identityServer) Exited() <-chan struct{}                { return make(chan struct{}) }
-func (server identityServer) OnStderr(func(string))                  {}
-func (server identityServer) Listen(adapters.XserverListener) func() { return func() {} }
+func (server identityServer) URL() string                  { return "http://example.test" }
+func (server identityServer) Pid() int                     { return 1 }
+func (server identityServer) ClientEnv() map[string]string { return map[string]string{} }
+func (server identityServer) Exited() <-chan struct{}      { return make(chan struct{}) }
+func (server identityServer) OnStderr(func(string))        {}
+func (server identityServer) Listen(context.Context, adapters.XserverListener) func() {
+	return func() {}
+}
 func (server identityServer) Call(context.Context, string, string, adapters.XrequestBody) (json.RawMessage, error) {
 	return json.RawMessage(server.response), nil
 }
@@ -73,7 +75,7 @@ func TestOpencodeListenStreamsEventsAndStops(t *testing.T) {
 	defer httpServer.Close()
 	s := adapters.NewRunningOpencodeServer(httpServer.URL, "Basic "+base64.StdEncoding.EncodeToString([]byte("opencode:secret")), time.Millisecond)
 	listener := eventTestListener{events: events}
-	stop := s.Listen(listener)
+	stop := s.Listen(context.Background(), listener)
 	select {
 	case got := <-events:
 		if got.Type != "session.text.ended" || string(got.Data) != `{"text":"hi"}` {

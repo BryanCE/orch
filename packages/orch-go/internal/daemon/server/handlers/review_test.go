@@ -26,7 +26,7 @@ func TestReviewTarget(t *testing.T) {
 }
 
 func TestActOnWorktreeHereWithoutAWorktree(t *testing.T) {
-	ctx, state := servertest.IdleState(t, t.TempDir())
+	ctx, state := servertest.IdleState(t.Context(), t, t.TempDir())
 	db := state.Store.Get()
 	leaseTestAgent(t, ctx, db, "agent-a", orchd.Optional[string]{})
 	here := types.HereAgent{ID: "agent-a", Host: "host-a"}
@@ -35,7 +35,7 @@ func TestActOnWorktreeHereWithoutAWorktree(t *testing.T) {
 }
 
 func TestRemoveEmptyWorktreeHereWithoutAWorktree(t *testing.T) {
-	ctx, state := servertest.IdleState(t, t.TempDir())
+	ctx, state := servertest.IdleState(t.Context(), t, t.TempDir())
 	db := state.Store.Get()
 	leaseTestAgent(t, ctx, db, "agent-a", orchd.Optional[string]{})
 	got, err := handlers.XRemoveEmptyWorktreeHere(ctx, db, types.WorktreeConfig{}, types.HereAgent{ID: "agent-a", Host: "host-a"}, run.Exec)
@@ -45,7 +45,7 @@ func TestRemoveEmptyWorktreeHereWithoutAWorktree(t *testing.T) {
 }
 
 func TestReviewsOfEmptyStore(t *testing.T) {
-	ctx, state := servertest.IdleState(t, t.TempDir())
+	ctx, state := servertest.IdleState(t.Context(), t, t.TempDir())
 	got, err := handlers.ReviewsOf(ctx, state, run.Exec)
 	if err != nil || len(got.Reviews) != 0 {
 		t.Fatalf("ReviewsOf = %+v, %v", got, err)
@@ -53,7 +53,7 @@ func TestReviewsOfEmptyStore(t *testing.T) {
 }
 
 func TestPeerWorktreeHandlerRefusesWithoutAPeer(t *testing.T) {
-	ctx, state := servertest.IdleState(t, t.TempDir())
+	ctx, state := servertest.IdleState(t.Context(), t, t.TempDir())
 	handler := handlers.PeerWorktreeHandler(state, run.Exec)
 	if _, err := handler(ctx, wire.PeerWorktreeParams{Key: "agent-a", Action: "review"}, nil, types.RpcRequestContext{}); err == nil {
 		t.Fatal("a request with no peer was served")

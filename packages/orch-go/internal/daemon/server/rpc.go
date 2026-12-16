@@ -446,7 +446,7 @@ func (s *rpcServer) logRpc(method string, id orchd.Optional[int64], transport st
 		rpcIDField(id),
 		orchlog.Text("transport", transport),
 		orchlog.Bool("ok", err == nil),
-		orchlog.Int("elapsedMs", time.Since(startedAt).Milliseconds()),
+		orchlog.Int("elapsedMs", s.state.Clock().Sub(startedAt).Milliseconds()),
 	}
 	if err != nil {
 		fields = append(fields, orchlog.Text("error", err.Error()))
@@ -1278,7 +1278,7 @@ func StartRpcServer(ctx context.Context, state *DaemonState, handlers types.RpcH
 	if err := util.EnsurePrivateDir(string(orchDir), units.PrivateDirMode); err != nil {
 		return nil, err
 	}
-	paths := client.EndpointPaths(state.Getenv, runtime.GOOS, os.TempDir(), state.Getenv("HOME"), orchDir)
+	paths := client.EndpointPaths(ctx, state.Getenv, runtime.GOOS, os.TempDir(), state.Getenv("HOME"), orchDir)
 	routing, err := envelopeRoutingOf(orchd.Routes)
 	if err != nil {
 		return nil, err
@@ -1324,7 +1324,7 @@ func StartRpcServer(ctx context.Context, state *DaemonState, handlers types.RpcH
 			s.accept(conn, transport, handlers, daemonToken, options.OnBridgeAttached)
 		}
 	}
-	unixListener, err := bindUnix(paths, reclaimableSocket(orchDir, options))
+	unixListener, err := bindUnix(paths, reclaimableSocket(ctx, orchDir, options))
 	if err != nil {
 		return nil, err
 	}
@@ -1500,7 +1500,7 @@ func greetingOf(options types.RpcServerOptions) func() (types.HostGreeting, erro
 // reclaimableSocket says which bind refusals this process may clear: the address is taken and the lock on it
 // is ours, so the path is a corpse of our own previous instance. A caller that sets HoldsDaemonLock holds the lock;
 // otherwise the lock decides.
-func reclaimableSocket(orchDir types.OrchDir, options types.RpcServerOptions) func(error) bool {
+func reclaimableSocket(ctx context.Context, orchDir types.OrchDir, options types.RpcServerOptions) func(error) bool {
 	return func(err error) bool {
 		if !errors.Is(err, syscall.EADDRINUSE) {
 			return false
@@ -1508,7 +1508,7 @@ func reclaimableSocket(orchDir types.OrchDir, options types.RpcServerOptions) fu
 		if options.HoldsDaemonLock {
 			return true
 		}
-		lock := client.ReadDaemonLock(orchDir)
+		lock := client.ReadDaemonLock(ctx, orchDir)
 		return lock != nil && lock.Pid == int64(os.Getpid())
 	}
 }

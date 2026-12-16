@@ -1,7 +1,6 @@
 package server
 
 import (
-	"context"
 	"encoding/json"
 	"errors"
 
@@ -200,7 +199,7 @@ func deliverEvent(state *DaemonState, emit func(types.NotifyEvent), entries []ty
 		}
 		return
 	}
-	sinks.Notify(context.Background(), *orchDir, configured, entries, canonical, NotifierOptions(logger))
+	sinks.Notify(state.Work, *orchDir, configured, entries, canonical, NotifierOptions(logger))
 }
 
 // RingBell writes the terminal bell to a terminal device, as the sound notifier's last resort.

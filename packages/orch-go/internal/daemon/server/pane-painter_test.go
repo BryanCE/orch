@@ -18,7 +18,7 @@ func TestCreatePanePainterSkipsAgentWithoutLocalPane(t *testing.T) {
 		t.Fatal(err)
 	}
 	defer func() {
-		if err := db.Close(); err != nil {
+		if err := db.Close(t.Context()); err != nil {
 			t.Errorf("close store: %v", err)
 		}
 	}()

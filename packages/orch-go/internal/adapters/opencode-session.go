@@ -345,12 +345,13 @@ type sessionLink struct {
 type opencodeAgentLink struct{ session *sessionLink }
 
 // driveSession drives an open session through the shared server until the link closes or the server is lost.
-func driveSession(server opencodeServer, openedID types.SessionId, cwd string, launch sessionLaunch, follow terminalFollow, events types.SessionLinkEvents, openContext types.SessionOpenContext) types.HeldSession {
-	ctx, cancel := context.WithCancel(context.Background())
+func driveSession(ctx context.Context, server opencodeServer, openedID types.SessionId, cwd string, launch sessionLaunch, follow terminalFollow, events types.SessionLinkEvents, openContext types.SessionOpenContext) types.HeldSession {
+	// The held session must outlive the request that opened it.
+	ctx, cancel := context.WithCancel(context.WithoutCancel(ctx))
 	s := &sessionLink{server: server, cwd: cwd, launch: launch, current: launch, follow: follow, events: events, openContext: openContext, ctx: ctx, cancel: cancel, sessionID: openedID, toolNames: map[string]string{}, asks: map[types.QuestionId]string{}, notices: make(chan streamNotice, 64)}
 	link := &opencodeAgentLink{session: s}
 	s.link = link
-	s.stop = server.Listen(sessionListener{notices: s.notices})
+	s.stop = server.Listen(ctx, sessionListener{notices: s.notices})
 	go s.readEvents()
 	return types.HeldSession{Link: link, SessionId: openedID, Close: func(context.Context) error { link.Close(); return nil }}
 }

@@ -39,11 +39,11 @@ func CmdDetach(ctx context.Context, out *output.Output, services types.Services,
 		return err
 	}
 	jsonOut := invocation.Flags.Has("--json")
-	actor, err := callerId(ctx, DaemonClientOf(services))
+	actor, err := callerId(ctx, out, DaemonClientOf(services))
 	if err != nil {
 		return err
 	}
-	result, err := WriteRpc(ctx, DaemonClientOf(services), wire.DetachCall(wire.DetachParams{Target: target, Actor: actor}), types.WriteGovernance{Steal: invocation.Flags.Has("--steal")}, nil)
+	result, err := WriteRpc(ctx, out, DaemonClientOf(services), wire.DetachCall(wire.DetachParams{Target: target, Actor: actor}), types.WriteGovernance{Steal: invocation.Flags.Has("--steal")}, nil)
 	if err != nil {
 		return err
 	}
@@ -96,11 +96,11 @@ func CmdAdopt(ctx context.Context, out *output.Output, services types.Services, 
 	if !all && len(positional) == 0 {
 		return listOrphans(ctx, out, client, jsonOut)
 	}
-	actor, err := callerId(ctx, client)
+	actor, err := callerId(ctx, out, client)
 	if err != nil {
 		return err
 	}
-	done, err := WriteRpc(ctx, client, wire.AdoptCall(adoptParams(actor, all, positional)), types.WriteGovernance{Steal: steal}, nil)
+	done, err := WriteRpc(ctx, out, client, wire.AdoptCall(adoptParams(actor, all, positional)), types.WriteGovernance{Steal: steal}, nil)
 	if err != nil {
 		return err
 	}
@@ -125,7 +125,7 @@ func checkAdoptSteal(steal, all bool, positional []string) error {
 
 // listOrphans prints the orphan agents that no live agent holds.
 func listOrphans(ctx context.Context, out *output.Output, client types.DaemonClient, jsonOut bool) error {
-	orphans, err := ReadRpc(ctx, client, wire.OrphansCall(wire.OrphansParams{}), nil)
+	orphans, err := ReadRpc(ctx, out, client, wire.OrphansCall(wire.OrphansParams{}), nil)
 	if err != nil {
 		return err
 	}
@@ -189,12 +189,12 @@ func printReaped(out *output.Output, reaped []orchd.LeaseResult) {
 	}
 }
 
-func reapOne(ctx context.Context, client types.DaemonClient, target, actor string) ([]orchd.LeaseResult, error) {
+func reapOne(ctx context.Context, out *output.Output, client types.DaemonClient, target, actor string) ([]orchd.LeaseResult, error) {
 	params := wire.ReapParams{Target: target}
 	if actor != "" {
 		params.Actor = actor
 	}
-	result, err := WriteRpc(ctx, client, wire.ReapCall(params), types.WriteGovernance{}, nil)
+	result, err := WriteRpc(ctx, out, client, wire.ReapCall(params), types.WriteGovernance{}, nil)
 	if err != nil {
 		return nil, err
 	}
@@ -203,7 +203,7 @@ func reapOne(ctx context.Context, client types.DaemonClient, target, actor strin
 
 func reapInteractive(ctx context.Context, out *output.Output, services types.Services, actor string, prompter setup.Prompter) error {
 	client := DaemonClientOf(services)
-	listed, err := WriteRpc(ctx, client, wire.ReapCandidatesCall(wire.ReapCandidatesParams{Actor: actor}), types.WriteGovernance{}, nil)
+	listed, err := WriteRpc(ctx, out, client, wire.ReapCandidatesCall(wire.ReapCandidatesParams{Actor: actor}), types.WriteGovernance{}, nil)
 	if err != nil {
 		return err
 	}
@@ -213,7 +213,7 @@ func reapInteractive(ctx context.Context, out *output.Output, services types.Ser
 		checked := string(candidate.Classification) == "dead"
 		options[i] = setup.PromptOption{Value: candidate.Id, Label: candidate.Name + " (" + candidate.HarnessId + ")", Hint: orchd.Some(hint), Checked: orchd.Some(checked)}
 	}
-	selected, err := setup.PromptMultiselect(prompter, "Select agents to reap", options)
+	selected, err := setup.PromptMultiselect(ctx, prompter, "Select agents to reap", options)
 	if err != nil {
 		return err
 	}
@@ -222,7 +222,7 @@ func reapInteractive(ctx context.Context, out *output.Output, services types.Ser
 	}
 	reaped := []orchd.LeaseResult{}
 	for _, target := range selected {
-		one, err := reapOne(ctx, client, target, actor)
+		one, err := reapOne(ctx, out, client, target, actor)
 		if err != nil {
 			return err
 		}
@@ -252,7 +252,7 @@ func CmdReap(ctx context.Context, out *output.Output, services types.Services, a
 		if !util.IsTerminal(os.Stdin) {
 			return usageError(invocation)
 		}
-		actor, err := callerId(ctx, client)
+		actor, err := callerId(ctx, out, client)
 		if err != nil {
 			return err
 		}
@@ -263,7 +263,7 @@ func CmdReap(ctx context.Context, out *output.Output, services types.Services, a
 	if err != nil {
 		return err
 	}
-	reaped, err := reapOne(ctx, client, target, "")
+	reaped, err := reapOne(ctx, out, client, target, "")
 	if err != nil {
 		return err
 	}
@@ -278,12 +278,12 @@ func CmdReap(ctx context.Context, out *output.Output, services types.Services, a
 
 // reapDeadAgents reaps every dead agent orchd names and prints the result.
 func reapDeadAgents(ctx context.Context, out *output.Output, client types.DaemonClient, jsonOut bool) error {
-	actor, err := callerId(ctx, client)
+	actor, err := callerId(ctx, out, client)
 	if err != nil {
 		return err
 	}
 	dead := true
-	done, err := WriteRpc(ctx, client, wire.ReapCall(wire.ReapParams{Dead: orchd.Some(dead), Actor: actor}), types.WriteGovernance{}, nil)
+	done, err := WriteRpc(ctx, out, client, wire.ReapCall(wire.ReapParams{Dead: orchd.Some(dead), Actor: actor}), types.WriteGovernance{}, nil)
 	if err != nil {
 		return err
 	}

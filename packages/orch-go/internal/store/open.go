@@ -51,15 +51,15 @@ func openReadOnly(ctx context.Context, path string) (*Store, error) {
 // returns the first call's result. A store opened for writing leaves WAL mode first: a WAL file can
 // stay locked past close on Windows, and leaving WAL lets the store file be removed the moment Close
 // returns.
-func (s *Store) Close() error {
-	s.closeOnce.Do(func() { s.closeErr = s.release() })
+func (s *Store) Close(ctx context.Context) error {
+	s.closeOnce.Do(func() { s.closeErr = s.release(ctx) })
 	return s.closeErr
 }
 
 // release lands the queued writes and closes the connections, once.
-func (s *Store) release() error {
+func (s *Store) release(ctx context.Context) error {
 	s.stopDrainLoop()
-	s.DrainWrites(context.Background())
+	s.DrainWrites(ctx)
 	if s.writable {
 		// Two statements: a checkpoint that fails must not skip the journal mode reset. Another
 		// connection can hold the file, so a failure here is reported and Close goes on.

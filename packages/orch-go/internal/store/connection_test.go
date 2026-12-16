@@ -99,7 +99,7 @@ func TestHandleTracksItsStoreFile(t *testing.T) {
 		t.Fatal(err)
 	}
 	t.Cleanup(func() {
-		if err := handle.Close(); err != nil {
+		if err := handle.Close(t.Context()); err != nil {
 			t.Error(err)
 		}
 	})
@@ -121,12 +121,12 @@ func TestHandleTracksItsStoreFile(t *testing.T) {
 func TestAssertStoreRecreatable(t *testing.T) {
 	t.Setenv(orchd.LaunchEnv, "")
 	dir := types.OrchDir(t.TempDir())
-	if err := store.AssertStoreRecreatable(dir, testprobe.Process{}); err != nil {
+	if err := store.AssertStoreRecreatable(t.Context(), dir, testprobe.Process{}); err != nil {
 		t.Fatalf("AssertStoreRecreatable returned %v", err)
 	}
 	t.Setenv(orchd.LaunchEnv, "malformed")
 	want := orchd.LaunchEnv + ` is set but is not an agent id: "malformed"`
-	if err := store.AssertStoreRecreatable(dir, testprobe.Process{}); err == nil || err.Error() != want {
+	if err := store.AssertStoreRecreatable(t.Context(), dir, testprobe.Process{}); err == nil || err.Error() != want {
 		t.Fatalf("AssertStoreRecreatable error = %v, want %q", err, want)
 	}
 }
@@ -155,10 +155,10 @@ func TestConcurrentOpenAppliesMigrationsOnce(t *testing.T) {
 	if len(migrations) != len(store.Migrations) {
 		t.Fatalf("migration rows = %d, want %d", len(migrations), len(store.Migrations))
 	}
-	if err := first.Close(); err != nil {
+	if err := first.Close(t.Context()); err != nil {
 		t.Fatal(err)
 	}
-	if err := second.Close(); err != nil {
+	if err := second.Close(t.Context()); err != nil {
 		t.Fatal(err)
 	}
 }

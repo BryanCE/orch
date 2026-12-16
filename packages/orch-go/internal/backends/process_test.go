@@ -30,10 +30,10 @@ type fakeOS struct {
 }
 
 func (f fakeOS) IsAlive(int64) bool { return *f.alive }
-func (f fakeOS) StartToken(int64) orchd.Optional[string] {
+func (f fakeOS) StartToken(context.Context, int64) orchd.Optional[string] {
 	return orchd.Some(*f.token)
 }
-func (f fakeOS) Spawn(types.StartRequest) (types.StartedProcess, error) {
+func (f fakeOS) Spawn(context.Context, types.StartRequest) (types.StartedProcess, error) {
 	return f.spawned, nil
 }
 func (f fakeOS) Signal(_ types.LocalProcess, signal string) error { *f.signaled = signal; return nil }

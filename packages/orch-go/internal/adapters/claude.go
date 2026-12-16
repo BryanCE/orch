@@ -716,7 +716,7 @@ func diagnoseClaudeHooks(getenv func(string) string, root string, orchDir types.
 }
 
 // pluginRefusal asks the installed Claude whether it loads the plugin at a directory: the reason it does not, or nil when it does.
-type pluginRefusal func(string) (*string, error)
+type pluginRefusal func(context.Context, string) (*string, error)
 
 type validateFile struct {
 	Errors []struct {
@@ -749,8 +749,8 @@ func reportedRefusal(report validateReport) *string {
 // claudeRefusal asks the installed Claude to validate the plugin, the way it does before a session loads it.
 // No Claude on PATH gives nil: the install check reports that.
 func claudeRefusal(timeoutMs int64, runner run.Runner) pluginRefusal {
-	return func(pluginDir string) (*string, error) {
-		ctx, cancel := context.WithTimeout(context.Background(), time.Duration(timeoutMs)*time.Millisecond)
+	return func(ctx context.Context, pluginDir string) (*string, error) {
+		ctx, cancel := context.WithTimeout(ctx, time.Duration(timeoutMs)*time.Millisecond)
 		defer cancel()
 		stdout, err := runner(ctx, run.Command{Name: claudeBin, Args: []string{"plugin", "validate", pluginDir, "--json"}})
 		if err != nil && errors.Is(err, exec.ErrNotFound) {
@@ -769,12 +769,12 @@ func claudeRefusal(timeoutMs int64, runner run.Runner) pluginRefusal {
 }
 
 // diagnoseClaudePlugin checks that the plugin files are current and that the installed Claude loads the mod they hold.
-func diagnoseClaudePlugin(getenv func(string) string, root string, orchDir types.OrchDir, settingsValue types.OrchSettings, logger types.Logger, refusal pluginRefusal) types.CheckResult {
+func diagnoseClaudePlugin(ctx context.Context, getenv func(string) string, root string, orchDir types.OrchDir, settingsValue types.OrchSettings, logger types.Logger, refusal pluginRefusal) types.CheckResult {
 	files := diagnoseClaudeShim(getenv, root, orchDir, settingsValue, logger)
 	if files.Status != types.CheckStatusOk {
 		return files
 	}
-	refused, err := refusal(claudePluginDir(orchDir))
+	refused, err := refusal(ctx, claudePluginDir(orchDir))
 	// No rewrite fixes this: the mod and the installed Claude disagree on the mods API.
 	if err != nil {
 		return types.CheckResult{CheckFinding: orchd.CheckFinding{Id: files.Id, Label: files.Label, Status: types.CheckStatusFail, Detail: "the installed Claude does not load the mod of orch: " + err.Error()}}
@@ -1009,13 +1009,13 @@ func (a *claudeAdapter) InstallShim(orchDir types.OrchDir, settingsValue types.O
 }
 
 // DiagnoseShim verifies both extensions InstallShim writes: the hooks first, then the plugin.
-func (a *claudeAdapter) DiagnoseShim(orchDir types.OrchDir, settingsValue types.OrchSettings, logger types.Logger) (types.CheckResult, error) {
+func (a *claudeAdapter) DiagnoseShim(ctx context.Context, orchDir types.OrchDir, settingsValue types.OrchSettings, logger types.Logger) (types.CheckResult, error) {
 	hooks := diagnoseClaudeHooks(os.Getenv, a.packageRoot, orchDir, settingsValue, logger)
 	if hooks.Status != types.CheckStatusOk {
 		return hooks, nil
 	}
 	refusal := claudeRefusal(settingsValue.Timeouts.AdapterCommandMS, run.Exec)
-	plugin := diagnoseClaudePlugin(os.Getenv, a.packageRoot, orchDir, settingsValue, logger, refusal)
+	plugin := diagnoseClaudePlugin(ctx, os.Getenv, a.packageRoot, orchDir, settingsValue, logger, refusal)
 	if plugin.Status != types.CheckStatusOk {
 		return plugin, nil
 	}
@@ -1029,8 +1029,8 @@ func (a *claudeAdapter) Sync(orchDir types.OrchDir, settingsValue types.OrchSett
 }
 
 // Installed is the installed Claude's version, absent when it is not installed or does not say.
-func (a *claudeAdapter) Installed(timeoutMs int64) orchd.Optional[string] {
-	return installedBinaryVersion(os.Getenv, claudeBin, stdruntime.GOOS, timeoutMs, runClaudeVersion)
+func (a *claudeAdapter) Installed(ctx context.Context, timeoutMs int64) orchd.Optional[string] {
+	return installedBinaryVersion(ctx, os.Getenv, claudeBin, stdruntime.GOOS, timeoutMs, runClaudeVersion)
 }
 
 // ListModels reads Claude's models from the initialize answer of its model query.

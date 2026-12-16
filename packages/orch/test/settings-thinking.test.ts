@@ -9,6 +9,7 @@ import { cmdSettings } from "../src/commands/settings.ts";
 import { writeSettingsFixture } from "./helpers/settings.ts";
 import { removeTempDir, tempOrchDir } from "./helpers/tempdir.ts";
 import { createServices } from "../src/services.ts";
+import { machineFromProcess } from "../src/machine.ts";
 import { serveFileDaemon } from "./helpers/daemon-state.ts";
 import type { RpcServer } from "../src/types/daemon.ts";
 import { rejection } from "./helpers/rejection.ts";
@@ -53,14 +54,14 @@ describe("orch settings thinking", () => {
     const dir = fixture();
     // orchd brings the harness files in step with what the command wrote.
     await serveFileDaemon(dir, servers);
-    await cmdSettings(createServices({ orchDir: dir, settings: fileSettingsManager(dir) }), ["thinking", "xhigh"]);
+    await cmdSettings(createServices({ machine: machineFromProcess(), orchDir: dir, settings: fileSettingsManager(dir) }), ["thinking", "xhigh"]);
     expect(fileSettingsManager(dir).current().defaults.thinking).toBe("xhigh");
   });
 
   test("the command sets a per-harness level with --harness", async () => {
     const dir = fixture();
     await serveFileDaemon(dir, servers);
-    await cmdSettings(createServices({ orchDir: dir, settings: fileSettingsManager(dir) }), ["thinking", "low", "--harness=pi"]);
+    await cmdSettings(createServices({ machine: machineFromProcess(), orchDir: dir, settings: fileSettingsManager(dir) }), ["thinking", "low", "--harness=pi"]);
     const settings = fileSettingsManager(dir).current();
     expect(settings.defaults.thinking_by_harness?.pi).toBe("low");
   });
@@ -68,7 +69,7 @@ describe("orch settings thinking", () => {
   test("a level orch does not know is refused, naming the valid levels", async () => {
     const dir = fixture();
     await serveFileDaemon(dir, servers);
-    expect((await rejection(cmdSettings(createServices({ orchDir: dir, settings: fileSettingsManager(dir) }), ["thinking", "ludicrous"]))).message).toMatch(/off.*minimal.*low.*medium.*high.*xhigh.*max/s);
+    expect((await rejection(cmdSettings(createServices({ machine: machineFromProcess(), orchDir: dir, settings: fileSettingsManager(dir) }), ["thinking", "ludicrous"]))).message).toMatch(/off.*minimal.*low.*medium.*high.*xhigh.*max/s);
   });
 
   test("clearing a per-harness override falls back to the global default", () => {

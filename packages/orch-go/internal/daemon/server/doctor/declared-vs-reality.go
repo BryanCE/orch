@@ -39,7 +39,7 @@ func defaultProcessAlive(ctx context.Context, liveness *processplace.Liveness, d
 	if err != nil {
 		return true
 	}
-	state, err := liveness.Process(process, linked)
+	state, err := liveness.Process(ctx, process, linked)
 	if err != nil {
 		return true
 	}

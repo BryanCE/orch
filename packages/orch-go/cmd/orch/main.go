@@ -10,9 +10,10 @@ import (
 	"os"
 
 	"github.com/BryanCE/orch/packages/orch-go/internal/assets"
-	"github.com/BryanCE/orch/packages/orch-go/internal/commands"
 	"github.com/BryanCE/orch/packages/orch-go/internal/commands/index"
+	"github.com/BryanCE/orch/packages/orch-go/internal/machine"
 	"github.com/BryanCE/orch/packages/orch-go/internal/orchd"
+	"github.com/BryanCE/orch/packages/orch-go/internal/output"
 	"github.com/BryanCE/orch/packages/orch-go/internal/setup"
 	"github.com/BryanCE/orch/packages/orch-go/internal/util"
 )
@@ -22,18 +23,19 @@ func main() {
 	if err != nil {
 		fail(err)
 	}
-	index.CommandLine{
-		Getenv:     os.Getenv,
+	out := output.New(os.Stdout)
+	code := index.CommandLine{
+		Machine:    machine.FromOS(),
 		Cwd:        cwd,
 		Files:      assets.Files,
 		StdinIsTTY: util.IsTerminal(os.Stdin),
-		Prompter:   setup.TerminalPrompter(commands.Stdout),
+		Prompter:   setup.TerminalPrompter(out),
+		Stdout:     out,
 	}.Run(context.Background(), os.Args[1:])
-	// The exit code is read after the command unwinds, so buffered output has been written.
-	if err := commands.Stdout.Err(); err != nil {
+	if err := out.Err(); err != nil {
 		fail(err)
 	}
-	os.Exit(commands.ExitCode)
+	os.Exit(code)
 }
 
 func fail(err error) {

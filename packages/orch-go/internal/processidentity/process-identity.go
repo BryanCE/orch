@@ -2,6 +2,7 @@
 package processidentity
 
 import (
+	"context"
 	"os"
 	"path/filepath"
 	"regexp"
@@ -18,7 +19,7 @@ import (
 // InstanceProbe observes a process instance: whether its pid lives and what its start token is.
 type InstanceProbe interface {
 	IsAlive(pid int) bool
-	StartToken(pid int) (string, bool)
+	StartToken(ctx context.Context, pid int) (string, bool)
 }
 
 func linuxHasEnvironment(pid int, name, value string) bool {
@@ -93,7 +94,7 @@ func LinuxTtyOf(pid int) orchd.Optional[string] {
 }
 
 // RecordedInstanceIsLive tests liveness and, when available, the recorded start token.
-func RecordedInstanceIsLive(process types.LocalProcess, probe InstanceProbe) bool {
+func RecordedInstanceIsLive(ctx context.Context, process types.LocalProcess, probe InstanceProbe) bool {
 	pid := int(process.Pid)
 	if !probe.IsAlive(pid) {
 		return false
@@ -101,7 +102,7 @@ func RecordedInstanceIsLive(process types.LocalProcess, probe InstanceProbe) boo
 	if !process.StartToken.Set {
 		return true
 	}
-	token, ok := probe.StartToken(pid)
+	token, ok := probe.StartToken(ctx, pid)
 	return ok && token == process.StartToken.Value
 }
 
@@ -112,4 +113,6 @@ type OSProbe struct{}
 func (OSProbe) IsAlive(pid int) bool { return util.PIDAlive(pid) }
 
 // StartToken reads the start token of a pid here.
-func (OSProbe) StartToken(pid int) (string, bool) { return util.StartToken(pid) }
+func (OSProbe) StartToken(ctx context.Context, pid int) (string, bool) {
+	return util.StartToken(ctx, pid)
+}

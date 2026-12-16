@@ -22,13 +22,13 @@ import (
 type admittedModel = wire.AdmitModelResult
 
 // AdmitModel asks orchd to admit model on harness: its policy and its catalogue rule, and a short name comes back expanded. agent names the running agent the model is for, or nil for a launch.
-func AdmitModel(ctx context.Context, services types.DaemonClient, harness types.AdapterId, model string, agent orchd.Optional[string]) (admittedModel, error) {
+func AdmitModel(ctx context.Context, out *output.Output, services types.DaemonClient, harness types.AdapterId, model string, agent orchd.Optional[string]) (admittedModel, error) {
 	settings, err := services.Settings.Current()
 	if err != nil {
 		return admittedModel{}, err
 	}
 	timeout := settings.Timeouts.AdapterCommandMS
-	admitted, err := commands.AskDaemon(ctx, services, wire.AdmitModelCall(wire.AdmitModelParams{Harness: harness, Model: model, Agent: agent}), &timeout)
+	admitted, err := commands.AskDaemon(ctx, out, services, wire.AdmitModelCall(wire.AdmitModelParams{Harness: harness, Model: model, Agent: agent}), &timeout)
 	if err != nil {
 		return admittedModel{}, refusal.NewSpawnRefusalError(err.Error())
 	}
@@ -52,7 +52,7 @@ func deliverModelPin(ctx context.Context, services types.DaemonClient, key, mode
 	if err != nil {
 		return orchd.Some(err.Error())
 	}
-	caller := identity.CallerCredential(os.Getenv)
+	caller := identity.CallerCredential(services.Getenv)
 	call := wire.SetModelCall(wire.SetModelParams{Caller: &caller, Target: key, Model: model})
 	if _, err := client.RpcCall(ctx, string(services.OrchDir), call, settings.Daemon.RequestTimeoutMS); err != nil {
 		return orchd.Some(err.Error())

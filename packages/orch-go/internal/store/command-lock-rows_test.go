@@ -21,7 +21,7 @@ func TestReleaseCommandLocksReturnsItsPatterns(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	t.Cleanup(func() { _ = db.Close() })
+	t.Cleanup(func() { _ = db.Close(t.Context()) })
 	token := "token-a"
 	if err := db.TakeCommandLocks(ctx, []store.CommandLockRow{
 		{Pattern: "*.ts", HostID: "host-a", Pid: 101, StartToken: orchd.Some(token), Command: "test", AcquiredAt: 10},

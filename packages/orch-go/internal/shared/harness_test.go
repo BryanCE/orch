@@ -1,6 +1,7 @@
 package shared_test
 
 import (
+	"context"
 	"fmt"
 	"testing"
 
@@ -16,7 +17,7 @@ type installedVersionRoleFake struct {
 	version orchd.Optional[string]
 }
 
-func (f *installedVersionRoleFake) Installed(timeout int64) orchd.Optional[string] {
+func (f *installedVersionRoleFake) Installed(_ context.Context, timeout int64) orchd.Optional[string] {
 	f.calls++
 	f.timeout = timeout
 	return f.version
@@ -32,7 +33,7 @@ func TestSpawnExtensionUsesVersionRole(t *testing.T) {
 		Extensions: []types.ExtensionRole{{Id: "plugin", Supported: orchd.Some(required)}},
 	}
 	chosen := "plugin"
-	got, err := shared.SpawnExtension(adapter, orchd.Some(chosen), 321, func(reason string) error { return fmt.Errorf("%s", reason) })
+	got, err := shared.SpawnExtension(context.Background(), adapter, orchd.Some(chosen), 321, func(reason string) error { return fmt.Errorf("%s", reason) })
 	if err != nil || string(got.Id) != chosen {
 		t.Fatalf("SpawnExtension = %+v, %v", got, err)
 	}
@@ -48,7 +49,7 @@ func TestSpawnExtensionWithoutVersionRole(t *testing.T) {
 		Extensions: []types.ExtensionRole{{Id: "plugin", Supported: orchd.Some(required)}},
 	}
 	chosen := "plugin"
-	got, err := shared.SpawnExtension(adapter, orchd.Some(chosen), 321, func(reason string) error { return fmt.Errorf("%s", reason) })
+	got, err := shared.SpawnExtension(context.Background(), adapter, orchd.Some(chosen), 321, func(reason string) error { return fmt.Errorf("%s", reason) })
 	if err != nil || string(got.Id) != chosen {
 		t.Fatalf("SpawnExtension without version role = %+v, %v", got, err)
 	}

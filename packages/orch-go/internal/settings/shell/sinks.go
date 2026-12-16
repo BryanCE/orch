@@ -148,7 +148,7 @@ func sinkNotes(kind sinksKind, pick sinkPick) map[string]string {
 
 // sinkKey applies one key to the sink pick: move, toggle, or choose a sink to edit its value or its
 // states, which sets outcome and submits.
-func sinkKey(kind sinksKind, pick *sinkPick, key Key, outcome *pickOutcome) promptAction {
+func sinkKey(kind sinksKind, pick *sinkPick, key keyPress, outcome *pickOutcome) promptAction {
 	if key.Name == "up" || key.Name == "down" {
 		step := -1
 		if key.Name == "down" {
@@ -186,7 +186,7 @@ func pickSinks(ctx context.Context, session *session, kind sinksKind, pick *sink
 	}
 	cancelled, err := runObservedPrompt(ctx, session.Terminal, func() string {
 		return drawer.frame(settingsroot.MultiOverlay(kind.Choices, pick.Cursor, checked, sinkNotes(kind, *pick)))
-	}, tui.IgnoreKey, func(key Key) promptAction {
+	}, tui.IgnoreKey, func(key keyPress) promptAction {
 		if key.Name == "return" {
 			return promptSubmit
 		}

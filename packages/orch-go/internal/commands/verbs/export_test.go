@@ -57,6 +57,9 @@ func EntryOf(hosted hostedResult, target string) resultEntry {
 	return resultEntry{hostedResult: hosted, Target: target}
 }
 
+type EventsOptions = eventStreamOptions
+type LocalBuild = runningBuild
+
 var RunSpace = runSpace
 var SinkFieldValue = sinkFieldValue
 var SkewWarning = skewWarning

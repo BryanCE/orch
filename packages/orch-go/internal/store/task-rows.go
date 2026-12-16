@@ -101,7 +101,7 @@ func enqueueTask(ctx context.Context, q queryer, input types.NewTask) error {
 // TaskChanges contains fields that may be changed on a queued task.
 type TaskChanges struct {
 	Text orchd.Optional[string]
-	Opts json.RawMessage
+	opts json.RawMessage
 }
 
 // UpdateTask changes a queued task owned by its enqueuer.
@@ -110,8 +110,8 @@ func (s *Store) UpdateTask(ctx context.Context, taskID types.TaskId, byAgentID t
 	if changes.Text.Set {
 		sets = append(sets, stmt("text = ?", changes.Text.Value))
 	}
-	if changes.Opts != nil {
-		opts, err := encodeTaskJSON(changes.Opts)
+	if changes.opts != nil {
+		opts, err := encodeTaskJSON(changes.opts)
 		if err != nil {
 			return err
 		}

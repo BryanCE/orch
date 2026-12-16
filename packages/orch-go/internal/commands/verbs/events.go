@@ -37,8 +37,8 @@ type eventStream interface {
 	Close()
 }
 
-// EventsOptions is what `orch events` and `orch monitor` were asked for.
-type EventsOptions struct {
+// eventStreamOptions is what `orch events` and `orch monitor` were asked for.
+type eventStreamOptions struct {
 	JSON     bool
 	SinceSeq orchd.Optional[int64]
 	Once     bool
@@ -52,13 +52,13 @@ type EventsOptions struct {
 
 // eventsContext is what one running stream filters and writes with.
 type eventsContext struct {
-	options EventsOptions
+	options eventStreamOptions
 	accepts func(event orchd.NotifyEvent) bool
 	Emit    func(event orchd.NotifyEvent, streamSeq int64) bool
 }
 
 // eventAcceptor is whether one streamed event belongs on this caller's stream.
-func eventAcceptor(options EventsOptions, items map[string]struct{}, scope policy.ResolvedCallerScope, callerSpace orchd.Optional[string]) func(orchd.NotifyEvent) bool {
+func eventAcceptor(options eventStreamOptions, items map[string]struct{}, scope policy.ResolvedCallerScope, callerSpace orchd.Optional[string]) func(orchd.NotifyEvent) bool {
 	return func(event orchd.NotifyEvent) bool {
 		fields := eventFieldsOf(event)
 		if len(options.Targets) == 0 {
@@ -154,7 +154,7 @@ func inWatcherScope(event orchd.NotifyEvent, scope policy.ResolvedCallerScope, c
 }
 
 // passesStates is whether one event survives the caller's `--only` and `--hide`.
-func passesStates(options EventsOptions) func(orchd.NotifyEvent) bool {
+func passesStates(options eventStreamOptions) func(orchd.NotifyEvent) bool {
 	return func(event orchd.NotifyEvent) bool {
 		state := eventFieldsOf(event).newState
 		if options.Only != nil {
@@ -223,7 +223,7 @@ func CmdMonitor(ctx context.Context, services types.Services, args []string) err
 	return streamEvents(ctx, services, orchd.StreamVerbMonitor, options, shows)
 }
 
-func streamEvents(ctx context.Context, services types.Services, verb orchd.StreamVerb, options EventsOptions, shows func(orchd.NotifyEvent) bool) error {
+func streamEvents(ctx context.Context, services types.Services, verb orchd.StreamVerb, options eventStreamOptions, shows func(orchd.NotifyEvent) bool) error {
 	if err := client.EnsureDaemon(ctx, services.Settings, os.Getenv, services.OrchDir, services.Logger, commands.Stdout); err != nil {
 		return err
 	}
@@ -343,7 +343,7 @@ type eventsLiveStreamPorts struct {
 }
 
 // writeEventsNotices writes the notices a stream owes before its transport starts.
-func writeEventsNotices(options EventsOptions, scope policy.ResolvedCallerScope, ports eventsLiveStreamPorts) {
+func writeEventsNotices(options eventStreamOptions, scope policy.ResolvedCallerScope, ports eventsLiveStreamPorts) {
 	// Ahead of the banner, and never suppressed: a parser and a person are equally
 	// misled by a stream that cannot fire, and the harness reading it is the one
 	// that will sit on it for an hour.
@@ -391,7 +391,7 @@ func emptyScopeNotice(verb orchd.StreamVerb) string {
 }
 
 // eventsScopeNotice is the banner a person watching a stream is shown, or nil when none is owed. toTerminal nil asks stdout.
-func eventsScopeNotice(options EventsOptions, scope policy.ResolvedCallerScope, toTerminal orchd.Optional[bool]) *string {
+func eventsScopeNotice(options eventStreamOptions, scope policy.ResolvedCallerScope, toTerminal orchd.Optional[bool]) *string {
 	if options.SinceSeq.Set || len(options.Targets) > 0 {
 		return nil
 	}
@@ -449,32 +449,32 @@ func namedTarget(invocation cli.Invocation, value string) (string, error) {
 }
 
 // parseEventsOptions reads what `orch events` or `orch monitor` was asked for.
-func parseEventsOptions(args []string, verb orchd.StreamVerb) (EventsOptions, error) {
+func parseEventsOptions(args []string, verb orchd.StreamVerb) (eventStreamOptions, error) {
 	// Bare `orch events` is every state of every agent you own, in readable lines,
 	// self-contained enough to act on without a second command. Flags narrow the states
 	// (`--only`, `--hide`) or widen it to the rest of your space (`--all`).
 	// `orch monitor` takes the same flags over the `monitor.on` states.
 	invocation, flags, err := commands.ParseCommandWithoutPositionals(string(verb), args)
 	if err != nil {
-		return EventsOptions{}, err
+		return eventStreamOptions{}, err
 	}
 	sinceSeq, err := readSinceSeq(invocation, orchd.Maybe(flags.Value("--since-seq")))
 	if err != nil {
-		return EventsOptions{}, err
+		return eventStreamOptions{}, err
 	}
 	only, err := readStates(invocation, "--only")
 	if err != nil {
-		return EventsOptions{}, err
+		return eventStreamOptions{}, err
 	}
 	hide, err := readStates(invocation, "--hide")
 	if err != nil {
-		return EventsOptions{}, err
+		return eventStreamOptions{}, err
 	}
 	targets := []string{}
 	for _, value := range flags.Values("--agent") {
 		target, err := namedTarget(invocation, value)
 		if err != nil {
-			return EventsOptions{}, err
+			return eventStreamOptions{}, err
 		}
 		targets = append(targets, target)
 	}
@@ -482,11 +482,11 @@ func parseEventsOptions(args []string, verb orchd.StreamVerb) (EventsOptions, er
 	if flags.Has("--all") {
 		scope = policy.CallerScopeAny
 	}
-	return EventsOptions{JSON: flags.Has("--json"), SinceSeq: sinceSeq, Once: flags.Has("--once"), Scope: scope, Only: only, Hide: hide, Targets: targets}, nil
+	return eventStreamOptions{JSON: flags.Has("--json"), SinceSeq: sinceSeq, Once: flags.Has("--once"), Scope: scope, Only: only, Hide: hide, Targets: targets}, nil
 }
 
 // eventsItems is the presence keys a `--agent` narrowed stream accepts; every live scoped key when unnarrowed.
-func eventsItems(ctx context.Context, services types.DaemonClient, options EventsOptions, fleet commands.FleetSnapshot, self commands.CallerSelf) (map[string]struct{}, error) {
+func eventsItems(ctx context.Context, services types.DaemonClient, options eventStreamOptions, fleet commands.FleetSnapshot, self commands.CallerSelf) (map[string]struct{}, error) {
 	items := map[string]struct{}{}
 	if len(options.Targets) == 0 {
 		views := make(map[string]orchd.AgentView, len(fleet.Views))
@@ -605,7 +605,7 @@ func writeEventJSONField(out *bytes.Buffer, first *bool, key string, value []byt
 	return nil
 }
 
-func eventWriter(options EventsOptions, shows func(orchd.NotifyEvent) bool, summaryChars int64) func(orchd.NotifyEvent, int64) bool {
+func eventWriter(options eventStreamOptions, shows func(orchd.NotifyEvent) bool, summaryChars int64) func(orchd.NotifyEvent, int64) bool {
 	return func(event orchd.NotifyEvent, streamSeq int64) bool {
 		if !shows(event) {
 			return false

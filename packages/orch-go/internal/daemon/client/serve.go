@@ -22,7 +22,7 @@ type ServeOptions struct {
 	Origin           orchd.HostId
 	Logger           types.Logger
 	ConnectTimeoutMs int64
-	Dial             func(context.Context) (net.Conn, error)
+	dial             func(context.Context) (net.Conn, error)
 }
 
 func dialOrchd(ctx context.Context, options ServeOptions) (net.Conn, error) {
@@ -35,8 +35,8 @@ func dialOrchd(ctx context.Context, options ServeOptions) (net.Conn, error) {
 // ServeHostLink pipes one link to this host's orchd until either side ends.
 func ServeHostLink(ctx context.Context, input io.Reader, output io.Writer, options ServeOptions) (err error) {
 	var conn net.Conn
-	if options.Dial != nil {
-		conn, err = options.Dial(ctx)
+	if options.dial != nil {
+		conn, err = options.dial(ctx)
 	} else {
 		conn, err = dialOrchd(ctx, options)
 	}

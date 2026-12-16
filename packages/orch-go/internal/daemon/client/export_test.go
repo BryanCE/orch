@@ -2,6 +2,7 @@ package client
 
 import (
 	"context"
+	"net"
 
 	"github.com/BryanCE/orch/packages/orch-go/internal/protocol/wire"
 	"github.com/BryanCE/orch/packages/orch-go/internal/types"
@@ -46,6 +47,9 @@ var DaemonOwnershipFiles = daemonOwnershipFiles
 var LineResponse = lineResponse
 var ReadPortFile = readPortFile
 var WriteEncodedLine = writeEncodedLine
+
+// SetDial sets the dial of options, for the external test.
+func SetDial(v *ServeOptions, x func(context.Context) (net.Conn, error)) { v.dial = x }
 
 // Valid forwards to valid for the external test.
 func (v daemonProbe) Valid() bool { return v.valid() }

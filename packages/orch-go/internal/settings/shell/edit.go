@@ -39,7 +39,7 @@ func moveFocus(session *session, direction types.MoveDirection) {
 }
 
 // keyOf is the character a key types, when it types one, and the key's name and modifiers as a prompt reports them.
-func keyOf(key Key) (*string, keyInfo) {
+func keyOf(key keyPress) (*string, keyInfo) {
 	info := keyInfo{Name: key.Name}
 	if name, modified := strings.CutPrefix(key.Name, "ctrl+"); modified {
 		info = keyInfo{Name: name, Ctrl: true}
@@ -120,7 +120,7 @@ func browseKey(session *session, char *string, info keyInfo) {
 }
 
 // browsingKey applies one key while browsing: ctrl+c quits, and the rest searches or browses.
-func browsingKey(session *session, key Key) {
+func browsingKey(session *session, key keyPress) {
 	char, info := keyOf(key)
 	if info.Name != "return" {
 		session.Status = orchd.Optional[string]{}
@@ -157,7 +157,7 @@ func browseOnce(ctx context.Context, session *session) (string, error) {
 			drawer.keybar = settings.SearchKeybar
 		}
 		return drawer.frame(nil)
-	}, func(key Key) { browsingKey(session, key) }, func(key Key) promptAction {
+	}, func(key keyPress) { browsingKey(session, key) }, func(key keyPress) promptAction {
 		if key.Name == "return" || session.queued.Set {
 			return promptSubmit
 		}

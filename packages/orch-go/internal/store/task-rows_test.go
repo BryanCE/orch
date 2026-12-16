@@ -85,7 +85,9 @@ func recordParityHistory(ctx context.Context, t *testing.T, s *store.Store) {
 func changeParityTasks(ctx context.Context, t *testing.T, s *store.Store) {
 	t.Helper()
 	text := "updated"
-	if err := s.UpdateTask(ctx, "task-remove", "lead", store.TaskChanges{Text: orchd.Some(text), Opts: json.RawMessage(`["x"]`)}); err != nil {
+	changes := store.TaskChanges{Text: orchd.Some(text)}
+	store.SetOpts(&changes, json.RawMessage(`["x"]`))
+	if err := s.UpdateTask(ctx, "task-remove", "lead", changes); err != nil {
 		t.Fatal(err)
 	}
 	if err := s.InsertAttempt(ctx, "task-remove", "gone", "dispatch-b", 70); err != nil {

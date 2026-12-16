@@ -116,3 +116,28 @@ func (p *phaseClock) Phases() map[string]float64 { return p.phases() }
 func (h *ptyHold) OpenScreen(key string, size types.PtyScreenSize) (*heldWriter, error) {
 	return h.openScreen(key, size)
 }
+
+type AcpDriver = acpDriver
+type AcpProbeHooks = acpProbeHooks
+var NewAcpDriver = newAcpDriver
+var AcpOpenOf = acpOpenOf
+var AcquireExclusiveFile = acquireExclusiveFile
+type DaemonOwner = daemonOwner
+var PollReady = pollReady
+var ShellForeground = shellForeground
+type ForegroundSource = foregroundSource
+var ProbeBindingWithHooks = probeBinding
+var EnvironMap = environMap
+type CapacityCache = capacityCache
+type CapacityEntry = capacityEntry
+var RecordSubjectHome = recordSubjectHome
+type SubjectHomeRecord = subjectHomeRecord
+type RpcServer = rpcServer
+var SubscriberBehind = subscriberBehind
+type AfterReplyRecord = afterReplyRecord
+var WithAfterReply = withAfterReply
+var NewSocketWriter = newSocketWriter
+type HeldSessions = heldSessions
+var RequireSessionDriver = requireSessionDriver
+type SessionEntry = sessionEntry
+var ClaimedEnvironmentFor = claimedEnvironmentFor

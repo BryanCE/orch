@@ -19,7 +19,7 @@ type ServicesOptions struct {
 	Settings types.SettingsManager
 	Logger   types.Logger
 	Proc     orchd.Optional[types.LogProc]
-	Host     *types.Host
+	host     *types.Host
 	Now      func() time.Time
 }
 
@@ -56,7 +56,7 @@ func CreateServices(reg *settings.Registry, options ...ServicesOptions) (types.S
 		logLevel := settings.LogLevelFor(os.Getenv, settings.LogSettings{Logging: settings.LogLevelSettings{Level: types.LogLevel(manager.Effective().Logging.Level)}})
 		logger = log.CreateLogger(types.LoggerOptions{File: log.LogFile(orchDir), Level: logLevel, Proc: proc, Now: now})
 	}
-	resolvedHost := opts.Host
+	resolvedHost := opts.host
 	if resolvedHost == nil {
 		osValue := host.HostOsCurrent()
 		release, _ := os.ReadFile("/proc/version")

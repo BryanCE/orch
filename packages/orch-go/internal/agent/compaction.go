@@ -6,8 +6,8 @@ import (
 	"github.com/BryanCE/orch/packages/orch-go/internal/types"
 )
 
-// Model identifies the current model.
-type Model struct {
+// currentModel identifies the current model.
+type currentModel struct {
 	Provider string
 	ID       types.ModelId
 }

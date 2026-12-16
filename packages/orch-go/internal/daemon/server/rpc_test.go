@@ -21,7 +21,7 @@ func TestRpcParity(t *testing.T) {
 			if len(call.Args) > 1 {
 				limit = parity.Arg[*int64](t, call, 1)
 			}
-			parity.Same(t, call, subscriberBehind(queued, limit))
+			parity.Same(t, call, server.SubscriberBehind(queued, limit))
 		default:
 			t.Fatalf("no Go port for parity function %q", call.Fn)
 		}
@@ -29,10 +29,10 @@ func TestRpcParity(t *testing.T) {
 }
 
 func TestAfterReplyRunsWhenItsRecordRuns(t *testing.T) {
-	record := &afterReplyRecord{}
-	ctx := withAfterReply(context.Background(), record)
+	record := &server.AfterReplyRecord{}
+	ctx := server.WithAfterReply(context.Background(), record)
 	runs := 0
-	if !AfterReply(ctx, func() { runs++ }) {
+	if !server.AfterReply(ctx, func() { runs++ }) {
 		t.Fatal("AfterReply reported no request for a ctx that carries one")
 	}
 	if runs != 0 {
@@ -50,7 +50,7 @@ func TestAfterReplyRunsWhenItsRecordRuns(t *testing.T) {
 
 func TestAfterReplyWithoutRequestRunsNothing(t *testing.T) {
 	runs := 0
-	if AfterReply(context.Background(), func() { runs++ }) {
+	if server.AfterReply(context.Background(), func() { runs++ }) {
 		t.Fatal("AfterReply reported queued work for a ctx that belongs to no request")
 	}
 	if runs != 0 {
@@ -65,7 +65,7 @@ func TestWriteThenRunsWrittenAfterBytesLeave(t *testing.T) {
 			t.Error(err)
 		}
 	}()
-	w := newSocketWriter(server, logtest.Discard{})
+	w := server.NewSocketWriter(server, logtest.Discard{})
 	defer w.destroy()
 	written := make(chan struct{})
 	const reply = "reply\n"

@@ -61,8 +61,8 @@ func claudeUserSettingsPath(getenv func(string) string) string {
 	return shared.ExpandHome(getenv, "~/.claude/settings.json")
 }
 
-// UserSettings is Claude's user settings file: orch reads two keys and every other key passes through as written.
-type UserSettings map[string]json.RawMessage
+// claudeUserSettings is Claude's user settings file: orch reads two keys and every other key passes through as written.
+type claudeUserSettings map[string]json.RawMessage
 
 type directoryMarketplace struct {
 	Source struct {
@@ -71,7 +71,7 @@ type directoryMarketplace struct {
 	} `json:"source"`
 }
 
-func objectAt(settings UserSettings, key string) map[string]json.RawMessage {
+func objectAt(settings claudeUserSettings, key string) map[string]json.RawMessage {
 	entries, err := decodeLoose[map[string]json.RawMessage](settings[key])
 	if err != nil || entries == nil {
 		return map[string]json.RawMessage{}
@@ -85,10 +85,10 @@ func rawJSON[T directoryMarketplace | bool | string | int64 | map[string]json.Ra
 }
 
 // withLeadPlugin enables orch's plugin while preserving valid existing marketplace and plugin objects.
-func withLeadPlugin(userSettings UserSettings, orchDir types.OrchDir) UserSettings {
+func withLeadPlugin(userSettings claudeUserSettings, orchDir types.OrchDir) claudeUserSettings {
 	out := maps.Clone(userSettings)
 	if out == nil {
-		out = UserSettings{}
+		out = claudeUserSettings{}
 	}
 	marketplaces, plugins := objectAt(userSettings, "extraKnownMarketplaces"), objectAt(userSettings, "enabledPlugins")
 	var marketplace directoryMarketplace

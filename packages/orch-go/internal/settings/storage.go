@@ -28,14 +28,14 @@ type storageOperations interface {
 
 // SettingsStorage reads settings text and serializes writes under a lock: each field is one of its operations.
 type SettingsStorage struct {
-	File     func() types.SettingsFilePath
-	Read     func() (orchd.Optional[string], error)
-	WithLock func(policy settingsLockPolicy, fn func(orchd.Optional[string]) (string, error)) error
+	file     func() types.SettingsFilePath
+	read     func() (orchd.Optional[string], error)
+	withLock func(policy settingsLockPolicy, fn func(orchd.Optional[string]) (string, error)) error
 }
 
 // LendStorage lends a storage's operations as a SettingsStorage.
 func LendStorage(storage storageOperations) SettingsStorage {
-	return SettingsStorage{File: storage.File, Read: storage.Read, WithLock: storage.WithLock}
+	return SettingsStorage{file: storage.File, read: storage.Read, withLock: storage.WithLock}
 }
 
 // settingsChange holds the original and edited settings text.

@@ -21,7 +21,7 @@ func TestAcquireExclusiveFile(t *testing.T) {
 		t.Fatal(err)
 	}
 	calls := 0
-	acquired, blocked, err := acquireExclusiveFile(file, "new", func() (bool, error) {
+	acquired, blocked, err := server.AcquireExclusiveFile(file, "new", func() (bool, error) {
 		calls++
 		return true, nil
 	})
@@ -35,7 +35,7 @@ func TestAcquireExclusiveFile(t *testing.T) {
 }
 
 func TestNewDaemonOwnerIsThisMachinesOwn(t *testing.T) {
-	owner := NewDaemonOwner(testprobe.Process{})
+	owner := server.NewDaemonOwner(testprobe.Process{})
 	if owner.Pid != int64(os.Getpid()) || owner.Executable == "" || owner.HostOS == "" {
 		t.Fatalf("owner = %+v", owner)
 	}
@@ -48,13 +48,13 @@ func TestNewDaemonOwnerIsThisMachinesOwn(t *testing.T) {
 }
 
 // testBoot is the boot of an orchd that runs a code file in the test's temp dir.
-func testBoot(t *testing.T) Boot {
+func testBoot(t *testing.T) server.Boot {
 	t.Helper()
 	entrypoint := filepath.Join(t.TempDir(), "orchd")
 	if err := os.WriteFile(entrypoint, []byte("daemon code"), 0o600); err != nil {
 		t.Fatal(err)
 	}
-	boot, err := BootState(entrypoint, time.Date(2025, 1, 2, 3, 4, 5, 0, time.UTC))
+	boot, err := server.BootState(entrypoint, time.Date(2025, 1, 2, 3, 4, 5, 0, time.UTC))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -64,7 +64,7 @@ func testBoot(t *testing.T) Boot {
 // The lock states the boot: the file this orchd runs, its hash and its start time.
 func TestAcquireDaemonLock(t *testing.T) {
 	dir := types.OrchDir(t.TempDir())
-	owner := daemonOwner{
+	owner := server.DaemonOwner{
 		Pid:        123,
 		StartToken: func(int) (string, bool) { return "start", true },
 		LockHolderIsLive: func(types.OrchDir) bool {
@@ -92,7 +92,7 @@ func TestAcquireDaemonLock(t *testing.T) {
 
 func TestAcquireDaemonLockOmitsUnknownStartToken(t *testing.T) {
 	dir := types.OrchDir(t.TempDir())
-	owner := daemonOwner{
+	owner := server.DaemonOwner{
 		Pid:              123,
 		StartToken:       func(int) (string, bool) { return "", false },
 		LockHolderIsLive: func(types.OrchDir) bool { return false },
@@ -158,7 +158,7 @@ func TestReexecSelfReleasesBeforeStartingAndExiting(t *testing.T) {
 	discovery := writeReexecRegistration(t, root, dir, token)
 	lock := client.DaemonRuntimeFiles(dir).Lock
 	var order []string
-	owner := daemonOwner{
+	owner := server.DaemonOwner{
 		Getenv: func(key string) string {
 			if key == "ORCH_DAEMON_DISCOVERY_DIR" {
 				return discovery

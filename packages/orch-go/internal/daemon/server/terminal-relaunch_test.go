@@ -18,17 +18,17 @@ type timeoutSettings struct {
 
 func (m timeoutSettings) Current() (types.GlobalSettings, error) { return m.settings, nil }
 
-func stateWithResetTimeouts(readyMs, pollMs int64) *DaemonState {
+func stateWithResetTimeouts(readyMs, pollMs int64) *server.DaemonState {
 	settings := types.GlobalSettings{}
 	settings.Timeouts.ResetReadyMS = readyMs
 	settings.Timeouts.ResetPollMS = pollMs
-	return &DaemonState{Services: types.DaemonServices{Settings: timeoutSettings{settings: settings}}}
+	return &server.DaemonState{Services: types.DaemonServices{Settings: timeoutSettings{settings: settings}}}
 }
 
 func TestPollReadyStopsWhenTheProbeHolds(t *testing.T) {
 	state := stateWithResetTimeouts(10, 1)
 	calls := 0
-	held, err := pollReady(state, "probe", func() (bool, error) {
+	held, err := server.PollReady(state, "probe", func() (bool, error) {
 		calls++
 		return calls == 3, nil
 	})
@@ -40,7 +40,7 @@ func TestPollReadyStopsWhenTheProbeHolds(t *testing.T) {
 func TestPollReadyGivesUpAfterTheReadyWait(t *testing.T) {
 	state := stateWithResetTimeouts(5, 1)
 	calls := 0
-	held, err := pollReady(state, "probe", func() (bool, error) {
+	held, err := server.PollReady(state, "probe", func() (bool, error) {
 		calls++
 		return false, nil
 	})
@@ -51,14 +51,14 @@ func TestPollReadyGivesUpAfterTheReadyWait(t *testing.T) {
 
 func TestShellForegroundKeepsEveryField(t *testing.T) {
 	shell, foreground := int64(10), int64(12)
-	got := shellForeground(types.ForegroundProcesses{ShellPID: orchd.Some(shell), ForegroundPID: orchd.Some(foreground), Processes: []string{"bash", "vim"}})
+	got := server.ShellForeground(types.ForegroundProcesses{ShellPID: orchd.Some(shell), ForegroundPID: orchd.Some(foreground), Processes: []string{"bash", "vim"}})
 	if !got.ShellPID.Set || got.ShellPID.Value != 10 || !got.ForegroundPID.Set || got.ForegroundPID.Value != 12 {
 		t.Fatalf("pids = %v, %v", got.ShellPID, got.ForegroundPID)
 	}
 	if !reflect.DeepEqual(got.Processes, []string{"bash", "vim"}) {
 		t.Fatalf("processes = %v", got.Processes)
 	}
-	empty := shellForeground(types.ForegroundProcesses{})
+	empty := server.ShellForeground(types.ForegroundProcesses{})
 	if empty.ShellPID.Set || empty.ForegroundPID.Set {
 		t.Fatalf("empty pids = %v, %v; want nil", empty.ShellPID, empty.ForegroundPID)
 	}
@@ -72,7 +72,7 @@ type bareBackend struct {
 func (b bareBackend) Foreground() *types.ForegroundRole[types.PlacedHandle] { return nil }
 
 func TestForegroundSourceWithoutARole(t *testing.T) {
-	if role := (foregroundSource{backend: bareBackend{}}).Foreground(); role != nil {
+	if role := (server.ForegroundSource{backend: bareBackend{}}).Foreground(); role != nil {
 		t.Fatalf("role = %v, want nil", role)
 	}
 }
@@ -80,7 +80,7 @@ func TestForegroundSourceWithoutARole(t *testing.T) {
 func TestClearPromptSendsEscape(t *testing.T) {
 	state := stateWithResetTimeouts(1, 1)
 	input := &recordingInput{}
-	if err := ClearPrompt(context.Background(), state, inputPane{Input: input, Handle: types.PlacedHandle("h")}); err != nil {
+	if err := server.ClearPrompt(context.Background(), state, server.InputPane{Input: input, Handle: types.PlacedHandle("h")}); err != nil {
 		t.Fatal(err)
 	}
 	if !reflect.DeepEqual(input.keys, [][]string{{"Escape"}}) {

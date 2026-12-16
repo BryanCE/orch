@@ -4,6 +4,7 @@ import (
 	"context"
 	"testing"
 
+	"github.com/BryanCE/orch/packages/orch-go/internal/orchd"
 	"github.com/BryanCE/orch/packages/orch-go/internal/schema"
 	"github.com/BryanCE/orch/packages/orch-go/internal/types"
 )
@@ -123,6 +124,23 @@ func (r *Registry) GlobalOnlyOrder() []string {
 
 func (r *Registry) IsGlobalOnlyKey(key string) bool {
 	return r.isGlobalOnlyKey(key)
+}
+
+// SetStore sets the store of an update, for the external test.
+func SetStore(v *SkillsUpdate, x orchd.Optional[string]) { v.store = x }
+
+// SetLink sets the link of an update, for the external test.
+func SetLink(v *SkillsUpdate, x []string) { v.link = x }
+
+// SettingsStorageFile forwards to the file of a storage, for the external test.
+func SettingsStorageFile(v SettingsStorage) types.SettingsFilePath { return v.file() }
+
+// SettingsStorageRead forwards to the read of a storage, for the external test.
+func SettingsStorageRead(v SettingsStorage) (orchd.Optional[string], error) { return v.read() }
+
+// SettingsStorageWithLock forwards to the locked write of a storage, for the external test.
+func SettingsStorageWithLock(v SettingsStorage, policy settingsLockPolicy, fn func(orchd.Optional[string]) (string, error)) error {
+	return v.withLock(policy, fn)
 }
 
 // testRegistry is the registry a test declares settings through.

@@ -17,7 +17,7 @@ import (
 func replayWithLock(t *testing.T, call parity.Call, store settings.SettingsStorage, policy settings.SettingsLockPolicy) {
 	next := parity.Arg[string](t, call, 1)
 	var seen orchd.Optional[string]
-	err := store.WithLock(policy, func(current orchd.Optional[string]) (string, error) {
+	err := settings.SettingsStorageWithLock(store, policy, func(current orchd.Optional[string]) (string, error) {
 		seen = current
 		return next, nil
 	})
@@ -25,19 +25,19 @@ func replayWithLock(t *testing.T, call parity.Call, store settings.SettingsStora
 		parity.SameError(t, call, err)
 		return
 	}
-	after, err := store.Read()
+	after, err := settings.SettingsStorageRead(store)
 	parity.SameResult(t, call, map[string]any{"seen": seen, "after": after}, err)
 }
 
 // replayHeldLock writes while another process holds the lock, and compares the refusal with the
 // working directory masked.
 func replayHeldLock(t *testing.T, call parity.Call, store settings.SettingsStorage, policy settings.SettingsLockPolicy, work string) {
-	lockFile := string(store.File()) + ".lock"
+	lockFile := string(settings.SettingsStorageFile(store)) + ".lock"
 	if err := os.WriteFile(lockFile, []byte("1"), 0o600); err != nil {
 		t.Fatal(err)
 	}
 	defer func() { _ = os.Remove(lockFile) }()
-	err := store.WithLock(policy, func(orchd.Optional[string]) (string, error) { return "never\n", nil })
+	err := settings.SettingsStorageWithLock(store, policy, func(orchd.Optional[string]) (string, error) { return "never\n", nil })
 	if err == nil {
 		parity.Same(t, call, "wrote")
 		return
@@ -90,7 +90,7 @@ func TestSettingsStorageParity(t *testing.T) {
 			store := stores[name]
 			switch call.Fn {
 			case "FileSettingsStorage.Read", "ProjectSettingsStorage.Read", "InMemorySettingsStorage.Read":
-				text, err := store.Read()
+				text, err := settings.SettingsStorageRead(store)
 				parity.SameResult(t, call, text, err)
 			case "FileSettingsStorage.WithLock", "ProjectSettingsStorage.WithLock", "InMemorySettingsStorage.WithLock":
 				replayWithLock(t, call, store, policy)
@@ -101,7 +101,7 @@ func TestSettingsStorageParity(t *testing.T) {
 			case "InMemorySettingsStorage.Settle":
 				text := parity.Arg[orchd.Optional[string]](t, call, 1)
 				holder(name).Settle(text)
-				after, err := store.Read()
+				after, err := settings.SettingsStorageRead(store)
 				parity.SameResult(t, call, after, err)
 			default:
 				t.Fatalf("unknown parity function %q", call.Fn)

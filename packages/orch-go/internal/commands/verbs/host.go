@@ -35,8 +35,8 @@ var hostName = regexp.MustCompile(`^[A-Za-z0-9_-]+$`)
 
 var portNumber = regexp.MustCompile(`^[1-9][0-9]*$`)
 
-// LocalBuild is the orch this machine runs: its version and, for a build from a checkout, its commit.
-type LocalBuild struct {
+// runningBuild is the orch this machine runs: its version and, for a build from a checkout, its commit.
+type runningBuild struct {
 	Version string
 	Commit  orchd.Optional[string]
 }
@@ -66,7 +66,7 @@ func commitCell(commit orchd.Optional[string]) string {
 // skewWarning says what to do when the far side's orch is not this one's. A release is its version:
 // every install of one carries the commit its package was built from. Past the version, a build from a
 // checkout is its commit. It is nil when they match, or when either runs from source.
-func skewWarning(name string, greeting orchd.HostGreeting, local LocalBuild) *string {
+func skewWarning(name string, greeting orchd.HostGreeting, local runningBuild) *string {
 	if greeting.Version != local.Version {
 		warning := fmt.Sprintf("warning: %s runs orch %s; this machine runs %s.", name, greeting.Version, local.Version)
 		return &warning
@@ -92,7 +92,7 @@ func linkCell(view orchd.HostLinkView) string {
 
 // reasonCell is the REASON cell: why the link is not up and when the next dial is due, or, for a link
 // that is up, that the far side runs another orch build.
-func reasonCell(view orchd.HostLinkView, local LocalBuild, now float64) string {
+func reasonCell(view orchd.HostLinkView, local runningBuild, now float64) string {
 	if view.Greeting != nil {
 		if warning := skewWarning(view.Name, *view.Greeting, local); warning != nil {
 			return *warning
@@ -116,7 +116,7 @@ func reasonCell(view orchd.HostLinkView, local LocalBuild, now float64) string {
 
 // formatHostsTable is the table `orch hosts` prints: one row per configured host. now is the instant a
 // wait until the next dial is counted from.
-func formatHostsTable(hosts []orchd.HostLinkView, local LocalBuild, now float64) string {
+func formatHostsTable(hosts []orchd.HostLinkView, local runningBuild, now float64) string {
 	rows := make([][]string, len(hosts))
 	for i, view := range hosts {
 		hostCell := "-"
@@ -129,12 +129,12 @@ func formatHostsTable(hosts []orchd.HostLinkView, local LocalBuild, now float64)
 }
 
 // localBuild reads the version and commit of the orch running here.
-func localBuild() (LocalBuild, error) {
+func localBuild() (runningBuild, error) {
 	manifest, err := util.PackageManifestAt()
 	if err != nil {
-		return LocalBuild{}, err
+		return runningBuild{}, err
 	}
-	return LocalBuild{Version: manifest.Version, Commit: buildstamp.BuildCommit()}, nil
+	return runningBuild{Version: manifest.Version, Commit: buildstamp.BuildCommit()}, nil
 }
 
 func listHosts(ctx context.Context, services types.DaemonClient, json bool, clock func() time.Time) error {

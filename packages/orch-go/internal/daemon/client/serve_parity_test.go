@@ -47,8 +47,8 @@ func TestServeHostLinkParity(t *testing.T) {
 			options := client.ServeOptions{
 				OrchDir: orchDir,
 				Origin:  orchd.HostId("host-origin"),
-				Dial:    func(context.Context) (net.Conn, error) { return net.Dial("unix", filepath.Join(dir, "orchd.sock")) },
 			}
+			client.SetDial(&options, func(context.Context) (net.Conn, error) { return net.Dial("unix", filepath.Join(dir, "orchd.sock")) })
 			serveErr := make(chan error, 1)
 			go func() { serveErr <- client.ServeHostLink(context.Background(), reader, output, options) }()
 			<-output.received

@@ -25,8 +25,8 @@ func (quietEvents) OnLoad()                               {}
 func (quietEvents) OnReset(types.SessionId)               {}
 
 // acpTestDriver builds a driver whose process facts are fixed.
-func acpTestDriver(role types.AcpRole) acpDriver {
-	return acpDriver{role: role, hooks: acpProbeHooks{environ: func() []string { return []string{"KEEP=1", "OVERRIDE=process", "EMPTY=", "NOEQUALS"} }, getwd: func() (string, error) { return "/probe-cwd", nil }, manifest: func() (util.PackageManifest, error) { return util.PackageManifest{Name: "orch", Version: "9.9.9"}, nil }}}
+func acpTestDriver(role types.AcpRole) server.AcpDriver {
+	return server.AcpDriver{role: role, hooks: server.AcpProbeHooks{environ: func() []string { return []string{"KEEP=1", "OVERRIDE=process", "EMPTY=", "NOEQUALS"} }, getwd: func() (string, error) { return "/probe-cwd", nil }, manifest: func() (util.PackageManifest, error) { return util.PackageManifest{Name: "orch", Version: "9.9.9"}, nil }}}
 }
 
 func acpOpenContext(pipes types.PipesProvider, probeMs int64) types.SessionOpenContext {
@@ -39,14 +39,14 @@ func acpOpenContext(pipes types.PipesProvider, probeMs int64) types.SessionOpenC
 }
 
 func TestAcpDriverReportsItsRole(t *testing.T) {
-	driver := newAcpDriver(acpFakeRole{shares: true})
+	driver := server.NewAcpDriver(acpFakeRole{shares: true})
 	if !driver.SharesSessions() {
 		t.Error("SharesSessions = false, want the role's answer")
 	}
 	if driver.Terminal() != nil {
 		t.Error("an ACP driver has a terminal")
 	}
-	if newAcpDriver(acpFakeRole{}).SharesSessions() {
+	if server.NewAcpDriver(acpFakeRole{}).SharesSessions() {
 		t.Error("SharesSessions = true, want the role's answer")
 	}
 }
@@ -205,13 +205,13 @@ func TestAcpDriverProbeFailsWithoutAnAnswer(t *testing.T) {
 }
 
 func TestAcpOpenOf(t *testing.T) {
-	if open, err := acpOpenOf(types.SessionOpenNew{Cwd: "/a"}); err != nil || open.Kind() != "new" {
+	if open, err := server.AcpOpenOf(types.SessionOpenNew{Cwd: "/a"}); err != nil || open.Kind() != "new" {
 		t.Errorf("acpOpenOf(new) = %v, %v", open, err)
 	}
-	if open, err := acpOpenOf(types.SessionOpenExisting{Cwd: "/a", SessionId: "s"}); err != nil || open.Kind() != "existing" {
+	if open, err := server.AcpOpenOf(types.SessionOpenExisting{Cwd: "/a", SessionId: "s"}); err != nil || open.Kind() != "existing" {
 		t.Errorf("acpOpenOf(existing) = %v, %v", open, err)
 	}
-	if _, err := acpOpenOf(nil); err == nil {
+	if _, err := server.AcpOpenOf(nil); err == nil {
 		t.Error("acpOpenOf(nil) succeeded")
 	}
 }

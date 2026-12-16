@@ -68,3 +68,4 @@ var ReloadRows = reloadRows
 var WithSignerRow = withSignerRow
 
 type Session = session
+type Key = keyPress

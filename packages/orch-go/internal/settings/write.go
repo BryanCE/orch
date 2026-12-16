@@ -534,11 +534,11 @@ func writeSettingsThinking(reg *Registry, ctx context.Context, settings types.Se
 }
 
 // SkillsUpdate is the user's answer to "may orch install its skills?" and, when they named them,
-// which store holds the files and which harness directories link into it. A nil Store or Link is not named.
+// which store holds the files and which harness directories link into it. An unset store or a nil link is not named.
 type SkillsUpdate struct {
 	Install bool
-	Store   orchd.Optional[string]
-	Link    []string
+	store   orchd.Optional[string]
+	link    []string
 }
 
 // WriteSettingsSkills records the user's answer to "may orch install its skills?" and, when they named them,
@@ -547,14 +547,14 @@ func WriteSettingsSkills(reg *Registry, ctx context.Context, settings types.Sett
 	return updateSettingsFile(reg, ctx, settings, func(root *schema.Value) (*schema.Value, error) {
 		recorded := root.Get("skills")
 		store := reg.Defaults().Skills.Store
-		if skills.Store.Set {
-			store = skills.Store.Value
+		if skills.store.Set {
+			store = skills.store.Value
 		} else if recordedStore := recorded.Get("store"); recordedStore != nil && recordedStore.Kind == schema.String {
 			store = recordedStore.Str
 		}
 		link := reg.Defaults().Skills.Link
-		if skills.Link != nil {
-			link = skills.Link
+		if skills.link != nil {
+			link = skills.link
 		} else if recordedLink, isList := types.TreeTexts(recorded.Get("link")); isList {
 			link = recordedLink
 		}

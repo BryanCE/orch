@@ -60,7 +60,7 @@ func repairOnce(ctx context.Context, terminal terminal, state types.RepairState,
 	cancelled, err := runObservedPrompt(ctx, terminal, func() string {
 		columns, rows := terminalSize(terminal)
 		return settings.RepairFrame(repairScreenOf(session, file), columns, rows)
-	}, tui.IgnoreKey, func(key Key) promptAction {
+	}, tui.IgnoreKey, func(key keyPress) promptAction {
 		if key.Name == "return" {
 			return promptSubmit
 		}

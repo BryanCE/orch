@@ -10,8 +10,8 @@ import (
 	"github.com/BryanCE/orch/packages/orch-go/internal/tui"
 )
 
-// Key is one key press a prompt reads.
-type Key = tui.Key
+// keyPress is one key press a prompt reads.
+type keyPress = tui.Key
 
 // terminal is the screen and the keyboard the settings prompts run on.
 type terminal = tui.Terminal
@@ -31,7 +31,7 @@ func screenOn(terminal terminal) tui.Screen { return tui.Screen{Terminal: termin
 
 // runObservedPrompt is runPrompt for a prompt whose key handler also sees the keys that cancel it: observe
 // gets every key first, escape and ctrl+c included, as @clack/core's key event does.
-func runObservedPrompt(ctx context.Context, terminal terminal, render func() string, observe func(key Key), handle func(key Key) promptAction) (bool, error) {
+func runObservedPrompt(ctx context.Context, terminal terminal, render func() string, observe func(key keyPress), handle func(key keyPress) promptAction) (bool, error) {
 	return tui.Run(ctx, screenOn(terminal), func(tui.Phase) string { return render() }, observe, handle)
 }
 

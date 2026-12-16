@@ -65,22 +65,22 @@ func withRecordedPassword(t *testing.T, call parity.Call, env any) any {
 }
 
 func TestSessionAgentsParity(t *testing.T) {
-	var sessions heldSessions
+	var sessions server.HeldSessions
 	for _, call := range parity.LiveCalls(t, "scripts/parity/daemon/server/session-agents.ts") {
 		switch call.Fn {
 		case "sessionDriver":
 			adapter := parityAdapter(t, parity.Arg[string](t, call, 0), parity.Arg[bool](t, call, 2), parity.Arg[bool](t, call, 3))
-			parity.Same(t, call, SessionDriver(adapter, parity.Arg[types.FormId](t, call, 1)) != nil)
+			parity.Same(t, call, server.SessionDriver(adapter, parity.Arg[types.FormId](t, call, 1)) != nil)
 		case "requireSessionDriver":
 			adapter := parityAdapter(t, parity.Arg[string](t, call, 0), parity.Arg[bool](t, call, 2), parity.Arg[bool](t, call, 3))
-			_, err := requireSessionDriver(adapter, parity.Arg[types.FormId](t, call, 1))
+			_, err := server.RequireSessionDriver(adapter, parity.Arg[types.FormId](t, call, 1))
 			parity.SameResult(t, call, true, err)
 		case "terminalAttach":
 			adapter := parityAdapter(t, parity.Arg[string](t, call, 0), parity.Arg[bool](t, call, 1), parity.Arg[bool](t, call, 2))
-			parity.Same(t, call, TerminalAttach(adapter) != nil)
+			parity.Same(t, call, server.TerminalAttach(adapter) != nil)
 		case "terminalClientEnv":
 			adapter := parityAdapter(t, parity.Arg[string](t, call, 0), parity.Arg[bool](t, call, 2), parity.Arg[bool](t, call, 3))
-			parity.Same(t, call, withRecordedPassword(t, call, TerminalClientEnv(adapter, parity.Arg[*types.FormId](t, call, 1))))
+			parity.Same(t, call, withRecordedPassword(t, call, server.TerminalClientEnv(adapter, parity.Arg[*types.FormId](t, call, 1))))
 		case "sharesProcess":
 			parity.Same(t, call, sessions.SharesProcess(parity.Arg[string](t, call, 0)))
 		case "holdsSession":
@@ -93,12 +93,12 @@ func TestSessionAgentsParity(t *testing.T) {
 
 // TestSessionAgentsRegistry runs the held-session registry with entries the test made, so no process starts.
 func TestSessionAgentsRegistry(t *testing.T) {
-	var sessions heldSessions
+	var sessions server.HeldSessions
 	var mu sync.Mutex
 	ended := map[string]int{}
-	entries := map[string]*sessionEntry{}
+	entries := map[string]*server.SessionEntry{}
 	for _, key := range []string{"agent-a", "agent-b"} {
-		entry := &sessionEntry{shared: key == "agent-a", end: func(context.Context) error {
+		entry := &server.SessionEntry{shared: key == "agent-a", end: func(context.Context) error {
 			mu.Lock()
 			defer mu.Unlock()
 			ended[key]++

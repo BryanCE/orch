@@ -59,12 +59,12 @@ func (h compactionHarness) onTurnEnd(handler func(compactionContext)) {
 type compactionContext struct{ ctx types.HarnessContext }
 
 // Model is the model the session runs now, or nil when it has none.
-func (c compactionContext) Model() *Model {
+func (c compactionContext) Model() *currentModel {
 	model := c.ctx.Model()
 	if model == nil {
 		return nil
 	}
-	return &Model{Provider: model.Provider, ID: model.ID}
+	return &currentModel{Provider: model.Provider, ID: model.ID}
 }
 
 // Compact is true: a harness context can always be asked to compact.

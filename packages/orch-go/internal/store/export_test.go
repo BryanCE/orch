@@ -50,6 +50,9 @@ func (s *Store) DB() *connection { return s.db }
 // SetOrchDir points the handle at another directory, for tests of the package.
 func (h *Handle) SetOrchDir(dir string) { h.orchDir = dir }
 
+// SetOpts sets the opts of changes, for the external test.
+func SetOpts(v *TaskChanges, x json.RawMessage) { v.opts = x }
+
 // AfterUnit runs a hook after the current unit commits, for tests of the package.
 func (s *Store) AfterUnit(ctx context.Context, run func(ctx context.Context) error) error {
 	return s.afterUnit(ctx, run)

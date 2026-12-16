@@ -49,10 +49,10 @@ type Manager struct {
 // succeeds. A Reload that meets a malformed file is the error, and the value held before stays.
 func SettingsManagerOver(reg *Registry, source storageOperations) *Manager {
 	storage := LendStorage(source)
-	manager := &Manager{file: storage.File(), scope: types.GlobalSettingsScope{}, storage: storage, registry: reg, holds: true, holdsAbsence: true}
-	manager.read = storage.Read
+	manager := &Manager{file: storage.file(), scope: types.GlobalSettingsScope{}, storage: storage, registry: reg, holds: true, holdsAbsence: true}
+	manager.read = storage.read
 	manager.load = func() (*types.OrchSettings, error) {
-		text, err := storage.Read()
+		text, err := storage.read()
 		if err != nil || !text.Set {
 			return nil, err
 		}
@@ -67,7 +67,7 @@ func SettingsManagerOver(reg *Registry, source storageOperations) *Manager {
 		return &value, nil
 	}
 	manager.update = func(_ context.Context, mutate func(orchd.Optional[string]) (string, error)) error {
-		text, err := storage.Read()
+		text, err := storage.read()
 		if err != nil {
 			return err
 		}
@@ -80,7 +80,7 @@ func SettingsManagerOver(reg *Registry, source storageOperations) *Manager {
 				}
 			}
 		}
-		err = storage.WithLock(policy, mutate)
+		err = storage.withLock(policy, mutate)
 		if err != nil {
 			return err
 		}
@@ -114,10 +114,10 @@ func ProjectSettingsManager(reg *Registry, directory string, global types.Settin
 		makeStorage = storageOf[0]
 	}
 	storage := makeStorage(types.SettingsFilePath(resolved.Value))
-	manager := &Manager{file: storage.File(), scope: types.ProjectSettingsScope{Directory: directory, Global: global}, storage: storage, registry: reg}
-	manager.read = storage.Read
+	manager := &Manager{file: storage.file(), scope: types.ProjectSettingsScope{Directory: directory, Global: global}, storage: storage, registry: reg}
+	manager.read = storage.read
 	manager.reloadFirst = reloaderOf(global)
-	manager.load = mergedLoaderOf(reg, directory, global, func(string) (orchd.Optional[string], error) { return storage.Read() })
+	manager.load = mergedLoaderOf(reg, directory, global, func(string) (orchd.Optional[string], error) { return storage.read() })
 	manager.update = func(ctx context.Context, mutate func(orchd.Optional[string]) (string, error)) error {
 		current, err := global.Current()
 		if err != nil {
@@ -125,7 +125,7 @@ func ProjectSettingsManager(reg *Registry, directory string, global types.Settin
 		}
 		lock := current.Lock
 		policy := settingsLockPolicy{Retries: int(lock.Retries), IntervalMs: lock.IntervalMS, StaleMs: lock.StaleMS}
-		return storage.WithLock(policy, mutate)
+		return storage.withLock(policy, mutate)
 	}
 	return manager, nil
 }

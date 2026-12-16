@@ -17,7 +17,7 @@ func TestClaimedEnvironmentNormalization(t *testing.T) {
 	claim := orchd.SessionClaim{Label: label, SessionToken: orchd.PatchSet(token), Space: orchd.PatchSet(space)}
 	plexer := &types.DetectedPlexer{Plexer: "tmux", Handle: orchd.Some(handle), PlexerVersion: orchd.Some(version)}
 	host := orchd.HostIdentity{Id: "host-local", Name: "local", Os: "linux"}
-	got := claimedEnvironmentFor(claim, host, plexer)
+	got := server.ClaimedEnvironmentFor(claim, host, plexer)
 	if got.label != "worker" || !got.sessionToken.Set || got.sessionToken.Value != token || !got.space.Set || got.space.Value != "space-a" {
 		t.Fatalf("unexpected normalized claim: %#v", got)
 	}
@@ -31,7 +31,7 @@ func TestClaimedEnvironmentEmptyOptionalValues(t *testing.T) {
 	// The TypeScript keeps a token that is only blank and drops only an empty one.
 	empty := ""
 	claim := orchd.SessionClaim{Label: blank, SessionToken: orchd.PatchSet(empty), Space: orchd.PatchSet(blank)}
-	got := claimedEnvironmentFor(claim, orchd.HostIdentity{}, nil)
+	got := server.ClaimedEnvironmentFor(claim, orchd.HostIdentity{}, nil)
 	if got.label != "" || got.sessionToken.Set || got.space.Set || got.handle.Set {
 		t.Fatalf("unexpected empty claim normalization: %#v", got)
 	}

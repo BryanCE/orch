@@ -61,17 +61,17 @@ func TestAcpDriverParity(t *testing.T) {
 			}
 			role := acpFakeRole{argv: []string{bun, "run", fixture}}
 			pipes := &parityACPProcess{t: t}
-			hooks := acpProbeHooks{environ: func() []string { return []string{"KEEP=1", "OVERRIDE=process", "EMPTY=", "NOEQUALS"} }, getwd: func() (string, error) { return "/probe-cwd", nil }, manifest: func() (util.PackageManifest, error) { return util.PackageManifest{Name: "orch", Version: "9.9.9"}, nil }}
+			hooks := server.AcpProbeHooks{environ: func() []string { return []string{"KEEP=1", "OVERRIDE=process", "EMPTY=", "NOEQUALS"} }, getwd: func() (string, error) { return "/probe-cwd", nil }, manifest: func() (util.PackageManifest, error) { return util.PackageManifest{Name: "orch", Version: "9.9.9"}, nil }}
 			hooks.getwd = func() (string, error) { return cwd, nil }
 			hooks.manifest = func() (util.PackageManifest, error) {
 				return util.PackageManifest{Name: "orch-test", Version: "test"}, nil
 			}
 			switch call.Fn {
 			case "probeBinding":
-				answer, err := probeBinding(context.Background(), pipes, role, 5000, hooks)
+				answer, err := server.ProbeBindingWithHooks(context.Background(), pipes, role, 5000, hooks)
 				parity.SameResult(t, call, answer, err)
 			case "driverShape":
-				driver := newAcpDriver(role)
+				driver := server.NewAcpDriver(role)
 				parity.Same(t, call, struct {
 					SharesSessions bool                      `json:"sharesSessions"`
 					Terminal       *types.TerminalAttachRole `json:"terminal"`

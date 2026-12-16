@@ -30,10 +30,10 @@ func (listingHomes) Close(context.Context, string) error          { return nil }
 func (listingHomes) Focus(context.Context, string) error          { return nil }
 
 func TestHomeLabel(t *testing.T) {
-	if got := HomeLabel("fleet"); got != "orch/fleet" {
+	if got := server.HomeLabel("fleet"); got != "orch/fleet" {
 		t.Fatalf("HomeLabel = %q, want orch/fleet", got)
 	}
-	if got := HomeLabel(""); got != "orch/" {
+	if got := server.HomeLabel(""); got != "orch/" {
 		t.Fatalf("HomeLabel of empty = %q, want orch/", got)
 	}
 }
@@ -41,7 +41,7 @@ func TestHomeLabel(t *testing.T) {
 // expectListedHandle fails the test unless ListedHomeHandle gives the wanted handle for the subject.
 func expectListedHandle(ctx context.Context, t *testing.T, db *store.Store, subject types.HomeSubject, role types.SpaceHomeRole[types.BackendHandle], want orchd.Optional[string], label string) {
 	t.Helper()
-	handle, err := ListedHomeHandle(ctx, db, subject, "tmux", role)
+	handle, err := server.ListedHomeHandle(ctx, db, subject, "tmux", role)
 	if err != nil || handle.Set != want.Set || (want.Set && handle.Value != want.Value) {
 		t.Fatalf("%s: handle %v, err %v", label, handle, err)
 	}
@@ -97,14 +97,14 @@ func TestRecordSubjectHomeRefusesASpentApproval(t *testing.T) {
 		t.Fatal(err)
 	}
 	grant := types.GrantAction{Kind: types.GrantKind("open-home"), Params: map[string]string{}}
-	err = recordSubjectHome(ctx, db, refusingGuard{}, subjectHomeRecord{subject: subject, plexerID: "tmux", handle: "home-1", grant: &grant, at: time.UnixMilli(0)})
+	err = server.RecordSubjectHome(ctx, db, refusingGuard{}, server.SubjectHomeRecord{subject: subject, plexerID: "tmux", handle: "home-1", grant: &grant, at: time.UnixMilli(0)})
 	if err == nil {
 		t.Fatal("a spent approval recorded a home")
 	}
 	if handle, err := db.HomeHandle(ctx, subject, "tmux"); err != nil || handle.Set {
 		t.Fatalf("a refused approval left a home: handle %v, err %v", handle, err)
 	}
-	if err := recordSubjectHome(ctx, db, refusingGuard{}, subjectHomeRecord{subject: subject, plexerID: "tmux", handle: "home-1", at: time.UnixMilli(0)}); err != nil {
+	if err := server.RecordSubjectHome(ctx, db, refusingGuard{}, server.SubjectHomeRecord{subject: subject, plexerID: "tmux", handle: "home-1", at: time.UnixMilli(0)}); err != nil {
 		t.Fatalf("no grant should spend nothing: %v", err)
 	}
 	if handle, err := db.HomeHandle(ctx, subject, "tmux"); err != nil || !handle.Set || handle.Value != "home-1" {

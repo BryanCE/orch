@@ -15,7 +15,7 @@ import (
 const yieldLimit = 1_000_000
 
 // awaitRegistered yields until n waiters hold key, and fails the test when they never do.
-func awaitRegistered(t *testing.T, w *Waiters, key string, n int) {
+func awaitRegistered(t *testing.T, w *server.Waiters, key string, n int) {
 	t.Helper()
 	for range yieldLimit {
 		w.mu.Lock()
@@ -30,7 +30,7 @@ func awaitRegistered(t *testing.T, w *Waiters, key string, n int) {
 }
 
 // assertNoHolds fails the test when any waiter still holds a key.
-func assertNoHolds(t *testing.T, w *Waiters) {
+func assertNoHolds(t *testing.T, w *server.Waiters) {
 	t.Helper()
 	w.mu.Lock()
 	defer w.mu.Unlock()
@@ -40,7 +40,7 @@ func assertNoHolds(t *testing.T, w *Waiters) {
 }
 
 func TestWaitersChangedResumesEveryWaiterOnKey(t *testing.T) {
-	w := createWaiters()
+	w := server.CreateWaiters()
 	ctx := context.Background()
 	const count = 20
 	var readyA, readyB atomic.Bool
@@ -84,7 +84,7 @@ func TestWaitersChangedResumesEveryWaiterOnKey(t *testing.T) {
 }
 
 func TestWaitersSettledWithinOverSeveralKeysResumesOnEither(t *testing.T) {
-	w := createWaiters()
+	w := server.CreateWaiters()
 	keys := []string{"agent-a", "agent-b"}
 	for _, key := range keys {
 		var ready atomic.Bool
@@ -108,7 +108,7 @@ func TestWaitersSettledWithinOverSeveralKeysResumesOnEither(t *testing.T) {
 }
 
 func TestWaitersSettledWithinResumesAtDeadline(t *testing.T) {
-	w := createWaiters()
+	w := server.CreateWaiters()
 	never := func() (bool, error) { return false, nil }
 	held, err := w.SettledWithin(context.Background(), []string{"agent-a"}, 10*time.Millisecond, never)
 	if err != nil || held {
@@ -122,7 +122,7 @@ func TestWaitersSettledWithinResumesAtDeadline(t *testing.T) {
 }
 
 func TestWaitersSettledWithinReturnsWhenContextEnds(t *testing.T) {
-	w := createWaiters()
+	w := server.CreateWaiters()
 	ctx, cancel := context.WithCancel(context.Background())
 	cancel()
 	held, err := w.SettledWithin(ctx, []string{"agent-a"}, time.Hour, func() (bool, error) { return false, nil })
@@ -133,7 +133,7 @@ func TestWaitersSettledWithinReturnsWhenContextEnds(t *testing.T) {
 }
 
 func TestWaitersZeroWaitReturnsAtOnce(t *testing.T) {
-	w := createWaiters()
+	w := server.CreateWaiters()
 	held, err := w.SettledWithin(context.Background(), []string{"agent-a", "agent-b"}, 0, func() (bool, error) { return false, nil })
 	if err != nil || held {
 		t.Fatalf("SettledWithin with a zero wait: held %v, err %v", held, err)
@@ -142,7 +142,7 @@ func TestWaitersZeroWaitReturnsAtOnce(t *testing.T) {
 }
 
 func TestWaitersSettledAtOnceNeverWaits(t *testing.T) {
-	w := createWaiters()
+	w := server.CreateWaiters()
 	held, err := w.SettledWithin(context.Background(), []string{"agent-a"}, time.Hour, func() (bool, error) { return true, nil })
 	if err != nil || !held {
 		t.Fatalf("SettledWithin on a settled state: held %v, err %v", held, err)
@@ -151,7 +151,7 @@ func TestWaitersSettledAtOnceNeverWaits(t *testing.T) {
 }
 
 func TestWaitersSettledWithinKeepsChangeBetweenReads(t *testing.T) {
-	w := createWaiters()
+	w := server.CreateWaiters()
 	ready := false
 	reads := 0
 	settled := func() (bool, error) {
@@ -172,7 +172,7 @@ func TestWaitersSettledWithinKeepsChangeBetweenReads(t *testing.T) {
 }
 
 func TestWaitersSettledWithinWakesOnChange(t *testing.T) {
-	w := createWaiters()
+	w := server.CreateWaiters()
 	var ready atomic.Bool
 	go func() {
 		ready.Store(true)

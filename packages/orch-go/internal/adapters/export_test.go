@@ -102,7 +102,12 @@ var IsToolCallContentBlock = isToolCallContentBlock
 var NewClaudeAdapter = newClaudeAdapter
 var NewOmpAdapter = newOmpAdapter
 var NewPiAdapter = newPiAdapter
+var OpencodeDriver = newOpencodeDriver
 var ParseSession = parseSession
+
+type UserSettings = claudeUserSettings
+
+var WorkerSettingsFile = publishWorkerSettings
 
 func (a *ompAdapter) Declared() types.AgentAdapter    { return a.declared() }
 func (a *piAdapter) Declared() types.AgentAdapter     { return a.declared() }

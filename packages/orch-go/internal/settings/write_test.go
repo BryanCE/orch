@@ -201,7 +201,10 @@ func TestWriteSettingsThinking(t *testing.T) {
 func TestWriteSettingsSkills(t *testing.T) {
 	manager := newWriteTestManager()
 	store := "/tmp/skills"
-	if err := settings.WriteSettingsSkills(settings.TestRegistry(t), context.Background(), manager, settings.SkillsUpdate{Install: true, Store: orchd.Some(store), Link: []string{"claude"}}); err != nil {
+	update := settings.SkillsUpdate{Install: true}
+	settings.SetStore(&update, orchd.Some(store))
+	settings.SetLink(&update, []string{"claude"})
+	if err := settings.WriteSettingsSkills(settings.TestRegistry(t), context.Background(), manager, update); err != nil {
 		t.Fatal(err)
 	}
 	skills := objectOf(t, manager.written(t)["skills"])

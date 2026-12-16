@@ -13,11 +13,11 @@ import (
 func TestFileStorageReadAndWrite(t *testing.T) {
 	file := types.SettingsFilePath(filepath.Join(t.TempDir(), "nested", "settings.json"))
 	storage := settings.ProjectSettingsStorage(file)
-	got, err := storage.Read()
+	got, err := settings.SettingsStorageRead(storage)
 	if err != nil || got.Set {
 		t.Fatalf("Read() = %v, %v; want absent", got, err)
 	}
-	if err := storage.WithLock(settings.SettingsLockPolicy{Retries: 1}, func(current orchd.Optional[string]) (string, error) {
+	if err := settings.SettingsStorageWithLock(storage, settings.SettingsLockPolicy{Retries: 1}, func(current orchd.Optional[string]) (string, error) {
 		if current.Set {
 			t.Fatalf("current = %q; want absent", current.Value)
 		}
@@ -25,7 +25,7 @@ func TestFileStorageReadAndWrite(t *testing.T) {
 	}); err != nil {
 		t.Fatal(err)
 	}
-	got, err = storage.Read()
+	got, err = settings.SettingsStorageRead(storage)
 	if err != nil || !got.Set || got.Value != `{"schemaVersion":1}` {
 		t.Fatalf("Read() = %v, %v", got, err)
 	}

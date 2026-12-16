@@ -277,8 +277,8 @@ func publishSnapshot(file, text string) error {
 	})
 }
 
-// WorkerSettingsFile writes the install settings with one worker policy and returns its digest path.
-func WorkerSettingsFile(install string, current *schema.Value, worker types.WorkerPolicy, settingsValue types.OrchSettings) (string, error) {
+// publishWorkerSettings writes the install settings with one worker policy and returns its digest path.
+func publishWorkerSettings(install string, current *schema.Value, worker types.WorkerPolicy, settingsValue types.OrchSettings) (string, error) {
 	text := settingsText(withConnectorSwitch(current, worker))
 	digest := sha256.Sum256([]byte(text))
 	file := claudeWorkerSettingsPath(install, hex.EncodeToString(digest[:]))
@@ -355,7 +355,7 @@ func workerSettingsFile(install claudeInstall, worker types.WorkerPolicy) (strin
 	if err != nil {
 		return "", err
 	}
-	return WorkerSettingsFile(install.File, withWorkerPlugin(current), worker, types.OrchSettings{})
+	return publishWorkerSettings(install.File, withWorkerPlugin(current), worker, types.OrchSettings{})
 }
 
 // settingsArgv loads orch's settings into a session orch spawns, and into no other session.
@@ -515,7 +515,7 @@ func sortedRelativePaths(files map[string]string) []string {
 
 // leadSettingsValue is the user's Claude settings with orch's plugin enabled, keeping the user's valid marketplace and plugin objects.
 func leadSettingsValue(current *schema.Value, orchDir types.OrchDir) (*schema.Value, error) {
-	var userSettings UserSettings
+	var userSettings claudeUserSettings
 	if err := json.Unmarshal(schema.Encode(current), &userSettings); err != nil {
 		return nil, err
 	}

@@ -138,7 +138,7 @@ type rewrite struct {
 func (refusalOutput) hookOutput() {}
 func (rewriteOutput) hookOutput() {}
 
-func denyOutput(reason string) HookOutput {
+func denyOutput(reason string) refusalOutput {
 	return refusalOutput{refusal{HookEventName: "PreToolUse", PermissionDecision: "deny", PermissionDecisionReason: reason}}
 }
 

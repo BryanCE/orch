@@ -17,16 +17,16 @@ import (
 )
 
 // GuardOf returns the grant system for orchDir: garm while it holds a signer; otherwise orch's own grants.
-func GuardOf(ctx context.Context, orchDir types.OrchDir, db *store.Store, settings types.GrantSettings, now func() time.Time, getenv func(string) string, environment []string, packageRoot, goos, goarch string, runner run.Runner) (types.Guard, error) {
+func GuardOf(ctx context.Context, orchDir types.OrchDir, db *store.Store, settings types.GrantSettings, now func() time.Time, getenv func(string) string, environment []string, packageRoot, goos, goarch string, runner run.Runner) (ComposedGuard, error) {
 	layer, err := db.SelectGrantLayer(ctx)
 	if err != nil {
-		return nil, err
+		return ComposedGuard{}, err
 	}
 	binary := terminal.GarmBinary(getenv, packageRoot, goos, goarch)
 	garmPort := garm.GarmOf(orchDir, settings, binary, environment, runner)
 	held, err := garm.HeldSigner(ctx, garmPort, layer != nil && *layer == types.GrantLayerGarm, binary)
 	if err != nil {
-		return nil, err
+		return ComposedGuard{}, err
 	}
 	var active types.GrantLayerGuard
 	if held != nil {
@@ -34,7 +34,7 @@ func GuardOf(ctx context.Context, orchDir types.OrchDir, db *store.Store, settin
 	} else {
 		active = orch.OrchGrants(ctx, db, settings, layer != nil && *layer == types.GrantLayerOrch, now)
 	}
-	return composedGuard{GrantLayerGuard: active, db: db, guard: garmPort, held: held, now: now}, nil
+	return ComposedGuard{GrantLayerGuard: active, db: db, guard: garmPort, held: held, now: now}, nil
 }
 
 // GuardFor returns the grants of the host that asked for agent's work, when another host did; otherwise this host's own.
@@ -44,12 +44,17 @@ func GuardFor(ctx context.Context, orchDir types.OrchDir, db *store.Store, setti
 		return nil, err
 	}
 	if origin == nil {
-		return GuardOf(ctx, orchDir, db, settings, now, getenv, environment, packageRoot, goos, goarch, runner)
+		guard, err := GuardOf(ctx, orchDir, db, settings, now, getenv, environment, packageRoot, goos, goarch, runner)
+		if err != nil {
+			return nil, err
+		}
+		return guard, nil
 	}
 	return grants.OriginGrants(ctx, db, origin.AskedBy, now), nil
 }
 
-type composedGuard struct {
+// ComposedGuard is the active grant layer with the signer flow over garm and the store.
+type ComposedGuard struct {
 	types.GrantLayerGuard
 	db    *store.Store
 	guard garm.Garm
@@ -57,7 +62,7 @@ type composedGuard struct {
 	now   func() time.Time
 }
 
-func (g composedGuard) Pending(ctx context.Context) ([]orchd.GrantRequest, error) {
+func (g ComposedGuard) Pending(ctx context.Context) ([]orchd.GrantRequest, error) {
 	requests, err := g.GrantLayerGuard.Pending(ctx)
 	if err != nil {
 		return nil, err
@@ -71,7 +76,7 @@ func (g composedGuard) Pending(ctx context.Context) ([]orchd.GrantRequest, error
 	return filtered, nil
 }
 
-func (g composedGuard) SetSigning(ctx context.Context, to types.SigningChoice, key *orchd.EnrolledKey) (types.SigningStep, error) {
+func (g ComposedGuard) SetSigning(ctx context.Context, to types.SigningChoice, key *orchd.EnrolledKey) (types.SigningStep, error) {
 	if to == types.SigningChoice("orch") {
 		if g.held != nil {
 			step, err := g.guard.SetSigning(ctx, types.SigningChoice("off"), nil)

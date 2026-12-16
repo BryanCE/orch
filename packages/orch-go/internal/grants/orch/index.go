@@ -15,8 +15,8 @@ import (
 const noSignature = "orch's own grants take no signature: your answer in your own terminal approves a grant"
 
 // OrchGrants returns orch's own grants for a store. Until chosen, no request is approved.
-func OrchGrants(ctx context.Context, db *store.Store, settings types.GrantSettings, chosen bool, now func() time.Time) types.GrantLayerGuard {
-	return grantGuard{GrantLayerGuard: grants.StoreGrants(ctx, db, now), db: db, settings: settings, chosen: chosen, now: now}
+func OrchGrants(ctx context.Context, db *store.Store, settings types.GrantSettings, chosen bool, now func() time.Time) Guard {
+	return Guard{GrantLayerGuard: grants.StoreGrants(ctx, db, now), db: db, settings: settings, chosen: chosen, now: now}
 }
 
 func requirePending(ctx context.Context, db *store.Store, id string) error {
@@ -33,7 +33,8 @@ func requirePending(ctx context.Context, db *store.Store, id string) error {
 	return nil
 }
 
-type grantGuard struct {
+// Guard is orch's own grants over a store: no request is approved until the layer is chosen.
+type Guard struct {
 	types.GrantLayerGuard
 	db       *store.Store
 	settings types.GrantSettings
@@ -41,14 +42,14 @@ type grantGuard struct {
 	now      func() time.Time
 }
 
-func (g grantGuard) Signing(context.Context) (*types.GrantSigning, error) {
+func (g Guard) Signing(context.Context) (*types.GrantSigning, error) {
 	if !g.chosen {
 		return nil, nil
 	}
 	return &types.GrantSigning{Kind: types.SignerKind("orch")}, nil
 }
 
-func (g grantGuard) Approve(ctx context.Context, id string) (float64, error) {
+func (g Guard) Approve(ctx context.Context, id string) (float64, error) {
 	if !g.chosen {
 		return 0, grants.GuardRefusal{Code: "not-chosen", Message: "no way of approving grants is chosen, so none is approved: choose one in orch settings, on the grants.signer row"}
 	}
@@ -64,21 +65,21 @@ func (g grantGuard) Approve(ctx context.Context, id string) (float64, error) {
 	return expires, nil
 }
 
-func (g grantGuard) Deny(ctx context.Context, id string) error {
+func (g Guard) Deny(ctx context.Context, id string) error {
 	if err := requirePending(ctx, g.db, id); err != nil {
 		return err
 	}
 	return g.db.DecideGrantRequest(ctx, id, "deny", g.now().UnixMilli(), nil)
 }
 
-func (grantGuard) Challenge(context.Context, string) (types.GuardChallenge, error) {
+func (Guard) Challenge(context.Context, string) (types.GuardChallenge, error) {
 	return types.GuardChallenge{}, grants.GuardRefusal{Code: "signing-off", Message: noSignature}
 }
 
-func (grantGuard) ApproveSigned(context.Context, string, string, string) (float64, error) {
+func (Guard) ApproveSigned(context.Context, string, string, string) (float64, error) {
 	return 0, grants.GuardRefusal{Code: "signing-off", Message: noSignature}
 }
 
-func (grantGuard) SetSigning(context.Context, types.SigningChoice, *orchd.EnrolledKey) (types.SigningStep, error) {
+func (Guard) SetSigning(context.Context, types.SigningChoice, *orchd.EnrolledKey) (types.SigningStep, error) {
 	return types.SigningStep{}, grants.GuardRefusal{Code: "signing-off", Message: noSignature}
 }

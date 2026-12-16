@@ -188,12 +188,12 @@ func bridgeDelivery[Message bridgeMessage](id string, message Message, from func
 }
 
 // invoke is the outcome of a delivery that went through, with its acknowledgement mode.
-func invoke(ack types.ControlAck) types.ControlBoundaryOutcome {
+func invoke(ack types.ControlAck) types.ControlBoundaryInvokeOutcome {
 	return types.ControlBoundaryInvokeOutcome{Ack: ack}
 }
 
 // answer is the outcome of a boundary that answers instead of delivering.
-func answer(reason, text string) types.ControlBoundaryOutcome {
+func answer(reason, text string) types.ControlBoundaryAnswerOutcome {
 	return types.ControlBoundaryAnswerOutcome{Reason: reason, Text: text}
 }
 

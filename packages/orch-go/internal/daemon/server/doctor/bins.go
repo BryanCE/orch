@@ -56,7 +56,7 @@ type pipesBindingProbe struct {
 }
 
 // PipesBindingProbe is how doctor starts an ACP binding on these pipes to ask who it is.
-func PipesBindingProbe(pipes types.PipesProvider) bindingProbe {
+func PipesBindingProbe(pipes types.PipesProvider) pipesBindingProbe {
 	return pipesBindingProbe{pipes: pipes}
 }
 

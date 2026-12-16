@@ -3,6 +3,7 @@ package adapters
 
 import (
 	"os"
+	"slices"
 	"strings"
 
 	"github.com/BryanCE/orch/packages/orch-go/internal/js"
@@ -62,9 +63,8 @@ func ParseSession(sessionPath orchd.Optional[string]) sessionData {
 	if err != nil {
 		return empty
 	}
-	data := empty
-	data.Exists = true
-	state := struct{ lastModelChange, lastThinkChange, lastAsstModel, lastAsstProvider orchd.Optional[string] }{}
+	scan := sessionScan{data: empty}
+	scan.data.Exists = true
 	for _, line := range strings.Split(string(raw), "\n") {
 		if js.Trim(line) == "" {
 			continue
@@ -73,50 +73,64 @@ func ParseSession(sessionPath orchd.Optional[string]) sessionData {
 		if err != nil || entry.Kind != schema.Object || !validEntry(entry) {
 			continue
 		}
-		data.Entries = append(data.Entries, entry)
-		switch entry.Text("type") {
-		case "model_change":
-			state.lastModelChange = nonempty(entry.Get("modelId"))
-			if v := nonempty(entry.Get("provider")); v.Set {
-				state.lastAsstProvider = v
-			}
-		case "thinking_level_change":
-			state.lastThinkChange = nonempty(entry.Get("thinkingLevel"))
-		case "message":
-			message := entry.Get("message")
-			if message == nil || message.Kind != schema.Object {
-				continue
-			}
-			role := message.Text("role")
-			if role == "user" {
-				text := BlockText(message.Get("content"))
-				if js.Trim(text) != "" {
-					data.Task = orchd.Some(text)
-				}
-			}
-			if role == "assistant" {
-				data.Turns++
-				if v := nonempty(message.Get("model")); v.Set {
-					state.lastAsstModel = v
-				}
-				if v := nonempty(message.Get("provider")); v.Set {
-					state.lastAsstProvider = v
-				}
-				text := BlockText(message.Get("content"))
-				if js.Trim(text) != "" {
-					data.LastAssistant = orchd.Some(text)
-				}
-				addUsage(&data, message.Get("usage"))
-			}
+		scan.data.Entries = append(scan.data.Entries, entry)
+		scan.fold(entry)
+	}
+	data := scan.data
+	data.Model = scan.lastModelChange
+	if !data.Model.Set {
+		data.Model = scan.lastAsstModel
+	}
+	data.Provider = scan.lastAsstProvider
+	data.Thinking = scan.lastThinkChange
+	return data
+}
+
+// sessionScan is a session read so far: what it found, and the last model, thinking level and
+// provider the entries named.
+type sessionScan struct {
+	data                                                              sessionData
+	lastModelChange, lastThinkChange, lastAsstModel, lastAsstProvider orchd.Optional[string]
+}
+
+// fold takes one valid entry into the scan.
+func (scan *sessionScan) fold(entry *schema.Value) {
+	switch entry.Text("type") {
+	case "model_change":
+		scan.lastModelChange = nonempty(entry.Get("modelId"))
+		if v := nonempty(entry.Get("provider")); v.Set {
+			scan.lastAsstProvider = v
+		}
+	case "thinking_level_change":
+		scan.lastThinkChange = nonempty(entry.Get("thinkingLevel"))
+	case "message":
+		if message := entry.Get("message"); message != nil && message.Kind == schema.Object {
+			scan.foldMessage(message)
 		}
 	}
-	data.Model = state.lastModelChange
-	if !data.Model.Set {
-		data.Model = state.lastAsstModel
+}
+
+// foldMessage takes one message into the scan: a user's text is the task, and an assistant's turn
+// counts, names its model and provider, and adds its text and usage.
+func (scan *sessionScan) foldMessage(message *schema.Value) {
+	switch message.Text("role") {
+	case "user":
+		if text := BlockText(message.Get("content")); js.Trim(text) != "" {
+			scan.data.Task = orchd.Some(text)
+		}
+	case "assistant":
+		scan.data.Turns++
+		if v := nonempty(message.Get("model")); v.Set {
+			scan.lastAsstModel = v
+		}
+		if v := nonempty(message.Get("provider")); v.Set {
+			scan.lastAsstProvider = v
+		}
+		if text := BlockText(message.Get("content")); js.Trim(text) != "" {
+			scan.data.LastAssistant = orchd.Some(text)
+		}
+		addUsage(&scan.data, message.Get("usage"))
 	}
-	data.Provider = state.lastAsstProvider
-	data.Thinking = state.lastThinkChange
-	return data
 }
 
 // nonempty is the string a value holds, absent when the value is absent, not a string, or empty.
@@ -131,45 +145,48 @@ func nonempty(v *schema.Value) orchd.Optional[string] {
 func isKind(v *schema.Value, kind schema.Kind) bool { return v != nil && v.Kind == kind }
 
 func validEntry(entry *schema.Value) bool {
-	if !isKind(entry.Get("type"), schema.String) {
+	if !isKind(entry.Get("type"), schema.String) || !optionalKinds(entry, schema.String, "timestamp", "modelId", "provider", "thinkingLevel") {
 		return false
 	}
-	for _, key := range []string{"timestamp", "modelId", "provider", "thinkingLevel"} {
-		if v := entry.Get(key); v != nil && v.Kind != schema.String {
-			return false
-		}
-	}
-	if m := entry.Get("message"); m != nil {
-		if m.Kind != schema.Object {
-			return false
-		}
-		if !isKind(m.Get("role"), schema.String) {
-			return false
-		}
-		for _, key := range []string{"model", "provider", "toolName"} {
-			if v := m.Get(key); v != nil && v.Kind != schema.String {
-				return false
-			}
-		}
-		if v := m.Get("isError"); v != nil && v.Kind != schema.Bool {
-			return false
-		}
-		if v := m.Get("content"); v != nil && v.Kind != schema.String {
-			if v.Kind != schema.Array {
-				return false
-			}
-			for _, b := range v.Items {
-				if !validBlock(b) {
-					return false
-				}
-			}
-		}
-		if v := m.Get("usage"); v != nil && !validUsage(v) {
+	m := entry.Get("message")
+	return m == nil || validMessage(m)
+}
+
+// optionalKinds reports whether each key of value is absent or holds the kind.
+func optionalKinds(value *schema.Value, kind schema.Kind, keys ...string) bool {
+	for _, key := range keys {
+		if v := value.Get(key); v != nil && v.Kind != kind {
 			return false
 		}
 	}
 	return true
 }
+
+// validMessage reports whether an entry's message has the shape a session message has.
+func validMessage(m *schema.Value) bool {
+	if m.Kind != schema.Object || !isKind(m.Get("role"), schema.String) {
+		return false
+	}
+	if !optionalKinds(m, schema.String, "model", "provider", "toolName") || !optionalKinds(m, schema.Bool, "isError") {
+		return false
+	}
+	if v := m.Get("content"); v != nil && !validContent(v) {
+		return false
+	}
+	if v := m.Get("usage"); v != nil && !validUsage(v) {
+		return false
+	}
+	return true
+}
+
+// validContent reports whether message content is text or a list of valid blocks.
+func validContent(v *schema.Value) bool {
+	if v.Kind == schema.String {
+		return true
+	}
+	return v.Kind == schema.Array && slices.IndexFunc(v.Items, func(b *schema.Value) bool { return !validBlock(b) }) < 0
+}
+
 func validBlock(b *schema.Value) bool {
 	if b == nil || b.Kind != schema.Object {
 		return false

@@ -264,15 +264,15 @@ func window(total, focus, limit int) (int, int) {
 	return start, start + limit
 }
 
-// terminalPrompter runs each prompt on its bound terminal, as @clack/prompts does.
-type terminalPrompter struct {
+// TerminalPrompter runs each prompt on its bound terminal, as @clack/prompts does.
+type TerminalPrompter struct {
 	open func() (tui.Terminal, func(), error)
 	line func(text string)
 }
 
 // DefaultPrompter is the Prompter that asks on the terminal, each prompt drawn below what the
 // terminal already shows and left there once answered.
-var DefaultPrompter Prompter = terminalPrompter{
+var DefaultPrompter Prompter = TerminalPrompter{
 	open: tui.OpenTerminal,
 	line: func(text string) {
 		if _, err := io.WriteString(os.Stdout, text); err != nil {
@@ -282,8 +282,8 @@ var DefaultPrompter Prompter = terminalPrompter{
 }
 
 // PrompterOn asks on a terminal that is already open.
-func PrompterOn(terminal tui.Terminal) Prompter {
-	return terminalPrompter{
+func PrompterOn(terminal tui.Terminal) TerminalPrompter {
+	return TerminalPrompter{
 		open: func() (tui.Terminal, func(), error) { return terminal, func() {}, nil },
 		line: func(text string) { terminal.Write(strings.ReplaceAll(text, "\n", "\r\n")) },
 	}
@@ -291,7 +291,7 @@ func PrompterOn(terminal tui.Terminal) Prompter {
 
 // onTerminal runs one prompt on the prompter's terminal, writes the cancel line when answered says
 // it was cancelled, and puts the terminal back. It returns the answer, or the zero answer and the error.
-func onTerminal[T any](p terminalPrompter, ask func(screen tui.Screen) (T, error), answered func(T) bool) (T, error) {
+func onTerminal[T any](p TerminalPrompter, ask func(screen tui.Screen) (T, error), answered func(T) bool) (T, error) {
 	var zero T
 	terminal, restore, err := p.open()
 	if err != nil {
@@ -317,7 +317,7 @@ func textAnswered(answer orchd.Optional[string]) bool { return answer.Set }
 // listAnswered is whether a multiselect prompt was answered.
 func listAnswered(answer []string) bool { return answer != nil }
 
-func (p terminalPrompter) PromptText(message string, suggested *string) (orchd.Optional[string], error) {
+func (p TerminalPrompter) PromptText(message string, suggested *string) (orchd.Optional[string], error) {
 	placeholder := ""
 	if suggested != nil {
 		placeholder = *suggested
@@ -340,7 +340,7 @@ func (p terminalPrompter) PromptText(message string, suggested *string) (orchd.O
 	return answer, err
 }
 
-func (p terminalPrompter) PromptSelect(message string, options []PromptOption, initial *string) (*string, error) {
+func (p TerminalPrompter) PromptSelect(message string, options []PromptOption, initial *string) (*string, error) {
 	values := optionValues(options)
 	return onTerminal(p, func(screen tui.Screen) (*string, error) {
 		return tui.Select(context.Background(), screen, values, initial, func(phase tui.Phase, cursor int) string {
@@ -361,7 +361,7 @@ func (p terminalPrompter) PromptSelect(message string, options []PromptOption, i
 	}, choiceAnswered)
 }
 
-func (p terminalPrompter) PromptMultiselect(message string, options []PromptOption) ([]string, error) {
+func (p TerminalPrompter) PromptMultiselect(message string, options []PromptOption) ([]string, error) {
 	values := optionValues(options)
 	disabled := make([]bool, len(options))
 	initial := checkedValues(options)
@@ -463,13 +463,13 @@ func autocompleteRender(message string, options []PromptOption, maxItems int, mu
 	}
 }
 
-func (p terminalPrompter) PromptAutocomplete(message string, options []PromptOption, initial *string, maxItems int) (*string, error) {
+func (p TerminalPrompter) PromptAutocomplete(message string, options []PromptOption, initial *string, maxItems int) (*string, error) {
 	return onTerminal(p, func(screen tui.Screen) (*string, error) {
 		return tui.Autocomplete(context.Background(), screen, searchOptions(options), initial, autocompleteRender(message, options, maxItems, false))
 	}, choiceAnswered)
 }
 
-func (p terminalPrompter) PromptAutocompleteMultiselect(message string, options []PromptOption, maxItems int) ([]string, error) {
+func (p TerminalPrompter) PromptAutocompleteMultiselect(message string, options []PromptOption, maxItems int) ([]string, error) {
 	initial := checkedValues(options)
 	return onTerminal(p, func(screen tui.Screen) ([]string, error) {
 		return tui.AutocompleteMulti(context.Background(), screen, searchOptions(options), initial, autocompleteRender(message, options, maxItems, true))
@@ -539,10 +539,10 @@ func startSpinner(out io.Writer, message string) (stop func(finished string) err
 }
 
 // LogStep emits one progress line inside the wizard's guide rail.
-func (p terminalPrompter) LogStep(message string) { p.line(logText(blue(markInfo), message)) }
+func (p TerminalPrompter) LogStep(message string) { p.line(logText(blue(markInfo), message)) }
 
 // LogWarning emits one warning line inside the wizard's guide rail.
-func (p terminalPrompter) LogWarning(message string) { p.line(logText(yellow(markWarn), message)) }
+func (p TerminalPrompter) LogWarning(message string) { p.line(logText(yellow(markWarn), message)) }
 
 // logText formats one message on the guide rail under mark, as @clack/prompts' log does.
 func logText(mark, message string) string {

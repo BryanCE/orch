@@ -238,7 +238,7 @@ func deliverWrite(ctx context.Context, state *server.DaemonState, agent types.He
 			log.Warn("dispatch.gone", orchlog.Text("target", canonicalTarget), orchlog.Text("reason", "no delivery route"))
 			return types.OutboxDeliveryGone, nil
 		}
-		if err := (*route.Backend.AgentInput()).Submit(ctx, route.Handle, text); err != nil {
+		if err := (*route.Backend.Roles().AgentInput).Submit(ctx, route.Handle, text); err != nil {
 			return "", err
 		}
 		return types.OutboxDeliveryAcked, nil
@@ -257,7 +257,7 @@ func routeHasInput(route *dispatch.TargetRoute) bool {
 	if route == nil {
 		return false
 	}
-	input := route.Backend.AgentInput()
+	input := route.Backend.Roles().AgentInput
 	return input != nil && *input != nil
 }
 

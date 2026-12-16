@@ -54,12 +54,12 @@ func (r registered[Handle]) IsAvailable(ctx context.Context) (bool, error) {
 func (r registered[Handle]) IsInsideSession() bool { return r.backend.IsInsideSession() }
 
 func (r registered[Handle]) HasGroupHome() bool {
-	role := r.backend.GroupHome()
+	role := r.backend.Roles().GroupHome
 	return role != nil && *role != nil
 }
 
 func (r registered[Handle]) Inventory(ctx context.Context) ([]types.BackendTarget[types.BackendHandle], bool, error) {
-	role := r.backend.PlacementInventory()
+	role := r.backend.Roles().PlacementInventory
 	if role == nil || *role == nil {
 		return nil, false, nil
 	}

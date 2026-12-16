@@ -480,8 +480,8 @@ func restartHere(ctx context.Context, state *server.DaemonState, agent types.Her
 	if err != nil {
 		return nil, err
 	}
-	if route != nil && route.Backend.Relaunching() != nil {
-		return relaunchInPlace(ctx, state, agent, recorded, request, *route.Backend.Relaunching(), route.Handle)
+	if route != nil && route.Backend.Roles().Relaunching != nil {
+		return relaunchInPlace(ctx, state, agent, recorded, request, *route.Backend.Roles().Relaunching, route.Handle)
 	}
 	_, quitText, err := recordedHarness(ctx, state, key, types.LifecycleVerbRestart)
 	if err != nil {

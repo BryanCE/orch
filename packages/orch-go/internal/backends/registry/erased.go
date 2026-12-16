@@ -92,7 +92,7 @@ func (r registered[Handle]) Process() types.ProcessRole[types.BackendHandle] {
 func (r registered[Handle]) Identity() *types.EnvironmentIdentityRole { return r.backend.Identity() }
 
 func (r registered[Handle]) HandleLookup() *types.HandleLookupRole[types.BackendHandle] {
-	role := r.backend.HandleLookup()
+	role := r.backend.Roles().HandleLookup
 	if role == nil || *role == nil {
 		return nil
 	}
@@ -100,14 +100,14 @@ func (r registered[Handle]) HandleLookup() *types.HandleLookupRole[types.Backend
 	return &erased
 }
 
-func (r registered[Handle]) LogPruning() *types.LogPruningRole { return r.backend.LogPruning() }
+func (r registered[Handle]) LogPruning() *types.LogPruningRole { return r.backend.Roles().LogPruning }
 
-func (r registered[Handle]) VersionInfo() *types.VersionRole { return r.backend.VersionInfo() }
+func (r registered[Handle]) VersionInfo() *types.VersionRole { return r.backend.Roles().VersionInfo }
 
-func (r registered[Handle]) ServerInfo() *types.ServerInfoRole { return r.backend.ServerInfo() }
+func (r registered[Handle]) ServerInfo() *types.ServerInfoRole { return r.backend.Roles().ServerInfo }
 
 func (r registered[Handle]) Placement() *types.PlacementRole[types.BackendHandle] {
-	role := r.backend.Placement()
+	role := r.backend.Roles().Placement
 	if role == nil || *role == nil {
 		return nil
 	}
@@ -116,7 +116,7 @@ func (r registered[Handle]) Placement() *types.PlacementRole[types.BackendHandle
 }
 
 func (r registered[Handle]) CommandPlacement() *types.CommandPlacementRole[types.BackendHandle] {
-	role := r.backend.CommandPlacement()
+	role := r.backend.Roles().CommandPlacement
 	if role == nil || *role == nil {
 		return nil
 	}
@@ -125,7 +125,7 @@ func (r registered[Handle]) CommandPlacement() *types.CommandPlacementRole[types
 }
 
 func (r registered[Handle]) PlacementInventory() *types.PlacementInventoryRole[types.BackendHandle] {
-	role := r.backend.PlacementInventory()
+	role := r.backend.Roles().PlacementInventory
 	if role == nil || *role == nil {
 		return nil
 	}
@@ -134,7 +134,7 @@ func (r registered[Handle]) PlacementInventory() *types.PlacementInventoryRole[t
 }
 
 func (r registered[Handle]) AgentInput() *types.AgentInputRole[types.BackendHandle] {
-	role := r.backend.AgentInput()
+	role := r.backend.Roles().AgentInput
 	if role == nil || *role == nil {
 		return nil
 	}
@@ -143,7 +143,7 @@ func (r registered[Handle]) AgentInput() *types.AgentInputRole[types.BackendHand
 }
 
 func (r registered[Handle]) Foreground() *types.ForegroundRole[types.BackendHandle] {
-	role := r.backend.Foreground()
+	role := r.backend.Roles().Foreground
 	if role == nil || *role == nil {
 		return nil
 	}
@@ -152,7 +152,7 @@ func (r registered[Handle]) Foreground() *types.ForegroundRole[types.BackendHand
 }
 
 func (r registered[Handle]) Relaunching() *types.RelaunchRole[types.BackendHandle] {
-	role := r.backend.Relaunching()
+	role := r.backend.Roles().Relaunching
 	if role == nil || *role == nil {
 		return nil
 	}
@@ -161,7 +161,7 @@ func (r registered[Handle]) Relaunching() *types.RelaunchRole[types.BackendHandl
 }
 
 func (r registered[Handle]) Screen() *types.ScreenRole[types.BackendHandle] {
-	role := r.backend.Screen()
+	role := r.backend.Roles().Screen
 	if role == nil || *role == nil {
 		return nil
 	}
@@ -170,7 +170,7 @@ func (r registered[Handle]) Screen() *types.ScreenRole[types.BackendHandle] {
 }
 
 func (r registered[Handle]) Zooming() *types.ZoomRole[types.BackendHandle] {
-	role := r.backend.Zooming()
+	role := r.backend.Roles().Zooming
 	if role == nil || *role == nil {
 		return nil
 	}
@@ -179,7 +179,7 @@ func (r registered[Handle]) Zooming() *types.ZoomRole[types.BackendHandle] {
 }
 
 func (r registered[Handle]) Labeling() *types.LabelRole[types.BackendHandle] {
-	role := r.backend.Labeling()
+	role := r.backend.Roles().Labeling
 	if role == nil || *role == nil {
 		return nil
 	}
@@ -188,7 +188,7 @@ func (r registered[Handle]) Labeling() *types.LabelRole[types.BackendHandle] {
 }
 
 func (r registered[Handle]) AgentNaming() *types.AgentNamingRole[types.BackendHandle] {
-	role := r.backend.AgentNaming()
+	role := r.backend.Roles().AgentNaming
 	if role == nil || *role == nil {
 		return nil
 	}
@@ -197,7 +197,7 @@ func (r registered[Handle]) AgentNaming() *types.AgentNamingRole[types.BackendHa
 }
 
 func (r registered[Handle]) GroupHome() *types.GroupHomeRole[types.BackendHandle] {
-	role := r.backend.GroupHome()
+	role := r.backend.Roles().GroupHome
 	if role == nil || *role == nil {
 		return nil
 	}
@@ -206,7 +206,7 @@ func (r registered[Handle]) GroupHome() *types.GroupHomeRole[types.BackendHandle
 }
 
 func (r registered[Handle]) GroupLayout() *types.GroupLayoutRole[types.BackendHandle] {
-	role := r.backend.GroupLayout()
+	role := r.backend.Roles().GroupLayout
 	if role == nil || *role == nil {
 		return nil
 	}
@@ -215,7 +215,7 @@ func (r registered[Handle]) GroupLayout() *types.GroupLayoutRole[types.BackendHa
 }
 
 func (r registered[Handle]) SpaceHome() *types.SpaceHomeRole[types.BackendHandle] {
-	role := r.backend.SpaceHome()
+	role := r.backend.Roles().SpaceHome
 	if role == nil || *role == nil {
 		return nil
 	}
@@ -552,4 +552,27 @@ func (r spaceHomeRole[Handle]) Close(ctx context.Context, coordinate string) err
 
 func (r spaceHomeRole[Handle]) Focus(ctx context.Context, coordinate string) error {
 	return r.role.Focus(ctx, coordinate)
+}
+
+// Roles is each capability this backend has beyond spawning.
+func (r registered[Handle]) Roles() types.BackendRoles[types.BackendHandle] {
+	return types.BackendRoles[types.BackendHandle]{
+		HandleLookup:       r.HandleLookup(),
+		LogPruning:         r.LogPruning(),
+		VersionInfo:        r.VersionInfo(),
+		ServerInfo:         r.ServerInfo(),
+		Placement:          r.Placement(),
+		CommandPlacement:   r.CommandPlacement(),
+		PlacementInventory: r.PlacementInventory(),
+		AgentInput:         r.AgentInput(),
+		Foreground:         r.Foreground(),
+		Relaunching:        r.Relaunching(),
+		Screen:             r.Screen(),
+		Zooming:            r.Zooming(),
+		Labeling:           r.Labeling(),
+		AgentNaming:        r.AgentNaming(),
+		GroupHome:          r.GroupHome(),
+		GroupLayout:        r.GroupLayout(),
+		SpaceHome:          r.SpaceHome(),
+	}
 }

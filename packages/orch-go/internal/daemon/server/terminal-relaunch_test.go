@@ -68,7 +68,7 @@ type bareBackend struct {
 	types.Backend[types.PlacedHandle]
 }
 
-func (bareBackend) Foreground() *types.ForegroundRole[types.PlacedHandle] { return nil }
+func (b bareBackend) Foreground() *types.ForegroundRole[types.PlacedHandle] { return nil }
 
 func TestForegroundSourceWithoutARole(t *testing.T) {
 	if role := (foregroundSource{backend: bareBackend{}}).Foreground(); role != nil {
@@ -99,3 +99,10 @@ func (r *recordingInput) SendKeys(_ context.Context, _ types.PlacedHandle, keys 
 	return nil
 }
 func (*recordingInput) Focus(context.Context, types.PlacedHandle) error { return nil }
+
+// Roles is each capability this backend has beyond spawning.
+func (b bareBackend) Roles() types.BackendRoles[types.PlacedHandle] {
+	return types.BackendRoles[types.PlacedHandle]{
+		Foreground: b.Foreground(),
+	}
+}

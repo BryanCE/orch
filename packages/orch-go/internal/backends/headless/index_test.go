@@ -108,17 +108,17 @@ func TestBackendDeclaration(t *testing.T) {
 	if !b.IsInsideSession() {
 		t.Fatal("headless is not inside a session")
 	}
-	if b.Identity() != nil || b.Placement() != nil || b.AgentInput() != nil || b.Foreground() != nil || b.Relaunching() != nil || b.SpaceHome() != nil {
+	if b.Identity() != nil || b.Roles().Placement != nil || b.Roles().AgentInput != nil || b.Roles().Foreground != nil || b.Roles().Relaunching != nil || b.Roles().SpaceHome != nil {
 		t.Fatal("a detached agent declared a role it has no place for")
 	}
-	if b.HandleLookup() == nil || b.LogPruning() == nil || b.Process() == nil {
+	if b.Roles().HandleLookup == nil || b.Roles().LogPruning == nil || b.Process() == nil {
 		t.Fatal("a role the headless backend has is missing")
 	}
 }
 
 func TestHandleLookupNeedsAStore(t *testing.T) {
 	b := NewHeadlessBackend(nil, func(error) {})
-	lookup := *b.HandleLookup()
+	lookup := *b.Roles().HandleLookup
 	if _, err := lookup.HandleFor(context.Background(), types.HereAgent{ID: "a"}, types.OrchDir(t.TempDir())); err == nil {
 		t.Fatal("a handle lookup with no store answered")
 	}
@@ -196,7 +196,7 @@ func TestPruneLogFiles(t *testing.T) {
 	}
 	b := NewHeadlessBackend(nil, func(error) {})
 	logger := &recordingLogger{}
-	pruning := *b.LogPruning()
+	pruning := *b.Roles().LogPruning
 	removed, err := pruning(context.Background(), time.Now().Add(-24*time.Hour), []string{"live"}, types.OrchDir(dir), logger)
 	if err != nil {
 		t.Fatal(err)

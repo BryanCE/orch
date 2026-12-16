@@ -758,3 +758,26 @@ func field(parts []string, index int) string {
 	}
 	return ""
 }
+
+// Roles is each capability this backend has beyond spawning.
+func (b *TmuxBackend) Roles() types.BackendRoles[tmuxHandle] {
+	return types.BackendRoles[tmuxHandle]{
+		HandleLookup:       b.HandleLookup(),
+		LogPruning:         b.LogPruning(),
+		VersionInfo:        b.VersionInfo(),
+		ServerInfo:         b.ServerInfo(),
+		Placement:          b.Placement(),
+		CommandPlacement:   b.CommandPlacement(),
+		PlacementInventory: b.PlacementInventory(),
+		AgentInput:         b.AgentInput(),
+		Foreground:         b.Foreground(),
+		Relaunching:        b.Relaunching(),
+		Screen:             b.Screen(),
+		Zooming:            b.Zooming(),
+		Labeling:           b.Labeling(),
+		AgentNaming:        b.AgentNaming(),
+		GroupHome:          b.GroupHome(),
+		GroupLayout:        b.GroupLayout(),
+		SpaceHome:          b.SpaceHome(),
+	}
+}

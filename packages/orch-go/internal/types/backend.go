@@ -399,6 +399,28 @@ func NonEmptyLayout[Handle BackendHandle, Item any](group string, items []Item, 
 	return LayoutOf(group, items, place), nil
 }
 
+// BackendRoles is each capability a backend has beyond spawning. A nil role is one it lacks: a caller
+// branches on the role, never on the backend.
+type BackendRoles[Handle BackendHandle] struct {
+	HandleLookup       *HandleLookupRole[Handle]
+	LogPruning         *LogPruningRole
+	VersionInfo        *VersionRole
+	ServerInfo         *ServerInfoRole
+	Placement          *PlacementRole[Handle]
+	CommandPlacement   *CommandPlacementRole[Handle]
+	PlacementInventory *PlacementInventoryRole[Handle]
+	AgentInput         *AgentInputRole[Handle]
+	Foreground         *ForegroundRole[Handle]
+	Relaunching        *RelaunchRole[Handle]
+	Screen             *ScreenRole[Handle]
+	Zooming            *ZoomRole[Handle]
+	Labeling           *LabelRole[Handle]
+	AgentNaming        *AgentNamingRole[Handle]
+	GroupHome          *GroupHomeRole[Handle]
+	GroupLayout        *GroupLayoutRole[Handle]
+	SpaceHome          *SpaceHomeRole[Handle]
+}
+
 // Backend is the lifecycle, identity, and control contract shared by every environment.
 type Backend[Handle BackendHandle] interface {
 	ID() BackendId
@@ -409,23 +431,8 @@ type Backend[Handle BackendHandle] interface {
 	Spawn(ctx context.Context, adapter AgentAdapter, opts BackendSpawnOpts) (Handle, error)
 	Process() ProcessRole[Handle]
 	Identity() *EnvironmentIdentityRole
-	HandleLookup() *HandleLookupRole[Handle]
-	LogPruning() *LogPruningRole
-	VersionInfo() *VersionRole
-	ServerInfo() *ServerInfoRole
-	Placement() *PlacementRole[Handle]
-	CommandPlacement() *CommandPlacementRole[Handle]
-	PlacementInventory() *PlacementInventoryRole[Handle]
-	AgentInput() *AgentInputRole[Handle]
-	Foreground() *ForegroundRole[Handle]
-	Relaunching() *RelaunchRole[Handle]
-	Screen() *ScreenRole[Handle]
-	Zooming() *ZoomRole[Handle]
-	Labeling() *LabelRole[Handle]
-	AgentNaming() *AgentNamingRole[Handle]
-	GroupHome() *GroupHomeRole[Handle]
-	GroupLayout() *GroupLayoutRole[Handle]
-	SpaceHome() *SpaceHomeRole[Handle]
+	// Roles is what this backend can do beyond spawning: a nil role is a capability it lacks.
+	Roles() BackendRoles[Handle]
 }
 
 // ProcessState is the result of probing a process identity.

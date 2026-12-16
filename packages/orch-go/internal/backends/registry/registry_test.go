@@ -151,3 +151,11 @@ func TestWrapHasGroupHomeAndInventory(t *testing.T) {
 		t.Fatal("a placed backend reports a headless view")
 	}
 }
+
+// Roles is each capability this backend has beyond spawning.
+func (f fakeBackend) Roles() types.BackendRoles[types.PlacedHandle] {
+	return types.BackendRoles[types.PlacedHandle]{
+		PlacementInventory: f.PlacementInventory(),
+		GroupHome:          f.GroupHome(),
+	}
+}

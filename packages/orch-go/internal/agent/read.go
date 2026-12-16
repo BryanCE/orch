@@ -343,13 +343,13 @@ func readAgentScreen(ctx context.Context, reader AgentReader, agent types.HereAg
 	}
 	var pane *types.ScreenRole[types.PlacedHandle]
 	if route != nil {
-		pane = route.Backend.Screen()
+		pane = route.Backend.Roles().Screen
 	}
 	plan := control.PaneBoundary(label, "peek", pane, route != nil)
 	if plan.Outcome == "answer" {
 		return types.AnswerScreenLookup{Reason: types.ScreenAnswerReason(plan.Reason), Text: plan.Text}, nil
 	}
-	screen := *route.Backend.Screen()
+	screen := *route.Backend.Roles().Screen
 	body, err := screen.Read(ctx, route.Handle, int(lines))
 	if err != nil {
 		return nil, err

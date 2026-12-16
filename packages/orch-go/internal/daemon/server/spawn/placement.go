@@ -89,7 +89,7 @@ func ResolveSpawnPlacement(ctx context.Context, db *store.Store, request types.S
 	// Whether this environment can hold a home at all is read from the COMPOSED ROLE, never from
 	// whether a method happens to exist (E13). Its absence is the answer, not a failure (E14): the
 	// plexer places the fleet on its own default.
-	if backend.SpaceHome() == nil || !packRootID.Set {
+	if backend.Roles().SpaceHome == nil || !packRootID.Set {
 		return types.SpawnPlacement{}, nil
 	}
 	subject := types.HomeSubject{Kind: types.HomeSubjectPack, ID: packRootID.Value}
@@ -111,7 +111,7 @@ func ResolveSpawnPlacement(ctx context.Context, db *store.Store, request types.S
 // home role lists nothing, so the recorded coordinate stands.
 func listedHome(ctx context.Context, db *store.Store, subject types.HomeSubject, backend types.Backend[types.BackendHandle]) (orchd.Optional[string], error) {
 	var role types.SpaceHomeRole[types.BackendHandle]
-	if held := backend.SpaceHome(); held != nil {
+	if held := backend.Roles().SpaceHome; held != nil {
 		role = *held
 	}
 	return server.ListedHomeHandle(ctx, db, subject, string(backend.ID()), role)
@@ -121,7 +121,7 @@ func listedHome(ctx context.Context, db *store.Store, subject types.HomeSubject,
 // recorded place, or one the plexer no longer lists, resolves no coordinate; the plexer then refuses
 // to place rather than pick a workspace of its own.
 func callerCoordinate(ctx context.Context, backend types.Backend[types.BackendHandle], callerHandle orchd.Optional[string]) (orchd.Optional[string], error) {
-	inventory := backend.PlacementInventory()
+	inventory := backend.Roles().PlacementInventory
 	if !callerHandle.Set || inventory == nil {
 		return orchd.Optional[string]{}, nil
 	}
@@ -133,7 +133,7 @@ func callerCoordinate(ctx context.Context, backend types.Backend[types.BackendHa
 // beside an empty root is the tab nobody asked for.
 func OpenFleetHome(ctx context.Context, state *server.DaemonState, request types.OpenFleetHomeRequest) (types.CreatedHome[types.BackendHandle], error) {
 	backend := request.Backend
-	role := backend.SpaceHome()
+	role := backend.Roles().SpaceHome
 	if role == nil {
 		return types.CreatedHome[types.BackendHandle]{}, refusal.NewSpawnRefusalError(string(backend.ID()) + " cannot open a home for this fleet")
 	}
@@ -170,7 +170,7 @@ func resolveSpawnPlace(ctx context.Context, spec types.TabSpawnSpec, env map[str
 	if spec.Placement == nil {
 		return spec.IntoHandle, nil
 	}
-	placement := spec.Backend.Placement()
+	placement := spec.Backend.Roles().Placement
 	if placement == nil {
 		return nil, errors.New("environment cannot place an agent")
 	}
@@ -204,7 +204,7 @@ func launchSpawnBackend(ctx context.Context, spec types.TabSpawnSpec, opts types
 	handle, err := spec.Backend.Spawn(ctx, spec.Adapter, opts)
 	if err != nil {
 		if spec.Placement != nil || spec.IntoHandle != nil {
-			if placement := spec.Backend.Placement(); placement != nil && place != nil {
+			if placement := spec.Backend.Roles().Placement; placement != nil && place != nil {
 				if closeErr := (*placement).Close(ctx, *place); closeErr != nil {
 					err = errors.Join(err, fmt.Errorf("close failed placement: %w", closeErr))
 				}
@@ -237,7 +237,7 @@ func registerSpawnedTabAgent(ctx context.Context, db *store.Store, agents *serve
 	_, err = registration.RegisterSpawnedAgent(ctx, db, types.SpawnRegistration{
 		Form:      spec.Form,
 		Extension: orchd.Some(extension),
-		Key:       key, HarnessID: string(spec.AdapterId), BackendID: orchd.Some(backendID), Placed: spec.Backend.PlacementInventory() != nil,
+		Key:       key, HarnessID: string(spec.AdapterId), BackendID: orchd.Some(backendID), Placed: spec.Backend.Roles().PlacementInventory != nil,
 		Handle: orchd.Some(handleText), Cwd: spec.Cwd, Project: orchd.Some(project), Name: spec.Name, Model: spec.Model, Thinking: orchd.Some(thinkingValue), Space: spec.Space.Value,
 		Spawner:  spec.Spawner,
 		Owner:    spec.Owner.Value,
@@ -471,7 +471,7 @@ func GrowFleetIntoGroup(ctx context.Context, proc Process, packageRoot string, d
 // resolved, never against orch's space id (E10). With no coordinate resolved, any group carrying the
 // label is the one meant.
 func FindGroupInSpace(ctx context.Context, backend types.Backend[types.BackendHandle], workspace orchd.Optional[string], target string) (*orchd.BackendGroup, error) {
-	home := backend.GroupHome()
+	home := backend.Roles().GroupHome
 	if home == nil {
 		return nil, nil
 	}
@@ -510,13 +510,13 @@ func SpawnBackend(backends *registry.Registry, logger types.Logger, settings Spa
 	if err != nil {
 		return nil, err
 	}
-	if backend.GroupHome() == nil || settings.Space != "" {
+	if backend.Roles().GroupHome == nil || settings.Space != "" {
 		return backend, nil
 	}
 	if callerPlexer == orchd.Some(string(backend.ID())) {
 		return backend, nil
 	}
-	if settings.BackendChosen && backend.SpaceHome() != nil {
+	if settings.BackendChosen && backend.Roles().SpaceHome != nil {
 		return backend, nil
 	}
 	id := string(backend.ID())

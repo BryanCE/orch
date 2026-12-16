@@ -14,7 +14,7 @@ type noInventoryBackend struct {
 	types.Backend[types.PlacedHandle]
 }
 
-func (noInventoryBackend) PlacementInventory() *types.PlacementInventoryRole[types.PlacedHandle] {
+func (b noInventoryBackend) PlacementInventory() *types.PlacementInventoryRole[types.PlacedHandle] {
 	return nil
 }
 
@@ -39,5 +39,12 @@ func TestGroupOfWithoutInventory(t *testing.T) {
 func TestPaneNeedValues(t *testing.T) {
 	if PaneNeedInput != "input" || PaneNeedPane != "pane" {
 		t.Fatal("pane needs changed")
+	}
+}
+
+// Roles is each capability this backend has beyond spawning.
+func (b noInventoryBackend) Roles() types.BackendRoles[types.PlacedHandle] {
+	return types.BackendRoles[types.PlacedHandle]{
+		PlacementInventory: b.PlacementInventory(),
 	}
 }

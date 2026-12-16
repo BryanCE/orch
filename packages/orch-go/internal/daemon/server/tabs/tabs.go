@@ -58,7 +58,7 @@ func callerCoordinate(ctx context.Context, state *server.DaemonState, backend ty
 	if err != nil || view == nil || !view.Environment.Plexer.Set || string(backend.ID()) != view.Environment.Plexer.Value || !view.Environment.Handle.Set {
 		return orchd.Optional[string]{}, err
 	}
-	inventory := backend.PlacementInventory()
+	inventory := backend.Roles().PlacementInventory
 	if inventory == nil {
 		return orchd.Optional[string]{}, nil
 	}
@@ -146,7 +146,7 @@ func assertGroupAgentsOwned(ctx context.Context, state *server.DaemonState, back
 		return err
 	}
 	handles := make(map[string]struct{})
-	if inventory := backend.PlacementInventory(); inventory != nil {
+	if inventory := backend.Roles().PlacementInventory; inventory != nil {
 		panes, err := (*inventory).List(ctx)
 		if err != nil {
 			return err
@@ -226,7 +226,7 @@ func newTab(ctx context.Context, state *server.DaemonState, backend types.Backen
 	if err != nil {
 		return tabResult{}, err
 	}
-	if placement := backend.Placement(); placement != nil {
+	if placement := backend.Roles().Placement; placement != nil {
 		if err := (*placement).Close(ctx, created.RootHandle); err != nil {
 			return tabResult{}, err
 		}
@@ -244,7 +244,7 @@ func TabVerb(ctx context.Context, state *server.DaemonState, params wire.TabPara
 	if err != nil {
 		return tabResult{}, err
 	}
-	homePointer := backend.GroupHome()
+	homePointer := backend.Roles().GroupHome
 	if homePointer == nil || *homePointer == nil {
 		return orchd.NewTabResultAnswer(orchd.TabResultAnswer{Kind: orchd.TabResultAnswerKindAnswer, Reason: orchd.TabResultAnswerReasonNoEnvironmentRole, Text: "this environment does not provide groups"})
 	}

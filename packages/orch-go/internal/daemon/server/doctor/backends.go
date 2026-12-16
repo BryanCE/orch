@@ -188,7 +188,7 @@ func checkBackendVersions(ctx context.Context, backends *registry.Registry) type
 		probeFailures = append(probeFailures, fmt.Sprintf("%s: %s failed: %v", id, probe, err))
 	}
 	for _, backend := range all {
-		versionInfo := backend.VersionInfo()
+		versionInfo := backend.Roles().VersionInfo
 		if !offered(versionInfo) {
 			continue
 		}
@@ -205,7 +205,7 @@ func checkBackendVersions(ctx context.Context, backends *registry.Registry) type
 		}
 		var server *types.ServerReport
 		if detected {
-			if serverInfo := backend.ServerInfo(); offered(serverInfo) {
+			if serverInfo := backend.Roles().ServerInfo; offered(serverInfo) {
 				if server, err = (*serverInfo).Running(ctx); err != nil {
 					probeFailed(backend.ID(), "server probe", err)
 				}
@@ -241,7 +241,7 @@ func describeBackendEnvironments(ctx context.Context, backends *registry.Registr
 		insideSession := backend.IsInsideSession()
 		isEnabled := enabled[string(backend.ID())]
 		var space orchd.Optional[string]
-		if inventory := backend.PlacementInventory(); offered(inventory) {
+		if inventory := backend.Roles().PlacementInventory; offered(inventory) {
 			coordinate, _ := (*inventory).Current(ctx)
 			if coordinate != nil {
 				space = coordinate.Workspace
@@ -276,24 +276,24 @@ func backendRoles(backend registry.Backend) []string {
 		name    string
 		offered bool
 	}{
-		{"placement", offered(backend.Placement())},
-		{"commandPlacement", offered(backend.CommandPlacement())},
-		{"placementInventory", offered(backend.PlacementInventory())},
-		{"agentInput", offered(backend.AgentInput())},
-		{"foreground", offered(backend.Foreground())},
-		{"relaunching", offered(backend.Relaunching())},
-		{"screen", offered(backend.Screen())},
-		{"zooming", offered(backend.Zooming())},
-		{"labeling", offered(backend.Labeling())},
-		{"agentNaming", offered(backend.AgentNaming())},
-		{"groupHome", offered(backend.GroupHome())},
-		{"groupLayout", offered(backend.GroupLayout())},
-		{"spaceHome", offered(backend.SpaceHome())},
+		{"placement", offered(backend.Roles().Placement)},
+		{"commandPlacement", offered(backend.Roles().CommandPlacement)},
+		{"placementInventory", offered(backend.Roles().PlacementInventory)},
+		{"agentInput", offered(backend.Roles().AgentInput)},
+		{"foreground", offered(backend.Roles().Foreground)},
+		{"relaunching", offered(backend.Roles().Relaunching)},
+		{"screen", offered(backend.Roles().Screen)},
+		{"zooming", offered(backend.Roles().Zooming)},
+		{"labeling", offered(backend.Roles().Labeling)},
+		{"agentNaming", offered(backend.Roles().AgentNaming)},
+		{"groupHome", offered(backend.Roles().GroupHome)},
+		{"groupLayout", offered(backend.Roles().GroupLayout)},
+		{"spaceHome", offered(backend.Roles().SpaceHome)},
 		{"identity", offered(backend.Identity())},
-		{"handleLookup", offered(backend.HandleLookup())},
-		{"logPruning", backend.LogPruning() != nil},
-		{"versionInfo", offered(backend.VersionInfo())},
-		{"serverInfo", offered(backend.ServerInfo())},
+		{"handleLookup", offered(backend.Roles().HandleLookup)},
+		{"logPruning", backend.Roles().LogPruning != nil},
+		{"versionInfo", offered(backend.Roles().VersionInfo)},
+		{"serverInfo", offered(backend.Roles().ServerInfo)},
 	} {
 		if role.offered {
 			roles = append(roles, role.name)

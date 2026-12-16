@@ -119,7 +119,7 @@ func (h *OrcaHud) ReadLabels(ctx context.Context, apply func(orchd.PaneLabels)) 
 // NewOrcaHud is Orca's HUD provider over the Orca backend it reads a pane's shell through.
 func NewOrcaHud(backend *orcaBackend) *OrcaHud {
 	return createOrcaHud(func(ctx context.Context, paneID string) (orchd.Optional[int64], error) {
-		foreground := backend.Foreground()
+		foreground := backend.Roles().Foreground
 		if foreground == nil || *foreground == nil {
 			return orchd.Optional[int64]{}, nil
 		}

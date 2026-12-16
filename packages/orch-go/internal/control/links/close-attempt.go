@@ -109,7 +109,7 @@ func stillListed(ctx context.Context, target closeTarget) string {
 	if target.Handle == nil || target.Backend == nil {
 		return ""
 	}
-	inventory := target.Backend.PlacementInventory()
+	inventory := target.Backend.Roles().PlacementInventory
 	if inventory == nil || *inventory == nil {
 		return ""
 	}
@@ -167,7 +167,7 @@ func takeCloseRoute(ctx context.Context, route closeRoute, timing ExitTiming) cl
 func AttemptClose(ctx context.Context, target closeTarget, timing ExitTiming) (closeAttempt, error) {
 	var placer *types.PlacementRole[types.BackendHandle]
 	if target.Backend != nil {
-		placer = target.Backend.Placement()
+		placer = target.Backend.Roles().Placement
 	}
 	route, err := chooseCloseRoute(ctx, target, placer)
 	if err != nil {

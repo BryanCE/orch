@@ -47,7 +47,7 @@ func homePlexer(state *server.DaemonState) (string, spaceHomeRole, error) {
 		return "", nil, err
 	}
 	var home spaceHomeRole
-	if role := backend.SpaceHome(); role != nil {
+	if role := backend.Roles().SpaceHome; role != nil {
 		home = *role
 	}
 	return string(backend.ID()), home, nil

@@ -540,7 +540,7 @@ func placeRemainingAgents(ctx context.Context, state *server.DaemonState, backen
 
 // placeOne opens the place of one prepared agent. skipped is true when the backend has no layout role.
 func placeOne(ctx context.Context, backend types.Backend[types.BackendHandle], item *types.PreparedAgent, place groupPlace) (*types.BackendHandle, bool, error) {
-	role := backend.GroupLayout()
+	role := backend.Roles().GroupLayout
 	if role == nil {
 		return nil, true, nil
 	}
@@ -548,7 +548,7 @@ func placeOne(ctx context.Context, backend types.Backend[types.BackendHandle], i
 	if err != nil {
 		return nil, false, err
 	}
-	placement := backend.Placement()
+	placement := backend.Roles().Placement
 	if placement == nil {
 		return nil, false, errors.New("environment cannot place an agent")
 	}
@@ -891,11 +891,11 @@ func spawnPartition(ctx context.Context, state *server.DaemonState, process spaw
 	}
 	backend := settings.Agents[0].Backend
 	// An environment that creates no group can place nothing: spawn headless.
-	groupHome := backend.GroupHome()
+	groupHome := backend.Roles().GroupHome
 	if groupHome == nil {
 		return executeHeadlessSpawn(ctx, state, process, params, caller, settings, environment, notes)
 	}
-	groupLayout := backend.GroupLayout()
+	groupLayout := backend.Roles().GroupLayout
 	if groupLayout == nil {
 		return noEnvironmentRole("this environment does not provide group layout")
 	}
@@ -1027,10 +1027,10 @@ func TileAgent(ctx context.Context, state *server.DaemonState, process spawn.Pro
 	if err != nil {
 		return wire.TileResult{}, err
 	}
-	if backend.PlacementInventory() == nil {
+	if backend.Roles().PlacementInventory == nil {
 		return wire.TileResult{}, refusal.NewSpawnRefusalError(fmt.Sprintf("orch tile requires an environment that places agents; %s places none.", backend.ID()))
 	}
-	groupHome, groupLayout := backend.GroupHome(), backend.GroupLayout()
+	groupHome, groupLayout := backend.Roles().GroupHome, backend.Roles().GroupLayout
 	if groupHome == nil || groupLayout == nil {
 		reason := "no-environment-role"
 		text := "this environment does not provide groups"

@@ -60,7 +60,7 @@ func removeExpiredLogs(ctx context.Context, orchDir types.OrchDir, book *presenc
 	sort.Strings(liveKeys)
 	var backendRemoved int64
 	for _, backend := range backends.AllBackends() {
-		pruning := backend.LogPruning()
+		pruning := backend.Roles().LogPruning
 		if pruning == nil || logger == nil {
 			continue
 		}

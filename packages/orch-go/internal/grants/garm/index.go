@@ -147,11 +147,11 @@ type challengeReply struct {
 	Signer  wireSignerRef `json:"signer"`
 }
 
-func stringPointer(value types.Null[string]) *string {
+func stringPointer(value types.Null[string]) orchd.Optional[string] {
 	if !value.Set {
-		return nil
+		return orchd.Optional[string]{}
 	}
-	return &value.Value
+	return orchd.Some(value.Value)
 }
 
 // garmRequest is one call garm accepts. Each variant is one struct; its fields are in key order, so
@@ -309,7 +309,7 @@ func requestOf(request wireRequest) orchd.GrantRequest {
 		Id:          request.ID,
 		Kind:        orchd.GrantKind(request.Action.Kind),
 		Params:      request.Action.Params,
-		RequestedBy: orchd.OfPointer(stringPointer(request.By)),
+		RequestedBy: stringPointer(request.By),
 		RequestedAt: request.At,
 	}
 }
@@ -349,7 +349,7 @@ func (g garmGuard) Request(ctx context.Context, action types.GrantAction, by orc
 		Id:          asked.Request.ID,
 		Kind:        orchd.GrantKind(action.Kind),
 		Params:      asked.Request.Action.Params,
-		RequestedBy: orchd.OfPointer(stringPointer(asked.Request.By)),
+		RequestedBy: stringPointer(asked.Request.By),
 		RequestedAt: asked.Request.At,
 	}, nil
 }

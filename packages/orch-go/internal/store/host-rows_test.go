@@ -24,7 +24,7 @@ func TestHostRowsParity(t *testing.T) {
 			if err != nil {
 				t.Fatal(err)
 			}
-			parity.Same(t, call, got)
+			parity.Same(t, call, got.Pointer())
 		case "hostEventCursor":
 			hostID := orchd.HostId(parity.Arg[string](t, call, 0))
 			got, err := s.HostEventCursor(ctx, hostID)

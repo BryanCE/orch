@@ -143,11 +143,11 @@ func deriveCost(pres *orchd.PresenceEntry, sview *orchd.SessionView) float64 {
 }
 
 // deriveContextPercent is how full the agent's context window is, or nil when unknown.
-func deriveContextPercent(pres *orchd.PresenceEntry) *float64 {
+func deriveContextPercent(pres *orchd.PresenceEntry) orchd.Optional[float64] {
 	if pres == nil || pres.Status == nil {
-		return nil
+		return orchd.Optional[float64]{}
 	}
-	return pres.Status.ContextPercent.Pointer()
+	return pres.Status.ContextPercent
 }
 
 // presenceTokens is the token counts the agent reports, or nil when it reports none.
@@ -176,21 +176,21 @@ func deriveViewTask(pres *orchd.PresenceEntry, sview *orchd.SessionView, questio
 	if pres != nil {
 		status = pres.Status
 	}
-	var question *string
+	var question orchd.Optional[string]
 	if status != nil && status.State == "asking" {
 		asked, err := questionOf(agentID)
 		if err != nil {
 			return "", err
 		}
 		if asked != nil {
-			question = asked
+			question = orchd.OfPointer(asked)
 		} else {
-			question = status.BlockedMessage.Pointer()
+			question = status.BlockedMessage
 		}
 	}
 	var asking, task, sessionTask orchd.Optional[string]
-	if question != nil && *question != "" {
-		asking = orchd.Some("Q: " + *question)
+	if question.Set && question.Value != "" {
+		asking = orchd.Some("Q: " + question.Value)
 	}
 	if status != nil {
 		task = status.Task
@@ -313,7 +313,7 @@ func statusRowFromEntity(
 	questionOf func(agentID string) (*string, error),
 	processOf func(agentID string) (*rowProcess, error),
 	askedByOf func(agentID string) *string,
-	caller *string,
+	caller orchd.Optional[string],
 ) (orchd.StatusRow, error) {
 	agentView := shared.ViewForKey(views, entity.Key)
 	process, err := processOf(entity.Key)
@@ -321,8 +321,8 @@ func statusRowFromEntity(
 		return orchd.StatusRow{}, err
 	}
 	owned := entity.Managed
-	if caller != nil {
-		owned, err = authority.OwnsAgent(ctx, db, *caller, entity.Key)
+	if caller.Set {
+		owned, err = authority.OwnsAgent(ctx, db, caller.Value, entity.Key)
 		if err != nil {
 			return orchd.StatusRow{}, err
 		}
@@ -418,7 +418,7 @@ func liveFacts(row *orchd.StatusRow, packageRoot string, book *presence.Book, en
 	}
 	// What the run has spent, and which dispatch it is.
 	row.Cost = deriveCost(pres, sview)
-	row.CtxPercent = orchd.OfPointer(deriveContextPercent(pres))
+	row.CtxPercent = deriveContextPercent(pres)
 	if pres != nil && pres.Status != nil {
 		row.DispatchId = pres.Status.DispatchId
 	}

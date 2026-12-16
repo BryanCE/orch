@@ -57,19 +57,19 @@ func OpenHome(ctx context.Context, state *DaemonState, request types.OpenHomeReq
 // subject is owed a fresh home instead of a spawn into a coordinate that is gone.
 func ListedHomeHandle(ctx context.Context, db *store.Store, subject types.HomeSubject, plexerID string, role types.SpaceHomeRole[types.BackendHandle]) (orchd.Optional[string], error) {
 	handle, err := db.HomeHandle(ctx, subject, plexerID)
-	if err != nil || handle == nil {
+	if err != nil || !handle.Set {
 		return orchd.Optional[string]{}, err
 	}
 	if role == nil {
-		return orchd.Some(*handle), nil
+		return orchd.Some(handle.Value), nil
 	}
 	homes, err := role.List(ctx)
 	if err != nil {
 		return orchd.Optional[string]{}, err
 	}
 	for _, home := range homes {
-		if home.Coordinate == *handle {
-			return orchd.Some(*handle), nil
+		if home.Coordinate == handle.Value {
+			return orchd.Some(handle.Value), nil
 		}
 	}
 	return orchd.Optional[string]{}, db.ClearHome(ctx, subject)

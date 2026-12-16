@@ -35,7 +35,7 @@ func CallerSelf(ctx context.Context, db *store.Store, book *presence.Book, param
 	if err != nil {
 		return orchd.SelfResult{}, err
 	}
-	result.Space = orchd.OfPointer(space)
+	result.Space = space
 	result.View, err = db.AgentView(ctx, self.ID)
 	if err != nil {
 		return orchd.SelfResult{}, err

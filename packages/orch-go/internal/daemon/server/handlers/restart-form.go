@@ -142,15 +142,15 @@ func viewOf(ctx context.Context, state *server.DaemonState, agent types.HereAgen
 	return *view, nil
 }
 
-func recordedSessionID(ctx context.Context, state *server.DaemonState, agentID types.AgentId) (*string, error) {
+func recordedSessionID(ctx context.Context, state *server.DaemonState, agentID types.AgentId) (orchd.Optional[string], error) {
 	status, err := dbOf(state).SelectAgentStatus(ctx, string(agentID))
 	if err != nil {
-		return nil, err
+		return orchd.Optional[string]{}, err
 	}
 	if status == nil {
-		return nil, nil
+		return orchd.Optional[string]{}, nil
 	}
-	return status.SessionId.Pointer(), nil
+	return status.SessionId, nil
 }
 
 func prepareFormRestart(ctx context.Context, state *server.DaemonState, agent types.HereAgent, view orchd.AgentView, adapter types.AgentAdapter, form types.FormId) (types.BackendSpawnOpts, error) {
@@ -179,7 +179,7 @@ func RestartPipes(ctx context.Context, state *server.DaemonState, agent types.He
 	if err != nil {
 		return formRestart{}, err
 	}
-	if sessionID != nil {
+	if sessionID.Set {
 		viewForm := types.FormId(view.Form.Value)
 		role, err := formRoleOf(adapter, viewForm)
 		if err != nil {
@@ -217,13 +217,13 @@ func planSwitch(ctx context.Context, state *server.DaemonState, view orchd.Agent
 	if target == nil {
 		return switchPlan{}, fmt.Errorf("harness %s has no %s form", adapter.Id, form)
 	}
-	var backendID *string
+	var backendID orchd.Optional[string]
 	if view.Environment.Plexer.Set {
-		backendID = view.Environment.Plexer.Pointer()
+		backendID = view.Environment.Plexer
 	}
 	var offers []types.StdioKind
-	if backendID != nil {
-		if backend, ok := state.Backends.GetBackend(types.BackendId(*backendID)); ok {
+	if backendID.Set {
+		if backend, ok := state.Backends.GetBackend(types.BackendId(backendID.Value)); ok {
 			if offering, ok := backend.Unwrap().(interface{ Offers() []types.StdioKind }); ok {
 				offers = offering.Offers()
 			}
@@ -231,8 +231,8 @@ func planSwitch(ctx context.Context, state *server.DaemonState, view orchd.Agent
 	}
 	if offers == nil || !types.OffersForm(offers, form) {
 		named := "none"
-		if backendID != nil {
-			named = *backendID
+		if backendID.Set {
+			named = backendID.Value
 		}
 		return switchPlan{}, fmt.Errorf("cannot switch %s to %s: its backend %s does not run that form", view.Name, form, named)
 	}
@@ -240,7 +240,7 @@ func planSwitch(ctx context.Context, state *server.DaemonState, view orchd.Agent
 	if err != nil {
 		return switchPlan{}, err
 	}
-	if sessionID == nil {
+	if !sessionID.Set {
 		return switchPlan{}, fmt.Errorf("cannot switch %s to %s: no session id is recorded", view.Name, form)
 	}
 	// The orchd-held side of the switch says whether the harness's terminal program reads its
@@ -259,7 +259,7 @@ func planSwitch(ctx context.Context, state *server.DaemonState, view orchd.Agent
 			return switchPlan{}, err
 		}
 	}
-	return switchPlan{target: *target, sessionID: *sessionID}, nil
+	return switchPlan{target: *target, sessionID: sessionID.Value}, nil
 }
 
 func prepareSwitch(ctx context.Context, state *server.DaemonState, agent types.HereAgent, adapter types.AgentAdapter, form types.FormId) (orchd.AgentView, types.BackendSpawnOpts, switchPlan, error) {
@@ -286,7 +286,7 @@ func switchForm(ctx context.Context, state *server.DaemonState, agent types.Here
 	switch target.Stdio {
 	case formStdioPipes:
 		err := swapProcess(ctx, state, agent, &form, func() error {
-			_, err := server.StartSessionAgent(ctx, state, adapter, opts, &sessionID, existingAgent)
+			_, err := server.StartSessionAgent(ctx, state, adapter, opts, orchd.Some(sessionID), existingAgent)
 			return err
 		})
 		if err != nil {
@@ -297,7 +297,7 @@ func switchForm(ctx context.Context, state *server.DaemonState, agent types.Here
 		if target.Attach != nil {
 			attach := target.Attach
 			err := swapProcess(ctx, state, agent, &form, func() error {
-				_, err := server.StartAttachedTerminal(ctx, state, adapter, attach, opts, &sessionID, existingAgent)
+				_, err := server.StartAttachedTerminal(ctx, state, adapter, attach, opts, orchd.Some(sessionID), existingAgent)
 				return err
 			})
 			if err != nil {

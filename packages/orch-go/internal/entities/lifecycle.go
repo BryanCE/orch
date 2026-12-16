@@ -105,12 +105,12 @@ func directEntity(entities []orchd.Entity, target string) (*orchd.Entity, error)
 // CanonicalForStalePane prefers the bridge's canonical presence identity for a pane whose
 // registry handle is stale.
 func canonicalForStalePane(entities []orchd.Entity, entity orchd.Entity) *orchd.Entity {
-	paneID := entity.PaneId.Pointer()
-	if shared.IsAgentId(entity.Key) || paneID == nil {
+	paneID := entity.PaneId
+	if shared.IsAgentId(entity.Key) || !paneID.Set {
 		return nil
 	}
 	for _, candidate := range entities {
-		if shared.IsAgentId(candidate.Key) && candidate.PaneId.Set && candidate.PaneId.Value == *paneID {
+		if shared.IsAgentId(candidate.Key) && candidate.PaneId.Set && candidate.PaneId.Value == paneID.Value {
 			return &candidate
 		}
 	}
@@ -151,14 +151,14 @@ func resolveFromViews(entities []orchd.Entity, views map[string]orchd.AgentView,
 	}
 	address := shared.AddressOf(*found, presence)
 	pane, hasPane := panes[found.Id]
-	var handle *string
+	var handle orchd.Optional[string]
 	if hasPane {
-		handle = pane.Handle.Pointer()
+		handle = pane.Handle
 	}
 	var linked *orchd.Entity
 	count := 0
 	for _, candidate := range entities {
-		matches := candidate.Key == address || handle != nil && candidate.PaneId.Set && candidate.PaneId.Value == *handle || candidate.Name.Set && candidate.Name.Value == found.Name
+		matches := candidate.Key == address || handle.Set && candidate.PaneId.Set && candidate.PaneId.Value == handle.Value || candidate.Name.Set && candidate.Name.Value == found.Name
 		if matches {
 			copy := candidate
 			linked = &copy
@@ -172,19 +172,19 @@ func resolveFromViews(entities []orchd.Entity, views map[string]orchd.AgentView,
 }
 
 func entityFromView(view orchd.AgentView, pane *store.AgentPane, presence map[string]orchd.PresenceEntry) orchd.Entity {
-	var paneID, backend *string
+	var paneID, backend orchd.Optional[string]
 	if pane != nil {
-		paneID = pane.Handle.Pointer()
-		backend = pane.Plexer.Pointer()
+		paneID = pane.Handle
+		backend = pane.Plexer
 	}
 	var pres *orchd.PresenceEntry
 	if entry, ok := presence[view.Id]; ok {
 		pres = &entry
 	}
 	return orchd.Entity{
-		Key: shared.AddressOf(view, presence), PaneId: orchd.OfPointer(paneID), Managed: true, Name: orchd.Some(view.Name),
+		Key: shared.AddressOf(view, presence), PaneId: paneID, Managed: true, Name: orchd.Some(view.Name),
 		Ended: view.EndedAt.Set, Agent: orchd.Some(view.HarnessId), Focused: false,
-		Backend: orchd.OfPointer(backend), Presence: pres, PresenceOnly: true,
+		Backend: backend, Presence: pres, PresenceOnly: true,
 		Space: view.Environment.Space, Host: view.Environment.Host,
 	}
 }
@@ -293,8 +293,8 @@ func LifecycleResolutionFor(ctx context.Context, backends *registry.Registry, db
 			pane = &found
 		}
 	}
-	backendID := paneBackend(pane, entity.Backend.Pointer())
-	return LifecycleResolution{Entity: *entity, Key: entity.Key, View: view, BackendID: orchd.OfPointer(backendID), Handle: lifecycleHandle(*entity, pane)}, nil
+	backendID := paneBackend(pane, entity.Backend)
+	return LifecycleResolution{Entity: *entity, Key: entity.Key, View: view, BackendID: backendID, Handle: lifecycleHandle(*entity, pane)}, nil
 }
 
 func mapKeys(views map[string]orchd.AgentView) []string {
@@ -305,9 +305,9 @@ func mapKeys(views map[string]orchd.AgentView) []string {
 	return keys
 }
 
-func paneBackend(pane *store.AgentPane, fallback *string) *string {
+func paneBackend(pane *store.AgentPane, fallback orchd.Optional[string]) orchd.Optional[string] {
 	if pane != nil && pane.Plexer.Set {
-		return pane.Plexer.Pointer()
+		return pane.Plexer
 	}
 	return fallback
 }

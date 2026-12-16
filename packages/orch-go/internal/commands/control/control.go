@@ -210,7 +210,7 @@ func messageTarget(ctx context.Context, services types.DaemonClient, self comman
 		return pairedOrchIn(ctx, services, target, err)
 	}
 	if self.View == nil || !self.View.SpawnedBy.Set || resolved.Entity.Key != self.View.SpawnedBy.Value {
-		if err := commands.RefuseForeignHolder(self, target, resolved.Holder.Pointer(), resolved.CallerOwns, gov.Steal); err != nil {
+		if err := commands.RefuseForeignHolder(self, target, resolved.Holder, resolved.CallerOwns, gov.Steal); err != nil {
 			return namedTarget{}, err
 		}
 	}
@@ -235,10 +235,10 @@ func heldTargets(ctx context.Context, services types.DaemonClient, self commands
 	}
 	targets := make([]namedTarget, len(keys))
 	for i, key := range keys {
-		var name *string
+		var name orchd.Optional[string]
 		for _, view := range fleet.Views {
 			if view.Id == key {
-				name = &view.Name
+				name = orchd.Some(view.Name)
 				break
 			}
 		}
@@ -383,7 +383,7 @@ func CmdModel(ctx context.Context, services types.DaemonClient, args []string) e
 	// Admitted by orchd before the pin, so a short name is expanded once and the spec this command
 	// reports back is the one the agent was actually pinned to.
 	label := commands.TargetName(resolved)
-	admitted, err := spawn.AdmitModel(ctx, services, adapter, tuning.Model, &label)
+	admitted, err := spawn.AdmitModel(ctx, services, adapter, tuning.Model, orchd.Some(label))
 	if err != nil {
 		return err
 	}
@@ -491,7 +491,7 @@ func recordAdoptedAgent(ctx context.Context, services types.DaemonClient, self c
 	// An agent whose environment can address nothing has no process orch can watch, and adopting it
 	// would register a row that reads as dead at once.
 	if !ent.Backend.Set || !ent.PaneId.Set {
-		return refusal.Die(fmt.Sprintf("cannot adopt %s: it sits in no pane orch can read, so orch cannot watch it. Spawn it with orch instead.", shared.DisplayName(ent.Name.Pointer(), ent.Key)))
+		return refusal.Die(fmt.Sprintf("cannot adopt %s: it sits in no pane orch can read, so orch cannot watch it. Spawn it with orch instead.", shared.DisplayName(ent.Name, ent.Key)))
 	}
 	cwd, err := os.Getwd()
 	if err != nil {
@@ -556,7 +556,7 @@ func admitDispatchTuning(ctx context.Context, services types.DaemonClient, setti
 	if err != nil {
 		return admittedTuning{}, err
 	}
-	admitted, err := spawn.AdmitModel(ctx, services, adapter, tuning.Model, &name)
+	admitted, err := spawn.AdmitModel(ctx, services, adapter, tuning.Model, orchd.Some(name))
 	if err != nil {
 		return admittedTuning{}, err
 	}

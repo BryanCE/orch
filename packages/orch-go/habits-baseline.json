@@ -33,7 +33,7 @@
   "internal/daemon/server assert 8",
   "internal/daemon/server deps 1",
   "internal/daemon/server discard 12",
-  "internal/daemon/server string-id 44",
+  "internal/daemon/server string-id 40",
   "internal/daemon/server/council string-id 2",
   "internal/daemon/server/doctor discard 1",
   "internal/daemon/server/doctor string-id 10",

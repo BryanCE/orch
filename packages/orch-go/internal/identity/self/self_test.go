@@ -27,14 +27,14 @@ func TestSelfParity(t *testing.T) {
 			if err != nil {
 				t.Fatal(err)
 			}
-			parity.Same(t, testCall, got)
+			parity.Same(t, testCall, got.Pointer())
 		case "spaceOfAgent":
 			id := parity.Arg[string](t, testCall, 0)
 			got, err := self.SpaceOfAgent(context.Background(), s, id)
 			if err != nil {
 				t.Fatal(err)
 			}
-			parity.Same(t, testCall, got)
+			parity.Same(t, testCall, got.Pointer())
 		default:
 			t.Fatalf("unknown function %q", testCall.Fn)
 		}

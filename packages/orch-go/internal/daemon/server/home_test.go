@@ -63,8 +63,8 @@ func TestListedHomeHandle(t *testing.T) {
 	if handle, err := ListedHomeHandle(ctx, db, subject, "tmux", listingHomes{}); err != nil || handle.Set {
 		t.Fatalf("with the home closed: handle %v, err %v", handle, err)
 	}
-	if handle, err := db.HomeHandle(ctx, subject, "tmux"); err != nil || handle != nil {
-		t.Fatalf("the closed home's row stays: handle %v, err %v", handle, err)
+	if handle, err := db.HomeHandle(ctx, subject, "tmux"); err != nil || handle.Set {
+		t.Fatalf("the closed home's row stays: handle %v, err %v", handle.Pointer(), err)
 	}
 }
 
@@ -91,13 +91,13 @@ func TestRecordSubjectHomeRefusesASpentApproval(t *testing.T) {
 	if err == nil {
 		t.Fatal("a spent approval recorded a home")
 	}
-	if handle, err := db.HomeHandle(ctx, subject, "tmux"); err != nil || handle != nil {
-		t.Fatalf("a refused approval left a home: handle %v, err %v", handle, err)
+	if handle, err := db.HomeHandle(ctx, subject, "tmux"); err != nil || handle.Set {
+		t.Fatalf("a refused approval left a home: handle %v, err %v", handle.Pointer(), err)
 	}
 	if err := recordSubjectHome(ctx, db, refusingGuard{}, subjectHomeRecord{subject: subject, plexerID: "tmux", handle: "home-1", at: time.UnixMilli(0)}); err != nil {
 		t.Fatalf("no grant should spend nothing: %v", err)
 	}
-	if handle, err := db.HomeHandle(ctx, subject, "tmux"); err != nil || handle == nil || *handle != "home-1" {
-		t.Fatalf("home not recorded: handle %v, err %v", handle, err)
+	if handle, err := db.HomeHandle(ctx, subject, "tmux"); err != nil || !handle.Set || handle.Value != "home-1" {
+		t.Fatalf("home not recorded: handle %v, err %v", handle.Pointer(), err)
 	}
 }

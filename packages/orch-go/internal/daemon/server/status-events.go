@@ -70,44 +70,44 @@ func composeBase(ctx context.Context, db *store.Store, row orchd.AgentStatusRow,
 	if err != nil {
 		return orchd.NotifyEventTransition{}, err
 	}
-	var holder, space, spawnedBy, spawnedByLabel, name *string
+	var holder, space, spawnedBy, spawnedByLabel, name orchd.Optional[string]
 	var host orchd.HostIdentity
 	var agent string
 	if view != nil {
 		host = view.Environment.Host
-		holder = nil
+		holder = orchd.Optional[string]{}
 		if view.HeldBy != nil {
-			holder = &view.HeldBy.OrchId
+			holder = orchd.Some(view.HeldBy.OrchId)
 		}
-		space = view.Environment.Space.Pointer()
-		spawnedBy = view.SpawnedBy.Pointer()
-		spawnedByLabel = view.SpawnedByName.Pointer()
-		name = &view.Name
+		space = view.Environment.Space
+		spawnedBy = view.SpawnedBy
+		spawnedByLabel = view.SpawnedByName
+		name = orchd.Some(view.Name)
 		agent = view.Name
 	} else {
 		host, err = HeldAgentHost(ctx, db, key)
 		if err != nil {
 			return orchd.NotifyEventTransition{}, err
 		}
-		space = nil
+		space = orchd.Optional[string]{}
 		agent = notify.AbstractAgentLabel("space", key)
 	}
-	var question *string
+	var question orchd.Optional[string]
 	if state == orchd.AgentState("asking") {
 		pending, err := db.PendingQuestion(ctx, key)
 		if err != nil {
 			return orchd.NotifyEventTransition{}, err
 		}
 		if pending != nil {
-			question = &pending.Question
+			question = orchd.Some(pending.Question)
 		}
 	}
-	if question == nil {
-		question = row.BlockedMessage.Pointer()
+	if !question.Set {
+		question = row.BlockedMessage
 	}
 	var task *string
-	if state == orchd.AgentState("asking") && question != nil && *question != "" {
-		value := "Q: " + text.Truncate(util.Collapse(*question), 80)
+	if state == orchd.AgentState("asking") && question.Set && question.Value != "" {
+		value := "Q: " + text.Truncate(util.Collapse(question.Value), 80)
 		task = &value
 	} else if row.Task.Set {
 		value := text.Truncate(util.Collapse(workerprompt.StripWorkerHeader(row.Task.Value)), 80)
@@ -115,14 +115,14 @@ func composeBase(ctx context.Context, db *store.Store, row orchd.AgentStatusRow,
 			task = &value
 		}
 	}
-	lastError, lastText := collapsed(row.LastError.Pointer()), collapsed(row.LastText.Pointer())
+	lastError, lastText := collapsed(row.LastError), collapsed(row.LastText)
 	var reason *string
 	switch state {
 	case orchd.AgentStateError, orchd.AgentStateAborted:
 		reason = lastError
 	case orchd.AgentStateBlocked, orchd.AgentStateAsking:
-		if question != nil && *question != "" {
-			value := util.Collapse(*question)
+		if question.Set && question.Value != "" {
+			value := util.Collapse(question.Value)
 			reason = &value
 		}
 	case orchd.AgentStateDone, orchd.AgentStateExited, orchd.AgentStateIdle, orchd.AgentStateUnknown, orchd.AgentStateWaiting, orchd.AgentStateWorking:
@@ -136,25 +136,25 @@ func composeBase(ctx context.Context, db *store.Store, row orchd.AgentStatusRow,
 	if len(files) != 0 {
 		touched = &files
 	}
-	var dispatch *string
+	var dispatch orchd.Optional[string]
 	if row.DispatchId.Set && row.DispatchId.Value != "" {
-		dispatch = row.DispatchId.Pointer()
+		dispatch = row.DispatchId
 	}
-	event := orchd.NotifyEventTransition{Key: key, Host: host, Agent: orchd.Some(agent), Name: orchd.PatchSetOrReset(name), Model: model, Ts: now.UTC().Format("2006-01-02T15:04:05.000Z"), Cost: row.Cost, CtxPercent: row.ContextPercent, Tokens: tokensOf(row)}
-	if space != nil {
-		event.Space = *space
+	event := orchd.NotifyEventTransition{Key: key, Host: host, Agent: orchd.Some(agent), Name: name.PatchOrReset(), Model: model, Ts: now.UTC().Format("2006-01-02T15:04:05.000Z"), Cost: row.Cost, CtxPercent: row.ContextPercent, Tokens: tokensOf(row)}
+	if space.Set {
+		event.Space = space.Value
 	}
-	if dispatch != nil {
-		event.DispatchId = *dispatch
+	if dispatch.Set {
+		event.DispatchId = dispatch.Value
 	}
-	if spawnedBy != nil {
-		event.SpawnedBy = *spawnedBy
+	if spawnedBy.Set {
+		event.SpawnedBy = spawnedBy.Value
 	}
-	if holder != nil {
-		event.Holder = *holder
+	if holder.Set {
+		event.Holder = holder.Value
 	}
-	if spawnedByLabel != nil {
-		event.SpawnedByLabel = *spawnedByLabel
+	if spawnedByLabel.Set {
+		event.SpawnedByLabel = spawnedByLabel.Value
 	}
 	if task != nil {
 		event.Task = *task
@@ -174,11 +174,11 @@ func composeBase(ctx context.Context, db *store.Store, row orchd.AgentStatusRow,
 	return event, nil
 }
 
-func collapsed(value *string) *string {
-	if value == nil || *value == "" {
+func collapsed(value orchd.Optional[string]) *string {
+	if !value.Set || value.Value == "" {
 		return nil
 	}
-	result := util.Collapse(*value)
+	result := util.Collapse(value.Value)
 	return &result
 }
 

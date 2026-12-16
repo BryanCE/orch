@@ -3,6 +3,7 @@ package commands
 import (
 	"testing"
 
+	"github.com/BryanCE/orch/packages/orch-go/internal/orchd"
 	"github.com/BryanCE/orch/packages/orch-go/internal/parity"
 )
 
@@ -27,7 +28,7 @@ func TestResolveParity(t *testing.T) {
 				if len(call.Args) > 3 {
 					override = parity.Arg[bool](t, call, 3)
 				}
-				parity.Same(t, call, RefuseForeignHolder(self, target, resolved.Holder, resolved.CallerOwns, override))
+				parity.Same(t, call, RefuseForeignHolder(self, target, orchd.OfPointer(resolved.Holder), resolved.CallerOwns, override))
 			default:
 				t.Fatalf("unknown parity function %q", call.Fn)
 			}

@@ -12,9 +12,9 @@ func TestRunsParity(t *testing.T) {
 		t.Run(call.Fn, func(t *testing.T) {
 			switch call.Fn {
 			case "formatCost":
-				var cost *float64
+				var cost orchd.Optional[float64]
 				if len(call.Args) > 0 && string(call.Args[0]) != "null" {
-					cost = parity.Arg[*float64](t, call, 0)
+					cost = orchd.OfPointer(parity.Arg[*float64](t, call, 0))
 				}
 				parity.Same(t, call, FormatCost(cost))
 			case "renderRuns":

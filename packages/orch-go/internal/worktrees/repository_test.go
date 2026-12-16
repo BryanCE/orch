@@ -32,8 +32,8 @@ func TestLinkedWorktreesParity(t *testing.T) {
 
 func TestRepositoryRoots(t *testing.T) {
 	root := t.TempDir()
-	if got, err := RepositoryRootOf(root); err != nil || got != nil {
-		t.Fatalf("outside repository: %v, %v", got, err)
+	if got, err := RepositoryRootOf(root); err != nil || got.Set {
+		t.Fatalf("outside repository: %v, %v", got.Pointer(), err)
 	}
 	if err := os.Mkdir(filepath.Join(root, ".git"), 0755); err != nil {
 		t.Fatal(err)

@@ -18,8 +18,8 @@ import (
 func TestReportedStateOfAnAgentThatReportedNothing(t *testing.T) {
 	ctx, state := servertest.IdleState(t, t.TempDir())
 	got, err := reportedState(ctx, state, "agent-a")
-	if err != nil || got != nil {
-		t.Fatalf("reportedState = %v, %v", got, err)
+	if err != nil || got.Set {
+		t.Fatalf("reportedState = %v, %v", got.Pointer(), err)
 	}
 }
 

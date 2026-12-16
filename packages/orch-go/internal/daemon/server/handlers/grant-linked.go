@@ -68,7 +68,7 @@ type waiting struct {
 }
 
 // waitingOn finds where `target` waits. A linked host's request is the operator's alone to decide.
-func waitingOn(ctx context.Context, state *server.DaemonState, settings types.GrantSettings, target string, actorIsOperator *bool) (waiting, error) {
+func waitingOn(ctx context.Context, state *server.DaemonState, settings types.GrantSettings, target string, actorIsOperator orchd.Optional[bool]) (waiting, error) {
 	guard, err := server.GuardOf(ctx, state, settings)
 	if err != nil {
 		return waiting{}, err
@@ -82,7 +82,7 @@ func waitingOn(ctx context.Context, state *server.DaemonState, settings types.Gr
 			return waiting{here: true}, nil
 		}
 	}
-	if actorIsOperator == nil || !*actorIsOperator {
+	if !actorIsOperator.Set || !actorIsOperator.Value {
 		return waiting{}, NotTheHuman(target)
 	}
 	requests, _, err := linkedRequests(ctx, state)
@@ -169,7 +169,7 @@ func ListGrantsEverywhere(ctx context.Context, state *server.DaemonState, settin
 
 // onHostOfRequest runs `here` when `target` waits on this host's own grants, else `there` on the linked
 // host's request.
-func onHostOfRequest[R any](ctx context.Context, state *server.DaemonState, settings types.GrantSettings, target string, actorIsOperator *bool, here func() (R, error), there func(guard types.Guard, linked linkedRequest) (R, error)) (R, error) {
+func onHostOfRequest[R any](ctx context.Context, state *server.DaemonState, settings types.GrantSettings, target string, actorIsOperator orchd.Optional[bool], here func() (R, error), there func(guard types.Guard, linked linkedRequest) (R, error)) (R, error) {
 	found, err := waitingOn(ctx, state, settings, target, actorIsOperator)
 	if err != nil {
 		var zero R
@@ -183,7 +183,7 @@ func onHostOfRequest[R any](ctx context.Context, state *server.DaemonState, sett
 
 // DecideGrantAnywhere decides a request of this host, or one a linked host holds for it.
 func DecideGrantAnywhere(ctx context.Context, state *server.DaemonState, settings types.GrantSettings, params wire.GrantParams) (wire.GrantResult, error) {
-	return onHostOfRequest(ctx, state, settings, params.Target, params.ActorIsOperator.Pointer(),
+	return onHostOfRequest(ctx, state, settings, params.Target, params.ActorIsOperator,
 		func() (wire.GrantResult, error) { return decideGrant(ctx, state, settings, params) },
 		func(guard types.Guard, linked linkedRequest) (wire.GrantResult, error) {
 			if params.Decision == orchd.GrantDecisionDeny {
@@ -209,7 +209,7 @@ func DecideGrantAnywhere(ctx context.Context, state *server.DaemonState, setting
 // ChallengeGrantAnywhere answers the challenge for a request of this host, or for the one here that
 // answers a linked host's.
 func ChallengeGrantAnywhere(ctx context.Context, state *server.DaemonState, settings types.GrantSettings, params wire.GrantChallengeParams) (wire.GrantChallengeResult, error) {
-	return onHostOfRequest(ctx, state, settings, params.Target, params.ActorIsOperator.Pointer(),
+	return onHostOfRequest(ctx, state, settings, params.Target, params.ActorIsOperator,
 		func() (wire.GrantChallengeResult, error) {
 			return challengeGrant(ctx, state, settings, params)
 		},
@@ -224,7 +224,7 @@ func ChallengeGrantAnywhere(ctx context.Context, state *server.DaemonState, sett
 
 // ApproveSignedAnywhere approves with the signer's signature, here or for a linked host's request.
 func ApproveSignedAnywhere(ctx context.Context, state *server.DaemonState, settings types.GrantSettings, params wire.GrantSignedParams) (wire.GrantSignedResult, error) {
-	return onHostOfRequest(ctx, state, settings, params.Target, params.ActorIsOperator.Pointer(),
+	return onHostOfRequest(ctx, state, settings, params.Target, params.ActorIsOperator,
 		func() (wire.GrantSignedResult, error) {
 			return approveSignedGrantRpc(ctx, state, settings, params)
 		},
@@ -284,5 +284,5 @@ func PeerGrant(ctx context.Context, db *store.Store, params wire.PeerGrantParams
 	if err != nil {
 		return wire.PeerGrantResult{}, err
 	}
-	return wire.PeerGrantResult{Id: params.Id, ExpiresAt: orchd.OfPointer(expiresAt)}, nil
+	return wire.PeerGrantResult{Id: params.Id, ExpiresAt: expiresAt}, nil
 }

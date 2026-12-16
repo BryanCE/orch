@@ -17,9 +17,9 @@ import (
 // the least it can be, never the human by default.
 func CallerKindOf(ctx context.Context, db *store.Store, credential orchd.Caller) (types.CallerKind, error) {
 	session := credential.Session
-	id := credential.Launch.Pointer()
-	if id != nil {
-		row, err := db.AgentByID(ctx, *id)
+	id := credential.Launch
+	if id.Set {
+		row, err := db.AgentByID(ctx, id.Value)
 		if err != nil {
 			return "", err
 		}
@@ -27,7 +27,7 @@ func CallerKindOf(ctx context.Context, db *store.Store, credential orchd.Caller)
 			return orchd.CallerKindAgent, nil
 		}
 	}
-	if session != nil || id != nil {
+	if session != nil || id.Set {
 		return orchd.CallerKindSession, nil
 	}
 	self, err := selfid.SelfIdentityOf(ctx, db, credential)

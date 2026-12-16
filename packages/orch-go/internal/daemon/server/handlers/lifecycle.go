@@ -244,7 +244,7 @@ func spawnDetached(ctx context.Context, state *server.DaemonState, adapter types
 	if err != nil {
 		return wire.SpawnHeadlessResult{}, err
 	}
-	process, err := processidentity.HostedHere(running.Pid, running.StartToken.Pointer())
+	process, err := processidentity.HostedHere(running.Pid, running.StartToken)
 	if err != nil {
 		return wire.SpawnHeadlessResult{}, err
 	}
@@ -265,9 +265,9 @@ func spawnHeldLaunch(ctx context.Context, state *server.DaemonState, adapter typ
 	var err error
 	switch {
 	case types.FormSessionOwner(form) == "orchd":
-		launched, err = server.StartSessionAgent(ctx, state, adapter, opts, nil, "new-agent")
+		launched, err = server.StartSessionAgent(ctx, state, adapter, opts, orchd.Optional[string]{}, "new-agent")
 	case types.FormStdio(form) == types.StdioKindTerminal && attach != nil:
-		launched, err = server.StartAttachedTerminal(ctx, state, adapter, attach, opts, nil, "new-agent")
+		launched, err = server.StartAttachedTerminal(ctx, state, adapter, attach, opts, orchd.Optional[string]{}, "new-agent")
 	default:
 		launched, err = held.StartHeldAgent(ctx, state.Records(), state.Held, adapter, opts, "new-agent", nil, state.Clock)
 	}
@@ -675,15 +675,15 @@ func AwaitAnswer(ctx context.Context, db *store.Store, params wire.AwaitAnswerPa
 		if err != nil {
 			return false, err
 		}
-		var optionID *string
+		var optionID orchd.Optional[string]
 		for _, option := range options {
 			if option.Label == row.Answer.Value {
 				id := option.Id
-				optionID = &id
+				optionID = orchd.Some(id)
 				break
 			}
 		}
-		last, err = orchd.NewAwaitAnswerResultAnswered(orchd.AwaitAnswerResultAnswered{State: orchd.Answered, Answer: row.Answer.Value, OptionId: orchd.OfPointer(optionID)})
+		last, err = orchd.NewAwaitAnswerResultAnswered(orchd.AwaitAnswerResultAnswered{State: orchd.Answered, Answer: row.Answer.Value, OptionId: optionID})
 		return true, err
 	})
 	if err != nil {
@@ -722,9 +722,9 @@ func questionView(ctx context.Context, db *store.Store, row store.PendingQuestio
 	if err != nil {
 		return orchd.PendingQuestion{}, err
 	}
-	var name *string
+	var name orchd.Optional[string]
 	if agent != nil {
-		name = &agent.Name
+		name = orchd.Some(agent.Name)
 	}
 	host, err := server.HeldAgentHost(ctx, db, row.AgentID)
 	if err != nil {
@@ -738,9 +738,9 @@ func questionView(ctx context.Context, db *store.Store, row store.PendingQuestio
 		QuestionId: row.ID,
 		AgentId:    row.AgentID,
 		Key:        row.AgentID,
-		Name:       orchd.OfPointer(name),
+		Name:       name,
 		Host:       host,
-		Space:      orchd.OfPointer(space),
+		Space:      space,
 		Question:   row.Question,
 		Options:    row.Options,
 		AskedAt:    float64(row.AskedAt),

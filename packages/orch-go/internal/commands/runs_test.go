@@ -7,8 +7,6 @@ import (
 	"github.com/BryanCE/orch/packages/orch-go/internal/orchd"
 )
 
-func floatPtr(value float64) *float64 { return &value }
-
 func TestFormatRunDuration(t *testing.T) {
 	cases := []struct {
 		run  orchd.RunRecord
@@ -46,10 +44,10 @@ func TestToFixed(t *testing.T) {
 }
 
 func TestFormatCost(t *testing.T) {
-	if got := FormatCost(nil); got != "-" {
+	if got := FormatCost(orchd.Optional[float64]{}); got != "-" {
 		t.Errorf("FormatCost(nil) = %q", got)
 	}
-	if got := FormatCost(floatPtr(1.5)); got != "$1.50" {
+	if got := FormatCost(orchd.Some(1.5)); got != "$1.50" {
 		t.Errorf("FormatCost(1.5) = %q", got)
 	}
 }

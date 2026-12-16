@@ -338,7 +338,7 @@ func (l *HostLink) View(ctx context.Context) (orchd.HostLinkView, error) {
 		Name:     l.name,
 		Dest:     dest,
 		State:    state.Kind,
-		HostId:   orchd.OfPointer(hostID),
+		HostId:   hostID,
 		Greeting: state.Greeting,
 	}
 	if state.Kind != orchd.HostLinkStateUp {
@@ -363,16 +363,16 @@ func (l *HostLink) View(ctx context.Context) (orchd.HostLinkView, error) {
 	return view, nil
 }
 
-func (l *HostLink) hostID(ctx context.Context) (*orchd.HostId, error) {
+func (l *HostLink) hostID(ctx context.Context) (orchd.Optional[orchd.HostId], error) {
 	return l.deps.Store.HostIDOfName(ctx, l.name)
 }
 
 func (l *HostLink) lastSeen(ctx context.Context) (*int64, error) {
 	hostID, err := l.hostID(ctx)
-	if err != nil || hostID == nil {
+	if err != nil || !hostID.Set {
 		return nil, err
 	}
-	link, err := l.deps.Store.LatestHostLink(ctx, *hostID)
+	link, err := l.deps.Store.LatestHostLink(ctx, hostID.Value)
 	if err != nil || link == nil {
 		return nil, err
 	}
@@ -724,7 +724,7 @@ func (l *HostLink) requireHere(ctx context.Context, process orchd.HostedProcess)
 	if err != nil {
 		return err
 	}
-	if bound == nil || *bound != process.Host {
+	if !bound.Set || bound.Value != process.Host {
 		return fmt.Errorf("process %d is recorded on host %s, not on %s", process.Pid, process.Host, l.name)
 	}
 	return nil
@@ -1404,7 +1404,7 @@ func (h *HostLinks) Follow(ctx context.Context) error {
 		if err != nil {
 			return err
 		}
-		if hostID == nil || !runningSet[*hostID] {
+		if !hostID.Set || !runningSet[hostID.Value] {
 			continue
 		}
 		link, err := h.Link(name)

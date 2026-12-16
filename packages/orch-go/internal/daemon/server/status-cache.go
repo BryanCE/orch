@@ -27,9 +27,9 @@ func (c *StatusCache) Remember(rows []orchd.StatusRow) {
 }
 
 // Backend returns the last environment a linked host reported for key.
-func (c *StatusCache) Backend(key string) (*string, bool) {
+func (c *StatusCache) Backend(key string) (orchd.Optional[string], bool) {
 	c.mu.Lock()
 	defer c.mu.Unlock()
 	backend, ok := c.lastBackend[key]
-	return backend, ok
+	return orchd.OfPointer(backend), ok
 }

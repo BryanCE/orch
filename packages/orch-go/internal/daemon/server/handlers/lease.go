@@ -255,9 +255,9 @@ func renameTarget(ctx context.Context, liveness *processplace.Liveness, db *stor
 	if err != nil {
 		return orchd.LeaseResult{}, err
 	}
-	var space *string
+	var space orchd.Optional[string]
 	if view != nil {
-		space = view.Environment.Space.Pointer()
+		space = view.Environment.Space
 	}
 	if err := policy.AssertNameFree(open, held, name, space); err != nil {
 		return orchd.LeaseResult{}, err

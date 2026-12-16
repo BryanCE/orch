@@ -72,20 +72,20 @@ func closeEachTarget(ctx context.Context, services closeServices, targets []clos
 			continue
 		}
 		seen[target.Key] = struct{}{}
-		handle := target.Handle.Pointer()
+		handle := target.Handle
 		name := target.Name
 		result := closeOne(ctx, services, target)
 		if result.Failure != nil {
 			failure := result.Failure.Error()
-			logger.Error("close.failed", orchlog.Text("target", target.Key), orchlog.TextOrNull("handle", orchd.OfPointer(handle)), orchlog.Text("error", failure))
-			sweep.results = append(sweep.results, closeOutcome{Target: target.Key, Handle: orchd.OfPointer(handle), Outcome: "error", Error: orchd.Some(failure)})
+			logger.Error("close.failed", orchlog.Text("target", target.Key), orchlog.TextOrNull("handle", handle), orchlog.Text("error", failure))
+			sweep.results = append(sweep.results, closeOutcome{Target: target.Key, Handle: handle, Outcome: "error", Error: orchd.Some(failure)})
 			if !asJSON {
 				commands.Print(fmt.Sprintf("Could not close %s: %s\n", name, failure))
 			}
 			continue
 		}
 		sweep.closed = append(sweep.closed, target.Key)
-		sweep.results = append(sweep.results, closeOutcome{Target: target.Key, Handle: orchd.OfPointer(handle), Outcome: "done"})
+		sweep.results = append(sweep.results, closeOutcome{Target: target.Key, Handle: handle, Outcome: "done"})
 		if !asJSON {
 			ending := " (already stopped)."
 			if result.Stopped {

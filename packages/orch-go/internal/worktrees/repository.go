@@ -96,10 +96,10 @@ func linkedRoot(directory, marker string) (string, error) {
 // RepositoryRootOf returns the main root of the repository directory sits in, or nil outside one. Every
 // linked worktree answers with the same root. It walks up the directories rather than asking git, because
 // it runs on every peer resolution, and a subprocess per check is not affordable there.
-func RepositoryRootOf(directory string) (*string, error) {
+func RepositoryRootOf(directory string) (orchd.Optional[string], error) {
 	current, err := filepath.Abs(directory)
 	if err != nil {
-		return nil, err
+		return orchd.Optional[string]{}, err
 	}
 	for {
 		marker := filepath.Join(current, ".git")
@@ -108,14 +108,14 @@ func RepositoryRootOf(directory string) (*string, error) {
 			if info.Mode().IsRegular() {
 				root, err = linkedRoot(current, marker)
 				if err != nil {
-					return nil, err
+					return orchd.Optional[string]{}, err
 				}
 			}
-			return &root, nil
+			return orchd.Some(root), nil
 		}
 		parent := filepath.Dir(current)
 		if parent == current {
-			return nil, nil
+			return orchd.Optional[string]{}, nil
 		}
 		current = parent
 	}
@@ -123,7 +123,7 @@ func RepositoryRootOf(directory string) (*string, error) {
 
 // RepositoryCommonRoot returns the main repository root shared by every linked worktree. It throws outside one.
 func RepositoryCommonRoot(directory string) (string, error) {
-	var root *string
+	var root orchd.Optional[string]
 	if _, err := os.Stat(directory); err == nil {
 		found, rootErr := RepositoryRootOf(directory)
 		if rootErr != nil {
@@ -131,10 +131,10 @@ func RepositoryCommonRoot(directory string) (string, error) {
 		}
 		root = found
 	}
-	if root == nil {
+	if !root.Set {
 		return "", fmt.Errorf("Worktree mode requires a git repository: %s", directory)
 	}
-	return *root, nil
+	return root.Value, nil
 }
 
 // CheckedOutBranch returns the branch checked out at directory. It throws on a detached HEAD: nothing can land there.

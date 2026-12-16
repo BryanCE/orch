@@ -287,10 +287,10 @@ func registerAgentTools(harness types.HarnessApi, presence *agentPresence, optio
 		if message.Usage != nil {
 			usage := *message.Usage
 			withPresenceLock(presence, func() {
-				presence.State.Tokens.Input += orZero(usage.Input.Pointer())
-				presence.State.Tokens.Output += orZero(usage.Output.Pointer())
-				presence.State.Tokens.CacheRead += orZero(usage.CacheRead.Pointer())
-				presence.State.Tokens.CacheWrite += orZero(usage.CacheWrite.Pointer())
+				presence.State.Tokens.Input += orZero(usage.Input)
+				presence.State.Tokens.Output += orZero(usage.Output)
+				presence.State.Tokens.CacheRead += orZero(usage.CacheRead)
+				presence.State.Tokens.CacheWrite += orZero(usage.CacheWrite)
 				presence.State.Cost += session.SessionUsageCost(usage)
 			})
 		}
@@ -449,11 +449,11 @@ func eventHas(event json.RawMessage, keys ...string) (map[string]json.RawMessage
 }
 
 // orZero is the value of an optional count, or zero when it is absent.
-func orZero(value *float64) float64 {
-	if value == nil {
+func orZero(value orchd.Optional[float64]) float64 {
+	if !value.Set {
 		return 0
 	}
-	return *value
+	return value.Value
 }
 
 // notificationModel names the model the way a notification shows it: "id:thinking", with no trailing colon.

@@ -147,12 +147,12 @@ func agentHostOf(ctx context.Context, q queryer, agentID string) (types.AgentLoc
 
 // registeredKind is the kind a registering caller is filed as. A raw terminal is the operator, unless a spawner is
 // named: then it is the agent it was started inside, and the store refuses to file it as the operator.
-func registeredKind(harnessID string, spawnedBy *string) (types.CallerKind, error) {
+func registeredKind(harnessID string, spawnedBy orchd.Optional[string]) (types.CallerKind, error) {
 	if harnessID != operatorHarnessID {
 		return orchd.CallerKindSession, nil
 	}
-	if spawnedBy != nil {
-		return "", fmt.Errorf("a %s process started inside agent %s is that agent; it is never filed as the operator", operatorHarnessID, *spawnedBy)
+	if spawnedBy.Set {
+		return "", fmt.Errorf("a %s process started inside agent %s is that agent; it is never filed as the operator", operatorHarnessID, spawnedBy.Value)
 	}
 	return orchd.CallerKindOperator, nil
 }
@@ -668,10 +668,10 @@ func (s *Store) GetOrCreateSessionAgent(ctx context.Context, input types.Session
 				return err
 			}
 		}
-		var parentID *string
+		var parentID orchd.Optional[string]
 		root := id
 		if parent != nil {
-			parentID = &parent.ID
+			parentID = orchd.Some(parent.ID)
 			root = parent.RootAgentID
 		}
 		kind, err := registeredKind(input.HarnessID, parentID)
@@ -679,7 +679,7 @@ func (s *Store) GetOrCreateSessionAgent(ctx context.Context, input types.Session
 			return err
 		}
 		row := AgentsRow{
-			ID: id, SpawnedBy: orchd.OfPointer(parentID), RootAgentID: root, HarnessID: input.HarnessID,
+			ID: id, SpawnedBy: parentID, RootAgentID: root, HarnessID: input.HarnessID,
 			Name: input.HarnessID + "-" + id[:8], Label: orchd.Some(input.Label), Kind: string(kind), SessionToken: token, CreatedAt: now,
 		}
 		if err := insertAgentRow(ctx, s.db, row); err != nil {

@@ -29,7 +29,7 @@ func SpaceName(id orchd.Optional[string], names map[string]string) orchd.Optiona
 }
 
 // SameSpace matches only when both keys carry the same space.
-func SameSpace(a, b *string) bool { return a != nil && b != nil && *a == *b }
+func SameSpace(a, b orchd.Optional[string]) bool { return a.Set && b.Set && a.Value == b.Value }
 
 // WithinSpaceCeiling checks whether an agent fits within a listing's space ceiling.
 func WithinSpaceCeiling(agentSpace string, ceiling orchd.Optional[string]) bool {
@@ -37,13 +37,13 @@ func WithinSpaceCeiling(agentSpace string, ceiling orchd.Optional[string]) bool 
 }
 
 // ScopeToSpace scopes items to the caller's space unless explicitly unscoped.
-func ScopeToSpace[T any](spaceOfKey spaceLookup, items []T, keyOf func(T) *string, currentSpace *string, all bool) []T {
-	if all || currentSpace == nil {
+func ScopeToSpace[T any](spaceOfKey spaceLookup, items []T, keyOf func(T) *string, currentSpace orchd.Optional[string], all bool) []T {
+	if all || !currentSpace.Set {
 		return items
 	}
 	out := make([]T, 0, len(items))
 	for _, item := range items {
-		if SameSpace(spaceOfKey(keyOf(item)), currentSpace) {
+		if SameSpace(orchd.OfPointer(spaceOfKey(keyOf(item))), currentSpace) {
 			out = append(out, item)
 		}
 	}

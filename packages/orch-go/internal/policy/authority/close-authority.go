@@ -52,37 +52,37 @@ func Sweeps(ctx context.Context, db *store.Store, callerId, agentId string) (boo
 }
 
 // RefuseClose returns nil when the caller may end this agent; otherwise it returns the refusal to print.
-func RefuseClose(ctx context.Context, db *store.Store, authority types.CloseAuthority, agentId string) (*string, error) {
+func RefuseClose(ctx context.Context, db *store.Store, authority types.CloseAuthority, agentId string) (orchd.Optional[string], error) {
 	if authority.Kind == "human" {
-		return nil, nil
+		return orchd.Optional[string]{}, nil
 	}
 	owns, err := OwnsAgent(ctx, db, authority.AgentID, agentId)
 	if err != nil {
-		return nil, err
+		return orchd.Optional[string]{}, err
 	}
 	if owns {
-		return nil, nil
+		return orchd.Optional[string]{}, nil
 	}
 	view, err := db.AgentView(ctx, agentId)
 	if err != nil {
-		return nil, err
+		return orchd.Optional[string]{}, err
 	}
 	name := agentId
-	var owner *string
+	var owner orchd.Optional[string]
 	if view != nil {
 		if view.Name != "" {
 			name = view.Name
 		}
-		owner = view.SpawnedByName.Pointer()
-		if owner == nil {
-			owner = view.SpawnedBy.Pointer()
+		owner = view.SpawnedByName
+		if !owner.Set {
+			owner = view.SpawnedBy
 		}
 	}
 	var refusal string
-	if owner == nil {
+	if !owner.Set {
 		refusal = "cannot close " + name + ": it is not yours to close. Ask the user."
 	} else {
-		refusal = "cannot close " + name + ": it belongs to " + *owner + ". Ask " + *owner + ", or ask the user."
+		refusal = "cannot close " + name + ": it belongs to " + owner.Value + ". Ask " + owner.Value + ", or ask the user."
 	}
-	return &refusal, nil
+	return orchd.Some(refusal), nil
 }

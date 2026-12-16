@@ -170,7 +170,7 @@ func AdmitModelFor(ctx context.Context, state *server.DaemonState, packageRoot s
 	if err != nil {
 		return wire.AdmitModelResult{}, err
 	}
-	extension, err := pinnedExtension(ctx, state, current, adapter, params.Agent.Pointer())
+	extension, err := pinnedExtension(ctx, state, current, adapter, params.Agent)
 	if err != nil {
 		return wire.AdmitModelResult{}, err
 	}
@@ -179,13 +179,13 @@ func AdmitModelFor(ctx context.Context, state *server.DaemonState, packageRoot s
 
 // pinnedExtension returns the extension a model pin meets: the named agent's, else the one a launch
 // on these settings runs.
-func pinnedExtension(ctx context.Context, state *server.DaemonState, settings types.OrchSettings, adapter types.AgentAdapter, agent *string) (types.ExtensionRole, error) {
-	if agent == nil {
+func pinnedExtension(ctx context.Context, state *server.DaemonState, settings types.OrchSettings, adapter types.AgentAdapter, agent orchd.Optional[string]) (types.ExtensionRole, error) {
+	if !agent.Set {
 		value, ok := settings.Defaults.Extensions[adapter.Id]
 		return shared.SpawnExtension(adapter, orchd.Maybe(value, ok), settings.Timeouts.AdapterCommandMS, refusal.NewSpawnRefusalError)
 	}
 	db := state.Store.Get()
-	target, err := links.NormalizeControlTarget(ctx, db, state.Presence, *agent)
+	target, err := links.NormalizeControlTarget(ctx, db, state.Presence, agent.Value)
 	if err != nil {
 		return types.ExtensionRole{}, err
 	}

@@ -87,7 +87,7 @@ func processLookup(
 
 // Status is the fleet for caller, each row marked with whether a bridge is attached to its agent. It
 // logs what each phase of the build spent.
-func (fleet *Fleet) Status(ctx context.Context, caller *string) (orchd.FleetStatus, error) {
+func (fleet *Fleet) Status(ctx context.Context, caller orchd.Optional[string]) (orchd.FleetStatus, error) {
 	clock := NewPhaseClock(fleet.now)
 	built, err := fleet.Build(ctx, caller, clock.Lap)
 	if err != nil {
@@ -105,7 +105,7 @@ func (fleet *Fleet) Status(ctx context.Context, caller *string) (orchd.FleetStat
 
 // Build is the fleet status for caller: one row per agent, with the names every id a row points at
 // resolves to. lap marks the end of each phase.
-func (fleet *Fleet) Build(ctx context.Context, caller *string, lap func(phase string)) (orchd.FleetStatus, error) {
+func (fleet *Fleet) Build(ctx context.Context, caller orchd.Optional[string], lap func(phase string)) (orchd.FleetStatus, error) {
 	db := fleet.handle.Get()
 	settings, err := fleet.settings()
 	if err != nil {

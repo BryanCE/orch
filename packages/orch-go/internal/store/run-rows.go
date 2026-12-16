@@ -28,7 +28,7 @@ func (s *Store) UpsertRun(ctx context.Context, run orchd.RunRecord) error {
 		result = &resultText
 	}
 	if err := s.QueueWrite(ctx, func(ctx context.Context, q queryer) error {
-		_, err := q.Exec(ctx, stmt("INSERT INTO runs (dispatch_id, agent_key, adapter, model, space, task, state, started_at, finished_at, tokens_in, tokens_out, cache_read, cache_write, cost, turns, result, last_error) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?) ON CONFLICT(dispatch_id) DO UPDATE SET agent_key=excluded.agent_key, adapter=excluded.adapter, model=excluded.model, space=excluded.space, task=excluded.task, state=excluded.state, finished_at=excluded.finished_at, tokens_in=excluded.tokens_in, tokens_out=excluded.tokens_out, cache_read=excluded.cache_read, cache_write=excluded.cache_write, cost=excluded.cost, turns=excluded.turns, result=excluded.result, last_error=excluded.last_error", run.DispatchId, run.AgentKey, textColumn(run.Adapter), textColumn(run.Model), textColumn(run.Space), textColumn(run.Task), run.State, int64(run.StartedAt), nullableInt(run.FinishedAt.Pointer()), nullableInt(run.TokensIn.Pointer()), nullableInt(run.TokensOut.Pointer()), nullableInt(run.CacheRead.Pointer()), nullableInt(run.CacheWrite.Pointer()), run.Cost.Pointer(), nullableInt(run.Turns.Pointer()), result, textColumn(run.LastError)))
+		_, err := q.Exec(ctx, stmt("INSERT INTO runs (dispatch_id, agent_key, adapter, model, space, task, state, started_at, finished_at, tokens_in, tokens_out, cache_read, cache_write, cost, turns, result, last_error) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?) ON CONFLICT(dispatch_id) DO UPDATE SET agent_key=excluded.agent_key, adapter=excluded.adapter, model=excluded.model, space=excluded.space, task=excluded.task, state=excluded.state, finished_at=excluded.finished_at, tokens_in=excluded.tokens_in, tokens_out=excluded.tokens_out, cache_read=excluded.cache_read, cache_write=excluded.cache_write, cost=excluded.cost, turns=excluded.turns, result=excluded.result, last_error=excluded.last_error", run.DispatchId, run.AgentKey, textColumn(run.Adapter), textColumn(run.Model), textColumn(run.Space), textColumn(run.Task), run.State, int64(run.StartedAt), nullableInt(run.FinishedAt), nullableInt(run.TokensIn), nullableInt(run.TokensOut), nullableInt(run.CacheRead), nullableInt(run.CacheWrite), run.Cost.Pointer(), nullableInt(run.Turns), result, textColumn(run.LastError)))
 		return err
 	}); err != nil {
 		return err
@@ -43,11 +43,11 @@ func (s *Store) UpsertRun(ctx context.Context, run orchd.RunRecord) error {
 		return nil
 	})
 }
-func nullableInt(value *float64) *int64 {
-	if value == nil {
+func nullableInt(value orchd.Optional[float64]) *int64 {
+	if !value.Set {
 		return nil
 	}
-	converted := int64(*value)
+	converted := int64(value.Value)
 	return &converted
 }
 func runFromRow(row RunsRow) (orchd.RunRecord, error) {

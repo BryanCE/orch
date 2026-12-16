@@ -293,12 +293,12 @@ func reportSpawnResults(ctx context.Context, services types.DaemonClient, self c
 	if warnings == nil {
 		warnings = []string{}
 	}
-	var registeredOutput *float64
+	var registeredOutput orchd.Optional[float64]
 	if registered != nil {
 		value := float64(*registered)
-		registeredOutput = &value
+		registeredOutput = orchd.Some(value)
 	}
-	return commands.PrintJSON(orchd.SpawnPlaced{Backend: string(spawned.Backend), Tab: spawned.Tab, Agents: createdAgents(created), Requested: float64(spawned.Requested), Created: float64(len(created)), Registered: orchd.OfPointer(registeredOutput), Warnings: warnings, Dispatches: dispatches, Daemon: daemon}, false)
+	return commands.PrintJSON(orchd.SpawnPlaced{Backend: string(spawned.Backend), Tab: spawned.Tab, Agents: createdAgents(created), Requested: float64(spawned.Requested), Created: float64(len(created)), Registered: registeredOutput, Warnings: warnings, Dispatches: dispatches, Daemon: daemon}, false)
 }
 
 // reportHeadlessSpawn reports a headless fleet: the same gate the placed path uses, since returning
@@ -335,10 +335,10 @@ func reportHeadlessSpawn(ctx context.Context, services types.DaemonClient, reque
 		return nil
 	}
 	registered := registeredCount(confirmed)
-	var registeredOutput *float64
+	var registeredOutput orchd.Optional[float64]
 	if registered != nil {
 		value := float64(*registered)
-		registeredOutput = &value
+		registeredOutput = orchd.Some(value)
 	}
-	return commands.PrintJSON(orchd.SpawnHeadless{Backend: string(spawned.Backend), Agents: createdAgents(created), Requested: float64(spawned.Requested), Created: float64(len(created)), Registered: orchd.OfPointer(registeredOutput)}, false)
+	return commands.PrintJSON(orchd.SpawnHeadless{Backend: string(spawned.Backend), Agents: createdAgents(created), Requested: float64(spawned.Requested), Created: float64(len(created)), Registered: registeredOutput}, false)
 }

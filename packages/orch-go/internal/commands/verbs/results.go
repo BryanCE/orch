@@ -253,11 +253,11 @@ func CmdQuestions(ctx context.Context, services types.Services, args []string) e
 	return writeQuestions(ctx, client, options, types.Millis(services.Now()))
 }
 
-func orDash(value *string) string {
-	if value == nil || *value == "" {
+func orDash(value orchd.Optional[string]) string {
+	if !value.Set || value.Value == "" {
 		return "-"
 	}
-	return *value
+	return value.Value
 }
 
 func isoTime(millis float64) string {
@@ -297,7 +297,7 @@ func writeQuestions(ctx context.Context, services types.DaemonClient, options qu
 	showSpace := options.all && len(spaces) > 1
 	blocks := make([]string, len(pending))
 	for i, view := range pending {
-		label := orDash(view.Name.Pointer())
+		label := orDash(view.Name)
 		name := label
 		if showSpace {
 			name = view.Space.Else("-").Value + " / " + label
@@ -431,11 +431,11 @@ func writeTailJSON(target string, host, sessionPath orchd.Optional[string], view
 	}, true) + "\n")
 }
 
-func costOf(cost *float64) float64 {
-	if cost == nil {
+func costOf(cost orchd.Optional[float64]) float64 {
+	if !cost.Set {
 		return 0
 	}
-	return *cost
+	return cost.Value
 }
 
 func writeTailText(host, sessionPath orchd.Optional[string], view orchd.SessionView, lines int64) {
@@ -444,7 +444,7 @@ func writeTailText(host, sessionPath orchd.Optional[string], view orchd.SessionV
 	if view.Turns.Set {
 		turns = js.Number(float64(view.Turns.Value))
 	}
-	commands.Print(fmt.Sprintf("%ssession: %s\nmodel: %s   cost: $%.4f   turns: %s\n\n", commands.HostLine(host), path, formatViewModel(view, "-"), costOf(view.Cost.Pointer()), turns))
+	commands.Print(fmt.Sprintf("%ssession: %s\nmodel: %s   cost: $%.4f   turns: %s\n\n", commands.HostLine(host), path, formatViewModel(view, "-"), costOf(view.Cost), turns))
 	if len(view.Entries) > 0 {
 		commands.Print(tailEntries(view.Entries, lines) + "\n")
 	} else {
@@ -536,7 +536,7 @@ func writeSessionText(host orchd.Optional[string], sessionPath string, view *orc
 		if view.Turns.Set {
 			turns = js.Number(float64(view.Turns.Value))
 		}
-		cost = costOf(view.Cost.Pointer())
+		cost = costOf(view.Cost)
 		tokens = view.Tokens
 		model = formatViewModel(*view, "(none)")
 	}

@@ -38,7 +38,7 @@ func TestProjectSettingsWithoutAgentRow(t *testing.T) {
 		t.Fatal(err)
 	}
 	cwd := "/asked/from"
-	if _, err := LockRulingSettings(ctx, state, nil, cwd); err != nil {
+	if _, err := LockRulingSettings(ctx, state, orchd.Optional[string]{}, cwd); err != nil {
 		t.Fatal(err)
 	}
 	if len(requested) != 3 || requested[0].Set || requested[1].Set || requested[2] != orchd.Some(cwd) {

@@ -11,7 +11,7 @@ func TestLocalProcessParity(t *testing.T) {
 	for _, call := range parity.LiveCalls(t, "scripts/parity/local-process.ts") {
 		switch call.Fn {
 		case "observedHere":
-			got, err := ObservedHere(parity.Arg[int64](t, call, 0), parity.Arg[*string](t, call, 1))
+			got, err := ObservedHere(parity.Arg[int64](t, call, 0), orchd.OfPointer(parity.Arg[*string](t, call, 1)))
 			if err != nil {
 				parity.Same(t, call, err)
 			} else {
@@ -25,7 +25,7 @@ func TestLocalProcessParity(t *testing.T) {
 				parity.Same(t, call, got)
 			}
 		case "hostedHere":
-			got, err := HostedHere(parity.Arg[int64](t, call, 0), parity.Arg[*string](t, call, 1))
+			got, err := HostedHere(parity.Arg[int64](t, call, 0), orchd.OfPointer(parity.Arg[*string](t, call, 1)))
 			if err != nil {
 				parity.Same(t, call, err)
 			} else {

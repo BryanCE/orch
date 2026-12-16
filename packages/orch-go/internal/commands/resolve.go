@@ -23,18 +23,18 @@ type ResolvedLifecycle = wire.ResolveLifecycleResult
 
 // TargetName is a resolved target's name: its agent row's, else the entity's, else its key.
 func TargetName(resolved ResolvedTarget) string {
-	name := resolved.Entity.Name.Pointer()
+	name := resolved.Entity.Name
 	if resolved.View != nil {
-		name = &resolved.View.Name
+		name = orchd.Some(resolved.View.Name)
 	}
 	return shared.DisplayName(name, resolved.Entity.Key)
 }
 
 // LifecycleTargetName is a resolved lifecycle target's name: its agent row's, else the entity's, else its key.
 func LifecycleTargetName(resolved ResolvedLifecycle) string {
-	name := resolved.Entity.Name.Pointer()
+	name := resolved.Entity.Name
 	if resolved.View != nil {
-		name = &resolved.View.Name
+		name = orchd.Some(resolved.View.Name)
 	}
 	return shared.DisplayName(name, resolved.Entity.Key)
 }
@@ -59,7 +59,7 @@ func ResolveOwnedLifecycle(ctx context.Context, services types.DaemonClient, sel
 	if err != nil {
 		return ResolvedLifecycle{}, err
 	}
-	if err := RefuseForeignHolder(self, target, resolved.Holder.Pointer(), resolved.CallerOwns, steal); err != nil {
+	if err := RefuseForeignHolder(self, target, resolved.Holder, resolved.CallerOwns, steal); err != nil {
 		return ResolvedLifecycle{}, err
 	}
 	return resolved, nil
@@ -94,12 +94,12 @@ type ResolveOptions struct {
 
 // RefuseForeignHolder refuses a target a live foreign holder owns, unless the caller passed --steal.
 // It takes the resolved target's holder and whether the caller owns it.
-func RefuseForeignHolder(self CallerSelf, target string, holder *string, callerOwns bool, override bool) error {
+func RefuseForeignHolder(self CallerSelf, target string, holder orchd.Optional[string], callerOwns bool, override bool) error {
 	if override {
 		return RefuseNonOperatorOverride(self, "--steal")
 	}
-	if holder != nil && !callerOwns {
-		return refusal.Die("Target \"" + target + "\" is owned by " + *holder + ". Use --steal to override.")
+	if holder.Set && !callerOwns {
+		return refusal.Die("Target \"" + target + "\" is owned by " + holder.Value + ". Use --steal to override.")
 	}
 	return nil
 }
@@ -140,7 +140,7 @@ func ResolveOwnedTarget(ctx context.Context, services types.DaemonClient, self C
 		return ResolvedTarget{}, err
 	}
 	if !options.Override {
-		if err := RefuseForeignHolder(self, target, resolved.Holder.Pointer(), resolved.CallerOwns, false); err != nil {
+		if err := RefuseForeignHolder(self, target, resolved.Holder, resolved.CallerOwns, false); err != nil {
 			return ResolvedTarget{}, err
 		}
 	}

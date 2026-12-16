@@ -226,7 +226,7 @@ func LivePresenceHolders(orchDir types.OrchDir, probe processidentity.InstancePr
 		return liveHolders{Workers: []string{}, Registered: []string{}}, nil
 	}
 	for _, row := range rows {
-		local, err := processidentity.LocalProcessOf(orchd.HostedProcess{Host: orchd.HostId(row.HostID), Pid: row.Pid, StartToken: orchd.OfPointer(connectionNullableString(row.StartToken))})
+		local, err := processidentity.LocalProcessOf(orchd.HostedProcess{Host: orchd.HostId(row.HostID), Pid: row.Pid, StartToken: connectionNullableString(row.StartToken)})
 		if err == nil && local != nil {
 			if !processidentity.RecordedInstanceIsLive(types.LocalProcess{ProcessInstance: orchd.ProcessInstance{Pid: local.Pid, StartToken: local.StartToken}}, probe) {
 				continue
@@ -241,11 +241,11 @@ func LivePresenceHolders(orchDir types.OrchDir, probe processidentity.InstancePr
 	return result, nil
 }
 
-func connectionNullableString(value sql.NullString) *string {
+func connectionNullableString(value sql.NullString) orchd.Optional[string] {
 	if !value.Valid {
-		return nil
+		return orchd.Optional[string]{}
 	}
-	return &value.String
+	return orchd.Some(value.String)
 }
 
 // readOnly is the query that opens a database file for reading only.

@@ -124,9 +124,9 @@ func CmdRename(ctx context.Context, services types.Services, args []string) erro
 	handle := commands.PlaceLabel(resolved)
 	targetName := handle
 	if resolved.View != nil {
-		targetName = shared.DisplayName(&resolved.View.Name, resolved.Key)
+		targetName = shared.DisplayName(orchd.Some(resolved.View.Name), resolved.Key)
 	}
-	if err := commands.RefuseForeignHolder(self, target, resolved.Holder.Pointer(), resolved.CallerOwns, steal); err != nil {
+	if err := commands.RefuseForeignHolder(self, target, resolved.Holder, resolved.CallerOwns, steal); err != nil {
 		return err
 	}
 	key := resolved.Key

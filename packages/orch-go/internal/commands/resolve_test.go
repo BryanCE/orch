@@ -2,6 +2,7 @@ package commands
 
 import (
 	"encoding/json"
+	"github.com/BryanCE/orch/packages/orch-go/internal/orchd"
 	"testing"
 )
 
@@ -49,15 +50,15 @@ func TestPlaceLabel(t *testing.T) {
 
 func TestRefuseForeignHolder(t *testing.T) {
 	holder := "other"
-	err := RefuseForeignHolder(CallerSelf{}, "ctx", &holder, false, false)
+	err := RefuseForeignHolder(CallerSelf{}, "ctx", orchd.Some(holder), false, false)
 	want := `Target "ctx" is owned by other. Use --steal to override.`
 	if err == nil || err.Error() != want {
 		t.Fatalf("RefuseForeignHolder = %v, want %q", err, want)
 	}
-	if err := RefuseForeignHolder(CallerSelf{}, "ctx", &holder, true, false); err != nil {
+	if err := RefuseForeignHolder(CallerSelf{}, "ctx", orchd.Some(holder), true, false); err != nil {
 		t.Fatalf("an owner is refused: %v", err)
 	}
-	if err := RefuseForeignHolder(CallerSelf{}, "ctx", nil, false, false); err != nil {
+	if err := RefuseForeignHolder(CallerSelf{}, "ctx", orchd.Optional[string]{}, false, false); err != nil {
 		t.Fatalf("an unheld target is refused: %v", err)
 	}
 }

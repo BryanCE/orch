@@ -19,8 +19,8 @@ func tunedOf(settings *types.OrchSettings) types.TunedSettings {
 	tuned.Mail.ToOrch = settings.Mail.ToOrch
 	tuned.Queue.MaxRetries = settings.Queue.MaxRetries
 	tuned.Queue.DispatchConcurrency = settings.Queue.DispatchConcurrency
-	if days := settings.Retention.EndedAgentsDays.Pointer(); days != nil {
-		whole := int64(*days)
+	if days := settings.Retention.EndedAgentsDays; days.Set {
+		whole := int64(days.Value)
 		tuned.Retention.EndedAgentsDays = orchd.Some(whole)
 	}
 	tuned.Retention.EndedAgentRowsMs = settings.Retention.EndedAgentRowsMS
@@ -30,8 +30,8 @@ func tunedOf(settings *types.OrchSettings) types.TunedSettings {
 	tuned.Retention.OutboxDays = settings.Retention.OutboxDays
 	tuned.Retention.ControlOutcomesDays = settings.Retention.ControlOutcomesDays
 	tuned.Retention.LogsDays = settings.Retention.LogsDays
-	if interval := settings.Retention.SweepIntervalMS.Pointer(); interval != nil {
-		tuned.Retention.SweepIntervalMs = *interval
+	if interval := settings.Retention.SweepIntervalMS; interval.Set {
+		tuned.Retention.SweepIntervalMs = interval.Value
 	}
 	tuned.Lock.Retries = settings.Lock.Retries
 	tuned.Lock.IntervalMs = settings.Lock.IntervalMS

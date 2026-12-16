@@ -95,7 +95,7 @@ func hostRows(ctx context.Context, state *server.DaemonState, rows []orchd.Statu
 
 // StatusAnywhere answers the fleet's rows, each agent on a linked host carrying what that host knows of it now.
 func StatusAnywhere(ctx context.Context, state *server.DaemonState, params wire.StatusParams) (wire.StatusResult, error) {
-	local, err := state.Fleet.Status(ctx, params.Caller.Pointer())
+	local, err := state.Fleet.Status(ctx, params.Caller)
 	if err != nil {
 		return wire.StatusResult{}, err
 	}
@@ -112,7 +112,7 @@ func StatusAnywhere(ctx context.Context, state *server.DaemonState, params wire.
 		// Its host is offline: it still runs in the environment that host last named.
 		if row.HostOffline != nil {
 			if environment, known := state.StatusCache.Backend(row.Key); known {
-				row.Backend = orchd.OfPointer(environment)
+				row.Backend = environment
 			}
 		}
 		rows = append(rows, row)
@@ -129,7 +129,7 @@ func PeerStatus(ctx context.Context, state *server.DaemonState, request types.Rp
 		return wire.PeerStatusResult{}, err
 	}
 	db := state.Store.Get()
-	fleet, err := state.Fleet.Status(ctx, nil)
+	fleet, err := state.Fleet.Status(ctx, orchd.Optional[string]{})
 	if err != nil {
 		return wire.PeerStatusResult{}, err
 	}

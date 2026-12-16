@@ -157,11 +157,11 @@ func sessionContext(state *DaemonState, key string) (types.SessionOpenContext, e
 }
 
 // sessionOpen is the open request for a new session, or for the existing one sessionID names.
-func sessionOpen(cwd string, sessionID *string) types.SessionOpen {
-	if sessionID == nil {
+func sessionOpen(cwd string, sessionID orchd.Optional[string]) types.SessionOpen {
+	if !sessionID.Set {
 		return types.SessionOpenNew{Cwd: cwd}
 	}
-	return types.SessionOpenExisting{Cwd: cwd, SessionId: *sessionID}
+	return types.SessionOpenExisting{Cwd: cwd, SessionId: sessionID.Value}
 }
 
 // publishTo hands an event orchd's own work raised to the daemon's notification path.
@@ -368,7 +368,7 @@ func reportAttached(ctx context.Context, state *DaemonState, key string, link ty
 // driver starts the agent's own process or lends a shared one. sessionID nil opens a new session; otherwise
 // it opens that one. A load that replays the whole conversation sets the session log aside and writes it
 // anew; a load that fails puts it back. recording says whether the agent is new or exists.
-func StartSessionAgent(ctx context.Context, state *DaemonState, adapter types.AgentAdapter, opts types.BackendSpawnOpts, sessionID *string, recording held.HeldRecording) (backends.LaunchedAgent, error) {
+func StartSessionAgent(ctx context.Context, state *DaemonState, adapter types.AgentAdapter, opts types.BackendSpawnOpts, sessionID orchd.Optional[string], recording held.HeldRecording) (backends.LaunchedAgent, error) {
 	driver, err := RequireSessionDriver(adapter, opts.Form)
 	if err != nil {
 		return backends.LaunchedAgent{}, err
@@ -603,7 +603,7 @@ func (prepared *preparedTerminal) Abandon()                        { prepared.ab
 
 // PrepareTerminal opens a terminal agent's session on its harness's server: a fresh one, or the one
 // sessionID names. What the terminal runs and needs comes back with it.
-func PrepareTerminal(ctx context.Context, state *DaemonState, adapter types.AgentAdapter, role types.TerminalAttachRole, opts types.BackendSpawnOpts, sessionID *string) (types.PreparedTerminal, error) {
+func PrepareTerminal(ctx context.Context, state *DaemonState, adapter types.AgentAdapter, role types.TerminalAttachRole, opts types.BackendSpawnOpts, sessionID orchd.Optional[string]) (types.PreparedTerminal, error) {
 	key, err := held.HeldKeyOf(adapter, opts)
 	if err != nil {
 		return nil, err
@@ -643,7 +643,7 @@ func PrepareTerminal(ctx context.Context, state *DaemonState, adapter types.Agen
 
 // StartAttachedTerminal starts a terminal agent in a PTY orchd holds, its terminal program attached to its
 // session on the harness's server: the one sessionID names, or a fresh one.
-func StartAttachedTerminal(ctx context.Context, state *DaemonState, adapter types.AgentAdapter, role types.TerminalAttachRole, opts types.BackendSpawnOpts, sessionID *string, recording held.HeldRecording) (backends.LaunchedAgent, error) {
+func StartAttachedTerminal(ctx context.Context, state *DaemonState, adapter types.AgentAdapter, role types.TerminalAttachRole, opts types.BackendSpawnOpts, sessionID orchd.Optional[string], recording held.HeldRecording) (backends.LaunchedAgent, error) {
 	prepared, err := PrepareTerminal(ctx, state, adapter, role, opts, sessionID)
 	if err != nil {
 		return backends.LaunchedAgent{}, err
@@ -672,7 +672,7 @@ func TerminalPreparer(state *DaemonState) types.TerminalPreparer {
 		if role == nil || types.FormStdio(opts.Form) != types.StdioKindTerminal {
 			return nil, nil
 		}
-		return PrepareTerminal(ctx, state, adapter, role, opts, nil)
+		return PrepareTerminal(ctx, state, adapter, role, opts, orchd.Optional[string]{})
 	}
 }
 

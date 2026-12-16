@@ -21,22 +21,22 @@ import (
 
 // LeadOf is an agent's lead: the holder of its lease, else the agent that spawned it. It is nil
 // when the agent has neither.
-func LeadOf(ctx context.Context, db *store.Store, id string) (*string, error) {
+func LeadOf(ctx context.Context, db *store.Store, id string) (orchd.Optional[string], error) {
 	lease, err := db.CurrentLease(ctx, id)
 	if err != nil {
-		return nil, err
+		return orchd.Optional[string]{}, err
 	}
 	if lease != nil {
-		return &lease.OrchID, nil
+		return orchd.Some(lease.OrchID), nil
 	}
 	view, err := db.AgentView(ctx, id)
 	if err != nil {
-		return nil, err
+		return orchd.Optional[string]{}, err
 	}
 	if view != nil {
-		return view.SpawnedBy.Pointer(), nil
+		return view.SpawnedBy, nil
 	}
-	return nil, nil
+	return orchd.Optional[string]{}, nil
 }
 
 // MessageEdge is the edge a message travels. `across` joins two leading orchs, `up` goes to the
@@ -73,7 +73,7 @@ func PeerEdge(ctx context.Context, db *store.Store, fleet types.OrchSettingsFlee
 	if err != nil {
 		return nil, err
 	}
-	if lead == nil || *lead != target {
+	if !lead.Set || lead.Value != target {
 		return nil, nil
 	}
 	if err := authority.SpaceWall(ctx, db, from, target, fleet.CrossSpace); err != nil {
@@ -97,7 +97,7 @@ func landingSetting(ctx context.Context, db *store.Store, mail types.OrchSetting
 	if err != nil {
 		return "", err
 	}
-	if lead != nil && *lead == string(target.ID) {
+	if lead.Set && lead.Value == string(target.ID) {
 		return mail.ToSpawner, nil
 	}
 	return mail.ToWorker, nil

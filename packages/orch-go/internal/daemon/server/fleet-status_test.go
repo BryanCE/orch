@@ -5,6 +5,7 @@ import (
 	"github.com/BryanCE/orch/packages/orch-go/internal/backends/registry"
 	"github.com/BryanCE/orch/packages/orch-go/internal/entities"
 	"github.com/BryanCE/orch/packages/orch-go/internal/log/logtest"
+	"github.com/BryanCE/orch/packages/orch-go/internal/orchd"
 	"github.com/BryanCE/orch/packages/orch-go/internal/presence"
 	testprobe "github.com/BryanCE/orch/packages/orch-go/internal/processidentity/processtest"
 	"github.com/BryanCE/orch/packages/orch-go/internal/processplace"
@@ -32,7 +33,7 @@ func emptyFleet(t *testing.T) (*Fleet, *logtest.Recorder) {
 func TestFleetBuildOfAnEmptyStoreLapsEachPhase(t *testing.T) {
 	fleet, _ := emptyFleet(t)
 	phases := []string{}
-	status, err := fleet.Build(context.Background(), nil, func(phase string) { phases = append(phases, phase) })
+	status, err := fleet.Build(context.Background(), orchd.Optional[string]{}, func(phase string) { phases = append(phases, phase) })
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -47,7 +48,7 @@ func TestFleetBuildOfAnEmptyStoreLapsEachPhase(t *testing.T) {
 
 func TestFleetStatusOfAnEmptyStoreLogsItsPhases(t *testing.T) {
 	fleet, logger := emptyFleet(t)
-	status, err := fleet.Status(context.Background(), nil)
+	status, err := fleet.Status(context.Background(), orchd.Optional[string]{})
 	if err != nil {
 		t.Fatal(err)
 	}

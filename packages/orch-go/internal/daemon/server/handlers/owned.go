@@ -5,6 +5,7 @@ import (
 
 	"github.com/BryanCE/orch/packages/orch-go/internal/daemon/server"
 	"github.com/BryanCE/orch/packages/orch-go/internal/entities"
+	"github.com/BryanCE/orch/packages/orch-go/internal/orchd"
 	"github.com/BryanCE/orch/packages/orch-go/internal/policy/authority"
 	"github.com/BryanCE/orch/packages/orch-go/internal/presence"
 	"github.com/BryanCE/orch/packages/orch-go/internal/protocol/wire"
@@ -32,9 +33,9 @@ func OwnedAgents(ctx context.Context, state *server.DaemonState, params wire.Own
 		if entity.Presence == nil || (params.Live && !types.NotDead(entity.Presence)) {
 			continue
 		}
-		var holder *string
+		var holder orchd.Optional[string]
 		if view := shared.ViewForKey(views, entity.Key); view != nil && view.HeldBy != nil {
-			holder = &view.HeldBy.OrchId
+			holder = orchd.Some(view.HeldBy.OrchId)
 		}
 		owns, err := authority.CallerOwns(ctx, db, params.Caller, entity.Key, holder)
 		if err != nil {

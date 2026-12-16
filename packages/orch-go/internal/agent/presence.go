@@ -451,10 +451,10 @@ func (p *agentPresence) UpdateContextUsage(ctx types.HarnessContext) {
 			continue
 		}
 		hasUsage = true
-		input += usageCount(message.Usage.Input.Pointer())
-		output += usageCount(message.Usage.Output.Pointer())
-		cacheRead += usageCount(message.Usage.CacheRead.Pointer())
-		cacheWrite += usageCount(message.Usage.CacheWrite.Pointer())
+		input += usageCount(message.Usage.Input)
+		output += usageCount(message.Usage.Output)
+		cacheRead += usageCount(message.Usage.CacheRead)
+		cacheWrite += usageCount(message.Usage.CacheWrite)
 	}
 	if hasUsage {
 		p.State.Tokens.Input = max(p.State.Tokens.Input, input)
@@ -481,11 +481,11 @@ func (p *agentPresence) UpdateContextUsage(ctx types.HarnessContext) {
 }
 
 // usageCount is a reported token count, zero when the session did not report it.
-func usageCount(count *float64) float64 {
-	if count == nil {
+func usageCount(count orchd.Optional[float64]) float64 {
+	if !count.Set {
 		return 0
 	}
-	return *count
+	return count.Value
 }
 
 // StopPresence detaches this session from orchd.

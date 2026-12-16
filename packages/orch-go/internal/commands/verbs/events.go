@@ -501,7 +501,7 @@ func eventsItems(ctx context.Context, services types.DaemonClient, options Event
 				live = append(live, presence)
 			}
 		}
-		scoped := shared.ScopeToSpace(shared.SpaceOfIn(views), live, func(presence orchd.PresenceEntry) *string { return &presence.Key }, self.Space.Pointer(), false)
+		scoped := shared.ScopeToSpace(shared.SpaceOfIn(views), live, func(presence orchd.PresenceEntry) *string { return &presence.Key }, self.Space, false)
 		for _, presence := range scoped {
 			items[presence.Key] = struct{}{}
 		}

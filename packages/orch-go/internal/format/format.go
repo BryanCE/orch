@@ -8,6 +8,7 @@ import (
 	"time"
 
 	"github.com/BryanCE/orch/packages/orch-go/internal/js"
+	"github.com/BryanCE/orch/packages/orch-go/internal/orchd"
 	"github.com/BryanCE/orch/packages/orch-go/internal/units"
 )
 
@@ -25,11 +26,11 @@ func FormatTimestamp(timestamp float64, precision string) string {
 }
 
 // FormatHostOffline describes a host whose link is down.
-func FormatHostOffline(host string, lastSeen *float64, now float64) string {
-	if lastSeen == nil {
+func FormatHostOffline(host string, lastSeen orchd.Optional[float64], now float64) string {
+	if !lastSeen.Set {
 		return host + " never reached"
 	}
-	return host + " offline, last seen " + FormatAgeAt(*lastSeen, now) + " ago"
+	return host + " offline, last seen " + FormatAgeAt(lastSeen.Value, now) + " ago"
 }
 
 // ageValue is one JSON value shape formatAge can read.

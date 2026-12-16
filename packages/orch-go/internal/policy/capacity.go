@@ -150,11 +150,11 @@ func FleetCapacityOf(views map[string]orchd.AgentView, presence map[string]*orch
 	for _, id := range spaceIDs {
 		name := shared.SpaceName(orchd.Some(id), settings.Spaces)
 		cap := settings.Fleet.MaxAgentsPerSpace[id]
-		capPtr := &cap
+		capPtr := orchd.Some(cap)
 		if _, ok := settings.Fleet.MaxAgentsPerSpace[id]; !ok {
-			capPtr = nil
+			capPtr = orchd.Optional[float64]{}
 		}
-		spaces = append(spaces, CapacitySpace{Name: name.Value, Used: counts[id], Cap: orchd.OfPointer(capPtr)})
+		spaces = append(spaces, CapacitySpace{Name: name.Value, Used: counts[id], Cap: capPtr})
 	}
 	var onHost float64
 	for _, view := range live {
@@ -218,19 +218,19 @@ func FormatCapacityLine(capacity FleetCapacity, selfID orchd.Optional[string]) s
 		if selfID == orchd.Some(pack.Root.Id) {
 			name = "you"
 		}
-		lines = append(lines, formatCapacityNumber("pack "+name, pack.Used, &pack.Cap))
+		lines = append(lines, formatCapacityNumber("pack "+name, pack.Used, orchd.Some(pack.Cap)))
 	}
 	for _, entry := range capacity.Spaces {
-		lines = append(lines, formatCapacityNumber("space "+entry.Name, entry.Used, entry.Cap.Pointer()))
+		lines = append(lines, formatCapacityNumber("space "+entry.Name, entry.Used, entry.Cap))
 	}
-	lines = append(lines, formatCapacityNumber("host "+capacity.Total.Host, capacity.Total.Used, capacity.Total.Cap.Pointer()))
+	lines = append(lines, formatCapacityNumber("host "+capacity.Total.Host, capacity.Total.Used, capacity.Total.Cap))
 	return joinCapacity(lines)
 }
 
-func formatCapacityNumber(label string, used float64, cap *float64) string {
+func formatCapacityNumber(label string, used float64, cap orchd.Optional[float64]) string {
 	capText := "unlimited"
-	if cap != nil {
-		capText = js.Number(*cap)
+	if cap.Set {
+		capText = js.Number(cap.Value)
 	}
 	return label + " " + js.Number(used) + "/" + capText
 }

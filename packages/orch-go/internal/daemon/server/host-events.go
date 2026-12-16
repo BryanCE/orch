@@ -69,8 +69,8 @@ func (run reportedRun) patch() types.PlaceFreeStatusPatch {
 	var tokens *orchd.ReportedTokens
 	if run.tokens != nil {
 		tokens = &orchd.ReportedTokens{
-			Input: floatOrZero(run.tokens.Input.Pointer()), Output: floatOrZero(run.tokens.Output.Pointer()),
-			CacheRead: floatOrZero(run.tokens.CacheRead.Pointer()), CacheWrite: floatOrZero(run.tokens.CacheWrite.Pointer()),
+			Input: floatOrZero(run.tokens.Input), Output: floatOrZero(run.tokens.Output),
+			CacheRead: floatOrZero(run.tokens.CacheRead), CacheWrite: floatOrZero(run.tokens.CacheWrite),
 		}
 	}
 	return types.PlaceFreeStatusPatch{
@@ -80,11 +80,11 @@ func (run reportedRun) patch() types.PlaceFreeStatusPatch {
 	}
 }
 
-func floatOrZero(value *float64) float64 {
-	if value == nil {
+func floatOrZero(value orchd.Optional[float64]) float64 {
+	if !value.Set {
 		return 0
 	}
-	return *value
+	return value.Value
 }
 
 // stringPointer returns a pointer to a copy of value.
@@ -131,8 +131,8 @@ func ApplyHostEvent(ctx context.Context, state *DaemonState, host types.LinkedHo
 				return err
 			}
 			name := eventKey(event)
-			if agent != nil {
-				name = *agent
+			if agent.Set {
+				name = agent.Value
 			}
 			newState, err := eventNewState(event)
 			if err != nil {
@@ -300,16 +300,16 @@ func stateThere(row *orchd.StatusRow) (orchd.AgentState, bool) {
 // now, carrying what a monitor here prints for it: its task, its last text, its cost.
 func eventFromRow(view orchd.AgentView, host types.LinkedHost, row *orchd.StatusRow, oldState, newState orchd.AgentState, now time.Time) (orchd.NotifyEvent, error) {
 	var model, dispatchID, task, lastText string
-	var cost *float64
+	var cost orchd.Optional[float64]
 	lastError := fmt.Sprintf("%s no longer holds this agent", host.Name)
 	if row != nil {
-		model, cost = row.Model, &row.Cost
+		model, cost = row.Model, orchd.Some(row.Cost)
 		dispatchID, task, lastText = row.DispatchId.Value, row.Task.Value, row.LastText.Value
 		lastError = row.EndReason.Value
 	}
 	space := view.Environment.Space.Value
 	base := orchd.NotifyEventTransition{
-		Agent: orchd.Some(view.Name), Cost: orchd.OfPointer(cost), DispatchId: dispatchID,
+		Agent: orchd.Some(view.Name), Cost: cost, DispatchId: dispatchID,
 		Host: view.Environment.Host, Key: view.Id, LastError: lastError, LastText: lastText,
 		Model: orchd.NonEmpty(model), Name: orchd.PatchSet(view.Name), OldState: oldState, Space: space,
 		Task: task, Ts: now.UTC().Truncate(time.Millisecond).Format("2006-01-02T15:04:05.000Z"),
@@ -387,32 +387,32 @@ func eventKey(event orchd.NotifyEvent) string {
 }
 
 // eventAgent is the id of the agent the event is about, or nil when its session has none.
-func eventAgent(event orchd.NotifyEvent) (*string, error) {
+func eventAgent(event orchd.NotifyEvent) (orchd.Optional[string], error) {
 	kind, err := event.Kind()
 	if err != nil {
-		return nil, err
+		return orchd.Optional[string]{}, err
 	}
 	switch kind {
 	case orchd.NotifyEventKindTransition:
 		value, err := event.AsTransition()
-		return value.Agent.Pointer(), err
+		return value.Agent, err
 	case orchd.NotifyEventKindAsking:
 		value, err := event.AsAsking()
-		return value.Agent.Pointer(), err
+		return value.Agent, err
 	case orchd.NotifyEventKindMessage:
 		value, err := event.AsMessage()
-		return value.Agent.Pointer(), err
+		return value.Agent, err
 	case orchd.NotifyEventKindClosed:
 		value, err := event.AsClosed()
-		return value.Agent.Pointer(), err
+		return value.Agent, err
 	case orchd.NotifyEventKindHarness:
 		value, err := event.AsHarness()
-		return value.Agent.Pointer(), err
+		return value.Agent, err
 	case orchd.NotifyEventKindTask:
 		value, err := event.AsTask()
-		return value.Agent.Pointer(), err
+		return value.Agent, err
 	default:
-		return nil, fmt.Errorf("event kind %s names no agent", kind)
+		return orchd.Optional[string]{}, fmt.Errorf("event kind %s names no agent", kind)
 	}
 }
 

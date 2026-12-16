@@ -64,7 +64,7 @@ func TestStateParity(t *testing.T) {
 				return
 			case "fleetStatus":
 				caller := parity.Arg[string](t, call, 0)
-				result, err := state.Fleet.Status(ctx, &caller)
+				result, err := state.Fleet.Status(ctx, orchd.Some(caller))
 				if err != nil {
 					parity.Same(t, call, err)
 					return

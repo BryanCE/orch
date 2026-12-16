@@ -198,11 +198,11 @@ func namedCloseTargets(ctx context.Context, backends *registry.Registry, db *sto
 		if err != nil {
 			return nil, err
 		}
-		name := resolved.Entity.Name.Pointer()
-		if name == nil || *name == "" {
-			name = &resolved.Key
+		name := resolved.Entity.Name
+		if !name.Set || name.Value == "" {
+			name = orchd.Some(resolved.Key)
 		}
-		target, err := closeTargetAt(ctx, backends, resolved.Key, *name, place, ignoreWarn)
+		target, err := closeTargetAt(ctx, backends, resolved.Key, name.Value, place, ignoreWarn)
 		if err != nil {
 			return nil, err
 		}
@@ -251,8 +251,8 @@ func CloseTargetsFor(ctx context.Context, backends *registry.Registry, db *store
 		if err != nil {
 			return orchd.CloseTargetsResult{}, err
 		}
-		if refusal != nil {
-			return orchd.CloseTargetsResult{Targets: []orchd.CloseTarget{}, Refusal: orchd.OfPointer(refusal)}, nil
+		if refusal.Set {
+			return orchd.CloseTargetsResult{Targets: []orchd.CloseTarget{}, Refusal: refusal}, nil
 		}
 	}
 	swept := []orchd.CloseTarget{}

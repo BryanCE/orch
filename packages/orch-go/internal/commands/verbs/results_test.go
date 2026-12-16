@@ -110,7 +110,7 @@ func TestJSONEntry(t *testing.T) {
 
 func TestOrDashAndIsoTime(t *testing.T) {
 	empty := ""
-	if orDash(nil) != "-" || orDash(&empty) != "-" {
+	if orDash(orchd.Optional[string]{}) != "-" || orDash(orchd.Some(empty)) != "-" {
 		t.Fatal("orDash")
 	}
 	if got := isoTime(0); got != "1970-01-01T00:00:00.000Z" {

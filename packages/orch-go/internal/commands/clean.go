@@ -168,15 +168,15 @@ func CmdClean(ctx context.Context, services types.DaemonClient, args []string) e
 	flags := invocation.Flags
 	json := flags.Has("--json")
 	all := flags.Has("--all")
-	var worktreesIn *string
+	var worktreesIn orchd.Optional[string]
 	if flags.Has("--worktrees") {
 		cwd, err := os.Getwd()
 		if err != nil {
 			return err
 		}
-		worktreesIn = &cwd
+		worktreesIn = orchd.Some(cwd)
 	}
-	swept, err := WriteRpc(ctx, services, wire.CleanCall(wire.CleanParams{All: all, WorktreesIn: orchd.OfPointer(worktreesIn)}), types.WriteGovernance{}, nil)
+	swept, err := WriteRpc(ctx, services, wire.CleanCall(wire.CleanParams{All: all, WorktreesIn: worktreesIn}), types.WriteGovernance{}, nil)
 	if err != nil {
 		return err
 	}

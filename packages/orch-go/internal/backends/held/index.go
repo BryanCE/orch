@@ -340,7 +340,7 @@ func launchedHere(ctx context.Context, pid int64) (backends.LaunchedAgent, error
 	if err != nil {
 		return backends.LaunchedAgent{}, err
 	}
-	process, err := processidentity.HostedHere(running.Pid, running.StartToken.Pointer())
+	process, err := processidentity.HostedHere(running.Pid, running.StartToken)
 	if err != nil {
 		return backends.LaunchedAgent{}, err
 	}

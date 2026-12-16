@@ -235,12 +235,12 @@ func ReadAgentResult(ctx context.Context, orchDir types.OrchDir, packageRoot str
 	if err != nil {
 		return nil, err
 	}
-	var dispatchID *string
+	var dispatchID orchd.Optional[string]
 	if subject.presence != nil && subject.presence.Status != nil {
-		dispatchID = subject.presence.Status.DispatchId.Pointer()
+		dispatchID = subject.presence.Status.DispatchId
 	}
-	if dispatchID != nil && *dispatchID != "" {
-		return dispatchResult(subject, *dispatchID)
+	if dispatchID.Set && dispatchID.Value != "" {
+		return dispatchResult(subject, dispatchID.Value)
 	}
 	if subject.presence != nil && subject.presence.Result.Set {
 		payload, err := decodeJsonValue([]byte(subject.presence.Result.Value))

@@ -6,21 +6,22 @@ import (
 	"fmt"
 	"path/filepath"
 
+	"github.com/BryanCE/orch/packages/orch-go/internal/orchd"
 	"github.com/BryanCE/orch/packages/orch-go/internal/processplace"
 	"github.com/BryanCE/orch/packages/orch-go/internal/store"
 	"github.com/BryanCE/orch/packages/orch-go/internal/worktrees"
 )
 
 // SpaceOf returns the space an agent is composed into, read from the store.
-func SpaceOf(ctx context.Context, db *store.Store, id string) (*string, error) {
+func SpaceOf(ctx context.Context, db *store.Store, id string) (orchd.Optional[string], error) {
 	if id == "" {
-		return nil, nil
+		return orchd.Optional[string]{}, nil
 	}
 	view, err := db.AgentView(ctx, id)
 	if err != nil || view == nil {
-		return nil, err
+		return orchd.Optional[string]{}, err
 	}
-	return view.Environment.Space.Pointer(), nil
+	return view.Environment.Space, nil
 }
 
 // OperatorControls reports whether the human operator of a space controls an agent keyed into it.
@@ -32,36 +33,36 @@ func OperatorControls(ctx context.Context, db *store.Store, actor, agentKey stri
 	if err != nil {
 		return false, err
 	}
-	return targetSpace != nil && *targetSpace == actorSpace, nil
+	return targetSpace.Set && targetSpace.Value == actorSpace, nil
 }
 
 // RepoRootOf returns the repo an agent's cwd sits in. With no space set, this is the reachability boundary.
-func RepoRootOf(cwd *string) (*string, error) {
+func RepoRootOf(cwd *string) (orchd.Optional[string], error) {
 	if cwd == nil || *cwd == "" {
-		return nil, nil
+		return orchd.Optional[string]{}, nil
 	}
 	root, err := worktrees.RepositoryRootOf(*cwd)
-	if err != nil || root != nil {
+	if err != nil || root.Set {
 		return root, err
 	}
 	absolute, err := filepath.Abs(*cwd)
 	if err != nil {
-		return nil, err
+		return orchd.Optional[string]{}, err
 	}
-	return &absolute, nil
+	return orchd.Some(absolute), nil
 }
 
-func repoRootFor(ctx context.Context, db *store.Store, key string) (*string, error) {
+func repoRootFor(ctx context.Context, db *store.Store, key string) (orchd.Optional[string], error) {
 	if key == "" {
-		return nil, nil
+		return orchd.Optional[string]{}, nil
 	}
 	here, err := processplace.HereAgentIfAny(ctx, db, key)
 	if err != nil || here == nil {
-		return nil, err
+		return orchd.Optional[string]{}, err
 	}
 	location, err := db.AgentLocation(ctx, string(here.ID))
 	if err != nil || location == nil {
-		return nil, err
+		return orchd.Optional[string]{}, err
 	}
 	return RepoRootOf(&location.Cwd)
 }
@@ -71,8 +72,8 @@ var ErrWalled = errors.New("space wall")
 
 // SpaceWall is nil when ownKey may reach targetKey, the reason wrapping ErrWalled when the space wall stands
 // between them, or the store's fault.
-func boundariesDiffer(left, right *string) bool {
-	return left != nil && right != nil && *left != *right
+func boundariesDiffer(left, right orchd.Optional[string]) bool {
+	return left.Set && right.Set && left.Value != right.Value
 }
 
 func SpaceWall(ctx context.Context, db *store.Store, ownKey string, targetKey string, crossSpace bool) error {
@@ -87,13 +88,13 @@ func SpaceWall(ctx context.Context, db *store.Store, ownKey string, targetKey st
 	if crossSpace {
 		return nil
 	}
-	if ownSpace == nil && targetSpace == nil {
+	if !ownSpace.Set && !targetSpace.Set {
 		return repoWall(ctx, db, ownKey, targetKey)
 	}
 	if !boundariesDiffer(ownSpace, targetSpace) {
 		return nil
 	}
-	return fmt.Errorf("%w: actor space %s cannot write to target space %s (%s)", ErrWalled, *ownSpace, *targetSpace, targetKey)
+	return fmt.Errorf("%w: actor space %s cannot write to target space %s (%s)", ErrWalled, ownSpace.Value, targetSpace.Value, targetKey)
 }
 
 // repoWall is the space wall when neither side has a space: the repo root is the boundary.
@@ -109,5 +110,5 @@ func repoWall(ctx context.Context, db *store.Store, ownKey string, targetKey str
 	if !boundariesDiffer(ownRepo, targetRepo) {
 		return nil
 	}
-	return fmt.Errorf("%w: no space is set, so the boundary is the repo root — %s cannot write to %s (%s)", ErrWalled, *ownRepo, *targetRepo, targetKey)
+	return fmt.Errorf("%w: no space is set, so the boundary is the repo root — %s cannot write to %s (%s)", ErrWalled, ownRepo.Value, targetRepo.Value, targetKey)
 }

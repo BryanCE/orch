@@ -57,11 +57,6 @@ func NewHostFacts() HostFacts {
 	}
 }
 
-// stringPtr is a pointer to a string.
-func stringPtr(value string) *string {
-	return &value
-}
-
 // containsString reports whether a list holds a value.
 func containsString(list []string, value string) bool {
 	for _, item := range list {
@@ -553,23 +548,23 @@ func diagnoseAdapters(orchDir types.OrchDir, settings types.OrchSettings, logger
 
 // smokeBlocker is why a headless smoke round-trip cannot run here, or nil when it can. The smoke launches the default
 // adapter's binary, so a missing harness is as disqualifying as a missing backend.
-func smokeBlocker(facts HostFacts, ctx context.Context, backends *registry.Registry, getenv func(string) string, settings types.OrchSettings) *string {
+func smokeBlocker(facts HostFacts, ctx context.Context, backends *registry.Registry, getenv func(string) string, settings types.OrchSettings) orchd.Optional[string] {
 	backend, found := backends.GetBackendOffering(types.StdioKindNone)
 	if !found {
-		return stringPtr("headless backend is unavailable here")
+		return orchd.Some("headless backend is unavailable here")
 	}
 	available, err := backend.IsAvailable(ctx)
 	if err != nil || !available {
-		return stringPtr("headless backend is unavailable here")
+		return orchd.Some("headless backend is unavailable here")
 	}
-	adapter := settings.Defaults.Adapter.Pointer()
-	if adapter == nil {
-		return stringPtr("no default harness is recorded")
+	adapter := settings.Defaults.Adapter
+	if !adapter.Set {
+		return orchd.Some("no default harness is recorded")
 	}
-	if !util.BinaryOnPath(getenv, string(*adapter), string(facts.Os)) {
-		return stringPtr(fmt.Sprintf("%s is not on PATH", *adapter))
+	if !util.BinaryOnPath(getenv, string(adapter.Value), string(facts.Os)) {
+		return orchd.Some(fmt.Sprintf("%s is not on PATH", adapter.Value))
 	}
-	return nil
+	return orchd.Optional[string]{}
 }
 
 // SetupIntegrate answers setup-integrate: each harness's integration, orch's bins, the entrypoint's runtime, then each
@@ -598,5 +593,5 @@ func SetupIntegrate(facts HostFacts, ctx context.Context, backends *registry.Reg
 	if err := diagnoseAdapters(services.OrchDir, settings, services.Logger, pkgRoot, book, params.Adapters, c.say); err != nil {
 		return wire.SetupIntegrateResult{}, err
 	}
-	return wire.SetupIntegrateResult{Lines: c.lines, Gaps: gaps, SmokeBlocker: orchd.OfPointer(smokeBlocker(facts, ctx, backends, getenv, settings))}, nil
+	return wire.SetupIntegrateResult{Lines: c.lines, Gaps: gaps, SmokeBlocker: smokeBlocker(facts, ctx, backends, getenv, settings)}, nil
 }

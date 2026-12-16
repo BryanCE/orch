@@ -53,17 +53,17 @@ func readable(global types.SettingsManager) bool {
 }
 
 // editTarget is the manager an edit goes through: the global file's for no project, else project's file.
-func editTarget(state *server.DaemonState, project *string) (types.SettingsManager, error) {
+func editTarget(state *server.DaemonState, project orchd.Optional[string]) (types.SettingsManager, error) {
 	handler := state.Services.SettingsHandler
-	if project == nil {
+	if !project.Set {
 		return handler.EditGlobal(), nil
 	}
-	target, err := handler.EditProject(*project)
+	target, err := handler.EditProject(project.Value)
 	if err != nil {
 		return nil, err
 	}
 	if target == nil {
-		return nil, fmt.Errorf("%s is the directory that holds %s, so it has no local file. Drop --local.", *project, state.Services.Settings.File())
+		return nil, fmt.Errorf("%s is the directory that holds %s, so it has no local file. Drop --local.", project.Value, state.Services.Settings.File())
 	}
 	return target, nil
 }
@@ -119,7 +119,7 @@ func ReadSettings(ctx context.Context, state *server.DaemonState, params wire.Se
 }
 
 // ruleOnAgent refuses an agent a key it may not write, or the global file while it works in a project.
-func ruleOnAgent(ctx context.Context, state *server.DaemonState, governance orchd.Governance, project *string, keys []string) error {
+func ruleOnAgent(ctx context.Context, state *server.DaemonState, governance orchd.Governance, project orchd.Optional[string], keys []string) error {
 	var directory orchd.Optional[string]
 	if governance.Actor != "" {
 		found, err := server.AgentProjectDirectory(ctx, state, governance.Actor)
@@ -128,7 +128,7 @@ func ruleOnAgent(ctx context.Context, state *server.DaemonState, governance orch
 		}
 		directory = found
 	}
-	scope := orchd.OfPointer(project)
+	scope := project
 	if directory.Set {
 		scope = directory
 	}
@@ -143,7 +143,7 @@ func ruleOnAgent(ctx context.Context, state *server.DaemonState, governance orch
 		}
 	}
 	inProject := directory.Set && view.File.Set
-	if project == nil && inProject {
+	if !project.Set && inProject {
 		key := "<key>"
 		if len(keys) > 0 {
 			key = keys[0]
@@ -155,7 +155,7 @@ func ruleOnAgent(ctx context.Context, state *server.DaemonState, governance orch
 
 // ruleOnWrite rules on who may make this write: the human here, a linked host's orchd that ruled
 // on it there, or an agent within what `agents.writable_settings` allows.
-func ruleOnWrite(ctx context.Context, state *server.DaemonState, governance orchd.Governance, project *string, request types.RpcRequestContext, keys []string) error {
+func ruleOnWrite(ctx context.Context, state *server.DaemonState, governance orchd.Governance, project orchd.Optional[string], request types.RpcRequestContext, keys []string) error {
 	if request.Peer.Set {
 		guarded := []string{}
 		for _, key := range keys {
@@ -211,7 +211,7 @@ func ChangePromptEntriesOn(ctx context.Context, state *server.DaemonState, param
 		answer.Host = params.Host
 		return answer, nil
 	}
-	target, err := editTarget(state, params.Project.Pointer())
+	target, err := editTarget(state, params.Project)
 	if err != nil {
 		return wire.PromptEntriesResult{}, err
 	}
@@ -221,7 +221,7 @@ func ChangePromptEntriesOn(ctx context.Context, state *server.DaemonState, param
 		return wire.PromptEntriesResult{}, err
 	}
 	if kind != orchd.PromptChangeKindList {
-		if err := ruleOnWrite(ctx, state, governanceOfPromptEntries(params), params.Project.Pointer(), request, []string{settings.APPEND_SYSTEM_KEY}); err != nil {
+		if err := ruleOnWrite(ctx, state, governanceOfPromptEntries(params), params.Project, request, []string{settings.APPEND_SYSTEM_KEY}); err != nil {
 			return wire.PromptEntriesResult{}, err
 		}
 	}
@@ -293,7 +293,7 @@ func WriteSettings(ctx context.Context, state *server.DaemonState, params wire.S
 		answer.Host = params.Host
 		return answer, nil
 	}
-	target, err := editTarget(state, params.Project.Pointer())
+	target, err := editTarget(state, params.Project)
 	if err != nil {
 		return wire.SettingsWriteResult{}, err
 	}
@@ -301,7 +301,7 @@ func WriteSettings(ctx context.Context, state *server.DaemonState, params wire.S
 	if err != nil {
 		return wire.SettingsWriteResult{}, err
 	}
-	if err := ruleOnWrite(ctx, state, governanceOfSettingsWrite(params), params.Project.Pointer(), request, settings.EditedKeys(state.Registry, edits)); err != nil {
+	if err := ruleOnWrite(ctx, state, governanceOfSettingsWrite(params), params.Project, request, settings.EditedKeys(state.Registry, edits)); err != nil {
 		return wire.SettingsWriteResult{}, err
 	}
 	if err := settings.ApplySettingsRepairs(state.Registry, ctx, target, edits); err != nil {

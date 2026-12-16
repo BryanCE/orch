@@ -13,9 +13,9 @@ import (
 // orchd, so its pid is this host's and orchd reads the start token itself.
 func processOfCaller(credential orchd.Caller) (orchd.HostedProcess, error) {
 	token, ok := processidentity.ProcessStartToken(int(credential.Pid))
-	var startToken *string
+	var startToken orchd.Optional[string]
 	if ok {
-		startToken = &token
+		startToken = orchd.Some(token)
 	}
 	return processidentity.HostedHere(credential.Pid, startToken)
 }
@@ -55,19 +55,19 @@ func SelfIdentityOf(ctx context.Context, s *store.Store, credential orchd.Caller
 
 // SpaceOfAgent returns the space one agent is composed into. A missing row is a real answer: an agent in no space is
 // unscoped, and inventing a place for it is exactly what produced the fictional "local".
-func SpaceOfAgent(ctx context.Context, s *store.Store, id string) (*string, error) {
+func SpaceOfAgent(ctx context.Context, s *store.Store, id string) (orchd.Optional[string], error) {
 	environment, err := s.EnvironmentOf(ctx, id)
 	if err != nil {
-		return nil, nil
+		return orchd.Optional[string]{}, nil
 	}
-	return environment.Space.Pointer(), nil
+	return environment.Space, nil
 }
 
 // CallerSpaceOf returns the space the credential's agent is composed into; nil for an unregistered caller.
-func CallerSpaceOf(ctx context.Context, s *store.Store, credential orchd.Caller) (*string, error) {
+func CallerSpaceOf(ctx context.Context, s *store.Store, credential orchd.Caller) (orchd.Optional[string], error) {
 	identity, err := SelfIdentityOf(ctx, s, credential)
 	if err != nil || identity == nil {
-		return nil, err
+		return orchd.Optional[string]{}, err
 	}
 	return SpaceOfAgent(ctx, s, identity.ID)
 }

@@ -68,12 +68,12 @@ func (s *Store) BindHostName(ctx context.Context, name string, host orchd.HostId
 }
 
 // HostIDOfName returns the host id a settings name is bound to, or null before that host first answered.
-func (s *Store) HostIDOfName(ctx context.Context, name string) (*orchd.HostId, error) {
+func (s *Store) HostIDOfName(ctx context.Context, name string) (orchd.Optional[orchd.HostId], error) {
 	id, found, err := queryRow(ctx, s.db, stmt("SELECT host_id FROM host_names WHERE name = ?", name), scanValue[orchd.HostId])
 	if err != nil || !found {
-		return nil, err
+		return orchd.Optional[orchd.HostId]{}, err
 	}
-	return &id, nil
+	return orchd.Some(id), nil
 }
 
 // UnbindHostName forgets which host a name meant, so the next host to answer on its route binds it.

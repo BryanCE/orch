@@ -588,7 +588,7 @@ func replyHint(ctx context.Context, db *store.Store, row textPayload, target str
 		if err != nil {
 			return "", err
 		}
-		if lead != nil && *lead == row.From {
+		if lead.Set && lead.Value == row.From {
 			return "; your final reply reaches it", nil
 		}
 		return "", nil

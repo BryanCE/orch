@@ -308,9 +308,9 @@ func totalCost(reviews []orchd.CouncilReview) string {
 		}
 	}
 	if !hasCost {
-		return commands.FormatCost(nil)
+		return commands.FormatCost(orchd.Optional[float64]{})
 	}
-	return commands.FormatCost(&sum)
+	return commands.FormatCost(orchd.Some(sum))
 }
 
 func reviewsOfRound(reviews []orchd.CouncilReview, number int64) []orchd.CouncilReview {

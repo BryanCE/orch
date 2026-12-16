@@ -5,6 +5,7 @@ import (
 
 	"github.com/BryanCE/orch/packages/orch-go/internal/daemon/server"
 	"github.com/BryanCE/orch/packages/orch-go/internal/daemon/server/servertest"
+	"github.com/BryanCE/orch/packages/orch-go/internal/orchd"
 	"github.com/BryanCE/orch/packages/orch-go/internal/parity"
 	"github.com/BryanCE/orch/packages/orch-go/internal/protocol/wire"
 )
@@ -19,7 +20,7 @@ func TestGateToolCallParity(t *testing.T) {
 			switch call.Fn {
 			case "gateToolCall":
 				request := parity.Arg[wire.ToolGateParams](t, call, 0)
-				ruling, err := server.LockRulingSettings(ctx, state, &request.Key, request.Cwd)
+				ruling, err := server.LockRulingSettings(ctx, state, orchd.Some(request.Key), request.Cwd)
 				if err != nil {
 					t.Fatal(err)
 				}

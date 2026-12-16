@@ -102,20 +102,20 @@ func TestConfirmedHandle(t *testing.T) {
 	plexer := "tmux"
 	other := "herdr"
 	listed, gone := "%1", "%9"
-	if got := confirmedHandle(census, &plexer, nil); got != nil {
-		t.Fatalf("no handle gave %v", *got)
+	if got := confirmedHandle(census, orchd.Some(plexer), orchd.Optional[string]{}); got.Set {
+		t.Fatalf("no handle gave %v", got.Value)
 	}
-	if got := confirmedHandle(census, nil, &listed); got == nil || *got != "%1" {
+	if got := confirmedHandle(census, orchd.Optional[string]{}, orchd.Some(listed)); !got.Set || got.Value != "%1" {
 		t.Fatal("an agent with no plexer lost its handle")
 	}
-	if got := confirmedHandle(census, &other, &gone); got == nil || *got != "%9" {
+	if got := confirmedHandle(census, orchd.Some(other), orchd.Some(gone)); !got.Set || got.Value != "%9" {
 		t.Fatal("a plexer that did not answer took the handle away")
 	}
-	if got := confirmedHandle(census, &plexer, &listed); got == nil || *got != "%1" {
+	if got := confirmedHandle(census, orchd.Some(plexer), orchd.Some(listed)); !got.Set || got.Value != "%1" {
 		t.Fatal("a listed handle was taken away")
 	}
-	if got := confirmedHandle(census, &plexer, &gone); got != nil {
-		t.Fatalf("an unlisted handle stayed: %v", *got)
+	if got := confirmedHandle(census, orchd.Some(plexer), orchd.Some(gone)); got.Set {
+		t.Fatalf("an unlisted handle stayed: %v", got.Value)
 	}
 }
 
@@ -128,17 +128,17 @@ func TestHandleString(t *testing.T) {
 	}
 }
 
-func inventoryView(id, name string, plexer, handle *string) orchd.AgentView {
+func inventoryView(id, name string, plexer, handle orchd.Optional[string]) orchd.AgentView {
 	view := orchd.AgentView{Id: id, Name: name, HarnessId: "claude"}
-	view.Environment.Plexer = orchd.OfPointer(plexer)
-	view.Environment.Handle = orchd.OfPointer(handle)
+	view.Environment.Plexer = plexer
+	view.Environment.Handle = handle
 	view.Environment.Host = orchd.HostIdentity{Id: "h1", Name: "box"}
 	return view
 }
 
 func TestEntitiesFromStoreListsAgentsNobodyElseSurfaced(t *testing.T) {
 	plexer, handle := "tmux", "%5"
-	first, second := inventoryView("a1", "first", &plexer, &handle), inventoryView("a2", "second", nil, nil)
+	first, second := inventoryView("a1", "first", orchd.Some(plexer), orchd.Some(handle)), inventoryView("a2", "second", orchd.Optional[string]{}, orchd.Optional[string]{})
 	f := fleet{
 		views:        map[string]orchd.AgentView{"a1": first, "a2": second},
 		order:        []orchd.AgentView{first, second},
@@ -160,7 +160,7 @@ func TestEntitiesFromStoreListsAgentsNobodyElseSurfaced(t *testing.T) {
 
 func TestPresenceOnlyEntityOfAKnownAgent(t *testing.T) {
 	plexer, handle := "tmux", "%5"
-	view := inventoryView("a1", "first", &plexer, &handle)
+	view := inventoryView("a1", "first", orchd.Some(plexer), orchd.Some(handle))
 	view.Environment.Space = orchd.Some("alpha")
 	entry := orchd.PresenceEntry{Key: "a1", Liveness: "alive", Status: &orchd.AgentStatusRow{AgentId: "a1", State: "working", SessionPath: orchd.Some("/s")}}
 	f := fleet{views: map[string]orchd.AgentView{"a1": view}, census: CensusSnapshot{"tmux": {"%5": {}}}}
@@ -181,7 +181,7 @@ func TestPresenceOnlyEntityOfAKnownAgent(t *testing.T) {
 
 func TestEntityFromBackendTargetJoinsThePaneToItsAgent(t *testing.T) {
 	plexer, handle := "tmux", "%5"
-	view := inventoryView("a1", "first", &plexer, &handle)
+	view := inventoryView("a1", "first", orchd.Some(plexer), orchd.Some(handle))
 	entry := orchd.PresenceEntry{Key: "a1", Liveness: "alive", Status: &orchd.AgentStatusRow{AgentId: "a1", State: "idle"}}
 	f := fleet{
 		views:        map[string]orchd.AgentView{"a1": view},

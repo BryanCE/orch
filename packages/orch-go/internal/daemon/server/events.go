@@ -101,14 +101,14 @@ func (s eventStamp) apply(event types.NotifyEvent) (types.NotifyEvent, error) {
 	if err != nil {
 		return event, err
 	}
-	seq := &s.Seq
+	seq := orchd.Some(s.Seq)
 	switch kind {
 	case orchd.NotifyEventKindTransition:
 		v, err := event.AsTransition()
 		if err != nil {
 			return event, err
 		}
-		v.Seq = orchd.OfPointer(seq)
+		v.Seq = seq
 		s.fill(&v.Agent, &v.Space)
 		return orchd.NewNotifyEventTransition(v)
 	case orchd.NotifyEventKindAsking:
@@ -116,7 +116,7 @@ func (s eventStamp) apply(event types.NotifyEvent) (types.NotifyEvent, error) {
 		if err != nil {
 			return event, err
 		}
-		v.Seq = orchd.OfPointer(seq)
+		v.Seq = seq
 		s.fill(&v.Agent, &v.Space)
 		return orchd.NewNotifyEventAsking(v)
 	case orchd.NotifyEventKindMessage:
@@ -124,7 +124,7 @@ func (s eventStamp) apply(event types.NotifyEvent) (types.NotifyEvent, error) {
 		if err != nil {
 			return event, err
 		}
-		v.Seq = orchd.OfPointer(seq)
+		v.Seq = seq
 		s.fill(&v.Agent, &v.Space)
 		return orchd.NewNotifyEventMessage(v)
 	case orchd.NotifyEventKindClosed:
@@ -132,7 +132,7 @@ func (s eventStamp) apply(event types.NotifyEvent) (types.NotifyEvent, error) {
 		if err != nil {
 			return event, err
 		}
-		v.Seq = orchd.OfPointer(seq)
+		v.Seq = seq
 		s.fill(&v.Agent, &v.Space)
 		return orchd.NewNotifyEventClosed(v)
 	case orchd.NotifyEventKindHarness:
@@ -140,7 +140,7 @@ func (s eventStamp) apply(event types.NotifyEvent) (types.NotifyEvent, error) {
 		if err != nil {
 			return event, err
 		}
-		v.Seq = orchd.OfPointer(seq)
+		v.Seq = seq
 		s.fill(&v.Agent, &v.Space)
 		return orchd.NewNotifyEventHarness(v)
 	case orchd.NotifyEventKindTask:
@@ -148,7 +148,7 @@ func (s eventStamp) apply(event types.NotifyEvent) (types.NotifyEvent, error) {
 		if err != nil {
 			return event, err
 		}
-		v.Seq = orchd.OfPointer(seq)
+		v.Seq = seq
 		s.fill(&v.Agent, &v.Space)
 		return orchd.NewNotifyEventTask(v)
 	default:

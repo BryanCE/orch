@@ -86,7 +86,7 @@ func testHolder(t *testing.T) LockRequest {
 // testCaller is a `bun test` caller on this host whose pid is not the holder's.
 func testCaller(t *testing.T) LockRequest {
 	t.Helper()
-	process, err := processidentity.HostedHere(2, nil)
+	process, err := processidentity.HostedHere(2, orchd.Optional[string]{})
 	if err != nil {
 		t.Fatal(err)
 	}

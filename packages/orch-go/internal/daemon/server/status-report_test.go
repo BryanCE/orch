@@ -102,15 +102,15 @@ func TestLockWaitKeptLeavesAnyOtherPatchAlone(t *testing.T) {
 
 func TestWaitingRunAndRunIsOpen(t *testing.T) {
 	ctx, _, db := statusReportStore(t)
-	if waitingRun(nil) != nil {
+	if waitingRun(nil).Set {
 		t.Fatal("no row has no waiting run")
 	}
 	waiting := &orchd.AgentStatusRow{DispatchId: orchd.Some("d1")}
-	if got := waitingRun(waiting); got == nil || *got != "d1" {
-		t.Fatalf("waiting run = %v", got)
+	if got := waitingRun(waiting); !got.Set || got.Value != "d1" {
+		t.Fatalf("waiting run = %v", got.Pointer())
 	}
 	started := &orchd.AgentStatusRow{DispatchId: orchd.Some("d1"), StartedAt: orchd.Some[float64](1)}
-	if waitingRun(started) != nil {
+	if waitingRun(started).Set {
 		t.Fatal("a started run is not waiting")
 	}
 	for name, row := range map[string]*orchd.AgentStatusRow{"nil": nil, "no dispatch": {StartedAt: orchd.Some[float64](1)}, "not started": waiting} {

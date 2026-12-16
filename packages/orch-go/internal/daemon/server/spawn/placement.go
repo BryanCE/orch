@@ -252,11 +252,11 @@ func registerSpawnedTabAgent(ctx context.Context, db *store.Store, now time.Time
 		return orchd.SpawnCreatedAgent{}, err
 	}
 	server.AgentWaiters.Changed(key)
-	var branch *string
+	var branch orchd.Optional[string]
 	if spec.Worktree != nil {
-		branch = &spec.Worktree.Branch
+		branch = orchd.Some(spec.Worktree.Branch)
 	}
-	return orchd.SpawnCreatedAgent{Key: key, Handle: fmt.Sprint(handle), Name: spec.Name, Cwd: spec.Cwd, Branch: orchd.OfPointer(branch)}, nil
+	return orchd.SpawnCreatedAgent{Key: key, Handle: fmt.Sprint(handle), Name: spec.Name, Cwd: spec.Cwd, Branch: branch}, nil
 }
 
 // SpawnOneIntoTab launches one agent into a tab and registers it.
@@ -266,7 +266,7 @@ func SpawnOneIntoTab(ctx context.Context, db *store.Store, book *presence.Book, 
 	if err != nil {
 		return orchd.SpawnCreatedAgent{}, err
 	}
-	if err := policy.AssertNameFree(fleet.Views, fleet.Presence, spec.Name, spec.Space.Pointer()); err != nil {
+	if err := policy.AssertNameFree(fleet.Views, fleet.Presence, spec.Name, spec.Space); err != nil {
 		return orchd.SpawnCreatedAgent{}, err
 	}
 	var key string

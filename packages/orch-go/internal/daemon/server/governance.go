@@ -54,8 +54,8 @@ func stampGovernance(ctx context.Context, state *DaemonState, params json.RawMes
 	if err != nil {
 		return nil, err
 	}
-	if space != nil {
-		value.Set("actorSpace", &schema.Value{Kind: schema.String, Str: *space})
+	if space.Set {
+		value.Set("actorSpace", &schema.Value{Kind: schema.String, Str: space.Value})
 	}
 	value.Set("actorIsOperator", &schema.Value{Kind: schema.Bool, Bool: kind == orchd.CallerKindOperator})
 	return schema.Encode(value), nil

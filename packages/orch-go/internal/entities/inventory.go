@@ -47,9 +47,9 @@ func handleString(handle types.BackendHandle) string {
 func handlesByKey(f fleet, backend registry.Backend) map[string]string {
 	keyByHandle := map[string]string{}
 	for _, view := range f.order {
-		plexer, handle := view.Environment.Plexer.Pointer(), view.Environment.Handle.Pointer()
-		if plexer != nil && *plexer == string(backend.ID()) && handle != nil {
-			keyByHandle[*handle] = shared.AddressOf(view, f.presenceByID)
+		plexer, handle := view.Environment.Plexer, view.Environment.Handle
+		if plexer.Set && plexer.Value == string(backend.ID()) && handle.Set {
+			keyByHandle[handle.Value] = shared.AddressOf(view, f.presenceByID)
 		}
 	}
 	return keyByHandle
@@ -203,21 +203,21 @@ func entitiesFromBackend(backend registry.Backend, f fleet, usedPresence map[str
 
 func presenceOnlyEntity(entry orchd.PresenceEntry, f fleet) (orchd.Entity, error) {
 	view := shared.ViewForKey(f.views, entry.Key)
-	var agent, sessionPath *string
+	var agent, sessionPath orchd.Optional[string]
 	if view != nil {
-		agent = &view.HarnessId
+		agent = orchd.Some(view.HarnessId)
 	}
 	if entry.Status != nil {
-		sessionPath = entry.Status.SessionPath.Pointer()
+		sessionPath = entry.Status.SessionPath
 	}
 	// U1: a pane is environment, so orch's own record answers for it. The agent's
 	// self-report reached `peek` as a handle no plexer had.
-	var plexer, handle, name, space *string
+	var plexer, handle, name, space orchd.Optional[string]
 	subject := entitySubject{kind: entitySubjectReport}
 	if view != nil {
-		plexer, handle = view.Environment.Plexer.Pointer(), view.Environment.Handle.Pointer()
-		name = &view.Name
-		space = view.Environment.Space.Pointer()
+		plexer, handle = view.Environment.Plexer, view.Environment.Handle
+		name = orchd.Some(view.Name)
+		space = view.Environment.Space
 		subject = entitySubject{kind: entitySubjectAgent, view: view}
 	}
 	host, err := entityHost(subject)
@@ -226,17 +226,17 @@ func presenceOnlyEntity(entry orchd.PresenceEntry, f fleet) (orchd.Entity, error
 	}
 	return orchd.Entity{
 		Key:          entry.Key,
-		Agent:        orchd.OfPointer(agent),
-		SessionPath:  orchd.OfPointer(sessionPath),
-		PaneId:       orchd.OfPointer(confirmedHandle(f.census, plexer, handle)),
+		Agent:        agent,
+		SessionPath:  sessionPath,
+		PaneId:       confirmedHandle(f.census, plexer, handle),
 		Managed:      view != nil,
 		Ended:        view != nil && view.EndedAt.Set,
-		Name:         orchd.OfPointer(name),
+		Name:         name,
 		Focused:      false,
-		Backend:      orchd.OfPointer(plexer),
+		Backend:      plexer,
 		Presence:     &entry,
 		PresenceOnly: true,
-		Space:        orchd.OfPointer(space),
+		Space:        space,
 		Host:         host,
 	}, nil
 }
@@ -260,21 +260,21 @@ func entitiesFromPresence(f fleet, usedPresence map[string]struct{}) ([]orchd.En
 // confirmedHandle is the handle the environment confirms it still has, else nil. Only an
 // environment that answered, and did not list the handle, takes it away.
 // An agent with no handle keeps its id and its link (Rule 11).
-func confirmedHandle(census CensusSnapshot, plexer *string, handle *string) *string {
-	if handle == nil {
-		return nil
+func confirmedHandle(census CensusSnapshot, plexer orchd.Optional[string], handle orchd.Optional[string]) orchd.Optional[string] {
+	if !handle.Set {
+		return orchd.Optional[string]{}
 	}
-	if plexer == nil {
+	if !plexer.Set {
 		return handle
 	}
-	held, answered := census[*plexer]
+	held, answered := census[plexer.Value]
 	if !answered {
 		return handle
 	}
-	if _, listed := held[*handle]; listed {
+	if _, listed := held[handle.Value]; listed {
 		return handle
 	}
-	return nil
+	return orchd.Optional[string]{}
 }
 
 // entitiesFromStore are the agents the store knows that neither a pane nor a presence directory surfaced.
@@ -294,7 +294,7 @@ func entitiesFromStore(f fleet, entities []orchd.Entity) []orchd.Entity {
 		name := view.Name
 		found = append(found, orchd.Entity{
 			Key:          key,
-			PaneId:       orchd.OfPointer(confirmedHandle(f.census, view.Environment.Plexer.Pointer(), view.Environment.Handle.Pointer())),
+			PaneId:       confirmedHandle(f.census, view.Environment.Plexer, view.Environment.Handle),
 			Managed:      true,
 			Ended:        view.EndedAt.Set,
 			Name:         orchd.Some(name),

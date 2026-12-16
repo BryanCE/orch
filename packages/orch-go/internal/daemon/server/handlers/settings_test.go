@@ -25,10 +25,10 @@ func TestRequireOperatorForHost(t *testing.T) {
 func TestRuleOnWriteRefusesGrantsFromPeer(t *testing.T) {
 	peer := orchd.HostId("far")
 	request := types.RpcRequestContext{Peer: orchd.Some(peer)}
-	if err := ruleOnWrite(context.Background(), &server.DaemonState{}, orchd.Governance{}, nil, request, []string{"notify"}); err != nil {
+	if err := ruleOnWrite(context.Background(), &server.DaemonState{}, orchd.Governance{}, orchd.Optional[string]{}, request, []string{"notify"}); err != nil {
 		t.Errorf("a non-grant key from a peer was refused: %v", err)
 	}
-	err := ruleOnWrite(context.Background(), &server.DaemonState{}, orchd.Governance{}, nil, request, []string{"grants.mode", "grants"})
+	err := ruleOnWrite(context.Background(), &server.DaemonState{}, orchd.Governance{}, orchd.Optional[string]{}, request, []string{"grants.mode", "grants"})
 	if err == nil || !strings.HasPrefix(err.Error(), "grants.mode, grants changes how this host approves grants") {
 		t.Errorf("err = %v", err)
 	}
@@ -36,7 +36,7 @@ func TestRuleOnWriteRefusesGrantsFromPeer(t *testing.T) {
 
 func TestRuleOnWriteAllowsOperator(t *testing.T) {
 	yes := true
-	if err := ruleOnWrite(context.Background(), &server.DaemonState{}, orchd.Governance{ActorIsOperator: orchd.Some(yes)}, nil, types.RpcRequestContext{}, []string{"notify"}); err != nil {
+	if err := ruleOnWrite(context.Background(), &server.DaemonState{}, orchd.Governance{ActorIsOperator: orchd.Some(yes)}, orchd.Optional[string]{}, types.RpcRequestContext{}, []string{"notify"}); err != nil {
 		t.Errorf("operator refused: %v", err)
 	}
 }

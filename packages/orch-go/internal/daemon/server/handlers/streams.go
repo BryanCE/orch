@@ -22,7 +22,7 @@ func EndStreams(_ context.Context, state *server.DaemonState) (orchd.EndStreamsR
 
 	ended := int64(0)
 	for _, pid := range rpcServer.StreamPids() {
-		process, err := processidentity.ObservedHere(pid, nil)
+		process, err := processidentity.ObservedHere(pid, orchd.Optional[string]{})
 		if err == nil {
 			err = backends.SignalOtherProcess(process, "SIGTERM", backends.SignalOsProcess)
 		}

@@ -32,17 +32,17 @@ func credentialOf(caller *orchd.Caller) (orchd.Caller, error) {
 	return *caller, nil
 }
 
-func selfSpace(ctx context.Context, db *store.Store, caller orchd.Caller) (string, types.CallerKind, *string, error) {
+func selfSpace(ctx context.Context, db *store.Store, caller orchd.Caller) (string, types.CallerKind, orchd.Optional[string], error) {
 	self, err := selfid.SelfIdentityOf(ctx, db, caller)
 	if err != nil {
-		return "", "", nil, err
+		return "", "", orchd.Optional[string]{}, err
 	}
 	kind, err := authority.CallerKindOf(ctx, db, caller)
 	if err != nil {
-		return "", "", nil, err
+		return "", "", orchd.Optional[string]{}, err
 	}
 	if self == nil {
-		return "", kind, nil, nil
+		return "", kind, orchd.Optional[string]{}, nil
 	}
 	space, err := selfid.SpaceOfAgent(ctx, db, self.ID)
 	return self.ID, kind, space, err
@@ -90,12 +90,12 @@ func ResolveTabFor(ctx context.Context, state *server.DaemonState, backend types
 	if err != nil {
 		return orchd.BackendGroup{}, err
 	}
-	plexer := resolved.Entity.Backend.Pointer()
+	plexer := resolved.Entity.Backend
 	if resolved.View != nil && resolved.View.Environment.Plexer.Set {
-		plexer = resolved.View.Environment.Plexer.Pointer()
+		plexer = resolved.View.Environment.Plexer
 	}
-	if plexer != nil && *plexer != string(backend.ID()) {
-		return orchd.BackendGroup{}, fmt.Errorf("Target %q belongs to backend %s.", target, *plexer)
+	if plexer.Set && plexer.Value != string(backend.ID()) {
+		return orchd.BackendGroup{}, fmt.Errorf("Target %q belongs to backend %s.", target, plexer.Value)
 	}
 	place, err := resolved.Place.AsHost()
 	if err == nil {
@@ -169,7 +169,7 @@ func assertGroupAgentsOwned(ctx context.Context, state *server.DaemonState, back
 			continue
 		}
 		holder := view.HeldBy.OrchId
-		owns := holder == selfID || (selfKind == orchd.CallerKindOperator && shared.SameSpace(view.Environment.Space.Pointer(), selfSpace))
+		owns := holder == selfID || (selfKind == orchd.CallerKindOperator && shared.SameSpace(view.Environment.Space, selfSpace))
 		if !owns {
 			return fmt.Errorf("Group %s holds agent %s owned by %s. Use --steal to override.", group, view.Id, holder)
 		}

@@ -20,12 +20,12 @@ func AssertValidAgentName(name string) error {
 }
 
 // AssertNameFree refuses a name a live agent in the same space already answers to.
-func AssertNameFree(views map[string]orchd.AgentView, presence map[string]*orchd.PresenceEntry, name string, space *string) error {
+func AssertNameFree(views map[string]orchd.AgentView, presence map[string]*orchd.PresenceEntry, name string, space orchd.Optional[string]) error {
 	if err := AssertValidAgentName(name); err != nil {
 		return err
 	}
 	for _, view := range views {
-		if view.Name != name || !shared.SameSpace(view.Environment.Space.Pointer(), space) || !types.NotDead(presence[view.Id]) {
+		if view.Name != name || !shared.SameSpace(view.Environment.Space, space) || !types.NotDead(presence[view.Id]) {
 			continue
 		}
 		return fmt.Errorf(`name %q is already live as %s; close it or pick another name`, name, view.Id)

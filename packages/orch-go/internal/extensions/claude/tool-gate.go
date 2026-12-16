@@ -34,11 +34,11 @@ func GateRequest(key, cwd string, env map[string]string, call toolCall) (orchd.T
 	if err := input.UnmarshalJSON(call.Input.JSON()); err != nil {
 		return orchd.ToolGateRequest{}, err
 	}
-	var command *string
+	var command orchd.Optional[string]
 	if line, ok := call.Input.Text("command"); ok && isShellTool(call.Tool) {
-		command = &line
+		command = orchd.Some(line)
 	}
-	return orchd.ToolGateRequest{Key: key, Cwd: cwd, Tool: call.Tool, Input: &input, Command: orchd.OfPointer(command), Env: env}, nil
+	return orchd.ToolGateRequest{Key: key, Cwd: cwd, Tool: call.Tool, Input: &input, Command: command, Env: env}, nil
 }
 
 // HookToolCall is the call a PreToolUse payload names: its tool, and its arguments beside it, as the mod sees a

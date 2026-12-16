@@ -47,7 +47,7 @@ func PeerView(ctx context.Context, liveness *processplace.Liveness, db *store.St
 		}
 	} else {
 		currentSpace := ownKey
-		visible = shared.ScopeToSpace(spaceOf, candidates, func(key string) *string { return &key }, spaceOf(&currentSpace), allSpaces)
+		visible = shared.ScopeToSpace(spaceOf, candidates, func(key string) *string { return &key }, orchd.OfPointer(spaceOf(&currentSpace)), allSpaces)
 		if !allSpaces && callerProject != "" {
 			filtered := make([]string, 0, len(visible))
 			for _, key := range visible {
@@ -71,15 +71,15 @@ func PeerView(ctx context.Context, liveness *processplace.Liveness, db *store.St
 		view := views[key]
 		entry, hasPresence := presenceByID[key]
 		var status *orchd.PeerStatus
-		var result *string
+		var result orchd.Optional[string]
 		if hasPresence {
-			result = entry.Result.Pointer()
+			result = entry.Result
 			if entry.Status != nil {
 				row := entry.Status
 				status = &orchd.PeerStatus{State: row.State, Task: row.Task, LastText: row.LastText, ModelId: row.ModelId, Thinking: row.Thinking, ContextPercent: row.ContextPercent, SessionPath: row.SessionPath, Project: row.Project}
 			}
 		}
-		peerList = append(peerList, orchd.PeerViewPeer{Key: key, Name: view.Name, Harness: string(view.HarnessId), SpawnedBy: view.SpawnedBy, SpawnedByName: view.SpawnedByName, Worktree: view.Environment.Worktree, Branch: view.Environment.Branch, Status: status, Result: orchd.OfPointer(result)})
+		peerList = append(peerList, orchd.PeerViewPeer{Key: key, Name: view.Name, Harness: string(view.HarnessId), SpawnedBy: view.SpawnedBy, SpawnedByName: view.SpawnedByName, Worktree: view.Environment.Worktree, Branch: view.Environment.Branch, Status: status, Result: result})
 		spaces[key] = spaceOf(&key)
 		state, err := driveState(key)
 		if err != nil {

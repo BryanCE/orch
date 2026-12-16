@@ -107,8 +107,8 @@ func peerOrchOf(ctx context.Context, s *store.Store, id string) (*orchd.PeerOrch
 		return nil, err
 	}
 	projectPath := cwd
-	if project != nil {
-		projectPath = *project
+	if project.Set {
+		projectPath = project.Value
 	}
 	return &orchd.PeerOrch{
 		Id: id, Name: view.Name, Label: view.Label, Harness: view.HarnessId,

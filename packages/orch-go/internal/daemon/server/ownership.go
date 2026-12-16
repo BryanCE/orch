@@ -84,11 +84,11 @@ func processStartToken(deps ownershipDeps, pid int) string {
 	return value
 }
 
-func recordedLive(deps ownershipDeps, pid int64, token *string) bool {
+func recordedLive(deps ownershipDeps, pid int64, token orchd.Optional[string]) bool {
 	if pid <= 0 {
 		return false
 	}
-	observed := types.LocalProcess{ProcessInstance: orchd.ProcessInstance{Pid: pid, StartToken: orchd.OfPointer(token)}}
+	observed := types.LocalProcess{ProcessInstance: orchd.ProcessInstance{Pid: pid, StartToken: token}}
 	if deps.ProcessLive != nil {
 		return deps.ProcessLive(observed)
 	}
@@ -132,7 +132,7 @@ func AcquireDaemonRegistration(orchDir types.OrchDir, deps ownershipDeps) (types
 	var blockedRegistration *types.DaemonRegistration
 	acquired, blocked, err := acquireExclusiveFile(file, string(payload)+"\n", func() (bool, error) {
 		existing := client.ReadDaemonRegistration(func(name string) string { return getenv(deps, name) }, deps.HostOS, deps.TempDir, deps.Home)
-		if existing != nil && recordedLive(deps, existing.Pid, &existing.StartToken) {
+		if existing != nil && recordedLive(deps, existing.Pid, orchd.Some(existing.StartToken)) {
 			blockedRegistration = existing
 			return false, nil
 		}
@@ -154,7 +154,7 @@ func AcquireDaemonRegistration(orchDir types.OrchDir, deps ownershipDeps) (types
 // ReleaseDaemonRegistration removes this process's live machine-wide registration.
 func ReleaseDaemonRegistration(deps ownershipDeps) error {
 	existing := client.ReadDaemonRegistration(func(name string) string { return getenv(deps, name) }, deps.HostOS, deps.TempDir, deps.Home)
-	if existing == nil || existing.Pid != deps.Pid || !recordedLive(deps, existing.Pid, &existing.StartToken) {
+	if existing == nil || existing.Pid != deps.Pid || !recordedLive(deps, existing.Pid, orchd.Some(existing.StartToken)) {
 		return nil
 	}
 	if err := os.Remove(registrationPath(deps)); err != nil && !errors.Is(err, os.ErrNotExist) {

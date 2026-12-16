@@ -88,7 +88,7 @@ func awaitBridge(ctx context.Context, state *server.DaemonState, agent types.Her
 
 // verbAndAwaitBridge applies a lifecycle verb through the agent's one lifecycle mechanism, and
 // answers once its bridge reports again.
-func verbAndAwaitBridge(ctx context.Context, state *server.DaemonState, agent types.HereAgent, verb types.LifecycleVerb, command *string) (*orchd.LifecycleOutcome, error) {
+func verbAndAwaitBridge(ctx context.Context, state *server.DaemonState, agent types.HereAgent, verb types.LifecycleVerb, command orchd.Optional[string]) (*orchd.LifecycleOutcome, error) {
 	db := state.Store.Get()
 	status, err := db.SelectAgentStatus(ctx, string(agent.ID))
 	if err != nil {
@@ -113,7 +113,7 @@ func verbAndAwaitBridge(ctx context.Context, state *server.DaemonState, agent ty
 	}()
 	if applied != nil {
 		reason := applied.Error()
-		return outcomeOf(ctx, state, agent, orchd.LifecycleOutcome{Ok: false, Reason: orchd.Some(reason), Command: orchd.OfPointer(command)})
+		return outcomeOf(ctx, state, agent, orchd.LifecycleOutcome{Ok: false, Reason: orchd.Some(reason), Command: command})
 	}
 	return awaitBridgeOutcome(ctx, state, agent, wasUpdatedAt, command, nil, func(seconds int64) string {
 		return fmt.Sprintf("bridge status did not refresh within %ds after %s", seconds, verb)
@@ -123,7 +123,7 @@ func verbAndAwaitBridge(ctx context.Context, state *server.DaemonState, agent ty
 // awaitBridgeOutcome answers once the agent's bridge reports again, or once the ready wait passes.
 // The answer names the relaunch when there is one. On a timeout it takes its reason from timedOut,
 // given the ready wait in whole seconds.
-func awaitBridgeOutcome(ctx context.Context, state *server.DaemonState, agent types.HereAgent, wasUpdatedAt *float64, command *string, relaunch *orchd.Relaunch, timedOut func(seconds int64) string) (*orchd.LifecycleOutcome, error) {
+func awaitBridgeOutcome(ctx context.Context, state *server.DaemonState, agent types.HereAgent, wasUpdatedAt *float64, command orchd.Optional[string], relaunch *orchd.Relaunch, timedOut func(seconds int64) string) (*orchd.LifecycleOutcome, error) {
 	seconds, err := readySeconds(state)
 	if err != nil {
 		return nil, err
@@ -133,10 +133,10 @@ func awaitBridgeOutcome(ctx context.Context, state *server.DaemonState, agent ty
 		return nil, err
 	}
 	if ready {
-		return outcomeOf(ctx, state, agent, orchd.LifecycleOutcome{Ok: true, Command: orchd.OfPointer(command), Relaunched: relaunch, Bridge: true})
+		return outcomeOf(ctx, state, agent, orchd.LifecycleOutcome{Ok: true, Command: command, Relaunched: relaunch, Bridge: true})
 	}
 	reason := timedOut(seconds)
-	return outcomeOf(ctx, state, agent, orchd.LifecycleOutcome{Ok: false, Reason: orchd.Some(reason), Command: orchd.OfPointer(command), Relaunched: relaunch})
+	return outcomeOf(ctx, state, agent, orchd.LifecycleOutcome{Ok: false, Reason: orchd.Some(reason), Command: command, Relaunched: relaunch})
 }
 
 // recordedAdapter is the recorded harness of an agent this orchd runs.
@@ -184,7 +184,7 @@ func reloadHere(ctx context.Context, state *server.DaemonState, agent types.Here
 	if err := launch.RefreshShim(ctx, state, adapter); err != nil {
 		return nil, err
 	}
-	return verbAndAwaitBridge(ctx, state, agent, types.LifecycleVerbReload, nil)
+	return verbAndAwaitBridge(ctx, state, agent, types.LifecycleVerbReload, orchd.Optional[string]{})
 }
 
 // relaunchPlan is the launch a restart runs and the relaunch it records: the harness, extension
@@ -297,7 +297,7 @@ func preTrust(ctx context.Context, state *server.DaemonState, agent types.HereAg
 // awaitRelaunchedBridge answers a restart once the relaunched harness's bridge reports, from a
 // report newer than `wasUpdatedAt`; the store has moved the agent onto `relaunch` either way. A
 // restart in a form passes nil for both command and relaunch.
-func awaitRelaunchedBridge(ctx context.Context, state *server.DaemonState, agent types.HereAgent, wasUpdatedAt *float64, command *string, relaunch *orchd.Relaunch) (*orchd.LifecycleOutcome, error) {
+func awaitRelaunchedBridge(ctx context.Context, state *server.DaemonState, agent types.HereAgent, wasUpdatedAt *float64, command orchd.Optional[string], relaunch *orchd.Relaunch) (*orchd.LifecycleOutcome, error) {
 	return awaitBridgeOutcome(ctx, state, agent, wasUpdatedAt, command, relaunch, func(seconds int64) string {
 		state.Services.Logger.ForAgent(string(agent.ID)).Warn("lifecycle.restart-bridge-timeout")
 		return fmt.Sprintf("relaunched but bridge status did not refresh within %ds", seconds)
@@ -354,7 +354,7 @@ func relaunchInPlace(ctx context.Context, state *server.DaemonState, agent types
 		reason := fmt.Sprintf("relaunch failed: %s", err)
 		return outcomeOf(ctx, state, agent, orchd.LifecycleOutcome{Ok: false, Reason: orchd.Some(reason), Command: orchd.Some(planned.command), Relaunched: &planned.relaunch})
 	}
-	return awaitRelaunchedBridge(ctx, state, agent, wasUpdatedAt, &planned.command, &planned.relaunch)
+	return awaitRelaunchedBridge(ctx, state, agent, wasUpdatedAt, orchd.Some(planned.command), &planned.relaunch)
 }
 
 // restartAttached restarts a terminal agent whose terminal program attaches to its session on a
@@ -369,11 +369,11 @@ func restartAttached(ctx context.Context, state *server.DaemonState, agent types
 	if err != nil {
 		return nil, err
 	}
-	var form *orchd.FormId
+	var form orchd.Optional[orchd.FormId]
 	if view != nil {
-		form = view.Form.Pointer()
+		form = view.Form
 	}
-	if role == nil || view == nil || form == nil || types.FormStdio(types.FormId(*form)) != types.StdioKindTerminal || (request.Harness.Set && types.AdapterId(request.Harness.Value) != recorded.Id) {
+	if role == nil || view == nil || !form.Set || types.FormStdio(types.FormId(form.Value)) != types.StdioKindTerminal || (request.Harness.Set && types.AdapterId(request.Harness.Value) != recorded.Id) {
 		return nil, nil
 	}
 	_, quitText, err := recordedHarness(ctx, state, key, types.LifecycleVerbRestart)
@@ -385,15 +385,15 @@ func restartAttached(ctx context.Context, state *server.DaemonState, agent types
 	if err != nil {
 		return nil, err
 	}
-	opts, err := launch.RestartOpts(ctx, state, agent, *view, plan.launch, relaunchTuning(plan.relaunch), *form)
+	opts, err := launch.RestartOpts(ctx, state, agent, *view, plan.launch, relaunchTuning(plan.relaunch), form.Value)
 	if err != nil {
 		return nil, err
 	}
-	var sessionID *string
+	var sessionID orchd.Optional[string]
 	if status, err := db.SelectAgentStatus(ctx, key); err != nil {
 		return nil, err
 	} else if status != nil {
-		sessionID = status.SessionId.Pointer()
+		sessionID = status.SessionId
 	}
 	if err := server.EndSessionAgent(ctx, key); err != nil {
 		return nil, err
@@ -426,12 +426,12 @@ func restartInForm(ctx context.Context, state *server.DaemonState, agent types.H
 	if err != nil {
 		return nil, err
 	}
-	var current *orchd.FormId
+	var current orchd.Optional[orchd.FormId]
 	if view != nil {
-		current = view.Form.Pointer()
+		current = view.Form
 	}
-	switching := request.Form.Set && (current == nil || request.Form.Value != *current)
-	if !switching && (current == nil || types.FormStdio(types.FormId(*current)) != types.StdioKindPipes) {
+	switching := request.Form.Set && (!current.Set || request.Form.Value != current.Value)
+	if !switching && (!current.Set || types.FormStdio(types.FormId(current.Value)) != types.StdioKindPipes) {
 		return nil, nil
 	}
 	if request.Harness.Set || request.Model.Set || request.Thinking.Set {
@@ -453,7 +453,7 @@ func restartInForm(ctx context.Context, state *server.DaemonState, agent types.H
 	if !restart.AwaitBridge {
 		return outcomeOf(ctx, state, agent, orchd.LifecycleOutcome{Ok: true})
 	}
-	return awaitRelaunchedBridge(ctx, state, agent, wasUpdatedAt, nil, nil)
+	return awaitRelaunchedBridge(ctx, state, agent, wasUpdatedAt, orchd.Optional[string]{}, nil)
 }
 
 // restartHere restarts an agent this orchd runs. A place whose program is the harness itself is
@@ -500,7 +500,7 @@ func restartHere(ctx context.Context, state *server.DaemonState, agent types.Her
 		if err := reclaimAgent(ctx, state, key, nil); err != nil {
 			return nil, err
 		}
-		return verbAndAwaitBridge(ctx, state, agent, types.LifecycleVerbRestart, nil)
+		return verbAndAwaitBridge(ctx, state, agent, types.LifecycleVerbRestart, orchd.Optional[string]{})
 	}
 	planned, opts, err := planPlacedRelaunch(ctx, state, agent, recorded, request)
 	if err != nil {
@@ -523,7 +523,7 @@ func restartHere(ctx context.Context, state *server.DaemonState, agent types.Her
 	if err := pane.Input.Submit(ctx, pane.Handle, line); err != nil {
 		return nil, err
 	}
-	return awaitRelaunchedBridge(ctx, state, agent, nil, &planned.command, &planned.relaunch)
+	return awaitRelaunchedBridge(ctx, state, agent, nil, orchd.Some(planned.command), &planned.relaunch)
 }
 
 // lifecycleHere reloads or restarts an agent this orchd runs, ruled on already.

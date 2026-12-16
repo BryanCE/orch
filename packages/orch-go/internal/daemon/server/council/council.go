@@ -191,9 +191,9 @@ func wireStop(stop lib.CouncilStopResult) (orchd.CouncilStop, error) {
 
 // stoppedBecause is why a council takes no next round, or nil while it goes on. A round still
 // running has stopped nothing yet.
-func stoppedBecause(reviews []types.ReviewRecord, last int64, stop lib.CouncilStopResult) *string {
+func stoppedBecause(reviews []types.ReviewRecord, last int64, stop lib.CouncilStopResult) orchd.Optional[string] {
 	if len(stillWriting(reviews, last)) > 0 {
-		return nil
+		return orchd.Optional[string]{}
 	}
 	scores := make([]lib.CouncilRoundScore, len(reviews))
 	for index, review := range reviews {
@@ -348,8 +348,8 @@ func CouncilRound(ctx context.Context, state *server.DaemonState, params wire.Co
 	}
 	settings := project.Settings
 	stop := lib.CouncilStop(councilSettingsOf(settings.Council))
-	if stopped := stoppedBecause(reviews, last, stop); stopped != nil {
-		return none, refusal.Die(fmt.Sprintf("council %s %s", council.Name, *stopped))
+	if stopped := stoppedBecause(reviews, last, stop); stopped.Set {
+		return none, refusal.Die(fmt.Sprintf("council %s %s", council.Name, stopped.Value))
 	}
 	contextMode := settings.Council.Context
 	sitting, err := sittingMembers(ctx, db, council)
@@ -525,12 +525,12 @@ func CouncilScores(ctx context.Context, state *server.DaemonState, params wire.C
 	if err != nil {
 		return none, err
 	}
-	var closedAt *float64
+	var closedAt orchd.Optional[float64]
 	if council.ClosedAt.Set {
 		converted := float64(council.ClosedAt.Value)
-		closedAt = &converted
+		closedAt = orchd.Some(converted)
 	}
-	return orchd.CouncilScoresResult{Name: council.Name, Directory: council.Directory, Scale: int64(council.Scale), Stop: wireStop, Stopped: orchd.OfPointer(stopped), ClosedAt: orchd.OfPointer(closedAt), Members: names, Reviews: reviews}, nil
+	return orchd.CouncilScoresResult{Name: council.Name, Directory: council.Directory, Scale: int64(council.Scale), Stop: wireStop, Stopped: stopped, ClosedAt: closedAt, Members: names, Reviews: reviews}, nil
 }
 
 // CloseCouncilNamed answers `council-close`: close every member still running, then the council.

@@ -119,20 +119,20 @@ func harnessTraits(adapter types.AgentAdapter, form orchd.Optional[types.FormId]
 	if !linked && form.Set {
 		linked = types.FormSessionOwner(form.Value) == "orchd" || (types.FormStdio(form.Value) == types.StdioKindTerminal && server.TerminalAttach(adapter) != nil)
 	}
-	var startup *orchd.StartupSignal
+	var startup orchd.Optional[orchd.StartupSignal]
 	if linked {
 		value := orchd.StartupSignal("bridge")
-		startup = &value
+		startup = orchd.Some(value)
 	} else if extension.Hooks != nil {
 		for _, report := range extension.Hooks.Reports {
 			if report == types.HookReportStart {
 				value := orchd.StartupSignal("start")
-				startup = &value
+				startup = orchd.Some(value)
 				break
 			}
 		}
 	}
-	return orchd.HarnessTraits{Id: orchd.AdapterId(adapter.Id), Startup: orchd.OfPointer(startup), TakesModel: shared.TakesModel(adapter, extension)}
+	return orchd.HarnessTraits{Id: orchd.AdapterId(adapter.Id), Startup: startup, TakesModel: shared.TakesModel(adapter, extension)}
 }
 
 // planFor returns the plan an agent launched from. A claimed name is the planned name.
@@ -224,14 +224,14 @@ func spawnedResult(ctx context.Context, state *server.DaemonState, settings spaw
 			panes = append(panes, spawnPane{Key: agent.Key, Handle: handle})
 		}
 	}
-	var host *string
+	var host orchd.Optional[string]
 	if settings.Host != nil {
 		name := settings.Host.Name
-		host = &name
+		host = orchd.Some(name)
 	}
 	spawned := SpawnedFleet{
 		Outcome: "spawned", Backend: settings.Backend, Headless: fields.headless,
-		Host: orchd.OfPointer(host), Tab: fields.tab, Requested: int64(len(settings.Agents)),
+		Host: host, Tab: fields.tab, Requested: int64(len(settings.Agents)),
 		Agents: agents, Panes: panes, Harnesses: harnesses, Notes: []string(fields.notes),
 	}
 	var result spawnResult
@@ -397,38 +397,38 @@ func launchHeadless(ctx context.Context, state *server.DaemonState, params wire.
 	if settings.Host != nil {
 		form = plan.RequestedForm
 	}
-	var wireForm *orchd.FormId
+	var wireForm orchd.Optional[orchd.FormId]
 	if form.Set {
 		value := orchd.FormId(form.Value)
-		wireForm = &value
+		wireForm = orchd.Some(value)
 	}
 	var wireWorktree *orchd.AgentWorktree
-	var branch *string
+	var branch orchd.Optional[string]
 	if worktree != nil {
 		value := orchd.AgentWorktree{
 			Path: worktree.Path, Branch: worktree.Branch, Base: worktree.Base,
 			Provider: worktree.Provider,
 		}
 		wireWorktree = &value
-		branch = &worktree.Branch
+		branch = orchd.Some(worktree.Branch)
 	}
 	repliable := caller.Id.Set
 	workerContext := orchd.WorkerCallerContext{MaySpawn: maySpawn, Cwd: cwd, SpawnerRepliable: orchd.Some(repliable)}
-	if branch != nil {
-		workerContext.WorktreeBranch = *branch
+	if branch.Set {
+		workerContext.WorktreeBranch = branch.Value
 	}
 	prompt, worker := firstWork(plan, workerContext)
 	role := orchd.AgentRole("lead")
 	if settings.Worker {
 		role = orchd.AgentRole("worker")
 	}
-	var lane *string
+	var lane orchd.Optional[string]
 	if settings.Lane.Set {
 		value := string(settings.Lane.Value)
-		lane = &value
+		lane = orchd.Some(value)
 	}
 	request := wire.SpawnHeadlessParams{
-		Form: orchd.OfPointer(wireForm),
+		Form: wireForm,
 		Key:  key,
 		Name: name,
 		// orchd launches the process, but the spawner is the caller.
@@ -443,7 +443,7 @@ func launchHeadless(ctx context.Context, state *server.DaemonState, params wire.
 		Project:  projectDir,
 		ReadOnly: plan.ReadOnly,
 		Role:     role,
-		Lane:     orchd.OfPointer(lane),
+		Lane:     lane,
 		Actor:    params.Actor,
 	}
 	if settings.Host != nil {
@@ -453,7 +453,7 @@ func launchHeadless(ctx context.Context, state *server.DaemonState, params wire.
 		return orchd.SpawnCreatedAgent{}, err
 	}
 	// A headless agent is placed nowhere, so its key is the handle every display uses.
-	return orchd.SpawnCreatedAgent{Key: key, Handle: key, Name: name, Cwd: cwd, Branch: orchd.OfPointer(branch)}, nil
+	return orchd.SpawnCreatedAgent{Key: key, Handle: key, Name: name, Cwd: cwd, Branch: branch}, nil
 }
 
 // prepareAgents prepares each agent's launch, identity, worktree and environment before any place opens.

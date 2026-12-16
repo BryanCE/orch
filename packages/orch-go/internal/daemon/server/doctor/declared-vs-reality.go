@@ -177,7 +177,7 @@ func tuningFindings(ctx context.Context, orchDir types.OrchDir, db *store.Store,
 			continue
 		}
 		declared := policy.ModelSpec(tuning.Model, tuning.Thinking)
-		runningModel := nullableText(status.ModelProvider.Pointer()) + "/" + nullableText(status.ModelId.Pointer())
+		runningModel := nullableText(status.ModelProvider) + "/" + nullableText(status.ModelId)
 		running := policy.ModelSpec(runningModel, status.Thinking)
 		if declared != running {
 			findings = append(findings, "agent "+agent.Name+": declared "+declared+", running "+running)
@@ -187,11 +187,11 @@ func tuningFindings(ctx context.Context, orchDir types.OrchDir, db *store.Store,
 }
 
 // nullableText spells an absent value as a template literal spells null.
-func nullableText(value *string) string {
-	if value == nil {
+func nullableText(value orchd.Optional[string]) string {
+	if !value.Set {
 		return "null"
 	}
-	return *value
+	return value.Value
 }
 
 // CheckDeclaredVsReality compares recorded state with the process, plexer, and harness facts that

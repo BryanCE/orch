@@ -34,7 +34,7 @@ func TestHomeRowsParity(t *testing.T) {
 			if err != nil {
 				t.Fatal(err)
 			}
-			parity.Same(t, call, got)
+			parity.Same(t, call, got.Pointer())
 		default:
 			t.Fatalf("unknown parity call %q", call.Fn)
 		}

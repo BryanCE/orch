@@ -241,9 +241,9 @@ func reportTaskDelivery(ctx context.Context, state *DaemonState, options types.W
 	if err != nil {
 		return err
 	}
-	var name *string
+	var name orchd.Optional[string]
 	if view != nil {
-		name = &view.Name
+		name = orchd.Some(view.Name)
 	}
 	return shared.WriteDelivery(os.Stdout, shared.Delivery{
 		Target: entry.Key,
@@ -283,7 +283,7 @@ func taskTimestamp(updatedAt string) string {
 }
 
 // emitTaskEvent emits the event of task's move from oldState to its state now.
-func emitTaskEvent(ctx context.Context, db *store.Store, entry orchd.PresenceEntry, task orchd.Task, oldState orchd.TaskState, lastError *string, emit emitter) error {
+func emitTaskEvent(ctx context.Context, db *store.Store, entry orchd.PresenceEntry, task orchd.Task, oldState orchd.TaskState, lastError orchd.Optional[string], emit emitter) error {
 	event, err := taskEvent(ctx, db, entry, task, oldState, task.State, lastError)
 	if err != nil {
 		return err
@@ -291,7 +291,7 @@ func emitTaskEvent(ctx context.Context, db *store.Store, entry orchd.PresenceEnt
 	return emit(event)
 }
 
-func taskEvent(ctx context.Context, db *store.Store, entry orchd.PresenceEntry, task orchd.Task, oldState, newState orchd.TaskState, lastError *string) (orchd.NotifyEvent, error) {
+func taskEvent(ctx context.Context, db *store.Store, entry orchd.PresenceEntry, task orchd.Task, oldState, newState orchd.TaskState, lastError orchd.Optional[string]) (orchd.NotifyEvent, error) {
 	view, err := db.AgentView(ctx, entry.Key)
 	if err != nil {
 		return orchd.NotifyEvent{}, err
@@ -307,8 +307,8 @@ func taskEvent(ctx context.Context, db *store.Store, entry orchd.PresenceEntry, 
 		name = &view.Name
 	}
 	lastErrorText := ""
-	if lastError != nil {
-		lastErrorText = *lastError
+	if lastError.Set {
+		lastErrorText = lastError.Value
 	}
 	// A task is held by this orchd: its event names the enqueuer's host while the store holds
 	// the enqueuer, and this orchd's own host once it does not.
@@ -366,7 +366,7 @@ func settleClaimedTasks(ctx context.Context, state *DaemonState, install types.G
 				return err
 			}
 			if held {
-				if err := emitTaskEvent(ctx, db, runner.entry, settled, task.State, attempt.Error.Pointer(), emit); err != nil {
+				if err := emitTaskEvent(ctx, db, runner.entry, settled, task.State, attempt.Error, emit); err != nil {
 					return err
 				}
 			}
@@ -392,7 +392,7 @@ func settleClaimedTasks(ctx context.Context, state *DaemonState, install types.G
 			if err != nil {
 				return err
 			}
-			if err := emitTaskEvent(ctx, db, agent, settled, task.State, nil, emit); err != nil {
+			if err := emitTaskEvent(ctx, db, agent, settled, task.State, orchd.Optional[string]{}, emit); err != nil {
 				return err
 			}
 		}
@@ -498,7 +498,7 @@ func settleError(ctx context.Context, state *DaemonState, install types.GlobalSe
 	if err != nil {
 		return err
 	}
-	return emitTaskEvent(ctx, db, entry, settled, task.State, &failure, emit)
+	return emitTaskEvent(ctx, db, entry, settled, task.State, orchd.Some(failure), emit)
 }
 
 // assignTask pushes a claimed task to its agent. The task stays this agent's until a status report
@@ -573,7 +573,7 @@ func RunWorkLoop(ctx context.Context, state *DaemonState, options types.WorkOpti
 			return err
 		}
 		nowMs := state.Clock().UnixMilli()
-		if interval := install.Retention.SweepIntervalMS.Pointer(); interval != nil && (!swept || nowMs-lastSweepAt >= *interval) {
+		if interval := install.Retention.SweepIntervalMS; interval.Set && (!swept || nowMs-lastSweepAt >= interval.Value) {
 			lastSweepAt = nowMs
 			swept = true
 			counts := SweepExpiredRows(ctx, orchDir, db, state.Presence, state.Backends, SweepSettings{Retention: install.Retention}, time.UnixMilli(nowMs), options.Logger)
@@ -670,7 +670,7 @@ func RunWorkLoop(ctx context.Context, state *DaemonState, options types.WorkOpti
 			if err != nil {
 				return err
 			}
-			if err := emitTaskEvent(ctx, db, runner.entry, claimed, task.State, nil, emit); err != nil {
+			if err := emitTaskEvent(ctx, db, runner.entry, claimed, task.State, orchd.Optional[string]{}, emit); err != nil {
 				return err
 			}
 			claims = append(claims, claim{entry: runner.entry, claimed: claimed})

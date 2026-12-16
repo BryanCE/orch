@@ -276,15 +276,15 @@ func writeScope(session *commands.SettingsSession, key string, local bool) (writ
 
 func setSingleSetting(ctx context.Context, services types.DaemonClient, session *commands.SettingsSession, key, input string, local bool) error {
 	if key == settings.APPEND_SYSTEM_KEY {
-		var base *string
+		var base orchd.Optional[string]
 		if !session.Host.Set {
 			cwd, err := os.Getwd()
 			if err != nil {
 				return err
 			}
-			base = &cwd
+			base = orchd.Some(cwd)
 		}
-		change, err := orchd.NewPromptChangeSet(orchd.PromptChangeSet{Value: input, Base: orchd.OfPointer(base)})
+		change, err := orchd.NewPromptChangeSet(orchd.PromptChangeSet{Value: input, Base: base})
 		if err != nil {
 			return err
 		}
@@ -844,7 +844,7 @@ func settingsNotify(ctx context.Context, services types.Services, session *comma
 
 // promptChange asks orchd to list or change one level's prompt entries: the global file, or with --local this project's.
 func promptChange(ctx context.Context, services types.DaemonClient, session *commands.SettingsSession, local bool, change orchd.PromptChange) (wire.PromptEntriesResult, error) {
-	var project *string
+	var project orchd.Optional[string]
 	if local {
 		manager, err := requiredLocalManager(session)
 		if err != nil {
@@ -852,10 +852,10 @@ func promptChange(ctx context.Context, services types.DaemonClient, session *com
 		}
 		if scope, ok := projectScopeOf(manager); ok {
 			directory := scope.Directory
-			project = &directory
+			project = orchd.Some(directory)
 		}
 	}
-	return commands.WriteRpc(ctx, services, wire.PromptEntriesCall(wire.PromptEntriesParams{Host: session.Host, Project: orchd.OfPointer(project), Change: change}), types.WriteGovernance{}, nil)
+	return commands.WriteRpc(ctx, services, wire.PromptEntriesCall(wire.PromptEntriesParams{Host: session.Host, Project: project, Change: change}), types.WriteGovernance{}, nil)
 }
 
 func printPromptEntries(listed wire.PromptEntriesResult, layer string) {
@@ -985,7 +985,7 @@ func signerRow(ctx context.Context, services types.DaemonClient, runner run.Runn
 func launchSettingsEditor(ctx context.Context, services types.Services, session *commands.SettingsSession, mode shell.SaveModeKind, runner run.Runner) error {
 	client := settingsDaemon(services)
 	var saveMode shell.SaveMode = shell.GlobalSaveMode{}
-	var project *string
+	var project orchd.Optional[string]
 	if mode == shell.SaveModeKindLocal {
 		local, err := requiredLocalManager(session)
 		if err != nil {
@@ -994,7 +994,7 @@ func launchSettingsEditor(ctx context.Context, services types.Services, session 
 		saveMode = shell.LocalSaveMode{Local: local}
 		if scope, ok := projectScopeOf(local); ok {
 			directory := scope.Directory
-			project = &directory
+			project = orchd.Some(directory)
 		}
 	}
 	layers := shell.SettingsLayers{
@@ -1017,7 +1017,7 @@ func launchSettingsEditor(ctx context.Context, services types.Services, session 
 					}
 				}
 			}
-			return commands.CallDaemon(ctx, client, wire.PromptEntriesCall(wire.PromptEntriesParams{Host: session.Host, Project: orchd.OfPointer(project), Change: change}), types.WriteGovernance{}, nil)
+			return commands.CallDaemon(ctx, client, wire.PromptEntriesCall(wire.PromptEntriesParams{Host: session.Host, Project: project, Change: change}), types.WriteGovernance{}, nil)
 		},
 	}
 	if !session.Host.Set {

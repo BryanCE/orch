@@ -4,6 +4,7 @@ import (
 	"context"
 	"fmt"
 
+	"github.com/BryanCE/orch/packages/orch-go/internal/orchd"
 	"github.com/BryanCE/orch/packages/orch-go/internal/types"
 )
 
@@ -18,16 +19,16 @@ func homeTable(subject types.HomeSubject) (table, key string) {
 
 // HomeHandle returns this plexer's live home coordinate for a subject, or nil when it has none here:
 // a home recorded in another plexer is not this one's to drive.
-func (s *Store) HomeHandle(ctx context.Context, subject types.HomeSubject, plexerID string) (*string, error) {
+func (s *Store) HomeHandle(ctx context.Context, subject types.HomeSubject, plexerID string) (orchd.Optional[string], error) {
 	table, key := homeTable(subject)
 	handle, found, err := queryRow(ctx, s.db, stmt(fmt.Sprintf("SELECT handle FROM %s WHERE %s = ? AND plexer_id = ? AND until IS NULL", table, key), subject.ID, plexerID), scanValue[string])
 	if err != nil || !found {
-		return nil, err
+		return orchd.Optional[string]{}, err
 	}
 	if err != nil {
-		return nil, err
+		return orchd.Optional[string]{}, err
 	}
-	return &handle, nil
+	return orchd.Some(handle), nil
 }
 
 // RecordHome records a coordinate a plexer just handed back.

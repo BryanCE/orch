@@ -97,25 +97,25 @@ func flatStreak(means []roundMeanRecord) []roundMeanRecord {
 }
 
 // StopReason says why a council takes no next round, or nil while it goes on.
-func StopReason(stop CouncilStopResult, run int, means []roundMeanRecord) *string {
+func StopReason(stop CouncilStopResult, run int, means []roundMeanRecord) orchd.Optional[string] {
 	if stop.Stop == "rounds" {
 		if run >= stop.Rounds {
 			message := fmt.Sprintf("has run its %d rounds. Close it, or raise council.rounds to go on", stop.Rounds)
-			return &message
+			return orchd.Some(message)
 		}
-		return nil
+		return orchd.Optional[string]{}
 	}
 	if len(means) == 0 {
-		return nil
+		return orchd.Optional[string]{}
 	}
 	last := means[len(means)-1]
 	if last.Mean >= stop.TargetScore {
 		message := fmt.Sprintf("reached %.1f, at or above council.target_score %s. Close it, or raise council.target_score to go on", last.Mean, js.Number(stop.TargetScore))
-		return &message
+		return orchd.Some(message)
 	}
 	streak := flatStreak(means)
 	if len(streak) <= stop.Patience+1 {
-		return nil
+		return orchd.Optional[string]{}
 	}
 	since := streak[0]
 	scores := ""
@@ -126,7 +126,7 @@ func StopReason(stop CouncilStopResult, run int, means []roundMeanRecord) *strin
 		scores += fmt.Sprintf("%.1f", item.Mean)
 	}
 	message := fmt.Sprintf("stalled: its mean has not risen since round %d (%s); raise council.patience or change the subject", since.Round, scores)
-	return &message
+	return orchd.Some(message)
 }
 
 // StopRule explains how a council stops, as words.

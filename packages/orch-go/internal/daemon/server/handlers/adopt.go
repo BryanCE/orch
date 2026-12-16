@@ -30,7 +30,7 @@ func AdoptPaneAgent(ctx context.Context, state *server.DaemonState, params wire.
 	if err != nil {
 		return wire.AdoptAgentResult{}, err
 	}
-	process, err := processidentity.HostedHere(running.Pid, running.StartToken.Pointer())
+	process, err := processidentity.HostedHere(running.Pid, running.StartToken)
 	if err != nil {
 		return wire.AdoptAgentResult{}, err
 	}

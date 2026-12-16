@@ -18,16 +18,16 @@ import (
 )
 
 // reportedState is the state an agent this orchd runs last reported, or nil when it reported none orch knows.
-func reportedState(ctx context.Context, state *server.DaemonState, key string) (*orchd.AgentState, error) {
+func reportedState(ctx context.Context, state *server.DaemonState, key string) (orchd.Optional[orchd.AgentState], error) {
 	row, err := state.Store.Get().SelectAgentStatus(ctx, key)
 	if err != nil || row == nil {
-		return nil, err
+		return orchd.Optional[orchd.AgentState]{}, err
 	}
 	if !orchd.AgentState(row.State).Valid() {
-		return nil, nil
+		return orchd.Optional[orchd.AgentState]{}, nil
 	}
 	reported := agentstate.ParseAgentState(row.State)
-	return &reported, nil
+	return orchd.Some(reported), nil
 }
 
 // upHolds reports whether the agent came up by the harness's start-up signal, read from its fleet status row.
@@ -36,7 +36,7 @@ func upHolds(ctx context.Context, state *server.DaemonState, key string, startup
 	if signal == nil {
 		return false, nil
 	}
-	fleet, err := state.Fleet.Status(ctx, nil)
+	fleet, err := state.Fleet.Status(ctx, orchd.Optional[string]{})
 	if err != nil {
 		return false, err
 	}
@@ -73,7 +73,7 @@ func holdsNow(ctx context.Context, state *server.DaemonState, key string, until 
 		if err != nil {
 			return false, err
 		}
-		return reported != nil && *reported == want.Status, nil
+		return reported.Set && reported.Value == want.Status, nil
 	case orchd.WaitUntilKindUp:
 		want, err := until.AsUp()
 		if err != nil {
@@ -114,7 +114,7 @@ func waitHere(ctx context.Context, state *server.DaemonState, key string, until 
 	if err != nil {
 		return wire.AgentWaitResult{}, err
 	}
-	return wire.AgentWaitResult{Reached: reached, State: orchd.OfPointer(last)}, nil
+	return wire.AgentWaitResult{Reached: reached, State: last}, nil
 }
 
 // WaitAnywhere holds on an agent wherever it runs.

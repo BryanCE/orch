@@ -87,20 +87,20 @@ func listRequests(requests []listedRequest) {
 }
 
 // approve approves `request`: with a signature when a signer is set, else by the answer just given.
-func approve(ctx context.Context, client types.DaemonClient, request listedRequest, signed bool) (*float64, error) {
+func approve(ctx context.Context, client types.DaemonClient, request listedRequest, signed bool) (orchd.Optional[float64], error) {
 	if !signed {
 		answer, err := WriteRpc(ctx, client, wire.GrantCall(wire.GrantParams{Target: request.Id, Decision: orchd.GrantDecision("approve")}), types.WriteGovernance{}, nil)
 		if err != nil {
-			return nil, err
+			return orchd.Optional[float64]{}, err
 		}
-		return answer.ExpiresAt.Pointer(), nil
+		return answer.ExpiresAt, nil
 	}
 	expiresAt, err := signGrant(ctx, client, request.Id, run.Exec)
 	if err != nil {
-		return nil, refusal.Die(fmt.Sprintf("grant %s is not approved: %s", request.Id, err.Error()))
+		return orchd.Optional[float64]{}, refusal.Die(fmt.Sprintf("grant %s is not approved: %s", request.Id, err.Error()))
 	}
 	expiry := float64(expiresAt)
-	return &expiry, nil
+	return orchd.Some(expiry), nil
 }
 
 func reviewRequest(ctx context.Context, client types.DaemonClient, terminal grantTerminal, request listedRequest, signed bool, clock func() time.Time) error {
@@ -118,16 +118,16 @@ func reviewRequest(ctx context.Context, client types.DaemonClient, terminal gran
 		return err
 	}
 	now := types.Millis(clock())
-	if expiresAt == nil {
-		expiresAt = &now
+	if !expiresAt.Set {
+		expiresAt = orchd.Some(now)
 	}
-	minutes := int64(jsRound((*expiresAt - now) / units.MSPerMinute))
+	minutes := int64(jsRound((expiresAt.Value - now) / units.MSPerMinute))
 	Print(fmt.Sprintf("granted %s - one use, expires in %dm. The agent may now retry that exact command.\n", request.Id, minutes))
 	return nil
 }
 
-func askGrantTest(ctx context.Context, client types.DaemonClient, test *string) (wire.GrantTestResult, error) {
-	return WriteRpc(ctx, client, wire.GrantTestCall(wire.GrantTestParams{Test: orchd.OfPointer(test)}), types.WriteGovernance{}, nil)
+func askGrantTest(ctx context.Context, client types.DaemonClient, test orchd.Optional[string]) (wire.GrantTestResult, error) {
+	return WriteRpc(ctx, client, wire.GrantTestCall(wire.GrantTestParams{Test: test}), types.WriteGovernance{}, nil)
 }
 
 // testSignature signs a request that approves nothing, then has orchd use it once as it uses a real grant.
@@ -135,7 +135,7 @@ func testSignature(ctx context.Context, client types.DaemonClient, terminal gran
 	if !terminal.IsTerminal() {
 		return refusal.Die("orch grant test asks for your PIN: run it in your own terminal.")
 	}
-	asked, err := askGrantTest(ctx, client, nil)
+	asked, err := askGrantTest(ctx, client, orchd.Optional[string]{})
 	if err != nil {
 		return err
 	}
@@ -157,7 +157,7 @@ func testSignature(ctx context.Context, client types.DaemonClient, terminal gran
 		return refusal.Die("✗ your signature was not accepted: " + err.Error())
 	}
 	Print("✓ orchd checked your signature against your key\n")
-	usedAnswer, err := askGrantTest(ctx, client, &started.Test)
+	usedAnswer, err := askGrantTest(ctx, client, orchd.Some(started.Test))
 	if err != nil {
 		return err
 	}

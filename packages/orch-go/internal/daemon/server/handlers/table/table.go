@@ -309,14 +309,14 @@ func RpcHandlers(state *server.DaemonState, facts launch.HostFacts) (types.RpcHa
 			return wire.ReportHarnessEventResult{Ok: true}, nil
 		},
 		ToolGate: func(ctx context.Context, params wire.ToolGateParams, _ types.RpcEventEmitter, _ types.RpcRequestContext) (wire.ToolGateResult, error) {
-			ruling, err := server.LockRulingSettings(ctx, state, &params.Key, params.Cwd)
+			ruling, err := server.LockRulingSettings(ctx, state, orchd.Some(params.Key), params.Cwd)
 			if err != nil {
 				return wire.ToolGateResult{}, err
 			}
 			return handlers.GateToolCall(ctx, state, ruling, params)
 		},
 		CommandLock: func(ctx context.Context, params wire.CommandLockParams, _ types.RpcEventEmitter, _ types.RpcRequestContext) (wire.CommandLockResult, error) {
-			ruling, err := server.LockRulingSettings(ctx, state, params.Agent.Pointer(), params.Cwd)
+			ruling, err := server.LockRulingSettings(ctx, state, params.Agent, params.Cwd)
 			if err != nil {
 				return wire.CommandLockResult{}, err
 			}

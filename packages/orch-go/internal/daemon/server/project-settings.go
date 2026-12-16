@@ -52,11 +52,11 @@ func AgentSettings(ctx context.Context, state *DaemonState, agentID string) (typ
 // LockRulingSettings returns the lists a lock ruling reads: the asking agent's project's, and the
 // directory asked from when no agent orch knows asks, which is the human's own orch lock.
 // An invalid project file leaves the global file's lists.
-func LockRulingSettings(ctx context.Context, state *DaemonState, agent *string, cwd string) (types.OrchSettings, error) {
+func LockRulingSettings(ctx context.Context, state *DaemonState, agent orchd.Optional[string], cwd string) (types.OrchSettings, error) {
 	var directory orchd.Optional[string]
-	if agent != nil {
+	if agent.Set {
 		var err error
-		directory, err = AgentProjectDirectory(ctx, state, *agent)
+		directory, err = AgentProjectDirectory(ctx, state, agent.Value)
 		if err != nil {
 			return types.OrchSettings{}, err
 		}

@@ -43,9 +43,9 @@ func HarnessCatalogues(ctx context.Context, state *server.DaemonState, params wi
 				failures[index] = err
 				return
 			}
-			var suggested *string
+			var suggested orchd.Optional[string]
 			if adapter.DefaultModel != nil {
-				suggested = adapter.DefaultModel.DefaultModelString()
+				suggested = orchd.OfPointer(adapter.DefaultModel.DefaultModelString())
 			}
 			compaction := adapter.Compaction != nil
 			signIn := adapter.Install.SignIn
@@ -56,14 +56,14 @@ func HarnessCatalogues(ctx context.Context, state *server.DaemonState, params wi
 			if warmed != nil {
 				message := warmed.Error()
 				logger.Error("models.catalogue-failed", orchlog.Text("adapter", string(id)), orchlog.Text("error", message))
-				catalogues[index] = harnessCatalogue{Id: id, Models: []orchd.HarnessModel{}, Suggested: orchd.OfPointer(suggested), Compaction: compaction, SignIn: signIn, Error: orchd.Some(message)}
+				catalogues[index] = harnessCatalogue{Id: id, Models: []orchd.HarnessModel{}, Suggested: suggested, Compaction: compaction, SignIn: signIn, Error: orchd.Some(message)}
 				return
 			}
 			listed := []orchd.HarnessModel{}
 			if adapter.Models != nil {
 				listed = append(listed, adapter.Models.ListModels(models)...)
 			}
-			catalogues[index] = harnessCatalogue{Id: id, Models: listed, Suggested: orchd.OfPointer(suggested), Compaction: compaction, SignIn: signIn}
+			catalogues[index] = harnessCatalogue{Id: id, Models: listed, Suggested: suggested, Compaction: compaction, SignIn: signIn}
 		}()
 	}
 	group.Wait()

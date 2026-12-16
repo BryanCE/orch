@@ -11,9 +11,9 @@ import (
 )
 
 // EntitySpace returns the space of an entity, using its explicit space before looking up its key.
-func EntitySpace(ctx context.Context, db *store.Store, entity orchd.Entity) (*string, error) {
+func EntitySpace(ctx context.Context, db *store.Store, entity orchd.Entity) (orchd.Optional[string], error) {
 	if entity.Space.Set {
-		return entity.Space.Pointer(), nil
+		return entity.Space, nil
 	}
 	return authority.SpaceOf(ctx, db, entity.Key)
 }
@@ -24,7 +24,7 @@ func ScopeEntitiesToSpaceFor(ctx context.Context, db *store.Store, credential or
 	if err != nil {
 		return nil, err
 	}
-	if all || current == nil {
+	if all || !current.Set {
 		return entities, nil
 	}
 	filtered := make([]orchd.Entity, 0, len(entities))

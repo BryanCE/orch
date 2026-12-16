@@ -21,21 +21,21 @@ func CallerSession(getenv func(string) string) *orchd.CallerSession {
 		if env.Marker == "" || getenv(env.Marker) == "" {
 			continue
 		}
-		var sessionID *string
+		var sessionID orchd.Optional[string]
 		if env.SessionID != "" {
-			sessionID = orchd.NonEmpty(getenv(env.SessionID)).Pointer()
+			sessionID = orchd.NonEmpty(getenv(env.SessionID))
 		}
-		var pid *int64
+		var pid orchd.Optional[int64]
 		if env.SessionPID != "" {
 			raw := getenv(env.SessionPID)
 			if raw != "" && decimal(raw) {
 				value, err := strconv.ParseInt(raw, 10, 64)
 				if err == nil && value > 0 {
-					pid = &value
+					pid = orchd.Some(value)
 				}
 			}
 		}
-		return &orchd.CallerSession{HarnessId: env.Harness, SessionId: orchd.OfPointer(sessionID), Pid: orchd.OfPointer(pid)}
+		return &orchd.CallerSession{HarnessId: env.Harness, SessionId: sessionID, Pid: pid}
 	}
 	return nil
 }

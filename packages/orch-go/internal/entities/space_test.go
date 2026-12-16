@@ -26,7 +26,7 @@ func TestSpaceParity(t *testing.T) {
 			if err != nil {
 				t.Fatal(err)
 			}
-			parity.Same(t, call, got)
+			parity.Same(t, call, got.Pointer())
 		case "scopeEntitiesToSpaceFor":
 			credential := parity.Arg[orchd.Caller](t, call, 0)
 			rows := parity.Arg[[]orchd.Entity](t, call, 1)

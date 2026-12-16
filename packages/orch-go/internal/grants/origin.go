@@ -107,10 +107,10 @@ func OriginRequests(ctx context.Context, db *store.Store, origin orchd.HostId) (
 }
 
 // DecideOriginRequest records origin's decision on a request waiting for that host.
-func DecideOriginRequest(ctx context.Context, db *store.Store, id string, origin orchd.HostId, decision string, ttlMs, now float64) (*float64, error) {
+func DecideOriginRequest(ctx context.Context, db *store.Store, id string, origin orchd.HostId, decision string, ttlMs, now float64) (orchd.Optional[float64], error) {
 	rows, err := OriginRequests(ctx, db, origin)
 	if err != nil {
-		return nil, err
+		return orchd.Optional[float64]{}, err
 	}
 	found := false
 	for _, row := range rows {
@@ -120,24 +120,24 @@ func DecideOriginRequest(ctx context.Context, db *store.Store, id string, origin
 		}
 	}
 	if !found {
-		return nil, fmt.Errorf("no grant request %s waits for the host asking", id)
+		return orchd.Optional[float64]{}, fmt.Errorf("no grant request %s waits for the host asking", id)
 	}
-	var expires *float64
+	var expires orchd.Optional[float64]
 	if decision == "approve" {
 		value := now + ttlMs
-		expires = &value
+		expires = orchd.Some(value)
 	}
 	if decision != "approve" && decision != "deny" {
-		return nil, fmt.Errorf("invalid decision %q", decision)
+		return orchd.Optional[float64]{}, fmt.Errorf("invalid decision %q", decision)
 	}
 	if err := db.DecideGrantRequest(ctx, id, decision, int64(now), func() *int64 {
-		if expires == nil {
+		if !expires.Set {
 			return nil
 		}
-		value := int64(*expires)
+		value := int64(expires.Value)
 		return &value
 	}()); err != nil {
-		return nil, err
+		return orchd.Optional[float64]{}, err
 	}
 	return expires, nil
 }

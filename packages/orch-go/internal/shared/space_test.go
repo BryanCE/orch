@@ -8,14 +8,14 @@ import (
 
 func TestSpaceHelpers(t *testing.T) {
 	one := "one"
-	if !SameSpace(&one, &one) || !WithinSpaceCeiling("", orchd.Optional[string]{}) {
+	if !SameSpace(orchd.Some(one), orchd.Some(one)) || !WithinSpaceCeiling("", orchd.Optional[string]{}) {
 		t.Fatal("space identity or open ceiling mismatch")
 	}
 	if got := SpaceName(orchd.Some(one), map[string]string{"one": "named"}); got != orchd.Some("named") {
 		t.Fatalf("SpaceName = %v", got)
 	}
 	items := []string{"a", "b"}
-	if got := ScopeToSpace(func(key *string) *string { return &one }, items, func(item string) *string { return &item }, &one, false); len(got) != 2 {
+	if got := ScopeToSpace(func(key *string) *string { return &one }, items, func(item string) *string { return &item }, orchd.Some(one), false); len(got) != 2 {
 		t.Fatalf("ScopeToSpace = %v", got)
 	}
 }

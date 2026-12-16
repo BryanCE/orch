@@ -46,12 +46,12 @@ func notChosen(id string) error {
 }
 
 // operatorsRequest is the pending request `target`, when the caller is the operator.
-func operatorsRequest(ctx context.Context, guard types.Guard, target string, actorIsOperator *bool) (orchd.GrantRequest, error) {
+func operatorsRequest(ctx context.Context, guard types.Guard, target string, actorIsOperator orchd.Optional[bool]) (orchd.GrantRequest, error) {
 	request, err := pendingRequest(ctx, guard, target)
 	if err != nil {
 		return orchd.GrantRequest{}, err
 	}
-	if actorIsOperator == nil || !*actorIsOperator {
+	if !actorIsOperator.Set || !actorIsOperator.Value {
 		return orchd.GrantRequest{}, NotTheHuman(request.Id)
 	}
 	return request, nil
@@ -142,7 +142,7 @@ func challengeGrant(ctx context.Context, state *server.DaemonState, settings typ
 	if err != nil {
 		return wire.GrantChallengeResult{}, err
 	}
-	request, err := operatorsRequest(ctx, guard, params.Target, params.ActorIsOperator.Pointer())
+	request, err := operatorsRequest(ctx, guard, params.Target, params.ActorIsOperator)
 	if err != nil {
 		return wire.GrantChallengeResult{}, err
 	}
@@ -156,7 +156,7 @@ func approveSignedGrantRpc(ctx context.Context, state *server.DaemonState, setti
 	if err != nil {
 		return wire.GrantSignedResult{}, err
 	}
-	request, err := operatorsRequest(ctx, guard, params.Target, params.ActorIsOperator.Pointer())
+	request, err := operatorsRequest(ctx, guard, params.Target, params.ActorIsOperator)
 	if err != nil {
 		return wire.GrantSignedResult{}, err
 	}

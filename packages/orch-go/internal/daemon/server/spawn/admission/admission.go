@@ -304,7 +304,7 @@ func AdmitSpawn(settings types.SpawnSettings) error {
 // created. Separate from resolution because freeness reads live state.
 func ClaimSpawnNames(views map[string]orchd.AgentView, presenceByID map[string]*orchd.PresenceEntry, names []string, space orchd.Optional[string]) ([]string, error) {
 	for _, name := range names {
-		if err := policy.AssertNameFree(views, presenceByID, name, space.Pointer()); err != nil {
+		if err := policy.AssertNameFree(views, presenceByID, name, space); err != nil {
 			return nil, refusal.NewSpawnRefusalError(err.Error())
 		}
 	}

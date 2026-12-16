@@ -41,11 +41,11 @@ func TestPendingRequestAndOperator(t *testing.T) {
 	if _, err := pendingRequest(context.Background(), guard, "g2"); err == nil || !strings.HasPrefix(err.Error(), "no pending request g2") {
 		t.Fatalf("unexpected error %v", err)
 	}
-	if _, err := operatorsRequest(context.Background(), guard, "g1", nil); err == nil || !strings.HasPrefix(err.Error(), "only the human decides grant g1") {
+	if _, err := operatorsRequest(context.Background(), guard, "g1", orchd.Optional[bool]{}); err == nil || !strings.HasPrefix(err.Error(), "only the human decides grant g1") {
 		t.Fatalf("an agent must be refused, got %v", err)
 	}
 	yes := true
-	if request, err := operatorsRequest(context.Background(), guard, "g1", &yes); err != nil || request.Id != "g1" {
+	if request, err := operatorsRequest(context.Background(), guard, "g1", orchd.Some(yes)); err != nil || request.Id != "g1" {
 		t.Fatalf("the operator gets the request, got %v %v", request, err)
 	}
 }

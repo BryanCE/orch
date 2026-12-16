@@ -365,11 +365,11 @@ type PromptDeliveryValue = struct {
 type PromptDelivery = *PromptDeliveryValue
 
 // waitingRun is the run an agent's launch opened and no prompt has started yet.
-func waitingRun(row *orchd.AgentStatusRow) *string {
+func waitingRun(row *orchd.AgentStatusRow) orchd.Optional[string] {
 	if row != nil && !row.StartedAt.Set {
-		return row.DispatchId.Pointer()
+		return row.DispatchId
 	}
-	return nil
+	return orchd.Optional[string]{}
 }
 
 // runIsOpen reports whether the agent's run started and has not ended. A prompt into it is part of it.
@@ -409,13 +409,13 @@ func promptStatus(ctx context.Context, db *store.Store, key string, prompt strin
 	dispatchID := waitingRun(row)
 	if delivery != nil {
 		id := delivery.Id
-		dispatchID = &id
+		dispatchID = orchd.Some(id)
 	}
 	startedAt := float64(now)
 	return types.StatusPatch{
 		State:          working,
 		Task:           orchd.PatchSet(task),
-		DispatchId:     orchd.PatchSetOrReset(dispatchID),
+		DispatchId:     dispatchID.PatchOrReset(),
 		StartedAt:      orchd.PatchSet(startedAt),
 		FinishedAt:     orchd.PatchReset[float64](),
 		BlockedMessage: orchd.PatchReset[string](),

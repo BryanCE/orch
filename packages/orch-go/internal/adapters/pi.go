@@ -331,12 +331,12 @@ func piViewEntries(entries []*schema.Value) []orchd.SessionViewEntry {
 		case "toolResult":
 			text := BlockText(message.Get("content"))
 			tool := stringOr(message, "toolName", "tool")
-			var isError *bool
+			var isError orchd.Optional[bool]
 			if value := message.Get("isError"); value != nil && value.Kind == schema.Bool {
 				flag := value.Bool
-				isError = &flag
+				isError = orchd.Some(flag)
 			}
-			items = append(items, orchd.SessionViewEntry{Role: orchd.Tool, Tool: tool, Text: text, IsError: orchd.OfPointer(isError), Timestamp: timestamp})
+			items = append(items, orchd.SessionViewEntry{Role: orchd.Tool, Tool: tool, Text: text, IsError: isError, Timestamp: timestamp})
 		}
 	}
 	return items

@@ -53,25 +53,25 @@ func formatRunDuration(run orchd.RunRecord) string {
 }
 
 // FormatCost is a cost in dollars, or a dash when the harness reported none.
-func FormatCost(cost *float64) string {
-	if cost == nil {
+func FormatCost(cost orchd.Optional[float64]) string {
+	if !cost.Set {
 		return "-"
 	}
-	return "$" + toFixed(*cost, 2)
+	return "$" + toFixed(cost.Value, 2)
 }
 
-func formatCount(value *float64) string {
-	if value == nil {
+func formatCount(value orchd.Optional[float64]) string {
+	if !value.Set {
 		return "0"
 	}
-	return strconv.FormatFloat(*value, 'f', -1, 64)
+	return strconv.FormatFloat(value.Value, 'f', -1, 64)
 }
 
 func formatTokens(run orchd.RunRecord) string {
 	if !run.TokensIn.Set && !run.TokensOut.Set {
 		return "-"
 	}
-	return formatCount(run.TokensIn.Pointer()) + "/" + formatCount(run.TokensOut.Pointer())
+	return formatCount(run.TokensIn) + "/" + formatCount(run.TokensOut)
 }
 
 // RenderRuns converts stored rows into the glanceable table used by `orch runs`.
@@ -95,7 +95,7 @@ func RenderRuns(runs []orchd.RunRecord) string {
 			run.AgentKey,
 			model,
 			string(run.State),
-			FormatCost(run.Cost.Pointer()),
+			FormatCost(run.Cost),
 			formatTokens(run),
 			text.Truncate(util.Collapse(task), 60),
 		}

@@ -27,8 +27,8 @@ func TestLeadOfAnUnknownAgentIsNull(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if lead != nil {
-		t.Fatalf("LeadOf = %q, want nil", *lead)
+	if lead.Set {
+		t.Fatalf("LeadOf = %q, want nil", lead.Value)
 	}
 }
 

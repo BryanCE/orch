@@ -132,7 +132,7 @@ func CmdNew(ctx context.Context, services types.DaemonClient, args []string) err
 		if err != nil {
 			return resetPlan{}, err
 		}
-		admitted, err := spawn.AdmitModel(ctx, services, adapter, tuning.Model, &item.Target)
+		admitted, err := spawn.AdmitModel(ctx, services, adapter, tuning.Model, orchd.Some(item.Target))
 		if err != nil {
 			return resetPlan{}, err
 		}

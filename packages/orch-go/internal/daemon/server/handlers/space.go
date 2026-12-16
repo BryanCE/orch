@@ -23,7 +23,7 @@ func listingOf(ctx context.Context, db *store.Store, space orchd.SpaceRow, plexe
 	if err != nil {
 		return orchd.SpaceListing{}, err
 	}
-	return orchd.SpaceListing{Id: space.Id, Name: space.Name, Home: orchd.OfPointer(home)}, nil
+	return orchd.SpaceListing{Id: space.Id, Name: space.Name, Home: home}, nil
 }
 
 // SpaceListing is one space, with the home the given plexer holds for it.

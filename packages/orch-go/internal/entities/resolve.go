@@ -43,11 +43,11 @@ func ambiguous(target string, entities []orchd.Entity) error {
 	return refusal.AmbiguousTargetRefusal(target, candidates)
 }
 
-func pointerString(value *string) string {
-	if value == nil {
+func pointerString(value orchd.Optional[string]) string {
+	if !value.Set {
 		return ""
 	}
-	return *value
+	return value.Value
 }
 
 func stillRunning(entity orchd.Entity) bool {
@@ -115,7 +115,7 @@ func matchInPool(entities []orchd.Entity, target string) (*orchd.Entity, error) 
 	suffix := make([]orchd.Entity, 0)
 	for _, entity := range entities {
 		matched := false
-		for _, id := range []string{entity.Key, pointerString(entity.PaneId.Pointer())} {
+		for _, id := range []string{entity.Key, pointerString(entity.PaneId)} {
 			if id == "" {
 				continue
 			}

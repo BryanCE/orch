@@ -1,13 +1,14 @@
-package index
+package index_test
 
 import (
 	"bufio"
+	"github.com/BryanCE/orch/packages/orch-go/internal/commands/index"
 	"strings"
 	"testing"
 )
 
-func reviewFixtures() []reviewItem {
-	return []reviewItem{
+func reviewFixtures() []index.ReviewItem {
+	return []index.ReviewItem{
 		{Target: "alpha", Key: "k1", Branch: "orch/alpha", Worktree: "/w/alpha"},
 		{Target: "beta", Key: "k2", Branch: "orch/beta", Worktree: "/w/beta"},
 	}
@@ -15,30 +16,30 @@ func reviewFixtures() []reviewItem {
 
 func TestFindReviewItem(t *testing.T) {
 	for _, name := range []string{"beta", "k2", "orch/beta", "/w/beta"} {
-		item, err := findReviewItem(reviewFixtures(), name)
+		item, err := index.FindReviewItem(reviewFixtures(), name)
 		if err != nil || item.Key != "k2" {
 			t.Errorf("findReviewItem(%q) = %+v, %v", name, item, err)
 		}
 	}
-	if _, err := findReviewItem(reviewFixtures(), "gamma"); err == nil || !strings.Contains(err.Error(), "No reviewable worktree matches \"gamma\". Run 'orch review list'.") {
+	if _, err := index.FindReviewItem(reviewFixtures(), "gamma"); err == nil || !strings.Contains(err.Error(), "No reviewable worktree matches \"gamma\". Run 'orch review list'.") {
 		t.Errorf("missing target error = %v", err)
 	}
-	if _, err := findReviewItem(nil, "alpha"); err == nil {
+	if _, err := index.FindReviewItem(nil, "alpha"); err == nil {
 		t.Error("an empty list matches nothing")
 	}
 }
 
 func TestQuestion(t *testing.T) {
 	reader := bufio.NewReader(strings.NewReader("yes\r\nlast"))
-	first, err := question(reader, "")
+	first, err := index.Question(reader, "")
 	if err != nil || first != "yes" {
 		t.Errorf("first = %q, %v", first, err)
 	}
-	last, err := question(reader, "")
+	last, err := index.Question(reader, "")
 	if err != nil || last != "last" {
 		t.Errorf("last = %q, %v", last, err)
 	}
-	if _, err := question(reader, ""); err == nil {
+	if _, err := index.Question(reader, ""); err == nil {
 		t.Error("a closed input is an error")
 	}
 }

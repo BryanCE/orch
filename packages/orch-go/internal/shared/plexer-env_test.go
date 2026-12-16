@@ -1,6 +1,7 @@
-package shared
+package shared_test
 
 import (
+	"github.com/BryanCE/orch/packages/orch-go/internal/shared"
 	"testing"
 
 	"github.com/BryanCE/orch/packages/orch-go/internal/parity"
@@ -11,6 +12,6 @@ func TestPlexerEnvParity(t *testing.T) {
 		if call.Fn != "plexerEnvMarkers" {
 			t.Fatalf("unknown function %q", call.Fn)
 		}
-		parity.Same(t, call, PlexerEnvMarkers(parity.Arg[PlexerEnv](t, call, 0)))
+		parity.Same(t, call, shared.PlexerEnvMarkers(parity.Arg[shared.PlexerEnv](t, call, 0)))
 	}
 }

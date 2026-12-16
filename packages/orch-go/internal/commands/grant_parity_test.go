@@ -1,7 +1,8 @@
-package commands
+package commands_test
 
 import (
 	"fmt"
+	"github.com/BryanCE/orch/packages/orch-go/internal/commands"
 	"strings"
 	"testing"
 	"time"
@@ -28,11 +29,11 @@ func TestCmdGrantParity(t *testing.T) {
 				return clienttest.Reply{Result: `{"requests":[{"host":null,"id":"request-a","kind":"command.run","params":{"command":"echo hi"},"requestedAt":1,"requestedBy":"agent-a"}],"unreachable":[]}`}
 			})
 			services := types.Services{OrchDir: types.OrchDir(dir), Settings: clienttest.DefaultSettings(t, dir), Now: func() time.Time { return time.UnixMilli(0) }}
-			previous := Stdout
+			previous := commands.Stdout
 			var output strings.Builder
-			Stdout = outputpkg.New(&output)
-			err := CmdGrant(t.Context(), services, args, grantTerminal{IsTerminal: func() bool { return false }})
-			Stdout = previous
+			commands.Stdout = outputpkg.New(&output)
+			err := commands.CmdGrant(t.Context(), services, args, commands.GrantTerminal{IsTerminal: func() bool { return false }})
+			commands.Stdout = previous
 			var message *string
 			if err != nil {
 				text := err.Error()

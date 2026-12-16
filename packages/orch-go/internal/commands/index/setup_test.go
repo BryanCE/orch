@@ -1,6 +1,7 @@
-package index
+package index_test
 
 import (
+	"github.com/BryanCE/orch/packages/orch-go/internal/commands/index"
 	"strings"
 	"testing"
 
@@ -9,7 +10,7 @@ import (
 )
 
 func TestSetupRequiredMessage(t *testing.T) {
-	message := SetupRequiredMessage(types.OrchDir("/tmp/orch"))
+	message := index.SetupRequiredMessage(types.OrchDir("/tmp/orch"))
 	lines := strings.Split(message, "\n")
 	if len(lines) != 3 {
 		t.Fatalf("got %q", message)
@@ -27,7 +28,7 @@ func TestSetupRequiredMessage(t *testing.T) {
 
 func TestOfferReapMalformedRecordsWithNone(t *testing.T) {
 	results := []orchd.CheckFinding{{Id: "other"}}
-	reaped, err := offerReapMalformedRecords(t.Context(), types.Services{}, results, true, func(int) (bool, error) {
+	reaped, err := index.OfferReapMalformedRecords(t.Context(), types.Services{}, results, true, func(int) (bool, error) {
 		t.Fatal("nothing to reap, nothing to ask")
 		return false, nil
 	})
@@ -37,13 +38,13 @@ func TestOfferReapMalformedRecordsWithNone(t *testing.T) {
 }
 
 func TestContains(t *testing.T) {
-	if !contains([]string{"a", "b"}, "b") || contains([]string{"a"}, "c") || contains(nil, "a") {
+	if !index.Contains([]string{"a", "b"}, "b") || index.Contains([]string{"a"}, "c") || index.Contains(nil, "a") {
 		t.Fatal("contains is wrong")
 	}
 }
 
 func TestPrintLinesAndGaps(t *testing.T) {
-	gaps := Integration{Gaps: []string{"one"}}
+	gaps := index.Integration{Gaps: []string{"one"}}
 	if len(gaps.Gaps) != 1 || gaps.SmokeBlocker.Set {
 		t.Fatalf("got %+v", gaps)
 	}

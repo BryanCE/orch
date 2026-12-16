@@ -1,6 +1,7 @@
-package store
+package store_test
 
 import (
+	"github.com/BryanCE/orch/packages/orch-go/internal/store"
 	"os"
 	"reflect"
 	"testing"
@@ -10,10 +11,10 @@ import (
 	"github.com/BryanCE/orch/packages/orch-go/internal/types"
 )
 
-func openDoctorStore(t *testing.T) (*Store, string) {
+func openDoctorStore(t *testing.T) (*store.Store, string) {
 	t.Helper()
 	dir := t.TempDir()
-	s, err := Open(t.Context(), dir, time.Second)
+	s, err := store.Open(t.Context(), dir, time.Second)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -21,10 +22,10 @@ func openDoctorStore(t *testing.T) (*Store, string) {
 	return s, dir
 }
 
-func execAll(t *testing.T, s *Store, statements ...string) {
+func execAll(t *testing.T, s *store.Store, statements ...string) {
 	t.Helper()
 	for _, statement := range statements {
-		if _, err := s.db.Exec(t.Context(), stmt(statement)); err != nil {
+		if _, err := s.DB().Exec(t.Context(), store.Stmt(statement)); err != nil {
 			t.Fatalf("%s: %v", statement, err)
 		}
 	}
@@ -44,16 +45,16 @@ func TestDoctorRows(t *testing.T) {
 	)
 
 	leases, err := s.OpenLeaseRows(ctx)
-	if err != nil || !reflect.DeepEqual(leases, []leaseRow{{AgentID: "a2", HolderID: "a1"}}) {
+	if err != nil || !reflect.DeepEqual(leases, []store.LeaseRow{{AgentID: "a2", HolderID: "a1"}}) {
 		t.Fatalf("OpenLeaseRows = %v, %v", leases, err)
 	}
 	environments, err := s.OpenEnvironmentRows(ctx)
-	if err != nil || !reflect.DeepEqual(environments, []environmentRow{{AgentID: "a2", PlexerID: "tmux", Handle: "%1"}}) {
+	if err != nil || !reflect.DeepEqual(environments, []store.EnvironmentRow{{AgentID: "a2", PlexerID: "tmux", Handle: "%1"}}) {
 		t.Fatalf("OpenEnvironmentRows = %v, %v", environments, err)
 	}
 	orphans, err := s.OpenOrphanRows(ctx)
 	spawner := "a1"
-	if err != nil || !reflect.DeepEqual(orphans, []orphanRow{{AgentID: "a3", SpawnerID: orchd.Some(spawner)}}) {
+	if err != nil || !reflect.DeepEqual(orphans, []store.OrphanRow{{AgentID: "a3", SpawnerID: orchd.Some(spawner)}}) {
 		t.Fatalf("OpenOrphanRows = %v, %v", orphans, err)
 	}
 	ids, err := s.AgentIDsByName(ctx, "twin")
@@ -68,7 +69,7 @@ func TestDoctorRows(t *testing.T) {
 
 func TestStoreHandleDetectsReplacement(t *testing.T) {
 	dir := t.TempDir()
-	handle, err := OpenHandle(t.Context(), dir, time.Second)
+	handle, err := store.OpenHandle(t.Context(), dir, time.Second)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -80,7 +81,7 @@ func TestStoreHandleDetectsReplacement(t *testing.T) {
 	if handle.StoreReplaced() {
 		t.Fatal("a store just opened reads as replaced")
 	}
-	path := DatabasePath(types.OrchDir(dir))
+	path := store.DatabasePath(types.OrchDir(dir))
 	if err := os.Rename(path, path+".old"); err != nil {
 		t.Skipf("cannot move an open store file here: %v", err)
 	}

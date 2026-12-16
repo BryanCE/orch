@@ -1,8 +1,9 @@
-package shell
+package shell_test
 
 import (
 	"context"
 	"errors"
+	"github.com/BryanCE/orch/packages/orch-go/internal/settings/shell"
 	"reflect"
 	"testing"
 )
@@ -17,7 +18,7 @@ func TestRunSettingsEditorLoop(t *testing.T) {
 		events = append(events, "browse:"+outcome)
 		return outcome, nil
 	}
-	err := runSettingsEditorLoop(ctx, func() bool { return false }, browse, func(context.Context) error {
+	err := shell.XRunSettingsEditorLoop(ctx, func() bool { return false }, browse, func(context.Context) error {
 		events = append(events, "edit")
 		return nil
 	})
@@ -32,7 +33,7 @@ func TestRunSettingsEditorLoop(t *testing.T) {
 
 func TestRunSettingsEditorLoopPropagatesErrors(t *testing.T) {
 	want := errors.New("browse failed")
-	got := runSettingsEditorLoop(context.Background(), func() bool { return false }, func(context.Context) (string, error) {
+	got := shell.XRunSettingsEditorLoop(context.Background(), func() bool { return false }, func(context.Context) (string, error) {
 		return "", want
 	}, func(context.Context) error { t.Fatal("edit ran after browse error"); return nil })
 	if got != want {

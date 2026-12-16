@@ -1,7 +1,8 @@
-package commands
+package commands_test
 
 import (
 	"encoding/json"
+	"github.com/BryanCE/orch/packages/orch-go/internal/commands"
 	"testing"
 
 	"github.com/BryanCE/orch/packages/orch-go/internal/orchd"
@@ -17,9 +18,9 @@ func TestAttachPureFunctions(t *testing.T) {
 			if err := json.Unmarshal(chunk, &value); err != nil {
 				t.Fatalf("screenOutput argument: %v", err)
 			}
-			parity.Same(t, call, ScreenOutput(value))
+			parity.Same(t, call, commands.ScreenOutput(value))
 		case "attachTitle":
-			parity.Same(t, call, AttachTitle(parity.Arg[string](t, call, 0), parity.Arg[string](t, call, 1)))
+			parity.Same(t, call, commands.AttachTitle(parity.Arg[string](t, call, 0), parity.Arg[string](t, call, 1)))
 		default:
 			t.Fatalf("unknown parity function %q", call.Fn)
 		}

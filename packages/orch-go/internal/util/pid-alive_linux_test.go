@@ -1,6 +1,7 @@
-package util
+package util_test
 
 import (
+	"github.com/BryanCE/orch/packages/orch-go/internal/util"
 	"os/exec"
 	"syscall"
 	"testing"
@@ -25,7 +26,7 @@ func TestPIDAliveReadsAZombieAsDead(t *testing.T) {
 	if _, _, errno := syscall.Syscall6(syscall.SYS_WAITID, pPid, uintptr(pid), uintptr(unsafe.Pointer(&info[0])), wExited|wNoWait, 0, 0); errno != 0 {
 		t.Fatal(errno)
 	}
-	if PIDAlive(pid) {
+	if util.PIDAlive(pid) {
 		t.Fatalf("PIDAlive(%d) = true for a zombie", pid)
 	}
 }

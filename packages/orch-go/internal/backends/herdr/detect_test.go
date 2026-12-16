@@ -1,8 +1,9 @@
-package herdr
+package herdr_test
 
 import (
 	"testing"
 
+	"github.com/BryanCE/orch/packages/orch-go/internal/backends/herdr"
 	"github.com/BryanCE/orch/packages/orch-go/internal/parity"
 	"github.com/BryanCE/orch/packages/orch-go/internal/shared"
 )
@@ -12,11 +13,11 @@ func TestDetectEnvironmentParity(t *testing.T) {
 		env := parity.Arg[shared.PlexerEnv](t, call, 0)
 		switch call.Fn {
 		case "herdrEnvironmentPresent":
-			parity.Same(t, call, HerdrEnvironmentPresent(env))
+			parity.Same(t, call, herdr.HerdrEnvironmentPresent(env))
 		case "callerPaneHandle":
-			parity.Same(t, call, CallerPaneHandle(env))
+			parity.Same(t, call, herdr.CallerPaneHandle(env))
 		case "insideHerdr":
-			parity.Same(t, call, InsideHerdr(env))
+			parity.Same(t, call, herdr.InsideHerdr(env))
 		default:
 			t.Fatalf("unknown parity function %q", call.Fn)
 		}

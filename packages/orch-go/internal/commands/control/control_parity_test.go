@@ -1,6 +1,7 @@
-package control
+package control_test
 
 import (
+	"github.com/BryanCE/orch/packages/orch-go/internal/commands/control"
 	"testing"
 
 	"github.com/BryanCE/orch/packages/orch-go/internal/cli"
@@ -22,7 +23,7 @@ func TestControlParity(t *testing.T) {
 				source := parity.Arg[string](t, call, 0)
 				instruction := parity.Arg[string](t, call, 1)
 				result := parity.Arg[string](t, call, 2)
-				parity.Same(t, call, PipedText(source, instruction, result))
+				parity.Same(t, call, control.PipedText(source, instruction, result))
 			case "dispatchFlags":
 				input := parity.Arg[dispatchParityInput](t, call, 0)
 				flags := cli.ParsedFlags{Switches: map[string]bool{}, Singles: input.Single, Lists: input.Many}
@@ -33,7 +34,7 @@ func TestControlParity(t *testing.T) {
 					Flags:      flags,
 					Positional: input.Positional,
 				}
-				got := DispatchFlags(invocation)
+				got := control.DispatchFlags(invocation)
 				result := map[string]any{
 					"raw":         got.Raw,
 					"json":        got.JSON,

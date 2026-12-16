@@ -1,8 +1,9 @@
-package commands
+package commands_test
 
 import (
 	"context"
 	"fmt"
+	"github.com/BryanCE/orch/packages/orch-go/internal/commands"
 	"github.com/BryanCE/orch/packages/orch-go/internal/commands/commandstest"
 	"testing"
 	"time"
@@ -21,10 +22,10 @@ func TestCmdLockParity(t *testing.T) {
 			})
 			args := parity.Arg[[]string](t, call, 0)
 			services := types.Services{OrchDir: types.OrchDir(dir), Settings: clienttest.DefaultSettings(t, dir), Now: func() time.Time { return time.UnixMilli(0) }}
-			var runShell shellRunner = func(context.Context, string, []string) int { return 0 }
+			var runShell commands.ShellRunner = func(context.Context, string, []string) int { return 0 }
 			var code int
 			var err error
-			output := commandstest.Capture(Stdout, func() { code, err = CmdLock(t.Context(), services, args, runShell) })
+			output := commandstest.Capture(commands.Stdout, func() { code, err = commands.CmdLock(t.Context(), services, args, runShell) })
 			var message *string
 			if err != nil {
 				text := err.Error()

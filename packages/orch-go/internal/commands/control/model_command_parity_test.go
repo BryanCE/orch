@@ -1,8 +1,9 @@
-package control
+package control_test
 
 import (
 	"fmt"
 	"github.com/BryanCE/orch/packages/orch-go/internal/commands/commandstest"
+	"github.com/BryanCE/orch/packages/orch-go/internal/commands/control"
 	"testing"
 
 	"github.com/BryanCE/orch/packages/orch-go/internal/commands"
@@ -39,7 +40,7 @@ func TestCmdModelParity(t *testing.T) {
 			services := types.DaemonClient{OrchDir: types.OrchDir(dir), Settings: clienttest.DefaultSettings(t, dir)}
 			var message *string
 			output := commandstest.Capture(commands.Stdout, func() {
-				if err := CmdModel(t.Context(), services, args); err != nil {
+				if err := control.CmdModel(t.Context(), services, args); err != nil {
 					text := err.Error()
 					message = &text
 				}

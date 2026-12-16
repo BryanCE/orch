@@ -1,6 +1,7 @@
-package commands
+package commands_test
 
 import (
+	"github.com/BryanCE/orch/packages/orch-go/internal/commands"
 	"testing"
 
 	"github.com/BryanCE/orch/packages/orch-go/internal/cli"
@@ -39,7 +40,7 @@ func runRegistryCall(t *testing.T, call parity.Call) {
 	case "parseCommandWithoutPositionals":
 		name := parity.Arg[string](t, call, 0)
 		args := parity.Arg[[]string](t, call, 1)
-		invocation, _, err := ParseCommandWithoutPositionals(name, args)
+		invocation, _, err := commands.ParseCommandWithoutPositionals(name, args)
 		if err != nil {
 			parity.SameError(t, call, err)
 			return
@@ -48,7 +49,7 @@ func runRegistryCall(t *testing.T, call parity.Call) {
 	case "parseCommand":
 		name := parity.Arg[string](t, call, 0)
 		args := parity.Arg[[]string](t, call, 1)
-		invocation, err := ParseCommand(name, args)
+		invocation, err := commands.ParseCommand(name, args)
 		if err != nil {
 			parity.SameError(t, call, err)
 			return
@@ -57,7 +58,7 @@ func runRegistryCall(t *testing.T, call parity.Call) {
 	case "parseCommandJson":
 		name := parity.Arg[string](t, call, 0)
 		args := parity.Arg[[]string](t, call, 1)
-		invocation, jsonOut, err := ParseCommandJson(name, args)
+		invocation, jsonOut, err := commands.ParseCommandJson(name, args)
 		if err != nil {
 			parity.SameError(t, call, err)
 			return
@@ -68,7 +69,7 @@ func runRegistryCall(t *testing.T, call parity.Call) {
 		}{invocationView(invocation), jsonOut})
 	case "twoWords":
 		invocation := parity.Arg[cli.Invocation](t, call, 0)
-		first, second, err := TwoWords(invocation)
+		first, second, err := commands.TwoWords(invocation)
 		if err != nil {
 			parity.SameError(t, call, err)
 			return
@@ -76,7 +77,7 @@ func runRegistryCall(t *testing.T, call parity.Call) {
 		parity.Same(t, call, []string{first, second})
 	case "firstPositional":
 		invocation := parity.Arg[cli.Invocation](t, call, 0)
-		word, err := FirstPositional(invocation)
+		word, err := commands.FirstPositional(invocation)
 		if err != nil {
 			parity.SameError(t, call, err)
 			return

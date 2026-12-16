@@ -1,4 +1,4 @@
-package backends
+package backends_test
 
 import (
 	"go/parser"

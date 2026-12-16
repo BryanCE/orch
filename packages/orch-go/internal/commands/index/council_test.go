@@ -1,8 +1,9 @@
-package index
+package index_test
 
 import (
 	"context"
 	"encoding/json"
+	"github.com/BryanCE/orch/packages/orch-go/internal/commands/index"
 	"strings"
 	"testing"
 
@@ -22,39 +23,39 @@ func scoresFixture(t *testing.T, stop string) orchd.CouncilScoresResult {
 }
 
 func TestScoreCell(t *testing.T) {
-	if scoreCell(nil) != "-" {
+	if index.ScoreCell(nil) != "-" {
 		t.Fatal("no review is a dash")
 	}
-	if scoreCell(&orchd.CouncilReview{Score: orchd.Some(int64(8))}) != "8" {
+	if index.ScoreCell(&orchd.CouncilReview{Score: orchd.Some(int64(8))}) != "8" {
 		t.Fatal("a score prints")
 	}
-	if scoreCell(&orchd.CouncilReview{}) != "running" {
+	if index.ScoreCell(&orchd.CouncilReview{}) != "running" {
 		t.Fatal("unscored and unfinished is running")
 	}
-	if scoreCell(&orchd.CouncilReview{ScoredAt: orchd.Some(float64(1))}) != "?" {
+	if index.ScoreCell(&orchd.CouncilReview{ScoredAt: orchd.Some(float64(1))}) != "?" {
 		t.Fatal("scored with no score is a question mark")
 	}
 }
 
 func TestMeanCellAndTotalCost(t *testing.T) {
 	reviews := []orchd.CouncilReview{{Score: orchd.Some(int64(7))}, {Score: orchd.Some(int64(8))}, {}}
-	if meanCell(reviews) != "7.5" {
-		t.Fatalf("mean = %s", meanCell(reviews))
+	if index.MeanCell(reviews) != "7.5" {
+		t.Fatalf("mean = %s", index.MeanCell(reviews))
 	}
-	if meanCell(nil) != "-" {
+	if index.MeanCell(nil) != "-" {
 		t.Fatal("no scores is a dash")
 	}
-	if totalCost(nil) != totalCost([]orchd.CouncilReview{{}}) {
+	if index.TotalCost(nil) != index.TotalCost([]orchd.CouncilReview{{}}) {
 		t.Fatal("no costs is one answer")
 	}
-	if totalCost([]orchd.CouncilReview{{Cost: orchd.Some(1.5)}, {Cost: orchd.Some(0.5)}}) == totalCost(nil) {
+	if index.TotalCost([]orchd.CouncilReview{{Cost: orchd.Some(1.5)}, {Cost: orchd.Some(0.5)}}) == index.TotalCost(nil) {
 		t.Fatal("costs add up")
 	}
 }
 
 func TestRenderScoresNoRounds(t *testing.T) {
 	scores := scoresFixture(t, `{"stop":"rounds","rounds":3}`)
-	got, err := RenderScores(scores)
+	got, err := index.RenderScores(scores)
 	if err != nil {
 		t.Fatalf("RenderScores: %v", err)
 	}
@@ -74,7 +75,7 @@ func TestRenderScoresTable(t *testing.T) {
 	scores.ClosedAt = orchd.Some(closedAt)
 	stopped := "stopped after round 2"
 	scores.Stopped = orchd.Some(stopped)
-	got, err := RenderScores(scores)
+	got, err := index.RenderScores(scores)
 	if err != nil {
 		t.Fatalf("RenderScores: %v", err)
 	}
@@ -91,23 +92,23 @@ func TestSubjectOfWithoutReferences(t *testing.T) {
 		t.Fatal(err)
 	}
 	// Parsing happens in cmdCouncil; an unknown subcommand is a usage refusal before any RPC.
-	err = cmdCouncil(context.Background(), reg, types.Services{}, []string{"convene"})
+	err = index.CmdCouncil(context.Background(), reg, types.Services{}, []string{"convene"})
 	if err == nil || !strings.HasPrefix(err.Error(), "usage: orch council convene") {
 		t.Fatalf("err = %v", err)
 	}
-	err = cmdCouncil(context.Background(), reg, types.Services{}, []string{"scores"})
+	err = index.CmdCouncil(context.Background(), reg, types.Services{}, []string{"scores"})
 	if err == nil || !strings.HasPrefix(err.Error(), "usage: orch council scores") {
 		t.Fatalf("err = %v", err)
 	}
-	err = cmdCouncil(context.Background(), reg, types.Services{}, []string{"close", "a", "b"})
+	err = index.CmdCouncil(context.Background(), reg, types.Services{}, []string{"close", "a", "b"})
 	if err == nil || !strings.HasPrefix(err.Error(), "usage: orch council close") {
 		t.Fatalf("err = %v", err)
 	}
-	err = cmdCouncil(context.Background(), reg, types.Services{}, []string{"round", "a"})
+	err = index.CmdCouncil(context.Background(), reg, types.Services{}, []string{"round", "a"})
 	if err == nil || !strings.HasPrefix(err.Error(), "usage: orch council round") {
 		t.Fatalf("err = %v", err)
 	}
-	err = cmdCouncil(context.Background(), reg, types.Services{}, nil)
+	err = index.CmdCouncil(context.Background(), reg, types.Services{}, nil)
 	if err == nil || !strings.HasPrefix(err.Error(), "usage: orch council") {
 		t.Fatalf("err = %v", err)
 	}

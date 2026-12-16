@@ -1,9 +1,10 @@
-package store
+package store_test
 
 import (
 	"context"
 	"encoding/json"
 	"github.com/BryanCE/orch/packages/orch-go/internal/orchd"
+	"github.com/BryanCE/orch/packages/orch-go/internal/store"
 	"testing"
 	"time"
 
@@ -13,7 +14,7 @@ import (
 func TestEventRowsParity(t *testing.T) {
 	dir := t.TempDir()
 	calls := parity.Calls(t, "scripts/parity/store/event-rows.ts", dir)
-	s, err := Open(context.Background(), dir, time.Second)
+	s, err := store.Open(context.Background(), dir, time.Second)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -27,7 +28,7 @@ func TestEventRowsParity(t *testing.T) {
 	}
 }
 
-func replayEventCall(t *testing.T, s *Store, c parity.Call) {
+func replayEventCall(t *testing.T, s *store.Store, c parity.Call) {
 	switch c.Fn {
 	case "newestEventSeq":
 		got, err := s.NewestEventSeq(context.Background())

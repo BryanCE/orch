@@ -1,6 +1,7 @@
-package commands
+package commands_test
 
 import (
+	"github.com/BryanCE/orch/packages/orch-go/internal/commands"
 	"strings"
 	"testing"
 
@@ -11,12 +12,12 @@ import (
 
 func TestRenderQueueTasks(t *testing.T) {
 	out := captureStdout(t)
-	RenderQueueTasks(nil)
+	commands.RenderQueueTasks(nil)
 	if out.String() != "No queue tasks.\n" {
 		t.Fatalf("got %q", out.String())
 	}
 	out.Reset()
-	RenderQueueTasks([]types.TaskRec{{Id: "t1", Text: "do it"}})
+	commands.RenderQueueTasks([]types.TaskRec{{Id: "t1", Text: "do it"}})
 	lines := strings.Split(strings.TrimSuffix(out.String(), "\n"), "\n")
 	if len(lines) != 3 || !strings.HasPrefix(lines[0], "ID") || !strings.Contains(lines[2], "t1") || !strings.Contains(lines[2], "do it") {
 		t.Fatalf("got %q", out.String())
@@ -24,32 +25,32 @@ func TestRenderQueueTasks(t *testing.T) {
 }
 
 func TestScopeFromFlags(t *testing.T) {
-	scope, err := scopeFromFlags(t.Context(), types.DaemonClient{}, types.QueueScopeFlags{Space: orchd.Some("s1")})
+	scope, err := commands.ScopeFromFlags(t.Context(), types.DaemonClient{}, types.QueueScopeFlags{Space: orchd.Some("s1")})
 	if err != nil || scope.SpaceId != "s1" {
 		t.Fatalf("got %+v, %v", scope, err)
 	}
-	scope, err = scopeFromFlags(t.Context(), types.DaemonClient{}, types.QueueScopeFlags{})
+	scope, err = commands.ScopeFromFlags(t.Context(), types.DaemonClient{}, types.QueueScopeFlags{})
 	if err != nil || scope.AgentId != "" || scope.PackId != "" || scope.SpaceId != "" {
 		t.Fatalf("no flag: %+v, %v", scope, err)
 	}
-	_, err = scopeFromFlags(t.Context(), types.DaemonClient{}, types.QueueScopeFlags{Agent: orchd.Some("a"), Space: orchd.Some("s1")})
+	_, err = commands.ScopeFromFlags(t.Context(), types.DaemonClient{}, types.QueueScopeFlags{Agent: orchd.Some("a"), Space: orchd.Some("s1")})
 	if err == nil || err.Error() != "Choose exactly one of --agent, --pack or --space" {
 		t.Fatalf("got %v", err)
 	}
 }
 
 func TestTakerOptionsAndOnePositional(t *testing.T) {
-	options, err := takerOptions(cli.ParsedFlags{Singles: map[string]string{"--model": "m1"}})
+	options, err := commands.TakerOptions(cli.ParsedFlags{Singles: map[string]string{"--model": "m1"}})
 	if err != nil || options.Model != "m1" || options.Lane != "" || options.Harness != "" {
 		t.Fatalf("got %+v, %v", options, err)
 	}
-	if _, err := takerOptions(cli.ParsedFlags{Singles: map[string]string{"--harness": "nope"}}); err == nil || !strings.HasPrefix(err.Error(), "--harness nope is not a harness; use one of ") {
+	if _, err := commands.TakerOptions(cli.ParsedFlags{Singles: map[string]string{"--harness": "nope"}}); err == nil || !strings.HasPrefix(err.Error(), "--harness nope is not a harness; use one of ") {
 		t.Fatalf("got %v", err)
 	}
-	if _, err := onePositional(cli.Invocation{}); err == nil {
+	if _, err := commands.OnePositional(cli.Invocation{}); err == nil {
 		t.Fatal("no positional must be a usage error")
 	}
-	if id, err := onePositional(cli.Invocation{Positional: []string{"t1"}}); err != nil || id != "t1" {
+	if id, err := commands.OnePositional(cli.Invocation{Positional: []string{"t1"}}); err != nil || id != "t1" {
 		t.Fatalf("got %q, %v", id, err)
 	}
 }

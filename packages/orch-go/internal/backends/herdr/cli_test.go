@@ -1,4 +1,4 @@
-package herdr
+package herdr_test
 
 import (
 	"context"
@@ -8,6 +8,7 @@ import (
 	"time"
 
 	"github.com/BryanCE/orch/packages/orch-go/internal/backends"
+	"github.com/BryanCE/orch/packages/orch-go/internal/backends/herdr"
 	"github.com/BryanCE/orch/packages/orch-go/internal/run"
 	"github.com/BryanCE/orch/packages/orch-go/internal/types"
 )
@@ -17,7 +18,7 @@ func TestHerdrCliCachesListAndMaps(t *testing.T) {
 	recorder := &run.Recorder{Reply: func(command run.Command) ([]byte, error) {
 		return []byte(`{"agents":[{"pane_id":"p1","name":"worker"},{"pane_id":"","name":"ignored"}]}`), nil
 	}}
-	cli := CreateHerdrCli(context.Background(), recorder.Run, func() time.Time { return now }, func(types.ToolExecRecord) {})
+	cli := herdr.CreateHerdrCli(context.Background(), recorder.Run, func() time.Time { return now }, func(types.ToolExecRecord) {})
 	got, err := cli.Names()
 	if err != nil {
 		t.Fatal(err)
@@ -35,7 +36,7 @@ func TestHerdrCliCachesListAndMaps(t *testing.T) {
 
 func TestHerdrCliStartArguments(t *testing.T) {
 	recorder := &run.Recorder{}
-	cli := CreateHerdrCli(context.Background(), recorder.Run, time.Now, func(types.ToolExecRecord) {})
+	cli := herdr.CreateHerdrCli(context.Background(), recorder.Run, time.Now, func(types.ToolExecRecord) {})
 	if err := cli.StartAgent([]string{"agent", "start"}, []string{"--label", "x"}); err != nil {
 		t.Fatal(err)
 	}
@@ -55,13 +56,13 @@ func TestHerdrCliStartArguments(t *testing.T) {
 
 func TestHerdrCliErrorsAndSchema(t *testing.T) {
 	failure := errors.New("failed")
-	cli := newHerdrCli(context.Background(), func(_ context.Context, _ string, _ []string, _ types.ExecFileSyncOptionsWithStringEncoding, _ types.RetryPolicy) (string, error) {
+	cli := herdr.NewHerdrCli(context.Background(), func(_ context.Context, _ string, _ []string, _ types.ExecFileSyncOptionsWithStringEncoding, _ types.RetryPolicy) (string, error) {
 		return "", failure
 	}, time.Now)
 	if _, err := cli.Answer([]string{"pane", "list"}, nil); err == nil {
 		t.Fatal("Answer() succeeded")
 	}
-	validating := newHerdrCli(context.Background(), func(_ context.Context, _ string, _ []string, _ types.ExecFileSyncOptionsWithStringEncoding, _ types.RetryPolicy) (string, error) {
+	validating := herdr.NewHerdrCli(context.Background(), func(_ context.Context, _ string, _ []string, _ types.ExecFileSyncOptionsWithStringEncoding, _ types.RetryPolicy) (string, error) {
 		return `{"result":{"ok":true}}`, nil
 	}, time.Now)
 	got, err := backends.ReadCliJSON(validating.JSON, "herdr", []string{"x"}, func(value json.RawMessage) (map[string]bool, error) {

@@ -10,40 +10,46 @@ import (
 	"github.com/BryanCE/orch/packages/orch-go/internal/types"
 )
 
-func TestCheckSkillLinks(t *testing.T) {
-	if got := CheckSkillLinks(nil, os.DirFS(t.TempDir()), func(string) string { return "" }); got.Status != types.CheckStatusSkip || got.Detail != "no settings.json; orch has installed no skills" {
-		t.Fatalf("nil settings: %#v", got)
-	}
-	settings := &types.OrchSettings{}
-	settings.Skills.Install = true
-	settings.Skills.Store = "store"
-	settings.Skills.Link = []string{"harness"}
-	root := t.TempDir()
-	files := os.DirFS(root)
-	if got := CheckSkillLinks(settings, files, func(string) string { return root }); got.Status != types.CheckStatusSkip || got.Detail != "this build packaged no skills" {
-		t.Fatalf("empty package: %#v", got)
-	}
+// writeAlphaSkill packages one skill, alpha, under root.
+func writeAlphaSkill(t *testing.T, root string) {
+	t.Helper()
 	if err := os.MkdirAll(filepath.Join(root, "skills", "alpha"), 0o755); err != nil {
 		t.Fatal(err)
 	}
 	if err := os.WriteFile(filepath.Join(root, "skills", "alpha", "SKILL.md"), []byte("content"), 0o644); err != nil {
 		t.Fatal(err)
 	}
-	got := CheckSkillLinks(settings, files, func(string) string { return root })
+}
+
+// wantSkillCheck fails the test when a skill check has another status, or another detail when one is wanted.
+func wantSkillCheck(t *testing.T, what string, got types.CheckResult, status types.CheckStatus, detail string) {
+	t.Helper()
+	if got.Status != status || (detail != "" && got.Detail != detail) {
+		t.Fatalf("%s: %#v", what, got)
+	}
+}
+
+func TestCheckSkillLinks(t *testing.T) {
+	wantSkillCheck(t, "nil settings", CheckSkillLinks(nil, os.DirFS(t.TempDir()), func(string) string { return "" }), types.CheckStatusSkip, "no settings.json; orch has installed no skills")
+	settings := &types.OrchSettings{}
+	settings.Skills.Install = true
+	settings.Skills.Store = "store"
+	settings.Skills.Link = []string{"harness"}
+	root := t.TempDir()
+	home := func(string) string { return root }
+	files := os.DirFS(root)
+	wantSkillCheck(t, "empty package", CheckSkillLinks(settings, files, home), types.CheckStatusSkip, "this build packaged no skills")
+	writeAlphaSkill(t, root)
+	got := CheckSkillLinks(settings, files, home)
 	if got.Status != types.CheckStatusWarn || got.Fix == nil || !strings.Contains(got.Detail, "is missing from the store") {
 		t.Fatalf("missing store: %#v", got)
 	}
 	if err := got.Apply(); err != nil {
 		t.Fatal(err)
 	}
-	got = CheckSkillLinks(settings, files, func(string) string { return root })
-	if got.Status != types.CheckStatusOk || got.Detail != "1 skill in store, linked into harness" {
-		t.Fatalf("installed links: %#v", got)
-	}
+	wantSkillCheck(t, "installed links", CheckSkillLinks(settings, files, home), types.CheckStatusOk, "1 skill in store, linked into harness")
 	settings.Skills.Install = false
-	if got = CheckSkillLinks(settings, files, func(string) string { return root }); got.Status != types.CheckStatusSkip {
-		t.Fatalf("disabled: %#v", got)
-	}
+	wantSkillCheck(t, "disabled", CheckSkillLinks(settings, files, home), types.CheckStatusSkip, "")
 }
 
 func TestCheckSkillLinksNamesWhyAHarnessEntryIsNotALinkIntoTheStore(t *testing.T) {
@@ -53,12 +59,7 @@ func TestCheckSkillLinksNamesWhyAHarnessEntryIsNotALinkIntoTheStore(t *testing.T
 	settings.Skills.Install = true
 	settings.Skills.Store = "store"
 	settings.Skills.Link = []string{"harness"}
-	if err := os.MkdirAll(filepath.Join(root, "skills", "alpha"), 0o755); err != nil {
-		t.Fatal(err)
-	}
-	if err := os.WriteFile(filepath.Join(root, "skills", "alpha", "SKILL.md"), []byte("content"), 0o644); err != nil {
-		t.Fatal(err)
-	}
+	writeAlphaSkill(t, root)
 	files := os.DirFS(root)
 	if _, err := setup.InstallSkills(home, setup.SkillRoots{Store: "store", Link: []string{"harness"}}, files); err != nil {
 		t.Fatal(err)

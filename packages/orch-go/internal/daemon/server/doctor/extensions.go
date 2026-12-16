@@ -54,6 +54,19 @@ func CheckExtensionStaleness(ctx context.Context, orchDir types.OrchDir, book *p
 		}
 		return types.CheckResult{CheckFinding: orchd.CheckFinding{Id: id, Label: label, Status: types.CheckStatusWarn, Detail: "extension bundles are missing from the install; fix: " + util.ReinstallCommand(manifest.Name)}}, nil
 	}
+	stale, liveWithHash := staleExtensionAgents(entries, diskHashes)
+	if len(stale) > 0 {
+		return types.CheckResult{CheckFinding: orchd.CheckFinding{Id: id, Label: label, Status: types.CheckStatusWarn, Detail: staleExtensionDetail(stale)}}, nil
+	}
+	if liveWithHash == 0 {
+		return types.CheckResult{CheckFinding: orchd.CheckFinding{Id: id, Label: label, Status: types.CheckStatusOk, Detail: "no live agents with extension hashes"}}, nil
+	}
+	return types.CheckResult{CheckFinding: orchd.CheckFinding{Id: id, Label: label, Status: types.CheckStatusOk, Detail: "all live extension hashes match a shipped bundle (" + strings.Join(orderedHashes, ", ") + ")"}}, nil
+}
+
+// staleExtensionAgents is each live agent whose extension hash matches no shipped bundle, and how many
+// live agents report a hash at all.
+func staleExtensionAgents(entries map[string]types.PresenceEntry, diskHashes map[string]struct{}) ([]string, int) {
 	stale := make([]string, 0)
 	liveWithHash := 0
 	for _, entry := range entries {
@@ -65,25 +78,14 @@ func CheckExtensionStaleness(ctx context.Context, orchDir types.OrchDir, book *p
 			stale = append(stale, entry.Key)
 		}
 	}
-	if len(stale) > 0 {
-		detail := "stale extension panes: "
-		for index, name := range stale {
-			if index > 0 {
-				detail += ", "
-			}
-			detail += name
-		}
-		detail += "; hint: "
-		for index, name := range stale {
-			if index > 0 {
-				detail += "; "
-			}
-			detail += "orch reload " + name
-		}
-		return types.CheckResult{CheckFinding: orchd.CheckFinding{Id: id, Label: label, Status: types.CheckStatusWarn, Detail: detail}}, nil
+	return stale, liveWithHash
+}
+
+// staleExtensionDetail names the stale agents and the reload that fixes each.
+func staleExtensionDetail(stale []string) string {
+	reloads := make([]string, 0, len(stale))
+	for _, name := range stale {
+		reloads = append(reloads, "orch reload "+name)
 	}
-	if liveWithHash == 0 {
-		return types.CheckResult{CheckFinding: orchd.CheckFinding{Id: id, Label: label, Status: types.CheckStatusOk, Detail: "no live agents with extension hashes"}}, nil
-	}
-	return types.CheckResult{CheckFinding: orchd.CheckFinding{Id: id, Label: label, Status: types.CheckStatusOk, Detail: "all live extension hashes match a shipped bundle (" + strings.Join(orderedHashes, ", ") + ")"}}, nil
+	return "stale extension panes: " + strings.Join(stale, ", ") + "; hint: " + strings.Join(reloads, "; ")
 }

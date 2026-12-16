@@ -1,7 +1,8 @@
-package shell
+package shell_test
 
 import (
 	"context"
+	"github.com/BryanCE/orch/packages/orch-go/internal/settings/shell"
 	"testing"
 	"unicode/utf8"
 
@@ -15,20 +16,20 @@ import (
 const settingsFile = types.SettingsFilePath("/orch/settings.json")
 
 // scriptKey is the key a script names: a key name, or one character.
-func scriptKey(key string) Key {
+func scriptKey(key string) shell.Key {
 	if key == "space" {
-		return Key{Name: "space", Char: " "}
+		return shell.Key{Name: "space", Char: " "}
 	}
 	if utf8.RuneCountInString(key) > 1 {
-		return Key{Name: key}
+		return shell.Key{Name: key}
 	}
-	return Key{Char: key}
+	return shell.Key{Char: key}
 }
 
 // layersOver is layers over one in-memory global settings file, each write made at once. It is what
 // the TypeScript layersOver of scripts/parity/settings/shell/driven.ts builds.
-func layersOver(reg *settings.Registry, text string) SettingsLayers {
-	return SettingsLayers{
+func layersOver(reg *settings.Registry, text string) shell.SettingsLayers {
+	return shell.SettingsLayers{
 		Registry: reg,
 		Global:   settings.SettingsManagerOver(reg, settings.InMemorySettingsStorage(orchd.Some(text), settingsFile)),
 		Save:     func(_ context.Context, write func() error) error { return write() },
@@ -40,14 +41,14 @@ func layersOver(reg *settings.Registry, text string) SettingsLayers {
 
 // driven runs one editor function on a session over layers, focused on the row focus names, with
 // keys typed at it, and returns what the run left behind: what the TypeScript driven returns.
-func driven(t *testing.T, layers SettingsLayers, focus *string, keys []string, run func(ctx context.Context, session *Session) (any, error)) map[string]any {
+func driven(t *testing.T, layers shell.SettingsLayers, focus *string, keys []string, run func(ctx context.Context, session *shell.Session) (any, error)) map[string]any {
 	t.Helper()
-	typed := make([]Key, len(keys))
+	typed := make([]shell.Key, len(keys))
 	for i, key := range keys {
 		typed[i] = scriptKey(key)
 	}
 	terminal := scripted(typed...)
-	session, err := openSession(layers, GlobalSaveMode{}, terminal)
+	session, err := shell.XOpenSession(layers, shell.GlobalSaveMode{}, terminal)
 	if err != nil {
 		t.Fatal(err)
 	}

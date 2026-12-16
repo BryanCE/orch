@@ -1,4 +1,4 @@
-package table
+package table_test
 
 import (
 	"context"
@@ -7,6 +7,7 @@ import (
 	"time"
 
 	"github.com/BryanCE/orch/packages/orch-go/internal/daemon/server"
+	"github.com/BryanCE/orch/packages/orch-go/internal/daemon/server/handlers/table"
 	"github.com/BryanCE/orch/packages/orch-go/internal/daemon/server/launch"
 	"github.com/BryanCE/orch/packages/orch-go/internal/daemon/server/servertest"
 	"github.com/BryanCE/orch/packages/orch-go/internal/orchd"
@@ -23,7 +24,7 @@ func tableTestState(t *testing.T) (context.Context, *server.DaemonState) {
 func TestWakingWakesTheWorkLoopAfterTheHandlerRan(t *testing.T) {
 	ctx, state := tableTestState(t)
 	ran := false
-	wrapped := waking(state, func(context.Context, int) (int, error) {
+	wrapped := table.Waking(state, func(context.Context, int) (int, error) {
 		ran = true
 		return 7, nil
 	})
@@ -38,7 +39,7 @@ func TestWakingWakesTheWorkLoopAfterTheHandlerRan(t *testing.T) {
 
 func TestHarnessReportIgnoredForAnUnknownAgent(t *testing.T) {
 	ctx, state := tableTestState(t)
-	ignored, err := harnessReportIgnored(ctx, state.Store.Get(), "ghost")
+	ignored, err := table.HarnessReportIgnored(ctx, state.Store.Get(), "ghost")
 	if err != nil || ignored {
 		t.Fatalf("HarnessReportIgnored = %v, %v", ignored, err)
 	}
@@ -47,26 +48,26 @@ func TestHarnessReportIgnoredForAnUnknownAgent(t *testing.T) {
 func TestReceiptID(t *testing.T) {
 	peer := orchd.HostId("peer-a")
 	once := "once-1"
-	if got := receiptID(types.RpcRequestContext{Peer: orchd.Some(peer), Once: orchd.Some(once)}); got == nil || *got != "peer-a:once-1" {
+	if got := table.ReceiptID(types.RpcRequestContext{Peer: orchd.Some(peer), Once: orchd.Some(once)}); got == nil || *got != "peer-a:once-1" {
 		t.Fatalf("ReceiptID = %v", got)
 	}
-	if got := receiptID(types.RpcRequestContext{Peer: orchd.Some(peer)}); got != nil {
+	if got := table.ReceiptID(types.RpcRequestContext{Peer: orchd.Some(peer)}); got != nil {
 		t.Fatalf("ReceiptID without once = %v", *got)
 	}
-	if got := receiptID(types.RpcRequestContext{}); got != nil {
+	if got := table.ReceiptID(types.RpcRequestContext{}); got != nil {
 		t.Fatalf("ReceiptID without peer = %v", *got)
 	}
 }
 
 func TestOnceReplyReadsTheAnswerAsTheMethodsResult(t *testing.T) {
 	receipts := server.NewReceipts(func() float64 { return 60 }, func() time.Time { return time.UnixMilli(0) })
-	got, err := onceReply(receipts, "process-live", func() (wire.ProcessLiveResult, error) {
+	got, err := table.OnceReply(receipts, "process-live", func() (wire.ProcessLiveResult, error) {
 		return wire.ProcessLiveResult{Live: true}, nil
 	})
 	if err != nil || !got.Live {
 		t.Fatalf("onceReply = %+v, %v", got, err)
 	}
-	replayed, err := onceReply(receipts, "process-live", func() (wire.ProcessLiveResult, error) {
+	replayed, err := table.OnceReply(receipts, "process-live", func() (wire.ProcessLiveResult, error) {
 		t.Fatal("a repeated request ran again")
 		return wire.ProcessLiveResult{}, nil
 	})
@@ -77,7 +78,7 @@ func TestOnceReplyReadsTheAnswerAsTheMethodsResult(t *testing.T) {
 
 func TestNotifyEventLaysOrchdsFieldsOverTheReport(t *testing.T) {
 	params := wire.NotifyParams{Key: "agent-a", OldState: orchd.AgentState("idle"), NewState: orchd.AgentState("asking"), Ts: "2026-01-01T00:00:00.000Z"}
-	event, err := notifyEvent(params, orchd.HostIdentity{Id: "host-a", Name: "a", Os: "linux"}, true)
+	event, err := table.NotifyEvent(params, orchd.HostIdentity{Id: "host-a", Name: "a", Os: "linux"}, true)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -103,14 +104,14 @@ func contains(text, part string) bool {
 
 func TestGovernedAsKeepsAMissingHandlerMissing(t *testing.T) {
 	_, state := tableTestState(t)
-	if governedAs(state, nil, false) != nil || governedAs(state, nil, true) != nil {
+	if table.GovernedAs(state, nil, false) != nil || table.GovernedAs(state, nil, true) != nil {
 		t.Fatal("a missing handler was wrapped")
 	}
 }
 
 func TestBindersPassTheStateAndTheParams(t *testing.T) {
 	ctx, state := tableTestState(t)
-	handler := withState(state, func(_ context.Context, got *server.DaemonState, params int) (int, error) {
+	handler := table.WithState(state, func(_ context.Context, got *server.DaemonState, params int) (int, error) {
 		if got != state {
 			t.Fatal("the handler got another state")
 		}
@@ -119,7 +120,7 @@ func TestBindersPassTheStateAndTheParams(t *testing.T) {
 	if result, err := handler(ctx, 1, nil, types.RpcRequestContext{}); err != nil || result != 2 {
 		t.Fatalf("withState = %d, %v", result, err)
 	}
-	stored := withStore(state, func(_ context.Context, db *store.Store, params int) (int, error) {
+	stored := table.WithStore(state, func(_ context.Context, db *store.Store, params int) (int, error) {
 		if db != state.Store.Get() {
 			t.Fatal("the handler got another store")
 		}
@@ -129,7 +130,7 @@ func TestBindersPassTheStateAndTheParams(t *testing.T) {
 		t.Fatalf("withStore = %d, %v", result, err)
 	}
 	checkWithContextBinder(t, ctx, state)
-	none := bare(func(context.Context) (int, error) { return 9, nil })
+	none := table.Bare(func(context.Context) (int, error) { return 9, nil })
 	if result, err := none(ctx, nil, types.RpcRequestContext{}); err != nil || result != 9 {
 		t.Fatalf("bare = %d, %v", result, err)
 	}
@@ -139,7 +140,7 @@ func TestBindersPassTheStateAndTheParams(t *testing.T) {
 func checkWithContextBinder(t *testing.T, ctx context.Context, state *server.DaemonState) {
 	t.Helper()
 	peer := orchd.HostId("peer-a")
-	contextual := withContext(state, func(_ context.Context, _ *server.DaemonState, params int, request types.RpcRequestContext) (int, error) {
+	contextual := table.WithContext(state, func(_ context.Context, _ *server.DaemonState, params int, request types.RpcRequestContext) (int, error) {
 		if !request.Peer.Set || request.Peer.Value != peer {
 			t.Fatal("the handler got another request")
 		}
@@ -152,7 +153,7 @@ func checkWithContextBinder(t *testing.T, ctx context.Context, state *server.Dae
 
 func TestRpcHandlersServesEveryMethodOfTheTable(t *testing.T) {
 	_, state := tableTestState(t)
-	table, err := RpcHandlers(state, launch.HostFacts{Os: orchd.HostOsLinux})
+	table, err := table.RpcHandlers(state, launch.HostFacts{Os: orchd.HostOsLinux})
 	if err != nil {
 		t.Fatal(err)
 	}

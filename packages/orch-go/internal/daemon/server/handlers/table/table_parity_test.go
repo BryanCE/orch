@@ -1,10 +1,11 @@
-package table
+package table_test
 
 import (
 	"errors"
 	"sort"
 	"testing"
 
+	"github.com/BryanCE/orch/packages/orch-go/internal/daemon/server/handlers/table"
 	"github.com/BryanCE/orch/packages/orch-go/internal/daemon/server/launch"
 	"github.com/BryanCE/orch/packages/orch-go/internal/daemon/server/servertest"
 	"github.com/BryanCE/orch/packages/orch-go/internal/orchd"
@@ -15,7 +16,7 @@ func TestHandlerTableParity(t *testing.T) {
 	dir := t.TempDir()
 	calls := parity.Calls(t, "scripts/parity/daemon/server/handlers/table.ts", dir)
 	_, state := servertest.IdleState(t, dir)
-	handlers, err := RpcHandlers(state, launch.HostFacts{Os: orchd.HostOsLinux})
+	handlers, err := table.RpcHandlers(state, launch.HostFacts{Os: orchd.HostOsLinux})
 	if err != nil {
 		t.Fatal(err)
 	}

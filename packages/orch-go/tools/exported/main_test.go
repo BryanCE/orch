@@ -1,7 +1,8 @@
-package exported
+package exported_test
 
 import (
 	"bytes"
+	"github.com/BryanCE/orch/packages/orch-go/tools/exported"
 	"os"
 	"path/filepath"
 	"strings"
@@ -13,7 +14,7 @@ const fixture = "testdata/fixture"
 func run(t *testing.T, baselinePath string, prune bool) (int, string) {
 	t.Helper()
 	var out bytes.Buffer
-	code := check(fixture, baselinePath, prune, true, &out)
+	code := exported.CheckRoot(fixture, baselinePath, prune, true, &out)
 	return code, out.String()
 }
 

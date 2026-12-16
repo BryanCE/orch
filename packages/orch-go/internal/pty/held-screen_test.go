@@ -1,12 +1,14 @@
-package pty
+package pty_test
 
 import (
 	"strings"
 	"testing"
+
+	"github.com/BryanCE/orch/packages/orch-go/internal/pty"
 )
 
 func TestHeldScreenKeepsItsSize(t *testing.T) {
-	screen := HeldScreens(20, 3, 10)
+	screen := pty.HeldScreens(20, 3, 10)
 	defer disposeScreen(t, screen)
 	if screen.Cols() != 20 || screen.Rows() != 3 {
 		t.Fatalf("size = %dx%d, want 20x3", screen.Cols(), screen.Rows())
@@ -18,7 +20,7 @@ func TestHeldScreenKeepsItsSize(t *testing.T) {
 }
 
 func TestHeldScreenLastLinesReadsTheScreen(t *testing.T) {
-	screen := HeldScreens(20, 3, 10)
+	screen := pty.HeldScreens(20, 3, 10)
 	defer disposeScreen(t, screen)
 	writeScreen(t, screen, "hello   \r\nworld")
 	if got := screen.LastLines(3); got != "hello\nworld\n" {
@@ -30,7 +32,7 @@ func TestHeldScreenLastLinesReadsTheScreen(t *testing.T) {
 }
 
 func TestHeldScreenLastLinesReachesIntoScrollback(t *testing.T) {
-	screen := HeldScreens(20, 2, 10)
+	screen := pty.HeldScreens(20, 2, 10)
 	defer disposeScreen(t, screen)
 	writeScreen(t, screen, "one\r\ntwo\r\nthree\r\nfour")
 	if got := screen.LastLines(10); got != "one\ntwo\nthree\nfour" {
@@ -39,10 +41,10 @@ func TestHeldScreenLastLinesReachesIntoScrollback(t *testing.T) {
 }
 
 func TestHeldScreenSerializeRedrawsOnAnotherScreen(t *testing.T) {
-	screen := HeldScreens(20, 2, 10)
+	screen := pty.HeldScreens(20, 2, 10)
 	defer disposeScreen(t, screen)
 	writeScreen(t, screen, "one\r\ntwo\r\nthree\r\n\x1b[1mfour\x1b[0m")
-	copyOf := HeldScreens(20, 2, 10)
+	copyOf := pty.HeldScreens(20, 2, 10)
 	defer disposeScreen(t, copyOf)
 	writeScreen(t, copyOf, screen.Serialize(10))
 	if got, want := copyOf.LastLines(10), screen.LastLines(10); got != want {
@@ -54,7 +56,7 @@ func TestHeldScreenSerializeRedrawsOnAnotherScreen(t *testing.T) {
 }
 
 func TestHeldScreenAnswersNoQuery(t *testing.T) {
-	screen := HeldScreens(20, 2, 10)
+	screen := pty.HeldScreens(20, 2, 10)
 	defer disposeScreen(t, screen)
 	// A cursor position query: the emulator's answer is dropped, and the write returns.
 	writeScreen(t, screen, "\x1b[6n")
@@ -64,14 +66,14 @@ func TestHeldScreenAnswersNoQuery(t *testing.T) {
 	}
 }
 
-func disposeScreen(t *testing.T, screen *HeldScreen) {
+func disposeScreen(t *testing.T, screen *pty.HeldScreen) {
 	t.Helper()
 	if err := screen.Dispose(); err != nil {
 		t.Error(err)
 	}
 }
 
-func writeScreen(t *testing.T, screen *HeldScreen, text string) {
+func writeScreen(t *testing.T, screen *pty.HeldScreen, text string) {
 	t.Helper()
 	if err := screen.Write(text); err != nil {
 		t.Fatal(err)

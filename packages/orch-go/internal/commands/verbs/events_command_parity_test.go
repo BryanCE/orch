@@ -1,9 +1,10 @@
-package verbs
+package verbs_test
 
 import (
 	"context"
 	"fmt"
 	"github.com/BryanCE/orch/packages/orch-go/internal/commands/commandstest"
+	"github.com/BryanCE/orch/packages/orch-go/internal/commands/verbs"
 	"testing"
 
 	"github.com/BryanCE/orch/packages/orch-go/internal/commands"
@@ -22,9 +23,9 @@ func TestEventsCommandsParity(t *testing.T) {
 			var err error
 			output := commandstest.Capture(commands.Stdout, func() {
 				if call.Fn == "cmdEvents" {
-					err = CmdEvents(context.Background(), services, args)
+					err = verbs.CmdEvents(context.Background(), services, args)
 				} else if call.Fn == "cmdMonitor" {
-					err = CmdMonitor(context.Background(), services, args)
+					err = verbs.CmdMonitor(context.Background(), services, args)
 				} else {
 					t.Fatalf("unknown parity function %q", call.Fn)
 				}

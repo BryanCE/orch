@@ -1,6 +1,7 @@
-package store
+package store_test
 
 import (
+	"github.com/BryanCE/orch/packages/orch-go/internal/store"
 	"testing"
 
 	"github.com/BryanCE/orch/packages/orch-go/internal/parity"
@@ -19,7 +20,7 @@ func TestRowValuesParity(t *testing.T) {
 				}](t, call, 0)
 				value = &parsed
 			}
-			text, err := nullableJSONText(value)
+			text, err := store.NullableJSONText(value)
 			if err != nil {
 				t.Fatal(err)
 			}

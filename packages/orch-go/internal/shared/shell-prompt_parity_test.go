@@ -1,6 +1,7 @@
-package shared
+package shared_test
 
 import (
+	"github.com/BryanCE/orch/packages/orch-go/internal/shared"
 	"testing"
 
 	"github.com/BryanCE/orch/packages/orch-go/internal/parity"
@@ -11,8 +12,8 @@ func TestShellPromptParity(t *testing.T) {
 		t.Run(call.Fn, func(t *testing.T) {
 			switch call.Fn {
 			case "atShellPrompt":
-				foreground := parity.Arg[ForegroundProcesses](t, call, 0)
-				parity.Same(t, call, AtShellPrompt(foreground))
+				foreground := parity.Arg[shared.ForegroundProcesses](t, call, 0)
+				parity.Same(t, call, shared.AtShellPrompt(foreground))
 			default:
 				t.Fatalf("unknown parity function %q", call.Fn)
 			}

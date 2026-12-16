@@ -1,7 +1,8 @@
-package status
+package status_test
 
 import (
 	"encoding/json"
+	"github.com/BryanCE/orch/packages/orch-go/internal/commands/status"
 	"reflect"
 	"strings"
 	"testing"
@@ -61,7 +62,7 @@ func containsKey(keys []string, key string) bool {
 func TestStatusJSONKeyOrder(t *testing.T) {
 	rows := rowsOf(t, `[{"key":"a","spawnedBy":"b","spaceId":"s","alive":true},{"key":"b","lease":{"holderId":"a","holderAlive":true},"alive":false}]`)
 	fleet := orchd.FleetNames{Agents: map[string]string{"a": "Ay", "b": "Bee"}, Spaces: map[string]string{"s": "Space"}}
-	text := statusJSONText(fleet, rows, map[string]struct{}{})
+	text := status.StatusJSONText(fleet, rows, map[string]struct{}{})
 
 	if got := keysOf(t, text); !reflect.DeepEqual(got, []string{"names", "rows"}) {
 		t.Fatalf("top-level keys = %v, want names then rows", got)

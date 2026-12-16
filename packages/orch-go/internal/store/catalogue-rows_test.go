@@ -1,6 +1,7 @@
-package store
+package store_test
 
 import (
+	"github.com/BryanCE/orch/packages/orch-go/internal/store"
 	"testing"
 	"time"
 
@@ -15,7 +16,7 @@ func TestCatalogueRowsParity(t *testing.T) {
 	ctx := t.Context()
 	seeded := t.TempDir()
 	calls := parity.Calls(t, catalogueRowsParityScript, seeded)
-	s, err := Open(ctx, seeded, time.Second)
+	s, err := store.Open(ctx, seeded, time.Second)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -25,7 +26,7 @@ func TestCatalogueRowsParity(t *testing.T) {
 	}
 
 	fresh := t.TempDir()
-	written, err := Open(ctx, fresh, time.Second)
+	written, err := store.Open(ctx, fresh, time.Second)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -44,7 +45,7 @@ func TestCatalogueRowsParity(t *testing.T) {
 	requireParityCalls(t, calls, parity.Calls(t, catalogueRowsParityScript, fresh, "--read-only"))
 }
 
-func compareCatalogueCalls(t *testing.T, s *Store, calls []parity.Call) {
+func compareCatalogueCalls(t *testing.T, s *store.Store, calls []parity.Call) {
 	t.Helper()
 	for _, call := range calls {
 		switch call.Fn {

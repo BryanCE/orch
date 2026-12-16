@@ -1,8 +1,9 @@
-package setup
+package setup_test
 
 import (
 	"errors"
 	"fmt"
+	"github.com/BryanCE/orch/packages/orch-go/internal/setup"
 	"testing"
 
 	"github.com/BryanCE/orch/packages/orch-go/internal/orchd"
@@ -30,13 +31,13 @@ func (p *scriptedPrompter) PromptText(string, *string) (orchd.Optional[string], 
 	p.calls++
 	return orchd.Some(p.answers[p.calls-1]), nil
 }
-func (p *scriptedPrompter) PromptSelect(string, []PromptOption, *string) (*string, error) {
+func (p *scriptedPrompter) PromptSelect(string, []setup.PromptOption, *string) (*string, error) {
 	return p.next()
 }
-func (p *scriptedPrompter) PromptAutocomplete(string, []PromptOption, *string, int) (*string, error) {
+func (p *scriptedPrompter) PromptAutocomplete(string, []setup.PromptOption, *string, int) (*string, error) {
 	return p.next()
 }
-func (p *scriptedPrompter) PromptMultiselect(string, []PromptOption) ([]string, error) {
+func (p *scriptedPrompter) PromptMultiselect(string, []setup.PromptOption) ([]string, error) {
 	if p.calls >= len(p.multi) {
 		return nil, errors.New("no scripted answer")
 	}
@@ -44,7 +45,7 @@ func (p *scriptedPrompter) PromptMultiselect(string, []PromptOption) ([]string, 
 	p.calls++
 	return answer, nil
 }
-func (p *scriptedPrompter) PromptAutocompleteMultiselect(string, []PromptOption, int) ([]string, error) {
+func (p *scriptedPrompter) PromptAutocompleteMultiselect(string, []setup.PromptOption, int) ([]string, error) {
 	if p.calls >= len(p.multi) {
 		return nil, errors.New("no scripted answer")
 	}
@@ -63,15 +64,15 @@ func TestWizardPrompting(t *testing.T) {
 
 // wizardRuntimeAndBackendPicks checks the runtime, default adapter and default backend prompts, in the order the scripted answers are consumed.
 func wizardRuntimeAndBackendPicks(t *testing.T, p *scriptedPrompter) {
-	selected, err := SelectRuntime(p)
+	selected, err := setup.SelectRuntime(p)
 	if err != nil || selected == nil || *selected != "deno" {
 		t.Fatalf("SelectRuntime = %v, %v", selected, err)
 	}
-	selected, err = SelectDefaultAdapter(p, []string{"claude"})
+	selected, err = setup.SelectDefaultAdapter(p, []string{"claude"})
 	if err != nil || selected == nil || *selected != "claude" {
 		t.Fatalf("SelectDefaultAdapter = %v, %v", selected, err)
 	}
-	selected, err = SelectDefaultBackend(p, []string{"backend"}, map[string]struct{}{})
+	selected, err = setup.SelectDefaultBackend(p, []string{"backend"}, map[string]struct{}{})
 	if err != nil || selected == nil || *selected != "backend" {
 		t.Fatalf("SelectDefaultBackend = %v, %v", selected, err)
 	}
@@ -80,11 +81,11 @@ func wizardRuntimeAndBackendPicks(t *testing.T, p *scriptedPrompter) {
 // wizardModelAndThinkingPicks checks the default model and member thinking prompts, in the order the scripted answers are consumed.
 func wizardModelAndThinkingPicks(t *testing.T, p *scriptedPrompter) {
 	model := orchd.HarnessModel{Spec: "model"}
-	chosen, err := SelectDefaultModel(p, "claude", []orchd.HarnessModel{model}, orchd.Some("model:high"))
+	chosen, err := setup.SelectDefaultModel(p, "claude", []orchd.HarnessModel{model}, orchd.Some("model:high"))
 	if err != nil || chosen != orchd.Some("model:high") {
 		t.Fatalf("SelectDefaultModel = %v, %v", chosen, err)
 	}
-	selected, err := SelectMemberThinking(p, "claude", "model", "high")
+	selected, err := setup.SelectMemberThinking(p, "claude", "model", "high")
 	if err != nil || selected == nil || *selected != "high" {
 		t.Fatalf("SelectMemberThinking = %v, %v", selected, err)
 	}
@@ -98,11 +99,11 @@ func TestWizardMultiselectUsesScriptedAnswers(t *testing.T) {
 
 // wizardAdapterAndBackendMultiselect checks the adapter and backend multiselects, in the order the scripted answers are consumed.
 func wizardAdapterAndBackendMultiselect(t *testing.T, p *scriptedPrompter) {
-	got, err := SelectAdapters(p, []string{"claude"})
+	got, err := setup.SelectAdapters(p, []string{"claude"})
 	if err != nil || len(got) != 1 || got[0] != "claude" {
 		t.Fatalf("SelectAdapters = %v, %v", got, err)
 	}
-	got, err = SelectBackends(p, []string{"backend"}, map[string]struct{}{}, map[string]struct{}{})
+	got, err = setup.SelectBackends(p, []string{"backend"}, map[string]struct{}{}, map[string]struct{}{})
 	if err != nil || len(got) != 1 || got[0] != "backend" {
 		t.Fatalf("SelectBackends = %v, %v", got, err)
 	}
@@ -111,11 +112,11 @@ func wizardAdapterAndBackendMultiselect(t *testing.T, p *scriptedPrompter) {
 // wizardModelAndNotifierMultiselect checks the allowed-model and notifier multiselects, in the order the scripted answers are consumed.
 func wizardModelAndNotifierMultiselect(t *testing.T, p *scriptedPrompter) {
 	models := []orchd.HarnessModel{{Spec: "model"}}
-	picked, err := SelectAllowedModels(p, "claude", models, []string{"model"})
+	picked, err := setup.SelectAllowedModels(p, "claude", models, []string{"model"})
 	if err != nil || len(picked) != 1 || picked[0] != "model" {
 		t.Fatalf("SelectAllowedModels = %v, %v", picked, err)
 	}
-	got, err := SelectNotifiers(p, []orchd.NotifierChoice{{Id: "desktop", Label: "Desktop", Available: true}})
+	got, err := setup.SelectNotifiers(p, []orchd.NotifierChoice{{Id: "desktop", Label: "Desktop", Available: true}})
 	if err != nil || len(got) != 1 || got[0] != "desktop" {
 		t.Fatalf("SelectNotifiers = %v, %v", got, err)
 	}
@@ -126,7 +127,7 @@ func TestWizardParity(t *testing.T) {
 		switch c.Fn {
 		case "NotifierPromptOptions":
 			choices := parity.Arg[[]orchd.NotifierChoice](t, c, 0)
-			parity.Same(t, c, notifierPromptOptions(choices))
+			parity.Same(t, c, setup.NotifierPromptOptions(choices))
 		default:
 			t.Fatalf("unknown call %s", c.Fn)
 		}
@@ -144,26 +145,26 @@ func catalogueOf(count int) []orchd.HarnessModel {
 
 func TestEveryPickerRefusesAnAnswerThatWasNotOffered(t *testing.T) {
 	const refusal = "prompt returned a value that was not one of the offered choices: ghost"
-	small, large := catalogueOf(2), catalogueOf(modelPickerMaxItems+1)
-	pickers := map[string]func(p Prompter) error{
-		"default model, select": func(p Prompter) error {
-			_, err := SelectDefaultModel(p, "claude", small, orchd.Optional[string]{})
+	small, large := catalogueOf(2), catalogueOf(setup.ModelPickerMaxItems+1)
+	pickers := map[string]func(p setup.Prompter) error{
+		"default model, select": func(p setup.Prompter) error {
+			_, err := setup.SelectDefaultModel(p, "claude", small, orchd.Optional[string]{})
 			return err
 		},
-		"default model, autocomplete": func(p Prompter) error {
-			_, err := SelectDefaultModel(p, "claude", large, orchd.Optional[string]{})
+		"default model, autocomplete": func(p setup.Prompter) error {
+			_, err := setup.SelectDefaultModel(p, "claude", large, orchd.Optional[string]{})
 			return err
 		},
-		"allowed models, multiselect": func(p Prompter) error {
-			_, err := SelectAllowedModels(p, "claude", small, nil)
+		"allowed models, multiselect": func(p setup.Prompter) error {
+			_, err := setup.SelectAllowedModels(p, "claude", small, nil)
 			return err
 		},
-		"allowed models, autocomplete": func(p Prompter) error {
-			_, err := SelectAllowedModels(p, "claude", large, nil)
+		"allowed models, autocomplete": func(p setup.Prompter) error {
+			_, err := setup.SelectAllowedModels(p, "claude", large, nil)
 			return err
 		},
-		"fixes": func(p Prompter) error {
-			_, err := PickFixes(p, []FixableFinding{{ID: "stale-link", Label: "Stale link", Description: "relink"}})
+		"fixes": func(p setup.Prompter) error {
+			_, err := setup.PickFixes(p, []setup.FixableFinding{{ID: "stale-link", Label: "Stale link", Description: "relink"}})
 			return err
 		},
 	}
@@ -178,7 +179,7 @@ func TestEveryPickerRefusesAnAnswerThatWasNotOffered(t *testing.T) {
 }
 
 func TestPickFixesAsksNothingWhenNothingIsFixable(t *testing.T) {
-	picked, err := PickFixes(&scriptedPrompter{}, nil)
+	picked, err := setup.PickFixes(&scriptedPrompter{}, nil)
 	if err != nil || picked == nil || len(picked) != 0 {
 		t.Fatalf("PickFixes = %v, %v", picked, err)
 	}

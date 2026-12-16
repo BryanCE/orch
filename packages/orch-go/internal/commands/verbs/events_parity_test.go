@@ -1,7 +1,8 @@
-package verbs
+package verbs_test
 
 import (
 	"encoding/json"
+	"github.com/BryanCE/orch/packages/orch-go/internal/commands/verbs"
 	"sort"
 	"testing"
 
@@ -21,7 +22,7 @@ func eventSet(values []string) map[string]struct{} {
 	return set
 }
 
-func eventsOptions(t *testing.T, call parity.Call, index int) EventsOptions {
+func eventsOptions(t *testing.T, call parity.Call, index int) verbs.EventsOptions {
 	t.Helper()
 	input := parity.Arg[struct {
 		JSON     bool                     `json:"json"`
@@ -32,7 +33,7 @@ func eventsOptions(t *testing.T, call parity.Call, index int) EventsOptions {
 		Hide     []string                 `json:"hide"`
 		Targets  []string                 `json:"targets"`
 	}](t, call, index)
-	return EventsOptions{JSON: input.JSON, SinceSeq: input.SinceSeq, Once: input.Once, Scope: input.Scope, Only: eventSet(input.Only), Hide: eventSet(input.Hide), Targets: input.Targets}
+	return verbs.EventsOptions{JSON: input.JSON, SinceSeq: input.SinceSeq, Once: input.Once, Scope: input.Scope, Only: eventSet(input.Only), Hide: eventSet(input.Hide), Targets: input.Targets}
 }
 
 func TestEventsParity(t *testing.T) {
@@ -52,14 +53,14 @@ func TestEventsParity(t *testing.T) {
 				scope := parity.Arg[policy.ResolvedCallerScope](t, call, 2)
 				space := parity.Arg[orchd.Optional[string]](t, call, 3)
 				event := parity.Arg[orchd.NotifyEvent](t, call, 4)
-				parity.Same(t, call, EventAcceptor(options, items, scope, space)(event))
+				parity.Same(t, call, verbs.EventAcceptor(options, items, scope, space)(event))
 			case "passesStates":
 				options := eventsOptions(t, call, 0)
 				event := parity.Arg[orchd.NotifyEvent](t, call, 1)
-				parity.Same(t, call, PassesStates(options)(event))
+				parity.Same(t, call, verbs.PassesStates(options)(event))
 			case "parseEventsOptions":
 				args := parity.Arg[[]string](t, call, 0)
-				got, err := ParseEventsOptions(args, orchd.StreamVerbEvents)
+				got, err := verbs.ParseEventsOptions(args, orchd.StreamVerbEvents)
 				if err != nil {
 					parity.SameError(t, call, err)
 					return
@@ -88,7 +89,7 @@ func TestEventsParity(t *testing.T) {
 				seq := parity.Arg[int64](t, call, 2)
 				chars := parity.Arg[int64](t, call, 3)
 				space := parity.Arg[string](t, call, 4)
-				parity.Same(t, call, RenderEvent(event, asJSON, seq, chars, space))
+				parity.Same(t, call, verbs.RenderEvent(event, asJSON, seq, chars, space))
 			default:
 				t.Fatalf("unknown parity function %q", call.Fn)
 			}

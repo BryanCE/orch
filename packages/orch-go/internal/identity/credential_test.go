@@ -1,6 +1,7 @@
-package identity
+package identity_test
 
 import (
+	"github.com/BryanCE/orch/packages/orch-go/internal/identity"
 	"testing"
 
 	"github.com/BryanCE/orch/packages/orch-go/internal/orchd"
@@ -13,10 +14,10 @@ func TestCredentialParity(t *testing.T) {
 		case "callerCredential":
 			env := parity.Arg[map[string]string](t, testCall, 0)
 			getenv := func(name string) string { return env[name] }
-			parity.Same(t, testCall, CallerCredential(getenv))
+			parity.Same(t, testCall, identity.CallerCredential(getenv))
 		case "sessionProcessPid":
 			session := parity.Arg[orchd.CallerSession](t, testCall, 0)
-			parity.Same(t, testCall, SessionProcessPid(&session))
+			parity.Same(t, testCall, identity.SessionProcessPid(&session))
 		default:
 			t.Fatalf("unknown function %q", testCall.Fn)
 		}

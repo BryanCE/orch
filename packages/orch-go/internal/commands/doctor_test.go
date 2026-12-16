@@ -1,14 +1,15 @@
-package commands
+package commands_test
 
 import (
 	"errors"
+	"github.com/BryanCE/orch/packages/orch-go/internal/commands"
 	"os"
 	"strings"
 	"testing"
 )
 
 func TestUnreachedOrchd(t *testing.T) {
-	finding := unreachedOrchd(errors.New("socket gone"))
+	finding := commands.UnreachedOrchd(errors.New("socket gone"))
 	if finding.Id != "orchd-reach" || finding.Label != "orchd reach" || string(finding.Status) != "fail" {
 		t.Errorf("finding = %+v", finding)
 	}
@@ -19,12 +20,12 @@ func TestUnreachedOrchd(t *testing.T) {
 
 func TestCurrentProjectRoot(t *testing.T) {
 	t.Setenv("ORCH_PROJECT", "/stamped")
-	root, err := currentProjectRoot()
+	root, err := commands.CurrentProjectRoot()
 	if err != nil || root != "/stamped" {
 		t.Errorf("root = %q, %v", root, err)
 	}
 	t.Setenv("ORCH_PROJECT", "")
-	root, err = currentProjectRoot()
+	root, err = commands.CurrentProjectRoot()
 	cwd, _ := os.Getwd()
 	if err != nil || root != cwd || strings.TrimSpace(root) == "" {
 		t.Errorf("root = %q, %v", root, err)

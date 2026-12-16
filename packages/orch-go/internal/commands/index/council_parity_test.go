@@ -1,6 +1,7 @@
-package index
+package index_test
 
 import (
+	"github.com/BryanCE/orch/packages/orch-go/internal/commands/index"
 	"testing"
 
 	"github.com/BryanCE/orch/packages/orch-go/internal/orchd"
@@ -14,7 +15,7 @@ func TestRenderScoresParity(t *testing.T) {
 				t.Fatalf("unknown parity function %q", call.Fn)
 			}
 			scores := parity.Arg[orchd.CouncilScoresResult](t, call, 0)
-			got, err := RenderScores(scores)
+			got, err := index.RenderScores(scores)
 			if err != nil {
 				parity.SameError(t, call, err)
 				return

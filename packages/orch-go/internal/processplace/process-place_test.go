@@ -1,8 +1,9 @@
-package processplace
+package processplace_test
 
 import (
 	"context"
 	"encoding/json"
+	"github.com/BryanCE/orch/packages/orch-go/internal/processplace"
 	"github.com/BryanCE/orch/packages/orch-go/internal/store/storetest"
 	"testing"
 	"time"
@@ -145,7 +146,7 @@ func linkedOf(t *testing.T, ctx context.Context, s *store.Store) map[orchd.HostI
 
 // checkCall runs the Go function a TypeScript call names, over the arguments that call recorded, and
 // compares its result with what the TypeScript function returned.
-func checkCall(t *testing.T, ctx context.Context, s *store.Store, liveness *Liveness, call parity.Call) {
+func checkCall(t *testing.T, ctx context.Context, s *store.Store, liveness *processplace.Liveness, call parity.Call) {
 	t.Helper()
 	if !checkPlacementCall(t, ctx, s, call) && !checkLivenessCall(t, ctx, s, liveness, call) {
 		t.Fatalf("unknown parity call %q", call.Fn)
@@ -159,42 +160,42 @@ func checkPlacementCall(t *testing.T, ctx context.Context, s *store.Store, call 
 	switch call.Fn {
 	case "placeProcess":
 		process := parity.Arg[orchd.HostedProcess](t, call, 0)
-		place, err := PlaceProcess(process, linkedOf(t, ctx, s))
+		place, err := processplace.PlaceProcess(process, linkedOf(t, ctx, s))
 		if err != nil {
 			t.Fatal(err)
 		}
 		parity.Same(t, call, processPlaceWire(place))
 	case "placeAgent":
 		id := parity.Arg[string](t, call, 0)
-		place, err := PlaceAgent(ctx, s, id, linkedOf(t, ctx, s))
+		place, err := processplace.PlaceAgent(ctx, s, id, linkedOf(t, ctx, s))
 		sameOrError(t, call, agentPlaceWire(place), err)
 	case "placeAgentIfAny":
 		id := parity.Arg[string](t, call, 0)
-		place, err := PlaceAgentIfAny(ctx, s, id, linkedOf(t, ctx, s))
+		place, err := processplace.PlaceAgentIfAny(ctx, s, id, linkedOf(t, ctx, s))
 		sameOrError(t, call, agentPlaceWire(place), err)
 	case "hereAgentIfAny":
 		id := parity.Arg[string](t, call, 0)
-		here, err := HereAgentIfAny(ctx, s, id)
+		here, err := processplace.HereAgentIfAny(ctx, s, id)
 		sameOrError(t, call, here, err)
 	case "hereAgents":
 		ids := parity.Arg[[]string](t, call, 0)
-		here, err := HereAgents(ctx, s, ids)
+		here, err := processplace.HereAgents(ctx, s, ids)
 		sameOrError(t, call, here, err)
 	case "placeHere":
 		id := parity.Arg[string](t, call, 0)
-		here, err := PlaceHere(ctx, s, id)
+		here, err := processplace.PlaceHere(ctx, s, id)
 		sameOrError(t, call, here, err)
 	case "hereOrNull":
 		place := decodeAgentPlace(t, call)
-		parity.Same(t, call, HereOrNull(place))
+		parity.Same(t, call, processplace.HereOrNull(place))
 	case "hostOfPlace":
 		place := decodeAgentPlace(t, call)
-		host, err := HostOfPlace(place)
+		host, err := processplace.HostOfPlace(place)
 		sameOrError(t, call, host, err)
 	case "placeLocation":
 		id := parity.Arg[string](t, call, 0)
 		location := parity.Arg[types.AgentLocation](t, call, 1)
-		place, err := PlaceLocation(id, location, linkedOf(t, ctx, s))
+		place, err := processplace.PlaceLocation(id, location, linkedOf(t, ctx, s))
 		sameOrError(t, call, agentPlaceWire(place), err)
 	default:
 		return false
@@ -204,7 +205,7 @@ func checkPlacementCall(t *testing.T, ctx context.Context, s *store.Store, call 
 
 // checkLivenessCall runs a liveness call, the Go function a TypeScript liveness call names, and compares it.
 // It reports false for a call that is not a liveness call.
-func checkLivenessCall(t *testing.T, ctx context.Context, s *store.Store, liveness *Liveness, call parity.Call) bool {
+func checkLivenessCall(t *testing.T, ctx context.Context, s *store.Store, liveness *processplace.Liveness, call parity.Call) bool {
 	t.Helper()
 	switch call.Fn {
 	case "processLiveness":
@@ -267,7 +268,7 @@ func seedParityStore(t *testing.T, ctx context.Context, dir string) {
 	if _, err := goStore.BindHostName(ctx, "beta", hostB, 4); err != nil {
 		t.Fatal(err)
 	}
-	hereAgent, err := PlaceHere(ctx, goStore, "agent-here")
+	hereAgent, err := processplace.PlaceHere(ctx, goStore, "agent-here")
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -285,7 +286,7 @@ func TestProcessPlaceParity(t *testing.T) {
 	calls := parity.Calls(t, "scripts/parity/process-place.ts", tsDir)
 	handle := storetest.Handle(t, tsDir)
 	s := handle.Get()
-	liveness := NewLiveness(fakeProcessProbe{}, handle)
+	liveness := processplace.NewLiveness(fakeProcessProbe{}, handle)
 	for _, call := range calls {
 		checkCall(t, ctx, s, liveness, call)
 	}

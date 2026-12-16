@@ -1,6 +1,7 @@
-package index
+package index_test
 
 import (
+	"github.com/BryanCE/orch/packages/orch-go/internal/commands/spawn/index"
 	"testing"
 
 	"github.com/BryanCE/orch/packages/orch-go/internal/parity"
@@ -15,7 +16,7 @@ func TestLaunchBudgetMsParity(t *testing.T) {
 				settings := parity.Arg[types.OrchSettings](t, call, 0)
 				agents := parity.Arg[int](t, call, 1)
 				worktree := parity.Arg[bool](t, call, 2)
-				parity.Same(t, call, LaunchBudgetMs(settings, agents, worktree))
+				parity.Same(t, call, index.LaunchBudgetMs(settings, agents, worktree))
 			default:
 				t.Fatalf("unknown parity function %q", call.Fn)
 			}

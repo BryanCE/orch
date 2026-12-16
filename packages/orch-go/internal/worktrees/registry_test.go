@@ -1,6 +1,7 @@
-package worktrees
+package worktrees_test
 
 import (
+	"github.com/BryanCE/orch/packages/orch-go/internal/worktrees"
 	"os"
 	"testing"
 
@@ -26,7 +27,7 @@ func TestWorktreeProviderParity(t *testing.T) {
 		reply := parity.Arg[string](t, call, 2)
 		name := parity.Arg[string](t, call, 3)
 		ran := []ranCommand{}
-		provider, err := WorktreeProvider(os.Getenv, id, config, fakeExec(reply, &ran))
+		provider, err := worktrees.WorktreeProvider(os.Getenv, id, config, fakeExec(reply, &ran))
 		if err != nil {
 			parity.SameError(t, call, err)
 			continue
@@ -49,7 +50,7 @@ func TestWorktreeProviderParity(t *testing.T) {
 // TestWorktreeProviderUnknownID checks that an id no provider has is an error, not a provider.
 func TestWorktreeProviderUnknownID(t *testing.T) {
 	ran := []ranCommand{}
-	if _, err := WorktreeProvider(os.Getenv, orchd.WorktreeProvider("hg"), types.WorktreeConfig{}, fakeExec("", &ran)); err == nil {
+	if _, err := worktrees.WorktreeProvider(os.Getenv, orchd.WorktreeProvider("hg"), types.WorktreeConfig{}, fakeExec("", &ran)); err == nil {
 		t.Fatal("an unknown provider id gave a provider")
 	}
 }

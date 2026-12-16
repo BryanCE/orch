@@ -1,7 +1,8 @@
-package registry
+package registry_test
 
 import (
 	"context"
+	"github.com/BryanCE/orch/packages/orch-go/internal/grants/registry"
 	"testing"
 	"time"
 
@@ -36,13 +37,13 @@ func TestRegistryParity(t *testing.T) {
 	runner := func(context.Context, run.Command) ([]byte, error) { return nil, nil }
 	for _, call := range calls {
 		t.Run(call.Fn, func(t *testing.T) {
-			composed, err := GuardOf(ctx, orchDir, db, settings, func() time.Time { return time.UnixMilli(100) }, getenv, nil, "", "linux", "amd64", runner)
+			composed, err := registry.GuardOf(ctx, orchDir, db, settings, func() time.Time { return time.UnixMilli(100) }, getenv, nil, "", "linux", "amd64", runner)
 			if err != nil {
 				t.Fatal(err)
 			}
 			var guard types.Guard = composed
 			if agentGuardCalls[call.Fn] {
-				guard, err = GuardFor(ctx, orchDir, db, settings, "agent-without-origin", func() time.Time { return time.UnixMilli(100) }, getenv, nil, "", "linux", "amd64", runner)
+				guard, err = registry.GuardFor(ctx, orchDir, db, settings, "agent-without-origin", func() time.Time { return time.UnixMilli(100) }, getenv, nil, "", "linux", "amd64", runner)
 				if err != nil {
 					t.Fatal(err)
 				}

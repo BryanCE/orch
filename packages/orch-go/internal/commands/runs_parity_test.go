@@ -1,6 +1,7 @@
-package commands
+package commands_test
 
 import (
+	"github.com/BryanCE/orch/packages/orch-go/internal/commands"
 	"testing"
 
 	"github.com/BryanCE/orch/packages/orch-go/internal/orchd"
@@ -16,10 +17,10 @@ func TestRunsParity(t *testing.T) {
 				if len(call.Args) > 0 && string(call.Args[0]) != "null" {
 					cost = parity.Arg[orchd.Optional[float64]](t, call, 0)
 				}
-				parity.Same(t, call, FormatCost(cost))
+				parity.Same(t, call, commands.FormatCost(cost))
 			case "renderRuns":
 				runs := parity.Arg[[]orchd.RunRecord](t, call, 0)
-				parity.Same(t, call, RenderRuns(runs))
+				parity.Same(t, call, commands.RenderRuns(runs))
 			default:
 				t.Fatalf("unknown parity function %q", call.Fn)
 			}

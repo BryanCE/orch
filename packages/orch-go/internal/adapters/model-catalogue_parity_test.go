@@ -1,7 +1,8 @@
-package adapters
+package adapters_test
 
 import (
 	"context"
+	"github.com/BryanCE/orch/packages/orch-go/internal/adapters"
 	"testing"
 	"time"
 
@@ -25,7 +26,7 @@ func TestModelCatalogueForgetParity(t *testing.T) {
 	if err := database.WriteCatalogue(ctx, "fixture models", types.StoredCatalogue{Binary: orchd.Some(binary), At: 7, Stdout: "model-a\n"}); err != nil {
 		t.Fatal(err)
 	}
-	catalogue := CreateModelCatalogue(ctx, types.OrchDir(dir), CatalogueDependencies{Store: database, Logger: logtest.Discard{}})
+	catalogue := adapters.CreateModelCatalogue(ctx, types.OrchDir(dir), adapters.CatalogueDependencies{Store: database, Logger: logtest.Discard{}})
 	for _, call := range calls {
 		switch call.Fn {
 		case "forget":

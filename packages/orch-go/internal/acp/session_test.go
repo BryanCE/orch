@@ -1,10 +1,11 @@
-package acp
+package acp_test
 
 import (
 	"bufio"
 	"context"
 	"encoding/json"
 	"fmt"
+	"github.com/BryanCE/orch/packages/orch-go/internal/acp"
 	"io"
 	"strings"
 	"sync"
@@ -60,7 +61,7 @@ type fakeAgent struct {
 }
 
 // newFakeAgent connects a fake agent to a client's streams.
-func newFakeAgent(t *testing.T, reply func(agent *fakeAgent, method string, params json.RawMessage) any) (*fakeAgent, AcpStreams) {
+func newFakeAgent(t *testing.T, reply func(agent *fakeAgent, method string, params json.RawMessage) any) (*fakeAgent, acp.AcpStreams) {
 	t.Helper()
 	agentReads, clientWrites := io.Pipe()
 	clientReads, agentWrites := io.Pipe()
@@ -70,7 +71,7 @@ func newFakeAgent(t *testing.T, reply func(agent *fakeAgent, method string, para
 		_ = agentWrites.Close()
 	})
 	go agent.serve(agentReads)
-	return agent, AcpStreams{Input: clientWrites, Output: clientReads}
+	return agent, acp.AcpStreams{Input: clientWrites, Output: clientReads}
 }
 
 func (a *fakeAgent) serve(in io.Reader) {
@@ -281,13 +282,13 @@ func (h *recordingHandlers) received() []acpgo.SessionUpdate {
 	return append([]acpgo.SessionUpdate(nil), h.updates...)
 }
 
-var testClientInfo = AcpClientInfo{Name: "orch", Version: "1.0.0"}
+var testClientInfo = acp.AcpClientInfo{Name: "orch", Version: "1.0.0"}
 
 // openTestSession opens a session on a scripted agent.
-func openTestSession(t *testing.T, config *agentConfig, handlers acpSessionHandlers, open AcpOpen) (*fakeAgent, *AcpSession) {
+func openTestSession(t *testing.T, config *agentConfig, handlers acp.AcpSessionHandlers, open acp.AcpOpen) (*fakeAgent, *acp.AcpSession) {
 	t.Helper()
 	agent, streams := newFakeAgent(t, config.reply)
-	session, err := openAcpSession(t.Context(), streams, open, handlers, testClientInfo)
+	session, err := acp.OpenAcpSession(t.Context(), streams, open, handlers, testClientInfo)
 	if err != nil {
 		t.Fatalf("OpenAcpSession: %v", err)
 	}
@@ -311,7 +312,7 @@ func chunkUpdate(session, text string) map[string]any {
 
 func TestProbeAcpAgent(t *testing.T) {
 	_, streams := newFakeAgent(t, newAgentConfig().reply)
-	probe, err := ProbeAcpAgent(t.Context(), streams, testClientInfo)
+	probe, err := acp.ProbeAcpAgent(t.Context(), streams, testClientInfo)
 	if err != nil {
 		t.Fatalf("ProbeAcpAgent: %v", err)
 	}
@@ -327,7 +328,7 @@ func TestProbeAcpAgentWithoutAgentInfo(t *testing.T) {
 	_, streams := newFakeAgent(t, func(*fakeAgent, string, json.RawMessage) any {
 		return json.RawMessage(`{"protocolVersion":1}`)
 	})
-	probe, err := ProbeAcpAgent(t.Context(), streams, testClientInfo)
+	probe, err := acp.ProbeAcpAgent(t.Context(), streams, testClientInfo)
 	if err != nil {
 		t.Fatalf("ProbeAcpAgent: %v", err)
 	}
@@ -338,13 +339,13 @@ func TestProbeAcpAgentWithoutAgentInfo(t *testing.T) {
 
 func TestProbeAcpAgentReportsAnErrorAnswer(t *testing.T) {
 	_, streams := newFakeAgent(t, func(*fakeAgent, string, json.RawMessage) any { return rpcFailure("not today") })
-	if _, err := ProbeAcpAgent(t.Context(), streams, testClientInfo); err == nil || !strings.Contains(err.Error(), "not today") {
+	if _, err := acp.ProbeAcpAgent(t.Context(), streams, testClientInfo); err == nil || !strings.Contains(err.Error(), "not today") {
 		t.Fatalf("ProbeAcpAgent error = %v, want the agent's message", err)
 	}
 }
 
 func TestOpenAcpSessionNew(t *testing.T) {
-	agent, session := openTestSession(t, newAgentConfig(), &recordingHandlers{}, AcpOpenNew{Cwd: "/work"})
+	agent, session := openTestSession(t, newAgentConfig(), &recordingHandlers{}, acp.AcpOpenNew{Cwd: "/work"})
 	if session.SessionID() != "s1" {
 		t.Errorf("SessionID = %q, want s1", session.SessionID())
 	}
@@ -394,7 +395,7 @@ func checkSessionNew(t *testing.T, agent *fakeAgent) {
 
 func TestOpenAcpSessionRejectsABadOpen(t *testing.T) {
 	_, streams := newFakeAgent(t, newAgentConfig().reply)
-	if _, err := openAcpSession(t.Context(), streams, nil, &recordingHandlers{}, testClientInfo); err == nil {
+	if _, err := acp.OpenAcpSession(t.Context(), streams, nil, &recordingHandlers{}, testClientInfo); err == nil {
 		t.Fatal("OpenAcpSession accepted a nil open")
 	}
 }
@@ -403,7 +404,7 @@ func TestOpenAcpSessionRefusesAProtocolMismatch(t *testing.T) {
 	config := newAgentConfig()
 	config.protocol = 2
 	_, streams := newFakeAgent(t, config.reply)
-	_, err := openAcpSession(t.Context(), streams, AcpOpenNew{Cwd: "/work"}, &recordingHandlers{}, testClientInfo)
+	_, err := acp.OpenAcpSession(t.Context(), streams, acp.AcpOpenNew{Cwd: "/work"}, &recordingHandlers{}, testClientInfo)
 	if err == nil || err.Error() != "ACP protocol version 2 does not match client version 1" {
 		t.Fatalf("error = %v, want the version mismatch", err)
 	}
@@ -411,18 +412,18 @@ func TestOpenAcpSessionRefusesAProtocolMismatch(t *testing.T) {
 
 func TestOpenAcpSessionRefusesWhatTheAgentDoesNotOffer(t *testing.T) {
 	cases := []struct {
-		open AcpOpen
+		open acp.AcpOpen
 		want string
 	}{
-		{AcpOpenExisting{Cwd: "/work", SessionId: "old"}, "Agent offers neither session/load nor session/resume"},
-		{acpOpenLoad{Cwd: "/work", SessionId: "old"}, "Agent does not offer session/load"},
-		{acpOpenResume{Cwd: "/work", SessionId: "old"}, "Agent does not offer session/resume"},
+		{acp.AcpOpenExisting{Cwd: "/work", SessionId: "old"}, "Agent offers neither session/load nor session/resume"},
+		{acp.AcpOpenLoad{Cwd: "/work", SessionId: "old"}, "Agent does not offer session/load"},
+		{acp.AcpOpenResume{Cwd: "/work", SessionId: "old"}, "Agent does not offer session/resume"},
 	}
 	for _, c := range cases {
 		config := newAgentConfig()
 		config.capabilities = `{}`
 		_, streams := newFakeAgent(t, config.reply)
-		_, err := openAcpSession(t.Context(), streams, c.open, &recordingHandlers{}, testClientInfo)
+		_, err := acp.OpenAcpSession(t.Context(), streams, c.open, &recordingHandlers{}, testClientInfo)
 		if err == nil || err.Error() != c.want {
 			t.Errorf("open %s error = %v, want %q", c.open.Kind(), err, c.want)
 		}
@@ -433,7 +434,7 @@ func TestOpenAcpSessionExistingResumesWhenLoadIsNotOffered(t *testing.T) {
 	config := newAgentConfig()
 	config.capabilities = `{"sessionCapabilities":{"resume":{}}}`
 	handlers := &recordingHandlers{}
-	agent, session := openTestSession(t, config, handlers, AcpOpenExisting{Cwd: "/work", SessionId: "old"})
+	agent, session := openTestSession(t, config, handlers, acp.AcpOpenExisting{Cwd: "/work", SessionId: "old"})
 	if session.SessionID() != "old" {
 		t.Errorf("SessionID = %q, want old", session.SessionID())
 	}
@@ -459,7 +460,7 @@ func TestOpenAcpSessionExistingLoadsAndReplays(t *testing.T) {
 		agent.update(chunkUpdate("other", "not mine"))
 	}
 	handlers := &recordingHandlers{}
-	agent, session := openTestSession(t, config, handlers, AcpOpenExisting{Cwd: "/work", SessionId: "old"})
+	agent, session := openTestSession(t, config, handlers, acp.AcpOpenExisting{Cwd: "/work", SessionId: "old"})
 	if session.SessionID() != "old" {
 		t.Errorf("SessionID = %q, want old", session.SessionID())
 	}
@@ -498,7 +499,7 @@ func TestOpenAcpSessionDeliversUpdatesThatArriveBeforeTheSessionId(t *testing.T)
 		agent.update(chunkUpdate("other", "stray"))
 	}
 	handlers := &recordingHandlers{}
-	openTestSession(t, config, handlers, AcpOpenNew{Cwd: "/work"})
+	openTestSession(t, config, handlers, acp.AcpOpenNew{Cwd: "/work"})
 	updates := handlers.received()
 	if len(updates) != 1 {
 		t.Fatalf("got %d updates, want the one of the new session", len(updates))
@@ -519,7 +520,7 @@ func TestOpenAcpSessionDeliversUpdatesThatArriveBeforeTheSessionId(t *testing.T)
 }
 
 func TestAcpSessionSetModel(t *testing.T) {
-	agent, session := openTestSession(t, newAgentConfig(), &recordingHandlers{}, AcpOpenNew{Cwd: "/work"})
+	agent, session := openTestSession(t, newAgentConfig(), &recordingHandlers{}, acp.AcpOpenNew{Cwd: "/work"})
 	if err := session.SetModel(t.Context(), "deep"); err != nil {
 		t.Fatalf("SetModel: %v", err)
 	}
@@ -540,7 +541,7 @@ func TestAcpSessionSetModel(t *testing.T) {
 }
 
 func TestAcpSessionSetThinking(t *testing.T) {
-	agent, session := openTestSession(t, newAgentConfig(), &recordingHandlers{}, AcpOpenNew{Cwd: "/work"})
+	agent, session := openTestSession(t, newAgentConfig(), &recordingHandlers{}, acp.AcpOpenNew{Cwd: "/work"})
 	applied, err := session.SetThinking(t.Context(), "high")
 	if err != nil || !applied {
 		t.Fatalf("SetThinking(high) = %v, %v, want true", applied, err)
@@ -564,7 +565,7 @@ func TestAcpSessionSetModelNeedsAModelOption(t *testing.T) {
 		return config.reply(a, method, params)
 	})
 	_ = agent
-	session, err := openAcpSession(t.Context(), streams, AcpOpenNew{Cwd: "/work"}, &recordingHandlers{}, testClientInfo)
+	session, err := acp.OpenAcpSession(t.Context(), streams, acp.AcpOpenNew{Cwd: "/work"}, &recordingHandlers{}, testClientInfo)
 	if err != nil {
 		t.Fatalf("OpenAcpSession: %v", err)
 	}
@@ -580,7 +581,7 @@ func TestAcpSessionSetModelNeedsAModelOption(t *testing.T) {
 }
 
 func TestAcpSessionSetModeAndCancel(t *testing.T) {
-	agent, session := openTestSession(t, newAgentConfig(), &recordingHandlers{}, AcpOpenNew{Cwd: "/work"})
+	agent, session := openTestSession(t, newAgentConfig(), &recordingHandlers{}, acp.AcpOpenNew{Cwd: "/work"})
 	if err := session.SetMode(t.Context(), "plan"); err != nil {
 		t.Fatalf("SetMode: %v", err)
 	}
@@ -603,7 +604,7 @@ func TestAcpSessionPromptDeliversUpdatesBeforeItsAnswer(t *testing.T) {
 		return json.RawMessage(`{"stopReason":"max_tokens"}`)
 	}
 	handlers := &recordingHandlers{}
-	agent, session := openTestSession(t, config, handlers, AcpOpenNew{Cwd: "/work"})
+	agent, session := openTestSession(t, config, handlers, acp.AcpOpenNew{Cwd: "/work"})
 	stop, err := session.Prompt(t.Context(), "hello")
 	if err != nil {
 		t.Fatalf("Prompt: %v", err)
@@ -640,7 +641,7 @@ func TestAcpSessionRunsOnePromptAtATime(t *testing.T) {
 		<-release
 		return json.RawMessage(`{"stopReason":"end_turn"}`)
 	}
-	agent, session := openTestSession(t, config, &recordingHandlers{}, AcpOpenNew{Cwd: "/work"})
+	agent, session := openTestSession(t, config, &recordingHandlers{}, acp.AcpOpenNew{Cwd: "/work"})
 	done := make(chan error, 1)
 	go func() {
 		_, err := session.Prompt(t.Context(), "first")
@@ -698,7 +699,7 @@ func TestAcpSessionAnswersAPermissionRequest(t *testing.T) {
 		asked <- ask
 		return orchd.Some("allow"), nil
 	}}
-	_, session := openTestSession(t, config, handlers, AcpOpenNew{Cwd: "/work"})
+	_, session := openTestSession(t, config, handlers, acp.AcpOpenNew{Cwd: "/work"})
 	if _, err := session.Prompt(t.Context(), "go"); err != nil {
 		t.Fatalf("Prompt: %v", err)
 	}
@@ -744,7 +745,7 @@ func TestAcpSessionCancelAnswersOpenAsksAsCancelled(t *testing.T) {
 		<-ctx.Done()
 		return orchd.Optional[string]{}, nil
 	}}
-	_, session := openTestSession(t, config, handlers, AcpOpenNew{Cwd: "/work"})
+	_, session := openTestSession(t, config, handlers, acp.AcpOpenNew{Cwd: "/work"})
 	done := make(chan acpgo.StopReason, 1)
 	go func() {
 		stop, _ := session.Prompt(t.Context(), "go")
@@ -783,7 +784,7 @@ func TestAcpSessionCancelsAPermissionRequestOfAnotherSession(t *testing.T) {
 		asked <- struct{}{}
 		return orchd.Optional[string]{}, nil
 	}}
-	_, session := openTestSession(t, config, handlers, AcpOpenNew{Cwd: "/work"})
+	_, session := openTestSession(t, config, handlers, acp.AcpOpenNew{Cwd: "/work"})
 	if _, err := session.Prompt(t.Context(), "go"); err != nil {
 		t.Fatalf("Prompt: %v", err)
 	}
@@ -800,7 +801,7 @@ func TestAcpSessionCancelsAPermissionRequestOfAnotherSession(t *testing.T) {
 func TestAcpSessionRenewCarriesTheOptionsModelFirst(t *testing.T) {
 	config := newAgentConfig()
 	config.effortFirst = true
-	agent, session := openTestSession(t, config, &recordingHandlers{}, AcpOpenNew{Cwd: "/work"})
+	agent, session := openTestSession(t, config, &recordingHandlers{}, acp.AcpOpenNew{Cwd: "/work"})
 	if err := session.SetModel(t.Context(), "deep"); err != nil {
 		t.Fatalf("SetModel: %v", err)
 	}
@@ -837,7 +838,7 @@ func checkSetOption(t *testing.T, params map[string]any, want map[string]any) {
 }
 
 func TestAcpSessionCloseEndsTheConnection(t *testing.T) {
-	agent, session := openTestSession(t, newAgentConfig(), &recordingHandlers{}, AcpOpenNew{Cwd: "/work"})
+	agent, session := openTestSession(t, newAgentConfig(), &recordingHandlers{}, acp.AcpOpenNew{Cwd: "/work"})
 	if err := session.Close(t.Context()); err != nil {
 		t.Fatalf("Close: %v", err)
 	}
@@ -853,7 +854,7 @@ func TestAcpSessionCloseEndsTheConnection(t *testing.T) {
 }
 
 func TestAcpSessionEndsWhenTheAgentHangsUp(t *testing.T) {
-	agent, session := openTestSession(t, newAgentConfig(), &recordingHandlers{}, AcpOpenNew{Cwd: "/work"})
+	agent, session := openTestSession(t, newAgentConfig(), &recordingHandlers{}, acp.AcpOpenNew{Cwd: "/work"})
 	_ = agent.out.Close()
 	select {
 	case <-session.Ended():
@@ -868,20 +869,20 @@ func TestSelectValuesAndSelectedValue(t *testing.T) {
 	if err := json.Unmarshal([]byte(grouped), &option); err != nil {
 		t.Fatalf("decode grouped option: %v", err)
 	}
-	if got := strings.Join(selectValues(option), ","); got != "a,b" {
+	if got := strings.Join(acp.SelectValues(option), ","); got != "a,b" {
 		t.Errorf("selectValues(grouped) = %q, want a,b", got)
 	}
-	if value, ok := selectedValue(option); !ok || value != "b" {
+	if value, ok := acp.SelectedValue(option); !ok || value != "b" {
 		t.Errorf("selectedValue = %q, %v, want b", value, ok)
 	}
 	var toggle acpgo.SessionConfigOption
 	if err := json.Unmarshal([]byte(`{"id":"t","name":"T","type":"boolean","currentValue":true}`), &toggle); err != nil {
 		t.Fatalf("decode boolean option: %v", err)
 	}
-	if values := selectValues(toggle); len(values) != 0 {
+	if values := acp.SelectValues(toggle); len(values) != 0 {
 		t.Errorf("selectValues(boolean) = %v, want none", values)
 	}
-	if _, ok := selectedValue(toggle); ok {
+	if _, ok := acp.SelectedValue(toggle); ok {
 		t.Error("a boolean option reports a selected value")
 	}
 }
@@ -894,7 +895,7 @@ func TestOptionKind(t *testing.T) {
 		acpgo.PermissionOptionKindRejectAlways: "reject-always",
 	}
 	for kind, want := range cases {
-		if got := optionKind(kind); got != want {
+		if got := acp.OptionKind(kind); got != want {
 			t.Errorf("optionKind(%q) = %q, want %q", kind, got, want)
 		}
 	}

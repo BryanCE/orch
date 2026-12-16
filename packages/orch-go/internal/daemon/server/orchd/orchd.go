@@ -305,29 +305,67 @@ func readTaskPresence(event proto.NotifyEvent) (presenceEvent, error) {
 // orchd stops or crashes.
 func StartDaemon(ctx context.Context, reg *settings.Registry, asMain bool, exit func(int)) (*server.DaemonState, error) {
 	clock := time.Now
+	rt, err := openDaemonRuntime(ctx, reg, clock)
+	if err != nil {
+		return nil, err
+	}
+	state := buildDaemonState(ctx, reg, rt, clock)
+	if asMain {
+		watchDaemonCrashes(state, exit)
+	}
+	claimed, err := claimAndServe(ctx, state, rt.hostFacts)
+	if err != nil {
+		return nil, err
+	}
+	if !claimed {
+		return state, nil
+	}
+	if err := startDaemonLoops(ctx, state, rt.clientServices.Logger, asMain, exit); err != nil {
+		return nil, err
+	}
+	return state, nil
+}
+
+// daemonRuntime is what a daemon builds before its state exists: the services, the store and the
+// paths the state is composed from.
+type daemonRuntime struct {
+	clientServices types.Services
+	hostFacts      setup.HostFacts
+	directory      types.OrchDir
+	root           string
+	probe          processidentity.InstanceProbe
+	db             *store.Handle
+	boot           server.Boot
+	workCtx        context.Context
+	stopWork       context.CancelFunc
+	daemonServices types.DaemonServices
+}
+
+// openDaemonRuntime opens the client services, the store and the model catalogue a daemon starts from.
+func openDaemonRuntime(ctx context.Context, reg *settings.Registry, clock func() time.Time) (daemonRuntime, error) {
 	proc := proto.Orchd
 	clientServices, err := services.CreateServices(reg, services.ServicesOptions{Proc: proto.Some(proc), Now: clock})
 	if err != nil {
-		return nil, err
+		return daemonRuntime{}, err
 	}
 	hostFacts := setup.NewHostFacts()
 	directory := clientServices.OrchDir
 	root, err := daemonPackageRoot()
 	if err != nil {
-		return nil, err
+		return daemonRuntime{}, err
 	}
 	var probe processidentity.InstanceProbe = processidentity.OSProbe{}
 	db, err := store.OpenHandle(ctx, string(directory), storeBusyTimeout)
 	if err != nil {
-		return nil, err
+		return daemonRuntime{}, err
 	}
 	entrypoint, err := client.DaemonEntrypoint(os.Getenv)
 	if err != nil {
-		return nil, err
+		return daemonRuntime{}, err
 	}
 	boot, err := server.BootState(entrypoint, clock())
 	if err != nil {
-		return nil, err
+		return daemonRuntime{}, err
 	}
 	// Everything orchd starts runs on the work context, so stopping the work ends it: a harness the
 	// model catalogue asks is a child process, and it stops with orchd.
@@ -344,6 +382,18 @@ func StartDaemon(ctx context.Context, reg *settings.Registry, asMain bool, exit 
 	// Settings are the base layer: composed first, held as state, and every subsystem above is served
 	// from them or told of their changes.
 	daemonServices := services.DaemonServicesOf(reg, clientServices, models)
+	return daemonRuntime{
+		clientServices: clientServices, hostFacts: hostFacts, directory: directory, root: root, probe: probe,
+		db: db, boot: boot, workCtx: workCtx, stopWork: stopWork, daemonServices: daemonServices,
+	}, nil
+}
+
+// buildDaemonState composes orchd's state: the held PTYs, the backends, the fleet and the host links.
+func buildDaemonState(ctx context.Context, reg *settings.Registry, rt daemonRuntime, clock func() time.Time) *server.DaemonState {
+	daemonServices := rt.daemonServices
+	db := rt.db
+	directory := rt.directory
+	probe := rt.probe
 	// orchd holds a held or headless agent's process, so its exit is an event: liveness is read at once.
 	var state *server.DaemonState
 	processEnded := func() {
@@ -358,16 +408,7 @@ func StartDaemon(ctx context.Context, reg *settings.Registry, asMain bool, exit 
 		}
 		return current.Pty
 	}, func(key string, ended types.PtyExit, screen string) {
-		signal := orchlog.Null("signal")
-		if ended.Signal.Set {
-			signal = orchlog.Int("signal", ended.Signal.Value)
-		}
-		logger := daemonServices.Logger.ForAgent(key)
-		if ended.ExitCode == 0 {
-			logger.Info("held.exit", orchlog.Int("exitCode", ended.ExitCode), signal, orchlog.Text("screen", screen))
-		} else {
-			logger.Warn("held.exit", orchlog.Int("exitCode", ended.ExitCode), signal, orchlog.Text("screen", screen))
-		}
+		logHeldExit(daemonServices.Logger, key, ended, screen)
 	}, processEnded, daemonServices.Logger)
 	observeToolExec := func(exec types.ToolExecRecord) {
 		fields := []types.LogField{orchlog.Text("binary", exec.Binary), orchlog.Text("args", strings.Join(exec.Args, " ")), orchlog.Int("attempt", int64(exec.Attempt)), orchlog.Bool("ok", exec.OK), orchlog.Int("elapsedMs", exec.ElapsedMs)}
@@ -388,7 +429,7 @@ func StartDaemon(ctx context.Context, reg *settings.Registry, asMain bool, exit 
 
 	wake := server.CreateWakeSignal()
 	state = &server.DaemonState{
-		Boot:        boot,
+		Boot:        rt.boot,
 		Services:    daemonServices,
 		Registry:    reg,
 		Clock:       clock,
@@ -400,15 +441,15 @@ func StartDaemon(ctx context.Context, reg *settings.Registry, asMain bool, exit 
 		Census:      entities.NewCensus(backends),
 		Notifiers:   sinks.NewNotifiers(backends.Notifiers()...),
 		Backends:    backends,
-		Work:        workCtx,
-		StopWork:    stopWork,
+		Work:        rt.workCtx,
+		StopWork:    rt.stopWork,
 		Wake:        wake,
 		Events:      server.NewEvents(),
 		StatusLog:   server.NewStatusLog(),
 		Control:     control.NewPrompts(),
 		Held:        held,
 		Pipes:       nodePipesProvider{logger: daemonServices.Logger},
-		Root:        root,
+		Root:        rt.root,
 	}
 	state.Receipts = server.NewReceipts(func() float64 {
 		current, _ := daemonServices.Settings.Current()
@@ -417,83 +458,113 @@ func StartDaemon(ctx context.Context, reg *settings.Registry, asMain bool, exit 
 	capacity := server.NewCapacityCache(directory, db.Get(), book)
 	state.Capacity = capacity
 	state.Presence = book
-	state.Fleet = server.NewFleet(&state.Links, db, book, liveness, state.Census, daemonServices.GlobalSettings, root, daemonServices.Logger, clock)
-	currentSettings := func() types.GlobalSettings {
-		current, _ := daemonServices.Settings.Current()
-		return current
+	state.Fleet = server.NewFleet(&state.Links, db, book, liveness, state.Census, daemonServices.GlobalSettings, rt.root, daemonServices.Logger, clock)
+	linkHosts(ctx, state, clock)
+	hookStoreReports(ctx, state, clock)
+	return state
+}
+
+// logHeldExit logs the exit of an agent whose held PTY ended.
+func logHeldExit(logger types.Logger, key string, ended types.PtyExit, screen string) {
+	signal := orchlog.Null("signal")
+	if ended.Signal.Set {
+		signal = orchlog.Int("signal", ended.Signal.Value)
 	}
+	agentLogger := logger.ForAgent(key)
+	if ended.ExitCode == 0 {
+		agentLogger.Info("held.exit", orchlog.Int("exitCode", ended.ExitCode), signal, orchlog.Text("screen", screen))
+	} else {
+		agentLogger.Warn("held.exit", orchlog.Int("exitCode", ended.ExitCode), signal, orchlog.Text("screen", screen))
+	}
+}
+
+// watchDaemonCrashes ends the process when an abort reaches this daemon.
+func watchDaemonCrashes(state *server.DaemonState, exit func(int)) {
+	crashes := make(chan os.Signal, 1)
+	signal.Notify(crashes, syscall.SIGABRT)
+	go func() {
+		for range crashes {
+			logFatalAndExit(state, "uncaught exception", errors.New("aborted"), exit)
+		}
+	}()
+}
+
+// linkHosts starts the host links, and the handlers that take what a linked host reports.
+func linkHosts(ctx context.Context, state *server.DaemonState, clock func() time.Time) {
 	hostEvents := func(host types.LinkedHost, event types.NotifyEvent) {
 		if err := server.ApplyHostEvent(ctx, state, host, event, clock()); err != nil {
-			warnOf(daemonServices.Logger, "host.event-failed", err)
+			warnOf(state.Services.Logger, "host.event-failed", err)
 		}
 	}
 	hostAgents := func(host types.LinkedHost, rows []proto.StatusRow, askedAt int64) {
 		if err := server.ReconcileHostAgents(ctx, state, host, rows, askedAt, clock()); err != nil {
-			warnOf(daemonServices.Logger, "host.agents-failed", err)
+			warnOf(state.Services.Logger, "host.agents-failed", err)
 		}
 	}
 	hostChanged := func(string) {
-		probed, err := book.ProbeAllProcesses(ctx)
+		probed, err := state.Presence.ProbeAllProcesses(ctx)
 		if err != nil {
-			warnOf(daemonServices.Logger, "presence.probe-failed", err)
+			warnOf(state.Services.Logger, "presence.probe-failed", err)
 			return
 		}
 		if probed {
-			capacity.ForgetCapacity(directory)
+			state.Capacity.ForgetCapacity(state.Directory)
 		}
 	}
-	state.Hosts = link.NewHostLinks(ctx, directory, db.Get(), currentSettings, daemonServices.Logger, clock, hostEvents, hostAgents, hostChanged)
-
-	if asMain {
-		crashes := make(chan os.Signal, 1)
-		signal.Notify(crashes, syscall.SIGABRT)
-		go func() {
-			for range crashes {
-				logFatalAndExit(state, "uncaught exception", errors.New("aborted"), exit)
-			}
-		}()
+	currentSettings := func() types.GlobalSettings {
+		current, _ := state.Services.Settings.Current()
+		return current
 	}
-	db.Get().ReportWriteFailures(func(err error) {
+	state.Hosts = link.NewHostLinks(ctx, state.Directory, state.Store.Get(), currentSettings, state.Services.Logger, clock, hostEvents, hostAgents, hostChanged)
+}
+
+// hookStoreReports tells the store where its write failures, runs and drains are reported.
+func hookStoreReports(ctx context.Context, state *server.DaemonState, clock func() time.Time) {
+	state.Store.Get().ReportWriteFailures(func(err error) {
 		state.Services.Logger.Error("store.write-failed", orchlog.Text("error", err.Error()))
 	})
-	db.Get().OnRunUpserted(func(upserted *store.Store, record proto.RunRecord) {
-		if err := servercouncil.ScoreFinishedRun(ctx, upserted, book, record, clock()); err != nil {
+	state.Store.Get().OnRunUpserted(func(upserted *store.Store, record proto.RunRecord) {
+		if err := servercouncil.ScoreFinishedRun(ctx, upserted, state.Presence, record, clock()); err != nil {
 			warnOf(state.Services.Logger, "council.score-failed", err)
 		}
 	})
-	db.Get().ReportDrains(func(drain store.DrainRecord) {
+	state.Store.Get().ReportDrains(func(drain store.DrainRecord) {
 		state.Services.Logger.Trace("store.drained", orchlog.Int("rows", int64(drain.Rows)), orchlog.Bool("batched", drain.Batched), orchlog.Number("elapsedMs", drain.ElapsedMs))
 	})
+}
+
+// claimAndServe validates the launch, claims the daemon, and starts its RPC server and its host links.
+// It reports whether this process claimed the daemon.
+func claimAndServe(ctx context.Context, state *server.DaemonState, hostFacts setup.HostFacts) (bool, error) {
 	if err := validateDaemonLaunch(state); err != nil {
-		return nil, err
+		return false, err
 	}
 	claimed, err := claimDaemonOwnership(ctx, state)
 	if err != nil {
-		return nil, err
+		return false, err
 	}
 	if !claimed {
-		return state, nil
+		return false, nil
 	}
-
-	current, err := daemonServices.Settings.Current()
+	current, err := state.Services.Settings.Current()
 	if err != nil {
-		return nil, errors.Join(err, releaseOwnership(directory, probe))
+		return false, errors.Join(err, releaseOwnership(state.Directory, state.Probe))
 	}
-	daemonServices.Logger.SetLevel(levelFor(current.Logging.Level))
+	state.Services.Logger.SetLevel(levelFor(current.Logging.Level))
 	handlerTable, err := table.RpcHandlers(state, hostFacts)
 	if err != nil {
-		return nil, errors.Join(err, releaseOwnership(directory, probe))
+		return false, errors.Join(err, releaseOwnership(state.Directory, state.Probe))
 	}
 	tcpPort := current.Daemon.TCPPort
 	rpcServer, err := server.StartRpcServer(ctx, state, handlerTable, types.RpcServerOptions{
 		HoldsDaemonLock: true,
-		Logger:          daemonServices.Logger,
+		Logger:          state.Services.Logger,
 		SubscriberQueueBytes: func() int64 {
-			now, _ := daemonServices.Settings.Current()
+			now, _ := state.Services.Settings.Current()
 			return now.Daemon.SubscriberQueueBytes
 		},
 		Monitor: func() types.OrchSettingsMonitor {
-			now, _ := daemonServices.Settings.Current()
+			now, _ := state.Services.Settings.Current()
 			return now.Monitor
 		},
 		TcpPort: proto.Some(tcpPort),
@@ -510,29 +581,71 @@ func StartDaemon(ctx context.Context, reg *settings.Registry, asMain bool, exit 
 		},
 	})
 	if err != nil {
-		return nil, errors.Join(err, releaseOwnership(directory, probe))
+		return false, errors.Join(err, releaseOwnership(state.Directory, state.Probe))
 	}
 	state.Mu.Lock()
 	state.Server = rpcServer
 	state.Mu.Unlock()
 
 	// A link dies with the orchd that held it: the last instant each was seen is when it ended.
-	if err := db.Get().CloseOrphanedHostLinks(ctx); err != nil {
-		return nil, err
+	if err := state.Store.Get().CloseOrphanedHostLinks(ctx); err != nil {
+		return false, err
 	}
 	// A caller on a linked host proves its process over that host's link.
 	// Follow every host that runs an agent this one asked for, from the moment orchd starts.
 	if err := state.Hosts.Follow(ctx); err != nil {
-		return nil, err
+		return false, err
 	}
+	return true, nil
+}
 
+// startDaemonLoops starts what a claimed daemon runs: the settings followers, the liveness tick, the
+// work loop and the outbox. Then it watches for the stop signals and logs that the daemon started.
+func startDaemonLoops(ctx context.Context, state *server.DaemonState, logger types.Logger, asMain bool, exit func(int)) error {
 	// orchd gates every spawn on the catalogues; reading them at boot keeps that gate off the
 	// harness binaries, and re-stamps whatever went stale while no daemon was running.
-	adapters.WarmAdapterCatalogues(workCtx, state.Services.Models, root, book, clientServices.Logger)
+	adapters.WarmAdapterCatalogues(state.Work, state.Services.Models, state.Root, state.Presence, logger)
 
 	// Each subsystem that holds something a setting shaped is told of the change and applies it at
 	// once. The rest read the handler's held state when they act.
-	settingsHandler := daemonServices.SettingsHandler
+	subscribeSettingsChanges(state)
+	if err := followModelChoices(state); err != nil {
+		return err
+	}
+	if err := state.Services.SettingsHandler.FollowGlobal(); err != nil {
+		return err
+	}
+
+	paintPane := server.CreatePanePainter(ctx, state.Backends, state.Store.Get(), state.Presence)
+	publishPresenceEvent := makePresencePublisher(ctx, state, paintPane)
+	// A settings file that does not read stops the start here, before any loop reads it.
+	if _, err := state.Services.Settings.Current(); err != nil {
+		state.Services.SettingsHandler.Stop()
+		return err
+	}
+	tick := server.StartLivenessTick(state, ctx, state.Directory, state.Store, state.Capacity, state.Control, func() int64 {
+		current, _ := state.Services.Settings.Current()
+		return current.Daemon.LivenessPollMS
+	}, publishPresenceEvent, state.Services.Logger, func() int64 {
+		now, _ := state.Services.Settings.Current()
+		return now.Retention.EndedAgentRowsMS
+	})
+	state.Mu.Lock()
+	state.LivenessTick = tick
+	state.WorkLoopRunning = true
+	state.Mu.Unlock()
+	startWorkLoop(ctx, state, asMain, exit)
+
+	// The outbox drains when something changes: a write enters it, or an agent's status or link does.
+	go runOutboxLoop(state.Work, state)
+	watchDaemonStops(ctx, state, exit)
+	logDaemonStarted(state)
+	return nil
+}
+
+// subscribeSettingsChanges tells each subsystem that holds a setting shaped by a change of it.
+func subscribeSettingsChanges(state *server.DaemonState) {
+	settingsHandler := state.Services.SettingsHandler
 	settingsHandler.Subscribe(func(change types.SettingsChange) {
 		var fields []types.LogField
 		if change.Kind == types.SettingsChangeProject {
@@ -540,12 +653,12 @@ func StartDaemon(ctx context.Context, reg *settings.Registry, asMain bool, exit 
 		}
 		state.Services.Logger.Info("config.reloaded", fields...)
 	})
-	settingsHandler.Subscribe(func(types.SettingsChange) { capacity.ForgetCapacity(directory) })
+	settingsHandler.Subscribe(func(types.SettingsChange) { state.Capacity.ForgetCapacity(state.Directory) })
 	settingsHandler.Subscribe(func(change types.SettingsChange) {
 		if change.Kind != types.SettingsChangeGlobal {
 			return
 		}
-		current, err := daemonServices.Settings.Current()
+		current, err := state.Services.Settings.Current()
 		if err != nil {
 			warnOf(state.Services.Logger, "config.warning", err)
 			return
@@ -556,34 +669,39 @@ func StartDaemon(ctx context.Context, reg *settings.Registry, asMain bool, exit 
 		if change.Kind != types.SettingsChangeGlobal {
 			return
 		}
-		current, err := daemonServices.Settings.Current()
+		current, err := state.Services.Settings.Current()
 		if err != nil {
 			warnOf(state.Services.Logger, "config.warning", err)
 			return
 		}
-		daemonServices.Logger.SetLevel(levelFor(current.Logging.Level))
+		state.Services.Logger.SetLevel(levelFor(current.Logging.Level))
 	})
-	// A model settings change reaches the next spawn, never a running agent: re-asking the harnesses
-	// is what lets a newly named model be offered and admitted.
+}
+
+// followModelChoices re-asks the harnesses for their models when a global setting changes the choices,
+// and reads the choices at start. A model settings change reaches the next spawn, never a running agent:
+// re-asking the harnesses is what lets a newly named model be offered and admitted.
+func followModelChoices(state *server.DaemonState) error {
+	daemonServices := state.Services
 	installed, err := daemonServices.Settings.CurrentOrNull()
 	if err != nil {
-		return nil, err
+		return err
 	}
 	modelChoices, err := modelChoicesOf(nil)
 	if err != nil {
-		return nil, err
+		return err
 	}
 	if installed != nil {
 		global, err := daemonServices.GlobalSettings()
 		if err != nil {
-			return nil, err
+			return err
 		}
 		modelChoices, err = modelChoicesOf(&global)
 		if err != nil {
-			return nil, err
+			return err
 		}
 	}
-	settingsHandler.Subscribe(func(change types.SettingsChange) {
+	daemonServices.SettingsHandler.Subscribe(func(change types.SettingsChange) {
 		if change.Kind != types.SettingsChangeGlobal {
 			return
 		}
@@ -601,43 +719,29 @@ func StartDaemon(ctx context.Context, reg *settings.Registry, asMain bool, exit 
 			return
 		}
 		modelChoices = nextChoices
-		go func() {
-			if err := adapters.RefreshAdapterCatalogues(workCtx, state.Services.Models, root, book); err != nil {
-				state.Services.Logger.Warn("models.refresh-failed", orchlog.Text("error", err.Error()))
-			}
-		}()
+		go refreshModelCatalogues(state)
 	})
-	if err := settingsHandler.FollowGlobal(); err != nil {
-		return nil, err
-	}
+	return nil
+}
 
-	paintPane := server.CreatePanePainter(ctx, backends, db.Get(), book)
-	publishPresenceEvent := func(event proto.NotifyEvent) {
+// refreshModelCatalogues asks the harnesses again for the models they offer.
+func refreshModelCatalogues(state *server.DaemonState) {
+	if err := adapters.RefreshAdapterCatalogues(state.Work, state.Services.Models, state.Root, state.Presence); err != nil {
+		state.Services.Logger.Warn("models.refresh-failed", orchlog.Text("error", err.Error()))
+	}
+}
+
+// makePresencePublisher returns the function that paints an agent's pane for each presence event,
+// releases the session of an exited agent, and publishes the event.
+func makePresencePublisher(ctx context.Context, state *server.DaemonState, paintPane func(agentID string, snapshot types.PaneStatusSnapshot) error) func(proto.NotifyEvent) {
+	return func(event proto.NotifyEvent) {
 		fields, err := presenceEventOf(event)
 		if err != nil {
 			warnOf(state.Services.Logger, "event.unreadable", err)
 			return
 		}
 		published := event
-		// The agent no longer paints its own pane: its bundle carries no plexer.
-		if shared.IsAgentId(fields.Key) {
-			var paint *types.PaneStatusSnapshot
-			switch fields.Type {
-			case "transition", "asking":
-				cost := 0.0
-				if fields.Cost.Set {
-					cost = fields.Cost.Value
-				}
-				paint = &types.PaneStatusSnapshot{State: fields.NewState, Task: fields.Task, Cost: cost}
-			case "closed":
-				paint = &types.PaneStatusSnapshot{State: "closed", Cost: 0}
-			}
-			if paint != nil {
-				if err := paintPane(fields.Key, *paint); err != nil {
-					warnOf(state.Services.Logger, "pane.paint-failed", err)
-				}
-			}
-		}
+		paintAgentPresence(state, paintPane, fields)
 		// An agent whose process is gone lets go of the session orchd held for it, and of the server
 		// that session borrowed.
 		if fields.Type == "transition" && fields.NewState == "exited" {
@@ -651,44 +755,56 @@ func StartDaemon(ctx context.Context, reg *settings.Registry, asMain bool, exit 
 		server.PublishFromOrchd(state, published)
 		state.Wake.Wake()
 	}
-	// A settings file that does not read stops the start here, before any loop reads it.
-	if _, err := daemonServices.Settings.Current(); err != nil {
-		settingsHandler.Stop()
-		return nil, err
+}
+
+// paintAgentPresence paints the pane of an agent presence event. The agent no longer paints its own
+// pane: its bundle carries no plexer.
+func paintAgentPresence(state *server.DaemonState, paintPane func(agentID string, snapshot types.PaneStatusSnapshot) error, fields presenceEvent) {
+	if !shared.IsAgentId(fields.Key) {
+		return
 	}
-	tick := server.StartLivenessTick(state, ctx, directory, db, capacity, state.Control, func() int64 {
-		current, _ := daemonServices.Settings.Current()
-		return current.Daemon.LivenessPollMS
-	}, publishPresenceEvent, daemonServices.Logger, func() int64 {
-		now, _ := daemonServices.Settings.Current()
-		return now.Retention.EndedAgentRowsMS
-	})
-	state.Mu.Lock()
-	state.LivenessTick = tick
-	state.WorkLoopRunning = true
-	state.Mu.Unlock()
+	var paint *types.PaneStatusSnapshot
+	switch fields.Type {
+	case "transition", "asking":
+		cost := 0.0
+		if fields.Cost.Set {
+			cost = fields.Cost.Value
+		}
+		paint = &types.PaneStatusSnapshot{State: fields.NewState, Task: fields.Task, Cost: cost}
+	case "closed":
+		paint = &types.PaneStatusSnapshot{State: "closed", Cost: 0}
+	}
+	if paint != nil {
+		if err := paintPane(fields.Key, *paint); err != nil {
+			warnOf(state.Services.Logger, "pane.paint-failed", err)
+		}
+	}
+}
+
+// startWorkLoop runs the work loop on the work context. A failure ends a main daemon, and is logged otherwise.
+func startWorkLoop(ctx context.Context, state *server.DaemonState, asMain bool, exit func(int)) {
 	continuous := true
 	finished := make(chan struct{})
 	state.WorkLoop = finished
 	go func() {
 		defer close(finished)
 		err := server.RunWorkLoop(state.Work, state, types.WorkOptions{
-			OrchDir: directory,
+			OrchDir: state.Directory,
 			TickMs: func() int64 {
-				current, _ := daemonServices.Settings.Current()
+				current, _ := state.Services.Settings.Current()
 				return current.Daemon.WorkTickMS
 			},
 			Signal:      state.Work,
 			Continuous:  proto.Some(continuous),
-			Settings:    daemonServices.Settings,
-			SettingsFor: daemonServices.SettingsFor,
+			Settings:    state.Services.Settings,
+			SettingsFor: state.Services.SettingsFor,
 			Deliver: func(key, text, id string) (types.DeliveryAck, error) {
 				return handlers.DeliverTaskPrompt(ctx, state, key, text, id)
 			},
 			OnEvent: func(event types.NotifyEvent) { server.PublishFromOrchd(state, event) },
-			Logger:  daemonServices.Logger,
+			Logger:  state.Services.Logger,
 		}, func(waitCtx context.Context, timeoutMs int64) error {
-			return wake.Next(waitCtx, time.Duration(timeoutMs)*time.Millisecond)
+			return state.Wake.Next(waitCtx, time.Duration(timeoutMs)*time.Millisecond)
 		})
 		state.Mu.Lock()
 		state.WorkLoopRunning = false
@@ -701,10 +817,10 @@ func StartDaemon(ctx context.Context, reg *settings.Registry, asMain bool, exit 
 			state.Services.Logger.Error("work-loop.failed", orchlog.Text("error", err.Error()))
 		}
 	}()
+}
 
-	// The outbox drains when something changes: a write enters it, or an agent's status or link does.
-	go runOutboxLoop(state.Work, state)
-
+// watchDaemonStops shuts the daemon down when it is told to stop.
+func watchDaemonStops(ctx context.Context, state *server.DaemonState, exit func(int)) {
 	stops := make(chan os.Signal, 1)
 	signal.Notify(stops, syscall.SIGTERM, syscall.SIGINT)
 	go func() {
@@ -715,6 +831,10 @@ func StartDaemon(ctx context.Context, reg *settings.Registry, asMain bool, exit 
 		}
 		shutDown(ctx, state, name, exit)
 	}()
+}
+
+// logDaemonStarted logs the start of the daemon with its transport and its TCP endpoint.
+func logDaemonStarted(state *server.DaemonState) {
 	transport := "unknown"
 	tcp := orchlog.Null("tcp")
 	if state.Server != nil {
@@ -724,5 +844,4 @@ func StartDaemon(ctx context.Context, reg *settings.Registry, asMain bool, exit 
 		}
 	}
 	state.Services.Logger.Info("daemon.started", orchlog.Int("pid", int64(os.Getpid())), orchlog.Text("hash", state.Boot.CodeHash), orchlog.Text("transport", transport), tcp)
-	return state, nil
 }

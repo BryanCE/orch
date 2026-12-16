@@ -1,9 +1,10 @@
-package lifecycle
+package lifecycle_test
 
 import (
 	"context"
 	"encoding/json"
 	"github.com/BryanCE/orch/packages/orch-go/internal/commands/commandstest"
+	"github.com/BryanCE/orch/packages/orch-go/internal/commands/lifecycle"
 	"testing"
 
 	"github.com/BryanCE/orch/packages/orch-go/internal/commands"
@@ -27,11 +28,11 @@ func chromeOf(t *testing.T, source string) orchd.RenameResult {
 
 func TestRenamedLine(t *testing.T) {
 	renamed := chromeOf(t, `{"chrome":"renamed","chromeError":null}`)
-	if got := RenamedLine("old", "new", renamed); got != "Renamed old → new." {
+	if got := lifecycle.RenamedLine("old", "new", renamed); got != "Renamed old → new." {
 		t.Fatalf("RenamedLine = %q", got)
 	}
 	failed := chromeOf(t, `{"chrome":"failed","chromeError":"no border"}`)
-	if got := RenamedLine("old", "new", failed); got != "Renamed old → new (pane border NOT updated)." {
+	if got := lifecycle.RenamedLine("old", "new", failed); got != "Renamed old → new (pane border NOT updated)." {
 		t.Fatalf("RenamedLine = %q", got)
 	}
 }
@@ -44,7 +45,7 @@ func TestRenameAgentRefusesAnUnmanagedAgent(t *testing.T) {
 	var outcome *orchd.RenameResult
 	var err error
 	got := commandstest.Capture(commands.Stdout, func() {
-		outcome, err = RenameAgent(context.Background(), types.DaemonClient{Logger: quietLogger{}}, resolved, "new", types.WriteGovernance{})
+		outcome, err = lifecycle.RenameAgent(context.Background(), types.DaemonClient{Logger: quietLogger{}}, resolved, "new", types.WriteGovernance{})
 	})
 	if err != nil || outcome != nil {
 		t.Fatalf("RenameAgent = %v, %v", outcome, err)
@@ -73,7 +74,7 @@ func TestWriteRenameOutput(t *testing.T) {
 		{"unmanaged", false, false, renamed, nil, "%3 → named \"new\".\n"},
 	}
 	for _, c := range cases {
-		got := commandstest.Capture(commands.Stdout, func() { writeRenameOutput("old", "%3", "k1", "new", c.paneLabel, c.json, c.outcome, c.view) })
+		got := commandstest.Capture(commands.Stdout, func() { lifecycle.WriteRenameOutput("old", "%3", "k1", "new", c.paneLabel, c.json, c.outcome, c.view) })
 		if got != c.want {
 			t.Errorf("%s: output = %q, want %q", c.label, got, c.want)
 		}
@@ -81,7 +82,7 @@ func TestWriteRenameOutput(t *testing.T) {
 }
 
 func TestCmdRenameNeedsATargetAndAName(t *testing.T) {
-	if err := CmdRename(context.Background(), types.Services{}, []string{"only-a-target"}); err == nil {
+	if err := lifecycle.CmdRename(context.Background(), types.Services{}, []string{"only-a-target"}); err == nil {
 		t.Fatal("rename without a name was accepted")
 	}
 }

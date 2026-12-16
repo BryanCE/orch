@@ -1,6 +1,7 @@
-package worktrees
+package worktrees_test
 
 import (
+	"github.com/BryanCE/orch/packages/orch-go/internal/worktrees"
 	"os"
 	"path/filepath"
 	"testing"
@@ -16,7 +17,7 @@ func TestWorktrunkWorktreesParity(t *testing.T) {
 		override := parity.Arg[*string](t, call, 1)
 		reply := parity.Arg[string](t, call, 2)
 		ran := []ranCommand{}
-		provider := WorktrunkWorktrees(envWith(override), config, fakeExec(reply, &ran))
+		provider := worktrees.WorktrunkWorktrees(envWith(override), config, fakeExec(reply, &ran))
 		value, err := worktrunkCase(t, call, provider)
 		if err != nil {
 			parity.SameError(t, call, err)
@@ -69,10 +70,10 @@ func TestWorktrunkSkipsWindowsTerminal(t *testing.T) {
 		}
 	}
 	ran := []ranCommand{}
-	if got := WorktrunkWorktrees(onPath(windowsApps), config, fakeExec("", &ran)).Unavailable(); got == nil {
+	if got := worktrees.WorktrunkWorktrees(onPath(windowsApps), config, fakeExec("", &ran)).Unavailable(); got == nil {
 		t.Fatal("wt in WindowsApps counted as worktrunk")
 	}
-	if got := WorktrunkWorktrees(onPath(tools), config, fakeExec("", &ran)).Unavailable(); got != nil {
+	if got := worktrees.WorktrunkWorktrees(onPath(tools), config, fakeExec("", &ran)).Unavailable(); got != nil {
 		t.Fatalf("wt in tools did not count as worktrunk: %s", *got)
 	}
 }

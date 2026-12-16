@@ -1,7 +1,8 @@
-package orchd
+package orchd_test
 
 import (
 	"errors"
+	"github.com/BryanCE/orch/packages/orch-go/internal/daemon/server/orchd"
 	"testing"
 
 	"github.com/BryanCE/orch/packages/orch-go/internal/daemon/server"
@@ -11,7 +12,7 @@ import (
 )
 
 func TestModelChoicesOfAbsentSettings(t *testing.T) {
-	got, err := modelChoicesOf(nil)
+	got, err := orchd.ModelChoicesOf(nil)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -23,11 +24,11 @@ func TestModelChoicesOfAbsentSettings(t *testing.T) {
 func TestModelChoicesOfFollowsTheModelSettings(t *testing.T) {
 	base := types.OrchSettings{}
 	same := types.OrchSettings{}
-	baseChoices, err := modelChoicesOf(&base)
+	baseChoices, err := orchd.ModelChoicesOf(&base)
 	if err != nil {
 		t.Fatal(err)
 	}
-	sameChoices, err := modelChoicesOf(&same)
+	sameChoices, err := orchd.ModelChoicesOf(&same)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -37,7 +38,7 @@ func TestModelChoicesOfFollowsTheModelSettings(t *testing.T) {
 	changed := types.OrchSettings{}
 	changed.Defaults.Models = make(map[types.AdapterId]string)
 	changed.Defaults.Models[proto.Pi] = "other-model"
-	changedChoices, err := modelChoicesOf(&changed)
+	changedChoices, err := orchd.ModelChoicesOf(&changed)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -49,7 +50,7 @@ func TestModelChoicesOfFollowsTheModelSettings(t *testing.T) {
 func TestLogFatalAndExitEndsThroughTheGivenExit(t *testing.T) {
 	state := &server.DaemonState{Services: types.DaemonServices{Logger: logtest.NewRecorder()}}
 	code := -1
-	logFatalAndExit(state, "uncaught exception", errors.New("aborted"), func(status int) { code = status })
+	orchd.LogFatalAndExit(state, "uncaught exception", errors.New("aborted"), func(status int) { code = status })
 	if code != 1 {
 		t.Fatalf("exit code = %d", code)
 	}

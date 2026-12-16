@@ -1,12 +1,14 @@
-package apigen
+package apigen_test
 
 import (
 	"strings"
 	"testing"
+
+	"github.com/BryanCE/orch/packages/orch-go/internal/apigen"
 )
 
 func TestRoutesSourceKeepsTheDocumentOrder(t *testing.T) {
-	source, err := routesSource([]byte(`{"paths": {
+	source, err := apigen.RoutesSource([]byte(`{"paths": {
 		"/monitor": {"post": {"operationId": "watch", "tags": ["daemon"], "summary": "Watch.", "responses": {"200": {"content": {"application/x-ndjson": {}}}}}},
 		"/agents/{target}": {"get": {"operationId": "agent-status", "tags": ["agents"], "summary": "Read \"one\".", "x-internal": true, "responses": {"200": {"content": {"application/json": {}}}}}}
 	}}`))
@@ -23,7 +25,7 @@ func TestRoutesSourceKeepsTheDocumentOrder(t *testing.T) {
 }
 
 func TestRoutesSourceReadsVerbsInOrderAndSkipsOtherKeys(t *testing.T) {
-	source, err := routesSource([]byte(`{"paths": {
+	source, err := apigen.RoutesSource([]byte(`{"paths": {
 		"/x": {
 			"summary": "Shared by both verbs.",
 			"parameters": [],
@@ -44,7 +46,7 @@ func TestRoutesSourceReadsVerbsInOrderAndSkipsOtherKeys(t *testing.T) {
 }
 
 func TestRoutesSourceReadsInternalAndStreamFromTheOperation(t *testing.T) {
-	source, err := routesSource([]byte(`{"paths": {
+	source, err := apigen.RoutesSource([]byte(`{"paths": {
 		"/c": {"get": {"operationId": "plain", "tags": ["t"], "summary": "Plain.", "responses": {"200": {"content": {"application/json": {}}}}}},
 		"/s": {"post": {"operationId": "stream-it", "tags": ["t"], "summary": "Stream.", "responses": {"200": {"content": {"application/x-ndjson": {}}}}}},
 		"/e": {"get": {"operationId": "error-stream", "tags": ["t"], "summary": "Error only.", "responses": {"400": {"content": {"application/x-ndjson": {}}}}}}
@@ -60,7 +62,7 @@ func TestRoutesSourceReadsInternalAndStreamFromTheOperation(t *testing.T) {
 }
 
 func TestRoutesSourceWithoutOperationsWritesAnEmptyTable(t *testing.T) {
-	source, err := routesSource([]byte(`{}`))
+	source, err := apigen.RoutesSource([]byte(`{}`))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -68,7 +70,7 @@ func TestRoutesSourceWithoutOperationsWritesAnEmptyTable(t *testing.T) {
 }
 
 func TestRoutesSourceIgnoresXOrchRoutes(t *testing.T) {
-	source, err := routesSource([]byte(`{"x-orch-routes": [
+	source, err := apigen.RoutesSource([]byte(`{"x-orch-routes": [
 		{"method": "watch", "verb": "post", "path": "/monitor", "tag": "daemon", "summary": "Watch.", "internal": false, "stream": true}
 	]}`))
 	if err != nil {
@@ -90,7 +92,7 @@ func TestRoutesSourceRefusesAnOperationWithoutItsFacts(t *testing.T) {
 		"no summary":     {`{"operationId": "read", "tags": ["t"]}`, "get /x has no summary"},
 	}
 	for name, c := range cases {
-		_, err := routesSource([]byte(`{"paths": {"/x": {"get": ` + c.operation + `}}}`))
+		_, err := apigen.RoutesSource([]byte(`{"paths": {"/x": {"get": ` + c.operation + `}}}`))
 		if err == nil || !strings.Contains(err.Error(), c.want) {
 			t.Errorf("%s: want an error containing %q, got %v", name, c.want, err)
 		}
@@ -98,7 +100,7 @@ func TestRoutesSourceRefusesAnOperationWithoutItsFacts(t *testing.T) {
 }
 
 func TestRoutesSourceRefusesTwoMethodsWithOneConstant(t *testing.T) {
-	_, err := routesSource([]byte(`{"paths": {
+	_, err := apigen.RoutesSource([]byte(`{"paths": {
 		"/a": {"get": {"operationId": "agent-status", "tags": ["t"], "summary": "S."}},
 		"/b": {"get": {"operationId": "agentStatus", "tags": ["t"], "summary": "S."}}
 	}}`))
@@ -108,7 +110,7 @@ func TestRoutesSourceRefusesTwoMethodsWithOneConstant(t *testing.T) {
 }
 
 func TestConstantsSourceWritesTheCLI(t *testing.T) {
-	source, err := constantsSource([]byte(`{
+	source, err := apigen.ConstantsSource([]byte(`{
 		"x-orch-constants": {"orchHome": {"env": "ORCH_DIR"}},
 		"x-orch-errors": {"statusByCode": {}, "methodsByCode": {}},
 		"x-orch-settings-defaults": {},
@@ -121,7 +123,7 @@ func TestConstantsSourceWritesTheCLI(t *testing.T) {
 }
 
 func TestRoutesSourceReadsTheFieldsOfAMethod(t *testing.T) {
-	source, err := routesSource([]byte(`{
+	source, err := apigen.RoutesSource([]byte(`{
 		"paths": {
 			"/runs": {"get": {"operationId": "runs", "tags": ["reviews"], "summary": "List.", "parameters": [
 				{"name": "Orch-Caller", "in": "header", "schema": {"type": "string"}},

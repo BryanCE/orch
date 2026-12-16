@@ -1,10 +1,11 @@
-package garm
+package garm_test
 
 import (
 	"context"
 	"encoding/json"
 	"errors"
 	"fmt"
+	"github.com/BryanCE/orch/packages/orch-go/internal/grants/garm"
 	"os/exec"
 	"strings"
 	"testing"
@@ -25,9 +26,9 @@ func TestGarmIndexParity(t *testing.T) {
 			commands := make([]map[string]any, 0)
 			runner := garmParityRunner(test.Mode, &commands)
 			settings := types.GrantSettings{KeyName: "primary", ChallengeTTLMS: 1000, CallTimeoutMS: 1000, ApprovalTTLMS: 500}
-			garm := GarmOf(types.OrchDir("/orch"), settings, "/bin/garm", []string{"PATH=/bin"}, runner)
+			guard := garm.GarmOf(types.OrchDir("/orch"), settings, "/bin/garm", []string{"PATH=/bin"}, runner)
 			action := types.GrantAction{Kind: types.GrantKindCommandRun, Params: map[string]string{"cmd": "ls"}}
-			result, err := callGarmMethod(t, garm, test.Method, action)
+			result, err := callGarmMethod(t, guard, test.Method, action)
 			got := garmParityOutcome(test.Method, test.Mode, result, err, commands)
 			parity.Same(t, call, got)
 		})
@@ -71,29 +72,29 @@ func garmParityRunner(mode string, commands *[]map[string]any) run.Runner {
 }
 
 // callGarmMethod calls the Garm method that the parity case names.
-func callGarmMethod(t *testing.T, garm Garm, method string, action types.GrantAction) (any, error) {
+func callGarmMethod(t *testing.T, guard garm.Garm, method string, action types.GrantAction) (any, error) {
 	ctx := context.Background()
 	switch method {
 	case "Signing":
-		return garm.Signing(ctx)
+		return guard.Signing(ctx)
 	case "Pending":
-		return garm.Pending(ctx)
+		return guard.Pending(ctx)
 	case "Request":
-		return garm.Request(ctx, action, orchd.Optional[string]{}, true)
+		return guard.Request(ctx, action, orchd.Optional[string]{}, true)
 	case "Gate":
-		return garm.Gate(ctx, action, orchd.Optional[string]{})
+		return guard.Gate(ctx, action, orchd.Optional[string]{})
 	case "Spend":
-		return garm.Spend(ctx, action, orchd.Optional[string]{})
+		return guard.Spend(ctx, action, orchd.Optional[string]{})
 	case "Approve":
-		return garm.Approve(ctx, "r1")
+		return guard.Approve(ctx, "r1")
 	case "Deny":
-		return nil, garm.Deny(ctx, "r1")
+		return nil, guard.Deny(ctx, "r1")
 	case "Challenge":
-		return garm.Challenge(ctx, "r1")
+		return guard.Challenge(ctx, "r1")
 	case "ApproveSigned":
-		return garm.ApproveSigned(ctx, "r1", "n1", "sig")
+		return guard.ApproveSigned(ctx, "r1", "n1", "sig")
 	case "SetSigning":
-		return garm.SetSigning(ctx, "off", nil)
+		return guard.SetSigning(ctx, "off", nil)
 	default:
 		t.Fatalf("unknown method %q", method)
 		return nil, nil

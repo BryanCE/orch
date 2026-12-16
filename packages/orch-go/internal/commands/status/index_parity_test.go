@@ -1,8 +1,9 @@
-package status
+package status_test
 
 import (
 	"fmt"
 	"github.com/BryanCE/orch/packages/orch-go/internal/commands/commandstest"
+	"github.com/BryanCE/orch/packages/orch-go/internal/commands/status"
 	"testing"
 	"time"
 
@@ -20,7 +21,7 @@ func TestCmdStatusParity(t *testing.T) {
 				return clienttest.Reply{Refused: true}
 			})
 			index := parity.Arg[int](t, call, 0)
-			options := statusOptions{Hide: StatusHide{Columns: map[string]struct{}{}, States: map[string]struct{}{}}}
+			options := status.StatusOptions{Hide: status.StatusHide{Columns: map[string]struct{}{}, States: map[string]struct{}{}}}
 			if index == 0 {
 				options.JSON = true
 			} else {
@@ -28,7 +29,7 @@ func TestCmdStatusParity(t *testing.T) {
 			}
 			services := types.Services{OrchDir: types.OrchDir(dir), Settings: clienttest.DefaultSettings(t, dir), Now: func() time.Time { return time.UnixMilli(0) }}
 			var err error
-			output := commandstest.Capture(commands.Stdout, func() { err = cmdStatus(t.Context(), services, options) })
+			output := commandstest.Capture(commands.Stdout, func() { err = status.CmdStatus(t.Context(), services, options) })
 			var message *string
 			if err != nil {
 				text := err.Error()

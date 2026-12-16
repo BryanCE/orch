@@ -1,7 +1,8 @@
-package acp
+package acp_test
 
 import (
 	"encoding/json"
+	"github.com/BryanCE/orch/packages/orch-go/internal/acp"
 	"reflect"
 	"testing"
 
@@ -48,7 +49,7 @@ func userChunk(text string) acpgo.SessionUpdate {
 }
 
 func TestAcpEntryBuilderJoinsChunksOfOneMessage(t *testing.T) {
-	builder := newAcpEntryBuilder()
+	builder := acp.NewAcpEntryBuilder()
 	first := acpgo.MessageId("m1")
 	if entries := builder.Push(agentChunk("hel", &first)); len(entries) != 0 {
 		t.Fatalf("first chunk returned %v", entries)
@@ -63,7 +64,7 @@ func TestAcpEntryBuilderJoinsChunksOfOneMessage(t *testing.T) {
 }
 
 func TestAcpEntryBuilderSplitsOnRoleAndMessageId(t *testing.T) {
-	builder := newAcpEntryBuilder()
+	builder := acp.NewAcpEntryBuilder()
 	first, second := acpgo.MessageId("m1"), acpgo.MessageId("m2")
 	builder.Push(agentChunk("a", &first))
 	wantEntries(t, builder.Push(agentChunk("b", &second)), map[string]any{"role": "assistant", "text": "a"})
@@ -72,7 +73,7 @@ func TestAcpEntryBuilderSplitsOnRoleAndMessageId(t *testing.T) {
 }
 
 func TestAcpEntryBuilderIgnoresNonTextChunks(t *testing.T) {
-	builder := newAcpEntryBuilder()
+	builder := acp.NewAcpEntryBuilder()
 	image := acpgo.AgentMessageChunk{ContentChunk: acpgo.ContentChunk{Content: acpgo.ImageContent{Data: "x", MimeType: "image/png"}}}
 	if entries := builder.Push(image); len(entries) != 0 {
 		t.Fatalf("image chunk returned %v", entries)
@@ -83,7 +84,7 @@ func TestAcpEntryBuilderIgnoresNonTextChunks(t *testing.T) {
 }
 
 func TestAcpEntryBuilderToolCallLifecycle(t *testing.T) {
-	builder := newAcpEntryBuilder()
+	builder := acp.NewAcpEntryBuilder()
 	builder.Push(agentChunk("thinking", nil))
 	started := acpgo.ToolCallStarted{ToolCall: acpgo.ToolCall{ToolCallID: "t1", Title: "Run ls", RawInput: json.RawMessage(`{"cmd":"ls"}`)}}
 	entries := builder.Push(started)
@@ -104,7 +105,7 @@ func TestAcpEntryBuilderToolCallLifecycle(t *testing.T) {
 }
 
 func TestAcpEntryBuilderFailedToolFallsBackToRawOutput(t *testing.T) {
-	builder := newAcpEntryBuilder()
+	builder := acp.NewAcpEntryBuilder()
 	failed := acpgo.ToolCallUpdated{ToolCallUpdate: acpgo.ToolCallUpdate{ToolCallID: "t2", Title: acpgo.Some("Edit"), Status: acpgo.Some(acpgo.ToolCallStatusFailed), RawOutput: acpgo.Some(json.RawMessage(`"boom"`))}}
 	wantEntries(t, builder.Push(failed), map[string]any{"role": "tool", "tool": "Edit", "text": "boom", "isError": true})
 	structured := acpgo.ToolCallUpdated{ToolCallUpdate: acpgo.ToolCallUpdate{ToolCallID: "t3", Status: acpgo.Some(acpgo.ToolCallStatusCompleted), RawOutput: acpgo.Some(json.RawMessage(`{"ok": true}`))}}
@@ -116,7 +117,7 @@ func TestAcpEntryBuilderFailedToolFallsBackToRawOutput(t *testing.T) {
 }
 
 func TestAcpEntryBuilderPlanAndSilentUpdates(t *testing.T) {
-	builder := newAcpEntryBuilder()
+	builder := acp.NewAcpEntryBuilder()
 	plan := acpgo.PlanUpdate{Plan: acpgo.Plan{Entries: []acpgo.PlanEntry{
 		{Content: "write", Priority: acpgo.PlanEntryPriorityHigh, Status: acpgo.PlanEntryStatusCompleted},
 		{Content: "test", Priority: acpgo.PlanEntryPriorityLow, Status: acpgo.PlanEntryStatusPending},
@@ -135,7 +136,7 @@ func TestAcpEntryBuilderPlanAndSilentUpdates(t *testing.T) {
 }
 
 func TestAcpEntryBuilderFlushesPendingBeforeOtherUpdates(t *testing.T) {
-	builder := newAcpEntryBuilder()
+	builder := acp.NewAcpEntryBuilder()
 	builder.Push(agentChunk("partial", nil))
 	wantEntries(t, builder.Push(acpgo.UsageUpdated{}), map[string]any{"role": "assistant", "text": "partial"})
 }
@@ -153,7 +154,7 @@ func TestOutcomeOf(t *testing.T) {
 		{acpgo.StopReasonMaxTurnRequests, "error", "max_turn_requests"},
 	}
 	for _, c := range cases {
-		outcome := OutcomeOf(c.stop)
+		outcome := acp.OutcomeOf(c.stop)
 		if string(outcome.State) != c.state {
 			t.Errorf("OutcomeOf(%q) state = %q, want %q", c.stop, outcome.State, c.state)
 		}
@@ -178,7 +179,7 @@ func TestRawText(t *testing.T) {
 		{"12", "12"},
 	}
 	for _, c := range cases {
-		if got := rawText(json.RawMessage(c.raw)); got != c.want {
+		if got := acp.RawText(json.RawMessage(c.raw)); got != c.want {
 			t.Errorf("rawText(%q) = %q, want %q", c.raw, got, c.want)
 		}
 	}

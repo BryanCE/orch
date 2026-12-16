@@ -1,6 +1,7 @@
-package commands
+package commands_test
 
 import (
+	"github.com/BryanCE/orch/packages/orch-go/internal/commands"
 	"strings"
 	"testing"
 
@@ -19,7 +20,7 @@ func TestFormatRunDuration(t *testing.T) {
 		{orchd.RunRecord{StartedAt: 5000, FinishedAt: orchd.Some[float64](1000)}, "0.0s"},
 	}
 	for _, c := range cases {
-		if got := formatRunDuration(c.run); got != c.want {
+		if got := commands.FormatRunDuration(c.run); got != c.want {
 			t.Errorf("formatRunDuration(%+v) = %q; want %q", c.run, got, c.want)
 		}
 	}
@@ -37,29 +38,29 @@ func TestToFixed(t *testing.T) {
 		{0, 2, "0.00"},
 	}
 	for _, c := range cases {
-		if got := toFixed(c.value, c.digits); got != c.want {
+		if got := commands.ToFixed(c.value, c.digits); got != c.want {
 			t.Errorf("toFixed(%v, %d) = %q; want %q", c.value, c.digits, got, c.want)
 		}
 	}
 }
 
 func TestFormatCost(t *testing.T) {
-	if got := FormatCost(orchd.Optional[float64]{}); got != "-" {
+	if got := commands.FormatCost(orchd.Optional[float64]{}); got != "-" {
 		t.Errorf("FormatCost(nil) = %q", got)
 	}
-	if got := FormatCost(orchd.Some(1.5)); got != "$1.50" {
+	if got := commands.FormatCost(orchd.Some(1.5)); got != "$1.50" {
 		t.Errorf("FormatCost(1.5) = %q", got)
 	}
 }
 
 func TestRenderRuns(t *testing.T) {
-	if got := RenderRuns(nil); got != "No runs." {
+	if got := commands.RenderRuns(nil); got != "No runs." {
 		t.Errorf("RenderRuns(nil) = %q", got)
 	}
 	task := "  fix\n   the thing  "
 	model := "pi/x"
 	runs := []orchd.RunRecord{{StartedAt: 0, FinishedAt: orchd.Some[float64](3000), AgentKey: "abc", Model: model, State: "done", Cost: orchd.Some(0.5), TokensIn: orchd.Some[float64](10), Task: task}}
-	got := RenderRuns(runs)
+	got := commands.RenderRuns(runs)
 	lines := strings.Split(got, "\n")
 	if len(lines) != 3 {
 		t.Fatalf("lines = %q", lines)

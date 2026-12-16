@@ -1,8 +1,9 @@
-package backends
+package backends_test
 
 import (
 	"context"
 	"encoding/json"
+	"github.com/BryanCE/orch/packages/orch-go/internal/backends"
 	"testing"
 
 	"github.com/BryanCE/orch/packages/orch-go/internal/orchd"
@@ -39,7 +40,7 @@ func TestForegroundOfParity(t *testing.T) {
 			var role types.ForegroundRole[types.BackendHandle] = foregroundRole{value: value}
 			backend.role = role
 		}
-		got, err := ForegroundOf(context.Background(), backend, types.PlacedHandle("h"))
+		got, err := backends.ForegroundOf(context.Background(), backend, types.PlacedHandle("h"))
 		if err != nil {
 			t.Fatal(err)
 		}

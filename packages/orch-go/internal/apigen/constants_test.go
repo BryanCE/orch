@@ -1,8 +1,10 @@
-package apigen
+package apigen_test
 
 import (
 	"strings"
 	"testing"
+
+	"github.com/BryanCE/orch/packages/orch-go/internal/apigen"
 )
 
 const sessionEnvDocument = `{
@@ -20,7 +22,7 @@ const piLine = `{Harness: "pi", Marker: "PI_CODING_AGENT", SessionID: "PI_SESSIO
 const claudeLine = `{Harness: "claude", Marker: "CLAUDECODE", SessionID: "CLAUDE_CODE_SESSION_ID", SessionPID: "CLAUDE_PID"},`
 
 func TestConstantsSourceWritesSessionEnvs(t *testing.T) {
-	source, err := constantsSource([]byte(sessionEnvDocument))
+	source, err := apigen.ConstantsSource([]byte(sessionEnvDocument))
 	if err != nil {
 		t.Fatalf("constantsSource: %v", err)
 	}
@@ -47,7 +49,7 @@ func TestConstantsSourceWithoutSessionEnvsWritesEmptySlice(t *testing.T) {
   "x-orch-settings-defaults": {"fleet": {"max_depth": 1}},
   "x-orch-cli": {"exitCodes": [{"name":"success","code":0,"meaning":"ok"}]}
 }`
-	source, err := constantsSource([]byte(document))
+	source, err := apigen.ConstantsSource([]byte(document))
 	if err != nil {
 		t.Fatalf("constantsSource: %v", err)
 	}
@@ -69,7 +71,7 @@ const errorTablesDocument = `{
 // flatSource collapses every run of whitespace, so gofmt's alignment of map values does not matter.
 func flatSource(t *testing.T, document string) string {
 	t.Helper()
-	source, err := constantsSource([]byte(document))
+	source, err := apigen.ConstantsSource([]byte(document))
 	if err != nil {
 		t.Fatalf("constantsSource: %v", err)
 	}
@@ -116,7 +118,7 @@ func TestConstantsSourceWritesExitCodesInDocumentOrder(t *testing.T) {
 
 func TestConstantsSourceRefusesADocumentWithoutExitCodes(t *testing.T) {
 	document := `{"x-orch-errors":{"statusByCode":{},"methodsByCode":{}},"x-orch-settings-defaults":{},"x-orch-cli":{"commands":[]}}`
-	_, err := constantsSource([]byte(document))
+	_, err := apigen.ConstantsSource([]byte(document))
 	if err == nil || !strings.Contains(err.Error(), "exitCodes") {
 		t.Errorf("want an error naming exitCodes, got %v", err)
 	}
@@ -127,7 +129,7 @@ func TestConstantsSourceRefusesADocumentWithoutErrors(t *testing.T) {
   "x-orch-constants": {"orchHome": {"env": "ORCH_DIR"}},
   "x-orch-settings-defaults": {"fleet": {"max_depth": 1}}
 }`
-	_, err := constantsSource([]byte(document))
+	_, err := apigen.ConstantsSource([]byte(document))
 	if err == nil || !strings.Contains(err.Error(), "the document has no x-orch-errors") {
 		t.Errorf("want an error naming x-orch-errors, got %v", err)
 	}

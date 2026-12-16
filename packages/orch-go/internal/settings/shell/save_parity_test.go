@@ -1,9 +1,10 @@
-package shell
+package shell_test
 
 import (
 	"context"
 	"encoding/json"
 	"github.com/BryanCE/orch/packages/orch-go/internal/orchd"
+	"github.com/BryanCE/orch/packages/orch-go/internal/settings/shell"
 	"testing"
 
 	"github.com/BryanCE/orch/packages/orch-go/internal/parity"
@@ -22,7 +23,7 @@ func TestSettingsShellSaveParity(t *testing.T) {
 			text := `{"schemaVersion":1,"runtime":"node","fleet":{"cross_space":false}}`
 			file := types.SettingsFilePath("/orch/settings.json")
 			manager := settings.SettingsManagerOver(reg, settings.InMemorySettingsStorage(orchd.Some(text), file))
-			rows, err := loadEntries(SettingsLayers{Registry: reg, Global: manager})
+			rows, err := shell.XLoadEntries(shell.SettingsLayers{Registry: reg, Global: manager})
 			if err != nil {
 				t.Fatal(err)
 			}
@@ -36,7 +37,7 @@ func TestSettingsShellSaveParity(t *testing.T) {
 			}
 			focused := rows[index]
 			state := settings.CreateEditorState(rows)
-			session := &Session{State: state, Layers: SettingsLayers{Registry: reg, Global: manager, Save: func(ctx context.Context, write func() error) error { return write() }}, Save: GlobalSaveMode{}}
+			session := &shell.Session{State: state, Layers: shell.SettingsLayers{Registry: reg, Global: manager, Save: func(ctx context.Context, write func() error) error { return write() }}, Save: shell.GlobalSaveMode{}}
 			editing := types.EditingState{Mode: "editing", Settings: rows, FocusedIndex: int64(index), Focused: focused, Draft: types.BooleanValue(false), PendingWrites: []types.PendingWrite{}}
 			value, err := types.DecodeSettingValue(focused.Spec.Type.Kind, picked)
 			if err != nil {
@@ -46,9 +47,9 @@ func TestSettingsShellSaveParity(t *testing.T) {
 				}
 			}
 			if call.Fn == "CommitAndFlush" {
-				err = commitAndFlush(context.Background(), session, editing, value)
+				err = shell.XCommitAndFlush(context.Background(), session, editing, value)
 			} else {
-				err = commitPick(context.Background(), session, editing, value)
+				err = shell.XCommitPick(context.Background(), session, editing, value)
 			}
 			if err != nil {
 				t.Fatal(err)

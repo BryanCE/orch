@@ -1,12 +1,15 @@
-package shared
+package shared_test
 
-import "testing"
+import (
+	"github.com/BryanCE/orch/packages/orch-go/internal/shared"
+	"testing"
+)
 
 func TestAtShellPrompt(t *testing.T) {
-	if !AtShellPrompt(ForegroundProcesses{Processes: []string{"-BASH.EXE"}}) {
+	if !shared.AtShellPrompt(shared.ForegroundProcesses{Processes: []string{"-BASH.EXE"}}) {
 		t.Fatal("shell prompt rejected")
 	}
-	if AtShellPrompt(ForegroundProcesses{Processes: []string{"ssh"}}) {
+	if shared.AtShellPrompt(shared.ForegroundProcesses{Processes: []string{"ssh"}}) {
 		t.Fatal("non-shell accepted")
 	}
 }

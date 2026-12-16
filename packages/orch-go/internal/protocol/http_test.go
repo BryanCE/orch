@@ -1,6 +1,7 @@
-package protocol
+package protocol_test
 
 import (
+	"github.com/BryanCE/orch/packages/orch-go/internal/protocol"
 	"testing"
 
 	"github.com/BryanCE/orch/packages/orch-go/internal/orchd"
@@ -15,7 +16,7 @@ func TestHTTPParity(t *testing.T) {
 		case "METHOD_ERROR_CODES":
 			parity.Same(t, call, orchd.MethodsByCode)
 		case "CALLER_HEADER":
-			parity.Same(t, call, CallerHeader)
+			parity.Same(t, call, protocol.CallerHeader)
 		case "CONTENT_TYPES":
 			parity.Same(t, call, map[string]string{"lines": orchd.ContentTypesLines, "json": orchd.ContentTypesJSON})
 		default:

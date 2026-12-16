@@ -1,6 +1,9 @@
-package fileschema
+package fileschema_test
 
-import "testing"
+import (
+	"github.com/BryanCE/orch/packages/orch-go/internal/settings/fileschema"
+	"testing"
+)
 
 func TestIsHTTPURL(t *testing.T) {
 	for value, want := range map[string]bool{
@@ -17,7 +20,7 @@ func TestIsHTTPURL(t *testing.T) {
 		"file:///etc/passwd":         false,
 		"mailto:someone@example.com": false,
 	} {
-		if got := isHTTPURL(value); got != want {
+		if got := fileschema.IsHTTPURL(value); got != want {
 			t.Errorf("isHTTPURL(%q) = %v, want %v", value, got, want)
 		}
 	}
@@ -45,7 +48,7 @@ func TestIsRelativePath(t *testing.T) {
 		{"", false, true},
 	}
 	for _, each := range cases {
-		if got := isRelativePath(each.value, each.windows); got != each.want {
+		if got := fileschema.IsRelativePath(each.value, each.windows); got != each.want {
 			t.Errorf("isRelativePath(%q, windows=%v) = %v, want %v", each.value, each.windows, got, each.want)
 		}
 	}

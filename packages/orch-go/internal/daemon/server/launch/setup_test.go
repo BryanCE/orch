@@ -1,6 +1,7 @@
-package launch
+package launch_test
 
 import (
+	"github.com/BryanCE/orch/packages/orch-go/internal/daemon/server/launch"
 	"github.com/BryanCE/orch/packages/orch-go/internal/log/logtest"
 
 	"context"
@@ -17,7 +18,7 @@ import (
 	"github.com/BryanCE/orch/packages/orch-go/internal/util"
 )
 
-// stubShim is a shim role whose calls succeed; planShimInstall only needs its presence.
+// stubShim is a shim role whose calls succeed; launch.PlanShimInstall only needs its presence.
 type stubShim struct{}
 
 func (stubShim) InstallShim(types.OrchDir, types.OrchSettings, types.Logger, *types.ShimInstallOpts) error {
@@ -36,7 +37,7 @@ func TestSetupParity(t *testing.T) {
 			if parity.Arg[bool](t, c, 1) {
 				adapter.Shim = stubShim{}
 			}
-			role, answer := planShimInstall(adapter)
+			role, answer := launch.PlanShimInstall(adapter)
 			if role != nil {
 				parity.Same(t, c, map[string]string{"outcome": "invoke"})
 			} else {
@@ -49,10 +50,10 @@ func TestSetupParity(t *testing.T) {
 }
 
 func TestPresenceLine(t *testing.T) {
-	if got := presenceLine(true, "claude", "/bin/claude"); got != "  ok      claude  (/bin/claude)" {
+	if got := launch.PresenceLine(true, "claude", "/bin/claude"); got != "  ok      claude  (/bin/claude)" {
 		t.Fatalf("found line %q", got)
 	}
-	if got := presenceLine(false, "pi", ""); got != "  MISSING pi" {
+	if got := launch.PresenceLine(false, "pi", ""); got != "  MISSING pi" {
 		t.Fatalf("missing line %q", got)
 	}
 }
@@ -67,13 +68,13 @@ func TestLinkBinLinksThenCopies(t *testing.T) {
 	var lines []string
 	say := func(line string) { lines = append(lines, line) }
 
-	if err := linkBin(src, dest, false, say); err != nil {
+	if err := launch.LinkBin(src, dest, false, say); err != nil {
 		t.Fatal(err)
 	}
 	if target, err := os.Readlink(dest); err != nil || target != src {
 		t.Fatalf("link target %q, %v", target, err)
 	}
-	if err := linkBin(src, dest, true, say); err != nil {
+	if err := launch.LinkBin(src, dest, true, say); err != nil {
 		t.Fatal(err)
 	}
 	info, err := os.Lstat(dest)
@@ -110,8 +111,8 @@ func TestRunInstallRecordsTheCommand(t *testing.T) {
 	recorder := &run.Recorder{}
 	logger := logtest.NewRecorder()
 	var lines []string
-	runInstall(HostFacts{Os: orchd.HostOsLinux}, context.Background(), logger, "bun", "echo hi", func(line string) { lines = append(lines, line) }, recorder.Run)
-	shell, args := installShell(HostFacts{Os: orchd.HostOsLinux}, "echo hi")
+	launch.RunInstall(launch.HostFacts{Os: orchd.HostOsLinux}, context.Background(), logger, "bun", "echo hi", func(line string) { lines = append(lines, line) }, recorder.Run)
+	shell, args := launch.InstallShell(launch.HostFacts{Os: orchd.HostOsLinux}, "echo hi")
 	if len(recorder.Calls) != 1 || recorder.Calls[0].Name != shell || strings.Join(recorder.Calls[0].Args, " ") != strings.Join(args, " ") {
 		t.Fatalf("recorded %+v", recorder.Calls)
 	}
@@ -124,7 +125,7 @@ func TestRunInstallFailureNamesTheCommand(t *testing.T) {
 	recorder := &run.Recorder{Reply: func(run.Command) ([]byte, error) { return nil, errors.New("exit 1") }}
 	logger := logtest.NewRecorder()
 	var lines []string
-	runInstall(HostFacts{Os: orchd.HostOsLinux}, context.Background(), logger, "bun", "install-bun", func(line string) { lines = append(lines, line) }, recorder.Run)
+	launch.RunInstall(launch.HostFacts{Os: orchd.HostOsLinux}, context.Background(), logger, "bun", "install-bun", func(line string) { lines = append(lines, line) }, recorder.Run)
 	if warnings := logger.Events(types.LogLevelWarn); len(warnings) != 1 || warnings[0] != "setup.install-failed" {
 		t.Fatalf("warnings %q", warnings)
 	}

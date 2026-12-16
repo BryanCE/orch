@@ -1,8 +1,9 @@
-package registry
+package registry_test
 
 import (
 	"context"
 	"encoding/json"
+	"github.com/BryanCE/orch/packages/orch-go/internal/backends/registry"
 	"testing"
 	"time"
 
@@ -21,7 +22,7 @@ type optionsArg struct {
 // TestRegistryParity checks the backend registry against registry.ts, with the default backends registered.
 func TestRegistryParity(t *testing.T) {
 	ctx := context.Background()
-	r := NewRegistry(ctx, func(string) string { return "" }, time.Now, func() float64 { return 0.5 }, nil, nil, func() {}, func(types.ToolExecRecord) {}, logtest.Discard{})
+	r := registry.NewRegistry(ctx, func(string) string { return "" }, time.Now, func() float64 { return 0.5 }, nil, nil, func() {}, func(types.ToolExecRecord) {}, logtest.Discard{})
 	for _, call := range parity.Calls(t, "scripts/parity/backends/registry.ts") {
 		switch call.Fn {
 		case "allBackends":
@@ -39,7 +40,7 @@ func TestRegistryParity(t *testing.T) {
 			parity.Same(t, call, string(backend.ID()))
 		case "resolveBackend":
 			opts := parity.Arg[optionsArg](t, call, 0)
-			backend, err := r.ResolveBackend(ctx, ResolveBackendOptions{Explicit: opts.Explicit, Configured: opts.Configured})
+			backend, err := r.ResolveBackend(ctx, registry.ResolveBackendOptions{Explicit: opts.Explicit, Configured: opts.Configured})
 			if err != nil {
 				parity.SameError(t, call, err)
 				continue

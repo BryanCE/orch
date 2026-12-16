@@ -1,4 +1,4 @@
-package spawn
+package spawn_test
 
 import (
 	"context"
@@ -6,6 +6,7 @@ import (
 	"strconv"
 	"testing"
 
+	"github.com/BryanCE/orch/packages/orch-go/internal/commands/spawn"
 	"github.com/BryanCE/orch/packages/orch-go/internal/daemon/client/clienttest"
 	"github.com/BryanCE/orch/packages/orch-go/internal/orchd"
 	"github.com/BryanCE/orch/packages/orch-go/internal/parity"
@@ -58,7 +59,7 @@ func TestAgentCameUpParity(t *testing.T) {
 			settings.Timeouts.SpawnAttachMS = 100
 			settings.Links.ConnectTimeoutS = 1
 			settings.Links.RequestTimeoutMS = 100
-			got, err := AgentCameUp(t.Context(), types.DaemonClient{OrchDir: types.OrchDir(dir), Settings: upParitySettings{settings}}, key, answer.Startup)
+			got, err := spawn.AgentCameUp(t.Context(), types.DaemonClient{OrchDir: types.OrchDir(dir), Settings: upParitySettings{settings}}, key, answer.Startup)
 			if len(fake.Sent()) != 1 {
 				t.Fatalf("requests = %d, want one", len(fake.Sent()))
 			}

@@ -1,7 +1,8 @@
-package queue
+package queue_test
 
 import (
 	"context"
+	"github.com/BryanCE/orch/packages/orch-go/internal/queue"
 	"testing"
 	"time"
 
@@ -17,56 +18,56 @@ type queueParityCase func(ctx context.Context, t *testing.T, s *store.Store, cal
 // queueParityCases maps each recorded parity function name to the queue call it checks.
 var queueParityCases = map[string]queueParityCase{
 	"requireTask": func(ctx context.Context, t *testing.T, s *store.Store, call parity.Call) {
-		_, err := RequireTask(ctx, s, time.UnixMilli(0), parity.Arg[string](t, call, 0))
+		_, err := queue.RequireTask(ctx, s, time.UnixMilli(0), parity.Arg[string](t, call, 0))
 		parity.SameError(t, call, err)
 	},
 	"packIntakes": func(ctx context.Context, t *testing.T, s *store.Store, call parity.Call) {
-		got, err := PackIntakes(ctx, s, parity.Arg[string](t, call, 0))
+		got, err := queue.PackIntakes(ctx, s, parity.Arg[string](t, call, 0))
 		if err != nil {
 			t.Fatal(err)
 		}
 		parity.Same(t, call, got)
 	},
 	"openPackIntake": func(ctx context.Context, t *testing.T, s *store.Store, call parity.Call) {
-		_, err := OpenPackIntake(ctx, s, time.UnixMilli(10), "pack", "space", "missing")
+		_, err := queue.OpenPackIntake(ctx, s, time.UnixMilli(10), "pack", "space", "missing")
 		parity.SameError(t, call, err)
 	},
 	"closePackIntake": func(ctx context.Context, t *testing.T, s *store.Store, call parity.Call) {
-		_, err := ClosePackIntake(ctx, s, time.UnixMilli(10), "pack", "space", "missing")
+		_, err := queue.ClosePackIntake(ctx, s, time.UnixMilli(10), "pack", "space", "missing")
 		parity.SameError(t, call, err)
 	},
 	"addTasks": func(ctx context.Context, t *testing.T, s *store.Store, call parity.Call) {
-		_, err := AddTasks(ctx, s, time.UnixMilli(0), []string{"text"}, orchd.TaskOptions{}, "missing", types.TaskScopeSelection{})
+		_, err := queue.AddTasks(ctx, s, time.UnixMilli(0), []string{"text"}, orchd.TaskOptions{}, "missing", types.TaskScopeSelection{})
 		parity.SameError(t, call, err)
 	},
 	"listTasks": func(ctx context.Context, t *testing.T, s *store.Store, call parity.Call) {
-		got, err := ListTasks(ctx, s, time.UnixMilli(0))
+		got, err := queue.ListTasks(ctx, s, time.UnixMilli(0))
 		if err != nil {
 			t.Fatal(err)
 		}
 		parity.Same(t, call, got)
 	},
 	"history": func(ctx context.Context, t *testing.T, s *store.Store, call parity.Call) {
-		got, err := History(ctx, s, time.UnixMilli(0))
+		got, err := queue.History(ctx, s, time.UnixMilli(0))
 		if err != nil {
 			t.Fatal(err)
 		}
 		parity.Same(t, call, got)
 	},
 	"cancelTask": func(ctx context.Context, t *testing.T, s *store.Store, call parity.Call) {
-		_, err := CancelTask(ctx, s, time.UnixMilli(0), parity.Arg[string](t, call, 0), parity.Arg[string](t, call, 1), false)
+		_, err := queue.CancelTask(ctx, s, time.UnixMilli(0), parity.Arg[string](t, call, 0), parity.Arg[string](t, call, 1), false)
 		parity.SameError(t, call, err)
 	},
 	"editTask": func(ctx context.Context, t *testing.T, s *store.Store, call parity.Call) {
-		_, err := EditTask(ctx, s, time.UnixMilli(0), parity.Arg[string](t, call, 0), parity.Arg[string](t, call, 1), store.TaskChanges{})
+		_, err := queue.EditTask(ctx, s, time.UnixMilli(0), parity.Arg[string](t, call, 0), parity.Arg[string](t, call, 1), store.TaskChanges{})
 		parity.SameError(t, call, err)
 	},
 	"takeOnTask": func(ctx context.Context, t *testing.T, s *store.Store, call parity.Call) {
-		_, err := TakeOnTask(ctx, s, time.UnixMilli(0), parity.Arg[string](t, call, 0), parity.Arg[string](t, call, 1))
+		_, err := queue.TakeOnTask(ctx, s, time.UnixMilli(0), parity.Arg[string](t, call, 0), parity.Arg[string](t, call, 1))
 		parity.SameError(t, call, err)
 	},
 	"reapTask": func(ctx context.Context, t *testing.T, s *store.Store, call parity.Call) {
-		got, err := ReapTask(ctx, s, parity.Arg[string](t, call, 0))
+		got, err := queue.ReapTask(ctx, s, parity.Arg[string](t, call, 0))
 		if err != nil {
 			parity.SameError(t, call, err)
 		} else {
@@ -74,22 +75,22 @@ var queueParityCases = map[string]queueParityCase{
 		}
 	},
 	"claimTask": func(ctx context.Context, t *testing.T, s *store.Store, call parity.Call) {
-		_, err := ClaimTask(ctx, s, time.UnixMilli(0), parity.Arg[string](t, call, 0), parity.Arg[string](t, call, 1), parity.Arg[string](t, call, 2))
+		_, err := queue.ClaimTask(ctx, s, time.UnixMilli(0), parity.Arg[string](t, call, 0), parity.Arg[string](t, call, 1), parity.Arg[string](t, call, 2))
 		parity.SameError(t, call, err)
 	},
 	"nextQueuedTask": func(ctx context.Context, t *testing.T, s *store.Store, call parity.Call) {
-		got, err := NextQueuedTask(ctx, s, time.UnixMilli(0), parity.Arg[string](t, call, 0), parity.Arg[int](t, call, 1))
+		got, err := queue.NextQueuedTask(ctx, s, time.UnixMilli(0), parity.Arg[string](t, call, 0), parity.Arg[int](t, call, 1))
 		if err != nil {
 			t.Fatal(err)
 		}
 		parity.Same(t, call, got)
 	},
 	"recordTaskDone": func(ctx context.Context, t *testing.T, s *store.Store, call parity.Call) {
-		_, err := RecordTaskDone(ctx, s, time.UnixMilli(0), parity.Arg[string](t, call, 0))
+		_, err := queue.RecordTaskDone(ctx, s, time.UnixMilli(0), parity.Arg[string](t, call, 0))
 		parity.SameError(t, call, err)
 	},
 	"recordTaskFailure": func(ctx context.Context, t *testing.T, s *store.Store, call parity.Call) {
-		_, err := RecordTaskFailure(ctx, s, time.UnixMilli(0), parity.Arg[string](t, call, 0), parity.Arg[string](t, call, 1))
+		_, err := queue.RecordTaskFailure(ctx, s, time.UnixMilli(0), parity.Arg[string](t, call, 0), parity.Arg[string](t, call, 1))
 		parity.SameError(t, call, err)
 	},
 }
@@ -117,7 +118,7 @@ func TestQueueParity(t *testing.T) {
 }
 
 func TestStaleTaskAge(t *testing.T) {
-	if stale_task_age_ms != int64(24*time.Hour/time.Millisecond) {
-		t.Fatalf("stale age = %d", stale_task_age_ms)
+	if queue.StaleTaskAgeMs != int64(24*time.Hour/time.Millisecond) {
+		t.Fatalf("stale age = %d", queue.StaleTaskAgeMs)
 	}
 }

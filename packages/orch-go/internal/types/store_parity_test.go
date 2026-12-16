@@ -1,6 +1,7 @@
-package types
+package types_test
 
 import (
+	"github.com/BryanCE/orch/packages/orch-go/internal/types"
 	"testing"
 
 	"github.com/BryanCE/orch/packages/orch-go/internal/parity"
@@ -11,13 +12,13 @@ func TestStoreConstantsParity(t *testing.T) {
 		t.Run(call.Fn, func(t *testing.T) {
 			switch call.Fn {
 			case "GRANT_KINDS":
-				parity.Same(t, call, []GrantKind{grantKindSpawnNewSpace, GrantKindCommandRun, grantKindGarmSigning, grantKindSignerTest})
+				parity.Same(t, call, []types.GrantKind{types.GrantKindSpawnNewSpace, types.GrantKindCommandRun, types.GrantKindGarmSigning, types.GrantKindSignerTest})
 			case "SIGNER_KINDS":
-				parity.Same(t, call, []SignerKind{SignerKindTPM, SignerKindPIN, signerKindHello})
+				parity.Same(t, call, []types.SignerKind{types.SignerKindTPM, types.SignerKindPIN, types.SignerKindHello})
 			case "KEY_ALGORITHMS":
-				parity.Same(t, call, []keyAlgorithm{keyAlgorithmRSAPKCS1SHA256, keyAlgorithmECDSAP256SHA256})
+				parity.Same(t, call, []types.KeyAlgorithm{types.KeyAlgorithmRSAPKCS1SHA256, types.KeyAlgorithmECDSAP256SHA256})
 			case "GRANT_LAYERS":
-				parity.Same(t, call, []GrantLayer{GrantLayerOrch, GrantLayerGarm})
+				parity.Same(t, call, []types.GrantLayer{types.GrantLayerOrch, types.GrantLayerGarm})
 			default:
 				t.Fatalf("unknown parity function %q", call.Fn)
 			}

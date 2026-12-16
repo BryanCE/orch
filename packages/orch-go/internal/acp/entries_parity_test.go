@@ -1,6 +1,7 @@
-package acp
+package acp_test
 
 import (
+	"github.com/BryanCE/orch/packages/orch-go/internal/acp"
 	"testing"
 
 	acpgo "github.com/BryanCE/orch/packages/acp-go"
@@ -13,7 +14,7 @@ func TestEntriesParity(t *testing.T) {
 			switch call.Fn {
 			case "outcomeOf":
 				stop := parity.Arg[acpgo.StopReason](t, call, 0)
-				parity.Same(t, call, OutcomeOf(stop))
+				parity.Same(t, call, acp.OutcomeOf(stop))
 			default:
 				t.Fatalf("unknown parity function %q", call.Fn)
 			}

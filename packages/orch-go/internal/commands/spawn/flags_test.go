@@ -1,4 +1,4 @@
-package spawn
+package spawn_test
 
 import (
 	"os"
@@ -7,6 +7,7 @@ import (
 	"testing"
 
 	"github.com/BryanCE/orch/packages/orch-go/internal/commands"
+	"github.com/BryanCE/orch/packages/orch-go/internal/commands/spawn"
 	"github.com/BryanCE/orch/packages/orch-go/internal/orchd"
 	"github.com/BryanCE/orch/packages/orch-go/internal/types"
 )
@@ -20,7 +21,7 @@ func testSettings() types.OrchSettings {
 }
 
 func TestParseSpawnFlags(t *testing.T) {
-	flags, err := ParseSpawnFlags([]string{"a", "b", "--prompt", "x", "--model", "m", "--tab", "t", "--dir", "/work", "--lane", "fast", "--form", "acp", "--json", "--worktree"})
+	flags, err := spawn.ParseSpawnFlags([]string{"a", "b", "--prompt", "x", "--model", "m", "--tab", "t", "--dir", "/work", "--lane", "fast", "--form", "acp", "--json", "--worktree"})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -30,26 +31,26 @@ func TestParseSpawnFlags(t *testing.T) {
 	if !hasParsedSpawnOptions(flags) {
 		t.Fatalf("flags = %+v", flags)
 	}
-	if _, err := ParseSpawnFlags([]string{"--bogus"}); err == nil {
+	if _, err := spawn.ParseSpawnFlags([]string{"--bogus"}); err == nil {
 		t.Fatal("unknown flag should fail")
 	}
 }
 
 // hasParsedSpawnPlacement reports whether the positionals, directory, JSON and worktree flags parsed as given in TestParseSpawnFlags.
-func hasParsedSpawnPlacement(flags SpawnFlags) bool {
+func hasParsedSpawnPlacement(flags spawn.SpawnFlags) bool {
 	return strings.Join(flags.Positional, ",") == "a,b" && flags.Cwd == "/work" && flags.DirFlag.Set && flags.JSON && flags.Worktree.Wanted
 }
 
 // hasParsedSpawnOptions reports whether the tab, lane and form flags parsed as given in TestParseSpawnFlags.
-func hasParsedSpawnOptions(flags SpawnFlags) bool {
+func hasParsedSpawnOptions(flags spawn.SpawnFlags) bool {
 	return flags.Tab.Set && flags.Tab.Value == "t" && flags.Lane.Set && flags.Lane.Value == "fast" && flags.Form.Set && flags.Form.Value == types.FormIdAcp
 }
 
 func TestSpawnFlagsOfRefusals(t *testing.T) {
-	if _, err := ParseSpawnFlags([]string{"a", "--form", "nope"}); err == nil || !strings.HasPrefix(err.Error(), "--form takes one of tui, oneshot, acp, server\nusage: ") {
+	if _, err := spawn.ParseSpawnFlags([]string{"a", "--form", "nope"}); err == nil || !strings.HasPrefix(err.Error(), "--form takes one of tui, oneshot, acp, server\nusage: ") {
 		t.Fatalf("err = %v", err)
 	}
-	if _, err := ParseSpawnFlags([]string{"a", "--lane", " x"}); err == nil || !strings.HasPrefix(err.Error(), "--lane takes a name: non-blank, no space at either end\n") {
+	if _, err := spawn.ParseSpawnFlags([]string{"a", "--lane", " x"}); err == nil || !strings.HasPrefix(err.Error(), "--lane takes a name: non-blank, no space at either end\n") {
 		t.Fatalf("err = %v", err)
 	}
 }
@@ -59,31 +60,31 @@ func TestWorktreeFlagsOf(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	got := WorktreeFlagsOf(invocation.Flags)
+	got := spawn.WorktreeFlagsOf(invocation.Flags)
 	if got.Wanted || !got.Provider.Set || got.Provider.Value != "git" {
 		t.Fatalf("got = %+v", got)
 	}
 }
 
 func TestResolveWorktreeIntent(t *testing.T) {
-	flags, err := ParseSpawnFlags([]string{"a"})
+	flags, err := spawn.ParseSpawnFlags([]string{"a"})
 	if err != nil {
 		t.Fatal(err)
 	}
 	settings := testSettings()
-	if intent, err := ResolveWorktreeIntent(flags.At, WorktreeFlags{}, settings); err != nil || intent != nil {
+	if intent, err := spawn.ResolveWorktreeIntent(flags.At, spawn.WorktreeFlags{}, settings); err != nil || intent != nil {
 		t.Fatalf("intent = %v, %v", intent, err)
 	}
 	settings.Worktrees.Provider = orchd.Worktrunk
-	if intent, err := ResolveWorktreeIntent(flags.At, WorktreeFlags{Wanted: true}, settings); err != nil || intent == nil || intent.Provider != orchd.Worktrunk {
+	if intent, err := spawn.ResolveWorktreeIntent(flags.At, spawn.WorktreeFlags{Wanted: true}, settings); err != nil || intent == nil || intent.Provider != orchd.Worktrunk {
 		t.Fatalf("intent = %v, %v", intent, err)
 	}
 	git := "git"
-	if intent, err := ResolveWorktreeIntent(flags.At, WorktreeFlags{Provider: orchd.Some(git)}, settings); err != nil || intent == nil || intent.Provider != orchd.Git {
+	if intent, err := spawn.ResolveWorktreeIntent(flags.At, spawn.WorktreeFlags{Provider: orchd.Some(git)}, settings); err != nil || intent == nil || intent.Provider != orchd.Git {
 		t.Fatalf("intent = %v, %v", intent, err)
 	}
 	bad := "svn"
-	if _, err := ResolveWorktreeIntent(flags.At, WorktreeFlags{Provider: orchd.Some(bad)}, settings); err == nil || !strings.HasPrefix(err.Error(), "--worktree-provider takes one of git, worktrunk\n") {
+	if _, err := spawn.ResolveWorktreeIntent(flags.At, spawn.WorktreeFlags{Provider: orchd.Some(bad)}, settings); err == nil || !strings.HasPrefix(err.Error(), "--worktree-provider takes one of git, worktrunk\n") {
 		t.Fatalf("err = %v", err)
 	}
 }
@@ -91,7 +92,7 @@ func TestResolveWorktreeIntent(t *testing.T) {
 func TestResolveLaunchAgent(t *testing.T) {
 	model := "sonnet"
 	thinking := "low"
-	got, err := ResolveLaunchAgent(types.AgentFlags{ModelFlag: orchd.Some(model), ThinkingFlag: orchd.Some(thinking)}, testSettings())
+	got, err := spawn.ResolveLaunchAgent(types.AgentFlags{ModelFlag: orchd.Some(model), ThinkingFlag: orchd.Some(thinking)}, testSettings())
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -102,11 +103,11 @@ func TestResolveLaunchAgent(t *testing.T) {
 
 func TestResolveSpawnSettings(t *testing.T) {
 	dir := t.TempDir()
-	flags, err := ParseSpawnFlags([]string{"a", "b", "--prompt", "do it", "--thinking", "low", "--dir", dir, "--read-only", "--out", "out", "--lane", "fast"})
+	flags, err := spawn.ParseSpawnFlags([]string{"a", "b", "--prompt", "do it", "--thinking", "low", "--dir", dir, "--read-only", "--out", "out", "--lane", "fast"})
 	if err != nil {
 		t.Fatal(err)
 	}
-	request, err := ResolveSpawnSettings(flags, testSettings())
+	request, err := spawn.ResolveSpawnSettings(flags, testSettings())
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -127,7 +128,7 @@ func isReadOnlyPromptAgent(agent orchd.SpawnAgent, dir string) bool {
 }
 
 // isResolvedSpawnParams reports whether the spawn params carry the cwd, the lane and no worktree, as TestResolveSpawnSettings expects.
-func isResolvedSpawnParams(params spawnParams, dir string) bool {
+func isResolvedSpawnParams(params spawn.SpawnParams, dir string) bool {
 	return params.Cwd == dir && params.Lane.Set && params.Lane.Value == "fast" && params.Worktree == nil
 }
 
@@ -145,11 +146,11 @@ func TestResolveSpawnSettingsRefusals(t *testing.T) {
 		{"--host cannot make a worktree on", []string{"a", "--host", "far", "--dir", "/d", "--worktree"}},
 	}
 	for _, c := range cases {
-		flags, err := ParseSpawnFlags(c.args)
+		flags, err := spawn.ParseSpawnFlags(c.args)
 		if err != nil {
 			t.Fatalf("%s: %v", c.want, err)
 		}
-		if _, err := ResolveSpawnSettings(flags, testSettings()); err == nil || !strings.HasPrefix(err.Error(), c.want) {
+		if _, err := spawn.ResolveSpawnSettings(flags, testSettings()); err == nil || !strings.HasPrefix(err.Error(), c.want) {
 			t.Fatalf("%s: err = %v", c.want, err)
 		}
 	}
@@ -161,19 +162,19 @@ func TestResolveSpawnSettingsTasksFile(t *testing.T) {
 	if err := os.WriteFile(tasks, []byte(`["one","two"]`), 0o600); err != nil {
 		t.Fatal(err)
 	}
-	flags, err := ParseSpawnFlags([]string{"a", "b", "--tasks", tasks, "--thinking", "low"})
+	flags, err := spawn.ParseSpawnFlags([]string{"a", "b", "--tasks", tasks, "--thinking", "low"})
 	if err != nil {
 		t.Fatal(err)
 	}
-	request, err := ResolveSpawnSettings(flags, testSettings())
+	request, err := spawn.ResolveSpawnSettings(flags, testSettings())
 	if err != nil {
 		t.Fatal(err)
 	}
 	if p := request.Params.Agents[1].Prompt; !p.Set || !strings.Contains(p.Value, "two") {
 		t.Fatalf("prompt = %v", p)
 	}
-	flags, _ = ParseSpawnFlags([]string{"a", "--tasks", tasks})
-	if _, err := ResolveSpawnSettings(flags, testSettings()); err == nil || err.Error() != "--tasks must be a JSON array of exactly 1 strings" {
+	flags, _ = spawn.ParseSpawnFlags([]string{"a", "--tasks", tasks})
+	if _, err := spawn.ResolveSpawnSettings(flags, testSettings()); err == nil || err.Error() != "--tasks must be a JSON array of exactly 1 strings" {
 		t.Fatalf("err = %v", err)
 	}
 }

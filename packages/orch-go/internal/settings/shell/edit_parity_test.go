@@ -1,8 +1,9 @@
-package shell
+package shell_test
 
 import (
 	"context"
 	"fmt"
+	"github.com/BryanCE/orch/packages/orch-go/internal/settings/shell"
 	"testing"
 
 	"github.com/BryanCE/orch/packages/orch-go/internal/parity"
@@ -22,12 +23,12 @@ func TestSettingsShellEditParity(t *testing.T) {
 			if err != nil {
 				t.Fatal(err)
 			}
-			parity.Same(t, call, driven(t, layersOver(reg, base), focus, keys, func(ctx context.Context, session *Session) (any, error) {
+			parity.Same(t, call, driven(t, layersOver(reg, base), focus, keys, func(ctx context.Context, session *shell.Session) (any, error) {
 				switch call.Fn {
 				case "BrowseOnce":
-					return browseOnce(ctx, session)
+					return shell.XBrowseOnce(ctx, session)
 				case "EditFocused":
-					return nil, editFocused(ctx, session, offers)
+					return nil, shell.XEditFocused(ctx, session, offers)
 				default:
 					t.Fatalf("unknown parity function %q", call.Fn)
 					return nil, nil

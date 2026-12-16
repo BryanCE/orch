@@ -1,6 +1,7 @@
-package notify
+package notify_test
 
 import (
+	"github.com/BryanCE/orch/packages/orch-go/internal/notify"
 	"testing"
 
 	"github.com/BryanCE/orch/packages/orch-go/internal/parity"
@@ -21,29 +22,29 @@ func TestFormatParity(t *testing.T) {
 // formatAnswers maps each TypeScript function the parity script calls to the Go answer for one call.
 func formatAnswers() map[string]func(*testing.T, parity.Call) any {
 	return map[string]func(*testing.T, parity.Call) any{
-		"oneLine":    func(t *testing.T, call parity.Call) any { return OneLine(parity.Arg[string](t, call, 0)) },
-		"spaceColor": func(t *testing.T, call parity.Call) any { return SpaceColor(parity.Arg[string](t, call, 0)) },
+		"oneLine":    func(t *testing.T, call parity.Call) any { return notify.OneLine(parity.Arg[string](t, call, 0)) },
+		"spaceColor": func(t *testing.T, call parity.Call) any { return notify.SpaceColor(parity.Arg[string](t, call, 0)) },
 		"spaceLabelForKey": func(t *testing.T, call parity.Call) any {
-			return SpaceLabelForKey(parity.Arg[string](t, call, 0))
+			return notify.SpaceLabelForKey(parity.Arg[string](t, call, 0))
 		},
 		"abstractAgentLabel": func(t *testing.T, call parity.Call) any {
-			return AbstractAgentLabel(parity.Arg[string](t, call, 0), parity.Arg[string](t, call, 1))
+			return notify.AbstractAgentLabel(parity.Arg[string](t, call, 0), parity.Arg[string](t, call, 1))
 		},
 		"spaceTag": func(t *testing.T, call parity.Call) any {
-			return SpaceTag(parity.Arg[string](t, call, 0), parity.Arg[bool](t, call, 1))
+			return notify.SpaceTag(parity.Arg[string](t, call, 0), parity.Arg[bool](t, call, 1))
 		},
 		"notificationText": func(t *testing.T, call parity.Call) any {
 			args := parity.Arg[struct {
 				Colorize     bool `json:"colorize"`
 				SummaryChars int  `json:"summaryChars"`
 			}](t, call, 1)
-			return NotificationText(parity.Arg[View](t, call, 0), args.Colorize, args.SummaryChars)
+			return notify.NotificationText(parity.Arg[notify.View](t, call, 0), args.Colorize, args.SummaryChars)
 		},
 		"payload": func(t *testing.T, call parity.Call) any {
-			return Payload(parity.Arg[View](t, call, 0), int(parity.Arg[float64](t, call, 1)))
+			return notify.Payload(parity.Arg[notify.View](t, call, 0), int(parity.Arg[float64](t, call, 1)))
 		},
 		"notifySinkLabel": func(t *testing.T, call parity.Call) any {
-			return NotifySinkLabel(parity.Arg[types.NotifyEntry](t, call, 0))
+			return notify.NotifySinkLabel(parity.Arg[types.NotifyEntry](t, call, 0))
 		},
 	}
 }

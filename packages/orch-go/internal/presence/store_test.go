@@ -1,9 +1,10 @@
-package presence
+package presence_test
 
 import (
 	"context"
 	"errors"
 	"fmt"
+	"github.com/BryanCE/orch/packages/orch-go/internal/presence"
 	testprobe "github.com/BryanCE/orch/packages/orch-go/internal/processidentity/processtest"
 	"github.com/BryanCE/orch/packages/orch-go/internal/processplace"
 	"github.com/BryanCE/orch/packages/orch-go/internal/store/storetest"
@@ -29,7 +30,7 @@ func TestStorePresenceParity(t *testing.T) {
 	calls := parity.Calls(t, "scripts/parity/presence/store.ts", root)
 	handle := storetest.Handle(t, root)
 	db := handle.Get()
-	book := NewBook(handle, types.OrchDir(root), processplace.NewLiveness(testprobe.Process{}, handle), func(error) {})
+	book := presence.NewBook(handle, types.OrchDir(root), processplace.NewLiveness(testprobe.Process{}, handle), func(error) {})
 	for _, call := range calls {
 		got, known := presenceFileCall(t, call)
 		if !known {
@@ -49,9 +50,9 @@ func TestStorePresenceParity(t *testing.T) {
 func presenceFileCall(t *testing.T, call parity.Call) (got any, known bool) {
 	switch call.Fn {
 	case "presenceRootFault":
-		return PresenceRootFault(parity.Arg[types.OrchDir](t, call, 0)), true
+		return presence.PresenceRootFault(parity.Arg[types.OrchDir](t, call, 0)), true
 	case "malformedPresenceDirs":
-		found, err := MalformedPresenceDirs(parity.Arg[types.OrchDir](t, call, 0))
+		found, err := presence.MalformedPresenceDirs(parity.Arg[types.OrchDir](t, call, 0))
 		if err != nil {
 			t.Fatalf("malformedPresenceDirs: %v", err)
 		}
@@ -61,10 +62,10 @@ func presenceFileCall(t *testing.T, call parity.Call) (got any, known bool) {
 }
 
 // presenceStoreCall answers the parity calls that read the presence held in the store. known is false for any other.
-func presenceStoreCall(t *testing.T, call parity.Call, book *Book, db *store.Store) (got any, known bool) {
+func presenceStoreCall(t *testing.T, call parity.Call, book *presence.Book, db *store.Store) (got any, known bool) {
 	switch call.Fn {
 	case "spawnedRecords":
-		records, err := SpawnedRecords(context.Background(), db)
+		records, err := presence.SpawnedRecords(context.Background(), db)
 		if err != nil {
 			t.Fatalf("spawnedRecords: %v", err)
 		}
@@ -86,7 +87,7 @@ func presenceStoreCall(t *testing.T, call parity.Call, book *Book, db *store.Sto
 }
 
 // presenceActionCall answers the parity calls that end, reap, close or settle presence. known is false for any other.
-func presenceActionCall(t *testing.T, call parity.Call, book *Book) (got any, known bool) {
+func presenceActionCall(t *testing.T, call parity.Call, book *presence.Book) (got any, known bool) {
 	switch call.Fn {
 	case "endDeadAgents":
 		ended, err := book.EndDeadAgents(context.Background(), parity.Arg[int64](t, call, 1))
@@ -126,13 +127,13 @@ func TestRemovePresenceAgentDirMissing(t *testing.T) {
 // TestPresenceRootFault: a file where the agents directory belongs is a fault; a directory is not.
 func TestPresenceRootFault(t *testing.T) {
 	root := t.TempDir()
-	if got := PresenceRootFault(types.OrchDir(root)); got != nil {
+	if got := presence.PresenceRootFault(types.OrchDir(root)); got != nil {
 		t.Fatalf("no agents dir reads as a fault: %s", *got)
 	}
 	if err := os.WriteFile(filepath.Join(root, "agents"), []byte("x"), 0o644); err != nil {
 		t.Fatalf("write agents file: %v", err)
 	}
-	if got := PresenceRootFault(types.OrchDir(root)); got == nil {
+	if got := presence.PresenceRootFault(types.OrchDir(root)); got == nil {
 		t.Fatal("a file where the agents dir belongs reads as no fault")
 	}
 }
@@ -140,11 +141,11 @@ func TestPresenceRootFault(t *testing.T) {
 // TestReapMalformedPresenceDirs removes the directory whose name is not a minted id and keeps the rest.
 func TestReapMalformedPresenceDirs(t *testing.T) {
 	root := types.OrchDir(t.TempDir())
-	junk := filepath.Join(PresenceRoot(root), "junk")
+	junk := filepath.Join(presence.PresenceRoot(root), "junk")
 	if err := os.MkdirAll(junk, 0o755); err != nil {
 		t.Fatalf("make junk dir: %v", err)
 	}
-	removed, err := ReapMalformedPresenceDirs(root)
+	removed, err := presence.ReapMalformedPresenceDirs(root)
 	if err != nil {
 		t.Fatalf("reap malformed: %v", err)
 	}
@@ -161,15 +162,15 @@ func TestReapMalformedPresenceDirs(t *testing.T) {
 func TestReapExpiredPresenceDirs(t *testing.T) {
 	root := types.OrchDir(t.TempDir())
 	handle := storetest.Handle(t, string(root))
-	book := NewBook(handle, root, processplace.NewLiveness(testprobe.Process{}, handle), func(error) {})
-	if err := os.MkdirAll(filepath.Join(PresenceRoot(root), "junk"), 0o755); err != nil {
+	book := presence.NewBook(handle, root, processplace.NewLiveness(testprobe.Process{}, handle), func(error) {})
+	if err := os.MkdirAll(filepath.Join(presence.PresenceRoot(root), "junk"), 0o755); err != nil {
 		t.Fatalf("make junk dir: %v", err)
 	}
 	id, err := shared.MintAgentId()
 	if err != nil {
 		t.Fatalf("mint id: %v", err)
 	}
-	dir := filepath.Join(PresenceRoot(root), id)
+	dir := filepath.Join(presence.PresenceRoot(root), id)
 	if err := os.MkdirAll(dir, 0o755); err != nil {
 		t.Fatalf("make agent dir: %v", err)
 	}
@@ -196,13 +197,13 @@ func TestReapExpiredPresenceDirs(t *testing.T) {
 // TestIsForeignKeyRefusal finds sqlite's foreign key message anywhere in the chain of wrapped errors.
 func TestIsForeignKeyRefusal(t *testing.T) {
 	refusal := fmt.Errorf("delete agent: %w", errors.New("FOREIGN KEY constraint failed"))
-	if !isForeignKeyRefusal(refusal) {
+	if !presence.IsForeignKeyRefusal(refusal) {
 		t.Error("a wrapped foreign key refusal was not recognised")
 	}
-	if isForeignKeyRefusal(errors.New("disk full")) {
+	if presence.IsForeignKeyRefusal(errors.New("disk full")) {
 		t.Error("an unrelated error was read as a foreign key refusal")
 	}
-	if isForeignKeyRefusal(nil) {
+	if presence.IsForeignKeyRefusal(nil) {
 		t.Error("nil was read as a foreign key refusal")
 	}
 }

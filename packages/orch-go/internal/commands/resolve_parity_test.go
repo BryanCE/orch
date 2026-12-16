@@ -1,6 +1,7 @@
-package commands
+package commands_test
 
 import (
+	"github.com/BryanCE/orch/packages/orch-go/internal/commands"
 	"testing"
 
 	"github.com/BryanCE/orch/packages/orch-go/internal/orchd"
@@ -12,13 +13,13 @@ func TestResolveParity(t *testing.T) {
 		t.Run(call.Fn, func(t *testing.T) {
 			switch call.Fn {
 			case "targetName":
-				resolved := parity.Arg[ResolvedTarget](t, call, 0)
-				parity.Same(t, call, TargetName(resolved))
+				resolved := parity.Arg[commands.ResolvedTarget](t, call, 0)
+				parity.Same(t, call, commands.TargetName(resolved))
 			case "placeLabel":
-				resolved := parity.Arg[ResolvedLifecycle](t, call, 0)
-				parity.Same(t, call, PlaceLabel(resolved))
+				resolved := parity.Arg[commands.ResolvedLifecycle](t, call, 0)
+				parity.Same(t, call, commands.PlaceLabel(resolved))
 			case "refuseForeignHolder":
-				self := parity.Arg[CallerSelf](t, call, 0)
+				self := parity.Arg[commands.CallerSelf](t, call, 0)
 				target := parity.Arg[string](t, call, 1)
 				resolved := parity.Arg[struct {
 					Holder     orchd.Optional[string] `json:"holder"`
@@ -28,7 +29,7 @@ func TestResolveParity(t *testing.T) {
 				if len(call.Args) > 3 {
 					override = parity.Arg[bool](t, call, 3)
 				}
-				parity.SameError(t, call, RefuseForeignHolder(self, target, resolved.Holder, resolved.CallerOwns, override))
+				parity.SameError(t, call, commands.RefuseForeignHolder(self, target, resolved.Holder, resolved.CallerOwns, override))
 			default:
 				t.Fatalf("unknown parity function %q", call.Fn)
 			}

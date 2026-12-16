@@ -1,8 +1,9 @@
-package backends
+package backends_test
 
 import (
 	"context"
 	"errors"
+	"github.com/BryanCE/orch/packages/orch-go/internal/backends"
 	"os"
 	"testing"
 
@@ -15,7 +16,7 @@ func TestProcessParity(t *testing.T) {
 	for _, call := range parity.Calls(t, "scripts/parity/backends/process.ts") {
 		switch call.Fn {
 		case "placedShellPid":
-			pid, err := PlacedShellPid(struct{}{}, func(struct{}) (int64, error) { return 42, nil })
+			pid, err := backends.PlacedShellPid(struct{}{}, func(struct{}) (int64, error) { return 42, nil })
 			if err != nil {
 				t.Fatal(err)
 			}
@@ -27,10 +28,10 @@ func TestProcessParity(t *testing.T) {
 }
 
 func TestOwnProcessAndSignalGuard(t *testing.T) {
-	if !isOwnProcess(int64(os.Getpid())) {
+	if !backends.IsOwnProcess(int64(os.Getpid())) {
 		t.Fatal("current process must be own")
 	}
-	if err := SignalOtherProcess(types.LocalProcess{ProcessInstance: types.ProcessInstance{Pid: int64(os.Getpid())}}, "SIGTERM", SignalOsProcess); err == nil {
+	if err := backends.SignalOtherProcess(types.LocalProcess{ProcessInstance: types.ProcessInstance{Pid: int64(os.Getpid())}}, "SIGTERM", backends.SignalOsProcess); err == nil {
 		t.Fatal("expected own-process signal rejection")
 	}
 }
@@ -57,7 +58,7 @@ func TestLocalProcessRoleUsesInjectedDependencies(t *testing.T) {
 	token := "one"
 	spawned := types.StartedProcess{LocalProcess: types.LocalProcess{ProcessInstance: types.ProcessInstance{Pid: 3}}, StartToken: token}
 	var signaled string
-	role := NewLocalProcessRole(func(handle int) orchd.Optional[int64] { return orchd.Some(int64(handle)) }, fakeOS{
+	role := backends.NewLocalProcessRole(func(handle int) orchd.Optional[int64] { return orchd.Some(int64(handle)) }, fakeOS{
 		alive: &alive, token: &token, spawned: spawned, signaled: &signaled,
 	})
 	ctx := context.Background()
@@ -85,7 +86,7 @@ func TestLocalProcessRoleUsesInjectedDependencies(t *testing.T) {
 }
 
 func TestPlacedShellPidPropagatesFailure(t *testing.T) {
-	_, err := PlacedShellPid("handle", func(string) (int64, error) { return 0, errors.New("missing") })
+	_, err := backends.PlacedShellPid("handle", func(string) (int64, error) { return 0, errors.New("missing") })
 	if err == nil {
 		t.Fatal("expected foreground failure")
 	}

@@ -1,7 +1,8 @@
-package commands
+package commands_test
 
 import (
 	"fmt"
+	"github.com/BryanCE/orch/packages/orch-go/internal/commands"
 	"github.com/BryanCE/orch/packages/orch-go/internal/commands/commandstest"
 	"strings"
 	"testing"
@@ -25,7 +26,7 @@ func TestCmdQueueParity(t *testing.T) {
 			})
 			services := types.Services{OrchDir: types.OrchDir(dir), Settings: clienttest.DefaultSettings(t, dir)}
 			var commandErr error
-			output := commandstest.Capture(Stdout, func() { commandErr = CmdQueue(t.Context(), services, args) })
+			output := commandstest.Capture(commands.Stdout, func() { commandErr = commands.CmdQueue(t.Context(), services, args) })
 			var message *string
 			if commandErr != nil {
 				text := commandErr.Error()

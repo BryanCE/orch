@@ -1,7 +1,8 @@
-package project
+package project_test
 
 import (
 	"context"
+	"github.com/BryanCE/orch/packages/orch-go/internal/daemon/server/spawn/project"
 	"testing"
 	"time"
 
@@ -17,14 +18,14 @@ func TestProjectDirectoryFallback(t *testing.T) {
 	}
 	t.Cleanup(func() { _ = db.Close() })
 
-	if got, err := ProjectDirectory(ctx, db, orchd.Optional[string]{}, "/fallback"); err != nil || got != "/fallback" {
+	if got, err := project.ProjectDirectory(ctx, db, orchd.Optional[string]{}, "/fallback"); err != nil || got != "/fallback" {
 		t.Fatalf("ProjectDirectory(nil) = %q, %v", got, err)
 	}
 	missing := "missing"
-	if got, err := ProjectDirectory(ctx, db, orchd.Some(missing), "/fallback"); err != nil || got != "/fallback" {
+	if got, err := project.ProjectDirectory(ctx, db, orchd.Some(missing), "/fallback"); err != nil || got != "/fallback" {
 		t.Fatalf("ProjectDirectory(missing) = %q, %v", got, err)
 	}
-	if got, err := RecordedProject(ctx, db, missing); err != nil || got.Set {
+	if got, err := project.RecordedProject(ctx, db, missing); err != nil || got.Set {
 		t.Fatalf("RecordedProject(missing) = %v, %v", got, err)
 	}
 }

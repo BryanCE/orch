@@ -1,8 +1,9 @@
-package adapters
+package adapters_test
 
 import (
 	"context"
 	"encoding/json"
+	"github.com/BryanCE/orch/packages/orch-go/internal/adapters"
 	"strings"
 	"testing"
 	"time"
@@ -17,7 +18,7 @@ type routedOpencodeServer struct {
 	routes map[string]any
 }
 
-func (server *routedOpencodeServer) Call(_ context.Context, _, path string, _ requestBody) (json.RawMessage, error) {
+func (server *routedOpencodeServer) Call(_ context.Context, _, path string, _ adapters.XrequestBody) (json.RawMessage, error) {
 	for fragment, response := range server.routes {
 		if strings.Contains(path, fragment) {
 			return json.Marshal(response)
@@ -75,7 +76,7 @@ func driveRouted(t *testing.T, routes map[string]any) (*routedOpencodeServer, li
 	t.Helper()
 	server := &routedOpencodeServer{routes: routes}
 	log := linkEventLog{lines: make(chan string, 16)}
-	held := driveSession(server, "session", "/work", sessionLaunch{Env: map[string]string{}}, nil, log, types.SessionOpenContext{Settings: func() types.GlobalSettings { return types.GlobalSettings{} }})
+	held := adapters.XdriveSession(server, "session", "/work", adapters.XsessionLaunch{Env: map[string]string{}}, nil, log, types.SessionOpenContext{Settings: func() types.GlobalSettings { return types.GlobalSettings{} }})
 	t.Cleanup(func() { _ = held.Close(context.Background()) })
 	return server, log
 }
@@ -93,7 +94,7 @@ func TestCatchUpEndsTheTurnThatWentIdleInTheGapWithItsLastAssistantText(t *testi
 		"/active":     map[string]any{"data": map[string]any{}},
 		"/permission": map[string]any{"data": []any{}},
 	})
-	server.listener.Event(serverEvent{Type: "session.execution.started", Data: json.RawMessage(`{"sessionID":"session"}`)})
+	server.listener.Event(adapters.XserverEvent{Type: "session.execution.started", Data: json.RawMessage(`{"sessionID":"session"}`)})
 	log.want(t, "started ")
 	server.listener.Resync()
 	log.want(t, "entry assistant final\nanswer", "ended error [model refused] final\nanswer")
@@ -105,7 +106,7 @@ func TestCatchUpStartsTheTurnOpencodeListsAsRunningAndSettlesAnAskClosedInTheGap
 		"/active":     map[string]any{"data": []any{map[string]any{"id": "other"}, map[string]any{"id": "session"}}},
 		"/permission": map[string]any{"data": []any{map[string]any{"id": "still-open", "action": "bash", "resources": []any{"ls"}}}},
 	})
-	server.listener.Event(serverEvent{Type: "permission.asked", Data: json.RawMessage(`{"sessionID":"session","id":"closed-in-gap","action":"edit"}`)})
+	server.listener.Event(adapters.XserverEvent{Type: "permission.asked", Data: json.RawMessage(`{"sessionID":"session","id":"closed-in-gap","action":"edit"}`)})
 	log.want(t, "ask edit: ")
 	server.listener.Resync()
 	log.want(t, "started ", "dropped question", "settled", "ask bash: ls")

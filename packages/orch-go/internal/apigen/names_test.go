@@ -1,6 +1,10 @@
-package apigen
+package apigen_test
 
-import "testing"
+import (
+	"testing"
+
+	"github.com/BryanCE/orch/packages/orch-go/internal/apigen"
+)
 
 func TestPascalWritesGoIdentifiers(t *testing.T) {
 	cases := map[string]string{
@@ -15,7 +19,7 @@ func TestPascalWritesGoIdentifiers(t *testing.T) {
 		"7d":             "N7d",
 	}
 	for text, want := range cases {
-		if got := pascal(text); got != want {
+		if got := apigen.Pascal(text); got != want {
 			t.Errorf("pascal(%q) = %q, want %q", text, got, want)
 		}
 	}

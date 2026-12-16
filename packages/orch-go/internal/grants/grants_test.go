@@ -1,7 +1,8 @@
-package grants
+package grants_test
 
 import (
 	"context"
+	"github.com/BryanCE/orch/packages/orch-go/internal/grants"
 	"testing"
 	"time"
 
@@ -21,7 +22,7 @@ func TestStoreGrantsSpend(t *testing.T) {
 			t.Error(err)
 		}
 	})
-	guard := StoreGrants(ctx, db, func() time.Time { return time.UnixMilli(10) })
+	guard := grants.StoreGrants(ctx, db, func() time.Time { return time.UnixMilli(10) })
 	action := types.GrantAction{Kind: types.GrantKindCommandRun, Params: map[string]string{"command": "echo"}}
 
 	spent, err := guard.Spend(ctx, action, orchd.Optional[string]{})
@@ -67,7 +68,7 @@ func TestStoreGrants(t *testing.T) {
 			t.Error(err)
 		}
 	})
-	guard := StoreGrants(ctx, db, func() time.Time { return time.UnixMilli(10) })
+	guard := grants.StoreGrants(ctx, db, func() time.Time { return time.UnixMilli(10) })
 	action := types.GrantAction{Kind: types.GrantKindCommandRun, Params: map[string]string{"command": "echo"}}
 	request, err := guard.Request(ctx, action, orchd.Optional[string]{}, false)
 	if err != nil {

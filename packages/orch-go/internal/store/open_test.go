@@ -1,8 +1,9 @@
-package store
+package store_test
 
 import (
 	"database/sql"
 	"fmt"
+	"github.com/BryanCE/orch/packages/orch-go/internal/store"
 	"os"
 	"path/filepath"
 	"strings"
@@ -31,14 +32,14 @@ func writeStore(t *testing.T, statements ...string) string {
 
 func TestOpenReadOnlyReadsStore(t *testing.T) {
 	path := writeStore(t, "CREATE TABLE item (name TEXT NOT NULL)", "INSERT INTO item (name) VALUES ('a')")
-	s, err := openReadOnly(t.Context(), path)
+	s, err := store.OpenReadOnly(t.Context(), path)
 	if err != nil {
 		t.Fatal(err)
 	}
 	t.Cleanup(func() { _ = s.Close() })
 
 	var name string
-	if err := s.db.QueryRow(t.Context(), stmt("SELECT name FROM item"))(&name); err != nil {
+	if err := s.DB().QueryRow(t.Context(), store.Stmt("SELECT name FROM item"))(&name); err != nil {
 		t.Fatal(err)
 	}
 	if name != "a" {
@@ -48,20 +49,20 @@ func TestOpenReadOnlyReadsStore(t *testing.T) {
 
 func TestOpenReadOnlyRejectsWrites(t *testing.T) {
 	path := writeStore(t, "CREATE TABLE item (name TEXT NOT NULL)", "INSERT INTO item (name) VALUES ('a')")
-	s, err := openReadOnly(t.Context(), path)
+	s, err := store.OpenReadOnly(t.Context(), path)
 	if err != nil {
 		t.Fatal(err)
 	}
 	t.Cleanup(func() { _ = s.Close() })
 
-	if _, err := s.db.Exec(t.Context(), stmt("INSERT INTO item (name) VALUES ('b')")); err == nil {
+	if _, err := s.DB().Exec(t.Context(), store.Stmt("INSERT INTO item (name) VALUES ('b')")); err == nil {
 		t.Fatal("write unexpectedly succeeded")
 	}
 }
 
 func TestOpenReadOnlyDoesNotCreateMissingStore(t *testing.T) {
 	path := filepath.Join(t.TempDir(), "missing.db")
-	_, err := openReadOnly(t.Context(), path)
+	_, err := store.OpenReadOnly(t.Context(), path)
 	if err == nil || !strings.Contains(err.Error(), "open store") {
 		t.Fatalf("got error %v, want error containing %q", err, "open store")
 	}
@@ -72,7 +73,7 @@ func TestOpenReadOnlyDoesNotCreateMissingStore(t *testing.T) {
 
 func TestStoreConcurrentReads(t *testing.T) {
 	path := writeStore(t, "CREATE TABLE item (name TEXT NOT NULL)", "INSERT INTO item (name) VALUES ('a')")
-	s, err := openReadOnly(t.Context(), path)
+	s, err := store.OpenReadOnly(t.Context(), path)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -85,7 +86,7 @@ func TestStoreConcurrentReads(t *testing.T) {
 		go func() {
 			defer wg.Done()
 			var name string
-			if err := s.db.QueryRow(t.Context(), stmt("SELECT name FROM item"))(&name); err != nil {
+			if err := s.DB().QueryRow(t.Context(), store.Stmt("SELECT name FROM item"))(&name); err != nil {
 				errs <- err
 				return
 			}
@@ -102,7 +103,7 @@ func TestStoreConcurrentReads(t *testing.T) {
 }
 
 func TestTheStoreAddressOfAnAbsolutePathHasNoHost(t *testing.T) {
-	address, err := storeAddress(filepath.Join(t.TempDir(), "orch.db"), readOnly)
+	address, err := store.StoreAddress(filepath.Join(t.TempDir(), "orch.db"), store.ReadOnly)
 	if err != nil {
 		t.Fatal(err)
 	}

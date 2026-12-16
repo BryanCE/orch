@@ -1,6 +1,7 @@
-package shared
+package shared_test
 
 import (
+	"github.com/BryanCE/orch/packages/orch-go/internal/shared"
 	"testing"
 
 	"github.com/BryanCE/orch/packages/orch-go/internal/orchd"
@@ -14,22 +15,22 @@ func TestPrerequisitesParity(t *testing.T) {
 			switch call.Fn {
 			case "posix":
 				command := parity.Arg[string](t, call, 0)
-				parity.Same(t, call, Posix(command))
+				parity.Same(t, call, shared.Posix(command))
 			case "everywhere":
 				command := parity.Arg[string](t, call, 0)
-				parity.Same(t, call, Everywhere(command))
+				parity.Same(t, call, shared.Everywhere(command))
 			case "installCommand":
 				entry := parity.Arg[*types.Prerequisite](t, call, 0)
 				nixos := parity.Arg[bool](t, call, 1)
 				os := parity.Arg[types.HostOs](t, call, 2)
-				parity.Same(t, call, InstallCommand(entry, nixos, os))
+				parity.Same(t, call, shared.InstallCommand(entry, nixos, os))
 			case "repickCommand":
 				harnessID := parity.Arg[string](t, call, 0)
-				parity.Same(t, call, RepickCommand(harnessID))
+				parity.Same(t, call, shared.RepickCommand(harnessID))
 			case "signedOutFix":
 				harnessID := parity.Arg[string](t, call, 0)
 				signIn := parity.Arg[orchd.Optional[string]](t, call, 1)
-				parity.Same(t, call, SignedOutFix(harnessID, signIn))
+				parity.Same(t, call, shared.SignedOutFix(harnessID, signIn))
 			default:
 				t.Fatalf("unknown parity function %q", call.Fn)
 			}

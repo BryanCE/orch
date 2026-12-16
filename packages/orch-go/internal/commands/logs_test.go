@@ -1,6 +1,7 @@
-package commands
+package commands_test
 
 import (
+	"github.com/BryanCE/orch/packages/orch-go/internal/commands"
 	"strings"
 	"testing"
 
@@ -9,12 +10,12 @@ import (
 )
 
 func TestParseLogOptions(t *testing.T) {
-	got, err := parseLogOptions([]string{"--since", "10m", "--level", "warn", "--agent", "elk", "--dispatch", "d1", "--json"}, 1_000_000)
+	got, err := commands.ParseLogOptions([]string{"--since", "10m", "--level", "warn", "--agent", "elk", "--dispatch", "d1", "--json"}, 1_000_000)
 	if err != nil {
 		t.Fatal(err)
 	}
 	checkFullLogOptions(t, got)
-	empty, err := parseLogOptions(nil, 0)
+	empty, err := commands.ParseLogOptions(nil, 0)
 	checkEmptyLogOptions(t, empty, err)
 }
 
@@ -35,13 +36,13 @@ func checkEmptyLogOptions(t *testing.T, empty types.LogOptions, err error) {
 }
 
 func TestParseLogOptionsRefusals(t *testing.T) {
-	if _, err := parseLogOptions([]string{"--level", "loud"}, 0); err == nil || !strings.HasPrefix(err.Error(), "invalid --level value \"loud\"\nusage: orch logs") {
+	if _, err := commands.ParseLogOptions([]string{"--level", "loud"}, 0); err == nil || !strings.HasPrefix(err.Error(), "invalid --level value \"loud\"\nusage: orch logs") {
 		t.Fatalf("err = %v", err)
 	}
-	if _, err := parseLogOptions([]string{"extra"}, 0); err == nil || !strings.HasPrefix(err.Error(), "usage: orch logs") {
+	if _, err := commands.ParseLogOptions([]string{"extra"}, 0); err == nil || !strings.HasPrefix(err.Error(), "usage: orch logs") {
 		t.Fatalf("err = %v", err)
 	}
-	if _, err := parseLogOptions([]string{"--since", "soon"}, 0); err == nil {
+	if _, err := commands.ParseLogOptions([]string{"--since", "soon"}, 0); err == nil {
 		t.Fatal("a bad duration should fail")
 	}
 }
@@ -49,11 +50,11 @@ func TestParseLogOptionsRefusals(t *testing.T) {
 func TestRenderLogRecord(t *testing.T) {
 	fields := map[string]*any{}
 	record := orchd.LogRecord{At: 1_000, Level: "info", Event: "spawn.done", CorrelationId: "c1", AgentId: "a1", Fields: fields}
-	got, err := renderLogRecord(record)
+	got, err := commands.RenderLogRecord(record)
 	if err != nil || got != "1970-01-01T00:00:01.000Z info spawn.done [c1] [agent=a1] {}" {
 		t.Fatalf("got %q, %v", got, err)
 	}
-	bare, err := renderLogRecord(orchd.LogRecord{At: 0, Level: "error", Event: "boom"})
+	bare, err := commands.RenderLogRecord(orchd.LogRecord{At: 0, Level: "error", Event: "boom"})
 	if err != nil || bare != "1970-01-01T00:00:00.000Z error boom" {
 		t.Fatalf("bare %q, %v", bare, err)
 	}

@@ -1,6 +1,7 @@
-package shell
+package shell_test
 
 import (
+	"github.com/BryanCE/orch/packages/orch-go/internal/settings/shell"
 	"testing"
 
 	"github.com/BryanCE/orch/packages/orch-go/internal/types"
@@ -13,7 +14,7 @@ func TestCommitEditorValueReducesValidAndInvalidDrafts(t *testing.T) {
 	}
 	editing := types.EditingState{Mode: "editing", Settings: []types.EditorSetting{focused}, FocusedIndex: 0, Focused: focused, Draft: types.BooleanValue(false)}
 
-	committed, err := commitEditorValue(editing, types.BooleanValue(true))
+	committed, err := shell.XCommitEditorValue(editing, types.BooleanValue(true))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -21,7 +22,7 @@ func TestCommitEditorValueReducesValidAndInvalidDrafts(t *testing.T) {
 		t.Fatalf("valid commit = %+v", committed)
 	}
 
-	refused, err := commitEditorValue(editing, types.TextValue("not a boolean"))
+	refused, err := shell.XCommitEditorValue(editing, types.TextValue("not a boolean"))
 	if err != nil {
 		t.Fatal(err)
 	}

@@ -1,6 +1,7 @@
-package types
+package types_test
 
 import (
+	"github.com/BryanCE/orch/packages/orch-go/internal/types"
 	"testing"
 
 	"github.com/BryanCE/orch/packages/orch-go/internal/orchd"
@@ -14,7 +15,7 @@ func TestAdapterConstantsParity(t *testing.T) {
 			case "ADAPTER_IDS":
 				parity.Same(t, call, orchd.AdapterIdValues)
 			case "LIFECYCLE_VERBS":
-				parity.Same(t, call, []LifecycleVerb{LifecycleVerbReset, LifecycleVerbReload, LifecycleVerbRestart})
+				parity.Same(t, call, []types.LifecycleVerb{types.LifecycleVerbReset, types.LifecycleVerbReload, types.LifecycleVerbRestart})
 			default:
 				t.Fatalf("unknown parity function %q", call.Fn)
 			}

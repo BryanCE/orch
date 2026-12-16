@@ -1,7 +1,8 @@
-package acp
+package acp_test
 
 import (
 	"context"
+	"github.com/BryanCE/orch/packages/orch-go/internal/acp"
 	"testing"
 
 	"github.com/BryanCE/orch/packages/orch-go/internal/parity"
@@ -14,7 +15,7 @@ func TestSessionParity(t *testing.T) {
 			case "sessionTurn":
 				config := newAgentConfig()
 				config.sessionID = "test-session"
-				agent, session := openTestSession(t, config, &recordingHandlers{}, AcpOpenNew{Cwd: "/work/project"})
+				agent, session := openTestSession(t, config, &recordingHandlers{}, acp.AcpOpenNew{Cwd: "/work/project"})
 				stop, err := session.Prompt(t.Context(), "hello")
 				if err != nil {
 					t.Fatalf("Prompt: %v", err)

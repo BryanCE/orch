@@ -1,6 +1,7 @@
-package types
+package types_test
 
 import (
+	"github.com/BryanCE/orch/packages/orch-go/internal/types"
 	"testing"
 
 	"github.com/BryanCE/orch/packages/orch-go/internal/orchd"
@@ -14,9 +15,9 @@ func TestPolicyConstantsParity(t *testing.T) {
 			case "THINKING_LEVELS":
 				parity.Same(t, call, orchd.ThinkingLevelValues)
 			case "ROLES":
-				parity.Same(t, call, []Role{RoleOrch, roleSlave})
+				parity.Same(t, call, []types.Role{types.RoleOrch, types.RoleSlave})
 			case "CALLER_KINDS":
-				parity.Same(t, call, []CallerKind{orchd.CallerKindOperator, orchd.CallerKindSession, orchd.CallerKindAgent})
+				parity.Same(t, call, []types.CallerKind{orchd.CallerKindOperator, orchd.CallerKindSession, orchd.CallerKindAgent})
 			default:
 				t.Fatalf("unknown parity function %q", call.Fn)
 			}

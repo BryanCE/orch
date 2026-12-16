@@ -1,6 +1,7 @@
-package policy
+package policy_test
 
 import (
+	"github.com/BryanCE/orch/packages/orch-go/internal/policy"
 	"testing"
 
 	"github.com/BryanCE/orch/packages/orch-go/internal/orchd"
@@ -22,29 +23,29 @@ func TestWorkersParity(t *testing.T) {
 // workersAnswers maps each TypeScript function the parity script calls to the Go answer for one call.
 func workersAnswers() map[string]func(*testing.T, parity.Call) any {
 	return map[string]func(*testing.T, parity.Call) any{
-		"WORKER_ENV": func(t *testing.T, testCall parity.Call) any { return WorkerEnv },
-		"ORCH_TOOLS": func(t *testing.T, testCall parity.Call) any { return OrchTools },
+		"WORKER_ENV": func(t *testing.T, testCall parity.Call) any { return policy.WorkerEnv },
+		"ORCH_TOOLS": func(t *testing.T, testCall parity.Call) any { return policy.OrchTools },
 		"isWorkerLaunch": func(t *testing.T, testCall parity.Call) any {
-			return IsWorkerLaunch(parity.Arg[map[string]string](t, testCall, 0))
+			return policy.IsWorkerLaunch(parity.Arg[map[string]string](t, testCall, 0))
 		},
-		"roleEnv": func(t *testing.T, testCall parity.Call) any { return RoleEnv(parity.Arg[bool](t, testCall, 0)) },
+		"roleEnv": func(t *testing.T, testCall parity.Call) any { return policy.RoleEnv(parity.Arg[bool](t, testCall, 0)) },
 		"policyTools": func(t *testing.T, testCall parity.Call) any {
-			return PolicyTools(parity.Arg[workerPolicy](t, testCall, 0))
+			return policy.PolicyTools(parity.Arg[policy.WorkerPolicy](t, testCall, 0))
 		},
 		"workerPolicyFrom": func(t *testing.T, testCall parity.Call) any {
-			return WorkerPolicyFrom(parity.Arg[types.OrchSettings](t, testCall, 0))
+			return policy.WorkerPolicyFrom(parity.Arg[types.OrchSettings](t, testCall, 0))
 		},
 		"readOnlyPolicy": func(t *testing.T, testCall parity.Call) any {
-			return ReadOnlyPolicy(parity.Arg[types.OrchSettings](t, testCall, 0), parity.Arg[ReadOnly](t, testCall, 1), parity.Arg[types.ToolVocabulary](t, testCall, 2))
+			return policy.ReadOnlyPolicy(parity.Arg[types.OrchSettings](t, testCall, 0), parity.Arg[policy.ReadOnly](t, testCall, 1), parity.Arg[types.ToolVocabulary](t, testCall, 2))
 		},
 		"contextArgv": func(t *testing.T, testCall parity.Call) any {
-			return ContextArgv(parity.Arg[types.ContextSwitches](t, testCall, 0), parity.Arg[types.SpawnOpts](t, testCall, 1))
+			return policy.ContextArgv(parity.Arg[types.ContextSwitches](t, testCall, 0), parity.Arg[types.SpawnOpts](t, testCall, 1))
 		},
 		"policyEnvNames": func(t *testing.T, testCall parity.Call) any {
-			return PolicyEnvNames(parity.Arg[types.AgentAdapter](t, testCall, 0))
+			return policy.PolicyEnvNames(parity.Arg[types.AgentAdapter](t, testCall, 0))
 		},
 		"compactionArgs": func(t *testing.T, testCall parity.Call) any {
-			return CompactionArgs(parity.Arg[types.AgentAdapter](t, testCall, 0), parity.Arg[types.SpawnOpts](t, testCall, 1))
+			return policy.CompactionArgs(parity.Arg[types.AgentAdapter](t, testCall, 0), parity.Arg[types.SpawnOpts](t, testCall, 1))
 		},
 		"policyEnv": policyEnvAnswer,
 	}
@@ -54,9 +55,9 @@ func workersAnswers() map[string]func(*testing.T, parity.Call) any {
 // the policy is argument 1 when the call passed one, and the call has no second argument when it
 // passed none.
 func policyEnvAnswer(t *testing.T, testCall parity.Call) any {
-	var policy *workerPolicy
+	var workers *policy.WorkerPolicy
 	if len(testCall.Args) > 1 {
-		policy = parity.Arg[*workerPolicy](t, testCall, 1)
+		workers = parity.Arg[*policy.WorkerPolicy](t, testCall, 1)
 	}
-	return PolicyEnv(parity.Arg[types.AgentAdapter](t, testCall, 0), orchd.Optional[string]{}, policy)
+	return policy.PolicyEnv(parity.Arg[types.AgentAdapter](t, testCall, 0), orchd.Optional[string]{}, workers)
 }

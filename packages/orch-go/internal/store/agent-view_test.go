@@ -1,8 +1,9 @@
-package store
+package store_test
 
 import (
 	"bytes"
 	"encoding/json"
+	"github.com/BryanCE/orch/packages/orch-go/internal/store"
 	"testing"
 	"time"
 
@@ -21,7 +22,7 @@ func TestAgentViewParity(t *testing.T) {
 
 	seeded := t.TempDir()
 	calls := parity.Calls(t, agentViewScript, seeded)
-	s, err := Open(ctx, seeded, time.Second)
+	s, err := store.Open(ctx, seeded, time.Second)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -38,7 +39,7 @@ func TestAgentViewParity(t *testing.T) {
 
 // checkAgentViewCall runs the Go reader that one recorded call names, and compares its result with the call. heard
 // collects the agent ids the refresh hook reports.
-func checkAgentViewCall(t *testing.T, s *Store, heard *[]string, call parity.Call) {
+func checkAgentViewCall(t *testing.T, s *store.Store, heard *[]string, call parity.Call) {
 	t.Helper()
 	ctx := t.Context()
 	switch call.Fn {
@@ -57,7 +58,7 @@ func checkAgentViewCall(t *testing.T, s *Store, heard *[]string, call parity.Cal
 		index, err := s.AgentViewIndex(ctx)
 		sameOrError(t, call, index, err)
 	case "liveViews":
-		sameOrError(t, call, LiveViews(parity.Arg[map[string]orchd.AgentView](t, call, 0)), nil)
+		sameOrError(t, call, store.LiveViews(parity.Arg[map[string]orchd.AgentView](t, call, 0)), nil)
 	case "environmentOf":
 		environment, err := s.EnvironmentOf(ctx, parity.Arg[string](t, call, 0))
 		sameOrError(t, call, environment, err)
@@ -82,7 +83,7 @@ func replayAgentViewOverGo(t *testing.T, calls []parity.Call) {
 	t.Helper()
 	ctx := t.Context()
 	fresh := t.TempDir()
-	written, err := Open(ctx, fresh, time.Second)
+	written, err := store.Open(ctx, fresh, time.Second)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -130,13 +131,13 @@ func hostOf(t *testing.T, calls []parity.Call) orchd.HostIdentity {
 // seedAgentView writes the rows the script's seed writes, in the same order, with the same ids and
 // times. A row whose writer is not ported yet is a plain INSERT, and the comment names the Go file that
 // will own it. EnsureHost is the Go writer of the hosts row.
-func seedAgentView(t *testing.T, s *Store, local orchd.HostIdentity) {
+func seedAgentView(t *testing.T, s *store.Store, local orchd.HostIdentity) {
 	t.Helper()
 	ctx := t.Context()
 	far := orchd.HostIdentity{Id: "far-host", Name: "far", Os: orchd.HostOsLinux}
 	exec := func(query string, args ...any) {
 		t.Helper()
-		if _, err := s.db.Exec(ctx, stmt(query, args...)); err != nil {
+		if _, err := s.DB().Exec(ctx, store.Stmt(query, args...)); err != nil {
 			t.Fatal(err)
 		}
 	}

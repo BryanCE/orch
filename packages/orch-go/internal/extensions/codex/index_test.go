@@ -1,6 +1,7 @@
-package codex
+package codex_test
 
 import (
+	"github.com/BryanCE/orch/packages/orch-go/internal/extensions/codex"
 	"reflect"
 	"strings"
 	"testing"
@@ -21,9 +22,9 @@ func TestNotifySessionPath(t *testing.T) {
 	for _, tc := range cases {
 		t.Run(tc.name, func(t *testing.T) {
 			getenv := func(key string) string { return tc.env[key] }
-			got := NotifySessionPath(getenv)
+			got := codex.NotifySessionPath(getenv)
 			if !reflect.DeepEqual(got, tc.want) {
-				t.Fatalf("NotifySessionPath() = %v, want %v", got, tc.want)
+				t.Fatalf("codex.NotifySessionPath() = %v, want %v", got, tc.want)
 			}
 		})
 	}
@@ -36,12 +37,12 @@ func TestNotifyReports(t *testing.T) {
 		output      orchd.Optional[string]
 		sessionPath orchd.Optional[string]
 		finishedAt  int64
-		want        notifyReport
+		want        codex.NotifyReport
 	}{
 		{
 			name:       "no output reports done with no text",
 			finishedAt: 5,
-			want: notifyReport{Status: NotifyStatus{
+			want: codex.NotifyReport{Status: codex.NotifyStatus{
 				State:      orchd.AgentStateDone,
 				Project:    "/repo",
 				FinishedAt: 5,
@@ -52,22 +53,22 @@ func TestNotifyReports(t *testing.T) {
 			output:      orchd.Some(`{"type":"agent-turn-complete","last-assistant-message":"  all done  "}`),
 			sessionPath: orchd.Some("/logs/a.jsonl"),
 			finishedAt:  9,
-			want: notifyReport{
-				Status: NotifyStatus{
+			want: codex.NotifyReport{
+				Status: codex.NotifyStatus{
 					State:       orchd.AgentStateDone,
 					LastText:    orchd.Some("all done"),
 					SessionPath: orchd.Some("/logs/a.jsonl"),
 					Project:     "/repo",
 					FinishedAt:  9,
 				},
-				Result: &NotifyResult{Text: "all done", SessionPath: orchd.Some("/logs/a.jsonl"), FinishedAt: 9},
+				Result: &codex.NotifyResult{Text: "all done", SessionPath: orchd.Some("/logs/a.jsonl"), FinishedAt: 9},
 			},
 		},
 		{
 			name:       "permission request reports blocked with no result",
 			output:     orchd.Some(`{"type":"PermissionRequest"}`),
 			finishedAt: 7,
-			want: notifyReport{Status: NotifyStatus{
+			want: codex.NotifyReport{Status: codex.NotifyStatus{
 				State:      orchd.AgentStateBlocked,
 				Project:    "/repo",
 				FinishedAt: 7,
@@ -77,22 +78,22 @@ func TestNotifyReports(t *testing.T) {
 			name:       "long final text is truncated in the status and kept whole in the result",
 			output:     orchd.Some(`{"type":"agent-turn-complete","last-assistant-message":"` + longText + `"}`),
 			finishedAt: 11,
-			want: notifyReport{
-				Status: NotifyStatus{
+			want: codex.NotifyReport{
+				Status: codex.NotifyStatus{
 					State:      orchd.AgentStateDone,
 					LastText:   orchd.Some(strings.Repeat("a", 397) + "..."),
 					Project:    "/repo",
 					FinishedAt: 11,
 				},
-				Result: &NotifyResult{Text: longText, FinishedAt: 11},
+				Result: &codex.NotifyResult{Text: longText, FinishedAt: 11},
 			},
 		},
 	}
 	for _, tc := range cases {
 		t.Run(tc.name, func(t *testing.T) {
-			got := NotifyReports(tc.output, tc.sessionPath, "/repo", tc.finishedAt, 400)
+			got := codex.NotifyReports(tc.output, tc.sessionPath, "/repo", tc.finishedAt, 400)
 			if !reflect.DeepEqual(got, tc.want) {
-				t.Fatalf("NotifyReports() = %#v, want %#v", got, tc.want)
+				t.Fatalf("codex.NotifyReports() = %#v, want %#v", got, tc.want)
 			}
 		})
 	}

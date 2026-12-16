@@ -1,8 +1,9 @@
-package orch
+package orch_test
 
 import (
 	"context"
 	"errors"
+	"github.com/BryanCE/orch/packages/orch-go/internal/grants/orch"
 	"testing"
 	"time"
 
@@ -25,7 +26,7 @@ func openGrantStore(t *testing.T) (*store.Store, context.Context) {
 
 func TestOrchGrantsApproval(t *testing.T) {
 	db, ctx := openGrantStore(t)
-	guard := OrchGrants(ctx, db, types.GrantSettings{ApprovalTTLMS: 50}, true, func() time.Time { return time.UnixMilli(10) })
+	guard := orch.OrchGrants(ctx, db, types.GrantSettings{ApprovalTTLMS: 50}, true, func() time.Time { return time.UnixMilli(10) })
 	request, err := guard.Request(ctx, types.GrantAction{Kind: types.GrantKindCommandRun, Params: map[string]string{"command": "echo"}}, orchd.Optional[string]{}, false)
 	if err != nil {
 		t.Fatal(err)
@@ -37,8 +38,8 @@ func TestOrchGrantsApproval(t *testing.T) {
 	if expires != 60 {
 		t.Fatalf("expiry = %v, want 60", expires)
 	}
-	if err := requirePending(ctx, db, request.Id); err == nil {
-		t.Fatal("requirePending accepted an already decided request")
+	if err := orch.RequirePending(ctx, db, request.Id); err == nil {
+		t.Fatal("orch.RequirePending accepted an already decided request")
 	}
 	if _, err := guard.Approve(ctx, request.Id); err == nil {
 		t.Fatal("second approval passed")
@@ -49,7 +50,7 @@ func TestOrchGrantsApproval(t *testing.T) {
 
 func TestOrchGrantsUnchosenAndSigningOff(t *testing.T) {
 	db, ctx := openGrantStore(t)
-	guard := OrchGrants(ctx, db, types.GrantSettings{ApprovalTTLMS: 50}, false, func() time.Time { return time.UnixMilli(10) })
+	guard := orch.OrchGrants(ctx, db, types.GrantSettings{ApprovalTTLMS: 50}, false, func() time.Time { return time.UnixMilli(10) })
 	signing, err := guard.Signing(ctx)
 	if err != nil || signing != nil {
 		t.Fatalf("Signing() = (%v, %v), want (nil, nil)", signing, err)
@@ -61,7 +62,7 @@ func TestOrchGrantsUnchosenAndSigningOff(t *testing.T) {
 	}
 	if _, err := guard.Challenge(ctx, "request"); err == nil {
 		t.Fatal("Challenge() passed for orch's own grant layer")
-	} else if refusalErr, ok := guardRefusal(err); !ok || refusalErr.Code != "signing-off" || refusalErr.Message != noSignature {
+	} else if refusalErr, ok := guardRefusal(err); !ok || refusalErr.Code != "signing-off" || refusalErr.Message != orch.NoSignature {
 		t.Fatalf("Challenge() error = %T %v, want signing-off refusal", err, err)
 	}
 	if _, err := guard.ApproveSigned(ctx, "request", "nonce", "signature"); err == nil {
@@ -71,11 +72,11 @@ func TestOrchGrantsUnchosenAndSigningOff(t *testing.T) {
 
 func TestOrchGrantsDenyAndUnknownRequest(t *testing.T) {
 	db, ctx := openGrantStore(t)
-	guard := OrchGrants(ctx, db, types.GrantSettings{}, true, func() time.Time { return time.UnixMilli(20) })
-	if err := requirePending(ctx, db, "missing"); err == nil {
-		t.Fatal("requirePending accepted an unknown request")
+	guard := orch.OrchGrants(ctx, db, types.GrantSettings{}, true, func() time.Time { return time.UnixMilli(20) })
+	if err := orch.RequirePending(ctx, db, "missing"); err == nil {
+		t.Fatal("orch.RequirePending accepted an unknown request")
 	} else if refusalErr, ok := guardRefusal(err); !ok || refusalErr.Code != "unknown" {
-		t.Fatalf("requirePending() error = %T %v, want unknown refusal", err, err)
+		t.Fatalf("orch.RequirePending() error = %T %v, want unknown refusal", err, err)
 	}
 	request, err := guard.Request(ctx, types.GrantAction{Kind: types.GrantKindCommandRun, Params: map[string]string{"command": "false"}}, orchd.Optional[string]{}, false)
 	if err != nil {

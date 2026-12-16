@@ -1,6 +1,7 @@
-package commands
+package commands_test
 
 import (
+	"github.com/BryanCE/orch/packages/orch-go/internal/commands"
 	"github.com/BryanCE/orch/packages/orch-go/internal/orchd"
 
 	"testing"
@@ -24,9 +25,9 @@ func TestSelectionParity(t *testing.T) {
 	for _, call := range parity.Calls(t, "scripts/parity/commands/selection.ts") {
 		switch call.Fn {
 		case "agentFlags":
-			parity.Same(t, call, AgentFlags(parity.Arg[cli.ParsedFlags](t, call, 0)))
+			parity.Same(t, call, commands.AgentFlags(parity.Arg[cli.ParsedFlags](t, call, 0)))
 		case "adapterIdOrDie":
-			adapter, err := AdapterIdOrDie(parity.Arg[string](t, call, 0))
+			adapter, err := commands.AdapterIdOrDie(parity.Arg[string](t, call, 0))
 			if err != nil {
 				parity.SameError(t, call, err)
 			} else {
@@ -40,7 +41,7 @@ func TestSelectionParity(t *testing.T) {
 				defaultAdapter = parity.Arg[*string](t, call, 1)
 			}
 			settings := defaultAdapterSettings(defaultAdapter)
-			adapter, err := PickAdapter(flags, settings)
+			adapter, err := commands.PickAdapter(flags, settings)
 			if err != nil {
 				parity.SameError(t, call, err)
 			} else {
@@ -50,7 +51,7 @@ func TestSelectionParity(t *testing.T) {
 			flags := parity.Arg[types.AgentFlags](t, call, 0)
 			settings := defaultAdapterSettings(parity.Arg[*string](t, call, 1))
 			recorded := parity.Arg[orchd.Optional[string]](t, call, 2)
-			adapter, err := AgentAdapter(flags, settings, recorded)
+			adapter, err := commands.AgentAdapter(flags, settings, recorded)
 			if err != nil {
 				parity.SameError(t, call, err)
 			} else {

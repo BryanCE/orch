@@ -1,6 +1,7 @@
-package sinks
+package sinks_test
 
 import (
+	"github.com/BryanCE/orch/packages/orch-go/internal/notify/sinks"
 	"testing"
 
 	"github.com/BryanCE/orch/packages/orch-go/internal/parity"
@@ -21,7 +22,7 @@ func TestRemediationParity(t *testing.T) {
 			value := parity.Arg[string](t, call, 2)
 			declared = &value
 		}
-		got := NotifierRemediation(parity.Arg[string](t, call, 0), config.Command, declared)
+		got := sinks.NotifierRemediation(parity.Arg[string](t, call, 0), config.Command, declared)
 		parity.Same(t, call, got)
 	}
 }

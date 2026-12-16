@@ -1,6 +1,7 @@
-package status
+package status_test
 
 import (
+	"github.com/BryanCE/orch/packages/orch-go/internal/commands/status"
 	"testing"
 
 	"github.com/BryanCE/orch/packages/orch-go/internal/orchd"
@@ -12,12 +13,12 @@ func TestStatusFetchParity(t *testing.T) {
 		t.Run(call.Fn, func(t *testing.T) {
 			switch call.Fn {
 			case "normalizeStatusRow":
-				row := parity.Arg[statusRow](t, call, 0)
-				parity.Same(t, call, NormalizeStatusRow(row))
+				row := parity.Arg[status.StatusRow](t, call, 0)
+				parity.Same(t, call, status.NormalizeStatusRow(row))
 			case "rowCounts":
-				rows := parity.Arg[[]statusRow](t, call, 0)
+				rows := parity.Arg[[]status.StatusRow](t, call, 0)
 				callerId := parity.Arg[orchd.Optional[string]](t, call, 1)
-				got := RowCounts(rows, callerId)
+				got := status.RowCounts(rows, callerId)
 				parity.Same(t, call, map[string]any{
 					"alive":     got.Alive,
 					"otherLive": got.OtherLive,

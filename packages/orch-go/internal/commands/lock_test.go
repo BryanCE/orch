@@ -1,8 +1,9 @@
-package commands
+package commands_test
 
 import (
 	"context"
 	"encoding/json"
+	"github.com/BryanCE/orch/packages/orch-go/internal/commands"
 	"os"
 	"os/exec"
 	"runtime"
@@ -20,22 +21,22 @@ func TestDecodeLockVerdict(t *testing.T) {
 	if err := json.Unmarshal([]byte(`{"verdict":"run","patterns":["bun test"]}`), &result); err != nil {
 		t.Fatal(err)
 	}
-	verdict, err := decodeLockVerdict(result)
+	verdict, err := commands.DecodeLockVerdict(result)
 	if err != nil || verdict.Verdict != "run" || len(verdict.Patterns) != 1 || verdict.Patterns[0] != "bun test" {
 		t.Fatalf("verdict = %+v, %v", verdict, err)
 	}
 }
 
 func TestJsRoundHalfUp(t *testing.T) {
-	if jsRound(2.5) != 3 || jsRound(-2.5) != -2 || jsRound(1.4) != 1 {
+	if commands.JsRound(2.5) != 3 || commands.JsRound(-2.5) != -2 || commands.JsRound(1.4) != 1 {
 		t.Fatal("rounds as JavaScript does")
 	}
 }
 
 func TestShellPathFollowsShell(t *testing.T) {
 	t.Setenv("SHELL", "/bin/custom")
-	if shellPath() != "/bin/custom" {
-		t.Fatalf("shell = %s", shellPath())
+	if commands.ShellPath() != "/bin/custom" {
+		t.Fatalf("shell = %s", commands.ShellPath())
 	}
 }
 
@@ -83,7 +84,7 @@ func TestLockHelperProcess(t *testing.T) {
 
 func TestRunShellExitCodeAndHeldEnv(t *testing.T) {
 	t.Setenv(lockHelperEnv, "1")
-	run := ShellOn(helperShell)
+	run := commands.ShellOn(helperShell)
 	if code := run(context.Background(), "exit 3", nil); code != 3 {
 		t.Fatalf("code = %d", code)
 	}
@@ -91,17 +92,17 @@ func TestRunShellExitCodeAndHeldEnv(t *testing.T) {
 		t.Fatalf("held env code = %d", code)
 	}
 	if runtime.GOOS != "windows" {
-		if code := run(context.Background(), "kill", nil); code != exitSignalBase {
+		if code := run(context.Background(), "kill", nil); code != commands.ExitSignalBase {
 			t.Fatalf("signal code = %d", code)
 		}
 	}
 }
 
 func TestRunShellStartFailure(t *testing.T) {
-	run := ShellOn(func(ctx context.Context, _ string, _ ...string) *exec.Cmd {
+	run := commands.ShellOn(func(ctx context.Context, _ string, _ ...string) *exec.Cmd {
 		return exec.CommandContext(ctx, "/no/such/command")
 	})
-	if code := run(context.Background(), "true", nil); code != exitCommandNotFound {
+	if code := run(context.Background(), "true", nil); code != commands.ExitCommandNotFound {
 		t.Fatalf("code = %d", code)
 	}
 }
@@ -110,7 +111,7 @@ func TestCmdLockRefusesAnEmptyCommand(t *testing.T) {
 	ran := false
 	runner := func(context.Context, string, []string) int { ran = true; return 0 }
 	for _, args := range [][]string{{}, {"--"}, {"--", "  "}, {"extra", "--", "ls"}} {
-		_, err := CmdLock(context.Background(), types.Services{Now: func() time.Time { return time.UnixMilli(0) }}, args, runner)
+		_, err := commands.CmdLock(context.Background(), types.Services{Now: func() time.Time { return time.UnixMilli(0) }}, args, runner)
 		if err == nil || !strings.HasPrefix(err.Error(), "usage: orch lock -- '<command>'") {
 			t.Fatalf("%v: err = %v", args, err)
 		}
@@ -121,18 +122,18 @@ func TestCmdLockRefusesAnEmptyCommand(t *testing.T) {
 }
 
 func TestSettleLockReturnsTheRunPatterns(t *testing.T) {
-	patterns, err := settleLock(lockVerdict{Verdict: "run", Patterns: []string{"bun test"}})
+	patterns, err := commands.SettleLock(commands.LockVerdict{Verdict: "run", Patterns: []string{"bun test"}})
 	if err != nil || len(patterns) != 1 || patterns[0] != "bun test" {
 		t.Fatalf("patterns = %v, %v", patterns, err)
 	}
 }
 
 func TestSettleLockRefusesAGiveUpAndAStillWaitingAnswer(t *testing.T) {
-	_, err := settleLock(lockVerdict{Verdict: "gave-up", Pattern: "bun test", Holder: "pid 7", WaitedMs: 200_000})
+	_, err := commands.SettleLock(commands.LockVerdict{Verdict: "gave-up", Pattern: "bun test", Holder: "pid 7", WaitedMs: 200_000})
 	if err == nil || !strings.HasPrefix(err.Error(), "orch lock: gave up on \"bun test\" after 200s") {
 		t.Fatalf("gave-up err = %v", err)
 	}
-	_, err = settleLock(lockVerdict{Verdict: "wait", Pattern: "bun test"})
+	_, err = commands.SettleLock(commands.LockVerdict{Verdict: "wait", Pattern: "bun test"})
 	if err == nil || !strings.Contains(err.Error(), "still reports a wait") {
 		t.Fatalf("wait err = %v", err)
 	}

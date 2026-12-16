@@ -1,6 +1,7 @@
-package units
+package units_test
 
 import (
+	"github.com/BryanCE/orch/packages/orch-go/internal/units"
 	"testing"
 
 	"github.com/BryanCE/orch/packages/orch-go/internal/parity"
@@ -13,14 +14,14 @@ func TestUnitsParity(t *testing.T) {
 			continue
 		}
 		got := map[string]int{
-			"MS_PER_SECOND": MSPerSecond, "SECONDS_PER_MINUTE": SecondsPerMinute,
-			"MINUTES_PER_HOUR": MinutesPerHour, "HOURS_PER_DAY": HoursPerDay,
-			"SECONDS_PER_HOUR": SecondsPerHour, "SECONDS_PER_DAY": SecondsPerDay,
-			"MS_PER_MINUTE": MSPerMinute, "MS_PER_HOUR": msPerHour, "MS_PER_DAY": MSPerDay,
-			"NS_PER_MS": NSPerMS, "BYTES_PER_KIB": BytesPerKiB, "KIB_PER_MIB": KiBPerMiB,
-			"BYTES_PER_MIB": BytesPerMiB, "PERCENT": percent,
-			"PRIVATE_FILE_MODE": PrivateFileMode, "PRIVATE_DIR_MODE": PrivateDirMode,
-			"EXECUTABLE_FILE_MODE": executableFileMode,
+			"MS_PER_SECOND": units.MSPerSecond, "SECONDS_PER_MINUTE": units.SecondsPerMinute,
+			"MINUTES_PER_HOUR": units.MinutesPerHour, "HOURS_PER_DAY": units.HoursPerDay,
+			"SECONDS_PER_HOUR": units.SecondsPerHour, "SECONDS_PER_DAY": units.SecondsPerDay,
+			"MS_PER_MINUTE": units.MSPerMinute, "MS_PER_HOUR": units.MsPerHour, "MS_PER_DAY": units.MSPerDay,
+			"NS_PER_MS": units.NSPerMS, "BYTES_PER_KIB": units.BytesPerKiB, "KIB_PER_MIB": units.KiBPerMiB,
+			"BYTES_PER_MIB": units.BytesPerMiB, "PERCENT": units.Percent,
+			"PRIVATE_FILE_MODE": units.PrivateFileMode, "PRIVATE_DIR_MODE": units.PrivateDirMode,
+			"EXECUTABLE_FILE_MODE": units.ExecutableFileMode,
 		}
 		parity.Same(t, call, got)
 	}

@@ -1,8 +1,9 @@
-package lifecycle
+package lifecycle_test
 
 import (
 	"fmt"
 	"github.com/BryanCE/orch/packages/orch-go/internal/commands/commandstest"
+	"github.com/BryanCE/orch/packages/orch-go/internal/commands/lifecycle"
 	"testing"
 
 	"github.com/BryanCE/orch/packages/orch-go/internal/commands"
@@ -36,7 +37,7 @@ func TestCmdNewParity(t *testing.T) {
 			})
 			services := types.DaemonClient{OrchDir: types.OrchDir(dir), Settings: clienttest.DefaultSettings(t, dir)}
 			var err error
-			output := commandstest.Capture(commands.Stdout, func() { err = CmdNew(t.Context(), services, args) })
+			output := commandstest.Capture(commands.Stdout, func() { err = lifecycle.CmdNew(t.Context(), services, args) })
 			var message *string
 			if err != nil {
 				text := err.Error()

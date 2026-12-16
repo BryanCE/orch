@@ -1,4 +1,4 @@
-package services
+package services_test
 
 import (
 	"testing"
@@ -6,6 +6,7 @@ import (
 
 	"github.com/BryanCE/orch/packages/orch-go/internal/log"
 	"github.com/BryanCE/orch/packages/orch-go/internal/orchd"
+	"github.com/BryanCE/orch/packages/orch-go/internal/services"
 	"github.com/BryanCE/orch/packages/orch-go/internal/settings"
 	"github.com/BryanCE/orch/packages/orch-go/internal/types"
 )
@@ -19,7 +20,7 @@ func TestCreateServicesUsesProvidedServices(t *testing.T) {
 	manager := settings.FileSettingsManager(reg, orchDir)
 	logger := log.CreateLogger(types.LoggerOptions{File: log.LogFile(orchDir), Level: types.LogLevelInfo, Proc: orchd.Cli, Now: time.Now})
 	host := types.Host{Os: types.HostOsLinux, Wsl: true}
-	services, err := CreateServices(reg, ServicesOptions{OrchDir: orchd.Some(orchDir), Settings: manager, Logger: logger, Host: &host})
+	services, err := services.CreateServices(reg, services.ServicesOptions{OrchDir: orchd.Some(orchDir), Settings: manager, Logger: logger, Host: &host})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -42,7 +43,7 @@ func TestCreateServicesBuildsMissingServices(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	services, err := CreateServices(reg)
+	services, err := services.CreateServices(reg)
 	if err != nil {
 		t.Fatal(err)
 	}

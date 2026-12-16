@@ -1,6 +1,7 @@
-package store
+package store_test
 
 import (
+	"github.com/BryanCE/orch/packages/orch-go/internal/store"
 	"testing"
 	"time"
 
@@ -14,7 +15,7 @@ func TestCouncilRowsParity(t *testing.T) {
 	ctx := t.Context()
 	seeded := t.TempDir()
 	calls := parity.Calls(t, councilRowsParityScript, seeded)
-	s, err := Open(ctx, seeded, time.Second)
+	s, err := store.Open(ctx, seeded, time.Second)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -30,7 +31,7 @@ func TestCouncilRowsParity(t *testing.T) {
 	requireParityCalls(t, calls, parity.Calls(t, councilRowsParityScript, fresh, "--read-only"))
 }
 
-func replayCouncilCall(t *testing.T, s *Store, call parity.Call) {
+func replayCouncilCall(t *testing.T, s *store.Store, call parity.Call) {
 	ctx := t.Context()
 	switch call.Fn {
 	case "councilAt":
@@ -55,7 +56,7 @@ func replayCouncilCall(t *testing.T, s *Store, call parity.Call) {
 
 func writeCouncilFixture(t *testing.T, dir string) {
 	ctx := t.Context()
-	written, err := Open(ctx, dir, time.Second)
+	written, err := store.Open(ctx, dir, time.Second)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -70,7 +71,7 @@ func writeCouncilFixture(t *testing.T, dir string) {
 	if err := written.InsertCouncil(ctx, council, members); err != nil {
 		t.Fatal(err)
 	}
-	if err := written.AskReview(ctx, ReviewRequest{DispatchID: "dispatch-a", CouncilID: council.Id, Round: 1, Member: "Ada", AskedAt: 11}); err != nil {
+	if err := written.AskReview(ctx, store.ReviewRequest{DispatchID: "dispatch-a", CouncilID: council.Id, Round: 1, Member: "Ada", AskedAt: 11}); err != nil {
 		t.Fatal(err)
 	}
 	if err := written.ScoreReview(ctx, "dispatch-a", 12, types.ReviewOutcomeScored{Score: 8}); err != nil {

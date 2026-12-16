@@ -1,6 +1,7 @@
-package claude
+package claude_test
 
 import (
+	"github.com/BryanCE/orch/packages/orch-go/internal/extensions/claude"
 	"testing"
 
 	"github.com/BryanCE/orch/packages/orch-go/internal/parity"
@@ -17,13 +18,13 @@ func TestVocabularyParity(t *testing.T) {
 		case "REPORTED_EVENTS":
 			checkReportedEvents(t, recorded)
 		case "CLASSIC_EVENT_PREFIX":
-			parity.Same(t, recorded, classicEventPrefix)
+			parity.Same(t, recorded, claude.ClassicEventPrefix)
 		case "EVENT_ENVELOPE_FIELDS":
 			checkEnvelopeFields(t, recorded)
 		case "CLAUDE_MOD_SUPPORTED":
-			parity.Same(t, recorded, ClaudeModSupported)
+			parity.Same(t, recorded, claude.ClaudeModSupported)
 		case "CLAUDE_HOOKS_SUPPORTED":
-			parity.Same(t, recorded, ClaudeHooksSupported)
+			parity.Same(t, recorded, claude.ClaudeHooksSupported)
 		default:
 			t.Fatalf("unknown parity value %q", recorded.Fn)
 		}
@@ -37,19 +38,19 @@ func checkEffortLevels(t *testing.T, recorded parity.Call) {
 	}
 	parity.Same(t, recorded, efforts)
 	for level, effort := range efforts {
-		if got, ok := EffortOf(level); !ok || got != effort {
+		if got, ok := claude.EffortOf(level); !ok || got != effort {
 			t.Errorf("EffortOf(%v) = %q, %v, want %q", level, got, ok, effort)
 		}
 	}
-	if _, ok := EffortOf("none"); ok {
+	if _, ok := claude.EffortOf("none"); ok {
 		t.Error("EffortOf(none) reports a word, want none")
 	}
 }
 
 func checkToolVocabulary(t *testing.T, recorded parity.Call) {
 	parity.Same(t, recorded, types.ToolVocabulary{
-		Reads: ToolClassRead.Names(), Writes: ToolClassWrite.Names(),
-		PathField: PathField, Shells: ToolClassShell.Names(),
+		Reads: claude.ToolClassRead.Names(), Writes: claude.ToolClassWrite.Names(),
+		PathField: claude.PathField, Shells: claude.ToolClassShell.Names(),
 	})
 }
 
@@ -64,7 +65,7 @@ func checkEnvelopeFields(t *testing.T, recorded parity.Call) {
 	envelope := []string{"cwd", "hook_event_name", "permission_mode", "prompt_id", "scratchpad_dir", "session_id", "tool_use_id", "transcript_path"}
 	parity.Same(t, recorded, envelope)
 	for _, field := range envelope {
-		if !isEnvelopeField(field) {
+		if !claude.IsEnvelopeField(field) {
 			t.Errorf("isEnvelopeField(%q) = false, want true", field)
 		}
 	}

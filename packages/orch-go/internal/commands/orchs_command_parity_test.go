@@ -1,7 +1,8 @@
-package commands
+package commands_test
 
 import (
 	"fmt"
+	"github.com/BryanCE/orch/packages/orch-go/internal/commands"
 	"strings"
 	"testing"
 
@@ -27,11 +28,11 @@ func TestCmdOrchsParity(t *testing.T) {
 				return clienttest.Reply{Result: `{"orchs":[{"id":"orch-a","name":"alpha","label":null,"harness":"pi","space":null,"host":"local","cwd":"/project","project":"/project"}]}`}
 			})
 			services := types.Services{OrchDir: types.OrchDir(dir), Settings: clienttest.DefaultSettings(t, dir)}
-			previous := Stdout
+			previous := commands.Stdout
 			var output strings.Builder
-			Stdout = outputpkg.New(&output)
-			err := CmdOrchs(t.Context(), services, args)
-			Stdout = previous
+			commands.Stdout = outputpkg.New(&output)
+			err := commands.CmdOrchs(t.Context(), services, args)
+			commands.Stdout = previous
 			var message *string
 			if err != nil {
 				text := err.Error()

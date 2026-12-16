@@ -1,6 +1,7 @@
-package adapters
+package adapters_test
 
 import (
+	"github.com/BryanCE/orch/packages/orch-go/internal/adapters"
 	"os"
 	"path/filepath"
 	"testing"
@@ -24,11 +25,11 @@ func TestSessionParity(t *testing.T) {
 			if len(call.Args) > 0 && string(call.Args[0]) != "null" {
 				path = orchd.Some(parity.Arg[string](t, call, 0))
 			}
-			parity.Same(t, call, ParseSession(path))
+			parity.Same(t, call, adapters.ParseSession(path))
 		case "blockText":
-			parity.Same(t, call, BlockText(parity.Arg[*schema.Value](t, call, 0)))
+			parity.Same(t, call, adapters.BlockText(parity.Arg[*schema.Value](t, call, 0)))
 		case "isToolCallContentBlock":
-			parity.Same(t, call, IsToolCallContentBlock(parity.Arg[*schema.Value](t, call, 0)))
+			parity.Same(t, call, adapters.IsToolCallContentBlock(parity.Arg[*schema.Value](t, call, 0)))
 		default:
 			t.Fatalf("unknown parity function %s", call.Fn)
 		}
@@ -36,7 +37,7 @@ func TestSessionParity(t *testing.T) {
 }
 
 func TestSessionMissingPath(t *testing.T) {
-	data := ParseSession(orchd.Optional[string]{})
+	data := adapters.ParseSession(orchd.Optional[string]{})
 	if data.Exists || data.Path != "" || data.Entries == nil {
 		t.Fatalf("unexpected empty session: %#v", data)
 	}
@@ -48,7 +49,7 @@ func TestSessionCountsAMessageStampedWithMilliseconds(t *testing.T) {
 	if err := os.WriteFile(path, []byte(line), 0o644); err != nil {
 		t.Fatal(err)
 	}
-	data := ParseSession(orchd.Some(path))
+	data := adapters.ParseSession(orchd.Some(path))
 	if data.Turns != 1 || !data.LastAssistant.Set || data.LastAssistant.Value != "ready" {
 		t.Fatalf("ParseSession = %#v, want one turn with the answer", data)
 	}

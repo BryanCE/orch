@@ -1,6 +1,7 @@
-package shared
+package shared_test
 
 import (
+	"github.com/BryanCE/orch/packages/orch-go/internal/shared"
 	"testing"
 
 	"github.com/BryanCE/orch/packages/orch-go/internal/orchd"
@@ -13,7 +14,7 @@ func TestDisplayNameParity(t *testing.T) {
 		case "displayName":
 			name := parity.Arg[orchd.Optional[string]](t, call, 0)
 			key := parity.Arg[string](t, call, 1)
-			parity.Same(t, call, DisplayName(name, key))
+			parity.Same(t, call, shared.DisplayName(name, key))
 		default:
 			t.Fatalf("unknown parity function %q", call.Fn)
 		}

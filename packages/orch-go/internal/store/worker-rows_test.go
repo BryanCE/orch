@@ -1,7 +1,8 @@
-package store
+package store_test
 
 import (
 	"context"
+	"github.com/BryanCE/orch/packages/orch-go/internal/store"
 	"testing"
 	"time"
 
@@ -11,7 +12,7 @@ import (
 func TestWorkerRowsParity(t *testing.T) {
 	dir := t.TempDir()
 	calls := parity.Calls(t, "scripts/parity/store/worker-rows.ts", dir)
-	s, err := Open(context.Background(), dir, time.Second)
+	s, err := store.Open(context.Background(), dir, time.Second)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -29,7 +30,7 @@ func TestWorkerRowsParity(t *testing.T) {
 		t.Fatal(err)
 	}
 	goDir := t.TempDir()
-	gs, err := Open(context.Background(), goDir, time.Second)
+	gs, err := store.Open(context.Background(), goDir, time.Second)
 	if err != nil {
 		t.Fatal(err)
 	}

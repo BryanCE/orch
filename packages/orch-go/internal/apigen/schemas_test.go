@@ -1,12 +1,16 @@
-package apigen
+package apigen_test
 
-import "testing"
+import (
+	"testing"
+
+	"github.com/BryanCE/orch/packages/orch-go/internal/apigen"
+)
 
 func TestSchemasKeepTheDocumentsKeyOrder(t *testing.T) {
 	document := `{"openapi":"3.1.0","components":{"schemas":{"B":{"type":"object","properties":{"z":{"type":"string"},"a":{"type":"number"}}},"A":{"type":"string"}}},
 		"x-orch-methods":{"ping":{"params":{"type":"null"},"result":{"$ref":"#/components/schemas/B"}}},
 		"x-orch-checks":[{"name":"non-blank","message":"must not be blank"}]}`
-	got, err := schemasJSON([]byte(document))
+	got, err := apigen.SchemasJSON([]byte(document))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -17,7 +21,7 @@ func TestSchemasKeepTheDocumentsKeyOrder(t *testing.T) {
 }
 
 func TestSchemasOfADocumentWithoutTheSectionsAreEmpty(t *testing.T) {
-	got, err := schemasJSON([]byte(`{"openapi":"3.1.0"}`))
+	got, err := apigen.SchemasJSON([]byte(`{"openapi":"3.1.0"}`))
 	if err != nil {
 		t.Fatal(err)
 	}

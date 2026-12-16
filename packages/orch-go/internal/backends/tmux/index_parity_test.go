@@ -1,8 +1,9 @@
-package tmux
+package tmux_test
 
 import (
 	"context"
 	"errors"
+	"github.com/BryanCE/orch/packages/orch-go/internal/backends/tmux"
 	"testing"
 	"time"
 
@@ -12,7 +13,7 @@ import (
 
 // homeReplying is a tmux backend whose home commands answer reply, or fail with failure when it is set.
 // Every argv it is asked to run is appended to argv.
-func homeReplying(reply string, failure *string, argv *[][]string) *TmuxBackend {
+func homeReplying(reply string, failure *string, argv *[][]string) *tmux.TmuxBackend {
 	observe := func(types.ToolExecRecord) {}
 	homeExec := func(_ context.Context, args []string) (string, error) {
 		*argv = append(*argv, args)
@@ -21,7 +22,7 @@ func homeReplying(reply string, failure *string, argv *[][]string) *TmuxBackend 
 		}
 		return reply, nil
 	}
-	return tmuxBackendOf(nil, func(string) string { return "" }, homeExec, observe, time.Now)
+	return tmux.TmuxBackendOf(nil, func(string) string { return "" }, homeExec, observe, time.Now)
 }
 
 func TestTmuxBackendParity(t *testing.T) {
@@ -31,11 +32,11 @@ func TestTmuxBackendParity(t *testing.T) {
 		t.Run(call.Fn, func(t *testing.T) {
 			switch call.Fn {
 			case "tmuxBackend.id":
-				parity.Same(t, call, NewTmuxBackend(noEnv, time.Now, func(types.ToolExecRecord) {}).ID())
+				parity.Same(t, call, tmux.NewTmuxBackend(noEnv, time.Now, func(types.ToolExecRecord) {}).ID())
 			case "tmuxBackend.offers":
-				parity.Same(t, call, NewTmuxBackend(noEnv, time.Now, func(types.ToolExecRecord) {}).Offers())
+				parity.Same(t, call, tmux.NewTmuxBackend(noEnv, time.Now, func(types.ToolExecRecord) {}).Offers())
 			case "tmuxBackend.install":
-				parity.Same(t, call, NewTmuxBackend(noEnv, time.Now, func(types.ToolExecRecord) {}).Install())
+				parity.Same(t, call, tmux.NewTmuxBackend(noEnv, time.Now, func(types.ToolExecRecord) {}).Install())
 			case "createHome":
 				reply := parity.Arg[string](t, call, 0)
 				failure := parity.Arg[*string](t, call, 1)

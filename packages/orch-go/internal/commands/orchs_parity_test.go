@@ -1,6 +1,7 @@
-package commands
+package commands_test
 
 import (
+	"github.com/BryanCE/orch/packages/orch-go/internal/commands"
 	"testing"
 
 	"github.com/BryanCE/orch/packages/orch-go/internal/orchd"
@@ -14,7 +15,7 @@ func TestOrchsParity(t *testing.T) {
 			case "matchOrchs":
 				orchs := parity.Arg[[]orchd.PeerOrch](t, call, 0)
 				target := parity.Arg[string](t, call, 1)
-				parity.Same(t, call, MatchOrchs(orchs, target))
+				parity.Same(t, call, commands.MatchOrchs(orchs, target))
 			default:
 				t.Fatalf("unknown parity function %q", call.Fn)
 			}

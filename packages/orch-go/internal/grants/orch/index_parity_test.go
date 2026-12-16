@@ -1,7 +1,8 @@
-package orch
+package orch_test
 
 import (
 	"context"
+	"github.com/BryanCE/orch/packages/orch-go/internal/grants/orch"
 	"testing"
 	"time"
 
@@ -14,7 +15,7 @@ func TestOrchGrantsParity(t *testing.T) {
 	ctx := context.Background()
 	settings := types.GrantSettings{KeyName: "orch", ChallengeTTLMS: 1, CallTimeoutMS: 1, ApprovalTTLMS: 50}
 	for _, call := range parity.Calls(t, "scripts/parity/grants/orch/index.ts") {
-		guard := OrchGrants(ctx, nil, settings, parity.Arg[bool](t, call, 0), func() time.Time { return time.UnixMilli(10) })
+		guard := orch.OrchGrants(ctx, nil, settings, parity.Arg[bool](t, call, 0), func() time.Time { return time.UnixMilli(10) })
 		switch call.Fn {
 		case "orchGrants.signing":
 			signing, err := guard.Signing(ctx)

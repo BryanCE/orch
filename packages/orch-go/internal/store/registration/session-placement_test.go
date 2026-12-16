@@ -1,4 +1,4 @@
-package registration
+package registration_test
 
 import (
 	"context"
@@ -10,6 +10,7 @@ import (
 	"github.com/BryanCE/orch/packages/orch-go/internal/parity"
 	"github.com/BryanCE/orch/packages/orch-go/internal/processplace"
 	"github.com/BryanCE/orch/packages/orch-go/internal/store"
+	"github.com/BryanCE/orch/packages/orch-go/internal/store/registration"
 	"github.com/BryanCE/orch/packages/orch-go/internal/types"
 )
 
@@ -93,7 +94,7 @@ func placeSessionPlacementSteps(t *testing.T, ctx context.Context, s *store.Stor
 		{"agent-b", sessionFor(here, 14, orchd.Some("tmux"), orchd.Some("%9"), orchd.Some("space-b"))},
 		{"agent-two", sessionFor(here, 15, orchd.Optional[string]{}, orchd.Optional[string]{}, orchd.Optional[string]{})},
 	} {
-		if err := PlaceSession(ctx, s, step.id, step.session); err != nil {
+		if err := registration.PlaceSession(ctx, s, step.id, step.session); err != nil {
 			t.Fatal(err)
 		}
 	}

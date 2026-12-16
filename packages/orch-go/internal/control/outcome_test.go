@@ -1,8 +1,9 @@
-package control
+package control_test
 
 import (
 	"context"
 	"encoding/json"
+	"github.com/BryanCE/orch/packages/orch-go/internal/control"
 	"testing"
 	"time"
 
@@ -12,7 +13,7 @@ import (
 )
 
 func TestOutcomeParity(t *testing.T) {
-	prompts := NewPrompts()
+	prompts := control.NewPrompts()
 	for _, call := range parity.Calls(t, "scripts/parity/control/outcome.ts") {
 		switch call.Fn {
 		case "settleControlOutcome":
@@ -41,7 +42,7 @@ func TestOutcomeParity(t *testing.T) {
 }
 
 func TestAwaitControlOutcomeSettledFromAnotherGoroutine(t *testing.T) {
-	prompts := NewPrompts()
+	prompts := control.NewPrompts()
 	report := outcomeReport("goroutine", false)
 	go func() {
 		prompts.SettleControlOutcome(report)
@@ -56,7 +57,7 @@ func TestAwaitControlOutcomeSettledFromAnotherGoroutine(t *testing.T) {
 }
 
 func TestAwaitControlOutcomeTimeout(t *testing.T) {
-	prompts := NewPrompts()
+	prompts := control.NewPrompts()
 	_, err := prompts.AwaitControlOutcome(context.Background(), "timeout-test", 3)
 	if err == nil || err.Error() != "agent took the model command but reported no outcome within 3ms" {
 		t.Fatalf("got %v, want timeout error", err)

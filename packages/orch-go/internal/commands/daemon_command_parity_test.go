@@ -1,7 +1,8 @@
-package commands
+package commands_test
 
 import (
 	"fmt"
+	"github.com/BryanCE/orch/packages/orch-go/internal/commands"
 	"github.com/BryanCE/orch/packages/orch-go/internal/commands/commandstest"
 	"testing"
 
@@ -20,7 +21,7 @@ func TestCmdDaemonCommandParity(t *testing.T) {
 			})
 			services := types.Services{OrchDir: types.OrchDir(dir), Settings: clienttest.DefaultSettings(t, dir)}
 			var err error
-			output := commandstest.Capture(Stdout, func() { err = CmdDaemon(t.Context(), services, args) })
+			output := commandstest.Capture(commands.Stdout, func() { err = commands.CmdDaemon(t.Context(), services, args) })
 			var message *string
 			if err != nil {
 				text := err.Error()

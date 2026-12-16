@@ -1,9 +1,10 @@
-package herdr
+package herdr_test
 
 import (
 	"encoding/json"
 	"testing"
 
+	"github.com/BryanCE/orch/packages/orch-go/internal/backends/herdr"
 	"github.com/BryanCE/orch/packages/orch-go/internal/parity"
 )
 
@@ -21,7 +22,7 @@ func parsed[T any](data json.RawMessage, parse func(json.RawMessage) (T, error))
 }
 
 func TestHerdrReplyUnwrapsResultEnvelope(t *testing.T) {
-	got, err := herdrReply([]byte(`{"result":{"shown":true}}`))
+	got, err := herdr.HerdrReply([]byte(`{"result":{"shown":true}}`))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -32,7 +33,7 @@ func TestHerdrReplyUnwrapsResultEnvelope(t *testing.T) {
 
 func TestHerdrReplyPreservesBareReply(t *testing.T) {
 	input := []byte(`{"shown":true}`)
-	got, err := herdrReply(input)
+	got, err := herdr.HerdrReply(input)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -43,20 +44,20 @@ func TestHerdrReplyPreservesBareReply(t *testing.T) {
 
 // wireChecks maps each parity function of the wire script to the check that compares its Go result.
 var wireChecks = map[string]func(*testing.T, parity.Call){
-	"ParsePane":               checkParsedReply(parse[herdrPane]),
-	"ParseTab":                checkParsedReply(parse[herdrTab]),
-	"ParsePaneListReply":      checkParsedReply(parse[paneListReply]),
-	"ParseTabListReply":       checkParsedReply(parse[tabListReply]),
-	"ParseAgentListReply":     checkParsedReply(parse[agentListReply]),
-	"ParseProcessInfoReply":   checkParsedReply(parse[processInfoReply]),
-	"ParseNotificationAnswer": checkParsedReply(parseNotificationAnswer),
-	"ParseTabOpenReply":       checkParsedReply(parse[tabOpenReply]),
-	"ParseMoveReply":          checkParsedReply(parse[moveReply]),
-	"ParsePaneOpenReply":      checkParsedReply(parse[paneOpenReply]),
-	"ParseLayoutReply":        checkParsedReply(parse[layoutReply]),
-	"ParseWorkspaceOpenReply": checkParsedReply(parse[workspaceOpenReply]),
-	"ParseWorkspaceListReply": checkParsedReply(parse[workspaceListReply]),
-	"ParseShownPanesReply":    checkParsedReply(parse[shownPanesReply]),
+	"ParsePane":               checkParsedReply(herdr.ParsePane),
+	"ParseTab":                checkParsedReply(herdr.ParseTab),
+	"ParsePaneListReply":      checkParsedReply(herdr.ParsePaneListReply),
+	"ParseTabListReply":       checkParsedReply(herdr.ParseTabListReply),
+	"ParseAgentListReply":     checkParsedReply(herdr.ParseAgentListReply),
+	"ParseProcessInfoReply":   checkParsedReply(herdr.ParseProcessInfoReply),
+	"ParseNotificationAnswer": checkParsedReply(herdr.ParseNotificationAnswer),
+	"ParseTabOpenReply":       checkParsedReply(herdr.ParseTabOpenReply),
+	"ParseMoveReply":          checkParsedReply(herdr.ParseMoveReply),
+	"ParsePaneOpenReply":      checkParsedReply(herdr.ParsePaneOpenReply),
+	"ParseLayoutReply":        checkParsedReply(herdr.ParseLayoutReply),
+	"ParseWorkspaceOpenReply": checkParsedReply(herdr.ParseWorkspaceOpenReply),
+	"ParseWorkspaceListReply": checkParsedReply(herdr.ParseWorkspaceListReply),
+	"ParseShownPanesReply":    checkParsedReply(herdr.ParseShownPanesReply),
 	"readNotificationAnswer":  checkNotificationAnswer,
 }
 
@@ -69,7 +70,7 @@ func checkParsedReply[T any](parse func(json.RawMessage) (T, error)) func(*testi
 
 // checkNotificationAnswer compares ReadNotificationAnswer of a call's first argument with the recorded result.
 func checkNotificationAnswer(t *testing.T, call parity.Call) {
-	parity.Same(t, call, ReadNotificationAnswer(parity.Arg[string](t, call, 0)))
+	parity.Same(t, call, herdr.ReadNotificationAnswer(parity.Arg[string](t, call, 0)))
 }
 
 func TestWireParity(t *testing.T) {

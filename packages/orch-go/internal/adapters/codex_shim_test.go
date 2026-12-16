@@ -1,7 +1,8 @@
-package adapters
+package adapters_test
 
 import (
 	"bytes"
+	"github.com/BryanCE/orch/packages/orch-go/internal/adapters"
 	"os"
 	"path/filepath"
 	"slices"
@@ -40,7 +41,7 @@ func installedCodexNotify(t *testing.T, getenv func(string) string) (string, []s
 	t.Helper()
 	var out bytes.Buffer
 	log := &warningLog{}
-	if err := installCodexNotifyShim(getenv, &out, log); err != nil {
+	if err := adapters.XinstallCodexNotifyShim(getenv, &out, log); err != nil {
 		t.Fatal(err)
 	}
 	return out.String(), log.warnings
@@ -121,11 +122,11 @@ func TestDiagnoseCodexNotifyShimReadsWhatInstallWrote(t *testing.T) {
 	getenv, configPath, shim := codexInstall(t)
 	writeTestFile(t, shim, "")
 	reinstall := func() error {
-		return installCodexNotifyShim(getenv, &bytes.Buffer{}, &warningLog{})
+		return adapters.XinstallCodexNotifyShim(getenv, &bytes.Buffer{}, &warningLog{})
 	}
 	diagnosed := func() types.CheckResult {
 		t.Helper()
-		check, err := diagnoseCodexNotifyShim(getenv, reinstall)
+		check, err := adapters.XdiagnoseCodexNotifyShim(getenv, reinstall)
 		if err != nil || check.Id != "codex-notify" || check.Label != "Codex notify shim" {
 			t.Fatalf("diagnose = %+v, %v", check, err)
 		}
@@ -154,7 +155,7 @@ func TestCodexAdapterShimRoleInstallsAndDiagnosesInCodexHome(t *testing.T) {
 	t.Setenv("CODEX_HOME", filepath.Join(home, "codex"))
 	shim := filepath.Join(stubSibling(t), "orch-codex-notify")
 	writeTestFile(t, shim, "")
-	adapter := &codexAdapter{}
+	adapter := &adapters.XcodexAdapter{}
 	before, err := adapter.DiagnoseShim("", types.OrchSettings{}, &warningLog{})
 	if err != nil || before.Status != types.CheckStatusWarn || before.Fix == nil {
 		t.Fatalf("diagnose before install = %+v, %v", before, err)

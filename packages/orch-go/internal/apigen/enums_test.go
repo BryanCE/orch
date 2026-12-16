@@ -1,10 +1,12 @@
-package apigen
+package apigen_test
 
 import (
 	"go/parser"
 	"go/token"
 	"strings"
 	"testing"
+
+	"github.com/BryanCE/orch/packages/orch-go/internal/apigen"
 )
 
 // enumsDocument declares two string enums out of name order, with values out of alphabetical order,
@@ -20,7 +22,7 @@ const enumsDocument = `{
 }`
 
 func TestEnumsSourceWritesEveryStringEnumInDeclarationOrder(t *testing.T) {
-	source, err := enumsSource([]byte(enumsDocument))
+	source, err := apigen.EnumsSource([]byte(enumsDocument))
 	if err != nil {
 		t.Fatalf("enumsSource: %v", err)
 	}
@@ -40,7 +42,7 @@ func TestEnumsSourceWritesEveryStringEnumInDeclarationOrder(t *testing.T) {
 }
 
 func TestEnumsSourceSkipsNullableIntegerAndObjectComponents(t *testing.T) {
-	source, err := enumsSource([]byte(enumsDocument))
+	source, err := apigen.EnumsSource([]byte(enumsDocument))
 	if err != nil {
 		t.Fatalf("enumsSource: %v", err)
 	}
@@ -53,7 +55,7 @@ func TestEnumsSourceSkipsNullableIntegerAndObjectComponents(t *testing.T) {
 }
 
 func TestEnumsSourceIsValidGoInThePackage(t *testing.T) {
-	source, err := enumsSource([]byte(enumsDocument))
+	source, err := apigen.EnumsSource([]byte(enumsDocument))
 	if err != nil {
 		t.Fatalf("enumsSource: %v", err)
 	}
@@ -64,13 +66,13 @@ func TestEnumsSourceIsValidGoInThePackage(t *testing.T) {
 	if err != nil {
 		t.Fatalf("the Go file does not parse: %v\n%s", err, source)
 	}
-	if parsed.Name.Name != Package {
-		t.Fatalf("package = %s, want %s", parsed.Name.Name, Package)
+	if parsed.Name.Name != apigen.Package {
+		t.Fatalf("package = %s, want %s", parsed.Name.Name, apigen.Package)
 	}
 }
 
 func TestEnumsSourceWithNoStringEnumsIsAnEmptyPackage(t *testing.T) {
-	source, err := enumsSource([]byte(`{"components": {"schemas": {"Thing": {"type": "object"}}}}`))
+	source, err := apigen.EnumsSource([]byte(`{"components": {"schemas": {"Thing": {"type": "object"}}}}`))
 	if err != nil {
 		t.Fatalf("enumsSource: %v", err)
 	}

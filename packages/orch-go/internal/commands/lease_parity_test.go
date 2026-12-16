@@ -1,7 +1,8 @@
-package commands
+package commands_test
 
 import (
 	"encoding/json"
+	"github.com/BryanCE/orch/packages/orch-go/internal/commands"
 	"testing"
 
 	"github.com/BryanCE/orch/packages/orch-go/internal/daemon/client/clienttest"
@@ -40,7 +41,7 @@ func TestCmdAdoptParity(t *testing.T) {
 			})
 			services := types.Services{OrchDir: types.OrchDir(dir), Settings: clienttest.DefaultSettings(t, dir)}
 			output := captureStdout(t)
-			err := CmdAdopt(t.Context(), services, nil)
+			err := commands.CmdAdopt(t.Context(), services, nil)
 			var message *string
 			if err != nil {
 				text := err.Error()

@@ -1,8 +1,9 @@
-package lifecycle
+package lifecycle_test
 
 import (
 	"context"
 	"encoding/json"
+	"github.com/BryanCE/orch/packages/orch-go/internal/commands/lifecycle"
 	"testing"
 
 	"github.com/BryanCE/orch/packages/orch-go/internal/cli"
@@ -11,7 +12,7 @@ import (
 )
 
 func TestStateUntilCarriesTheStatus(t *testing.T) {
-	until, err := stateUntil("done")
+	until, err := lifecycle.StateUntil("done")
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -26,7 +27,7 @@ func TestStateUntilCarriesTheStatus(t *testing.T) {
 
 func TestLifecycleTargetsNamed(t *testing.T) {
 	invocation := cli.Invocation{Positional: []string{"a", "b"}}
-	targets, all, err := LifecycleTargets(context.Background(), types.DaemonClient{}, commands.CallerSelf{}, invocation)
+	targets, all, err := lifecycle.LifecycleTargets(context.Background(), types.DaemonClient{}, commands.CallerSelf{}, invocation)
 	if err != nil || all || len(targets) != 2 || targets[0] != "a" || targets[1] != "b" {
 		t.Fatalf("got %v %v %v", targets, all, err)
 	}
@@ -34,7 +35,7 @@ func TestLifecycleTargetsNamed(t *testing.T) {
 
 func TestLifecycleTargetsAllRefusesNonOperator(t *testing.T) {
 	invocation := cli.Invocation{Flags: cli.ParsedFlags{Switches: map[string]bool{"--all": true}}}
-	if _, _, err := LifecycleTargets(context.Background(), types.DaemonClient{}, commands.CallerSelf{}, invocation); err == nil {
+	if _, _, err := lifecycle.LifecycleTargets(context.Background(), types.DaemonClient{}, commands.CallerSelf{}, invocation); err == nil {
 		t.Fatal("expected the non-operator refusal")
 	}
 }

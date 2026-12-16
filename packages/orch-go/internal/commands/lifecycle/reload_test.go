@@ -1,7 +1,8 @@
-package lifecycle
+package lifecycle_test
 
 import (
 	"bytes"
+	"github.com/BryanCE/orch/packages/orch-go/internal/commands/lifecycle"
 	"strings"
 	"testing"
 
@@ -26,7 +27,7 @@ func captureOut(t *testing.T) *bytes.Buffer {
 func TestReportReloadsText(t *testing.T) {
 	out := captureOut(t)
 	reason := "boom"
-	reportReloads([]reloadResult{{Handle: "a", OK: true}, {Handle: "b", OK: false, Reason: orchd.Some(reason)}}, false)
+	lifecycle.ReportReloads([]lifecycle.ReloadResult{{Handle: "a", OK: true}, {Handle: "b", OK: false, Reason: orchd.Some(reason)}}, false)
 	want := "RELOADED a\nFAILED b: boom\nSIGNALED settings\n"
 	if out.String() != want || commands.ExitCode != 1 {
 		t.Fatalf("got %q code %d", out.String(), commands.ExitCode)
@@ -35,7 +36,7 @@ func TestReportReloadsText(t *testing.T) {
 
 func TestReportReloadsJSON(t *testing.T) {
 	out := captureOut(t)
-	reportReloads([]reloadResult{{Handle: "a", OK: true}}, true)
+	lifecycle.ReportReloads([]lifecycle.ReloadResult{{Handle: "a", OK: true}}, true)
 	want := `{"results":[{"handle":"a","ok":true}],"ok":1,"total":1,"hard":false,"signaled":"settings"}` + "\n"
 	if out.String() != want || commands.ExitCode != 0 {
 		t.Fatalf("got %q", out.String())
@@ -44,7 +45,7 @@ func TestReportReloadsJSON(t *testing.T) {
 
 func TestRestartRequest(t *testing.T) {
 	harness := "pi"
-	request, err := restartRequest(types.AgentFlags{AdapterFlag: orchd.Some(harness)}, orchd.Optional[orchd.FormId]{})
+	request, err := lifecycle.RestartRequest(types.AgentFlags{AdapterFlag: orchd.Some(harness)}, orchd.Optional[orchd.FormId]{})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -59,11 +60,11 @@ func TestRestartRequest(t *testing.T) {
 
 func TestRestartLine(t *testing.T) {
 	outcome := wire.LifecycleResult{}
-	if got := restartLine("w", outcome); got != "restarted w.\n" {
+	if got := lifecycle.RestartLine("w", outcome); got != "restarted w.\n" {
 		t.Fatalf("got %q", got)
 	}
 	outcome.Bridge = true
-	if got := restartLine("w", outcome); !strings.HasSuffix(got, "bridge live.\n") {
+	if got := lifecycle.RestartLine("w", outcome); !strings.HasSuffix(got, "bridge live.\n") {
 		t.Fatalf("got %q", got)
 	}
 }

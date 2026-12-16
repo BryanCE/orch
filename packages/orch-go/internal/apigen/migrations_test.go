@@ -1,4 +1,4 @@
-package apigen
+package apigen_test
 
 import (
 	"crypto/sha256"
@@ -8,6 +8,8 @@ import (
 	"strings"
 	"testing"
 	"time"
+
+	"github.com/BryanCE/orch/packages/orch-go/internal/apigen"
 )
 
 func TestMigrationFilesGeneratesDrizzleMigrations(t *testing.T) {
@@ -19,7 +21,7 @@ func TestMigrationFilesGeneratesDrizzleMigrations(t *testing.T) {
 		t.Fatal(err)
 	}
 
-	files, err := MigrationFiles(folder)
+	files, err := apigen.MigrationFiles(folder)
 	if err != nil {
 		t.Fatal(err)
 	}

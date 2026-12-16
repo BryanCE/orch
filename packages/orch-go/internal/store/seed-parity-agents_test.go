@@ -1,7 +1,8 @@
-package store
+package store_test
 
 import (
 	"context"
+	"github.com/BryanCE/orch/packages/orch-go/internal/store"
 	"testing"
 
 	"github.com/BryanCE/orch/packages/orch-go/internal/orchd"
@@ -10,7 +11,7 @@ import (
 
 // seedParityAgents writes the harness and the agent rows a parity script seeds before it writes a row that
 // references an agent: harness "pi", host "host-a", and one agent per id, created at 5.
-func seedParityAgents(ctx context.Context, t *testing.T, s *Store, ids ...string) {
+func seedParityAgents(ctx context.Context, t *testing.T, s *store.Store, ids ...string) {
 	t.Helper()
 	one := int64(1)
 	if err := s.EnsureHarness(ctx, "pi", "pi", &one); err != nil {

@@ -1,6 +1,7 @@
-package verbs
+package verbs_test
 
 import (
+	"github.com/BryanCE/orch/packages/orch-go/internal/commands/verbs"
 	"github.com/BryanCE/orch/packages/orch-go/internal/orchd"
 
 	"fmt"
@@ -38,7 +39,7 @@ func TestCmdModelsParity(t *testing.T) {
 			}
 			var message *string
 			output := commandstest.Capture(commands.Stdout, func() {
-				if err := CmdModels(t.Context(), services, args); err != nil {
+				if err := verbs.CmdModels(t.Context(), services, args); err != nil {
 					text := err.Error()
 					message = &text
 				}

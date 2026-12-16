@@ -1,18 +1,19 @@
-package control
+package control_test
 
 import (
 	"encoding/json"
+	"github.com/BryanCE/orch/packages/orch-go/internal/control"
 	"testing"
 
 	"github.com/BryanCE/orch/packages/orch-go/internal/parity"
 )
 
 func TestEchoParity(t *testing.T) {
-	prompts := NewPrompts()
+	prompts := control.NewPrompts()
 	for _, call := range parity.Calls(t, "scripts/parity/control/echo.ts") {
 		switch call.Fn {
 		case "expectEcho":
-			prompts.ExpectEcho(parity.Arg[string](t, call, 0), parity.Arg[TypedPrompt](t, call, 1))
+			prompts.ExpectEcho(parity.Arg[string](t, call, 0), parity.Arg[control.TypedPrompt](t, call, 1))
 			parity.Same(t, call, json.RawMessage("null"))
 		case "takeEcho":
 			parity.Same(t, call, prompts.TakeEcho(parity.Arg[string](t, call, 0), parity.Arg[string](t, call, 1)))

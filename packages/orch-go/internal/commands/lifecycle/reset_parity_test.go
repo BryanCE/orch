@@ -1,7 +1,8 @@
-package lifecycle
+package lifecycle_test
 
 import (
 	"github.com/BryanCE/orch/packages/orch-go/internal/commands/commandstest"
+	"github.com/BryanCE/orch/packages/orch-go/internal/commands/lifecycle"
 	"strings"
 	"testing"
 
@@ -39,10 +40,10 @@ func TestClearSessionParity(t *testing.T) {
 			services := types.DaemonClient{OrchDir: types.OrchDir(dir), Settings: clienttest.DefaultSettings(t, dir)}
 			target := parity.Arg[string](t, call, 0)
 			steal := parity.Arg[bool](t, call, 1)
-			var result ClearedAgent
+			var result lifecycle.ClearedAgent
 			var err error
 			output := commandstest.Capture(commands.Stdout, func() {
-				result, err = ClearSession(t.Context(), services, target, steal)
+				result, err = lifecycle.ClearSession(t.Context(), services, target, steal)
 			})
 			if output != "" {
 				t.Errorf("output = %q, want empty", output)

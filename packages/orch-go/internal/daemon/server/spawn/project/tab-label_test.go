@@ -1,7 +1,8 @@
-package project
+package project_test
 
 import (
 	"encoding/json"
+	"github.com/BryanCE/orch/packages/orch-go/internal/daemon/server/spawn/project"
 	"sort"
 	"testing"
 
@@ -24,9 +25,9 @@ func checkTabLabelCall(t *testing.T, c parity.Call) {
 			"second": {"glacier", "tailwind", "ember", "canyon", "meadow", "river", "harbor", "summit", "tundra", "delta", "breeze", "thunder", "frost", "cinder", "drift", "dune", "fjord", "grove", "marsh", "mesa", "moss", "pebble", "prairie", "quartz", "rain", "reef", "ridge", "sleet", "spark", "spring", "storm", "stream", "sunrise", "tide", "timber", "valley", "vapor", "willow", "blizzard", "boulder", "cedar", "comet", "coral", "dawn", "dusk", "flint", "gale", "haze", "lagoon", "monsoon"},
 		})
 	case "TAB_LABEL_ATTEMPTS":
-		parity.Same(t, c, tabLabelAttempts)
+		parity.Same(t, c, project.TabLabelAttempts)
 	case "RollTabLabel":
-		parity.Same(t, c, rollTabLabel(sequenceOf(parity.Arg[[]float64](t, c, 0))))
+		parity.Same(t, c, project.RollTabLabel(sequenceOf(parity.Arg[[]float64](t, c, 0))))
 	case "FreeTabLabel":
 		checkFreeTabLabel(t, c)
 	case "LiveTabLabels":
@@ -49,14 +50,14 @@ func sequenceOf(values []float64) func() float64 {
 	}
 }
 
-// checkFreeTabLabel checks a FreeTabLabel call, whose random values are its second argument.
+// checkFreeTabLabel checks a project.FreeTabLabel call, whose random values are its second argument.
 func checkFreeTabLabel(t *testing.T, c parity.Call) {
 	random := sequenceOf(parity.Arg[[]float64](t, c, 1))
 	taken := map[string]struct{}{}
 	for _, label := range parity.Arg[[]string](t, c, 0) {
 		taken[label] = struct{}{}
 	}
-	label, err := FreeTabLabel(taken, random)
+	label, err := project.FreeTabLabel(taken, random)
 	if err != nil {
 		parity.SameError(t, c, err)
 		return
@@ -64,22 +65,22 @@ func checkFreeTabLabel(t *testing.T, c parity.Call) {
 	parity.Same(t, c, label)
 }
 
-// checkLiveTabLabels checks a LiveTabLabels call, whose views, presence and targets arrive as JSON arguments.
+// checkLiveTabLabels checks a project.LiveTabLabels call, whose views, presence and targets arrive as JSON arguments.
 func checkLiveTabLabels(t *testing.T, c parity.Call) {
 	goViews := liveTabViewsOf(t, c.Args[0])
 	presence := livenessByAgentID(t, c.Args[1])
 	targets := placementTargetsOf(t, c.Args[2])
 	// The recorder turns a Set into a sorted array.
 	labels := make([]string, 0)
-	for label := range LiveTabLabels("tmux", goViews, presence, targets) {
+	for label := range project.LiveTabLabels("tmux", goViews, presence, targets) {
 		labels = append(labels, label)
 	}
 	sort.Strings(labels)
 	parity.Same(t, c, labels)
 }
 
-// liveTabViewsOf decodes the agent views of a LiveTabLabels call.
-func liveTabViewsOf(t *testing.T, raw json.RawMessage) []AgentView {
+// liveTabViewsOf decodes the agent views of a project.LiveTabLabels call.
+func liveTabViewsOf(t *testing.T, raw json.RawMessage) []project.AgentView {
 	var views []struct {
 		ID          string `json:"id"`
 		Environment struct {
@@ -90,14 +91,14 @@ func liveTabViewsOf(t *testing.T, raw json.RawMessage) []AgentView {
 	if err := json.Unmarshal(raw, &views); err != nil {
 		t.Fatal(err)
 	}
-	goViews := make([]AgentView, len(views))
+	goViews := make([]project.AgentView, len(views))
 	for i, view := range views {
-		goViews[i] = AgentView{ID: view.ID, Plexer: view.Environment.Plexer, Handle: view.Environment.Handle}
+		goViews[i] = project.AgentView{ID: view.ID, Plexer: view.Environment.Plexer, Handle: view.Environment.Handle}
 	}
 	return goViews
 }
 
-// livenessByAgentID decodes the presence pairs of a LiveTabLabels call into liveness by agent id.
+// livenessByAgentID decodes the presence pairs of a project.LiveTabLabels call into liveness by agent id.
 func livenessByAgentID(t *testing.T, raw json.RawMessage) map[string]string {
 	var presencePairs [][]json.RawMessage
 	if err := json.Unmarshal(raw, &presencePairs); err != nil {
@@ -120,8 +121,8 @@ func livenessByAgentID(t *testing.T, raw json.RawMessage) map[string]string {
 	return presence
 }
 
-// placementTargetsOf decodes the placement targets of a LiveTabLabels call.
-func placementTargetsOf(t *testing.T, raw json.RawMessage) []PlacementTarget {
+// placementTargetsOf decodes the placement targets of a project.LiveTabLabels call.
+func placementTargetsOf(t *testing.T, raw json.RawMessage) []project.PlacementTarget {
 	var targetValues []struct {
 		Handle     string                 `json:"handle"`
 		GroupLabel orchd.Optional[string] `json:"groupLabel"`
@@ -129,9 +130,9 @@ func placementTargetsOf(t *testing.T, raw json.RawMessage) []PlacementTarget {
 	if err := json.Unmarshal(raw, &targetValues); err != nil {
 		t.Fatal(err)
 	}
-	targets := make([]PlacementTarget, len(targetValues))
+	targets := make([]project.PlacementTarget, len(targetValues))
 	for i, target := range targetValues {
-		targets[i] = PlacementTarget{Handle: target.Handle, GroupLabel: target.GroupLabel}
+		targets[i] = project.PlacementTarget{Handle: target.Handle, GroupLabel: target.GroupLabel}
 	}
 	return targets
 }

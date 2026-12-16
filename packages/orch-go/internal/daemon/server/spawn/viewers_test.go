@@ -1,7 +1,8 @@
-package spawn
+package spawn_test
 
 import (
 	"context"
+	"github.com/BryanCE/orch/packages/orch-go/internal/daemon/server/spawn"
 	"path/filepath"
 	"testing"
 
@@ -15,24 +16,24 @@ func TestNeedsViewer(t *testing.T) {
 	tui, acp := types.FormIdTui, types.FormIdAcp
 	cases := []struct {
 		name string
-		plan SpawnAgentPlan
+		plan spawn.SpawnAgentPlan
 		want bool
 	}{
-		{"terminal form", SpawnAgentPlan{Form: orchd.Some(tui)}, true},
-		{"acp form has no screen", SpawnAgentPlan{Form: orchd.Some(acp)}, false},
-		{"far agent asked for a terminal", SpawnAgentPlan{RequestedForm: orchd.Some(tui)}, true},
-		{"far agent asked for acp", SpawnAgentPlan{RequestedForm: orchd.Some(acp)}, false},
-		{"far agent asked for nothing", SpawnAgentPlan{}, true},
+		{"terminal form", spawn.SpawnAgentPlan{Form: orchd.Some(tui)}, true},
+		{"acp form has no screen", spawn.SpawnAgentPlan{Form: orchd.Some(acp)}, false},
+		{"far agent asked for a terminal", spawn.SpawnAgentPlan{RequestedForm: orchd.Some(tui)}, true},
+		{"far agent asked for acp", spawn.SpawnAgentPlan{RequestedForm: orchd.Some(acp)}, false},
+		{"far agent asked for nothing", spawn.SpawnAgentPlan{}, true},
 	}
 	for _, c := range cases {
-		if got := NeedsViewer(c.plan); got != c.want {
-			t.Errorf("%s: NeedsViewer = %v, want %v", c.name, got, c.want)
+		if got := spawn.NeedsViewer(c.plan); got != c.want {
+			t.Errorf("%s: spawn.NeedsViewer = %v, want %v", c.name, got, c.want)
 		}
 	}
 }
 
 func TestViewerHostNamesLinkedHost(t *testing.T) {
-	host, err := ViewerHost(SpawnSettings{Host: &types.SpawnHost{Name: "far"}})
+	host, err := spawn.ViewerHost(spawn.SpawnSettings{Host: &types.SpawnHost{Name: "far"}})
 	if err != nil || host != "far" {
 		t.Fatalf("host = %q, err = %v", host, err)
 	}
@@ -41,7 +42,7 @@ func TestViewerHostNamesLinkedHost(t *testing.T) {
 func TestAttachCommand(t *testing.T) {
 	restore := util.RunAs(filepath.Join(t.TempDir(), "orch-go"))
 	defer restore()
-	got, err := AttachCommand("abc")
+	got, err := spawn.AttachCommand("abc")
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -51,13 +52,13 @@ func TestAttachCommand(t *testing.T) {
 }
 
 func TestViewerLabel(t *testing.T) {
-	if got := viewerLabel("worker", "box"); got != "worker@box" {
+	if got := spawn.ViewerLabel("worker", "box"); got != "worker@box" {
 		t.Fatalf("label = %q", got)
 	}
 }
 
 func TestCallerViewerRolesNoPlexer(t *testing.T) {
-	roles, err := callerViewerRoles(context.Background(), registry.NewRegistryOf(), orchd.AgentEnvironment{})
+	roles, err := spawn.CallerViewerRoles(context.Background(), registry.NewRegistryOf(), orchd.AgentEnvironment{})
 	if err != nil || roles != nil {
 		t.Fatalf("roles = %+v, err = %v", roles, err)
 	}

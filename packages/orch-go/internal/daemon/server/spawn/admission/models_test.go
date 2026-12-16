@@ -1,8 +1,9 @@
-package admission
+package admission_test
 
 import (
 	"context"
 	"errors"
+	"github.com/BryanCE/orch/packages/orch-go/internal/daemon/server/spawn/admission"
 	"github.com/BryanCE/orch/packages/orch-go/internal/orchd"
 	"testing"
 
@@ -11,16 +12,16 @@ import (
 )
 
 func TestModelOn(t *testing.T) {
-	if got := modelOn(types.AdapterId("claude"), "claude/opus"); got != "opus" {
+	if got := admission.ModelOn(types.AdapterId("claude"), "claude/opus"); got != "opus" {
 		t.Fatalf("modelOn prefixed = %q", got)
 	}
-	if got := modelOn(types.AdapterId("claude"), "opus"); got != "opus" {
+	if got := admission.ModelOn(types.AdapterId("claude"), "opus"); got != "opus" {
 		t.Fatalf("modelOn bare = %q", got)
 	}
 }
 
 func TestResolveAdapterOrDieRefusesUnknown(t *testing.T) {
-	_, err := ResolveAdapterOrDie("no-such-harness", t.TempDir(), nil)
+	_, err := admission.ResolveAdapterOrDie("no-such-harness", t.TempDir(), nil)
 	if err == nil {
 		t.Fatal("want a refusal")
 	}
@@ -31,7 +32,7 @@ func TestResolveAdapterOrDieRefusesUnknown(t *testing.T) {
 }
 
 func TestResolveAdapterOrDieKnown(t *testing.T) {
-	adapter, err := ResolveAdapterOrDie(string(orchd.AdapterIdValues[0]), t.TempDir(), nil)
+	adapter, err := admission.ResolveAdapterOrDie(string(orchd.AdapterIdValues[0]), t.TempDir(), nil)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -41,12 +42,12 @@ func TestResolveAdapterOrDieKnown(t *testing.T) {
 }
 
 func TestLaunchArgvFallsBackToInteractive(t *testing.T) {
-	adapter, err := ResolveAdapterOrDie(string(orchd.AdapterIdValues[0]), t.TempDir(), nil)
+	adapter, err := admission.ResolveAdapterOrDie(string(orchd.AdapterIdValues[0]), t.TempDir(), nil)
 	if err != nil {
 		t.Fatal(err)
 	}
 	adapter.WorkerLaunch = nil
-	if argv, err := LaunchArgv(adapter, types.LaunchPolicy{}, LaunchTuning{}, types.OrchDir(t.TempDir())); err != nil || len(argv) == 0 {
+	if argv, err := admission.LaunchArgv(adapter, types.LaunchPolicy{}, admission.LaunchTuning{}, types.OrchDir(t.TempDir())); err != nil || len(argv) == 0 {
 		t.Fatal("want an interactive argv")
 	}
 }
@@ -66,7 +67,7 @@ func (emptyCatalogue) Warm(context.Context, string, []string, orchd.Optional[str
 func (emptyCatalogue) Forget() error { return nil }
 
 func TestOfferedModelsCoversEveryHarness(t *testing.T) {
-	offered, err := OfferedModels(emptyCatalogue{}, t.TempDir(), nil)
+	offered, err := admission.OfferedModels(emptyCatalogue{}, t.TempDir(), nil)
 	if err != nil {
 		t.Fatal(err)
 	}

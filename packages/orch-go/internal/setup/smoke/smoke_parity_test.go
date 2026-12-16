@@ -1,4 +1,4 @@
-package smoke
+package smoke_test
 
 import (
 	"bytes"
@@ -12,6 +12,7 @@ import (
 	"github.com/BryanCE/orch/packages/orch-go/internal/orchd"
 	outputpkg "github.com/BryanCE/orch/packages/orch-go/internal/output"
 	"github.com/BryanCE/orch/packages/orch-go/internal/parity"
+	"github.com/BryanCE/orch/packages/orch-go/internal/setup/smoke"
 	"github.com/BryanCE/orch/packages/orch-go/internal/types"
 )
 
@@ -74,7 +75,7 @@ func runSmokeParityCase(t *testing.T, name string) smokeParityResult {
 		trace = append(trace, "cleanup:"+key)
 		return nil
 	}
-	ok, err := RunSetupSmoke(context.Background(), func(string) string { return "" }, services, "/work", steps)
+	ok, err := smoke.RunSetupSmoke(context.Background(), func(string) string { return "" }, services, "/work", steps)
 	if err != nil {
 		t.Fatalf("RunSetupSmoke: %v", err)
 	}

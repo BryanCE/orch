@@ -1,6 +1,7 @@
-package links
+package links_test
 
 import (
+	"github.com/BryanCE/orch/packages/orch-go/internal/control/links"
 	testprobe "github.com/BryanCE/orch/packages/orch-go/internal/processidentity/processtest"
 	"github.com/BryanCE/orch/packages/orch-go/internal/processplace"
 	"github.com/BryanCE/orch/packages/orch-go/internal/store/storetest"
@@ -21,7 +22,7 @@ func TestNormalizeControlTargetParity(t *testing.T) {
 		if call.Fn != "normalizeControlTarget" {
 			t.Fatalf("unknown parity function %q", call.Fn)
 		}
-		got, err := NormalizeControlTarget(ctx, db, presence.NewBook(handle, types.OrchDir(dir), processplace.NewLiveness(testprobe.Process{}, handle), func(error) {}), parity.Arg[string](t, call, 1))
+		got, err := links.NormalizeControlTarget(ctx, db, presence.NewBook(handle, types.OrchDir(dir), processplace.NewLiveness(testprobe.Process{}, handle), func(error) {}), parity.Arg[string](t, call, 1))
 		if err != nil {
 			parity.SameError(t, call, err)
 		} else {

@@ -1,1 +1,1 @@
-package store
+package store_test

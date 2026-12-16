@@ -1,8 +1,9 @@
-package store
+package store_test
 
 import (
 	"context"
 	"encoding/json"
+	"github.com/BryanCE/orch/packages/orch-go/internal/store"
 	"testing"
 	"time"
 
@@ -13,7 +14,7 @@ import (
 func TestOutboxRowsParity(t *testing.T) {
 	seedDir := t.TempDir()
 	calls := parity.Calls(t, "scripts/parity/store/outbox-rows.ts", seedDir)
-	s, err := Open(context.Background(), seedDir, time.Second)
+	s, err := store.Open(context.Background(), seedDir, time.Second)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -23,7 +24,7 @@ func TestOutboxRowsParity(t *testing.T) {
 	}
 
 	goDir := t.TempDir()
-	goStore, err := Open(context.Background(), goDir, time.Second)
+	goStore, err := store.Open(context.Background(), goDir, time.Second)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -44,7 +45,7 @@ func TestOutboxRowsParity(t *testing.T) {
 	}
 }
 
-func seedOutbox(t *testing.T, s *Store) {
+func seedOutbox(t *testing.T, s *store.Store) {
 	t.Helper()
 	ctx := context.Background()
 	created10, created20, created30, created50 := 10.0, 20.0, 30.0, 50.0
@@ -74,7 +75,7 @@ func seedOutbox(t *testing.T, s *Store) {
 	}
 }
 
-func compareOutboxCalls(t *testing.T, s *Store, calls []parity.Call) {
+func compareOutboxCalls(t *testing.T, s *store.Store, calls []parity.Call) {
 	t.Helper()
 	for _, call := range calls {
 		switch call.Fn {
@@ -87,7 +88,7 @@ func compareOutboxCalls(t *testing.T, s *Store, calls []parity.Call) {
 }
 
 // compareOutboxSelectCall runs a recorded outbox selector and checks the rows it returned.
-func compareOutboxSelectCall(t *testing.T, s *Store, call parity.Call) {
+func compareOutboxSelectCall(t *testing.T, s *store.Store, call parity.Call) {
 	t.Helper()
 	switch call.Fn {
 	case "selectPendingOutbox":
@@ -126,7 +127,7 @@ func compareOutboxSelectCall(t *testing.T, s *Store, call parity.Call) {
 }
 
 // compareOutboxStateCall runs a recorded outbox state check and compares what it returned.
-func compareOutboxStateCall(t *testing.T, s *Store, call parity.Call) {
+func compareOutboxStateCall(t *testing.T, s *store.Store, call parity.Call) {
 	t.Helper()
 	switch call.Fn {
 	case "outboxMessageState":

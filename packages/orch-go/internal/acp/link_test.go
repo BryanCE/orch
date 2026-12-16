@@ -1,9 +1,10 @@
-package acp
+package acp_test
 
 import (
 	"context"
 	"encoding/json"
 	"fmt"
+	"github.com/BryanCE/orch/packages/orch-go/internal/acp"
 	"sync"
 	"testing"
 	"time"
@@ -109,10 +110,10 @@ func deliveryOf(t *testing.T, id string, message map[string]any) orchd.BridgeDel
 	return delivery
 }
 
-func openTestLink(t *testing.T, config *agentConfig, events *linkEvents) (*fakeAgent, AcpLink) {
+func openTestLink(t *testing.T, config *agentConfig, events *linkEvents) (*fakeAgent, acp.AcpLink) {
 	t.Helper()
 	agent, streams := newFakeAgent(t, config.reply)
-	link, err := OpenAcpLink(t.Context(), streams, AcpOpenNew{Cwd: "/work"}, testClientInfo, events)
+	link, err := acp.OpenAcpLink(t.Context(), streams, acp.AcpOpenNew{Cwd: "/work"}, testClientInfo, events)
 	if err != nil {
 		t.Fatalf("OpenAcpLink: %v", err)
 	}
@@ -124,7 +125,7 @@ func TestOpenAcpLinkReportsAnOpenFailure(t *testing.T) {
 	config := newAgentConfig()
 	config.protocol = 9
 	_, streams := newFakeAgent(t, config.reply)
-	if _, err := OpenAcpLink(t.Context(), streams, AcpOpenNew{Cwd: "/work"}, testClientInfo, newLinkEvents()); err == nil {
+	if _, err := acp.OpenAcpLink(t.Context(), streams, acp.AcpOpenNew{Cwd: "/work"}, testClientInfo, newLinkEvents()); err == nil {
 		t.Fatal("OpenAcpLink opened a session on a mismatched protocol")
 	}
 }
@@ -141,7 +142,7 @@ func TestAcpLinkTakesModelOnlyWithAModelOption(t *testing.T) {
 		}
 		return newAgentConfig().reply(a, method, params)
 	})
-	bare, err := OpenAcpLink(t.Context(), streams, AcpOpenNew{Cwd: "/work"}, testClientInfo, newLinkEvents())
+	bare, err := acp.OpenAcpLink(t.Context(), streams, acp.AcpOpenNew{Cwd: "/work"}, testClientInfo, newLinkEvents())
 	if err != nil {
 		t.Fatalf("OpenAcpLink: %v", err)
 	}

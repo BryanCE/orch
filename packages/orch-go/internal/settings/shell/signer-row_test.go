@@ -1,6 +1,7 @@
-package shell
+package shell_test
 
 import (
+	"github.com/BryanCE/orch/packages/orch-go/internal/settings/shell"
 	"testing"
 
 	"github.com/BryanCE/orch/packages/orch-go/internal/parity"
@@ -12,11 +13,11 @@ func TestSignerRowParity(t *testing.T) {
 		switch call.Fn {
 		case "isSignerChoice":
 			value := parity.Arg[string](t, call, 0)
-			parity.Same(t, call, IsSignerChoice(value))
+			parity.Same(t, call, shell.IsSignerChoice(value))
 		case "withSignerRow":
 			rows := parity.Arg[[]types.EditorSetting](t, call, 0)
-			signer := parity.Arg[SignerRow](t, call, 1)
-			parity.Same(t, call, WithSignerRow(rows, signer))
+			signer := parity.Arg[shell.SignerRow](t, call, 1)
+			parity.Same(t, call, shell.WithSignerRow(rows, signer))
 		default:
 			t.Fatalf("unknown parity function %q", call.Fn)
 		}

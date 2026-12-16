@@ -1,6 +1,7 @@
-package commands
+package commands_test
 
 import (
+	"github.com/BryanCE/orch/packages/orch-go/internal/commands"
 	"testing"
 
 	"github.com/BryanCE/orch/packages/orch-go/internal/orchd"
@@ -13,7 +14,7 @@ func TestHostLineParity(t *testing.T) {
 			switch call.Fn {
 			case "hostLine":
 				host := parity.Arg[orchd.Optional[string]](t, call, 0)
-				parity.Same(t, call, HostLine(host))
+				parity.Same(t, call, commands.HostLine(host))
 			default:
 				t.Fatalf("unknown parity function %q", call.Fn)
 			}

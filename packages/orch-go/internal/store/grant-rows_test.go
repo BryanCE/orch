@@ -1,7 +1,8 @@
-package store
+package store_test
 
 import (
 	"encoding/json"
+	"github.com/BryanCE/orch/packages/orch-go/internal/store"
 	"testing"
 	"time"
 
@@ -16,7 +17,7 @@ func TestGrantRowsParity(t *testing.T) {
 	ctx := t.Context()
 	seeded := t.TempDir()
 	calls := parity.Calls(t, grantRowsParityScript, seeded)
-	s, err := Open(ctx, seeded, time.Second)
+	s, err := store.Open(ctx, seeded, time.Second)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -26,7 +27,7 @@ func TestGrantRowsParity(t *testing.T) {
 	}
 
 	fresh := t.TempDir()
-	written, err := Open(ctx, fresh, time.Second)
+	written, err := store.Open(ctx, fresh, time.Second)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -51,7 +52,7 @@ func TestGrantRowsParity(t *testing.T) {
 	requireParityCalls(t, calls, got)
 }
 
-func compareGrantCalls(t *testing.T, s *Store, calls []parity.Call) {
+func compareGrantCalls(t *testing.T, s *store.Store, calls []parity.Call) {
 	t.Helper()
 	ctx := t.Context()
 	for _, call := range calls {
@@ -83,9 +84,9 @@ func compareGrantCalls(t *testing.T, s *Store, calls []parity.Call) {
 	}
 }
 
-func replayWriteGrantCall(t *testing.T, s *Store, call parity.Call) {
+func replayWriteGrantCall(t *testing.T, s *store.Store, call parity.Call) {
 	ctx := t.Context()
-	rows, err := s.db.Query(ctx, stmt("SELECT "+GrantRequestsColumns+" FROM grant_requests"))
+	rows, err := s.DB().Query(ctx, store.Stmt("SELECT "+store.GrantRequestsColumns+" FROM grant_requests"))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -93,14 +94,14 @@ func replayWriteGrantCall(t *testing.T, s *Store, call parity.Call) {
 		_ = rows.Close()
 		t.Fatal("missing seeded grant request")
 	}
-	row, err := ScanGrantRequests(rows.Scan)
+	row, err := store.ScanGrantRequests(rows.Scan)
 	if closeErr := rows.Close(); closeErr != nil {
 		t.Fatal(closeErr)
 	}
 	if err != nil {
 		t.Fatal(err)
 	}
-	got, err := grantRequest(ctx, s.db, row)
+	got, err := store.GrantRequest(ctx, s.DB(), row)
 	if err != nil {
 		t.Fatal(err)
 	}

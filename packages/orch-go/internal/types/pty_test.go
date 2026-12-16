@@ -1,8 +1,9 @@
-package types
+package types_test
 
 import (
 	"encoding/json"
 	"github.com/BryanCE/orch/packages/orch-go/internal/parity"
+	"github.com/BryanCE/orch/packages/orch-go/internal/types"
 	"testing"
 )
 
@@ -11,18 +12,18 @@ func TestPtyParity(t *testing.T) {
 		switch c.Fn {
 		case "heldId":
 			var shape struct {
-				Kind  string     `json:"kind"`
-				Agent *HereAgent `json:"agent"`
-				ID    *string    `json:"id"`
+				Kind  string           `json:"kind"`
+				Agent *types.HereAgent `json:"agent"`
+				ID    *string          `json:"id"`
 			}
 			if err := json.Unmarshal(c.Args[0], &shape); err != nil {
 				t.Fatal(err)
 			}
-			var terminal HeldTerminal
+			var terminal types.HeldTerminal
 			if shape.Kind == "agent" {
-				terminal = AgentHeldTerminal{Agent: *shape.Agent}
+				terminal = types.AgentHeldTerminal{Agent: *shape.Agent}
 			} else {
-				terminal = LoginHeldTerminal{ID: *shape.ID}
+				terminal = types.LoginHeldTerminal{ID: *shape.ID}
 			}
 			parity.Same(t, c, terminal.HeldId())
 		default:

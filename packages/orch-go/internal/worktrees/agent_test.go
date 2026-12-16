@@ -1,7 +1,8 @@
-package worktrees
+package worktrees_test
 
 import (
 	"errors"
+	"github.com/BryanCE/orch/packages/orch-go/internal/worktrees"
 	"os"
 	"path/filepath"
 	"slices"
@@ -45,8 +46,8 @@ func TestCreateAgentWorktreeForksOffCheckout(t *testing.T) {
 	root := makeRepository(t)
 	recorder := agentGit(root, "")
 	config := types.WorktreeConfig{Provider: orchd.Git, BranchPrefix: "orch/", Directory: ".orch-worktrees", TimeoutMs: 1000}
-	intent := WorktreeIntent{Provider: orchd.Git, Config: config}
-	placed, err := CreateAgentWorktree(os.Getenv, intent, root, "agent-a", RunWorktreeCommand(recorder.Run), recorder.Run)
+	intent := worktrees.WorktreeIntent{Provider: orchd.Git, Config: config}
+	placed, err := worktrees.CreateAgentWorktree(os.Getenv, intent, root, "agent-a", worktrees.RunWorktreeCommand(recorder.Run), recorder.Run)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -69,8 +70,8 @@ func TestCreateAgentWorktreeRefusesLeftOverBranch(t *testing.T) {
 	root := makeRepository(t)
 	recorder := agentGit(root, "  orch/agent-a\n")
 	config := types.WorktreeConfig{Provider: orchd.Git, BranchPrefix: "orch/", Directory: ".orch-worktrees", TimeoutMs: 1000}
-	intent := WorktreeIntent{Provider: orchd.Git, Config: config}
-	_, err := CreateAgentWorktree(os.Getenv, intent, root, "agent-a", RunWorktreeCommand(recorder.Run), recorder.Run)
+	intent := worktrees.WorktreeIntent{Provider: orchd.Git, Config: config}
+	_, err := worktrees.CreateAgentWorktree(os.Getenv, intent, root, "agent-a", worktrees.RunWorktreeCommand(recorder.Run), recorder.Run)
 	want := "Branch orch/agent-a is left over from an earlier agent. Land it with 'orch review', clear it with 'orch clean --worktrees', or use another name."
 	if err == nil || err.Error() != want {
 		t.Fatalf("left-over branch: %v", err)
@@ -89,7 +90,7 @@ func TestDiscardFreshWorktreeWarnsWhenRemoveFails(t *testing.T) {
 	worktree := types.AgentWorktree{Path: root, Branch: "orch/agent-a", Base: "main", Provider: orchd.Git}
 	config := types.WorktreeConfig{Provider: orchd.Git, BranchPrefix: "orch/", Directory: ".orch-worktrees", TimeoutMs: 1000}
 	var warnings []string
-	DiscardFreshWorktree(os.Getenv, worktree, config, func(message string) { warnings = append(warnings, message) }, recorder.Run)
+	worktrees.DiscardFreshWorktree(os.Getenv, worktree, config, func(message string) { warnings = append(warnings, message) }, recorder.Run)
 	want := []string{"could not remove " + root + ": busy"}
 	if !slices.Equal(warnings, want) {
 		t.Fatalf("warnings %v, want %v", warnings, want)
@@ -100,7 +101,7 @@ func TestDiscardFreshWorktreeWarnsWhenRemoveFails(t *testing.T) {
 func TestListAgentWorktreesKeepsPrefix(t *testing.T) {
 	porcelain := "worktree /repo\nHEAD a\nbranch refs/heads/main\n\nworktree /repo/.orch-worktrees/agent-a\nHEAD b\nbranch refs/heads/orch/agent-a\n\nworktree /repo/detached\nHEAD c\ndetached\n"
 	recorder := &run.Recorder{Reply: func(run.Command) ([]byte, error) { return []byte(porcelain), nil }}
-	got, err := ListAgentWorktrees("/repo", "orch/", recorder.Run)
+	got, err := worktrees.ListAgentWorktrees("/repo", "orch/", recorder.Run)
 	if err != nil {
 		t.Fatal(err)
 	}

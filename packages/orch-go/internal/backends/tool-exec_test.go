@@ -1,8 +1,9 @@
-package backends
+package backends_test
 
 import (
 	"encoding/json"
 	"errors"
+	"github.com/BryanCE/orch/packages/orch-go/internal/backends"
 	"testing"
 	"time"
 
@@ -25,9 +26,9 @@ func checkToolExecCall(t *testing.T, call parity.Call) {
 	case "plexerExecOptions":
 		checkPlexerExecOptions(t, call)
 	case "toolErrorDetail":
-		parity.Same(t, call, ToolErrorDetail(toolErrorRecordArg(t, call.Args[0])))
+		parity.Same(t, call, backends.ToolErrorDetail(toolErrorRecordArg(t, call.Args[0])))
 	case "defaultRetry":
-		parity.Same(t, call, RetryPolicyFor(retry.EachError))
+		parity.Same(t, call, backends.RetryPolicyFor(retry.EachError))
 	case "runTool":
 		checkRunToolCall(t, call)
 	case "runToolBestEffort":
@@ -40,7 +41,7 @@ func checkToolExecCall(t *testing.T, call parity.Call) {
 // checkObservedToolExec checks that RunTool reports one observed attempt to its observer.
 func checkObservedToolExec(t *testing.T, call parity.Call) {
 	seen := 0
-	_, err := RunTool("tool", nil, types.RetryPolicy{Attempts: 1, Backoff: 1, Retryable: retry.EachError}, nil,
+	_, err := backends.RunTool("tool", nil, types.RetryPolicy{Attempts: 1, Backoff: 1, Retryable: retry.EachError}, nil,
 		func(string, []string, types.ExecFileSyncOptionsWithStringEncoding) (string, error) { return "", nil },
 		func(types.ToolExecRecord) { seen++ }, time.Now, func(float64) {})
 	if err != nil || seen != 1 {
@@ -56,9 +57,9 @@ func checkPlexerExecOptions(t *testing.T, call parity.Call) {
 		value := parity.Arg[int](t, call, 0)
 		timeout = &value
 	}
-	options := PlexerExecOptions()
+	options := backends.PlexerExecOptions()
 	if timeout != nil {
-		options = PlexerExecOptions(*timeout)
+		options = backends.PlexerExecOptions(*timeout)
 	}
 	parity.Same(t, call, options)
 }
@@ -67,7 +68,7 @@ func checkPlexerExecOptions(t *testing.T, call parity.Call) {
 func checkRunToolCall(t *testing.T, call parity.Call) {
 	binary := parity.Arg[string](t, call, 0)
 	args := parity.Arg[[]string](t, call, 1)
-	got, err := RunTool(binary, args, types.RetryPolicy{Attempts: 1, Backoff: 1, Retryable: retry.EachError}, nil, fixedOutputExecutor, func(types.ToolExecRecord) {}, time.Now, func(float64) {})
+	got, err := backends.RunTool(binary, args, types.RetryPolicy{Attempts: 1, Backoff: 1, Retryable: retry.EachError}, nil, fixedOutputExecutor, func(types.ToolExecRecord) {}, time.Now, func(float64) {})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -78,7 +79,7 @@ func checkRunToolCall(t *testing.T, call parity.Call) {
 func checkRunToolBestEffortCall(t *testing.T, call parity.Call) {
 	binary := parity.Arg[string](t, call, 0)
 	args := parity.Arg[[]string](t, call, 1)
-	got := RunToolBestEffort(binary, args, types.RetryPolicy{Attempts: 1, Backoff: 1, Retryable: retry.EachError}, nil, fixedOutputExecutor, func(types.ToolExecRecord) {}, time.Now, func(float64) {})
+	got := backends.RunToolBestEffort(binary, args, types.RetryPolicy{Attempts: 1, Backoff: 1, Retryable: retry.EachError}, nil, fixedOutputExecutor, func(types.ToolExecRecord) {}, time.Now, func(float64) {})
 	parity.Same(t, call, got)
 }
 
@@ -87,9 +88,9 @@ func fixedOutputExecutor(string, []string, types.ExecFileSyncOptionsWithStringEn
 	return "output", nil
 }
 
-func toolErrorRecordArg(t *testing.T, raw json.RawMessage) ToolErrorRecord {
+func toolErrorRecordArg(t *testing.T, raw json.RawMessage) backends.ToolErrorRecord {
 	t.Helper()
-	record, err := ToolErrorRecordFromJSON(raw)
+	record, err := backends.ToolErrorRecordFromJSON(raw)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -101,7 +102,7 @@ func TestRunToolRetriesAndObserves(t *testing.T) {
 	observed := []types.ToolExecRecord{}
 	base := time.Unix(10, 0)
 	clockCalls := 0
-	got, err := RunTool("tool", []string{"arg"}, types.RetryPolicy{Attempts: 2, DelayMs: 1, Backoff: 2, Retryable: retry.EachError}, nil,
+	got, err := backends.RunTool("tool", []string{"arg"}, types.RetryPolicy{Attempts: 2, DelayMs: 1, Backoff: 2, Retryable: retry.EachError}, nil,
 		func(string, []string, types.ExecFileSyncOptionsWithStringEncoding) (string, error) {
 			attempts++
 			if attempts == 1 {

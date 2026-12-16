@@ -1,6 +1,7 @@
-package commands
+package commands_test
 
 import (
+	"github.com/BryanCE/orch/packages/orch-go/internal/commands"
 	"testing"
 
 	"github.com/BryanCE/orch/packages/orch-go/internal/orchd"
@@ -19,32 +20,32 @@ func TestWorktreeLine(t *testing.T) {
 		{orchd.WorktreeCleaned{Path: "/w", Outcome: "failed"}, "failed to clean worktree /w: \n"},
 	}
 	for _, c := range cases {
-		got, err := worktreeLine(c.worktree)
+		got, err := commands.WorktreeLine(c.worktree)
 		if err != nil || got != c.want {
 			t.Errorf("worktreeLine(%v) = %q, %v; want %q", c.worktree, got, err, c.want)
 		}
 	}
-	if _, err := worktreeLine(orchd.WorktreeCleaned{Path: "/w", Outcome: "nope"}); err == nil || err.Error() != "unknown worktree outcome nope" {
+	if _, err := commands.WorktreeLine(orchd.WorktreeCleaned{Path: "/w", Outcome: "nope"}); err == nil || err.Error() != "unknown worktree outcome nope" {
 		t.Errorf("unknown outcome error = %v", err)
 	}
 }
 
 func TestNothingToReapMessage(t *testing.T) {
-	if got := nothingToReapMessage(nil); got != "Nothing to clean - no agent dirs exist.\n" {
+	if got := commands.NothingToReapMessage(nil); got != "Nothing to clean - no agent dirs exist.\n" {
 		t.Errorf("empty = %q", got)
 	}
 	one := "Nothing to clean - 1 agent is live: a. --all reaps DEAD agents only; close them first ('orch close --all'), then retry.\n"
-	if got := nothingToReapMessage([]string{"a"}); got != one {
+	if got := commands.NothingToReapMessage([]string{"a"}); got != one {
 		t.Errorf("one = %q", got)
 	}
 	two := "Nothing to clean - 2 agents are live: a, b. --all reaps DEAD agents only; close them first ('orch close --all'), then retry.\n"
-	if got := nothingToReapMessage([]string{"a", "b"}); got != two {
+	if got := commands.NothingToReapMessage([]string{"a", "b"}); got != two {
 		t.Errorf("two = %q", got)
 	}
 }
 
 func TestIndentLines(t *testing.T) {
-	if got := indentLines([]string{"a", "b"}); got != "  a\n  b" {
+	if got := commands.IndentLines([]string{"a", "b"}); got != "  a\n  b" {
 		t.Errorf("indentLines = %q", got)
 	}
 }

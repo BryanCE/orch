@@ -1,7 +1,8 @@
-package processidentity
+package processidentity_test
 
 import (
 	"encoding/json"
+	"github.com/BryanCE/orch/packages/orch-go/internal/processidentity"
 	"os"
 	"os/exec"
 	"strconv"
@@ -20,27 +21,27 @@ func TestProcessIdentityParity(t *testing.T) {
 		case "pidAlive":
 			parity.Same(t, call, util.PIDAlive(pid))
 		case "pidStampedWith":
-			parity.Same(t, call, PidStampedWith("ORCH_PARITY_NONEXISTENT", "value"))
+			parity.Same(t, call, processidentity.PidStampedWith("ORCH_PARITY_NONEXISTENT", "value"))
 		case "linuxTtyOf":
-			parity.Same(t, call, LinuxTtyOf(pid))
+			parity.Same(t, call, processidentity.LinuxTtyOf(pid))
 		case "processStartToken":
-			token, ok := OSProbe{}.StartToken(pid)
+			token, ok := processidentity.OSProbe{}.StartToken(pid)
 			if ok {
 				parity.Same(t, call, token)
 			} else {
 				parity.Same(t, call, json.RawMessage("null"))
 			}
 		case "freshStartToken":
-			token, ok := OSProbe{}.StartToken(pid)
+			token, ok := processidentity.OSProbe{}.StartToken(pid)
 			if ok {
 				parity.Same(t, call, token)
 			} else {
 				parity.Same(t, call, json.RawMessage("null"))
 			}
 		case "ancestorPids":
-			parity.Same(t, call, AncestorPids(pid))
+			parity.Same(t, call, processidentity.AncestorPids(pid))
 		case "recordedInstanceIsLive":
-			parity.Same(t, call, RecordedInstanceIsLive(types.LocalProcess{ProcessInstance: types.ProcessInstance{Pid: int64(pid)}}, OSProbe{}))
+			parity.Same(t, call, processidentity.RecordedInstanceIsLive(types.LocalProcess{ProcessInstance: types.ProcessInstance{Pid: int64(pid)}}, processidentity.OSProbe{}))
 		default:
 			t.Fatalf("unknown parity function %s", call.Fn)
 		}
@@ -57,14 +58,14 @@ func TestRecordedInstanceIsLiveChild(t *testing.T) {
 		t.Fatal(err)
 	}
 	process := types.LocalProcess{ProcessInstance: types.ProcessInstance{Pid: int64(child.Process.Pid)}}
-	if !RecordedInstanceIsLive(process, OSProbe{}) {
+	if !processidentity.RecordedInstanceIsLive(process, processidentity.OSProbe{}) {
 		t.Fatal("started child was not live")
 	}
 	if err := child.Process.Kill(); err != nil {
 		t.Fatal(err)
 	}
 	_ = child.Wait()
-	if RecordedInstanceIsLive(process, OSProbe{}) {
+	if processidentity.RecordedInstanceIsLive(process, processidentity.OSProbe{}) {
 		t.Fatal("ended child was live")
 	}
 }

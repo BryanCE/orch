@@ -1,6 +1,7 @@
-package spawn
+package spawn_test
 
 import (
+	"github.com/BryanCE/orch/packages/orch-go/internal/daemon/server/spawn"
 	"strings"
 	"testing"
 
@@ -9,7 +10,7 @@ import (
 )
 
 func TestLocalAgentPlanRefusesFarAgent(t *testing.T) {
-	_, err := LocalAgentPlan(SpawnAgentPlan{Name: "far"})
+	_, err := spawn.LocalAgentPlan(spawn.SpawnAgentPlan{Name: "far"})
 	if err == nil || err.Error() != "agent far has no form resolved here" {
 		t.Fatalf("err = %v", err)
 	}
@@ -17,7 +18,7 @@ func TestLocalAgentPlanRefusesFarAgent(t *testing.T) {
 
 func TestLocalAgentPlanKeepsForm(t *testing.T) {
 	form := types.FormIdTui
-	plan, err := LocalAgentPlan(SpawnAgentPlan{Name: "near", Form: orchd.Some(form)})
+	plan, err := spawn.LocalAgentPlan(spawn.SpawnAgentPlan{Name: "near", Form: orchd.Some(form)})
 	if err != nil || plan.Form != types.FormIdTui || plan.Name != "near" {
 		t.Fatalf("plan = %+v, err = %v", plan, err)
 	}
@@ -26,10 +27,10 @@ func TestLocalAgentPlanKeepsForm(t *testing.T) {
 func TestWorktreeIntentOf(t *testing.T) {
 	var settings types.OrchSettings
 	settings.Worktrees.BranchPrefix = "orch/"
-	if got := WorktreeIntentOf(nil, settings); got != nil {
+	if got := spawn.WorktreeIntentOf(nil, settings); got != nil {
 		t.Fatalf("no request: %+v", got)
 	}
-	got := WorktreeIntentOf(&orchd.SpawnWorktree{Provider: "git"}, settings)
+	got := spawn.WorktreeIntentOf(&orchd.SpawnWorktree{Provider: "git"}, settings)
 	if got == nil || got.Provider != orchd.Git || got.Config.BranchPrefix != "orch/" {
 		t.Fatalf("intent = %+v", got)
 	}
@@ -38,7 +39,7 @@ func TestWorktreeIntentOf(t *testing.T) {
 func TestSelectSpawnFormRefusesUnsupportedForm(t *testing.T) {
 	adapter := types.AgentAdapter{Id: orchd.AdapterIdValues[0]}
 	form := types.FormIdAcp
-	_, err := SelectSpawnForm(orchd.Some(form), nil, adapter, nil, nil)
+	_, err := spawn.SelectSpawnForm(orchd.Some(form), nil, adapter, nil, nil)
 	if err == nil || !strings.Contains(err.Error(), "has no acp form") {
 		t.Fatalf("err = %v", err)
 	}

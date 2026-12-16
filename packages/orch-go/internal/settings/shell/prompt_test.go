@@ -1,4 +1,6 @@
-package shell
+package shell_test
+
+import "github.com/BryanCE/orch/packages/orch-go/internal/settings/shell"
 
 import "testing"
 
@@ -12,7 +14,7 @@ func TestPromptCount(t *testing.T) {
 		{count: 2, want: "2 entries"},
 	}
 	for _, test := range cases {
-		if got := promptCount(test.count); got != test.want {
+		if got := shell.XPromptCount(test.count); got != test.want {
 			t.Errorf("promptCount(%d) = %q, want %q", test.count, got, test.want)
 		}
 	}

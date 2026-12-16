@@ -1,4 +1,4 @@
-package held
+package held_test
 
 import (
 	"context"
@@ -6,6 +6,7 @@ import (
 	"testing"
 	"time"
 
+	"github.com/BryanCE/orch/packages/orch-go/internal/backends/held"
 	"github.com/BryanCE/orch/packages/orch-go/internal/orchd"
 	"github.com/BryanCE/orch/packages/orch-go/internal/shared"
 	"github.com/BryanCE/orch/packages/orch-go/internal/types"
@@ -73,27 +74,27 @@ func (*recordingHolder) Ids() []string { return nil }
 func (*recordingHolder) KillAll() {}
 
 func TestHeldPidReadsOnlyPositivePids(t *testing.T) {
-	for handle, want := range map[heldHandle]int64{"42": 42, " 7 ": 7} {
-		if got := heldPid(handle); got != orchd.Some(want) {
+	for handle, want := range map[held.HeldHandle]int64{"42": 42, " 7 ": 7} {
+		if got := held.HeldPid(handle); got != orchd.Some(want) {
 			t.Errorf("heldPid(%q) = %v, want %d", handle, got, want)
 		}
 	}
-	for _, handle := range []heldHandle{"", "0", "-3", "1.5", "abc", "NaN", "Infinity"} {
-		if got := heldPid(handle); got.Set {
+	for _, handle := range []held.HeldHandle{"", "0", "-3", "1.5", "abc", "NaN", "Infinity"} {
+		if got := held.HeldPid(handle); got.Set {
 			t.Errorf("heldPid(%q) = %d, want none", handle, got.Value)
 		}
 	}
 }
 
 func TestBackendOffersAndRefusesToSpawn(t *testing.T) {
-	backend := NewHeldBackend(nil)
+	backend := held.NewHeldBackend(nil)
 	checkHeldBackendOffers(t, backend)
 	checkHeldBackendRefusesSpawn(t, backend)
 	checkHeldBackendRoles(t, backend)
 }
 
 // checkHeldBackendOffers checks the backend's ID, its stdio offers, availability and session placement.
-func checkHeldBackendOffers(t *testing.T, backend *heldBackend) {
+func checkHeldBackendOffers(t *testing.T, backend *held.HeldBackend) {
 	if backend.ID() != types.BackendIdHeld {
 		t.Fatalf("ID = %s", backend.ID())
 	}
@@ -109,7 +110,7 @@ func checkHeldBackendOffers(t *testing.T, backend *heldBackend) {
 }
 
 // checkHeldBackendRefusesSpawn checks that the backend refuses to spawn a claude agent.
-func checkHeldBackendRefusesSpawn(t *testing.T, backend *heldBackend) {
+func checkHeldBackendRefusesSpawn(t *testing.T, backend *held.HeldBackend) {
 	_, err := backend.Spawn(context.Background(), types.AgentAdapter{Id: "claude"}, types.BackendSpawnOpts{})
 	if err == nil || !strings.HasPrefix(err.Error(), "cannot spawn a held claude agent here: only orchd holds a PTY") {
 		t.Fatalf("Spawn error = %v", err)
@@ -117,7 +118,7 @@ func checkHeldBackendRefusesSpawn(t *testing.T, backend *heldBackend) {
 }
 
 // checkHeldBackendRoles checks which pane roles the backend has.
-func checkHeldBackendRoles(t *testing.T, backend *heldBackend) {
+func checkHeldBackendRoles(t *testing.T, backend *held.HeldBackend) {
 	if backend.Identity() != nil || backend.Roles().Placement != nil || backend.Roles().LogPruning != nil || backend.Roles().Screen != nil {
 		t.Fatal("a held agent has no pane roles")
 	}
@@ -128,7 +129,7 @@ func checkHeldBackendRoles(t *testing.T, backend *heldBackend) {
 
 func TestInputTypesIntoTheBoundPty(t *testing.T) {
 	ptys := &recordingPtys{known: 99}
-	input := *NewHeldBackend(ptys).Roles().AgentInput
+	input := *held.NewHeldBackend(ptys).Roles().AgentInput
 	ctx := context.Background()
 	if err := input.Submit(ctx, "99", "hello"); err != nil {
 		t.Fatal(err)
@@ -152,14 +153,14 @@ func TestInputTypesIntoTheBoundPty(t *testing.T) {
 }
 
 func TestInputWithoutBoundPtysSaysOnlyOrchdHoldsThem(t *testing.T) {
-	err := (*NewHeldBackend(nil).Roles().AgentInput).Submit(context.Background(), "5", "x")
+	err := (*held.NewHeldBackend(nil).Roles().AgentInput).Submit(context.Background(), "5", "x")
 	if err == nil || err.Error() != "only orchd holds PTYs, so only orchd can reach one" {
 		t.Fatalf("error = %v", err)
 	}
 }
 
 func TestRelaunchOfAnUnheldPidFails(t *testing.T) {
-	_, err := (*NewHeldBackend(&recordingPtys{known: 1}).Roles().Relaunching).Relaunch(context.Background(), "2", []string{"claude"}, types.BackendSpawnOpts{})
+	_, err := (*held.NewHeldBackend(&recordingPtys{known: 1}).Roles().Relaunching).Relaunch(context.Background(), "2", []string{"claude"}, types.BackendSpawnOpts{})
 	if err == nil || err.Error() != "no PTY held here runs pid 2" {
 		t.Fatalf("error = %v", err)
 	}
@@ -171,31 +172,31 @@ func TestHeldKeyOfAcceptsOnlyAMintedID(t *testing.T) {
 		t.Fatal(err)
 	}
 	adapter := types.AgentAdapter{Id: "claude"}
-	if key, err := HeldKeyOf(adapter, types.BackendSpawnOpts{Key: orchd.Some(id)}); err != nil || key != id {
+	if key, err := held.HeldKeyOf(adapter, types.BackendSpawnOpts{Key: orchd.Some(id)}); err != nil || key != id {
 		t.Fatalf("HeldKeyOf = %q, %v", key, err)
 	}
 	bad := "not-an-id"
-	if _, err := HeldKeyOf(adapter, types.BackendSpawnOpts{Key: orchd.Some(bad)}); err == nil || err.Error() != `cannot hold a claude agent under "not-an-id": a held agent runs under its minted id` {
+	if _, err := held.HeldKeyOf(adapter, types.BackendSpawnOpts{Key: orchd.Some(bad)}); err == nil || err.Error() != `cannot hold a claude agent under "not-an-id": a held agent runs under its minted id` {
 		t.Fatalf("bad key error = %v", err)
 	}
-	if _, err := HeldKeyOf(adapter, types.BackendSpawnOpts{}); err == nil || !strings.Contains(err.Error(), "under undefined:") {
+	if _, err := held.HeldKeyOf(adapter, types.BackendSpawnOpts{}); err == nil || !strings.Contains(err.Error(), "under undefined:") {
 		t.Fatalf("missing key error = %v", err)
 	}
 }
 
 func TestHeldCwdIsTheOptionOrTheWorkingDirectory(t *testing.T) {
 	dir := "/somewhere"
-	if got, err := HeldCwd(types.BackendSpawnOpts{Cwd: dir}); err != nil || got != dir {
+	if got, err := held.HeldCwd(types.BackendSpawnOpts{Cwd: dir}); err != nil || got != dir {
 		t.Fatalf("HeldCwd = %q, %v", got, err)
 	}
-	if got, err := HeldCwd(types.BackendSpawnOpts{}); err != nil || got == "" {
+	if got, err := held.HeldCwd(types.BackendSpawnOpts{}); err != nil || got == "" {
 		t.Fatalf("HeldCwd without option = %q, %v", got, err)
 	}
 }
 
 func TestHeldLaunchEnvAddsExtraOverTheProcessEnvironment(t *testing.T) {
 	t.Setenv("ORCH_HELD_TEST_VARIABLE", "from-process")
-	env := HeldLaunchEnv(types.BackendSpawnOpts{}, map[string]string{"ORCH_HELD_TEST_EXTRA": "from-extra"})
+	env := held.HeldLaunchEnv(types.BackendSpawnOpts{}, map[string]string{"ORCH_HELD_TEST_EXTRA": "from-extra"})
 	if env["ORCH_HELD_TEST_VARIABLE"] != "from-process" || env["ORCH_HELD_TEST_EXTRA"] != "from-extra" {
 		t.Fatalf("env = %v", env)
 	}
@@ -203,19 +204,19 @@ func TestHeldLaunchEnvAddsExtraOverTheProcessEnvironment(t *testing.T) {
 
 func TestHeldAgentEnvHasNoProcessEnvironment(t *testing.T) {
 	t.Setenv("ORCH_HELD_TEST_VARIABLE", "from-process")
-	if _, there := HeldAgentEnv(types.BackendSpawnOpts{})["ORCH_HELD_TEST_VARIABLE"]; there {
+	if _, there := held.HeldAgentEnv(types.BackendSpawnOpts{})["ORCH_HELD_TEST_VARIABLE"]; there {
 		t.Fatal("the agent's own variables hold orchd's environment")
 	}
 }
 
 func TestHeldRecordingValid(t *testing.T) {
-	if !HeldRecordingNewAgent.Valid() || !HeldRecordingExistingAgent.Valid() || HeldRecording("other").Valid() {
+	if !held.HeldRecordingNewAgent.Valid() || !held.HeldRecordingExistingAgent.Valid() || held.HeldRecording("other").Valid() {
 		t.Fatal("Valid names exactly the two recordings")
 	}
 }
 
 func TestRecordHeldRefusesAnUnknownRecording(t *testing.T) {
-	_, err := RecordHeld(context.Background(), nil, HeldRecording("bogus"), types.AgentAdapter{}, types.BackendSpawnOpts{}, "key", 1, func() time.Time { return time.UnixMilli(0) })
+	_, err := held.RecordHeld(context.Background(), nil, held.HeldRecording("bogus"), types.AgentAdapter{}, types.BackendSpawnOpts{}, "key", 1, func() time.Time { return time.UnixMilli(0) })
 	if err == nil || err.Error() != "unknown held recording bogus" {
 		t.Fatalf("error = %v", err)
 	}
@@ -228,8 +229,8 @@ func TestStartHeldAgentKillsAnAgentItCannotRecord(t *testing.T) {
 	}
 	holder := &recordingHolder{pid: 4321}
 	cwd := t.TempDir()
-	program := HeldProgram{File: "sh", Args: []string{"-c", "true"}}
-	_, err = StartHeldAgent(context.Background(), nil, holder, types.AgentAdapter{Id: "claude"}, types.BackendSpawnOpts{Key: orchd.Some(id), Cwd: cwd}, HeldRecording("bogus"), &program, func() time.Time { return time.UnixMilli(0) })
+	program := held.HeldProgram{File: "sh", Args: []string{"-c", "true"}}
+	_, err = held.StartHeldAgent(context.Background(), nil, holder, types.AgentAdapter{Id: "claude"}, types.BackendSpawnOpts{Key: orchd.Some(id), Cwd: cwd}, held.HeldRecording("bogus"), &program, func() time.Time { return time.UnixMilli(0) })
 	if err == nil || err.Error() != "unknown held recording bogus" {
 		t.Fatalf("error = %v", err)
 	}
@@ -243,8 +244,8 @@ func TestStartHeldAgentKillsAnAgentItCannotRecord(t *testing.T) {
 
 func TestStartHeldAgentChecksTheKeyBeforeStarting(t *testing.T) {
 	holder := &recordingHolder{}
-	program := HeldProgram{File: "sh"}
-	_, err := StartHeldAgent(context.Background(), nil, holder, types.AgentAdapter{Id: "claude"}, types.BackendSpawnOpts{}, HeldRecordingNewAgent, &program, func() time.Time { return time.UnixMilli(0) })
+	program := held.HeldProgram{File: "sh"}
+	_, err := held.StartHeldAgent(context.Background(), nil, holder, types.AgentAdapter{Id: "claude"}, types.BackendSpawnOpts{}, held.HeldRecordingNewAgent, &program, func() time.Time { return time.UnixMilli(0) })
 	if err == nil || holder.started.File != "" {
 		t.Fatalf("started %+v after error %v", holder.started, err)
 	}

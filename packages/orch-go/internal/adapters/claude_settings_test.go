@@ -1,6 +1,7 @@
-package adapters
+package adapters_test
 
 import (
+	"github.com/BryanCE/orch/packages/orch-go/internal/adapters"
 	"os"
 	"path/filepath"
 	"testing"
@@ -16,7 +17,7 @@ func TestClaudeSettingsWritersUseTemporaryFiles(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if err := writeWorkerSettings(file, value); err != nil {
+	if err := adapters.XwriteWorkerSettings(file, value); err != nil {
 		t.Fatal(err)
 	}
 	data, err := os.ReadFile(file)
@@ -26,7 +27,7 @@ func TestClaudeSettingsWritersUseTemporaryFiles(t *testing.T) {
 	if string(data) != "{\n  \"model\": \"sonnet\"\n}\n" {
 		t.Fatalf("settings text: %s", data)
 	}
-	if err := publishSnapshot(file, "different"); err != nil {
+	if err := adapters.XpublishSnapshot(file, "different"); err != nil {
 		t.Fatal(err)
 	}
 	data, err = os.ReadFile(file)
@@ -52,7 +53,7 @@ func TestClaudeWorkerSettingsFileIsContentAddressed(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	path, err := WorkerSettingsFile(install, current, types.WorkerPolicy{InheritMcp: false}, types.OrchSettings{})
+	path, err := adapters.WorkerSettingsFile(install, current, types.WorkerPolicy{InheritMcp: false}, types.OrchSettings{})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -60,7 +61,7 @@ func TestClaudeWorkerSettingsFileIsContentAddressed(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if string(data) != settingsText(withConnectorSwitch(current, types.WorkerPolicy{InheritMcp: false})) {
+	if string(data) != adapters.XsettingsText(adapters.XwithConnectorSwitch(current, types.WorkerPolicy{InheritMcp: false})) {
 		t.Fatalf("worker settings: %s", data)
 	}
 }

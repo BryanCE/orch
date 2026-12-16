@@ -1,7 +1,8 @@
-package agentstate
+package agentstate_test
 
 import (
 	"encoding/json"
+	"github.com/BryanCE/orch/packages/orch-go/internal/agentstate"
 	"testing"
 
 	"github.com/BryanCE/orch/packages/orch-go/internal/orchd"
@@ -12,15 +13,15 @@ func TestParity(t *testing.T) {
 	for _, call := range parity.Calls(t, "scripts/parity/agent-state.ts") {
 		switch call.Fn {
 		case "isTurnState":
-			parity.Same(t, call, IsTurnState(orchd.AgentState(parity.Arg[string](t, call, 0))))
+			parity.Same(t, call, agentstate.IsTurnState(orchd.AgentState(parity.Arg[string](t, call, 0))))
 		case "isRunEndState":
-			parity.Same(t, call, IsRunEndState(orchd.AgentState(parity.Arg[string](t, call, 0))))
+			parity.Same(t, call, agentstate.IsRunEndState(orchd.AgentState(parity.Arg[string](t, call, 0))))
 		case "isAgentState":
 			parity.Same(t, call, orchd.AgentState(parity.Arg[string](t, call, 0)).Valid())
 		case "agentStateFrom":
-			parity.Same(t, call, ParseAgentState(parity.Arg[string](t, call, 0)))
+			parity.Same(t, call, agentstate.ParseAgentState(parity.Arg[string](t, call, 0)))
 		case "displayStatusState":
-			parity.Same(t, call, DisplayStatusState(parity.Arg[orchd.StatusRow](t, call, 0)))
+			parity.Same(t, call, agentstate.DisplayStatusState(parity.Arg[orchd.StatusRow](t, call, 0)))
 		default:
 			t.Fatalf("unknown function %q", call.Fn)
 		}
@@ -28,7 +29,7 @@ func TestParity(t *testing.T) {
 }
 
 func TestAgentStateFromUsesGeneratedEnum(t *testing.T) {
-	if got := ParseAgentState("idle"); got != orchd.AgentStateIdle {
+	if got := agentstate.ParseAgentState("idle"); got != orchd.AgentStateIdle {
 		t.Fatalf("AgentStateFrom(idle) = %q, want %q", got, orchd.AgentStateIdle)
 	}
 }
@@ -42,7 +43,7 @@ func TestDisplayStatusState(t *testing.T) {
 	]`), &rows); err != nil {
 		t.Fatal(err)
 	}
-	if DisplayStatusState(rows[0]) != "working" || DisplayStatusState(rows[1]) != "exited" || DisplayStatusState(rows[2]) != "exited" {
+	if agentstate.DisplayStatusState(rows[0]) != "working" || agentstate.DisplayStatusState(rows[1]) != "exited" || agentstate.DisplayStatusState(rows[2]) != "exited" {
 		t.Fatal("DisplayStatusState")
 	}
 }

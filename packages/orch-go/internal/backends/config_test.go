@@ -1,6 +1,7 @@
-package backends
+package backends_test
 
 import (
+	"github.com/BryanCE/orch/packages/orch-go/internal/backends"
 	"github.com/BryanCE/orch/packages/orch-go/internal/parity"
 	"testing"
 )
@@ -11,8 +12,8 @@ func TestConfigParity(t *testing.T) {
 			t.Fatalf("unknown function %q", c.Fn)
 		}
 		parity.Same(t, c, map[string]int{
-			"commandMs": PlexerCommandMs, "listMs": PlexerListMs, "hudMs": PlexerHudMs,
-			"hudSocketMs": PlexerHudSocketMs, "agentStartMs": PlexerAgentStartMs, "listCacheMs": PlexerListCacheMs,
+			"commandMs": backends.PlexerCommandMs, "listMs": backends.PlexerListMs, "hudMs": backends.PlexerHudMs,
+			"hudSocketMs": backends.PlexerHudSocketMs, "agentStartMs": backends.PlexerAgentStartMs, "listCacheMs": backends.PlexerListCacheMs,
 		})
 	}
 }

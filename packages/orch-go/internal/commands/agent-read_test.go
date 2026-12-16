@@ -1,6 +1,7 @@
-package commands
+package commands_test
 
 import (
+	"github.com/BryanCE/orch/packages/orch-go/internal/commands"
 	"testing"
 
 	"github.com/BryanCE/orch/packages/orch-go/internal/orchd"
@@ -8,10 +9,10 @@ import (
 
 func TestHostLine(t *testing.T) {
 	host := "far"
-	if got := HostLine(orchd.Some(host)); got != "from far:\n" {
+	if got := commands.HostLine(orchd.Some(host)); got != "from far:\n" {
 		t.Fatalf("got %q", got)
 	}
-	if got := HostLine(orchd.Optional[string]{}); got != "" {
+	if got := commands.HostLine(orchd.Optional[string]{}); got != "" {
 		t.Fatalf("got %q", got)
 	}
 }

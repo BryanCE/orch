@@ -1,8 +1,9 @@
-package setup
+package setup_test
 
 import (
 	"errors"
 	"github.com/BryanCE/orch/packages/orch-go/internal/orchd"
+	"github.com/BryanCE/orch/packages/orch-go/internal/setup"
 	"testing"
 
 	"github.com/BryanCE/orch/packages/orch-go/internal/parity"
@@ -13,18 +14,18 @@ type fakePrompter struct{ selected []string }
 func (p fakePrompter) PromptText(string, *string) (orchd.Optional[string], error) {
 	return orchd.Some(" answer "), nil
 }
-func (p fakePrompter) PromptSelect(string, []PromptOption, *string) (*string, error) {
+func (p fakePrompter) PromptSelect(string, []setup.PromptOption, *string) (*string, error) {
 	value := "a"
 	return &value, nil
 }
-func (p fakePrompter) PromptAutocomplete(string, []PromptOption, *string, int) (*string, error) {
+func (p fakePrompter) PromptAutocomplete(string, []setup.PromptOption, *string, int) (*string, error) {
 	value := "a"
 	return &value, nil
 }
-func (p fakePrompter) PromptMultiselect(string, []PromptOption) ([]string, error) {
+func (p fakePrompter) PromptMultiselect(string, []setup.PromptOption) ([]string, error) {
 	return p.selected, nil
 }
-func (p fakePrompter) PromptAutocompleteMultiselect(string, []PromptOption, int) ([]string, error) {
+func (p fakePrompter) PromptAutocompleteMultiselect(string, []setup.PromptOption, int) ([]string, error) {
 	return p.selected, nil
 }
 func (fakePrompter) LogStep(string)    {}
@@ -36,7 +37,7 @@ func TestIOParity(t *testing.T) {
 		case "ValidatePromptSelection":
 			value := parity.Arg[string](t, c, 0)
 			options := parity.Arg[[]string](t, c, 1)
-			_, err := validatePromptSelection(value, options)
+			_, err := setup.ValidatePromptSelection(value, options)
 			var got any
 			if err != nil {
 				got = err
@@ -47,25 +48,25 @@ func TestIOParity(t *testing.T) {
 		case "ValidatePromptSelections":
 			values := parity.Arg[[]string](t, c, 0)
 			options := parity.Arg[[]string](t, c, 1)
-			got, err := validatePromptSelections(values, options)
+			got, err := setup.ValidatePromptSelections(values, options)
 			if err != nil {
 				parity.SameError(t, c, err)
 			} else {
 				parity.Same(t, c, got)
 			}
 		case "IdOptions":
-			parity.Same(t, c, idOptions(parity.Arg[[]string](t, c, 0)))
+			parity.Same(t, c, setup.IdOptions(parity.Arg[[]string](t, c, 0)))
 		case "withSpinner":
 			start, stop := parity.Arg[string](t, c, 0), parity.Arg[string](t, c, 1)
 			if string(c.Result) == `"result"` {
-				got, err := WithSpinner(start, stop, func() (string, error) { return "result", nil })
+				got, err := setup.WithSpinner(start, stop, func() (string, error) { return "result", nil })
 				if err != nil {
 					t.Fatal(err)
 				}
 				parity.Same(t, c, got)
 				continue
 			}
-			_, err := WithSpinner(start, stop, func() (string, error) { return "", errors.New("failed") })
+			_, err := setup.WithSpinner(start, stop, func() (string, error) { return "", errors.New("failed") })
 			parity.SameError(t, c, err)
 		default:
 			t.Fatalf("unknown call %s", c.Fn)
@@ -77,7 +78,7 @@ func TestNotifierParity(t *testing.T) {
 	for _, c := range parity.Calls(t, "scripts/parity/setup/notifiers.ts") {
 		switch c.Fn {
 		case "CollectRequiredConfig":
-			config, missing := collectRequiredConfig(parity.Arg[[]orchd.NotifierField](t, c, 0), parity.Arg[NotifierConfig](t, c, 1))
+			config, missing := setup.CollectRequiredConfig(parity.Arg[[]orchd.NotifierField](t, c, 0), parity.Arg[setup.NotifierConfig](t, c, 1))
 			if len(missing) > 0 {
 				parity.Same(t, c, struct {
 					Ok      bool     `json:"ok"`
@@ -85,20 +86,20 @@ func TestNotifierParity(t *testing.T) {
 				}{false, missing})
 			} else {
 				parity.Same(t, c, struct {
-					Ok     bool           `json:"ok"`
-					Config NotifierConfig `json:"config"`
+					Ok     bool                 `json:"ok"`
+					Config setup.NotifierConfig `json:"config"`
 				}{true, config})
 			}
 		case "RenderNotifyEntry":
 			id := parity.Arg[string](t, c, 0)
-			got, err := renderNotifyEntry(id, parity.Arg[NotifierConfig](t, c, 1))
+			got, err := setup.RenderNotifyEntry(id, parity.Arg[setup.NotifierConfig](t, c, 1))
 			if err != nil {
 				parity.SameError(t, c, err)
 			} else {
 				parity.Same(t, c, got)
 			}
 		case "BuildSelectedNotifyEntries":
-			parity.Same(t, c, BuildSelectedNotifyEntries(parity.Arg[[]NotifierSelection](t, c, 0)))
+			parity.Same(t, c, setup.BuildSelectedNotifyEntries(parity.Arg[[]setup.NotifierSelection](t, c, 0)))
 		default:
 			t.Fatalf("unknown call %s", c.Fn)
 		}
@@ -107,11 +108,11 @@ func TestNotifierParity(t *testing.T) {
 
 func TestPrompterWrappers(t *testing.T) {
 	p := fakePrompter{selected: []string{"a"}}
-	text, err := PromptText(p, "text", nil)
+	text, err := setup.PromptText(p, "text", nil)
 	if err != nil || text != orchd.Some("answer") {
 		t.Fatalf("PromptText: %v %v", text, err)
 	}
-	values, err := PromptMultiselect(p, "select", []PromptOption{{Value: "a"}})
+	values, err := setup.PromptMultiselect(p, "select", []setup.PromptOption{{Value: "a"}})
 	if err != nil || len(values) != 1 {
 		t.Fatalf("PromptMultiselect: %v %v", values, err)
 	}

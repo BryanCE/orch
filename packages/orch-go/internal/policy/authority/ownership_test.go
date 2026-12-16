@@ -1,7 +1,8 @@
-package authority
+package authority_test
 
 import (
 	"context"
+	"github.com/BryanCE/orch/packages/orch-go/internal/policy/authority"
 	"testing"
 	"time"
 
@@ -22,7 +23,7 @@ func TestCallerOwnsParity(t *testing.T) {
 		credential := parity.Arg[orchd.Caller](t, call, 0)
 		agentID := parity.Arg[string](t, call, 1)
 		holder := parity.Arg[orchd.Optional[string]](t, call, 2)
-		got, err := CallerOwns(ctx, db, credential, agentID, holder)
+		got, err := authority.CallerOwns(ctx, db, credential, agentID, holder)
 		if err != nil {
 			t.Fatal(err)
 		}

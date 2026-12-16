@@ -1,7 +1,8 @@
-package commands
+package commands_test
 
 import (
 	"fmt"
+	"github.com/BryanCE/orch/packages/orch-go/internal/commands"
 	"strings"
 	"testing"
 
@@ -30,11 +31,11 @@ func TestCmdReapParity(t *testing.T) {
 				return clienttest.Reply{Refused: true}
 			})
 			services := types.Services{OrchDir: types.OrchDir(dir), Settings: clienttest.DefaultSettings(t, dir)}
-			previous := Stdout
+			previous := commands.Stdout
 			var output strings.Builder
-			Stdout = outputpkg.New(&output)
-			err := CmdReap(t.Context(), services, args, nil)
-			Stdout = previous
+			commands.Stdout = outputpkg.New(&output)
+			err := commands.CmdReap(t.Context(), services, args, nil)
+			commands.Stdout = previous
 			var message *string
 			if err != nil {
 				text := err.Error()

@@ -1,7 +1,8 @@
-package format
+package format_test
 
 import (
 	"encoding/json"
+	"github.com/BryanCE/orch/packages/orch-go/internal/format"
 	"testing"
 
 	"github.com/BryanCE/orch/packages/orch-go/internal/orchd"
@@ -11,15 +12,15 @@ import (
 func formatAgeOf(value any, now float64) string {
 	switch typed := value.(type) {
 	case float64:
-		return formatAge(ageMilliseconds(typed), now)
+		return format.FormatAge(format.AgeMilliseconds(typed), now)
 	case int:
-		return formatAge(ageInteger(typed), now)
+		return format.FormatAge(format.AgeInteger(typed), now)
 	case json.Number:
-		return formatAge(ageJSONNumber(typed), now)
+		return format.FormatAge(format.AgeJSONNumber(typed), now)
 	case string:
-		return formatAge(ageDate(typed), now)
+		return format.FormatAge(format.AgeDate(typed), now)
 	default:
-		return formatAge(ageOther{}, now)
+		return format.FormatAge(format.AgeOther{}, now)
 	}
 }
 
@@ -31,9 +32,9 @@ func TestFormatParity(t *testing.T) {
 			if len(call.Args) > 1 {
 				precision = parity.Arg[string](t, call, 1)
 			}
-			parity.Same(t, call, FormatTimestamp(parity.Arg[float64](t, call, 0), precision))
+			parity.Same(t, call, format.FormatTimestamp(parity.Arg[float64](t, call, 0), precision))
 		case "formatHostOffline":
-			parity.Same(t, call, FormatHostOffline(parity.Arg[string](t, call, 0), parity.Arg[orchd.Optional[float64]](t, call, 1), parity.Arg[float64](t, call, 2)))
+			parity.Same(t, call, format.FormatHostOffline(parity.Arg[string](t, call, 0), parity.Arg[orchd.Optional[float64]](t, call, 1), parity.Arg[float64](t, call, 2)))
 		case "formatAge":
 			parity.Same(t, call, formatAgeOf(parity.Arg[any](t, call, 0), parity.Arg[float64](t, call, 1)))
 		default:

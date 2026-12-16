@@ -1,6 +1,7 @@
-package sinks
+package sinks_test
 
 import (
+	"github.com/BryanCE/orch/packages/orch-go/internal/notify/sinks"
 	"os"
 	"path/filepath"
 	"runtime"
@@ -21,7 +22,7 @@ func TestFirstDesktopTier(t *testing.T) {
 		}
 	}
 	exists := func(string) bool { return false }
-	if tier := FirstDesktopTier(getenv(none), exists, nil); tier != nil {
+	if tier := sinks.FirstDesktopTier(getenv(none), exists, nil); tier != nil {
 		t.Fatalf("FirstDesktopTier with nothing on PATH = %q", tier.Name)
 	}
 	if runtime.GOOS == "windows" {
@@ -31,7 +32,7 @@ func TestFirstDesktopTier(t *testing.T) {
 	if err := os.WriteFile(filepath.Join(bin, "notify-send"), []byte("#!/bin/sh\n"), 0o755); err != nil {
 		t.Fatal(err)
 	}
-	tier := FirstDesktopTier(getenv(bin), exists, nil)
+	tier := sinks.FirstDesktopTier(getenv(bin), exists, nil)
 	if tier == nil || tier.Name != "notify-send" {
 		t.Fatalf("FirstDesktopTier with notify-send on PATH = %#v", tier)
 	}
@@ -41,7 +42,7 @@ func TestSinkPureFunctions(t *testing.T) {
 	for _, call := range parity.Calls(t, "scripts/parity/notify/sinks.ts") {
 		switch call.Fn {
 		case "commandArgv":
-			parity.Same(t, call, CommandArgv(parity.Arg[*types.NotifyCommand](t, call, 0)))
+			parity.Same(t, call, sinks.CommandArgv(parity.Arg[*types.NotifyCommand](t, call, 0)))
 		default:
 			t.Fatalf("unknown parity function %q", call.Fn)
 		}

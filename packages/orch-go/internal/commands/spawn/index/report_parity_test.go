@@ -1,8 +1,9 @@
-package index
+package index_test
 
 import (
 	"fmt"
 	"github.com/BryanCE/orch/packages/orch-go/internal/commands/commandstest"
+	"github.com/BryanCE/orch/packages/orch-go/internal/commands/spawn/index"
 	"testing"
 
 	"github.com/BryanCE/orch/packages/orch-go/internal/commands"
@@ -18,7 +19,7 @@ func TestReportHeadlessSpawnParity(t *testing.T) {
 			request := parity.Arg[struct {
 				JSON bool `json:"json"`
 			}](t, call, 0)
-			spawned := parity.Arg[Spawned](t, call, 1)
+			spawned := parity.Arg[index.Spawned](t, call, 1)
 			dir := t.TempDir()
 			fake := clienttest.ServeAnswers(t, dir, func(string) clienttest.Reply {
 				return clienttest.Reply{Refused: true}
@@ -26,7 +27,7 @@ func TestReportHeadlessSpawnParity(t *testing.T) {
 			services := types.DaemonClient{OrchDir: types.OrchDir(dir), Logger: &taggedLogger{}}
 			var reportErr error
 			output := commandstest.Capture(commands.Stdout, func() {
-				reportErr = reportHeadlessSpawn(t.Context(), services, spawn.SpawnRequest{JSON: request.JSON}, spawned)
+				reportErr = index.ReportHeadlessSpawn(t.Context(), services, spawn.SpawnRequest{JSON: request.JSON}, spawned)
 			})
 			var message *string
 			if reportErr != nil {

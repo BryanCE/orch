@@ -1,8 +1,9 @@
-package verbs
+package verbs_test
 
 import (
 	"fmt"
 	"github.com/BryanCE/orch/packages/orch-go/internal/commands/commandstest"
+	"github.com/BryanCE/orch/packages/orch-go/internal/commands/verbs"
 	"testing"
 
 	"github.com/BryanCE/orch/packages/orch-go/internal/commands"
@@ -24,19 +25,19 @@ func TestPaneCommandsParity(t *testing.T) {
 			output := commandstest.Capture(commands.Stdout, func() {
 				switch call.Fn {
 				case "cmdPane":
-					err = CmdPane(t.Context(), services, args)
+					err = verbs.CmdPane(t.Context(), services, args)
 				case "cmdKeys":
-					err = CmdKeys(t.Context(), services, args)
+					err = verbs.CmdKeys(t.Context(), services, args)
 				case "cmdPeek":
-					err = CmdPeek(t.Context(), services, args)
+					err = verbs.CmdPeek(t.Context(), services, args)
 				case "cmdTab":
-					err = CmdTab(t.Context(), services, args)
+					err = verbs.CmdTab(t.Context(), services, args)
 				case "cmdFocus":
-					err = CmdFocus(t.Context(), services, args)
+					err = verbs.CmdFocus(t.Context(), services, args)
 				case "cmdZoom":
-					err = CmdZoom(t.Context(), services, args)
+					err = verbs.CmdZoom(t.Context(), services, args)
 				case "cmdMove":
-					err = CmdMove(t.Context(), services, args)
+					err = verbs.CmdMove(t.Context(), services, args)
 				default:
 					t.Fatalf("unknown command %q", call.Fn)
 				}

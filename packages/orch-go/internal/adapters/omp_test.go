@@ -1,6 +1,7 @@
-package adapters
+package adapters_test
 
 import (
+	"github.com/BryanCE/orch/packages/orch-go/internal/adapters"
 	"os"
 	"path/filepath"
 	"reflect"
@@ -15,13 +16,13 @@ func TestOmpParity(t *testing.T) {
 	for _, recorded := range parity.Calls(t, "scripts/parity/adapters/omp.ts") {
 		switch recorded.Fn {
 		case "parseOmpModelsOutput":
-			parity.Same(t, recorded, parseOmpModelsOutput(parity.Arg[string](t, recorded, 0)))
+			parity.Same(t, recorded, adapters.XparseOmpModelsOutput(parity.Arg[string](t, recorded, 0)))
 		case "restrictedInteractiveArgv":
-			sameArgv(t, recorded)(NewOmpAdapter("", nil).RestrictedInteractiveArgv(parity.Arg[types.SpawnOpts](t, recorded, 0)))
+			sameArgv(t, recorded)(adapters.NewOmpAdapter("", nil).RestrictedInteractiveArgv(parity.Arg[types.SpawnOpts](t, recorded, 0)))
 		case "interactiveArgv":
-			sameArgv(t, recorded)(NewOmpAdapter("", nil).InteractiveArgv(parity.Arg[types.SpawnOpts](t, recorded, 0)))
+			sameArgv(t, recorded)(adapters.NewOmpAdapter("", nil).InteractiveArgv(parity.Arg[types.SpawnOpts](t, recorded, 0)))
 		case "restrictedHeadlessCmd":
-			sameArgv(t, recorded)(NewOmpAdapter("", nil).RestrictedHeadlessCmd(parity.Arg[string](t, recorded, 0), parity.Arg[types.SpawnOpts](t, recorded, 1)))
+			sameArgv(t, recorded)(adapters.NewOmpAdapter("", nil).RestrictedHeadlessCmd(parity.Arg[string](t, recorded, 0), parity.Arg[types.SpawnOpts](t, recorded, 1)))
 		case "settingsDefaultModel":
 			parity.Same(t, recorded, ompSettingsModelInHome(t, parity.Arg[*string](t, recorded, 0)))
 		default:
@@ -43,11 +44,11 @@ func ompSettingsModelInHome(t *testing.T, content *string) orchd.Optional[string
 			t.Fatal(err)
 		}
 	}
-	return NewOmpAdapter("", nil).DefaultModelString()
+	return adapters.NewOmpAdapter("", nil).DefaultModelString()
 }
 
 func TestOmpAdapterArgvAndRoles(t *testing.T) {
-	adapter := NewOmpAdapter(t.TempDir(), nil)
+	adapter := adapters.NewOmpAdapter(t.TempDir(), nil)
 	if got := mustArgv(t)(adapter.InteractiveArgv(types.SpawnOpts{})); !reflect.DeepEqual(got, []string{"omp"}) {
 		t.Fatalf("interactive argv = %q", got)
 	}
@@ -66,7 +67,7 @@ func TestOmpAdapterArgvAndRoles(t *testing.T) {
 }
 
 func TestOmpListModelsUsesHarnessCommand(t *testing.T) {
-	adapter := NewOmpAdapter("", nil)
+	adapter := adapters.NewOmpAdapter("", nil)
 	catalogue := fakeCatalogue{output: `{"models":[{"provider":"openai","id":"gpt-5"}]}`}
 	got := adapter.ListModels(catalogue)
 	if len(got) != 1 || got[0].Spec != "openai/gpt-5" {

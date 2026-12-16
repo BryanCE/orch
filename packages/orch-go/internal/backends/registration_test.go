@@ -1,7 +1,8 @@
-package backends
+package backends_test
 
 import (
 	"encoding/json"
+	"github.com/BryanCE/orch/packages/orch-go/internal/backends"
 	"testing"
 
 	"github.com/BryanCE/orch/packages/orch-go/internal/parity"
@@ -19,7 +20,7 @@ func TestUnplacedRegistrationParity(t *testing.T) {
 		harness := parity.Arg[string](t, call, 1)
 		key := parity.Arg[string](t, call, 2)
 		opts := parity.Arg[types.BackendSpawnOpts](t, call, 3)
-		launched := parity.Arg[LaunchedAgent](t, call, 4)
+		launched := parity.Arg[backends.LaunchedAgent](t, call, 4)
 		var expected struct {
 			Cwd string  `json:"cwd"`
 			Now float64 `json:"now"`
@@ -27,7 +28,7 @@ func TestUnplacedRegistrationParity(t *testing.T) {
 		if err := json.Unmarshal(call.Result, &expected); err != nil {
 			t.Fatal(err)
 		}
-		got := UnplacedRegistration(expected.Cwd, expected.Now, types.BackendId(backend.ID), harness, key, opts, launched)
+		got := backends.UnplacedRegistration(expected.Cwd, expected.Now, types.BackendId(backend.ID), harness, key, opts, launched)
 		parity.Same(t, call, got)
 	}
 }

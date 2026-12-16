@@ -1,8 +1,9 @@
-package verbs
+package verbs_test
 
 import (
 	"fmt"
 	"github.com/BryanCE/orch/packages/orch-go/internal/commands/commandstest"
+	"github.com/BryanCE/orch/packages/orch-go/internal/commands/verbs"
 	"github.com/BryanCE/orch/packages/orch-go/internal/setup"
 	"testing"
 	"time"
@@ -27,7 +28,7 @@ func TestCmdHostParity(t *testing.T) {
 			if err != nil {
 				t.Fatal(err)
 			}
-			output := commandstest.Capture(commands.Stdout, func() { err = CmdHost(t.Context(), reg, services, args, setup.TerminalPrompter(commands.Stdout)) })
+			output := commandstest.Capture(commands.Stdout, func() { err = verbs.CmdHost(t.Context(), reg, services, args, setup.TerminalPrompter(commands.Stdout)) })
 			var message *string
 			if err != nil {
 				text := err.Error()

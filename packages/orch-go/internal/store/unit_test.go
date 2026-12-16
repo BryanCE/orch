@@ -1,17 +1,18 @@
-package store
+package store_test
 
 import (
 	"context"
 	"errors"
+	"github.com/BryanCE/orch/packages/orch-go/internal/store"
 	"testing"
 	"time"
 
 	"github.com/BryanCE/orch/packages/orch-go/internal/types"
 )
 
-func openUnitStore(t *testing.T, busy time.Duration) *Store {
+func openUnitStore(t *testing.T, busy time.Duration) *store.Store {
 	t.Helper()
-	s, err := Open(t.Context(), t.TempDir(), busy)
+	s, err := store.Open(t.Context(), t.TempDir(), busy)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -19,8 +20,8 @@ func openUnitStore(t *testing.T, busy time.Duration) *Store {
 	return s
 }
 
-func harnessNamed(ctx context.Context, s *Store, id string) (bool, error) {
-	_, found, err := queryRow(ctx, s.db, stmt("SELECT name FROM harnesses WHERE id = ?", id), scanValue[string])
+func harnessNamed(ctx context.Context, s *store.Store, id string) (bool, error) {
+	_, found, err := store.QueryRow(ctx, s.DB(), store.Stmt("SELECT name FROM harnesses WHERE id = ?", id), store.ScanValue[string])
 	return found, err
 }
 
@@ -63,7 +64,7 @@ func TestUnitContextAfterTheBodyReturnedFails(t *testing.T) {
 	if err := s.Atomically(t.Context(), func(ctx context.Context) error { kept = ctx; return nil }); err != nil {
 		t.Fatal(err)
 	}
-	if err := s.EnsureHarness(kept, "late", "late", nil); !errors.Is(err, errUnitEnded) {
+	if err := s.EnsureHarness(kept, "late", "late", nil); !errors.Is(err, store.ErrUnitEnded) {
 		t.Errorf("a call with an ended unit's context got %v, want errUnitEnded", err)
 	}
 }
@@ -144,7 +145,7 @@ func TestCallWithTheOuterContextFailsAndTheUnitStillCommits(t *testing.T) {
 		}
 		started := time.Now()
 		readErr := readWithOuter()
-		if !errors.Is(readErr, errWaitedOnUnit) {
+		if !errors.Is(readErr, store.ErrWaitedOnUnit) {
 			t.Errorf("a read with the outer context got %v, want errWaitedOnUnit", readErr)
 		}
 		if time.Since(started) > 5*time.Second {
@@ -200,7 +201,7 @@ func TestAfterUnitRunsAfterTheCommitAndNeverAfterARollback(t *testing.T) {
 	ran := 0
 	count := func(context.Context) error { ran++; return nil }
 	_ = s.Atomically(t.Context(), func(ctx context.Context) error {
-		_ = s.afterUnit(ctx, count)
+		_ = s.AfterUnit(ctx, count)
 		if ran != 0 {
 			t.Error("the hook ran before the commit")
 		}
@@ -210,7 +211,7 @@ func TestAfterUnitRunsAfterTheCommitAndNeverAfterARollback(t *testing.T) {
 		t.Errorf("the hook ran %d times after a commit, want 1", ran)
 	}
 	_ = s.Atomically(t.Context(), func(ctx context.Context) error {
-		_ = s.afterUnit(ctx, count)
+		_ = s.AfterUnit(ctx, count)
 		return errors.New("boom")
 	})
 	if ran != 1 {
@@ -218,14 +219,14 @@ func TestAfterUnitRunsAfterTheCommitAndNeverAfterARollback(t *testing.T) {
 	}
 }
 
-func addAgent(ctx context.Context, t *testing.T, s *Store, id string) {
+func addAgent(ctx context.Context, t *testing.T, s *store.Store, id string) {
 	t.Helper()
 	if _, err := s.InsertAgent(ctx, types.AgentInput{ID: id, HarnessID: "pi", Host: testHostIdentity(), Cwd: "/tmp", Name: id, CreatedAt: 2}); err != nil {
 		t.Fatal(err)
 	}
 }
 
-func cacheStore(t *testing.T) *Store {
+func cacheStore(t *testing.T) *store.Store {
 	t.Helper()
 	s := openUnitStore(t, 5*time.Second)
 	ctx := t.Context()

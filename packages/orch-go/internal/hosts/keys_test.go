@@ -1,7 +1,8 @@
-package hosts
+package hosts_test
 
 import (
 	"context"
+	"github.com/BryanCE/orch/packages/orch-go/internal/hosts"
 	"os"
 	"path/filepath"
 	"reflect"
@@ -17,9 +18,9 @@ func TestKeysParity(t *testing.T) {
 	for _, testCall := range parity.Calls(t, "scripts/parity/hosts/keys.ts") {
 		switch testCall.Fn {
 		case "orchSshFiles":
-			parity.Same(t, testCall, OrchSshFiles(types.OrchDir(parity.Arg[string](t, testCall, 0))))
+			parity.Same(t, testCall, hosts.OrchSshFiles(types.OrchDir(parity.Arg[string](t, testCall, 0))))
 		case "destinationHost":
-			parity.Same(t, testCall, DestinationHost(parity.Arg[string](t, testCall, 0)))
+			parity.Same(t, testCall, hosts.DestinationHost(parity.Arg[string](t, testCall, 0)))
 		default:
 			t.Fatalf("unknown parity function %q", testCall.Fn)
 		}
@@ -28,7 +29,7 @@ func TestKeysParity(t *testing.T) {
 
 func TestOrchPublicKeyRunsKeygenAndReadsPublicKey(t *testing.T) {
 	orchDir := types.OrchDir(t.TempDir())
-	files := OrchSshFiles(orchDir)
+	files := hosts.OrchSshFiles(orchDir)
 	recorder := &run.Recorder{Reply: func(command run.Command) ([]byte, error) {
 		if err := os.WriteFile(files.Key, []byte("private"), 0o600); err != nil {
 			return nil, err
@@ -38,7 +39,7 @@ func TestOrchPublicKeyRunsKeygenAndReadsPublicKey(t *testing.T) {
 		}
 		return nil, nil
 	}}
-	got, err := OrchPublicKey(context.Background(), orchDir, Links{SshKeygenCommand: "ssh-keygen"}, func() string { return "machine" }, recorder.Run)
+	got, err := hosts.OrchPublicKey(context.Background(), orchDir, hosts.Links{SshKeygenCommand: "ssh-keygen"}, func() string { return "machine" }, recorder.Run)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -59,7 +60,7 @@ func TestScanHostKeysBuildsCommandsAndParsesOutput(t *testing.T) {
 		}
 		return []byte("256 SHA256:digest host (ED25519)\n"), nil
 	}}
-	got, err := ScanHostKeys(context.Background(), orchd.Host{Dest: "user@example", Port: orchd.Some(port)}, Links{SshKeyscanCommand: "ssh-keyscan", SshKeygenCommand: "ssh-keygen", ConnectTimeoutS: 9}, recorder.Run)
+	got, err := hosts.ScanHostKeys(context.Background(), orchd.Host{Dest: "user@example", Port: orchd.Some(port)}, hosts.Links{SshKeyscanCommand: "ssh-keyscan", SshKeygenCommand: "ssh-keygen", ConnectTimeoutS: 9}, recorder.Run)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -77,7 +78,7 @@ func TestScanHostKeysBuildsCommandsAndParsesOutput(t *testing.T) {
 
 func TestTrustHostKeysReplacesAndWritesKnownHosts(t *testing.T) {
 	orchDir := types.OrchDir(t.TempDir())
-	files := OrchSshFiles(orchDir)
+	files := hosts.OrchSshFiles(orchDir)
 	if err := os.MkdirAll(filepath.Dir(files.KnownHosts), 0o700); err != nil {
 		t.Fatal(err)
 	}
@@ -86,7 +87,7 @@ func TestTrustHostKeysReplacesAndWritesKnownHosts(t *testing.T) {
 	}
 	port := int64(2200)
 	recorder := &run.Recorder{}
-	err := TrustHostKeys(context.Background(), orchDir, orchd.Host{Dest: "user@example", Port: orchd.Some(port)}, Links{SshKeygenCommand: "ssh-keygen"}, []orchd.HostKey{{Line: "example ssh-ed25519 NEW"}}, recorder.Run)
+	err := hosts.TrustHostKeys(context.Background(), orchDir, orchd.Host{Dest: "user@example", Port: orchd.Some(port)}, hosts.Links{SshKeygenCommand: "ssh-keygen"}, []orchd.HostKey{{Line: "example ssh-ed25519 NEW"}}, recorder.Run)
 	if err != nil {
 		t.Fatal(err)
 	}

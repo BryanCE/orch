@@ -1,6 +1,7 @@
-package session
+package session_test
 
 import (
+	"github.com/BryanCE/orch/packages/orch-go/internal/shared/session"
 	"testing"
 
 	"github.com/BryanCE/orch/packages/orch-go/internal/orchd"
@@ -13,6 +14,6 @@ func TestRenderViewEntryParity(t *testing.T) {
 		if call.Fn != "renderViewEntry" {
 			t.Fatalf("unknown function %q", call.Fn)
 		}
-		parity.Same(t, call, RenderViewEntry(entry))
+		parity.Same(t, call, session.RenderViewEntry(entry))
 	}
 }

@@ -1,7 +1,8 @@
-package shell
+package shell_test
 
 import (
 	"context"
+	"github.com/BryanCE/orch/packages/orch-go/internal/settings/shell"
 	"reflect"
 	"testing"
 
@@ -40,7 +41,7 @@ func (fixedSettings) Update(context.Context, func(current orchd.Optional[string]
 func TestWithPairSetsAPair(t *testing.T) {
 	table := types.CompactionTable{"claude": {"opus": 100}}
 	tokens := 200.0
-	got := withPair(table, "claude", "sonnet", &tokens)
+	got := shell.XWithPair(table, "claude", "sonnet", &tokens)
 	want := types.CompactionTable{"claude": {"opus": 100, "sonnet": 200}}
 	if !reflect.DeepEqual(got, want) {
 		t.Fatalf("withPair = %v, want %v", got, want)
@@ -52,7 +53,7 @@ func TestWithPairSetsAPair(t *testing.T) {
 
 func TestWithPairDropsAPairAndTheHarnessWhenItEmpties(t *testing.T) {
 	table := types.CompactionTable{"claude": {"opus": 100}, "codex": {"gpt": 5}}
-	got := withPair(table, "claude", "opus", nil)
+	got := shell.XWithPair(table, "claude", "opus", nil)
 	want := types.CompactionTable{"codex": {"gpt": 5}}
 	if !reflect.DeepEqual(got, want) {
 		t.Fatalf("withPair = %v, want %v", got, want)
@@ -73,7 +74,7 @@ func TestModelNoteShowsAliasesAndThePoint(t *testing.T) {
 		{[]string{}, true, nil, "harness default"},
 	}
 	for _, c := range cases {
-		if got := modelNote(c.aliases, c.listed, c.tokens); got != c.want {
+		if got := shell.XModelNote(c.aliases, c.listed, c.tokens); got != c.want {
 			t.Errorf("modelNote(%v, %v) = %q, want %q", c.aliases, c.listed, got, c.want)
 		}
 	}
@@ -81,12 +82,12 @@ func TestModelNoteShowsAliasesAndThePoint(t *testing.T) {
 
 func TestTokensRefusalAcceptsEmptyAndWholePositiveCounts(t *testing.T) {
 	for _, input := range []string{"", "   ", "1", " 120000 "} {
-		if got := tokensRefusal(input); got.Set {
+		if got := shell.XTokensRefusal(input); got.Set {
 			t.Errorf("tokensRefusal(%q) = %q, want none", input, got.Value)
 		}
 	}
 	for _, input := range []string{"0", "-5", "1.5", "many"} {
-		if got := tokensRefusal(input); !got.Set || got.Value == "" {
+		if got := shell.XTokensRefusal(input); !got.Set || got.Value == "" {
 			t.Errorf("tokensRefusal(%q) accepted it", input)
 		}
 	}
@@ -97,11 +98,11 @@ func TestEditCompactionCancelsWhenNoEnabledHarnessTakesAPoint(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	session := &Session{Layers: SettingsLayers{Registry: reg, Global: fixedSettings{}}, Save: GlobalSaveMode{}}
+	session := &shell.Session{Layers: shell.SettingsLayers{Registry: reg, Global: fixedSettings{}}, Save: shell.GlobalSaveMode{}}
 	offers := composition.HarnessOffers(func(context.Context, []types.AdapterId) ([]composition.HarnessOffer, error) {
 		return []composition.HarnessOffer{{Id: "claude", Compaction: false}}, nil
 	})
-	if err := editCompaction(context.Background(), session, offers, types.EditingState{Mode: "editing"}); err != nil {
+	if err := shell.XEditCompaction(context.Background(), session, offers, types.EditingState{Mode: "editing"}); err != nil {
 		t.Fatal(err)
 	}
 	if !session.Status.Set || session.Status.Value != "no enabled harness takes a compaction point" {

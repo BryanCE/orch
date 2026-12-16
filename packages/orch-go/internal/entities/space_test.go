@@ -1,7 +1,8 @@
-package entities
+package entities_test
 
 import (
 	"context"
+	"github.com/BryanCE/orch/packages/orch-go/internal/entities"
 	"testing"
 	"time"
 
@@ -22,7 +23,7 @@ func TestSpaceParity(t *testing.T) {
 		switch call.Fn {
 		case "entitySpace":
 			entity := parity.Arg[orchd.Entity](t, call, 0)
-			got, err := EntitySpace(ctx, db, entity)
+			got, err := entities.EntitySpace(ctx, db, entity)
 			if err != nil {
 				t.Fatal(err)
 			}
@@ -31,7 +32,7 @@ func TestSpaceParity(t *testing.T) {
 			credential := parity.Arg[orchd.Caller](t, call, 0)
 			rows := parity.Arg[[]orchd.Entity](t, call, 1)
 			all := parity.Arg[bool](t, call, 2)
-			got, err := ScopeEntitiesToSpaceFor(ctx, db, credential, rows, all)
+			got, err := entities.ScopeEntitiesToSpaceFor(ctx, db, credential, rows, all)
 			if err != nil {
 				t.Fatal(err)
 			}

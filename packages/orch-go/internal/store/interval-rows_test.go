@@ -1,8 +1,9 @@
-package store
+package store_test
 
 import (
 	"bytes"
 	"context"
+	"github.com/BryanCE/orch/packages/orch-go/internal/store"
 	"testing"
 	"time"
 
@@ -22,7 +23,7 @@ func TestIntervalRowsParity(t *testing.T) {
 
 	seeded := t.TempDir()
 	calls := parity.Calls(t, intervalRowsScript, seeded)
-	s, err := Open(ctx, seeded, time.Second)
+	s, err := store.Open(ctx, seeded, time.Second)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -34,7 +35,7 @@ func TestIntervalRowsParity(t *testing.T) {
 
 	local := hostOf(t, calls)
 	fresh := t.TempDir()
-	written, err := Open(ctx, fresh, time.Second)
+	written, err := store.Open(ctx, fresh, time.Second)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -54,7 +55,7 @@ func TestIntervalRowsParity(t *testing.T) {
 }
 
 // replayIntervalCall routes one recorded interval call to the reader or the writer that answers it.
-func replayIntervalCall(t *testing.T, ctx context.Context, s *Store, call parity.Call) {
+func replayIntervalCall(t *testing.T, ctx context.Context, s *store.Store, call parity.Call) {
 	t.Helper()
 	switch call.Fn {
 	case "hostIdentity":
@@ -67,7 +68,7 @@ func replayIntervalCall(t *testing.T, ctx context.Context, s *Store, call parity
 }
 
 // replayIntervalReadCall runs a recorded interval reader and checks what it returned.
-func replayIntervalReadCall(t *testing.T, ctx context.Context, s *Store, call parity.Call) {
+func replayIntervalReadCall(t *testing.T, ctx context.Context, s *store.Store, call parity.Call) {
 	t.Helper()
 	switch call.Fn {
 	case "agentLocation":
@@ -100,7 +101,7 @@ func replayIntervalReadCall(t *testing.T, ctx context.Context, s *Store, call pa
 }
 
 // replayIntervalWriteCall runs a recorded interval write that the script refuses, and checks the refusal.
-func replayIntervalWriteCall(t *testing.T, ctx context.Context, s *Store, call parity.Call) {
+func replayIntervalWriteCall(t *testing.T, ctx context.Context, s *store.Store, call parity.Call) {
 	t.Helper()
 	switch call.Fn {
 	case "setAgentPlexer":
@@ -108,7 +109,7 @@ func replayIntervalWriteCall(t *testing.T, ctx context.Context, s *Store, call p
 		sameOrError(t, call, nil, err)
 	case "recordCallerProcessIn":
 		err := s.Atomically(ctx, func(ctx context.Context) error {
-			return recordCallerProcess(ctx, s.db, parity.Arg[string](t, call, 0), 30, orchd.HostedProcess{
+			return store.RecordCallerProcess(ctx, s.DB(), parity.Arg[string](t, call, 0), 30, orchd.HostedProcess{
 				Host: orchd.HostId(parity.Arg[string](t, call, 1)),
 				Pid:  parity.Arg[int64](t, call, 2),
 			})
@@ -120,7 +121,7 @@ func replayIntervalWriteCall(t *testing.T, ctx context.Context, s *Store, call p
 // seedIntervalRows writes the rows the interval script's seed writes, in the same order, with the same ids
 // and times. agent-rows.go owns harnesses, plexers, agents and spaces, so those rows are plain INSERTs here,
 // and the agent_hosts rows go through openLocation. The interval writes go through the Go writers.
-func seedIntervalRows(t *testing.T, s *Store, local orchd.HostIdentity) {
+func seedIntervalRows(t *testing.T, s *store.Store, local orchd.HostIdentity) {
 	t.Helper()
 	ctx := t.Context()
 	far := orchd.HostIdentity{Id: "far-host", Name: "far", Os: orchd.HostOsLinux}
@@ -132,7 +133,7 @@ func seedIntervalRows(t *testing.T, s *Store, local orchd.HostIdentity) {
 	}
 	exec := func(query string, args ...any) {
 		t.Helper()
-		_, err := s.db.Exec(ctx, stmt(query, args...))
+		_, err := s.DB().Exec(ctx, store.Stmt(query, args...))
 		must(err)
 	}
 	// agent-rows.go owns harnesses, plexers, agents and their hosts.
@@ -143,7 +144,7 @@ func seedIntervalRows(t *testing.T, s *Store, local orchd.HostIdentity) {
 		must(s.EnsureHost(ctx, host, createdAt))
 		exec("INSERT INTO agents (id, spawned_by, root_agent_id, harness_id, name, label, kind, session_token, claimed_at, created_at) VALUES (?, ?, 'lead', 'pi', ?, NULL, 'agent', NULL, NULL, ?)", id, spawnedBy, id, createdAt)
 		must(s.Atomically(ctx, func(ctx context.Context) error {
-			return openLocation(ctx, s.db, id, createdAt, host.Id, cwd)
+			return store.OpenLocation(ctx, s.DB(), id, createdAt, host.Id, cwd)
 		}))
 	}
 	agent("lead", nil, local, "/work/lead", 1)
@@ -172,9 +173,9 @@ func seedIntervalRows(t *testing.T, s *Store, local orchd.HostIdentity) {
 	must(s.EndProcess(ctx, lead, 18))
 	must(s.RecordProcess(ctx, lead, 19, types.ProcessInstance{Pid: 778}))
 	must(s.Atomically(ctx, func(ctx context.Context) error {
-		return relocate(ctx, s.db, "worker-a", 20, far.Id, "/srv/worker-a")
+		return store.Relocate(ctx, s.DB(), "worker-a", 20, far.Id, "/srv/worker-a")
 	}))
 	must(s.Atomically(ctx, func(ctx context.Context) error {
-		return relocate(ctx, s.db, "lead", 21, local.Id, "/work/lead-moved")
+		return store.Relocate(ctx, s.DB(), "lead", 21, local.Id, "/work/lead-moved")
 	}))
 }

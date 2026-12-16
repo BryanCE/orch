@@ -1,6 +1,7 @@
-package buildstamp
+package buildstamp_test
 
 import (
+	"github.com/BryanCE/orch/packages/orch-go/internal/buildstamp"
 	"testing"
 
 	"github.com/BryanCE/orch/packages/orch-go/internal/parity"
@@ -11,6 +12,6 @@ func TestBuildCommitParity(t *testing.T) {
 		if call.Fn != "buildCommit" {
 			t.Fatalf("unknown function %q", call.Fn)
 		}
-		parity.Same(t, call, BuildCommit())
+		parity.Same(t, call, buildstamp.BuildCommit())
 	}
 }

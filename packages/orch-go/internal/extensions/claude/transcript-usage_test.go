@@ -1,7 +1,8 @@
-package claude
+package claude_test
 
 import (
 	"fmt"
+	"github.com/BryanCE/orch/packages/orch-go/internal/extensions/claude"
 	"strings"
 	"testing"
 
@@ -18,7 +19,7 @@ func TestTranscriptUsage(t *testing.T) {
 	tests := []struct {
 		name string
 		raw  orchd.Optional[string]
-		want *transcriptUsageTotals
+		want *claude.TranscriptUsageTotals
 	}{
 		{
 			name: "each assistant message counts once, from its last line",
@@ -29,12 +30,12 @@ func TestTranscriptUsage(t *testing.T) {
 				"not json",
 				assistantLine("msg-2", `{"input_tokens":2,"output_tokens":10,"cache_read_input_tokens":150,"cache_creation_input_tokens":0}`),
 			}, "\n")),
-			want: &transcriptUsageTotals{Tokens: orchd.ReportedTokens{Input: 5, Output: 50, CacheRead: 250, CacheWrite: 50}, Turns: 2},
+			want: &claude.TranscriptUsageTotals{Tokens: orchd.ReportedTokens{Input: 5, Output: 50, CacheRead: 250, CacheWrite: 50}, Turns: 2},
 		},
 		{
 			name: "a missing count reads as zero",
 			raw:  orchd.Some(assistantLine("msg-1", `{"output_tokens":4}`)),
-			want: &transcriptUsageTotals{Tokens: orchd.ReportedTokens{Output: 4}, Turns: 1},
+			want: &claude.TranscriptUsageTotals{Tokens: orchd.ReportedTokens{Output: 4}, Turns: 1},
 		},
 		{name: "no transcript gives none"},
 		{name: "an empty transcript gives none", raw: orchd.Some("")},
@@ -45,7 +46,7 @@ func TestTranscriptUsage(t *testing.T) {
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
-			got := TranscriptUsage(tt.raw)
+			got := claude.TranscriptUsage(tt.raw)
 			if tt.want == nil {
 				if got != nil {
 					t.Fatalf("TranscriptUsage = %+v, want none", *got)
@@ -67,7 +68,7 @@ func TestTranscriptUsageParity(t *testing.T) {
 			if len(c.Args) > 0 {
 				raw = parity.Arg[orchd.Optional[string]](t, c, 0)
 			}
-			parity.Same(t, c, TranscriptUsage(raw))
+			parity.Same(t, c, claude.TranscriptUsage(raw))
 		default:
 			t.Fatalf("unknown function %q", c.Fn)
 		}

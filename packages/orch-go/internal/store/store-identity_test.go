@@ -1,6 +1,7 @@
-package store
+package store_test
 
 import (
+	"github.com/BryanCE/orch/packages/orch-go/internal/store"
 	"regexp"
 	"testing"
 	"time"
@@ -17,7 +18,7 @@ func TestStoreIdentityParity(t *testing.T) {
 	ctx := t.Context()
 	seeded := t.TempDir()
 	calls := parity.Calls(t, storeIdentityParityScript, seeded)
-	s, err := Open(ctx, seeded, time.Second)
+	s, err := store.Open(ctx, seeded, time.Second)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -38,7 +39,7 @@ func TestStoreIdentityParity(t *testing.T) {
 	}
 
 	fresh := t.TempDir()
-	written, err := Open(ctx, fresh, time.Second)
+	written, err := store.Open(ctx, fresh, time.Second)
 	if err != nil {
 		t.Fatal(err)
 	}

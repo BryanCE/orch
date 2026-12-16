@@ -1,4 +1,4 @@
-package services
+package services_test
 
 import (
 	"context"
@@ -8,6 +8,7 @@ import (
 	"github.com/BryanCE/orch/packages/orch-go/internal/log"
 	"github.com/BryanCE/orch/packages/orch-go/internal/orchd"
 	"github.com/BryanCE/orch/packages/orch-go/internal/parity"
+	"github.com/BryanCE/orch/packages/orch-go/internal/services"
 	"github.com/BryanCE/orch/packages/orch-go/internal/settings"
 	"github.com/BryanCE/orch/packages/orch-go/internal/types"
 )
@@ -37,7 +38,7 @@ func TestDaemonServicesOfParity(t *testing.T) {
 	logger := log.CreateLogger(types.LoggerOptions{File: "/work/project/orch.log", Level: types.LogLevelInfo, Proc: orchd.Cli, Now: time.Now})
 	host := types.Host{Os: types.HostOsLinux, Wsl: false}
 	client := types.Services{OrchDir: orchDir, Settings: manager, Logger: logger, Host: host}
-	daemon := DaemonServicesOf(reg, client, parityCatalogue{})
+	daemon := services.DaemonServicesOf(reg, client, parityCatalogue{})
 	modelInput := "fixed"
 	for _, call := range calls {
 		switch call.Fn {

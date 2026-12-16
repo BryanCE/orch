@@ -1,8 +1,9 @@
-package shell
+package shell_test
 
 import (
 	"context"
 	"fmt"
+	"github.com/BryanCE/orch/packages/orch-go/internal/settings/shell"
 	"testing"
 
 	"github.com/BryanCE/orch/packages/orch-go/internal/parity"
@@ -12,10 +13,10 @@ import (
 )
 
 // scriptedRun is a scripted terminal typing keys, and layers over text: what one whole-screen case runs on.
-func scriptedRun(t *testing.T, call parity.Call) (SettingsLayers, *scriptedTerminal) {
+func scriptedRun(t *testing.T, call parity.Call) (shell.SettingsLayers, *scriptedTerminal) {
 	t.Helper()
 	keys := parity.Arg[[]string](t, call, 1)
-	typed := make([]Key, len(keys))
+	typed := make([]shell.Key, len(keys))
 	for i, key := range keys {
 		typed[i] = scriptKey(key)
 	}
@@ -40,7 +41,7 @@ func TestRunSettingsEditorParity(t *testing.T) {
 	for _, call := range parity.Calls(t, "scripts/parity/settings/shell/index.ts") {
 		t.Run(fmt.Sprint(call.Args), func(t *testing.T) {
 			layers, terminal := scriptedRun(t, call)
-			err := RunSettingsEditor(t.Context(), layers, GlobalSaveMode{}, offers, terminal)
+			err := shell.RunSettingsEditor(t.Context(), layers, shell.GlobalSaveMode{}, offers, terminal)
 			text, textErr := layers.Global.Text()
 			if textErr != nil {
 				t.Fatal(textErr)

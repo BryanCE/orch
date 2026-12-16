@@ -1,9 +1,10 @@
-package orchd
+package orchd_test
 
 import (
 	"context"
 	"fmt"
 	"github.com/BryanCE/orch/packages/orch-go/internal/commands/commandstest"
+	"github.com/BryanCE/orch/packages/orch-go/internal/daemon/server/orchd"
 	"net"
 	"os"
 	"path/filepath"
@@ -79,14 +80,14 @@ func bootOrchd(t *testing.T) (context.Context, types.OrchDir) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	state, err := StartDaemon(ctx, reg, false, stay)
+	state, err := orchd.StartDaemon(ctx, reg, false, stay)
 	if err != nil {
 		t.Fatal(err)
 	}
 	if state.Server == nil {
 		t.Fatal("orchd refused to start on a new orch dir")
 	}
-	t.Cleanup(func() { shutDown(ctx, state, "test", stay) })
+	t.Cleanup(func() { orchd.ShutDown(ctx, state, "test", stay) })
 	t.Cleanup(func() { logFailure(t, dir) })
 	return ctx, types.OrchDir(dir)
 }

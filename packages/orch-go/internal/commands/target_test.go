@@ -1,7 +1,8 @@
-package commands
+package commands_test
 
 import (
 	"encoding/json"
+	"github.com/BryanCE/orch/packages/orch-go/internal/commands"
 	"github.com/BryanCE/orch/packages/orch-go/internal/refusal"
 	"testing"
 
@@ -12,7 +13,7 @@ func TestTargetParity(t *testing.T) {
 	for _, call := range parity.Calls(t, "scripts/parity/commands/target.ts") {
 		switch call.Fn {
 		case "resultText":
-			parity.Same(t, call, ResultText(parity.Arg[json.RawMessage](t, call, 0)))
+			parity.Same(t, call, commands.ResultText(parity.Arg[json.RawMessage](t, call, 0)))
 		case "die":
 			parity.SameError(t, call, refusal.Die(parity.Arg[string](t, call, 0)))
 		default:

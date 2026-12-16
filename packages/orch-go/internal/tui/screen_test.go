@@ -1,9 +1,10 @@
-package tui
+package tui_test
 
 import (
 	"testing"
 
 	"github.com/BryanCE/orch/packages/orch-go/internal/parity"
+	"github.com/BryanCE/orch/packages/orch-go/internal/tui"
 )
 
 func TestDimParity(t *testing.T) {
@@ -11,6 +12,6 @@ func TestDimParity(t *testing.T) {
 		if call.Fn != "dim" {
 			t.Fatalf("unknown function %q", call.Fn)
 		}
-		parity.Same(t, call, Dim(parity.Arg[string](t, call, 0)))
+		parity.Same(t, call, tui.Dim(parity.Arg[string](t, call, 0)))
 	}
 }

@@ -1,4 +1,4 @@
-package registration
+package registration_test
 
 import (
 	"context"
@@ -10,6 +10,7 @@ import (
 	"github.com/BryanCE/orch/packages/orch-go/internal/parity"
 	"github.com/BryanCE/orch/packages/orch-go/internal/processplace"
 	"github.com/BryanCE/orch/packages/orch-go/internal/store"
+	"github.com/BryanCE/orch/packages/orch-go/internal/store/registration"
 	"github.com/BryanCE/orch/packages/orch-go/internal/types"
 )
 
@@ -58,7 +59,7 @@ func seedSpawnHosts(t *testing.T, ctx context.Context, s *store.Store, hostB orc
 
 // registerSpawnFixtures writes the spawn and hosted registrations the TypeScript parity script records.
 func registerSpawnFixtures(t *testing.T, ctx context.Context, s *store.Store, here, hostB orchd.HostIdentity) {
-	if _, err := RegisterSpawnedAgent(ctx, s, types.SpawnRegistration{
+	if _, err := registration.RegisterSpawnedAgent(ctx, s, types.SpawnRegistration{
 		Form: types.FormIdTui, Key: "agent-one", HarnessID: "claude", BackendID: orchd.Some("tmux"), Placed: true, Handle: orchd.Some("%1"),
 		Cwd: "/work/one", Project: orchd.Some("/work/one-proj"), Name: "one", Space: "space-a", Model: "opus", Thinking: orchd.Some(types.ThinkingLevel("high")),
 		Extension: orchd.Some("pi-ext"), Worktree: &types.AgentWorktree{Path: "/work/one-wt", Branch: "one-branch", Base: "main", Provider: orchd.Git},
@@ -67,20 +68,20 @@ func registerSpawnFixtures(t *testing.T, ctx context.Context, s *store.Store, he
 	}); err != nil {
 		t.Fatal(err)
 	}
-	if _, err := RegisterSpawnedAgent(ctx, s, types.SpawnRegistration{
+	if _, err := registration.RegisterSpawnedAgent(ctx, s, types.SpawnRegistration{
 		Form: types.FormIdOneshot, Key: "agent-two", HarnessID: "claude", Placed: false, Cwd: "/work/two", Name: "two", Model: "sonnet",
 		Spawner: orchd.Some("agent-one"), Process: orchd.HostedProcess{Host: here.Id, Pid: 4243}, Now: orchd.Some(11.0),
 	}); err != nil {
 		t.Fatal(err)
 	}
-	if _, err := RegisterSpawnedAgent(ctx, s, types.SpawnRegistration{
+	if _, err := registration.RegisterSpawnedAgent(ctx, s, types.SpawnRegistration{
 		Form: types.FormIdServer, Key: "agent-three", HarnessID: "claude", Placed: false, Cwd: "/work/three", Name: "three", Model: "opus",
 		Owner: "agent-one", ReadOnly: &types.ReadOnly{},
 		Process: orchd.HostedProcess{Host: here.Id, Pid: 4244}, Now: orchd.Some(12.0),
 	}); err != nil {
 		t.Fatal(err)
 	}
-	if _, err := RegisterHostedAgent(ctx, s, types.HostedSpawnRegistration{
+	if _, err := registration.RegisterHostedAgent(ctx, s, types.HostedSpawnRegistration{
 		Form: types.FormIdAcp, Key: "agent-b", HarnessID: "claude", Cwd: "/work/b", Project: "/work/b-proj", Name: "b",
 		Model: "sonnet", Thinking: orchd.Some(types.ThinkingLevel("low")), Spawner: orchd.Some("agent-one"), Now: orchd.Some(13.0),
 		Host: hostB,

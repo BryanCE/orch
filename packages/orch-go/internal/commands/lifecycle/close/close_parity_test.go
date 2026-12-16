@@ -1,7 +1,8 @@
-package close
+package close_test
 
 import (
 	"github.com/BryanCE/orch/packages/orch-go/internal/commands/commandstest"
+	"github.com/BryanCE/orch/packages/orch-go/internal/commands/lifecycle/close"
 	"strings"
 	"testing"
 
@@ -38,7 +39,7 @@ func TestCloseAgentQuietlyParity(t *testing.T) {
 			target := parity.Arg[string](t, call, 0)
 			var err error
 			output := commandstest.Capture(commands.Stdout, func() {
-				err = CloseAgentQuietly(t.Context(), services, target)
+				err = close.CloseAgentQuietly(t.Context(), services, target)
 			})
 			if output != "" {
 				t.Errorf("output = %q, want empty", output)

@@ -1,7 +1,8 @@
-package adapters
+package adapters_test
 
 import (
 	"context"
+	"github.com/BryanCE/orch/packages/orch-go/internal/adapters"
 	"os/exec"
 	"testing"
 
@@ -13,7 +14,7 @@ import (
 )
 
 func TestClaudeAdapterDeclaresItsRoles(t *testing.T) {
-	declared := NewClaudeAdapter("/pkg", nil).Declared()
+	declared := adapters.NewClaudeAdapter("/pkg", nil).Declared()
 	if declared.Id != orchd.Claude {
 		t.Fatalf("id %q", declared.Id)
 	}
@@ -36,7 +37,7 @@ func TestClaudeAdapterDeclaresItsRoles(t *testing.T) {
 }
 
 func TestClaudeLifecycleAndEffort(t *testing.T) {
-	adapter := NewClaudeAdapter("/pkg", nil)
+	adapter := adapters.NewClaudeAdapter("/pkg", nil)
 	if cmd := adapter.LifecycleCmd(types.LifecycleVerbReset); cmd == nil || cmd.Text != "/clear" {
 		t.Fatalf("reset %+v", cmd)
 	}
@@ -56,36 +57,36 @@ func TestClaudeLifecycleAndEffort(t *testing.T) {
 }
 
 func TestReportedRefusalNamesTheFirstError(t *testing.T) {
-	report, err := decodeLoose[validateReport]([]byte(`{"success":false,"manifest":{"errors":[{"message":"bad manifest"}]},"contents":[{"errors":[{"message":"bad skill"}]}]}`))
+	report, err := adapters.XdecodeLoose[adapters.XvalidateReport]([]byte(`{"success":false,"manifest":{"errors":[{"message":"bad manifest"}]},"contents":[{"errors":[{"message":"bad skill"}]}]}`))
 	if err != nil {
 		t.Fatal(err)
 	}
-	if got := reportedRefusal(report); got == nil || *got != "bad manifest" {
+	if got := adapters.XreportedRefusal(report); got == nil || *got != "bad manifest" {
 		t.Fatalf("refusal %v", got)
 	}
-	passing, err := decodeLoose[validateReport]([]byte(`{"success":true}`))
+	passing, err := adapters.XdecodeLoose[adapters.XvalidateReport]([]byte(`{"success":true}`))
 	if err != nil {
 		t.Fatal(err)
 	}
-	if got := reportedRefusal(passing); got != nil {
+	if got := adapters.XreportedRefusal(passing); got != nil {
 		t.Fatalf("passing report refused %q", *got)
 	}
-	bare, err := decodeLoose[validateReport]([]byte(`{"success":false}`))
+	bare, err := adapters.XdecodeLoose[adapters.XvalidateReport]([]byte(`{"success":false}`))
 	if err != nil {
 		t.Fatal(err)
 	}
-	if got := reportedRefusal(bare); got == nil || *got != "claude plugin validate failed" {
+	if got := adapters.XreportedRefusal(bare); got == nil || *got != "claude plugin validate failed" {
 		t.Fatalf("bare refusal %v", got)
 	}
 }
 
 func TestClaudeRefusalWithRunner(t *testing.T) {
-	missing := claudeRefusal(1000, func(context.Context, run.Command) ([]byte, error) { return nil, exec.ErrNotFound })
+	missing := adapters.XclaudeRefusal(1000, func(context.Context, run.Command) ([]byte, error) { return nil, exec.ErrNotFound })
 	if got, err := missing("/plugin"); err != nil || got != nil {
 		t.Fatalf("missing claude: %v %v", got, err)
 	}
-	invalid := claudeRefusal(1000, func(_ context.Context, command run.Command) ([]byte, error) {
-		if command.Name != claudeBin || command.Args[0] != "plugin" {
+	invalid := adapters.XclaudeRefusal(1000, func(_ context.Context, command run.Command) ([]byte, error) {
+		if command.Name != adapters.XclaudeBin || command.Args[0] != "plugin" {
 			t.Fatalf("command %+v", command)
 		}
 		return []byte(`{"success":false,"manifest":{"errors":[{"message":"bad manifest"}]}}`), nil
@@ -93,7 +94,7 @@ func TestClaudeRefusalWithRunner(t *testing.T) {
 	if got, err := invalid("/plugin"); err != nil || got == nil || *got != "bad manifest" {
 		t.Fatalf("invalid plugin: %v %v", got, err)
 	}
-	silent := claudeRefusal(1000, func(context.Context, run.Command) ([]byte, error) { return []byte("not json"), nil })
+	silent := adapters.XclaudeRefusal(1000, func(context.Context, run.Command) ([]byte, error) { return []byte("not json"), nil })
 	if got, err := silent("/plugin"); err != nil || got != nil {
 		t.Fatalf("silent claude: %v %v", got, err)
 	}
@@ -104,8 +105,8 @@ func TestWithWorkerPluginDisablesOrchPlugin(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	plugins := withWorkerPlugin(current).Get("enabledPlugins")
-	if plugins == nil || plugins.Get(claudePluginID) == nil || plugins.Get(claudePluginID).Bool {
+	plugins := adapters.XwithWorkerPlugin(current).Get("enabledPlugins")
+	if plugins == nil || plugins.Get(adapters.XclaudePluginID) == nil || plugins.Get(adapters.XclaudePluginID).Bool {
 		t.Fatal("orch's plugin is not disabled")
 	}
 	if plugins.Get("other@x") == nil || !plugins.Get("other@x").Bool {

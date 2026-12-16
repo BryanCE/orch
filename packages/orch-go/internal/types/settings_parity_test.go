@@ -1,6 +1,7 @@
-package types
+package types_test
 
 import (
+	"github.com/BryanCE/orch/packages/orch-go/internal/types"
 	"testing"
 
 	"github.com/BryanCE/orch/packages/orch-go/internal/parity"
@@ -11,15 +12,15 @@ func TestSettingsConstantsParity(t *testing.T) {
 		t.Run(call.Fn, func(t *testing.T) {
 			switch call.Fn {
 			case "MAIL_DELIVERIES":
-				parity.Same(t, call, []MailDelivery{MailDeliveryPrompt, MailDeliveryPromptUnlessFocused, MailDeliveryEvents})
+				parity.Same(t, call, []types.MailDelivery{types.MailDeliveryPrompt, types.MailDeliveryPromptUnlessFocused, types.MailDeliveryEvents})
 			case "UPDATE_CHANNELS":
-				parity.Same(t, call, []UpdateChannel{UpdateChannelStable, UpdateChannelBeta})
+				parity.Same(t, call, []types.UpdateChannel{types.UpdateChannelStable, types.UpdateChannelBeta})
 			case "NOTIFICATION_POSITIONS":
-				parity.Same(t, call, []NotificationPosition{
-					notificationPositionTopLeft,
-					notificationPositionTopRight,
-					notificationPositionBottomLeft,
-					notificationPositionBottomRight,
+				parity.Same(t, call, []types.NotificationPosition{
+					types.NotificationPositionTopLeft,
+					types.NotificationPositionTopRight,
+					types.NotificationPositionBottomLeft,
+					types.NotificationPositionBottomRight,
 				})
 			default:
 				t.Fatalf("unknown parity function %q", call.Fn)

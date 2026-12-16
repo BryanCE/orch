@@ -1,8 +1,9 @@
-package store
+package store_test
 
 import (
 	"context"
 	"encoding/json"
+	"github.com/BryanCE/orch/packages/orch-go/internal/store"
 	"testing"
 	"time"
 
@@ -13,7 +14,7 @@ import (
 func TestStatusRowsParity(t *testing.T) {
 	dir := t.TempDir()
 	calls := parity.Calls(t, "scripts/parity/store/status-rows.ts", dir)
-	s, err := Open(context.Background(), dir, time.Second)
+	s, err := store.Open(context.Background(), dir, time.Second)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -58,5 +59,5 @@ func compareFilesTouchedCall(t *testing.T, c parity.Call) {
 	if row == nil {
 		t.Fatal("missing row")
 	}
-	parity.Same(t, c, FilesTouchedOf(*row))
+	parity.Same(t, c, store.FilesTouchedOf(*row))
 }

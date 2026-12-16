@@ -1,9 +1,10 @@
-package store
+package store_test
 
 import (
 	"context"
 	"database/sql"
 	"encoding/json"
+	"github.com/BryanCE/orch/packages/orch-go/internal/store"
 	"os"
 	"path/filepath"
 	"reflect"
@@ -41,9 +42,9 @@ func scriptSnapshot(t *testing.T, dir string) ([]json.RawMessage, []migrationRec
 	return schema, migrations
 }
 
-func goSnapshot(t *testing.T, s *Store) ([]json.RawMessage, []migrationRecord) {
+func goSnapshot(t *testing.T, s *store.Store) ([]json.RawMessage, []migrationRecord) {
 	t.Helper()
-	rows, err := s.db.Query(context.Background(), stmt("SELECT type, name, tbl_name, sql FROM sqlite_master ORDER BY type, name"))
+	rows, err := s.DB().Query(context.Background(), store.Stmt("SELECT type, name, tbl_name, sql FROM sqlite_master ORDER BY type, name"))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -68,7 +69,7 @@ func goSnapshot(t *testing.T, s *Store) ([]json.RawMessage, []migrationRecord) {
 	if err := rows.Close(); err != nil {
 		t.Fatal(err)
 	}
-	rows, err = s.db.Query(context.Background(), stmt("SELECT id, hash, created_at, name, applied_at FROM __drizzle_migrations ORDER BY id"))
+	rows, err = s.DB().Query(context.Background(), store.Stmt("SELECT id, hash, created_at, name, applied_at FROM __drizzle_migrations ORDER BY id"))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -150,13 +151,13 @@ func mustJSON(value any) string {
 
 func TestStoreExists(t *testing.T) {
 	dir := types.OrchDir(t.TempDir())
-	if storeExists(dir) {
+	if store.StoreExists(dir) {
 		t.Fatal("StoreExists() = true before the database exists")
 	}
 	if err := os.WriteFile(filepath.Join(string(dir), orchd.StoreFilesDatabase), []byte{}, 0o600); err != nil {
 		t.Fatal(err)
 	}
-	if !storeExists(dir) {
+	if !store.StoreExists(dir) {
 		t.Fatal("StoreExists() = false after the database exists")
 	}
 }
@@ -164,19 +165,19 @@ func TestStoreExists(t *testing.T) {
 func TestLivePresenceHoldersParity(t *testing.T) {
 	dir := t.TempDir()
 	calls := parity.Calls(t, "scripts/parity/store/connection.ts", dir)
-	got, err := LivePresenceHolders(types.OrchDir(dir), testprobe.Process{})
+	got, err := store.LivePresenceHolders(types.OrchDir(dir), testprobe.Process{})
 	if err != nil {
 		t.Fatal(err)
 	}
 	parity.Same(t, calls[2], got)
-	parity.Same(t, calls[3], DatabasePath(types.OrchDir(dir)))
-	parity.Same(t, calls[4], storeFiles(types.OrchDir(dir)))
-	parity.Same(t, calls[5], StoreRebuildRemedy(types.OrchDir(dir)))
+	parity.Same(t, calls[3], store.DatabasePath(types.OrchDir(dir)))
+	parity.Same(t, calls[4], store.StoreFiles(types.OrchDir(dir)))
+	parity.Same(t, calls[5], store.StoreRebuildRemedy(types.OrchDir(dir)))
 }
 
 func TestHandleTracksItsStoreFile(t *testing.T) {
 	dir := t.TempDir()
-	handle, err := OpenHandle(context.Background(), dir, 5*time.Second)
+	handle, err := store.OpenHandle(context.Background(), dir, 5*time.Second)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -188,7 +189,7 @@ func TestHandleTracksItsStoreFile(t *testing.T) {
 	if handle.StoreReplaced() {
 		t.Fatal("a newly opened store reads as replaced")
 	}
-	path := DatabasePath(types.OrchDir(dir))
+	path := store.DatabasePath(types.OrchDir(dir))
 	if err := os.Rename(path, path+".old"); err != nil {
 		t.Skipf("cannot move an open store file here: %v", err)
 	}
@@ -203,12 +204,12 @@ func TestHandleTracksItsStoreFile(t *testing.T) {
 func TestAssertStoreRecreatable(t *testing.T) {
 	t.Setenv(orchd.LaunchEnv, "")
 	dir := types.OrchDir(t.TempDir())
-	if err := assertStoreRecreatable(dir, testprobe.Process{}); err != nil {
+	if err := store.AssertStoreRecreatable(dir, testprobe.Process{}); err != nil {
 		t.Fatalf("AssertStoreRecreatable returned %v", err)
 	}
 	t.Setenv(orchd.LaunchEnv, "malformed")
 	want := orchd.LaunchEnv + ` is set but is not an agent id: "malformed"`
-	if err := assertStoreRecreatable(dir, testprobe.Process{}); err == nil || err.Error() != want {
+	if err := store.AssertStoreRecreatable(dir, testprobe.Process{}); err == nil || err.Error() != want {
 		t.Fatalf("AssertStoreRecreatable error = %v, want %q", err, want)
 	}
 }
@@ -217,7 +218,7 @@ func TestOpenMatchesTypeScriptStore(t *testing.T) {
 	tsDir := t.TempDir()
 	wantSchema, wantMigrations := scriptSnapshot(t, tsDir)
 	goDir := t.TempDir()
-	gotStore, err := Open(context.Background(), goDir, 5*time.Second)
+	gotStore, err := store.Open(context.Background(), goDir, 5*time.Second)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -230,7 +231,7 @@ func TestOpenMatchesTypeScriptStore(t *testing.T) {
 
 func TestTypeScriptDoesNotReapplyGoMigrations(t *testing.T) {
 	dir := t.TempDir()
-	opened, err := Open(context.Background(), dir, 5*time.Second)
+	opened, err := store.Open(context.Background(), dir, 5*time.Second)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -245,7 +246,7 @@ func TestTypeScriptDoesNotReapplyGoMigrations(t *testing.T) {
 func TestOpenDoesNotReapplyTypeScriptMigrations(t *testing.T) {
 	dir := t.TempDir()
 	wantSchema, wantMigrations := scriptSnapshot(t, dir)
-	opened, err := Open(context.Background(), dir, 5*time.Second)
+	opened, err := store.Open(context.Background(), dir, 5*time.Second)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -259,10 +260,10 @@ func TestOpenDoesNotReapplyTypeScriptMigrations(t *testing.T) {
 func TestConcurrentOpenAppliesMigrationsOnce(t *testing.T) {
 	dir := t.TempDir()
 	results := make(chan error, 2)
-	stores := make(chan *Store, 2)
+	stores := make(chan *store.Store, 2)
 	for range 2 {
 		go func() {
-			s, err := Open(context.Background(), dir, 5*time.Second)
+			s, err := store.Open(context.Background(), dir, 5*time.Second)
 			results <- err
 			stores <- s
 		}()
@@ -277,8 +278,8 @@ func TestConcurrentOpenAppliesMigrationsOnce(t *testing.T) {
 		t.Fatal("concurrent open returned a nil store")
 	}
 	_, migrations := goSnapshot(t, first)
-	if len(migrations) != len(Migrations) {
-		t.Fatalf("migration rows = %d, want %d", len(migrations), len(Migrations))
+	if len(migrations) != len(store.Migrations) {
+		t.Fatalf("migration rows = %d, want %d", len(migrations), len(store.Migrations))
 	}
 	if err := first.Close(); err != nil {
 		t.Fatal(err)

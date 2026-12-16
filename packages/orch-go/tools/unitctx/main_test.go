@@ -1,4 +1,4 @@
-package unitctx
+package unitctx_test
 
 import (
 	"bytes"
@@ -6,6 +6,8 @@ import (
 	"path/filepath"
 	"strings"
 	"testing"
+
+	"github.com/BryanCE/orch/packages/orch-go/tools/unitctx"
 )
 
 const storeSource = `package store
@@ -74,7 +76,7 @@ func module(t *testing.T) string {
 
 func TestOnlyTheUnitsContextIsAccepted(t *testing.T) {
 	var out bytes.Buffer
-	if code := check(module(t), &out); code != 1 {
+	if code := unitctx.CheckRoot(module(t), &out); code != 1 {
 		t.Fatalf("exit %d: %s", code, out.String())
 	}
 	text := out.String()

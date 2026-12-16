@@ -1,7 +1,8 @@
-package control
+package control_test
 
 import (
 	"encoding/json"
+	"github.com/BryanCE/orch/packages/orch-go/internal/control"
 	"github.com/BryanCE/orch/packages/orch-go/internal/orchd"
 	"testing"
 
@@ -26,7 +27,7 @@ func TestAgentGoneParity(t *testing.T) {
 			default:
 				t.Fatal("agentGoneError target is not a string")
 			}
-			gone := NewAgentGoneError(target, "closed")
+			gone := control.NewAgentGoneError(target, "closed")
 			parity.Same(t, call, goneView{Target: gone.Target, Message: gone.Error(), Name: "AgentGoneError"})
 		case "isAgentGone":
 			var fields struct {
@@ -34,9 +35,9 @@ func TestAgentGoneParity(t *testing.T) {
 			}
 			var err error
 			if json.Unmarshal(parity.Arg[json.RawMessage](t, call, 0), &fields) == nil && fields.Target.Set {
-				err = NewAgentGoneError(fields.Target.Value, "closed")
+				err = control.NewAgentGoneError(fields.Target.Value, "closed")
 			}
-			parity.Same(t, call, IsAgentGone(err))
+			parity.Same(t, call, control.IsAgentGone(err))
 		default:
 			t.Fatalf("unknown parity function %q", call.Fn)
 		}

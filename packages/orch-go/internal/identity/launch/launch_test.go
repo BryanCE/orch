@@ -1,6 +1,7 @@
-package launch
+package launch_test
 
 import (
+	"github.com/BryanCE/orch/packages/orch-go/internal/identity/launch"
 	"testing"
 
 	"github.com/BryanCE/orch/packages/orch-go/internal/parity"
@@ -17,9 +18,9 @@ func TestLaunchParity(t *testing.T) {
 		}
 		switch testCall.Fn {
 		case "readLaunchCredential":
-			parity.Same(t, testCall, ReadLaunchCredential(getenv))
+			parity.Same(t, testCall, launch.ReadLaunchCredential(getenv))
 		case "launchCredential":
-			value, err := LaunchCredentialValue(getenv)
+			value, err := launch.LaunchCredentialValue(getenv)
 			if err != nil {
 				parity.SameError(t, testCall, err)
 			} else {

@@ -1,10 +1,11 @@
-package index
+package index_test
 
 import (
 	"context"
 	"encoding/json"
 	"github.com/BryanCE/orch/packages/orch-go/internal/commands"
 	"github.com/BryanCE/orch/packages/orch-go/internal/commands/commandstest"
+	"github.com/BryanCE/orch/packages/orch-go/internal/commands/spawn/index"
 	"testing"
 
 	"github.com/BryanCE/orch/packages/orch-go/internal/orchd"
@@ -12,11 +13,11 @@ import (
 )
 
 func TestAnswerNoEnvironmentRole(t *testing.T) {
-	got := commandstest.Capture(commands.Stdout, func() { AnswerNoEnvironmentRole(true, "no pane role") })
+	got := commandstest.Capture(commands.Stdout, func() { index.AnswerNoEnvironmentRole(true, "no pane role") })
 	if want := "{\"outcome\":\"answer\",\"reason\":\"no-environment-role\",\"text\":\"no pane role\"}\n"; got != want {
 		t.Fatalf("json answer = %q, want %q", got, want)
 	}
-	got = commandstest.Capture(commands.Stdout, func() { AnswerNoEnvironmentRole(false, "no pane role") })
+	got = commandstest.Capture(commands.Stdout, func() { index.AnswerNoEnvironmentRole(false, "no pane role") })
 	if got != "no pane role\n" {
 		t.Fatalf("text answer = %q", got)
 	}
@@ -26,10 +27,10 @@ func TestLaunchBudgetMs(t *testing.T) {
 	var settings types.OrchSettings
 	settings.Timeouts.AdapterCommandMS = 100
 	settings.Worktrees.TimeoutMs = 7
-	if got := LaunchBudgetMs(settings, 3, false); got != 300 {
+	if got := index.LaunchBudgetMs(settings, 3, false); got != 300 {
 		t.Fatalf("LaunchBudgetMs = %d", got)
 	}
-	if got := LaunchBudgetMs(settings, 3, true); got != 321 {
+	if got := index.LaunchBudgetMs(settings, 3, true); got != 321 {
 		t.Fatalf("LaunchBudgetMs with worktrees = %d", got)
 	}
 }
@@ -46,11 +47,11 @@ func tiledOf(t *testing.T) orchd.TileResultTiled {
 
 func TestReportTiled(t *testing.T) {
 	tiled := tiledOf(t)
-	got := commandstest.Capture(commands.Stdout, func() { ReportTiled(true, tiled) })
+	got := commandstest.Capture(commands.Stdout, func() { index.ReportTiled(true, tiled) })
 	if want := "{\"handle\":\"%3\",\"key\":\"k3\",\"name\":\"one\",\"tab\":\"work\",\"added\":true}\n"; got != want {
 		t.Fatalf("json = %q, want %q", got, want)
 	}
-	got = commandstest.Capture(commands.Stdout, func() { ReportTiled(false, tiled) })
+	got = commandstest.Capture(commands.Stdout, func() { index.ReportTiled(false, tiled) })
 	want := "Added %3 (one) to group work running pi.\n\nFinal tiling:\n  %3    one   50%\n  %12   é     50%\n"
 	if got != want {
 		t.Fatalf("text = %q, want %q", got, want)
@@ -58,10 +59,10 @@ func TestReportTiled(t *testing.T) {
 }
 
 func TestPadEndCountsUTF16Units(t *testing.T) {
-	if got := padEnd("é", 3); got != "é  " {
+	if got := index.PadEnd("é", 3); got != "é  " {
 		t.Fatalf("padEnd = %q", got)
 	}
-	if got := padEnd("😀", 3); got != "😀 " {
+	if got := index.PadEnd("😀", 3); got != "😀 " {
 		t.Fatalf("padEnd = %q", got)
 	}
 }
@@ -86,13 +87,13 @@ func (zeroSettings) Update(context.Context, func(current orchd.Optional[string])
 }
 
 func TestCmdTileRefusesWithoutATarget(t *testing.T) {
-	if err := CmdTile(context.Background(), types.Services{Settings: zeroSettings{}}, nil); err == nil {
+	if err := index.CmdTile(context.Background(), types.Services{Settings: zeroSettings{}}, nil); err == nil {
 		t.Fatal("tile without a tab and a name was accepted")
 	}
 }
 
 func TestCmdSpawnRefusesBadFlags(t *testing.T) {
-	if err := CmdSpawn(context.Background(), types.Services{Settings: zeroSettings{}}, []string{"--no-such-flag"}); err == nil {
+	if err := index.CmdSpawn(context.Background(), types.Services{Settings: zeroSettings{}}, []string{"--no-such-flag"}); err == nil {
 		t.Fatal("an unknown flag was accepted")
 	}
 }

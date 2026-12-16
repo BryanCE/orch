@@ -1,6 +1,7 @@
-package commands
+package commands_test
 
 import (
+	"github.com/BryanCE/orch/packages/orch-go/internal/commands"
 	"strings"
 	"testing"
 
@@ -45,21 +46,21 @@ func TestGlobalFlags(t *testing.T) {
 }
 
 func TestParseCommand(t *testing.T) {
-	invocation, err := ParseCommand("logs", []string{"--level", "info", "--json"})
+	invocation, err := commands.ParseCommand("logs", []string{"--level", "info", "--json"})
 	if err != nil {
 		t.Fatal(err)
 	}
 	if value, given := invocation.Flags.Value("--level"); !given || value != "info" || !invocation.Flags.Has("--json") {
 		t.Fatalf("flags = %v", invocation.Flags)
 	}
-	grant, err := ParseCommand("grant", []string{"test"})
+	grant, err := commands.ParseCommand("grant", []string{"test"})
 	if err != nil || strings.Join(grant.Path, " ") != "grant test" {
 		t.Fatalf("grant = %v, %v", grant.Path, err)
 	}
-	if _, err := ParseCommand("nope", nil); err == nil || err.Error() != "no command spec named nope" {
+	if _, err := commands.ParseCommand("nope", nil); err == nil || err.Error() != "no command spec named nope" {
 		t.Fatalf("err = %v", err)
 	}
-	if _, err := ParseCommand("logs", []string{"--bogus"}); err == nil {
+	if _, err := commands.ParseCommand("logs", []string{"--bogus"}); err == nil {
 		t.Fatal("unknown flag should fail")
 	}
 }
@@ -67,7 +68,7 @@ func TestParseCommand(t *testing.T) {
 // specOf is CommandSpec(word), failing the test when the catalogue does not decode.
 func specOf(t *testing.T, word string) *orchd.CommandSpec {
 	t.Helper()
-	spec, err := CommandSpec(word)
+	spec, err := commands.CommandSpec(word)
 	if err != nil {
 		t.Fatal(err)
 	}

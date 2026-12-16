@@ -1,8 +1,9 @@
-package link
+package link_test
 
 import (
 	"bufio"
 	"fmt"
+	"github.com/BryanCE/orch/packages/orch-go/internal/hosts/link"
 	"os"
 	"strings"
 	"testing"
@@ -27,7 +28,7 @@ func TestSshSpawnerStartsTheSshCommandTheSettingsName(t *testing.T) {
 	t.Setenv(sshStandInEnv, "1")
 	links := types.OrchSettingsLinks{SSHCommand: os.Args[0], ConnectTimeoutS: 10, KeepaliveIntervalS: 15, KeepaliveCount: 3}
 	serveArgs := []string{"host", "serve"}
-	proc, err := sshSpawner(logtest.Discard{})(types.OrchDir(t.TempDir()), types.HostSettings{Dest: "agent@example.test"}, links, serveArgs)
+	proc, err := link.SSHSpawner(logtest.Discard{})(types.OrchDir(t.TempDir()), types.HostSettings{Dest: "agent@example.test"}, links, serveArgs)
 	if err != nil {
 		t.Fatal(err)
 	}

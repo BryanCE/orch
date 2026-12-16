@@ -1,6 +1,7 @@
-package authority
+package authority_test
 
 import (
+	"github.com/BryanCE/orch/packages/orch-go/internal/policy/authority"
 	"testing"
 
 	"github.com/BryanCE/orch/packages/orch-go/internal/parity"
@@ -11,7 +12,7 @@ func TestRepoRootOfParity(t *testing.T) {
 		switch call.Fn {
 		case "repoRootOf":
 			cwd := parity.Arg[*string](t, call, 0)
-			got, err := RepoRootOf(cwd)
+			got, err := authority.RepoRootOf(cwd)
 			if err != nil {
 				t.Fatal(err)
 			}

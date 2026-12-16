@@ -1,6 +1,7 @@
-package commands
+package commands_test
 
 import (
+	"github.com/BryanCE/orch/packages/orch-go/internal/commands"
 	"testing"
 
 	"github.com/BryanCE/orch/packages/orch-go/internal/cli"
@@ -23,7 +24,7 @@ func TestGovernanceFlagsParity(t *testing.T) {
 			for _, name := range input.Present {
 				flags.Switches[name] = true
 			}
-			parity.Same(t, call, GovernanceFlags(flags))
+			parity.Same(t, call, commands.GovernanceFlags(flags))
 		})
 	}
 }

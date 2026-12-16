@@ -1,14 +1,15 @@
 //go:build linux || darwin
 
-package util
+package util_test
 
 import (
+	"github.com/BryanCE/orch/packages/orch-go/internal/util"
 	"os"
 	"testing"
 )
 
 func TestIsTerminalRefusesNilAndDevNull(t *testing.T) {
-	if IsTerminal(nil) {
+	if util.IsTerminal(nil) {
 		t.Fatal("IsTerminal(nil) = true")
 	}
 	devNull, err := os.Open(os.DevNull)
@@ -20,7 +21,7 @@ func TestIsTerminalRefusesNilAndDevNull(t *testing.T) {
 			t.Errorf("close /dev/null: %v", err)
 		}
 	})
-	if IsTerminal(devNull) {
+	if util.IsTerminal(devNull) {
 		t.Fatal("IsTerminal(/dev/null) = true")
 	}
 }

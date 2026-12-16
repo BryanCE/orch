@@ -1,6 +1,6 @@
 //go:build linux || darwin
 
-package tui
+package tui_test
 
 import (
 	"os"
@@ -8,6 +8,8 @@ import (
 	"syscall"
 	"testing"
 	"time"
+
+	"github.com/BryanCE/orch/packages/orch-go/internal/tui"
 )
 
 func TestTerminalCallsRefuseAPlainFile(t *testing.T) {
@@ -16,17 +18,17 @@ func TestTerminalCallsRefuseAPlainFile(t *testing.T) {
 		t.Fatal(err)
 	}
 	defer file.Close()
-	if restore, err := SetRawMode(file); err == nil || restore != nil {
+	if restore, err := tui.SetRawMode(file); err == nil || restore != nil {
 		t.Fatalf("SetRawMode on a plain file = %v", err)
 	}
-	if _, _, err := TerminalSize(file); err == nil {
+	if _, _, err := tui.TerminalSize(file); err == nil {
 		t.Fatal("TerminalSize on a plain file did not fail")
 	}
 }
 
 func TestOnResizeRunsOnSIGWINCH(t *testing.T) {
 	resized := make(chan struct{}, 1)
-	stop := OnResize(func() {
+	stop := tui.OnResize(func() {
 		select {
 		case resized <- struct{}{}:
 		default:

@@ -1,9 +1,10 @@
-package shell
+package shell_test
 
 import (
 	"context"
 	"encoding/json"
 	"fmt"
+	"github.com/BryanCE/orch/packages/orch-go/internal/settings/shell"
 	"testing"
 
 	"github.com/BryanCE/orch/packages/orch-go/internal/orchd"
@@ -32,8 +33,8 @@ func TestSettingsShellPromptParity(t *testing.T) {
 				changes = append(changes, recorded)
 				return promptEntriesResult(), nil
 			}
-			result := driven(t, layers, &focus, keys, func(ctx context.Context, session *Session) (any, error) {
-				return nil, editPrompt(ctx, session)
+			result := driven(t, layers, &focus, keys, func(ctx context.Context, session *shell.Session) (any, error) {
+				return nil, shell.XEditPrompt(ctx, session)
 			})
 			result["changes"] = changes
 			parity.Same(t, call, result)

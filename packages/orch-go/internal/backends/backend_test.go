@@ -1,6 +1,7 @@
-package backends
+package backends_test
 
 import (
+	"github.com/BryanCE/orch/packages/orch-go/internal/backends"
 	"testing"
 
 	"github.com/BryanCE/orch/packages/orch-go/internal/orchd"
@@ -17,14 +18,14 @@ func TestBackendParity(t *testing.T) {
 			if len(call.Args) > 1 {
 				requested = parity.Arg[orchd.Optional[string]](t, call, 1)
 			}
-			parity.Same(t, call, HomeLabel(parity.Arg[HomeSubject](t, call, 0), requested))
+			parity.Same(t, call, backends.HomeLabel(parity.Arg[backends.HomeSubject](t, call, 0), requested))
 		case "launchProgram":
 			launch := parity.Arg[launchArgs](t, call, 0)
 			adapter := types.AgentAdapter{Id: types.AdapterId(launch.ID), Harness: launchHarness{argv: launch.LaunchArgv}}
 			if launch.WorkerLaunch != nil {
 				adapter.WorkerLaunch = launchWorker{argv: launch.WorkerLaunch.RestrictedArgv}
 			}
-			got, err := LaunchProgram(adapter, parity.Arg[types.BackendSpawnOpts](t, call, 1))
+			got, err := backends.LaunchProgram(adapter, parity.Arg[types.BackendSpawnOpts](t, call, 1))
 			if err != nil {
 				parity.SameError(t, call, err)
 			} else {

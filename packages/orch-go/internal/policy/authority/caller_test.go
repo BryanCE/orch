@@ -1,7 +1,8 @@
-package authority
+package authority_test
 
 import (
 	"context"
+	"github.com/BryanCE/orch/packages/orch-go/internal/policy/authority"
 	"os"
 	"testing"
 	"time"
@@ -62,7 +63,7 @@ func TestCallerParity(t *testing.T) {
 		switch call.Fn {
 		case "callerKindOf":
 			credential := ownProcess(parity.Arg[orchd.Caller](t, call, 0))
-			got, err := CallerKindOf(ctx, db, credential)
+			got, err := authority.CallerKindOf(ctx, db, credential)
 			if err != nil {
 				t.Fatal(err)
 			}
@@ -70,7 +71,7 @@ func TestCallerParity(t *testing.T) {
 		case "requireOperator":
 			credential := ownProcess(parity.Arg[orchd.Caller](t, call, 0))
 			act := parity.Arg[string](t, call, 1)
-			parity.SameError(t, call, RequireOperator(ctx, db, credential, act))
+			parity.SameError(t, call, authority.RequireOperator(ctx, db, credential, act))
 		default:
 			t.Fatalf("unknown parity function %q", call.Fn)
 		}

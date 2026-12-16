@@ -1,7 +1,8 @@
-package orca
+package orca_test
 
 import (
 	"context"
+	"github.com/BryanCE/orch/packages/orch-go/internal/backends/orca"
 	"strings"
 	"testing"
 
@@ -24,7 +25,7 @@ func TestFrameFor(t *testing.T) {
 	}
 	for _, tc := range cases {
 		t.Run(tc.name, func(t *testing.T) {
-			got := frameFor(tc.snapshot)
+			got := orca.FrameFor(tc.snapshot)
 			if tc.want == "" {
 				if got.Set {
 					t.Fatalf("frameFor() = %q, want nil", got.Value)
@@ -40,7 +41,7 @@ func TestFrameFor(t *testing.T) {
 
 func TestOrcaHudReporterNoMatchingPane(t *testing.T) {
 	writes := 0
-	hud := createOrcaHud(func(context.Context, string) (orchd.Optional[int64], error) {
+	hud := orca.CreateOrcaHud(func(context.Context, string) (orchd.Optional[int64], error) {
 		t.Fatal("ShellPIDOf called for a missing agent identity")
 		return orchd.Optional[int64]{}, nil
 	}, func(int) orchd.Optional[string] {
@@ -59,7 +60,7 @@ func TestOrcaHudReporterNoMatchingPane(t *testing.T) {
 }
 
 func TestOrcaHudNoNotificationAndNoLabels(t *testing.T) {
-	hud := createOrcaHud(nil, nil, nil)
+	hud := orca.CreateOrcaHud(nil, nil, nil)
 	hud.Notify(context.Background(), types.BridgeNotifyEvent{}, types.NotificationSettings{})
 	called := false
 	result := <-hud.ReadLabels(context.Background(), func(orchd.PaneLabels) { called = true })
@@ -70,7 +71,7 @@ func TestOrcaHudNoNotificationAndNoLabels(t *testing.T) {
 
 func TestFrameUsesJSONEscaping(t *testing.T) {
 	task := "quote \" and \n line"
-	frame := frameFor(types.PaneStatusSnapshot{State: "working", Task: task})
+	frame := orca.FrameFor(types.PaneStatusSnapshot{State: "working", Task: task})
 	if !frame.Set || !strings.Contains(frame.Value, `"prompt":"quote \" and \n line"`) {
 		t.Fatalf("frameFor() did not JSON-escape prompt: %v", frame)
 	}

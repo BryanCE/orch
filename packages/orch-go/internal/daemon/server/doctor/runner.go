@@ -288,69 +288,16 @@ func RunDoctor(ctx context.Context, liveness *processplace.Liveness, services Do
 			}))
 		},
 	}
-	for _, adapterID := range enabledIDs {
-		id := adapterID
-		head = append(head,
-			func() types.CheckResult {
-				return isolated("bin-"+id, id+" binary", runnerPlain(func() types.CheckResult {
-					if bins[id] {
-						return types.CheckResult{CheckFinding: orchd.CheckFinding{Id: "bin-" + id, Label: id + " binary", Status: types.CheckStatusOk, Detail: id + " is on PATH"}}
-					}
-					return runnerFailure("bin-"+id, id+" binary", id+" is not on PATH")
-				}))
-			},
-			func() types.CheckResult {
-				return isolated("shim-"+id, id+" integration", func() (types.CheckResult, error) {
-					adapter, err := adapters.ResolveAdapter(types.AdapterId(id), services.PackageRoot, services.Presence)
-					if err != nil {
-						return types.CheckResult{}, err
-					}
-					if adapter.Shim != nil && current != nil {
-						return adapter.Shim.DiagnoseShim(orchDir, *current, logger)
-					}
-					return types.CheckResult{CheckFinding: orchd.CheckFinding{Id: "shim-" + id, Label: id + " integration", Status: types.CheckStatusSkip, Detail: id + " declares no integration shim"}}, nil
-				})
-			},
-			func() types.CheckResult {
-				return isolated("models-"+id, id+" models", func() (types.CheckResult, error) {
-					return CheckHarnessModels(current, types.AdapterId(id), services.Models, services.PackageRoot, services.Presence)
-				})
-			},
-		)
+	for _, id := range enabledIDs {
+		head = append(head, adapterHeadChecks(services, current, bins, id)...)
 	}
 	var wait sync.WaitGroup
 	headResults := startTasks(&wait, head)
 
-	var bindingChecks, serverChecks, livePairs []types.CheckResult
-	var bindingErr error
-	if current != nil {
-		resolved := make([]types.AgentAdapter, 0, len(read.enabledAdapters))
-		for _, id := range read.enabledAdapters {
-			adapter, err := adapters.ResolveAdapter(id, services.PackageRoot, services.Presence)
-			if err != nil {
-				wait.Wait()
-				return nil, err
-			}
-			resolved = append(resolved, adapter)
-		}
-		doctors := DoctorAdaptersOf(resolved)
-		wait.Add(3)
-		go func() {
-			defer wait.Done()
-			bindingChecks, bindingErr = checkBindingAnswers(ctx, doctors, services.Binding, current.Timeouts.ACPProbeMS, services.Lookup)
-		}()
-		go func() {
-			defer wait.Done()
-			serverChecks = checkServerAnswers(ctx, doctors, types.SessionOpenContext{Logger: logger, Settings: func() types.GlobalSettings { return orchsettings.GlobalSettingsOf(*current) }, Pipes: services.Pipes})
-		}()
-		go func() {
-			defer wait.Done()
-			// Pair discovery is supplemental; a broken presence root must not prevent
-			// the independent doctor checks from running and reporting their own result.
-			if pairs, err := checkLiveFleetPairs(ctx, services.Backends, orchDir, db, services.Presence, services.PackageRoot, *current, logger); err == nil {
-				livePairs = pairs
-			}
-		}()
+	probes, err := startAdapterProbes(ctx, &wait, services, read.enabledAdapters, current)
+	if err != nil {
+		wait.Wait()
+		return nil, err
 	}
 
 	var tail []func() types.CheckResult
@@ -456,15 +403,94 @@ func RunDoctor(ctx context.Context, liveness *processplace.Liveness, services Do
 	})
 	tailResults := startTasks(&wait, tail)
 	wait.Wait()
-	if bindingErr != nil {
-		return nil, bindingErr
+	if probes.bindingErr != nil {
+		return nil, probes.bindingErr
 	}
 
 	results := append([]types.CheckResult{}, headResults...)
-	results = append(results, bindingChecks...)
-	results = append(results, serverChecks...)
-	results = append(results, livePairs...)
+	results = append(results, probes.bindingChecks...)
+	results = append(results, probes.serverChecks...)
+	results = append(results, probes.livePairs...)
 	return append(results, tailResults...), nil
+}
+
+// adapterHeadChecks are the checks of one enabled adapter: its binary, its integration shim and its models.
+func adapterHeadChecks(services DoctorContext, current *types.OrchSettings, bins map[string]bool, id string) []func() types.CheckResult {
+	return []func() types.CheckResult{
+		func() types.CheckResult {
+			return isolated("bin-"+id, id+" binary", runnerPlain(func() types.CheckResult {
+				if bins[id] {
+					return types.CheckResult{CheckFinding: orchd.CheckFinding{Id: "bin-" + id, Label: id + " binary", Status: types.CheckStatusOk, Detail: id + " is on PATH"}}
+				}
+				return runnerFailure("bin-"+id, id+" binary", id+" is not on PATH")
+			}))
+		},
+		func() types.CheckResult {
+			return isolated("shim-"+id, id+" integration", func() (types.CheckResult, error) {
+				return diagnoseAdapterShim(services, current, id)
+			})
+		},
+		func() types.CheckResult {
+			return isolated("models-"+id, id+" models", func() (types.CheckResult, error) {
+				return CheckHarnessModels(current, types.AdapterId(id), services.Models, services.PackageRoot, services.Presence)
+			})
+		},
+	}
+}
+
+// diagnoseAdapterShim runs an adapter's integration shim diagnosis, or skips one that declares none.
+func diagnoseAdapterShim(services DoctorContext, current *types.OrchSettings, id string) (types.CheckResult, error) {
+	adapter, err := adapters.ResolveAdapter(types.AdapterId(id), services.PackageRoot, services.Presence)
+	if err != nil {
+		return types.CheckResult{}, err
+	}
+	if adapter.Shim != nil && current != nil {
+		return adapter.Shim.DiagnoseShim(services.OrchDir, *current, services.Logger)
+	}
+	return types.CheckResult{CheckFinding: orchd.CheckFinding{Id: "shim-" + id, Label: id + " integration", Status: types.CheckStatusSkip, Detail: id + " declares no integration shim"}}, nil
+}
+
+// adapterProbes are the answers of the probes that ask each enabled adapter's binding and server, and
+// the live fleet's pairs. They are read once wait is done.
+type adapterProbes struct {
+	bindingChecks, serverChecks, livePairs []types.CheckResult
+	bindingErr                             error
+}
+
+// startAdapterProbes starts the adapter probes on wait. With no settings there is nothing to probe.
+func startAdapterProbes(ctx context.Context, wait *sync.WaitGroup, services DoctorContext, enabled []types.AdapterId, current *types.OrchSettings) (*adapterProbes, error) {
+	probes := &adapterProbes{}
+	if current == nil {
+		return probes, nil
+	}
+	resolved := make([]types.AgentAdapter, 0, len(enabled))
+	for _, id := range enabled {
+		adapter, err := adapters.ResolveAdapter(id, services.PackageRoot, services.Presence)
+		if err != nil {
+			return nil, err
+		}
+		resolved = append(resolved, adapter)
+	}
+	doctors := DoctorAdaptersOf(resolved)
+	logger := services.Logger
+	wait.Add(3)
+	go func() {
+		defer wait.Done()
+		probes.bindingChecks, probes.bindingErr = checkBindingAnswers(ctx, doctors, services.Binding, current.Timeouts.ACPProbeMS, services.Lookup)
+	}()
+	go func() {
+		defer wait.Done()
+		probes.serverChecks = checkServerAnswers(ctx, doctors, types.SessionOpenContext{Logger: logger, Settings: func() types.GlobalSettings { return orchsettings.GlobalSettingsOf(*current) }, Pipes: services.Pipes})
+	}()
+	go func() {
+		defer wait.Done()
+		// Pair discovery is supplemental; a broken presence root must not prevent
+		// the independent doctor checks from running and reporting their own result.
+		if pairs, err := checkLiveFleetPairs(ctx, services.Backends, services.OrchDir, services.Store, services.Presence, services.PackageRoot, *current, logger); err == nil {
+			probes.livePairs = pairs
+		}
+	}()
+	return probes, nil
 }
 
 // fixesApplied is what ApplyFixes did: the description of each fix it applied, in order.

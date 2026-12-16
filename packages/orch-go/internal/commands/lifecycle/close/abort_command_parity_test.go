@@ -1,8 +1,9 @@
-package close
+package close_test
 
 import (
 	"fmt"
 	"github.com/BryanCE/orch/packages/orch-go/internal/commands/commandstest"
+	"github.com/BryanCE/orch/packages/orch-go/internal/commands/lifecycle/close"
 	"testing"
 
 	"github.com/BryanCE/orch/packages/orch-go/internal/commands"
@@ -29,7 +30,7 @@ func TestCmdAbortParity(t *testing.T) {
 			services := types.Services{OrchDir: types.OrchDir(dir), Settings: clienttest.DefaultSettings(t, dir)}
 			var err error
 			output := commandstest.Capture(commands.Stdout, func() {
-				err = CmdAbort(t.Context(), types.Services{OrchDir: types.OrchDir(dir), Settings: services.Settings}, args)
+				err = close.CmdAbort(t.Context(), types.Services{OrchDir: types.OrchDir(dir), Settings: services.Settings}, args)
 			})
 			var message *string
 			if err != nil {

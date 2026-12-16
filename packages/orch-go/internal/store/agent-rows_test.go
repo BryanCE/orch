@@ -1,8 +1,9 @@
-package store
+package store_test
 
 import (
 	"bytes"
 	"encoding/json"
+	"github.com/BryanCE/orch/packages/orch-go/internal/store"
 	"testing"
 	"time"
 
@@ -24,7 +25,7 @@ func TestAgentRowsParity(t *testing.T) {
 
 	seeded := t.TempDir()
 	calls := parity.Calls(t, agentRowsScript, seeded)
-	s, err := Open(ctx, seeded, time.Second)
+	s, err := store.Open(ctx, seeded, time.Second)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -37,7 +38,7 @@ func TestAgentRowsParity(t *testing.T) {
 }
 
 // checkAgentRowsCall runs the Go reader or writer that one recorded call names, and compares its result with the call.
-func checkAgentRowsCall(t *testing.T, s *Store, call parity.Call) {
+func checkAgentRowsCall(t *testing.T, s *store.Store, call parity.Call) {
 	t.Helper()
 	ctx := t.Context()
 	switch call.Fn {
@@ -115,7 +116,7 @@ func replayAgentRowsOverGo(t *testing.T, calls []parity.Call) {
 	t.Helper()
 	ctx := t.Context()
 	fresh := t.TempDir()
-	written, err := Open(ctx, fresh, time.Second)
+	written, err := store.Open(ctx, fresh, time.Second)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -137,7 +138,7 @@ func replayAgentRowsOverGo(t *testing.T, calls []parity.Call) {
 // seedAgentRows writes the rows the script's seed writes, in the same order, with the same ids and times, through
 // the Go writers. The session registrations mint their ids here, so the script never prints one: each session is
 // ended before the readers run.
-func seedAgentRows(t *testing.T, s *Store, local orchd.HostIdentity) {
+func seedAgentRows(t *testing.T, s *store.Store, local orchd.HostIdentity) {
 	t.Helper()
 	ctx := t.Context()
 	must := func(err error) {

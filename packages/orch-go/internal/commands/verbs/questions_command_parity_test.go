@@ -1,7 +1,8 @@
-package verbs
+package verbs_test
 
 import (
 	"fmt"
+	"github.com/BryanCE/orch/packages/orch-go/internal/commands/verbs"
 	"strings"
 	"testing"
 	"time"
@@ -42,7 +43,7 @@ func TestCmdQuestionsParity(t *testing.T) {
 			previous := commands.Stdout
 			var output strings.Builder
 			commands.Stdout = outputpkg.New(&output)
-			err := CmdQuestions(t.Context(), services, args)
+			err := verbs.CmdQuestions(t.Context(), services, args)
 			commands.Stdout = previous
 			var message *string
 			if err != nil {

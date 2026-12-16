@@ -1,8 +1,9 @@
-package run
+package run_test
 
 import (
 	"bytes"
 	"context"
+	"github.com/BryanCE/orch/packages/orch-go/internal/run"
 	"os"
 	"strings"
 	"testing"
@@ -22,7 +23,7 @@ func TestHelperProcess(t *testing.T) {
 
 func TestExecSendsStandardErrorToTheCommandsWriter(t *testing.T) {
 	var stderr bytes.Buffer
-	_, err := Exec(context.Background(), Command{
+	_, err := run.Exec(context.Background(), run.Command{
 		Name:   os.Args[0],
 		Args:   []string{"-test.run=^TestHelperProcess$"},
 		Env:    append(os.Environ(), helperEnv+"=1"),

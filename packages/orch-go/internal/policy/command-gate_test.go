@@ -1,6 +1,7 @@
-package policy
+package policy_test
 
 import (
+	"github.com/BryanCE/orch/packages/orch-go/internal/policy"
 	"slices"
 	"testing"
 )
@@ -42,7 +43,7 @@ func TestMatchedPatternsMatchesCommandWordsNotText(t *testing.T) {
 		{"# bun test", nil},
 	}
 	for _, tc := range cases {
-		got := MatchedPatterns(tc.command, gated)
+		got := policy.MatchedPatterns(tc.command, gated)
 		if !slices.Equal(got, tc.want) {
 			t.Errorf("MatchedPatterns(%q) = %q, want %q", tc.command, got, tc.want)
 		}
@@ -66,7 +67,7 @@ func TestMatchedPatternsKeepsPatternsOnPrefixes(t *testing.T) {
 		{`powershell.exe -Command "cd x; bun test a.ts"`, []string{"bun test"}},
 	}
 	for _, tc := range cases {
-		got := MatchedPatterns(tc.command, patterns)
+		got := policy.MatchedPatterns(tc.command, patterns)
 		if !slices.Equal(got, tc.want) {
 			t.Errorf("MatchedPatterns(%q) = %q, want %q", tc.command, got, tc.want)
 		}

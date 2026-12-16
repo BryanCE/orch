@@ -1,8 +1,9 @@
-package store
+package store_test
 
 import (
 	"context"
 	"encoding/json"
+	"github.com/BryanCE/orch/packages/orch-go/internal/store"
 	"testing"
 	"time"
 
@@ -14,7 +15,7 @@ import (
 func TestTaskRowsParity(t *testing.T) {
 	dir := t.TempDir()
 	calls := parity.Calls(t, "scripts/parity/store/task-rows.ts", dir)
-	s, err := Open(context.Background(), dir, time.Second)
+	s, err := store.Open(context.Background(), dir, time.Second)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -23,7 +24,7 @@ func TestTaskRowsParity(t *testing.T) {
 		t.Fatal(err)
 	}
 	goDir := t.TempDir()
-	gs, err := Open(context.Background(), goDir, time.Second)
+	gs, err := store.Open(context.Background(), goDir, time.Second)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -35,7 +36,7 @@ func TestTaskRowsParity(t *testing.T) {
 	compareStoreCalls(t, calls, other)
 }
 
-func seedTaskRows(t *testing.T, s *Store) {
+func seedTaskRows(t *testing.T, s *store.Store) {
 	t.Helper()
 	ctx := context.Background()
 	seedParityAgents(ctx, t, s, "lead", "worker", "gone", "pack-a")
@@ -48,7 +49,7 @@ func seedTaskRows(t *testing.T, s *Store) {
 }
 
 // enqueueParityTasks enqueues the three seeded tasks, each with its own scope.
-func enqueueParityTasks(ctx context.Context, t *testing.T, s *Store) {
+func enqueueParityTasks(ctx context.Context, t *testing.T, s *store.Store) {
 	t.Helper()
 	ten, twenty, thirty := int64(10), int64(20), int64(30)
 	for _, task := range []types.NewTask{
@@ -63,13 +64,13 @@ func enqueueParityTasks(ctx context.Context, t *testing.T, s *Store) {
 }
 
 // recordParityHistory records the attempts, cancellation and intake the seeded tasks need.
-func recordParityHistory(ctx context.Context, t *testing.T, s *Store) {
+func recordParityHistory(ctx context.Context, t *testing.T, s *store.Store) {
 	t.Helper()
 	if err := s.InsertAttempt(ctx, "task-space", "worker", "dispatch-a", 40); err != nil {
 		t.Fatal(err)
 	}
 	result := json.RawMessage(`{"ok":true}`)
-	if err := s.SettleAttempt(ctx, "task-space", 40, 50, types.TaskAttemptOutcomeDone, AttemptSettlement{Result: result}); err != nil {
+	if err := s.SettleAttempt(ctx, "task-space", 40, 50, types.TaskAttemptOutcomeDone, store.AttemptSettlement{Result: result}); err != nil {
 		t.Fatal(err)
 	}
 	if err := s.InsertCancellation(ctx, "task-pack", "lead", 60); err != nil {
@@ -81,17 +82,17 @@ func recordParityHistory(ctx context.Context, t *testing.T, s *Store) {
 }
 
 // changeParityTasks updates, rescopes and deletes the seeded tasks.
-func changeParityTasks(ctx context.Context, t *testing.T, s *Store) {
+func changeParityTasks(ctx context.Context, t *testing.T, s *store.Store) {
 	t.Helper()
 	text := "updated"
-	if err := s.UpdateTask(ctx, "task-remove", "lead", TaskChanges{Text: orchd.Some(text), Opts: json.RawMessage(`["x"]`)}); err != nil {
+	if err := s.UpdateTask(ctx, "task-remove", "lead", store.TaskChanges{Text: orchd.Some(text), Opts: json.RawMessage(`["x"]`)}); err != nil {
 		t.Fatal(err)
 	}
 	if err := s.InsertAttempt(ctx, "task-remove", "gone", "dispatch-b", 70); err != nil {
 		t.Fatal(err)
 	}
 	errorText := "failed"
-	if err := s.SettleAttempt(ctx, "task-remove", 70, 80, types.TaskAttemptOutcomeFailed, AttemptSettlement{Error: orchd.Some(errorText)}); err != nil {
+	if err := s.SettleAttempt(ctx, "task-remove", 70, 80, types.TaskAttemptOutcomeFailed, store.AttemptSettlement{Error: orchd.Some(errorText)}); err != nil {
 		t.Fatal(err)
 	}
 	if err := s.EndAgent(ctx, "pack-a", 75, ""); err != nil {
@@ -118,7 +119,7 @@ func compareParityCall[T any](t *testing.T, call parity.Call, run func() (T, err
 	parity.Same(t, call, got)
 }
 
-func compareTaskCalls(t *testing.T, s *Store, calls []parity.Call) {
+func compareTaskCalls(t *testing.T, s *store.Store, calls []parity.Call) {
 	t.Helper()
 	ctx := context.Background()
 	for _, call := range calls {
@@ -136,11 +137,11 @@ func compareTaskCalls(t *testing.T, s *Store, calls []parity.Call) {
 				return s.AgentsInTaskScope(ctx, parity.Arg[string](t, call, 0))
 			})
 		case "allTasks":
-			compareParityCall(t, call, func() ([]taskWithState, error) {
+			compareParityCall(t, call, func() ([]store.TaskWithState, error) {
 				return s.AllTasks(ctx)
 			})
 		case "attemptsOf":
-			compareParityCall(t, call, func() ([]TaskAttemptRow, error) {
+			compareParityCall(t, call, func() ([]store.TaskAttemptRow, error) {
 				return s.AttemptsOf(ctx, parity.Arg[string](t, call, 0))
 			})
 		case "openTasksInScope":

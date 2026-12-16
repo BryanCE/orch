@@ -1,7 +1,8 @@
-package commands
+package commands_test
 
 import (
 	"bytes"
+	"github.com/BryanCE/orch/packages/orch-go/internal/commands"
 	orchjson "github.com/BryanCE/orch/packages/orch-go/internal/json"
 	"github.com/BryanCE/orch/packages/orch-go/internal/orchd"
 	"github.com/BryanCE/orch/packages/orch-go/internal/protocol/wire"
@@ -37,36 +38,36 @@ func TestJsNumber(t *testing.T) {
 
 func TestPrint(t *testing.T) {
 	var buffer bytes.Buffer
-	previous := Stdout
-	Stdout = outputpkg.New(&buffer)
-	defer func() { Stdout = previous }()
-	Stdout.Print("hi")
+	previous := commands.Stdout
+	commands.Stdout = outputpkg.New(&buffer)
+	defer func() { commands.Stdout = previous }()
+	commands.Stdout.Print("hi")
 	if buffer.String() != "hi" {
 		t.Fatalf("got %q", buffer.String())
 	}
 }
 
 func TestDaemonClientOf(t *testing.T) {
-	got := DaemonClientOf(types.Services{OrchDir: "/x"})
+	got := commands.DaemonClientOf(types.Services{OrchDir: "/x"})
 	if got.OrchDir != "/x" {
 		t.Fatalf("got %v", got.OrchDir)
 	}
 }
 
 func TestRegisteredId(t *testing.T) {
-	if _, err := RegisteredId(CallerSelf{}); err == nil || err.Error() != "orch has no row for this caller; run orch whoami to register it." {
+	if _, err := commands.RegisteredId(commands.CallerSelf{}); err == nil || err.Error() != "orch has no row for this caller; run orch whoami to register it." {
 		t.Fatalf("got %v", err)
 	}
 	id := "abc"
-	self := CallerSelf{}
+	self := commands.CallerSelf{}
 	self.Id = orchd.Some(id)
-	if got, err := RegisteredId(self); err != nil || got != "abc" {
+	if got, err := commands.RegisteredId(self); err != nil || got != "abc" {
 		t.Fatalf("got %q, %v", got, err)
 	}
 }
 
 func TestRefuseNonOperatorOverride(t *testing.T) {
-	err := RefuseNonOperatorOverride(CallerSelf{}, "--all")
+	err := commands.RefuseNonOperatorOverride(commands.CallerSelf{}, "--all")
 	if err == nil || err.Error() != "--all is operator-only: a driving session may only touch agents it holds." {
 		t.Fatalf("got %v", err)
 	}

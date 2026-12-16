@@ -1,6 +1,7 @@
-package entities
+package entities_test
 
 import (
+	"github.com/BryanCE/orch/packages/orch-go/internal/entities"
 	"testing"
 
 	"github.com/BryanCE/orch/packages/orch-go/internal/orchd"
@@ -15,13 +16,13 @@ func TestLifecycleParity(t *testing.T) {
 			view := parity.Arg[orchd.AgentView](t, call, 0)
 			panes := parity.Arg[map[string]store.AgentPane](t, call, 1)
 			target := parity.Arg[string](t, call, 2)
-			parity.Same(t, call, AgentTargetMatches(view, panes, target))
+			parity.Same(t, call, entities.AgentTargetMatches(view, panes, target))
 		case "resolveAgentView":
 			views := parity.Arg[[]orchd.AgentView](t, call, 0)
 			panes := parity.Arg[map[string]store.AgentPane](t, call, 1)
 			presence := parity.Arg[map[string]orchd.PresenceEntry](t, call, 2)
 			target := parity.Arg[string](t, call, 3)
-			got, err := ResolveAgentView(views, panes, presence, target)
+			got, err := entities.ResolveAgentView(views, panes, presence, target)
 			if err != nil {
 				parity.SameError(t, call, err)
 			} else {

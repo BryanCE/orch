@@ -1,7 +1,8 @@
-package orca
+package orca_test
 
 import (
 	"context"
+	"github.com/BryanCE/orch/packages/orch-go/internal/backends/orca"
 	"testing"
 
 	"github.com/BryanCE/orch/packages/orch-go/internal/orchd"
@@ -17,7 +18,7 @@ func TestOrcaHudParity(t *testing.T) {
 			paneID := parity.Arg[orchd.Optional[string]](t, call, 1)
 			state := parity.Arg[string](t, call, 2)
 			asked := []string{}
-			hud := createOrcaHud(func(context.Context, string) (orchd.Optional[int64], error) {
+			hud := orca.CreateOrcaHud(func(context.Context, string) (orchd.Optional[int64], error) {
 				asked = append(asked, "shell")
 				return orchd.Some(int64(42)), nil
 			}, func(int) orchd.Optional[string] {
@@ -33,7 +34,7 @@ func TestOrcaHudParity(t *testing.T) {
 				Asked     []string `json:"asked"`
 			}{HudActive: hud.HudActive(context.Background(), nil, id), Asked: asked})
 		case "readLabels":
-			result := <-createOrcaHud(nil, nil, nil).ReadLabels(context.Background(), func(orchd.PaneLabels) {})
+			result := <-orca.CreateOrcaHud(nil, nil, nil).ReadLabels(context.Background(), func(orchd.PaneLabels) {})
 			parity.Same(t, call, result)
 		default:
 			t.Fatalf("unknown parity function %q", call.Fn)

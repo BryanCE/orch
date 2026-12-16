@@ -1,6 +1,7 @@
-package store
+package store_test
 
 import (
+	"github.com/BryanCE/orch/packages/orch-go/internal/store"
 	"testing"
 	"time"
 
@@ -21,7 +22,7 @@ func TestHomeRowsParity(t *testing.T) {
 	ctx := t.Context()
 	tsDir := t.TempDir()
 	calls := parity.Calls(t, "scripts/parity/store/home-rows.ts", tsDir)
-	s, err := Open(ctx, tsDir, time.Second)
+	s, err := store.Open(ctx, tsDir, time.Second)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -47,7 +48,7 @@ func TestHomeRowsParity(t *testing.T) {
 	}
 }
 
-func replayHomeCall(t *testing.T, s *Store, call parity.Call) {
+func replayHomeCall(t *testing.T, s *store.Store, call parity.Call) {
 	ctx := t.Context()
 	switch call.Fn {
 	case "homeHandle":
@@ -65,7 +66,7 @@ func replayHomeCall(t *testing.T, s *Store, call parity.Call) {
 
 func writeHomeFixture(t *testing.T, dir string) {
 	ctx := t.Context()
-	goStore, err := Open(ctx, dir, time.Second)
+	goStore, err := store.Open(ctx, dir, time.Second)
 	if err != nil {
 		t.Fatal(err)
 	}

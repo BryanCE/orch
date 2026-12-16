@@ -1,0 +1,85 @@
+package adapters
+
+import "encoding/json"
+
+var XbridgeModelArgv = bridgeModelArgv
+
+const XclaudeBin = claudeBin
+
+var XclaudeHookMatcher = claudeHookMatcher
+var XclaudeMarketplaceDir = claudeMarketplaceDir
+var XclaudeMarketplaceFile = claudeMarketplaceFile
+
+const XclaudeMarketplaceText = claudeMarketplaceText
+
+var XclaudeModBundlePath = claudeModBundlePath
+
+const XclaudeModFile = claudeModFile
+
+var XclaudePluginDir = claudePluginDir
+var XclaudePluginFiles = claudePluginFiles
+
+const XclaudePluginID = claudePluginID
+
+var XclaudeRefusal = claudeRefusal
+var XclaudeSettingsPath = claudeSettingsPath
+var XclaudeUserSettingsPath = claudeUserSettingsPath
+var XclaudeWorkerSettingsPath = claudeWorkerSettingsPath
+
+type XcodexAdapter = codexAdapter
+
+func XdataRecord[T any](response json.RawMessage, what string) (T, error) {
+	return dataRecord[T](response, what)
+}
+func XdecodeLoose[T any](raw []byte) (T, error) { return decodeLoose[T](raw) }
+
+var XdiagnoseCodexNotifyShim = diagnoseCodexNotifyShim
+var XdiagnoseExtensionLink = diagnoseExtensionLink
+var XdriveSession = driveSession
+var XeachClaudeHookEvent = eachClaudeHookEvent
+
+type XenvironmentBody = environmentBody
+
+var XinstallCodexNotifyShim = installCodexNotifyShim
+var XinstallExtensionLink = installExtensionLink
+var XinstalledBinaryVersion = installedBinaryVersion
+
+type XmodelBody = modelBody
+type XmodelRef = modelRef
+
+var XnewOpencodeServerOwner = newOpencodeServerOwner
+
+const XompExtension = ompExtension
+
+var XopenSessionOn = openSessionOn
+
+type XopencodeAdapter = opencodeAdapter
+type XopencodeResume = opencodeResume
+
+var XparseOmpModelsOutput = parseOmpModelsOutput
+var XparsePiModelsOutput = parsePiModelsOutput
+
+const XpiExtension = piExtension
+
+var XpublishSnapshot = publishSnapshot
+var XreportedRefusal = reportedRefusal
+
+type XrequestBody = requestBody
+type XserverEvent = serverEvent
+
+type XserverListener = serverListener
+type XsessionCreateBody = sessionCreateBody
+type XsessionLaunch = sessionLaunch
+type XsessionLocation = sessionLocation
+
+var XsettingsDefaultModel = settingsDefaultModel
+var XsettingsText = settingsText
+var XtoolPolicyArgv = toolPolicyArgv
+
+type XvalidateReport = validateReport
+
+var XwithConnectorSwitch = withConnectorSwitch
+var XwithLeadPlugin = withLeadPlugin
+var XwithWorkerPlugin = withWorkerPlugin
+var XwriteTrustEntry = writeTrustEntry
+var XwriteWorkerSettings = writeWorkerSettings

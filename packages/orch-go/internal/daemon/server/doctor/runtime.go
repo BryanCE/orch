@@ -69,38 +69,13 @@ func ShebangRuntime(file string) orchd.Optional[orchd.OrchRuntime] {
 
 // CheckRuntime verifies the DECLARED runtime against installed reality — the check the runtime key exists for.
 func CheckRuntime(settings types.OrchSettings, observations types.RuntimeObservations, getenv func(string) string) types.CheckResult {
-	if getenv == nil {
-		getenv = os.Getenv
-	}
-	resolve := observations.Resolve
-	if resolve == nil {
-		resolve = func(bin string) *string {
-			found, exists := util.BinaryPath(getenv, bin, string(host.HostOsCurrent()))
-			if !exists {
-				return nil
-			}
-			return &found
-		}
-	}
+	resolve := runtimeResolver(observations, getenv)
 	// A Go binary runs under no JavaScript runtime: it has no version table to read.
 	running := runtime.RunningRuntime(nil)
 	if observations.Running.Set {
 		running = observations.Running.Value
 	}
-	entrypointOf := observations.Entrypoint
-	if entrypointOf == nil {
-		entrypointOf = func() *types.EntrypointObservation {
-			entrypoint := resolve("orch")
-			if entrypoint == nil {
-				return nil
-			}
-			target, err := filepath.EvalSymlinks(*entrypoint)
-			if err == nil {
-				entrypoint = &target
-			}
-			return &types.EntrypointObservation{Path: *entrypoint, Runtime: ShebangRuntime(*entrypoint)}
-		}
-	}
+	entrypointOf := entrypointObserver(observations, resolve)
 	declared := settings.Runtime
 	resolved := resolve(string(declared))
 	problems := make([]string, 0, 2)
@@ -128,4 +103,40 @@ func CheckRuntime(settings types.OrchSettings, observations types.RuntimeObserva
 		result.Apply = func() error { return WriteShebangRuntime(stale.Path, declared) }
 	}
 	return result
+}
+
+// runtimeResolver is the observed binary lookup, or one that searches PATH.
+func runtimeResolver(observations types.RuntimeObservations, getenv func(string) string) func(string) *string {
+	if observations.Resolve != nil {
+		return observations.Resolve
+	}
+	if getenv == nil {
+		getenv = os.Getenv
+	}
+	return func(bin string) *string {
+		found, exists := util.BinaryPath(getenv, bin, string(host.HostOsCurrent()))
+		if !exists {
+			return nil
+		}
+		return &found
+	}
+}
+
+// entrypointObserver is the observed orch entrypoint, or one that resolves orch on PATH and reads the
+// runtime from its shebang.
+func entrypointObserver(observations types.RuntimeObservations, resolve func(string) *string) func() *types.EntrypointObservation {
+	if observations.Entrypoint != nil {
+		return observations.Entrypoint
+	}
+	return func() *types.EntrypointObservation {
+		entrypoint := resolve("orch")
+		if entrypoint == nil {
+			return nil
+		}
+		target, err := filepath.EvalSymlinks(*entrypoint)
+		if err == nil {
+			entrypoint = &target
+		}
+		return &types.EntrypointObservation{Path: *entrypoint, Runtime: ShebangRuntime(*entrypoint)}
+	}
 }

@@ -1,8 +1,9 @@
-package grants
+package grants_test
 
 import (
 	"context"
 	"encoding/json"
+	"github.com/BryanCE/orch/packages/orch-go/internal/grants"
 	"testing"
 	"time"
 
@@ -31,7 +32,7 @@ func TestStoreGrantsParity(t *testing.T) {
 			t.Error(err)
 		}
 	})
-	guard := StoreGrants(ctx, db, func() time.Time { return time.UnixMilli(12) })
+	guard := grants.StoreGrants(ctx, db, func() time.Time { return time.UnixMilli(12) })
 	for _, call := range calls {
 		t.Run(call.Fn, func(t *testing.T) {
 			value, ok := storeCallValue(ctx, t, guard, call)
@@ -55,7 +56,7 @@ func TestStoreGrantsParity(t *testing.T) {
 
 // storeCallValue runs one store grant call and returns its JSON value with generated ids replaced.
 // It reports false when the call failed, after comparing the error.
-func storeCallValue(ctx context.Context, t *testing.T, guard StoreGuard, call parity.Call) (json.RawMessage, bool) {
+func storeCallValue(ctx context.Context, t *testing.T, guard grants.StoreGuard, call parity.Call) (json.RawMessage, bool) {
 	switch call.Fn {
 	case "request":
 		action := parity.Arg[types.GrantAction](t, call, 0)

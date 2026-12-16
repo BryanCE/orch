@@ -1,8 +1,9 @@
-package shell
+package shell_test
 
 import (
 	"context"
 	"fmt"
+	"github.com/BryanCE/orch/packages/orch-go/internal/settings/shell"
 	"testing"
 
 	"github.com/BryanCE/orch/packages/orch-go/internal/parity"
@@ -20,12 +21,12 @@ func TestSettingsShellSinksParity(t *testing.T) {
 			if err != nil {
 				t.Fatal(err)
 			}
-			parity.Same(t, call, driven(t, layersOver(reg, text), &focus, keys, func(ctx context.Context, session *Session) (any, error) {
-				opened := openFocused(session)
+			parity.Same(t, call, driven(t, layersOver(reg, text), &focus, keys, func(ctx context.Context, session *shell.Session) (any, error) {
+				opened := shell.XOpenFocused(session)
 				if opened == nil || opened.Focused.Spec.Type.Kind != types.SettingKindSinks {
 					t.Fatalf("%s is not a row of sinks that opens", focus)
 				}
-				return nil, editSinks(ctx, session, *opened, opened.Focused.Spec.Type)
+				return nil, shell.XEditSinks(ctx, session, *opened, opened.Focused.Spec.Type)
 			}))
 		})
 	}

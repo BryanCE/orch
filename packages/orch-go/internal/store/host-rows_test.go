@@ -1,7 +1,8 @@
-package store
+package store_test
 
 import (
 	"context"
+	"github.com/BryanCE/orch/packages/orch-go/internal/store"
 	"testing"
 	"time"
 
@@ -13,7 +14,7 @@ func TestHostRowsParity(t *testing.T) {
 	ctx := t.Context()
 	tsDir := t.TempDir()
 	calls := parity.Calls(t, "scripts/parity/store/host-rows.ts", tsDir)
-	s, err := Open(ctx, tsDir, time.Second)
+	s, err := store.Open(ctx, tsDir, time.Second)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -25,7 +26,7 @@ func TestHostRowsParity(t *testing.T) {
 	}
 
 	goDir := t.TempDir()
-	goStore, err := Open(ctx, goDir, time.Second)
+	goStore, err := store.Open(ctx, goDir, time.Second)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -45,7 +46,7 @@ func TestHostRowsParity(t *testing.T) {
 }
 
 // replayHostCall runs one recorded call against the store and checks its result.
-func replayHostCall(t *testing.T, ctx context.Context, s *Store, call parity.Call) {
+func replayHostCall(t *testing.T, ctx context.Context, s *store.Store, call parity.Call) {
 	t.Helper()
 	switch call.Fn {
 	case "hostPlexers":
@@ -56,7 +57,7 @@ func replayHostCall(t *testing.T, ctx context.Context, s *Store, call parity.Cal
 }
 
 // replayHostLookupCall runs a recorded host reader that takes at most one host id or name.
-func replayHostLookupCall(t *testing.T, ctx context.Context, s *Store, call parity.Call) {
+func replayHostLookupCall(t *testing.T, ctx context.Context, s *store.Store, call parity.Call) {
 	t.Helper()
 	switch call.Fn {
 	case "hostIdOfName":
@@ -99,7 +100,7 @@ func replayHostLookupCall(t *testing.T, ctx context.Context, s *Store, call pari
 }
 
 // replayHostPlexersCall runs a recorded hostPlexers call; a null argument becomes a nil filter.
-func replayHostPlexersCall(t *testing.T, ctx context.Context, s *Store, call parity.Call) {
+func replayHostPlexersCall(t *testing.T, ctx context.Context, s *store.Store, call parity.Call) {
 	t.Helper()
 	var hostID *orchd.HostId
 	var plexerID *string
@@ -119,7 +120,7 @@ func replayHostPlexersCall(t *testing.T, ctx context.Context, s *Store, call par
 }
 
 // writeHostFixtureRows writes the hosts, plexer rows and route bindings the fixture starts from.
-func writeHostFixtureRows(t *testing.T, ctx context.Context, s *Store, first, second orchd.HostIdentity) {
+func writeHostFixtureRows(t *testing.T, ctx context.Context, s *store.Store, first, second orchd.HostIdentity) {
 	t.Helper()
 	for i, host := range []orchd.HostIdentity{first, second} {
 		if err := s.EnsureHost(ctx, host, int64(i+1)); err != nil {
@@ -127,7 +128,7 @@ func writeHostFixtureRows(t *testing.T, ctx context.Context, s *Store, first, se
 		}
 	}
 	// ensurePlexer is owned by T3a's agent-rows.go port; seed its row until that writer lands.
-	if _, err := s.db.Exec(ctx, stmt("INSERT INTO plexers (id, name, enabled_at) VALUES (?, ?, ?)", "tmux", "tmux", 1)); err != nil {
+	if _, err := s.DB().Exec(ctx, store.Stmt("INSERT INTO plexers (id, name, enabled_at) VALUES (?, ?, ?)", "tmux", "tmux", 1)); err != nil {
 		t.Fatal(err)
 	}
 	for _, step := range []struct {
@@ -155,7 +156,7 @@ func writeHostFixtureRows(t *testing.T, ctx context.Context, s *Store, first, se
 }
 
 // writeHostLinkRows writes the host links, event cursors and route removals that follow the fixture.
-func writeHostLinkRows(t *testing.T, ctx context.Context, s *Store, first, second orchd.HostIdentity) {
+func writeHostLinkRows(t *testing.T, ctx context.Context, s *store.Store, first, second orchd.HostIdentity) {
 	t.Helper()
 	if err := s.OpenHostLink(ctx, first.Id, 20); err != nil {
 		t.Fatal(err)

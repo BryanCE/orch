@@ -1,10 +1,12 @@
-package apigen
+package apigen_test
 
 import (
 	"os"
 	"path/filepath"
 	"strings"
 	"testing"
+
+	"github.com/BryanCE/orch/packages/orch-go/internal/apigen"
 )
 
 func writeSettingsSchema(t *testing.T, text string) string {
@@ -18,7 +20,7 @@ func writeSettingsSchema(t *testing.T, text string) string {
 
 func TestSettingsFilesKeepTheSchemasKeyOrder(t *testing.T) {
 	path := writeSettingsSchema(t, "{\n  \"global\": {\"type\": \"object\", \"properties\": {\"z\": {}, \"a\": {}}},\n  \"project\": {\"type\": \"object\"}\n}\n")
-	files, err := SettingsFiles(path)
+	files, err := apigen.SettingsFiles(path)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -33,7 +35,7 @@ func TestSettingsFilesKeepTheSchemasKeyOrder(t *testing.T) {
 
 func TestSettingsFilesRejectAMissingSchema(t *testing.T) {
 	path := writeSettingsSchema(t, `{"global": {"type": "object"}}`)
-	if _, err := SettingsFiles(path); err == nil || !strings.Contains(err.Error(), "no project schema") {
+	if _, err := apigen.SettingsFiles(path); err == nil || !strings.Contains(err.Error(), "no project schema") {
 		t.Fatalf("error: %v", err)
 	}
 }

@@ -1,10 +1,11 @@
-package composition
+package composition_test
 
 import (
 	"testing"
 
 	"github.com/BryanCE/orch/packages/orch-go/internal/cli"
 	"github.com/BryanCE/orch/packages/orch-go/internal/parity"
+	"github.com/BryanCE/orch/packages/orch-go/internal/setup/composition"
 )
 
 func TestFlagsParity(t *testing.T) {
@@ -14,7 +15,7 @@ func TestFlagsParity(t *testing.T) {
 			kind := parity.Arg[string](t, c, 0)
 			value := parity.Arg[string](t, c, 1)
 			supported := parity.Arg[[]string](t, c, 2)
-			got, err := ValidateSetupFlag(kind, value, supported)
+			got, err := composition.ValidateSetupFlag(kind, value, supported)
 			if err != nil {
 				parity.SameError(t, c, err)
 			} else {
@@ -22,7 +23,7 @@ func TestFlagsParity(t *testing.T) {
 			}
 		case "ParseSetupOptions":
 			values := parity.Arg[[]string](t, c, 0)
-			parity.Same(t, c, ParseSetupOptions(setupFlagsOf(values), false))
+			parity.Same(t, c, composition.ParseSetupOptions(setupFlagsOf(values), false))
 		default:
 			t.Fatalf("unknown call %s", c.Fn)
 		}

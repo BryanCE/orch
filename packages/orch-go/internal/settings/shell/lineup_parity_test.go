@@ -1,8 +1,9 @@
-package shell
+package shell_test
 
 import (
 	"context"
 	"fmt"
+	"github.com/BryanCE/orch/packages/orch-go/internal/settings/shell"
 	"testing"
 
 	"github.com/BryanCE/orch/packages/orch-go/internal/orchd"
@@ -44,12 +45,12 @@ func TestSettingsShellLineupParity(t *testing.T) {
 			if err != nil {
 				t.Fatal(err)
 			}
-			parity.Same(t, call, driven(t, layersOver(reg, text), &focus, keys, func(ctx context.Context, session *Session) (any, error) {
-				opened := openFocused(session)
+			parity.Same(t, call, driven(t, layersOver(reg, text), &focus, keys, func(ctx context.Context, session *shell.Session) (any, error) {
+				opened := shell.XOpenFocused(session)
 				if opened == nil {
 					t.Fatal("the lineup row did not open")
 				}
-				return nil, editLineup(ctx, session, offers, *opened)
+				return nil, shell.XEditLineup(ctx, session, offers, *opened)
 			}))
 		})
 	}

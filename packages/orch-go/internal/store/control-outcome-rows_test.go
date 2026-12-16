@@ -1,7 +1,8 @@
-package store
+package store_test
 
 import (
 	"encoding/json"
+	"github.com/BryanCE/orch/packages/orch-go/internal/store"
 	"testing"
 	"time"
 
@@ -39,10 +40,10 @@ func TestControlOutcomeRowsParity(t *testing.T) {
 	requireParityCalls(t, calls, parity.Calls(t, controlOutcomeRowsParityScript, fresh, "--read-only"))
 }
 
-func seedControlOutcomes(t *testing.T, dir string) *Store {
+func seedControlOutcomes(t *testing.T, dir string) *store.Store {
 	t.Helper()
 	ctx := t.Context()
-	written, err := Open(ctx, dir, time.Second)
+	written, err := store.Open(ctx, dir, time.Second)
 	if err != nil {
 		t.Fatal(err)
 	}

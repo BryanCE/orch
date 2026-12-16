@@ -1,8 +1,9 @@
-package store
+package store_test
 
 import (
 	"context"
 	"encoding/json"
+	"github.com/BryanCE/orch/packages/orch-go/internal/store"
 	"testing"
 	"time"
 
@@ -13,7 +14,7 @@ import (
 func TestQuestionRowsParity(t *testing.T) {
 	seedDir := t.TempDir()
 	calls := parity.Calls(t, "scripts/parity/store/question-rows.ts", seedDir)
-	s, err := Open(context.Background(), seedDir, time.Second)
+	s, err := store.Open(context.Background(), seedDir, time.Second)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -23,7 +24,7 @@ func TestQuestionRowsParity(t *testing.T) {
 	}
 
 	goDir := t.TempDir()
-	goStore, err := Open(context.Background(), goDir, time.Second)
+	goStore, err := store.Open(context.Background(), goDir, time.Second)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -44,10 +45,10 @@ func TestQuestionRowsParity(t *testing.T) {
 	}
 }
 
-func seedQuestions(t *testing.T, s *Store) {
+func seedQuestions(t *testing.T, s *store.Store) {
 	t.Helper()
 	options := []orchd.QuestionOption{{Id: "yes", Label: "Yes", Kind: "allow-once"}, {Id: "free", Label: "Other", Kind: "choice"}}
-	for _, input := range []QuestionInput{
+	for _, input := range []store.QuestionInput{
 		{ID: "q-a", AgentID: "agent-a", Question: "Continue?", AskedAt: 10, Options: options},
 		{ID: "q-b", AgentID: "agent-a", Question: "Second?", AskedAt: 20},
 		{ID: "q-c", AgentID: "agent-b", Question: "Pick?", AskedAt: 15, Options: options},
@@ -59,7 +60,7 @@ func seedQuestions(t *testing.T, s *Store) {
 	}
 }
 
-func compareQuestionCalls(t *testing.T, s *Store, calls []parity.Call) {
+func compareQuestionCalls(t *testing.T, s *store.Store, calls []parity.Call) {
 	t.Helper()
 	for _, call := range calls {
 		switch call.Fn {

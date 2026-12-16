@@ -1,8 +1,9 @@
-package lifecycle
+package lifecycle_test
 
 import (
 	"context"
 	"encoding/json"
+	"github.com/BryanCE/orch/packages/orch-go/internal/commands/lifecycle"
 	"testing"
 
 	"github.com/BryanCE/orch/packages/orch-go/internal/daemon/client/clienttest"
@@ -28,7 +29,7 @@ func TestOwnedAgentKeysParity(t *testing.T) {
 				}
 				return clienttest.Reply{Result: string(result)}
 			})
-			result, err := ownedAgentKeys(context.Background(), types.DaemonClient{OrchDir: types.OrchDir(dir), Settings: clienttest.DefaultSettings(t, dir)})
+			result, err := lifecycle.OwnedAgentKeys(context.Background(), types.DaemonClient{OrchDir: types.OrchDir(dir), Settings: clienttest.DefaultSettings(t, dir)})
 			if len(fake.Sent()) != 2 {
 				t.Fatalf("requests = %d, want daemon-status then owned-agents", len(fake.Sent()))
 			}

@@ -1,4 +1,4 @@
-package apigen
+package apigen_test
 
 import (
 	"bytes"
@@ -8,6 +8,8 @@ import (
 	"path/filepath"
 	"strings"
 	"testing"
+
+	"github.com/BryanCE/orch/packages/orch-go/internal/apigen"
 )
 
 // writeAssetTree writes each file of files, by slash path, under a new temp directory and returns
@@ -28,7 +30,7 @@ func writeAssetTree(t *testing.T, files map[string]string) string {
 }
 
 func TestAssetFilesReturnsTheCopiesByPath(t *testing.T) {
-	files, err := AssetFiles(writeAssetTree(t, map[string]string{"help/abort.md": "# abort\n", "help/spawn.md": "# spawn\n", "help/notes.txt": "not help\n", "help/archive/old.md": "in a subdirectory\n", "skills/orch/SKILL.md": "skill\n", "skills/orch/refs/cmd.md": "refs\n", "scripts/wsl-toast.ps1": "toast\n"}))
+	files, err := apigen.AssetFiles(writeAssetTree(t, map[string]string{"help/abort.md": "# abort\n", "help/spawn.md": "# spawn\n", "help/notes.txt": "not help\n", "help/archive/old.md": "in a subdirectory\n", "skills/orch/SKILL.md": "skill\n", "skills/orch/refs/cmd.md": "refs\n", "scripts/wsl-toast.ps1": "toast\n"}))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -59,11 +61,11 @@ func TestAssetFilesReturnsTheCopiesByPath(t *testing.T) {
 
 func TestAssetFilesIsTheSameOnEveryRun(t *testing.T) {
 	root := writeAssetTree(t, map[string]string{"help/abort.md": "# abort\n", "help/spawn.md": "# spawn\n", "help/notes.txt": "not help\n", "help/archive/old.md": "in a subdirectory\n", "skills/orch/SKILL.md": "skill\n", "skills/orch/refs/cmd.md": "refs\n", "scripts/wsl-toast.ps1": "toast\n"})
-	first, err := AssetFiles(root)
+	first, err := apigen.AssetFiles(root)
 	if err != nil {
 		t.Fatal(err)
 	}
-	second, err := AssetFiles(root)
+	second, err := apigen.AssetFiles(root)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -78,7 +80,7 @@ func TestAssetFilesIsTheSameOnEveryRun(t *testing.T) {
 }
 
 func TestAssetFilesGeneratesTheEmbedFile(t *testing.T) {
-	files, err := AssetFiles(writeAssetTree(t, map[string]string{"help/abort.md": "# abort\n", "help/spawn.md": "# spawn\n", "help/notes.txt": "not help\n", "help/archive/old.md": "in a subdirectory\n", "skills/orch/SKILL.md": "skill\n", "skills/orch/refs/cmd.md": "refs\n", "scripts/wsl-toast.ps1": "toast\n"}))
+	files, err := apigen.AssetFiles(writeAssetTree(t, map[string]string{"help/abort.md": "# abort\n", "help/spawn.md": "# spawn\n", "help/notes.txt": "not help\n", "help/archive/old.md": "in a subdirectory\n", "skills/orch/SKILL.md": "skill\n", "skills/orch/refs/cmd.md": "refs\n", "scripts/wsl-toast.ps1": "toast\n"}))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -150,7 +152,7 @@ func TestAssetFilesRejectsAnIncompleteTree(t *testing.T) {
 		t.Run(tc.name, func(t *testing.T) {
 			root := writeAssetTree(t, map[string]string{"help/abort.md": "# abort\n", "help/spawn.md": "# spawn\n", "help/notes.txt": "not help\n", "help/archive/old.md": "in a subdirectory\n", "skills/orch/SKILL.md": "skill\n", "skills/orch/refs/cmd.md": "refs\n", "scripts/wsl-toast.ps1": "toast\n"})
 			tc.edit(t, root)
-			_, err := AssetFiles(root)
+			_, err := apigen.AssetFiles(root)
 			if err == nil || !strings.Contains(err.Error(), tc.want) {
 				t.Fatalf("error = %v, want one containing %q", err, tc.want)
 			}
@@ -173,7 +175,7 @@ func TestAssetFilesRejectsASymlinkNamingIt(t *testing.T) {
 			if err := os.Symlink(filepath.Join(root, "help", "abort.md"), link); err != nil {
 				t.Skipf("symlinks are unavailable: %v", err)
 			}
-			_, err := AssetFiles(root)
+			_, err := apigen.AssetFiles(root)
 			if err == nil || !strings.Contains(err.Error(), link) {
 				t.Fatalf("error = %v, want one naming %s", err, link)
 			}

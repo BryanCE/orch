@@ -1,4 +1,4 @@
-package pty
+package pty_test
 
 import (
 	"testing"
@@ -6,6 +6,7 @@ import (
 	"github.com/BryanCE/orch/packages/orch-go/internal/log/logtest"
 
 	"github.com/BryanCE/orch/packages/orch-go/internal/parity"
+	"github.com/BryanCE/orch/packages/orch-go/internal/pty"
 )
 
 func TestNodePtyParity(t *testing.T) {
@@ -13,7 +14,7 @@ func TestNodePtyParity(t *testing.T) {
 		t.Run(call.Fn, func(t *testing.T) {
 			switch call.Fn {
 			case "nodePtyProvider":
-				parity.Same(t, call, NodePtyProvider{Logger: logtest.NewRecorder()})
+				parity.Same(t, call, pty.NodePtyProvider{Logger: logtest.NewRecorder()})
 			default:
 				t.Fatalf("unknown parity function %q", call.Fn)
 			}

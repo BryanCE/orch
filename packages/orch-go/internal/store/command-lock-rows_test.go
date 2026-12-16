@@ -1,8 +1,9 @@
-package store
+package store_test
 
 import (
 	"context"
 	"encoding/json"
+	"github.com/BryanCE/orch/packages/orch-go/internal/store"
 	"slices"
 	"testing"
 	"time"
@@ -14,7 +15,7 @@ import (
 func TestCommandLockRowsParity(t *testing.T) {
 	dir := t.TempDir()
 	calls := parity.Calls(t, "scripts/parity/store/command-lock-rows.ts", dir)
-	s, err := Open(context.Background(), dir, time.Second)
+	s, err := store.Open(context.Background(), dir, time.Second)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -30,7 +31,7 @@ func TestCommandLockRowsParity(t *testing.T) {
 }
 
 // checkCommandLockCall runs the Go function that one recorded call names, and compares its result with the call.
-func checkCommandLockCall(t *testing.T, s *Store, call parity.Call) {
+func checkCommandLockCall(t *testing.T, s *store.Store, call parity.Call) {
 	t.Helper()
 	switch call.Fn {
 	case "selectCommandLocks":
@@ -40,11 +41,11 @@ func checkCommandLockCall(t *testing.T, s *Store, call parity.Call) {
 		}
 		parity.Same(t, call, got)
 	case "lockHolder":
-		var row CommandLockRow
+		var row store.CommandLockRow
 		if err := json.Unmarshal(call.Args[0], &row); err != nil {
 			t.Fatal(err)
 		}
-		parity.Same(t, call, LockHolder(row))
+		parity.Same(t, call, store.LockHolder(row))
 	default:
 		t.Fatalf("unknown function %q", call.Fn)
 	}
@@ -54,12 +55,12 @@ func checkCommandLockCall(t *testing.T, s *Store, call parity.Call) {
 func writeCommandLockRows(t *testing.T) string {
 	t.Helper()
 	goDir := t.TempDir()
-	gs, err := Open(context.Background(), goDir, time.Second)
+	gs, err := store.Open(context.Background(), goDir, time.Second)
 	if err != nil {
 		t.Fatal(err)
 	}
 	first := "token-a"
-	rows := []CommandLockRow{{Pattern: "*.ts", HostID: "host-a", Pid: 101, StartToken: orchd.Some(first), Command: "test", AcquiredAt: 10}, {Pattern: "*.go", HostID: "host-b", Pid: 202, Command: "vet", AcquiredAt: 20}}
+	rows := []store.CommandLockRow{{Pattern: "*.ts", HostID: "host-a", Pid: 101, StartToken: orchd.Some(first), Command: "test", AcquiredAt: 10}, {Pattern: "*.go", HostID: "host-b", Pid: 202, Command: "vet", AcquiredAt: 20}}
 	if err := gs.TakeCommandLocks(context.Background(), rows, nil); err != nil {
 		t.Fatal(err)
 	}
@@ -74,13 +75,13 @@ func writeCommandLockRows(t *testing.T) string {
 
 func TestReleaseCommandLocksReturnsItsPatterns(t *testing.T) {
 	ctx := context.Background()
-	db, err := Open(ctx, t.TempDir(), time.Second)
+	db, err := store.Open(ctx, t.TempDir(), time.Second)
 	if err != nil {
 		t.Fatal(err)
 	}
 	t.Cleanup(func() { _ = db.Close() })
 	token := "token-a"
-	if err := db.TakeCommandLocks(ctx, []CommandLockRow{
+	if err := db.TakeCommandLocks(ctx, []store.CommandLockRow{
 		{Pattern: "*.ts", HostID: "host-a", Pid: 101, StartToken: orchd.Some(token), Command: "test", AcquiredAt: 10},
 		{Pattern: "*.go", HostID: "host-a", Pid: 101, StartToken: orchd.Some(token), Command: "vet", AcquiredAt: 10},
 		{Pattern: "*.md", HostID: "host-b", Pid: 202, Command: "lint", AcquiredAt: 20},

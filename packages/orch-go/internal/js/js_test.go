@@ -1,6 +1,7 @@
-package js
+package js_test
 
 import (
+	"github.com/BryanCE/orch/packages/orch-go/internal/js"
 	"math"
 	"regexp"
 	"slices"
@@ -28,14 +29,14 @@ func TestNumber(t *testing.T) {
 		{math.Inf(-1), "-Infinity"},
 	}
 	for _, tt := range tests {
-		if got := Number(tt.value); got != tt.want {
+		if got := js.Number(tt.value); got != tt.want {
 			t.Errorf("Number(%v) = %s, want %s", tt.value, got, tt.want)
 		}
 	}
 }
 
 func TestQuoteEscapesOnlyWhatJSONStringifyEscapes(t *testing.T) {
-	if got := Quote("a <&>\x01\b\f\n\r\t\"\\\u2028\u2029"); got != "\"a <&>\\u0001\\b\\f\\n\\r\\t\\\"\\\\\u2028\u2029\"" {
+	if got := js.Quote("a <&>\x01\b\f\n\r\t\"\\\u2028\u2029"); got != "\"a <&>\\u0001\\b\\f\\n\\r\\t\\\"\\\\\u2028\u2029\"" {
 		t.Fatalf("Quote = %q", got)
 	}
 }
@@ -53,56 +54,56 @@ func TestIsSpace(t *testing.T) {
 		0x3000,
 		0xFEFF,
 	} {
-		if !IsSpace(r) {
+		if !js.IsSpace(r) {
 			t.Errorf("IsSpace(%U) = false, want true", r)
 		}
 	}
 	for _, r := range []rune{0x08, 0x0E, 0x85, 0x200B, 0x180E, 'a'} {
-		if IsSpace(r) {
+		if js.IsSpace(r) {
 			t.Errorf("IsSpace(%U) = true, want false", r)
 		}
 	}
 }
 
 func TestSpaceClass(t *testing.T) {
-	matches := regexp.MustCompile("^[" + SpaceClass + "]$")
-	negated := regexp.MustCompile("^[^" + SpaceClass + "]$")
+	matches := regexp.MustCompile("^[" + js.SpaceClass + "]$")
+	negated := regexp.MustCompile("^[^" + js.SpaceClass + "]$")
 	for r := rune(0); r <= 0xFFFF; r++ {
-		if matches.MatchString(string(r)) != IsSpace(r) {
-			t.Errorf("[SpaceClass] matches %U = %v, IsSpace = %v", r, !IsSpace(r), IsSpace(r))
+		if matches.MatchString(string(r)) != js.IsSpace(r) {
+			t.Errorf("[SpaceClass] matches %U = %v, IsSpace = %v", r, !js.IsSpace(r), js.IsSpace(r))
 		}
-		if negated.MatchString(string(r)) != !IsSpace(r) {
-			t.Errorf("[^SpaceClass] matches %U = %v, IsSpace = %v", r, !IsSpace(r), IsSpace(r))
+		if negated.MatchString(string(r)) != !js.IsSpace(r) {
+			t.Errorf("[^SpaceClass] matches %U = %v, IsSpace = %v", r, !js.IsSpace(r), js.IsSpace(r))
 		}
 	}
 }
 
 func TestTrim(t *testing.T) {
-	if got := Trim("\ufeff\u00a0x\u00a0\ufeff"); got != "x" {
+	if got := js.Trim("\ufeff\u00a0x\u00a0\ufeff"); got != "x" {
 		t.Errorf("Trim = %q, want %q", got, "x")
 	}
-	if got := Trim("\u0085x\u0085"); got != "\u0085x\u0085" {
+	if got := js.Trim("\u0085x\u0085"); got != "\u0085x\u0085" {
 		t.Errorf("Trim = %q, want the text unchanged", got)
 	}
-	if got := TrimEnd("\ufeffx\u00a0"); got != "\ufeffx" {
+	if got := js.TrimEnd("\ufeffx\u00a0"); got != "\ufeffx" {
 		t.Errorf("TrimEnd = %q, want %q", got, "\ufeffx")
 	}
-	if got := TrimEnd("x\u0085"); got != "x\u0085" {
+	if got := js.TrimEnd("x\u0085"); got != "x\u0085" {
 		t.Errorf("TrimEnd = %q, want the text unchanged", got)
 	}
-	if got := TrimEnd("a\u0085"); got != "a\u0085" {
+	if got := js.TrimEnd("a\u0085"); got != "a\u0085" {
 		t.Errorf("TrimEnd = %q, want the text unchanged", got)
 	}
 }
 
 func TestFields(t *testing.T) {
-	if got := Fields(" a b\tc "); !slices.Equal(got, []string{"a", "b", "c"}) {
+	if got := js.Fields(" a b\tc "); !slices.Equal(got, []string{"a", "b", "c"}) {
 		t.Errorf("Fields = %q, want [a b c]", got)
 	}
-	if got := Fields(" \t\u00a0\ufeff "); len(got) != 0 {
+	if got := js.Fields(" \t\u00a0\ufeff "); len(got) != 0 {
 		t.Errorf("Fields of a blank text = %q, want none", got)
 	}
-	if got := Fields("a\u0085b"); !slices.Equal(got, []string{"a\u0085b"}) {
+	if got := js.Fields("a\u0085b"); !slices.Equal(got, []string{"a\u0085b"}) {
 		t.Errorf("Fields = %q, want one field", got)
 	}
 }
@@ -120,7 +121,7 @@ func TestIsSafeInteger(t *testing.T) {
 		{math.Inf(1), false},
 	}
 	for _, tt := range tests {
-		if got := IsSafeInteger(tt.value); got != tt.want {
+		if got := js.IsSafeInteger(tt.value); got != tt.want {
 			t.Errorf("IsSafeInteger(%v) = %v, want %v", tt.value, got, tt.want)
 		}
 	}
@@ -129,23 +130,23 @@ func TestIsSafeInteger(t *testing.T) {
 func TestArrayIndex(t *testing.T) {
 	valid := map[string]uint32{"0": 0, "10": 10, "4294967294": 4294967294}
 	for key, want := range valid {
-		if got, ok := ArrayIndex(key); !ok || got != want {
+		if got, ok := js.ArrayIndex(key); !ok || got != want {
 			t.Errorf("ArrayIndex(%q) = %d, %v, want %d, true", key, got, ok, want)
 		}
 	}
 	for _, key := range []string{"", "01", "-1", "1.0", "4294967295", " 1"} {
-		if got, ok := ArrayIndex(key); ok {
+		if got, ok := js.ArrayIndex(key); ok {
 			t.Errorf("ArrayIndex(%q) = %d, true, want not an index", key, got)
 		}
 	}
 }
 
 func TestCopy(t *testing.T) {
-	if Copy[string](nil) != nil {
+	if js.Copy[string](nil) != nil {
 		t.Fatal("Copy(nil) is not nil")
 	}
 	value := "token"
-	copy := Copy(&value)
+	copy := js.Copy(&value)
 	if copy == nil || *copy != value {
 		t.Fatalf("Copy(value) = %v, want %q", copy, value)
 	}
@@ -156,11 +157,11 @@ func TestCopy(t *testing.T) {
 }
 
 func TestConvert(t *testing.T) {
-	if Convert[int, string](nil, func(value int) string { return Number(float64(value)) }) != nil {
+	if js.Convert[int, string](nil, func(value int) string { return js.Number(float64(value)) }) != nil {
 		t.Fatal("Convert(nil) is not nil")
 	}
 	value := 42
-	converted := Convert(&value, func(value int) string { return Number(float64(value)) })
+	converted := js.Convert(&value, func(value int) string { return js.Number(float64(value)) })
 	if converted == nil || *converted != "42" {
 		t.Fatalf("Convert(value) = %v, want %q", converted, "42")
 	}

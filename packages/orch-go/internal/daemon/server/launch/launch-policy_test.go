@@ -1,7 +1,8 @@
-package launch
+package launch_test
 
 import (
 	"errors"
+	"github.com/BryanCE/orch/packages/orch-go/internal/daemon/server/launch"
 	"testing"
 
 	"github.com/BryanCE/orch/packages/orch-go/internal/daemon/server/spawn/admission"
@@ -22,7 +23,7 @@ func TestRequireReadOnlyAbleParity(t *testing.T) {
 		if err != nil {
 			t.Fatal(err)
 		}
-		err = RequireReadOnlyAble(adapter, name, readOnly, func(message string) error { return errors.New(message) }, packageRoot, nil)
+		err = launch.RequireReadOnlyAble(adapter, name, readOnly, func(message string) error { return errors.New(message) }, packageRoot, nil)
 		if err != nil {
 			parity.SameError(t, call, err)
 		} else {

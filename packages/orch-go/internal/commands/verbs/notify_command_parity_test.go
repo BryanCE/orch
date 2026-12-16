@@ -1,6 +1,7 @@
-package verbs
+package verbs_test
 
 import (
+	"github.com/BryanCE/orch/packages/orch-go/internal/commands/verbs"
 	"github.com/BryanCE/orch/packages/orch-go/internal/orchd"
 
 	"fmt"
@@ -40,7 +41,7 @@ func TestCmdNotifyParity(t *testing.T) {
 					types.SettingsFilePath(filepath.Join(dir, "settings.json")),
 				),
 			}
-			output := commandstest.Capture(commands.Stdout, func() { err = CmdNotify(t.Context(), services, args) })
+			output := commandstest.Capture(commands.Stdout, func() { err = verbs.CmdNotify(t.Context(), services, args) })
 			var message *string
 			if err != nil {
 				text := err.Error()

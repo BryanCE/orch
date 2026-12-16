@@ -1,7 +1,8 @@
-package commands
+package commands_test
 
 import (
 	"fmt"
+	"github.com/BryanCE/orch/packages/orch-go/internal/commands"
 	"strings"
 	"testing"
 
@@ -27,11 +28,11 @@ func TestCmdCleanParity(t *testing.T) {
 				}
 			})
 			services := types.DaemonClient{OrchDir: types.OrchDir(dir), Settings: clienttest.DefaultSettings(t, dir)}
-			previous := Stdout
+			previous := commands.Stdout
 			var output strings.Builder
-			Stdout = outputpkg.New(&output)
-			err := CmdClean(t.Context(), services, nil)
-			Stdout = previous
+			commands.Stdout = outputpkg.New(&output)
+			err := commands.CmdClean(t.Context(), services, nil)
+			commands.Stdout = previous
 			if err != nil {
 				t.Fatal(err)
 			}

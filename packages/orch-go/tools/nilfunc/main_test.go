@@ -1,4 +1,4 @@
-package nilfunc
+package nilfunc_test
 
 import (
 	"bytes"
@@ -8,6 +8,7 @@ import (
 	"testing"
 
 	"github.com/BryanCE/orch/packages/orch-go/tools/baseline"
+	"github.com/BryanCE/orch/packages/orch-go/tools/nilfunc"
 )
 
 // source passes nil for a function parameter once, and for a slice parameter, which the rule allows.
@@ -44,7 +45,7 @@ func module(t *testing.T) string {
 func run(t *testing.T, root string, prune bool) (int, string) {
 	t.Helper()
 	var out bytes.Buffer
-	return check(root, "nilfunc-baseline.json", prune, &out), out.String()
+	return nilfunc.CheckRoot(root, "nilfunc-baseline.json", prune, &out), out.String()
 }
 
 func TestACallWithNilForAFunctionFails(t *testing.T) {

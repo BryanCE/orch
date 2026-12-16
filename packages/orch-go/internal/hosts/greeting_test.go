@@ -1,6 +1,7 @@
-package hosts
+package hosts_test
 
 import (
+	"github.com/BryanCE/orch/packages/orch-go/internal/hosts"
 	"testing"
 
 	"github.com/BryanCE/orch/packages/orch-go/internal/buildstamp"
@@ -14,7 +15,7 @@ func TestHostGreetingParity(t *testing.T) {
 	for _, call := range parity.LiveCalls(t, "scripts/parity/hosts/greeting.ts") {
 		switch call.Fn {
 		case "hostGreeting":
-			got, err := HostGreeting()
+			got, err := hosts.HostGreeting()
 			if err != nil {
 				parity.SameError(t, call, err)
 			} else {

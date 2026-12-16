@@ -1,6 +1,7 @@
-package setup
+package setup_test
 
 import (
+	"github.com/BryanCE/orch/packages/orch-go/internal/setup"
 	"testing"
 
 	"github.com/BryanCE/orch/packages/orch-go/internal/orchd"
@@ -8,23 +9,23 @@ import (
 )
 
 type wizardParityPrompter struct {
-	options []PromptOption
+	options []setup.PromptOption
 }
 
 func (p *wizardParityPrompter) PromptText(string, *string) (orchd.Optional[string], error) {
 	return orchd.Optional[string]{}, nil
 }
-func (p *wizardParityPrompter) PromptSelect(string, []PromptOption, *string) (*string, error) {
+func (p *wizardParityPrompter) PromptSelect(string, []setup.PromptOption, *string) (*string, error) {
 	return nil, nil
 }
-func (p *wizardParityPrompter) PromptAutocomplete(string, []PromptOption, *string, int) (*string, error) {
+func (p *wizardParityPrompter) PromptAutocomplete(string, []setup.PromptOption, *string, int) (*string, error) {
 	return nil, nil
 }
-func (p *wizardParityPrompter) PromptMultiselect(_ string, options []PromptOption) ([]string, error) {
+func (p *wizardParityPrompter) PromptMultiselect(_ string, options []setup.PromptOption) ([]string, error) {
 	p.options = options
 	return []string{}, nil
 }
-func (p *wizardParityPrompter) PromptAutocompleteMultiselect(string, []PromptOption, int) ([]string, error) {
+func (p *wizardParityPrompter) PromptAutocompleteMultiselect(string, []setup.PromptOption, int) ([]string, error) {
 	return nil, nil
 }
 func (p *wizardParityPrompter) LogStep(string)    {}
@@ -35,9 +36,9 @@ func TestDoctorWizardParity(t *testing.T) {
 		t.Run(call.Fn, func(t *testing.T) {
 			switch call.Fn {
 			case "PickFixes":
-				findings := parity.Arg[[]FixableFinding](t, call, 0)
+				findings := parity.Arg[[]setup.FixableFinding](t, call, 0)
 				prompter := &wizardParityPrompter{}
-				if _, err := PickFixes(prompter, findings); err != nil {
+				if _, err := setup.PickFixes(prompter, findings); err != nil {
 					t.Fatalf("PickFixes: %v", err)
 				}
 				shaped := make([]map[string]any, 0, len(prompter.options))

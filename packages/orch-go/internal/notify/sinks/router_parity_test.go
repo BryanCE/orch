@@ -1,6 +1,7 @@
-package sinks
+package sinks_test
 
 import (
+	"github.com/BryanCE/orch/packages/orch-go/internal/notify/sinks"
 	"testing"
 
 	"github.com/BryanCE/orch/packages/orch-go/internal/parity"
@@ -9,7 +10,7 @@ import (
 
 // TestRouterParity checks NotifierRegistry.Validate against the registry in router.ts.
 func TestRouterParity(t *testing.T) {
-	registry := CreateNotifierRegistry("", types.GlobalSettings{}, nil, NotifierRegistryOptions{
+	registry := sinks.CreateNotifierRegistry("", types.GlobalSettings{}, nil, sinks.NotifierRegistryOptions{
 		Warn:   func(string) {},
 		Getenv: func(string) string { return "" },
 		Exists: func(string) bool { return false },

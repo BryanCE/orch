@@ -1,7 +1,8 @@
-package types
+package types_test
 
 import (
 	"encoding/json"
+	"github.com/BryanCE/orch/packages/orch-go/internal/types"
 	"testing"
 
 	"github.com/BryanCE/orch/packages/orch-go/internal/orchd"
@@ -14,6 +15,6 @@ func TestHostParity(t *testing.T) {
 		if err := json.Unmarshal(c.Args[0], &value); err != nil {
 			t.Fatal(err)
 		}
-		parity.Same(t, c, IsHostId(value))
+		parity.Same(t, c, types.IsHostId(value))
 	}
 }

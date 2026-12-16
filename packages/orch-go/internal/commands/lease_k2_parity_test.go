@@ -1,6 +1,7 @@
-package commands
+package commands_test
 
 import (
+	"github.com/BryanCE/orch/packages/orch-go/internal/commands"
 	"testing"
 
 	"github.com/BryanCE/orch/packages/orch-go/internal/daemon/client/clienttest"
@@ -19,9 +20,9 @@ func TestLeaseK2Parity(t *testing.T) {
 			var err error
 			switch call.Fn {
 			case "cmdDetach":
-				err = CmdDetach(t.Context(), services, args)
+				err = commands.CmdDetach(t.Context(), services, args)
 			case "cmdReap":
-				err = CmdReap(t.Context(), services, args, nil)
+				err = commands.CmdReap(t.Context(), services, args, nil)
 			default:
 				t.Fatalf("unknown function %s", call.Fn)
 			}

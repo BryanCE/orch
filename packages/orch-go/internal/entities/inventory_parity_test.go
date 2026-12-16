@@ -1,6 +1,7 @@
-package entities
+package entities_test
 
 import (
+	"github.com/BryanCE/orch/packages/orch-go/internal/entities"
 	"testing"
 
 	"github.com/BryanCE/orch/packages/orch-go/internal/orchd"
@@ -12,8 +13,8 @@ func TestInventoryParity(t *testing.T) {
 		t.Run(call.Fn, func(t *testing.T) {
 			switch call.Fn {
 			case "sortEntities":
-				entities := parity.Arg[[]orchd.Entity](t, call, 0)
-				parity.Same(t, call, SortEntities(entities))
+				rows := parity.Arg[[]orchd.Entity](t, call, 0)
+				parity.Same(t, call, entities.SortEntities(rows))
 			default:
 				t.Fatalf("unknown parity function %q", call.Fn)
 			}

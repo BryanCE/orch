@@ -1,7 +1,8 @@
-package hosts
+package hosts_test
 
 import (
 	"encoding/json"
+	"github.com/BryanCE/orch/packages/orch-go/internal/hosts"
 	"io"
 	"os"
 	"slices"
@@ -16,28 +17,28 @@ func TestSshParity(t *testing.T) {
 	for _, call := range parity.Calls(t, "scripts/parity/hosts/ssh.ts") {
 		switch call.Fn {
 		case "remoteOrchCommand":
-			got, err := RemoteOrchCommand(parity.Arg[orchd.Host](t, call, 0), parity.Arg[[]string](t, call, 1))
+			got, err := hosts.RemoteOrchCommand(parity.Arg[orchd.Host](t, call, 0), parity.Arg[[]string](t, call, 1))
 			if err != nil {
 				parity.SameError(t, call, err)
 			} else {
 				parity.Same(t, call, got)
 			}
 		case "sshArgv":
-			got, err := SshArgv(parity.Arg[types.OrchDir](t, call, 0), parity.Arg[orchd.Host](t, call, 1), parity.Arg[LinkSshSettings](t, call, 2), parity.Arg[[]string](t, call, 3))
+			got, err := hosts.SshArgv(parity.Arg[types.OrchDir](t, call, 0), parity.Arg[orchd.Host](t, call, 1), parity.Arg[hosts.LinkSshSettings](t, call, 2), parity.Arg[[]string](t, call, 3))
 			if err != nil {
 				parity.SameError(t, call, err)
 			} else {
 				parity.Same(t, call, got)
 			}
 		case "authorizedKeysLine":
-			got, err := AuthorizedKeysLine(parity.Arg[orchd.Host](t, call, 0), parity.Arg[string](t, call, 1), parity.Arg[orchd.HostId](t, call, 2))
+			got, err := hosts.AuthorizedKeysLine(parity.Arg[orchd.Host](t, call, 0), parity.Arg[string](t, call, 1), parity.Arg[orchd.HostId](t, call, 2))
 			if err != nil {
 				parity.SameError(t, call, err)
 			} else {
 				parity.Same(t, call, got)
 			}
 		case "LOGIN_SHELL_SLOT":
-			parity.Same(t, call, loginShellSlot)
+			parity.Same(t, call, hosts.LoginShellSlot)
 		default:
 			t.Fatalf("unknown parity function %q", call.Fn)
 		}
@@ -64,8 +65,8 @@ func TestMain(m *testing.M) {
 func TestSpawnRemoteOrchStartsTheSshCommandWithItsPipesHeld(t *testing.T) {
 	t.Setenv(fakeSshEnv, "1")
 	orchDir, host := types.OrchDir("/tmp/orch"), orchd.Host{Dest: "agent@example.test"}
-	links := LinkSshSettings{SshCommand: os.Args[0], ConnectTimeoutS: 10, KeepaliveIntervalS: 15, KeepaliveCount: 3}
-	remote, err := SpawnRemoteOrch(orchDir, host, links, []string{"host", "serve"})
+	links := hosts.LinkSshSettings{SshCommand: os.Args[0], ConnectTimeoutS: 10, KeepaliveIntervalS: 15, KeepaliveCount: 3}
+	remote, err := hosts.SpawnRemoteOrch(orchDir, host, links, []string{"host", "serve"})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -90,7 +91,7 @@ func TestSpawnRemoteOrchStartsTheSshCommandWithItsPipesHeld(t *testing.T) {
 	if err := json.Unmarshal(printed, &started); err != nil {
 		t.Fatalf("ssh printed %q: %v", printed, err)
 	}
-	want, err := SshArgv(orchDir, host, links, []string{"host", "serve"})
+	want, err := hosts.SshArgv(orchDir, host, links, []string{"host", "serve"})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -103,8 +104,8 @@ func TestSpawnRemoteOrchStartsTheSshCommandWithItsPipesHeld(t *testing.T) {
 }
 
 func TestSpawnRemoteOrchRefusesAFarCommandThatIsNotPlainWords(t *testing.T) {
-	links := LinkSshSettings{SshCommand: os.Args[0]}
-	if _, err := SpawnRemoteOrch(types.OrchDir("/tmp/orch"), orchd.Host{Dest: "agent@example.test"}, links, []string{"host; rm"}); err == nil {
+	links := hosts.LinkSshSettings{SshCommand: os.Args[0]}
+	if _, err := hosts.SpawnRemoteOrch(types.OrchDir("/tmp/orch"), orchd.Host{Dest: "agent@example.test"}, links, []string{"host; rm"}); err == nil {
 		t.Fatal("a far command with shell syntax started ssh")
 	}
 }

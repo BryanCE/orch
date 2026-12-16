@@ -1,6 +1,7 @@
-package adapters
+package adapters_test
 
 import (
+	"github.com/BryanCE/orch/packages/orch-go/internal/adapters"
 	"testing"
 
 	"github.com/BryanCE/orch/packages/orch-go/internal/parity"
@@ -10,7 +11,7 @@ import (
 // TestClaudeAdapterParity checks the Claude adapter's launch commands without an install file, its
 // lifecycle text, thinking flags and model parsing against claude.ts.
 func TestClaudeAdapterParity(t *testing.T) {
-	adapter := NewClaudeAdapter("", nil)
+	adapter := adapters.NewClaudeAdapter("", nil)
 	for _, call := range parity.Calls(t, "scripts/parity/adapters/claude.ts") {
 		switch call.Fn {
 		case "interactiveArgv":

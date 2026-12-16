@@ -1,6 +1,7 @@
-package presence
+package presence_test
 
 import (
+	"github.com/BryanCE/orch/packages/orch-go/internal/presence"
 	"testing"
 
 	"github.com/BryanCE/orch/packages/orch-go/internal/parity"
@@ -11,15 +12,15 @@ func TestSchemaParity(t *testing.T) {
 		var got any
 		switch call.Fn {
 		case "PRESENCE_SCHEMA":
-			got = presence_schema
+			got = presence.PresenceSchema
 		case "STATUS_LOG_FILE":
-			got = status_log_file
+			got = presence.StatusLogFile
 		case "RESULTS_FILE":
-			got = results_file
+			got = presence.ResultsFile
 		case "OUTCOMES_FILE":
-			got = outcomes_file
+			got = presence.OutcomesFile
 		case "SCORES_FILE":
-			got = scores_file
+			got = presence.ScoresFile
 		default:
 			t.Fatalf("unknown parity value %q", call.Fn)
 		}

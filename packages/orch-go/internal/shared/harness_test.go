@@ -1,7 +1,8 @@
-package shared
+package shared_test
 
 import (
 	"fmt"
+	"github.com/BryanCE/orch/packages/orch-go/internal/shared"
 	"testing"
 
 	"github.com/BryanCE/orch/packages/orch-go/internal/orchd"
@@ -31,7 +32,7 @@ func TestSpawnExtensionUsesVersionRole(t *testing.T) {
 		Extensions: []types.ExtensionRole{{Id: "plugin", Supported: orchd.Some(required)}},
 	}
 	chosen := "plugin"
-	got, err := SpawnExtension(adapter, orchd.Some(chosen), 321, func(reason string) error { return fmt.Errorf("%s", reason) })
+	got, err := shared.SpawnExtension(adapter, orchd.Some(chosen), 321, func(reason string) error { return fmt.Errorf("%s", reason) })
 	if err != nil || got.Id != chosen {
 		t.Fatalf("SpawnExtension = %+v, %v", got, err)
 	}
@@ -47,7 +48,7 @@ func TestSpawnExtensionWithoutVersionRole(t *testing.T) {
 		Extensions: []types.ExtensionRole{{Id: "plugin", Supported: orchd.Some(required)}},
 	}
 	chosen := "plugin"
-	got, err := SpawnExtension(adapter, orchd.Some(chosen), 321, func(reason string) error { return fmt.Errorf("%s", reason) })
+	got, err := shared.SpawnExtension(adapter, orchd.Some(chosen), 321, func(reason string) error { return fmt.Errorf("%s", reason) })
 	if err != nil || got.Id != chosen {
 		t.Fatalf("SpawnExtension without version role = %+v, %v", got, err)
 	}
@@ -61,20 +62,20 @@ func TestHarnessParity(t *testing.T) {
 		case "noExtension":
 			parity.Same(t, call, types.ExtensionRole{Id: "none"})
 		case "launchCompaction":
-			role := LaunchCompaction(func(tokens float64) types.CompactionLaunch {
+			role := shared.LaunchCompaction(func(tokens float64) types.CompactionLaunch {
 				return types.CompactionLaunch{Env: map[string]string{"LIMIT": fmt.Sprint(tokens)}, Args: []string{}}
 			}, []string{"LIMIT"})
 			parity.Same(t, call, role.Launch(map[string]float64{"model": 123}, orchd.Some("model")))
 		case "buildInteractiveArgv":
-			parity.Same(t, call, BuildInteractiveArgv(parity.Arg[string](t, call, 0), parity.Arg[types.SpawnOpts](t, call, 1)))
+			parity.Same(t, call, shared.BuildInteractiveArgv(parity.Arg[string](t, call, 0), parity.Arg[types.SpawnOpts](t, call, 1)))
 		case "buildHeadlessArgv":
-			parity.Same(t, call, BuildHeadlessArgv(parity.Arg[string](t, call, 0), parity.Arg[[]string](t, call, 1), parity.Arg[types.SpawnOpts](t, call, 2), parity.Arg[string](t, call, 3)))
+			parity.Same(t, call, shared.BuildHeadlessArgv(parity.Arg[string](t, call, 0), parity.Arg[[]string](t, call, 1), parity.Arg[types.SpawnOpts](t, call, 2), parity.Arg[string](t, call, 3)))
 		case "isAdapterId":
-			parity.Same(t, call, IsAdapterId(parity.Arg[string](t, call, 0)))
+			parity.Same(t, call, shared.IsAdapterId(parity.Arg[string](t, call, 0)))
 		case "isLifecycleVerb":
-			parity.Same(t, call, IsLifecycleVerb(parity.Arg[string](t, call, 0)))
+			parity.Same(t, call, shared.IsLifecycleVerb(parity.Arg[string](t, call, 0)))
 		case "echoesPrompts":
-			parity.Same(t, call, EchoesPrompts(parity.Arg[types.ExtensionRole](t, call, 0)))
+			parity.Same(t, call, shared.EchoesPrompts(parity.Arg[types.ExtensionRole](t, call, 0)))
 		default:
 			t.Fatalf("unknown function %q", call.Fn)
 		}

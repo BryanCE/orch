@@ -1,8 +1,9 @@
-package commands
+package commands_test
 
 import (
 	"context"
 	"encoding/json"
+	"github.com/BryanCE/orch/packages/orch-go/internal/commands"
 	"testing"
 
 	"github.com/BryanCE/orch/packages/orch-go/internal/orchd"
@@ -30,13 +31,13 @@ func signingView(t *testing.T, text string) *orchd.SigningView {
 }
 
 func TestKeyedIsNilForOrchAndUnchosen(t *testing.T) {
-	if keyed(nil) != nil {
+	if commands.Keyed(nil) != nil {
 		t.Fatal("an unchosen signer is keyed")
 	}
-	if keyed(signingView(t, `{"kind":"orch"}`)) != nil {
+	if commands.Keyed(signingView(t, `{"kind":"orch"}`)) != nil {
 		t.Fatal("orch's own grants are keyed")
 	}
-	signer := keyed(signingView(t, `{"kind":"pin","keyName":"main"}`))
+	signer := commands.Keyed(signingView(t, `{"kind":"pin","keyName":"main"}`))
 	if signer == nil || signer.Kind != types.SignerKind("pin") || signer.KeyName != "main" {
 		t.Fatalf("keyed = %+v", signer)
 	}
@@ -50,12 +51,12 @@ func TestForgetReplacedRunsGarmForAReplacedKey(t *testing.T) {
 	}
 	services := types.DaemonClient{Logger: &recordingLogger{}}
 	before := &types.GuardSigner{Kind: types.SignerKind("pin"), KeyName: "main"}
-	forgetReplaced(context.Background(), services, before, nil, runner)
+	commands.ForgetReplaced(context.Background(), services, before, nil, runner)
 	if len(calls) != 1 || calls[0][0] != "forget" {
 		t.Fatalf("garm calls = %v", calls)
 	}
-	forgetReplaced(context.Background(), services, before, before, runner)
-	forgetReplaced(context.Background(), services, nil, before, runner)
+	commands.ForgetReplaced(context.Background(), services, before, before, runner)
+	commands.ForgetReplaced(context.Background(), services, nil, before, runner)
 	if len(calls) != 1 {
 		t.Fatalf("a kept or absent key was forgotten: %v", calls)
 	}

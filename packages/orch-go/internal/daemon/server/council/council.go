@@ -233,12 +233,8 @@ func ConveneCouncil(ctx context.Context, state *server.DaemonState, process spaw
 		return none, err
 	}
 	db := dbOf(state)
-	existing, err := db.CouncilAt(ctx, directory)
-	if err != nil {
+	if err := refuseNamedCouncil(ctx, db, params.Name, directory); err != nil {
 		return none, err
-	}
-	if existing != nil {
-		return none, refusal.Die(fmt.Sprintf("a council named %s already has %s. Pick another name", params.Name, directory))
 	}
 	by := orchd.Governance{Caller: params.Caller, Actor: params.Actor, ActorSpace: params.ActorSpace, ActorIsOperator: params.ActorIsOperator, Steal: params.Steal, CrossSpace: params.CrossSpace}
 	if params.Actor == "" {
@@ -246,76 +242,31 @@ func ConveneCouncil(ctx context.Context, state *server.DaemonState, process spaw
 	}
 	convenedBy := params.Actor
 	perTab := settings.Fleet.MaxAgentsPerTab
-	tab := params.Name
-	if params.Tab.Set {
-		tab = params.Tab.Value
-	}
-	tabs := lib.MemberTabs(tab, params.Members, int(perTab))
+	tabs := lib.MemberTabs(seatingTabOf(params), params.Members, int(perTab))
 	seated := []spawnindex.SpawnedFleet{}
+	names := []string{}
 	for _, seat := range tabs {
-		agents := make([]orchd.SpawnAgent, 0, len(seat.Members))
-		for _, member := range seat.Members {
-			agents = append(agents, memberAgent(member, directory))
-		}
-		spawnParams := wire.SpawnParams{
-			Caller: by.Caller, Actor: by.Actor, ActorSpace: by.ActorSpace, ActorIsOperator: by.ActorIsOperator, Steal: by.Steal, CrossSpace: by.CrossSpace,
-			Form: params.Form, Agents: agents, Plexer: params.Plexer, Cwd: params.Cwd, Tab: orchd.Some(seat.Tab), Space: params.Space,
-		}
-		fleet, err := spawnindex.SpawnAgents(ctx, state, process, spawnParams)
+		names = append(names, seat.Tab)
+		fleet, answer, answered, err := seatTab(ctx, state, process, by, params, directory, seated, seat.Tab, seat.Members)
 		if err != nil {
-			if unseatErr := unseat(ctx, state, by, seated); unseatErr != nil {
-				return none, unseatErr
-			}
 			return none, err
 		}
-		kind, err := fleet.Kind()
-		if err != nil {
-			if unseatErr := unseat(ctx, state, by, seated); unseatErr != nil {
-				return none, unseatErr
-			}
-			return none, err
+		if answered {
+			return answer, nil
 		}
-		if kind == orchd.SpawnResultKindAnswer {
-			if err := unseat(ctx, state, by, seated); err != nil {
-				return none, err
-			}
-			answer, err := fleet.AsAnswer()
-			if err != nil {
-				return none, err
-			}
-			return orchd.NewCouncilConveneResultAnswer(answer)
-		}
-		spawnedFleet, err := fleet.AsSpawned()
-		if err != nil {
-			if unseatErr := unseat(ctx, state, by, seated); unseatErr != nil {
-				return none, unseatErr
-			}
-			return none, err
-		}
-		seated = append(seated, spawnedFleet)
+		seated = append(seated, fleet)
 	}
-	notes := []string{}
-	for _, fleet := range seated {
-		notes = append(notes, fleet.Notes...)
-	}
-	if len(tabs) > 1 {
-		names := make([]string, len(tabs))
-		for index, seat := range tabs {
-			names[index] = seat.Tab
-		}
-		notes = append(notes, fmt.Sprintf("Council %s sits in %d tabs, %s: one tab holds %d agents, the fleet.max_agents_per_tab setting.", params.Name, len(tabs), strings.Join(names, " and "), perTab))
+	notes := seatedNotes(seated)
+	if len(names) > 1 {
+		notes = append(notes, fmt.Sprintf("Council %s sits in %d tabs, %s: one tab holds %d agents, the fleet.max_agents_per_tab setting.", params.Name, len(names), strings.Join(names, " and "), perTab))
 	}
 	spawned, err := spawnindex.JoinSpawned(seated, notes)
 	if err != nil {
 		return none, err
 	}
 	id := util.RandomUUID()
-	members := make([]types.CouncilMember, len(spawned.Agents))
-	for index, agent := range spawned.Agents {
-		members[index] = types.CouncilMember{AgentId: agent.Key, Name: agent.Name}
-	}
 	record := types.CouncilRecord{Id: id, Name: params.Name, Directory: directory, ConvenedBy: convenedBy, Scale: float64(scale), ConvenedAt: state.Clock().UnixMilli()}
-	if err := db.InsertCouncil(ctx, record, members); err != nil {
+	if err := db.InsertCouncil(ctx, record, councilMembersOf(spawned)); err != nil {
 		return none, err
 	}
 	return orchd.NewCouncilConveneResultConvened(orchd.CouncilConveneResultConvened{
@@ -324,6 +275,93 @@ func ConveneCouncil(ctx context.Context, state *server.DaemonState, process spaw
 		Scale:     int64(scale),
 		Spawned:   spawned,
 	})
+}
+
+// refuseNamedCouncil refuses a council whose directory already holds a council.
+func refuseNamedCouncil(ctx context.Context, db *store.Store, name string, directory string) error {
+	existing, err := db.CouncilAt(ctx, directory)
+	if err != nil {
+		return err
+	}
+	if existing != nil {
+		return refusal.Die(fmt.Sprintf("a council named %s already has %s. Pick another name", name, directory))
+	}
+	return nil
+}
+
+// seatingTabOf is the tab the council's members sit in first: the one the request names, or the council's own.
+func seatingTabOf(params wire.CouncilConveneParams) string {
+	if params.Tab.Set {
+		return params.Tab.Value
+	}
+	return params.Name
+}
+
+// seatTab launches the members of one tab after the tabs already seated. A launch that fails closes
+// the members seated so far. An answer in place of a launch closes them too, and comes back as the
+// answer with answered set.
+func seatTab(ctx context.Context, state *server.DaemonState, process spawn.Process, by orchd.Governance, params wire.CouncilConveneParams, directory string, seated []spawnindex.SpawnedFleet, tab string, members []orchd.TileAgent) (spawnindex.SpawnedFleet, orchd.CouncilConveneResult, bool, error) {
+	var none spawnindex.SpawnedFleet
+	var noResult orchd.CouncilConveneResult
+	agents := make([]orchd.SpawnAgent, 0, len(members))
+	for _, member := range members {
+		agents = append(agents, memberAgent(member, directory))
+	}
+	spawnParams := wire.SpawnParams{
+		Caller: by.Caller, Actor: by.Actor, ActorSpace: by.ActorSpace, ActorIsOperator: by.ActorIsOperator, Steal: by.Steal, CrossSpace: by.CrossSpace,
+		Form: params.Form, Agents: agents, Plexer: params.Plexer, Cwd: params.Cwd, Tab: orchd.Some(tab), Space: params.Space,
+	}
+	fleet, err := spawnindex.SpawnAgents(ctx, state, process, spawnParams)
+	if err != nil {
+		return none, noResult, false, closeSeated(ctx, state, by, seated, err)
+	}
+	kind, err := fleet.Kind()
+	if err != nil {
+		return none, noResult, false, closeSeated(ctx, state, by, seated, err)
+	}
+	if kind == orchd.SpawnResultKindAnswer {
+		if err := unseat(ctx, state, by, seated); err != nil {
+			return none, noResult, false, err
+		}
+		answer, err := fleet.AsAnswer()
+		if err != nil {
+			return none, noResult, false, err
+		}
+		result, err := orchd.NewCouncilConveneResultAnswer(answer)
+		return none, result, true, err
+	}
+	spawnedFleet, err := fleet.AsSpawned()
+	if err != nil {
+		return none, noResult, false, closeSeated(ctx, state, by, seated, err)
+	}
+	return spawnedFleet, noResult, false, nil
+}
+
+// closeSeated closes the members seated so far when a seating fails, and returns the failure. A close
+// that fails is returned instead.
+func closeSeated(ctx context.Context, state *server.DaemonState, by orchd.Governance, seated []spawnindex.SpawnedFleet, cause error) error {
+	if unseatErr := unseat(ctx, state, by, seated); unseatErr != nil {
+		return unseatErr
+	}
+	return cause
+}
+
+// seatedNotes gathers the notes of every tab seated.
+func seatedNotes(seated []spawnindex.SpawnedFleet) []string {
+	notes := []string{}
+	for _, fleet := range seated {
+		notes = append(notes, fleet.Notes...)
+	}
+	return notes
+}
+
+// councilMembersOf is the council's record of each member the convene spawned.
+func councilMembersOf(spawned spawnindex.SpawnedFleet) []types.CouncilMember {
+	members := make([]types.CouncilMember, len(spawned.Agents))
+	for index, agent := range spawned.Agents {
+		members[index] = types.CouncilMember{AgentId: agent.Key, Name: agent.Name}
+	}
+	return members
 }
 
 // CouncilRound answers `council-round`: send the next round onto each sitting member's
@@ -352,7 +390,6 @@ func CouncilRound(ctx context.Context, state *server.DaemonState, params wire.Co
 	if stopped := stoppedBecause(reviews, last, stop); stopped.Set {
 		return none, refusal.Die(fmt.Sprintf("council %s %s", council.Name, stopped.Value))
 	}
-	contextMode := settings.Council.Context
 	sitting, err := sittingMembers(ctx, db, council)
 	if err != nil {
 		return none, err
@@ -369,60 +406,93 @@ func CouncilRound(ctx context.Context, state *server.DaemonState, params wire.Co
 	if err != nil {
 		return none, err
 	}
-	sent := sendToEach(ctx, sitting, func(ctx context.Context, seat sittingMember) (accepted, error) {
-		member, view := seat.Member, seat.View
-		if contextMode == types.CouncilContextFresh && round > 1 {
-			clearing := wire.ClearSessionParams{Caller: params.Caller, Actor: params.Actor, ActorSpace: params.ActorSpace, ActorIsOperator: params.ActorIsOperator, Steal: params.Steal, CrossSpace: params.CrossSpace, Target: member.AgentId}
-			if _, err := handlers.ClearSession(ctx, state, clearing); err != nil {
-				return accepted{}, err
-			}
-		}
-		others := []string{}
-		for _, other := range sitting {
-			if other.Member.Name != member.Name {
-				others = append(others, other.Member.Name)
-			}
-		}
-		text := lib.MemberPrompt(lib.MemberRound{
-			Context: contextMode,
-			Council: council.Directory,
-			Member:  member.Name,
-			Others:  others,
-			Round:   int(round),
-			Scale:   int(council.Scale),
-			Subject: params.Subject,
-		})
-		place := placement.WorkerPlace{}
-		place.Environment.Cwd = view.Environment.Cwd
-		place.Environment.Branch = view.Environment.Branch
-		worker := orchd.WorkerRequest{Context: placement.WorkerHeaderContextOf(self, settings, &place)}
-		if shared.IsAdapterId(view.HarnessId) {
-			harness := orchd.AdapterId(view.HarnessId)
-			worker.Harness = orchd.Some(harness)
-		}
-		dispatching := wire.DispatchParams{Caller: params.Caller, Actor: params.Actor, ActorSpace: params.ActorSpace, ActorIsOperator: params.ActorIsOperator, Steal: params.Steal, CrossSpace: params.CrossSpace, Target: member.AgentId, Text: text, Worker: &worker}
-		taken, err := handlers.Dispatch(ctx, state, dispatching)
-		if err != nil {
-			return accepted{}, err
-		}
-		result := accepted{ID: taken.Id, Ack: taken.Ack}
-		if err := db.AskReview(ctx, store.ReviewRequest{DispatchID: result.ID, CouncilID: council.Id, Round: round, Member: member.Name, AskedAt: state.Clock().UnixMilli()}); err != nil {
-			return accepted{}, err
-		}
-		return result, nil
-	})
+	dispatch := roundDispatch{state: state, db: db, params: params, council: council, round: round, contextMode: settings.Council.Context, settings: settings, self: self, sitting: sitting}
+	sent := sendToEach(ctx, sitting, dispatch.dispatchTo)
 	if len(sent.Deliveries) == 0 {
-		reasons := make([]string, len(sent.Refused))
-		for index, refused := range sent.Refused {
-			reasons[index] = refused.Member + ": " + refused.Reason
-		}
-		return none, refusal.Die(fmt.Sprintf("round %d of council %s reached no member. %s", round, council.Name, strings.Join(reasons, ". ")))
+		return none, noDeliveryError(round, council.Name, sent.Refused)
 	}
 	wireStop, err := wireStop(stop)
 	if err != nil {
 		return none, err
 	}
 	return orchd.CouncilRoundResult{Round: round, Stop: wireStop, Deliveries: sent.Deliveries, Refused: sent.Refused}, nil
+}
+
+// roundDispatch is one round of a council as it goes out to each sitting member.
+type roundDispatch struct {
+	state       *server.DaemonState
+	db          *store.Store
+	params      wire.CouncilRoundParams
+	council     types.CouncilRecord
+	round       int64
+	contextMode types.CouncilContext
+	settings    types.OrchSettings
+	self        orchd.SelfResult
+	sitting     []sittingMember
+}
+
+// dispatchTo sends the round to one sitting member, and records the review the dispatch asks for.
+func (r roundDispatch) dispatchTo(ctx context.Context, seat sittingMember) (accepted, error) {
+	member, view := seat.Member, seat.View
+	if r.contextMode == types.CouncilContextFresh && r.round > 1 {
+		if err := clearMemberSession(ctx, r.state, r.params, member); err != nil {
+			return accepted{}, err
+		}
+	}
+	text := lib.MemberPrompt(lib.MemberRound{
+		Context: r.contextMode,
+		Council: r.council.Directory,
+		Member:  member.Name,
+		Others:  othersOf(r.sitting, member.Name),
+		Round:   int(r.round),
+		Scale:   int(r.council.Scale),
+		Subject: r.params.Subject,
+	})
+	place := placement.WorkerPlace{}
+	place.Environment.Cwd = view.Environment.Cwd
+	place.Environment.Branch = view.Environment.Branch
+	worker := orchd.WorkerRequest{Context: placement.WorkerHeaderContextOf(r.self, r.settings, &place)}
+	if shared.IsAdapterId(view.HarnessId) {
+		harness := orchd.AdapterId(view.HarnessId)
+		worker.Harness = orchd.Some(harness)
+	}
+	dispatching := wire.DispatchParams{Caller: r.params.Caller, Actor: r.params.Actor, ActorSpace: r.params.ActorSpace, ActorIsOperator: r.params.ActorIsOperator, Steal: r.params.Steal, CrossSpace: r.params.CrossSpace, Target: member.AgentId, Text: text, Worker: &worker}
+	taken, err := handlers.Dispatch(ctx, r.state, dispatching)
+	if err != nil {
+		return accepted{}, err
+	}
+	result := accepted{ID: taken.Id, Ack: taken.Ack}
+	if err := r.db.AskReview(ctx, store.ReviewRequest{DispatchID: result.ID, CouncilID: r.council.Id, Round: r.round, Member: member.Name, AskedAt: r.state.Clock().UnixMilli()}); err != nil {
+		return accepted{}, err
+	}
+	return result, nil
+}
+
+// clearMemberSession clears the session of one member before a fresh round.
+func clearMemberSession(ctx context.Context, state *server.DaemonState, params wire.CouncilRoundParams, member types.CouncilMember) error {
+	clearing := wire.ClearSessionParams{Caller: params.Caller, Actor: params.Actor, ActorSpace: params.ActorSpace, ActorIsOperator: params.ActorIsOperator, Steal: params.Steal, CrossSpace: params.CrossSpace, Target: member.AgentId}
+	_, err := handlers.ClearSession(ctx, state, clearing)
+	return err
+}
+
+// othersOf names the members sitting beside the one named.
+func othersOf(sitting []sittingMember, name string) []string {
+	others := []string{}
+	for _, other := range sitting {
+		if other.Member.Name != name {
+			others = append(others, other.Member.Name)
+		}
+	}
+	return others
+}
+
+// noDeliveryError is the refusal of a round that reached no member, with why each member was not reached.
+func noDeliveryError(round int64, councilName string, refused []orchd.CouncilRefusal) error {
+	reasons := make([]string, len(refused))
+	for index, notReached := range refused {
+		reasons[index] = notReached.Member + ": " + notReached.Reason
+	}
+	return refusal.Die(fmt.Sprintf("round %d of council %s reached no member. %s", round, councilName, strings.Join(reasons, ". ")))
 }
 
 // CouncilMessage answers `council-message`: one message to every member still writing the

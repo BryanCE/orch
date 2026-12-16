@@ -1,7 +1,8 @@
-package backends
+package backends_test
 
 import (
 	"context"
+	"github.com/BryanCE/orch/packages/orch-go/internal/backends"
 	"testing"
 
 	"github.com/BryanCE/orch/packages/orch-go/internal/parity"
@@ -24,13 +25,13 @@ func TestTilingParity(t *testing.T) {
 		ctx := context.Background()
 		switch call.Fn {
 		case "readGroupLayout":
-			got, err := ReadGroupLayout(ctx, role, parity.Arg[string](t, call, 1))
+			got, err := backends.ReadGroupLayout(ctx, role, parity.Arg[string](t, call, 1))
 			if err != nil {
 				t.Fatal(err)
 			}
 			parity.Same(t, call, got)
 		case "nextTilePlacement":
-			got, err := NextTilePlacement(ctx, role, parity.Arg[string](t, call, 1), types.TileFirstSplit(parity.Arg[string](t, call, 2)))
+			got, err := backends.NextTilePlacement(ctx, role, parity.Arg[string](t, call, 1), types.TileFirstSplit(parity.Arg[string](t, call, 2)))
 			if err != nil {
 				t.Fatal(err)
 			}

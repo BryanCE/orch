@@ -1,9 +1,10 @@
-package adapters
+package adapters_test
 
 import (
 	"context"
 	"encoding/json"
 	"errors"
+	"github.com/BryanCE/orch/packages/orch-go/internal/adapters"
 	"reflect"
 	"testing"
 	"time"
@@ -20,7 +21,7 @@ func TestOpenSessionOnCreatesAndConfiguresSession(t *testing.T) {
 	}}
 	level := types.ThinkingLevelHigh
 	model := "vendor/model"
-	got, err := openSessionOn(context.Background(), server, types.SessionOpenNew{Cwd: "/work"}, sessionLaunch{
+	got, err := adapters.XopenSessionOn(context.Background(), server, types.SessionOpenNew{Cwd: "/work"}, adapters.XsessionLaunch{
 		Model: orchd.Some(model), Thinking: orchd.Some(level), Env: map[string]string{"TOKEN": "secret"},
 	}, types.SessionOpenContext{Settings: func() types.GlobalSettings { return types.GlobalSettings{} }})
 	if err != nil {
@@ -34,11 +35,11 @@ func TestOpenSessionOnCreatesAndConfiguresSession(t *testing.T) {
 	}
 	want := []fakeOpencodeSessionCall{
 		{method: "GET", path: "/api/model"},
-		{method: "POST", path: "/api/session", body: sessionCreateBody{
-			Location: sessionLocation{Directory: "/work"},
-			Model:    &modelRef{ProviderID: "vendor", ID: "model", Variant: "high"},
+		{method: "POST", path: "/api/session", body: adapters.XsessionCreateBody{
+			Location: adapters.XsessionLocation{Directory: "/work"},
+			Model:    &adapters.XmodelRef{ProviderID: "vendor", ID: "model", Variant: "high"},
 		}},
-		{method: "PUT", path: "/api/session/session%201/environment", body: environmentBody{Variables: map[string]string{"TOKEN": "secret"}}},
+		{method: "PUT", path: "/api/session/session%201/environment", body: adapters.XenvironmentBody{Variables: map[string]string{"TOKEN": "secret"}}},
 	}
 	if !reflect.DeepEqual(server.calls, want) {
 		t.Fatalf("calls = %#v, want %#v", server.calls, want)
@@ -51,7 +52,7 @@ func TestOpenSessionOnExistingAppliesModelAndEnvironment(t *testing.T) {
 		map[string]any{}, nil, nil,
 	}}
 	model := "vendor/model"
-	got, err := openSessionOn(context.Background(), server, types.SessionOpenExisting{SessionId: "abc/def"}, sessionLaunch{
+	got, err := adapters.XopenSessionOn(context.Background(), server, types.SessionOpenExisting{SessionId: "abc/def"}, adapters.XsessionLaunch{
 		Model: orchd.Some(model), Env: map[string]string{},
 	}, types.SessionOpenContext{Settings: func() types.GlobalSettings { return types.GlobalSettings{} }})
 	if err != nil {
@@ -63,8 +64,8 @@ func TestOpenSessionOnExistingAppliesModelAndEnvironment(t *testing.T) {
 	want := []fakeOpencodeSessionCall{
 		{method: "GET", path: "/api/model"},
 		{method: "GET", path: "/api/session/abc%2Fdef"},
-		{method: "POST", path: "/api/session/abc%2Fdef/model", body: modelBody{Model: &modelRef{ProviderID: "vendor", ID: "model"}}},
-		{method: "PUT", path: "/api/session/abc%2Fdef/environment", body: environmentBody{Variables: map[string]string{}}},
+		{method: "POST", path: "/api/session/abc%2Fdef/model", body: adapters.XmodelBody{Model: &adapters.XmodelRef{ProviderID: "vendor", ID: "model"}}},
+		{method: "PUT", path: "/api/session/abc%2Fdef/environment", body: adapters.XenvironmentBody{Variables: map[string]string{}}},
 	}
 	if !reflect.DeepEqual(server.calls, want) {
 		t.Fatalf("calls = %#v, want %#v", server.calls, want)
@@ -74,8 +75,8 @@ func TestOpenSessionOnExistingAppliesModelAndEnvironment(t *testing.T) {
 func TestDriveSessionReadsEventsAndClosesStreamReader(t *testing.T) {
 	server := &fakeOpencodeSessionServer{responses: []any{map[string]any{"data": map[string]any{"id": "inbox-1"}}}}
 	events := &fakeSessionLinkEvents{started: make(chan string, 1), applied: make(chan string, 1), entries: make(chan []orchd.SessionViewEntry, 1)}
-	held := driveSession(server, "session", "/work", sessionLaunch{Env: map[string]string{}}, nil, events, types.SessionOpenContext{Settings: func() types.GlobalSettings { return types.GlobalSettings{} }})
-	server.listener.Event(serverEvent{Type: "session.execution.started", Data: json.RawMessage(`{"sessionID":"session"}`)})
+	held := adapters.XdriveSession(server, "session", "/work", adapters.XsessionLaunch{Env: map[string]string{}}, nil, events, types.SessionOpenContext{Settings: func() types.GlobalSettings { return types.GlobalSettings{} }})
+	server.listener.Event(adapters.XserverEvent{Type: "session.execution.started", Data: json.RawMessage(`{"sessionID":"session"}`)})
 	select {
 	case <-events.started:
 	case <-time.After(time.Second):
@@ -109,7 +110,7 @@ func TestDriveSessionReadsEventsAndClosesStreamReader(t *testing.T) {
 
 func TestOpenSessionOnPropagatesServerError(t *testing.T) {
 	server := &fakeOpencodeSessionServer{responses: []any{errors.New("server unavailable")}}
-	_, err := openSessionOn(context.Background(), server, types.SessionOpenNew{Cwd: "/work"}, sessionLaunch{Env: map[string]string{}}, types.SessionOpenContext{Settings: func() types.GlobalSettings { return types.GlobalSettings{} }})
+	_, err := adapters.XopenSessionOn(context.Background(), server, types.SessionOpenNew{Cwd: "/work"}, adapters.XsessionLaunch{Env: map[string]string{}}, types.SessionOpenContext{Settings: func() types.GlobalSettings { return types.GlobalSettings{} }})
 	if err == nil || err.Error() != "server unavailable" {
 		t.Fatalf("error = %v", err)
 	}
@@ -118,13 +119,13 @@ func TestOpenSessionOnPropagatesServerError(t *testing.T) {
 type fakeOpencodeSessionCall struct {
 	method string
 	path   string
-	body   requestBody
+	body   adapters.XrequestBody
 }
 
 type fakeOpencodeSessionServer struct {
 	calls     []fakeOpencodeSessionCall
 	responses []any
-	listener  serverListener
+	listener  adapters.XserverListener
 }
 
 func (server *fakeOpencodeSessionServer) URL() string                  { return "http://fake" }
@@ -132,7 +133,7 @@ func (server *fakeOpencodeSessionServer) Pid() int                     { return 
 func (server *fakeOpencodeSessionServer) ClientEnv() map[string]string { return map[string]string{} }
 func (server *fakeOpencodeSessionServer) Exited() <-chan struct{}      { return make(chan struct{}) }
 func (server *fakeOpencodeSessionServer) OnStderr(func(string))        {}
-func (server *fakeOpencodeSessionServer) Listen(listener serverListener) func() {
+func (server *fakeOpencodeSessionServer) Listen(listener adapters.XserverListener) func() {
 	server.listener = listener
 	return func() {}
 }
@@ -155,7 +156,7 @@ func (*fakeSessionLinkEvents) OnError(error)                                {}
 func (*fakeSessionLinkEvents) OnLoad()                                      {}
 func (*fakeSessionLinkEvents) OnReset(string)                               {}
 
-func (server *fakeOpencodeSessionServer) Call(_ context.Context, method, path string, body requestBody) (json.RawMessage, error) {
+func (server *fakeOpencodeSessionServer) Call(_ context.Context, method, path string, body adapters.XrequestBody) (json.RawMessage, error) {
 	server.calls = append(server.calls, fakeOpencodeSessionCall{method: method, path: path, body: body})
 	if len(server.responses) == 0 {
 		return nil, nil

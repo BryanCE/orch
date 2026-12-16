@@ -66,59 +66,76 @@ func checkSettingsFile(_ context.Context, reg *settings.Registry, orchDir types.
 	if _, err := os.Stat(file); err != nil {
 		return types.CheckResult{CheckFinding: orchd.CheckFinding{Id: "settings", Label: "Settings validity", Status: types.CheckStatusOk, Detail: "no settings.json"}}
 	}
-	try := func() types.CheckResult {
-		defects, err := settings.SettingsDefects(reg, file)
-		if err != nil {
-			return types.CheckResult{CheckFinding: orchd.CheckFinding{Id: "settings", Label: "Settings validity", Status: types.CheckStatusFail, Detail: err.Error()}}
-		}
-		ignored, err := settings.IgnoredSettingsKeys(reg, file)
-		if err != nil {
-			return types.CheckResult{CheckFinding: orchd.CheckFinding{Id: "settings", Label: "Settings validity", Status: types.CheckStatusFail, Detail: err.Error()}}
-		}
-		if len(defects) == 0 && len(ignored) > 0 {
-			return types.CheckResult{CheckFinding: orchd.CheckFinding{Id: "settings", Label: "Settings validity", Status: types.CheckStatusWarn, Detail: fmt.Sprintf("this orch ignores %s: another orch build wrote them, newer or older. Delete them from %s once no build you run reads them", strings.Join(ignored, ", "), file)}}
-		}
-		if len(defects) == 0 {
-			return types.CheckResult{CheckFinding: orchd.CheckFinding{Id: "settings", Label: "Settings validity", Status: types.CheckStatusOk, Detail: file}}
-		}
-		repair, err := settings.AutomaticSettingsRepair(reg, settings.FileSettingsManager(reg, orchDir))
-		if err != nil {
-			return types.CheckResult{CheckFinding: orchd.CheckFinding{Id: "settings", Label: "Settings validity", Status: types.CheckStatusFail, Detail: err.Error()}}
-		}
-		fixHint := "orch settings"
-		if repair != nil {
-			fixHint = "orch doctor --fix, or by hand: orch settings"
-		}
-		count := len(defects)
-		keyWord := "keys"
-		if count == 1 {
-			keyWord = "key"
-		}
-		headline := fmt.Sprintf("%d %s cannot be read; fix: %s (settings.json)", count, keyWord, fixHint)
-		details := make([]string, 0, count)
-		for _, defect := range defects {
-			key := defect.Path
-			if key == "" {
-				key = "(whole file)"
-			}
-			problem := defect.Problem
-			if expected, err := schema.Decode(defect.Expected); err == nil {
-				problem = "expected " + settings.DisplayTree(expected)
-			}
-			suggestion := ""
-			if defect.Suggestion.Set {
-				suggestion = "; did you mean " + defect.Suggestion.Value + "?"
-			}
-			details = append(details, fmt.Sprintf("%s = %s  %s%s", key, settings.DisplayTree(defect.Value), problem, suggestion))
-		}
-		result := types.CheckResult{CheckFinding: orchd.CheckFinding{Id: "settings", Label: "Settings validity", Status: types.CheckStatusFail, Detail: headline + "\n    " + strings.Join(details, "\n    ")}}
-		if repair != nil {
-			result.Fix = &orchd.CheckFix{Description: "Repair settings.json (" + strings.Join(repair.Changes, "; ") + ")"}
-			result.Apply = repair.Apply
-		}
-		return result
+	return settingsFileResult(reg, orchDir, file)
+}
+
+// settingsFailure is a failed settings check that says why.
+func settingsFailure(detail string) types.CheckResult {
+	return types.CheckResult{CheckFinding: orchd.CheckFinding{Id: "settings", Label: "Settings validity", Status: types.CheckStatusFail, Detail: detail}}
+}
+
+// settingsFileResult reads settings.json's defects and ignored keys and rules on them.
+func settingsFileResult(reg *settings.Registry, orchDir types.OrchDir, file string) types.CheckResult {
+	defects, err := settings.SettingsDefects(reg, file)
+	if err != nil {
+		return settingsFailure(err.Error())
 	}
-	return try()
+	ignored, err := settings.IgnoredSettingsKeys(reg, file)
+	if err != nil {
+		return settingsFailure(err.Error())
+	}
+	if len(defects) == 0 && len(ignored) > 0 {
+		return types.CheckResult{CheckFinding: orchd.CheckFinding{Id: "settings", Label: "Settings validity", Status: types.CheckStatusWarn, Detail: fmt.Sprintf("this orch ignores %s: another orch build wrote them, newer or older. Delete them from %s once no build you run reads them", strings.Join(ignored, ", "), file)}}
+	}
+	if len(defects) == 0 {
+		return types.CheckResult{CheckFinding: orchd.CheckFinding{Id: "settings", Label: "Settings validity", Status: types.CheckStatusOk, Detail: file}}
+	}
+	return settingsDefectResult(reg, orchDir, defects)
+}
+
+// settingsDefectResult fails on settings.json's defects, offering the automatic repair when one is available.
+func settingsDefectResult(reg *settings.Registry, orchDir types.OrchDir, defects []types.SettingsDefect) types.CheckResult {
+	repair, err := settings.AutomaticSettingsRepair(reg, settings.FileSettingsManager(reg, orchDir))
+	if err != nil {
+		return settingsFailure(err.Error())
+	}
+	fixHint := "orch settings"
+	if repair != nil {
+		fixHint = "orch doctor --fix, or by hand: orch settings"
+	}
+	count := len(defects)
+	keyWord := "keys"
+	if count == 1 {
+		keyWord = "key"
+	}
+	headline := fmt.Sprintf("%d %s cannot be read; fix: %s (settings.json)", count, keyWord, fixHint)
+	details := make([]string, 0, count)
+	for _, defect := range defects {
+		details = append(details, settingsDefectLine(defect))
+	}
+	result := settingsFailure(headline + "\n    " + strings.Join(details, "\n    "))
+	if repair != nil {
+		result.Fix = &orchd.CheckFix{Description: "Repair settings.json (" + strings.Join(repair.Changes, "; ") + ")"}
+		result.Apply = repair.Apply
+	}
+	return result
+}
+
+// settingsDefectLine describes one defect: its key, its value, the problem and any suggestion.
+func settingsDefectLine(defect types.SettingsDefect) string {
+	key := defect.Path
+	if key == "" {
+		key = "(whole file)"
+	}
+	problem := defect.Problem
+	if expected, err := schema.Decode(defect.Expected); err == nil {
+		problem = "expected " + settings.DisplayTree(expected)
+	}
+	suggestion := ""
+	if defect.Suggestion.Set {
+		suggestion = "; did you mean " + defect.Suggestion.Value + "?"
+	}
+	return fmt.Sprintf("%s = %s  %s%s", key, settings.DisplayTree(defect.Value), problem, suggestion)
 }
 
 // IsDrvFsPath reports whether resolved is under WSL's DrvFs mount root.

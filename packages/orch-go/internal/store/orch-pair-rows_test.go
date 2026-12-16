@@ -1,8 +1,9 @@
-package store
+package store_test
 
 import (
 	"context"
 	"encoding/json"
+	"github.com/BryanCE/orch/packages/orch-go/internal/store"
 	"testing"
 	"time"
 
@@ -12,7 +13,7 @@ import (
 func TestOrchPairRowsParity(t *testing.T) {
 	seedDir := t.TempDir()
 	calls := parity.Calls(t, "scripts/parity/store/orch-pair-rows.ts", seedDir)
-	s, err := Open(context.Background(), seedDir, time.Second)
+	s, err := store.Open(context.Background(), seedDir, time.Second)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -22,12 +23,12 @@ func TestOrchPairRowsParity(t *testing.T) {
 	}
 
 	goDir := t.TempDir()
-	goStore, err := Open(context.Background(), goDir, time.Second)
+	goStore, err := store.Open(context.Background(), goDir, time.Second)
 	if err != nil {
 		t.Fatal(err)
 	}
 	seedParityAgents(context.Background(), t, goStore, "lead-a", "lead-b", "lead-c")
-	for _, pair := range []Pair{{Low: "lead-a", High: "lead-b"}, {Low: "lead-a", High: "lead-c"}, {Low: "lead-b", High: "lead-c"}} {
+	for _, pair := range []store.Pair{{Low: "lead-a", High: "lead-b"}, {Low: "lead-a", High: "lead-c"}, {Low: "lead-b", High: "lead-c"}} {
 		if err := goStore.InsertOrchPair(context.Background(), pair, 10); err != nil {
 			t.Fatal(err)
 		}
@@ -48,13 +49,13 @@ func TestOrchPairRowsParity(t *testing.T) {
 	}
 }
 
-func comparePairCalls(t *testing.T, s *Store, calls []parity.Call) {
+func comparePairCalls(t *testing.T, s *store.Store, calls []parity.Call) {
 	t.Helper()
 	for _, call := range calls {
 		switch call.Fn {
 		case "orchPair":
 			first, second := parity.Arg[string](t, call, 0), parity.Arg[string](t, call, 1)
-			got, err := OrchPair(first, second)
+			got, err := store.OrchPair(first, second)
 			if err != nil {
 				parity.SameError(t, call, err)
 			} else {

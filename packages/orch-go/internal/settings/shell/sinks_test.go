@@ -1,6 +1,7 @@
-package shell
+package shell_test
 
 import (
+	"github.com/BryanCE/orch/packages/orch-go/internal/settings/shell"
 	"reflect"
 	"testing"
 
@@ -19,7 +20,7 @@ func TestInitialPickFiltersAndDisplaysDraftEntries(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	pick := initialPick(kind, types.SinksValue{Tree: entries})
+	pick := shell.XInitialPick(kind, types.SinksValue{Tree: entries})
 	if !reflect.DeepEqual(pick.Checked, []string{"mail"}) {
 		t.Fatalf("checked = %#v", pick.Checked)
 	}
@@ -29,8 +30,8 @@ func TestInitialPickFiltersAndDisplaysDraftEntries(t *testing.T) {
 	if !reflect.DeepEqual(pick.States["mail"], []string{"done", "error"}) {
 		t.Fatalf("states = %#v", pick.States["mail"])
 	}
-	if !reflect.DeepEqual(firesOn(kind, pick, "hook"), kind.DefaultStates) {
-		t.Fatalf("default states = %#v", firesOn(kind, pick, "hook"))
+	if !reflect.DeepEqual(shell.XFiresOn(kind, pick, "hook"), kind.DefaultStates) {
+		t.Fatalf("default states = %#v", shell.XFiresOn(kind, pick, "hook"))
 	}
 }
 
@@ -43,12 +44,12 @@ func TestPickedSinksAndSinkNotesPreserveOrderAndOverrides(t *testing.T) {
 		},
 		DefaultStates: []string{"done"},
 	}
-	pick := sinkPick{
+	pick := shell.XSinkPick{
 		Checked: []string{"hook", "mail"},
 		Values:  map[string]string{"hook": "  run-hook  ", "mail": "  a@example.test  "},
 		States:  map[string][]string{"mail": {"error", "done"}},
 	}
-	got := pickedSinks(kind, pick)
+	got := shell.XPickedSinks(kind, pick)
 	want := `[{"id":"hook","command":"run-hook"},{"id":"mail","address":"a@example.test","on":["error","done"]}]`
 	if text := string(schema.Encode(got.Tree)); text != want {
 		t.Fatalf("picked = %s, want %s", text, want)
@@ -57,18 +58,18 @@ func TestPickedSinksAndSinkNotesPreserveOrderAndOverrides(t *testing.T) {
 		"mail": "a@example.test  on error,done",
 		"hook": "run-hook  on done",
 	}
-	if notes := sinkNotes(kind, pick); !reflect.DeepEqual(notes, wantNotes) {
+	if notes := shell.XSinkNotes(kind, pick); !reflect.DeepEqual(notes, wantNotes) {
 		t.Fatalf("notes = %#v, want %#v", notes, wantNotes)
 	}
 }
 
 func TestToggleSinkKeepsValueAndRechecksAtEnd(t *testing.T) {
-	pick := sinkPick{Checked: []string{"mail", "hook"}, Values: map[string]string{"mail": "stored"}}
-	toggleSink(&pick, "mail")
+	pick := shell.XSinkPick{Checked: []string{"mail", "hook"}, Values: map[string]string{"mail": "stored"}}
+	shell.XToggleSink(&pick, "mail")
 	if !reflect.DeepEqual(pick.Checked, []string{"hook"}) || pick.Values["mail"] != "stored" {
 		t.Fatalf("unchecked pick = %#v", pick)
 	}
-	toggleSink(&pick, "mail")
+	shell.XToggleSink(&pick, "mail")
 	if !reflect.DeepEqual(pick.Checked, []string{"hook", "mail"}) || pick.Values["mail"] != "stored" {
 		t.Fatalf("rechecked pick = %#v", pick)
 	}

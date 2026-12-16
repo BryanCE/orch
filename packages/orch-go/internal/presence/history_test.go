@@ -1,6 +1,7 @@
-package presence
+package presence_test
 
 import (
+	"github.com/BryanCE/orch/packages/orch-go/internal/presence"
 	testprobe "github.com/BryanCE/orch/packages/orch-go/internal/processidentity/processtest"
 	"github.com/BryanCE/orch/packages/orch-go/internal/processplace"
 	"github.com/BryanCE/orch/packages/orch-go/internal/store/storetest"
@@ -14,15 +15,15 @@ import (
 func TestHistoryParity(t *testing.T) {
 	root := t.TempDir()
 	handle := storetest.Handle(t, root)
-	book := NewBook(handle, types.OrchDir(root), processplace.NewLiveness(testprobe.Process{}, handle), func(error) {})
+	book := presence.NewBook(handle, types.OrchDir(root), processplace.NewLiveness(testprobe.Process{}, handle), func(error) {})
 	for _, call := range parity.Calls(t, "scripts/parity/presence/history.ts", root) {
 		key := "agent"
 		var got any
 		switch call.Fn {
 		case "presenceRoot":
-			got = PresenceRoot(parity.Arg[types.OrchDir](t, call, 0))
+			got = presence.PresenceRoot(parity.Arg[types.OrchDir](t, call, 0))
 		case "presenceAgentDir":
-			got = PresenceAgentDir(parity.Arg[string](t, call, 0), parity.Arg[types.OrchDir](t, call, 1))
+			got = presence.PresenceAgentDir(parity.Arg[string](t, call, 0), parity.Arg[types.OrchDir](t, call, 1))
 		case "reportHistoryFailures":
 		case "writeResult":
 			book.WriteResult(key, parity.Arg[types.PresenceRecord](t, call, 2))
@@ -44,7 +45,7 @@ func TestHistoryParity(t *testing.T) {
 
 func assertHistoryLines(t *testing.T, root string) {
 	t.Helper()
-	for _, name := range []string{results_file, outcomes_file, status_log_file, scores_file} {
+	for _, name := range []string{presence.ResultsFile, presence.OutcomesFile, presence.StatusLogFile, presence.ScoresFile} {
 		path := root + string(os.PathSeparator) + "agents" + string(os.PathSeparator) + "agent" + string(os.PathSeparator) + name
 		data, err := os.ReadFile(path)
 		if err != nil {

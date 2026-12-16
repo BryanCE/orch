@@ -1,6 +1,7 @@
-package spawn
+package spawn_test
 
 import (
+	"github.com/BryanCE/orch/packages/orch-go/internal/daemon/server/spawn"
 	"path/filepath"
 	"testing"
 
@@ -24,15 +25,15 @@ func TestViewersDirectParity(t *testing.T) {
 			case "needsViewer":
 				form := parity.Arg[orchd.Optional[types.FormId]](t, call, 0)
 				requestedForm := parity.Arg[orchd.Optional[types.FormId]](t, call, 1)
-				got := NeedsViewer(SpawnAgentPlan{Form: form, RequestedForm: requestedForm})
+				got := spawn.NeedsViewer(spawn.SpawnAgentPlan{Form: form, RequestedForm: requestedForm})
 				parity.Same(t, call, got)
 			case "viewerHost":
 				args := parity.Arg[viewerHostArgs](t, call, 0)
-				got, err := ViewerHost(SpawnSettings{Host: args.Host})
+				got, err := spawn.ViewerHost(spawn.SpawnSettings{Host: args.Host})
 				parity.SameResult(t, call, got, err)
 			case "attachCommand":
 				key := parity.Arg[string](t, call, 0)
-				got, err := AttachCommand(key)
+				got, err := spawn.AttachCommand(key)
 				if err != nil {
 					t.Fatal(err)
 				}

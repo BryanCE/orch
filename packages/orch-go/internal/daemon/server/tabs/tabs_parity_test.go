@@ -1,7 +1,8 @@
-package tabs
+package tabs_test
 
 import (
 	"context"
+	"github.com/BryanCE/orch/packages/orch-go/internal/daemon/server/tabs"
 	"github.com/BryanCE/orch/packages/orch-go/internal/log/logtest"
 	"testing"
 
@@ -46,7 +47,7 @@ func TestResolveTabForParity(t *testing.T) {
 			switch call.Fn {
 			case "resolveTabFor":
 				target := parity.Arg[string](t, call, 0)
-				got, err := ResolveTabFor(ctx, state, backend, home, caller, target)
+				got, err := tabs.ResolveTabFor(ctx, state, backend, home, caller, target)
 				parity.SameResult(t, call, got, err)
 			default:
 				t.Fatalf("unknown parity function %q", call.Fn)

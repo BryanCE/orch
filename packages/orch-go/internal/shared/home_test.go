@@ -1,7 +1,8 @@
-package shared
+package shared_test
 
 import (
 	"github.com/BryanCE/orch/packages/orch-go/internal/parity"
+	"github.com/BryanCE/orch/packages/orch-go/internal/shared"
 	"testing"
 )
 
@@ -10,7 +11,7 @@ func TestHomeParity(t *testing.T) {
 		switch c.Fn {
 		case "homeDir":
 			value := parity.Arg[string](t, c, 0)
-			parity.Same(t, c, HomeDir(func(key string) string {
+			parity.Same(t, c, shared.HomeDir(func(key string) string {
 				if key == "HOME" {
 					return value
 				}
@@ -19,7 +20,7 @@ func TestHomeParity(t *testing.T) {
 		case "expandHome":
 			configured := parity.Arg[string](t, c, 0)
 			home := parity.Arg[string](t, c, 1)
-			parity.Same(t, c, ExpandHome(func(key string) string {
+			parity.Same(t, c, shared.ExpandHome(func(key string) string {
 				if key == "HOME" {
 					return home
 				}

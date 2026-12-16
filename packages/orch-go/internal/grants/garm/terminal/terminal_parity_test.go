@@ -1,10 +1,11 @@
-package terminal
+package terminal_test
 
 import (
 	"bytes"
 	"context"
 	"errors"
 	"fmt"
+	"github.com/BryanCE/orch/packages/orch-go/internal/grants/garm/terminal"
 	"strings"
 	"testing"
 
@@ -39,7 +40,7 @@ func TestGarmTerminalParity(t *testing.T) {
 					return []byte(" signed output \n"), nil
 				}
 			}
-			output, err := RunGuard(context.Background(), types.OrchDir("/orch"), test.Verb, types.GuardSigner{Kind: types.SignerKindPIN, KeyName: "primary"}, "payload", "/bin/garm", []string{"PATH=/bin"}, &bytes.Buffer{}, runner)
+			output, err := terminal.RunGuard(context.Background(), types.OrchDir("/orch"), test.Verb, types.GuardSigner{Kind: types.SignerKindPIN, KeyName: "primary"}, "payload", "/bin/garm", []string{"PATH=/bin"}, &bytes.Buffer{}, runner)
 			got := map[string]any{"result": output, "commands": commands}
 			if err != nil {
 				message := strings.ReplaceAll(err.Error(), "/bin/garm", "<garm>")

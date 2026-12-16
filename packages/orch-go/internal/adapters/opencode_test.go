@@ -1,7 +1,8 @@
-package adapters
+package adapters_test
 
 import (
 	"context"
+	"github.com/BryanCE/orch/packages/orch-go/internal/adapters"
 	"testing"
 
 	"github.com/BryanCE/orch/packages/orch-go/internal/orchd"
@@ -10,7 +11,7 @@ import (
 )
 
 func TestOpencodeAdapterParity(t *testing.T) {
-	adapter := &opencodeAdapter{StateFallback: true}
+	adapter := &adapters.XopencodeAdapter{StateFallback: true}
 	for _, recorded := range parity.Calls(t, "scripts/parity/adapters/opencode.ts") {
 		switch recorded.Fn {
 		case "DetectState":
@@ -28,7 +29,7 @@ func TestOpencodeAdapterParity(t *testing.T) {
 		case "LifecycleCmd":
 			parity.Same(t, recorded, adapter.LifecycleCmd(parity.Arg[types.LifecycleVerb](t, recorded, 0)))
 		case "ResumeArgv":
-			sameArgv(t, recorded)(opencodeResume{}.Argv(parity.Arg[types.SpawnOpts](t, recorded, 0), parity.Arg[string](t, recorded, 1)))
+			sameArgv(t, recorded)(adapters.XopencodeResume{}.Argv(parity.Arg[types.SpawnOpts](t, recorded, 0), parity.Arg[string](t, recorded, 1)))
 		default:
 			t.Fatalf("unknown parity function %s", recorded.Fn)
 		}
@@ -47,7 +48,7 @@ func sameOrFatal[T any](t *testing.T, recorded parity.Call) func(T, error) {
 }
 
 func TestOpencodeAdapterDeclaredCapabilities(t *testing.T) {
-	adapter := OpencodeAdapterValue()
+	adapter := adapters.OpencodeAdapterValue()
 	if adapter.Id != orchd.Opencode || !adapter.PreferredForm.Set || adapter.PreferredForm.Value != types.FormId("server") {
 		t.Fatalf("adapter identity/form: %#v", adapter)
 	}
@@ -55,7 +56,7 @@ func TestOpencodeAdapterDeclaredCapabilities(t *testing.T) {
 		t.Fatal("server driver is nil")
 	}
 	switch harness := adapter.Harness.(type) {
-	case *opencodeAdapter:
+	case *adapters.XopencodeAdapter:
 		if !harness.StateFallback {
 			t.Fatal("state fallback marker is missing")
 		}

@@ -1,7 +1,8 @@
-package index
+package index_test
 
 import (
 	"fmt"
+	"github.com/BryanCE/orch/packages/orch-go/internal/commands/index"
 	"strings"
 	"testing"
 
@@ -28,7 +29,7 @@ func TestCmdReviewParity(t *testing.T) {
 			previous := commands.Stdout
 			var output strings.Builder
 			commands.Stdout = outputpkg.New(&output)
-			err := cmdReview(t.Context(), services, args)
+			err := index.CmdReview(t.Context(), services, args)
 			commands.Stdout = previous
 			var message *string
 			if err != nil {

@@ -1,6 +1,7 @@
-package authority
+package authority_test
 
 import (
+	"github.com/BryanCE/orch/packages/orch-go/internal/policy/authority"
 	"testing"
 
 	"github.com/BryanCE/orch/packages/orch-go/internal/parity"
@@ -17,7 +18,7 @@ func TestCloseAuthorityParity(t *testing.T) {
 				value := parity.Arg[types.SelfIdentity](t, call, 1)
 				self = &value
 			}
-			parity.Same(t, call, CallerAuthority(kind, self))
+			parity.Same(t, call, authority.CallerAuthority(kind, self))
 		default:
 			t.Fatalf("unknown parity function %s", call.Fn)
 		}

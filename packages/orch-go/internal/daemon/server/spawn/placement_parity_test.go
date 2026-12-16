@@ -1,7 +1,8 @@
-package spawn
+package spawn_test
 
 import (
 	"context"
+	"github.com/BryanCE/orch/packages/orch-go/internal/daemon/server/spawn"
 	"testing"
 
 	"github.com/BryanCE/orch/packages/orch-go/internal/backends/headless"
@@ -19,7 +20,7 @@ func TestPlacementDirectParity(t *testing.T) {
 			switch call.Fn {
 			case "findGroupInSpace":
 				target := parity.Arg[string](t, call, 0)
-				got, err := FindGroupInSpace(ctx, backend, orchd.Optional[string]{}, target)
+				got, err := spawn.FindGroupInSpace(ctx, backend, orchd.Optional[string]{}, target)
 				parity.SameResult(t, call, got, err)
 			default:
 				t.Fatalf("unknown parity function %q", call.Fn)

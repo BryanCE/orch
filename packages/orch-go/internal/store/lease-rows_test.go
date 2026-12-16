@@ -1,8 +1,9 @@
-package store
+package store_test
 
 import (
 	"bytes"
 	"context"
+	"github.com/BryanCE/orch/packages/orch-go/internal/store"
 	"testing"
 	"time"
 
@@ -24,7 +25,7 @@ func TestLeaseRowsParity(t *testing.T) {
 
 	seeded := t.TempDir()
 	calls := parity.Calls(t, leaseRowsScript, seeded)
-	s, err := Open(ctx, seeded, time.Second)
+	s, err := store.Open(ctx, seeded, time.Second)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -35,7 +36,7 @@ func TestLeaseRowsParity(t *testing.T) {
 	}
 
 	fresh := t.TempDir()
-	written, err := Open(ctx, fresh, time.Second)
+	written, err := store.Open(ctx, fresh, time.Second)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -55,7 +56,7 @@ func TestLeaseRowsParity(t *testing.T) {
 }
 
 // replayLeaseCall routes one recorded lease call to the reader or the writer that answers it.
-func replayLeaseCall(t *testing.T, ctx context.Context, s *Store, call parity.Call) {
+func replayLeaseCall(t *testing.T, ctx context.Context, s *store.Store, call parity.Call) {
 	t.Helper()
 	switch call.Fn {
 	case "openLeaseId", "currentLease", "leaseHistory", "leasesByOrch", "holdsLease":
@@ -68,7 +69,7 @@ func replayLeaseCall(t *testing.T, ctx context.Context, s *Store, call parity.Ca
 }
 
 // replayLeaseReadCall runs a recorded lease reader and checks what it returned.
-func replayLeaseReadCall(t *testing.T, ctx context.Context, s *Store, call parity.Call) {
+func replayLeaseReadCall(t *testing.T, ctx context.Context, s *store.Store, call parity.Call) {
 	t.Helper()
 	switch call.Fn {
 	case "openLeaseId":
@@ -90,7 +91,7 @@ func replayLeaseReadCall(t *testing.T, ctx context.Context, s *Store, call parit
 }
 
 // replayLeaseWriteCall runs a recorded lease write and checks what it returned or refused.
-func replayLeaseWriteCall(t *testing.T, ctx context.Context, s *Store, call parity.Call) {
+func replayLeaseWriteCall(t *testing.T, ctx context.Context, s *store.Store, call parity.Call) {
 	t.Helper()
 	switch call.Fn {
 	case "acquireLease":
@@ -124,7 +125,7 @@ func optionalArg[T any](t *testing.T, call parity.Call, index int) *T {
 // seedLeaseRows writes the rows the lease script's seed writes, in the same order, with the same ids and
 // times. agent-rows.go owns harnesses, agents and their hosts, so those rows are plain INSERTs here, and
 // the agent_hosts row goes through openLocation. The lease writes go through the Go writers.
-func seedLeaseRows(t *testing.T, s *Store) {
+func seedLeaseRows(t *testing.T, s *store.Store) {
 	t.Helper()
 	ctx := t.Context()
 	must := func(err error) {
@@ -135,7 +136,7 @@ func seedLeaseRows(t *testing.T, s *Store) {
 	}
 	exec := func(query string, args ...any) {
 		t.Helper()
-		_, err := s.db.Exec(ctx, stmt(query, args...))
+		_, err := s.DB().Exec(ctx, store.Stmt(query, args...))
 		must(err)
 	}
 	// agent-rows.go owns harnesses and agents.
@@ -145,7 +146,7 @@ func seedLeaseRows(t *testing.T, s *Store) {
 		t.Helper()
 		exec("INSERT INTO agents (id, spawned_by, root_agent_id, harness_id, name, label, kind, session_token, claimed_at, created_at) VALUES (?, ?, 'lead', 'pi', ?, NULL, 'agent', NULL, NULL, ?)", id, spawnedBy, id, createdAt)
 		must(s.Atomically(ctx, func(ctx context.Context) error {
-			return openLocation(ctx, s.db, id, createdAt, leaseHost.Id, "/work/"+id)
+			return store.OpenLocation(ctx, s.DB(), id, createdAt, leaseHost.Id, "/work/"+id)
 		}))
 	}
 	agent("lead", nil, 1)

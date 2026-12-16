@@ -1,9 +1,10 @@
-package shell
+package shell_test
 
 import (
 	"context"
 	"errors"
 	"fmt"
+	"github.com/BryanCE/orch/packages/orch-go/internal/settings/shell"
 	"testing"
 
 	"github.com/BryanCE/orch/packages/orch-go/internal/parity"
@@ -24,8 +25,8 @@ func TestSettingsShellSignerParity(t *testing.T) {
 			}
 			layers := layersOver(reg, base)
 			set := []types.SigningChoice{}
-			layers.Signer = &SignerRow{
-				Shown: SignerChoice(shown),
+			layers.Signer = &shell.SignerRow{
+				Shown: shell.SignerChoice(shown),
 				Set: func(choice types.SigningChoice) (string, error) {
 					set = append(set, choice)
 					if fails {
@@ -34,9 +35,9 @@ func TestSettingsShellSignerParity(t *testing.T) {
 					return "signer set", nil
 				},
 			}
-			focus := grantSignerKey
-			result := driven(t, layers, &focus, keys, func(ctx context.Context, session *Session) (any, error) {
-				return nil, editSigner(ctx, session)
+			focus := shell.XGrantSignerKey
+			result := driven(t, layers, &focus, keys, func(ctx context.Context, session *shell.Session) (any, error) {
+				return nil, shell.XEditSigner(ctx, session)
 			})
 			result["set"] = set
 			parity.Same(t, call, result)

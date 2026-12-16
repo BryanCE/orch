@@ -50,8 +50,7 @@ func (f *fakeServerProbe) Probe(_ context.Context, value types.SessionOpenContex
 	return f.identity, f.err
 }
 
-func TestBindingAndServerProbes(t *testing.T) {
-	found := "/usr/bin/bind"
+func TestBindingPrerequisites(t *testing.T) {
 	prerequisites, err := CheckBindingPrerequisites([]doctorAdapter{{ID: "a", Binding: &bindingDefinition{Argv: []string{"bind"}}}, {ID: "b", Binding: &bindingDefinition{Argv: []string{"bind"}}}}, func(string) *string { return nil })
 	if err != nil || len(prerequisites) != 1 || prerequisites[0].Status != types.CheckStatusWarn {
 		t.Fatalf("prerequisites %#v, err %v", prerequisites, err)
@@ -59,6 +58,10 @@ func TestBindingAndServerProbes(t *testing.T) {
 	if _, err := CheckBindingPrerequisites([]doctorAdapter{{ID: "bad", Binding: &bindingDefinition{}}}, func(string) *string { return nil }); err == nil || err.Error() != "bad declares an empty binding argv" {
 		t.Fatalf("empty argv error %v", err)
 	}
+}
+
+func TestBindingAnswers(t *testing.T) {
+	found := "/usr/bin/bind"
 	probe := &fakeBindingProbe{identity: bindingIdentity{ProtocolVersion: 1}}
 	adapters := []doctorAdapter{{ID: "one", Binding: &bindingDefinition{Argv: []string{"bind"}, Value: nil}}, {ID: "two", Binding: &bindingDefinition{Argv: []string{"bind"}, Value: nil}}}
 	results, err := checkBindingAnswers(context.Background(), adapters, probe, 2000, func(string) *string { return &found })
@@ -70,6 +73,9 @@ func TestBindingAndServerProbes(t *testing.T) {
 	if err != nil || results[0].Detail != "bind found at /usr/bin/bind; not answering: offline" {
 		t.Fatalf("result %#v, err %v", results, err)
 	}
+}
+
+func TestServerAnswers(t *testing.T) {
 	server := &fakeServerProbe{identity: bindingIdentity{Name: orchd.Some("agent"), Version: orchd.Some("1")}}
 	open := types.SessionOpenContext{Settings: func() types.GlobalSettings { return types.GlobalSettings{} }}
 	got := checkServerAnswers(context.Background(), []doctorAdapter{{ID: "h", Server: server}}, open)
@@ -83,6 +89,7 @@ func TestBindingAndServerProbes(t *testing.T) {
 		t.Fatalf("server failure %#v", got)
 	}
 }
+
 func TestBinaryAndInstallPathHelpers(t *testing.T) {
 	dir := t.TempDir()
 	executable := filepath.Join(dir, "tool")

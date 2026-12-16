@@ -1,7 +1,8 @@
-package wire
+package wire_test
 
 import (
 	"encoding/json"
+	"github.com/BryanCE/orch/packages/orch-go/internal/protocol/wire"
 	"testing"
 
 	"github.com/BryanCE/orch/packages/orch-go/internal/parity"
@@ -14,12 +15,12 @@ func TestRestRequestParity(t *testing.T) {
 		}
 		method := parity.Arg[string](t, call, 0)
 		params := parity.Arg[json.RawMessage](t, call, 1)
-		route := parity.Arg[Route](t, call, 2)
+		route := parity.Arg[wire.Route](t, call, 2)
 		// The raw params keep the key order, which the caller header carries.
 		if string(params) == "null" {
 			params = nil
 		}
-		got, err := restRequestFor(method, params, route)
+		got, err := wire.RestRequestFor(method, params, route)
 		if err != nil {
 			parity.SameError(t, call, err)
 			continue

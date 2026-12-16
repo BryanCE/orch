@@ -1,6 +1,7 @@
-package workerprompt
+package workerprompt_test
 
 import (
+	"github.com/BryanCE/orch/packages/orch-go/internal/workerprompt"
 	"testing"
 
 	"github.com/BryanCE/orch/packages/orch-go/internal/parity"
@@ -41,23 +42,23 @@ func TestWorkerPromptParity(t *testing.T) {
 	for _, c := range parity.Calls(t, "scripts/parity/worker-prompt.ts") {
 		switch c.Fn {
 		case "workerPlaceContext":
-			parity.Same(t, c, WorkerPlaceContext(readOptionalWorkerPlace(t, c)))
+			parity.Same(t, c, workerprompt.WorkerPlaceContext(readOptionalWorkerPlace(t, c)))
 		case "workerRules":
-			parity.Same(t, c, WorkerRules(parity.Arg[types.OrchSettings](t, c, 0)))
+			parity.Same(t, c, workerprompt.WorkerRules(parity.Arg[types.OrchSettings](t, c, 0)))
 		case "workerHeaderFor":
 			getenv := makeDistroGetenv(parity.Arg[string](t, c, 0))
 			extension, context := headerArgs(t, c, 1)
-			parity.Same(t, c, WorkerHeaderFor(getenv, extension, context))
+			parity.Same(t, c, workerprompt.WorkerHeaderFor(getenv, extension, context))
 		case "stripWorkerHeader":
-			parity.Same(t, c, StripWorkerHeader(parity.Arg[string](t, c, 0)))
+			parity.Same(t, c, workerprompt.StripWorkerHeader(parity.Arg[string](t, c, 0)))
 		case "taskWithReferences":
-			parity.Same(t, c, TaskWithReferences(parity.Arg[string](t, c, 0), parity.Arg[[]types.ContextReference](t, c, 1)))
+			parity.Same(t, c, workerprompt.TaskWithReferences(parity.Arg[string](t, c, 0), parity.Arg[[]types.ContextReference](t, c, 1)))
 		case "prepareWorkerTask":
-			parity.Same(t, c, PrepareWorkerTask(parity.Arg[string](t, c, 0)))
+			parity.Same(t, c, workerprompt.PrepareWorkerTask(parity.Arg[string](t, c, 0)))
 		case "workerPrompt":
 			getenv := makeDistroGetenv(parity.Arg[string](t, c, 0))
 			extension, context := headerArgs(t, c, 3)
-			parity.Same(t, c, WorkerPrompt(getenv, parity.Arg[string](t, c, 1), parity.Arg[bool](t, c, 2), extension, context))
+			parity.Same(t, c, workerprompt.WorkerPrompt(getenv, parity.Arg[string](t, c, 1), parity.Arg[bool](t, c, 2), extension, context))
 		default:
 			t.Fatalf("unknown parity function %q", c.Fn)
 		}

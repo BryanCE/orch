@@ -1,8 +1,9 @@
-package store
+package store_test
 
 import (
 	"context"
 	"encoding/json"
+	"github.com/BryanCE/orch/packages/orch-go/internal/store"
 	"sort"
 	"testing"
 	"time"
@@ -13,7 +14,7 @@ import (
 func TestRunRowsParity(t *testing.T) {
 	dir := t.TempDir()
 	calls := parity.Calls(t, "scripts/parity/store/run-rows.ts", dir)
-	s, err := Open(context.Background(), dir, time.Second)
+	s, err := store.Open(context.Background(), dir, time.Second)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -32,7 +33,7 @@ func TestRunRowsParity(t *testing.T) {
 }
 
 // replaySelectRunsCall runs a recorded selectRuns call with its filter decoded from the first argument.
-func replaySelectRunsCall(t *testing.T, s *Store, c parity.Call) {
+func replaySelectRunsCall(t *testing.T, s *store.Store, c parity.Call) {
 	t.Helper()
 	var filter struct {
 		AgentKey string `json:"agentKey"`
@@ -51,7 +52,7 @@ func replaySelectRunsCall(t *testing.T, s *Store, c parity.Call) {
 }
 
 // replayRunCall runs the other recorded run readers and checks what each returned.
-func replayRunCall(t *testing.T, s *Store, c parity.Call) {
+func replayRunCall(t *testing.T, s *store.Store, c parity.Call) {
 	t.Helper()
 	switch c.Fn {
 	case "selectRun":

@@ -1,7 +1,8 @@
-package store
+package store_test
 
 import (
 	"context"
+	"github.com/BryanCE/orch/packages/orch-go/internal/store"
 	"os"
 	"path/filepath"
 	"testing"
@@ -13,7 +14,7 @@ import (
 func TestHandleReopenFollowsTheReplacedFile(t *testing.T) {
 	ctx := context.Background()
 	orchDir := t.TempDir()
-	handle, err := OpenHandle(ctx, orchDir, time.Second)
+	handle, err := store.OpenHandle(ctx, orchDir, time.Second)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -23,7 +24,7 @@ func TestHandleReopenFollowsTheReplacedFile(t *testing.T) {
 		}
 	})
 	first := handle.Get()
-	if _, err := first.db.Exec(ctx, stmt("CREATE TABLE handle_probe (id INTEGER)")); err != nil {
+	if _, err := first.DB().Exec(ctx, store.Stmt("CREATE TABLE handle_probe (id INTEGER)")); err != nil {
 		t.Fatal(err)
 	}
 
@@ -43,13 +44,13 @@ func TestHandleReopenFollowsTheReplacedFile(t *testing.T) {
 		t.Fatal("Get returns the connection to the replaced file")
 	}
 	var count int
-	if err := second.db.QueryRow(ctx, stmt("SELECT count(*) FROM sqlite_master WHERE name = 'handle_probe'"))(&count); err != nil {
+	if err := second.DB().QueryRow(ctx, store.Stmt("SELECT count(*) FROM sqlite_master WHERE name = 'handle_probe'"))(&count); err != nil {
 		t.Fatal(err)
 	}
 	if count != 0 {
 		t.Fatal("the reopened store still holds the replaced file's table")
 	}
-	if err := first.db.PingContext(ctx); err == nil {
+	if err := first.DB().PingContext(ctx); err == nil {
 		t.Fatal("the connection to the replaced file is still open")
 	}
 }
@@ -57,7 +58,7 @@ func TestHandleReopenFollowsTheReplacedFile(t *testing.T) {
 func TestHandleReopenKeepsTheConnectionWhenTheNewFileDoesNotOpen(t *testing.T) {
 	ctx := context.Background()
 	orchDir := t.TempDir()
-	handle, err := OpenHandle(ctx, orchDir, time.Second)
+	handle, err := store.OpenHandle(ctx, orchDir, time.Second)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -67,14 +68,14 @@ func TestHandleReopenKeepsTheConnectionWhenTheNewFileDoesNotOpen(t *testing.T) {
 		}
 	})
 	first := handle.Get()
-	handle.orchDir = filepath.Join(orchDir, "missing", "directory")
+	handle.SetOrchDir(filepath.Join(orchDir, "missing", "directory"))
 	if err := handle.Reopen(ctx); err == nil {
 		t.Fatal("Reopen opened a store in a directory that does not exist")
 	}
 	if handle.Get() != first {
 		t.Fatal("a failed Reopen replaced the connection")
 	}
-	if err := first.db.PingContext(ctx); err != nil {
+	if err := first.DB().PingContext(ctx); err != nil {
 		t.Fatalf("a failed Reopen closed the connection: %v", err)
 	}
 }

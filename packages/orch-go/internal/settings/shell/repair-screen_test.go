@@ -1,8 +1,9 @@
-package shell
+package shell_test
 
 import (
 	"context"
 	"errors"
+	"github.com/BryanCE/orch/packages/orch-go/internal/settings/shell"
 	"strings"
 	"testing"
 
@@ -23,7 +24,7 @@ func repairDefects() []types.SettingsDefect {
 
 func TestRepairOnceReturnsTheChoicesMade(t *testing.T) {
 	terminal := scripted(typed("r"), named("down"), typed("S"), named("return"))
-	chosen, err := repairOnce(context.Background(), terminal, settings.CreateRepairState(repairDefects()), "/orch/settings.json", orchd.Optional[string]{})
+	chosen, err := shell.XRepairOnce(context.Background(), terminal, settings.CreateRepairState(repairDefects()), "/orch/settings.json", orchd.Optional[string]{})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -40,7 +41,7 @@ func TestRepairOnceReturnsTheChoicesMade(t *testing.T) {
 
 func TestRepairOnceIgnoresOtherKeysAndLeavesOnEscape(t *testing.T) {
 	terminal := scripted(typed("q"), named("tab"), typed("l"), named("return"))
-	chosen, err := repairOnce(context.Background(), terminal, settings.CreateRepairState(repairDefects()), "/orch/settings.json", orchd.Optional[string]{})
+	chosen, err := shell.XRepairOnce(context.Background(), terminal, settings.CreateRepairState(repairDefects()), "/orch/settings.json", orchd.Optional[string]{})
 	if err != nil || chosen == nil {
 		t.Fatalf("chosen %v, err %v", chosen, err)
 	}
@@ -48,7 +49,7 @@ func TestRepairOnceIgnoresOtherKeysAndLeavesOnEscape(t *testing.T) {
 		t.Fatalf("choices = %v", chosen.Choices)
 	}
 	terminal = scripted(typed("r"), named("escape"))
-	left, err := repairOnce(context.Background(), terminal, settings.CreateRepairState(repairDefects()), "/orch/settings.json", orchd.Optional[string]{})
+	left, err := shell.XRepairOnce(context.Background(), terminal, settings.CreateRepairState(repairDefects()), "/orch/settings.json", orchd.Optional[string]{})
 	if err != nil || left != nil {
 		t.Fatalf("left = %v, err %v", left, err)
 	}
@@ -57,7 +58,7 @@ func TestRepairOnceIgnoresOtherKeysAndLeavesOnEscape(t *testing.T) {
 func TestRepairOnceShowsTheStatusUntilAKeyIsPressed(t *testing.T) {
 	status := orchd.Some("applied 1 repair")
 	terminal := scripted(typed("l"), named("return"))
-	if _, err := repairOnce(context.Background(), terminal, settings.CreateRepairState(repairDefects()), "/orch/settings.json", status); err != nil {
+	if _, err := shell.XRepairOnce(context.Background(), terminal, settings.CreateRepairState(repairDefects()), "/orch/settings.json", status); err != nil {
 		t.Fatal(err)
 	}
 	first := terminal.out.String()
@@ -71,13 +72,13 @@ func TestRepairSettingsFileNeedsNothingForAFileTheSchemaAccepts(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	layers := SettingsLayers{Registry: reg, Global: globalManager(`{"schemaVersion":1,"runtime":"node"}`)}
-	ok, err := repairSettingsFile(context.Background(), layers, nil)
+	layers := shell.SettingsLayers{Registry: reg, Global: globalManager(`{"schemaVersion":1,"runtime":"node"}`)}
+	ok, err := shell.XRepairSettingsFile(context.Background(), layers, nil)
 	if err != nil || !ok {
 		t.Fatalf("ok %v, err %v", ok, err)
 	}
-	absent := SettingsLayers{Registry: reg, Global: &stubManager{file: "/orch/settings.json", scope: types.GlobalSettingsScope{}}}
-	if ok, err := repairSettingsFile(context.Background(), absent, nil); err != nil || !ok {
+	absent := shell.SettingsLayers{Registry: reg, Global: &stubManager{file: "/orch/settings.json", scope: types.GlobalSettingsScope{}}}
+	if ok, err := shell.XRepairSettingsFile(context.Background(), absent, nil); err != nil || !ok {
 		t.Fatalf("an absent file: ok %v, err %v", ok, err)
 	}
 }
@@ -88,9 +89,9 @@ func TestRepairSettingsFileLeavesTheFileWhenThePersonQuits(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	layers := SettingsLayers{Registry: reg, Global: globalManager("{not json"), Save: saved.save}
+	layers := shell.SettingsLayers{Registry: reg, Global: globalManager("{not json"), Save: saved.save}
 	terminal := scripted(named("escape"))
-	ok, err := repairSettingsFile(context.Background(), layers, terminal)
+	ok, err := shell.XRepairSettingsFile(context.Background(), layers, terminal)
 	if err != nil || ok {
 		t.Fatalf("ok %v, err %v", ok, err)
 	}
@@ -105,9 +106,9 @@ func TestRepairSettingsFileAsksAgainWhenNothingIsChosen(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	layers := SettingsLayers{Registry: reg, Global: globalManager("{not json"), Save: saved.save}
+	layers := shell.SettingsLayers{Registry: reg, Global: globalManager("{not json"), Save: saved.save}
 	terminal := scripted(named("return"), named("escape"))
-	ok, err := repairSettingsFile(context.Background(), layers, terminal)
+	ok, err := shell.XRepairSettingsFile(context.Background(), layers, terminal)
 	if err != nil || ok {
 		t.Fatalf("ok %v, err %v", ok, err)
 	}
@@ -124,8 +125,8 @@ func TestRepairSettingsFileNeedsATerminal(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	layers := SettingsLayers{Registry: reg, Global: globalManager("{not json")}
-	if _, err := repairSettingsFile(context.Background(), layers, nil); !errors.Is(err, tui.ErrNoTerminal) {
+	layers := shell.SettingsLayers{Registry: reg, Global: globalManager("{not json")}
+	if _, err := shell.XRepairSettingsFile(context.Background(), layers, nil); !errors.Is(err, tui.ErrNoTerminal) {
 		t.Fatalf("error = %v", err)
 	}
 }

@@ -1,7 +1,8 @@
-package backends
+package backends_test
 
 import (
 	"context"
+	"github.com/BryanCE/orch/packages/orch-go/internal/backends"
 	"testing"
 
 	"github.com/BryanCE/orch/packages/orch-go/internal/parity"
@@ -15,9 +16,9 @@ func TestPaneEnvironmentParity(t *testing.T) {
 			backendID := types.BackendId(parity.Arg[string](t, call, 2))
 			switch call.Fn {
 			case "resolvePaneHandle":
-				parity.Same(t, call, ResolvePaneHandle(context.Background(), nil, id, backendID))
+				parity.Same(t, call, backends.ResolvePaneHandle(context.Background(), nil, id, backendID))
 			case "hasPaneHandle":
-				parity.Same(t, call, HasPaneHandle(context.Background(), nil, id, backendID))
+				parity.Same(t, call, backends.HasPaneHandle(context.Background(), nil, id, backendID))
 			default:
 				t.Fatalf("unknown parity function %q", call.Fn)
 			}

@@ -1,6 +1,7 @@
-package json
+package json_test
 
 import (
+	"github.com/BryanCE/orch/packages/orch-go/internal/json"
 	"testing"
 
 	"github.com/BryanCE/orch/packages/orch-go/internal/orchd"
@@ -27,6 +28,6 @@ func TestJsonParity(t *testing.T) {
 		if err := value.UnmarshalJSON([]byte(text)); err != nil {
 			t.Fatal(err)
 		}
-		parity.Same(t, call, isJsonValue(value))
+		parity.Same(t, call, json.IsJsonValue(value))
 	}
 }

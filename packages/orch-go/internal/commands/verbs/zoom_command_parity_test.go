@@ -1,8 +1,9 @@
-package verbs
+package verbs_test
 
 import (
 	"fmt"
 	"github.com/BryanCE/orch/packages/orch-go/internal/commands/commandstest"
+	"github.com/BryanCE/orch/packages/orch-go/internal/commands/verbs"
 	"testing"
 
 	"github.com/BryanCE/orch/packages/orch-go/internal/commands"

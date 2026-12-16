@@ -1,7 +1,8 @@
-package commands
+package commands_test
 
 import (
 	"encoding/json"
+	"github.com/BryanCE/orch/packages/orch-go/internal/commands"
 	"regexp"
 	"strings"
 	"testing"
@@ -45,10 +46,10 @@ func TestCmdWhoamiParity(t *testing.T) {
 			})
 			services := types.Services{OrchDir: types.OrchDir(dir), Settings: clienttest.DefaultSettings(t, dir)}
 			var output strings.Builder
-			previous := Stdout
-			Stdout = outputpkg.New(&output)
-			commandErr := CmdWhoami(t.Context(), services, []string{"--json"})
-			Stdout = previous
+			previous := commands.Stdout
+			commands.Stdout = outputpkg.New(&output)
+			commandErr := commands.CmdWhoami(t.Context(), services, []string{"--json"})
+			commands.Stdout = previous
 			if sent := fake.Sent(); len(sent) != 2 || !strings.Contains(sent[0], `"method":"daemon-status"`) || !strings.Contains(sent[1], `"method":"self"`) {
 				t.Fatalf("requests = %v, want daemon-status then self", sent)
 			}

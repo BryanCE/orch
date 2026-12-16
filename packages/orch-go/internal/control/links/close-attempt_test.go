@@ -1,8 +1,9 @@
-package links
+package links_test
 
 import (
 	"context"
 	"errors"
+	"github.com/BryanCE/orch/packages/orch-go/internal/control/links"
 	"testing"
 
 	"github.com/BryanCE/orch/packages/orch-go/internal/parity"
@@ -26,7 +27,7 @@ func TestCloseAttemptParity(t *testing.T) {
 	for _, call := range parity.Calls(t, "scripts/parity/control/close-attempt.ts") {
 		switch call.Fn {
 		case "attemptClose":
-			got, err := AttemptClose(context.Background(), closeTarget{Recorded: noRecordedProcess{}}, ExitTiming{ExitPollMs: 10, CloseExitMs: 20})
+			got, err := links.AttemptClose(context.Background(), links.CloseTarget{Recorded: links.NoRecordedProcess{}}, links.ExitTiming{ExitPollMs: 10, CloseExitMs: 20})
 			if err != nil {
 				t.Fatal(err)
 			}
@@ -51,7 +52,7 @@ func TestCloseByPaneResults(t *testing.T) {
 	}
 	for _, tc := range cases {
 		placer := &closeAttemptPlacer{err: tc.err}
-		attempt := closeByPane(context.Background(), placer, types.PlacedHandle("pane-1"))
+		attempt := links.CloseByPane(context.Background(), placer, types.PlacedHandle("pane-1"))
 		if !placer.called || attempt.Failure != tc.wantFailure || attempt.ClosedByBackend != tc.wantClosed || attempt.AlreadyAbsent != tc.wantAbsent {
 			t.Fatalf("%s: %#v", tc.name, attempt)
 		}

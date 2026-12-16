@@ -1,6 +1,7 @@
-package verbs
+package verbs_test
 
 import (
+	"github.com/BryanCE/orch/packages/orch-go/internal/commands/verbs"
 	"github.com/BryanCE/orch/packages/orch-go/internal/orchd"
 	"strings"
 	"testing"
@@ -27,27 +28,27 @@ func TestBuildSections(t *testing.T) {
 	}
 	settings := types.OrchSettings{}
 	settings.Models.Preferred = map[types.AdapterId][]string{orchd.Claude: nil, orchd.Codex: nil, orchd.Omp: nil, orchd.Opencode: nil, types.AdapterId("pi"): {"a/one"}}
-	sections := BuildSections([]types.AdapterId{types.AdapterId("pi")}, settings, types.ModelFilters{}, read)
+	sections := verbs.BuildSections([]types.AdapterId{types.AdapterId("pi")}, settings, types.ModelFilters{}, read)
 	if len(sections) != 1 || len(sections[0].Models) != 2 || sections[0].Models[0].Index != 1 || !sections[0].Models[0].Preferred || sections[0].Models[1].Preferred {
 		t.Fatalf("got %+v", sections)
 	}
-	quick := BuildSections([]types.AdapterId{types.AdapterId("pi")}, settings, types.ModelFilters{QuicklistOnly: true}, read)
+	quick := verbs.BuildSections([]types.AdapterId{types.AdapterId("pi")}, settings, types.ModelFilters{QuicklistOnly: true}, read)
 	if len(quick[0].Models) != 1 {
 		t.Fatalf("quicklist: %+v", quick)
 	}
 	search := "BIG"
-	found := BuildSections([]types.AdapterId{types.AdapterId("pi")}, settings, types.ModelFilters{Search: orchd.Some(search)}, read)
+	found := verbs.BuildSections([]types.AdapterId{types.AdapterId("pi")}, settings, types.ModelFilters{Search: orchd.Some(search)}, read)
 	if len(found[0].Models) != 1 || found[0].Models[0].Spec != "a/one" {
 		t.Fatalf("search: %+v", found)
 	}
 }
 
 func TestRenderSections(t *testing.T) {
-	text := RenderSections(fixtureSections())
+	text := verbs.RenderSections(fixtureSections())
 	if !strings.HasPrefix(text, "pi  (default (none), picker 1)\n") || !strings.Contains(text, "default,picker") || !strings.HasSuffix(text, "\n") {
 		t.Fatalf("got %q", text)
 	}
-	empty := RenderSections([]orchd.ModelsHarnessOutput{{Id: types.AdapterId("omp")}})
+	empty := verbs.RenderSections([]orchd.ModelsHarnessOutput{{Id: types.AdapterId("omp")}})
 	if empty != "omp  (default (none), picker none)\n  no models listed\n" {
 		t.Fatalf("got %q", empty)
 	}
@@ -55,10 +56,10 @@ func TestRenderSections(t *testing.T) {
 
 func TestPickedSpec(t *testing.T) {
 	sections := fixtureSections()
-	if got, err := PickedSpec(sections, "2"); err != nil || got != "a/two" {
+	if got, err := verbs.PickedSpec(sections, "2"); err != nil || got != "a/two" {
 		t.Fatalf("index: %q %v", got, err)
 	}
-	if got, err := PickedSpec(sections, "a/one"); err != nil || got != "a/one" {
+	if got, err := verbs.PickedSpec(sections, "a/one"); err != nil || got != "a/one" {
 		t.Fatalf("spec: %q %v", got, err)
 	}
 }
@@ -76,7 +77,7 @@ func TestPickedSpecRefuses(t *testing.T) {
 		{doubled, "1", "ambiguous across 2 harnesses"},
 		{doubled, "a/one", "is offered by pi, pi"},
 	} {
-		if _, err := PickedSpec(refused.sections, refused.pick); err == nil || !strings.Contains(err.Error(), refused.want) {
+		if _, err := verbs.PickedSpec(refused.sections, refused.pick); err == nil || !strings.Contains(err.Error(), refused.want) {
 			t.Errorf("%s: %v, want %q", refused.pick, err, refused.want)
 		}
 	}

@@ -1,4 +1,4 @@
-package smoke
+package smoke_test
 
 import (
 	"bytes"
@@ -11,6 +11,7 @@ import (
 	"github.com/BryanCE/orch/packages/orch-go/internal/commands"
 	"github.com/BryanCE/orch/packages/orch-go/internal/orchd"
 	outputpkg "github.com/BryanCE/orch/packages/orch-go/internal/output"
+	"github.com/BryanCE/orch/packages/orch-go/internal/setup/smoke"
 	"github.com/BryanCE/orch/packages/orch-go/internal/types"
 )
 
@@ -51,7 +52,7 @@ func smokeRun(t *testing.T, steps types.SmokeSteps) (bool, string, *recordingLog
 	t.Cleanup(func() { commands.Stdout = previous })
 	logger := &recordingLogger{}
 	services := types.Services{Logger: logger, Settings: setupSmokeSettings(60_000)}
-	ok, err := RunSetupSmoke(context.Background(), func(string) string { return "" }, services, "/work", steps)
+	ok, err := smoke.RunSetupSmoke(context.Background(), func(string) string { return "" }, services, "/work", steps)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -230,7 +231,7 @@ func TestSmokeReturnsAnErrorWhenTheSettingsCannotBeRead(t *testing.T) {
 		spawned = true
 		return "key-6", nil
 	}}
-	if _, err := RunSetupSmoke(context.Background(), func(string) string { return "" }, services, "/work", steps); err == nil {
+	if _, err := smoke.RunSetupSmoke(context.Background(), func(string) string { return "" }, services, "/work", steps); err == nil {
 		t.Fatal("no error when the settings cannot be read")
 	}
 	if spawned {
@@ -240,14 +241,14 @@ func TestSmokeReturnsAnErrorWhenTheSettingsCannotBeRead(t *testing.T) {
 
 func TestDefaultSmokeStepsReadTheTimeoutFromSettings(t *testing.T) {
 	services := types.Services{Settings: setupSmokeSettings(7_000)}
-	defaults, err := defaultSmokeSteps(context.Background(), func(string) string { return "" }, services)
+	defaults, err := smoke.DefaultSmokeSteps(context.Background(), func(string) string { return "" }, services)
 	if err != nil {
 		t.Fatal(err)
 	}
 	if defaults.TimeoutMs.Value != 7_000 || defaults.Prompt != "Reply with the single word: ready" {
 		t.Fatalf("defaults = %#v", defaults)
 	}
-	merged := withOverrides(defaults, types.SmokeSteps{TimeoutMs: orchd.Some(int64(5))})
+	merged := smoke.WithOverrides(defaults, types.SmokeSteps{TimeoutMs: orchd.Some(int64(5))})
 	if merged.TimeoutMs.Value != 5 || merged.SpawnHeadless == nil || merged.Now == nil || merged.AwaitResult == nil {
 		t.Fatalf("merged = %#v", merged)
 	}

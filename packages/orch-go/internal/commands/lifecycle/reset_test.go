@@ -1,19 +1,20 @@
-package lifecycle
+package lifecycle_test
 
 import (
 	"encoding/json"
+	"github.com/BryanCE/orch/packages/orch-go/internal/commands/lifecycle"
 	"testing"
 
 	"github.com/BryanCE/orch/packages/orch-go/internal/orchd"
 	"github.com/BryanCE/orch/packages/orch-go/internal/policy"
 )
 
-func clearedFixture(handle, name, model string) clearedTuning {
-	return clearedTuning{ClearedAgent: ClearedAgent{Key: "k-" + name, Handle: handle, Name: name}, Tuning: policy.Tuning{Model: model, Thinking: "high"}}
+func clearedFixture(handle, name, model string) lifecycle.ClearedTuning {
+	return lifecycle.ClearedTuning{ClearedAgent: lifecycle.ClearedAgent{Key: "k-" + name, Handle: handle, Name: name}, Tuning: policy.Tuning{Model: model, Thinking: "high"}}
 }
 
 func TestResetResults(t *testing.T) {
-	oneOutput, err := resetResults([]clearedTuning{clearedFixture("p1", "a", "pi/x")})
+	oneOutput, err := lifecycle.ResetResults([]lifecycle.ClearedTuning{clearedFixture("p1", "a", "pi/x")})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -21,7 +22,7 @@ func TestResetResults(t *testing.T) {
 	if err != nil || string(one) != `{"target":"p1","cleared":true,"ready":true}` {
 		t.Errorf("one agent = %s, %v", one, err)
 	}
-	twoOutput, err := resetResults([]clearedTuning{clearedFixture("p1", "a", "pi/x"), clearedFixture("p2", "b", "pi/y")})
+	twoOutput, err := lifecycle.ResetResults([]lifecycle.ClearedTuning{clearedFixture("p1", "a", "pi/x"), clearedFixture("p2", "b", "pi/y")})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -29,7 +30,7 @@ func TestResetResults(t *testing.T) {
 	if err != nil || string(two) != `[{"target":"p1","cleared":true,"ready":true},{"target":"p2","cleared":true,"ready":true}]` {
 		t.Errorf("two agents = %s, %v", two, err)
 	}
-	noneOutput, err := resetResults(nil)
+	noneOutput, err := lifecycle.ResetResults(nil)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -40,14 +41,14 @@ func TestResetResults(t *testing.T) {
 }
 
 func TestPinnedLine(t *testing.T) {
-	got := pinnedLine(clearedFixture("p1", "alpha", "pi/x"))
+	got := lifecycle.PinnedLine(clearedFixture("p1", "alpha", "pi/x"))
 	if got != "Pinned alpha to "+policy.ModelSpec("pi/x", orchd.Some("high"))+".\n" {
 		t.Errorf("pinnedLine = %q", got)
 	}
 }
 
 func TestPinTarget(t *testing.T) {
-	target := pinTarget(clearedFixture("p1", "alpha", "pi/x"))
+	target := lifecycle.PinTarget(clearedFixture("p1", "alpha", "pi/x"))
 	if target.Key != "k-alpha" || target.Handle != "p1" || target.Name != "alpha" || target.Model != "pi/x" || string(target.Thinking) != "high" {
 		t.Errorf("pinTarget = %+v", target)
 	}

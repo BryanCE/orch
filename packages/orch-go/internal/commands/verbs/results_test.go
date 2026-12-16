@@ -1,7 +1,8 @@
-package verbs
+package verbs_test
 
 import (
 	"encoding/json"
+	"github.com/BryanCE/orch/packages/orch-go/internal/commands/verbs"
 	orchjson "github.com/BryanCE/orch/packages/orch-go/internal/json"
 	"strings"
 	"testing"
@@ -13,66 +14,66 @@ import (
 )
 
 func TestHumanResult(t *testing.T) {
-	if got := HumanResult(json.RawMessage(`"plain"`)); got != "plain" {
+	if got := verbs.HumanResult(json.RawMessage(`"plain"`)); got != "plain" {
 		t.Fatalf("string: %q", got)
 	}
-	if got := HumanResult(json.RawMessage(`{"text":"said"}`)); got != "said" {
+	if got := verbs.HumanResult(json.RawMessage(`{"text":"said"}`)); got != "said" {
 		t.Fatalf("text: %q", got)
 	}
-	if got := HumanResult(json.RawMessage(`{"n":1}`)); got != `{"n":1}` {
+	if got := verbs.HumanResult(json.RawMessage(`{"n":1}`)); got != `{"n":1}` {
 		t.Fatalf("json: %q", got)
 	}
 }
 
 func TestLastItems(t *testing.T) {
 	items := []string{"a", "b", "c"}
-	if got := lastItems(items, 2); strings.Join(got, "") != "bc" {
+	if got := verbs.LastItems(items, 2); strings.Join(got, "") != "bc" {
 		t.Fatalf("two: %v", got)
 	}
-	if got := lastItems(items, 0); len(got) != 3 {
+	if got := verbs.LastItems(items, 0); len(got) != 3 {
 		t.Fatalf("zero keeps all: %v", got)
 	}
-	if got := lastItems(items, 9); len(got) != 3 {
+	if got := verbs.LastItems(items, 9); len(got) != 3 {
 		t.Fatalf("more than there are: %v", got)
 	}
-	if got := lastItems(items, -1); len(got) != 2 {
+	if got := verbs.LastItems(items, -1); len(got) != 2 {
 		t.Fatalf("negative skips from the front: %v", got)
 	}
 }
 
 func TestFormatViewModel(t *testing.T) {
-	if got := formatViewModel(orchd.SessionView{}, "-"); got != "-" {
+	if got := verbs.FormatViewModel(orchd.SessionView{}, "-"); got != "-" {
 		t.Fatalf("fallback: %q", got)
 	}
 	model, provider, thinking := "m", "p", "high"
 	view := orchd.SessionView{Model: model, Provider: provider, Thinking: thinking}
-	if got := formatViewModel(view, "-"); got != "p/m:high" {
+	if got := verbs.FormatViewModel(view, "-"); got != "p/m:high" {
 		t.Fatalf("full: %q", got)
 	}
 }
 
 func TestFormatViewTokens(t *testing.T) {
-	if got := formatViewTokens(nil); got != "in 0 / out 0 / cacheR 0 / cacheW 0" {
+	if got := verbs.FormatViewTokens(nil); got != "in 0 / out 0 / cacheR 0 / cacheW 0" {
 		t.Fatalf("nil: %q", got)
 	}
 	input, output := 5.0, 2.5
-	if got := formatViewTokens(&orchd.TokenTotals{Input: orchd.Some(input), Output: orchd.Some(output)}); got != "in 5 / out 2.5 / cacheR 0 / cacheW 0" {
+	if got := verbs.FormatViewTokens(&orchd.TokenTotals{Input: orchd.Some(input), Output: orchd.Some(output)}); got != "in 5 / out 2.5 / cacheR 0 / cacheW 0" {
 		t.Fatalf("record: %q", got)
 	}
 }
 
 func TestTailLastText(t *testing.T) {
-	if got := tailLastText(orchd.SessionView{}, 2); got != "(no session text)" {
+	if got := verbs.TailLastText(orchd.SessionView{}, 2); got != "(no session text)" {
 		t.Fatalf("none: %q", got)
 	}
 	text := "a\r\nb\nc"
-	if got := tailLastText(orchd.SessionView{LastText: text}, 2); got != "b\nc" {
+	if got := verbs.TailLastText(orchd.SessionView{LastText: text}, 2); got != "b\nc" {
 		t.Fatalf("tail: %q", got)
 	}
 }
 
 func TestTailEntriesEmpty(t *testing.T) {
-	if got := tailEntries(nil, 5); got != "(no entries)" {
+	if got := verbs.TailEntries(nil, 5); got != "(no entries)" {
 		t.Fatalf("got %q", got)
 	}
 }
@@ -83,9 +84,9 @@ func TestPrintResults(t *testing.T) {
 	if err := json.Unmarshal([]byte(`"done"`), &payload); err != nil {
 		t.Fatal(err)
 	}
-	found := resultEntry{HostedResult: HostedResult{Lookup: types.FoundResultLookup{Source: types.ResultSourceHistory, Payload: payload}}, Target: "a"}
-	missing := resultEntry{HostedResult: missingResult("gone"), Target: "b"}
-	if err := printResults([]resultEntry{found, missing}, false); err != nil {
+	found := verbs.ResultEntry{HostedResult: verbs.HostedResult{Lookup: types.FoundResultLookup{Source: types.ResultSourceHistory, Payload: payload}}, Target: "a"}
+	missing := verbs.ResultEntry{HostedResult: verbs.MissingResult("gone"), Target: "b"}
+	if err := verbs.PrintResults([]verbs.ResultEntry{found, missing}, false); err != nil {
 		t.Fatal(err)
 	}
 	want := "== a\n(result from run history)\ndone\n== b\nerror: gone\n"

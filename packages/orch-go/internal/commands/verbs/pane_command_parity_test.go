@@ -1,8 +1,9 @@
-package verbs
+package verbs_test
 
 import (
 	"fmt"
 	"github.com/BryanCE/orch/packages/orch-go/internal/commands/commandstest"
+	"github.com/BryanCE/orch/packages/orch-go/internal/commands/verbs"
 	"testing"
 
 	"github.com/BryanCE/orch/packages/orch-go/internal/commands"
@@ -32,7 +33,7 @@ func TestCmdPaneParity(t *testing.T) {
 			})
 			services := types.Services{OrchDir: types.OrchDir(dir), Settings: clienttest.DefaultSettings(t, dir)}
 			var commandErr error
-			output := commandstest.Capture(commands.Stdout, func() { commandErr = CmdPane(t.Context(), services, args) })
+			output := commandstest.Capture(commands.Stdout, func() { commandErr = verbs.CmdPane(t.Context(), services, args) })
 			var message *string
 			if commandErr != nil {
 				text := commandErr.Error()

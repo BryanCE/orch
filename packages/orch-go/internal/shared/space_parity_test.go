@@ -1,6 +1,7 @@
-package shared
+package shared_test
 
 import (
+	"github.com/BryanCE/orch/packages/orch-go/internal/shared"
 	"testing"
 
 	"github.com/BryanCE/orch/packages/orch-go/internal/orchd"
@@ -14,15 +15,15 @@ func TestSpaceParity(t *testing.T) {
 			case "spaceOfIn":
 				views := parity.Arg[map[string]orchd.AgentView](t, call, 0)
 				id := parity.Arg[string](t, call, 1)
-				parity.Same(t, call, SpaceOfIn(views)(id))
+				parity.Same(t, call, shared.SpaceOfIn(views)(id))
 			case "sameSpace":
 				a := parity.Arg[orchd.Optional[string]](t, call, 0)
 				b := parity.Arg[orchd.Optional[string]](t, call, 1)
-				parity.Same(t, call, SameSpace(a, b))
+				parity.Same(t, call, shared.SameSpace(a, b))
 			case "withinSpaceCeiling":
 				agentSpace := parity.Arg[string](t, call, 0)
 				ceiling := parity.Arg[orchd.Optional[string]](t, call, 1)
-				parity.Same(t, call, WithinSpaceCeiling(agentSpace, ceiling))
+				parity.Same(t, call, shared.WithinSpaceCeiling(agentSpace, ceiling))
 			default:
 				t.Fatalf("unknown parity function %q", call.Fn)
 			}

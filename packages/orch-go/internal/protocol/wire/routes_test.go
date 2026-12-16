@@ -1,7 +1,8 @@
-package wire
+package wire_test
 
 import (
 	"encoding/json"
+	"github.com/BryanCE/orch/packages/orch-go/internal/protocol/wire"
 	"net/url"
 	"testing"
 
@@ -44,7 +45,7 @@ func checkRoutesCall(t *testing.T, call parity.Call) {
 	case "queryParams":
 		fields := parity.Arg[[]orchd.RouteField](t, call, 0)
 		search := valuesArg(t, call, 2)
-		parity.Same(t, call, QueryParams(fields, search))
+		parity.Same(t, call, wire.QueryParams(fields, search))
 	case "routeParams":
 		fields := parity.Arg[[]orchd.RouteField](t, call, 0)
 		search := valuesArg(t, call, 2)
@@ -52,7 +53,7 @@ func checkRoutesCall(t *testing.T, call parity.Call) {
 		path := parity.Arg[map[string]string](t, call, 4)
 		caller := parity.Arg[json.RawMessage](t, call, 5)
 		callerPresent := parity.Arg[bool](t, call, 6)
-		parity.Same(t, call, RouteParams(fields, search, body, path, caller, callerPresent))
+		parity.Same(t, call, wire.RouteParams(fields, search, body, path, caller, callerPresent))
 	default:
 		t.Errorf("unknown parity function %q", call.Fn)
 	}
@@ -61,7 +62,7 @@ func checkRoutesCall(t *testing.T, call parity.Call) {
 func checkHTTPVerbs(t *testing.T, call parity.Call) {
 	verbs := []string{"get", "post", "put", "patch", "delete"}
 	for _, verb := range verbs {
-		if !IsHTTPVerb(verb) {
+		if !wire.IsHTTPVerb(verb) {
 			t.Errorf("IsHTTPVerb(%q) = false, want true", verb)
 		}
 	}
@@ -71,7 +72,7 @@ func checkHTTPVerbs(t *testing.T, call parity.Call) {
 func checkBodylessVerbs(t *testing.T, call parity.Call) {
 	verbs := []string{"get", "delete"}
 	for _, verb := range verbs {
-		if !IsBodylessVerb(verb) {
+		if !wire.IsBodylessVerb(verb) {
 			t.Errorf("IsBodylessVerb(%q) = false, want true", verb)
 		}
 	}
@@ -82,8 +83,8 @@ func checkBodylessVerbs(t *testing.T, call parity.Call) {
 }
 
 func checkRouteMatcher(t *testing.T, call parity.Call) {
-	table := parity.Arg[map[string]Route](t, call, 0)
-	matcher, err := RouteMatcher(table)
+	table := parity.Arg[map[string]wire.Route](t, call, 0)
+	matcher, err := wire.RouteMatcher(table)
 	if err != nil {
 		parity.SameError(t, call, err)
 		return

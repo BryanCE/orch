@@ -1,7 +1,8 @@
-package entities
+package entities_test
 
 import (
 	"context"
+	"github.com/BryanCE/orch/packages/orch-go/internal/entities"
 	"testing"
 
 	"github.com/BryanCE/orch/packages/orch-go/internal/backends/registry"
@@ -19,12 +20,12 @@ func TestCensusParity(t *testing.T) {
 			switch call.Fn {
 			case "enabledBackends":
 				ids := []string{}
-				for _, backend := range NewCensus(registry.NewRegistryOf()).EnabledBackends(settings) {
+				for _, backend := range entities.NewCensus(registry.NewRegistryOf()).EnabledBackends(settings) {
 					ids = append(ids, string(backend.ID()))
 				}
 				parity.Same(t, call, ids)
 			case "heldCensus":
-				got, err := NewCensus(registry.NewRegistryOf()).HeldCensus(context.Background(), nil, settings, views)
+				got, err := entities.NewCensus(registry.NewRegistryOf()).HeldCensus(context.Background(), nil, settings, views)
 				if err != nil {
 					t.Fatal(err)
 				}

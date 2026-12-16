@@ -1,6 +1,7 @@
-package commands
+package commands_test
 
 import (
+	"github.com/BryanCE/orch/packages/orch-go/internal/commands"
 	"github.com/BryanCE/orch/packages/orch-go/internal/orchd"
 
 	orchjson "github.com/BryanCE/orch/packages/orch-go/internal/json"
@@ -15,7 +16,7 @@ func TestSetupProbesAnswersBothQuestions(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	probes := SetupProbes(types.DaemonClient{Settings: settings.InMemorySettingsManager(reg, orchd.Optional[string]{}, "settings.json")}, orchd.Optional[string]{})
+	probes := commands.SetupProbes(types.DaemonClient{Settings: settings.InMemorySettingsManager(reg, orchd.Optional[string]{}, "settings.json")}, orchd.Optional[string]{})
 	if probes.Offers == nil || probes.Plexers == nil {
 		t.Fatal("SetupProbes left a question unanswered")
 	}

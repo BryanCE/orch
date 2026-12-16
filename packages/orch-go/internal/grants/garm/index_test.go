@@ -1,8 +1,9 @@
-package garm
+package garm_test
 
 import (
 	"context"
 	"errors"
+	"github.com/BryanCE/orch/packages/orch-go/internal/grants/garm"
 	"os"
 	"os/exec"
 	"path/filepath"
@@ -33,8 +34,8 @@ func answers(t *testing.T, replies ...string) *run.Recorder {
 }
 
 // guardFor is garm as orch reaches it for /orch, with the runner.
-func guardFor(runner run.Runner) Client {
-	return GarmOf(types.OrchDir("/orch"), types.GrantSettings{KeyName: "garm", ChallengeTTLMS: 120000, CallTimeoutMS: 10000, ApprovalTTLMS: 600000}, "/bin/garm", []string{"PATH=/bin", "GARM_DIR=/old"}, runner)
+func guardFor(runner run.Runner) garm.Client {
+	return garm.GarmOf(types.OrchDir("/orch"), types.GrantSettings{KeyName: "garm", ChallengeTTLMS: 120000, CallTimeoutMS: 10000, ApprovalTTLMS: 600000}, "/bin/garm", []string{"PATH=/bin", "GARM_DIR=/old"}, runner)
 }
 
 // assertCalls fails the test unless the Recorder saw exactly the commands want.
@@ -216,7 +217,7 @@ func TestCallThatCannotRunFails(t *testing.T) {
 
 func TestHeldSignerWithoutInstalledGarmAsksNothing(t *testing.T) {
 	recorder := answers(t)
-	held, err := HeldSigner(context.Background(), guardFor(recorder.Run), false, filepath.Join(t.TempDir(), "missing"))
+	held, err := garm.HeldSigner(context.Background(), guardFor(recorder.Run), false, filepath.Join(t.TempDir(), "missing"))
 	if err != nil || held != nil {
 		t.Fatalf("held = %#v, %v", held, err)
 	}
@@ -229,7 +230,7 @@ func TestHeldSignerReadsTheSigner(t *testing.T) {
 		t.Fatal(err)
 	}
 	recorder := answers(t, `{"ok":{"signing":`+pinSigning+`}}`)
-	held, err := HeldSigner(context.Background(), guardFor(recorder.Run), false, binary)
+	held, err := garm.HeldSigner(context.Background(), guardFor(recorder.Run), false, binary)
 	if err != nil || held == nil || held.Kind != types.SignerKindPIN || held.KeyName != "primary" || held.Key.Signer != "primary" {
 		t.Fatalf("held = %#v, %v", held, err)
 	}
@@ -238,7 +239,7 @@ func TestHeldSignerReadsTheSigner(t *testing.T) {
 
 func TestHeldSignerIsNullWhenGarmIsOff(t *testing.T) {
 	recorder := answers(t, `{"ok":{"signing":{"state":"off"}}}`)
-	held, err := HeldSigner(context.Background(), guardFor(recorder.Run), true, "/bin/garm")
+	held, err := garm.HeldSigner(context.Background(), guardFor(recorder.Run), true, "/bin/garm")
 	if err != nil || held != nil {
 		t.Fatalf("held = %#v, %v", held, err)
 	}
@@ -247,7 +248,7 @@ func TestHeldSignerIsNullWhenGarmIsOff(t *testing.T) {
 func TestGarmLayerApprovesWithTheHeldSigner(t *testing.T) {
 	recorder := answers(t, `{"ok":{"requests":[]}}`)
 	signer := types.GrantSigner{Kind: types.SignerKindPIN, KeyName: "primary", Key: orchd.EnrolledKey{Signer: "primary"}}
-	layer := GarmLayer(guardFor(recorder.Run), signer)
+	layer := garm.GarmLayer(guardFor(recorder.Run), signer)
 	signing, err := layer.Signing(context.Background())
 	if err != nil || signing == nil || signing.Kind != types.SignerKindPIN || signing.Key == nil || signing.Key.Signer != "primary" {
 		t.Fatalf("signing = %#v, %v", signing, err)

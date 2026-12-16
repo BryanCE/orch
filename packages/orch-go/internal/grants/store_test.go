@@ -1,7 +1,8 @@
-package grants
+package grants_test
 
 import (
 	"context"
+	"github.com/BryanCE/orch/packages/orch-go/internal/grants"
 	"testing"
 	"time"
 
@@ -22,7 +23,7 @@ func TestStoreGrantRequestsAreReusedByExactAction(t *testing.T) {
 		}
 	})
 	clockCalls := 0
-	guard := StoreGrants(ctx, db, func() time.Time { clockCalls++; return time.UnixMilli(12) })
+	guard := grants.StoreGrants(ctx, db, func() time.Time { clockCalls++; return time.UnixMilli(12) })
 	action := types.GrantAction{Kind: types.GrantKindCommandRun, Params: map[string]string{"command": "echo hello"}}
 	by := "operator"
 	first, err := guard.Request(ctx, action, orchd.Some(by), false)

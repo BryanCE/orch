@@ -1,4 +1,4 @@
-package worktrees
+package worktrees_test
 
 import (
 	"fmt"

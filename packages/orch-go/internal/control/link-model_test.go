@@ -1,9 +1,10 @@
-package control
+package control_test
 
 import (
 	"context"
 	"encoding/json"
 	"errors"
+	"github.com/BryanCE/orch/packages/orch-go/internal/control"
 	"testing"
 
 	"github.com/BryanCE/orch/packages/orch-go/internal/orchd"
@@ -33,11 +34,11 @@ func TestLinkModelParity(t *testing.T) {
 		model := parity.Arg[string](t, call, 1)
 		id := delivery.Id
 		events := linkModelEvents{applied: make(chan string, 1), outcome: make(chan orchd.ControlOutcomeBody), err: make(chan error, 1)}
-		ApplyLinkModel(context.Background(), delivery, model, func(_ context.Context, bare string, thinking orchd.Optional[types.ThinkingLevel]) (AppliedModel, error) {
+		control.ApplyLinkModel(context.Background(), delivery, model, func(_ context.Context, bare string, thinking orchd.Optional[types.ThinkingLevel]) (control.AppliedModel, error) {
 			if model == "provider/model:bogus" {
-				return AppliedModel{}, errors.New("model rejected")
+				return control.AppliedModel{}, errors.New("model rejected")
 			}
-			return AppliedModel{Model: bare, Thinking: thinking}, nil
+			return control.AppliedModel{Model: bare, Thinking: thinking}, nil
 		}, events)
 		outcome := <-events.outcome
 		if outcome.Id != id || outcome.Command != "model" {

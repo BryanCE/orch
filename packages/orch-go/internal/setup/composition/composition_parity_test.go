@@ -1,9 +1,10 @@
-package composition
+package composition_test
 
 import (
 	"testing"
 
 	"github.com/BryanCE/orch/packages/orch-go/internal/parity"
+	"github.com/BryanCE/orch/packages/orch-go/internal/setup/composition"
 	"github.com/BryanCE/orch/packages/orch-go/internal/types"
 )
 
@@ -14,7 +15,7 @@ func TestCompositionParity(t *testing.T) {
 			case "resolveModelAssignments":
 				flags := parity.Arg[[]string](t, call, 0)
 				harnesses := parity.Arg[[]types.AdapterId](t, call, 1)
-				got, err := ResolveModelAssignments(flags, harnesses)
+				got, err := composition.ResolveModelAssignments(flags, harnesses)
 				if err != nil {
 					parity.SameError(t, call, err)
 					return
@@ -22,7 +23,7 @@ func TestCompositionParity(t *testing.T) {
 				parity.Same(t, call, got)
 			case "compositionUnrecorded":
 				current := parity.Arg[*types.OrchSettings](t, call, 0)
-				parity.Same(t, call, CompositionUnrecorded(current))
+				parity.Same(t, call, composition.CompositionUnrecorded(current))
 			default:
 				t.Fatalf("unknown parity function %q", call.Fn)
 			}

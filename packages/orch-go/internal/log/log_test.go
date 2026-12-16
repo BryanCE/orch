@@ -1,8 +1,9 @@
-package log
+package log_test
 
 import (
 	"encoding/json"
 	"errors"
+	"github.com/BryanCE/orch/packages/orch-go/internal/log"
 	"os"
 	"strings"
 	"testing"
@@ -17,13 +18,13 @@ func TestParity(t *testing.T) {
 	for _, call := range parity.Calls(t, "scripts/parity/log.ts") {
 		switch call.Fn {
 		case "isLogLevel":
-			parity.Same(t, call, IsLogLevel(parity.ArgText(t, call, 0)))
+			parity.Same(t, call, log.IsLogLevel(parity.ArgText(t, call, 0)))
 		case "logFile":
 			dir := parity.Arg[string](t, call, 0)
-			parity.Same(t, call, LogFile(types.OrchDir(dir)))
+			parity.Same(t, call, log.LogFile(types.OrchDir(dir)))
 		case "readLogRecords":
 			dir := parity.Arg[string](t, call, 0)
-			parity.Same(t, call, ReadLogRecords(types.OrchDir(dir), RecordFilter{}))
+			parity.Same(t, call, log.ReadLogRecords(types.OrchDir(dir), log.RecordFilter{}))
 		default:
 			t.Fatalf("unknown function %q", call.Fn)
 		}
@@ -33,9 +34,9 @@ func TestParity(t *testing.T) {
 func TestLoggerWritesJSONLAndFilters(t *testing.T) {
 	file := t.TempDir() + "/nested/orch.log"
 	now := func() time.Time { return time.UnixMilli(12) }
-	logger := CreateLogger(types.LoggerOptions{File: file, Level: types.LogLevelInfo, Proc: orchd.Orchd, Now: now})
+	logger := log.CreateLogger(types.LoggerOptions{File: file, Level: types.LogLevelInfo, Proc: orchd.Orchd, Now: now})
 	logger.Info("ready")
-	got := ReadLogRecords(types.OrchDir(file[:len(file)-len("/orch.log")]), RecordFilter{})
+	got := log.ReadLogRecords(types.OrchDir(file[:len(file)-len("/orch.log")]), log.RecordFilter{})
 	if len(got) != 1 || got[0].Event != "ready" || got[0].At != 12 {
 		t.Fatalf("records = %#v", got)
 	}
@@ -43,11 +44,11 @@ func TestLoggerWritesJSONLAndFilters(t *testing.T) {
 
 func TestLoggerWritesEachFieldKindAsItsJSONKind(t *testing.T) {
 	dir := t.TempDir()
-	logger := CreateLogger(types.LoggerOptions{File: LogFile(types.OrchDir(dir)), Level: types.LogLevelInfo, Proc: orchd.Cli, Now: time.Now}).ForAgent("a1")
+	logger := log.CreateLogger(types.LoggerOptions{File: log.LogFile(types.OrchDir(dir)), Level: types.LogLevelInfo, Proc: orchd.Cli, Now: time.Now}).ForAgent("a1")
 	name := "n"
-	logger.Info("kinds", Text("text", "x"), TextOrNull("absent", orchd.Optional[string]{}), TextOrNull("named", orchd.Some(name)), Int("int", 42), Number("number", 1.5),
-		Bool("flag", true), Texts("list", []string{"a", "b"}), Err(errors.New("boom")), Null("nothing"), rawJSON("raw", json.RawMessage(`{"k":1}`)))
-	raw, err := os.ReadFile(LogFile(types.OrchDir(dir)))
+	logger.Info("kinds", log.Text("text", "x"), log.TextOrNull("absent", orchd.Optional[string]{}), log.TextOrNull("named", orchd.Some(name)), log.Int("int", 42), log.Number("number", 1.5),
+		log.Bool("flag", true), log.Texts("list", []string{"a", "b"}), log.Err(errors.New("boom")), log.Null("nothing"), log.RawJSON("raw", json.RawMessage(`{"k":1}`)))
+	raw, err := os.ReadFile(log.LogFile(types.OrchDir(dir)))
 	if err != nil {
 		t.Fatal(err)
 	}

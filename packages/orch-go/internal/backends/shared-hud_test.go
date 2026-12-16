@@ -1,7 +1,8 @@
-package backends
+package backends_test
 
 import (
 	"context"
+	"github.com/BryanCE/orch/packages/orch-go/internal/backends"
 	"testing"
 
 	"github.com/BryanCE/orch/packages/orch-go/internal/parity"
@@ -14,11 +15,11 @@ func TestSharedHUDParity(t *testing.T) {
 		switch call.Fn {
 		case "resolveHudPane":
 			id := parity.Arg[*string](t, call, 0)
-			got := ResolvePaneHandle(context.Background(), nil, id, types.BackendId(parity.Arg[string](t, call, 2)))
+			got := backends.ResolvePaneHandle(context.Background(), nil, id, types.BackendId(parity.Arg[string](t, call, 2)))
 			parity.Same(t, call, got)
 		case "isHudPaneActive":
 			id := parity.Arg[*string](t, call, 0)
-			got := HasPaneHandle(context.Background(), nil, id, types.BackendId(parity.Arg[string](t, call, 2)))
+			got := backends.HasPaneHandle(context.Background(), nil, id, types.BackendId(parity.Arg[string](t, call, 2)))
 			parity.Same(t, call, got)
 		default:
 			t.Fatalf("unknown parity function %q", call.Fn)

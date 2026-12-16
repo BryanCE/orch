@@ -1,7 +1,8 @@
-package sinks
+package sinks_test
 
 import (
 	"context"
+	"github.com/BryanCE/orch/packages/orch-go/internal/notify/sinks"
 	"github.com/BryanCE/orch/packages/orch-go/internal/orchd"
 	"testing"
 
@@ -23,9 +24,9 @@ func (routerTestNotifier) Deliver(context.Context, types.NotifyEvent, types.Sink
 }
 
 func TestNotifierRegistryValidate(t *testing.T) {
-	registry := CreateNotifierRegistry("", types.GlobalSettings{}, []types.Notifier{
+	registry := sinks.CreateNotifierRegistry("", types.GlobalSettings{}, []types.Notifier{
 		routerTestNotifier{metadata: types.NotifierMetadata{RequiredConfig: []orchd.NotifierField{{Name: "url", Label: "Webhook URL"}}}},
-	}, NotifierRegistryOptions{})
+	}, sinks.NotifierRegistryOptions{})
 	if got := registry.Validate(types.NotifyEntry{ID: "unknown"}); len(got) != 1 || got[0] != "unknown notifier: unknown" {
 		t.Fatalf("Validate unknown = %#v", got)
 	}

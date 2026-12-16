@@ -1,6 +1,7 @@
-package commands
+package commands_test
 
 import (
+	"github.com/BryanCE/orch/packages/orch-go/internal/commands"
 	"testing"
 
 	"github.com/BryanCE/orch/packages/orch-go/internal/orchd"
@@ -13,7 +14,7 @@ func TestSelfParity(t *testing.T) {
 			switch call.Fn {
 			case "registeredId":
 				self := parity.Arg[orchd.SelfResult](t, call, 0)
-				id, err := RegisteredId(self)
+				id, err := commands.RegisteredId(self)
 				if err != nil {
 					parity.SameError(t, call, err)
 					return
@@ -22,7 +23,7 @@ func TestSelfParity(t *testing.T) {
 			case "refuseNonOperatorOverride":
 				self := parity.Arg[orchd.SelfResult](t, call, 0)
 				flag := parity.Arg[string](t, call, 1)
-				parity.SameError(t, call, RefuseNonOperatorOverride(self, flag))
+				parity.SameError(t, call, commands.RefuseNonOperatorOverride(self, flag))
 			default:
 				t.Fatalf("unknown parity function %q", call.Fn)
 			}

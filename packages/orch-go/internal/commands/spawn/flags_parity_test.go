@@ -1,10 +1,11 @@
-package spawn
+package spawn_test
 
 import (
 	"testing"
 
 	"github.com/BryanCE/orch/packages/orch-go/internal/cli"
 	"github.com/BryanCE/orch/packages/orch-go/internal/commands"
+	"github.com/BryanCE/orch/packages/orch-go/internal/commands/spawn"
 	"github.com/BryanCE/orch/packages/orch-go/internal/orchd"
 	"github.com/BryanCE/orch/packages/orch-go/internal/parity"
 	"github.com/BryanCE/orch/packages/orch-go/internal/types"
@@ -55,7 +56,7 @@ func checkWorktreeFlagsParity(t *testing.T, call parity.Call) {
 	if input.Provider != nil {
 		flags.Singles["--worktree-provider"] = *input.Provider
 	}
-	parity.Same(t, call, WorktreeFlagsOf(flags))
+	parity.Same(t, call, spawn.WorktreeFlagsOf(flags))
 }
 
 func checkResolveWorktreeParity(t *testing.T, call parity.Call) {
@@ -68,7 +69,7 @@ func checkResolveWorktreeParity(t *testing.T, call parity.Call) {
 	settings.Defaults.Worktree = input.DefaultsWorktree
 	settings.Worktrees.Provider = orchd.WorktreeProvider(input.Configured)
 	at := cli.CommandAt{Command: invocation.Command, Path: invocation.Path}
-	got, err := ResolveWorktreeIntent(at, WorktreeFlags{Wanted: input.Wanted, Provider: input.Provider}, settings)
+	got, err := spawn.ResolveWorktreeIntent(at, spawn.WorktreeFlags{Wanted: input.Wanted, Provider: input.Provider}, settings)
 	if err != nil {
 		parity.SameError(t, call, err)
 		return
@@ -83,7 +84,7 @@ func checkFormFlagParity(t *testing.T, call parity.Call) {
 		parity.SameError(t, call, err)
 		return
 	}
-	got, err := FormFlag(invocation)
+	got, err := spawn.FormFlag(invocation)
 	if err != nil {
 		parity.SameError(t, call, err)
 		return
@@ -94,7 +95,7 @@ func checkFormFlagParity(t *testing.T, call parity.Call) {
 func checkResolveLaunchAgentParity(t *testing.T, call parity.Call) {
 	flags := parity.Arg[types.AgentFlags](t, call, 0)
 	settings := parity.Arg[types.OrchSettings](t, call, 1)
-	got, err := ResolveLaunchAgent(flags, settings)
+	got, err := spawn.ResolveLaunchAgent(flags, settings)
 	if err != nil {
 		parity.SameError(t, call, err)
 		return

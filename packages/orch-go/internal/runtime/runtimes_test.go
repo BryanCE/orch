@@ -1,6 +1,7 @@
-package runtime
+package runtime_test
 
 import (
+	"github.com/BryanCE/orch/packages/orch-go/internal/runtime"
 	"testing"
 
 	"github.com/BryanCE/orch/packages/orch-go/internal/orchd"
@@ -13,7 +14,7 @@ func TestRuntimesParity(t *testing.T) {
 		case "ORCH_RUNTIMES":
 			parity.Same(t, c, orchd.OrchRuntimeValues)
 		case "DEFAULT_RUNTIME":
-			parity.Same(t, c, DefaultRuntime)
+			parity.Same(t, c, runtime.DefaultRuntime)
 		default:
 			t.Fatalf("unknown function %q", c.Fn)
 		}

@@ -16,9 +16,25 @@ func TestContextOfCarriesThisOrchdsServices(t *testing.T) {
 	if services.OrchDir != state.Services.OrchDir || services.Project != "/work/project" || services.Socket != orchd.Some(socket) || services.PackageRoot != state.Root {
 		t.Fatalf("services = %+v", services)
 	}
-	if services.Binding == nil || services.Client == nil || services.Getenv == nil || services.Alive == nil || services.Lookup == nil || services.Runner == nil || services.Now == nil {
-		t.Fatalf("a machine value is missing: %+v", services)
+	machine := map[string]bool{
+		"Binding": services.Binding != nil,
+		"Client":  services.Client != nil,
+		"Getenv":  services.Getenv != nil,
+		"Alive":   services.Alive != nil,
+		"Lookup":  services.Lookup != nil,
+		"Runner":  services.Runner != nil,
+		"Now":     services.Now != nil,
 	}
+	for name, present := range machine {
+		if !present {
+			t.Fatalf("machine value %s is missing: %+v", name, services)
+		}
+	}
+}
+
+func TestContextOfReadsThisMachine(t *testing.T) {
+	state := &server.DaemonState{Services: types.DaemonServices{OrchDir: types.OrchDir(t.TempDir())}, Root: t.TempDir()}
+	services := ContextOf(state, "/work/project", orchd.Some("/run/orchd.sock"))
 	names, err := services.CommandNames()
 	if err != nil {
 		t.Fatal(err)

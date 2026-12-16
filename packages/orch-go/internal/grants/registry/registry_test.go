@@ -1,7 +1,8 @@
-package registry
+package registry_test
 
 import (
 	"context"
+	"github.com/BryanCE/orch/packages/orch-go/internal/grants/registry"
 	"path/filepath"
 	"testing"
 	"time"
@@ -33,7 +34,7 @@ func openRegistryTestStore(t *testing.T) (context.Context, types.OrchDir, *store
 
 func TestGuardOfDefaultsToUnchosenOrchGrants(t *testing.T) {
 	ctx, orchDir, db, settings, getenv, runner := openRegistryTestStore(t)
-	guard, err := GuardOf(ctx, orchDir, db, settings, func() time.Time { return time.UnixMilli(100) }, getenv, nil, "", "linux", "amd64", runner)
+	guard, err := registry.GuardOf(ctx, orchDir, db, settings, func() time.Time { return time.UnixMilli(100) }, getenv, nil, "", "linux", "amd64", runner)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -55,7 +56,7 @@ func TestGuardOfDefaultsToUnchosenOrchGrants(t *testing.T) {
 
 func TestGuardForUsesLocalGuardWhenAgentHasNoOrigin(t *testing.T) {
 	ctx, orchDir, db, settings, getenv, runner := openRegistryTestStore(t)
-	guard, err := GuardFor(ctx, orchDir, db, settings, "agent-without-origin", func() time.Time { return time.UnixMilli(200) }, getenv, nil, "", "linux", "amd64", runner)
+	guard, err := registry.GuardFor(ctx, orchDir, db, settings, "agent-without-origin", func() time.Time { return time.UnixMilli(200) }, getenv, nil, "", "linux", "amd64", runner)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -66,7 +67,7 @@ func TestGuardForUsesLocalGuardWhenAgentHasNoOrigin(t *testing.T) {
 
 func TestSetSigningChoosesOrchLayer(t *testing.T) {
 	ctx, orchDir, db, settings, getenv, runner := openRegistryTestStore(t)
-	guard, err := GuardOf(ctx, orchDir, db, settings, func() time.Time { return time.UnixMilli(300) }, getenv, nil, "", "linux", "amd64", runner)
+	guard, err := registry.GuardOf(ctx, orchDir, db, settings, func() time.Time { return time.UnixMilli(300) }, getenv, nil, "", "linux", "amd64", runner)
 	if err != nil {
 		t.Fatal(err)
 	}

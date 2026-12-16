@@ -1,7 +1,8 @@
-package claude
+package claude_test
 
 import (
 	"encoding/json"
+	"github.com/BryanCE/orch/packages/orch-go/internal/extensions/claude"
 	"testing"
 
 	"github.com/BryanCE/orch/packages/orch-go/internal/orchd"
@@ -20,22 +21,22 @@ func rulingOf(t *testing.T, data string) orchd.ToolGateResult {
 }
 
 // callOf reads a call as the mod sees it, a record with its tool's name under "tool".
-func callOf(t *testing.T, data string) toolCall {
+func callOf(t *testing.T, data string) claude.ToolCall {
 	t.Helper()
-	return callFromRecord(recordOf(t, data))
+	return callFromRecord(claude.RecordOf(t, data))
 }
 
-func callFromRecord(input *Record) toolCall {
+func callFromRecord(input *claude.Record) claude.ToolCall {
 	tool, _ := input.Text("tool")
-	return toolCall{Tool: tool, Input: input}
+	return claude.ToolCall{Tool: tool, Input: input}
 }
 
 // ruledJSON is a CallRuling as the TypeScript RuledCall object reads.
-func ruledJSON(call toolCall, ruling CallRuling) any {
+func ruledJSON(call claude.ToolCall, ruling claude.CallRuling) any {
 	switch ruling := ruling.(type) {
-	case callRefused:
+	case claude.CallRefused:
 		return map[string]any{"kind": "refused", "reason": ruling.Reason}
-	case callRewritten:
+	case claude.CallRewritten:
 		return map[string]any{"kind": "runs", "call": ruling.Call.Input}
 	default:
 		return map[string]any{"kind": "runs", "call": call.Input}
@@ -55,14 +56,14 @@ func jsonOf(t *testing.T, value any) string {
 func TestIsGatedTool(t *testing.T) {
 	tests := map[string]bool{"Bash": true, "PowerShell": true, "Edit": true, "Write": true, "Read": false}
 	for tool, want := range tests {
-		if got := IsGatedTool(tool); got != want {
+		if got := claude.IsGatedTool(tool); got != want {
 			t.Errorf("IsGatedTool(%s) = %v, want %v", tool, got, want)
 		}
 	}
 }
 
 func TestGateRequest(t *testing.T) {
-	got, err := GateRequest("k", "/w", map[string]string{"ORCH_READ_ONLY": "1"}, callOf(t, `{"tool":"Bash","command":"bun test"}`))
+	got, err := claude.GateRequest("k", "/w", map[string]string{"ORCH_READ_ONLY": "1"}, callOf(t, `{"tool":"Bash","command":"bun test"}`))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -70,7 +71,7 @@ func TestGateRequest(t *testing.T) {
 	if text := jsonOf(t, got); text != want {
 		t.Fatalf("GateRequest = %s, want %s", text, want)
 	}
-	edit, err := GateRequest("k", "/w", map[string]string{}, callOf(t, `{"tool":"Edit","file_path":"a.ts"}`))
+	edit, err := claude.GateRequest("k", "/w", map[string]string{}, callOf(t, `{"tool":"Edit","file_path":"a.ts"}`))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -81,31 +82,31 @@ func TestGateRequest(t *testing.T) {
 }
 
 func TestHookToolCall(t *testing.T) {
-	call, ok := HookToolCall(payloadFrom(t, `{"tool_name":"Bash","tool_input":{"command":"ls"}}`))
+	call, ok := claude.HookToolCall(claude.PayloadFrom(t, `{"tool_name":"Bash","tool_input":{"command":"ls"}}`))
 	if !ok {
 		t.Fatal("HookToolCall named no call")
 	}
 	if text := string(call.Input.JSON()); text != `{"command":"ls","tool":"Bash"}` || call.Tool != "Bash" {
 		t.Fatalf("HookToolCall = %s for %s", text, call.Tool)
 	}
-	if _, ok := HookToolCall(payloadFrom(t, `{"tool_name":"Bash"}`)); ok {
+	if _, ok := claude.HookToolCall(claude.PayloadFrom(t, `{"tool_name":"Bash"}`)); ok {
 		t.Error("a payload with no arguments named a call")
 	}
-	if _, ok := HookToolCall(payloadFrom(t, `{"tool_input":{"command":"ls"}}`)); ok {
+	if _, ok := claude.HookToolCall(claude.PayloadFrom(t, `{"tool_input":{"command":"ls"}}`)); ok {
 		t.Error("a payload with no tool name named a call")
 	}
 }
 
 // rewrittenCall runs a ruling that must rewrite the call, and returns the rewritten call.
-func rewrittenCall(t *testing.T, call toolCall, ruling orchd.ToolGateResult) callRewritten {
+func rewrittenCall(t *testing.T, call claude.ToolCall, ruling orchd.ToolGateResult) claude.CallRewritten {
 	t.Helper()
-	result, err := RuledCall(call, ruling)
+	result, err := claude.RuledCall(call, ruling)
 	if err != nil {
 		t.Fatal(err)
 	}
-	var rewritten callRewritten
+	var rewritten claude.CallRewritten
 	switch held := result.(type) {
-	case callRewritten:
+	case claude.CallRewritten:
 		rewritten = held
 	default:
 		t.Fatalf("ruling = %T, want callRewritten", result)
@@ -115,12 +116,12 @@ func rewrittenCall(t *testing.T, call toolCall, ruling orchd.ToolGateResult) cal
 
 func TestRuledCallRunsOrRefuses(t *testing.T) {
 	call := callOf(t, `{"tool":"Bash","command":"bun test"}`)
-	run, err := RuledCall(call, rulingOf(t, `{"ruling":"run"}`))
-	if err != nil || run != (callRuns{}) {
+	run, err := claude.RuledCall(call, rulingOf(t, `{"ruling":"run"}`))
+	if err != nil || run != (claude.CallRuns{}) {
 		t.Fatalf("run = %+v, %v", run, err)
 	}
-	refused, err := RuledCall(call, rulingOf(t, `{"ruling":"refuse","reason":"no"}`))
-	if err != nil || refused != (callRefused{Reason: "no"}) {
+	refused, err := claude.RuledCall(call, rulingOf(t, `{"ruling":"refuse","reason":"no"}`))
+	if err != nil || refused != (claude.CallRefused{Reason: "no"}) {
 		t.Fatalf("refuse = %+v, %v", refused, err)
 	}
 }
@@ -141,11 +142,11 @@ func TestRuledCallRewritesLock(t *testing.T) {
 func TestPreToolUseOutput(t *testing.T) {
 	call := callOf(t, `{"tool":"Bash","command":"bun test"}`)
 	run := rulingOf(t, `{"ruling":"run"}`)
-	if out, err := PreToolUseOutput(call, &run); err != nil || out != nil {
+	if out, err := claude.PreToolUseOutput(call, &run); err != nil || out != nil {
 		t.Fatalf("run printed %v, %v", out, err)
 	}
 	refuse := rulingOf(t, `{"ruling":"refuse","reason":"read-only"}`)
-	out, err := PreToolUseOutput(call, &refuse)
+	out, err := claude.PreToolUseOutput(call, &refuse)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -153,14 +154,14 @@ func TestPreToolUseOutput(t *testing.T) {
 		t.Fatalf("refusal = %s", text)
 	}
 	lock := rulingOf(t, `{"ruling":"lock","command":"L","lockWaitMs":180000}`)
-	out, err = PreToolUseOutput(call, &lock)
+	out, err = claude.PreToolUseOutput(call, &lock)
 	if err != nil {
 		t.Fatal(err)
 	}
 	if text := jsonOf(t, out); text != `{"hookSpecificOutput":{"hookEventName":"PreToolUse","updatedInput":{"command":"L","timeout":300000}}}` {
 		t.Fatalf("rewrite = %s", text)
 	}
-	out, err = PreToolUseOutput(callOf(t, `{"tool":"Edit","file_path":"a.ts"}`), nil)
+	out, err = claude.PreToolUseOutput(callOf(t, `{"tool":"Edit","file_path":"a.ts"}`), nil)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -190,11 +191,11 @@ func TestToolGateParity(t *testing.T) {
 }
 
 func checkIsGated(t *testing.T, c parity.Call) {
-	parity.Same(t, c, IsGatedTool(parity.Arg[string](t, c, 0)))
+	parity.Same(t, c, claude.IsGatedTool(parity.Arg[string](t, c, 0)))
 }
 
 func checkGateRequest(t *testing.T, c parity.Call) {
-	request, err := GateRequest(parity.Arg[string](t, c, 0), parity.Arg[string](t, c, 1), parity.Arg[map[string]string](t, c, 2), callFromRecord(parity.Arg[*Record](t, c, 3)))
+	request, err := claude.GateRequest(parity.Arg[string](t, c, 0), parity.Arg[string](t, c, 1), parity.Arg[map[string]string](t, c, 2), callFromRecord(parity.Arg[*claude.Record](t, c, 3)))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -202,7 +203,7 @@ func checkGateRequest(t *testing.T, c parity.Call) {
 }
 
 func checkHookToolCall(t *testing.T, c parity.Call) {
-	call, ok := HookToolCall(parity.Arg[hookPayload](t, c, 0))
+	call, ok := claude.HookToolCall(parity.Arg[claude.HookPayload](t, c, 0))
 	if !ok {
 		parity.Same(t, c, json.RawMessage("null"))
 		return
@@ -215,7 +216,7 @@ func checkPreToolUseOutput(t *testing.T, c parity.Call) {
 	if len(c.Args) > 1 {
 		ruling = parity.Arg[*orchd.ToolGateResult](t, c, 1)
 	}
-	output, err := PreToolUseOutput(callFromRecord(parity.Arg[*Record](t, c, 0)), ruling)
+	output, err := claude.PreToolUseOutput(callFromRecord(parity.Arg[*claude.Record](t, c, 0)), ruling)
 	if err != nil {
 		parity.SameError(t, c, err)
 		return
@@ -224,8 +225,8 @@ func checkPreToolUseOutput(t *testing.T, c parity.Call) {
 }
 
 func checkRuledCall(t *testing.T, c parity.Call) {
-	call := callFromRecord(parity.Arg[*Record](t, c, 0))
-	result, err := RuledCall(call, parity.Arg[orchd.ToolGateResult](t, c, 1))
+	call := callFromRecord(parity.Arg[*claude.Record](t, c, 0))
+	result, err := claude.RuledCall(call, parity.Arg[orchd.ToolGateResult](t, c, 1))
 	if err != nil {
 		parity.SameError(t, c, err)
 		return

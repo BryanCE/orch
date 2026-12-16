@@ -1,7 +1,8 @@
-package policy
+package policy_test
 
 import (
 	"encoding/json"
+	"github.com/BryanCE/orch/packages/orch-go/internal/policy"
 	"path/filepath"
 	"runtime"
 	"strings"
@@ -13,8 +14,8 @@ import (
 )
 
 func TestAvailableMemoryMbPositive(t *testing.T) {
-	if AvailableMemoryMb() <= 0 {
-		t.Fatalf("AvailableMemoryMb() = %d, want positive", AvailableMemoryMb())
+	if policy.AvailableMemoryMb() <= 0 {
+		t.Fatalf("AvailableMemoryMb() = %d, want positive", policy.AvailableMemoryMb())
 	}
 }
 
@@ -68,43 +69,45 @@ func TestW11PolicyParity(t *testing.T) {
 // w11Answers maps each TypeScript function the parity scripts call to the Go answer for one call.
 func w11Answers() map[string]func(*testing.T, parity.Call) any {
 	return map[string]func(*testing.T, parity.Call) any{
-		"heldLocksEnv":          func(t *testing.T, call parity.Call) any { return HeldLocksEnv },
-		"commandPatternMessage": func(t *testing.T, call parity.Call) any { return CommandPatternMessage },
+		"heldLocksEnv":          func(t *testing.T, call parity.Call) any { return policy.HeldLocksEnv },
+		"commandPatternMessage": func(t *testing.T, call parity.Call) any { return policy.CommandPatternMessage },
 		"memoryRefusal": func(t *testing.T, call parity.Call) any {
-			return MemoryRefusal(parity.Arg[types.OrchSettings](t, call, 0), parity.Arg[int64](t, call, 1))
+			return policy.MemoryRefusal(parity.Arg[types.OrchSettings](t, call, 0), parity.Arg[int64](t, call, 1))
 		},
 		"formatMemoryLine": func(t *testing.T, call parity.Call) any {
-			return FormatMemoryLine(parity.Arg[types.OrchSettings](t, call, 0), parity.Arg[int64](t, call, 1))
+			return policy.FormatMemoryLine(parity.Arg[types.OrchSettings](t, call, 0), parity.Arg[int64](t, call, 1))
 		},
 		"wholeCommandMatch": func(t *testing.T, call parity.Call) any {
-			return WholeCommandMatch(parity.Arg[string](t, call, 0), parity.Arg[[]string](t, call, 1))
+			return policy.WholeCommandMatch(parity.Arg[string](t, call, 0), parity.Arg[[]string](t, call, 1))
 		},
 		"isCommandPattern": func(t *testing.T, call parity.Call) any {
-			return CommandWords.MatchString(parity.Arg[string](t, call, 0))
+			return policy.CommandWords.MatchString(parity.Arg[string](t, call, 0))
 		},
 		"matchedPatterns": func(t *testing.T, call parity.Call) any {
-			return MatchedPatterns(parity.Arg[string](t, call, 0), parity.Arg[[]string](t, call, 1))
+			return policy.MatchedPatterns(parity.Arg[string](t, call, 0), parity.Arg[[]string](t, call, 1))
 		},
 		"gatedPatterns": func(t *testing.T, call parity.Call) any {
-			return GatedPatterns(parity.Arg[types.OrchSettings](t, call, 0))
+			return policy.GatedPatterns(parity.Arg[types.OrchSettings](t, call, 0))
 		},
-		"OUT_DIR_ENV": func(t *testing.T, call parity.Call) any { return OutDirEnv },
-		"readOnlyEnv": func(t *testing.T, call parity.Call) any { return ReadOnlyEnv(parity.Arg[ReadOnly](t, call, 0)) },
+		"OUT_DIR_ENV": func(t *testing.T, call parity.Call) any { return policy.OutDirEnv },
+		"readOnlyEnv": func(t *testing.T, call parity.Call) any {
+			return policy.ReadOnlyEnv(parity.Arg[policy.ReadOnly](t, call, 0))
+		},
 		"readOnlyTools": func(t *testing.T, call parity.Call) any {
-			return ReadOnlyTools(parity.Arg[types.ToolVocabulary](t, call, 0), parity.Arg[ReadOnly](t, call, 1))
+			return policy.ReadOnlyTools(parity.Arg[types.ToolVocabulary](t, call, 0), parity.Arg[policy.ReadOnly](t, call, 1))
 		},
 		"readOnlyGate": func(t *testing.T, call parity.Call) any {
-			return ReadOnlyGate(parity.Arg[map[string]string](t, call, 0), parity.Arg[string](t, call, 1), parity.Arg[types.ToolVocabulary](t, call, 2))
+			return policy.ReadOnlyGate(parity.Arg[map[string]string](t, call, 0), parity.Arg[string](t, call, 1), parity.Arg[types.ToolVocabulary](t, call, 2))
 		},
 		"readOnlyRefusal": func(t *testing.T, call parity.Call) any {
-			return ReadOnlyRefusal(parity.Arg[ReadOnlyGateData](t, call, 0), parity.ArgText(t, call, 1), parity.Arg[json.RawMessage](t, call, 2))
+			return policy.ReadOnlyRefusal(parity.Arg[policy.ReadOnlyGateData](t, call, 0), parity.ArgText(t, call, 1), parity.Arg[json.RawMessage](t, call, 2))
 		},
-		"noRuling": func(t *testing.T, call parity.Call) any { return NoRuling },
+		"noRuling": func(t *testing.T, call parity.Call) any { return policy.NoRuling },
 		"heldPatterns": func(t *testing.T, call parity.Call) any {
-			return HeldPatterns(parity.Arg[map[string]string](t, call, 0))
+			return policy.HeldPatterns(parity.Arg[map[string]string](t, call, 0))
 		},
 		"lockedCommandLine": func(t *testing.T, call parity.Call) any {
-			got, err := LockedCommandLine(parity.Arg[string](t, call, 0), parity.Arg[[]string](t, call, 1))
+			got, err := policy.LockedCommandLine(parity.Arg[string](t, call, 0), parity.Arg[[]string](t, call, 1))
 			if err != nil {
 				t.Fatal(err)
 			}

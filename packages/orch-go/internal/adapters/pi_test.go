@@ -1,8 +1,9 @@
-package adapters
+package adapters_test
 
 import (
 	"bytes"
 	"encoding/json"
+	"github.com/BryanCE/orch/packages/orch-go/internal/adapters"
 	"io/fs"
 	"os"
 	"path/filepath"
@@ -19,13 +20,13 @@ func TestPiParity(t *testing.T) {
 	for _, recorded := range parity.Calls(t, "scripts/parity/adapters/pi.ts") {
 		switch recorded.Fn {
 		case "toolPolicyArgv":
-			parity.Same(t, recorded, toolPolicyArgv(parity.Arg[string](t, recorded, 0), parity.Arg[*types.WorkerPolicy](t, recorded, 1), parity.Arg[orchd.Optional[string]](t, recorded, 2)))
+			parity.Same(t, recorded, adapters.XtoolPolicyArgv(parity.Arg[string](t, recorded, 0), parity.Arg[*types.WorkerPolicy](t, recorded, 1), parity.Arg[orchd.Optional[string]](t, recorded, 2)))
 		case "parsePiModelsOutput":
-			parity.Same(t, recorded, parsePiModelsOutput(parity.Arg[string](t, recorded, 0)))
+			parity.Same(t, recorded, adapters.XparsePiModelsOutput(parity.Arg[string](t, recorded, 0)))
 		case "settingsDefaultModel":
 			parity.Same(t, recorded, settingsDefaultModelInDir(t, parity.Arg[*string](t, recorded, 0)))
 		case "bridgeModelArgv":
-			parity.Same(t, recorded, bridgeModelArgv(parity.Arg[types.SpawnOpts](t, recorded, 0)))
+			parity.Same(t, recorded, adapters.XbridgeModelArgv(parity.Arg[types.SpawnOpts](t, recorded, 0)))
 		default:
 			t.Fatalf("unknown parity function %q", recorded.Fn)
 		}
@@ -41,11 +42,11 @@ func settingsDefaultModelInDir(t *testing.T, content *string) orchd.Optional[str
 			t.Fatal(err)
 		}
 	}
-	return settingsDefaultModel(dir)
+	return adapters.XsettingsDefaultModel(dir)
 }
 
 func TestPiArgvBuilders(t *testing.T) {
-	adapter := NewPiAdapter(t.TempDir(), nil)
+	adapter := adapters.NewPiAdapter(t.TempDir(), nil)
 	if got := mustArgv(t)(adapter.InteractiveArgv(types.SpawnOpts{})); !reflect.DeepEqual(got, []string{"pi"}) {
 		t.Fatalf("interactive argv = %q", got)
 	}
@@ -65,7 +66,7 @@ func TestPiArgvBuilders(t *testing.T) {
 }
 
 func TestPiDeclaredAdapter(t *testing.T) {
-	declared := NewPiAdapter(t.TempDir(), nil).Declared()
+	declared := adapters.NewPiAdapter(t.TempDir(), nil).Declared()
 	if declared.Id != orchd.Pi || !declared.CommandGate || declared.Resume == nil || declared.WorkerLaunch == nil {
 		t.Fatalf("declared adapter lost a role: %+v", declared)
 	}
@@ -84,7 +85,7 @@ func TestPiWriteTrustEntry(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if err := writeTrustEntry(trustFile, cwd); err != nil {
+	if err := adapters.XwriteTrustEntry(trustFile, cwd); err != nil {
 		t.Fatal(err)
 	}
 	first, err := os.ReadFile(trustFile)
@@ -95,7 +96,7 @@ func TestPiWriteTrustEntry(t *testing.T) {
 	if err := json.Unmarshal(first, &trusted); err != nil || !trusted[resolved] {
 		t.Fatalf("trust file = %s, err %v", first, err)
 	}
-	if err := writeTrustEntry(trustFile, cwd); err != nil {
+	if err := adapters.XwriteTrustEntry(trustFile, cwd); err != nil {
 		t.Fatal(err)
 	}
 	second, err := os.ReadFile(trustFile)
@@ -145,7 +146,7 @@ func TestPiExtensionLinkLifecycle(t *testing.T) {
 		t.Fatal(err)
 	}
 	wantLink(t, "missing bundle", diagnoseTestLink(t, root, extensionDir), types.CheckStatusWarn)
-	err := installExtensionLink(root, "pi", extensionDir, piExtension, nil)
+	err := adapters.XinstallExtensionLink(root, "pi", extensionDir, adapters.XpiExtension, nil)
 	if err == nil || !bytes.Contains([]byte(err.Error()), []byte("shipped extension bundle is missing from the install")) {
 		t.Fatalf("install without a bundle: %v", err)
 	}
@@ -154,7 +155,7 @@ func TestPiExtensionLinkLifecycle(t *testing.T) {
 // mustInstallLink installs the pi extension link and fails the test when it cannot.
 func mustInstallLink(t *testing.T, root, extensionDir string, opts *types.ShimInstallOpts) {
 	t.Helper()
-	if err := installExtensionLink(root, "pi", extensionDir, piExtension, opts); err != nil {
+	if err := adapters.XinstallExtensionLink(root, "pi", extensionDir, adapters.XpiExtension, opts); err != nil {
 		t.Fatal(err)
 	}
 }
@@ -169,7 +170,7 @@ func wantLink(t *testing.T, what string, got types.CheckResult, status types.Che
 
 func diagnoseTestLink(t *testing.T, root, extensionDir string) types.CheckResult {
 	t.Helper()
-	result, err := diagnoseExtensionLink(root, "pi", extensionDir, piExtension)
+	result, err := adapters.XdiagnoseExtensionLink(root, "pi", extensionDir, adapters.XpiExtension)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -190,7 +191,7 @@ func TestPiToolCallArgumentsKeepTheirOrder(t *testing.T) {
 	sessionFile := filepath.Join(t.TempDir(), "session.jsonl")
 	writeTestFile(t, sessionFile, `{"type":"message","message":{"role":"assistant","content":[{"type":"toolCall","name":"edit","arguments":{"zeta":"z","alpha":"a"}}]}}`+"\n")
 	path := sessionFile
-	view := NewPiAdapter(t.TempDir(), nil).ReadSessionView(types.SessionViewInput{SessionPath: orchd.Some(path)})
+	view := adapters.NewPiAdapter(t.TempDir(), nil).ReadSessionView(types.SessionViewInput{SessionPath: orchd.Some(path)})
 	if view == nil || len(view.Entries) == 0 || len(view.Entries) != 1 || len(view.Entries[0].ToolCalls) == 0 {
 		t.Fatalf("view = %+v", view)
 	}
@@ -208,7 +209,7 @@ func TestPiTrustFileKeepsKeyOrder(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if err := writeTrustEntry(trustFile, cwd); err != nil {
+	if err := adapters.XwriteTrustEntry(trustFile, cwd); err != nil {
 		t.Fatal(err)
 	}
 	data, err := os.ReadFile(trustFile)

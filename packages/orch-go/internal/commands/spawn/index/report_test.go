@@ -1,10 +1,11 @@
-package index
+package index_test
 
 import (
 	"context"
 	"encoding/json"
 	"fmt"
 	"github.com/BryanCE/orch/packages/orch-go/internal/commands/commandstest"
+	"github.com/BryanCE/orch/packages/orch-go/internal/commands/spawn/index"
 	"path/filepath"
 	"slices"
 	"strings"
@@ -52,7 +53,7 @@ func TestSpawnLogger(t *testing.T) {
 
 func TestConfirmAgentsCameUpWithoutStartupSignalWaitsForNoAgent(t *testing.T) {
 	services := types.DaemonClient{Logger: &taggedLogger{}}
-	up, known, err := confirmAgentsCameUp(context.Background(), services, orchd.HarnessTraits{Id: "pi"}, []spawnedAgent{{Key: "a"}}, false)
+	up, known, err := index.ConfirmAgentsCameUp(context.Background(), services, orchd.HarnessTraits{Id: "pi"}, []index.SpawnedAgent{{Key: "a"}}, false)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -62,39 +63,39 @@ func TestConfirmAgentsCameUpWithoutStartupSignalWaitsForNoAgent(t *testing.T) {
 }
 
 func TestRegisteredCount(t *testing.T) {
-	agent := spawnedAgent{Key: "a"}
-	if got := registeredCount(nil); got == nil || *got != 0 {
+	agent := index.SpawnedAgent{Key: "a"}
+	if got := index.RegisteredCount(nil); got == nil || *got != 0 {
 		t.Errorf("an empty fleet registered 0, got %v", got)
 	}
-	known := []harnessConfirmation{{Up: []spawnedAgent{agent, agent}, Known: true}, {Up: []spawnedAgent{agent}, Known: true}}
-	if got := registeredCount(known); got == nil || *got != 3 {
+	known := []index.HarnessConfirmation{{Up: []index.SpawnedAgent{agent, agent}, Known: true}, {Up: []index.SpawnedAgent{agent}, Known: true}}
+	if got := index.RegisteredCount(known); got == nil || *got != 3 {
 		t.Errorf("registeredCount = %v", got)
 	}
-	unknown := append(known, harnessConfirmation{Known: false})
-	if got := registeredCount(unknown); got != nil {
+	unknown := append(known, index.HarnessConfirmation{Known: false})
+	if got := index.RegisteredCount(unknown); got != nil {
 		t.Errorf("a harness that cannot say makes the count unknown, got %v", *got)
 	}
 }
 
 func TestCreatedAgents(t *testing.T) {
 	branch := "orch/x"
-	agents := []spawnedAgent{{Key: "k", Handle: "h", Name: "n", Cwd: "/c", Branch: orchd.Some(branch)}}
-	views := createdAgents(agents)
+	agents := []index.SpawnedAgent{{Key: "k", Handle: "h", Name: "n", Cwd: "/c", Branch: orchd.Some(branch)}}
+	views := index.CreatedAgents(agents)
 	if len(views) != 1 || views[0].Key != "k" || views[0].Handle != "h" || views[0].Name != "n" || views[0].Cwd != "/c" || !views[0].Branch.Set || views[0].Branch.Value != branch {
 		t.Errorf("createdAgents = %+v", views)
 	}
-	if len(createdAgents(nil)) != 0 {
+	if len(index.CreatedAgents(nil)) != 0 {
 		t.Error("no agents is no views")
 	}
-	targets := pinTargets(agents, orchd.Optional[orchd.StartupSignal]{})
+	targets := index.PinTargets(agents, orchd.Optional[orchd.StartupSignal]{})
 	if len(targets) != 1 || targets[0].Key != "k" || targets[0].Name != "n" {
 		t.Errorf("pinTargets = %+v", targets)
 	}
 }
 
 func TestReportShortfallPlacedEnough(t *testing.T) {
-	reportShortfall(&taggedLogger{}, 2, 2)
-	reportShortfall(&taggedLogger{}, 2, 3)
+	index.ReportShortfall(&taggedLogger{}, 2, 2)
+	index.ReportShortfall(&taggedLogger{}, 2, 3)
 }
 
 // servePinAnswers starts a fake orchd that answers agent-wait as reached says and set-model with an applied model.
@@ -202,7 +203,7 @@ func TestPinModelsWithoutStartupSignalSetsAtOnce(t *testing.T) {
 }
 
 func TestWriteNotes(t *testing.T) {
-	WriteNotes(nil)
+	index.WriteNotes(nil)
 }
 
 // headlessFleetJSON is the fleet orchd answers a headless launch of two pi agents with, on a bridge start-up signal.
@@ -274,7 +275,7 @@ func TestTwoAgentsOneReachedAndOneNotCountsTheOne(t *testing.T) {
 	settings.Links.ConnectTimeoutS = 1
 	settings.Links.RequestTimeoutMS = 5000
 	services := types.DaemonClient{OrchDir: types.OrchDir(dir), Settings: fixedSettings{settings: settings}, Logger: &taggedLogger{}}
-	var spawned Spawned
+	var spawned index.Spawned
 	if err := json.Unmarshal([]byte(headlessFleetJSON), &spawned); err != nil {
 		t.Fatal(err)
 	}
@@ -284,7 +285,7 @@ func TestTwoAgentsOneReachedAndOneNotCountsTheOne(t *testing.T) {
 	t.Cleanup(func() { commands.ExitCode = savedExit })
 	var reportErr error
 	out := commandstest.Capture(commands.Stdout, func() {
-		reportErr = reportHeadlessSpawn(t.Context(), services, spawn.SpawnRequest{JSON: true}, spawned)
+		reportErr = index.ReportHeadlessSpawn(t.Context(), services, spawn.SpawnRequest{JSON: true}, spawned)
 	})
 	if reportErr != nil {
 		t.Fatal(reportErr)

@@ -1,7 +1,8 @@
-package control
+package control_test
 
 import (
 	"encoding/json"
+	"github.com/BryanCE/orch/packages/orch-go/internal/commands/control"
 	"os"
 	"path/filepath"
 	"testing"
@@ -11,10 +12,10 @@ import (
 )
 
 func TestPipedText(t *testing.T) {
-	if got := PipedText("alpha", "", "done"); got != "[piped from alpha] done" {
+	if got := control.PipedText("alpha", "", "done"); got != "[piped from alpha] done" {
 		t.Errorf("no instruction = %q", got)
 	}
-	if got := PipedText("alpha", "review this", "done"); got != "[piped from alpha] review this\ndone" {
+	if got := control.PipedText("alpha", "review this", "done"); got != "[piped from alpha] review this\ndone" {
 		t.Errorf("with instruction = %q", got)
 	}
 }
@@ -24,18 +25,18 @@ func TestDispatchFlags(t *testing.T) {
 		Flags:      cli.ParsedFlags{Switches: map[string]bool{"--raw": true, "--json": true, "--keep-context": true}, Singles: map[string]string{"--file": "prompt.md", "--rename": "beta"}, Lists: map[string][]string{"--with": {"a", "b"}}},
 		Positional: []string{"target", "do", "it"},
 	}
-	flags := DispatchFlags(invocation)
+	flags := control.DispatchFlags(invocation)
 	checkDispatchSwitches(t, flags)
 	checkDispatchValues(t, flags)
 	checkDispatchWithPaths(t, flags)
 	if len(flags.Positional) != 3 {
 		t.Errorf("Positional = %v", flags.Positional)
 	}
-	checkBareDispatchFlags(t, DispatchFlags(cli.Invocation{Flags: cli.ParsedFlags{}}))
+	checkBareDispatchFlags(t, control.DispatchFlags(cli.Invocation{Flags: cli.ParsedFlags{}}))
 }
 
 // checkDispatchSwitches asserts the boolean dispatch flags were read.
-func checkDispatchSwitches(t *testing.T, flags dispatchFlagSet) {
+func checkDispatchSwitches(t *testing.T, flags control.DispatchFlagSet) {
 	t.Helper()
 	if !flags.Raw || !flags.JSON || !flags.KeepContext {
 		t.Errorf("booleans = %+v", flags)
@@ -43,7 +44,7 @@ func checkDispatchSwitches(t *testing.T, flags dispatchFlagSet) {
 }
 
 // checkDispatchValues asserts the --file and --rename values were read.
-func checkDispatchValues(t *testing.T, flags dispatchFlagSet) {
+func checkDispatchValues(t *testing.T, flags control.DispatchFlagSet) {
 	t.Helper()
 	if !flags.PromptFile.Set || flags.PromptFile.Value != "prompt.md" || !flags.Rename.Set || flags.Rename.Value != "beta" {
 		t.Errorf("values = %+v", flags)
@@ -51,7 +52,7 @@ func checkDispatchValues(t *testing.T, flags dispatchFlagSet) {
 }
 
 // checkDispatchWithPaths asserts the --with paths were read in order.
-func checkDispatchWithPaths(t *testing.T, flags dispatchFlagSet) {
+func checkDispatchWithPaths(t *testing.T, flags control.DispatchFlagSet) {
 	t.Helper()
 	if len(flags.WithPaths) != 2 || flags.WithPaths[0] != "a" || flags.WithPaths[1] != "b" {
 		t.Errorf("WithPaths = %v", flags.WithPaths)
@@ -59,7 +60,7 @@ func checkDispatchWithPaths(t *testing.T, flags dispatchFlagSet) {
 }
 
 // checkBareDispatchFlags asserts that no dispatch flag is set when none was given.
-func checkBareDispatchFlags(t *testing.T, bare dispatchFlagSet) {
+func checkBareDispatchFlags(t *testing.T, bare control.DispatchFlagSet) {
 	t.Helper()
 	if bare.Raw || bare.JSON || bare.KeepContext || bare.PromptFile.Set || bare.Rename.Set || len(bare.WithPaths) != 0 {
 		t.Errorf("bare flags = %+v", bare)
@@ -67,11 +68,11 @@ func checkBareDispatchFlags(t *testing.T, bare dispatchFlagSet) {
 }
 
 func TestPromptBody(t *testing.T) {
-	typed, err := promptBody(dispatchFlagSet{Positional: []string{"target", "do", "the", "thing"}})
+	typed, err := control.PromptBody(control.DispatchFlagSet{Positional: []string{"target", "do", "the", "thing"}})
 	if err != nil || typed != "do the thing" {
 		t.Errorf("typed = %q, %v", typed, err)
 	}
-	empty, err := promptBody(dispatchFlagSet{Positional: []string{"target"}})
+	empty, err := control.PromptBody(control.DispatchFlagSet{Positional: []string{"target"}})
 	if err != nil || empty != "" {
 		t.Errorf("empty = %q, %v", empty, err)
 	}
@@ -79,11 +80,11 @@ func TestPromptBody(t *testing.T) {
 	if err := os.WriteFile(file, []byte("from a file"), 0o600); err != nil {
 		t.Fatal(err)
 	}
-	fromFile, err := promptBody(dispatchFlagSet{Positional: []string{"target"}, PromptFile: orchd.Some(file)})
+	fromFile, err := control.PromptBody(control.DispatchFlagSet{Positional: []string{"target"}, PromptFile: orchd.Some(file)})
 	if err != nil || fromFile != "from a file" {
 		t.Errorf("fromFile = %q, %v", fromFile, err)
 	}
-	if _, err := promptBody(dispatchFlagSet{Positional: []string{"target", "typed"}, PromptFile: orchd.Some(file)}); err == nil || err.Error() != "Give the prompt as arguments or as --file, not both." {
+	if _, err := control.PromptBody(control.DispatchFlagSet{Positional: []string{"target", "typed"}, PromptFile: orchd.Some(file)}); err == nil || err.Error() != "Give the prompt as arguments or as --file, not both." {
 		t.Errorf("both = %v", err)
 	}
 }

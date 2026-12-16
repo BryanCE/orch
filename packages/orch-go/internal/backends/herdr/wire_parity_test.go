@@ -1,8 +1,9 @@
-package herdr
+package herdr_test
 
 import (
 	"testing"
 
+	"github.com/BryanCE/orch/packages/orch-go/internal/backends/herdr"
 	"github.com/BryanCE/orch/packages/orch-go/internal/parity"
 )
 
@@ -11,7 +12,7 @@ func TestReadNotificationAnswerParity(t *testing.T) {
 		switch call.Fn {
 		case "readNotificationAnswer":
 			t.Run(call.Fn, func(t *testing.T) {
-				parity.Same(t, call, ReadNotificationAnswer(parity.Arg[string](t, call, 0)))
+				parity.Same(t, call, herdr.ReadNotificationAnswer(parity.Arg[string](t, call, 0)))
 			})
 		case "ParsePane", "ParseTab", "ParsePaneListReply", "ParseTabListReply",
 			"ParseAgentListReply", "ParseProcessInfoReply", "ParseNotificationAnswer",

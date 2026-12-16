@@ -9,22 +9,8 @@ import (
 )
 
 // LaunchCompaction builds a compaction role that sets one point per launch.
-func LaunchCompaction(launchAt func(float64) types.CompactionLaunch, envNames []string) types.CompactionRole {
-	return compactionRole{launchAt: launchAt, envNames: envNames}
-}
-
-type compactionRole struct {
-	launchAt func(float64) types.CompactionLaunch
-	envNames []string
-}
-
-func (r compactionRole) EnvNames() []string { return r.envNames }
-func (r compactionRole) Launch(points map[string]float64, model orchd.Optional[string]) types.CompactionLaunch {
-	tokens, ok := points[model.Value]
-	if !model.Set || !ok {
-		return types.CompactionLaunch{Env: map[string]string{}, Args: []string{}}
-	}
-	return r.launchAt(tokens)
+func LaunchCompaction(launchAt func(float64) types.CompactionLaunch, envNames []string) *types.CompactionRole {
+	return &types.CompactionRole{EnvNames: envNames, LaunchAt: launchAt}
 }
 
 // BuildInteractiveArgv builds an interactive harness command.

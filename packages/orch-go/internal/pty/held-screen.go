@@ -6,26 +6,24 @@ import (
 
 	"tuios.dev/vt"
 	"tuios.dev/vt/snapshot"
-
-	"github.com/BryanCE/orch/packages/orch-go/internal/types"
 )
 
 // noScrollback is how a snapshot capture is told to carry no scrollback row: zero asks for its default.
 const noScrollback = -1
 
-// heldScreen is a held PTY's screen on the tuios terminal emulator: the one place that knows
+// HeldScreen is a held PTY's screen on the tuios terminal emulator: the one place that knows
 // the emulator. The TypeScript side draws on @xterm/headless and serializes with its addon.
-type heldScreen struct {
+type HeldScreen struct {
 	mu       sync.Mutex
 	terminal vt.Terminal
 }
 
 // HeldScreens opens the screen of one held PTY.
-func HeldScreens(cols, rows, scrollback int64) types.HeldScreen {
-	return &heldScreen{terminal: vt.NewWithScrollback(int(cols), int(rows), int(scrollback))}
+func HeldScreens(cols, rows, scrollback int64) *HeldScreen {
+	return &HeldScreen{terminal: vt.NewWithScrollback(int(cols), int(rows), int(scrollback))}
 }
 
-func (s *heldScreen) Write(data string) error {
+func (s *HeldScreen) Write(data string) error {
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	_, err := s.terminal.Write([]byte(data))
@@ -35,25 +33,25 @@ func (s *heldScreen) Write(data string) error {
 	return err
 }
 
-func (s *heldScreen) Resize(cols, rows int64) {
+func (s *HeldScreen) Resize(cols, rows int64) {
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	s.terminal.Resize(int(cols), int(rows))
 }
 
-func (s *heldScreen) Cols() int64 {
+func (s *HeldScreen) Cols() int64 {
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	return int64(s.terminal.Width())
 }
 
-func (s *heldScreen) Rows() int64 {
+func (s *HeldScreen) Rows() int64 {
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	return int64(s.terminal.Height())
 }
 
-func (s *heldScreen) LastLines(lines int64) string {
+func (s *HeldScreen) LastLines(lines int64) string {
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	if lines <= 0 {
@@ -76,7 +74,7 @@ func (s *heldScreen) LastLines(lines int64) string {
 	return strings.Join(append(above, shown...), "\n")
 }
 
-func (s *heldScreen) Serialize(scrollback int64) string {
+func (s *HeldScreen) Serialize(scrollback int64) string {
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	carried := int(scrollback)
@@ -87,7 +85,7 @@ func (s *heldScreen) Serialize(scrollback int64) string {
 	return string(snapshot.Replay(state))
 }
 
-func (s *heldScreen) Dispose() error {
+func (s *HeldScreen) Dispose() error {
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	return s.terminal.Close()

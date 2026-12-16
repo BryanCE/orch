@@ -186,7 +186,7 @@ func mergeEnv(base, extra map[string]string) map[string]string {
 type sessionLinkEvents struct {
 	state    *DaemonState
 	key      string
-	screen   types.PtyScreen
+	screen   *HeldWriter
 	setAside *setAsideSlot
 	logger   types.Logger
 	logPath  string
@@ -196,7 +196,7 @@ type sessionLinkEvents struct {
 
 // newSessionLinkEvents makes the event sink of one agent's session. screen is nil when the agent has no
 // screen orchd paints.
-func newSessionLinkEvents(state *DaemonState, key string, screen types.PtyScreen, setAside *setAsideSlot) *sessionLinkEvents {
+func newSessionLinkEvents(state *DaemonState, key string, screen *HeldWriter, setAside *setAsideSlot) *sessionLinkEvents {
 	return &sessionLinkEvents{
 		state:    state,
 		key:      key,
@@ -394,7 +394,7 @@ func StartSessionAgent(ctx context.Context, state *DaemonState, adapter types.Ag
 	process := connection.Process()
 	initialSettings := sessionCtx.Settings()
 	cols, rows := initialSettings.Pty.Cols, initialSettings.Pty.Rows
-	var screen types.PtyScreen
+	var screen *HeldWriter
 	launched, err := held.RecordHeld(ctx, state.Records(), recording, adapter, opts, key, process.Pid, state.Clock)
 	if err == nil {
 		screen, err = state.Held.OpenScreen(key, types.PtyScreenSize{Cols: cols, Rows: rows})
@@ -551,7 +551,7 @@ func adoptTerminal(ctx context.Context, state *DaemonState, adapter types.AgentA
 		}
 	}
 	terminal := terminalControl{state: state, adapter: adapter, key: key, quit: quit, opts: opts}
-	opened, err := session.Open(ctx, newSessionLinkEvents(state, key, nil, &setAsideSlot{}), terminal)
+	opened, err := session.Open(ctx, newSessionLinkEvents(state, key, nil, &setAsideSlot{}), terminal.Relaunch)
 	if err != nil {
 		session.Release()
 		return err
@@ -586,24 +586,9 @@ func adoptTerminal(ctx context.Context, state *DaemonState, adapter types.AgentA
 	return reportAttached(ctx, state, key, link, opened.SessionId)
 }
 
-// preparedTerminal is a terminal agent's session, opened before its terminal program starts.
-type preparedTerminal struct {
-	program []string
-	env     map[string]string
-	opts    types.BackendSpawnOpts
-	adopt   func(ctx context.Context) error
-	abandon func()
-}
-
-func (prepared *preparedTerminal) Program() []string               { return prepared.program }
-func (prepared *preparedTerminal) Env() map[string]string          { return prepared.env }
-func (prepared *preparedTerminal) Opts() types.BackendSpawnOpts    { return prepared.opts }
-func (prepared *preparedTerminal) Adopt(ctx context.Context) error { return prepared.adopt(ctx) }
-func (prepared *preparedTerminal) Abandon()                        { prepared.abandon() }
-
 // PrepareTerminal opens a terminal agent's session on its harness's server: a fresh one, or the one
 // sessionID names. What the terminal runs and needs comes back with it.
-func PrepareTerminal(ctx context.Context, state *DaemonState, adapter types.AgentAdapter, role types.TerminalAttachRole, opts types.BackendSpawnOpts, sessionID orchd.Optional[string]) (types.PreparedTerminal, error) {
+func PrepareTerminal(ctx context.Context, state *DaemonState, adapter types.AgentAdapter, role types.TerminalAttachRole, opts types.BackendSpawnOpts, sessionID orchd.Optional[string]) (*types.PreparedTerminal, error) {
 	key, err := held.HeldKeyOf(adapter, opts)
 	if err != nil {
 		return nil, err
@@ -630,14 +615,14 @@ func PrepareTerminal(ctx context.Context, state *DaemonState, adapter types.Agen
 	}
 	launched := opts
 	launched.Env = mergeEnv(opts.Env, session.Env())
-	return &preparedTerminal{
-		program: session.Argv(),
-		env:     session.Env(),
-		opts:    launched,
-		adopt: func(ctx context.Context) error {
+	return &types.PreparedTerminal{
+		Program: session.Argv(),
+		Env:     session.Env(),
+		Opts:    launched,
+		Adopt: func(ctx context.Context) error {
 			return adoptTerminal(ctx, state, adapter, key, session, launched)
 		},
-		abandon: session.Release,
+		Abandon: session.Release,
 	}, nil
 }
 
@@ -648,12 +633,12 @@ func StartAttachedTerminal(ctx context.Context, state *DaemonState, adapter type
 	if err != nil {
 		return backends.LaunchedAgent{}, err
 	}
-	program := prepared.Program()
+	program := prepared.Program
 	if len(program) == 0 {
 		prepared.Abandon()
 		return backends.LaunchedAgent{}, fmt.Errorf("harness %s gave an empty terminal program", adapter.Id)
 	}
-	launched, err := held.StartHeldAgent(ctx, state.Records(), state.Held, adapter, prepared.Opts(), recording, &held.HeldProgram{File: program[0], Args: program[1:]}, state.Clock)
+	launched, err := held.StartHeldAgent(ctx, state.Records(), state.Held, adapter, prepared.Opts, recording, &held.HeldProgram{File: program[0], Args: program[1:]}, state.Clock)
 	if err != nil {
 		prepared.Abandon()
 		return backends.LaunchedAgent{}, err
@@ -667,7 +652,7 @@ func StartAttachedTerminal(ctx context.Context, state *DaemonState, adapter type
 // TerminalPreparer is the spawn path's preparer: a terminal agent whose harness attaches its terminal program
 // to a server orchd holds gets its session first.
 func TerminalPreparer(state *DaemonState) types.TerminalPreparer {
-	return func(ctx context.Context, adapter types.AgentAdapter, opts types.BackendSpawnOpts) (types.PreparedTerminal, error) {
+	return func(ctx context.Context, adapter types.AgentAdapter, opts types.BackendSpawnOpts) (*types.PreparedTerminal, error) {
 		role := TerminalAttach(adapter)
 		if role == nil || types.FormStdio(opts.Form) != types.StdioKindTerminal {
 			return nil, nil

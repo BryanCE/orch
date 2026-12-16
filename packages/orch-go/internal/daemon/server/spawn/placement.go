@@ -297,7 +297,7 @@ func SpawnOneIntoTab(ctx context.Context, db *store.Store, book *presence.Book, 
 			for name, value := range env {
 				launchEnv[name] = value
 			}
-			for name, value := range terminal.Env() {
+			for name, value := range terminal.Env {
 				launchEnv[name] = value
 			}
 		}
@@ -307,7 +307,7 @@ func SpawnOneIntoTab(ctx context.Context, db *store.Store, book *presence.Book, 
 		}
 		opts := spawnOptsOf(orchDir, spec, key, launchEnv, thinking)
 		if terminal != nil {
-			opts.Program = terminal.Program()
+			opts.Program = terminal.Program
 		}
 		return launchSpawnBackend(ctx, spec, opts, place)
 	}()

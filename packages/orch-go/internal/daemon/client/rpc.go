@@ -163,9 +163,9 @@ type SubscribeOptions struct {
 	ReconnectCapMs  int64
 }
 
-// subscription is a live event subscription: the connection it holds, the retry it waits on, and
+// Subscription is a live event subscription: the connection it holds, the retry it waits on, and
 // the last event it passed on.
-type subscription struct {
+type Subscription struct {
 	mu       sync.Mutex
 	closed   bool
 	conn     net.Conn
@@ -179,7 +179,7 @@ type subscription struct {
 }
 
 // Close stops the subscription and drops its connection.
-func (s *subscription) Close() {
+func (s *Subscription) Close() {
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	s.closed = true
@@ -194,22 +194,22 @@ func (s *subscription) Close() {
 }
 
 // LastSeq is the sequence number of the last event the subscription passed on.
-func (s *subscription) LastSeq() int64 {
+func (s *Subscription) LastSeq() int64 {
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	return s.lastSeq
 }
 
-func (s *subscription) isClosed() bool {
+func (s *Subscription) isClosed() bool {
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	return s.closed
 }
 
 // newSubscription makes a subscription that resumes from the options' place, waiting between reconnects as they say.
-func newSubscription(options SubscribeOptions) *subscription {
+func newSubscription(options SubscribeOptions) *Subscription {
 	baseWait, capWait := reconnectWaits(options)
-	return &subscription{place: options.Place, baseWait: baseWait, capWait: capWait, delay: baseWait}
+	return &Subscription{place: options.Place, baseWait: baseWait, capWait: capWait, delay: baseWait}
 }
 
 // reconnectWaits is the first and the largest wait between reconnects.
@@ -218,7 +218,7 @@ func reconnectWaits(options SubscribeOptions) (time.Duration, time.Duration) {
 }
 
 // attach holds conn as the live connection and returns the place to resume from; false when closed.
-func (s *subscription) attach(conn net.Conn) (*orchd.EventLogPlace, bool) {
+func (s *Subscription) attach(conn net.Conn) (*orchd.EventLogPlace, bool) {
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	if s.closed {
@@ -229,7 +229,7 @@ func (s *subscription) attach(conn net.Conn) (*orchd.EventLogPlace, bool) {
 }
 
 // detach drops conn as the live connection when it still is.
-func (s *subscription) detach(conn net.Conn) {
+func (s *Subscription) detach(conn net.Conn) {
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	if s.conn == conn {
@@ -238,7 +238,7 @@ func (s *subscription) detach(conn net.Conn) {
 }
 
 // scheduleRetry calls connect after the current wait, then doubles the wait up to the cap.
-func (s *subscription) scheduleRetry(connect func()) {
+func (s *Subscription) scheduleRetry(connect func()) {
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	if s.closed {
@@ -250,7 +250,7 @@ func (s *subscription) scheduleRetry(connect func()) {
 }
 
 // recordEvent keeps the sequence and place of an event and returns the last sequence number.
-func (s *subscription) recordEvent(held wire.EventLine) int64 {
+func (s *Subscription) recordEvent(held wire.EventLine) int64 {
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	if held.Seq.Set {
@@ -263,14 +263,14 @@ func (s *subscription) recordEvent(held wire.EventLine) int64 {
 }
 
 // forgetPlace drops the place, so the next subscription starts from the daemon's current state.
-func (s *subscription) forgetPlace() {
+func (s *Subscription) forgetPlace() {
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	s.place = nil
 }
 
 // adoptReply takes the log the daemon confirmed for this subscription and resets the wait.
-func (s *subscription) adoptReply(held wire.ReplyLine, id int64) {
+func (s *Subscription) adoptReply(held wire.ReplyLine, id int64) {
 	if !held.Id.Set || held.Id.Value != id {
 		return
 	}
@@ -288,7 +288,7 @@ func IgnoreRefusal(string) {}
 
 // follower runs one subscription: it connects, sends the subscribe request, and hands each line on.
 type follower struct {
-	sub       *subscription
+	sub       *Subscription
 	ctx       context.Context
 	orchDir   string
 	options   SubscribeOptions
@@ -300,7 +300,7 @@ type follower struct {
 // SubscribeEvents follows the daemon's events. It reconnects with a doubling wait, resuming from the
 // last event it passed on, until the caller closes it. onRefused gets the reason when the daemon
 // refuses the subscription, and the subscription ends.
-func SubscribeEvents(ctx context.Context, orchDir string, options SubscribeOptions, onEvent func(event types.NotifyEvent, seq int64), onRefused func(reason string)) types.EventSubscription {
+func SubscribeEvents(ctx context.Context, orchDir string, options SubscribeOptions, onEvent func(event types.NotifyEvent, seq int64), onRefused func(reason string)) *Subscription {
 	sub := newSubscription(options)
 	follow := &follower{sub: sub, ctx: ctx, orchDir: orchDir, options: options, onEvent: onEvent, onRefused: onRefused}
 	go follow.connect()

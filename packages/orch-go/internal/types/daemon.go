@@ -76,12 +76,6 @@ type RpcServer interface {
 	TcpEndpoint() string
 }
 
-// EventSubscription is an event subscription.
-type EventSubscription interface {
-	Close()
-	LastSeq() int64
-}
-
 // DaemonRegistration is the machine-wide daemon registration.
 type DaemonRegistration = orchd.DaemonRegistration
 

@@ -129,12 +129,6 @@ type HarnessIdentity struct {
 	Tools       ToolVocabulary `json:"tools"`
 }
 
-// HarnessBridge is what a composition root gets back.
-type HarnessBridge interface {
-	OwnKey() *string
-	Worker() bool
-}
-
 // PeerSummary is a compact peer listing.
 type PeerSummary struct {
 	Key            string                  `json:"key"`

@@ -275,7 +275,7 @@ func backendRoles(backend registry.Backend) []string {
 		{"spaceHome", offered(backend.SpaceHome())},
 		{"identity", offered(backend.Identity())},
 		{"handleLookup", offered(backend.HandleLookup())},
-		{"logPruning", offered(backend.LogPruning())},
+		{"logPruning", backend.LogPruning() != nil},
 		{"versionInfo", offered(backend.VersionInfo())},
 		{"serverInfo", offered(backend.ServerInfo())},
 	} {

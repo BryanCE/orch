@@ -346,6 +346,7 @@ func (o *opencodeServerOwner) Borrow(ctx context.Context, open types.SessionOpen
 	}
 	return s, release, nil
 }
+
 // serverEnv is this process's environment for the server, with the server password in place of the
 // legacy one.
 func serverEnv(password string) map[string]string {

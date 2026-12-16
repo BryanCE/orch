@@ -6,9 +6,9 @@ import (
 	"testing"
 
 	"github.com/BryanCE/orch/packages/orch-go/internal/daemon/client/clienttest"
+	"github.com/BryanCE/orch/packages/orch-go/internal/log/logtest"
 	"github.com/BryanCE/orch/packages/orch-go/internal/parity"
 	"github.com/BryanCE/orch/packages/orch-go/internal/types"
-	"github.com/BryanCE/orch/packages/orch-go/internal/log/logtest"
 )
 
 func TestDaemonClientParity(t *testing.T) {

@@ -7,6 +7,7 @@ import (
 	"github.com/BryanCE/orch/packages/orch-go/internal/refusal"
 	"io/fs"
 	"os"
+	"os/exec"
 	"strings"
 
 	"github.com/BryanCE/orch/packages/orch-go/internal/cli"
@@ -200,7 +201,7 @@ func commandHandlers(reg *settings.Registry, version string, prompter setup.Prom
 		return commands.CmdGrant(ctx, services, args, commands.GrantTerminalOn(os.Stdin))
 	}
 	lock := func(ctx context.Context, services types.Services, args []string) error {
-		code, err := commands.CmdLock(ctx, services, args, commands.RunShell)
+		code, err := commands.CmdLock(ctx, services, args, commands.ShellOn(exec.CommandContext))
 		if err != nil {
 			return err
 		}

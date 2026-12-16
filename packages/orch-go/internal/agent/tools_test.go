@@ -6,6 +6,7 @@ import (
 	"runtime"
 	"testing"
 
+	"github.com/BryanCE/orch/packages/orch-go/internal/log/logtest"
 	"github.com/BryanCE/orch/packages/orch-go/internal/orchd"
 	"github.com/BryanCE/orch/packages/orch-go/internal/types"
 )
@@ -66,7 +67,7 @@ func TestRegisterAgentToolsOrchAsk(t *testing.T) {
 	harness := newAgentToolsHarness()
 	daemon := &agentToolsDaemonFake{}
 	identity := types.HarnessIdentity{AgentID: "agent"}
-	presence := createAgentPresence(presenceOptions{Identity: identity, Daemon: daemon})
+	presence := createAgentPresence(presenceOptions{Logger: logtest.Discard{}, Identity: identity, Daemon: daemon})
 	daemon.presence = presence
 	var notified []orchd.NotifyRequest
 	if _, err := registerAgentTools(harness, presence, types.AgentToolsOptions{
@@ -105,7 +106,7 @@ func TestRegisterAgentToolsOrchAsk(t *testing.T) {
 func TestToolExecutionStartRecordsWrites(t *testing.T) {
 	harness := newAgentToolsHarness()
 	identity := types.HarnessIdentity{AgentID: "agent"}
-	presence := createAgentPresence(presenceOptions{Identity: identity, Daemon: &agentToolsDaemonFake{}})
+	presence := createAgentPresence(presenceOptions{Logger: logtest.Discard{}, Identity: identity, Daemon: &agentToolsDaemonFake{}})
 	if _, err := registerAgentTools(harness, presence, types.AgentToolsOptions{Daemon: &agentToolsDaemonFake{}, Identity: identity}, nil); err != nil {
 		t.Fatal(err)
 	}

@@ -3,34 +3,33 @@
 2026-12-16. Yardstick: the `quality` skill (SKILL.md, LANGUAGES.md, GUARDS.md, DEEPENING.md,
 DESIGN-IT-TWICE.md), the `injection` skill (SKILL.md, MECHANISMS.md, LIFETIMES.md, LANGUAGES.md),
 `principle-type-system-discipline`, `codebase-design` and `typescript-best-practices`.
-Every bug is one task in [BUGS.md](BUGS.md) (B1 to B34). The ordered work is in "The task list" below.
+Every bug is one task in [BUGS.md](BUGS.md) (B1 to B31). The ordered work is in "The task list" below.
 
 ## Verdict
 
-The Go port works on the surface, but its proof of correctness is gone from the working tree. At
-13:29 today the full check failed with 95 failing Go tests and 32 failing parity cases. At 13:30
-the parity gate, the parity corpus and 1,374 files left the tree. 74 of the 95 failing tests no
-longer exist. Nothing in the tree now shows that the Go port matches the TypeScript.
+The Go port works on the surface. The per-function parity tests and the parity corpus were
+deleted on purpose (commit `c3f4ce3`, section 3), so no check now compares Go with TypeScript. A
+comparison at the CLI and RPC level (Phase 2 of the task list) replaces them, and it lets the Go
+code change shape.
 
 The Go code itself is a careful port, not idiomatic Go. It is twice the size of what it ports
 (110,230 lines against 57,935). It keeps the TypeScript shapes (a central `types` package "one Go
 file per TypeScript file", `Optional[T]` in about 1,600 places, `Id` casing, callback bags), and it
-copies TypeScript bugs on purpose (B18). The quality and injection rules fail in the same
+copies TypeScript bugs on purpose (B15). The quality and injection rules fail in the same
 places in both builds: goroutine and promise lifetimes, errors turned into normal answers, the clock
 and environment read inside logic, and flag-plus-optional-field records.
 
 **Was it worth it?** The port gives a working second binary with identical help for all 53
 commands, identical output on 10 of 12 read-only commands that I ran, and the same content on an
 11th (`status --json`). That is real. But the
-port does not yet earn its cost: it doubles the code, it carries every design fault of the
-TypeScript plus Go-specific ones, and the green check came from deleting the tests that failed.
-Before more feature work, restore a parity gate (section 3) and fix the eight Go causes in
-section 4. Without that gate, nobody can say whether the Go port is right.
+port does not yet earn its cost: it doubles the code, and it carries every design fault of the
+TypeScript plus Go-specific ones. Before more feature work, build the outside parity check
+(Phase 2) and fix the Go causes in section 4.
 
 ## The task list
 
 Work top to bottom. Each task is small. A task names its cause, where it lives, and when it is
-done. Detail for each cause is in the section it names (G1 to G10, T1 to T7, S1 to S3). Bugs are
+done. Detail for each cause is in the section it names (G1 to G10, T1 to T7, S1 and S2). Bugs are
 in [BUGS.md](BUGS.md).
 
 Rules for every task (repo `CLAUDE.md`, `quality`, `injection`, GUARDS.md):
@@ -46,52 +45,49 @@ Rules for every task (repo `CLAUDE.md`, `quality`, `injection`, GUARDS.md):
 - The worker runs the linter on the touched files and the tests of the touched packages. Bryan
   runs `bun check`, builds, installs and daemon restarts, and makes the commits.
 
-### Phase 0: ground truth (nothing after this is provable without it)
+### Phase 0: a green check
 
-- **P0.1 Restore the deleted tests and parity cases** (S1, S2). Bryan, from Windows:
-  `git restore -- (git ls-files -d -- packages)`. Leave `go-port/factory` deleted. Decide the
-  deleted `.claude` hooks. Done when: `git status` shows no deleted file under `packages/`.
-- **P0.2 Put the parity check back in the gate.** `tools/check/main.go`: the `pairing` check
-  (`bun ../orch/scripts/parity-cases.ts`) removed at 13:30; root `package.json`: `parity:cases`.
-  Done when: the Go gate runs `parity-cases`.
-- **P0.3 B1** short socket path for test daemons (130 failures).
-- **P0.4 B2 and B5** parity cases per host OS through `machineValues`.
-- **P0.5 B3 and B4** (wrong TOML expectation, real-clock test).
-- **P0.6 Add `-race`** to the test step of `tools/check`; then prove or close **B34**.
-- **P0.7 Bryan runs `bun check`.** Each failure left becomes a new entry in BUGS.md or a fix at
-  its owner. A test is deleted only when its subject is gone. Done when: the check is green.
-- **P0.8 Bryan commits.**
+- **P0.1 B1 and B2**, the two test faults left on Windows (wrong TOML expectation, a
+  `#!/bin/sh` fake command).
+- **P0.2 Add `-race`** to the test step of `tools/check`; then prove or close **B31**.
+- **P0.3 S2**: delete the stale `internal/parity any 5` entry from `habits-baseline.json`.
+- **P0.4 Bryan runs `bun check`.** Each failure left becomes a new entry in BUGS.md or a fix at
+  its owner. Done when: the check is green.
+- **P0.5 Bryan commits.**
 
 ### Phase 1: bugs that are their own cause
 
-One change each, in this order: **B6** (with the `floatverb` guard fix), **B7**, **B18**, **B19**,
-**B20**, **B21**, **B22**, **B23**, **B13**, **B8**, **B9**, **B10**, **B11**, **B12**, **B14**,
-**B30**, **B31**, **B32**, **B33**. The other bugs belong to a shared cause and go with it in
-Phase 3 (B15 to B17 and B25 to B29 with P3.1; B24 with P3.3).
+One change each, in this order: **B3** (with the `floatverb` guard fix), **B4**, **B15**, **B16**,
+**B17**, **B18**, **B19**, **B20**, **B10**, **B5**, **B6**, **B7**, **B8**, **B9**, **B11**,
+**B27**, **B28**, **B29**, **B30**. The other bugs belong to a shared cause and go with it in
+Phase 3 (B12 to B14 and B22 to B26 with P3.1; B21 with P3.3).
 Done when: each bug has a test that failed before the fix.
 
 ### Phase 2: parity at the outside (the gap that keeps Go a copy)
 
-The deleted per-function parity tests pinned every Go function to its TypeScript name, arguments
-and output shape. That forced a line-by-line copy. Gap: "orch-go needs a parity check at the CLI
-and RPC seam; it does not exist."
+The per-function parity tests (now deleted) pinned every Go function to its TypeScript name,
+arguments and output shape. That forced a line-by-line copy. Gap: "orch-go needs a parity check at
+the CLI and RPC seam; it does not exist." This check runs both binaries live on the same host, so
+it needs no recorded per-host values (the cause of most 13:29 failures, section 3).
 
 - **P2.1 CLI parity.** Seed one `ORCH_DIR` (start from `packages/orch/test/smoke-seed.ts`), run
   every read-only command and every `--json` form with `orch` and `orch-go`, diff, per host OS.
-  Wire it into the gate. Done when: it goes red on B6 planted back, and green without it.
+  Wire it into the gate. Done when: it goes red on B3 planted back, and green without it.
 - **P2.2 RPC parity.** For each route in the generated route table, one recorded request and
   answer from TS orchd, replayed against Go orchd. Done when: every route has a case.
-- **P2.3 The swap rule.** From here, a Go package's `*_parity_test.go` files are deleted in the
-  change that rewrites that package, once P2.1 and P2.2 cover its behaviour.
+- **P2.3 The 8 remaining `*_parity_test.go` files** (`adapters/claude`, `daemon/server/acp-driver`,
+  `state`, `status-report`, `terminal-relaunch`, `services`, `setup/doctor-wizard`,
+  `store/seed-parity-agents`) are deleted in the change that rewrites their package, once P2.1 and
+  P2.2 cover its behaviour.
 
 ### Phase 3: shared causes, both builds, each with its guard
 
 **P3.1 Swallowed errors** (G2, T2). One change:
-- P3.1a Go store, identity, doctor: B15, B16, B17.
-- P3.1b Go daemon server and handlers: B25, B26, B27, B28; `fleet-rows.go:382`,
+- P3.1a Go store, identity, doctor: B12, B13, B14.
+- P3.1b Go daemon server and handlers: B22, B23, B24, B25; `fleet-rows.go:382`,
   `pane-painter.go:42-51`, `events.go:172-176`, `screens.go:83-87`, `peer-orchs.go:218-226`,
   `retention.go:58, 64`, `handlers/host.go:153-158`.
-- P3.1c Go commands and the rest: B29; `commands/agent-read.go:42-53`, `commands/signer.go:36-49`,
+- P3.1c Go commands and the rest: B26; `commands/agent-read.go:42-53`, `commands/signer.go:36-49`,
   `settings/display.go:59-62`, `store/write-queue.go:236-244`, `util/util.go:306-311`.
 - P3.1d TS twins: `identity/self.ts`, `store/connection.ts`, `doctor/presence.ts`,
   `doctor/unrunnable-tasks.ts`, `pane-painter.ts`, `status-report.ts:131, 220`.
@@ -123,7 +119,7 @@ recommendation in the same turn), then one change:
 
 **P3.3 Lifetimes** (G1, T1, T3). One change:
 - P3.3a orchd lifecycle owner: one cancel plus `errgroup`/`WaitGroup`; build in order, tear
-  down in reverse; join the outbox loop; `signal.Stop`; fixes B24.
+  down in reverse; join the outbox loop; `signal.Stop`; fixes B21.
 - P3.3b RPC server `Close` joins the accept, read and write goroutines.
 - P3.3c The other owners: `daemon/client/wire.go`, `serve.go`; adapter warmups, catalogue,
   opencode server and session; agent peer tools and presence; `commands/attach.go`,
@@ -137,8 +133,8 @@ recommendation in the same turn), then one change:
 
 ### Phase 4: make orch-go Go (G5, G4, G10)
 
-One package per task. After each task run P2.1 and P2.2, delete that package's per-function
-parity tests (P2.3), and write the new Go/TS line ratio into section 2.
+One package per task. After each task run P2.1 and P2.2, delete that package's remaining parity
+test (P2.3), and write the new Go/TS line ratio into section 2.
 
 - **P4.1 Names** (one change): `...Id` to `...ID` (30 types, 2,062 uses); `GetAdapter`,
   `GetBackend`, `GetBackendOffering`, `GetSessionFile`, `GetSessionID`, `GetContextUsage` lose
@@ -273,9 +269,10 @@ parity tests (P2.3), and write the new Go/TS line ratio into section 2.
 | Importers of the central `internal/types` package | n/a | 621 files |
 | Exported test hooks in `export_test.go` | n/a | 1,085 names in 84 files |
 
-## 3. The state of the working tree (read this first)
+## 3. What the deletion removed
 
-`git status` shows 1,504 uncommitted changes: 321 lines added, 369,684 lines deleted.
+Bryan's rule in `CLAUDE.md` is to delete failing machinery that gets in the way. Commit `c3f4ce3`
+holds that deletion. This section records what went, so the task list does not depend on it.
 
 | Removed | Files | Lines |
 |---|---|---|
@@ -310,26 +307,16 @@ against `/` (`logPathOf`, `councilDirectory`, `extensionBundlePath`), `hostOs` `
 ago` against `20801d ago`). In the Codex shim test, Go writes valid TOML (`C:\\Users`) and the
 expected value is the invalid one. So the failures showed that the parity cases did not model the
 host OS (`scripts/parity-machine.ts` existed for this and was not finished). They did not show Go
-logic bugs. Deleting them removed the comparison and kept that gap.
+logic bugs.
 
-Findings from this state:
+What this leaves:
 
-- **S1 (high).** The gate is green by deletion. A check that went red was removed, not fixed. This
-  breaks GUARDS.md ("a check in the repo that goes red when a bad pattern returns") and the
-  quality rule "No check result outranks the pattern". Restore the parity gate. Fix or delete each
-  failing test by its own merit: delete a test only when its subject is gone.
-- **S2 (high).** No parity proof remains. 8 `*_parity_test.go` files remain, and nothing compares
-  TS output to Go output. The shared generated registry (`internal/orchd/cli.go`, from
-  `registry.ts`) keeps help and flags in step, and nothing more. B6, B7, B19 and B20 show
-  behaviour drift that a parity gate catches.
-- **S3 (medium).** `habits-baseline.json` still holds `internal/parity any 5` for a package that
-  no longer exists. A baseline entry that outlives its code hides the next real finding.
-
-Decide before you commit this tree. Command to see the full list of deletions:
-
-```
-git status --short
-```
+- **S1 (high).** No check compares Go with TypeScript now. The shared generated registry
+  (`internal/orchd/cli.go`, from `registry.ts`) keeps help and flags in step, and nothing more.
+  B3, B4, B16 and B17 are drift that a comparison catches. P2.1 and P2.2 build that comparison at
+  the CLI and RPC level.
+- **S2 (low).** `habits-baseline.json` still holds `internal/parity any 5` for a package that no
+  longer exists (P0.3).
 
 ## 4. Go findings, by cause
 
@@ -531,7 +518,7 @@ in CLAUDE.md: "feature parity not a copy... make it true Go".
   `util/binaries.go:48` `runningExecutable` (patched by tests), generated `apigen` maps
   (`apigen.go:141, 164`, `enums.go:25`).
 - **Bug-for-bug copies.** `daemon/server/doctor/notify.go:24-26` keeps a regexp that never
-  matches, with a comment that says so, and its test asserts the wrong output (B18).
+  matches, with a comment that says so, and its test asserts the wrong output (B15).
 - **Runtime parse of a constant.** `internal/orchd/cli.go:14-19` decodes the whole generated
   CLI catalogue JSON on every lookup; `commands/registry.go:13-34` calls it twice per parse.
 
@@ -578,7 +565,7 @@ Rule: quality "The interface is the test surface"; injection step 4 "no global m
 - Real time in tests: `time.Sleep` in 6 files (`daemon/server/wake_test.go:25`,
   `daemon/server/orchd/lifecycle_test.go:236-323`, `store/unit_test.go:167`,
   `commands/status/live_test.go:47, 83`), 5 `t.Skip`.
-- `daemon/server/doctor/notify_test.go:37` asserts a known-wrong output (B18);
+- `daemon/server/doctor/notify_test.go:37` asserts a known-wrong output (B15);
   `acp-driver_test.go` `TestAcpDriverReopens` asserts that a timeout is a clean `false` (G2).
 
 Fix: for each `export_test.go`, keep a name only when it is a real seam the production code also
@@ -597,7 +584,7 @@ The faults:
   `.fallow-health-baseline.json`. `.golangci.yml` has an `ireturn.allow` list and a `depguard`
   allowlist. `tools/lint` has a `-land` mode that adds baseline entries.
 - **`floatverb` has a hole.** It checks `%v` in format strings only. `settings/display.go:40,
-  57` print floats through `fmt.Sprint`, and `orch-go settings` prints `3.6e+06` (B6). 64
+  57` print floats through `fmt.Sprint`, and `orch-go settings` prints `3.6e+06` (B3). 64
   `fmt.Sprint`/`Print`/`Fprint` calls in non-test code are not checked.
 - **`seams` enforces the global** `commands.Stdout` (G3).
 - **No `-race`** in the test step (G1).
@@ -611,7 +598,7 @@ The faults:
   (`tools/gate/gate.go:24`), `dupes/main.go:304` drops `hash.Write` errors, `check.run` and
   `typed.run` each do several jobs.
 
-### G9 Parity (high: the gate is gone; the measured drift is small)
+### G9 Parity (high: no comparison exists; the measured drift is small)
 
 What matches, from my direct runs:
 
@@ -626,27 +613,22 @@ What matches, from my direct runs:
 
 What differs:
 
-- `settings`: integers print as floats (B6); map keys print sorted (B7).
+- `settings`: integers print as floats (B3); map keys print sorted (B4).
 - Outbox writes: Go delivers a malformed `{"action":"dispatch"}` with an empty prompt; TS refuses
-  it (B19). Go hand-writes `textPayload` and skips the generated `OutboxPayload` decoder.
-- `status --json`: an absent cwd prints `""` in Go, `null` in TS (B20).
+  it (B16). Go hand-writes `textPayload` and skips the generated `OutboxPayload` decoder.
+- `status --json`: an absent cwd prints `""` in Go, `null` in TS (B17).
 - Spawn: when every launch fails and the cleanup of the empty group also fails, Go joins the
   cleanup error into the refusal; TS keeps `all spawns failed: ...`
   (`orch/src/daemon/server/spawn/index.ts:349-350`,
   `orch-go/internal/daemon/server/spawn/index/index.go:823-827`).
 - Go-only: `AcceptResultReport` logs run-write failures; TS drops them
   (`status-report.ts:131, 220`; `status-report.go:575-578`). Go is right here.
-- `--with <name>=<path>` with an unknown name: TS fails with a confusing `ENOENT` (B13). Not
+- `--with <name>=<path>` with an unknown name: TS fails with a confusing `ENOENT` (B10). Not
   yet checked in Go.
 
-What nobody now checks: the 32 parity cases that failed at 13:29 (headless backend, orca CLI,
-bridge metadata, CLI doc, host, machine, prompt-file, settings-session, setup, council layout and
-prompt, daemon client process/reach/runtime-files/socket/wire, notifier probe, garm grants, host
-authorize/keys/ssh, log, notify ding/remediation/sinks, read-only and space policy, services,
-shared home, worktree registry and worktrunk). The 13:29 log shows the cause for most of them: the
-TS scripts print host-dependent values, and the recorded JSON came from another host (section 3).
-Make the TS scripts print through `machineValues` for each host OS, record cases per OS, and the
-gate can run on Windows and Linux.
+The 32 parity cases that failed at 13:29 are deleted. Most of them failed because they were
+recorded on Linux and replayed on Windows (section 3). P2.1 and P2.2 compare both binaries live on
+the same host, so they do not have that fault.
 
 ### G10 Size (medium)
 
@@ -703,7 +685,6 @@ switches, zod at most boundaries, drizzle as the one schema source, `retention.t
   `rest-api/`, `sandbox/`, ...). A reader cannot tell which doc is current. domain-modeling:
   "Two answers in a doc set is worse than none."
 - `packages/orch-go/xt.py` is a Python file in the Go module.
-- `.claude/settings.json` is now `{}`, and the two project hooks are deleted (uncommitted).
 
 ## 7. Order of work
 

@@ -1,4 +1,4 @@
-package sumswitch
+package sumswitch_test
 
 import (
 	"bytes"
@@ -10,6 +10,7 @@ import (
 	"golang.org/x/tools/go/packages"
 
 	"github.com/BryanCE/orch/packages/orch-go/tools/baseline"
+	"github.com/BryanCE/orch/packages/orch-go/tools/sumswitch"
 	"github.com/BryanCE/orch/packages/orch-go/tools/loader"
 )
 
@@ -18,7 +19,7 @@ const fixture = "testdata/fixture"
 func run(t *testing.T, root string, prune bool) (int, string) {
 	t.Helper()
 	var out bytes.Buffer
-	return check(root, "sumswitch-baseline.json", prune, &out), out.String()
+	return sumswitch.CheckRoot(root, "sumswitch-baseline.json", prune, &out), out.String()
 }
 
 func TestSwitchesMissingAMemberFail(t *testing.T) {
@@ -93,7 +94,7 @@ func baselineKeys(t *testing.T, root string) []string {
 	if err != nil {
 		t.Fatal(err)
 	}
-	found, _, err := newScan(loaded).findings(root, loaded)
+	found, _, err := sumswitch.FindingsOf(sumswitch.NewScan(loaded), root, loaded)
 	if err != nil {
 		t.Fatal(err)
 	}

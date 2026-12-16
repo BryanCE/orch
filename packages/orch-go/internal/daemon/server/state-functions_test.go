@@ -28,7 +28,7 @@ func TestBootState(t *testing.T) {
 		t.Fatal(err)
 	}
 	sum := sha256.Sum256(contents)
-	if boot.Entrypoint != entrypoint || boot.CodeHash != hex.EncodeToString(sum[:])[:12] {
+	if server.EntrypointOf(boot) != entrypoint || boot.CodeHash != hex.EncodeToString(sum[:])[:12] {
 		t.Errorf("CodeHash = %q", boot.CodeHash)
 	}
 	if !boot.StartedAt.Equal(now) {

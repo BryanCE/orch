@@ -1,12 +1,1 @@
-[
-  "internal/adapters 3",
-  "internal/agent 1",
-  "internal/commands/verbs 11",
-  "internal/daemon/client 1",
-  "internal/daemon/server 1",
-  "internal/services 1",
-  "internal/settings 5",
-  "internal/settings/shell 1",
-  "internal/store 1",
-  "internal/types 2"
-]
+[]

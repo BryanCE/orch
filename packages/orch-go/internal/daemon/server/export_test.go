@@ -124,27 +124,42 @@ func (h *ptyHold) OpenScreen(key string, size types.PtyScreenSize) (*heldWriter,
 
 type AcpDriver = acpDriver
 type AcpProbeHooks = acpProbeHooks
+
 var NewAcpDriver = newAcpDriver
 var AcpOpenOf = acpOpenOf
 var AcquireExclusiveFile = acquireExclusiveFile
+
 type DaemonOwner = daemonOwner
+
 var PollReady = pollReady
 var ShellForeground = shellForeground
+
 type ForegroundSource = foregroundSource
+
 var ProbeBindingWithHooks = probeBinding
 var EnvironMap = environMap
+
 type CapacityCache = capacityCache
 type CapacityEntry = capacityEntry
+
 var RecordSubjectHome = recordSubjectHome
+
 type SubjectHomeRecord = subjectHomeRecord
 type RpcServer = rpcServer
+
 var SubscriberBehind = subscriberBehind
+
 type AfterReplyRecord = afterReplyRecord
+
 var WithAfterReply = withAfterReply
 var NewSocketWriter = newSocketWriter
+
 type HeldSessions = heldSessions
+
 var RequireSessionDriver = requireSessionDriver
+
 type SessionEntry = sessionEntry
+
 var ClaimedEnvironmentFor = claimedEnvironmentFor
 
 // The seams below build the values, and read the state, that the external tests reach through these names.
@@ -159,7 +174,9 @@ func NewAcpDriverWithHooks(role types.AcpRole, hooks AcpProbeHooks) AcpDriver {
 
 func (d acpDriver) Hooks() AcpProbeHooks { return d.hooks }
 
-func (h acpProbeHooks) Complete() bool { return h.environ != nil && h.getwd != nil && h.manifest != nil }
+func (h acpProbeHooks) Complete() bool {
+	return h.environ != nil && h.getwd != nil && h.manifest != nil
+}
 
 func (h acpProbeHooks) WorkingDir() (string, error) { return h.getwd() }
 

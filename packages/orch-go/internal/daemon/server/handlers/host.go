@@ -162,6 +162,20 @@ func answeredFor(answered orchd.PeerDriveResultKind, asked orchd.PeerDriveKind) 
 	return string(answered) == string(asked)
 }
 
+// expectVariant reads a linked host's drive answer as the variant V that its drive gets. Any other variant is a refusal.
+func expectVariant[V orchd.PeerDriveResultVariant](answer orchd.PeerDriveResult) (V, error) {
+	var zero V
+	variant, err := answer.Variant()
+	if err != nil {
+		return zero, err
+	}
+	switch typed := variant.(type) {
+	case V:
+		return typed, nil
+	}
+	return zero, fmt.Errorf("a linked host answered %T, not %T", variant, zero)
+}
+
 // AgentReaderOf is the reader of the agents this orchd runs.
 func AgentReaderOf(state *server.DaemonState) agent.AgentReader {
 	return agent.AgentReader{

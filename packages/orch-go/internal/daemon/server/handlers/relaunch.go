@@ -601,16 +601,16 @@ func ApplyLifecycle(ctx context.Context, state *server.DaemonState, params wire.
 			if err != nil {
 				return orchd.LifecycleOutcome{}, err
 			}
-			answer, err := driven.AsLifecycle()
+			lifecycle, err := expectVariant[orchd.PeerDriveResultLifecycle](driven)
 			if err != nil {
 				return orchd.LifecycleOutcome{}, err
 			}
-			if answer.Relaunched != nil {
-				if err := reclaimAgent(ctx, state, target, answer.Relaunched); err != nil {
+			if lifecycle.Relaunched != nil {
+				if err := reclaimAgent(ctx, state, target, lifecycle.Relaunched); err != nil {
 					return orchd.LifecycleOutcome{}, err
 				}
 			}
-			return orchd.LifecycleOutcome{Ok: answer.Ok, Reason: answer.Reason, Command: answer.Command, Relaunched: answer.Relaunched, Bridge: answer.Bridge, Form: answer.Form}, nil
+			return orchd.LifecycleOutcome{Ok: lifecycle.Ok, Reason: lifecycle.Reason, Command: lifecycle.Command, Relaunched: lifecycle.Relaunched, Bridge: lifecycle.Bridge, Form: lifecycle.Form}, nil
 		},
 	})
 }

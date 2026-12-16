@@ -36,10 +36,10 @@ const popTitle = "\x1b[23;0t"
 const resetModes = "\x1b[?1049l\x1b[?1000l\x1b[?1002l\x1b[?1003l\x1b[?1006l\x1b[?2004l\x1b[?25h\x1b[0m"
 const attachID int64 = 1
 
-// screenPiece is one screen chunk: a snapshot or output carries Data, the end of the stream carries reason.
+// screenPiece is one screen chunk: a snapshot or output carries data, the end of the stream carries reason.
 type screenPiece struct {
-	Kind   string
-	Data   string
+	kind   string
+	data   string
 	reason string
 }
 
@@ -51,11 +51,11 @@ func pieceOf(chunk orchd.ScreenChunk) (screenPiece, bool) {
 	}
 	switch piece := variant.(type) {
 	case orchd.ScreenChunkSnapshot:
-		return screenPiece{Kind: string(orchd.ScreenChunkKindSnapshot), Data: piece.Data}, true
+		return screenPiece{kind: string(orchd.ScreenChunkKindSnapshot), data: piece.Data}, true
 	case orchd.ScreenChunkData:
-		return screenPiece{Kind: string(orchd.ScreenChunkKindData), Data: piece.Data}, true
+		return screenPiece{kind: string(orchd.ScreenChunkKindData), data: piece.Data}, true
 	case orchd.ScreenChunkEnd:
-		return screenPiece{Kind: string(orchd.ScreenChunkKindEnd), reason: piece.Reason}, true
+		return screenPiece{kind: string(orchd.ScreenChunkKindEnd), reason: piece.Reason}, true
 	}
 	return screenPiece{}, false
 }
@@ -66,10 +66,10 @@ func screenOutput(chunk orchd.ScreenChunk) string {
 	if !ok {
 		return ""
 	}
-	if value.Kind == "snapshot" {
-		return clearScreen + value.Data
+	if value.kind == "snapshot" {
+		return clearScreen + value.data
 	}
-	return value.Data
+	return value.data
 }
 
 // attachTitle is the terminal title while attached.
@@ -334,17 +334,17 @@ func (v *screenViewer) onScreen(chunk orchd.ScreenChunk) {
 	if !ok {
 		return
 	}
-	if piece.Kind == "end" {
+	if piece.kind == "end" {
 		v.finish(screenEnd{Kind: "ended", Reason: piece.reason})
 		return
 	}
 	if v.screen.Output != nil {
-		v.screen.Output(piece.Data)
+		v.screen.Output(piece.data)
 	}
 	if v.screen.Replace {
 		Stdout.Print(screenOutput(chunk))
 	} else {
-		Stdout.Print(piece.Data)
+		Stdout.Print(piece.data)
 	}
 }
 

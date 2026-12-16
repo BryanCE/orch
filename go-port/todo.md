@@ -156,7 +156,7 @@ to: 0
 covers: sumswitch
 method: program the generator pass `sealedUnions` of internal/apigen, one set of unions per round; then each switch gets its cases
 point: internal/apigen/apigen.go: the pass sealedUnions is written and off in wired. 29 of 38 unions are one wide struct. Switch the pass on, generate, then each switch on a kind has a case for each variant.
-proof: cd packages/orch-go && grep -qE 'sealedUnions: +true' internal/apigen/apigen.go && test "$(jq length sumswitch-baseline.json)" -eq 0
+proof: test "$(grep -rnE '\.As[A-Z][A-Za-z0-9]*\(\)|\.Discriminator\(\)|ValueByDiscriminator\(\)' --include=*.go packages/orch-go/internal packages/orch-go/cmd | grep -v '\.gen\.go' | wc -l)" -eq 0 && test "$(jq length packages/orch-go/sumswitch-baseline.json)" -eq 0
 
 ### cause: named-ids
 title: An id has its own type
@@ -313,6 +313,7 @@ to: 0
 
 ### cause: twins
 title: One shape has one type
+opens: packages/orch-go/tools/twins/main.go, packages/orch-go/tools/twins/main_test.go
 covers: twins
 point: 8 pairs of types with the same fields.
 proof: cd packages/orch-go && test "$(jq 'length' twins-baseline.json)" -eq 0

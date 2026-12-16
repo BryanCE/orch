@@ -323,11 +323,11 @@ func PaneAnywhere(ctx context.Context, state *server.DaemonState, params wire.Ag
 			if err != nil {
 				return orchd.PaneOutcome{}, err
 			}
-			answer, err := driven.AsPane()
+			pane, err := expectVariant[orchd.PeerDriveResultPane](driven)
 			if err != nil {
 				return orchd.PaneOutcome{}, err
 			}
-			return answer.Outcome, nil
+			return pane.Outcome, nil
 		},
 	})
 }

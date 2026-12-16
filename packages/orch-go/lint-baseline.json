@@ -22,8 +22,6 @@
   "internal/daemon/server forbidigo 2",
   "internal/daemon/server ireturn 5",
   "internal/daemon/server testpackage 12",
-  "internal/daemon/server/handlers ireturn 4",
-  "internal/daemon/server/handlers testpackage 1",
   "internal/daemon/server/launch ireturn 1",
   "internal/extensions/claude testpackage 2",
   "internal/extensions/omp gochecknoglobals 2",

@@ -359,11 +359,11 @@ func SetModel(ctx context.Context, state *server.DaemonState, params wire.SetMod
 			if err != nil {
 				return wire.SetModelResult{}, err
 			}
-			applied, err := answer.AsModel()
+			model, err := expectVariant[orchd.PeerDriveResultModel](answer)
 			if err != nil {
 				return wire.SetModelResult{}, err
 			}
-			return wire.SetModelResult{Ok: orchd.SetModelResultOk(applied.Ok), Applied: applied.Applied}, nil
+			return wire.SetModelResult{Ok: orchd.SetModelResultOk(model.Ok), Applied: model.Applied}, nil
 		},
 	})
 }
@@ -491,7 +491,7 @@ func ClearSession(ctx context.Context, state *server.DaemonState, params wire.Cl
 			if err != nil {
 				return wire.ClearSessionResult{}, err
 			}
-			cleared, err := answer.AsClear()
+			cleared, err := expectVariant[orchd.PeerDriveResultClear](answer)
 			if err != nil {
 				return wire.ClearSessionResult{}, err
 			}

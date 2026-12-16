@@ -177,7 +177,7 @@ func readMessage(ctx context.Context, services types.DaemonClient, invocation cl
 type messageOutcome struct {
 	sent   bool
 	key    string
-	Name   string
+	name   string
 	Result wire.MessageResult
 	reason string
 }
@@ -258,9 +258,9 @@ func messageEach(ctx context.Context, services types.DaemonClient, targets []nam
 	return util.MapWithLimit(ctx.Done(), targets, max(1, len(targets)), func(target namedTarget) (messageOutcome, error) {
 		result, err := commands.WriteRpc(ctx, services, wire.MessageCall(wire.MessageParams{Target: target.Key, Text: body}), gov, nil)
 		if err != nil {
-			return messageOutcome{key: target.Key, Name: target.Name, reason: err.Error()}, nil
+			return messageOutcome{key: target.Key, name: target.Name, reason: err.Error()}, nil
 		}
-		return messageOutcome{sent: true, key: target.Key, Name: target.Name, Result: result}, nil
+		return messageOutcome{sent: true, key: target.Key, name: target.Name, Result: result}, nil
 	})
 }
 
@@ -346,16 +346,16 @@ func reportSentMessage(outcome messageOutcome, suffix string, json bool) error {
 	if outcome.Result.Answered {
 		action = shared.DeliveryActionAnswer
 	}
-	return reportDelivery(deliveryIdentity{target: outcome.key, name: outcome.Name, Action: action}, outcome.Result.Id, types.DeliveryAck(outcome.Result.Ack), json, suffix)
+	return reportDelivery(deliveryIdentity{target: outcome.key, name: outcome.name, Action: action}, outcome.Result.Id, types.DeliveryAck(outcome.Result.Ack), json, suffix)
 }
 
 // reportRefusedMessage logs and reports a target that refused the message.
 func reportRefusedMessage(services types.DaemonClient, outcome messageOutcome, json bool) error {
 	services.Logger.ForAgent(types.AgentId(outcome.key)).Warn("message.refused", orchlog.Text("reason", outcome.reason), orchlog.Text("target", outcome.key))
 	if json {
-		return commands.PrintJSON(orchd.MessageRefusedOutput{Target: outcome.key, Name: outcome.Name, Refused: outcome.reason}, false)
+		return commands.PrintJSON(orchd.MessageRefusedOutput{Target: outcome.key, Name: outcome.name, Refused: outcome.reason}, false)
 	}
-	commands.Stdout.Print(fmt.Sprintf("Refused %s: %s\n", outcome.Name, outcome.reason))
+	commands.Stdout.Print(fmt.Sprintf("Refused %s: %s\n", outcome.name, outcome.reason))
 	return nil
 }
 

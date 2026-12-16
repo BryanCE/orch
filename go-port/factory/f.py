@@ -911,7 +911,8 @@ def gate(cause, tree):
 def tasks(name):
     """The inner loop of a subject: each owner of its site table with the files it owns. A row with owner `-` stays as it is."""
     owned = {}
-    for line in (HERE / "sites" / f"{name}.tsv").read_text().splitlines()[1:]:
+    table_file = HERE / "sites" / f"{name}.tsv"
+    for line in (table_file.read_text().splitlines()[1:] if table_file.exists() else []):
         file, _, _, owner = line.split("\t")
         if owner != "-":
             owned.setdefault(owner, []).extend(part.strip() for part in file.split(",") if "/" in part)
@@ -1022,9 +1023,10 @@ def checkout_line():
 
 
 def agents_in(state):
-    """The orch agents in state: asking, working."""
-    listed = subprocess.run(["orch", "status"], capture_output=True, text=True).stdout.splitlines()
-    return [line.split()[2] for line in listed if f" {state} " in line and len(line.split()) > 2]
+    """The orch agents in state (asking, working), each with its task text."""
+    listed = subprocess.run(["orch", "status", "--json"], capture_output=True, text=True).stdout
+    rows = json.loads(listed or "{}").get("rows", [])
+    return {row["name"]: row.get("task") or "" for row in rows if row.get("state") == state}
 
 
 def open_refusals(history):
@@ -1044,7 +1046,9 @@ def next_actions():
     actions += [f"fix the refused landing of {entry['cause']}: {entry.get('reason', '')}" for entry in open_refusals(history)]
     bars = sorted((row["landed"], row["id"]) for row in progress(history, {}) if row["landed"] < 100)
     subject = re.search(r"^subject: (\S+)", (REPO / "go-port/todo.md").read_text(), re.M)
-    covered = {subject.group(1)} if subject and agents_in("working") else set()
+    working = agents_in("working")
+    named = {name for _, name in bars if any(name in task for task in working.values())}
+    covered = named | ({subject.group(1)} if subject and working else set())
     actions += [f"design the next exact tasks of {name} ({percent}%), the lowest bar no agent works on" for percent, name in bars if name not in covered][:1]
     return actions
 

@@ -84,17 +84,23 @@ func moveAgent(state *server.DaemonState, ctx context.Context, db *store.Store, 
 	if err != nil {
 		return err
 	}
-	transition, err := event.AsTransition()
+	variant, err := event.Variant()
 	if err != nil {
 		return err
 	}
-	transition.Reason = reason
-	event, err = orchd.NewNotifyEventTransition(transition)
-	if err != nil {
-		return err
+	switch transition := variant.(type) {
+	case orchd.NotifyEventTransition:
+		transition.Reason = reason
+		event, err = orchd.NewNotifyEventTransition(transition)
+		if err != nil {
+			return err
+		}
+		publish(event)
+		return nil
+	case orchd.NotifyEventAsking, orchd.NotifyEventClosed, orchd.NotifyEventHarness, orchd.NotifyEventMessage, orchd.NotifyEventTask:
+		return fmt.Errorf("move of %s: %v is not a transition", agent, variant)
 	}
-	publish(event)
-	return nil
+	return fmt.Errorf("move of %s: %v is not a transition", agent, variant)
 }
 
 // runVerdict is the lock result of a command that may run now, holding its patterns.

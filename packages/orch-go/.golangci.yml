@@ -48,6 +48,10 @@ linters:
         - claude\.Value$
         - sinks\.Reachability$
         - acp-go\.SessionUpdate$
+        - adapters\.sessionEvent$
+        - acp\.AcpOpen$
+        - settings\.promptFile$
+        - links\.RecordedHere$
     cyclop:
       max-complexity: 12
     depguard:

@@ -119,6 +119,34 @@ func browseKey(session *Session, char *string, info keyInfo) {
 	}
 }
 
+// browsingKey applies one key while browsing: ctrl+c quits, and the rest searches or browses.
+func browsingKey(session *Session, key Key) {
+	char, info := keyOf(key)
+	if info.Name != "return" {
+		session.Status = orchd.Optional[string]{}
+	}
+	if key.Name == "ctrl+c" {
+		session.Quit = true
+		return
+	}
+	if session.Searching {
+		searchKey(session, char, info)
+	} else {
+		browseKey(session, char, info)
+	}
+}
+
+// runQueuedWrite takes the queued write off the session and makes it: a reset of the focused
+// setting, or a toggle of whether agents may write it.
+func runQueuedWrite(ctx context.Context, session *Session) error {
+	queued := session.Queued.Value
+	session.Queued = orchd.Optional[QueuedWrite]{}
+	if queued == QueuedWriteReset {
+		return resetFocused(ctx, session)
+	}
+	return toggleAgentWritable(ctx, session)
+}
+
 // browseOnce runs one browsing prompt: navigate, search, reset — until Enter opens or Escape/ctrl+c leaves.
 func browseOnce(ctx context.Context, session *Session) (string, error) {
 	clearScreen(session.Terminal)
@@ -129,21 +157,7 @@ func browseOnce(ctx context.Context, session *Session) (string, error) {
 			drawer.keybar = settings.SearchKeybar
 		}
 		return drawer.frame(nil)
-	}, func(key Key) {
-		char, info := keyOf(key)
-		if info.Name != "return" {
-			session.Status = orchd.Optional[string]{}
-		}
-		if key.Name == "ctrl+c" {
-			session.Quit = true
-			return
-		}
-		if session.Searching {
-			searchKey(session, char, info)
-		} else {
-			browseKey(session, char, info)
-		}
-	}, func(key Key) promptAction {
+	}, func(key Key) { browsingKey(session, key) }, func(key Key) promptAction {
 		if key.Name == "return" || session.Queued.Set {
 			return promptSubmit
 		}
@@ -159,13 +173,7 @@ func browseOnce(ctx context.Context, session *Session) (string, error) {
 		return string(browseQuit), nil
 	}
 	if session.Queued.Set {
-		queued := session.Queued.Value
-		session.Queued = orchd.Optional[QueuedWrite]{}
-		if queued == QueuedWriteReset {
-			if err := resetFocused(ctx, session); err != nil {
-				return "", err
-			}
-		} else if err := toggleAgentWritable(ctx, session); err != nil {
+		if err := runQueuedWrite(ctx, session); err != nil {
 			return "", err
 		}
 		return string(browseAgain), nil

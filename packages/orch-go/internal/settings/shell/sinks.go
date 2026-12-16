@@ -143,6 +143,36 @@ func sinkNotes(kind sinksKind, pick sinkPick) map[string]string {
 	return notes
 }
 
+// sinkKey applies one key to the sink pick: move, toggle, or choose a sink to edit its value or its
+// states, which sets outcome and submits.
+func sinkKey(kind sinksKind, pick *sinkPick, key Key, outcome *pickOutcome) promptAction {
+	if key.Name == "up" || key.Name == "down" {
+		step := -1
+		if key.Name == "down" {
+			step = 1
+		}
+		pick.Cursor = max(0, min(len(kind.Choices)-1, pick.Cursor+step))
+		return promptContinue
+	}
+	if pick.Cursor < 0 || pick.Cursor >= len(kind.Choices) {
+		return promptContinue
+	}
+	id := kind.Choices[pick.Cursor]
+	if key.Char == " " || key.Name == "space" {
+		toggleSink(pick, id)
+		return promptContinue
+	}
+	switch strings.ToLower(key.Char) {
+	case "e":
+		*outcome = pickOutcome{Done: "edit", ID: id}
+		return promptSubmit
+	case "w":
+		*outcome = pickOutcome{Done: "when", ID: id}
+		return promptSubmit
+	}
+	return promptContinue
+}
+
 func pickSinks(ctx context.Context, session *Session, kind sinksKind, pick *sinkPick) (pickOutcome, error) {
 	clearScreen(session.Terminal)
 	outcome := pickOutcome{Done: "save"}
@@ -154,31 +184,7 @@ func pickSinks(ctx context.Context, session *Session, kind sinksKind, pick *sink
 			return promptSubmit
 		}
 		session.Status = orchd.Optional[string]{}
-		if key.Name == "up" || key.Name == "down" {
-			step := -1
-			if key.Name == "down" {
-				step = 1
-			}
-			pick.Cursor = max(0, min(len(kind.Choices)-1, pick.Cursor+step))
-			return promptContinue
-		}
-		if pick.Cursor < 0 || pick.Cursor >= len(kind.Choices) {
-			return promptContinue
-		}
-		id := kind.Choices[pick.Cursor]
-		if key.Char == " " || key.Name == "space" {
-			toggleSink(pick, id)
-			return promptContinue
-		}
-		letter := strings.ToLower(key.Char)
-		if letter == "e" || letter == "w" {
-			outcome = pickOutcome{Done: "edit", ID: id}
-			if letter == "w" {
-				outcome.Done = "when"
-			}
-			return promptSubmit
-		}
-		return promptContinue
+		return sinkKey(kind, pick, key, &outcome)
 	})
 	if err != nil {
 		return pickOutcome{}, err

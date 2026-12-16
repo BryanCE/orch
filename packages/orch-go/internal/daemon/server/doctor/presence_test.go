@@ -37,7 +37,7 @@ func TestCheckMalformedPresenceRecords(t *testing.T) {
 	if result.Status != types.CheckStatusFail || len(result.IgnoredRecords) != 1 || result.Fix == nil {
 		t.Fatalf("malformed result = %#v", result)
 	}
-	if err := result.Fix.Apply(); err != nil {
+	if err := result.Apply(); err != nil {
 		t.Fatal(err)
 	}
 	if _, err := os.Stat(badDir); !os.IsNotExist(err) {

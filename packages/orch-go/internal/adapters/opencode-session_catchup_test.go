@@ -50,13 +50,13 @@ func (log linkEventLog) OnAsk(ask types.SessionAsk) string {
 	log.lines <- "ask " + ask.Title
 	return "question"
 }
-func (log linkEventLog) OnAsksSettled()             { log.lines <- "settled" }
-func (log linkEventLog) OnAskDropped(id string)     { log.lines <- "dropped " + id }
-func (linkEventLog) OnApplied(string)               {}
-func (linkEventLog) OnOutcome(types.ControlOutcome) {}
-func (log linkEventLog) OnError(err error)          { log.lines <- "error " + err.Error() }
-func (linkEventLog) OnLoad()                        {}
-func (linkEventLog) OnReset(string)                 {}
+func (log linkEventLog) OnAsksSettled()                 { log.lines <- "settled" }
+func (log linkEventLog) OnAskDropped(id string)         { log.lines <- "dropped " + id }
+func (linkEventLog) OnApplied(string)                   {}
+func (linkEventLog) OnOutcome(orchd.ControlOutcomeBody) {}
+func (log linkEventLog) OnError(err error)              { log.lines <- "error " + err.Error() }
+func (linkEventLog) OnLoad()                            {}
+func (linkEventLog) OnReset(string)                     {}
 func (log linkEventLog) want(t *testing.T, lines ...string) {
 	t.Helper()
 	for _, want := range lines {

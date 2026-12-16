@@ -22,7 +22,7 @@ type SessionAsk struct {
 // DeliveryEvents receives what became of one control delivery: applied, its outcome, or an error.
 type DeliveryEvents interface {
 	OnApplied(deliveryId string)
-	OnOutcome(outcome ControlOutcome)
+	OnOutcome(outcome orchd.ControlOutcomeBody)
 	OnError(error error)
 }
 

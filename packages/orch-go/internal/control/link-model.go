@@ -21,16 +21,21 @@ func ApplyLinkModel(ctx context.Context, delivery orchd.BridgeDelivery, model st
 	if parts.Thinking.Set {
 		thinking = orchd.Some(types.ThinkingLevel(parts.Thinking.Value))
 	}
-	requested := types.ControlRequested{Model: model}
+	outcome := orchd.ControlOutcomeBody{Id: delivery.Id, Command: "model"}
+	outcome.Requested.Model = model
 	go func() {
 		applied, err := apply(ctx, parts.Bare, thinking)
 		if err == nil {
 			events.OnApplied(delivery.Id)
-			events.OnOutcome(types.ControlOutcome{ID: delivery.Id, Command: "model", Requested: requested, Applied: &types.ControlApplied{Model: applied.Model, Thinking: applied.Thinking}})
+			outcome.Applied = &struct {
+				Model    string              `json:"model"`
+				Thinking orchd.ThinkingLevel `json:"thinking,omitempty"`
+			}{Model: applied.Model, Thinking: applied.Thinking.Value}
+			events.OnOutcome(outcome)
 			return
 		}
 		events.OnError(err)
-		message := err.Error()
-		events.OnOutcome(types.ControlOutcome{ID: delivery.Id, Command: "model", Requested: requested, Error: message})
+		outcome.Error = err.Error()
+		events.OnOutcome(outcome)
 	}()
 }

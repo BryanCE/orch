@@ -11,7 +11,7 @@ import (
 // SettleControlOutcome hands an agent's report to whoever is waiting on it.
 func (prompts *Prompts) SettleControlOutcome(report types.ControlOutcomeReport) {
 	prompts.mu.Lock()
-	waiter := prompts.outcomesPending[report.ID]
+	waiter := prompts.outcomesPending[report.Id]
 	prompts.mu.Unlock()
 	if waiter != nil {
 		select {

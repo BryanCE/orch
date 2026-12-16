@@ -150,7 +150,7 @@ func (*fakeSessionLinkEvents) OnAsk(types.SessionAsk) string                { re
 func (*fakeSessionLinkEvents) OnAsksSettled()                               {}
 func (*fakeSessionLinkEvents) OnAskDropped(string)                          {}
 func (e *fakeSessionLinkEvents) OnApplied(id string)                        { e.applied <- id }
-func (*fakeSessionLinkEvents) OnOutcome(types.ControlOutcome)               {}
+func (*fakeSessionLinkEvents) OnOutcome(orchd.ControlOutcomeBody)           {}
 func (*fakeSessionLinkEvents) OnError(error)                                {}
 func (*fakeSessionLinkEvents) OnLoad()                                      {}
 func (*fakeSessionLinkEvents) OnReset(string)                               {}

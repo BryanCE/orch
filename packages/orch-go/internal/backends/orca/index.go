@@ -41,9 +41,7 @@ const installDocsURL = "https://github.com/stablyai/orca#install"
 
 // environmentStamp is the environment stamp every Orca agent is launched with. Orca has no
 // environment-specific blocked event to stamp.
-func environmentStamp() map[string]*string {
-	return pointerMap(session.EnvironmentStamp(session.EnvironmentRoles{Labels: false}))
-}
+var environmentStamp = pointerMap(session.EnvironmentStamp(session.EnvironmentRoles{Labels: false}))
 
 // keyBytes are the tmux key names orch sends, as the bytes Orca's pty reads.
 var keyBytes = map[string]string{
@@ -113,7 +111,7 @@ func (b *orcaBackend) Spawn(ctx context.Context, adapter types.AgentAdapter, opt
 	if err != nil {
 		return "", err
 	}
-	env := placement.AgentLaunchEnv(opts, environmentStamp())
+	env := placement.AgentLaunchEnv(opts, environmentStamp)
 	adopted, isAdopted := placedHandleOf(opts.IntoHandle)
 	var handle orcaHandle
 	if isAdopted {

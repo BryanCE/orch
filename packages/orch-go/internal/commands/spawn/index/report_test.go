@@ -31,8 +31,11 @@ func (l *taggedLogger) ForAgent(agentID string) types.Logger { return &taggedLog
 
 func TestSpawnLogger(t *testing.T) {
 	base := &taggedLogger{}
-	got, ok := spawnLogger(base, "abcdefghij").(*taggedLogger)
-	if !ok {
+	var got *taggedLogger
+	switch held := spawnLogger(base, "abcdefghij").(type) {
+	case *taggedLogger:
+		got = held
+	default:
 		t.Fatal("a good id gets a tagged logger")
 	}
 	if got.agent != "abcdefghij" {

@@ -322,8 +322,11 @@ func TestRequestOutcomeAnswered(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	answered, ok := answer.(requestAnswered)
-	if !ok {
+	var answered requestAnswered
+	switch held := answer.(type) {
+	case requestAnswered:
+		answered = held
+	default:
 		t.Fatalf("requestOutcome returned %T, want RequestAnswered", answer)
 	}
 	if answered.Result == nil {

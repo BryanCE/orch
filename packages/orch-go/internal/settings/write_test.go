@@ -29,8 +29,11 @@ func newWriteTestManager() *writeTestManager {
 // objectOf reads a JSON value as an object, or fails the test.
 func objectOf(t *testing.T, value any) map[string]any {
 	t.Helper()
-	object, ok := value.(map[string]any)
-	if !ok {
+	var object map[string]any
+	switch held := value.(type) {
+	case map[string]any:
+		object = held
+	default:
 		t.Fatalf("value is not an object: %v", value)
 	}
 	return object
@@ -251,14 +254,20 @@ func TestWriteSettingsNotify(t *testing.T) {
 	if err := WriteSettingsNotify(testRegistry(t), context.Background(), manager, []types.NotifyEntry{{ID: "sound"}, {ID: "desktop"}}); err != nil {
 		t.Fatal(err)
 	}
-	notify, ok := manager.written(t)["notify"].([]any)
-	if !ok {
+	var notify []any
+	switch held := manager.written(t)["notify"].(type) {
+	case []any:
+		notify = held
+	default:
 		t.Fatal("notify is not a list")
 	}
 	var ids []string
 	for _, entry := range notify {
-		id, ok := objectOf(t, entry)["id"].(string)
-		if !ok {
+		var id string
+		switch held := objectOf(t, entry)["id"].(type) {
+		case string:
+			id = held
+		default:
 			t.Fatalf("notify entry has no string id: %v", entry)
 		}
 		ids = append(ids, id)
@@ -371,8 +380,11 @@ func TestWriteEmptyListToLocalFileKeepsKey(t *testing.T) {
 	if err := WriteSettingsValue(testRegistry(t), context.Background(), local, "workers.allow_tools", []any{}); err != nil {
 		t.Fatal(err)
 	}
-	workers, ok := local.written(t)["workers"].(map[string]any)
-	if !ok {
+	var workers map[string]any
+	switch held := local.written(t)["workers"].(type) {
+	case map[string]any:
+		workers = held
+	default:
 		t.Fatal("the local file has no workers section")
 	}
 	allowed, present := workers["allow_tools"]

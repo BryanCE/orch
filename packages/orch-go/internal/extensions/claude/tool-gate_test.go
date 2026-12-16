@@ -103,8 +103,11 @@ func rewrittenCall(t *testing.T, call toolCall, ruling orchd.ToolGateResult) cal
 	if err != nil {
 		t.Fatal(err)
 	}
-	rewritten, ok := result.(callRewritten)
-	if !ok {
+	var rewritten callRewritten
+	switch held := result.(type) {
+	case callRewritten:
+		rewritten = held
+	default:
 		t.Fatalf("ruling = %T, want callRewritten", result)
 	}
 	return rewritten

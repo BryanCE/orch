@@ -32,8 +32,11 @@ func freePort(t *testing.T) int {
 		t.Fatal(err)
 	}
 	defer listener.Close()
-	addr, isTCP := listener.Addr().(*net.TCPAddr)
-	if !isTCP {
+	var addr *net.TCPAddr
+	switch held := listener.Addr().(type) {
+	case *net.TCPAddr:
+		addr = held
+	default:
 		t.Fatalf("listener address %v is not TCP", listener.Addr())
 	}
 	return addr.Port

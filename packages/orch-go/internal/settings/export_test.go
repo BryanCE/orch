@@ -1,6 +1,12 @@
 package settings
 
-import "github.com/BryanCE/orch/packages/orch-go/internal/types"
+import (
+	"context"
+	"testing"
+
+	"github.com/BryanCE/orch/packages/orch-go/internal/schema"
+	"github.com/BryanCE/orch/packages/orch-go/internal/types"
+)
 
 type SettingsEdit = settingsEdit
 type SettingsLockPolicy = settingsLockPolicy
@@ -72,3 +78,67 @@ var ResolveWithSource = resolveWithSource
 var StripAnsi = stripAnsi
 var WindowBounds = windowBounds
 var WithKeys = withKeys
+var NumberKind = numberKind
+var NamesFile = namesFile
+var GlobalOnlyKeys = globalOnlyKeys
+
+type JSONSchemaNode = jsonSchemaNode
+
+func (r *Registry) RegisteredSetting(key string) (types.SettingSpec, error) {
+	return r.registeredSetting(key)
+}
+
+func (r *Registry) NotifyEntry(candidate *schema.Value) (types.NotifyEntry, error) {
+	return r.notifyEntry(candidate)
+}
+
+func (r *Registry) WriteAgentWritableSettings(ctx context.Context, manager types.SettingsManager, value *schema.Value) error {
+	return r.writeAgentWritableSettings(ctx, manager, value)
+}
+
+func (r *Registry) JSONSchemaNode(candidate *schema.Value) *jsonSchemaNode {
+	return r.jsonSchemaNode(candidate)
+}
+
+func (r *Registry) SchemaNode(key string) (*jsonSchemaNode, error) {
+	return r.schemaNode(key)
+}
+
+func (r *Registry) SchemaKeyPaths() []string {
+	return r.schemaKeyPaths()
+}
+
+func (r *Registry) PinnedSchemaValue(key string) *schema.Value {
+	return r.pinnedSchemaValue(key)
+}
+
+func (r *Registry) SettingsSchema() *schema.Value {
+	return r.settingsSchema
+}
+
+func (r *Registry) GlobalOnlyOrder() []string {
+	return r.globalOnlyOrder
+}
+
+func (r *Registry) IsGlobalOnlyKey(key string) bool {
+	return r.isGlobalOnlyKey(key)
+}
+
+// testRegistry is the registry a test declares settings through.
+func testRegistry(t testing.TB) *Registry {
+	t.Helper()
+	reg, err := LoadRegistry()
+	if err != nil {
+		t.Fatal(err)
+	}
+	return reg
+}
+
+func treeOf(t *testing.T, text string) *schema.Value {
+	t.Helper()
+	root, err := schema.Decode([]byte(text))
+	if err != nil {
+		t.Fatal(err)
+	}
+	return root
+}

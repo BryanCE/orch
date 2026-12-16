@@ -1,13 +1,15 @@
-package entities
+package entities_test
 
 import (
 	"context"
+	"testing"
+
 	testprobe "github.com/BryanCE/orch/packages/orch-go/internal/processidentity/processtest"
 	"github.com/BryanCE/orch/packages/orch-go/internal/processplace"
 	"github.com/BryanCE/orch/packages/orch-go/internal/store/storetest"
-	"testing"
 
 	"github.com/BryanCE/orch/packages/orch-go/internal/backends/registry"
+	"github.com/BryanCE/orch/packages/orch-go/internal/entities"
 	"github.com/BryanCE/orch/packages/orch-go/internal/orchd"
 	"github.com/BryanCE/orch/packages/orch-go/internal/presence"
 	"github.com/BryanCE/orch/packages/orch-go/internal/shared"
@@ -56,15 +58,15 @@ func TestNaturalPaneOrder(t *testing.T) {
 		{"fenêtre:p4", "fenêtre", 4},
 	}
 	for _, c := range cases {
-		group, number := naturalPaneOrder(c.id)
+		group, number := entities.NaturalPaneOrder(c.id)
 		if group != c.group || number != c.number {
-			t.Errorf("naturalPaneOrder(%q) = %q %v, want %q %v", c.id, group, number, c.group, c.number)
+			t.Errorf("NaturalPaneOrder(%q) = %q %v, want %q %v", c.id, group, number, c.group, c.number)
 		}
 	}
 }
 
 func TestSortEntitiesOrdersPanesNaturallyThenPresenceOnly(t *testing.T) {
-	entities := []orchd.Entity{
+	unsorted := []orchd.Entity{
 		{Key: "zeta", PresenceOnly: true},
 		{Key: "k10", PaneId: orchd.Some("w1:p10")},
 		{Key: "k2", PaneId: orchd.Some("w1:p2")},
@@ -73,7 +75,7 @@ func TestSortEntitiesOrdersPanesNaturallyThenPresenceOnly(t *testing.T) {
 		{Key: "nopane"},
 	}
 	var keys []string
-	for _, entity := range SortEntities(entities) {
+	for _, entity := range entities.SortEntities(unsorted) {
 		keys = append(keys, entity.Key)
 	}
 	want := []string{"b1", "nopane", "k2", "k10", "alpha", "zeta"}
@@ -85,47 +87,47 @@ func TestSortEntitiesOrdersPanesNaturallyThenPresenceOnly(t *testing.T) {
 			t.Fatalf("keys = %v, want %v", keys, want)
 		}
 	}
-	if len(SortEntities(nil)) != 0 {
+	if len(entities.SortEntities(nil)) != 0 {
 		t.Fatal("sorting nothing gave something")
 	}
 }
 
 func TestUtf16LessCountsCodeUnits(t *testing.T) {
-	if !utf16Less("\U0001F600", "￿") {
+	if !entities.UTF16Less("\U0001F600", "￿") {
 		t.Fatal("an astral character must sort before U+FFFF in UTF-16 order")
 	}
-	if utf16Less("b", "a") || utf16Less("a", "a") || !utf16Less("a", "ab") {
+	if entities.UTF16Less("b", "a") || entities.UTF16Less("a", "a") || !entities.UTF16Less("a", "ab") {
 		t.Fatal("plain order is wrong")
 	}
 }
 
 func TestConfirmedHandle(t *testing.T) {
-	census := censusSnapshot{"tmux": {"%1": types.BackendTarget[types.BackendHandle]{Handle: types.PlacedHandle("%1")}}}
+	census := entities.CensusSnapshot{"tmux": {"%1": types.BackendTarget[types.BackendHandle]{Handle: types.PlacedHandle("%1")}}}
 	plexer := "tmux"
 	other := "herdr"
 	listed, gone := "%1", "%9"
-	if got := confirmedHandle(census, orchd.Some(plexer), orchd.Optional[string]{}); got.Set {
+	if got := entities.ConfirmedHandle(census, orchd.Some(plexer), orchd.Optional[string]{}); got.Set {
 		t.Fatalf("no handle gave %v", got.Value)
 	}
-	if got := confirmedHandle(census, orchd.Optional[string]{}, orchd.Some(listed)); !got.Set || got.Value != "%1" {
+	if got := entities.ConfirmedHandle(census, orchd.Optional[string]{}, orchd.Some(listed)); !got.Set || got.Value != "%1" {
 		t.Fatal("an agent with no plexer lost its handle")
 	}
-	if got := confirmedHandle(census, orchd.Some(other), orchd.Some(gone)); !got.Set || got.Value != "%9" {
+	if got := entities.ConfirmedHandle(census, orchd.Some(other), orchd.Some(gone)); !got.Set || got.Value != "%9" {
 		t.Fatal("a plexer that did not answer took the handle away")
 	}
-	if got := confirmedHandle(census, orchd.Some(plexer), orchd.Some(listed)); !got.Set || got.Value != "%1" {
+	if got := entities.ConfirmedHandle(census, orchd.Some(plexer), orchd.Some(listed)); !got.Set || got.Value != "%1" {
 		t.Fatal("a listed handle was taken away")
 	}
-	if got := confirmedHandle(census, orchd.Some(plexer), orchd.Some(gone)); got.Set {
+	if got := entities.ConfirmedHandle(census, orchd.Some(plexer), orchd.Some(gone)); got.Set {
 		t.Fatalf("an unlisted handle stayed: %v", got.Value)
 	}
 }
 
 func TestHandleString(t *testing.T) {
-	if handleString(types.PlacedHandle("%4")) != "%4" {
+	if entities.HandleString(types.PlacedHandle("%4")) != "%4" {
 		t.Fatal("a placed handle is its coordinate")
 	}
-	if handleString(types.HeadlessHandle{PID: 1, Key: "k"}) != "1:k" {
+	if entities.HandleString(types.HeadlessHandle{PID: 1, Key: "k"}) != "1:k" {
 		t.Fatal("a headless handle is its pid and key")
 	}
 }
@@ -141,14 +143,14 @@ func inventoryView(id, name string, plexer, handle orchd.Optional[string]) orchd
 func TestEntitiesFromStoreListsAgentsNobodyElseSurfaced(t *testing.T) {
 	plexer, handle := "tmux", "%5"
 	first, second := inventoryView("a1", "first", orchd.Some(plexer), orchd.Some(handle)), inventoryView("a2", "second", orchd.Optional[string]{}, orchd.Optional[string]{})
-	f := fleet{
-		views:        map[string]orchd.AgentView{"a1": first, "a2": second},
-		order:        []orchd.AgentView{first, second},
-		presence:     map[string]orchd.PresenceEntry{},
-		presenceByID: map[string]orchd.PresenceEntry{},
-		census:       censusSnapshot{"tmux": {}},
-	}
-	found := entitiesFromStore(f, []orchd.Entity{{Key: "a2"}})
+	f := entities.NewFleet(entities.FleetFixture{
+		Views:        map[string]orchd.AgentView{"a1": first, "a2": second},
+		Order:        []orchd.AgentView{first, second},
+		Presence:     map[string]orchd.PresenceEntry{},
+		PresenceByID: map[string]orchd.PresenceEntry{},
+		Census:       entities.CensusSnapshot{"tmux": {}},
+	})
+	found := entities.EntitiesFromStore(f, []orchd.Entity{{Key: "a2"}})
 	if len(found) != 1 || found[0].Key != "a1" || !found[0].Managed || !found[0].PresenceOnly {
 		t.Fatalf("found = %+v", found)
 	}
@@ -165,8 +167,11 @@ func TestPresenceOnlyEntityOfAKnownAgent(t *testing.T) {
 	view := inventoryView("a1", "first", orchd.Some(plexer), orchd.Some(handle))
 	view.Environment.Space = orchd.Some("alpha")
 	entry := orchd.PresenceEntry{Key: "a1", Liveness: "alive", Status: &orchd.AgentStatusRow{AgentId: "a1", State: "working", SessionPath: orchd.Some("/s")}}
-	f := fleet{views: map[string]orchd.AgentView{"a1": view}, census: censusSnapshot{"tmux": {"%5": {}}}}
-	entity, err := presenceOnlyEntity(entry, f)
+	f := entities.NewFleet(entities.FleetFixture{
+		Views:  map[string]orchd.AgentView{"a1": view},
+		Census: entities.CensusSnapshot{"tmux": {"%5": {}}},
+	})
+	entity, err := entities.PresenceOnlyEntity(entry, f)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -200,19 +205,20 @@ func TestEntityFromBackendTargetJoinsThePaneToItsAgent(t *testing.T) {
 	plexer, handle := "tmux", "%5"
 	view := inventoryView("a1", "first", orchd.Some(plexer), orchd.Some(handle))
 	entry := orchd.PresenceEntry{Key: "a1", Liveness: "alive", Status: &orchd.AgentStatusRow{AgentId: "a1", State: "idle"}}
-	f := fleet{
-		views:        map[string]orchd.AgentView{"a1": view},
-		order:        []orchd.AgentView{view},
-		presence:     map[string]orchd.PresenceEntry{"a1": entry},
-		presenceByID: map[string]orchd.PresenceEntry{"a1": entry},
-	}
+	presences := map[string]orchd.PresenceEntry{"a1": entry}
+	f := entities.NewFleet(entities.FleetFixture{
+		Views:        map[string]orchd.AgentView{"a1": view},
+		Order:        []orchd.AgentView{view},
+		Presence:     presences,
+		PresenceByID: presences,
+	})
 	target := types.BackendTarget[types.BackendHandle]{Handle: types.PlacedHandle("%5"), GroupLabel: orchd.Some("tab"), Agent: orchd.Some("claude"), Focused: true}
 	used := map[string]struct{}{}
-	byHandle := handlesByKey(f, fakeRegistered{unexpectedBackend: unexpectedBackend{t: t}, id: "tmux"})
-	if byHandle["%5"] != shared.AddressOf(view, f.presenceByID) {
-		t.Fatalf("handlesByKey = %v", byHandle)
+	byHandle := entities.HandlesByKey(f, fakeRegistered{unexpectedBackend: unexpectedBackend{t: t}, id: "tmux"})
+	if byHandle["%5"] != shared.AddressOf(view, presences) {
+		t.Fatalf("HandlesByKey = %v", byHandle)
 	}
-	entity, err := entityFromBackendTarget(fakeRegistered{unexpectedBackend: unexpectedBackend{t: t}, id: "tmux"}, target, byHandle, f, used)
+	entity, err := entities.EntityFromBackendTarget(fakeRegistered{unexpectedBackend: unexpectedBackend{t: t}, id: "tmux"}, target, byHandle, f, used)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -236,11 +242,11 @@ func TestBuildEntitiesOverAnEmptyStore(t *testing.T) {
 	ctx := context.Background()
 	dir := t.TempDir()
 	handle := storetest.Handle(t, dir)
-	entities, err := BuildEntities(ctx, handle.Get(), presence.NewBook(handle, types.OrchDir(dir), processplace.NewLiveness(testprobe.Process{}, handle), func(error) {}), types.OrchSettings{}, NewCensus(registry.NewRegistryOf()), BuildEntitiesOptions{SkipBackends: true})
+	built, err := entities.BuildEntities(ctx, handle.Get(), presence.NewBook(handle, types.OrchDir(dir), processplace.NewLiveness(testprobe.Process{}, handle), func(error) {}), types.OrchSettings{}, entities.NewCensus(registry.NewRegistryOf()), entities.BuildEntitiesOptions{SkipBackends: true})
 	if err != nil {
 		t.Fatal(err)
 	}
-	if len(entities) != 0 {
-		t.Fatalf("entities = %+v", entities)
+	if len(built) != 0 {
+		t.Fatalf("entities = %+v", built)
 	}
 }

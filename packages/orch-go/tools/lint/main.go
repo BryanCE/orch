@@ -95,7 +95,7 @@ func lint(root string, dirs []string) ([]issue, error) {
 			targets[i] = "./" + dir
 		}
 	}
-	command := exec.Command("go", append([]string{"run", linter, "run", "--output.json.path", "stdout", "--output.text.path", os.DevNull}, targets...)...)
+	command := exec.Command("go", append([]string{"run", linter, "run", "--allow-parallel-runners", "--output.json.path", "stdout", "--output.text.path", os.DevNull}, targets...)...)
 	command.Dir = root
 	command.Env = append(os.Environ(), "GOTOOLCHAIN="+version)
 	command.Stdout, command.Stderr = &printed, &failure

@@ -1,40 +1,39 @@
-package agent
+package agent_test
 
 import (
 	"context"
 	"encoding/json"
 	"fmt"
-	"github.com/BryanCE/orch/packages/orch-go/internal/protocol/wire"
 	"runtime"
 	"sync"
 	"sync/atomic"
 	"testing"
 	"time"
 
+	"github.com/BryanCE/orch/packages/orch-go/internal/agent"
 	"github.com/BryanCE/orch/packages/orch-go/internal/daemon/client"
 	"github.com/BryanCE/orch/packages/orch-go/internal/log/logtest"
 	"github.com/BryanCE/orch/packages/orch-go/internal/orchd"
+	"github.com/BryanCE/orch/packages/orch-go/internal/protocol/wire"
 	"github.com/BryanCE/orch/packages/orch-go/internal/types"
 )
 
-type fakeDaemonConnection struct{ link *daemonLink }
+type fakeDaemonConnection struct{ lines chan wire.Line }
 
 func (f fakeDaemonConnection) Request(_ context.Context, id int64, _ string, _ json.RawMessage) error {
-	f.link.lines <- wire.ReplyLine{Kind: orchd.ReplyLineKind("reply"), Id: orchd.Some(id), Result: json.RawMessage(fmt.Sprintf(`{"id":%d}`, id))}
+	f.lines <- wire.ReplyLine{Kind: orchd.ReplyLineKind("reply"), Id: orchd.Some(id), Result: json.RawMessage(fmt.Sprintf(`{"id":%d}`, id))}
 	return nil
 }
 func (fakeDaemonConnection) Close() error { return nil }
 
 func TestDaemonLinkFakeConnectionRoutesConcurrentReplies(t *testing.T) {
-	link := &daemonLink{
-		logger:  logtest.Discard{},
-		pending: make(map[int64]pendingBridgeRequest),
-		nextID:  1,
-		lines:   make(chan wire.Line),
-		closeCh: make(chan struct{}),
-	}
-	link.link = fakeDaemonConnection{link: link}
-	go link.readLines(link.closeCh)
+	lines := make(chan wire.Line)
+	link := agent.NewDaemonLinkFixture(agent.DaemonLinkFixture{
+		Logger:     logtest.Discard{},
+		Connection: fakeDaemonConnection{lines: lines},
+		Lines:      lines,
+	})
+	go link.ReadLines()
 	const calls = 50
 	var group sync.WaitGroup
 	group.Add(calls)
@@ -42,13 +41,13 @@ func TestDaemonLinkFakeConnectionRoutesConcurrentReplies(t *testing.T) {
 	for range calls {
 		go func() {
 			defer group.Done()
-			answer, err := link.requestOnLink(context.Background(), "ack", json.RawMessage(`{}`))
+			answer, err := link.RequestOnLink(context.Background(), "ack", json.RawMessage(`{}`))
 			if err != nil {
 				errors <- err
 				return
 			}
 			var result map[string]int64
-			if err := json.Unmarshal(answer.result, &result); err != nil {
+			if err := json.Unmarshal(agent.AnswerResult(answer), &result); err != nil {
 				errors <- err
 				return
 			}
@@ -65,8 +64,11 @@ func TestDaemonLinkFakeConnectionRoutesConcurrentReplies(t *testing.T) {
 }
 
 func TestDaemonLinkCallsReturnErrorWhenConnectionClosesMidCall(t *testing.T) {
-	link := &daemonLink{logger: logtest.Discard{}, pending: make(map[int64]pendingBridgeRequest), nextID: 1, lines: make(chan wire.Line), closeCh: make(chan struct{})}
-	link.link = stalledDaemonConnection{}
+	link := agent.NewDaemonLinkFixture(agent.DaemonLinkFixture{
+		Logger:     logtest.Discard{},
+		Connection: stalledDaemonConnection{},
+		Lines:      make(chan wire.Line),
+	})
 	const calls = 50
 	var group sync.WaitGroup
 	group.Add(calls)
@@ -74,22 +76,16 @@ func TestDaemonLinkCallsReturnErrorWhenConnectionClosesMidCall(t *testing.T) {
 	for range calls {
 		go func() {
 			defer group.Done()
-			_, err := link.requestOnLink(context.Background(), "ack", json.RawMessage(`{}`))
+			_, err := link.RequestOnLink(context.Background(), "ack", json.RawMessage(`{}`))
 			if err == nil {
 				errors <- client.ErrNoAnswer
 			}
 		}()
 	}
-	for {
-		link.mu.Lock()
-		ready := len(link.pending) == calls
-		link.mu.Unlock()
-		if ready {
-			break
-		}
+	for link.PendingCount() != calls {
 		runtime.Gosched()
 	}
-	link.disconnected()
+	link.Disconnected()
 	group.Wait()
 	close(errors)
 	for err := range errors {
@@ -141,20 +137,21 @@ func (l *droppingLink) Close() error {
 }
 
 func TestDaemonLinkReconnectsAfterConnectionDrops(t *testing.T) {
-	link := &daemonLink{
-		logger:   logtest.Discard{},
-		settings: retryTestSettings{}, pending: make(map[int64]pendingBridgeRequest), lines: make(chan wire.Line),
-		waitRetry: func(context.Context, int64) error { return nil },
-		endpoints: func() []client.Endpoint { return []client.Endpoint{client.SocketPath("fake")} },
-	}
 	var mu sync.Mutex
 	connections := 0
-	link.openLink = func(_ context.Context, _ client.Endpoint, handlers client.LineHandlers) (client.JsonLineLink, error) {
-		mu.Lock()
-		defer mu.Unlock()
-		connections++
-		return &droppingLink{handlers: handlers, dropFirst: connections == 1}, nil
-	}
+	link := agent.NewDaemonLinkFixture(agent.DaemonLinkFixture{
+		Logger:    logtest.Discard{},
+		Settings:  retryTestSettings{},
+		Lines:     make(chan wire.Line),
+		WaitRetry: func(context.Context, int64) error { return nil },
+		Endpoints: func() []client.Endpoint { return []client.Endpoint{client.SocketPath("fake")} },
+		OpenLink: func(_ context.Context, _ client.Endpoint, handlers client.LineHandlers) (client.JsonLineLink, error) {
+			mu.Lock()
+			defer mu.Unlock()
+			connections++
+			return &droppingLink{handlers: handlers, dropFirst: connections == 1}, nil
+		},
+	})
 	link.Attach("agent-key", nil, nil)
 	waitFor(t, func() bool { return link.Attached() })
 	mu.Lock()
@@ -166,19 +163,20 @@ func TestDaemonLinkReconnectsAfterConnectionDrops(t *testing.T) {
 }
 
 func TestDaemonLinkRetriesAttachAndValidatesClaim(t *testing.T) {
-	link := &daemonLink{
-		logger:   logtest.Discard{},
-		settings: retryTestSettings{}, pending: make(map[int64]pendingBridgeRequest), lines: make(chan wire.Line),
-		waitRetry: func(context.Context, int64) error { return nil },
-		endpoints: func() []client.Endpoint { return []client.Endpoint{client.SocketPath("fake")} },
-	}
 	var connected *droppingLink
-	link.openLink = func(_ context.Context, _ client.Endpoint, handlers client.LineHandlers) (client.JsonLineLink, error) {
-		connected = &droppingLink{handlers: handlers, refuseFirstAttach: true}
-		return connected, nil
-	}
 	claim := json.RawMessage(`{"id":"expected"}`)
-	link.launchClaim = &claim
+	link := agent.NewDaemonLinkFixture(agent.DaemonLinkFixture{
+		Logger:      logtest.Discard{},
+		Settings:    retryTestSettings{},
+		Lines:       make(chan wire.Line),
+		WaitRetry:   func(context.Context, int64) error { return nil },
+		Endpoints:   func() []client.Endpoint { return []client.Endpoint{client.SocketPath("fake")} },
+		LaunchClaim: &claim,
+		OpenLink: func(_ context.Context, _ client.Endpoint, handlers client.LineHandlers) (client.JsonLineLink, error) {
+			connected = &droppingLink{handlers: handlers, refuseFirstAttach: true}
+			return connected, nil
+		},
+	})
 	link.Attach("agent-key", nil, nil)
 	waitFor(t, func() bool { return !link.Attached() && connected != nil && connected.requests.Load() >= 3 })
 	if got := connected.requests.Load(); got != 3 {
@@ -200,13 +198,16 @@ func waitFor(t *testing.T, predicate func() bool) {
 }
 
 func TestDaemonLinkAbandonsPendingCallsWhenConnectionCloses(t *testing.T) {
-	link := &daemonLink{logger: logtest.Discard{}, pending: make(map[int64]pendingBridgeRequest), lines: make(chan wire.Line), closeCh: make(chan struct{})}
-	pending := pendingBridgeRequest{result: make(chan bridgeAnswer, 1)}
-	link.pending[1] = pending
-	link.disconnected()
+	link := agent.NewDaemonLinkFixture(agent.DaemonLinkFixture{
+		Logger: logtest.Discard{},
+		Lines:  make(chan wire.Line),
+	})
+	pending := make(chan agent.BridgeAnswer, 1)
+	link.AddPending(1, pending)
+	link.Disconnected()
 	select {
-	case answer := <-pending.result:
-		if len(answer.result) != 0 || answer.refused.Set {
+	case answer := <-pending:
+		if len(agent.AnswerResult(answer)) != 0 || agent.AnswerRefused(answer).Set {
 			t.Fatalf("unexpected answer: %#v", answer)
 		}
 	default:

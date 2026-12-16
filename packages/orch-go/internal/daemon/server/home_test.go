@@ -52,7 +52,11 @@ func TestListedHomeHandle(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	defer db.Close()
+	defer func() {
+		if err := db.Close(); err != nil {
+			t.Error(err)
+		}
+	}()
 	subject := types.SpaceHome{Space: "space-1"}
 	if err := db.InsertSpace(ctx, string(subject.Space), "work", "", 1); err != nil {
 		t.Fatal(err)
@@ -82,7 +86,11 @@ func TestRecordSubjectHomeRefusesASpentApproval(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	defer db.Close()
+	defer func() {
+		if err := db.Close(); err != nil {
+			t.Error(err)
+		}
+	}()
 	subject := types.SpaceHome{Space: "space-1"}
 	if err := db.InsertSpace(ctx, string(subject.Space), "work", "", 1); err != nil {
 		t.Fatal(err)

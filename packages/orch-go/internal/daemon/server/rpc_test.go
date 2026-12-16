@@ -59,7 +59,11 @@ func TestAfterReplyWithoutRequestRunsNothing(t *testing.T) {
 
 func TestWriteThenRunsWrittenAfterBytesLeave(t *testing.T) {
 	client, server := net.Pipe()
-	defer client.Close()
+	defer func() {
+		if err := client.Close(); err != nil {
+			t.Error(err)
+		}
+	}()
 	w := newSocketWriter(server, logtest.Discard{})
 	defer w.destroy()
 	written := make(chan struct{})

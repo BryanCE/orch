@@ -1,17 +1,18 @@
-package link
+package link_test
 
 import (
 	"bufio"
 	"encoding/json"
 	"errors"
 	"fmt"
-	"github.com/BryanCE/orch/packages/orch-go/internal/log/logtest"
 	"io"
 	"sync"
 	"sync/atomic"
 	"testing"
 	"time"
 
+	"github.com/BryanCE/orch/packages/orch-go/internal/hosts/link"
+	"github.com/BryanCE/orch/packages/orch-go/internal/log/logtest"
 	"github.com/BryanCE/orch/packages/orch-go/internal/orchd"
 	"github.com/BryanCE/orch/packages/orch-go/internal/store"
 	"github.com/BryanCE/orch/packages/orch-go/internal/types"
@@ -133,7 +134,7 @@ func (f *farSide) fail(id int64, message string) {
 }
 
 // startFar makes the links of a test orchd, and brings the link to "far" up over a fake far side.
-func startFar(t *testing.T) (*HostLinks, *HostLink, *farSide) {
+func startFar(t *testing.T) (*link.HostLinks, *link.HostLink, *farSide) {
 	t.Helper()
 	ctx := t.Context()
 	st, err := store.Open(ctx, t.TempDir(), 5*time.Second)
@@ -159,23 +160,23 @@ func startFar(t *testing.T) (*HostLinks, *HostLink, *farSide) {
 			},
 		}
 	}
-	links := NewHostLinks(ctx, "test-orch", st, settings, logtest.Discard{}, func() time.Time { return time.UnixMilli(0) }, func(types.LinkedHost, types.NotifyEvent) {}, func(types.LinkedHost, []orchd.StatusRow, int64) {}, func(string) {})
-	links.spawn = func(types.OrchDir, types.HostSettings, types.OrchSettingsLinks, []string) (linkProcess, error) {
+	links := link.NewHostLinks(ctx, "test-orch", st, settings, logtest.Discard{}, func() time.Time { return time.UnixMilli(0) }, func(types.LinkedHost, types.NotifyEvent) {}, func(types.LinkedHost, []orchd.StatusRow, int64) {}, func(string) {})
+	links.SetSpawn(func(types.OrchDir, types.HostSettings, types.OrchSettingsLinks, []string) (link.LinkProcess, error) {
 		return far, nil
-	}
+	})
 	t.Cleanup(links.CloseAll)
-	link, err := links.Link("far")
+	host, err := links.Link("far")
 	if err != nil {
 		t.Fatalf("link far: %v", err)
 	}
-	if _, err := link.Connect(ctx); err != nil {
+	if _, err := host.Connect(ctx); err != nil {
 		t.Fatalf("connect: %v", err)
 	}
-	return links, link, far
+	return links, host, far
 }
 
 func TestFiftyCallersOnOneConnectionEachGetTheirOwnReply(t *testing.T) {
-	_, link, _ := startFar(t)
+	_, host, _ := startFar(t)
 	const callers = 50
 	var wg sync.WaitGroup
 	problems := make(chan error, callers)
@@ -187,7 +188,7 @@ func TestFiftyCallersOnOneConnectionEachGetTheirOwnReply(t *testing.T) {
 			for index := range processes {
 				processes[index] = orchd.HostedProcess{Host: "h-far", Pid: int64(index + 1)}
 			}
-			alive, err := link.alive(t.Context(), processes)
+			alive, err := host.Alive(t.Context(), processes)
 			if err != nil {
 				problems <- fmt.Errorf("call with %d processes: %w", n, err)
 				return
@@ -205,13 +206,13 @@ func TestFiftyCallersOnOneConnectionEachGetTheirOwnReply(t *testing.T) {
 }
 
 func TestServerClosingMidCallFailsEveryWaitingCall(t *testing.T) {
-	links, link, far := startFar(t)
+	links, host, far := startFar(t)
 	far.hold.Store(true)
 	const callers = 10
 	results := make(chan error, callers)
 	for range callers {
 		go func() {
-			_, err := link.alive(t.Context(), []orchd.HostedProcess{{Host: "h-far", Pid: 1}})
+			_, err := host.Alive(t.Context(), []orchd.HostedProcess{{Host: "h-far", Pid: 1}})
 			results <- err
 		}()
 	}
@@ -226,7 +227,7 @@ func TestServerClosingMidCallFailsEveryWaitingCall(t *testing.T) {
 	for index := range callers {
 		select {
 		case err := <-results:
-			var unanswered *linkUnanswered
+			var unanswered *link.LinkUnanswered
 			if !errors.As(err, &unanswered) {
 				t.Errorf("call %d: want a LinkUnanswered, got %v", index, err)
 			}

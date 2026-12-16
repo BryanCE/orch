@@ -59,17 +59,17 @@ const longestSequence = 32
 
 // OpenTerminal is the terminal on os.Stdin and os.Stdout, with stdin in raw mode so each key arrives
 // as it is pressed. The returned func puts the terminal back as it was.
-func OpenTerminal() (Terminal, func() error, error) {
+func OpenTerminal() (*ConsoleTerminal, func() error, error) {
 	restore, err := SetRawMode(os.Stdin)
 	if err != nil {
 		return nil, func() error { return nil }, err
 	}
-	terminal := &consoleTerminal{in: bufio.NewReader(os.Stdin), out: os.Stdout, restore: restore}
+	terminal := &ConsoleTerminal{in: bufio.NewReader(os.Stdin), out: os.Stdout, restore: restore}
 	return terminal, func() error { return errors.Join(terminal.restore(), terminal.written) }, nil
 }
 
-// consoleTerminal reads keys from a raw-mode input and writes to the screen.
-type consoleTerminal struct {
+// ConsoleTerminal reads keys from a raw-mode input and writes to the screen.
+type ConsoleTerminal struct {
 	in  *bufio.Reader
 	out *os.File
 	// restore puts the keyboard back in the mode it had before the terminal took it.
@@ -78,7 +78,7 @@ type consoleTerminal struct {
 	written error
 }
 
-func (c *consoleTerminal) size() (int, int) {
+func (c *ConsoleTerminal) size() (int, int) {
 	cols, rows, err := TerminalSize(c.out)
 	if err != nil || cols <= 0 || rows <= 0 {
 		return DefaultColumns, DefaultRows
@@ -86,26 +86,26 @@ func (c *consoleTerminal) size() (int, int) {
 	return cols, rows
 }
 
-func (c *consoleTerminal) Columns() int {
+func (c *ConsoleTerminal) Columns() int {
 	cols, _ := c.size()
 	return cols
 }
 
-func (c *consoleTerminal) Rows() int {
+func (c *ConsoleTerminal) Rows() int {
 	_, rows := c.size()
 	return rows
 }
 
 // Write writes text to the screen. The first failed write is kept, and closing the terminal returns it.
-func (c *consoleTerminal) Write(text string) {
+func (c *ConsoleTerminal) Write(text string) {
 	if _, err := io.WriteString(c.out, text); err != nil && c.written == nil {
 		c.written = fmt.Errorf("write to terminal: %w", err)
 	}
 }
 
-func (c *consoleTerminal) ReadKey() (Key, error) { return readKey(c.in) }
+func (c *ConsoleTerminal) ReadKey() (Key, error) { return readKey(c.in) }
 
-func (c *consoleTerminal) Plain(run func() error) error {
+func (c *ConsoleTerminal) Plain(run func() error) error {
 	if err := c.restore(); err != nil {
 		return err
 	}

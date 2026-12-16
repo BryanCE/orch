@@ -64,7 +64,7 @@ func ServeHostLink(ctx context.Context, input io.Reader, output io.Writer, optio
 	select {
 	case <-ctx.Done():
 		return ctx.Err()
-	case <-finished:
-		return nil
+	case copyErr := <-finished:
+		return copyErr
 	}
 }

@@ -79,9 +79,8 @@ func (l *acpLink) emit(entries []orchd.SessionViewEntry) {
 	}
 }
 
-func (l *acpLink) reportError(err error) error {
+func (l *acpLink) reportError(err error) {
 	l.events.OnError(err)
-	return err
 }
 
 // dropAsks answers every open ask as none and reports each as dropped.
@@ -184,7 +183,8 @@ func (l *acpLink) runPrompt(prompt queuedPrompt) {
 	var outcome types.TurnOutcome
 	stop, err := l.session.prompt(l.ctx, prompt.text)
 	if err != nil {
-		failure := l.reportError(err).Error()
+		l.reportError(err)
+		failure := err.Error()
 		outcome = types.TurnOutcome{State: orchd.AgentState("error"), Error: orchd.Some(failure)}
 	} else {
 		outcome = outcomeOf(stop)

@@ -1,4 +1,4 @@
-package agent
+package agent_test
 
 import (
 	"context"
@@ -6,6 +6,7 @@ import (
 	"runtime"
 	"testing"
 
+	"github.com/BryanCE/orch/packages/orch-go/internal/agent"
 	"github.com/BryanCE/orch/packages/orch-go/internal/log/logtest"
 	"github.com/BryanCE/orch/packages/orch-go/internal/orchd"
 	"github.com/BryanCE/orch/packages/orch-go/internal/types"
@@ -32,7 +33,7 @@ func (fake *agentToolsHarnessFake) RegisterCommand(string, types.HarnessCommandO
 type agentToolsDaemonFake struct {
 	types.DaemonLink
 	notice   types.AgentNotice
-	presence *agentPresence
+	presence *agent.AgentPresence
 }
 
 func (fake *agentToolsDaemonFake) Identify(context.Context, string, orchd.Optional[string]) (orchd.Optional[string], error) {
@@ -52,7 +53,7 @@ func (fake *agentToolsDaemonFake) ReportStatus(context.Context, string, types.St
 func (fake *agentToolsDaemonFake) PostQuestion(_ context.Context, notice types.AgentNotice) error {
 	fake.notice = notice
 	go func() {
-		for !fake.presence.settleAnswer(types.DeliveryId("delivery"), types.QuestionId(notice.QuestionId), "answer text") {
+		for !fake.presence.SettleAnswer(types.DeliveryId("delivery"), types.QuestionId(notice.QuestionId), "answer text") {
 			runtime.Gosched()
 		}
 	}()
@@ -67,10 +68,10 @@ func TestRegisterAgentToolsOrchAsk(t *testing.T) {
 	harness := newAgentToolsHarness()
 	daemon := &agentToolsDaemonFake{}
 	identity := types.HarnessIdentity{AgentID: "agent"}
-	presence := createAgentPresence(presenceOptions{logger: logtest.Discard{}, Identity: identity, Daemon: daemon})
+	presence := agent.CreateAgentPresence(agent.NewPresenceOptions(identity, daemon, logtest.Discard{}))
 	daemon.presence = presence
 	var notified []orchd.NotifyRequest
-	if err := registerAgentTools(harness, presence, types.AgentToolsOptions{
+	if err := agent.RegisterAgentTools(harness, presence, types.AgentToolsOptions{
 		Daemon:   daemon,
 		Identity: identity,
 		Notify:   func(notification orchd.NotifyRequest) { notified = append(notified, notification) },
@@ -79,7 +80,7 @@ func TestRegisterAgentToolsOrchAsk(t *testing.T) {
 	}
 	tool, ok := harness.tools["orch_ask"]
 	if !ok {
-		t.Fatalf("orch_ask was not registered; tools: %v", toolNames(harness.tools))
+		t.Fatalf("orch_ask was not registered; tools: %v", agent.ToolNames(harness.tools))
 	}
 	result := tool.Execute("call-id", json.RawMessage(`{"question":"Should I continue?"}`), nil, nil, nil)
 	var got types.BridgeToolResult
@@ -106,8 +107,8 @@ func TestRegisterAgentToolsOrchAsk(t *testing.T) {
 func TestToolExecutionStartRecordsWrites(t *testing.T) {
 	harness := newAgentToolsHarness()
 	identity := types.HarnessIdentity{AgentID: "agent"}
-	presence := createAgentPresence(presenceOptions{logger: logtest.Discard{}, Identity: identity, Daemon: &agentToolsDaemonFake{}})
-	if err := registerAgentTools(harness, presence, types.AgentToolsOptions{Daemon: &agentToolsDaemonFake{}, Identity: identity}, nil); err != nil {
+	presence := agent.CreateAgentPresence(agent.NewPresenceOptions(identity, &agentToolsDaemonFake{}, logtest.Discard{}))
+	if err := agent.RegisterAgentTools(harness, presence, types.AgentToolsOptions{Daemon: &agentToolsDaemonFake{}, Identity: identity}, nil); err != nil {
 		t.Fatal(err)
 	}
 	handler, ok := harness.handlers["tool_execution_start"]
@@ -127,22 +128,14 @@ func TestToolExecutionStartRecordsWrites(t *testing.T) {
 	}
 }
 
-func toolNames(tools map[string]types.HarnessTool) []string {
-	names := make([]string, 0, len(tools))
-	for name := range tools {
-		names = append(names, name)
-	}
-	return names
-}
-
 func TestHarnessBridgeOwnKeyIsNilUntilIdentified(t *testing.T) {
-	presence := createAgentPresence(presenceOptions{logger: logtest.Discard{}})
-	bridge := harnessBridge{presence: presence, worker: true}
-	if bridge.ownKey() != nil || !bridge.Worker() {
+	presence := agent.CreateAgentPresence(agent.NewPresenceOptions(types.HarnessIdentity{}, nil, logtest.Discard{}))
+	bridge := agent.NewHarnessBridge(presence, true)
+	if bridge.OwnKey() != nil || !bridge.Worker() {
 		t.Fatal("a bridge with no key reported one")
 	}
 	presence.State.Key = "agent-1"
-	if key := bridge.ownKey(); key == nil || *key != "agent-1" {
+	if key := bridge.OwnKey(); key == nil || *key != "agent-1" {
 		t.Fatalf("key = %v", key)
 	}
 }

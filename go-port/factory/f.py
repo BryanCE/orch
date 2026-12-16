@@ -122,9 +122,29 @@ def subject():
 
 # ---------- git and the places of work
 
+GIT_LOCK_TRIES = 60
+
+
 def git(tree, *arguments, message=None):
-    """Run git in tree. The caller reads the exit code and the text."""
-    return subprocess.run(["git", "-C", str(tree), "-c", "core.quotePath=false", *arguments], capture_output=True, text=True, input=message)
+    """Run git in tree, again while another git process holds the repository lock. The caller reads the exit code and the text."""
+    for _ in range(GIT_LOCK_TRIES):
+        done = subprocess.run(["git", "-C", str(tree), "-c", "core.quotePath=false", *arguments], capture_output=True, text=True, input=message)
+        held = re.search(r"Unable to create '([^']+\.lock)'", done.stderr) if done.returncode else None
+        if not held:
+            return done
+        clear_stale_lock(held.group(1))
+        time.sleep(1)
+    return done
+
+
+GIT_LOCK_STALE_SECONDS = 120
+
+
+def clear_stale_lock(windows_path):
+    """Remove a git lock that no git process held for longer than a git write takes."""
+    lock = Path(subprocess.run(["wslpath", "-u", windows_path], capture_output=True, text=True).stdout.strip() if ":" in windows_path else windows_path)
+    if lock.exists() and time.time() - lock.stat().st_mtime > GIT_LOCK_STALE_SECONDS:
+        lock.unlink(missing_ok=True)
 
 
 class GitFailed(Exception):
@@ -597,8 +617,8 @@ def owner_env():
     WSLENV carries both to a tool that runs on Windows."""
     width = str(CONFIG["run_width"])
     flags = " ".join(part for part in (os.environ.get("GOFLAGS", ""), f"-p={width}") if part)
-    carried = ":".join(part for part in (os.environ.get("WSLENV", ""), "GOFLAGS", "GOMAXPROCS") if part)
-    return {**os.environ, "GOFLAGS": flags, "GOMAXPROCS": width, "WSLENV": carried}
+    carried = ":".join(part for part in (os.environ.get("WSLENV", ""), "GOFLAGS", "GOMAXPROCS", "CARGO_TARGET_DIR") if part)
+    return {**os.environ, "GOFLAGS": flags, "GOMAXPROCS": width, "CARGO_TARGET_DIR": "target/gate", "WSLENV": carried}
 
 
 def on_host(argv):
@@ -809,14 +829,15 @@ def prune():
     print("lowered: " + (", ".join(Path(path).name for path in lowered) or "nothing"))
 
 
-def commit(title, bullets, only=None):
-    """One commit of the checkout by the factory, on Bryan's word: each change of the checkout, or only the named files."""
+def commit(title, bullets, only=None, staged=False):
+    """One commit of the checkout by the factory, on Bryan's word: each change of the checkout, or only the named files.
+    staged: the named files join what is already staged, and the commit takes the index as it is."""
     history = events()
     done = sum(state_of(cause["id"], history) == "done" for cause in causes())
     lines = [title[:70], "", *[f"- {bullet}" for bullet in bullets], f"- {done} of {len(causes())} causes done ({done * 100 // len(causes())}%)"]
     paths = ["--", *(str(path) for path in only)] if only else []
     added = git(REPO, "add", *(paths or ["-A"]))
-    made = added if added.returncode else git(REPO, "commit", "-F", "-", *paths, message="\n".join(lines) + "\n")
+    made = added if added.returncode else git(REPO, "commit", "-F", "-", *([] if staged else paths), message="\n".join(lines) + "\n")
     commit_id = checkout_commit()[:8] if made.returncode == 0 else ""
     record("committed", None, commit=commit_id, title=title[:70], failed="" if commit_id else (made.stdout + made.stderr).strip()[-300:])
     return commit_id
@@ -846,6 +867,9 @@ def gate(cause, tree):
     held = {file: file.read_bytes() for file in sorted((tree / CONFIG["gate_dir"]).glob("*-baseline.json"))}
     run_prunes(tree)
     log = LOGS / f"{name}-{time.strftime('%H%M%S')}.txt"
+    if tree == REPO:
+        # The landing commits what it checks: an edit made while the check runs waits for the next landing.
+        git(REPO, "add", "-A")
     result = check(tree, log)
     if tree == REPO:
         keep_measure(result)
@@ -866,7 +890,7 @@ def gate(cause, tree):
     record("landed", name, files=changed[:60], file_count=len(changed), proved=proved)
     whole, _ = report(events())
     record("progress", None, percent=sum(row["landed"] for row in whole) // len(whole), counts={row["id"]: row["now"] for row in whole if row["now"] is not None})
-    if not commit(landing_title(cause), [f"{name}: {cause['title']} ({len(changed)} files)"], None if tree == REPO else [LEDGER, PAGE]):
+    if not commit(landing_title(cause), [f"{name}: {cause['title']} ({len(changed)} files)"], [LEDGER, PAGE], staged=tree == REPO):
         failed = [entry for entry in events() if entry["event"] == "committed"][-1]["failed"]
         return refuse(cause, "the full check passes, but git made no commit", failed.splitlines())
     if proved and tree != REPO:
@@ -984,6 +1008,32 @@ def checkout_line():
         by_check[finding.split(" ")[0]] = by_check.get(finding.split(" ")[0], 0) + 1
     parts = ", ".join(f"{name} {count}" for name, count in sorted(by_check.items()))
     return f"checkout at its last full check ({base['at']}, commit {base['commit']}): {len(base['findings'])} findings" + (f" ({parts})" if parts else " (bun check passes)")
+
+
+def asking_agents():
+    """The orch agents that wait for an answer."""
+    listed = subprocess.run(["orch", "status"], capture_output=True, text=True).stdout.splitlines()
+    return [line.split()[2] for line in listed if " asking " in line and len(line.split()) > 2]
+
+
+def open_refusals(history):
+    """The causes whose last landing try was refused."""
+    last = {}
+    for entry in history:
+        if entry["event"] in ("refused", "landed") and entry.get("cause"):
+            last[entry["cause"]] = entry
+    landed = max((entry["at"] for entry in history if entry["event"] == "landed"), default="")
+    return [entry for entry in last.values() if entry["event"] == "refused" and entry["at"] > landed and state_of(entry["cause"], history) != "done"]
+
+
+def next_actions():
+    """The next actions, in the fixed order: an agent that asks, a refused landing, the open cause with the lowest bar."""
+    history = events()
+    actions = [f"answer agent {name}: orch questions" for name in asking_agents()]
+    actions += [f"fix the refused landing of {entry['cause']}: {entry.get('reason', '')}" for entry in open_refusals(history)]
+    bars = sorted((row["landed"], row["id"]) for row in progress(history, {}) if row["landed"] < 100)
+    actions += [f"design the next exact tasks of {name} ({percent}%), the lowest bar" for percent, name in bars[:1]]
+    return actions
 
 
 def status():
@@ -1386,10 +1436,33 @@ def hook(event):
             print(json.dumps({"hookSpecificOutput": {"hookEventName": "PreToolUse", "permissionDecision": "deny", "permissionDecisionReason": f"Factory: {reason}"}}))
     elif event == "start":
         print(status())
+    elif event == "stop":
+        actions = [] if asked.get("stop_hook_active") or bryan_spoke_last(asked.get("transcript_path")) else next_actions()
+        if actions:
+            print(json.dumps({"decision": "block", "reason": "Factory next, in this order:\n" + "\n".join(actions)}))
+
+
+SCHEDULED_PROMPTS = ("<task-notification", "REMINDER, read before", "FACTORY NEXT")
+
+
+def bryan_spoke_last(transcript):
+    """Whether the last user entry of the transcript is Bryan's own words: then the turn answers him and ends."""
+    if not transcript or not Path(transcript).exists():
+        return False
+    for line in reversed(Path(transcript).read_text(errors="replace").splitlines()):
+        entry = json.loads(line) if line.startswith("{") else {}
+        if entry.get("type") != "user":
+            continue
+        content = entry.get("message", {}).get("content")
+        texts = [content] if isinstance(content, str) else [part.get("text", "") for part in content or [] if part.get("type") == "text"]
+        if not texts:
+            return False
+        return not any(text.lstrip().startswith(SCHEDULED_PROMPTS) for text in texts)
+    return False
 
 
 def main(arguments):
-    verbs = {"status": 0, "measure": 0, "report": 0, "page": 0, "prune": 0, "tasks": 0, "close": 0, "prove": 1, "check": 1, "commit": 1, "hook": 1, "cell": 1, "rebase": 1, "land": 1, "park": 2, "run": 3}
+    verbs = {"status": 0, "next": 0, "measure": 0, "report": 0, "page": 0, "prune": 0, "tasks": 0, "close": 0, "prove": 1, "check": 1, "commit": 1, "hook": 1, "cell": 1, "rebase": 1, "land": 1, "park": 2, "run": 3}
     if not arguments or arguments[0] not in verbs or len(arguments) - 1 < verbs[arguments[0]]:
         sys.exit(__doc__)
     try:
@@ -1404,6 +1477,8 @@ def main(arguments):
 def run_verb(verb, rest):
     if verb == "status":
         print(status())
+    elif verb == "next":
+        print("\n".join(next_actions()) or "nothing: every cause is done")
     elif verb == "prove":
         cause = cause_named(rest[0])
         passed = subprocess.run(["bash", "-c", cause["proof"]], cwd=REPO, capture_output=True).returncode == 0

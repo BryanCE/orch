@@ -1,28 +1,27 @@
-package registry
+package registry_test
 
 import (
 	"context"
 	"testing"
 
+	"github.com/BryanCE/orch/packages/orch-go/internal/backends/registry"
 	"github.com/BryanCE/orch/packages/orch-go/internal/orchd"
 	"github.com/BryanCE/orch/packages/orch-go/internal/types"
 )
 
-// registryWith is a registry whose pane HUD providers are the given ones.
-func registryWith(providers []paneHudProvider) *Registry {
-	r := NewRegistryOf()
-	r.huds = providers
-	return r
-}
-
-func TestActivePaneHudIsInertWhenNoProviderClaimsTheAgent(t *testing.T) {
-	r := registryWith([]paneHudProvider{{
-		isActive: func(context.Context, *types.AgentRecords, *string) bool { return false },
-		hud: func(context.Context, *types.AgentRecords, *string) types.PaneHud {
+// inactiveProvider never claims an agent, and fails the test if asked for its hud.
+func inactiveProvider(t *testing.T) registry.PaneHudProvider {
+	return registry.NewPaneHudProvider(
+		func(context.Context, *types.AgentRecords, *string) bool { return false },
+		func(context.Context, *types.AgentRecords, *string) types.PaneHud {
 			t.Fatal("an inactive provider was asked for its hud")
 			return nil
 		},
-	}})
+	)
+}
+
+func TestActivePaneHudIsInertWhenNoProviderClaimsTheAgent(t *testing.T) {
+	r := registry.RegistryWith([]registry.PaneHudProvider{inactiveProvider(t)})
 	hud := r.ActivePaneHud(context.Background(), nil, nil)
 	report := hud.StatusReporter(orchd.Optional[string]{})
 	report(types.PaneStatusSnapshot{State: "working"})
@@ -34,27 +33,27 @@ func TestActivePaneHudIsInertWhenNoProviderClaimsTheAgent(t *testing.T) {
 
 func TestActivePaneHudUsesTheFirstActiveProvider(t *testing.T) {
 	var calls []string
-	provider := func(name string, active bool) paneHudProvider {
-		return paneHudProvider{
-			isActive: func(context.Context, *types.AgentRecords, *string) bool { return active },
-			hud: func(_ context.Context, _ *types.AgentRecords, id *string) types.PaneHud {
-				return providerHud{
-					statusReporter: func(paneID orchd.Optional[string]) func(types.PaneStatusSnapshot) {
+	provider := func(name string, active bool) registry.PaneHudProvider {
+		return registry.NewPaneHudProvider(
+			func(context.Context, *types.AgentRecords, *string) bool { return active },
+			func(_ context.Context, _ *types.AgentRecords, id *string) types.PaneHud {
+				return registry.NewProviderHud(
+					func(paneID orchd.Optional[string]) func(types.PaneStatusSnapshot) {
 						return func(snapshot types.PaneStatusSnapshot) {
 							calls = append(calls, name+":status:"+paneID.Value+":"+snapshot.State)
 						}
 					},
-					notify: func(types.BridgeNotifyEvent, types.NotificationSettings) { calls = append(calls, name+":notify:"+*id) },
-					readLabels: func(func(orchd.PaneLabels)) <-chan bool {
+					func(types.BridgeNotifyEvent, types.NotificationSettings) { calls = append(calls, name+":notify:"+*id) },
+					func(func(orchd.PaneLabels)) <-chan bool {
 						answer := make(chan bool, 1)
 						answer <- true
 						return answer
 					},
-				}
+				)
 			},
-		}
+		)
 	}
-	r := registryWith([]paneHudProvider{provider("first", false), provider("second", true), provider("third", true)})
+	r := registry.RegistryWith([]registry.PaneHudProvider{provider("first", false), provider("second", true), provider("third", true)})
 	id, pane := "agent", "pane"
 	hud := r.ActivePaneHud(context.Background(), nil, &id)
 	hud.StatusReporter(orchd.Some(pane))(types.PaneStatusSnapshot{State: "done"})

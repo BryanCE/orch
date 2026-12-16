@@ -43,7 +43,11 @@ func TestCommandLockHoldersParity(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	defer written.Close()
+	defer func() {
+		if err := written.Close(); err != nil {
+			t.Error(err)
+		}
+	}()
 	rows, err := written.SelectAllCommandLocks(ctx)
 	if err != nil {
 		t.Fatal(err)

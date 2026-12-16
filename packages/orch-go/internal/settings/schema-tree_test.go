@@ -1,29 +1,30 @@
-package settings
+package settings_test
 
 import (
 	"testing"
 
 	"github.com/BryanCE/orch/packages/orch-go/internal/parity"
 	"github.com/BryanCE/orch/packages/orch-go/internal/schema"
+	"github.com/BryanCE/orch/packages/orch-go/internal/settings"
 )
 
 func TestSchemaTreeParity(t *testing.T) {
 	for _, call := range parity.Calls(t, "scripts/parity/settings/schema-tree.ts") {
 		switch call.Fn {
 		case "SETTINGS_JSON_SCHEMA":
-			parity.Same(t, call, testRegistry(t).settingsSchema)
+			parity.Same(t, call, settings.TestRegistry(t).SettingsSchema())
 		case "SchemaNode":
 			key := parity.Arg[string](t, call, 0)
-			node, err := testRegistry(t).schemaNode(key)
+			node, err := settings.TestRegistry(t).SchemaNode(key)
 			if err != nil {
 				parity.SameError(t, call, err)
 			} else {
 				parity.Same(t, call, node)
 			}
 		case "SchemaKeyPaths":
-			parity.Same(t, call, testRegistry(t).schemaKeyPaths())
+			parity.Same(t, call, settings.TestRegistry(t).SchemaKeyPaths())
 		case "PinnedSchemaValue":
-			parity.Same(t, call, testRegistry(t).pinnedSchemaValue(parity.Arg[string](t, call, 0)))
+			parity.Same(t, call, settings.TestRegistry(t).PinnedSchemaValue(parity.Arg[string](t, call, 0)))
 		default:
 			t.Fatalf("unknown parity function %q", call.Fn)
 		}
@@ -42,15 +43,15 @@ func TestJsonSchemaNodeDereferenceAndNullable(t *testing.T) {
 		if err != nil {
 			t.Fatal(err)
 		}
-		_ = testRegistry(t).jsonSchemaNode(value)
+		_ = settings.TestRegistry(t).JSONSchemaNode(value)
 	}
-	if node := testRegistry(t).jsonSchemaNode(nil); node != nil {
+	if node := settings.TestRegistry(t).JSONSchemaNode(nil); node != nil {
 		t.Fatalf("non-object candidate gave node %#v", node)
 	}
 }
 
 func TestPinnedSchemaValueCanBeAbsent(t *testing.T) {
-	if value := testRegistry(t).pinnedSchemaValue("runtime"); value != nil {
+	if value := settings.TestRegistry(t).PinnedSchemaValue("runtime"); value != nil {
 		t.Fatalf("runtime pinned value = %s, want no pinned value", schema.Encode(value))
 	}
 }

@@ -1,7 +1,7 @@
 // Package apigen copies into the Go side what must equal the TypeScript side value for value, from
 // packages/orch/protocol/openapi.json: the x-orch constants and settings defaults, the enum values,
-// the route table and the JSON schemas. The structs and unions of the protocol are Go's own source:
-// no pass writes one.
+// the route table, the JSON schemas, and each tagged union as a sealed Go interface. The structs of the
+// protocol are Go's own source: no pass writes one.
 package apigen
 
 import (
@@ -35,6 +35,7 @@ func Files(specPath string) (map[string][]byte, error) {
 		{"enums.gen.go", enumsSource},
 		{"routes.gen.go", routesSource},
 		{"schemas.gen.json", schemasJSON},
+		{"sealed.gen.go", sealedSource},
 	}
 	for _, source := range sources {
 		if files[source.file], err = source.make(data); err != nil {

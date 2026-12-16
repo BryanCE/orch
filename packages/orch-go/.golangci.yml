@@ -71,6 +71,8 @@ linters:
             - github.com/oapi-codegen/oapi-codegen
             - github.com/oapi-codegen/runtime
             - golang.org/x/tools
+            - github.com/fsnotify/fsnotify
+            - tuios.dev/vt
     exhaustive:
       check:
         - switch

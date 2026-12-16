@@ -1,22 +1,17 @@
-package registry
+package registry_test
 
 import (
 	"context"
 	"testing"
 
+	"github.com/BryanCE/orch/packages/orch-go/internal/backends/registry"
 	"github.com/BryanCE/orch/packages/orch-go/internal/orchd"
 	"github.com/BryanCE/orch/packages/orch-go/internal/parity"
 	"github.com/BryanCE/orch/packages/orch-go/internal/types"
 )
 
 func TestActivePaneHudParity(t *testing.T) {
-	r := registryWith([]paneHudProvider{{
-		isActive: func(context.Context, *types.AgentRecords, *string) bool { return false },
-		hud: func(context.Context, *types.AgentRecords, *string) types.PaneHud {
-			t.Fatal("an inactive provider was asked for its hud")
-			return nil
-		},
-	}})
+	r := registry.RegistryWith([]registry.PaneHudProvider{inactiveProvider(t)})
 	for _, call := range parity.Calls(t, "scripts/parity/backends/hud.ts") {
 		switch call.Fn {
 		case "activePaneHud":

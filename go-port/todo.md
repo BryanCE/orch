@@ -8,7 +8,7 @@ This is the one work doc. `python3 go-port/factory/f.py` reads the causes from t
 
 `go-port/SYSTEM.md` is three steps: the list, the work, the mark. This file is the list.
 
-subject: named-ids
+subject: lint-small
 
 ## Causes
 
@@ -241,6 +241,7 @@ to: 49
 
 ### cause: lint-small
 title: Each small lint finding is fixed by its pattern
+opens: packages/orch-go/.golangci.yml, packages/orch-go/tools/lint/main.go
 covers: lint:exhaustive lint:depguard lint:unparam lint:forcetypeassert lint:unused lint:interfacebloat floatverb layers
 point: exhaustive 16, depguard 13, unparam 6, forcetypeassert 7, unused 4, interfacebloat 4, and the last entries of three small baselines: floatverb 2 (a `%v` of a float pointer in internal/settings/editor.go), layers 1 (internal/daemon/client/process.go imports internal/processidentity), parity 2 (two TypeScript modules with no parity test). Sites: `go-port/factory/sites/lint-sites.txt`. Decisions: `go-port/factory/sites/lint-small.tsv`.
 proof: cd packages/orch-go && test "$(( $(jq '[.[]|select(test(" (exhaustive|depguard|unparam|forcetypeassert|unused|interfacebloat) "))|split(" ")[2]|tonumber]|add // 0' lint-baseline.json) + $(jq -s '[.[]|length]|add' floatverb-baseline.json layers-baseline.json) ))" -eq 0

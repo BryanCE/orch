@@ -14,9 +14,6 @@ import (
 
 const agentRowsScript = "scripts/parity/store/agent-rows.ts"
 
-// agentRowsFar is the host the script's remote agent and session run on.
-var agentRowsFar = orchd.HostIdentity{Id: "far-host", Name: "far", Os: orchd.HostOsLinux}
-
 // TestAgentRowsParity runs both directions. First, the script seeds a store and records what every reader returns
 // and what each refused write returns; the Go functions, run on that store, must return the same. Second, a fresh
 // store gets the same writes from Go, and the script's read-only run over it must record the same calls.
@@ -173,6 +170,8 @@ func replayAgentRowsOverGo(t *testing.T, calls []parity.Call) {
 func seedAgentRows(t *testing.T, s *store.Store, local orchd.HostIdentity) {
 	t.Helper()
 	ctx := t.Context()
+	// agentRowsFar is the host the script's remote agent and session run on.
+	agentRowsFar := orchd.HostIdentity{Id: "far-host", Name: "far", Os: orchd.HostOsLinux}
 	must := func(err error) {
 		t.Helper()
 		if err != nil {

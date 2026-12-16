@@ -1,4 +1,4 @@
-package entities
+package entities_test
 
 import (
 	"context"
@@ -7,6 +7,7 @@ import (
 	"testing"
 
 	"github.com/BryanCE/orch/packages/orch-go/internal/backends/registry"
+	"github.com/BryanCE/orch/packages/orch-go/internal/entities"
 	"github.com/BryanCE/orch/packages/orch-go/internal/orchd"
 	"github.com/BryanCE/orch/packages/orch-go/internal/types"
 )
@@ -60,7 +61,7 @@ func censusSettings(enabled ...types.BackendId) types.OrchSettings {
 func TestEnabledBackends(t *testing.T) {
 	on := &censusBackend{unexpectedBackend: unexpectedBackend{t: t}, id: "census-enabled"}
 	off := &censusBackend{unexpectedBackend: unexpectedBackend{t: t}, id: "census-disabled"}
-	census := NewCensus(registry.NewRegistryOf(on, off))
+	census := entities.NewCensus(registry.NewRegistryOf(on, off))
 	got := census.EnabledBackends(censusSettings("census-enabled"))
 	if len(got) != 1 || got[0].ID() != "census-enabled" {
 		t.Fatalf("EnabledBackends = %v", got)
@@ -74,7 +75,7 @@ func TestHeldCensusListsOncePerPlexerInUse(t *testing.T) {
 	pane := types.BackendTarget[types.BackendHandle]{Handle: types.PlacedHandle("%1"), Focused: true}
 	used := &censusBackend{unexpectedBackend: unexpectedBackend{t: t}, id: "census-used", targets: []types.BackendTarget[types.BackendHandle]{pane}}
 	idle := &censusBackend{unexpectedBackend: unexpectedBackend{t: t}, id: "census-idle"}
-	owner := NewCensus(registry.NewRegistryOf(used, idle))
+	owner := entities.NewCensus(registry.NewRegistryOf(used, idle))
 
 	settings := censusSettings("census-used", "census-idle")
 	defaultBackend := types.BackendId("census-used")
@@ -98,7 +99,7 @@ func TestHeldCensusListsOncePerPlexerInUse(t *testing.T) {
 		t.Fatalf("the plexer was asked %d times, want once", used.listed)
 	}
 
-	owner.clearHeld()
+	owner.ClearHeld()
 	if _, err := owner.HeldCensus(context.Background(), nil, settings, nil); err != nil {
 		t.Fatal(err)
 	}
@@ -110,7 +111,7 @@ func TestHeldCensusListsOncePerPlexerInUse(t *testing.T) {
 func TestHeldCensusAsksAPlexerALiveAgentSitsIn(t *testing.T) {
 	sitting := &censusBackend{unexpectedBackend: unexpectedBackend{t: t}, id: "census-sitting"}
 	gone := &censusBackend{unexpectedBackend: unexpectedBackend{t: t}, id: "census-gone"}
-	owner := NewCensus(registry.NewRegistryOf(sitting, gone))
+	owner := entities.NewCensus(registry.NewRegistryOf(sitting, gone))
 	views := map[string]orchd.AgentView{
 		"live":  censusView(t, `{"endedAt":null,"environment":{"plexer":"census-sitting"}}`),
 		"ended": censusView(t, `{"endedAt":5,"environment":{"plexer":"census-gone"}}`),
@@ -129,7 +130,7 @@ func TestHeldCensusAsksAPlexerALiveAgentSitsIn(t *testing.T) {
 
 func TestHeldCensusNamesAPlexerThatCannotList(t *testing.T) {
 	broken := &censusBackend{unexpectedBackend: unexpectedBackend{t: t}, id: "census-broken", failure: errors.New("boom")}
-	owner := NewCensus(registry.NewRegistryOf(broken))
+	owner := entities.NewCensus(registry.NewRegistryOf(broken))
 	settings := censusSettings("census-broken")
 	defaultBackend := types.BackendId("census-broken")
 	settings.Defaults.Backend = orchd.Some(defaultBackend)

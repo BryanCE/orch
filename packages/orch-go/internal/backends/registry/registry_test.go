@@ -1,4 +1,4 @@
-package registry
+package registry_test
 
 import (
 	"context"
@@ -7,6 +7,7 @@ import (
 	"time"
 
 	"github.com/BryanCE/orch/packages/orch-go/internal/backends/headless"
+	"github.com/BryanCE/orch/packages/orch-go/internal/backends/registry"
 	"github.com/BryanCE/orch/packages/orch-go/internal/log/logtest"
 	"github.com/BryanCE/orch/packages/orch-go/internal/orchd"
 	"github.com/BryanCE/orch/packages/orch-go/internal/types"
@@ -42,7 +43,7 @@ func (f fakeBackend) GroupHome() *types.GroupHomeRole[types.PlacedHandle] {
 	return &role
 }
 
-func ids(all []Backend) []string {
+func ids(all []registry.Backend) []string {
 	names := make([]string, 0, len(all))
 	for _, backend := range all {
 		names = append(names, string(backend.ID()))
@@ -51,7 +52,7 @@ func ids(all []Backend) []string {
 }
 
 func TestNewRegistryOwnsTheHerdrNotifier(t *testing.T) {
-	r := NewRegistry(context.Background(), func(string) string { return "" }, time.Now, func() float64 { return 0.5 }, nil, nil, func() {}, func(types.ToolExecRecord) {}, logtest.Discard{})
+	r := registry.NewRegistry(context.Background(), func(string) string { return "" }, time.Now, func() float64 { return 0.5 }, nil, nil, func() {}, func(types.ToolExecRecord) {}, logtest.Discard{})
 	for _, notifier := range r.Notifiers() {
 		if notifier.Id() == "herdr" {
 			return
@@ -61,10 +62,10 @@ func TestNewRegistryOwnsTheHerdrNotifier(t *testing.T) {
 }
 
 func TestNewRegistryOfKeepsOrderAndReplaces(t *testing.T) {
-	r := NewRegistryOf(
-		wrapPlaced(fakeBackend{id: "alpha"}),
-		wrapPlaced(fakeBackend{id: "beta"}),
-		wrapPlaced(fakeBackend{id: "alpha", inside: true}),
+	r := registry.NewRegistryOf(
+		registry.WrapPlaced(fakeBackend{id: "alpha"}),
+		registry.WrapPlaced(fakeBackend{id: "beta"}),
+		registry.WrapPlaced(fakeBackend{id: "alpha", inside: true}),
 	)
 	if got := strings.Join(ids(r.AllBackends()), ","); got != "alpha,beta" {
 		t.Fatalf("order = %s", got)
@@ -79,64 +80,64 @@ func TestNewRegistryOfKeepsOrderAndReplaces(t *testing.T) {
 }
 
 func TestDetectBackends(t *testing.T) {
-	r := NewRegistryOf(
-		wrapPlaced(fakeBackend{id: "alpha", available: true, inside: true}),
-		wrapPlaced(fakeBackend{id: "beta"}),
+	r := registry.NewRegistryOf(
+		registry.WrapPlaced(fakeBackend{id: "alpha", available: true, inside: true}),
+		registry.WrapPlaced(fakeBackend{id: "beta"}),
 	)
-	detections, err := r.detectBackends(context.Background())
+	detections, err := r.DetectBackends(context.Background())
 	if err != nil {
 		t.Fatal(err)
 	}
-	if detections["alpha"] != (backendDetection{Detected: true, InsideSession: true}) || detections["beta"] != (backendDetection{}) {
+	if detections["alpha"] != (registry.BackendDetection{Detected: true, InsideSession: true}) || detections["beta"] != (registry.BackendDetection{}) {
 		t.Fatalf("detections = %v", detections)
 	}
 }
 
 func TestResolveBackend(t *testing.T) {
-	r := NewRegistryOf(
-		wrapPlaced(fakeBackend{id: "alpha", available: false, group: true}),
-		wrapPlaced(fakeBackend{id: "beta", available: true, group: false}),
-		wrapPlaced(fakeBackend{id: "gamma", available: true, group: true}),
+	r := registry.NewRegistryOf(
+		registry.WrapPlaced(fakeBackend{id: "alpha", available: false, group: true}),
+		registry.WrapPlaced(fakeBackend{id: "beta", available: true, group: false}),
+		registry.WrapPlaced(fakeBackend{id: "gamma", available: true, group: true}),
 	)
 	ctx := context.Background()
 	explicit, configured := "beta", "alpha"
 
-	chosen, err := r.ResolveBackend(ctx, ResolveBackendOptions{Explicit: explicit, Configured: orchd.Some(configured)})
+	chosen, err := r.ResolveBackend(ctx, registry.ResolveBackendOptions{Explicit: explicit, Configured: orchd.Some(configured)})
 	if err != nil || chosen.ID() != "beta" {
 		t.Fatalf("explicit: %v %v", chosen, err)
 	}
-	chosen, err = r.ResolveBackend(ctx, ResolveBackendOptions{Configured: orchd.Some(configured)})
+	chosen, err = r.ResolveBackend(ctx, registry.ResolveBackendOptions{Configured: orchd.Some(configured)})
 	if err != nil || chosen.ID() != "alpha" {
 		t.Fatalf("configured: %v %v", chosen, err)
 	}
-	chosen, err = r.ResolveBackend(ctx, ResolveBackendOptions{})
+	chosen, err = r.ResolveBackend(ctx, registry.ResolveBackendOptions{})
 	if err != nil || chosen.ID() != "gamma" {
 		t.Fatalf("probed: %v %v", chosen, err)
 	}
 	missing := `no"such`
-	_, err = r.ResolveBackend(ctx, ResolveBackendOptions{Explicit: missing})
+	_, err = r.ResolveBackend(ctx, registry.ResolveBackendOptions{Explicit: missing})
 	if err == nil || err.Error() != `Unknown backend "no\"such". Supported backends: alpha, beta, gamma` {
 		t.Fatalf("unknown: %v", err)
 	}
 }
 
 func TestResolveBackendFallsBackToHeadless(t *testing.T) {
-	r := NewRegistryOf(
-		wrapPlaced(fakeBackend{id: "alpha", available: false, group: true}),
-		WrapHeadless(headless.NewHeadlessBackend(nil, func(error) {})),
+	r := registry.NewRegistryOf(
+		registry.WrapPlaced(fakeBackend{id: "alpha", available: false, group: true}),
+		registry.WrapHeadless(headless.NewHeadlessBackend(nil, func(error) {})),
 	)
-	chosen, err := r.ResolveBackend(context.Background(), ResolveBackendOptions{})
+	chosen, err := r.ResolveBackend(context.Background(), registry.ResolveBackendOptions{})
 	if err != nil || chosen.ID() != types.BackendIdHeadless {
 		t.Fatalf("fallback: %v %v", chosen, err)
 	}
 }
 
 func TestWrapHasGroupHomeAndInventory(t *testing.T) {
-	grouped := wrapPlaced(fakeBackend{id: "alpha", group: true})
+	grouped := registry.WrapPlaced(fakeBackend{id: "alpha", group: true})
 	if !grouped.HasGroupHome() {
 		t.Fatal("a backend with a group home reports none")
 	}
-	bare := wrapPlaced(fakeBackend{id: "beta"})
+	bare := registry.WrapPlaced(fakeBackend{id: "beta"})
 	if bare.HasGroupHome() {
 		t.Fatal("a backend with no group home reports one")
 	}

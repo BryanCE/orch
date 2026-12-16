@@ -14,9 +14,6 @@ import (
 
 const leaseRowsScript = "scripts/parity/store/lease-rows.ts"
 
-// leaseHost is the host the lease script's agents run on.
-var leaseHost = orchd.HostIdentity{Id: "lease-host", Name: "lease", Os: orchd.HostOsLinux}
-
 // TestLeaseRowsParity runs both directions. First, the script seeds a store and records what every reader
 // returns and what each refused write returns; the Go functions, run on that store, must return the same.
 // Second, a fresh store gets the same writes from Go, and the script's read-only run over it must record
@@ -129,6 +126,8 @@ func optionalArg[T any](t *testing.T, call parity.Call, index int) *T {
 func seedLeaseRows(t *testing.T, s *store.Store) {
 	t.Helper()
 	ctx := t.Context()
+	// leaseHost is the host the lease script's agents run on.
+	leaseHost := orchd.HostIdentity{Id: "lease-host", Name: "lease", Os: orchd.HostOsLinux}
 	must := func(err error) {
 		t.Helper()
 		if err != nil {

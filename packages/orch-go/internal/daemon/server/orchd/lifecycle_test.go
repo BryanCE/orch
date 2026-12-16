@@ -33,7 +33,11 @@ func freePort(t *testing.T) int {
 	if err != nil {
 		t.Fatal(err)
 	}
-	defer listener.Close()
+	defer func() {
+		if err := listener.Close(); err != nil {
+			t.Error(err)
+		}
+	}()
 	var addr *net.TCPAddr
 	switch held := listener.Addr().(type) {
 	case *net.TCPAddr:

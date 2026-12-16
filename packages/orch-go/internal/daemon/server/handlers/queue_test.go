@@ -59,7 +59,11 @@ func TestQueueHandlersParity(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	defer s.Close()
+	defer func() {
+		if err := s.Close(); err != nil {
+			t.Error(err)
+		}
+	}()
 	checks := queueParityChecks(context.Background(), s)
 	for _, c := range calls {
 		check, ok := checks[c.Fn]

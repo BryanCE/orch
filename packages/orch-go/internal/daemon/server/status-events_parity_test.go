@@ -16,7 +16,11 @@ func TestStatusEventsParity(t *testing.T) {
 	if err != nil {
 		t.Fatalf("open parity store: %v", err)
 	}
-	defer db.Close()
+	defer func() {
+		if err := db.Close(); err != nil {
+			t.Error(err)
+		}
+	}()
 
 	for _, call := range parity.Calls(t, "scripts/parity/daemon/server/status-events.ts") {
 		t.Run(call.Fn, func(t *testing.T) {

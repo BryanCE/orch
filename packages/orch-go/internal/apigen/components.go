@@ -14,14 +14,15 @@ const componentPrefix = "#/components/schemas/"
 
 // schemaNode is the part of a JSON Schema node that the tagged unions read.
 type schemaNode struct {
-	Ref        string                `json:"$ref"`
-	Type       json.RawMessage       `json:"type"`
-	Const      json.RawMessage       `json:"const"`
-	Enum       []json.RawMessage     `json:"enum"`
-	Required   []string              `json:"required"`
-	Properties map[string]schemaNode `json:"properties"`
-	OneOf      []schemaNode          `json:"oneOf"`
-	AnyOf      []schemaNode          `json:"anyOf"`
+	Ref           string                `json:"$ref"`
+	Type          json.RawMessage       `json:"type"`
+	Const         json.RawMessage       `json:"const"`
+	Enum          []json.RawMessage     `json:"enum"`
+	Required      []string              `json:"required"`
+	Properties    map[string]schemaNode `json:"properties"`
+	OneOf         []schemaNode          `json:"oneOf"`
+	AnyOf         []schemaNode          `json:"anyOf"`
+	Discriminator *discriminator        `json:"discriminator"`
 }
 
 // readSchemas is the components.schemas of a document, each as the part of a JSON Schema the unions read.

@@ -287,7 +287,9 @@ func ViewScreen(ctx context.Context, services types.DaemonClient, conn net.Conn,
 		close(stop)
 		restoreNow()
 		Print(resetModes + popTitle + "\r\n")
-		_ = conn.Close()
+		if err := conn.Close(); err != nil && !errors.Is(err, net.ErrClosed) {
+			end.Message = strings.TrimPrefix(end.Message+"; closing the connection to orchd failed: "+err.Error(), "; ")
+		}
 		done <- end
 	}
 	onScreen := func(chunk orchd.ScreenChunk) {

@@ -150,7 +150,9 @@ func RunShell(ctx context.Context, command string, held []string) int {
 		for {
 			select {
 			case received := <-signals:
-				_ = child.Process.Signal(received)
+				if err := child.Process.Signal(received); err != nil && !errors.Is(err, os.ErrProcessDone) {
+					Print(fmt.Sprintf("orch lock: forward %s: %s\n", received, err.Error()))
+				}
 			case <-done:
 				return
 			}

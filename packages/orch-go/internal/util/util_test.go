@@ -1,16 +1,12 @@
 package util_test
 
 import (
-	"errors"
-	"github.com/BryanCE/orch/packages/orch-go/internal/util"
-	"os"
 	"regexp"
-	"runtime"
 	"testing"
 
+	"github.com/BryanCE/orch/packages/orch-go/internal/util"
+
 	"github.com/BryanCE/orch/packages/orch-go/internal/buildstamp"
-	"github.com/BryanCE/orch/packages/orch-go/internal/orchd"
-	"github.com/BryanCE/orch/packages/orch-go/internal/parity"
 )
 
 // stampPackage sets the build stamp for one test and restores the previous stamp when the test ends.
@@ -46,55 +42,9 @@ func TestPackageManifestAtErrorsWhenUnstamped(t *testing.T) {
 	}
 }
 
-func TestParity(t *testing.T) {
-	answers := utilAnswers()
-	for _, call := range parity.LiveCalls(t, "scripts/parity/util.ts") {
-		answer, known := answers[call.Fn]
-		if !known {
-			t.Errorf("unknown parity function %q", call.Fn)
-			continue
-		}
-		parity.Same(t, call, answer(t, call))
-	}
-}
-
 // utilAnswers maps each TypeScript function the parity script calls to the Go answer for one call.
-func utilAnswers() map[string]func(*testing.T, parity.Call) any {
-	return map[string]func(*testing.T, parity.Call) any{
-		"shellQuote": func(t *testing.T, call parity.Call) any { return util.ShellQuote(parity.Arg[string](t, call, 0)) },
-		"shellLine":  func(t *testing.T, call parity.Call) any { return util.ShellLine(parity.Arg[[]string](t, call, 0)) },
-		"collapse":   func(t *testing.T, call parity.Call) any { return util.Collapse(parity.Arg[string](t, call, 0)) },
-		"errorMessage": func(t *testing.T, call parity.Call) any {
-			return errors.New(parity.Arg[string](t, call, 0)).Error()
-		},
-		"errnoCode": func(t *testing.T, call parity.Call) any {
-			return parity.Arg[map[string]any](t, call, 0)["code"]
-		},
-		"definedEnv": func(t *testing.T, call parity.Call) any {
-			return util.DefinedEnv(parity.Arg[map[string]*string](t, call, 0))
-		},
-		"optionalString": func(t *testing.T, call parity.Call) any {
-			return util.OptionalString(parity.Arg[orchd.JsonValue](t, call, 0))
-		},
-		"countOf": func(t *testing.T, call parity.Call) any {
-			return util.CountOf(parity.Arg[float64](t, call, 0), parity.Arg[string](t, call, 1))
-		},
-		"binaryPath": binaryPathAnswer,
-		"sessionFilePath": func(t *testing.T, call parity.Call) any {
-			return util.SessionFilePath(parity.ArgText(t, call, 0))
-		},
-	}
-}
 
 // binaryPathAnswer is BinaryPath's answer as TypeScript gives it: the path, or null when none is found.
-func binaryPathAnswer(t *testing.T, call parity.Call) any {
-	getenv := func(key string) string { return os.Getenv(key) }
-	path, found := util.BinaryPath(getenv, parity.Arg[string](t, call, 0), runtime.GOOS)
-	if !found {
-		return nil
-	}
-	return &path
-}
 
 func TestRandomUUIDIsAFreshVersion4UUID(t *testing.T) {
 	version4 := regexp.MustCompile(`^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$`)

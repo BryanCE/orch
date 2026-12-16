@@ -21,22 +21,21 @@ import (
 	"github.com/BryanCE/orch/packages/orch-go/internal/schema"
 )
 
-// Mode is how a Fake answers each request line. The TypeScript fake in
-// packages/orch/scripts/parity/daemon/client/fake-orchd.ts answers the same way, byte for byte, for the first four.
-type Mode string
+// mode is how a Fake answers each request line.
+type mode string
 
 const (
 	// ModeAccept answers every request with a reply carrying {"ok":true}.
-	ModeAccept Mode = "accept"
+	ModeAccept mode = "accept"
 	// ModeRefuse answers every request with an INVALID_PARAMS error line.
-	ModeRefuse Mode = "refuse"
+	ModeRefuse mode = "refuse"
 	// modeSilent reads each request and never answers it.
-	modeSilent Mode = "silent"
+	modeSilent mode = "silent"
 	// ModeClose closes the connection on the first request.
-	ModeClose Mode = "close"
+	ModeClose mode = "close"
 	// modeAnswers answers each request by its method, through the answer function the test gives. The TypeScript fake
 	// has no such mode: the parity cases use the four above.
-	modeAnswers Mode = "answers"
+	modeAnswers mode = "answers"
 )
 
 // Reply is what a modeAnswers Fake gives one request: a result, a refusal, or a hang up before any reply.
@@ -49,9 +48,9 @@ type Reply struct {
 	Result string
 }
 
-// Fake listens where orchd would, answers each request line from its Mode, and keeps the request lines it was sent.
+// Fake listens where orchd would, answers each request line from its mode, and keeps the request lines it was sent.
 type Fake struct {
-	mode     Mode
+	mode     mode
 	answer   func(request string) Reply
 	listener net.Listener
 	mu       sync.Mutex
@@ -59,9 +58,9 @@ type Fake struct {
 	conns    []net.Conn
 }
 
-// Serve starts a Fake in dir in the given Mode: on orchd.sock for transport "unix", or on a loopback port that it
+// Serve starts a Fake in dir in the given mode: on orchd.sock for transport "unix", or on a loopback port that it
 // writes to orchd.port for any other transport. The Fake stops when the test ends.
-func Serve(t *testing.T, dir string, mode Mode, transport string) *Fake {
+func Serve(t *testing.T, dir string, mode mode, transport string) *Fake {
 	t.Helper()
 	return serveFake(t, dir, &Fake{mode: mode}, transport)
 }
@@ -139,7 +138,7 @@ func (f *Fake) accept(t *testing.T) {
 	}
 }
 
-// handle answers the request lines one connection carries, in the Mode the Fake was started with.
+// handle answers the request lines one connection carries, in the mode the Fake was started with.
 func (f *Fake) handle(t *testing.T, conn net.Conn) {
 	f.mu.Lock()
 	f.conns = append(f.conns, conn)

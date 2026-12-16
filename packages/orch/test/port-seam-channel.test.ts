@@ -13,7 +13,7 @@ import type { OutboxDeps, RpcServer } from "../src/types/daemon.ts";
 import { removeTempDir } from "./helpers/tempdir.ts";
 import { seedStatus } from "./helpers/presence.ts";
 import { placeAgent, seedAgent, seedLiveProcess } from "./helpers/agent.ts";
-import { FakePanedBackend, fakePane, withRegisteredBackend } from "./helpers/backend.ts";
+import { FakePanedBackend, fakePane, withRegisteredBackendAsync } from "./helpers/backend.ts";
 import { writeSettingsFixture } from "./helpers/settings.ts";
 import { getOrCreateSessionAgent } from "../src/store/agent-rows.ts";
 import { processStartToken } from "../src/process-identity.ts";
@@ -174,7 +174,7 @@ describe("orch bridge links", () => {
     const id = "mail-up-focused";
     insertOutboxMessage(orchDir, { id, target: "orch1", payload: { action: "message", from: "w1", sender: "w1", text: "done" } });
 
-    await withRegisteredBackend(backend, () => deliverOutboxMessage(orchDir, id, outboxDeps(orchDir, { mail: { to_spawner: "prompt-unless-focused", to_worker: "events" } }, ["orch1"])));
+    await withRegisteredBackendAsync(backend, () => deliverOutboxMessage(orchDir, id, outboxDeps(orchDir, { mail: { to_spawner: "prompt-unless-focused", to_worker: "events" } }, ["orch1"])));
 
     expect(outboxMessageState(orchDir, id)).toBe("delivered");
   });
@@ -187,7 +187,7 @@ describe("orch bridge links", () => {
     const id = "mail-up-focused-unwatched";
     insertOutboxMessage(orchDir, { id, target: "orch1", payload: { action: "message", from: "w1", sender: "w1", text: "done" } });
 
-    await withRegisteredBackend(backend, () => deliverOutboxMessage(orchDir, id, outboxDeps(orchDir, { mail: { to_spawner: "prompt-unless-focused", to_worker: "events" } })));
+    await withRegisteredBackendAsync(backend, () => deliverOutboxMessage(orchDir, id, outboxDeps(orchDir, { mail: { to_spawner: "prompt-unless-focused", to_worker: "events" } })));
 
     expect(outboxMessageState(orchDir, id)).toBe("pending");
   });
@@ -247,7 +247,7 @@ describe("orch bridge links", () => {
     const id = "mail-up-focused-prompt";
     insertOutboxMessage(orchDir, { id, target: "orch1", payload: { action: "message", from: "w1", sender: "w1", text: "done" } });
 
-    await withRegisteredBackend(backend, () => deliverOutboxMessage(orchDir, id, outboxDeps(orchDir, { mail: { to_spawner: "prompt", to_worker: "events" } })));
+    await withRegisteredBackendAsync(backend, () => deliverOutboxMessage(orchDir, id, outboxDeps(orchDir, { mail: { to_spawner: "prompt", to_worker: "events" } })));
 
     expect(outboxMessageState(orchDir, id)).toBe("pending");
   });
@@ -260,7 +260,7 @@ describe("orch bridge links", () => {
     const id = "mail-up-unfocused";
     insertOutboxMessage(orchDir, { id, target: "orch1", payload: { action: "message", from: "w1", sender: "w1", text: "done" } });
 
-    await withRegisteredBackend(backend, () => deliverOutboxMessage(orchDir, id, outboxDeps(orchDir, { mail: { to_spawner: "prompt-unless-focused", to_worker: "events" } })));
+    await withRegisteredBackendAsync(backend, () => deliverOutboxMessage(orchDir, id, outboxDeps(orchDir, { mail: { to_spawner: "prompt-unless-focused", to_worker: "events" } })));
 
     expect(outboxMessageState(orchDir, id)).toBe("pending");
   });

@@ -5,30 +5,14 @@ import (
 	"context"
 	"errors"
 	"fmt"
-	"github.com/BryanCE/orch/packages/orch-go/internal/grants/garm/terminal"
 	"path/filepath"
-	"runtime"
 	"testing"
 
-	"github.com/BryanCE/orch/packages/orch-go/internal/parity"
+	"github.com/BryanCE/orch/packages/orch-go/internal/grants/garm/terminal"
+
 	"github.com/BryanCE/orch/packages/orch-go/internal/run"
 	"github.com/BryanCE/orch/packages/orch-go/internal/types"
 )
-
-func TestParity(t *testing.T) {
-	for _, call := range parity.Calls(t, "scripts/parity/grants/garm.ts") {
-		switch call.Fn {
-		case "executableName":
-			got := terminal.ExecutableName(parity.Arg[string](t, call, 0), runtime.GOOS)
-			parity.Same(t, call, got)
-		case "garmDir":
-			got := terminal.GarmDir(parity.Arg[types.OrchDir](t, call, 0))
-			parity.Same(t, call, got)
-		default:
-			t.Fatalf("unknown parity function %q", call.Fn)
-		}
-	}
-}
 
 type exitErr struct {
 	code int

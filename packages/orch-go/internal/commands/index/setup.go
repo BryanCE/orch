@@ -529,8 +529,8 @@ func recordNotifierEntries(ctx context.Context, reg *settings.Registry, services
 	return nil
 }
 
-// SetupRequiredMessage is the plain-language line for a command that needs a recorded setup when there is no TTY to walk the wizard on. It names what is missing, the file, and the exact command that fixes it: a refusal to proceed is communicated, never thrown as a stack trace.
-func SetupRequiredMessage(orchDir types.OrchDir) string {
+// setupRequiredMessage is the plain-language line for a command that needs a recorded setup when there is no TTY to walk the wizard on. It names what is missing, the file, and the exact command that fixes it: a refusal to proceed is communicated, never thrown as a stack trace.
+func setupRequiredMessage(orchDir types.OrchDir) string {
 	// The accepted ids are compile-time constants, so the message lists them rather than printing
 	// <id> and leaving the reader to go find them.
 	adapters := make([]string, len(orchd.AdapterIdValues))

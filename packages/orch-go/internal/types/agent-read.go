@@ -86,12 +86,12 @@ const (
 
 // ResultLookup is an agent result or the reason it is missing.
 type ResultLookup interface {
-	Kind() ResultLookupKind
+	Kind() resultLookupKind
 	isResultLookup()
 }
 
-// ResultLookupKind identifies a result lookup shape.
-type ResultLookupKind = orchd.AgentResultLookupKind
+// resultLookupKind identifies a result lookup shape.
+type resultLookupKind = orchd.AgentResultLookupKind
 
 // FoundResultLookup is a found result.
 type FoundResultLookup struct {
@@ -100,7 +100,7 @@ type FoundResultLookup struct {
 }
 
 // Kind identifies a found result.
-func (FoundResultLookup) Kind() ResultLookupKind { return orchd.AgentResultLookupKindFound }
+func (FoundResultLookup) Kind() resultLookupKind { return orchd.AgentResultLookupKindFound }
 func (FoundResultLookup) isResultLookup()        {}
 
 // MissingResultLookup is a missing result.
@@ -109,17 +109,17 @@ type MissingResultLookup struct {
 }
 
 // Kind identifies a missing result.
-func (MissingResultLookup) Kind() ResultLookupKind { return orchd.AgentResultLookupKindMissing }
+func (MissingResultLookup) Kind() resultLookupKind { return orchd.AgentResultLookupKindMissing }
 func (MissingResultLookup) isResultLookup()        {}
 
 // TailLookup is the agent session tail or the reason it is missing.
 type TailLookup interface {
-	Kind() TailLookupKind
+	Kind() tailLookupKind
 	isTailLookup()
 }
 
-// TailLookupKind identifies a tail lookup shape.
-type TailLookupKind = orchd.AgentTailLookupKind
+// tailLookupKind identifies a tail lookup shape.
+type tailLookupKind = orchd.AgentTailLookupKind
 
 // FoundTailLookup is the agent's session tail.
 type FoundTailLookup struct {
@@ -128,7 +128,7 @@ type FoundTailLookup struct {
 }
 
 // Kind identifies a found session tail.
-func (FoundTailLookup) Kind() TailLookupKind { return orchd.AgentTailLookupKindFound }
+func (FoundTailLookup) Kind() tailLookupKind { return orchd.AgentTailLookupKindFound }
 func (FoundTailLookup) isTailLookup()        {}
 
 // MissingTailLookup explains why a session tail is missing.
@@ -137,7 +137,7 @@ type MissingTailLookup struct {
 }
 
 // Kind identifies a missing session tail.
-func (MissingTailLookup) Kind() TailLookupKind { return orchd.AgentTailLookupKindMissing }
+func (MissingTailLookup) Kind() tailLookupKind { return orchd.AgentTailLookupKindMissing }
 func (MissingTailLookup) isTailLookup()        {}
 
 // SessionLookup is the agent session or the reason it is missing.

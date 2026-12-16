@@ -29,14 +29,14 @@ export interface Notifier {
   /** Why it cannot deliver right now though it is set up to: what it delivers through is
    *  installed and enabled here, and is not running. Null when that is not the reason. Absent
    *  for a notifier that has no such state. */
-  dormant?(settings: GlobalSettings | null): string | null;
+  dormant?(settings: GlobalSettings | null): Promise<string | null>;
   deliver(event: NotifyEvent, config: Record<string, unknown>, settings: GlobalSettings): Promise<boolean>;
 };
 
 
 /** The transport a delivery needs, injected so a delivery is testable without a running plexer. */
 export interface NotificationIo {
-  send: (args: readonly string[]) => string;
+  send: (args: readonly string[]) => Promise<string>;
   /** Stands in for the retry module's sleep between two tries, so a test does not wait on the real clock. */
-  wait?: (ms: number) => void;
+  wait?: (ms: number) => Promise<void>;
 }

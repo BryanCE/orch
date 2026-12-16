@@ -58,9 +58,9 @@ type herdrCLI struct {
 	cache    map[string]backends.CliCacheEntry
 }
 
-// CreateHerdrCli creates a herdr CLI backed by the supplied process runner. observe is told of every
+// createHerdrCli creates a herdr CLI backed by the supplied process runner. observe is told of every
 // attempt to run herdr.
-func CreateHerdrCli(ctx context.Context, runner run.Runner, now func() time.Time, observe func(types.ToolExecRecord)) herdrCLI {
+func createHerdrCli(ctx context.Context, runner run.Runner, now func() time.Time, observe func(types.ToolExecRecord)) herdrCLI {
 	return herdrCLI{ctx: ctx, executor: backends.RunnerPlexerExecutor(runner, now, observe), now: now, cache: map[string]backends.CliCacheEntry{}}
 }
 

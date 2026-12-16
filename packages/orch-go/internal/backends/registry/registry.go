@@ -91,8 +91,8 @@ func wrapPlaced(backend types.Backend[types.PlacedHandle]) *registeredBackend {
 	return &registeredBackend{Backend: registered[types.PlacedHandle]{backend: backend, of: placedOf, named: placedNamed, placed: backend}}
 }
 
-// WrapHeadless puts the headless backend behind the registry's Backend.
-func WrapHeadless(backend types.Backend[types.HeadlessHandle]) *registeredBackend {
+// wrapHeadless puts the headless backend behind the registry's Backend.
+func wrapHeadless(backend types.Backend[types.HeadlessHandle]) *registeredBackend {
 	return &registeredBackend{Backend: registered[types.HeadlessHandle]{backend: backend, of: headlessOf, named: headlessNamed, headless: backend}}
 }
 
@@ -139,7 +139,7 @@ func NewRegistry(ctx context.Context, getenv func(string) string, now func() tim
 	orcaBackend := orca.NewOrcaBackend(getenv, now, observeToolExec)
 	r := NewRegistryOf(
 		wrapPlaced(herdrBackend),
-		WrapHeadless(headless.NewHeadlessBackend(records, func(exitErr error) {
+		wrapHeadless(headless.NewHeadlessBackend(records, func(exitErr error) {
 			if exitErr != nil {
 				logger.Debug("headless.child-exited", orchlog.Err(exitErr))
 			}

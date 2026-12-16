@@ -4,6 +4,9 @@ import { LAUNCH_ENV } from "../src/identity/launch.ts";
 import { afterAll, afterEach, beforeEach, describe, expect, mock, test } from "bun:test";
 import { fakeAdapter as makeFakeAdapter } from "./helpers/adapter.ts";
 import { removeTempDir, tempOrchDir } from "./helpers/tempdir.ts";
+import { answering } from "./helpers/answering.ts";
+import { rejection } from "./helpers/rejection.ts";
+import type { ToolExecutor } from "../src/types/backend.ts";
 import { ENVIRONMENT_ENV } from "../src/shared/environment.ts";
 
 /** tmux composes no HUD role today, so an agent it spawns is told exactly that. */
@@ -83,7 +86,7 @@ function findPane(target: string | undefined): FakePane | undefined {
 }
 
 /** Interpret one tmux argv against the fake pane world above. */
-function fakeTmux(args: string[]): string {
+function fakeTmux(args: readonly string[]): string {
   const [cmd] = args;
   if (cmd === "list-panes") {
     const format = args[args.indexOf("-F") + 1] ?? "";
@@ -118,22 +121,29 @@ function fakeTmux(args: string[]): string {
 }
 
 // mock.module is process-global and this suite runs before most files alphabetically,
-// so the fake must keep the full real module surface and only intercept tmux/sleep —
-// a throwing default would break every later test file that shells out (git, ssh, bun).
-const realChildProcess = { ...(await import("node:child_process")) };
+// so the fake keeps the full real module and answers only tmux itself: any other tool
+// command runs through the real executor, as every later test file needs.
+const realToolExec = { ...(await import("../src/backends/tool-exec.ts")) };
 // ...and once this file is done the interception has to STOP. It cannot be uninstalled, so
 // it is switched off: a later file's exec calls otherwise kept piling into `execCalls`
 // forever. That is what took the machine down — see agent-launch-carries-project-scope.
 let recordingTmux = true;
-void mock.module("node:child_process", () => ({
-  ...realChildProcess,
-  execFileSync: (file: string, args: string[] = [], options?: unknown): unknown => {
-    if (!recordingTmux) return realChildProcess.execFileSync(file, args, options as never);
-    execCalls.push({ file, args: [...args] });
-    if (file === "sleep") return "";
-    if (file === "tmux") return fakeTmux(args);
-    return realChildProcess.execFileSync(file, args, options as never);
-  },
+const fakeTmuxExecutor: ToolExecutor = answering((file: string, args: readonly string[]) => {
+  execCalls.push({ file, args: [...args] });
+  return fakeTmux(args);
+});
+
+function executorFor(binary: string, executor: ToolExecutor | undefined): ToolExecutor | undefined {
+  return recordingTmux && binary === "tmux" ? fakeTmuxExecutor : executor;
+}
+
+type ToolCommand = Parameters<typeof realToolExec.runTool>;
+void mock.module("../src/backends/tool-exec.ts", () => ({
+  ...realToolExec,
+  runTool: (...[binary, args, policy, options, executor]: ToolCommand) =>
+    realToolExec.runTool(binary, args, policy, options, executorFor(binary, executor)),
+  runToolBestEffort: (...[binary, args, policy, options, executor]: ToolCommand) =>
+    realToolExec.runToolBestEffort(binary, args, policy, options, executorFor(binary, executor)),
 }));
 
 const { TmuxBackend } = await import("../src/backends/tmux/index.ts");
@@ -220,10 +230,10 @@ describe("TmuxBackend", () => {
     expect(backend.identity).not.toBeNull();
   });
 
-  test("reads the pane shell pid as the pane process", () => {
+  test("reads the pane shell pid as the pane process", async () => {
     const backend = new TmuxBackend();
     panes = [orchPane({ paneId: "%1", agentKey: "tmuxpane01" })];
-    expect(foregroundOf(backend, "%1")).toEqual({ shellPid: process.pid, foregroundPid: null, processes: ["bash"] });
+    expect(await foregroundOf(backend, "%1")).toEqual({ shellPid: process.pid, foregroundPid: null, processes: ["bash"] });
   });
 
   test("reports tmux availability", () => {
@@ -244,12 +254,12 @@ describe("TmuxBackend", () => {
     }
   });
 
-  test("rejects an empty handle without invoking tmux", () => {
-    new TmuxBackend().placement.close("");
+  test("rejects an empty handle without invoking tmux", async () => {
+    await new TmuxBackend().placement.close("");
     expect(execCalls.some((call) => call.file === "tmux" && call.args[0] === "kill-pane")).toBe(false);
   });
 
-  test("the pane inventory surfaces only orch-spawned panes", () => {
+  test("the pane inventory surfaces only orch-spawned panes", async () => {
     panes = [
       orchPane({ paneId: "%1", agentKey: "tmuxpane01", agentName: "worker-a" }),
       { ...orchPane({ paneId: "%2", agentKey: "" }), agent: "", paneTitle: "shell" },
@@ -269,54 +279,54 @@ describe("TmuxBackend", () => {
     ];
 
     const backend = new TmuxBackend();
-    expect(backend.placementInventory.list()).toEqual([
+    expect(await backend.placementInventory.list()).toEqual([
       { handle: "%1", workspace: "main", group: "@1", groupLabel: "agents", name: "worker-a", agent: "pi", focused: true, sessionPath: null },
       { handle: "%3", workspace: "side", group: "@2", groupLabel: "side-window", name: "claude-pane", agent: "claude", focused: false, sessionPath: null },
     ]);
   });
 
-  test("status-facing inventory displays the tmux session workspace", () => {
+  test("status-facing inventory displays the tmux session workspace", async () => {
     panes = [orchPane({ paneId: "%1", session: "main", agentKey: "tmuxpane01", agent: "claude" })];
-    const target = new TmuxBackend().placementInventory.list()[0];
+    const [target] = await new TmuxBackend().placementInventory.list();
     expect(target?.workspace).toBe("main");
     expect(target?.agent).toBe("claude");
   });
 
-  test("the pane screen returns captured text and throws when capture-pane fails", () => {
+  test("the pane screen returns captured text and throws when capture-pane fails", async () => {
     const backend = new TmuxBackend();
     captureResult = "line one\nline two";
-    expect(backend.screen.read("%1", 100)).toBe("line one\nline two");
+    expect(await backend.screen.read("%1", 100)).toBe("line one\nline two");
 
     captureResult = null;
-    expect(() => backend.screen.read("%1", 100)).toThrow();
+    expect(await rejection(backend.screen.read("%1", 100))).toBeInstanceOf(Error);
   });
 
-  test("setLabel and renameAgent write two distinct pane options", () => {
+  test("setLabel and renameAgent write two distinct pane options", async () => {
     const backend = new TmuxBackend();
-    backend.labeling.setLabel("%1", "border-label");
-    backend.agentNaming.renameAgent("%1", "agent-label");
+    await backend.labeling.setLabel("%1", "border-label");
+    await backend.agentNaming.renameAgent("%1", "agent-label");
 
     expect(callArgs("tmux", "select-pane")).toEqual(["select-pane", "-t", "%1", "-T", "border-label"]);
     expect(callArgs("tmux", "set-option")).toEqual(["set-option", "-p", "-t", "%1", "@orch_agent_name", "agent-label"]);
   });
 
-  test("placement.open splits the requested target with cwd and environment", () => {
+  test("placement.open splits the requested target with cwd and environment", async () => {
     const backend = new TmuxBackend();
     const key = mintAgentId();
-    const created = backend.placement.open({ cwd: "/work", group: "@1", split: "right", targetHandle: "%7", env: { [LAUNCH_ENV]: key, FOO: "bar" } });
+    const created = await backend.placement.open({ cwd: "/work", group: "@1", split: "right", targetHandle: "%7", env: { [LAUNCH_ENV]: key, FOO: "bar" } });
     expect(created.handle).toBe("%1");
     expect(callArgs("tmux", "split-window")).toEqual([
       "split-window", "-t", "%7", "-h", "-P", "-F", "#{pane_id}", "-c", "/work",
       "-e", `${LAUNCH_ENV}=${key}`, "-e", "FOO=bar", "--", "bash",
     ]);
-    backend.placement.close(created.handle);
+    await backend.placement.close(created.handle);
     expect(execCalls.some((call) => call.args.join(" ") === "kill-pane -t %1")).toBe(true);
   });
 
-  test("spawn places the agent into an existing group via split-window when opts.group is set", () => {
+  test("spawn places the agent into an existing group via split-window when opts.group is set", async () => {
     const backend = new TmuxBackend();
     const key = mintAgentId();
-    const handle = backend.spawn(fakeAdapter, { project: "/fleet/project", form: "tui", key, cwd: "/work", group: "@1", split: "right", orchDir: testOrchDir });
+    const handle = await backend.spawn(fakeAdapter, { project: "/fleet/project", form: "tui", key, cwd: "/work", group: "@1", split: "right", orchDir: testOrchDir });
 
     expect(handle).toBe("%1");
     const split = callArgs("tmux", "split-window");
@@ -327,15 +337,15 @@ describe("TmuxBackend", () => {
     expect(execCalls.some((call) => call.args[0] === "select-layout")).toBe(false);
   });
 
-  test("spawn splits the planned target pane, not whatever pane the window has active", () => {
+  test("spawn splits the planned target pane, not whatever pane the window has active", async () => {
     const backend = new TmuxBackend();
     const key = mintAgentId();
-    backend.spawn(fakeAdapter, { project: "/fleet/project", form: "tui", key, cwd: "/work", group: "@1", split: "down", targetHandle: "%7", orchDir: testOrchDir });
+    await backend.spawn(fakeAdapter, { project: "/fleet/project", form: "tui", key, cwd: "/work", group: "@1", split: "down", targetHandle: "%7", orchDir: testOrchDir });
 
     expect(callArgs("tmux", "split-window")?.slice(0, 4)).toEqual(["split-window", "-t", "%7", "-v"]);
   });
 
-  test("groupLayout reports every pane in a window with its cell geometry", () => {
+  test("groupLayout reports every pane in a window with its cell geometry", async () => {
     panes = [
       orchPane({ paneId: "%1", agentKey: "k1", width: 100, height: 50, x: 0, y: 0 }),
       orchPane({ paneId: "%2", agentKey: "", width: 99, height: 50, x: 101, y: 0 }),
@@ -344,7 +354,7 @@ describe("TmuxBackend", () => {
     const backend = new TmuxBackend();
 
     // Non-orch panes count: geometry the planner ignores is geometry it plans over.
-    expect(backend.groupLayout.read("@1")).toEqual({
+    expect(await backend.groupLayout.read("@1")).toEqual({
       group: "@1",
       placements: [
         { handle: "%1", rect: { width: 100, height: 50, x: 0, y: 0 } },
@@ -353,16 +363,16 @@ describe("TmuxBackend", () => {
     });
   });
 
-  test("spawn opens a new window via new-window when no group is given", () => {
+  test("spawn opens a new window via new-window when no group is given", async () => {
     const backend = new TmuxBackend();
-    const handle = backend.spawn(fakeAdapter, { project: "/fleet/project", form: "tui", key: mintAgentId(), cwd: "/work", orchDir: testOrchDir });
+    const handle = await backend.spawn(fakeAdapter, { project: "/fleet/project", form: "tui", key: mintAgentId(), cwd: "/work", orchDir: testOrchDir });
 
     expect(handle).toBe("%1");
     expect(callArgs("tmux", "new-window")?.[0]).toBe("new-window");
     expect(execCalls.some((call) => call.args[0] === "split-window")).toBe(false);
   });
 
-  test("groups() and workspaces() are scoped to windows/sessions containing an orch pane", () => {
+  test("groups() and workspaces() are scoped to windows/sessions containing an orch pane", async () => {
     panes = [
       orchPane({ paneId: "%1", agentKey: "tmuxpane01" }),
       orchPane({ paneId: "%2", agentKey: "tmuxpane02", agent: "claude" }),
@@ -381,15 +391,15 @@ describe("TmuxBackend", () => {
     ];
 
     const backend = new TmuxBackend();
-    expect(backend.groupHome.list()).toEqual([
+    expect(await backend.groupHome.list()).toEqual([
       { id: "@1", label: "agents", workspace: "main", focused: true, number: 0, placementCount: 2, status: null },
       { id: "@2", label: "side-window", workspace: "side", focused: false, number: 3, placementCount: 1, status: null },
     ]);
   });
 
-  test("createGroup opens a window and reports its root pane, throwing on failure", () => {
+  test("createGroup opens a window and reports its root pane, throwing on failure", async () => {
     const backend = new TmuxBackend();
-    const { group, rootHandle } = backend.groupHome.create({ workspace: "main", cwd: "/work", label: "extra" });
+    const { group, rootHandle } = await backend.groupHome.create({ workspace: "main", cwd: "/work", label: "extra" });
 
     expect(rootHandle).toBe("%1");
     expect(group).toEqual({ id: "@w1", label: "extra", workspace: "main", focused: false, number: 1, placementCount: 1, status: null });
@@ -416,21 +426,21 @@ describe("an agent is launched with its fleet's project scope (1.13)", () => {
   // orchd launches every agent, so the project comes from the launch's own `project`, never
   // from the launching process. In a worktree that is not the agent's cwd: with its cwd as
   // its project, peers.ts would wall the agent out of its own fleet.
-  test("a tmux agent in a worktree carries the FLEET's project, not its own cwd", () => {
-    new TmuxBackend().spawn(fakeAdapter, { project: FLEET_PROJECT, form: "tui", key: "tmuxagent1", cwd: WORKTREE, group: "@1", split: "right", orchDir: orchDirAt("/orch") });
+  test("a tmux agent in a worktree carries the FLEET's project, not its own cwd", async () => {
+    await new TmuxBackend().spawn(fakeAdapter, { project: FLEET_PROJECT, form: "tui", key: "tmuxagent1", cwd: WORKTREE, group: "@1", split: "right", orchDir: orchDirAt("/orch") });
 
     expect(launchEnv("split-window")).toContain(`ORCH_PROJECT=${FLEET_PROJECT}`);
     expect(launchEnv("split-window")).not.toContain(`ORCH_PROJECT=${WORKTREE}`);
   });
 
-  test("a tmux agent opened in a fresh window carries it too", () => {
-    new TmuxBackend().spawn(fakeAdapter, { project: FLEET_PROJECT, form: "tui", key: "tmuxagent2", cwd: WORKTREE, orchDir: orchDirAt("/orch") });
+  test("a tmux agent opened in a fresh window carries it too", async () => {
+    await new TmuxBackend().spawn(fakeAdapter, { project: FLEET_PROJECT, form: "tui", key: "tmuxagent2", cwd: WORKTREE, orchDir: orchDirAt("/orch") });
 
     expect(launchEnv("new-window")).toContain(`ORCH_PROJECT=${FLEET_PROJECT}`);
   });
 
-  test("an empty value is dropped rather than exported as a configured blank", () => {
-    new TmuxBackend().spawn(fakeAdapter, { project: "", form: "tui", key: "tmuxagent3", cwd: WORKTREE, group: "@1", orchDir: orchDirAt("/orch") });
+  test("an empty value is dropped rather than exported as a configured blank", async () => {
+    await new TmuxBackend().spawn(fakeAdapter, { project: "", form: "tui", key: "tmuxagent3", cwd: WORKTREE, group: "@1", orchDir: orchDirAt("/orch") });
 
     expect(launchEnv("split-window").some((entry) => entry.startsWith("ORCH_PROJECT="))).toBe(false);
     expect(launchEnv("split-window")).toContain("ORCH_DIR=/orch");

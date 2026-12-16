@@ -53,22 +53,22 @@ function presenceFixture(): { orchDir: OrchDir; key: string } {
 }
 
 describe("command space fields", () => {
-  test("status and wall entities use the composed space, and it is nowhere in the key", () => {
+  test("status and wall entities use the composed space, and it is nowhere in the key", async () => {
     const { orchDir, key } = presenceFixture();
     process.env.ORCH_DIR = orchDir;
 
-    const current = buildEntities(orchDir, testServices({ orchDir, settings: { defaults: { adapter: "pi", backend: "headless" } } }).settings.current()).find((candidate) => candidate.key === key)!;
+    const current = (await buildEntities(orchDir, testServices({ orchDir, settings: { defaults: { adapter: "pi", backend: "headless" } } }).settings.current())).find((candidate) => candidate.key === key)!;
     expect(current).toMatchObject({ key, paneId: "999999", agent: "pi", space: "reported-space" });
     expect(entitySpace(orchDir, current)).toBe("reported-space");
     expect(key).not.toContain("reported-space");
     expect(agentView(orchDir, key)?.environment.space).toBe("reported-space");
   }, 30_000);
 
-  test("skipBackends keeps the authoritative presence entity shape", () => {
+  test("skipBackends keeps the authoritative presence entity shape", async () => {
     const { orchDir, key } = presenceFixture();
     process.env.ORCH_DIR = orchDir;
 
-    const entities = buildEntities(orchDir, testServices({ orchDir, settings: { defaults: { adapter: "pi", backend: "headless" } } }).settings.current(), { skipBackends: true });
+    const entities = await buildEntities(orchDir, testServices({ orchDir, settings: { defaults: { adapter: "pi", backend: "headless" } } }).settings.current(), { skipBackends: true });
     expect(entities).toHaveLength(1);
     const entity = entities[0];
     expect(entity?.key).toBe(key);
@@ -78,12 +78,12 @@ describe("command space fields", () => {
     expect(entity?.space).toBe("reported-space");
   });
 
-  test("status reports a mixed pi and Claude fleet with the same identity fields", () => {
+  test("status reports a mixed pi and Claude fleet with the same identity fields", async () => {
     const { orchDir, key } = presenceFixture();
     const claudeKey = writeAgent(orchDir, "claude", "reported-claude", "1000000");
     process.env.ORCH_DIR = orchDir;
 
-    const entities: Entity[] = buildEntities(orchDir, testServices({ orchDir, settings: { defaults: { adapter: "pi", backend: "headless" } } }).settings.current());
+    const entities: Entity[] = await buildEntities(orchDir, testServices({ orchDir, settings: { defaults: { adapter: "pi", backend: "headless" } } }).settings.current());
     const piEntity = entities.find((entity) => entity.key === key);
     const claudeEntity = entities.find((entity) => entity.key === claudeKey);
     expect(piEntity?.key).toBe(key);

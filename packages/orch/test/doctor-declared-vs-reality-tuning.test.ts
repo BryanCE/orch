@@ -7,6 +7,7 @@ import type { DeclaredVsRealityDependencies } from "../src/types/doctor.ts";
 import type { AgentStatusRow } from "../src/protocol/shapes/fleet.ts";
 import type { OrchDir } from "../src/types/core.ts";
 import { seedAgent } from "./helpers/agent.ts";
+import { answering } from "./helpers/answering.ts";
 import { removeTempDir, tempOrchDir } from "./helpers/tempdir.ts";
 
 const directories: OrchDir[] = [];
@@ -20,7 +21,7 @@ function fixture(status: AgentStatusRow | null): { directory: OrchDir; dependenc
     directory,
     dependencies: {
       processAlive: () => true,
-      plexerInventory: () => [],
+      plexerInventory: answering(() => []),
       agentStatus: (_orchDir, id) => id === "agent-1" ? status ?? undefined : undefined,
     },
   };
@@ -64,37 +65,37 @@ afterEach(() => {
 });
 
 describe("doctor declared tuning versus reality", () => {
-  test("matching model and effort produces no finding", () => {
+  test("matching model and effort produces no finding", async () => {
     const { directory, dependencies } = fixture(status("openai", "model-a", "high"));
 
-    const result = checkDeclaredVsReality(directory, dependencies);
+    const result = await checkDeclaredVsReality(directory, dependencies);
 
     expect(result.status).toBe("ok");
     expect(result.detail).not.toContain("agent agent-1");
   });
 
-  test("different effort reports both ladder specs", () => {
+  test("different effort reports both ladder specs", async () => {
     const { directory, dependencies } = fixture(status("openai", "model-a", "medium"));
 
-    const result = checkDeclaredVsReality(directory, dependencies);
+    const result = await checkDeclaredVsReality(directory, dependencies);
 
     expect(result.status).toBe("warn");
     expect(result.detail).toContain("agent worker: declared openai/model-a:high, running openai/model-a:medium");
   });
 
-  test("different model reports both ladder specs", () => {
+  test("different model reports both ladder specs", async () => {
     const { directory, dependencies } = fixture(status("anthropic", "model-b", "high"));
 
-    const result = checkDeclaredVsReality(directory, dependencies);
+    const result = await checkDeclaredVsReality(directory, dependencies);
 
     expect(result.status).toBe("warn");
     expect(result.detail).toContain("agent worker: declared openai/model-a:high, running anthropic/model-b:high");
   });
 
-  test("missing status produces no tuning finding", () => {
+  test("missing status produces no tuning finding", async () => {
     const { directory, dependencies } = fixture(null);
 
-    const result = checkDeclaredVsReality(directory, dependencies);
+    const result = await checkDeclaredVsReality(directory, dependencies);
 
     expect(result.status).toBe("ok");
     expect(result.detail).not.toContain("agent agent-1");

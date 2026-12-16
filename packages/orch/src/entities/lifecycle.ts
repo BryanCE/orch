@@ -143,12 +143,12 @@ export interface LifecycleResolution {
   readonly handle: string;
 }
 
-export function lifecycleResolutionFor(orchDir: OrchDir, settings: OrchSettings, credential: CallerCredential, target: string): LifecycleResolution {
+export async function lifecycleResolutionFor(orchDir: OrchDir, settings: OrchSettings, credential: CallerCredential, target: string): Promise<LifecycleResolution> {
   const allViews = spawnedRecords(orchDir);
   const views = new Map([...allViews].filter(([key]) => callerMayResolveFor(orchDir, credential, { key })));
   const presence = indexPresenceById(loadPresence(orchDir).values());
   const panes = herePanes(orchDir, views.keys());
-  const entities = buildEntities(orchDir, settings, { skipBackends: true }).filter((entity) => callerMayResolveFor(orchDir, credential, entity));
+  const entities = (await buildEntities(orchDir, settings, { skipBackends: true })).filter((entity) => callerMayResolveFor(orchDir, credential, entity));
   const inventory = resolveFromInventory(entities, views, panes, target);
   const composed = inventory.ent ? inventory : resolveFromViews(entities, views, panes, presence, target);
   const view = composed.view ?? (composed.ent ? viewForKey(views, composed.ent.key) : undefined);

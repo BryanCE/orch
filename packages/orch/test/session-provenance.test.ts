@@ -40,24 +40,24 @@ function claimDir(): OrchDir {
 }
 
 /** Register this test process as a pi session, the way the pi bridge registers pi. */
-function registerPiSession(directory: OrchDir): string {
+async function registerPiSession(directory: OrchDir): Promise<string> {
   const claim = sessionClaim(directory, undefined, { harness: "pi", sessionToken: "pi-session", pid: process.pid });
-  return registerSession(directory, claim, DAEMON_TOKEN).id;
+  return (await registerSession(directory, claim, DAEMON_TOKEN)).id;
 }
 
 describe("a harness session records the terminal it started in", () => {
-  test("a pi typed into a registered terminal is that terminal's, and the terminal holds it", () => {
+  test("a pi typed into a registered terminal is that terminal's, and the terminal holds it", async () => {
     const directory = claimDir();
     const terminal = seedOperator(directory);
-    const session = registerPiSession(directory);
+    const session = await registerPiSession(directory);
     expect(agentById(directory, session)?.spawnedBy).toBe(terminal);
     expect(agentById(directory, session)?.rootAgentId).toBe(terminal);
     expect(currentLease(directory, session)?.orchId).toBe(terminal);
   }, 30_000);
 
-  test("a harness started outside any registered terminal is a root", () => {
+  test("a harness started outside any registered terminal is a root", async () => {
     const directory = claimDir();
-    const session = registerPiSession(directory);
+    const session = await registerPiSession(directory);
     expect(agentById(directory, session)?.spawnedBy).toBeNull();
     expect(currentLease(directory, session)).toBeNull();
   }, 30_000);
@@ -80,12 +80,12 @@ function seedEnclosingWorker(directory: OrchDir): string {
 }
 
 describe("a process with no harness marker inside a live agent's tree is that agent", () => {
-  test("registering it mints no row and answers with the enclosing agent", () => {
+  test("registering it mints no row and answers with the enclosing agent", async () => {
     const directory = claimDir();
     const worker = seedEnclosingWorker(directory);
     const before = liveAgents(directory).length;
     const claim = sessionClaim(directory, undefined, { harness: OPERATOR_HARNESS_ID, sessionToken: undefined, pid: process.pid });
-    expect(registerSession(directory, claim, DAEMON_TOKEN).id).toBe(worker);
+    expect((await registerSession(directory, claim, DAEMON_TOKEN)).id).toBe(worker);
     expect(liveAgents(directory)).toHaveLength(before);
     expect(liveAgents(directory).some((row) => row.kind === "operator")).toBe(false);
   }, 30_000);

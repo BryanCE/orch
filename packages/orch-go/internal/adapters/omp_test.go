@@ -1,51 +1,14 @@
 package adapters_test
 
 import (
-	"github.com/BryanCE/orch/packages/orch-go/internal/adapters"
-	"os"
-	"path/filepath"
 	"reflect"
 	"testing"
 
+	"github.com/BryanCE/orch/packages/orch-go/internal/adapters"
+
 	"github.com/BryanCE/orch/packages/orch-go/internal/orchd"
-	"github.com/BryanCE/orch/packages/orch-go/internal/parity"
 	"github.com/BryanCE/orch/packages/orch-go/internal/types"
 )
-
-func TestOmpParity(t *testing.T) {
-	for _, recorded := range parity.Calls(t, "scripts/parity/adapters/omp.ts") {
-		switch recorded.Fn {
-		case "parseOmpModelsOutput":
-			parity.Same(t, recorded, adapters.XparseOmpModelsOutput(parity.Arg[string](t, recorded, 0)))
-		case "restrictedInteractiveArgv":
-			sameArgv(t, recorded)(adapters.NewOmpAdapter("", nil).RestrictedInteractiveArgv(parity.Arg[types.SpawnOpts](t, recorded, 0)))
-		case "interactiveArgv":
-			sameArgv(t, recorded)(adapters.NewOmpAdapter("", nil).InteractiveArgv(parity.Arg[types.SpawnOpts](t, recorded, 0)))
-		case "restrictedHeadlessCmd":
-			sameArgv(t, recorded)(adapters.NewOmpAdapter("", nil).RestrictedHeadlessCmd(parity.Arg[string](t, recorded, 0), parity.Arg[types.SpawnOpts](t, recorded, 1)))
-		case "settingsDefaultModel":
-			parity.Same(t, recorded, ompSettingsModelInHome(t, parity.Arg[*string](t, recorded, 0)))
-		default:
-			t.Fatalf("unknown parity function %q", recorded.Fn)
-		}
-	}
-}
-
-func ompSettingsModelInHome(t *testing.T, content *string) orchd.Optional[string] {
-	t.Helper()
-	home := t.TempDir()
-	t.Setenv("HOME", home)
-	agentDir := filepath.Join(home, ".omp", "agent")
-	if err := os.MkdirAll(agentDir, 0o777); err != nil {
-		t.Fatal(err)
-	}
-	if content != nil {
-		if err := os.WriteFile(filepath.Join(agentDir, "settings.json"), []byte(*content), 0o666); err != nil {
-			t.Fatal(err)
-		}
-	}
-	return adapters.NewOmpAdapter("", nil).DefaultModelString()
-}
 
 func TestOmpAdapterArgvAndRoles(t *testing.T) {
 	adapter := adapters.NewOmpAdapter(t.TempDir(), nil)

@@ -1,13 +1,13 @@
-import { execFileSync, type ExecFileSyncOptionsWithStringEncoding } from "node:child_process";
-import { retryingSync } from "../retry.ts";
+import { runCommand } from "../command.ts";
+import { retryingAsync } from "../retry.ts";
 import { PLEXER_TIMEOUTS } from "../config.ts";
 import { errorMessage, isRecord } from "../util.ts";
-import type { ToolExecRecord, ToolExecutor } from "../types/backend.ts";
+import type { ToolExecOptions, ToolExecRecord, ToolExecutor } from "../types/backend.ts";
 import type { RetryPolicy } from "../types/core.ts";
 
-/** How a plexer CLI runs: text out, nothing in, and the plexer command timeout. */
-export function plexerExecOptions(timeoutMs: number = PLEXER_TIMEOUTS.commandMs): ExecFileSyncOptionsWithStringEncoding {
-  return { encoding: "utf8", timeout: timeoutMs, stdio: ["ignore", "pipe", "pipe"] };
+/** How a plexer CLI runs: the plexer command timeout. */
+export function plexerExecOptions(timeoutMs: number = PLEXER_TIMEOUTS.commandMs): ToolExecOptions {
+  return { timeout: timeoutMs };
 }
 
 /** Reattempt anything that is not obviously permanent. A caller that can read
@@ -25,7 +25,7 @@ export function toolOutputText(value: unknown): string {
 
 export function toolErrorDetail(error: unknown): string {
   if (isRecord(error)) {
-    const status = typeof error.status === "number" ? `exit status ${error.status}` : undefined;
+    const status = typeof error.code === "number" ? `exit status ${error.code}` : undefined;
     const stderr = error.stderr === undefined ? "" : toolOutputText(error.stderr).trim();
     const stdout = error.stdout === undefined ? "" : toolOutputText(error.stdout).trim();
     const message = error.message === undefined ? toolOutputText(error) : toolOutputText(error.message);
@@ -34,7 +34,8 @@ export function toolErrorDetail(error: unknown): string {
   return error instanceof Error ? errorMessage(error) : toolOutputText(error);
 }
 
-const realExecutor: ToolExecutor = (binary, args, options) => execFileSync(binary, [...args], options);
+/** Text out, nothing in. */
+const realExecutor: ToolExecutor = async (binary, args, options) => (await runCommand(binary, args, options)).stdout;
 
 let toolExecObserver: (exec: ToolExecRecord) => void = () => undefined;
 
@@ -47,15 +48,15 @@ export function runTool(
   binary: string,
   args: readonly string[],
   policy: RetryPolicy = DEFAULT_TOOL_RETRY,
-  options: ExecFileSyncOptionsWithStringEncoding = plexerExecOptions(),
+  options: ToolExecOptions = plexerExecOptions(),
   executor: ToolExecutor = realExecutor,
-): string {
+): Promise<string> {
   let attempt = 0;
-  const observedAttempt = (): string => {
+  const observedAttempt = async (): Promise<string> => {
     attempt += 1;
     const startedAt = Date.now();
     try {
-      const output = executor(binary, args, options);
+      const output = await executor(binary, args, options);
       toolExecObserver({ binary, args, attempt, ok: true, elapsedMs: Date.now() - startedAt });
       return output;
     } catch (error: unknown) {
@@ -63,20 +64,20 @@ export function runTool(
       throw error;
     }
   };
-  return retryingSync(`${binary} ${args.join(" ")}`, observedAttempt, policy);
+  return retryingAsync(`${binary} ${args.join(" ")}`, observedAttempt, policy);
 }
 
 /** Run one external tool command, answering null instead of throwing. For the
  *  inventory reads where "no answer" and "an error" are the same to the caller. */
-export function runToolBestEffort(
+export async function runToolBestEffort(
   binary: string,
   args: readonly string[],
   policy: RetryPolicy = DEFAULT_TOOL_RETRY,
-  options: ExecFileSyncOptionsWithStringEncoding = plexerExecOptions(),
+  options: ToolExecOptions = plexerExecOptions(),
   executor: ToolExecutor = realExecutor,
-): string | null {
+): Promise<string | null> {
   try {
-    return runTool(binary, args, policy, options, executor);
+    return await runTool(binary, args, policy, options, executor);
   } catch {
     return null;
   }

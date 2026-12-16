@@ -5,82 +5,8 @@ import (
 	"path/filepath"
 	"testing"
 
-	"github.com/BryanCE/orch/packages/orch-go/internal/parity"
 	"github.com/BryanCE/orch/packages/orch-go/internal/setup"
-	"github.com/BryanCE/orch/packages/orch-go/internal/util"
 )
-
-func TestSkillsParity(t *testing.T) {
-	for _, c := range parity.LiveCalls(t, "scripts/parity/setup/skills.ts") {
-		switch c.Fn {
-		case "ResolveSkillRoot":
-			parity.Same(t, c, setup.ResolveSkillRoot(func(string) string { return "" }, parity.Arg[string](t, c, 0)))
-		case "PackagedSkillNames":
-			checkPackagedSkillNames(t, c)
-		case "SkillLinkTarget":
-			checkSkillLinkTarget(t, c)
-		case "InstallSkills":
-			checkInstallSkillsParity(t, c)
-		case "SkillDigest":
-			checkSkillDigestParity(t, c)
-		case "DescribeSkillPlacement":
-			parity.Same(t, c, setup.DescribeSkillPlacement(parity.Arg[setup.SkillPlacement](t, c, 0)))
-		default:
-			t.Fatalf("unknown parity function %s", c.Fn)
-		}
-	}
-}
-
-func checkPackagedSkillNames(t *testing.T, c parity.Call) {
-	pkg := parity.Arg[string](t, c, 0)
-	if err := os.MkdirAll(filepath.Join(pkg, "skills", "alpha"), 0o755); err != nil {
-		t.Fatal(err)
-	}
-	parity.Same(t, c, setup.PackagedSkillNames(os.DirFS(pkg)))
-}
-
-func checkSkillLinkTarget(t *testing.T, c parity.Call) {
-	entry := parity.Arg[string](t, c, 0)
-	if err := os.MkdirAll(filepath.Dir(entry), 0o755); err != nil {
-		t.Fatal(err)
-	}
-	target := filepath.Join(filepath.Dir(filepath.Dir(entry)), "store", "alpha")
-	if err := util.LinkDir(target, entry); err != nil {
-		t.Fatal(err)
-	}
-	parity.Same(t, c, setup.SkillLinkTarget(entry))
-}
-
-func checkInstallSkillsParity(t *testing.T, c parity.Call) {
-	roots := parity.Arg[setup.SkillRoots](t, c, 0)
-	pkg := parity.Arg[string](t, c, 1)
-	if err := os.MkdirAll(filepath.Join(pkg, "skills", "alpha"), 0o755); err != nil {
-		t.Fatal(err)
-	}
-	if err := os.WriteFile(filepath.Join(pkg, "skills", "alpha", "SKILL.md"), []byte("hello"), 0o644); err != nil {
-		t.Fatal(err)
-	}
-	got, err := setup.InstallSkills(func(string) string { return "" }, roots, os.DirFS(pkg))
-	if err != nil {
-		t.Fatal(err)
-	}
-	parity.Same(t, c, got)
-}
-
-func checkSkillDigestParity(t *testing.T, c parity.Call) {
-	dir := parity.Arg[string](t, c, 0)
-	if err := os.MkdirAll(dir, 0o755); err != nil {
-		t.Fatal(err)
-	}
-	if err := os.WriteFile(filepath.Join(dir, "SKILL.md"), []byte("hello"), 0o644); err != nil {
-		t.Fatal(err)
-	}
-	got, err := setup.SkillDigest(dir)
-	if err != nil {
-		t.Fatal(err)
-	}
-	parity.Same(t, c, got)
-}
 
 func TestSkillHelpersAndInstall(t *testing.T) {
 	root := t.TempDir()

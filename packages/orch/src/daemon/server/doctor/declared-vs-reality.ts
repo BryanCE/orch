@@ -39,11 +39,11 @@ function recordedProcessAlive(orchDir: OrchDir, agentId: string, dependencies: D
   }
 }
 
-function defaultInventory(plexerId: string): readonly PlexerInventoryEntry[] {
+async function defaultInventory(plexerId: string): Promise<readonly PlexerInventoryEntry[]> {
   const backend = getBackend(plexerId);
   if (!backend?.placementInventory) return [];
   try {
-    return backend.placementInventory.list().map((target) => ({ handle: target.handle }));
+    return (await backend.placementInventory.list()).map((target) => ({ handle: target.handle }));
   } catch {
     return [];
   }
@@ -55,14 +55,15 @@ function leaseFindings(orchDir: OrchDir, dependencies: DeclaredVsRealityDependen
   ]);
 }
 
-function environmentFindings(orchDir: OrchDir, dependencies: DeclaredVsRealityDependencies): string[] {
-  return recordedPanes(orchDir).flatMap(({ agentId, plexerId, handle }) => {
-    const reality = dependencies.plexerInventory(plexerId);
+async function environmentFindings(orchDir: OrchDir, dependencies: DeclaredVsRealityDependencies): Promise<string[]> {
+  const findings = await Promise.all(recordedPanes(orchDir).map(async ({ agentId, plexerId, handle }) => {
+    const reality = await dependencies.plexerInventory(plexerId);
     // A null inventory is "this plexer could not be asked", which is not evidence
     // the handle is gone — declaring a mismatch there would invent one.
     if (reality === null || reality.some((entry) => String(entry.handle) === handle)) return [];
     return [`environment row agent=${agentId}: recorded plexer=${plexerId} handle=${handle}, but the real plexer has no such handle. Fix: inspect the plexer and record the agent's current environment or close the ended agent`];
-  });
+  }));
+  return findings.flat();
 }
 
 function orphanFindings(orchDir: OrchDir, dependencies: DeclaredVsRealityDependencies): string[] {
@@ -91,11 +92,11 @@ function tuningFindings(orchDir: OrchDir, dependencies: DeclaredVsRealityDepende
   });
 }
 
-export function checkDeclaredVsReality(orchDir: OrchDir, dependencies: DeclaredVsRealityDependencies = DEFAULT_DEPENDENCIES): CheckResult {
+export async function checkDeclaredVsReality(orchDir: OrchDir, dependencies: DeclaredVsRealityDependencies = DEFAULT_DEPENDENCIES): Promise<CheckResult> {
   if (!existsSync(databasePath(orchDir))) {
     return { id: "declared-vs-reality", label: "Declared vs reality", status: "ok", detail: "no store to compare" };
   }
-  const findings = [...leaseFindings(orchDir, dependencies), ...environmentFindings(orchDir, dependencies), ...orphanFindings(orchDir, dependencies), ...tuningFindings(orchDir, dependencies)];
+  const findings = [...leaseFindings(orchDir, dependencies), ...await environmentFindings(orchDir, dependencies), ...orphanFindings(orchDir, dependencies), ...tuningFindings(orchDir, dependencies)];
   if (!findings.length) return { id: "declared-vs-reality", label: "Declared vs reality", status: "ok", detail: "no declared-vs-reality mismatches" };
   return { id: "declared-vs-reality", label: "Declared vs reality", status: "warn", detail: findings.join("\n    ") };
 }

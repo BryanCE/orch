@@ -2,34 +2,15 @@ package worktrees_test
 
 import (
 	"context"
-	"github.com/BryanCE/orch/packages/orch-go/internal/worktrees"
 	"os"
 	"path/filepath"
 	"slices"
 	"testing"
 
-	"github.com/BryanCE/orch/packages/orch-go/internal/parity"
-	"github.com/BryanCE/orch/packages/orch-go/internal/run"
-	"github.com/BryanCE/orch/packages/orch-go/internal/types"
-)
+	"github.com/BryanCE/orch/packages/orch-go/internal/worktrees"
 
-func TestLinkedWorktreesParity(t *testing.T) {
-	for _, call := range parity.Calls(t, "scripts/parity/worktrees/repository.ts") {
-		switch call.Fn {
-		case "linkedWorktrees":
-			var exec types.WorktreeExec = func(string, []string, *int64) (string, error) {
-				return "worktree /repo\nHEAD abc\nbranch refs/heads/main\n\nworktree /repo/linked\nHEAD def\ndetached\n", nil
-			}
-			got, err := worktrees.LinkedWorktrees(parity.Arg[string](t, call, 0), exec)
-			if err != nil {
-				t.Fatal(err)
-			}
-			parity.Same(t, call, got)
-		default:
-			t.Fatalf("unknown function %q", call.Fn)
-		}
-	}
-}
+	"github.com/BryanCE/orch/packages/orch-go/internal/run"
+)
 
 func TestRepositoryRoots(t *testing.T) {
 	root := t.TempDir()

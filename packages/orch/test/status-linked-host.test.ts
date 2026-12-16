@@ -38,9 +38,9 @@ function fleetWithFarAgent(): OrchDir {
 }
 
 /** The far agent's row as orchd would send it. */
-function farRow(orchDir: OrchDir): StatusRow | undefined {
+async function farRow(orchDir: OrchDir): Promise<StatusRow | undefined> {
   const settings = testServices({ orchDir }).settings.current();
-  const status = buildFleetStatus(settings, { directory: orchDir, caller: null });
+  const status = await buildFleetStatus(settings, { directory: orchDir, caller: null });
   const parsed = RPC_RESULTS.status.parse({ ...status, rows: status.rows.map((row) => ({ ...row, bridgeAttached: true })) });
   return parsed.rows.find((candidate) => candidate.key === FAR_AGENT);
 }
@@ -67,10 +67,10 @@ function linkDropped(orchDir: OrchDir, since: number, lastSeen: number): void {
   closeHostLink(orchDir, FAR.id, Date.now());
 }
 
-test("status lists an agent on a linked host from its reference, unknown until its host reports, with no pid", () => {
+test("status lists an agent on a linked host from its reference, unknown until its host reports, with no pid", async () => {
   const orchDir = fleetWithFarAgent();
   openHostLink(orchDir, FAR.id, Date.now());
-  const row = farRow(orchDir);
+  const row = await farRow(orchDir);
   expect(row?.state).toBe("unknown");
   expect(row?.alive).toBe(true);
   expect(row?.pid).toBeNull();
@@ -78,27 +78,27 @@ test("status lists an agent on a linked host from its reference, unknown until i
   expect(row?.hostOffline).toBeUndefined();
 });
 
-test("a far agent reads the state its host's events last reported while the link is up", () => {
+test("a far agent reads the state its host's events last reported while the link is up", async () => {
   const orchDir = fleetWithFarAgent();
   openHostLink(orchDir, FAR.id, Date.now());
   farReportsWorking(orchDir);
-  const row = farRow(orchDir);
+  const row = await farRow(orchDir);
   expect(row?.state).toBe("working");
   expect(row?.alive).toBe(true);
 });
 
-test("a far agent whose host was never reached reads unknown and says so", () => {
-  const row = farRow(fleetWithFarAgent());
+test("a far agent whose host was never reached reads unknown and says so", async () => {
+  const row = await farRow(fleetWithFarAgent());
   expect(row?.state).toBe("unknown");
   expect(row?.hostOffline).toEqual({ lastSeen: null });
   expect(lastCell(row!, 0)).toContain("far never reached");
 });
 
-test("a far agent whose link dropped reads unknown with when its host was last seen", () => {
+test("a far agent whose link dropped reads unknown with when its host was last seen", async () => {
   const orchDir = fleetWithFarAgent();
   const lastSeen = Date.now() - 4 * 60_000;
   linkDropped(orchDir, lastSeen - 60_000, lastSeen);
-  const row = farRow(orchDir);
+  const row = await farRow(orchDir);
   expect(row?.state).toBe("unknown");
   expect(row?.alive).toBe(true);
   expect(row?.exited).toBe(false);
@@ -106,12 +106,12 @@ test("a far agent whose link dropped reads unknown with when its host was last s
   expect(lastCell(row!, lastSeen + 4 * 60_000)).toContain("far offline, last seen 4m ago");
 });
 
-test("a far agent whose link dropped keeps the state its host last reported, marked unconfirmed", () => {
+test("a far agent whose link dropped keeps the state its host last reported, marked unconfirmed", async () => {
   const orchDir = fleetWithFarAgent();
   openHostLink(orchDir, FAR.id, Date.now() - 60_000);
   farReportsWorking(orchDir);
   closeHostLink(orchDir, FAR.id, Date.now());
-  const row = farRow(orchDir);
+  const row = await farRow(orchDir);
   expect(row?.state).toBe("working");
   expect(row?.alive).toBe(true);
   expect(row?.hostOffline).toBeDefined();
@@ -136,7 +136,7 @@ test("the liveness tick never marks a far agent on a downed link exited, nor rea
   expect(events).toHaveLength(0);
   expect(selectAgentStatus(orchDir, FAR_AGENT)?.state).toBe("working");
   expect(agentView(orchDir, FAR_AGENT)).not.toBeNull();
-  expect(farRow(orchDir)?.state).toBe("working");
+  expect((await farRow(orchDir))?.state).toBe("working");
 });
 
 test("a far agent's event is published here naming the session here that spawned and holds it", () => {

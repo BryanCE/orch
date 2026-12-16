@@ -9,11 +9,12 @@ import { HARNESS_SESSION_ENV } from "../src/shared/session-env.ts";
 import { PRESENCE_SCHEMA } from "../src/presence/schema.ts";
 import { agentView } from "../src/store/agent-view.ts";
 import { orm } from "../src/store/connection.ts";
+import { answering } from "./helpers/answering.ts";
 import { FakePanedBackend, fakePane, withRegisteredBackendAsync } from "./helpers/backend.ts";
 import { seedSpace } from "./helpers/space.ts";
 import { writeSettingsFixture } from "./helpers/settings.ts";
 import { removeTempDir } from "./helpers/tempdir.ts";
-import type { AgentNamingRole, LabelRole } from "../src/types/backend.ts";
+import type { AgentNamingRole, BackendHandle, LabelRole } from "../src/types/backend.ts";
 import type { RpcServer } from "../src/types/daemon.ts";
 import { operatorDir, seedAgent } from "./helpers/agent.ts";
 import { servedServices } from "./helpers/daemon-state.ts";
@@ -99,12 +100,12 @@ class NamingBackend extends FakePanedBackend {
 
   constructor(paneFails = false) {
     super({ id: "headless", panes: [fakePane("w7:p2J")] });
-    this.agentNaming = { renameAgent: (_handle, name: string): void => { this.agentNames.push(name); } };
+    this.agentNaming = { renameAgent: answering((_handle: BackendHandle, name: string): void => { this.agentNames.push(name); }) };
     this.labeling = {
-      setLabel: (_handle, name: string): void => {
+      setLabel: answering((_handle: BackendHandle, name: string): void => {
         if (paneFails) throw new Error("herdr refused: pane rename unavailable");
         this.paneNames.push(name);
-      },
+      }),
     };
   }
 }

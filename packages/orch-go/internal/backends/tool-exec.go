@@ -31,8 +31,8 @@ func RetryPolicyFor(retryable func(error) bool) types.RetryPolicy {
 	return types.RetryPolicy{Attempts: 4, DelayMs: 250, Backoff: 2, Retryable: retryable}
 }
 
-// ToolErrorRecord is the fixed set of details read from a tool failure.
-type ToolErrorRecord struct {
+// toolErrorRecord is the fixed set of details read from a tool failure.
+type toolErrorRecord struct {
 	Message  types.Null[string] `json:"message"`
 	Status   types.Null[int]    `json:"status"`
 	Stderr   types.Null[string] `json:"stderr"`
@@ -41,12 +41,12 @@ type ToolErrorRecord struct {
 }
 
 // ToolErrorRecordFromJSON decodes the fixed tool error fields once.
-func ToolErrorRecordFromJSON(raw json.RawMessage) (ToolErrorRecord, error) {
-	var record ToolErrorRecord
+func ToolErrorRecordFromJSON(raw json.RawMessage) (toolErrorRecord, error) {
+	var record toolErrorRecord
 	if err := json.Unmarshal(raw, &record); err != nil {
 		var message string
 		if messageErr := json.Unmarshal(raw, &message); messageErr != nil {
-			return ToolErrorRecord{}, fmt.Errorf("decode tool error record: %w", err)
+			return toolErrorRecord{}, fmt.Errorf("decode tool error record: %w", err)
 		}
 		record.Message = types.Null[string]{Set: true, Value: message}
 	}
@@ -55,7 +55,7 @@ func ToolErrorRecordFromJSON(raw json.RawMessage) (ToolErrorRecord, error) {
 }
 
 // ToolErrorDetail formats the useful detail of an external tool failure.
-func ToolErrorDetail(record ToolErrorRecord) string {
+func ToolErrorDetail(record toolErrorRecord) string {
 	var parts []string
 	if record.Status.Set {
 		parts = append(parts, fmt.Sprintf("exit status %v", record.Status.Value))
@@ -84,8 +84,8 @@ func ToolErrorDetail(record ToolErrorRecord) string {
 }
 
 // ToolErrorRecordFromError maps a tool error to the fields its detail formatter reads.
-func ToolErrorRecordFromError(err error) ToolErrorRecord {
-	record := ToolErrorRecord{Message: types.Null[string]{Set: true, Value: err.Error()}}
+func ToolErrorRecordFromError(err error) toolErrorRecord {
+	record := toolErrorRecord{Message: types.Null[string]{Set: true, Value: err.Error()}}
 	var exit *exec.ExitError
 	if errors.As(err, &exit) {
 		record.Status = types.Null[int]{Set: true, Value: exit.ExitCode()}

@@ -7,6 +7,7 @@ import { PLEXER_TIMEOUTS } from "../src/config.ts";
 import type { NotifyEvent } from "../src/protocol/notify.ts";
 import { testServices } from "./helpers/services.ts";
 import { tempOrchDir } from "./helpers/tempdir.ts";
+import { answering } from "./helpers/answering.ts";
 
 // Inject the CLI runner per backend instance so this suite's fake cannot leak to
 // another suite; real argv building, parsing, and error wrapping stay under test.
@@ -24,7 +25,7 @@ function paneProcessInfo(pane: string): string {
   } } });
 }
 
-const fakeExecutor: HerdrExecutor = (_command, args) => {
+const fakeExecutor: HerdrExecutor = answering((_command: string, args: string[]) => {
   herdrArgv.push([...args]);
   const [command, subcommand] = args;
   if (command === "pane" && subcommand === "process-info") return paneProcessInfo(args[3] ?? "");
@@ -39,7 +40,7 @@ const fakeExecutor: HerdrExecutor = (_command, args) => {
   if (command === "pane" && subcommand === "run") launched.add(args[2] ?? "");
   // Every mutation answers with an empty body, never JSON.
   return "";
-};
+});
 
 /** The last call herdr received for one command, so an assertion names what it
  *  means instead of counting backwards past the launch checks. */
@@ -85,9 +86,9 @@ afterAll(() => {
 });
 
 describe("herdr and notification hardening", () => {
-  test("uses a non-empty agent name and preserves shell command as one argv value", () => {
+  test("uses a non-empty agent name and preserves shell command as one argv value", async () => {
     const backend = new HerdrBackend(createHerdrCli(fakeExecutor));
-    const handle = backend.spawn(adapter, { project: "/fleet/project", form: "tui", cwd: "/tmp/work dir", workspace: "ws-test", key: "  ", orchDir: tempOrchDir("herdr-hardening-") });
+    const handle = await backend.spawn(adapter, { project: "/fleet/project", form: "tui", cwd: "/tmp/work dir", workspace: "ws-test", key: "  ", orchDir: tempOrchDir("herdr-hardening-") });
 
     expect(handle).toBe("w6:p10");
     expect(lastCall("pane", "rename")).toEqual(["pane", "rename", "w6:p10", "pi-agent"]);
@@ -103,13 +104,13 @@ describe("herdr and notification hardening", () => {
     expect(lastCall("tab", "create")).toContain("ORCH_PROJECT=/fleet/project");
   });
 
-  test("falls back to a valid name when the identity key contains herdr-invalid separators", () => {
+  test("falls back to a valid name when the identity key contains herdr-invalid separators", async () => {
     // A NEGATIVE case: orch never mints a key like this, and the pane namer must
     // still produce a name herdr accepts rather than passing separators through.
     // What is asserted is the GRAMMAR, not a particular stripped value - the
     // namer no longer splits on "~" (A1: the key IS the minted id, so there is
     // no component to keep), it normalizes whatever it is handed.
-    new HerdrBackend(createHerdrCli(fakeExecutor)).spawn(adapter, { project: "/fleet/project", form: "tui", workspace: "ws-test", key: "herdr~ws-test~ABC_123", orchDir: tempOrchDir("herdr-hardening-") });
+    await new HerdrBackend(createHerdrCli(fakeExecutor)).spawn(adapter, { project: "/fleet/project", form: "tui", workspace: "ws-test", key: "herdr~ws-test~ABC_123", orchDir: tempOrchDir("herdr-hardening-") });
     const name = lastCall("pane", "rename")?.[3] ?? "";
     expect(name).toMatch(/^[a-z][a-z0-9_-]{0,31}$/);
     expect(name).not.toContain("~");

@@ -9,9 +9,11 @@ import { removeTempDir, tempOrchDir } from "./helpers/tempdir.ts";
 import { sql } from "drizzle-orm";
 
 import { row } from "./helpers/rows.ts";
-import { FakePanedBackend, withRegisteredBackend } from "./helpers/backend.ts";
+import { answering } from "./helpers/answering.ts";
+import { FakePanedBackend, withRegisteredBackendAsync } from "./helpers/backend.ts";
 import type { HostedProcess } from "../src/protocol/shapes/caller.ts";
 import type { OrchDir } from "../src/types/core.ts";
+import type { DeclaredVsRealityDependencies } from "../src/types/doctor.ts";
 import { seedAgentRow, seedProcessInstance } from "./helpers/agent.ts";
 const directories: OrchDir[] = [];
 function fixture(): OrchDir {
@@ -25,9 +27,9 @@ function agent(dir: OrchDir, id: string, spawnedBy: string | null = null): void 
   seedAgentRow(dir, { id, spawnedBy, cwd: dir, createdAt: 1 });
 }
 
-const testDependencies = {
+const testDependencies: DeclaredVsRealityDependencies = {
   processAlive: (_orchDir: OrchDir, recorded: HostedProcess) => recorded.pid === process.pid,
-  plexerInventory: () => [],
+  plexerInventory: answering(() => []),
   agentStatus: () => undefined,
 };
 
@@ -37,22 +39,22 @@ afterEach(() => {
 });
 
 describe("doctor declared-vs-reality", () => {
-  test("describes composed and absent backend roles", () => {
-    const result = withRegisteredBackend(new FakePanedBackend(), () => describeBackendEnvironments(["headless"]));
+  test("describes composed and absent backend roles", async () => {
+    const result = await withRegisteredBackendAsync(new FakePanedBackend(), () => describeBackendEnvironments(["headless"]));
     const description = result.backends?.find((backend) => backend.id === "headless");
     expect(description).toBeDefined();
     expect(description?.roles).toContain("placement");
     expect(description?.roles).not.toContain("agentInput");
   });
 
-  test("reports a lease whose recorded holder process is dead", () => {
+  test("reports a lease whose recorded holder process is dead", async () => {
     const dir = fixture();
     agent(dir, "holder");
     agent(dir, "worker");
     seedProcessInstance(dir, "holder", 1, { pid: 99999999, startToken: "dead-start" });
     acquireLease(dir, "worker", "holder", 2);
 
-    const result = checkDeclaredVsReality(dir, testDependencies);
+    const result = await checkDeclaredVsReality(dir, testDependencies);
     expect(result.status).toBe("warn");
     expect(result.detail).toContain("worker");
     expect(result.detail).toContain("holder");
@@ -60,16 +62,16 @@ describe("doctor declared-vs-reality", () => {
     expect(result.detail).toContain("Fix");
   });
 
-  test("reports an environment handle missing from its plexer", () => {
+  test("reports an environment handle missing from its plexer", async () => {
     const dir = fixture();
     agent(dir, "worker");
     orm(dir).run(sql`INSERT INTO plexers(id,name) VALUES ('fake','Fake')`);
     orm(dir).run(sql`INSERT INTO agent_plexers(agent_id,plexer_id) VALUES ('worker','fake')`);
     orm(dir).run(sql`INSERT INTO agent_handles(agent_id,since,handle) VALUES ('worker',1,'gone')`);
 
-    const result = checkDeclaredVsReality(dir, {
+    const result = await checkDeclaredVsReality(dir, {
       ...testDependencies,
-      plexerInventory: () => [{ handle: "still-here" }],
+      plexerInventory: answering(() => [{ handle: "still-here" }]),
     });
     expect(result.status).toBe("warn");
     expect(result.detail).toContain("worker");
@@ -79,14 +81,14 @@ describe("doctor declared-vs-reality", () => {
     expect(result.detail).toContain("Fix");
   });
 
-  test("reports a live agent with no lease and no live spawner", () => {
+  test("reports a live agent with no lease and no live spawner", async () => {
     const dir = fixture();
     agent(dir, "spawner");
     agent(dir, "worker", "spawner");
     seedProcessInstance(dir, "spawner", 1, { pid: 99999999, startToken: "dead-start" });
     seedProcessInstance(dir, "worker", 1, { pid: process.pid, startToken: null });
 
-    const result = checkDeclaredVsReality(dir, testDependencies);
+    const result = await checkDeclaredVsReality(dir, testDependencies);
     expect(result.status).toBe("warn");
     expect(result.detail).toContain("worker");
     expect(result.detail).toContain("spawner");

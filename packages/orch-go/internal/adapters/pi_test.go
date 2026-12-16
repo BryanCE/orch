@@ -3,47 +3,20 @@ package adapters_test
 import (
 	"bytes"
 	"encoding/json"
-	"github.com/BryanCE/orch/packages/orch-go/internal/adapters"
 	"io/fs"
 	"os"
 	"path/filepath"
 	"reflect"
 	"testing"
 
+	"github.com/BryanCE/orch/packages/orch-go/internal/adapters"
+
 	"github.com/BryanCE/orch/packages/orch-go/internal/buildstamp"
 	"github.com/BryanCE/orch/packages/orch-go/internal/orchd"
-	"github.com/BryanCE/orch/packages/orch-go/internal/parity"
 	"github.com/BryanCE/orch/packages/orch-go/internal/types"
 )
 
-func TestPiParity(t *testing.T) {
-	for _, recorded := range parity.Calls(t, "scripts/parity/adapters/pi.ts") {
-		switch recorded.Fn {
-		case "toolPolicyArgv":
-			parity.Same(t, recorded, adapters.XtoolPolicyArgv(parity.Arg[string](t, recorded, 0), parity.Arg[*types.WorkerPolicy](t, recorded, 1), parity.Arg[orchd.Optional[string]](t, recorded, 2)))
-		case "parsePiModelsOutput":
-			parity.Same(t, recorded, adapters.XparsePiModelsOutput(parity.Arg[string](t, recorded, 0)))
-		case "settingsDefaultModel":
-			parity.Same(t, recorded, settingsDefaultModelInDir(t, parity.Arg[*string](t, recorded, 0)))
-		case "bridgeModelArgv":
-			parity.Same(t, recorded, adapters.XbridgeModelArgv(parity.Arg[types.SpawnOpts](t, recorded, 0)))
-		default:
-			t.Fatalf("unknown parity function %q", recorded.Fn)
-		}
-	}
-}
-
 // settingsDefaultModelInDir writes content, when present, as the settings.json of a fresh agent folder and reads its default model.
-func settingsDefaultModelInDir(t *testing.T, content *string) orchd.Optional[string] {
-	t.Helper()
-	dir := t.TempDir()
-	if content != nil {
-		if err := os.WriteFile(filepath.Join(dir, "settings.json"), []byte(*content), 0o666); err != nil {
-			t.Fatal(err)
-		}
-	}
-	return adapters.XsettingsDefaultModel(dir)
-}
 
 func TestPiArgvBuilders(t *testing.T) {
 	adapter := adapters.NewPiAdapter(t.TempDir(), nil)

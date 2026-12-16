@@ -8,10 +8,10 @@ import { notDead } from "../../../types/presence.ts";
 import type { ParamsOf, ResultOf } from "../../../protocol/methods.ts";
 import type { DaemonState } from "../state.ts";
 
-export function ownedAgents(state: DaemonState, params: ParamsOf<"owned-agents">): ResultOf<"owned-agents"> {
+export async function ownedAgents(state: DaemonState, params: ParamsOf<"owned-agents">): Promise<ResultOf<"owned-agents">> {
   const directory = state.directory;
   const views = spawnedRecords(directory);
-  const keys = buildEntities(directory, globalSettings(state))
+  const keys = (await buildEntities(directory, globalSettings(state)))
     .filter((entity) => entity.presence !== null && (!params.live || notDead(entity.presence)))
     .filter((entity) => callerOwns(directory, params.caller, entity.key, viewForKey(views, entity.key)?.heldBy?.orchId ?? null))
     .map((entity) => entity.key);

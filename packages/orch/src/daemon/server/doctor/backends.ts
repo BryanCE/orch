@@ -121,9 +121,9 @@ export function backendVersionsVerdict(observations: readonly BackendVersionObse
 /** Asking a plexer about its server is itself a socket call. Doctor reports on a
  *  plexer it cannot reach; it never dies on one, so an unreachable server reads
  *  the same as none running. */
-function reportedServer(serverInfo: ServerInfoRole | null | undefined): ServerReport | null {
+async function reportedServer(serverInfo: ServerInfoRole | null | undefined): Promise<ServerReport | null> {
   try {
-    return serverInfo?.running() ?? null;
+    return (await serverInfo?.running()) ?? null;
   } catch {
     return null;
   }
@@ -136,30 +136,25 @@ function reportedServer(serverInfo: ServerInfoRole | null | undefined): ServerRe
  * An integration that reports no version at all declares no floor either, so it has
  * nothing for this check to compare and never appears - which is why the list comes
  * from the registry and not from a set of ids core would have to hold. */
-export function checkBackendVersions(): CheckResult {
+export async function checkBackendVersions(): Promise<CheckResult> {
   const detected = detectBackends();
-  const observations = allBackends().flatMap((backend) => {
+  const observations = await Promise.all(allBackends().map(async (backend) => {
     const versionInfo = backend.versionInfo;
     if (!versionInfo) return [];
     const here = detected.get(backend.id)?.detected ?? false;
-    return [{
-      plexerId: backend.id,
-      range: versionInfo.supported(),
-      detected: here,
-      installed: here ? versionInfo.installed() : null,
-      server: here ? reportedServer(backend.serverInfo) : null,
-    }];
-  });
-  return backendVersionsVerdict(observations);
+    const [installed, server] = here ? await Promise.all([versionInfo.installed(), reportedServer(backend.serverInfo)]) : [null, null];
+    return [{ plexerId: backend.id, range: versionInfo.supported(), detected: here, installed, server }];
+  }));
+  return backendVersionsVerdict(observations.flat());
 }
 
-export function describeBackendEnvironments(
+export async function describeBackendEnvironments(
   enabledIds: readonly string[] = allBackends().map((backend) => backend.id),
   configured?: string | null,
-): CheckResult {
+): Promise<CheckResult> {
   const enabled = new Set(enabledIds);
   const candidates = allBackends();
-  const reports: DoctorBackendReport[] = candidates.map((backend) => {
+  const reports: DoctorBackendReport[] = await Promise.all(candidates.map(async (backend) => {
     const detected = backend.isAvailable();
     const insideSession = backend.isInsideSession();
     const isEnabled = enabled.has(backend.id);
@@ -171,7 +166,7 @@ export function describeBackendEnvironments(
       insideSession,
       // The plexer's own grouping for the calling process. Never read off an
       // identity: identity carries no environment (A1).
-      space: backend.placementInventory?.current()?.workspace ?? null,
+      space: (await backend.placementInventory?.current())?.workspace ?? null,
       roles: Object.entries({
         placement: backend.placement,
         commandPlacement: backend.commandPlacement,
@@ -193,7 +188,7 @@ export function describeBackendEnvironments(
         serverInfo: backend.serverInfo,
       }).filter((entry) => entry[1] !== null).map(([name]) => name),
     };
-  });
+  }));
   const active = activeBackend(reports, configured);
   for (const report of reports) report.active = report === active;
   return backendCapabilitiesVerdict(reports, configured);

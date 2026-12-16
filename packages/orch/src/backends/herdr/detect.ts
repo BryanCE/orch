@@ -17,8 +17,8 @@ export function insideHerdr(env: PlexerEnv = process.env): boolean {
   return herdrEnvironmentPresent(env) || callerPaneHandle(env) !== undefined;
 }
 
-export function detectHerdr(env: PlexerEnv): DetectedPlexer | undefined {
+export async function detectHerdr(env: PlexerEnv): Promise<DetectedPlexer | undefined> {
   return insideHerdr(env)
-    ? { plexer: "herdr", handle: callerPaneHandle(env), plexerVersion: createHerdrCli().version() ?? undefined }
+    ? { plexer: "herdr", handle: callerPaneHandle(env), plexerVersion: (await createHerdrCli().version()) ?? undefined }
     : undefined;
 }

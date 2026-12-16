@@ -16,6 +16,7 @@ import { seedSpace } from "./helpers/space.ts";
 import { removeTempDir, tempOrchDir } from "./helpers/tempdir.ts";
 import { writeSettingsFixture } from "./helpers/settings.ts";
 import { seedAgent, seedLiveProcess, seedOperator } from "./helpers/agent.ts";
+import { answering } from "./helpers/answering.ts";
 import { FakePanedBackend, withRegisteredBackendAsync } from "./helpers/backend.ts";
 import { servedServices } from "./helpers/daemon-state.ts";
 import { captureCommand } from "./helpers/stdout.ts";
@@ -60,8 +61,8 @@ async function withFleet(body: (root: OrchDir, key: string, orchId: string) => P
 }
 
 describe("commands/lifecycle", () => {
-  test("an environment that reports no foreground reports nothing running", () => {
-    expect(foregroundOf({ foreground: null }, "p1")).toEqual(NO_FOREGROUND);
+  test("an environment that reports no foreground reports nothing running", async () => {
+    expect(await foregroundOf({ foreground: null }, "p1")).toEqual(NO_FOREGROUND);
   });
 
   test("--all targets the agents this orch holds a live lease on, and drops them when it releases", async () => {
@@ -96,14 +97,14 @@ describe("commands/lifecycle", () => {
       Object.defineProperty(backend, "agentInput", {
         value: {
           shell: "posix",
-          submit(_handle: unknown, text: string): void { submitted.push(text); },
-          sendKeys: () => undefined,
-          focus: () => undefined,
+          submit: answering((_handle: unknown, text: string): void => { submitted.push(text); }),
+          sendKeys: answering(() => undefined),
+          focus: answering(() => undefined),
         },
       });
       // The old harness quits at once: the shell is the pane's foreground process.
       Object.defineProperty(backend, "foreground", {
-        value: { read: () => ({ shellPid: process.pid, foregroundPid: process.pid, processes: [] }) },
+        value: { read: answering(() => ({ shellPid: process.pid, foregroundPid: process.pid, processes: [] })) },
       });
       const { payload } = await captureCommand(() => withRegisteredBackendAsync(backend, () =>
         cmdRestart(services, [key, "--harness", "claude", "--model", "claude-opus-5-5", "--json"])));

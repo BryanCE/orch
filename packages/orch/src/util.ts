@@ -204,6 +204,13 @@ export function sleep(ms: number): Promise<void> {
   return new Promise((resolve) => setTimeout(resolve, ms));
 }
 
+/** Drop a read that failed from the map that holds it, unless a newer entry took its key. */
+export function forgetFailedRead<Key, Entry>(held: Map<Key, Entry>, key: Key, entry: Entry, read: Promise<unknown>): void {
+  read.catch(() => {
+    if (held.get(key) === entry) held.delete(key);
+  });
+}
+
 /** The bytes of the one Int32 cell `sleepSync` waits on. */
 const WAIT_CELL_BYTES = 4;
 

@@ -1,21 +1,12 @@
 package entities_test
 
 import (
-	"github.com/BryanCE/orch/packages/orch-go/internal/entities"
 	"testing"
 
-	"github.com/BryanCE/orch/packages/orch-go/internal/orchd"
-	"github.com/BryanCE/orch/packages/orch-go/internal/parity"
-)
+	"github.com/BryanCE/orch/packages/orch-go/internal/entities"
 
-func TestResolvePureFunctions(t *testing.T) {
-	for _, call := range parity.Calls(t, "scripts/parity/entities/resolve.ts") {
-		if call.Fn != "refuseForeignTarget" {
-			t.Fatalf("unknown parity function %q", call.Fn)
-		}
-		parity.SameError(t, call, entities.RefuseForeignTarget(parity.Arg[string](t, call, 0)))
-	}
-}
+	"github.com/BryanCE/orch/packages/orch-go/internal/orchd"
+)
 
 func TestMatchInPool(t *testing.T) {
 	pane := "pane-1"

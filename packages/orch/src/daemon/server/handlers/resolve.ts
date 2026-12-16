@@ -16,10 +16,10 @@ function ownershipOf(directory: DaemonState["directory"], credential: ParamsOf<"
   return { holder, callerOwns: callerOwns(directory, credential, key, holder) };
 }
 
-export function resolveTargetEntity(state: DaemonState, params: ParamsOf<"resolve-target">): ResultOf<"resolve-target"> {
+export async function resolveTargetEntity(state: DaemonState, params: ParamsOf<"resolve-target">): Promise<ResultOf<"resolve-target">> {
   const settings = globalSettings(state);
   const opts = { ...(params.all === true ? { all: true } : {}), ...(params.crossSpace === true ? { crossSpace: true } : {}) };
-  const entity = resolveTargetFor(state.directory, settings, params.caller, params.target, opts);
+  const entity = await resolveTargetFor(state.directory, settings, params.caller, params.target, opts);
   return {
     entity,
     view: agentView(state.directory, entity.key),
@@ -48,8 +48,8 @@ function lifecyclePlace(directory: DaemonState["directory"], resolution: Lifecyc
   }
 }
 
-export function resolveLifecycleEntity(state: DaemonState, params: ParamsOf<"resolve-lifecycle">): ResultOf<"resolve-lifecycle"> {
-  const resolution = lifecycleResolutionFor(state.directory, globalSettings(state), params.caller, params.target);
+export async function resolveLifecycleEntity(state: DaemonState, params: ParamsOf<"resolve-lifecycle">): Promise<ResultOf<"resolve-lifecycle">> {
+  const resolution = await lifecycleResolutionFor(state.directory, globalSettings(state), params.caller, params.target);
   const { entity, key, view } = resolution;
   return { entity, key, view, place: lifecyclePlace(state.directory, resolution), ...ownershipOf(state.directory, params.caller, key) };
 }

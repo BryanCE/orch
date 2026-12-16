@@ -51,6 +51,8 @@ export const SERVER: readonly string[] = [
   "src/process-place.ts",
   "src/local-process.ts",
   "src/session.ts",
+  // The one way orchd runs a command to its end: beside the event loop.
+  "src/command.ts",
   // Notification sinks start processes to deliver; orchd delivers. orch-ding is the command orchd runs.
   "src/notify/ding.ts",
   "src/notify/sinks.ts",

@@ -172,7 +172,7 @@ function readAgentSession(orchDir: OrchDir, agent: HereAgent, logger: Logger): S
 
 /** The last `lines` lines of the agent's screen: from the PTY this orchd holds for it, else
  *  through its plexer's screen role. An agent with neither answers why. */
-function readAgentScreen(reader: AgentReader, agent: HereAgent, lines: number): ScreenLookup {
+async function readAgentScreen(reader: AgentReader, agent: HereAgent, lines: number): Promise<ScreenLookup> {
   const held = reader.held();
   const terminal = { kind: "agent", agent } satisfies HeldTerminal;
   if (held.has(terminal)) return { kind: "found", handle: agent.id, text: held.text(terminal, lines) };
@@ -182,11 +182,11 @@ function readAgentScreen(reader: AgentReader, agent: HereAgent, lines: number): 
   const pane = route === undefined || !screen ? null : { screen, handle: route.handle };
   const plan = paneBoundary(label, "peek", pane, route !== undefined);
   if (plan.outcome === "answer") return { kind: "answer", reason: plan.reason, text: plan.text };
-  return { kind: "found", handle: describeHandle(plan.role.handle), text: plan.role.screen.read(plan.role.handle, lines) };
+  return { kind: "found", handle: describeHandle(plan.role.handle), text: await plan.role.screen.read(plan.role.handle, lines) };
 }
 
 /** Answer one read of an agent this orchd runs. */
-export function readAgent(reader: AgentReader, agent: HereAgent, read: AgentRead): AgentReading {
+export async function readAgent(reader: AgentReader, agent: HereAgent, read: AgentRead): Promise<AgentReading> {
   const { orchDir, logger } = reader;
   switch (read.kind) {
     case "result":
@@ -196,7 +196,7 @@ export function readAgent(reader: AgentReader, agent: HereAgent, read: AgentRead
     case "session":
       return { kind: "session", lookup: readAgentSession(orchDir, agent, logger) };
     case "screen":
-      return { kind: "screen", lookup: readAgentScreen(reader, agent, read.lines) };
+      return { kind: "screen", lookup: await readAgentScreen(reader, agent, read.lines) };
     case "log": {
       const { kind: _kind, ...filter } = read;
       return { kind: "log", records: readLogRecords(orchDir, { ...filter, agent: agent.id }) };

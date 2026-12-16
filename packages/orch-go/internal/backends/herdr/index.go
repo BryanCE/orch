@@ -619,8 +619,8 @@ type herdrBackend struct {
 
 var _ types.Backend[herdrHandle] = (*herdrBackend)(nil)
 
-// NewHerdrBackendOnCli composes the herdr backend over a CLI. getenv reads the caller's environment.
-func NewHerdrBackendOnCli(cli herdrCLI, getenv func(string) string) *herdrBackend {
+// newHerdrBackendOnCli composes the herdr backend over a CLI. getenv reads the caller's environment.
+func newHerdrBackendOnCli(cli herdrCLI, getenv func(string) string) *herdrBackend {
 	b := &herdrBackend{cli: cli, getenv: getenv}
 	b.notifier = createHerdrNotifier(cli)
 	return b
@@ -629,7 +629,7 @@ func NewHerdrBackendOnCli(cli herdrCLI, getenv func(string) string) *herdrBacken
 // NewHerdrBackend composes the backend over the real herdr binary, timed by now, with observe told of
 // every attempt to run herdr.
 func NewHerdrBackend(ctx context.Context, getenv func(string) string, now func() time.Time, observe func(types.ToolExecRecord)) *herdrBackend {
-	return NewHerdrBackendOnCli(CreateHerdrCli(ctx, run.Exec, now, observe), getenv)
+	return newHerdrBackendOnCli(createHerdrCli(ctx, run.Exec, now, observe), getenv)
 }
 
 // Notifier returns the native notification sink built with this backend.

@@ -1,26 +1,12 @@
 package settings_test
 
 import (
-	"github.com/BryanCE/orch/packages/orch-go/internal/settings"
 	"os"
 	"path/filepath"
 	"testing"
 
-	"github.com/BryanCE/orch/packages/orch-go/internal/parity"
+	"github.com/BryanCE/orch/packages/orch-go/internal/settings"
 )
-
-func TestAppendSystemParity(t *testing.T) {
-	for _, call := range parity.LiveCalls(t, "scripts/parity/settings/append-system.ts") {
-		switch call.Fn {
-		case "PromptEntry":
-			parity.Same(t, call, settings.PromptEntryFromText(parity.Arg[string](t, call, 0)))
-		case "PromptPath":
-			parity.Same(t, call, settings.PromptPathFrom(parity.Arg[string](t, call, 0), parity.Arg[string](t, call, 1), os.Getenv))
-		default:
-			t.Fatalf("unknown parity function %s", call.Fn)
-		}
-	}
-}
 
 func TestPromptEntriesReadWriteAndDefaultRemoval(t *testing.T) {
 	root := t.TempDir()

@@ -19,10 +19,10 @@ function orchDir(): OrchDir {
 let made = 0;
 
 /** A host key line, made by ssh-keygen here: no network, no other machine. */
-function hostKeyLine(dir: OrchDir, host: string): string {
+async function hostKeyLine(dir: OrchDir, host: string): Promise<string> {
   made += 1;
   const key = join(dir, `host-${host}-${made}`);
-  orchPublicKey(dir, SETTINGS_DEFAULTS.links);
+  await orchPublicKey(dir, SETTINGS_DEFAULTS.links);
   const keygen = Bun.spawnSync([SETTINGS_DEFAULTS.links.ssh_keygen_command, "-q", "-t", "ed25519", "-N", "", "-f", key]);
   if (keygen.exitCode !== 0) throw new Error("ssh-keygen failed");
   return `${host} ${readFileSync(`${key}.pub`, "utf8").trim().split(" ").slice(0, 2).join(" ")}`;
@@ -37,32 +37,32 @@ function fakeKeyscan(dir: OrchDir, line: string): string {
 }
 
 describe.skipIf(hostOs() === "windows")("orch's own ssh identity", () => {
-  test("is made once, in orch's own ssh dir, with no passphrase and private permissions", () => {
+  test("is made once, in orch's own ssh dir, with no passphrase and private permissions", async () => {
     const dir = orchDir();
-    const first = orchPublicKey(dir, SETTINGS_DEFAULTS.links);
+    const first = await orchPublicKey(dir, SETTINGS_DEFAULTS.links);
     expect(first).toMatch(/^ssh-ed25519 \S+ orch@/);
-    expect(orchPublicKey(dir, SETTINGS_DEFAULTS.links)).toBe(first);
+    expect(await orchPublicKey(dir, SETTINGS_DEFAULTS.links)).toBe(first);
     expect(statSync(orchSshFiles(dir).dir).mode & 0o777).toBe(0o700);
   });
 
-  test("a scanned host key comes back with the fingerprint a person compares", () => {
+  test("a scanned host key comes back with the fingerprint a person compares", async () => {
     const dir = orchDir();
-    const line = hostKeyLine(dir, "box");
-    const scan = scanHostKeys({ dest: "bryan@box" }, { ...SETTINGS_DEFAULTS.links, ssh_keyscan_command: fakeKeyscan(dir, line) });
+    const line = await hostKeyLine(dir, "box");
+    const scan = await scanHostKeys({ dest: "bryan@box" }, { ...SETTINGS_DEFAULTS.links, ssh_keyscan_command: fakeKeyscan(dir, line) });
     const [key] = scan.keys;
     expect(scan.banner).toBe("SSH-2.0-OpenSSH");
     expect(key?.line).toBe(line);
     expect(key?.fingerprint).toMatch(/^256 SHA256:\S+ .*\(ED25519\)$/);
   });
 
-  test("trusting a host's keys again replaces what it presented before", () => {
+  test("trusting a host's keys again replaces what it presented before", async () => {
     const dir = orchDir();
-    const old = hostKeyLine(dir, "box");
-    const fresh = hostKeyLine(dir, "box");
-    const other = hostKeyLine(dir, "other");
-    trustHostKeys(dir, { dest: "other" }, SETTINGS_DEFAULTS.links, [{ line: other, fingerprint: "" }]);
-    trustHostKeys(dir, { dest: "bryan@box" }, SETTINGS_DEFAULTS.links, [{ line: old, fingerprint: "" }]);
-    trustHostKeys(dir, { dest: "bryan@box" }, SETTINGS_DEFAULTS.links, [{ line: fresh, fingerprint: "" }]);
+    const old = await hostKeyLine(dir, "box");
+    const fresh = await hostKeyLine(dir, "box");
+    const other = await hostKeyLine(dir, "other");
+    await trustHostKeys(dir, { dest: "other" }, SETTINGS_DEFAULTS.links, [{ line: other, fingerprint: "" }]);
+    await trustHostKeys(dir, { dest: "bryan@box" }, SETTINGS_DEFAULTS.links, [{ line: old, fingerprint: "" }]);
+    await trustHostKeys(dir, { dest: "bryan@box" }, SETTINGS_DEFAULTS.links, [{ line: fresh, fingerprint: "" }]);
     const known = readFileSync(orchSshFiles(dir).knownHosts, "utf8");
     expect(known).toContain(fresh);
     expect(known).toContain(other);

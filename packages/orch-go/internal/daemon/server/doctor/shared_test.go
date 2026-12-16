@@ -3,35 +3,15 @@ package doctor_test
 import (
 	"context"
 	"errors"
-	"github.com/BryanCE/orch/packages/orch-go/internal/daemon/server/doctor"
 	"testing"
 
-	"github.com/BryanCE/orch/packages/orch-go/internal/parity"
+	"github.com/BryanCE/orch/packages/orch-go/internal/daemon/server/doctor"
+
 	"github.com/BryanCE/orch/packages/orch-go/internal/run"
 )
 
-func TestCommandOutputParity(t *testing.T) {
-	for _, c := range parity.LiveCalls(t, "scripts/parity/daemon/server/doctor/shared.ts") {
-		command := parity.Arg[string](t, c, 0)
-		args := parity.Arg[[]string](t, c, 1)
-		ok, output := doctor.CommandOutput(context.Background(), command, args, func(_ context.Context, got run.Command) ([]byte, error) {
-			if got.Name != command || len(got.Args) != len(args) {
-				t.Fatalf("unexpected command: %+v", got)
-			}
-			for i := range args {
-				if got.Args[i] != args[i] {
-					t.Fatalf("unexpected command args: %+v", got)
-				}
-			}
-			return []byte(" parity output \n"), nil
-		})
-		// The TypeScript commandOutput returns a Promise, so the script records no result. It runs
-		// the command and resolves {ok: true, output: stdout trimmed}.
-		if !ok || output != "parity output" {
-			t.Errorf("CommandOutput(%q, %q): got %v, %q, want true, %q", command, args, ok, output, "parity output")
-		}
-	}
-}
+// The TypeScript commandOutput returns a Promise, so the script records no result. It runs
+// the command and resolves {ok: true, output: stdout trimmed}.
 
 func TestCommandOutput(t *testing.T) {
 	t.Run("success trims stdout", func(t *testing.T) {

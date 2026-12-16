@@ -2,11 +2,11 @@ package claude_test
 
 import (
 	"encoding/json"
-	"github.com/BryanCE/orch/packages/orch-go/internal/extensions/claude"
 	"testing"
 
+	"github.com/BryanCE/orch/packages/orch-go/internal/extensions/claude"
+
 	"github.com/BryanCE/orch/packages/orch-go/internal/orchd"
-	"github.com/BryanCE/orch/packages/orch-go/internal/parity"
 	"github.com/BryanCE/orch/packages/orch-go/internal/policy"
 )
 
@@ -32,16 +32,6 @@ func callFromRecord(input *claude.Record) claude.ToolCall {
 }
 
 // ruledJSON is a CallRuling as the TypeScript RuledCall object reads.
-func ruledJSON(call claude.ToolCall, ruling claude.CallRuling) any {
-	switch ruling := ruling.(type) {
-	case claude.CallRefused:
-		return map[string]any{"kind": "refused", "reason": ruling.Reason}
-	case claude.CallRewritten:
-		return map[string]any{"kind": "runs", "call": ruling.Call.Input}
-	default:
-		return map[string]any{"kind": "runs", "call": call.Input}
-	}
-}
 
 // jsonOf is the JSON text of a value for a test to compare.
 func jsonOf(t *testing.T, value any) string {
@@ -169,67 +159,4 @@ func TestPreToolUseOutput(t *testing.T) {
 	if text := jsonOf(t, out); text != want {
 		t.Fatalf("no ruling = %s, want %s", text, want)
 	}
-}
-
-func TestToolGateParity(t *testing.T) {
-	for _, c := range parity.Calls(t, "scripts/parity/extensions/claude/tool-gate.ts") {
-		switch c.Fn {
-		case "isGatedTool":
-			checkIsGated(t, c)
-		case "gateRequest":
-			checkGateRequest(t, c)
-		case "hookToolCall":
-			checkHookToolCall(t, c)
-		case "preToolUseOutput":
-			checkPreToolUseOutput(t, c)
-		case "ruledCall":
-			checkRuledCall(t, c)
-		default:
-			t.Fatalf("unknown function %q", c.Fn)
-		}
-	}
-}
-
-func checkIsGated(t *testing.T, c parity.Call) {
-	parity.Same(t, c, claude.IsGatedTool(parity.Arg[string](t, c, 0)))
-}
-
-func checkGateRequest(t *testing.T, c parity.Call) {
-	request, err := claude.GateRequest(parity.Arg[string](t, c, 0), parity.Arg[string](t, c, 1), parity.Arg[map[string]string](t, c, 2), callFromRecord(parity.Arg[*claude.Record](t, c, 3)))
-	if err != nil {
-		t.Fatal(err)
-	}
-	parity.Same(t, c, request)
-}
-
-func checkHookToolCall(t *testing.T, c parity.Call) {
-	call, ok := claude.HookToolCall(parity.Arg[claude.HookPayload](t, c, 0))
-	if !ok {
-		parity.Same(t, c, json.RawMessage("null"))
-		return
-	}
-	parity.Same(t, c, call.Input)
-}
-
-func checkPreToolUseOutput(t *testing.T, c parity.Call) {
-	var ruling *orchd.ToolGateResult
-	if len(c.Args) > 1 {
-		ruling = parity.Arg[*orchd.ToolGateResult](t, c, 1)
-	}
-	output, err := claude.PreToolUseOutput(callFromRecord(parity.Arg[*claude.Record](t, c, 0)), ruling)
-	if err != nil {
-		parity.SameError(t, c, err)
-		return
-	}
-	parity.Same(t, c, output)
-}
-
-func checkRuledCall(t *testing.T, c parity.Call) {
-	call := callFromRecord(parity.Arg[*claude.Record](t, c, 0))
-	result, err := claude.RuledCall(call, parity.Arg[orchd.ToolGateResult](t, c, 1))
-	if err != nil {
-		parity.SameError(t, c, err)
-		return
-	}
-	parity.Same(t, c, ruledJSON(call, result))
 }

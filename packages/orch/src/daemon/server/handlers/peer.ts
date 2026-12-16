@@ -47,7 +47,7 @@ export function peerHandlers(here: () => HostIdentity, reader: AgentReader): { r
       requirePeer(context);
       return { alive: params.processes.map((process) => recordedInstanceIsLive(processHere(process, here()))) };
     },
-    "peer-read": (params: ParamsOf<"peer-read">, _emit, context): ResultOf<"peer-read"> => {
+    "peer-read": (params: ParamsOf<"peer-read">, _emit, context): Promise<ResultOf<"peer-read">> => {
       requireOriginPeer(reader.orchDir, context, params.key);
       return readAgent(reader, placeHere(reader.orchDir, params.key), params.read);
     },

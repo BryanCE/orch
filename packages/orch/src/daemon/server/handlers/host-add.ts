@@ -16,20 +16,20 @@ import type { DaemonState } from "../state.ts";
 /** Adding a host decides which machines orch may reach: the human's alone. */
 const HOST_ADD = "orch host add, which decides which machines orch may reach,";
 
-export function scanHost(state: DaemonState, params: ParamsOf<"host-scan">): ResultOf<"host-scan"> {
+export async function scanHost(state: DaemonState, params: ParamsOf<"host-scan">): Promise<ResultOf<"host-scan">> {
   requireOperator(state.directory, params.caller, HOST_ADD);
-  const scan = scanHostKeys(params.host, state.services.settings.current().links);
+  const scan = await scanHostKeys(params.host, state.services.settings.current().links);
   return { keys: [...scan.keys], windows: announcesWindows(scan.banner) };
 }
 
-export function trustHost(state: DaemonState, params: ParamsOf<"host-trust">): ResultOf<"host-trust"> {
+export async function trustHost(state: DaemonState, params: ParamsOf<"host-trust">): Promise<ResultOf<"host-trust">> {
   requireOperator(state.directory, params.caller, HOST_ADD);
-  trustHostKeys(state.directory, params.host, state.services.settings.current().links, params.keys);
+  await trustHostKeys(state.directory, params.host, state.services.settings.current().links, params.keys);
   return { ok: true };
 }
 
-export function hostKey(state: DaemonState, params: ParamsOf<"host-key">): ResultOf<"host-key"> {
-  const publicKey = orchPublicKey(state.directory, state.services.settings.current().links);
+export async function hostKey(state: DaemonState, params: ParamsOf<"host-key">): Promise<ResultOf<"host-key">> {
+  const publicKey = await orchPublicKey(state.directory, state.services.settings.current().links);
   return { publicKey, ...authorizeStep(params.host, publicKey, hostIdentity().id) };
 }
 
@@ -44,7 +44,7 @@ export function authorizeHostHandler(state: DaemonState): RpcHandler<"host-autho
     requireOperator(state.directory, params.caller, HOST_ADD);
     const settings = state.services.settings.current();
     const links = settings.links;
-    const publicKey = orchPublicKey(state.directory, links);
+    const publicKey = await orchPublicKey(state.directory, links);
     const held = state.held;
     const key = params.key;
     await held.start(key, {

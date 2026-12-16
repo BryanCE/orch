@@ -90,7 +90,7 @@ func NewHerdrHud(now func() time.Time, random func() float64, observe func(types
 	request := func(ctx context.Context, socket string, payload json.RawMessage, timeoutMs int64) (string, error) {
 		return client.RequestJsonLine(ctx, client.SocketPath(socket), payload, timeoutMs)
 	}
-	return createHerdrHud(CreateHerdrCli(context.Background(), run.Exec, now, observe), environment, now, request, random, logger)
+	return createHerdrHud(createHerdrCli(context.Background(), run.Exec, now, observe), environment, now, request, random, logger)
 }
 
 // CreatePaneStatusReporter builds a reporter that sends changed status metadata to the current Herdr pane.

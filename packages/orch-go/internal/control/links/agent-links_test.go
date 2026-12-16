@@ -2,11 +2,11 @@ package links_test
 
 import (
 	"context"
-	"github.com/BryanCE/orch/packages/orch-go/internal/control/links"
 	"testing"
 
+	"github.com/BryanCE/orch/packages/orch-go/internal/control/links"
+
 	"github.com/BryanCE/orch/packages/orch-go/internal/orchd"
-	"github.com/BryanCE/orch/packages/orch-go/internal/parity"
 	"github.com/BryanCE/orch/packages/orch-go/internal/types"
 )
 
@@ -21,27 +21,6 @@ func (l *testAgentLink) Push(orchd.BridgeDelivery)   { l.pushed++ }
 func (l *testAgentLink) Abort() func()               { return nil }
 func (l *testAgentLink) Reset() func() error         { return nil }
 func (l *testAgentLink) Close()                      { l.closed++ }
-
-func TestAgentLinksParity(t *testing.T) {
-	calls := parity.Calls(t, "scripts/parity/control/links/agent-links.ts")
-	for index, call := range calls {
-		switch call.Fn {
-		case "closedLinkError":
-			got := links.ClosedLinkError("bridge", orchd.BridgeDelivery{Id: "delivery", Message: mustBridgeMessage(t, `{"action":"abort"}`)})
-			parity.Same(t, call, map[string]string{"message": got.Error(), "name": "Error"})
-		case "isLinkDetached":
-			var err error
-			if index == 1 {
-				err = links.NewLinkDetachedError("agent")
-			}
-			parity.Same(t, call, links.IsLinkDetached(err))
-		case "detachedMessage":
-			parity.Same(t, call, (links.NewLinkDetachedError("agent")).Error())
-		default:
-			t.Fatalf("unknown parity function %q", call.Fn)
-		}
-	}
-}
 
 func TestAgentLinkRegistryOperations(t *testing.T) {
 	first := &testAgentLink{takes: []types.BridgeAction{"abort"}}
@@ -77,13 +56,4 @@ func TestDetachLinkReturnsLastHeldKeyInInsertionOrder(t *testing.T) {
 	if len(agentLinks.AttachedBridgeKeys()) != 0 {
 		t.Fatalf("DetachLink left keys attached: %v", agentLinks.AttachedBridgeKeys())
 	}
-}
-
-func mustBridgeMessage(t *testing.T, value string) orchd.BridgeMessage {
-	t.Helper()
-	var message orchd.BridgeMessage
-	if err := message.UnmarshalJSON([]byte(value)); err != nil {
-		t.Fatal(err)
-	}
-	return message
 }

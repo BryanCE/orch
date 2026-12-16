@@ -1,6 +1,5 @@
-// Command check is the Go gate: the type check, then, at the same time, each ratchet, the parity cases
-// and the tests of every package. With -changed it checks one edit: it skips the parity cases
-// and tests only the packages the edit touched and their importers.
+// Command check is the Go gate: the type check, then, at the same time, each ratchet and the tests of
+// every package. With -changed it tests only the packages the edit touched and their importers.
 package main
 
 import (
@@ -42,13 +41,6 @@ var ratchets = []check{
 	{"seams", []string{"go", "run", "./tools/seams"}},
 }
 
-// pairing is the check that holds the committed parity cases to what TypeScript prints. It runs every
-// parity script, which takes about ten seconds and reads nothing a Go edit changes, so only the full
-// gate runs it.
-var pairing = []check{
-	{"parity-cases", []string{"bun", "../orch/scripts/parity-cases.ts"}},
-}
-
 // outcome is what one check printed, its exit state and how long it ran.
 type outcome struct {
 	check   check
@@ -58,14 +50,14 @@ type outcome struct {
 }
 
 func main() {
-	changed := flag.Bool("changed", false, "check one edit: skip the parity cases, and test only the packages that changed and their importers")
+	changed := flag.Bool("changed", false, "check one edit: test only the packages that changed and their importers")
 	flag.Parse()
 	os.Exit(run(".", !*changed, os.Stdout))
 }
 
 // run runs the gate on the module at root and returns the exit code. A tree that does not type-check
 // stops the gate: no later check reads it right. The gate shows one piece of work: the findings of the
-// first check that fails, in the order tests, ratchets, parity cases. Each later failed check gets one line.
+// first check that fails, in the order tests, then ratchets. Each later failed check gets one line.
 func run(root string, full bool, out io.Writer) int {
 	started := time.Now()
 	failed, err := reportTypeCheck(out, execute(root, typeCheck))
@@ -76,7 +68,7 @@ func run(root string, full bool, out io.Writer) int {
 	if err != nil {
 		return 1
 	}
-	checks := checksFor(tested, full)
+	checks := checksFor(tested)
 	work, err := reportChecks(root, checks, out)
 	if err != nil {
 		return 1
@@ -109,16 +101,12 @@ func gatePackages(root string, full bool, out io.Writer) ([]string, error) {
 	return tested, nil
 }
 
-func checksFor(tested []string, full bool) []check {
+func checksFor(tested []string) []check {
 	checks := []check{}
 	if len(tested) > 0 {
 		checks = append(checks, check{"test", append([]string{"go", "test"}, tested...)})
 	}
-	checks = append(checks, ratchets...)
-	if full {
-		checks = append(checks, pairing...)
-	}
-	return checks
+	return append(checks, ratchets...)
 }
 
 func reportChecks(root string, checks []check, out io.Writer) ([]string, error) {

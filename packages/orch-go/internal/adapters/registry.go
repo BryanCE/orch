@@ -16,9 +16,9 @@ func allAdapters(packageRoot string, book *presence.Book) []types.AgentAdapter {
 	return []types.AgentAdapter{
 		newPiAdapter(packageRoot, book).declared(),
 		newOmpAdapter(packageRoot, book).declared(),
-		CodexAdapterValue(),
+		codexAdapterValue(),
 		newClaudeAdapter(packageRoot, book).declared(),
-		OpencodeAdapterValue(),
+		opencodeAdapterValue(),
 	}
 }
 

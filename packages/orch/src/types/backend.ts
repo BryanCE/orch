@@ -1,4 +1,3 @@
-import type { ExecFileSyncOptionsWithStringEncoding } from "node:child_process";
 import type { AgentAdapter, Prerequisite } from "./adapter.ts";
 import type { HeadlessHandle } from "./plexer.ts";
 import type { ThinkingLevel, WorkerPolicy } from "./policy.ts";
@@ -36,8 +35,8 @@ export interface PlacementRequest<Handle = BackendHandle> {
 export interface Placement<Handle = BackendHandle> { readonly handle: Handle; }
 
 export interface PlacementRole<Handle = BackendHandle> {
-  open(request: PlacementRequest<Handle>): Placement<Handle>;
-  close(handle: Handle): void;
+  open(request: PlacementRequest<Handle>): Promise<Placement<Handle>>;
+  close(handle: Handle): Promise<void>;
 }
 
 /** A place that runs one command in place of a shell. `intoHandle` runs it in a
@@ -53,36 +52,36 @@ export interface CommandPlacementRequest<Handle = BackendHandle> extends Placeme
  *  not an agent here, such as `orch attach` for an agent held on another host.
  *  Absent on an environment that opens no place a person can look at. */
 export interface CommandPlacementRole<Handle = BackendHandle> {
-  open(request: CommandPlacementRequest<Handle>): Placement<Handle>;
+  open(request: CommandPlacementRequest<Handle>): Promise<Placement<Handle>>;
 }
 
 export interface PlacementInventoryRole<Handle = BackendHandle> {
-  current(): PlacementCoordinate | null;
-  list(): readonly BackendTarget<Handle>[];
+  current(): Promise<PlacementCoordinate | null>;
+  list(): Promise<readonly BackendTarget<Handle>[]>;
   /** The plexer's own coordinate (a plexer's workspace or session) holding a
    *  place, or null when the place is gone. How orch lands a fleet beside a
    *  caller whose handle it RECORDED, without sniffing the plexer again. */
-  coordinateOf(handle: Handle): string | null;
+  coordinateOf(handle: Handle): Promise<string | null>;
 }
 
 
 export interface AgentInputRole<Handle = BackendHandle> {
   /** The shell its pane types a line into. */
   readonly shell: ShellDialect;
-  submit(handle: Handle, text: string): void;
-  sendKeys(handle: Handle, keys: readonly string[]): void;
-  focus(handle: Handle): void;
+  submit(handle: Handle, text: string): Promise<void>;
+  sendKeys(handle: Handle, keys: readonly string[]): Promise<void>;
+  focus(handle: Handle): Promise<void>;
 }
 
-export interface ForegroundRole<Handle = BackendHandle> { read(handle: Handle): ForegroundProcesses; }
+export interface ForegroundRole<Handle = BackendHandle> { read(handle: Handle): Promise<ForegroundProcesses>; }
 
-export interface ScreenRole<Handle = BackendHandle> { read(handle: Handle, lines: number): string; }
+export interface ScreenRole<Handle = BackendHandle> { read(handle: Handle, lines: number): Promise<string>; }
 
-export interface ZoomRole<Handle = BackendHandle> { setZoom(handle: Handle, mode: BackendZoomMode): void; }
+export interface ZoomRole<Handle = BackendHandle> { setZoom(handle: Handle, mode: BackendZoomMode): Promise<void>; }
 
-export interface LabelRole<Handle = BackendHandle> { setLabel(handle: Handle, name: string): void; }
+export interface LabelRole<Handle = BackendHandle> { setLabel(handle: Handle, name: string): Promise<void>; }
 
-export interface AgentNamingRole<Handle = BackendHandle> { renameAgent(handle: Handle, name: string): void; }
+export interface AgentNamingRole<Handle = BackendHandle> { renameAgent(handle: Handle, name: string): Promise<void>; }
 
 /**
  * Relaunches the program an agent's place runs, for an environment whose place IS that program
@@ -126,17 +125,17 @@ export interface MoveRequest<Handle = BackendHandle> {
 
 /** Group inventory and mutation role. Every method is implemented by an environment that places agents. */
 export interface GroupHomeRole<Handle = BackendHandle> {
-  list(): readonly BackendGroup[];
-  create(request: CreateGroupRequest): CreatedGroup<Handle>;
-  rename(coordinate: string, label: string): void;
-  close(coordinate: string): void;
-  focus(coordinate: string): void;
-  move(request: MoveRequest<Handle>): void;
+  list(): Promise<readonly BackendGroup[]>;
+  create(request: CreateGroupRequest): Promise<CreatedGroup<Handle>>;
+  rename(coordinate: string, label: string): Promise<void>;
+  close(coordinate: string): Promise<void>;
+  focus(coordinate: string): Promise<void>;
+  move(request: MoveRequest<Handle>): Promise<void>;
 }
 
 /** Group geometry role used by the tiling planner. */
 export interface GroupLayoutRole<Handle = BackendHandle> {
-  read(coordinate: string): BackendGroupLayout<Handle>;
+  read(coordinate: string): Promise<BackendGroupLayout<Handle>>;
 }
 
 /** One plexer home coordinate belonging to a space or pack. */
@@ -174,11 +173,11 @@ export interface HomeSubject {
 
 /** Home inventory and mutation role for spaces and packs. */
 export interface SpaceHomeRole<Handle = BackendHandle> {
-  list(): readonly PlexerHome[];
-  create(subject: HomeSubject, request: CreateHomeRequest): CreatedHome<Handle>;
-  rename(coordinate: string, label: string): void;
-  close(coordinate: string): void;
-  focus(coordinate: string): void;
+  list(): Promise<readonly PlexerHome[]>;
+  create(subject: HomeSubject, request: CreateHomeRequest): Promise<CreatedHome<Handle>>;
+  rename(coordinate: string, label: string): Promise<void>;
+  close(coordinate: string): Promise<void>;
+  focus(coordinate: string): Promise<void>;
 }
 
 /**
@@ -211,7 +210,7 @@ export interface ServerReport {
 
 /** Reporting an environment's installed integration version. */
 export interface VersionRole {
-  installed(): string | null;
+  installed(): Promise<string | null>;
   /** The oldest version of its own environment this integration still speaks to.
    *  The integration's fact to state, never core's to hold: a version range keyed
    *  by environment id in core is an environment orch cannot add without editing
@@ -223,7 +222,7 @@ export interface VersionRole {
  *  environment that is one process and has no server to disagree with; a null
  *  report for one whose server is not running. */
 export interface ServerInfoRole {
-  running(): ServerReport | null;
+  running(): Promise<ServerReport | null>;
 }
 
 /** Pruning this environment's own logs. Absent when it keeps none — which is an
@@ -256,7 +255,7 @@ export interface ProcessRole<Handle = BackendHandle> {
   start(request: StartRequest): StartedProcess;
   /** The process the agent at this handle runs in: a place's shell, a detached
    *  harness, whatever this environment knows its own handle to run. */
-  running(handle: Handle): LocalProcess;
+  running(handle: Handle): Promise<LocalProcess>;
   state(process: LocalProcess): ProcessState;
   kill(process: LocalProcess, signal: NodeJS.Signals): void;
 }
@@ -415,7 +414,7 @@ export interface Backend<Handle = BackendHandle> {
   isAvailable(): boolean;
   /** Whether the current process is inside a live session for this backend. */
   isInsideSession(): boolean;
-  spawn(adapter: AgentAdapter, opts: BackendSpawnOpts): Handle;
+  spawn(adapter: AgentAdapter, opts: BackendSpawnOpts): Promise<Handle>;
   /** Process control, always composed: every environment runs processes. */
   readonly process: ProcessRole<Handle>;
   /** Identity of the calling process's own target, when inside a session. */
@@ -518,5 +517,10 @@ export interface ToolExecRecord {
 export type ToolExecutor = (
   binary: string,
   args: readonly string[],
-  options: ExecFileSyncOptionsWithStringEncoding,
-) => string;
+  options: ToolExecOptions,
+) => Promise<string>;
+
+/** How one tool command runs: the milliseconds it may take before it is stopped. */
+export interface ToolExecOptions {
+  readonly timeout: number;
+}

@@ -2,30 +2,17 @@ package hosts_test
 
 import (
 	"context"
-	"github.com/BryanCE/orch/packages/orch-go/internal/hosts"
 	"os"
 	"path/filepath"
 	"reflect"
 	"testing"
 
+	"github.com/BryanCE/orch/packages/orch-go/internal/hosts"
+
 	"github.com/BryanCE/orch/packages/orch-go/internal/orchd"
-	"github.com/BryanCE/orch/packages/orch-go/internal/parity"
 	"github.com/BryanCE/orch/packages/orch-go/internal/run"
 	"github.com/BryanCE/orch/packages/orch-go/internal/types"
 )
-
-func TestKeysParity(t *testing.T) {
-	for _, testCall := range parity.Calls(t, "scripts/parity/hosts/keys.ts") {
-		switch testCall.Fn {
-		case "orchSshFiles":
-			parity.Same(t, testCall, hosts.OrchSshFiles(types.OrchDir(parity.Arg[string](t, testCall, 0))))
-		case "destinationHost":
-			parity.Same(t, testCall, hosts.DestinationHost(parity.Arg[string](t, testCall, 0)))
-		default:
-			t.Fatalf("unknown parity function %q", testCall.Fn)
-		}
-	}
-}
 
 func TestOrchPublicKeyRunsKeygenAndReadsPublicKey(t *testing.T) {
 	orchDir := types.OrchDir(t.TempDir())

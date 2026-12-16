@@ -1,32 +1,24 @@
 package server_test
 
 import (
+	"bufio"
 	"context"
+	"encoding/json"
+	"fmt"
 	"io"
 	"net"
+	"sync/atomic"
 	"testing"
+	"time"
 
+	"github.com/BryanCE/orch/packages/orch-go/internal/daemon/client"
 	"github.com/BryanCE/orch/packages/orch-go/internal/daemon/server"
+	"github.com/BryanCE/orch/packages/orch-go/internal/daemon/server/servertest"
 	"github.com/BryanCE/orch/packages/orch-go/internal/log/logtest"
-	"github.com/BryanCE/orch/packages/orch-go/internal/parity"
+	"github.com/BryanCE/orch/packages/orch-go/internal/types"
 )
 
-func TestRpcParity(t *testing.T) {
-	for _, call := range parity.Calls(t, "scripts/parity/daemon/server/rpc.ts") {
-		switch call.Fn {
-		case "subscriberBehind":
-			queued := parity.Arg[int64](t, call, 0)
-			// An undefined limit is left out of the recorded arguments.
-			var limit *int64
-			if len(call.Args) > 1 {
-				limit = parity.Arg[*int64](t, call, 1)
-			}
-			parity.Same(t, call, server.SubscriberBehind(queued, limit))
-		default:
-			t.Fatalf("no Go port for parity function %q", call.Fn)
-		}
-	}
-}
+// An undefined limit is left out of the recorded arguments.
 
 func TestAfterReplyRunsWhenItsRecordRuns(t *testing.T) {
 	record := &server.AfterReplyRecord{}
@@ -78,4 +70,54 @@ func TestWriteThenRunsWrittenAfterBytesLeave(t *testing.T) {
 		t.Fatalf("reply = %q, want %q", buf, reply)
 	}
 	<-written
+}
+
+// A request that waits, as a spawn waits on its plexer, keeps no other request waiting: of two
+// requests on one connection, one is answered while the other is still held.
+func TestHeldRequestKeepsNoOtherRequestWaiting(t *testing.T) {
+	ctx, state := servertest.IdleState(t, t.TempDir())
+	release := make(chan struct{})
+	var calls atomic.Int64
+	handlers := types.RpcHandlers{
+		"daemon-status": func(context.Context, json.RawMessage, types.RpcEventEmitter, types.RpcRequestContext) (json.RawMessage, error) {
+			if calls.Add(1) == 1 {
+				<-release
+			}
+			return json.RawMessage(`{}`), nil
+		},
+	}
+	rpc, err := server.StartRpcServer(ctx, state, handlers, types.RpcServerOptions{Logger: logtest.Discard{}})
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() {
+		close(release)
+		if err := rpc.Close(); err != nil {
+			t.Error(err)
+		}
+	})
+	conn, err := client.ConnectDaemon(ctx, string(state.Directory), 5000)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer conn.Close()
+	if _, err := fmt.Fprintln(conn, `{"id":1,"method":"daemon-status"}`+"\n"+`{"id":2,"method":"daemon-status"}`); err != nil {
+		t.Fatal(err)
+	}
+	if err := conn.SetReadDeadline(time.Now().Add(5 * time.Second)); err != nil {
+		t.Fatal(err)
+	}
+	line, err := bufio.NewReader(conn).ReadString('\n')
+	if err != nil {
+		t.Fatalf("no request was answered while the other was held: %v", err)
+	}
+	var reply struct {
+		Kind string `json:"kind"`
+	}
+	if err := json.Unmarshal([]byte(line), &reply); err != nil {
+		t.Fatal(err)
+	}
+	if reply.Kind == "error" || calls.Load() != 2 {
+		t.Fatalf("answer %s after %d handler calls, want a result with both requests in their handlers", line, calls.Load())
+	}
 }

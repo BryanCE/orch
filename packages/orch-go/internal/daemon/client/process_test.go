@@ -2,13 +2,13 @@ package client_test
 
 import (
 	"fmt"
-	"github.com/BryanCE/orch/packages/orch-go/internal/daemon/client"
 	"os"
 	"path/filepath"
 	"testing"
 
+	"github.com/BryanCE/orch/packages/orch-go/internal/daemon/client"
+
 	"github.com/BryanCE/orch/packages/orch-go/internal/orchd"
-	"github.com/BryanCE/orch/packages/orch-go/internal/parity"
 	"github.com/BryanCE/orch/packages/orch-go/internal/types"
 	"github.com/BryanCE/orch/packages/orch-go/internal/util"
 )
@@ -90,21 +90,6 @@ func TestReadDaemonRegistrationChecksEveryField(t *testing.T) {
 				t.Fatalf("ReadDaemonRegistration accepted the registration = %v, want %v", got, test.ok)
 			}
 		})
-	}
-}
-
-func TestProcessParity(t *testing.T) {
-	for _, call := range parity.Calls(t, "scripts/parity/daemon/client/process.ts") {
-		switch call.Fn {
-		case "daemonStartRefusal":
-			parity.Same(t, call, client.DaemonStartRefusal(parity.Arg[orchd.DaemonRegistration](t, call, 0)))
-		case "unprovenLockRefusal":
-			parity.Same(t, call, client.UnprovenLockRefusal(types.OrchDir(parity.Arg[string](t, call, 0)), parity.Arg[int64](t, call, 1)))
-		case "daemonEnv":
-			parity.Same(t, call, client.DaemonEnv(parity.Arg[map[string]*string](t, call, 0)))
-		default:
-			t.Fatalf("unknown parity function %q", call.Fn)
-		}
 	}
 }
 

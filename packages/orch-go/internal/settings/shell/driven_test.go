@@ -27,8 +27,7 @@ func scriptKey(key string) shell.Key {
 	return shell.Key{Char: key}
 }
 
-// layersOver is layers over one in-memory global settings file, each write made at once. It is what
-// the TypeScript layersOver of scripts/parity/settings/shell/driven.ts builds.
+// layersOver is layers over one in-memory global settings file, each write made at once.
 func layersOver(reg *settings.Registry, text string) shell.SettingsLayers {
 	return shell.SettingsLayers{
 		Registry: reg,

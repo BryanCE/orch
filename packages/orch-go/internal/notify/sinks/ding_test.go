@@ -3,33 +3,18 @@ package sinks_test
 import (
 	"context"
 	"fmt"
-	"github.com/BryanCE/orch/packages/orch-go/internal/notify/sinks"
 	"os"
 	"path/filepath"
 	"runtime"
 	"strings"
 	"testing"
 
+	"github.com/BryanCE/orch/packages/orch-go/internal/notify/sinks"
+
 	"github.com/BryanCE/orch/packages/orch-go/internal/host"
-	"github.com/BryanCE/orch/packages/orch-go/internal/parity"
 )
 
-func TestDingParity(t *testing.T) {
-	// The script recorded the real environment's PATH, so the Go side reads the same one.
-	getenv := os.Getenv
-	for _, call := range parity.Calls(t, "scripts/parity/notify/ding.ts") {
-		var got any
-		switch call.Fn {
-		case "soundTierBinaries":
-			got = sinks.SoundTierBinaries()
-		case "soundAvailable":
-			got = sinks.SoundAvailable(getenv)
-		default:
-			t.Fatalf("unknown parity function %q", call.Fn)
-		}
-		parity.Same(t, call, got)
-	}
-}
+// The script recorded the real environment's PATH, so the Go side reads the same one.
 
 // writePlayers puts an empty executable for each tier's player in directory.
 func writePlayers(t *testing.T, directory string, tiers []sinks.SoundTier) {

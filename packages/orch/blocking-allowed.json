@@ -1,0 +1,8 @@
+{
+  "packages/orch/src/grants/garm/terminal.ts": {
+    "spawnSync": {
+      "count": 1,
+      "reason": "cli: Only the `orch signer` command runs this, in the person's terminal, which the guard needs for its prompt. orchd never runs it."
+    }
+  }
+}

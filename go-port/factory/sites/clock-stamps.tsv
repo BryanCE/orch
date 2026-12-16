@@ -1,9 +1,0 @@
-file	site	decision	owner
-internal/daemon/server/*.go	14 stamps (session-agents.go, home.go, space.go, pane.go, restart-form.go, status-report.go and others)	read state.Clock through types.Millis; a function with no state takes the time as a parameter from its caller	server
-internal/daemon/server/handlers/*.go, internal/daemon/server/handlers/table/*.go, internal/daemon/server/council/*.go	20 stamps (lifecycle.go, lease.go, command-lock.go, table.go, council.go)	read state.Clock; the handler passes the time down	handlers
-internal/queue/queue.go, internal/queue/claim.go	7 stamps	the queue value gets the clock at its construction in the daemon root, or each function takes the time as a parameter	queue
-internal/store/task-rows.go, internal/store/store-identity.go, internal/store/registration/spawn-registration.go	3 stamps	the store never reads the clock: the caller passes the time in, as the outbox does now	store
-internal/presence/records.go, internal/hosts/link/link.go, cmd/orch-codex-notify/main.go	3 stamps	the function takes the clock or the time from its root; the cmd root passes time.Now	edges
-internal/commands/daemon.go:55,178	time.Now().UnixMilli()+grace	STAYS: a deadline for a wait	-
-internal/daemon/client/reach.go:130,381,407	deadline arithmetic	STAYS: a deadline for a wait	-
-internal/daemon/server/status-report.go:640,704	startedAt and the trace of a tick	STAYS: measures how long the tick ran	-

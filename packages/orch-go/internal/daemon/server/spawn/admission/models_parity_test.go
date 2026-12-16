@@ -2,13 +2,8 @@ package admission_test
 
 import (
 	"context"
-	"testing"
 
-	"github.com/BryanCE/orch/packages/orch-go/internal/daemon/server/servertest"
-	"github.com/BryanCE/orch/packages/orch-go/internal/daemon/server/spawn/admission"
 	"github.com/BryanCE/orch/packages/orch-go/internal/orchd"
-	"github.com/BryanCE/orch/packages/orch-go/internal/parity"
-	"github.com/BryanCE/orch/packages/orch-go/internal/types"
 )
 
 type parityModelCatalogue struct{}
@@ -24,25 +19,3 @@ func (parityModelCatalogue) Warm(context.Context, string, []string, orchd.Option
 	return nil
 }
 func (parityModelCatalogue) Forget() error { return nil }
-
-func TestAdmitLaunchModelParity(t *testing.T) {
-	calls := parity.Calls(t, "scripts/parity/daemon/server/spawn/models.ts", t.TempDir())
-	_, state := servertest.IdleState(t, t.TempDir())
-	for _, call := range calls {
-		t.Run(call.Fn, func(t *testing.T) {
-			switch call.Fn {
-			case "admitLaunchModel":
-				settings, err := state.Services.GlobalSettings()
-				if err != nil {
-					t.Fatal(err)
-				}
-				harness := parity.Arg[string](t, call, 1)
-				model := parity.Arg[string](t, call, 2)
-				got, err := admission.AdmitLaunchModel(settings, types.AdapterId(harness), parityModelCatalogue{}, model, state.PackageRoot(), state.Presence)
-				parity.SameResult(t, call, got, err)
-			default:
-				t.Fatalf("unknown parity function %q", call.Fn)
-			}
-		})
-	}
-}

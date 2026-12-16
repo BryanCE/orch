@@ -101,7 +101,7 @@ export function agentReaderOf(state: DaemonState): AgentReader {
  *  linked host's orchd over the link. The answer names that host. */
 export async function readAgentAnywhere(state: DaemonState, params: ParamsOf<"agent-read">): Promise<ResultOf<"agent-read">> {
   if (!callerMayResolveFor(state.directory, params.caller, { key: params.key })) refuseForeignTarget(params.key);
-  const local = (agent: HereAgent): ResultOf<"agent-read"> => ({ host: null, reading: readAgent(agentReaderOf(state), agent, params.read) });
+  const local = async (agent: HereAgent): Promise<ResultOf<"agent-read">> => ({ host: null, reading: await readAgent(agentReaderOf(state), agent, params.read) });
   return await atAgentHost(state, params.key, {
     here: local,
     there: async (link, host) => ({ host: host.name, reading: await link.call("peer-read", { key: params.key, read: params.read }) }),

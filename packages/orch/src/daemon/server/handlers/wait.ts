@@ -20,9 +20,9 @@ function reportedState(state: DaemonState, key: string): AgentState | null {
 }
 
 /** Whether the agent came up by its harness's start-up signal, read from its status row. */
-function upHolds(state: DaemonState, key: string, startup: StartupSignal): boolean {
+async function upHolds(state: DaemonState, key: string, startup: StartupSignal): Promise<boolean> {
   const signal = startupSignal(startup);
-  return signal !== null && fleetStatus(state, null).rows.some((row) => row.key === key && signal(row));
+  return signal !== null && (await fleetStatus(state, null)).rows.some((row) => row.key === key && signal(row));
 }
 
 /** Whether a result of the agent is stored: the run `acceptResultReport` writes and then wakes this wait on. */
@@ -31,7 +31,7 @@ function resultStored(state: DaemonState, key: string): boolean {
 }
 
 /** Whether `until` holds for the agent now. */
-function holdsNow(state: DaemonState, key: string, until: WaitUntil): boolean {
+function holdsNow(state: DaemonState, key: string, until: WaitUntil): boolean | Promise<boolean> {
   switch (until.kind) {
     case "state":
       return reportedState(state, key) === until.status;

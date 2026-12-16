@@ -110,20 +110,18 @@ function reportIsLate(orchDir: OrchDir, key: string): boolean {
   return entry?.status?.state === "exited" && entry.liveness === "dead";
 }
 
-export function acceptStatusReport(
+export async function acceptStatusReport(
   orchDir: OrchDir,
   key: string,
   patch: StatusPatch,
   publish: (event: NotifyEvent) => void,
   now = Date.now(),
-): { ok: true } {
+): Promise<{ ok: true }> {
   if (agentView(orchDir, key) === null) throw new Error(`agent ${key} does not exist`);
   // Writing a late report would bring an ended agent back as done; the monitor would then see it exit twice.
   if (reportIsLate(orchDir, key)) return { ok: true };
   // An agent reports to the orchd on its own host; a report about one elsewhere is refused.
   const { previous, current } = writeAgentStatus(orchDir, placeHere(orchDir, key), lockWaitKept(orchDir, key, patch), now);
-  // A harness's first report says it is ready for input: a prompt typed before then is typed again.
-  if (previous === undefined) retypeOnReady(orchDir, placeHere(orchDir, key));
   logStateChange(orchDir, current, now);
   try {
     const run = runFromRow(orchDir, current, now);
@@ -137,6 +135,9 @@ export function acceptStatusReport(
       ? askingEventFromRow(orchDir, current, previousState, 1, false)
       : transitionEventFromRow(orchDir, current, previousState, current.state));
   }
+  // A harness's first report says it is ready for input: a prompt typed before then is typed again.
+  // The report is recorded first, so no later report of this agent comes between its parts.
+  if (previous === undefined) await retypeOnReady(orchDir, placeHere(orchDir, key));
   return { ok: true };
 }
 
@@ -198,7 +199,7 @@ function requireOwnDispatch(orchDir: OrchDir, key: string, delivery: NonNullable
 
 /** A prompt the agent took. A bridge names the delivery that carried it; a prompt orchd typed is
  *  matched to its delivery by its echo. */
-export function acceptPromptReport(orchDir: OrchDir, key: string, prompt: string, reported: PromptDelivery, publish: (event: NotifyEvent) => void, now = Date.now()): { ok: true } {
+export function acceptPromptReport(orchDir: OrchDir, key: string, prompt: string, reported: PromptDelivery, publish: (event: NotifyEvent) => void, now = Date.now()): Promise<{ ok: true }> {
   const delivery = reported ?? echoedDelivery(key, prompt);
   if (delivery !== null) requireOwnDispatch(orchDir, key, delivery);
   return acceptStatusReport(orchDir, key, promptStatus(orchDir, key, prompt, delivery, now), publish, now);

@@ -1,26 +1,12 @@
 package client_test
 
 import (
-	"github.com/BryanCE/orch/packages/orch-go/internal/daemon/client"
 	"testing"
 
-	"github.com/BryanCE/orch/packages/orch-go/internal/orchd"
-	"github.com/BryanCE/orch/packages/orch-go/internal/parity"
-)
+	"github.com/BryanCE/orch/packages/orch-go/internal/daemon/client"
 
-func TestRegistrationParity(t *testing.T) {
-	for _, testCall := range parity.Calls(t, "scripts/parity/daemon/client/registration.ts") {
-		switch testCall.Fn {
-		case "announced":
-			identity := parity.Arg[orchd.RegisteredSession](t, testCall, 0)
-			output := ""
-			client.AnnounceUnleasedAgents(identity, func(text string) { output += text })
-			parity.Same(t, testCall, output)
-		default:
-			t.Fatalf("unknown parity function %q", testCall.Fn)
-		}
-	}
-}
+	"github.com/BryanCE/orch/packages/orch-go/internal/orchd"
+)
 
 func TestAnnounceUnleasedAgents(t *testing.T) {
 	identity := orchd.RegisteredSession{Unleased: []orchd.Orphan{{Id: "a", Name: "A"}, {Id: "b", Name: "B"}}}

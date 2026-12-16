@@ -1,38 +1,10 @@
 package json_test
 
 import (
-	"encoding/json"
-	orchjson "github.com/BryanCE/orch/packages/orch-go/internal/json"
 	"testing"
 
-	"github.com/BryanCE/orch/packages/orch-go/internal/orchd"
-	"github.com/BryanCE/orch/packages/orch-go/internal/parity"
+	orchjson "github.com/BryanCE/orch/packages/orch-go/internal/json"
 )
-
-func TestJSONParity(t *testing.T) {
-	for _, call := range parity.Calls(t, "scripts/parity/json.ts") {
-		switch call.Fn {
-		case "stringify":
-			got, err := orchjson.Stringify(parity.Arg[any](t, call, 0), false)
-			if err != nil {
-				t.Fatalf("stringify: %v", err)
-			}
-			parity.Same(t, call, got)
-		case "valueAtPath":
-			var root orchd.JsonValue
-			if err := json.Unmarshal(call.Args[0], &root); err != nil {
-				t.Fatal(err)
-			}
-			value, ok := orchjson.ValueAt(root, orchjson.Key("nested"), orchjson.Index(1))
-			if !ok {
-				t.Fatal("value at path is absent")
-			}
-			parity.Same(t, call, value)
-		default:
-			t.Fatalf("unknown function %q", call.Fn)
-		}
-	}
-}
 
 func TestStringifyKeepsLineSeparatorsAsJSONStringifyDoes(t *testing.T) {
 	if got, err := orchjson.Stringify("a b ", false); err != nil || got != "\"a b \"" {

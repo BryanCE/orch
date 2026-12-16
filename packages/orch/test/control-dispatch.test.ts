@@ -30,6 +30,7 @@ import { echoAwaited } from "../src/control/echo.ts";
 import { selectAgentStatus } from "../src/store/status-rows.ts";
 import type { AgentState } from "../src/agent-state.ts";
 import { rejection } from "./helpers/rejection.ts";
+import { answering } from "./helpers/answering.ts";
 
 const originalOrchDir: OrchDir | undefined = process.env.ORCH_DIR === undefined ? undefined : orchDirAt(process.env.ORCH_DIR);
 const tempDirs: OrchDir[] = [];
@@ -105,9 +106,9 @@ async function withKeyBackend(sent: SentKeys, body: () => Promise<void>): Promis
   Object.defineProperty(backend, "agentInput", {
     value: {
       shell: "posix",
-      submit: () => undefined,
-      sendKeys(handle: unknown, keys: readonly string[]): void { sent.push({ handle, keys }); },
-      focus: () => undefined,
+      submit: answering(() => undefined),
+      sendKeys: answering((handle: unknown, keys: readonly string[]): void => { sent.push({ handle, keys }); }),
+      focus: answering(() => undefined),
     },
   });
   registerBackend(backend);
@@ -338,9 +339,9 @@ describe("deliverControl bridge dispatch", () => {
     Object.defineProperty(backend, "agentInput", {
       value: {
         shell: "posix",
-        submit(handle: unknown, text: string): void { submitted.push({ handle, text }); },
-        sendKeys: () => undefined,
-        focus: () => undefined,
+        submit: answering((handle: unknown, text: string): void => { submitted.push({ handle, text }); }),
+        sendKeys: answering(() => undefined),
+        focus: answering(() => undefined),
       },
     });
     registerBackend(backend);
@@ -368,9 +369,9 @@ describe("deliverControl bridge dispatch", () => {
     Object.defineProperty(backend, "agentInput", {
       value: {
         shell: "posix",
-        submit(handle: unknown, text: string): void { submitted.push({ handle, text }); },
-        sendKeys: () => undefined,
-        focus: () => undefined,
+        submit: answering((handle: unknown, text: string): void => { submitted.push({ handle, text }); }),
+        sendKeys: answering(() => undefined),
+        focus: answering(() => undefined),
       },
     });
     registerBackend(backend);
@@ -405,9 +406,9 @@ describe("deliverControl bridge dispatch", () => {
     Object.defineProperty(backend, "agentInput", {
       value: {
         shell: "posix",
-        submit(handle: unknown, text: string): void { submitted.push({ handle, text }); },
-        sendKeys: () => undefined,
-        focus: () => undefined,
+        submit: answering((handle: unknown, text: string): void => { submitted.push({ handle, text }); }),
+        sendKeys: answering(() => undefined),
+        focus: answering(() => undefined),
       },
     });
     registerBackend(backend);

@@ -179,7 +179,7 @@ describe("a held agent on a linked host, driven from here", () => {
   test("message --all counts it among the operator's live agents and messages it there", async () => {
     const { far, near, key, deliveries } = await heldThere("held-b1");
     await report(far, key, "working");
-    expect(ownedAgents(near.state, { caller: TERMINAL_CREDENTIAL, live: true }).keys).toContain(key);
+    expect((await ownedAgents(near.state, { caller: TERMINAL_CREDENTIAL, live: true })).keys).toContain(key);
     operatorCaller(near.orchDir);
     expect(await asOperator(near, message, { target: key, text: "everyone: stop and commit" })).toMatchObject({ accepted: true, ack: "queued" });
     expect(deliveries.map((delivery) => delivery.message)).toEqual([{ action: "message", text: fromOperator(near, "everyone: stop and commit") }]);
@@ -191,7 +191,7 @@ describe("a held agent on a linked host, driven from here", () => {
     expect(await deliverTaskPrompt(far.state, key, "the queued work", id)).toBe("queued");
     await until("the far bridge's ack", () => outboxMessageState(far.orchDir, id) === "delivered");
     expect(deliveries.map((delivery) => delivery.id)).toEqual([id]);
-    acceptPromptReport(far.orchDir, key, "the queued work", { id, action: "dispatch" }, () => undefined);
+    await acceptPromptReport(far.orchDir, key, "the queued work", { id, action: "dispatch" }, () => undefined);
     expect(selectAgentStatus(far.orchDir, key)?.dispatchId).toBe(id);
   });
 });

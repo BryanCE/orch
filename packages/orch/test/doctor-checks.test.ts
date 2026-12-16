@@ -16,6 +16,7 @@ import { hostOs } from "../src/host.ts";
 import { fileSettingsManager } from "../src/settings/manager.ts";
 import { writeSettingsFixture } from "./helpers/settings.ts";
 import { seedAgent } from "./helpers/agent.ts";
+import { answering } from "./helpers/answering.ts";
 import { removeTempDir, tempOrchDir } from "./helpers/tempdir.ts";
 import type { CheckResult } from "../src/types/doctor.ts";
 import type { OrchSettings } from "../src/types/settings.ts";
@@ -226,7 +227,7 @@ describe("doctor notification-sink checks", () => {
   /** The plexer notifier as a stand-in that cannot deliver now: `dormant` says its program is
    *  set up and stopped, null that it is not usable at all. */
   function stoppedNotifier(dormant: string | null): Notifier {
-    return { id: "herdr", label: "herdr", metadata: { requiredConfig: [] }, available: () => false, dormant: () => dormant, deliver: () => Promise.resolve(false) };
+    return { id: "herdr", label: "herdr", metadata: { requiredConfig: [] }, available: () => false, dormant: answering(() => dormant), deliver: () => Promise.resolve(false) };
   }
 
   test("warns for a notifier that is set up and whose program is not running now", async () => {

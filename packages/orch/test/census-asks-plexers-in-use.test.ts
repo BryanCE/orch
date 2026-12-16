@@ -9,7 +9,8 @@ import { setHandle } from "../src/store/interval-rows.ts";
 import type { BackendTarget, PlacementInventoryRole } from "../src/types/backend.ts";
 import type { OrchDir } from "../src/types/core.ts";
 import type { OrchSettings } from "../src/types/settings.ts";
-import { FakePanedBackend, withRegisteredBackend } from "./helpers/backend.ts";
+import { answering } from "./helpers/answering.ts";
+import { FakePanedBackend, withRegisteredBackendAsync } from "./helpers/backend.ts";
 import { testServices } from "./helpers/services.ts";
 import { writeSettingsFixture } from "./helpers/settings.ts";
 import { removeTempDir, tempOrchDir } from "./helpers/tempdir.ts";
@@ -38,9 +39,9 @@ afterEach(() => {
 class CountedPlexer extends FakePanedBackend {
   asked = 0;
   override readonly placementInventory: PlacementInventoryRole = {
-    current: () => null,
-    list: (): readonly BackendTarget[] => { this.asked += 1; return []; },
-    coordinateOf: () => null,
+    current: answering(() => null),
+    list: answering((): readonly BackendTarget[] => { this.asked += 1; return []; }),
+    coordinateOf: answering(() => null),
   };
 }
 
@@ -61,22 +62,22 @@ function seedAgentInTmux(dir: OrchDir, id: string): void {
   setHandle(dir, placeHere(dir, id), 10, "%1");
 }
 
-function askedOnRead(dir: OrchDir, settings: OrchSettings): number {
+async function askedOnRead(dir: OrchDir, settings: OrchSettings): Promise<number> {
   const tmux = new CountedPlexer({ id: "tmux" });
-  withRegisteredBackend(new FakePanedBackend({ id: "headless" }), () =>
-    withRegisteredBackend(tmux, () => buildEntities(dir, settings)));
+  await withRegisteredBackendAsync(new FakePanedBackend({ id: "headless" }), () =>
+    withRegisteredBackendAsync(tmux, () => buildEntities(dir, settings)));
   return tmux.asked;
 }
 
 describe("the census asks only the plexers in use", () => {
-  test("an enabled plexer that is not the default and holds no agent is never asked", () => {
+  test("an enabled plexer that is not the default and holds no agent is never asked", async () => {
     const { dir, settings } = fixture();
-    expect(askedOnRead(dir, settings)).toBe(0);
+    expect(await askedOnRead(dir, settings)).toBe(0);
   });
 
-  test("a plexer a live agent sits in is asked for its panes", () => {
+  test("a plexer a live agent sits in is asked for its panes", async () => {
     const { dir, settings } = fixture();
     seedAgentInTmux(dir, "tmuxagent1");
-    expect(askedOnRead(dir, settings)).toBe(1);
+    expect(await askedOnRead(dir, settings)).toBe(1);
   });
 });

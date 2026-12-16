@@ -67,7 +67,7 @@ export interface PlexerInventoryEntry {
 export interface DeclaredVsRealityDependencies {
   /** Whether a recorded process is alive, wherever it runs; unknown counts as alive. */
   readonly processAlive: (orchDir: OrchDir, process: HostedProcess) => boolean;
-  readonly plexerInventory: (plexerId: string) => readonly PlexerInventoryEntry[] | null;
+  readonly plexerInventory: (plexerId: string) => Promise<readonly PlexerInventoryEntry[] | null>;
   readonly agentStatus: (orchDir: OrchDir, id: string) => AgentStatusRow | undefined;
 }
 

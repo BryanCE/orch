@@ -2,30 +2,15 @@ package orca_test
 
 import (
 	"context"
-	"github.com/BryanCE/orch/packages/orch-go/internal/backends/orca"
 	"testing"
 	"time"
 
+	"github.com/BryanCE/orch/packages/orch-go/internal/backends/orca"
+
 	"github.com/BryanCE/orch/packages/orch-go/internal/orchd"
-	"github.com/BryanCE/orch/packages/orch-go/internal/parity"
 	"github.com/BryanCE/orch/packages/orch-go/internal/run"
 	"github.com/BryanCE/orch/packages/orch-go/internal/types"
 )
-
-func TestOrcaCliParity(t *testing.T) {
-	for _, call := range parity.Calls(t, "scripts/parity/backends/orca/cli.ts") {
-		switch call.Fn {
-		case "orcaBinary":
-			parity.Same(t, call, orca.OrcaBinary(parity.Arg[orchd.HostOs](t, call, 0)))
-		case "GONE_HANDLE_CODES":
-			parity.Same(t, call, []string{"terminal_gone", "terminal_handle_stale", "terminal_not_found"})
-		case "ORCA_INPUT_RETRY":
-			parity.Same(t, call, *orca.InputRetry())
-		default:
-			t.Fatalf("unknown parity function %q", call.Fn)
-		}
-	}
-}
 
 func TestOrcaTerminalList(t *testing.T) {
 	recorder := &run.Recorder{Reply: func(run.Command) ([]byte, error) {

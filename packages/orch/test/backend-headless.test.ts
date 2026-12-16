@@ -15,6 +15,7 @@ import type { SpawnOpts } from "../src/types/adapter.ts";
 import { processStartToken } from "../src/process-identity.ts";
 import { observedHere } from "../src/local-process.ts";
 import { until } from "./helpers/until.ts";
+import { rejection } from "./helpers/rejection.ts";
 
 const originalOrchDir = process.env.ORCH_DIR;
 const originalAgentKey = process.env[LAUNCH_ENV];
@@ -83,10 +84,10 @@ afterAll(() => {
 });
 
 describe("HeadlessBackend", () => {
-  test("refuses to spawn with no prompt — a headless agent runs its prompt and exits", () => {
+  test("refuses to spawn with no prompt — a headless agent runs its prompt and exits", async () => {
     for (const prompt of [undefined, "", "   "]) {
-      expect(() => backend.spawn(fakeAdapter, { project: "/fleet/project", form: "oneshot", key: "fake-promptless", prompt, orchDir: testOrchDir }))
-        .toThrow(/no prompt/);
+      expect((await rejection(backend.spawn(fakeAdapter, { project: "/fleet/project", form: "oneshot", key: "fake-promptless", prompt, orchDir: testOrchDir }))).message)
+        .toMatch(/no prompt/);
     }
     expect(hereAgentIfAny(testOrchDir, "fake-promptless")).toBeNull();
   });
@@ -98,7 +99,7 @@ describe("HeadlessBackend", () => {
     expect(backend.logPruning).not.toBeNull();
     expect(backend.handleLookup).not.toBeNull();
     expect(backend.identity).toBeNull();
-    const handle = backend.spawn(fakeAdapter, { project: "/fleet/project", form: "oneshot", key, prompt: "sleep", orchDir: testOrchDir });
+    const handle = await backend.spawn(fakeAdapter, { project: "/fleet/project", form: "oneshot", key, prompt: "sleep", orchDir: testOrchDir });
     handles.push(handle);
 
     await until("the headless agent", () => fs.existsSync(path.join(testOrchDir, "agents", key, "status.json")));
@@ -127,7 +128,7 @@ describe("HeadlessBackend", () => {
         ].join(" ")];
       },
     });
-    const handle = backend.spawn(adapter, { project: "/fleet/project", form: "oneshot", key, prompt: "dispatch", orchDir: testOrchDir });
+    const handle = await backend.spawn(adapter, { project: "/fleet/project", form: "oneshot", key, prompt: "dispatch", orchDir: testOrchDir });
     handles.push(handle);
     const dir = path.join(testOrchDir, "agents", key);
     await until("the headless agent", () => fs.existsSync(path.join(dir, "status.json")));
@@ -137,7 +138,7 @@ describe("HeadlessBackend", () => {
 
   test("records and mirrors the headless log for Codex session-tail parsing", async () => {
     const key = "hcodextal1";
-    const handle = backend.spawn(codexLogAdapter, { project: "/fleet/project", form: "oneshot", key, prompt: "tail", orchDir: testOrchDir });
+    const handle = await backend.spawn(codexLogAdapter, { project: "/fleet/project", form: "oneshot", key, prompt: "tail", orchDir: testOrchDir });
     handles.push(handle);
     const statusPath = path.join(testOrchDir, "agents", key, "status.json");
     await until("the headless agent", () => fs.existsSync(statusPath));

@@ -14,6 +14,7 @@ import { agentView } from "../src/store/agent-view.ts";
 import { fakeAdapter as makeFakeAdapter } from "../test/helpers/adapter.ts";
 import { removeTempDir, tempOrchDir } from "../test/helpers/tempdir.ts";
 import { until } from "./helpers/until.ts";
+import { rejection } from "./helpers/rejection.ts";
 
 import type { OrchDir } from "../src/types/core.ts";
 const originalOrchDir = process.env.ORCH_DIR;
@@ -131,7 +132,7 @@ describe("headless common path: identity key -> presence", () => {
     // The spawner mints the identity BEFORE launch (one id per agent) and passes
     // it via opts.key; the backend never mints its own.
     const key = mintAgentId();
-    const handle = backend.spawn(spawnAdapter, { project: "/fleet/project", form: "oneshot", key, orchDir: dir, cwd: dir, prompt: "write your presence and exit" });
+    const handle = await backend.spawn(spawnAdapter, { project: "/fleet/project", form: "oneshot", key, orchDir: dir, cwd: dir, prompt: "write your presence and exit" });
 
     // The handle carries the caller's key unchanged — the minted id, nothing else.
     expect(handle.key).toBe(key);
@@ -152,11 +153,11 @@ describe("headless common path: identity key -> presence", () => {
     try { process.kill(handle.pid, "SIGTERM"); } catch {}
   });
 
-  test("spawn refuses a launch with no caller-minted key", () => {
+  test("spawn refuses a launch with no caller-minted key", async () => {
     const dir = tempDir("orch-cli-headless-nokey-");
     process.env.ORCH_DIR = dir;
-    expect(() => new HeadlessBackend().spawn(makeFakeAdapter(), { project: "/fleet/project", form: "oneshot", orchDir: dir, cwd: dir }))
-      .toThrow(/requires a caller-minted presence key/);
+    expect((await rejection(new HeadlessBackend().spawn(makeFakeAdapter(), { project: "/fleet/project", form: "oneshot", orchDir: dir, cwd: dir }))).message)
+      .toMatch(/requires a caller-minted presence key/);
   });
 
   test("one adapter uses the same opaque key across headless and tmux routes", () => {

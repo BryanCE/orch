@@ -1,8 +1,8 @@
 // Ending one agent this host runs: by its place host, or by its recorded process instance.
 // The CLI closes the agents its own box runs; orchd closes the ones a linked host asked it
 // to run, with the same code, when that host's orchd asks over the link.
-import { retryingSync } from "../retry.ts";
-import { errorMessage, sleepSync } from "../util.ts";
+import { retryingAsync } from "../retry.ts";
+import { errorMessage } from "../util.ts";
 import { getBackend } from "../backends/registry.ts";
 import { describeHandle } from "../shared/plexer.ts";
 import { localProcessOf } from "../local-process.ts";
@@ -18,12 +18,12 @@ export interface ExitTiming {
 
 /** Whether the recorded process instance is still present after a close attempt.
  *  The environment that runs the process is the one asked whether it is gone. */
-function processRemains(role: ProcessRole, recorded: LocalProcess, timing: ExitTiming): boolean {
-  const exited = retryingSync(
+async function processRemains(role: ProcessRole, recorded: LocalProcess, timing: ExitTiming): Promise<boolean> {
+  const exited = await retryingAsync(
     "await closed process",
     () => role.state(recorded) !== "alive",
     { attempts: Math.max(1, Math.ceil(timing.closeExitMs / timing.exitPollMs)), delayMs: timing.exitPollMs, backoff: 1 },
-    { sleepSync, retryOnResult: (value) => !value },
+    { retryOnResult: (value) => !value },
   );
   return !exited;
 }
@@ -63,20 +63,20 @@ export interface CloseAttempt {
  *  until that same (pid, start_token) is gone, not until kill(2) is accepted.
  *  The signal goes through the environment's own process role — the same port
  *  that started the process — never a raw kill at this call site. */
-function closeByProcess(role: ProcessRole, recorded: LocalProcess, timing: ExitTiming): CloseAttempt {
+async function closeByProcess(role: ProcessRole, recorded: LocalProcess, timing: ExitTiming): Promise<CloseAttempt> {
   try {
     role.kill(recorded, "SIGTERM");
   } catch (error: unknown) {
     return { failure: errorMessage(error), signalled: false, closedByBackend: false, alreadyAbsent: false };
   }
-  const failure = processRemains(role, recorded, timing) ?`process ${recorded.pid} is still running after SIGTERM` : null;
+  const failure = await processRemains(role, recorded, timing) ? `process ${recorded.pid} is still running after SIGTERM` : null;
   return { failure, signalled: true, closedByBackend: false, alreadyAbsent: false };
 }
 
 /** A pane host owns closure when process identity is unavailable. */
-function closeByPane(placer: PlacementRole, handle: BackendHandle): CloseAttempt {
+async function closeByPane(placer: PlacementRole, handle: BackendHandle): Promise<CloseAttempt> {
   try {
-    placer.close(handle);
+    await placer.close(handle);
     return { failure: null, signalled: false, closedByBackend: true, alreadyAbsent: false };
   } catch (error: unknown) {
     // A pane that is already gone is the desired end state, not a close error.
@@ -90,11 +90,11 @@ function closeByPane(placer: PlacementRole, handle: BackendHandle): CloseAttempt
 
 /** A reported close is not proof: ask the environment whether the handle is gone.
  *  An environment that cannot answer proves nothing, so it reports no failure. */
-function stillListed(target: CloseTarget): string | null {
+async function stillListed(target: CloseTarget): Promise<string | null> {
   const handle = target.handle;
   if (handle === null || !target.backend?.placementInventory) return null;
   try {
-    const listed = target.backend.placementInventory.list()
+    const listed = (await target.backend.placementInventory.list())
       .some((entry) => describeHandle(entry.handle) === describeHandle(handle));
     return listed ? `${describeHandle(handle)} is still listed by ${target.backend.id} after the close` : null;
   } catch {
@@ -123,21 +123,21 @@ function closeRoute(target: CloseTarget, placer: PlacementRole | null): CloseRou
   return role.state(recorded) === "alive" ? { kind: "process", role, recorded } : { kind: "none" };
 }
 
-function takeRoute(route: CloseRoute, timing: ExitTiming): CloseAttempt {
+function takeRoute(route: CloseRoute, timing: ExitTiming): Promise<CloseAttempt> {
   switch (route.kind) {
     case "pane": return closeByPane(route.placer, route.handle);
     case "process": return closeByProcess(route.role, route.recorded, timing);
-    case "none": return { failure: null, signalled: false, closedByBackend: false, alreadyAbsent: false };
+    case "none": return Promise.resolve({ failure: null, signalled: false, closedByBackend: false, alreadyAbsent: false });
   }
 }
 
 /** End one agent by the strongest means available, and say what happened. */
-export function attemptClose(target: CloseTarget, timing: ExitTiming): CloseAttempt {
+export async function attemptClose(target: CloseTarget, timing: ExitTiming): Promise<CloseAttempt> {
   const route = closeRoute(target, target.backend?.placement ?? null);
-  const attempt = takeRoute(route, timing);
+  const attempt = await takeRoute(route, timing);
   // Only a close the pane host was actually asked for is verified against it.
   if (attempt.failure !== null || route.kind !== "pane" || attempt.alreadyAbsent) return attempt;
-  const lingering = stillListed(target);
+  const lingering = await stillListed(target);
   return lingering === null ? attempt : { ...attempt, failure: lingering };
 }
 

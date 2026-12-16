@@ -1,7 +1,7 @@
 // What `orch setup` does to this machine: probe and install prerequisites, install each harness's
 // integration, wire orch's bins onto PATH. orchd runs it; the CLI asks, prompts, and prints the lines.
 import type { OrchDir } from "../../types/core.ts";
-import { execFileSync } from "node:child_process";
+import { runCommand } from "../../command.ts";
 import * as files from "node:fs";
 import * as path from "node:path";
 import { getBackend, getBackendOffering } from "../../backends/registry.ts";
@@ -40,11 +40,11 @@ function installShell(cmd: string): [string, string[]] {
 }
 
 /** Install one prerequisite. A failure names the command to run by hand. */
-function runInstall(logger: Logger, bin: string, cmd: string, say: Say): void {
+async function runInstall(logger: Logger, bin: string, cmd: string, say: Say): Promise<void> {
   const [shell, args] = installShell(cmd);
   say(`  Installing ${bin}...`);
   try {
-    execFileSync(shell, args, { stdio: "ignore" });
+    await runCommand(shell, args, { maxBuffer: Number.POSITIVE_INFINITY });
   } catch {
     logger.warn("setup.install-failed", { bin, command: cmd });
     say(`  ${bin} install failed - run manually: ${cmd}`);
@@ -162,12 +162,12 @@ export function setupPrerequisites(params: ParamsOf<"setup-prerequisites">): Res
 
 /** `setup-install`: install the named missing prerequisites, in the probe's order, so a
  *  provider's `needs` (a runtime before the harness that needs it) land first. */
-export function setupInstall(logger: Logger, params: ParamsOf<"setup-install">): ResultOf<"setup-install"> {
+export async function setupInstall(logger: Logger, params: ParamsOf<"setup-install">): Promise<ResultOf<"setup-install">> {
   const { lines, say } = collector();
   // The probe's own report was the `setup-prerequisites` answer; only what is missing counts here.
   const { missing } = probePrerequisites(params.adapters, params.backends, collector().say);
   for (const { bin, cmd } of missing.filter((candidate) => params.bins.includes(candidate.bin))) {
-    runInstall(logger, bin, cmd, say);
+    await runInstall(logger, bin, cmd, say);
     // fresh installs land in ~/.bun/bin or ~/.local/bin before the shell rc picks them up
     process.env.PATH = [path.join(homeDir(), ".bun", "bin"), path.join(homeDir(), ".local", "bin"), process.env.PATH].join(path.delimiter);
     const now = binaryPath(bin);

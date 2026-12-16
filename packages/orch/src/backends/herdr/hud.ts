@@ -32,30 +32,25 @@ const CUSTOM_STATUS_MAX = 32;
  *  one server serves the machine, and orchd outside every session still has to
  *  reach it. Asking herdr beats guessing a path or storing one that goes stale. */
 interface HudState {
-  reportedSocket: string | null | undefined;
+  reportedSocket: Promise<string | null> | undefined;
   metadataSeq: number;
 }
 
-function serverSocketPath(state: HudState, cli: HerdrCli): string | undefined {
-  if (state.reportedSocket !== undefined) return state.reportedSocket ?? undefined;
-  try {
-    state.reportedSocket = cli.serverStatus().socket;
-  } catch {
-    state.reportedSocket = null;
-  }
-  return state.reportedSocket ?? undefined;
+async function serverSocketPath(state: HudState, cli: HerdrCli): Promise<string | undefined> {
+  state.reportedSocket ??= cli.serverStatus().then((status) => status.socket, () => null);
+  return (await state.reportedSocket) ?? undefined;
 }
 
 /** Herdr's control socket. A process inside a pane is told where it is; every
  *  other process — orchd is never in a pane — asks herdr itself. */
-function herdrSocketPath(state: HudState, cli: HerdrCli): string | undefined {
+async function herdrSocketPath(state: HudState, cli: HerdrCli): Promise<string | undefined> {
   return herdrEnvironmentPresent() ? process.env.HERDR_SOCKET_PATH : serverSocketPath(state, cli);
 }
 
 // ---- pane custom-status metadata ----
 
-function sendHerdrMetadata(state: HudState, cli: HerdrCli, paneId: string, customStatus: string): void {
-  const socketPath = herdrSocketPath(state, cli);
+async function sendHerdrMetadata(state: HudState, cli: HerdrCli, paneId: string, customStatus: string): Promise<void> {
+  const socketPath = await herdrSocketPath(state, cli);
   if (!socketPath) return;
   const request = {
     id: `${HERDR_METADATA_SOURCE}:${Date.now()}:${Math.random().toString(BASE36_RADIX).slice(2)}`,
@@ -67,7 +62,7 @@ function sendHerdrMetadata(state: HudState, cli: HerdrCli, paneId: string, custo
       seq: state.metadataSeq += 1,
     },
   };
-  void requestJsonLine(socketPath, request, PLEXER_TIMEOUTS.hudSocketMs);
+  await requestJsonLine(socketPath, request, PLEXER_TIMEOUTS.hudSocketMs);
 }
 
 /**
@@ -81,8 +76,7 @@ function createPaneStatusReporterInternal(state: HudState, cli: HerdrCli, id: st
   // Report only against the pane this process actually occupies right now: a
   // stale handle would paint someone else's pane with this agent's status.
   function reportablePane(): string | null {
-    if (!herdrSocketPath(state, cli) || paneId === null) return null;
-    return paneId === resolveHudPane(id, orchDir, "herdr") ? paneId : null;
+    return paneId !== null && paneId === resolveHudPane(id, orchDir, "herdr") ? paneId : null;
   }
 
   function currentCustomStatus(snapshot: PaneStatusSnapshot): string | undefined {
@@ -101,7 +95,7 @@ function createPaneStatusReporterInternal(state: HudState, cli: HerdrCli, id: st
     const customStatus = currentCustomStatus(snapshot);
     if (!customStatus || customStatus === lastCustomStatus) return;
     lastCustomStatus = customStatus;
-    sendHerdrMetadata(state, cli, pane, customStatus);
+    void sendHerdrMetadata(state, cli, pane, customStatus);
   };
 }
 

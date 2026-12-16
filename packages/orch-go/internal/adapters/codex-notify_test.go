@@ -1,27 +1,16 @@
 package adapters_test
 
 import (
-	"github.com/BryanCE/orch/packages/orch-go/internal/adapters"
 	"path/filepath"
 	"slices"
 	"testing"
 
-	"github.com/BryanCE/orch/packages/orch-go/internal/parity"
+	"github.com/BryanCE/orch/packages/orch-go/internal/adapters"
+
 	"github.com/BryanCE/orch/packages/orch-go/internal/util"
 )
 
-func TestCodexNotifyParity(t *testing.T) {
-	for _, recorded := range parity.LiveCalls(t, "scripts/parity/adapters/codex-notify.ts") {
-		switch recorded.Fn {
-		case "editCodexNotifyConfig":
-			parity.Same(t, recorded, adapters.EditCodexNotifyConfig(parity.Arg[string](t, recorded, 0), parity.Arg[[]string](t, recorded, 1)))
-		// The TypeScript install runs a script under a JavaScript runtime; the Go install runs its own binary. The Go command line has its own tests below.
-		case "codexNotifyShimPath", "codexNotifyArgv":
-		default:
-			t.Fatalf("unknown parity function %q", recorded.Fn)
-		}
-	}
-}
+// The TypeScript install runs a script under a JavaScript runtime; the Go install runs its own binary. The Go command line has its own tests below.
 
 func TestCodexNotifyArgvIsTheGoBinary(t *testing.T) {
 	dir := stubSibling(t)

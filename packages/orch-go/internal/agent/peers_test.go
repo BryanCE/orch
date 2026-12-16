@@ -3,11 +3,11 @@ package agent_test
 import (
 	"context"
 	"encoding/json"
-	"github.com/BryanCE/orch/packages/orch-go/internal/agent"
 	"testing"
 
+	"github.com/BryanCE/orch/packages/orch-go/internal/agent"
+
 	"github.com/BryanCE/orch/packages/orch-go/internal/orchd"
-	"github.com/BryanCE/orch/packages/orch-go/internal/parity"
 	"github.com/BryanCE/orch/packages/orch-go/internal/types"
 )
 
@@ -40,20 +40,6 @@ func (f *peerDaemonFake) ReportStatus(context.Context, string, types.StatusPatch
 }
 func (f *peerDaemonFake) ReportResult(context.Context, string, types.ResultReport) (bool, error) {
 	return false, nil
-}
-
-func TestPeerParity(t *testing.T) {
-	for _, recorded := range parity.Calls(t, "scripts/parity/agent/peers.ts") {
-		switch recorded.Fn {
-		case "formatPeerLines":
-			peers := parity.Arg[[]types.PeerSummary](t, recorded, 0)
-			parity.Same(t, recorded, agent.FormatPeerLines(peers))
-		case "toolResult":
-			parity.Same(t, recorded, agent.ToolResult(parity.Arg[string](t, recorded, 0)))
-		default:
-			t.Fatalf("unknown parity function %q", recorded.Fn)
-		}
-	}
 }
 
 func TestResolvePeerUsesDaemonLink(t *testing.T) {

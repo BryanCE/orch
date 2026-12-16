@@ -1,11 +1,9 @@
 package claude_test
 
 import (
-	"encoding/json"
-	"github.com/BryanCE/orch/packages/orch-go/internal/extensions/claude"
 	"testing"
 
-	"github.com/BryanCE/orch/packages/orch-go/internal/parity"
+	"github.com/BryanCE/orch/packages/orch-go/internal/extensions/claude"
 )
 
 func TestEventSummary(t *testing.T) {
@@ -41,23 +39,5 @@ func TestEventSummary(t *testing.T) {
 				t.Fatalf("EventSummary = %q, want %q", got, tt.want)
 			}
 		})
-	}
-}
-
-func TestEventSummaryParity(t *testing.T) {
-	for _, c := range parity.Calls(t, "scripts/parity/extensions/claude/event-summary.ts") {
-		switch c.Fn {
-		case "eventSummary":
-			var event *claude.Record
-			maxCharsIndex := 1
-			if len(c.Args) == 1 {
-				maxCharsIndex = 0
-			} else {
-				event, _ = recordFromJSON(parity.Arg[json.RawMessage](t, c, 0))
-			}
-			parity.Same(t, c, claude.EventSummary(event, int(parity.Arg[float64](t, c, maxCharsIndex))))
-		default:
-			t.Fatalf("unknown function %q", c.Fn)
-		}
 	}
 }

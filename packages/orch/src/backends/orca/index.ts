@@ -44,9 +44,9 @@ function worktreeSelector(workspace: string | undefined, cwd: string): string {
   return workspace === undefined ? `path:${cwd}` : `id:${workspace}`;
 }
 
-function reportGoneHandle(handle: OrcaHandle, deliver: () => void): void {
+async function reportGoneHandle(handle: OrcaHandle, deliver: () => Promise<void>): Promise<void> {
   try {
-    deliver();
+    await deliver();
   } catch (error: unknown) {
     if (error instanceof OrcaCommandError && error.code !== null && GONE_HANDLE_CODES.has(error.code)) {
       throw new AgentGoneError(handle, `orca reports ${error.code}`);
@@ -103,74 +103,70 @@ export class OrcaBackend implements Backend<OrcaHandle> {
   // Orca keeps no logs orch owns.
   readonly logPruning: null = null;
   readonly versionInfo: VersionRole = {
-    installed: (): string | null => this.cli.version(),
+    installed: (): Promise<string | null> => this.cli.version(),
     supported: (): string => SUPPORTED_ORCA,
   };
   readonly serverInfo: ServerInfoRole = {
-    running: () => {
-      const status = this.cli.serverStatus();
+    running: async () => {
+      const status = await this.cli.serverStatus();
       return status.running ? { version: status.version, compatible: null } : null;
     },
   };
 
   readonly agentInput: AgentInputRole<OrcaHandle> = {
     shell: "posix",
-    submit: (handle: OrcaHandle, text: string): void => {
-      reportGoneHandle(handle, () => this.cli.ack(["terminal", "send", "--terminal", handle, "--text", text, "--enter"], undefined, ORCA_INPUT_RETRY));
-    },
-    sendKeys: (handle: OrcaHandle, keys: readonly string[]): void => {
+    submit: (handle: OrcaHandle, text: string): Promise<void> =>
+      reportGoneHandle(handle, () => this.cli.ack(["terminal", "send", "--terminal", handle, "--text", text, "--enter"], undefined, ORCA_INPUT_RETRY)),
+    sendKeys: (handle: OrcaHandle, keys: readonly string[]): Promise<void> => {
       if (keys.length === 1 && keys[0] === "C-c") {
-        reportGoneHandle(handle, () => this.cli.ack(["terminal", "send", "--terminal", handle, "--interrupt"], undefined, ORCA_INPUT_RETRY));
-        return;
+        return reportGoneHandle(handle, () => this.cli.ack(["terminal", "send", "--terminal", handle, "--interrupt"], undefined, ORCA_INPUT_RETRY));
       }
       const text = keys.map(keyBytes).join("");
-      reportGoneHandle(handle, () => this.cli.ack(["terminal", "send", "--terminal", handle, "--text", text], undefined, ORCA_INPUT_RETRY));
+      return reportGoneHandle(handle, () => this.cli.ack(["terminal", "send", "--terminal", handle, "--text", text], undefined, ORCA_INPUT_RETRY));
     },
-    focus: (handle: OrcaHandle): void => {
-      reportGoneHandle(handle, () => this.cli.ack(["terminal", "switch", "--terminal", handle]));
-    },
+    focus: (handle: OrcaHandle): Promise<void> =>
+      reportGoneHandle(handle, () => this.cli.ack(["terminal", "switch", "--terminal", handle])),
   };
 
   // A shell sits under the harness in its place: a relaunch is typed at it.
   readonly relaunching = null;
   readonly foreground: ForegroundRole<OrcaHandle> = {
-    read: (handle) => {
-      const row = this.terminal(handle);
+    read: async (handle) => {
+      const row = await this.terminal(handle);
       const shellPid = pidStampedWith(ORCA_PANE_KEY, `${row.tabId}:${row.leafId}`);
       return { shellPid, foregroundPid: null, processes: [] };
     },
   };
 
   readonly placement: PlacementRole<OrcaHandle> = {
-    open: (request) => {
-      if (typeof request.targetHandle === "string") return { handle: this.split(request.targetHandle, request.split) };
+    open: async (request) => {
+      if (typeof request.targetHandle === "string") return { handle: await this.split(request.targetHandle, request.split) };
       if (request.group !== undefined) {
-        const row = this.cli.terminals().find((terminal) => terminal.tabId === request.group);
+        const row = (await this.cli.terminals()).find((terminal) => terminal.tabId === request.group);
         if (!row) throw new AgentGoneError(request.group, "orca tab is not listed");
-        return { handle: this.split(row.handle, request.split) };
+        return { handle: await this.split(row.handle, request.split) };
       }
       // Orca has no create-time env flag; spawn types env assignments into the shell.
-      const result = this.cli.json(["terminal", "create", "--worktree", worktreeSelector(request.workspace, request.cwd)], terminalCreateSchema);
+      const result = await this.cli.json(["terminal", "create", "--worktree", worktreeSelector(request.workspace, request.cwd)], terminalCreateSchema);
       return { handle: result.handle };
     },
-    close: (handle) => {
-      try { this.cli.ack(["terminal", "close", "--terminal", handle]); } catch { /* best effort */ }
+    close: async (handle) => {
+      try { await this.cli.ack(["terminal", "close", "--terminal", handle]); } catch { /* best effort */ }
     },
   };
 
   /** Orca opens no terminal with a command, so the line is typed into its shell the
    *  way an agent's launch is. A terminal this opened is closed again when that fails. */
   readonly commandPlacement: CommandPlacementRole<OrcaHandle> = {
-    open: (request) => placeCommand(request, this.placement, (handle, command) => {
-      this.agentInput.submit(handle, launchLine(command.cwd, command.env ?? {}, shellLine(command.command)));
-    }),
+    open: (request) => placeCommand(request, this.placement, (handle, command) =>
+      this.agentInput.submit(handle, launchLine(command.cwd, command.env ?? {}, shellLine(command.command)))),
   };
   readonly placementInventory: PlacementInventoryRole<OrcaHandle> = {
-    current: () => {
-      const row = currentOrcaTerminal(this.cli);
+    current: async () => {
+      const row = await currentOrcaTerminal(this.cli);
       return row ? { handle: row.handle, workspace: row.worktreeId, group: row.tabId } : null;
     },
-    list: (): readonly BackendTarget<OrcaHandle>[] => this.cli.terminals().map((terminal) => ({
+    list: async (): Promise<readonly BackendTarget<OrcaHandle>[]> => (await this.cli.terminals()).map((terminal) => ({
       handle: terminal.handle,
       workspace: terminal.worktreeId,
       group: terminal.tabId,
@@ -180,55 +176,51 @@ export class OrcaBackend implements Backend<OrcaHandle> {
       focused: false,
       sessionPath: null,
     })),
-    coordinateOf: (handle) => this.cli.terminals().find((terminal) => terminal.handle === handle)?.worktreeId ?? null,
+    coordinateOf: async (handle) => (await this.cli.terminals()).find((terminal) => terminal.handle === handle)?.worktreeId ?? null,
   };
 
   readonly screen: ScreenRole<OrcaHandle> = {
-    read: (handle, lines) => {
-      const result = this.cli.json(["terminal", "read", "--terminal", handle, "--screen"], terminalReadSchema);
+    read: async (handle, lines) => {
+      const result = await this.cli.json(["terminal", "read", "--terminal", handle, "--screen"], terminalReadSchema);
       return (lines > 0 ? result.tail.slice(-lines) : []).join("\n");
     },
   };
   // Orca has no zoom role in its terminal CLI.
   readonly zooming = null;
-  readonly labeling: LabelRole<OrcaHandle> = { setLabel: (handle, name) => { this.cli.ack(["terminal", "rename", "--terminal", handle, "--title", name]); } };
+  readonly labeling: LabelRole<OrcaHandle> = { setLabel: (handle, name) => this.cli.ack(["terminal", "rename", "--terminal", handle, "--title", name]) };
   // Orca has no separate agent name operation.
   readonly agentNaming: AgentNamingRole<OrcaHandle> | null = null;
 
   readonly groupHome: GroupHomeRole<OrcaHandle> = {
-    list: () => {
+    list: async () => {
       const groups = new Map<string, OrcaTerminal[]>();
-      for (const row of this.cli.terminals()) {
+      for (const row of await this.cli.terminals()) {
         const rows = groups.get(row.tabId);
         if (rows) rows.push(row);
         else groups.set(row.tabId, [row]);
       }
       return [...groups.values()].map((rows) => this.groupFromRows(rows));
     },
-    create: (request): CreatedGroup<OrcaHandle> => {
+    create: async (request): Promise<CreatedGroup<OrcaHandle>> => {
       const args = ["terminal", "create", "--worktree", worktreeSelector(request.workspace, request.cwd)];
       if (request.label) args.push("--title", request.label);
-      const result = this.cli.json(args, terminalCreateSchema);
-      const rows = this.cli.terminals().filter((row) => row.tabId === result.tabId);
+      const result = await this.cli.json(args, terminalCreateSchema);
+      const rows = (await this.cli.terminals()).filter((row) => row.tabId === result.tabId);
       return { group: this.groupFromRows(rows), rootHandle: result.handle };
     },
-    rename: (coordinate, label) => {
-      const row = this.cli.terminals().find((terminal) => terminal.tabId === coordinate);
-      if (!row) throw new AgentGoneError(coordinate, "orca tab is not listed");
-      this.cli.ack(["terminal", "rename", "--terminal", row.handle, "--title", label]);
+    rename: async (coordinate, label) => {
+      await this.cli.ack(["terminal", "rename", "--terminal", (await this.tabTerminal(coordinate)).handle, "--title", label]);
     },
-    close: (coordinate) => { this.cli.ack(["terminal", "close", "--tab", coordinate]); },
-    focus: (coordinate) => {
-      const row = this.cli.terminals().find((terminal) => terminal.tabId === coordinate);
-      if (!row) throw new AgentGoneError(coordinate, "orca tab is not listed");
-      this.cli.ack(["terminal", "switch", "--terminal", row.handle]);
+    close: (coordinate) => this.cli.ack(["terminal", "close", "--tab", coordinate]),
+    focus: async (coordinate) => {
+      await this.cli.ack(["terminal", "switch", "--terminal", (await this.tabTerminal(coordinate)).handle]);
     },
-    move: (_request: MoveRequest<OrcaHandle>): void => { throw new Error("orca cannot move a terminal between tabs"); },
+    move: (_request: MoveRequest<OrcaHandle>): Promise<void> => Promise.reject(new Error("orca cannot move a terminal between tabs")),
   };
 
   readonly groupLayout: GroupLayoutRole<OrcaHandle> = {
-    read: (group): BackendGroupLayout<OrcaHandle> => {
-      const rows = this.cli.terminals().filter((terminal) => terminal.tabId === group);
+    read: async (group): Promise<BackendGroupLayout<OrcaHandle>> => {
+      const rows = (await this.cli.terminals()).filter((terminal) => terminal.tabId === group);
       if (!rows.length) throw new Error(`no terminals on tab ${group}`);
       // Orca reports no cell geometry over the CLI; equal rects keep the tiling planner honest about count only.
       return {
@@ -249,37 +241,44 @@ export class OrcaBackend implements Backend<OrcaHandle> {
     return callerOrcaPaneKey() !== undefined;
   }
 
-  spawn(adapter: AgentAdapter, opts: BackendSpawnOpts): OrcaHandle {
+  async spawn(adapter: AgentAdapter, opts: BackendSpawnOpts): Promise<OrcaHandle> {
     const command = shellCommand("posix", launchProgram(adapter, opts));
     const cwd = opts.cwd ?? process.cwd();
     const env = agentLaunchEnv(opts, ORCA_ENVIRONMENT_STAMP);
     const adopted = typeof opts.intoHandle === "string" ? opts.intoHandle : null;
-    const handle = adopted ?? this.placement.open({
+    const handle = adopted ?? (await this.placement.open({
       cwd,
       workspace: opts.workspace,
       group: opts.group,
       split: opts.split,
       targetHandle: typeof opts.targetHandle === "string" ? opts.targetHandle : undefined,
       env,
-    }).handle;
+    })).handle;
     try {
       // The pane shell is POSIX today; a Windows Orca host is a later adapter decision.
-      this.agentInput.submit(handle, launchLine(cwd, env, command));
+      await this.agentInput.submit(handle, launchLine(cwd, env, command));
     } catch (error: unknown) {
-      if (adopted === null) this.placement.close(handle);
+      if (adopted === null) await this.placement.close(handle);
       throw error;
     }
     return handle;
   }
 
-  private split(handle: OrcaHandle, split: "down" | "right" | undefined): OrcaHandle {
+  private async split(handle: OrcaHandle, split: "down" | "right" | undefined): Promise<OrcaHandle> {
     const direction = split === "right" ? "horizontal" : "vertical";
-    return this.cli.json(["terminal", "split", "--terminal", handle, "--direction", direction], terminalSplitSchema).handle;
+    return (await this.cli.json(["terminal", "split", "--terminal", handle, "--direction", direction], terminalSplitSchema)).handle;
   }
 
-  private terminal(handle: OrcaHandle): OrcaTerminal {
-    const row = this.cli.terminals().find((terminal) => terminal.handle === handle);
+  private async terminal(handle: OrcaHandle): Promise<OrcaTerminal> {
+    const row = (await this.cli.terminals()).find((terminal) => terminal.handle === handle);
     if (!row) throw new AgentGoneError(handle, "orca terminal is not listed");
+    return row;
+  }
+
+  /** A terminal of one tab: Orca addresses a tab's title and focus through one of its terminals. */
+  private async tabTerminal(tab: string): Promise<OrcaTerminal> {
+    const row = (await this.cli.terminals()).find((terminal) => terminal.tabId === tab);
+    if (!row) throw new AgentGoneError(tab, "orca tab is not listed");
     return row;
   }
 

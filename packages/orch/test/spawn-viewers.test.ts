@@ -4,11 +4,12 @@ import { parseSpawnFlags, resolveSpawnSettings } from "../src/commands/spawn/fla
 import { heldBackend } from "../src/backends/registry.ts";
 import { hostIdentity } from "../src/hosts/identity.ts";
 import { errorMessage, orchEntrypoint } from "../src/util.ts";
-import { FakePanedBackend, fakePane, withRegisteredBackend } from "./helpers/backend.ts";
+import { answering } from "./helpers/answering.ts";
+import { FakePanedBackend, fakePane, withRegisteredBackendAsync } from "./helpers/backend.ts";
 import { testServices } from "./helpers/services.ts";
 import { removeTempDir, tempOrchDir } from "./helpers/tempdir.ts";
 import { agentViewFixture } from "./helpers/views.ts";
-import type { Backend, BackendGroupLayout, CommandPlacementRequest, CommandPlacementRole, CreateGroupRequest, CreatedGroup, GroupHomeRole, GroupLayoutRole, LabelRole, Placement } from "../src/types/backend.ts";
+import type { Backend, BackendGroupLayout, BackendHandle, CommandPlacementRequest, CommandPlacementRole, CreateGroupRequest, CreatedGroup, GroupHomeRole, GroupLayoutRole, LabelRole, Placement } from "../src/types/backend.ts";
 import type { BackendGroup } from "../src/protocol/shapes/spawn.ts";
 import type { CreatedAgent } from "../src/types/command.ts";
 import type { OrchDir } from "../src/types/core.ts";
@@ -40,39 +41,39 @@ class ViewerBackend extends FakePanedBackend {
   private readonly failing: ReadonlySet<number>;
 
   override readonly commandPlacement: CommandPlacementRole | null = {
-    open: (request: CommandPlacementRequest): Placement => {
+    open: answering((request: CommandPlacementRequest): Placement => {
       this.ran.push(request);
       if (this.failing.has(this.ran.length)) throw new Error("the plexer refused the pane");
       if (typeof request.intoHandle === "string") return { handle: request.intoHandle };
       const handle = `%${++this.next}`;
       if (request.group !== undefined) this.tabs.get(request.group)?.push(handle);
       return { handle };
-    },
+    }),
   };
 
   override readonly groupHome: GroupHomeRole | null = {
-    list: (): readonly BackendGroup[] => [...this.tabs].map(([id, places]) => group(id, places.length)),
-    create: (request: CreateGroupRequest): CreatedGroup => {
+    list: answering((): readonly BackendGroup[] => [...this.tabs].map(([id, places]) => group(id, places.length))),
+    create: answering((request: CreateGroupRequest): CreatedGroup => {
       this.createdGroups.push(request);
       const id = `@${this.tabs.size + 1}`;
       const root = `%${++this.next}`;
       this.tabs.set(id, [root]);
       return { group: { ...group(id, 1), label: request.label ?? null }, rootHandle: root };
-    },
-    rename: () => undefined,
-    close: (coordinate: string) => { this.closedGroups.push(coordinate); this.tabs.delete(coordinate); },
-    focus: () => undefined,
-    move: () => undefined,
+    }),
+    rename: answering(() => undefined),
+    close: answering((coordinate: string): void => { this.closedGroups.push(coordinate); this.tabs.delete(coordinate); }),
+    focus: answering(() => undefined),
+    move: answering(() => undefined),
   };
 
   override readonly groupLayout: GroupLayoutRole | null = {
-    read: (id: string): BackendGroupLayout => ({
+    read: answering((id: string): BackendGroupLayout => ({
       group: id,
       placements: (this.tabs.get(id) ?? []).map((handle, index) => ({ handle, rect: { width: 80, height: 24, x: index * 80, y: 0 } })),
-    }),
+    })),
   };
 
-  override readonly labeling: LabelRole | null = { setLabel: (handle, label) => { this.labels.push({ handle: String(handle), label }); } };
+  override readonly labeling: LabelRole | null = { setLabel: answering((handle: BackendHandle, label: string): void => { this.labels.push({ handle: String(handle), label }); }) };
 
   constructor(options: { readonly tabs?: ReadonlyMap<string, readonly string[]>; readonly failing?: readonly number[] } = {}) {
     super({ id: "tmux", panes: [fakePane("%0", { space: "s1" })] });
@@ -106,13 +107,13 @@ function started(key: string, name: string): CreatedAgent {
 }
 
 describe("a far spawn shows each agent in a pane of the caller's plexer", () => {
-  test("a new tab: the first agent takes its root place, the next splits beside it, each running orch attach", () => {
+  test("a new tab: the first agent takes its root place, the next splits beside it, each running orch attach", async () => {
     const svc = services();
     const backend = new ViewerBackend();
-    withRegisteredBackend(backend, () => {
-      const plan = planViewers({ services: svc, settings: farSpawn(svc, ["one", "two"]), environment: IN_PLEXER, actor: null });
+    await withRegisteredBackendAsync(backend, async () => {
+      const plan = await planViewers({ services: svc, settings: farSpawn(svc, ["one", "two"]), environment: IN_PLEXER, actor: null });
       expect(plan).not.toBeNull();
-      const panes = openViewers(plan!, { orchDir: svc.orchDir, logger: svc.logger, cwd: "/here", notes: [] }, "far", [started("agent00001", "one"), started("agent00002", "two")]);
+      const panes = await openViewers(plan!, { orchDir: svc.orchDir, logger: svc.logger, cwd: "/here", notes: [] }, "far", [started("agent00001", "one"), started("agent00002", "two")]);
 
       expect(backend.createdGroups).toHaveLength(1);
       expect(backend.createdGroups[0]!.workspace).toBe("s1");
@@ -130,12 +131,12 @@ describe("a far spawn shows each agent in a pane of the caller's plexer", () => 
     });
   });
 
-  test("--tab naming an open tab fills it", () => {
+  test("--tab naming an open tab fills it", async () => {
     const svc = services();
     const backend = new ViewerBackend({ tabs: new Map([["@7", ["%70"]]]) });
-    withRegisteredBackend(backend, () => {
-      const plan = planViewers({ services: svc, settings: farSpawn(svc, ["one"], ["--tab", "@7"]), environment: IN_PLEXER, actor: null });
-      openViewers(plan!, { orchDir: svc.orchDir, logger: svc.logger, cwd: "/here", notes: [] }, "far", [started("agent00001", "one")]);
+    await withRegisteredBackendAsync(backend, async () => {
+      const plan = await planViewers({ services: svc, settings: farSpawn(svc, ["one"], ["--tab", "@7"]), environment: IN_PLEXER, actor: null });
+      await openViewers(plan!, { orchDir: svc.orchDir, logger: svc.logger, cwd: "/here", notes: [] }, "far", [started("agent00001", "one")]);
       expect(backend.createdGroups).toEqual([]);
       expect(backend.ran).toHaveLength(1);
       expect(backend.ran[0]!.group).toBe("@7");
@@ -143,23 +144,23 @@ describe("a far spawn shows each agent in a pane of the caller's plexer", () => 
     });
   });
 
-  test("--tab naming a new tab opens it named for the host its agents run on", () => {
+  test("--tab naming a new tab opens it named for the host its agents run on", async () => {
     const svc = services();
     const backend = new ViewerBackend();
-    withRegisteredBackend(backend, () => {
-      const plan = planViewers({ services: svc, settings: farSpawn(svc, ["one"], ["--tab", "work"]), environment: IN_PLEXER, actor: null });
-      openViewers(plan!, { orchDir: svc.orchDir, logger: svc.logger, cwd: "/here", notes: [] }, "far", [started("agent00001", "one")]);
+    await withRegisteredBackendAsync(backend, async () => {
+      const plan = await planViewers({ services: svc, settings: farSpawn(svc, ["one"], ["--tab", "work"]), environment: IN_PLEXER, actor: null });
+      await openViewers(plan!, { orchDir: svc.orchDir, logger: svc.logger, cwd: "/here", notes: [] }, "far", [started("agent00001", "one")]);
       expect(backend.createdGroups.map((created) => created.label)).toEqual(["work@far"]);
     });
   });
 
-  test("a tab without room refuses the spawn before anything launches", () => {
+  test("a tab without room refuses the spawn before anything launches", async () => {
     const svc = services({ max_agents_per_tab: 2 });
     const backend = new ViewerBackend({ tabs: new Map([["@7", ["%70", "%71"]]]) });
-    withRegisteredBackend(backend, () => {
+    await withRegisteredBackendAsync(backend, async () => {
       let refusal: string | null = null;
       try {
-        planViewers({ services: svc, settings: farSpawn(svc, ["one"], ["--tab", "@7"]), environment: IN_PLEXER, actor: null });
+        await planViewers({ services: svc, settings: farSpawn(svc, ["one"], ["--tab", "@7"]), environment: IN_PLEXER, actor: null });
       } catch (error: unknown) {
         refusal = errorMessage(error);
       }
@@ -168,12 +169,12 @@ describe("a far spawn shows each agent in a pane of the caller's plexer", () => 
     });
   });
 
-  test("a pane that fails costs that pane only", () => {
+  test("a pane that fails costs that pane only", async () => {
     const svc = services();
     const backend = new ViewerBackend({ failing: [1] });
-    withRegisteredBackend(backend, () => {
-      const plan = planViewers({ services: svc, settings: farSpawn(svc, ["one", "two"]), environment: IN_PLEXER, actor: null });
-      const panes = openViewers(plan!, { orchDir: svc.orchDir, logger: svc.logger, cwd: "/here", notes: [] }, "far", [started("agent00001", "one"), started("agent00002", "two")]);
+    await withRegisteredBackendAsync(backend, async () => {
+      const plan = await planViewers({ services: svc, settings: farSpawn(svc, ["one", "two"]), environment: IN_PLEXER, actor: null });
+      const panes = await openViewers(plan!, { orchDir: svc.orchDir, logger: svc.logger, cwd: "/here", notes: [] }, "far", [started("agent00001", "one"), started("agent00002", "two")]);
       // The tab whose root could not run the first viewer is closed; the second opens its own.
       expect(backend.closedGroups).toEqual(["@1"]);
       expect(backend.createdGroups).toHaveLength(2);
@@ -183,16 +184,16 @@ describe("a far spawn shows each agent in a pane of the caller's plexer", () => 
 });
 
 describe("no plexer here, no pane", () => {
-  test("a caller in no plexer gets no viewer plan", () => {
+  test("a caller in no plexer gets no viewer plan", async () => {
     const svc = services();
     const environment = agentViewFixture("caller0001", { environment: { plexer: null, handle: null } }).environment;
-    expect(planViewers({ services: svc, settings: farSpawn(svc, ["one"]), environment, actor: null })).toBeNull();
+    expect(await planViewers({ services: svc, settings: farSpawn(svc, ["one"]), environment, actor: null })).toBeNull();
   });
 
-  test("a caller in an environment that opens no place a person can see gets none", () => {
+  test("a caller in an environment that opens no place a person can see gets none", async () => {
     const svc = services();
     const environment = agentViewFixture("caller0001", { environment: { plexer: "headless", handle: null } }).environment;
-    expect(planViewers({ services: svc, settings: farSpawn(svc, ["one"]), environment, actor: null })).toBeNull();
+    expect(await planViewers({ services: svc, settings: farSpawn(svc, ["one"]), environment, actor: null })).toBeNull();
   });
 });
 
@@ -203,30 +204,30 @@ function localSpawn(services: Services, names: readonly string[], backend: Backe
 }
 
 describe("an agent held here shows in a pane of the caller's plexer", () => {
-  test("a caller in a plexer gets one pane requested, running orch attach for the agent", () => {
+  test("a caller in a plexer gets one pane requested, running orch attach for the agent", async () => {
     const svc = services();
     const backend = new ViewerBackend();
-    withRegisteredBackend(backend, () => {
-      const plan = planViewers({ services: svc, settings: localSpawn(svc, ["one"], heldBackend), environment: IN_PLEXER, actor: null });
+    await withRegisteredBackendAsync(backend, async () => {
+      const plan = await planViewers({ services: svc, settings: localSpawn(svc, ["one"], heldBackend), environment: IN_PLEXER, actor: null });
       expect(plan).not.toBeNull();
-      const panes = openViewers(plan!, { orchDir: svc.orchDir, logger: svc.logger, cwd: "/here", notes: [] }, viewerHost(localSpawn(svc, ["one"], heldBackend)), [started("agent00001", "one")]);
+      const panes = await openViewers(plan!, { orchDir: svc.orchDir, logger: svc.logger, cwd: "/here", notes: [] }, viewerHost(localSpawn(svc, ["one"], heldBackend)), [started("agent00001", "one")]);
       expect(backend.ran.map((request) => request.command)).toEqual([attachCommand("agent00001")]);
       expect(backend.labels).toEqual([{ handle: "%1", label: `one@${hostIdentity().name}` }]);
       expect([...panes]).toEqual([["agent00001", "%1"]]);
     });
   });
 
-  test("a caller in no plexer gets none", () => {
+  test("a caller in no plexer gets none", async () => {
     const svc = services();
     const environment = agentViewFixture("caller0001", { environment: { plexer: null, handle: null } }).environment;
-    expect(planViewers({ services: svc, settings: localSpawn(svc, ["one"], heldBackend), environment, actor: null })).toBeNull();
+    expect(await planViewers({ services: svc, settings: localSpawn(svc, ["one"], heldBackend), environment, actor: null })).toBeNull();
   });
 
-  test("an agent placed in a pane gets none", () => {
+  test("an agent placed in a pane gets none", async () => {
     const svc = services();
     const backend = new ViewerBackend();
-    withRegisteredBackend(backend, () => {
-      expect(planViewers({ services: svc, settings: localSpawn(svc, ["one"], backend), environment: IN_PLEXER, actor: null })).toBeNull();
+    await withRegisteredBackendAsync(backend, async () => {
+      expect(await planViewers({ services: svc, settings: localSpawn(svc, ["one"], backend), environment: IN_PLEXER, actor: null })).toBeNull();
       expect(backend.ran).toEqual([]);
     });
   });

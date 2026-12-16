@@ -43,33 +43,33 @@ export function spaceListings(state: DaemonState): ResultOf<"spaces"> {
 
 /** The spaces row lands FIRST: the home row's foreign key names it. The home is part of what was
  *  asked for, so its failure fails the whole create. */
-export function createSpace(state: DaemonState, params: ParamsOf<"space-create">): ResultOf<"space-create"> {
+export async function createSpace(state: DaemonState, params: ParamsOf<"space-create">): Promise<ResultOf<"space-create">> {
   const directory = state.directory;
   if (spaceNameTaken(directory, params.name)) throw new Error(`A space named "${params.name}" already exists.`);
   const id = mintAgentId();
   insertSpace(directory, id, params.name, params.actor, Date.now());
   const plexer = homePlexer(state);
   if (plexer.home === null) return { id, name: params.name, home: "none" };
-  openHome({ services: state.services, subject: { kind: "space", id }, plexerId: plexer.id, home: plexer.home, cwd: params.cwd, label: params.name, actor: params.actor ?? null });
+  await openHome({ services: state.services, subject: { kind: "space", id }, plexerId: plexer.id, home: plexer.home, cwd: params.cwd, label: params.name, actor: params.actor ?? null });
   return { id, name: params.name, home: "created" };
 }
 
 /** orch's name is orch's own write and commits first; plexer chrome is a separate action whose
  *  failure never rewrites whether the rename happened. The home keeps orch's MARK. */
-export function renameSpace(state: DaemonState, params: ParamsOf<"space-rename">): ResultOf<"space-rename"> {
+export async function renameSpace(state: DaemonState, params: ParamsOf<"space-rename">): Promise<ResultOf<"space-rename">> {
   const directory = state.directory;
   const space = findSpace(directory, params.target);
   if (spaceNameTaken(directory, params.name, space.id)) throw new Error(`A space named "${params.name}" already exists.`);
   renameSpaceRow(directory, space.id, params.name);
   const plexer = homePlexer(state);
   const home = drivableHome(plexer.home, listingOf(directory, { id: space.id, name: params.name }, plexer.id));
-  if (home !== null) home.role.rename(home.coordinate, homeLabel(params.name));
+  if (home !== null) await home.role.rename(home.coordinate, homeLabel(params.name));
   return { id: space.id, name: params.name, previousName: space.name, home: home === null ? "none" : "renamed" };
 }
 
 /** Nobody moves the wall out from under someone else's agents: an occupied space stays, and no
  *  plexer window closes for it. */
-export function deleteSpace(state: DaemonState, params: ParamsOf<"space-delete">): ResultOf<"space-delete"> {
+export async function deleteSpace(state: DaemonState, params: ParamsOf<"space-delete">): Promise<ResultOf<"space-delete">> {
   const directory = state.directory;
   const plexer = homePlexer(state);
   const space = listingOf(directory, findSpace(directory, params.target), plexer.id);
@@ -77,18 +77,18 @@ export function deleteSpace(state: DaemonState, params: ParamsOf<"space-delete">
   clearHome(directory, { kind: "space", id: space.id });
   deleteSpaceRow(directory, space.id);
   const home = drivableHome(plexer.home, space);
-  if (home !== null) home.role.close(home.coordinate);
+  if (home !== null) await home.role.close(home.coordinate);
   return { id: space.id, name: space.name, home: home === null ? "none" : "closed" };
 }
 
 /** Focus a space's home. Only focus genuinely needs the home, so only focus is answered with an
  *  absence, naming the space and the verb. */
-export function focusSpace(state: DaemonState, params: ParamsOf<"space-focus">): ResultOf<"space-focus"> {
+export async function focusSpace(state: DaemonState, params: ParamsOf<"space-focus">): Promise<ResultOf<"space-focus">> {
   const plexer = homePlexer(state);
   const space = spaceListing(state.directory, { target: params.target, plexerId: plexer.id });
   const home = drivableHome(plexer.home, space);
   if (home === null) return { outcome: "answer", reason: "no-environment-role", text: `${space.name} has no home in this environment; focus does not apply.` };
-  home.role.focus(home.coordinate);
+  await home.role.focus(home.coordinate);
   return { outcome: "focused", space: { id: space.id, name: space.name } };
 }
 

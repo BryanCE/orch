@@ -1,0 +1,31 @@
+{
+  "packages/orch/src/adapters/claude-version.ts": {
+    "execFileSync": 1
+  },
+  "packages/orch/src/adapters/model-catalogue.ts": {
+    "execFileSync": 1,
+    "retryingSync": 1
+  },
+  "packages/orch/src/grants/garm/index.ts": {
+    "spawnSync": 1
+  },
+  "packages/orch/src/hosts/identity.ts": {
+    "execFileSync": 2
+  },
+  "packages/orch/src/process-identity.ts": {
+    "execFileSync": 1
+  },
+  "packages/orch/src/retry.ts": {
+    "retryingSync": 1
+  },
+  "packages/orch/src/settings/storage.ts": {
+    "sleepSync": 1
+  },
+  "packages/orch/src/util.ts": {
+    "Atomics.wait": 1,
+    "sleepSync": 1
+  },
+  "packages/orch/src/worktrees/repository.ts": {
+    "execFileSync": 1
+  }
+}

@@ -17,7 +17,7 @@ import { heldCapacity } from "../capacity.ts";
 import { phaseClock } from "../phase-clock.ts";
 import { recordedProcessIsLive } from "../../../process-place.ts";
 
-export function fleetSnapshot(state: DaemonState, params: ParamsOf<"fleet">): ResultOf<"fleet"> {
+export async function fleetSnapshot(state: DaemonState, params: ParamsOf<"fleet">): Promise<ResultOf<"fleet">> {
   const directory = state.directory;
   const settings = globalSettings(state);
   const clock = phaseClock();
@@ -25,7 +25,7 @@ export function fleetSnapshot(state: DaemonState, params: ParamsOf<"fleet">): Re
   clock.lap("views");
   const presence = [...loadPresence(directory).values()];
   clock.lap("presence");
-  const entities = sortEntities(buildEntities(directory, settings, { skipBackends: params?.skipBackends === true }));
+  const entities = sortEntities(await buildEntities(directory, settings, { skipBackends: params?.skipBackends === true }));
   clock.lap("entities");
   state.services.logger.trace("fleet.phases", clock.phases());
   return { views, presence, entities };
@@ -42,12 +42,12 @@ export function capacityOf(state: DaemonState, params: ParamsOf<"capacity">): Re
   return scopeCapacity(heldCapacity(state.directory, globalSettings(state)), params);
 }
 
-export function runsOf(state: DaemonState, params: ParamsOf<"runs">): ResultOf<"runs"> {
+export async function runsOf(state: DaemonState, params: ParamsOf<"runs">): Promise<ResultOf<"runs">> {
   const directory = state.directory;
   const target = params.target;
   const agentKey = target === undefined ? undefined
     : reapedExactKey(directory, params.caller, target) ? target
-    : resolveTargetFor(directory, globalSettings(state), params.caller, target).key;
+    : (await resolveTargetFor(directory, globalSettings(state), params.caller, target)).key;
   return { runs: selectRuns(directory, { ...(agentKey === undefined ? {} : { agentKey }), ...(params.limit === undefined ? {} : { limit: params.limit }) }) };
 }
 

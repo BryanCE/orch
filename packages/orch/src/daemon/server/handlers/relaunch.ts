@@ -243,7 +243,7 @@ async function restartHere(state: DaemonState, agent: HereAgent, request: Restar
     return outcomeOf(state, agent, { ok: false, reason: `agent did not exit after ${quitText} - skipping relaunch`, command, relaunched: null, bridge: false });
   }
   reclaim(state.directory, { target: key, relaunch });
-  pane.input.submit(pane.handle, line);
+  await pane.input.submit(pane.handle, line);
   return awaitRelaunchedBridge(state, agent, undefined, command, relaunch);
 }
 

@@ -27,8 +27,8 @@ afterEach(() => {
 });
 
 describe("doctor backend and presence checks", () => {
-  test("reports every registered backend and composed roles", () => {
-    const result = describeBackendEnvironments();
+  test("reports every registered backend and composed roles", async () => {
+    const result = await describeBackendEnvironments();
     expect(result.backends?.map((backend) => backend.id)).toEqual(["herdr", "headless", "tmux", "orca", "held"]);
     for (const backend of result.backends ?? []) {
       expect(typeof backend.detected).toBe("boolean");

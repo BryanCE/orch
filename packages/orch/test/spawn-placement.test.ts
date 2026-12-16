@@ -10,6 +10,7 @@ import { ensureHarness, insertAgent } from "../src/store/agent-rows.ts";
 
 import { errorMessage } from "../src/util.ts";
 import { FakePanedBackend, fakePane, withRegisteredBackend } from "./helpers/backend.ts";
+import { answering } from "./helpers/answering.ts";
 import { seedSpace } from "./helpers/space.ts";
 import { removeTempDir, tempOrchDir } from "./helpers/tempdir.ts";
 import { servedServices } from "./helpers/daemon-state.ts";
@@ -73,19 +74,19 @@ class RecordingHomeRole implements SpaceHomeRole<string> {
   private next = 0;
   /** Every home opened and not yet closed: a recorded home the plexer no longer
    *  lists reads as one the human closed, and is owed again. */
-  list(): readonly PlexerHome[] {
-    return this.created
+  list(): Promise<readonly PlexerHome[]> {
+    return Promise.resolve(this.created
       .map((home, index) => ({ coordinate: `w${index + 1}`, label: home.request.label ?? null }))
-      .filter((home) => !this.closed.includes(home.coordinate));
+      .filter((home) => !this.closed.includes(home.coordinate)));
   }
-  create(subject: HomeSubject, request: CreateHomeRequest): CreatedHome<string> {
+  create(subject: HomeSubject, request: CreateHomeRequest): Promise<CreatedHome<string>> {
     this.created.push({ subject, request });
     const coordinate = `w${++this.next}`;
-    return { coordinate, rootGroup: `${coordinate}:t1`, rootHandle: `${coordinate}:p1` };
+    return Promise.resolve({ coordinate, rootGroup: `${coordinate}:t1`, rootHandle: `${coordinate}:p1` });
   }
-  rename(coordinate: string, label: string): void { this.renamed.push({ coordinate, label }); }
-  close(coordinate: string): void { this.closed.push(coordinate); }
-  focus(coordinate: string): void { this.focused.push(coordinate); }
+  rename(coordinate: string, label: string): Promise<void> { this.renamed.push({ coordinate, label }); return Promise.resolve(); }
+  close(coordinate: string): Promise<void> { this.closed.push(coordinate); return Promise.resolve(); }
+  focus(coordinate: string): Promise<void> { this.focused.push(coordinate); return Promise.resolve(); }
 }
 
 /** A plexer that can hold a home, optionally with the calling process inside it.
@@ -93,12 +94,12 @@ class RecordingHomeRole implements SpaceHomeRole<string> {
  *  methods and the value stops being a Backend at all. */
 /** A group role that never opens anything: `spawnBackend` only asks whether one exists. */
 const inertGroupHome: GroupHomeRole = {
-  list: () => [],
-  create: () => { throw new Error("inert group home never creates"); },
-  rename: () => undefined,
-  close: () => undefined,
-  focus: () => undefined,
-  move: () => undefined,
+  list: answering(() => []),
+  create: answering(() => { throw new Error("inert group home never creates"); }),
+  rename: answering(() => undefined),
+  close: answering(() => undefined),
+  focus: answering(() => undefined),
+  move: answering(() => undefined),
 };
 
 class HomedBackend extends FakePanedBackend {
@@ -138,14 +139,9 @@ function gate(): { asked: number; grantNewHome: () => GrantAction } {
   return state;
 }
 
-/** The refusal text `act` throws, or null when it does not throw. */
-function refusalOf(act: () => unknown): string | null {
-  try {
-    act();
-    return null;
-  } catch (error: unknown) {
-    return errorMessage(error);
-  }
+/** The refusal text `act` rejects with, or null when it settles without one. */
+function refusalOf(act: () => Promise<unknown>): Promise<string | null> {
+  return act().then(() => null, (error: unknown) => errorMessage(error));
 }
 
 /** The human approving {@link HOME_ACTION} from a terminal. */
@@ -202,10 +198,10 @@ describe("spawn resolves orch's space and the plexer's workspace apart (E8, E9, 
     const dir = services.orchDir;
     seedSpace(dir, "space00001");
     const home = new RecordingHomeRole();
-    openHome({ services, subject: { kind: "space", id: "space00001" }, plexerId: "herdr", home, cwd: "/work", label: "research", actor: null });
+    await openHome({ services, subject: { kind: "space", id: "space00001" }, plexerId: "herdr", home, cwd: "/work", label: "research", actor: null });
     const grant = gate();
 
-    const placement = resolveSpawnPlacement({
+    const placement = await resolveSpawnPlacement({
       services, backend: homedBackend(home, false), space: "space00001",
       packRootId: seedOrch(dir, "packroot01"), callerPlexer: null, callerHandle: null, grantNewHome: grant.grantNewHome,
     });
@@ -226,7 +222,7 @@ describe("spawn resolves orch's space and the plexer's workspace apart (E8, E9, 
     const home = new RecordingHomeRole();
     const grant = gate();
 
-    const placement = resolveSpawnPlacement({
+    const placement = await resolveSpawnPlacement({
       services, backend: homedBackend(home, true, "insideorch"), space: null,
       packRootId: seedOrch(dir, "packroot02"), callerPlexer: "herdr", callerHandle: "wF:p1", grantNewHome: grant.grantNewHome,
     });
@@ -247,7 +243,7 @@ describe("spawn resolves orch's space and the plexer's workspace apart (E8, E9, 
     const dir = services.orchDir;
     const grant = gate();
 
-    const placement = resolveSpawnPlacement({
+    const placement = await resolveSpawnPlacement({
       services, backend: homedBackend(new RecordingHomeRole(), true, "insideorch"), space: null,
       packRootId: seedOrch(dir, "packroot02c"), callerPlexer: "herdr", callerHandle: "wZ:p9", grantNewHome: grant.grantNewHome,
     });
@@ -270,7 +266,7 @@ describe("spawn resolves orch's space and the plexer's workspace apart (E8, E9, 
     const home = new RecordingHomeRole();
     const grant = gate();
 
-    const placement = resolveSpawnPlacement({
+    const placement = await resolveSpawnPlacement({
       services, backend: homedBackend(home, true, null), space: null,
       packRootId: seedOrch(dir, "packroot02b"), callerPlexer: "herdr", callerHandle: "wF:p1", grantNewHome: grant.grantNewHome,
     });
@@ -291,7 +287,7 @@ describe("spawn resolves orch's space and the plexer's workspace apart (E8, E9, 
     const backend = homedBackend(home, false);
     approveHome(dir);
 
-    const placement = resolveSpawnPlacement({
+    const placement = await resolveSpawnPlacement({
       services, backend, space: null,
       packRootId: orch, callerPlexer: null, callerHandle: null, grantNewHome: grant.grantNewHome,
     });
@@ -305,7 +301,7 @@ describe("spawn resolves orch's space and the plexer's workspace apart (E8, E9, 
     expect(placement).toEqual({ space: null, workspace: undefined, homeToOpen: { subject, grant: HOME_ACTION } });
     expect(home.created).toEqual([]);
 
-    const opened = openFleetHome({ services, backend, home: { subject, grant: HOME_ACTION }, cwd: "/repo/.orch-worktrees/alpha", labelDirectory: "/home/bryan/work", env: { ROOT_AGENT: "1" }, actor: null });
+    const opened = await openFleetHome({ services, backend, home: { subject, grant: HOME_ACTION }, cwd: "/repo/.orch-worktrees/alpha", labelDirectory: "/home/bryan/work", env: { ROOT_AGENT: "1" }, actor: null });
 
     expect(home.created[0]?.subject).toEqual(subject);
     expect(home.created[0]?.request.env).toEqual({ ROOT_AGENT: "1" });
@@ -334,10 +330,10 @@ describe("spawn resolves orch's space and the plexer's workspace apart (E8, E9, 
     };
 
     const subject: HomeSubject = { kind: "pack", id: orch };
-    const first = resolveSpawnPlacement(request);
+    const first = await resolveSpawnPlacement(request);
     expect(first.homeToOpen).toEqual({ subject, grant: HOME_ACTION });
-    const opened = openFleetHome({ services, backend, home: { subject, grant: HOME_ACTION }, cwd: "/work", labelDirectory: "/repo", env: {}, actor: null });
-    const second = resolveSpawnPlacement(request);
+    const opened = await openFleetHome({ services, backend, home: { subject, grant: HOME_ACTION }, cwd: "/work", labelDirectory: "/repo", env: {}, actor: null });
+    const second = await resolveSpawnPlacement(request);
 
     expect(second).toEqual({ space: null, workspace: opened.coordinate, homeToOpen: null });
     // One home, one grant. A second window per wave is exactly the "random
@@ -351,7 +347,7 @@ describe("spawn resolves orch's space and the plexer's workspace apart (E8, E9, 
     const dir = services.orchDir;
     const grant = gate();
 
-    const placement = resolveSpawnPlacement({
+    const placement = await resolveSpawnPlacement({
       services, backend: homedBackend(null, false), space: null,
       packRootId: seedOrch(dir, "packroot05"), callerPlexer: null, callerHandle: null, grantNewHome: grant.grantNewHome,
     });
@@ -368,10 +364,10 @@ describe("spawn resolves orch's space and the plexer's workspace apart (E8, E9, 
     const dir = services.orchDir;
     seedSpace(dir, "space00002");
     const home = new RecordingHomeRole();
-    openHome({ services, subject: { kind: "space", id: "space00002" }, plexerId: "tmux", home, cwd: "/work", label: "research", actor: null });
+    await openHome({ services, subject: { kind: "space", id: "space00002" }, plexerId: "tmux", home, cwd: "/work", label: "research", actor: null });
     const grant = gate();
 
-    const placement = resolveSpawnPlacement({
+    const placement = await resolveSpawnPlacement({
       services, backend: homedBackend(home, false), space: "space00002",
       packRootId: seedOrch(dir, "packroot06"), callerPlexer: null, callerHandle: null, grantNewHome: grant.grantNewHome,
     });
@@ -385,8 +381,8 @@ describe("spawn resolves orch's space and the plexer's workspace apart (E8, E9, 
 
 /** A plexer whose home never opens, as when the plexer refuses or times out. */
 class FailingHomeRole extends RecordingHomeRole {
-  override create(): CreatedHome<string> {
-    throw new Error("plexer did not answer");
+  override create(): Promise<CreatedHome<string>> {
+    return Promise.reject(new Error("plexer did not answer"));
   }
 }
 
@@ -407,12 +403,12 @@ describe("a human's approval to open a home is spent only by a home that opened"
     approveHome(dir);
     const home = { subject: { kind: "pack", id: orch } satisfies HomeSubject, grant: HOME_ACTION };
 
-    const refusal = refusalOf(() => openFleetHome({ services, backend: homedBackend(new FailingHomeRole(), false), home, cwd: "/work", labelDirectory: "/repo", env: {}, actor: null }));
+    const refusal = await refusalOf(() => openFleetHome({ services, backend: homedBackend(new FailingHomeRole(), false), home, cwd: "/work", labelDirectory: "/repo", env: {}, actor: null }));
     expect(refusal).toContain("could not open a home for this fleet");
     expect(testGuard(dir).gate(HOME_ACTION, null).granted).toBe(true);
 
     const retry = new RecordingHomeRole();
-    const opened = openFleetHome({ services, backend: homedBackend(retry, false), home, cwd: "/work", labelDirectory: "/repo", env: {}, actor: null });
+    const opened = await openFleetHome({ services, backend: homedBackend(retry, false), home, cwd: "/work", labelDirectory: "/repo", env: {}, actor: null });
     expect(homeHandle(dir, home.subject, "herdr")).toBe(opened.coordinate);
     expect(testGuard(dir).gate(HOME_ACTION, null).granted).toBe(false);
   });
@@ -423,7 +419,7 @@ describe("a human's approval to open a home is spent only by a home that opened"
     const orch = seedOrch(dir, "packroot08");
     const home = { subject: { kind: "pack", id: orch } satisfies HomeSubject, grant: HOME_ACTION };
 
-    const refusal = refusalOf(() => openFleetHome({ services, backend: homedBackend(new RecordingHomeRole(), false), home, cwd: "/work", labelDirectory: "/repo", env: {}, actor: null }));
+    const refusal = await refusalOf(() => openFleetHome({ services, backend: homedBackend(new RecordingHomeRole(), false), home, cwd: "/work", labelDirectory: "/repo", env: {}, actor: null }));
     expect(refusal).toContain("already spent");
     expect(homeHandle(dir, home.subject, "herdr")).toBeNull();
   });

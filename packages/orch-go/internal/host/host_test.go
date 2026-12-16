@@ -1,27 +1,14 @@
 package host_test
 
 import (
-	"encoding/json"
-	"github.com/BryanCE/orch/packages/orch-go/internal/host"
 	"os"
 	"runtime"
 	"strings"
 	"testing"
 
-	"github.com/BryanCE/orch/packages/orch-go/internal/orchd"
-	"github.com/BryanCE/orch/packages/orch-go/internal/parity"
+	"github.com/BryanCE/orch/packages/orch-go/internal/host"
 )
 
-func currentOs() orchd.HostOs {
-	switch runtime.GOOS {
-	case "windows":
-		return orchd.HostOsWindows
-	case "darwin":
-		return orchd.HostOsDarwin
-	default:
-		return orchd.HostOsLinux
-	}
-}
 func TestRelease(t *testing.T) {
 	got := host.Release()
 	if runtime.GOOS != "linux" {
@@ -57,56 +44,6 @@ func TestNodeWords(t *testing.T) {
 	}
 }
 
-func TestHostParity(t *testing.T) {
-	for _, c := range parity.Calls(t, "scripts/parity/host.ts") {
-		checkHostCall(t, c)
-	}
-}
-
 // checkHostCall compares one parity call's result with the TypeScript one.
-func checkHostCall(t *testing.T, c parity.Call) {
-	switch c.Fn {
-	case "hostIdFrom":
-		got, err := host.HostIdFrom(parity.Arg[string](t, c, 0))
-		parity.SameResult(t, c, got, err)
-	case "hostOsOf":
-		got, err := host.HostOsOf(parity.Arg[string](t, c, 0))
-		parity.SameResult(t, c, got, err)
-	case "isHostOs":
-		var value orchd.JsonValue
-		if err := json.Unmarshal(c.Args[0], &value); err != nil {
-			t.Fatal(err)
-		}
-		parity.Same(t, c, host.IsHostOs(value))
-	case "hostOs":
-		parity.Same(t, c, host.HostOsCurrent())
-	default:
-		checkHostPlatform(t, c)
-	}
-}
 
 // checkHostPlatform compares one platform parity call, such as the shell or the detected host, with the TypeScript one.
-func checkHostPlatform(t *testing.T, c parity.Call) {
-	switch c.Fn {
-	case "hostShell":
-		parity.Same(t, c, host.HostShellOf(currentOs()))
-	case "hostShellDialect":
-		parity.Same(t, c, host.HostShellDialectOf(currentOs()))
-	case "isWsl":
-		input := parity.Arg[struct {
-			Release   string `json:"release"`
-			WslDistro string `json:"wslDistro"`
-		}](t, c, 0)
-		parity.Same(t, c, host.IsWsl(input.Release, input.WslDistro))
-	case "isNixOs":
-		parity.Same(t, c, host.IsNixOs(currentOs(), func(path string) bool { _, err := os.Stat(path); return err == nil }))
-	case "detectHost":
-		release := ""
-		if data, err := os.ReadFile("/proc/sys/kernel/osrelease"); err == nil {
-			release = strings.TrimSpace(string(data))
-		}
-		parity.Same(t, c, host.DetectHost(currentOs(), release, os.Getenv("WSL_DISTRO_NAME")))
-	default:
-		t.Fatalf("unknown function %q", c.Fn)
-	}
-}

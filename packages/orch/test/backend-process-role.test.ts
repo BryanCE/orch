@@ -4,6 +4,7 @@ import { HerdrBackend } from "../src/backends/herdr/index.ts";
 import { TmuxBackend } from "../src/backends/tmux/index.ts";
 import { LocalProcessRole, signalOtherProcess } from "../src/backends/process.ts";
 import { observedHere } from "../src/local-process.ts";
+import { rejection } from "./helpers/rejection.ts";
 
 const children: number[] = [];
 
@@ -43,22 +44,22 @@ describe("ProcessRole", () => {
     expect(() => role.kill(started, "SIGTERM")).toThrow(/replaced/);
   });
 
-  test("running returns the process identity for a resolved handle", () => {
+  test("running returns the process identity for a resolved handle", async () => {
     const role = new LocalProcessRole(
       (handle: string) => handle === "agent" ? 42 : null,
       { startToken: () => "instance-token" },
     );
-    expect(role.running("agent")).toEqual(observedHere(42, "instance-token"));
+    expect(await role.running("agent")).toEqual(observedHere(42, "instance-token"));
   });
 
-  test("running throws when the environment reports no process", () => {
+  test("running throws when the environment reports no process", async () => {
     const role = new LocalProcessRole<string>(() => null);
-    expect(() => role.running("missing")).toThrow(/reports no process/);
+    expect((await rejection(role.running("missing"))).message).toMatch(/reports no process/);
   });
 
-  test("running records a null token when the OS cannot provide one", () => {
+  test("running records a null token when the OS cannot provide one", async () => {
     const role = new LocalProcessRole<string>(() => 42, { startToken: () => undefined });
-    expect(role.running("agent")).toEqual(observedHere(42, null));
+    expect(await role.running("agent")).toEqual(observedHere(42, null));
   });
 
   test("the default signal refuses orch's own process and its parent", () => {

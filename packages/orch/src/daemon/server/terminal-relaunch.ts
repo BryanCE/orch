@@ -27,14 +27,14 @@ export function inputPane(state: DaemonState, agent: HereAgent): InputPane | nul
 }
 
 /** Poll until `probe` holds, for as long as a reset waits on an agent. */
-export function pollReady(state: DaemonState, label: string, probe: () => boolean): Promise<boolean> {
+export function pollReady(state: DaemonState, label: string, probe: () => boolean | Promise<boolean>): Promise<boolean> {
   const { reset_ready_ms: readyMs, reset_poll_ms: pollMs } = state.services.settings.current().timeouts;
   return retryingAsync(label, probe, { attempts: Math.ceil(readyMs / pollMs), delayMs: pollMs, backoff: 1 }, { retryOnResult: (held) => !held });
 }
 
 /** Clear whatever is typed at the agent's prompt before typing a command of orch's. */
 export async function clearPrompt(state: DaemonState, pane: InputPane): Promise<void> {
-  pane.input.sendKeys(pane.handle, ["Escape"]);
+  await pane.input.sendKeys(pane.handle, ["Escape"]);
   await sleep(state.services.settings.current().timeouts.abort_gap_ms);
 }
 
@@ -53,8 +53,8 @@ export async function relaunchPlace(state: DaemonState, agent: HereAgent, place:
  *  program does not quit within the reset wait. */
 export async function quitToShell(state: DaemonState, pane: InputPane, quitText: string): Promise<boolean> {
   await clearPrompt(state, pane);
-  pane.input.submit(pane.handle, quitText);
-  return await pollReady(state, "await shell prompt", () => atShellPrompt(foregroundOf(pane.backend, pane.handle)));
+  await pane.input.submit(pane.handle, quitText);
+  return await pollReady(state, "await shell prompt", async () => atShellPrompt(await foregroundOf(pane.backend, pane.handle)));
 }
 
 /** Run `argv` in the agent's terminal in place of the program there, and record the process.
@@ -72,5 +72,5 @@ export async function relaunchTerminal(state: DaemonState, agent: HereAgent, qui
   const pane = inputPane(state, agent);
   if (pane === null) throw new Error(`cannot relaunch ${agent.id}: its environment takes no input`);
   if (!await quitToShell(state, pane, quitText)) throw new Error(`${agent.id} did not exit after ${quitText}`);
-  pane.input.submit(pane.handle, shellCommand(pane.input.shell, argv));
+  await pane.input.submit(pane.handle, shellCommand(pane.input.shell, argv));
 }

@@ -8,7 +8,6 @@ import { mkdirSync, unlinkSync } from "node:fs";
 import * as path from "node:path";
 import { processStartToken, recordedInstanceIsLive } from "../../process-identity.ts";
 import { observedHere } from "../../local-process.ts";
-import { retryingSync } from "../../retry.ts";
 import { createFileExclusively, ensurePrivateDir, errnoCode } from "../../util.ts";
 import { hostOs } from "../../host.ts";
 import { orchDirAt } from "../../orch-dir.ts";
@@ -24,28 +23,22 @@ import type { LockRecord } from "../../protocol/discovery.ts";
  * then evict the live machine-wide one and let a second orchd start (M1/M6).
  * See `createFileExclusively`.
  */
-function acquireExclusiveFile(
-  label: string,
-  file: string,
-  payload: string,
-  mayEvict: () => boolean,
-): { acquired: boolean; blocked: boolean } {
-  const result = retryingSync(
-    label,
-    (): { acquired: boolean; blocked: boolean; retry: boolean } => {
-      if (createFileExclusively(file, payload)) return { acquired: true, blocked: false, retry: false };
-      if (!mayEvict()) return { acquired: false, blocked: true, retry: false };
-      try {
-        unlinkSync(file);
-      } catch (unlinkError: unknown) {
-        if (errnoCode(unlinkError) !== "ENOENT") return { acquired: false, blocked: false, retry: false };
-      }
-      return { acquired: false, blocked: false, retry: true };
-    },
-    { attempts: 2, delayMs: 0, backoff: 1 },
-    { retryOnResult: (value) => value.retry },
-  );
-  return { acquired: result.acquired, blocked: result.blocked };
+function acquireExclusiveFile(file: string, payload: string, mayEvict: () => boolean): { acquired: boolean; blocked: boolean } {
+  const first = claimOrEvict(file, payload, mayEvict);
+  const { acquired, blocked } = first.evicted ? claimOrEvict(file, payload, mayEvict) : first;
+  return { acquired, blocked };
+}
+
+/** One pass at `file`: it is claimed, a holder that stays blocks it, or its disowned holder is evicted. */
+function claimOrEvict(file: string, payload: string, mayEvict: () => boolean): { acquired: boolean; blocked: boolean; evicted: boolean } {
+  if (createFileExclusively(file, payload)) return { acquired: true, blocked: false, evicted: false };
+  if (!mayEvict()) return { acquired: false, blocked: true, evicted: false };
+  try {
+    unlinkSync(file);
+  } catch (unlinkError: unknown) {
+    if (errnoCode(unlinkError) !== "ENOENT") return { acquired: false, blocked: false, evicted: false };
+  }
+  return { acquired: false, blocked: false, evicted: true };
 }
 
 /** Atomically claim the machine rendezvous. A recycled or dead (pid,startToken)
@@ -66,7 +59,7 @@ export function acquireDaemonRegistration(orchDir: OrchDir): DaemonRegistrationR
   const file = daemonDiscoveryFiles().registration;
   mkdirSync(path.dirname(file), { recursive: true, mode: PRIVATE_DIR_MODE });
   let blockedRegistration: DaemonRegistration | undefined;
-  const result = acquireExclusiveFile("acquire daemon registration", file, `${JSON.stringify(registration)}\n`, () => {
+  const result = acquireExclusiveFile(file, `${JSON.stringify(registration)}\n`, () => {
     const existing = readDaemonRegistration();
     if (existing && recordedInstanceIsLive(observedHere(existing.pid, existing.startToken))) {
       blockedRegistration = existing;
@@ -114,7 +107,7 @@ export function acquireDaemonLock(orchDir: OrchDir, socketProbe: SocketProbe = (
   };
 
   // Same atomicity requirement as registration: use acquireExclusiveFile.
-  return acquireExclusiveFile("acquire daemon lock", file, `${JSON.stringify(record)}\n`, () => canReclaim(socketProbe, orchDir)).acquired;
+  return acquireExclusiveFile(file, `${JSON.stringify(record)}\n`, () => canReclaim(socketProbe, orchDir)).acquired;
 }
 
 /** Release the daemon lock. Missing locks are already released. */

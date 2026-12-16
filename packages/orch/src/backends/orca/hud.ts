@@ -37,15 +37,16 @@ function createPaneStatusReporterInternal(
 ): (snapshot: PaneStatusSnapshot) => void {
   let lastFrame: string | undefined;
   let tty: string | undefined;
+  let written: Promise<void> = Promise.resolve();
 
   function reportablePane(): string | null {
     return paneId !== null && paneId === resolveHudPane(id, orchDir, "orca") ? paneId : null;
   }
 
-  function resolveTty(pane: string): string | null {
+  async function resolveTty(pane: string): Promise<string | null> {
     if (tty !== undefined) return tty;
     try {
-      const shellPid = deps.shellPidOf(pane);
+      const shellPid = await deps.shellPidOf(pane);
       const found = shellPid === null ? null : deps.ttyOf(shellPid);
       if (found !== null) tty = found;
       return found;
@@ -54,12 +55,9 @@ function createPaneStatusReporterInternal(
     }
   }
 
-  return (snapshot: PaneStatusSnapshot): void => {
-    const pane = reportablePane();
-    if (pane === null) return;
-    const frame = frameFor(snapshot);
-    if (frame === null || frame === lastFrame) return;
-    const target = resolveTty(pane);
+  async function writeFrame(pane: string, frame: string): Promise<void> {
+    if (frame === lastFrame) return;
+    const target = await resolveTty(pane);
     if (target === null) return;
     try {
       deps.writeTty(target, frame);
@@ -67,6 +65,15 @@ function createPaneStatusReporterInternal(
     } catch {
       tty = undefined;
     }
+  }
+
+  return (snapshot: PaneStatusSnapshot): void => {
+    const pane = reportablePane();
+    if (pane === null) return;
+    const frame = frameFor(snapshot);
+    if (frame === null) return;
+    // One frame at a time, in the order the states came.
+    written = written.then(() => writeFrame(pane, frame));
   };
 }
 
@@ -76,7 +83,7 @@ export interface OrcaHud extends PaneHudProvider {
 }
 
 export interface OrcaHudDeps {
-  readonly shellPidOf: (paneId: string) => number | null;
+  readonly shellPidOf: (paneId: string) => Promise<number | null>;
   readonly ttyOf: (pid: number) => string | null;
   readonly writeTty: (tty: string, frame: string) => void;
 }
@@ -91,7 +98,7 @@ export function createOrcaHud(deps: OrcaHudDeps): OrcaHud {
 }
 
 export const orcaHud = createOrcaHud({
-  shellPidOf: (paneId) => orcaBackend.foreground.read(paneId).shellPid,
+  shellPidOf: async (paneId) => (await orcaBackend.foreground.read(paneId)).shellPid,
   ttyOf: linuxTtyOf,
   writeTty: (tty, frame) => writeFileSync(tty, frame),
 });

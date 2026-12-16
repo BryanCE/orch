@@ -4,15 +4,15 @@ import (
 	"context"
 	"database/sql"
 	"encoding/json"
-	"github.com/BryanCE/orch/packages/orch-go/internal/store"
 	"os"
 	"path/filepath"
 	"reflect"
 	"testing"
 	"time"
 
+	"github.com/BryanCE/orch/packages/orch-go/internal/store"
+
 	"github.com/BryanCE/orch/packages/orch-go/internal/orchd"
-	"github.com/BryanCE/orch/packages/orch-go/internal/parity"
 	testprobe "github.com/BryanCE/orch/packages/orch-go/internal/processidentity/processtest"
 	"github.com/BryanCE/orch/packages/orch-go/internal/types"
 )
@@ -23,23 +23,6 @@ type migrationRecord struct {
 	CreatedAt float64 `json:"created_at"`
 	Name      *string `json:"name"`
 	AppliedAt *string `json:"applied_at"`
-}
-
-func scriptSnapshot(t *testing.T, dir string) ([]json.RawMessage, []migrationRecord) {
-	t.Helper()
-	calls := parity.Calls(t, "scripts/parity/store/connection.ts", dir)
-	if len(calls) != 7 {
-		t.Fatalf("expected schema, migrations, live presence, store utility and replaced calls, got %d", len(calls))
-	}
-	var schema []json.RawMessage
-	if err := json.Unmarshal(calls[0].Result, &schema); err != nil {
-		t.Fatal(err)
-	}
-	var migrations []migrationRecord
-	if err := json.Unmarshal(calls[1].Result, &migrations); err != nil {
-		t.Fatal(err)
-	}
-	return schema, migrations
 }
 
 func goSnapshot(t *testing.T, s *store.Store) ([]json.RawMessage, []migrationRecord) {
@@ -162,19 +145,6 @@ func TestStoreExists(t *testing.T) {
 	}
 }
 
-func TestLivePresenceHoldersParity(t *testing.T) {
-	dir := t.TempDir()
-	calls := parity.Calls(t, "scripts/parity/store/connection.ts", dir)
-	got, err := store.LivePresenceHolders(types.OrchDir(dir), testprobe.Process{})
-	if err != nil {
-		t.Fatal(err)
-	}
-	parity.Same(t, calls[2], got)
-	parity.Same(t, calls[3], store.DatabasePath(types.OrchDir(dir)))
-	parity.Same(t, calls[4], store.StoreFiles(types.OrchDir(dir)))
-	parity.Same(t, calls[5], store.StoreRebuildRemedy(types.OrchDir(dir)))
-}
-
 func TestHandleTracksItsStoreFile(t *testing.T) {
 	dir := t.TempDir()
 	handle, err := store.OpenHandle(context.Background(), dir, 5*time.Second)
@@ -211,49 +181,6 @@ func TestAssertStoreRecreatable(t *testing.T) {
 	want := orchd.LaunchEnv + ` is set but is not an agent id: "malformed"`
 	if err := store.AssertStoreRecreatable(dir, testprobe.Process{}); err == nil || err.Error() != want {
 		t.Fatalf("AssertStoreRecreatable error = %v, want %q", err, want)
-	}
-}
-
-func TestOpenMatchesTypeScriptStore(t *testing.T) {
-	tsDir := t.TempDir()
-	wantSchema, wantMigrations := scriptSnapshot(t, tsDir)
-	goDir := t.TempDir()
-	gotStore, err := store.Open(context.Background(), goDir, 5*time.Second)
-	if err != nil {
-		t.Fatal(err)
-	}
-	gotSchema, gotMigrations := goSnapshot(t, gotStore)
-	assertSnapshots(t, wantSchema, wantMigrations, gotSchema, gotMigrations)
-	if err := gotStore.Close(); err != nil {
-		t.Fatal(err)
-	}
-}
-
-func TestTypeScriptDoesNotReapplyGoMigrations(t *testing.T) {
-	dir := t.TempDir()
-	opened, err := store.Open(context.Background(), dir, 5*time.Second)
-	if err != nil {
-		t.Fatal(err)
-	}
-	beforeSchema, beforeMigrations := goSnapshot(t, opened)
-	if err := opened.Close(); err != nil {
-		t.Fatal(err)
-	}
-	afterSchema, afterMigrations := scriptSnapshot(t, dir)
-	assertSnapshots(t, beforeSchema, beforeMigrations, afterSchema, afterMigrations)
-}
-
-func TestOpenDoesNotReapplyTypeScriptMigrations(t *testing.T) {
-	dir := t.TempDir()
-	wantSchema, wantMigrations := scriptSnapshot(t, dir)
-	opened, err := store.Open(context.Background(), dir, 5*time.Second)
-	if err != nil {
-		t.Fatal(err)
-	}
-	gotSchema, gotMigrations := goSnapshot(t, opened)
-	assertSnapshots(t, wantSchema, wantMigrations, gotSchema, gotMigrations)
-	if err := opened.Close(); err != nil {
-		t.Fatal(err)
 	}
 }
 

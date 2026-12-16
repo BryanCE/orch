@@ -3,6 +3,7 @@ import { getBackend, registerBackend } from "../../src/backends/registry.ts";
 import type { AgentNamingRole, Backend, CommandPlacementRole, GroupLayoutRole, BackendHandle, BackendId, BackendSpawnOpts, Placement, PlacementRequest, EnvironmentIdentityRole, ForegroundRole, GroupHomeRole, PlacementRole, PlacementInventoryRole, LabelRole, BackendTarget, ProcessRole, SpaceHomeRole } from "../../src/types/backend.ts";
 import type { AgentAdapter, Prerequisite } from "../../src/types/adapter.ts";
 import type { StdioKind } from "../../src/types/form.ts";
+import { answering } from "./answering.ts";
 
 /** One pane a fake paned environment lists. Space vocabulary is orch's own;
  *  the port's `workspace` field is the plexer coordinate the fake fills from it. */
@@ -71,7 +72,7 @@ export class FakePanedBackend implements Backend {
   readonly agentInput = null;
   /** The test runner stands in for every pane shell: the one pid a fixture can prove alive. */
   readonly relaunching = null;
-  readonly foreground: ForegroundRole = { read: () => ({ shellPid: process.pid, foregroundPid: null, processes: [] }) };
+  readonly foreground: ForegroundRole = { read: answering(() => ({ shellPid: process.pid, foregroundPid: null, processes: [] })) };
   readonly screen = null;
   readonly zooming = null;
   readonly labeling: LabelRole | null = null;
@@ -94,24 +95,24 @@ export class FakePanedBackend implements Backend {
     // A pane host that reports a close it never carried out: the inventory keeps listing the pane.
     const closeLeavesPane = options.closeLeavesPane === true;
     this.placement = {
-      open: (request: PlacementRequest): Placement => {
+      open: answering((request: PlacementRequest): Placement => {
         this.opened.push(request);
         const pane = fakePane(`fake-pane-${++this.openedCount}`);
         this.panes.push(pane);
         return { handle: pane.handle };
-      },
-      close: (handle: BackendHandle): void => {
+      }),
+      close: answering((handle: BackendHandle): void => {
         const target = String(handle);
         this.closed.push(target);
         if (closeLeavesPane) return;
         const index = this.panes.findIndex((pane) => pane.handle === target);
         if (index >= 0) this.panes.splice(index, 1);
-      },
+      }),
     };
     this.placementInventory = {
-      current: () => null,
-      list: (): readonly BackendTarget[] => this.panes.map(paneTarget),
-      coordinateOf: (handle) => this.panes.find((pane) => pane.handle === String(handle))?.space ?? null,
+      current: answering(() => null),
+      list: answering((): readonly BackendTarget[] => this.panes.map(paneTarget)),
+      coordinateOf: answering((handle: BackendHandle) => this.panes.find((pane) => pane.handle === String(handle))?.space ?? null),
     };
   }
 
@@ -123,10 +124,10 @@ export class FakePanedBackend implements Backend {
     return true;
   }
 
-  spawn(_adapter: AgentAdapter, opts: BackendSpawnOpts): BackendHandle {
+  spawn(_adapter: AgentAdapter, opts: BackendSpawnOpts): Promise<BackendHandle> {
     const pane = fakePane(opts.key ?? `fake-pane-${++this.openedCount}`, { name: opts.name ?? null });
     this.panes.push(pane);
-    return pane.handle;
+    return Promise.resolve(pane.handle);
   }
 
 }

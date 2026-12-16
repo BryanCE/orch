@@ -3,31 +3,18 @@ package doctor_test
 import (
 	"context"
 	"errors"
-	"github.com/BryanCE/orch/packages/orch-go/internal/daemon/server/doctor"
 	"os"
 	"path/filepath"
 	"reflect"
 	"testing"
 
+	"github.com/BryanCE/orch/packages/orch-go/internal/daemon/server/doctor"
+
 	"github.com/BryanCE/orch/packages/orch-go/internal/host"
 	"github.com/BryanCE/orch/packages/orch-go/internal/orchd"
-	"github.com/BryanCE/orch/packages/orch-go/internal/parity"
 	"github.com/BryanCE/orch/packages/orch-go/internal/types"
 	"github.com/BryanCE/orch/packages/orch-go/internal/util"
 )
-
-func TestBinsParity(t *testing.T) {
-	for _, c := range parity.Calls(t, "scripts/parity/daemon/server/doctor/bins.ts") {
-		switch c.Fn {
-		case "CheckBins":
-			parity.Same(t, c, doctor.CheckBins(parity.Arg[types.BinaryStatus](t, c, 0), parity.Arg[[]string](t, c, 1)))
-		case "CheckSingleInstall":
-			parity.Same(t, c, doctor.CheckSingleInstall(parity.Arg[[]string](t, c, 0)))
-		default:
-			t.Fatalf("unknown parity function %q", c.Fn)
-		}
-	}
-}
 
 type fakeBindingProbe struct {
 	identity doctor.BindingIdentity

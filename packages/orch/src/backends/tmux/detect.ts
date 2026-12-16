@@ -12,6 +12,6 @@ export function callerTmuxPane(env: PlexerEnv = process.env): string | undefined
   return env[CALLER_PANE_ENV];
 }
 
-export function detectTmux(env: PlexerEnv): DetectedPlexer | undefined {
-  return insideTmux(env) ? { plexer: "tmux", handle: callerTmuxPane(env) } : undefined;
+export function detectTmux(env: PlexerEnv): Promise<DetectedPlexer | undefined> {
+  return Promise.resolve(insideTmux(env) ? { plexer: "tmux", handle: callerTmuxPane(env) } : undefined);
 }

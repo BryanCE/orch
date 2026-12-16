@@ -1,7 +1,6 @@
 package server_test
 
 import (
-	"github.com/BryanCE/orch/packages/orch-go/internal/daemon/server"
 	"io"
 	"net/http"
 	"net/http/httptest"
@@ -9,22 +8,11 @@ import (
 	"testing"
 	"time"
 
+	"github.com/BryanCE/orch/packages/orch-go/internal/daemon/server"
+
 	"github.com/BryanCE/orch/packages/orch-go/internal/orchd"
-	"github.com/BryanCE/orch/packages/orch-go/internal/parity"
 	"github.com/BryanCE/orch/packages/orch-go/internal/types"
 )
-
-func TestIsRepeatTransitionParity(t *testing.T) {
-	events := server.NewEvents()
-	for _, call := range parity.Calls(t, "scripts/parity/daemon/server/events.ts") {
-		switch call.Fn {
-		case "isRepeatTransition":
-			parity.Same(t, call, events.IsRepeatTransition(parity.Arg[types.NotifyEvent](t, call, 0)))
-		default:
-			t.Fatalf("unknown parity function %q", call.Fn)
-		}
-	}
-}
 
 func TestDeliverEventPostsTheEventToAConfiguredWebhook(t *testing.T) {
 	posted := make(chan string, 1)

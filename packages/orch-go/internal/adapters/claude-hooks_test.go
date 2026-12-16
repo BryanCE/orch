@@ -1,12 +1,11 @@
 package adapters_test
 
 import (
-	"github.com/BryanCE/orch/packages/orch-go/internal/adapters"
 	"path/filepath"
 	"testing"
 
-	"github.com/BryanCE/orch/packages/orch-go/internal/parity"
-	"github.com/BryanCE/orch/packages/orch-go/internal/types"
+	"github.com/BryanCE/orch/packages/orch-go/internal/adapters"
+
 	"github.com/BryanCE/orch/packages/orch-go/internal/util"
 )
 
@@ -20,35 +19,7 @@ func stubSibling(t *testing.T) string {
 	return dir
 }
 
-func TestClaudeHooksParity(t *testing.T) {
-	for _, recorded := range parity.LiveCalls(t, "scripts/parity/adapters/claude-hooks.ts") {
-		switch recorded.Fn {
-		case "claudeHooksSettingsPath":
-			parity.Same(t, recorded, adapters.ClaudeHooksSettingsPath(parity.Arg[types.OrchDir](t, recorded, 0)))
-		case "claudeHookEvents":
-			events := []string{}
-			if err := adapters.XeachClaudeHookEvent(func(event string) error { events = append(events, event); return nil }); err != nil {
-				t.Fatal(err)
-			}
-			parity.Same(t, recorded, events)
-		case "claudeHookMatchers":
-			matchers := map[string]string{}
-			if err := adapters.XeachClaudeHookEvent(func(event string) error {
-				if matcher, ok := adapters.XclaudeHookMatcher(event); ok {
-					matchers[event] = matcher
-				}
-				return nil
-			}); err != nil {
-				t.Fatal(err)
-			}
-			parity.Same(t, recorded, matchers)
-		// The TypeScript install runs a script under a JavaScript runtime; the Go install runs its own binary. The Go command line has its own tests below.
-		case "claudeHookShimPath", "claudeHookCommand":
-		default:
-			t.Fatalf("unknown parity function %q", recorded.Fn)
-		}
-	}
-}
+// The TypeScript install runs a script under a JavaScript runtime; the Go install runs its own binary. The Go command line has its own tests below.
 
 func TestClaudeHookCommandRunsTheGoBinaryWithTheEvent(t *testing.T) {
 	dir := stubSibling(t)

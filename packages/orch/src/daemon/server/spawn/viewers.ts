@@ -76,7 +76,7 @@ export function needsViewer(plan: SpawnAgentPlan): boolean {
 /** Plan the panes for this spawn, or null when its agents sit in panes of their own, none of
  *  them has a screen, or nothing here can show them. Refuses the spawn when the tab cannot
  *  take them, by the cap the placed path enforces. */
-export function planViewers(request: ViewerPlanRequest): ViewerPlan | null {
+export async function planViewers(request: ViewerPlanRequest): Promise<ViewerPlan | null> {
   const { services, settings, environment, actor } = request;
   if (settings.agents.some((agent) => agent.backend.placement !== null || !agent.backend.offers.some((stdio) => stdio !== "none"))) return null;
   const shown = settings.agents.filter(needsViewer);
@@ -84,7 +84,7 @@ export function planViewers(request: ViewerPlanRequest): ViewerPlan | null {
   const roles = viewerRoles(environment);
   if (roles === null) return null;
   const { backend, groupLayout } = roles;
-  const placement = resolveSpawnPlacement({
+  const placement = await resolveSpawnPlacement({
     services, backend, space: settings.space, packRootId: null,
     callerPlexer: backend.id, callerHandle: environment.handle,
     grantNewHome: () => assertNewSpaceGranted(services.orchDir, actor, settings, backend, guardOf(services.orchDir, services.settings.current().grants)),
@@ -96,16 +96,16 @@ export function planViewers(request: ViewerPlanRequest): ViewerPlan | null {
   const first = shown[0]?.name;
   const base = settings.tab ?? first ?? null;
   const tabLabel = base === null ? null : viewerLabel(base, viewerHost(settings));
-  const named = settings.tab === null || settings.tab === undefined ? undefined : findGroupInSpace(backend, placement.workspace, settings.tab);
-  const existing = named ?? (tabLabel === null ? undefined : findGroupInSpace(backend, placement.workspace, tabLabel));
+  const named = settings.tab === null || settings.tab === undefined ? undefined : await findGroupInSpace(backend, placement.workspace, settings.tab);
+  const existing = named ?? (tabLabel === null ? undefined : await findGroupInSpace(backend, placement.workspace, tabLabel));
   let tab: ViewerPlan["tab"];
   if (existing === undefined) {
     const { views, presence } = liveFleet(services.orchDir);
-    const label = tabLabel ?? freeTabLabel(liveTabLabels(backend, views, presence));
+    const label = tabLabel ?? freeTabLabel(await liveTabLabels(backend, views, presence));
     assertTabCapacity(settings, label, 0, requested);
     tab = { label };
   } else {
-    assertTabCapacity(settings, existing.label ?? existing.id, readGroupLayout(groupLayout, existing.id).placements.length, requested);
+    assertTabCapacity(settings, existing.label ?? existing.id, (await readGroupLayout(groupLayout, existing.id)).placements.length, requested);
     tab = { group: existing };
   }
   return { ...roles, workspace: placement.workspace, tab, firstSplit: settings.tiling.first_split };
@@ -119,7 +119,7 @@ export function attachCommand(key: string): readonly string[] {
 /** Open one place per started agent, each running `orch attach <agent>`. A pane that
  *  fails to open costs that pane only: the agent runs on regardless. Returns each
  *  agent's pane handle by agent id. */
-export function openViewers(plan: ViewerPlan, context: { orchDir: OrchDir; logger: Logger; cwd: string; notes: SpawnNotes }, host: string, agents: readonly CreatedAgent[]): ReadonlyMap<string, string> {
+export async function openViewers(plan: ViewerPlan, context: { orchDir: OrchDir; logger: Logger; cwd: string; notes: SpawnNotes }, host: string, agents: readonly CreatedAgent[]): Promise<ReadonlyMap<string, string>> {
   const { orchDir, logger, cwd, notes } = context;
   const panes = new Map<string, string>();
   // The pane's own orch reaches this machine's orchd, wherever the plexer server was started.
@@ -131,20 +131,20 @@ export function openViewers(plan: ViewerPlan, context: { orchDir: OrchDir; logge
       let handle: string;
       if (group === null) {
         // A new tab is born with a root place; the first pane is that place, never a split beside it.
-        const created = plan.groupHome.create({ workspace: plan.workspace, cwd, label: "label" in plan.tab ? plan.tab.label : null, env });
+        const created = await plan.groupHome.create({ workspace: plan.workspace, cwd, label: "label" in plan.tab ? plan.tab.label : null, env });
         try {
-          handle = String(plan.role.open({ cwd, workspace: plan.workspace, group: created.group.id, intoHandle: created.rootHandle, env, command }).handle);
+          handle = String((await plan.role.open({ cwd, workspace: plan.workspace, group: created.group.id, intoHandle: created.rootHandle, env, command })).handle);
         } catch (error: unknown) {
-          try { plan.groupHome.close(created.group.id); } catch { /* best effort */ }
+          try { await plan.groupHome.close(created.group.id); } catch { /* best effort */ }
           throw error;
         }
         group = created.group.id;
       } else {
-        const tile = nextTilePlacement(plan.groupLayout, group, plan.firstSplit);
-        handle = String(plan.role.open({ cwd, workspace: plan.workspace, group, split: tile.split, targetHandle: tile.targetHandle, env, command }).handle);
+        const tile = await nextTilePlacement(plan.groupLayout, group, plan.firstSplit);
+        handle = String((await plan.role.open({ cwd, workspace: plan.workspace, group, split: tile.split, targetHandle: tile.targetHandle, env, command })).handle);
       }
       panes.set(agent.key, handle);
-      labelViewer(plan.labeling, logger, handle, viewerLabel(agent.name, host));
+      await labelViewer(plan.labeling, logger, handle, viewerLabel(agent.name, host));
     } catch (error: unknown) {
       const message = errorMessage(error);
       logger.warn("spawn.viewer-failed", { backend: plan.backend.id, name: agent.name, error: message });
@@ -160,10 +160,10 @@ function viewerLabel(name: string, host: string): string {
 }
 
 /** Name the pane for the agent and the host it runs on, where the plexer labels places. */
-function labelViewer(labeling: LabelRole | null, logger: Logger, handle: string, label: string): void {
+async function labelViewer(labeling: LabelRole | null, logger: Logger, handle: string, label: string): Promise<void> {
   if (labeling === null) return;
   try {
-    labeling.setLabel(handle, label);
+    await labeling.setLabel(handle, label);
   } catch (error: unknown) {
     logger.warn("spawn.viewer-label-failed", { handle, label, error: errorMessage(error) });
   }

@@ -196,10 +196,10 @@ function entitiesFromStore(fleet: Fleet, entities: Entity[]): Entity[] {
 }
 
 /** The fleet as entities. The views and the presence are the store's held reads. */
-export function buildEntities(root: OrchDir, settings: OrchSettings, options: { skipBackends?: boolean } = {}): Entity[] {
+export async function buildEntities(root: OrchDir, settings: OrchSettings, options: { skipBackends?: boolean } = {}): Promise<Entity[]> {
   const views = agentViewIndex(root);
   const presence = loadPresence(root);
-  const fleet: Fleet = { views, presence, presenceById: indexPresenceById(presence.values()), census: heldCensus(settings, views) };
+  const fleet: Fleet = { views, presence, presenceById: indexPresenceById(presence.values()), census: await heldCensus(settings, views) };
   const usedPresence = new Set<string>();
   const backendEntities = options.skipBackends
     ? []

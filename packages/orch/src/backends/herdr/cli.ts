@@ -1,4 +1,3 @@
-import { type ExecFileSyncOptionsWithStringEncoding } from "node:child_process";
 import { z } from "zod";
 import { isRecord } from "../../util.ts";
 import { extractVersion } from "../../shared/versions.ts";
@@ -7,13 +6,14 @@ import { DEFAULT_TOOL_RETRY, plexerExecOptions, runTool, toolErrorDetail, toolOu
 import { PLEXER_TIMEOUTS } from "../../config.ts";
 import { agentListReplySchema, herdrReply, paneListReplySchema, shownPanesReplySchema, tabListReplySchema, type HerdrPane, type HerdrTab } from "./wire.ts";
 import type { RetryPolicy } from "../../types/core.ts";
+import type { ToolExecOptions } from "../../types/backend.ts";
 
 export type HerdrExecutor = (
   command: string,
   args: string[],
-  options?: ExecFileSyncOptionsWithStringEncoding,
+  options?: ToolExecOptions,
   policy?: RetryPolicy,
-) => string;
+) => Promise<string>;
 
 /** herdr's own codes for "that handle no longer exists". They stay in this
  * adapter; what crosses the boundary is orch's AgentGoneError. */
@@ -79,89 +79,89 @@ export interface HerdrServerStatus {
 }
 
 export interface HerdrCli {
-  json<S extends z.ZodType>(args: string[], schema: S): z.output<S>;
-  ack(args: string[], timeoutMs?: number, policy?: RetryPolicy): void;
-  answer(args: string[], timeoutMs?: number): string;
-  startAgent(args: string[], agentArgs?: readonly string[]): void;
-  version(): string | null;
-  serverStatus(): HerdrServerStatus;
-  reachable(): boolean;
-  panes(): HerdrPane[];
-  names(): Map<string, string>;
-  tabs(): Map<string, HerdrTab>;
+  json<S extends z.ZodType>(args: string[], schema: S): Promise<z.output<S>>;
+  ack(args: string[], timeoutMs?: number, policy?: RetryPolicy): Promise<void>;
+  answer(args: string[], timeoutMs?: number): Promise<string>;
+  startAgent(args: string[], agentArgs?: readonly string[]): Promise<void>;
+  version(): Promise<string | null>;
+  serverStatus(): Promise<HerdrServerStatus>;
+  reachable(): Promise<boolean>;
+  panes(): Promise<HerdrPane[]>;
+  names(): Promise<Map<string, string>>;
+  tabs(): Promise<Map<string, HerdrTab>>;
   /** The pane each workspace shows: its active tab's focused pane. Every attached window
    *  shows one of these, while herdr's own `focused` names only the last window to move. */
-  shownPanes(): Set<string>;
-  exec(args: string[], options?: ExecFileSyncOptionsWithStringEncoding): string;
+  shownPanes(): Promise<Set<string>>;
+  exec(args: string[], options?: ToolExecOptions): Promise<string>;
 }
 
 const ASK_ONCE: RetryPolicy = { attempts: 1, delayMs: 0, backoff: 1 };
 
 export function createHerdrCli(executor: HerdrExecutor = defaultHerdrExecutor): HerdrCli {
   const listCache = new Map<string, CliCacheEntry>();
-  const herdr = (args: string[], policy?: RetryPolicy): unknown => cachedRead(listCache, args, () => {
+  const herdr = (args: string[], policy?: RetryPolicy): Promise<unknown> => cachedRead(listCache, args, async () => {
     try {
-      const output = executor("herdr", args, plexerExecOptions(PLEXER_TIMEOUTS.listMs), policy);
+      const output = await executor("herdr", args, plexerExecOptions(PLEXER_TIMEOUTS.listMs), policy);
       const value: unknown = JSON.parse(output);
       return value;
     } catch (error: unknown) {
       throw new Error(buildCommandFailure("herdr", args, toolErrorDetail(error)));
     }
   });
-  const herdrOutput = (args: string[], timeoutMs: number = PLEXER_TIMEOUTS.commandMs, policy?: RetryPolicy): string => {
+  const herdrOutput = async (args: string[], timeoutMs: number = PLEXER_TIMEOUTS.commandMs, policy?: RetryPolicy): Promise<string> => {
     listCache.clear();
     try {
-      return executor("herdr", args, plexerExecOptions(timeoutMs), policy);
+      return await executor("herdr", args, plexerExecOptions(timeoutMs), policy);
     } catch (error: unknown) {
       throw new HerdrCommandError(herdrErrorCode(error), buildCommandFailure("herdr", args, toolErrorDetail(error)));
     }
   };
   const cli: HerdrCli = {
-    json<S extends z.ZodType>(args: string[], schema: S): z.output<S> {
-      const output = herdrOutput(args);
+    async json<S extends z.ZodType>(args: string[], schema: S): Promise<z.output<S>> {
+      const output = await herdrOutput(args);
       const value: unknown = JSON.parse(output);
       return parseCliJson(value, herdrReply(schema), `herdr ${args.join(" ")}`, (message) => new HerdrCommandError(null, message));
     },
-    ack: (args, timeoutMs, policy) => { herdrOutput(args, timeoutMs, policy); },
+    ack: async (args, timeoutMs, policy) => { await herdrOutput(args, timeoutMs, policy); },
     answer: (args, timeoutMs) => herdrOutput(args, timeoutMs),
-    startAgent: (args, agentArgs = []) => {
+    startAgent: async (args, agentArgs = []) => {
       const fullArgs = [...args, "--timeout", String(PLEXER_TIMEOUTS.agentStartMs), ...(agentArgs.length > 0 ? ["--", ...agentArgs] : [])];
       listCache.clear();
-      try { executor("herdr", fullArgs, plexerExecOptions(AGENT_START_EXEC_TIMEOUT_MS), START_RETRY); }
+      try { await executor("herdr", fullArgs, plexerExecOptions(AGENT_START_EXEC_TIMEOUT_MS), START_RETRY); }
       catch (error: unknown) {
         if (herdrErrorCode(error) === "agent_not_ready") return;
         throw new Error(buildCommandFailure("herdr", fullArgs, toolErrorDetail(error)));
       }
     },
-    version: () => {
-      try { return extractVersion(cli.exec(["--version"])); } catch { return null; }
+    version: async () => {
+      try { return extractVersion(await cli.exec(["--version"])); } catch { return null; }
     },
-    serverStatus: () => {
-      const result = herdr(["status", "server", "--json"], ASK_ONCE);
+    serverStatus: async () => {
+      const result = await herdr(["status", "server", "--json"], ASK_ONCE);
       if (!isRecord(result)) throw new Error("herdr status server returned invalid response");
       return { running: result.running === true, version: typeof result.version === "string" ? result.version : null, socket: typeof result.socket === "string" ? result.socket : null, endpointCompatible: typeof result.endpoint_compatible === "boolean" ? result.endpoint_compatible : null };
     },
-    reachable: () => { cli.panes(); return true; },
-    panes: () => parseCliJson(herdr(["pane", "list"]), herdrReply(paneListReplySchema), "herdr pane list", (message) => new Error(message)).panes,
-    names: () => {
-      const { agents } = parseCliJson(herdr(["agent", "list"]), herdrReply(agentListReplySchema), "herdr agent list", (message) => new Error(message));
+    reachable: async () => { await cli.panes(); return true; },
+    panes: async () => parseCliJson(await herdr(["pane", "list"]), herdrReply(paneListReplySchema), "herdr pane list", (message) => new Error(message)).panes,
+    names: async () => {
+      const { agents } = parseCliJson(await herdr(["agent", "list"]), herdrReply(agentListReplySchema), "herdr agent list", (message) => new Error(message));
       const names = new Map<string, string>();
       for (const agent of agents) if (agent.pane_id && agent.name) names.set(agent.pane_id, agent.name);
       return names;
     },
-    tabs: () => {
-      const { tabs: listedTabs } = parseCliJson(herdr(["tab", "list"]), herdrReply(tabListReplySchema), "herdr tab list", (message) => new Error(message));
+    tabs: async () => {
+      const { tabs: listedTabs } = parseCliJson(await herdr(["tab", "list"]), herdrReply(tabListReplySchema), "herdr tab list", (message) => new Error(message));
       const tabs = new Map<string, HerdrTab>();
       for (const tab of listedTabs) tabs.set(tab.tab_id, tab);
       return tabs;
     },
-    shownPanes: () => {
-      const { snapshot } = parseCliJson(herdr(["api", "snapshot"]), herdrReply(shownPanesReplySchema), "herdr api snapshot", (message) => new Error(message));
+    shownPanes: async () => {
+      const { snapshot } = parseCliJson(await herdr(["api", "snapshot"]), herdrReply(shownPanesReplySchema), "herdr api snapshot", (message) => new Error(message));
       const activeTabs = new Set(snapshot.workspaces.map((workspace) => workspace.active_tab_id));
       return new Set(snapshot.layouts.filter((layout) => activeTabs.has(layout.tab_id)).flatMap((layout) => layout.focused_pane_id ?? []));
     },
-    exec: (args, options = plexerExecOptions()) => {
-      try { return executor("herdr", args, options); }
+    exec: async (args, options = plexerExecOptions()) => {
+      try { return await executor("herdr", args, options); }
       catch (error: unknown) { throw new Error(buildCommandFailure("herdr", args, toolErrorDetail(error))); }
     },
   };

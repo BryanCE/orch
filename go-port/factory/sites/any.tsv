@@ -1,6 +1,0 @@
-file	site	decision	owner
-internal/store/statement.go	args []any, stmt(...any), and(...any), scanRow, sqlRunner x3, failedScan, cells, withColumns x2, tuple, inList (13)	STAYS: the one place where database/sql's own signature (args ...any, Scan(dest ...any)) is written; every other store file takes a statement or a scanRow	-
-internal/acp/session.go	HandleRequest returns (any, error) (1)	STAYS: the signature of the acp library's client interface	-
-internal/backends/registry/registry.go	Backend.Unwrap() any x2 (2)	STAYS: a typed form needs the capabilities declared at registration (a struct of typed capability fields that each backend fills, so no caller asserts and no backend exports a new name); its own problem	-
-internal/parity/parity.go	resultJSON any(got).(error), canonical var tree any, normalize(tree any) any, map[string]any, []any (6)	STAYS: the one error check of the generic Same, and the one walk of a decoded JSON tree of an unknown shape	-
-internal/apigen/extensions.go	type extensionSet = map[string]any (1)	STAYS: kin-openapi's Extensions type, written one time	-

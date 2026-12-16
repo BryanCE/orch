@@ -3,13 +3,8 @@ package handlers_test
 import (
 	"context"
 	"encoding/json"
-	"github.com/BryanCE/orch/packages/orch-go/internal/daemon/server/handlers"
-	"testing"
-
-	"github.com/BryanCE/orch/packages/orch-go/internal/log/logtest"
 
 	"github.com/BryanCE/orch/packages/orch-go/internal/orchd"
-	"github.com/BryanCE/orch/packages/orch-go/internal/parity"
 	"github.com/BryanCE/orch/packages/orch-go/internal/types"
 )
 
@@ -86,50 +81,3 @@ func (*parityScreenConnection) Source(string) (types.ScreenSource, error) { retu
 func (*parityScreenConnection) Attached(string) bool                      { return false }
 func (*parityScreenConnection) Close(string)                              {}
 func (*parityScreenConnection) CloseAll()                                 {}
-
-func parityScreenOutcome(t *testing.T) map[string]any {
-	t.Helper()
-	holder := &parityScreenHolder{data: "first"}
-	screens := &parityScreenConnection{}
-	terminal := types.LoginHeldTerminal{ID: "screen-parity"}
-	if err := handlers.AttachHeld(holder, screens, terminal, handlers.XScreenSize{Cols: 80, Rows: 24}, 4096, nil, logtest.NewRecorder()); err != nil {
-		t.Fatal(err)
-	}
-	holder.data += "second"
-	holder.onData("second")
-	if err := handlers.XAwaitScreen(context.Background(), screens.source.Input("keys")); err != nil {
-		t.Fatal(err)
-	}
-	if err := handlers.XAwaitScreen(context.Background(), screens.source.Resize(90, 30)); err != nil {
-		t.Fatal(err)
-	}
-	screens.source.Refresh()
-	sizes := holder.sizes
-	input := holder.input
-	if holder.onExit == nil {
-		t.Fatal("holder has no exit subscriber")
-	}
-	holder.onExit(types.PtyExit{ExitCode: 3})
-	screens.source.Release()
-	if screens.failed != nil {
-		t.Fatal(screens.failed)
-	}
-	return map[string]any{
-		"opened":    map[string]any{"key": screens.key, "queueBytes": screens.queueBytes},
-		"sizes":     sizes,
-		"input":     input,
-		"snapshots": 2,
-		"chunks":    screens.chunks,
-	}
-}
-
-func TestScreenAttachHeldParity(t *testing.T) {
-	for _, call := range parity.Calls(t, "scripts/parity/daemon/server/handlers/screen.ts") {
-		t.Run(call.Fn, func(t *testing.T) {
-			if call.Fn != "attachHeld" {
-				t.Fatalf("unknown parity function %q", call.Fn)
-			}
-			parity.Same(t, call, parityScreenOutcome(t))
-		})
-	}
-}

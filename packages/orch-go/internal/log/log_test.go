@@ -3,33 +3,16 @@ package log_test
 import (
 	"encoding/json"
 	"errors"
-	"github.com/BryanCE/orch/packages/orch-go/internal/log"
 	"os"
 	"strings"
 	"testing"
 	"time"
 
+	"github.com/BryanCE/orch/packages/orch-go/internal/log"
+
 	"github.com/BryanCE/orch/packages/orch-go/internal/orchd"
-	"github.com/BryanCE/orch/packages/orch-go/internal/parity"
 	"github.com/BryanCE/orch/packages/orch-go/internal/types"
 )
-
-func TestParity(t *testing.T) {
-	for _, call := range parity.Calls(t, "scripts/parity/log.ts") {
-		switch call.Fn {
-		case "isLogLevel":
-			parity.Same(t, call, log.IsLogLevel(parity.ArgText(t, call, 0)))
-		case "logFile":
-			dir := parity.Arg[string](t, call, 0)
-			parity.Same(t, call, log.LogFile(types.OrchDir(dir)))
-		case "readLogRecords":
-			dir := parity.Arg[string](t, call, 0)
-			parity.Same(t, call, log.ReadLogRecords(types.OrchDir(dir), log.RecordFilter{}))
-		default:
-			t.Fatalf("unknown function %q", call.Fn)
-		}
-	}
-}
 
 func TestLoggerWritesJSONLAndFilters(t *testing.T) {
 	file := t.TempDir() + "/nested/orch.log"

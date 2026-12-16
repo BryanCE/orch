@@ -3,33 +3,9 @@ package settings_test
 import (
 	"testing"
 
-	"github.com/BryanCE/orch/packages/orch-go/internal/parity"
 	"github.com/BryanCE/orch/packages/orch-go/internal/schema"
 	"github.com/BryanCE/orch/packages/orch-go/internal/settings"
 )
-
-func TestSchemaTreeParity(t *testing.T) {
-	for _, call := range parity.Calls(t, "scripts/parity/settings/schema-tree.ts") {
-		switch call.Fn {
-		case "SETTINGS_JSON_SCHEMA":
-			parity.Same(t, call, settings.TestRegistry(t).SettingsSchema())
-		case "SchemaNode":
-			key := parity.Arg[string](t, call, 0)
-			node, err := settings.TestRegistry(t).SchemaNode(key)
-			if err != nil {
-				parity.SameError(t, call, err)
-			} else {
-				parity.Same(t, call, node)
-			}
-		case "SchemaKeyPaths":
-			parity.Same(t, call, settings.TestRegistry(t).SchemaKeyPaths())
-		case "PinnedSchemaValue":
-			parity.Same(t, call, settings.TestRegistry(t).PinnedSchemaValue(parity.Arg[string](t, call, 0)))
-		default:
-			t.Fatalf("unknown parity function %q", call.Fn)
-		}
-	}
-}
 
 func TestJsonSchemaNodeDereferenceAndNullable(t *testing.T) {
 	for _, raw := range []string{

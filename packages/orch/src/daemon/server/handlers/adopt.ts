@@ -9,11 +9,11 @@ import type { DaemonState } from "../state.ts";
 
 /** `adopt-agent`: record the agent with the process its pane runs. An agent in a pane orch cannot
  *  read has no process orch can watch, and a row for it would read as dead at once. */
-export function adoptAgent(state: DaemonState, params: ParamsOf<"adopt-agent">): ResultOf<"adopt-agent"> {
+export async function adoptAgent(state: DaemonState, params: ParamsOf<"adopt-agent">): Promise<ResultOf<"adopt-agent">> {
   const backend = getBackend(params.backendId);
   if (backend === undefined) throw new Error(`cannot adopt ${params.name}: it sits in no pane orch can read, so orch cannot watch it. Spawn it with orch instead.`);
   const { key, harnessId, backendId, handle, cwd, name, space, model, thinking, spawner, owner, worktree } = params;
-  const running = backend.process.running(handle);
+  const running = await backend.process.running(handle);
   registerSpawnedAgent(state.directory, {
     form: params.form, key, harnessId, backendId, handle, cwd, name, model, spawner,
     // orch did not launch it, so it reports its own project.

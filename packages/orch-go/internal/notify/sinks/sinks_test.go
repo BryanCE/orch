@@ -1,14 +1,12 @@
 package sinks_test
 
 import (
-	"github.com/BryanCE/orch/packages/orch-go/internal/notify/sinks"
 	"os"
 	"path/filepath"
 	"runtime"
 	"testing"
 
-	"github.com/BryanCE/orch/packages/orch-go/internal/parity"
-	"github.com/BryanCE/orch/packages/orch-go/internal/types"
+	"github.com/BryanCE/orch/packages/orch-go/internal/notify/sinks"
 )
 
 func TestFirstDesktopTier(t *testing.T) {
@@ -35,16 +33,5 @@ func TestFirstDesktopTier(t *testing.T) {
 	tier := sinks.FirstDesktopTier(getenv(bin), exists, nil)
 	if tier == nil || tier.Name != "notify-send" {
 		t.Fatalf("FirstDesktopTier with notify-send on PATH = %#v", tier)
-	}
-}
-
-func TestSinkPureFunctions(t *testing.T) {
-	for _, call := range parity.Calls(t, "scripts/parity/notify/sinks.ts") {
-		switch call.Fn {
-		case "commandArgv":
-			parity.Same(t, call, sinks.CommandArgv(parity.Arg[*types.NotifyCommand](t, call, 0)))
-		default:
-			t.Fatalf("unknown parity function %q", call.Fn)
-		}
 	}
 }

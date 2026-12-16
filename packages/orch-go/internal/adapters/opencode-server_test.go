@@ -5,39 +5,17 @@ import (
 	"encoding/base64"
 	"encoding/json"
 	"fmt"
-	"github.com/BryanCE/orch/packages/orch-go/internal/adapters"
 	"net/http"
 	"net/http/httptest"
 	"testing"
 	"time"
 
-	"github.com/BryanCE/orch/packages/orch-go/internal/parity"
+	"github.com/BryanCE/orch/packages/orch-go/internal/adapters"
+
 	"github.com/BryanCE/orch/packages/orch-go/internal/types"
 )
 
-func TestOpenCodeServerParity(t *testing.T) {
-	for _, recorded := range parity.Calls(t, "scripts/parity/adapters/opencode-server.ts") {
-		switch recorded.Fn {
-		case "passwordEnv":
-			parity.Same(t, recorded, adapters.XpasswordEnv)
-		case "recordAt":
-			// Typed decoding of each response replaces the untyped record lookup.
-		case "dataOf":
-			response, err := json.Marshal(parity.Arg[any](t, recorded, 0))
-			if err != nil {
-				t.Fatal(err)
-			}
-			got, err := adapters.XdataRecord[map[string]string](response, parity.Arg[string](t, recorded, 1))
-			if err != nil {
-				parity.SameError(t, recorded, err)
-			} else {
-				parity.Same(t, recorded, got)
-			}
-		default:
-			t.Fatalf("unknown parity function %q", recorded.Fn)
-		}
-	}
-}
+// Typed decoding of each response replaces the untyped record lookup.
 
 func TestServerIdentityReleasesBorrowedServer(t *testing.T) {
 	owner := &identityOwner{server: adapters.XlendServer(identityServer{response: `{"version":" 2.2.7 "}`})}

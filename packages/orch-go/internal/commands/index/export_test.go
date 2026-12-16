@@ -23,3 +23,5 @@ var NeedsFirstRunSetup = needsFirstRunSetup
 var RenderScores = renderScores
 
 type Integration = integration
+
+var SetupRequiredMessage = setupRequiredMessage

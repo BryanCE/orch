@@ -84,15 +84,17 @@ function typeInto(handle: HeldHandle, data: string): void {
 /** Input to a held agent goes straight into its PTY, as a terminal attached to it would send it. */
 const heldInput: AgentInputRole<HeldHandle> = {
   shell: hostShellDialect(),
-  submit: (handle, text) => {
+  submit: (handle, text) => new Promise<void>((typed) => {
     typeInto(handle, text);
     typeInto(handle, KEY_BYTES.Enter ?? "\r");
-  },
-  sendKeys: (handle, keys) => {
+    typed();
+  }),
+  sendKeys: (handle, keys) => new Promise<void>((typed) => {
     for (const key of keys) typeInto(handle, KEY_BYTES[key] ?? key);
-  },
+    typed();
+  }),
   // Focus is a pane verb, refused before it gets here: a held agent lists no pane.
-  focus: (handle) => { throw new Error(`held agent ${handle} has no pane to bring forward`); },
+  focus: (handle) => Promise.reject(new Error(`held agent ${handle} has no pane to bring forward`)),
 };
 
 /** The PTY's program is the harness, through this host's shell: a relaunch ends it and runs the
@@ -103,7 +105,7 @@ const heldRelaunch: RelaunchRole<HeldHandle> = {
     const relaunched = await boundPtys().relaunchPid(pid, shellRun(argv).args, heldLaunchEnv(opts));
     if (relaunched === null) throw new Error(`no PTY held here runs pid ${pid}`);
     const next = String(relaunched.pid);
-    return { handle: next, process: heldBackend.process.running(next) };
+    return { handle: next, process: await heldBackend.process.running(next) };
   },
 };
 
@@ -145,8 +147,8 @@ export class HeldBackend implements Backend<HeldHandle> {
     return false;
   }
 
-  spawn(adapter: AgentAdapter, _opts: BackendSpawnOpts): HeldHandle {
-    throw new Error(`cannot spawn a held ${String(adapter.id)} agent here: only orchd holds a PTY, and it starts one when another host spawns on this one`);
+  spawn(adapter: AgentAdapter, _opts: BackendSpawnOpts): Promise<HeldHandle> {
+    return Promise.reject(new Error(`cannot spawn a held ${String(adapter.id)} agent here: only orchd holds a PTY, and it starts one when another host spawns on this one`));
   }
 }
 
@@ -176,23 +178,23 @@ export function heldAgentEnv(opts: BackendSpawnOpts): Record<string, string> {
   return agentLaunchEnv(opts, HELD_ENVIRONMENT_STAMP);
 }
 
-function launchedHere(pid: number): LaunchedAgent {
+async function launchedHere(pid: number): Promise<LaunchedAgent> {
   const handle = String(pid);
-  const running = heldBackend.process.running(handle);
+  const running = await heldBackend.process.running(handle);
   return { handle, process: hostedHere(running.pid, running.startToken) };
 }
 
 /** Record a process orchd started for a new held agent, with its pid as the handle. A key the
  *  store already holds fails on the registration conflict. */
-export function recordHeldAgent(adapter: AgentAdapter, opts: BackendSpawnOpts, key: string, pid: number): LaunchedAgent {
-  const launched = launchedHere(pid);
+export async function recordHeldAgent(adapter: AgentAdapter, opts: BackendSpawnOpts, key: string, pid: number): Promise<LaunchedAgent> {
+  const launched = await launchedHere(pid);
   registerSpawnedAgent(opts.orchDir, unplacedRegistration(heldBackend, adapter.id, key, opts, launched));
   return launched;
 }
 
 /** Record a new process and handle for a held agent the store already holds. */
-export function recordHeldProcess(opts: BackendSpawnOpts, key: string, pid: number): LaunchedAgent {
-  const launched = launchedHere(pid);
+export async function recordHeldProcess(opts: BackendSpawnOpts, key: string, pid: number): Promise<LaunchedAgent> {
+  const launched = await launchedHere(pid);
   const agent = placeHere(opts.orchDir, key);
   const now = Date.now();
   recordProcess(opts.orchDir, agent, now, launched.process);
@@ -204,7 +206,7 @@ export function recordHeldProcess(opts: BackendSpawnOpts, key: string, pid: numb
 export type HeldRecording = "new-agent" | "existing-agent";
 
 /** Record a held process the way `recording` says. */
-export function recordHeld(recording: HeldRecording, adapter: AgentAdapter, opts: BackendSpawnOpts, key: string, pid: number): LaunchedAgent {
+export function recordHeld(recording: HeldRecording, adapter: AgentAdapter, opts: BackendSpawnOpts, key: string, pid: number): Promise<LaunchedAgent> {
   switch (recording) {
     case "new-agent":
       return recordHeldAgent(adapter, opts, key, pid);
@@ -230,7 +232,7 @@ export async function startHeldAgent(holder: PtyHolder, adapter: AgentAdapter, o
     env: heldLaunchEnv(opts),
   });
   try {
-    return recordHeld(recording, adapter, opts, key, pid);
+    return await recordHeld(recording, adapter, opts, key, pid);
   } catch (error: unknown) {
     // An agent orch cannot record is one nothing could reach or close.
     holder.kill(key);

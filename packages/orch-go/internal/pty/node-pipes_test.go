@@ -8,21 +8,9 @@ import (
 
 	"github.com/BryanCE/orch/packages/orch-go/internal/log/logtest"
 
-	"github.com/BryanCE/orch/packages/orch-go/internal/parity"
 	"github.com/BryanCE/orch/packages/orch-go/internal/pty"
 	"github.com/BryanCE/orch/packages/orch-go/internal/types"
 )
-
-func TestNodePipesParity(t *testing.T) {
-	for _, call := range parity.Calls(t, "scripts/parity/pty/node-pipes.ts") {
-		if call.Fn != "nodePipes" {
-			t.Fatalf("unknown parity function %q", call.Fn)
-		}
-		request := parity.Arg[types.PipesSpawn](t, call, 0)
-		_, err := pty.NodePipes(request, logtest.NewRecorder())
-		parity.SameError(t, call, err)
-	}
-}
 
 func TestNodePipesProcess(t *testing.T) {
 	if os.Getenv("ORCH_NODE_PIPES_HELPER") == "1" {

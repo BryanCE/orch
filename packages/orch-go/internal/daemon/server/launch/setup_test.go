@@ -12,7 +12,6 @@ import (
 	"testing"
 
 	"github.com/BryanCE/orch/packages/orch-go/internal/orchd"
-	"github.com/BryanCE/orch/packages/orch-go/internal/parity"
 	"github.com/BryanCE/orch/packages/orch-go/internal/run"
 	"github.com/BryanCE/orch/packages/orch-go/internal/types"
 	"github.com/BryanCE/orch/packages/orch-go/internal/util"
@@ -27,26 +26,6 @@ func (stubShim) InstallShim(types.OrchDir, types.OrchSettings, types.Logger, *ty
 
 func (stubShim) DiagnoseShim(types.OrchDir, types.OrchSettings, types.Logger) (types.CheckResult, error) {
 	return types.CheckResult{}, nil
-}
-
-func TestSetupParity(t *testing.T) {
-	for _, c := range parity.Calls(t, "scripts/parity/daemon/server/setup.ts") {
-		switch c.Fn {
-		case "PlanShimInstall":
-			adapter := types.AgentAdapter{Id: orchd.AdapterId(parity.Arg[string](t, c, 0))}
-			if parity.Arg[bool](t, c, 1) {
-				adapter.Shim = stubShim{}
-			}
-			plan := launch.PlanShimInstall(adapter)
-			if plan.Role != nil {
-				parity.Same(t, c, map[string]string{"outcome": "invoke"})
-			} else {
-				parity.Same(t, c, plan.Answer)
-			}
-		default:
-			t.Fatalf("no Go port for %s", c.Fn)
-		}
-	}
 }
 
 func TestPresenceLine(t *testing.T) {

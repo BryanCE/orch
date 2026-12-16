@@ -63,7 +63,7 @@ describe("status rendering has one row shape and one table renderer", () => {
     expect(remoteTable).toContain("remote");
   });
 
-  test("the fleet builds one row per presence record and needs no caller to do it", () => {
+  test("the fleet builds one row per presence record and needs no caller to do it", async () => {
     const root = tempOrchDir("orch-status-rows-");
     tempDirs.push(root);
     process.env.ORCH_DIR = root;
@@ -71,7 +71,7 @@ describe("status rendering has one row shape and one table renderer", () => {
       seedStatus(root, key, { agent: "pi", state: "idle" });
     }
     const settings = testServices({ orchDir: root, settings: {} }).settings.current();
-    const fleet = buildFleetStatus(settings, { directory: root, caller: null });
+    const fleet = await buildFleetStatus(settings, { directory: root, caller: null });
     expect(fleet.rows).toHaveLength(3);
     expect(fleet.names).toEqual({
       agents: { fleet00001: "fleet00001", fleet00002: "fleet00002", fleet00003: "fleet00003" },

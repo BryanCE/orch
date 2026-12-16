@@ -46,19 +46,19 @@ function landingSetting(directory: OrchDir, mail: OrchSettings["mail"], from: st
  *  human is in the recipient's pane and the recipient watches it, because keys typed there go
  *  out with whatever the human types. With no watch open, the stream reaches no one, so the
  *  input does. */
-export function messageLanding(directory: OrchDir, mail: OrchSettings["mail"], from: string, target: HereAgent, watched: boolean): Exclude<MailDelivery, "prompt-unless-focused"> {
+export async function messageLanding(directory: OrchDir, mail: OrchSettings["mail"], from: string, target: HereAgent, watched: boolean): Promise<Exclude<MailDelivery, "prompt-unless-focused">> {
   const setting = landingSetting(directory, mail, from, target);
   if (setting !== "prompt-unless-focused") return setting;
-  return watched && targetPaneFocused(directory, target) ? "events" : "prompt";
+  return watched && await targetPaneFocused(directory, target) ? "events" : "prompt";
 }
 
 /** Whether the human is in the target's pane now, as the plexer reports it. */
-function targetPaneFocused(directory: OrchDir, target: HereAgent): boolean {
+async function targetPaneFocused(directory: OrchDir, target: HereAgent): Promise<boolean> {
   const route = resolveTargetRoute(directory, target);
   const inventory = route?.backend.placementInventory;
   if (route === undefined || !inventory) return false;
   const handle = String(route.handle);
-  return inventory.list().some((pane) => String(pane.handle) === handle && pane.focused);
+  return (await inventory.list()).some((pane) => String(pane.handle) === handle && pane.focused);
 }
 
 /** The full text of one message the caller sent or received, named by its id or the start of it. */

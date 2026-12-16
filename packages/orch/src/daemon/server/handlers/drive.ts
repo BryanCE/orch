@@ -32,9 +32,9 @@ import type { SignalOutcome } from "../../../types/host.ts";
 import type { HereAgent } from "../../../types/agent-place.ts";
 
 /** End the turn of an agent orchd aborted through a channel nothing reports from. */
-function recordAbortedTurn(state: DaemonState, key: string): void {
+async function recordAbortedTurn(state: DaemonState, key: string): Promise<void> {
   if (!isTurnState(selectAgentStatus(state.directory, key)?.state)) return;
-  acceptStatusReport(state.directory, key, { state: "aborted", finishedAt: Date.now() }, (event) => { publishFromOrchd(state, event); });
+  await acceptStatusReport(state.directory, key, { state: "aborted", finishedAt: Date.now() }, (event) => { publishFromOrchd(state, event); });
 }
 
 /** Cancel the current turn of an agent this orchd runs through the control dispatcher. */
@@ -44,7 +44,7 @@ async function abortHere(state: DaemonState, agent: HereAgent): Promise<ResultOf
     if (outcome.reason !== "no-pane" && outcome.reason !== "no-environment-role") throw new Error(outcome.text);
     return { ...outcome, reason: outcome.reason };
   }
-  if (outcome.ack === "none") recordAbortedTurn(state, agent.id);
+  if (outcome.ack === "none") await recordAbortedTurn(state, agent.id);
   return { outcome: "aborted" };
 }
 
@@ -69,8 +69,8 @@ function releaseWorktree(state: DaemonState, agent: HereAgent): void {
 
 /** End an agent this orchd runs: signal its process and close its pane, then record the
  *  ending here. One already ended is a no-op, as a close is. */
-function closeHere(state: DaemonState, agent: HereAgent, actor: string | null): SignalOutcome {
-  const wire = closeTargetOfAgent(state.directory, agent, (address, backendId) => state.services.logger.warn("close.unknown-backend", { backend: backendId, handle: address }));
+async function closeHere(state: DaemonState, agent: HereAgent, actor: string | null): Promise<SignalOutcome> {
+  const wire = await closeTargetOfAgent(state.directory, agent, (address, backendId) => state.services.logger.warn("close.unknown-backend", { backend: backendId, handle: address }));
   if (wire === null) return "gone";
   const record = { key: agent.id, ...(actor === null ? {} : { actor }) };
   const endSession = (): void => {
@@ -85,7 +85,7 @@ function closeHere(state: DaemonState, agent: HereAgent, actor: string | null): 
     return "signalled";
   }
   const timeouts = state.services.settings.current().timeouts;
-  const attempt = attemptClose(closeTargetOf(wire), { exitPollMs: timeouts.exit_poll_ms, closeExitMs: timeouts.close_exit_ms });
+  const attempt = await attemptClose(closeTargetOf(wire), { exitPollMs: timeouts.exit_poll_ms, closeExitMs: timeouts.close_exit_ms });
   if (attempt.failure !== null) throw new Error(attempt.failure);
   endSession();
   closeAgent(state, record);
@@ -98,7 +98,7 @@ function closeHere(state: DaemonState, agent: HereAgent, actor: string | null): 
 export async function closeAnywhere(state: DaemonState, params: ParamsOf<"agent-closed">): Promise<ResultOf<"agent-closed">> {
   const actor = params.actor ?? null;
   return await atAgentHost(state, params.key, {
-    here: (agent) => ({ outcome: closeHere(state, agent, actor) }),
+    here: async (agent) => ({ outcome: await closeHere(state, agent, actor) }),
     there: async (link) => {
       const { outcome } = await driveOnHost(state, link, { action: "close", key: params.key, actor });
       closeAgent(state, params);
@@ -130,13 +130,13 @@ export async function peerDrive(state: DaemonState, params: ParamsOf<"peer-drive
     case "clear":
       return { action: "clear", ...await clearHere(state, agent) };
     case "rename":
-      return { action: "rename", ...renameHere(state, agent, params.name) };
+      return { action: "rename", ...await renameHere(state, agent, params.name) };
     case "abort":
       return { action: "abort", aborted: await abortHere(state, agent) };
     case "close":
-      return { action: "close", outcome: closeHere(state, agent, actor) };
+      return { action: "close", outcome: await closeHere(state, agent, actor) };
     case "pane":
-      return { action: "pane", outcome: paneHere(state, agent, params.pane) };
+      return { action: "pane", outcome: await paneHere(state, agent, params.pane) };
     case "wait":
       return { action: "wait", ...await waitHere(state, agent.id, params.until, params.timeoutMs) };
     default: {

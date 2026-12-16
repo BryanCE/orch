@@ -3,7 +3,7 @@
 // about cannot be reached through orch, and a host the user reaches with a key of their
 // own never sees orch's.
 import { appendFileSync, chmodSync, existsSync, mkdirSync, readFileSync } from "node:fs";
-import { execFileSync } from "node:child_process";
+import { runCommand } from "../command.ts";
 import { join } from "node:path";
 import { hostIdentity } from "./identity.ts";
 import type { OrchDir } from "../types/core.ts";
@@ -31,11 +31,11 @@ function ensureSshDir(files: OrchSshFiles): void {
 /** orch's public key, made the first time it is asked for. It has no passphrase: orchd
  *  dials hosts with no one at a prompt, which is why a host's authorized_keys pins it
  *  to `orch host serve` and nothing else. */
-export function orchPublicKey(orchDir: OrchDir, links: OrchSettings["links"]): string {
+export async function orchPublicKey(orchDir: OrchDir, links: OrchSettings["links"]): Promise<string> {
   const files = orchSshFiles(orchDir);
   if (!existsSync(files.key)) {
     ensureSshDir(files);
-    execFileSync(links.ssh_keygen_command, ["-q", "-t", "ed25519", "-N", "", "-C", `orch@${hostIdentity().name}`, "-f", files.key], { stdio: ["ignore", "ignore", "pipe"], windowsHide: true });
+    await runCommand(links.ssh_keygen_command, ["-q", "-t", "ed25519", "-N", "", "-C", `orch@${hostIdentity().name}`, "-f", files.key]);
   }
   return readFileSync(files.publicKey, "utf8").trim();
 }
@@ -60,16 +60,16 @@ export interface HostScan {
 }
 
 /** The keys a host presents right now, each with the fingerprint a person checks. */
-export function scanHostKeys(host: HostSettings, links: OrchSettings["links"]): HostScan {
+export async function scanHostKeys(host: HostSettings, links: OrchSettings["links"]): Promise<HostScan> {
   const args = ["-T", String(links.connect_timeout_s), ...(host.port === undefined ? [] : ["-p", String(host.port)]), destinationHost(host.dest)];
-  const scanned = execFileSync(links.ssh_keyscan_command, args, { encoding: "utf8", stdio: ["ignore", "pipe", "pipe"], windowsHide: true });
-  const lines = scanned.split(/\r?\n/).map((line) => line.trim()).filter((line) => line !== "");
+  const scanned = await runCommand(links.ssh_keyscan_command, args);
+  const lines = scanned.stdout.split(/\r?\n/).map((line) => line.trim()).filter((line) => line !== "");
   // ssh-keyscan writes `# host:port SSH-2.0-...` for each key it asked for.
   const banner = lines.find((line) => line.startsWith("#"))?.split(/\s+/)[2] ?? null;
-  const keys = lines.filter((line) => !line.startsWith("#")).map((line) => ({
+  const keys = await Promise.all(lines.filter((line) => !line.startsWith("#")).map(async (line) => ({
     line,
-    fingerprint: execFileSync(links.ssh_keygen_command, ["-lf", "-"], { input: `${line}\n`, encoding: "utf8", windowsHide: true }).trim(),
-  }));
+    fingerprint: (await runCommand(links.ssh_keygen_command, ["-lf", "-"], { input: `${line}\n` })).stdout.trim(),
+  })));
   return { keys, banner };
 }
 
@@ -83,11 +83,11 @@ function knownHostsName(host: HostSettings): string {
 }
 
 /** Trust these keys for a host's links from now on, in place of any it presented before. */
-export function trustHostKeys(orchDir: OrchDir, host: HostSettings, links: OrchSettings["links"], keys: readonly HostKey[]): void {
+export async function trustHostKeys(orchDir: OrchDir, host: HostSettings, links: OrchSettings["links"], keys: readonly HostKey[]): Promise<void> {
   const files = orchSshFiles(orchDir);
   ensureSshDir(files);
   if (existsSync(files.knownHosts)) {
-    execFileSync(links.ssh_keygen_command, ["-R", knownHostsName(host), "-f", files.knownHosts], { stdio: "ignore", windowsHide: true });
+    await runCommand(links.ssh_keygen_command, ["-R", knownHostsName(host), "-f", files.knownHosts]);
   }
   appendFileSync(files.knownHosts, keys.map((key) => `${key.line}\n`).join(""), { mode: PRIVATE_FILE_MODE });
 }

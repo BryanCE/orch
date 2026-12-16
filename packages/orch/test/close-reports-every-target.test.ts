@@ -10,6 +10,7 @@ import { PRESENCE_SCHEMA } from "../src/presence/schema.ts";
 import { spawnedRecords } from "../src/presence/store.ts";
 import { orm } from "../src/store/connection.ts";
 import { isRecord } from "../src/util.ts";
+import { answering } from "./helpers/answering.ts";
 import { FakePanedBackend, fakePane, withRegisteredBackendAsync } from "./helpers/backend.ts";
 import { seedSpace } from "./helpers/space.ts";
 import { writeSettingsFixture } from "./helpers/settings.ts";
@@ -118,7 +119,7 @@ describe("close reports an outcome for every target it was given (U2)", () => {
     // A plexer that lists the pane and refuses to close it: the close is asked
     // for, fails, and the row survives - exactly the reported case.
     const backend = new FakePanedBackend({ id: "headless", panes: [fakePane("w7:p2C")] });
-    backend.placement.close = (): never => { throw new Error("herdr refused: pane is busy"); };
+    backend.placement.close = answering((): never => { throw new Error("herdr refused: pane is busy"); });
 
     const payload = await closeAll(dir, backend);
 

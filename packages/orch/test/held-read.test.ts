@@ -83,8 +83,8 @@ async function heldFar(id: string, hostName?: string): Promise<HeldFar> {
 }
 
 /** What the far agent's bridge reports to its own orchd, as it would over that host's socket. */
-function farReports(held: HeldFar, patch: StatusPatch): void {
-  acceptStatusReport(held.far.orchDir, held.key, patch, (event) => { publishFromOrchd(held.far.state, event); });
+async function farReports(held: HeldFar, patch: StatusPatch): Promise<void> {
+  await acceptStatusReport(held.far.orchDir, held.key, patch, (event) => { publishFromOrchd(held.far.state, event); });
 }
 
 async function read(held: HeldFar, reading: ParamsOf<"agent-read">["read"]): Promise<ResultOf<"agent-read">> {
@@ -92,7 +92,7 @@ async function read(held: HeldFar, reading: ParamsOf<"agent-read">["read"]): Pro
 }
 
 /** What the far orchd reads of its own agent: the answer a caller on that host gets. */
-function readThere(held: HeldFar, reading: ParamsOf<"agent-read">["read"]): AgentReading {
+function readThere(held: HeldFar, reading: ParamsOf<"agent-read">["read"]): Promise<AgentReading> {
   return readAgent(agentReaderOf(held.far.state), placeHere(held.far.orchDir, held.key), reading);
 }
 
@@ -120,16 +120,16 @@ describe("reading an agent held on another host, from this host's orchd", () => 
   test("peek reads the far PTY's screen, and names the host", async () => {
     const held = await heldFar("read-peek");
     held.pty.emit("pi> ready for work\r\n");
-    await until("the far terminal", () => JSON.stringify(readThere(held, { kind: "screen", lines: 50 })).includes("ready for work"));
+    await until("the far terminal", () => held.far.state.held.text({ kind: "agent", agent: placeHere(held.far.orchDir, held.key) }, 50).includes("ready for work"));
     const answer = await read(held, { kind: "screen", lines: 50 });
     expect(answer.host).toBe("box");
-    expect(answer.reading).toEqual(readThere(held, { kind: "screen", lines: 50 }));
+    expect(answer.reading).toEqual(await readThere(held, { kind: "screen", lines: 50 }));
     expect(answer.reading).toMatchObject({ kind: "screen", lookup: { kind: "found", handle: held.key } });
   });
 
   test("result reads what the far agent reported there", async () => {
     const held = await heldFar("read-result");
-    farReports(held, { state: "working", dispatchId: "d-far" });
+    await farReports(held, { state: "working", dispatchId: "d-far" });
     acceptResultReport(held.far.orchDir, held.key, { text: "the far work is done", dispatchId: "d-far", finishedAt: Date.now() });
     drainWrites(held.far.orchDir);
     const answer = await read(held, { kind: "result" });
@@ -149,7 +149,7 @@ describe("reading an agent held on another host, from this host's orchd", () => 
     held.far.state.services.logger.forAgent(held.key).info("far.work", { step: 1 });
     for (const reading of [{ kind: "tail", lines: 10 }, { kind: "session" }, { kind: "log" }] as const) {
       const answer = await read(held, reading);
-      expect(answer).toEqual({ host: "box", reading: readThere(held, reading) });
+      expect(answer).toEqual({ host: "box", reading: await readThere(held, reading) });
     }
   });
 
@@ -166,8 +166,8 @@ describe("following an agent held on another host, from this host's orchd", () =
     const held = await heldFar("follow-events");
     const events: NotifyEvent[] = [];
     subscriptions.push(subscribeEvents(held.near.directory, { timeoutMs: SETTINGS_DEFAULTS.daemon.request_timeout_ms, place: { seq: 0, log: eventLogId(held.near.directory) } }, (event) => { events.push(event); }));
-    farReports(held, { state: "idle" });
-    farReports(held, { state: "working", task: "build the far thing" });
+    await farReports(held, { state: "idle" });
+    await farReports(held, { state: "working", task: "build the far thing" });
     await until("the far transition here", () => events.some((event) => event.key === held.key && event.newState === "working"));
     const working = events.find((event) => event.key === held.key && event.newState === "working");
     expect(working).toMatchObject({ type: "transition", oldState: "idle", newState: "working", task: "build the far thing" });
@@ -252,8 +252,8 @@ describe("the status row of an agent held on another host", () => {
   test("shows what the far orchd knows: held there, the model it runs now, its state, task and cost", async () => {
     const held = await heldFar("status-live", "BRYAN-SWE-wsl");
     // The far agent runs a model it switched to, not the one it was launched on.
-    farReports(held, { state: "idle", model: { provider: "openai", id: "gpt-6-luna" }, thinking: "high" });
-    farReports(held, { state: "working", task: "build the far thing", cost: 1.25 });
+    await farReports(held, { state: "idle", model: { provider: "openai", id: "gpt-6-luna" }, thinking: "high" });
+    await farReports(held, { state: "working", task: "build the far thing", cost: 1.25 });
     const { row, table } = await nearStatus(held);
     expect(row).toMatchObject({
       host: held.far.greeting.host, backend: "held", paneId: null, state: "working", stateFallback: false, alive: true, exited: false,
@@ -272,14 +272,14 @@ describe("the status row of an agent held on another host", () => {
 
   test("every row says what it is, who made it, where it runs and when it was made", async () => {
     const held = await heldFar("status-who", "BryansLaptop-far");
-    farReports(held, { state: "idle" });
+    await farReports(held, { state: "idle" });
     const { table } = await nearStatus(held);
     // The far agent: spawned by this terminal, on the far host, in its directory there.
     expect(linesOf(table, held.key).under).toBe(`  spawned agent | spawned by you | BryansLaptop-far:${held.far.orchDir} | created 0s ago`);
     // This terminal: a root, started here, on this host.
     expect(linesOf(table, held.you).under).toBe(`  operator terminal | started here, this is you | ${hostIdentity().name}:${process.cwd()} | created 0s ago`);
     // On the far orchd, the same agent names the host that asked for it.
-    const there = fleetStatus(held.far.state, null);
+    const there = await fleetStatus(held.far.state, null);
     expect(statusRow(there.rows, held.key).askedBy).toBe(hostIdentity().name);
     const farTable = formatStatusTable(there, { all: true, host: false, callerId: null, columns: new Set(), now: 0 });
     expect(linesOf(farTable, held.key).under).toBe(`  spawned agent | asked for by host ${hostIdentity().name}, no spawner recorded | ${hostIdentity().name}:${held.far.orchDir} | created 0s ago`);
@@ -288,8 +288,8 @@ describe("the status row of an agent held on another host", () => {
   test("keeps the state its host last reported while the link is down, and says the host is offline and since when", async () => {
     const held = await heldFar("status-offline");
     // A first report is no transition, so no event carries it; the change to working does.
-    farReports(held, { state: "idle" });
-    farReports(held, { state: "working", task: "build the far thing" });
+    await farReports(held, { state: "idle" });
+    await farReports(held, { state: "working", task: "build the far thing" });
     expect((await nearStatus(held)).row.state).toBe("working");
     held.near.hosts.link("box").close();
     await until("the link down", () => held.near.hosts.link("box").current().kind === "down");
@@ -303,7 +303,7 @@ describe("the status row of an agent held on another host", () => {
 
   test("an agent that ended because its host's orchd restarted says so", async () => {
     const held = await heldFar("status-restart");
-    farReports(held, { state: "idle" });
+    await farReports(held, { state: "idle" });
     // The far orchd restarts: the PTYs it held end with it, each agent saying why.
     endHeldAgents(held.far.state, "restarted");
     await until("the ending here", () => agentView(held.near.directory, held.key)?.endedAt != null);

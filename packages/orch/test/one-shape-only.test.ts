@@ -29,8 +29,8 @@ describe("one current shape only", () => {
     expect(result.detail).toContain("malformed presence record");
   });
 
-  test("doctor backend reports have one detection spelling", () => {
-    const result = describeBackendEnvironments([], null);
+  test("doctor backend reports have one detection spelling", async () => {
+    const result = await describeBackendEnvironments([], null);
     expect(result.backends?.every((backend) => !("available" in backend))).toBe(true);
   });
 });

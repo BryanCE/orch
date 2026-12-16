@@ -6,7 +6,7 @@ import { ancestorPids, processStartToken } from "../src/process-identity.ts";
 import { readMail, messageLanding } from "../src/daemon/server/mail.ts";
 import { message } from "../src/daemon/server/handlers/write.ts";
 import { placeHere } from "../src/process-place.ts";
-import { FakePanedBackend, fakePane, withRegisteredBackend } from "./helpers/backend.ts";
+import { FakePanedBackend, fakePane, withRegisteredBackendAsync } from "./helpers/backend.ts";
 import type { MailDelivery } from "../src/types/settings.ts";
 import { isLeadingOrch, pairOrchs, peerOrchs, unpairOrchs } from "../src/daemon/server/peer-orchs.ts";
 import { agentById, getOrCreateSessionAgent } from "../src/store/agent-rows.ts";
@@ -153,36 +153,36 @@ describe("where messages between two leading orchs land", () => {
     return { web, api, backend: new FakePanedBackend({ panes: [fakePane("pane-api", { focused })] }) };
   }
 
-  test("follows mail.to_orch, never mail.to_worker", () => {
+  test("follows mail.to_orch, never mail.to_worker", async () => {
     const directory = fixture();
     const { web, api } = orchInPane(directory, false);
 
-    expect(messageLanding(directory, mail("events"), web, placeHere(directory, api), true)).toBe("events");
+    expect(await messageLanding(directory, mail("events"), web, placeHere(directory, api), true)).toBe("events");
   });
 
-  test("goes to the monitor while the human is in the other orch's pane and it watches", () => {
+  test("goes to the monitor while the human is in the other orch's pane and it watches", async () => {
     const directory = fixture();
     const { web, api, backend } = orchInPane(directory, true);
 
-    const landing = withRegisteredBackend(backend, () => messageLanding(directory, mail("prompt-unless-focused"), web, placeHere(directory, api), true));
+    const landing = await withRegisteredBackendAsync(backend, () => messageLanding(directory, mail("prompt-unless-focused"), web, placeHere(directory, api), true));
 
     expect(landing).toBe("events");
   });
 
-  test("types into the other orch's input while the human is in its pane and it watches nothing", () => {
+  test("types into the other orch's input while the human is in its pane and it watches nothing", async () => {
     const directory = fixture();
     const { web, api, backend } = orchInPane(directory, true);
 
-    const landing = withRegisteredBackend(backend, () => messageLanding(directory, mail("prompt-unless-focused"), web, placeHere(directory, api), false));
+    const landing = await withRegisteredBackendAsync(backend, () => messageLanding(directory, mail("prompt-unless-focused"), web, placeHere(directory, api), false));
 
     expect(landing).toBe("prompt");
   });
 
-  test("types into the other orch's input while its pane is not in view", () => {
+  test("types into the other orch's input while its pane is not in view", async () => {
     const directory = fixture();
     const { web, api, backend } = orchInPane(directory, false);
 
-    const landing = withRegisteredBackend(backend, () => messageLanding(directory, mail("prompt-unless-focused"), web, placeHere(directory, api), true));
+    const landing = await withRegisteredBackendAsync(backend, () => messageLanding(directory, mail("prompt-unless-focused"), web, placeHere(directory, api), true));
 
     expect(landing).toBe("prompt");
   });

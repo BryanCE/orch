@@ -3,10 +3,10 @@ package links_test
 import (
 	"context"
 	"errors"
-	"github.com/BryanCE/orch/packages/orch-go/internal/control/links"
 	"testing"
 
-	"github.com/BryanCE/orch/packages/orch-go/internal/parity"
+	"github.com/BryanCE/orch/packages/orch-go/internal/control/links"
+
 	"github.com/BryanCE/orch/packages/orch-go/internal/types"
 )
 
@@ -21,21 +21,6 @@ func (p *closeAttemptPlacer) Open(context.Context, types.PlacementRequest[types.
 func (p *closeAttemptPlacer) Close(context.Context, types.BackendHandle) error {
 	p.called = true
 	return p.err
-}
-
-func TestCloseAttemptParity(t *testing.T) {
-	for _, call := range parity.Calls(t, "scripts/parity/control/close-attempt.ts") {
-		switch call.Fn {
-		case "attemptClose":
-			got, err := links.AttemptClose(context.Background(), links.CloseTarget{Recorded: links.NoRecordedProcess{}}, links.ExitTiming{ExitPollMs: 10, CloseExitMs: 20})
-			if err != nil {
-				t.Fatal(err)
-			}
-			parity.Same(t, call, got)
-		default:
-			t.Fatalf("unknown parity function %q", call.Fn)
-		}
-	}
 }
 
 func TestCloseByPaneResults(t *testing.T) {

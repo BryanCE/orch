@@ -163,3 +163,6 @@ func (s opencodeTerminalSession) SessionID() types.SessionId { return s.sessionI
 func NewRunningOpencodeServer(url, authorization string, reconnect time.Duration) *runningOpencodeServer {
 	return &runningOpencodeServer{url: url, authorization: authorization, exited: make(chan struct{}), listeners: make(map[serverListener]struct{}), reconnect: reconnect}
 }
+
+var CodexAdapterValue = codexAdapterValue
+var OpencodeAdapterValue = opencodeAdapterValue

@@ -146,7 +146,7 @@ async function executeHeadlessSpawn(state: DaemonState, params: ParamsOf<"spawn"
   assertSpawnPolicy(settingsFile, space, settings.agents.length, views, presence, self.id);
   assertHeadlessCapacity(settingsFile, settings, space, { views, presence });
   const maySpawn = maySpawnBelow(self, settingsFile.fleet.max_depth);
-  const viewers = planViewers({ services, settings, environment, actor: self.id });
+  const viewers = await planViewers({ services, settings, environment, actor: self.id });
   const created: CreatedAgent[] = [];
   const names = claimSpawnNames(views, presence, settings.agents.map((agent) => agent.name), space);
   for (const name of names) {
@@ -192,7 +192,7 @@ async function executeHeadlessSpawn(state: DaemonState, params: ParamsOf<"spawn"
   }
   const panes = viewers === null
     ? new Map<string, string>()
-    : openViewers(viewers, { orchDir: state.directory, logger: services.logger, cwd: environment.cwd, notes }, viewerHost(settings), created.filter((agent) => needsViewer(planFor(settings, agent.name))));
+    : await openViewers(viewers, { orchDir: state.directory, logger: services.logger, cwd: environment.cwd, notes }, viewerHost(settings), created.filter((agent) => needsViewer(planFor(settings, agent.name))));
   return spawnedResult(state.directory, settings, created, { headless: true, tab: null, panes, notes });
 }
 
@@ -223,10 +223,10 @@ async function prepareAgents(state: DaemonState, settings: SpawnSettings, names:
 }
 
 /** Create the group and hand its root place to the first prepared agent. */
-function createSpawnGroup(groupHome: GroupHomeRole, workspace: string | undefined, label: string, prepared: PreparedFleet): BackendGroup {
+async function createSpawnGroup(groupHome: GroupHomeRole, workspace: string | undefined, label: string, prepared: PreparedFleet): Promise<BackendGroup> {
   const root = prepared[0];
   try {
-    const created = groupHome.create({ workspace, cwd: root.cwd, label, env: root.env });
+    const created = await groupHome.create({ workspace, cwd: root.cwd, label, env: root.env });
     root.handle = created.rootHandle;
     return created.group;
   } catch (error: unknown) {
@@ -236,15 +236,15 @@ function createSpawnGroup(groupHome: GroupHomeRole, workspace: string | undefine
 
 /** Place every prepared agent after the first, which already holds the group's root. A place
  *  that fails to open costs that agent, never the group. Returns each failure. */
-function placeRemainingAgents(state: DaemonState, backend: Backend, prepared: readonly PreparedAgent[], place: { groupId: string; workspace: string | undefined; firstSplit: TileFirstSplit }, notes: SpawnNotes): string[] {
+async function placeRemainingAgents(state: DaemonState, backend: Backend, prepared: readonly PreparedAgent[], place: { groupId: string; workspace: string | undefined; firstSplit: TileFirstSplit }, notes: SpawnNotes): Promise<string[]> {
   const failures: string[] = [];
   for (const item of prepared.slice(1)) {
     try {
       const role = backend.groupLayout;
       if (!role) continue;
-      const tile = nextTilePlacement(role, place.groupId, place.firstSplit);
+      const tile = await nextTilePlacement(role, place.groupId, place.firstSplit);
       if (!backend.placement) throw new Error("environment cannot place an agent");
-      item.handle = backend.placement.open({ cwd: item.cwd, workspace: place.workspace, group: place.groupId, split: tile.split, targetHandle: tile.targetHandle, env: item.env }).handle;
+      item.handle = (await backend.placement.open({ cwd: item.cwd, workspace: place.workspace, group: place.groupId, split: tile.split, targetHandle: tile.targetHandle, env: item.env })).handle;
     } catch (error: unknown) {
       const message = errorMessage(error);
       state.services.logger.warn("spawn.place-failed", { name: item.name, error: message });
@@ -298,9 +298,9 @@ async function launchPrepared(state: DaemonState, prepared: readonly PreparedAge
 /** Where this spawn lands, and whether it fits there. orch's own grouping and the plexer's
  *  coordinate are never interchanged: capacity, names and the agent record are orch's; the
  *  group and placement requests take the coordinate. */
-function placeSpawn(state: DaemonState, settings: SpawnSettings, backend: Backend, self: CallerSelf, environment: AgentEnvironment): SpawnPlacement {
+async function placeSpawn(state: DaemonState, settings: SpawnSettings, backend: Backend, self: CallerSelf, environment: AgentEnvironment): Promise<SpawnPlacement> {
   const settingsFile = state.services.settingsFor(projectDirectory(state.directory, self.id, settings.cwd)).settings;
-  const placement = resolveSpawnPlacement({
+  const placement = await resolveSpawnPlacement({
     services: state.services, backend, space: settings.space ?? self.space,
     packRootId: self.view?.rootAgentId ?? null,
     callerPlexer: environment.plexer,
@@ -315,23 +315,23 @@ function placeSpawn(state: DaemonState, settings: SpawnSettings, backend: Backen
 
 /** Seat the fleet in the home it was owed: the root group takes the fleet's label and the first
  *  agent takes the root place, so the home opens with the fleet in it and no empty group beside it. */
-function seatFleetInHome(backend: Backend, groupHome: GroupHomeRole, home: CreatedHome, label: string, prepared: PreparedFleet): BackendGroup {
-  groupHome.rename(home.rootGroup, label);
+async function seatFleetInHome(backend: Backend, groupHome: GroupHomeRole, home: CreatedHome, label: string, prepared: PreparedFleet): Promise<BackendGroup> {
+  await groupHome.rename(home.rootGroup, label);
   prepared[0].handle = home.rootHandle;
-  const group = findGroupInSpace(backend, home.coordinate, home.rootGroup);
+  const group = await findGroupInSpace(backend, home.coordinate, home.rootGroup);
   if (!group) throw new SpawnRefusalError(`${backend.id} opened home ${home.coordinate} but does not list its root group ${home.rootGroup}`);
   return group;
 }
 
 /** The group this fleet fills and the coordinate it sits at. A fleet owed a home opens one and
  *  takes its root group; any other fleet opens a group where placement put it. */
-function seatFleet(state: DaemonState, seat: { backend: Backend; groupHome: GroupHomeRole; placement: SpawnPlacement; self: CallerSelf }, settings: SpawnSettings, label: string, prepared: PreparedFleet): { group: BackendGroup; workspace: string | undefined } {
+async function seatFleet(state: DaemonState, seat: { backend: Backend; groupHome: GroupHomeRole; placement: SpawnPlacement; self: CallerSelf }, settings: SpawnSettings, label: string, prepared: PreparedFleet): Promise<{ group: BackendGroup; workspace: string | undefined }> {
   const { backend, groupHome, placement, self } = seat;
   if (placement.homeToOpen === null) {
-    return { group: createSpawnGroup(groupHome, placement.workspace, label, prepared), workspace: placement.workspace };
+    return { group: await createSpawnGroup(groupHome, placement.workspace, label, prepared), workspace: placement.workspace };
   }
-  const home = openFleetHome({ services: state.services, backend, home: placement.homeToOpen, cwd: prepared[0].cwd, labelDirectory: settings.cwd, env: prepared[0].env, actor: self.id });
-  return { group: seatFleetInHome(backend, groupHome, home, label, prepared), workspace: home.coordinate };
+  const home = await openFleetHome({ services: state.services, backend, home: placement.homeToOpen, cwd: prepared[0].cwd, labelDirectory: settings.cwd, env: prepared[0].env, actor: self.id });
+  return { group: await seatFleetInHome(backend, groupHome, home, label, prepared), workspace: home.coordinate };
 }
 
 /** Open a tab under `label`, seat the fleet in it, and launch every agent that got a place. */
@@ -340,13 +340,13 @@ async function spawnIntoNewTab(state: DaemonState, context: { self: CallerSelf; 
   const logger = state.services.logger;
   assertTabCapacity(settings, label, 0, names.length);
   const prepared = await prepareAgents(state, settings, names, projectDirectory(state.directory, self.id, settings.cwd));
-  const { group, workspace } = seatFleet(state, { backend, groupHome, placement, self }, settings, label, prepared);
-  const placeFailures = placeRemainingAgents(state, backend, prepared, { groupId: group.id, workspace, firstSplit: settings.tiling.first_split }, notes);
+  const { group, workspace } = await seatFleet(state, { backend, groupHome, placement, self }, settings, label, prepared);
+  const placeFailures = await placeRemainingAgents(state, backend, prepared, { groupId: group.id, workspace, firstSplit: settings.tiling.first_split }, notes);
   const { created, failures } = await launchPrepared(state, prepared, { settings, backend, space: placement.space, workspace, groupId: group.id, self }, notes);
   const launched = new Set(created.map((agent) => agent.key));
   for (const item of prepared) if (!launched.has(item.key)) discardUnusedWorkspace(logger, settings.worktree, item.worktree);
   if (created.length === 0) {
-    try { groupHome.close(group.id); } catch { /* best effort */ }
+    try { await groupHome.close(group.id); } catch { /* best effort */ }
     throw new SpawnRefusalError(`all spawns failed: ${[...placeFailures, ...failures].join("; ")}`);
   }
   return spawnedResult(state.directory, settings, created, { headless: false, tab: group.label ?? label, panes: new Map(), notes });
@@ -409,13 +409,13 @@ async function spawnPartition(state: DaemonState, params: ParamsOf<"spawn">, sel
   if (!backend.groupHome) return executeHeadlessSpawn(state, params, self, settings, environment, notes);
   const groupLayout = backend.groupLayout;
   if (!groupLayout) return noEnvironmentRole("this environment does not provide group layout");
-  const placement = placeSpawn(state, settings, backend, self, environment);
+  const placement = await placeSpawn(state, settings, backend, self, environment);
   const { space } = placement;
   const { views, presence } = liveFleet(state.directory);
   const names = claimSpawnNames(views, presence, settings.agents.map((agent) => agent.name), space);
   // `--tab <existing>` fills that tab, balancing as it fills. A home not yet open holds no tab
   // to fill. With no --tab the fleet opens a tab under a rolled label.
-  const existing = settings.tab !== null && placement.homeToOpen === null ? findGroupInSpace(backend, placement.workspace, settings.tab) : undefined;
+  const existing = settings.tab !== null && placement.homeToOpen === null ? await findGroupInSpace(backend, placement.workspace, settings.tab) : undefined;
   if (existing) {
     const project = projectDirectory(state.directory, self.id, settings.cwd);
     const launches = new Map<string, LaunchPolicy>();
@@ -424,18 +424,18 @@ async function spawnPartition(state: DaemonState, params: ParamsOf<"spawn">, sel
       const adapter = resolveAdapterOrDie(plan.adapter);
       launches.set(name, await prepareLaunch(state, { adapter, project, model: plan.model, name, readOnly: plan.readOnly, worker: settings.worker }, (message) => new SpawnRefusalError(message)));
     }
-    assertTabCapacity(settings, existing.label ?? existing.id, readGroupLayout(groupLayout, existing.id).placements.length, names.length);
+    assertTabCapacity(settings, existing.label ?? existing.id, (await readGroupLayout(groupLayout, existing.id)).placements.length, names.length);
     const created = await growFleetIntoGroup(services, settings, { space, workspace: placement.workspace, group: existing.id }, launches, backend, names, self, groupLayout, notes, terminalPreparer(state));
     return spawnedResult(state.directory, settings, created, { headless: false, tab: existing.label ?? existing.id, panes: new Map(), notes });
   }
-  const label = settings.tab ?? freeTabLabel(liveTabLabels(backend, views, presence));
+  const label = settings.tab ?? freeTabLabel(await liveTabLabels(backend, views, presence));
   return await spawnIntoNewTab(state, { self, settings, backend, groupHome: backend.groupHome, placement }, label, names, notes);
 }
 
 /** The tab's tiling as it reads now: each place, the name the plexer shows for it, and its size. */
-function tabLayout(backend: Backend, role: GroupLayoutRole, group: string): Extract<ResultOf<"tile">, { outcome: "tiled" }>["layout"] {
-  const names = new Map((backend.placementInventory?.list() ?? []).map((target) => [String(target.handle), target.name ?? "-"]));
-  return readGroupLayout(role, group).placements.map((place) => ({
+async function tabLayout(backend: Backend, role: GroupLayoutRole, group: string): Promise<Extract<ResultOf<"tile">, { outcome: "tiled" }>["layout"]> {
+  const names = new Map(((await backend.placementInventory?.list()) ?? []).map((target) => [String(target.handle), target.name ?? "-"]));
+  return (await readGroupLayout(role, group)).placements.map((place) => ({
     handle: String(place.handle),
     name: names.get(String(place.handle)) ?? "-",
     size: `${place.rect.width}x${place.rect.height} @${place.rect.x},${place.rect.y}`,
@@ -455,8 +455,8 @@ export async function tileAgent(state: DaemonState, params: ParamsOf<"tile">): P
   const model = admitLaunchModel(settingsFile, agent.harness, services.models, agent.model);
   const self = spawner(state, params.caller);
   const { views, presence } = liveFleet(state.directory);
-  const tab = resolveTabFor(state, backend, backend.groupHome, params.caller, params.tab);
-  const layout = readGroupLayout(backend.groupLayout, tab.id);
+  const tab = await resolveTabFor(state, backend, backend.groupHome, params.caller, params.tab);
+  const layout = await readGroupLayout(backend.groupLayout, tab.id);
   // `tab.workspace` is the plexer's coordinate; orch's space is the caller's own, and the two
   // are never interchanged.
   const space = self.space;
@@ -494,6 +494,6 @@ export async function tileAgent(state: DaemonState, params: ParamsOf<"tile">): P
     tab: layout.group,
     agent: { ...created, harness: agent.harness, model, thinking: agent.thinking },
     harness: harnessTraits(adapter, spec.form, agentExtension(state.directory, created.key, adapter)),
-    layout: tabLayout(backend, backend.groupLayout, tab.id),
+    layout: await tabLayout(backend, backend.groupLayout, tab.id),
   };
 }

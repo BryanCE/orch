@@ -1,4 +1,3 @@
-import { type ExecFileSyncOptionsWithStringEncoding } from "node:child_process";
 import { z } from "zod";
 import { hostOs } from "../../host.ts";
 import type { HostOs } from "../../types/host.ts";
@@ -8,6 +7,7 @@ import { buildCommandFailure, cachedRead, parseCliJson, type CliCacheEntry } fro
 import { DEFAULT_TOOL_RETRY, plexerExecOptions, runTool, toolErrorDetail, toolOutputText } from "../tool-exec.ts";
 import { PLEXER_TIMEOUTS } from "../../config.ts";
 import type { RetryPolicy } from "../../types/core.ts";
+import type { ToolExecOptions } from "../../types/backend.ts";
 
 /** One Orca terminal row from `terminal list --json`. A terminal is one pane
  *  leaf inside one tab inside one worktree. */
@@ -26,7 +26,7 @@ export interface OrcaTerminal {
 }
 
 /** Runs one Orca CLI command and returns its stdout. Injected by hermetic tests. */
-export type OrcaExecutor = (command: string, args: string[], options?: ExecFileSyncOptionsWithStringEncoding, policy?: RetryPolicy) => string;
+export type OrcaExecutor = (command: string, args: string[], options?: ToolExecOptions, policy?: RetryPolicy) => Promise<string>;
 
 /** Orca's terminal-handle errors mean the caller must refresh its inventory. */
 export const GONE_HANDLE_CODES: ReadonlySet<string> = new Set([
@@ -118,13 +118,13 @@ export interface OrcaServerStatus {
 }
 
 export interface OrcaCli {
-  json<S extends z.ZodType>(args: string[], schema: S): z.output<S>;
-  ack(args: string[], timeoutMs?: number, policy?: RetryPolicy): void;
-  version(): string | null;
-  serverStatus(): OrcaServerStatus;
-  reachable(): boolean;
-  terminals(worktree?: string): OrcaTerminal[];
-  exec(args: string[], options?: ExecFileSyncOptionsWithStringEncoding): string;
+  json<S extends z.ZodType>(args: string[], schema: S): Promise<z.output<S>>;
+  ack(args: string[], timeoutMs?: number, policy?: RetryPolicy): Promise<void>;
+  version(): Promise<string | null>;
+  serverStatus(): Promise<OrcaServerStatus>;
+  reachable(): Promise<boolean>;
+  terminals(worktree?: string): Promise<OrcaTerminal[]>;
+  exec(args: string[], options?: ToolExecOptions): Promise<string>;
 }
 
 const ASK_ONCE: RetryPolicy = { attempts: 1, delayMs: 0, backoff: 1 };
@@ -144,34 +144,34 @@ export function orcaBinary(os: HostOs): string {
 
 export function createOrcaCli(executor: OrcaExecutor = defaultOrcaExecutor): OrcaCli {
   const listCache = new Map<string, CliCacheEntry>();
-  const read = (args: string[], policy?: RetryPolicy): unknown => cachedRead(listCache, args, () => {
+  const read = (args: string[], policy?: RetryPolicy): Promise<unknown> => cachedRead(listCache, args, async () => {
     try {
-      const output = executor(orcaBinary(hostOs()), withJson(args), plexerExecOptions(PLEXER_TIMEOUTS.listMs), policy);
+      const output = await executor(orcaBinary(hostOs()), withJson(args), plexerExecOptions(PLEXER_TIMEOUTS.listMs), policy);
       return unwrapEnvelope(output);
     } catch (error: unknown) {
       throw wrapOrcaFailure(error, args);
     }
   });
-  const mutation = (args: string[], timeoutMs: number = PLEXER_TIMEOUTS.commandMs, policy?: RetryPolicy): unknown => {
+  const mutation = async (args: string[], timeoutMs: number = PLEXER_TIMEOUTS.commandMs, policy?: RetryPolicy): Promise<unknown> => {
     listCache.clear();
     try {
-      const output = executor(orcaBinary(hostOs()), withJson(args), plexerExecOptions(timeoutMs), policy);
+      const output = await executor(orcaBinary(hostOs()), withJson(args), plexerExecOptions(timeoutMs), policy);
       return unwrapEnvelope(output);
     } catch (error: unknown) {
       throw wrapOrcaFailure(error, args);
     }
   };
   const cli: OrcaCli = {
-    json<S extends z.ZodType>(args: string[], schema: S): z.output<S> {
-      return parseCliJson(read(args), schema, `orca ${args.join(" ")}`, (message) => new OrcaCommandError(null, message));
+    async json<S extends z.ZodType>(args: string[], schema: S): Promise<z.output<S>> {
+      return parseCliJson(await read(args), schema, `orca ${args.join(" ")}`, (message) => new OrcaCommandError(null, message));
     },
-    ack: (args, timeoutMs, policy) => { mutation(args, timeoutMs, policy); },
-    version: () => {
-      try { return extractVersion(cli.exec(["--version"])); } catch { return null; }
+    ack: async (args, timeoutMs, policy) => { await mutation(args, timeoutMs, policy); },
+    version: async () => {
+      try { return extractVersion(await cli.exec(["--version"])); } catch { return null; }
     },
-    serverStatus: () => {
+    serverStatus: async () => {
       try {
-        const result = read(["status"], ASK_ONCE);
+        const result = await read(["status"], ASK_ONCE);
         if (!isRecord(result)) throw new OrcaCommandError(null, "orca status returned invalid response");
         return { running: true, version: typeof result.appVersion === "string" ? result.appVersion : null };
       } catch (error: unknown) {
@@ -179,17 +179,17 @@ export function createOrcaCli(executor: OrcaExecutor = defaultOrcaExecutor): Orc
         throw error;
       }
     },
-    reachable: () => cli.serverStatus().running,
-    terminals: (worktree) => {
+    reachable: async () => (await cli.serverStatus()).running,
+    terminals: async (worktree) => {
       const args = worktree === undefined ? ["terminal", "list"] : ["terminal", "list", "--worktree", worktree];
-      const result = read(args);
+      const result = await read(args);
       if (!isRecord(result) || !Array.isArray(result.terminals)) {
         throw new OrcaCommandError(null, "orca terminal list returned invalid response");
       }
       return result.terminals.filter(isOrcaTerminal);
     },
-    exec: (args, options = plexerExecOptions()) => {
-      try { return executor(orcaBinary(hostOs()), args, options); }
+    exec: async (args, options = plexerExecOptions()) => {
+      try { return await executor(orcaBinary(hostOs()), args, options); }
       catch (error: unknown) {
         throw wrapOrcaFailure(error, args);
       }

@@ -24,8 +24,8 @@ var opencodeModelLine = regexp.MustCompile(`^[\w.-]+/[^` + js.SpaceClass + `]+$`
 // opencodeAdapter implements the capabilities provided by OpenCode.
 type opencodeAdapter struct{ StateFallback bool }
 
-// OpencodeAdapterValue is the OpenCode adapter's declared capabilities.
-func OpencodeAdapterValue() types.AgentAdapter {
+// opencodeAdapterValue is the OpenCode adapter's declared capabilities.
+func opencodeAdapterValue() types.AgentAdapter {
 	marker, sessionID := opencodeSessionVariables()
 	form := types.FormId("server")
 	return types.AgentAdapter{
@@ -170,7 +170,7 @@ type opencodeACP struct{}
 func (opencodeACP) Argv(types.SpawnOpts) []string         { return []string{"opencode", "acp"} }
 func (opencodeACP) Env(types.SpawnOpts) map[string]string { return map[string]string{} }
 func (opencodeACP) SharesSessions() bool                  { return true }
-func (opencodeACP) Install() types.Prerequisite           { return OpencodeAdapterValue().Install }
+func (opencodeACP) Install() types.Prerequisite           { return opencodeAdapterValue().Install }
 
 type opencodeLifecycle struct{}
 

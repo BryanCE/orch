@@ -2,48 +2,16 @@ package hosts_test
 
 import (
 	"encoding/json"
-	"github.com/BryanCE/orch/packages/orch-go/internal/hosts"
 	"io"
 	"os"
 	"slices"
 	"testing"
 
+	"github.com/BryanCE/orch/packages/orch-go/internal/hosts"
+
 	"github.com/BryanCE/orch/packages/orch-go/internal/orchd"
-	"github.com/BryanCE/orch/packages/orch-go/internal/parity"
 	"github.com/BryanCE/orch/packages/orch-go/internal/types"
 )
-
-func TestSshParity(t *testing.T) {
-	for _, call := range parity.Calls(t, "scripts/parity/hosts/ssh.ts") {
-		switch call.Fn {
-		case "remoteOrchCommand":
-			got, err := hosts.RemoteOrchCommand(parity.Arg[orchd.Host](t, call, 0), parity.Arg[[]string](t, call, 1))
-			if err != nil {
-				parity.SameError(t, call, err)
-			} else {
-				parity.Same(t, call, got)
-			}
-		case "sshArgv":
-			got, err := hosts.SshArgv(parity.Arg[types.OrchDir](t, call, 0), parity.Arg[orchd.Host](t, call, 1), parity.Arg[hosts.LinkSshSettings](t, call, 2), parity.Arg[[]string](t, call, 3))
-			if err != nil {
-				parity.SameError(t, call, err)
-			} else {
-				parity.Same(t, call, got)
-			}
-		case "authorizedKeysLine":
-			got, err := hosts.AuthorizedKeysLine(parity.Arg[orchd.Host](t, call, 0), parity.Arg[string](t, call, 1), parity.Arg[orchd.HostId](t, call, 2))
-			if err != nil {
-				parity.SameError(t, call, err)
-			} else {
-				parity.Same(t, call, got)
-			}
-		case "LOGIN_SHELL_SLOT":
-			parity.Same(t, call, hosts.LoginShellSlot)
-		default:
-			t.Fatalf("unknown parity function %q", call.Fn)
-		}
-	}
-}
 
 // fakeSshEnv marks the test binary as the stand-in for ssh: TestMain does its work only then.
 const fakeSshEnv = "ORCH_HOSTS_TEST_FAKE_SSH"

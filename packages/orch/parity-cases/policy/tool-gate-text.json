@@ -1,9 +1,0 @@
-{
-  "calls": [
-    {
-      "fn": "noRuling",
-      "args": [],
-      "result": "orch could not rule on this tool call: orchd did not answer. Make the call again."
-    }
-  ]
-}

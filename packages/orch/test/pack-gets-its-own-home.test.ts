@@ -46,15 +46,15 @@ class RecordingHomeRole implements SpaceHomeRole<string> {
   readonly focused: string[] = [];
   private next = 0;
 
-  list(): readonly PlexerHome[] { return []; }
-  create(subject: HomeSubject, request: CreateHomeRequest): CreatedHome<string> {
+  list(): Promise<readonly PlexerHome[]> { return Promise.resolve([]); }
+  create(subject: HomeSubject, request: CreateHomeRequest): Promise<CreatedHome<string>> {
     this.created.push({ subject, request });
     const coordinate = `w${++this.next}`;
-    return { coordinate, rootGroup: `${coordinate}:t1`, rootHandle: `${coordinate}:p1` };
+    return Promise.resolve({ coordinate, rootGroup: `${coordinate}:t1`, rootHandle: `${coordinate}:p1` });
   }
-  rename(coordinate: string, label: string): void { this.renamed.push({ coordinate, label }); }
-  close(coordinate: string): void { this.closed.push(coordinate); }
-  focus(coordinate: string): void { this.focused.push(coordinate); }
+  rename(coordinate: string, label: string): Promise<void> { this.renamed.push({ coordinate, label }); return Promise.resolve(); }
+  close(coordinate: string): Promise<void> { this.closed.push(coordinate); return Promise.resolve(); }
+  focus(coordinate: string): Promise<void> { this.focused.push(coordinate); return Promise.resolve(); }
 }
 
 /** A fresh store with the real orchd handler table served on its socket. */
@@ -80,7 +80,7 @@ describe("a pack gets its own marked plexer home (E8, E9, E10)", () => {
     const orch = seedOrch(dir, "packroot01");
     const role = new RecordingHomeRole();
 
-    const home = openHome({
+    const home = await openHome({
       services, subject: { kind: "pack", id: orch }, plexerId: "herdr",
       home: role, cwd: "/work", label: "api", actor: null,
     });
@@ -100,7 +100,7 @@ describe("a pack gets its own marked plexer home (E8, E9, E10)", () => {
     const orch = seedOrch(services.orchDir, "packroot02");
     const role = new RecordingHomeRole();
 
-    openHome({
+    await openHome({
       services, subject: { kind: "pack", id: orch }, plexerId: "herdr",
       home: role, cwd: "/home/bryan/work", label: "api", actor: null,
     });
@@ -121,11 +121,11 @@ describe("a pack gets its own marked plexer home (E8, E9, E10)", () => {
     seedSpace(dir, "space00001");
     const role = new RecordingHomeRole();
 
-    const packCoordinate = (openHome({
+    const packCoordinate = (await openHome({
       services, subject: { kind: "pack", id: orch }, plexerId: "herdr",
       home: role, cwd: "/work", label: "api", actor: null,
     })).coordinate;
-    const spaceCoordinate = (openHome({
+    const spaceCoordinate = (await openHome({
       services, subject: { kind: "space", id: "space00001" }, plexerId: "herdr",
       home: role, cwd: "/work", label: "research", actor: null,
     })).coordinate;
@@ -142,7 +142,7 @@ describe("a pack gets its own marked plexer home (E8, E9, E10)", () => {
     const services = await fixture();
     const dir = services.orchDir;
     const orch = seedOrch(dir, "packroot05");
-    openHome({
+    await openHome({
       services, subject: { kind: "pack", id: orch }, plexerId: "herdr",
       home: new RecordingHomeRole(), cwd: "/work", label: "api", actor: null,
     });
@@ -156,14 +156,14 @@ describe("a pack gets its own marked plexer home (E8, E9, E10)", () => {
     const orch = seedOrch(dir, "packroot06");
     const role = new RecordingHomeRole();
     const subject: HomeSubject = { kind: "pack", id: orch };
-    openHome({ services, subject, plexerId: "herdr", home: role, cwd: "/work", label: "api", actor: null });
+    await openHome({ services, subject, plexerId: "herdr", home: role, cwd: "/work", label: "api", actor: null });
 
     clearHome(dir, subject);
 
     // `one_pack_home` is a partial unique index on (pack_id) where until IS NULL:
     // leaving the old row open would refuse the reopen outright.
     expect(homeHandle(dir, subject, "herdr")).toBeNull();
-    const reopened = openHome({ services, subject, plexerId: "herdr", home: role, cwd: "/work", label: "api", actor: null });
+    const reopened = await openHome({ services, subject, plexerId: "herdr", home: role, cwd: "/work", label: "api", actor: null });
     expect(reopened.coordinate).toBe("w2");
     expect(homeHandle(dir, subject, "herdr")).toBe("w2");
   });

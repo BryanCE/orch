@@ -10,7 +10,7 @@ import { PRESENCE_SCHEMA } from "../src/presence/schema.ts";
 import { orm } from "../src/store/connection.ts";
 import { ensureHarness, ensurePlexer, insertAgent } from "../src/store/agent-rows.ts";
 import { setHandle } from "../src/store/interval-rows.ts";
-import { FakePanedBackend, fakePane, withRegisteredBackend } from "./helpers/backend.ts";
+import { FakePanedBackend, fakePane, withRegisteredBackendAsync } from "./helpers/backend.ts";
 import { writeSettingsFixture } from "./helpers/settings.ts";
 import { testServices } from "./helpers/services.ts";
 import { removeTempDir, tempOrchDir } from "./helpers/tempdir.ts";
@@ -76,30 +76,31 @@ function seedLivePresence(dir: OrchDir, id: string): void {
   }));
 }
 
-function entityFor(id: string, panes: readonly ReturnType<typeof fakePane>[]) {
+async function entityFor(id: string, panes: readonly ReturnType<typeof fakePane>[]) {
   const backend = new FakePanedBackend({ id: "headless", panes });
-  return withRegisteredBackend(backend, () => buildEntities(orchDirAt(process.env.ORCH_DIR!), testServices({ orchDir: orchDirAt(process.env.ORCH_DIR!), settings: { enabled: { adapters: ["pi"], backends: ["headless"] }, defaults: { adapter: "pi", backend: "headless" } } }).settings.current()).find((entity) => entity.key === id));
+  const entities = await withRegisteredBackendAsync(backend, () => buildEntities(orchDirAt(process.env.ORCH_DIR!), testServices({ orchDir: orchDirAt(process.env.ORCH_DIR!), settings: { enabled: { adapters: ["pi"], backends: ["headless"] }, defaults: { adapter: "pi", backend: "headless" } } }).settings.current()));
+  return entities.find((entity) => entity.key === id);
 }
 
 describe("a row is not evidence that a pane exists (U1, U4)", () => {
-  test("a recorded handle the plexer does not list is reported as NO pane", () => {
+  test("a recorded handle the plexer does not list is reported as NO pane", async () => {
     const dir = fixture();
     seedAgentInPane(dir, "goneagent1", "w7:p2B");
     seedLivePresence(dir, "goneagent1");
 
     // The plexer is asked and lists a different pane entirely: the recorded one
     // is gone. This is the exact herdr `pane_not_found` case.
-    const entity = entityFor("goneagent1", [fakePane("w7:p9Z")]);
+    const entity = await entityFor("goneagent1", [fakePane("w7:p9Z")]);
 
     expect(entity?.paneId).toBeNull();
   });
 
-  test("the agent itself is still there — losing a pane costs a shortcut, not a life", () => {
+  test("the agent itself is still there — losing a pane costs a shortcut, not a life", async () => {
     const dir = fixture();
     seedAgentInPane(dir, "goneagent1", "w7:p2B");
     seedLivePresence(dir, "goneagent1");
 
-    const entity = entityFor("goneagent1", [fakePane("w7:p9Z")]);
+    const entity = await entityFor("goneagent1", [fakePane("w7:p9Z")]);
 
     // Rule 11: a pane is an optimisation and work survives losing one. The agent
     // is still orch's, still listed, still addressable through its link.
@@ -108,12 +109,12 @@ describe("a row is not evidence that a pane exists (U1, U4)", () => {
     expect(entity?.presence?.liveness === "alive").toBe(true);
   });
 
-  test("a handle the plexer DOES list is kept", () => {
+  test("a handle the plexer DOES list is kept", async () => {
     const dir = fixture();
     seedAgentInPane(dir, "liveagent1", "w7:p2B");
     seedLivePresence(dir, "liveagent1");
 
-    const entity = entityFor("liveagent1", [fakePane("w7:p2B")]);
+    const entity = await entityFor("liveagent1", [fakePane("w7:p2B")]);
 
     expect(entity?.paneId).toBe("w7:p2B");
   });

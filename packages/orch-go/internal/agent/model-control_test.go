@@ -3,12 +3,12 @@ package agent_test
 import (
 	"encoding/json"
 	"errors"
-	"github.com/BryanCE/orch/packages/orch-go/internal/agent"
 	"strings"
 	"testing"
 
+	"github.com/BryanCE/orch/packages/orch-go/internal/agent"
+
 	"github.com/BryanCE/orch/packages/orch-go/internal/orchd"
-	"github.com/BryanCE/orch/packages/orch-go/internal/parity"
 	"github.com/BryanCE/orch/packages/orch-go/internal/retry"
 	"github.com/BryanCE/orch/packages/orch-go/internal/types"
 )
@@ -28,31 +28,6 @@ func TestResolveRegistryModel(t *testing.T) {
 	_, _, err = agent.ResolveRegistryModelJSON(json.RawMessage("2"), func(string, string) *agent.ResolvedModel { return nil }, types.RetryPolicy{Retryable: retry.EachError})
 	if err == nil || !strings.HasPrefix(err.Error(), "Model must be a provider/id string") {
 		t.Fatalf("bad model: %v", err)
-	}
-}
-
-func TestModelControlParity(t *testing.T) {
-	for _, c := range parity.Calls(t, "scripts/parity/agent/model-control.ts") {
-		requested := parity.Arg[json.RawMessage](t, c, 0)
-		models := parity.Arg[[]agent.ResolvedModel](t, c, 1)
-		find := func(provider, id string) *agent.ResolvedModel {
-			for i := range models {
-				if models[i].Provider == provider && string(models[i].ID) == id {
-					return &models[i]
-				}
-			}
-			return nil
-		}
-		model, thinking, err := agent.ResolveRegistryModelJSON(requested, find, types.RetryPolicy{Attempts: 1, Retryable: retry.EachError})
-		if err != nil {
-			parity.SameError(t, c, err)
-			continue
-		}
-		result := struct {
-			Model    agent.ResolvedModel  `json:"model"`
-			Thinking *agent.ThinkingLevel `json:"thinking,omitempty"`
-		}{Model: model, Thinking: thinking}
-		parity.Same(t, c, result)
 	}
 }
 

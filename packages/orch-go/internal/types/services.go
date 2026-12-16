@@ -8,24 +8,24 @@ import (
 
 // SettingsScope identifies which settings file a manager writes.
 type SettingsScope interface {
-	Kind() SettingsScopeKind
+	Kind() settingsScopeKind
 	isSettingsScope()
 }
 
-// SettingsScopeKind identifies a settings scope variant.
-type SettingsScopeKind string
+// settingsScopeKind identifies a settings scope variant.
+type settingsScopeKind string
 
 const (
-	settingsScopeKindGlobal  SettingsScopeKind = "global"
-	SettingsScopeKindProject SettingsScopeKind = "project"
-	SettingsScopeKindView    SettingsScopeKind = "view"
+	settingsScopeKindGlobal  settingsScopeKind = "global"
+	SettingsScopeKindProject settingsScopeKind = "project"
+	SettingsScopeKindView    settingsScopeKind = "view"
 )
 
 // GlobalSettingsScope writes the global settings file.
 type GlobalSettingsScope struct{}
 
 // Kind identifies the global settings scope.
-func (GlobalSettingsScope) Kind() SettingsScopeKind { return settingsScopeKindGlobal }
+func (GlobalSettingsScope) Kind() settingsScopeKind { return settingsScopeKindGlobal }
 func (GlobalSettingsScope) isSettingsScope()        {}
 
 // ProjectSettingsScope writes a project settings file over its global settings.
@@ -35,7 +35,7 @@ type ProjectSettingsScope struct {
 }
 
 // Kind identifies the project settings scope.
-func (ProjectSettingsScope) Kind() SettingsScopeKind { return SettingsScopeKindProject }
+func (ProjectSettingsScope) Kind() settingsScopeKind { return SettingsScopeKindProject }
 func (ProjectSettingsScope) isSettingsScope()        {}
 
 // ViewSettingsScope reads merged project settings while writing the global settings file.
@@ -45,7 +45,7 @@ type ViewSettingsScope struct {
 }
 
 // Kind identifies the view settings scope.
-func (ViewSettingsScope) Kind() SettingsScopeKind { return SettingsScopeKindView }
+func (ViewSettingsScope) Kind() settingsScopeKind { return SettingsScopeKindView }
 func (ViewSettingsScope) isSettingsScope()        {}
 
 // SettingsManager provides parsed settings for one process.

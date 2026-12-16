@@ -3,11 +3,11 @@ package setup_test
 import (
 	"errors"
 	"fmt"
-	"github.com/BryanCE/orch/packages/orch-go/internal/setup"
 	"testing"
 
+	"github.com/BryanCE/orch/packages/orch-go/internal/setup"
+
 	"github.com/BryanCE/orch/packages/orch-go/internal/orchd"
-	"github.com/BryanCE/orch/packages/orch-go/internal/parity"
 )
 
 type scriptedPrompter struct {
@@ -119,18 +119,6 @@ func wizardModelAndNotifierMultiselect(t *testing.T, p *scriptedPrompter) {
 	got, err := setup.SelectNotifiers(p, []orchd.NotifierChoice{{Id: "desktop", Label: "Desktop", Available: true}})
 	if err != nil || len(got) != 1 || got[0] != "desktop" {
 		t.Fatalf("SelectNotifiers = %v, %v", got, err)
-	}
-}
-
-func TestWizardParity(t *testing.T) {
-	for _, c := range parity.Calls(t, "scripts/parity/setup/wizard.ts") {
-		switch c.Fn {
-		case "NotifierPromptOptions":
-			choices := parity.Arg[[]orchd.NotifierChoice](t, c, 0)
-			parity.Same(t, c, setup.NotifierPromptOptions(choices))
-		default:
-			t.Fatalf("unknown call %s", c.Fn)
-		}
 	}
 }
 

@@ -2,7 +2,7 @@
 // `<command>-go` so it sits beside the TypeScript build, and stamped with this package's name and
 // version. internal/util/binaries.go finds one Go binary from another by that shared suffix.
 import { execFileSync } from "node:child_process";
-import { mkdirSync, readdirSync } from "node:fs";
+import { mkdirSync, readdirSync, renameSync, rmSync } from "node:fs";
 import { join } from "node:path";
 import { packageManifest } from "../src/util.ts";
 
@@ -20,14 +20,20 @@ const commands = readdirSync(join(GO_MODULE, "cmd"), { withFileTypes: true })
   .map((entry) => entry.name)
   .sort();
 
+// One `go build` for every command: the module loads once and the commands link in parallel.
 mkdirSync(OUT, { recursive: true });
+const staged = join(OUT, "..", ".go-build");
+rmSync(staged, { recursive: true, force: true });
+mkdirSync(staged);
+execFileSync("go", [
+  "build",
+  "-ldflags", `-X ${STAMP}.PackageName=${name} -X ${STAMP}.PackageVersion=${version}`,
+  "-o", staged,
+  ...commands.map((command) => `./cmd/${command}`),
+], { cwd: GO_MODULE, stdio: "inherit" });
+const exe = process.platform === "win32" ? ".exe" : "";
 for (const command of commands) {
-  const built = join(OUT, `${command}${SUFFIX}`);
-  execFileSync("go", [
-    "build",
-    "-ldflags", `-X ${STAMP}.PackageName=${name} -X ${STAMP}.PackageVersion=${version}`,
-    "-o", built,
-    `./cmd/${command}`,
-  ], { cwd: GO_MODULE, stdio: "inherit" });
+  renameSync(join(staged, `${command}${exe}`), join(OUT, `${command}${SUFFIX}`));
   process.stdout.write(`build-go: dist/bin/${command}${SUFFIX}\n`);
 }
+rmSync(staged, { recursive: true, force: true });

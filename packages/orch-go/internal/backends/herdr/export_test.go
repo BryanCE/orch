@@ -76,3 +76,6 @@ func (b *herdrBackend) LaunchArgs(adapter types.AgentAdapter, opts types.Backend
 func NewHerdrCommandError(code orchd.Optional[string], message string) *herdrCommandError {
 	return &herdrCommandError{Code: code, message: message}
 }
+
+var CreateHerdrCli = createHerdrCli
+var NewHerdrBackendOnCli = newHerdrBackendOnCli

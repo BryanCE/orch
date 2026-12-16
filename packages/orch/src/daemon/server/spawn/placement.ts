@@ -58,13 +58,13 @@ function homeName(directory: string, subject: HomeSubject): string {
  * A7 — a space is user-created and OPTIONAL. Nothing here mints one; with none
  * set the reachability boundary is the repo root.
  */
-export function resolveSpawnPlacement(request: SpawnPlacementRequest): SpawnPlacement {
+export async function resolveSpawnPlacement(request: SpawnPlacementRequest): Promise<SpawnPlacement> {
   const { services, backend, space, packRootId, callerPlexer, callerHandle, grantNewHome } = request;
   // A space the user named is where the agents are FILED, whether or not this
   // plexer holds a home for it. A home recorded in another plexer is not this
   // one's to drive, so its absence here is simply no coordinate.
   if (space !== null) {
-    const listed = listedHomeHandle(services, { kind: "space", id: space }, backend.id, backend.spaceHome);
+    const listed = await listedHomeHandle(services, { kind: "space", id: space }, backend.id, backend.spaceHome);
     return { space, workspace: listed ?? undefined, homeToOpen: null };
   }
   // Already inside this plexer: the fleet lands beside the caller, so there is no
@@ -73,14 +73,14 @@ export function resolveSpawnPlacement(request: SpawnPlacementRequest): SpawnPlac
   // as a fact; this function probes nothing. The plexer says which of its
   // coordinates holds that place.
   if (callerPlexer !== null && callerPlexer === backend.id) {
-    return { space: null, workspace: callerCoordinate(backend, callerHandle), homeToOpen: null };
+    return { space: null, workspace: await callerCoordinate(backend, callerHandle), homeToOpen: null };
   }
   // Whether this environment can hold a home at all is read from the COMPOSED
   // ROLE, never from whether a method happens to exist (E13). Its absence is the
   // answer, not a failure (E14): the plexer places the fleet on its own default.
   if (backend.spaceHome === null || packRootId === null) return { space: null, workspace: undefined, homeToOpen: null };
   const subject: HomeSubject = { kind: "pack", id: packRootId };
-  const existing = listedHomeHandle(services, subject, backend.id, backend.spaceHome);
+  const existing = await listedHomeHandle(services, subject, backend.id, backend.spaceHome);
   if (existing !== null) return { space: null, workspace: existing, homeToOpen: null };
   const grant = grantNewHome();
   return { space: null, workspace: undefined, homeToOpen: { subject, grant } };
@@ -89,21 +89,21 @@ export function resolveSpawnPlacement(request: SpawnPlacementRequest): SpawnPlac
 /** The plexer coordinate holding the caller's recorded place. A caller with no
  *  recorded place, or one the plexer no longer lists, resolves no coordinate;
  *  the plexer then refuses to place rather than pick a workspace of its own. */
-function callerCoordinate(backend: Backend, callerHandle: string | null): string | undefined {
+async function callerCoordinate(backend: Backend, callerHandle: string | null): Promise<string | undefined> {
   if (callerHandle === null || backend.placementInventory === null) return undefined;
-  return backend.placementInventory.coordinateOf(callerHandle) ?? undefined;
+  return (await backend.placementInventory.coordinateOf(callerHandle)) ?? undefined;
 }
 
 /** Open the home {@link resolveSpawnPlacement} said this fleet is owed. The
  *  home's root place is opened under the first agent's environment, because
  *  that agent launches in it: a second group beside an empty root is the tab
  *  nobody asked for. */
-export function openFleetHome(request: OpenFleetHomeRequest): CreatedHome {
+export async function openFleetHome(request: OpenFleetHomeRequest): Promise<CreatedHome> {
   const { services, backend, home: { subject, grant }, cwd, labelDirectory, env, actor } = request;
   const role = backend.spaceHome;
   if (role === null) throw new SpawnRefusalError(`${backend.id} cannot open a home for this fleet`);
   try {
-    return openHome({ services, subject, plexerId: backend.id, home: role, cwd, label: homeName(labelDirectory, subject), env, grant, actor });
+    return await openHome({ services, subject, plexerId: backend.id, home: role, cwd, label: homeName(labelDirectory, subject), env, grant, actor });
   } catch (error: unknown) {
     throw new SpawnRefusalError(`could not open a home for this fleet: ${errorMessage(error)}`);
   }
@@ -119,15 +119,10 @@ export function spawnEnv(orchDir: OrchDir, key: string, adapter: AgentAdapter, f
   return { [LAUNCH_ENV]: key, ORCH_DIR: orchDir, ...launch.env, ...terminalClientEnv(adapter, form) };
 }
 
-function resolveSpawnPlace(spec: TabSpawnSpec, env: Readonly<Record<string, string>>): BackendHandle | undefined {
-  let place: BackendHandle | undefined;
-  if (spec.placement) {
-    if (!spec.backend.placement) throw new Error("environment cannot place an agent");
-    place = spec.backend.placement.open({ cwd: spec.cwd, workspace: spec.workspace, group: spec.group, split: spec.placement.split, targetHandle: spec.placement.targetHandle, env }).handle;
-  } else {
-    place = spec.intoHandle;
-  }
-  return place;
+async function resolveSpawnPlace(spec: TabSpawnSpec, env: Readonly<Record<string, string>>): Promise<BackendHandle | undefined> {
+  if (!spec.placement) return spec.intoHandle;
+  if (!spec.backend.placement) throw new Error("environment cannot place an agent");
+  return (await spec.backend.placement.open({ cwd: spec.cwd, workspace: spec.workspace, group: spec.group, split: spec.placement.split, targetHandle: spec.placement.targetHandle, env })).handle;
 }
 
 function spawnOptsOf(orchDir: OrchDir, spec: TabSpawnSpec, key: string, env: Readonly<Record<string, string>>, thinking: NonNullable<TabSpawnSpec["thinking"]>): BackendSpawnOpts {
@@ -138,22 +133,22 @@ function spawnOptsOf(orchDir: OrchDir, spec: TabSpawnSpec, key: string, env: Rea
   };
 }
 
-function launchSpawnBackend(spec: TabSpawnSpec, opts: BackendSpawnOpts, place: BackendHandle | undefined): BackendHandle {
-  let handle: BackendHandle;
+async function launchSpawnBackend(spec: TabSpawnSpec, opts: BackendSpawnOpts, place: BackendHandle | undefined): Promise<BackendHandle> {
   try {
-    handle = spec.backend.spawn(spec.adapter, { ...opts, intoHandle: place });
+    return await spec.backend.spawn(spec.adapter, { ...opts, intoHandle: place });
   } catch (error: unknown) {
     if ((spec.placement !== undefined || spec.intoHandle !== undefined) && spec.backend.placement) {
       if (place !== undefined) {
-        try { spec.backend.placement.close(place); } catch { /* best effort */ }
+        try { await spec.backend.placement.close(place); } catch { /* best effort */ }
       }
     }
     throw error;
   }
-  return handle;
 }
 
-function registerSpawnedTabAgent(services: DaemonContext, spec: TabSpawnSpec, key: string, handle: BackendHandle, thinking: NonNullable<TabSpawnSpec["thinking"]>): CreatedAgent {
+async function registerSpawnedTabAgent(services: DaemonContext, spec: TabSpawnSpec, key: string, handle: BackendHandle, thinking: NonNullable<TabSpawnSpec["thinking"]>): Promise<CreatedAgent> {
+  // The pane opened on this machine, so its process runs on this host.
+  const process = { ...await spec.backend.process.running(handle), host: hostIdentity().id };
   // ONE writer for one record (2.1). This states every axis the agent has —
   // harness, plexer, handle, space, model, worktree, holder, process — because a
   // second writer filling in the rest is how the two came to disagree about
@@ -169,8 +164,7 @@ function registerSpawnedTabAgent(services: DaemonContext, spec: TabSpawnSpec, ke
     readOnly: spec.launch.workers.readOnly ?? undefined,
     worker: spec.launch.worker,
     lane: spec.lane ?? undefined,
-    // The pane opened on this machine, so its process runs on this host.
-    process: { ...spec.backend.process.running(handle), host: hostIdentity().id },
+    process,
   });
   agentWaiters.changed(key);
   return { key, handle: String(handle), name: spec.name, cwd: spec.cwd, branch: spec.worktree?.branch ?? null };
@@ -188,13 +182,13 @@ export async function spawnOneIntoTab(services: DaemonContext, spec: TabSpawnSpe
   let handle: BackendHandle;
   try {
     const launchEnv = terminal === null ? env : { ...env, ...terminal.env };
-    const place = resolveSpawnPlace(spec, launchEnv);
-    handle = launchSpawnBackend(spec, { ...spawnOptsOf(orchDir, spec, key, launchEnv, thinking), ...(terminal === null ? {} : { program: terminal.program }) }, place);
+    const place = await resolveSpawnPlace(spec, launchEnv);
+    handle = await launchSpawnBackend(spec, { ...spawnOptsOf(orchDir, spec, key, launchEnv, thinking), ...(terminal === null ? {} : { program: terminal.program }) }, place);
   } catch (error: unknown) {
     terminal?.abandon();
     throw error;
   }
-  const created = registerSpawnedTabAgent(services, spec, key, handle, thinking);
+  const created = await registerSpawnedTabAgent(services, spec, key, handle, thinking);
   await terminal?.adopt();
   return created;
 }
@@ -204,7 +198,7 @@ export async function spawnOneIntoTab(services: DaemonContext, spec: TabSpawnSpe
  *  is tiling one agent at a time — the balance only holds while every agent is
  *  placed by the same planner reading the same layout. */
 async function tileAgentIntoGroup(services: DaemonContext, spec: Omit<TabSpawnSpec, "placement">, firstSplit: TileFirstSplit, role: GroupLayoutRole): Promise<CreatedAgent> {
-  return await spawnOneIntoTab(services, { ...spec, placement: nextTilePlacement(role, spec.group, firstSplit) });
+  return await spawnOneIntoTab(services, { ...spec, placement: await nextTilePlacement(role, spec.group, firstSplit) });
 }
 
 /** Where one agent works: its own worktree when the launch asked for one. */
@@ -288,8 +282,8 @@ export async function growFleetIntoGroup(services: DaemonContext, settings: Spaw
 /** `group.workspace` is the PLEXER's coordinate, so the match is against the
  *  workspace this spawn resolved — never against orch's space id (E10). With no
  *  coordinate resolved, any group carrying the label is the one meant. */
-export function findGroupInSpace(backend: Backend, workspace: string | undefined, target: string): BackendGroup | undefined {
-  return [...(backend.groupHome?.list() ?? [])].find((group) =>
+export async function findGroupInSpace(backend: Backend, workspace: string | undefined, target: string): Promise<BackendGroup | undefined> {
+  return [...((await backend.groupHome?.list()) ?? [])].find((group) =>
     (group.id === target || group.label === target)
     && (group.workspace === null || workspace === undefined || group.workspace === workspace));
 }

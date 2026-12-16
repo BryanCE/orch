@@ -1,4 +1,4 @@
-import { createOrcaCli, type OrcaCli } from "./cli.ts";
+import { createOrcaCli, type OrcaCli, type OrcaTerminal } from "./cli.ts";
 import type { DetectedPlexer } from "../../types/backend.ts";
 import type { PlexerEnv } from "../../shared/plexer-env.ts";
 import { nonEmpty } from "../../text.ts";
@@ -9,17 +9,14 @@ export function callerOrcaPaneKey(env: PlexerEnv = process.env): string | undefi
   return nonEmpty(env[ORCA_PANE_KEY]);
 }
 
-export function currentOrcaTerminal(cli: OrcaCli, env: PlexerEnv = process.env) {
+export async function currentOrcaTerminal(cli: OrcaCli, env: PlexerEnv = process.env): Promise<OrcaTerminal | undefined> {
   const key = callerOrcaPaneKey(env);
-  return key === undefined ? undefined : cli.terminals().find((row) => `${row.tabId}:${row.leafId}` === key);
+  return key === undefined ? undefined : (await cli.terminals()).find((row) => `${row.tabId}:${row.leafId}` === key);
 }
 
-export function detectOrca(env: PlexerEnv): DetectedPlexer | undefined {
+export async function detectOrca(env: PlexerEnv): Promise<DetectedPlexer | undefined> {
   if (callerOrcaPaneKey(env) === undefined) return undefined;
   const cli = createOrcaCli();
-  return {
-    plexer: "orca",
-    handle: currentOrcaTerminal(cli, env)?.handle,
-    plexerVersion: cli.version() ?? undefined,
-  };
+  const [terminal, version] = await Promise.all([currentOrcaTerminal(cli, env), cli.version()]);
+  return { plexer: "orca", handle: terminal?.handle, plexerVersion: version ?? undefined };
 }

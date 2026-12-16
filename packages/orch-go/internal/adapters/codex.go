@@ -152,8 +152,8 @@ func diagnoseCodexNotifyShim(getenv func(string) string, reinstall func() error)
 // codexAdapter implements the capabilities provided by the Codex CLI.
 type codexAdapter struct{}
 
-// CodexAdapterValue is the Codex adapter's declared capabilities.
-func CodexAdapterValue() types.AgentAdapter {
+// codexAdapterValue is the Codex adapter's declared capabilities.
+func codexAdapterValue() types.AgentAdapter {
 	marker, pid := "CODEX_PID", "CODEX_PID"
 	adapter := &codexAdapter{}
 	return types.AgentAdapter{
@@ -172,14 +172,14 @@ func CodexAdapterValue() types.AgentAdapter {
 // InteractiveArgv builds Codex's interactive launch command.
 func (a *codexAdapter) InteractiveArgv(opts types.SpawnOpts) ([]string, error) {
 	argv := shared.BuildInteractiveArgv("codex", opts)
-	argv = append(argv, policy.CompactionArgs(CodexAdapterValue(), opts)...)
+	argv = append(argv, policy.CompactionArgs(codexAdapterValue(), opts)...)
 	return append(argv, policy.ContextArgv(a.contextSwitches(), opts)...), nil
 }
 
 // HeadlessCmd builds Codex's detached JSON-event launch command.
 func (a *codexAdapter) HeadlessCmd(prompt string, opts types.SpawnOpts) ([]string, error) {
 	mode := []string{"exec", "--json"}
-	mode = append(mode, policy.CompactionArgs(CodexAdapterValue(), opts)...)
+	mode = append(mode, policy.CompactionArgs(codexAdapterValue(), opts)...)
 	mode = append(mode, policy.ContextArgv(a.contextSwitches(), opts)...)
 	return shared.BuildHeadlessArgv("codex", mode, opts, prompt), nil
 }

@@ -245,7 +245,7 @@ export async function rename(state: DaemonState, params: ParamsOf<"rename">): Pr
 }
 
 /** Rename an agent this orchd runs, for a rename a linked host's orchd ruled on, and show it. */
-export function renameHere(state: DaemonState, agent: HereAgent, name: string): ChromeOutcome {
+export function renameHere(state: DaemonState, agent: HereAgent, name: string): Promise<ChromeOutcome> {
   assertValidAgentName(name);
   if (!renameAgent(state.directory, agent.id, name)) throw new Error(`No agent matches "${agent.id}".`);
   return showName(state, agent, name);
@@ -253,14 +253,14 @@ export function renameHere(state: DaemonState, agent: HereAgent, name: string): 
 
 /** Let the agent's environment show its new name: the plexer's agent name, then its pane
  *  border. An environment with neither has nothing to show, which is an answer (E14). */
-function showName(state: DaemonState, agent: HereAgent, name: string): ChromeOutcome {
+async function showName(state: DaemonState, agent: HereAgent, name: string): Promise<ChromeOutcome> {
   const route = resolveTargetRoute(state.directory, agent);
   if (route === undefined) return { chrome: "none", chromeError: null };
   const { backend, handle } = route;
   try {
-    backend.agentNaming?.renameAgent(handle, name);
+    await backend.agentNaming?.renameAgent(handle, name);
     if (backend.labeling === null) return { chrome: "none", chromeError: null };
-    backend.labeling.setLabel(handle, name);
+    await backend.labeling.setLabel(handle, name);
     return { chrome: "renamed", chromeError: null };
   } catch (error: unknown) {
     const message = errorMessage(error);

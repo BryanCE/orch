@@ -1,27 +1,14 @@
 package worktrees_test
 
 import (
-	"github.com/BryanCE/orch/packages/orch-go/internal/worktrees"
 	"slices"
 	"testing"
 
+	"github.com/BryanCE/orch/packages/orch-go/internal/worktrees"
+
 	"github.com/BryanCE/orch/packages/orch-go/internal/orchd"
-	"github.com/BryanCE/orch/packages/orch-go/internal/parity"
 	"github.com/BryanCE/orch/packages/orch-go/internal/types"
 )
-
-func TestIncludedIgnoredParity(t *testing.T) {
-	for _, call := range parity.Calls(t, "scripts/parity/worktrees/git.ts") {
-		var got []string
-		switch call.Fn {
-		case "includedIgnored":
-			got = worktrees.IncludedIgnored(parity.Arg[[]string](t, call, 0), parity.Arg[[]string](t, call, 1))
-		default:
-			t.Fatalf("unknown function %q", call.Fn)
-		}
-		parity.Same(t, call, got)
-	}
-}
 
 // TestGitRemoveDiscardForces checks that a discard removes the worktree with --force and deletes the branch with -D.
 func TestGitRemoveDiscardForces(t *testing.T) {

@@ -46,7 +46,7 @@ export class LocalProcessRole<Handle = BackendHandle> implements ProcessRole<Han
 
   private readonly probe: InstanceProbe;
 
-  constructor(private readonly pidOf: (handle: Handle) => number | null, deps: LocalProcessRoleDeps = {}) {
+  constructor(private readonly pidOf: (handle: Handle) => number | null | Promise<number | null>, deps: LocalProcessRoleDeps = {}) {
     this.alive = deps.isAlive ?? pidAlive;
     this.token = deps.startToken ?? freshStartToken;
     this.startProcess = deps.spawn ?? startLocalProcess;
@@ -58,8 +58,8 @@ export class LocalProcessRole<Handle = BackendHandle> implements ProcessRole<Han
     return this.startProcess(request);
   }
 
-  running(handle: Handle): LocalProcess {
-    const pid = this.pidOf(handle);
+  async running(handle: Handle): Promise<LocalProcess> {
+    const pid = await this.pidOf(handle);
     // A handle with no process cannot be recorded as an agent.
     if (pid === null) throw new Error(`this environment reports no process for ${String(handle)}`);
     return observedHere(pid, this.token(pid) ?? null);
@@ -80,6 +80,6 @@ export class LocalProcessRole<Handle = BackendHandle> implements ProcessRole<Han
 /** The process a placing environment runs an agent under: its place's own shell,
  * whose death IS the agent's exit. The foreground role is passed as a thunk
  * because a provider composes its process role before its pane roles exist. */
-export function placedShellPid<Handle>(foreground: () => ForegroundRole<Handle>): (handle: Handle) => number | null {
-  return (handle) => foreground().read(handle).shellPid;
+export function placedShellPid<Handle>(foreground: () => ForegroundRole<Handle>): (handle: Handle) => Promise<number | null> {
+  return async (handle) => (await foreground().read(handle)).shellPid;
 }

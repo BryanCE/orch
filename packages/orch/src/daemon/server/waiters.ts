@@ -4,36 +4,39 @@ export interface Waiters {
   changed(key: string): void;
   /** Waits until `settled()` holds. `settled` is read at once, then after each change of any of
    *  `keys`. Resolves true when it holds, false when `waitMs` passes first. `waitMs` of undefined
-   *  has no deadline: the wait ends only when `settled` holds. Nothing runs between a read and the
-   *  wait that follows it, so no change is missed. */
-  settledWithin(keys: readonly string[], waitMs: number | undefined, settled: () => boolean): Promise<boolean>;
+   *  has no deadline: the wait ends only when `settled` holds. The wait joins its keys before each
+   *  read, so a change during a read that takes time is not missed. */
+  settledWithin(keys: readonly string[], waitMs: number | undefined, settled: () => boolean | Promise<boolean>): Promise<boolean>;
 }
 
 /** Waiters on their own keys. A waiter joins each of its keys and leaves all of them when it resumes. */
 export function createWaiters(): Waiters {
   const waiting = new Map<string, Set<() => void>>();
-  const next = (keys: readonly string[], waitMs: number | undefined): Promise<void> =>
-    new Promise((resolve) => {
-      const joined = [...new Set(keys)];
-      let timer: ReturnType<typeof setTimeout> | undefined;
-      const wake = (): void => {
-        if (timer !== undefined) clearTimeout(timer);
-        for (const key of joined) {
-          const set = waiting.get(key);
-          if (set === undefined) continue;
-          set.delete(wake);
-          if (set.size === 0) waiting.delete(key);
-        }
-        resolve();
-      };
-      if (waitMs !== undefined) timer = setTimeout(wake, Math.max(0, waitMs));
-      if (waitMs !== undefined && waitMs <= 0) return;
+  /** Join `keys` now. `woken` resolves at their next change, when `waitMs` passes, or on `leave`. */
+  const join = (keys: readonly string[], waitMs: number | undefined): { readonly woken: Promise<void>; readonly leave: () => void } => {
+    const joined = [...new Set(keys)];
+    let timer: ReturnType<typeof setTimeout> | undefined;
+    const { promise: woken, resolve } = Promise.withResolvers<void>();
+    const wake = (): void => {
+      if (timer !== undefined) clearTimeout(timer);
+      for (const key of joined) {
+        const set = waiting.get(key);
+        if (set === undefined) continue;
+        set.delete(wake);
+        if (set.size === 0) waiting.delete(key);
+      }
+      resolve();
+    };
+    if (waitMs !== undefined) timer = setTimeout(wake, Math.max(0, waitMs));
+    if (waitMs === undefined || waitMs > 0) {
       for (const key of joined) {
         const set = waiting.get(key) ?? new Set<() => void>();
         waiting.set(key, set);
         set.add(wake);
       }
-    });
+    }
+    return { woken, leave: wake };
+  };
   return {
     changed(key) {
       for (const wake of [...(waiting.get(key) ?? [])]) wake();
@@ -41,10 +44,14 @@ export function createWaiters(): Waiters {
     async settledWithin(keys, waitMs, settled) {
       const deadline = waitMs === undefined ? undefined : Date.now() + waitMs;
       for (;;) {
-        if (settled()) return true;
         const remaining = deadline === undefined ? undefined : deadline - Date.now();
-        if (remaining !== undefined && remaining <= 0) return false;
-        await next(keys, remaining);
+        const wait = join(keys, remaining);
+        const holds = await settled();
+        if (holds || (remaining !== undefined && remaining <= 0)) {
+          wait.leave();
+          return holds;
+        }
+        await wait.woken;
       }
     },
   };

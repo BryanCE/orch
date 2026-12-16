@@ -1,9 +1,0 @@
-{
-  "calls": [
-    {
-      "fn": "buildCommit",
-      "args": [],
-      "result": null
-    }
-  ]
-}

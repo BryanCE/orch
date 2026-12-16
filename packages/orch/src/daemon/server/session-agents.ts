@@ -90,15 +90,18 @@ function sessionEvents(state: DaemonState, key: string, screen: { write(text: st
   const publish = (event: NotifyEvent): void => { publishFromOrchd(state, event); };
   // A session can still speak after its agent's rows are gone, while it closes: what it says
   // then is logged and dropped, never thrown into the session's own work.
+  const dropped = (what: string, error: unknown): void => {
+    logger.warn("held-session.report-dropped", { what, message: errorMessage(error) });
+  };
   const guarded = (what: string, run: () => void): void => {
     try {
       run();
     } catch (error: unknown) {
-      logger.warn("held-session.report-dropped", { what, message: errorMessage(error) });
+      dropped(what, error);
     }
   };
   const report = (patch: Parameters<typeof acceptStatusReport>[2]): void => {
-    guarded("status", () => { acceptStatusReport(directory, key, patch, publish); });
+    acceptStatusReport(directory, key, patch, publish).catch((error: unknown) => { dropped("status", error); });
   };
   let dispatchId: string | null = null;
   return {
@@ -154,12 +157,12 @@ function sessionEvents(state: DaemonState, key: string, screen: { write(text: st
 }
 
 /** The link is attached and the session log open: the agent reports idle on its session. */
-function reportAttached(state: DaemonState, key: string, link: AgentLink, sessionId: string): void {
+async function reportAttached(state: DaemonState, key: string, link: AgentLink, sessionId: string): Promise<void> {
   const directory = state.directory;
   const logPath = logPathOf(directory, key);
   agentStatusChanged(attachLink(directory, key, link));
   openSessionLog(logPath);
-  acceptStatusReport(directory, key, { state: "idle", sessionId, sessionPath: logPath }, (event) => { publishFromOrchd(state, event); });
+  await acceptStatusReport(directory, key, { state: "idle", sessionId, sessionPath: logPath }, (event) => { publishFromOrchd(state, event); });
 }
 
 function openContext(state: DaemonState, key: string): SessionOpenContext {
@@ -188,7 +191,7 @@ export async function startSessionAgent(state: DaemonState, adapter: AgentAdapte
   let launched: LaunchedAgent;
   let screen: ReturnType<DaemonState["held"]["openScreen"]>;
   try {
-    launched = recordHeld(recording, adapter, opts, key, process.pid);
+    launched = await recordHeld(recording, adapter, opts, key, process.pid);
     screen = state.held.openScreen(key, { cols, rows });
   } catch (error: unknown) {
     process.release();
@@ -247,7 +250,7 @@ export async function startSessionAgent(state: DaemonState, adapter: AgentAdapte
     link.close();
     return launched;
   }
-  reportAttached(state, key, link, opened.sessionId);
+  await reportAttached(state, key, link, opened.sessionId);
   return launched;
 }
 
@@ -285,7 +288,7 @@ async function adoptTerminal(state: DaemonState, adapter: AgentAdapter, key: str
       session.release();
     },
   });
-  reportAttached(state, key, link, opened.sessionId);
+  await reportAttached(state, key, link, opened.sessionId);
 }
 
 /** Open a terminal agent's session on its harness's server: a fresh one, or the one `sessionId`

@@ -273,7 +273,7 @@
   },
   "packages/orch/src/adapters/model-catalogue.ts": {
     "retrying": {
-      "count": 1,
+      "count": 2,
       "reason": "backoff: A failed external harness query may be transient, so the configured retry policy spaces another attempt."
     }
   },
@@ -427,6 +427,24 @@
     "sleep": {
       "count": 2,
       "reason": "definition: The sleep helpers are defined here; each caller carries its own reason."
+    }
+  },
+  "packages/orch/src/backends/tool-exec.ts": {
+    "retrying": {
+      "count": 1,
+      "reason": "backoff: A plexer or harness command that fails on timing sends no event when the tool is ready, so the retry policy spaces the next attempt."
+    }
+  },
+  "packages/orch/src/backends/herdr/notify.ts": {
+    "retrying": {
+      "count": 1,
+      "reason": "backoff: herdr refuses a notification while its screen is busy and sends no event when the screen is free, so the retry policy spaces the next attempt."
+    }
+  },
+  "packages/orch/src/control/close-attempt.ts": {
+    "retrying": {
+      "count": 1,
+      "reason": "poll: A process that orch asked to close sends orchd no exit event when another environment owns it, so the close reads its state until the close deadline."
     }
   }
 }

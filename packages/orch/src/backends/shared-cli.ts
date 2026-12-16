@@ -1,14 +1,16 @@
 import { z } from "zod";
 import { PLEXER_TIMEOUTS } from "../config.ts";
+import { forgetFailedRead } from "../util.ts";
 
+/** One read of a plexer list: when it started, and its answer, held while the read still runs. */
 export interface CliCacheEntry {
   readonly at: number;
-  readonly value: unknown;
+  readonly value: Promise<unknown>;
 }
 
 export type CliCacheLookup =
   | { readonly kind: "miss"; readonly key: string }
-  | { readonly kind: "hit"; readonly key: string; readonly value: unknown };
+  | { readonly kind: "hit"; readonly key: string; readonly value: Promise<unknown> };
 
 export function findFreshCacheEntry(
   cache: ReadonlyMap<string, CliCacheEntry>,
@@ -21,13 +23,15 @@ export function findFreshCacheEntry(
   return { kind: "miss", key };
 }
 
-/** args' cached value while it is younger than the plexer list cache, else what read gives, cached. A throw from read caches nothing. */
-export function cachedRead(cache: Map<string, CliCacheEntry>, args: readonly string[], read: () => unknown): unknown {
+/** args' cached read while it is younger than the plexer list cache, else a new read, shared by every
+ *  caller that asks while it runs. A read that fails is forgotten. */
+export function cachedRead(cache: Map<string, CliCacheEntry>, args: readonly string[], read: () => Promise<unknown>): Promise<unknown> {
   const cached = findFreshCacheEntry(cache, args, PLEXER_TIMEOUTS.listCacheMs);
   if (cached.kind === "hit") return cached.value;
-  const value = read();
-  cache.set(cached.key, { at: Date.now(), value });
-  return value;
+  const entry: CliCacheEntry = { at: Date.now(), value: read() };
+  cache.set(cached.key, entry);
+  forgetFailedRead(cache, cached.key, entry, entry.value);
+  return entry.value;
 }
 
 export function buildCommandFailure(command: string, args: readonly string[], detail: string): string {

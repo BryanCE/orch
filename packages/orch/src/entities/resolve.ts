@@ -87,14 +87,14 @@ function matchInPool(entities: Entity[], target: string): Entity | null {
 // Every control/read target resolves within the caller's own space by
 // default — crossing the wall is never an accident of typing a foreign key.
 // An --all target opts out; headless runs (no current space) are unscoped.
-export function resolveTargetFor(
+export async function resolveTargetFor(
   root: OrchDir,
   settings: OrchSettings,
   credential: CallerCredential,
   target: string,
   opts?: { all?: boolean; crossSpace?: boolean },
-): Entity {
-  const everything = buildEntities(root, settings);
+): Promise<Entity> {
+  const everything = await buildEntities(root, settings);
   const crossSpace = opts?.crossSpace === true;
   const crossWall = opts?.all === true || crossSpace;
   const pool = scopeEntitiesToSpaceFor(root, credential, everything, { all: crossWall });

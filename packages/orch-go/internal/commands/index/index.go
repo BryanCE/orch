@@ -352,7 +352,7 @@ func (c CommandLine) handleSetupGate(ctx context.Context, reg *settings.Registry
 		return true
 	}
 	if composition.CompositionUnrecorded(current) {
-		reportCommandFailure(created.Logger, refusal.Die(SetupRequiredMessage(created.OrchDir)))
+		reportCommandFailure(created.Logger, refusal.Die(setupRequiredMessage(created.OrchDir)))
 		return true
 	}
 	return false

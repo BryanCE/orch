@@ -1,5 +1,5 @@
-import { execFile, execFileSync } from "node:child_process";
-import { promisify } from "node:util";
+import { execFileSync } from "node:child_process";
+import { runCommand } from "../command.ts";
 import { retryingAsync, retryingSync } from "../retry.ts";
 import { clearCatalogues, readCatalogues, writeCatalogue } from "../store/catalogue-rows.ts";
 import { binaryStamp, errorMessage } from "../util.ts";
@@ -29,8 +29,6 @@ const CATALOGUE_RETRY_MS = 60_000;
 
 const CATALOGUE_EXEC = { encoding: "utf8", timeout: CATALOGUE_TIMEOUT_MS, maxBuffer: CATALOGUE_MAX_BYTES } as const;
 
-const execFileAsync = promisify(execFile);
-
 /** One harness listing command and the binary that answers it. */
 interface CatalogueQuery {
   readonly command: string;
@@ -46,9 +44,7 @@ function catalogueQuery(bin: string, argv: readonly string[], stdin: string | un
 
 /** Run a listing command, closing its stdin after `stdin` so a request-answering harness exits. */
 function queryAsync(query: CatalogueQuery): Promise<{ stdout: string }> {
-  const pending = execFileAsync(query.bin, [...query.argv], CATALOGUE_EXEC);
-  pending.child.stdin?.end(query.stdin);
-  return pending;
+  return runCommand(query.bin, query.argv, { timeout: CATALOGUE_TIMEOUT_MS, maxBuffer: CATALOGUE_MAX_BYTES, input: query.stdin });
 }
 
 /** Build one model catalogue for one composed process. Its in-memory answers and in-flight

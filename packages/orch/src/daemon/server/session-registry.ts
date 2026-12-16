@@ -48,8 +48,11 @@ function verifiedSessionProcess(orchDir: OrchDir, claim: SessionClaim): Verified
 
 /** The caller's environment: what it stated, orchd's own host, and the plexer orchd detects from
  *  its raw markers. */
-function claimedEnvironment(claim: SessionClaim): { sessionToken: string | null; label: string; host: HostIdentity; plexerId: string | null; plexerVersion: string | null; handle: string | null; space: string | null } {
-  const plexer = detectPlexer(claim.plexerEnv);
+/** What a caller's session says about where it runs. */
+interface ClaimedEnvironment { sessionToken: string | null; label: string; host: HostIdentity; plexerId: string | null; plexerVersion: string | null; handle: string | null; space: string | null }
+
+async function claimedEnvironment(claim: SessionClaim): Promise<ClaimedEnvironment> {
+  const plexer = await detectPlexer(claim.plexerEnv);
   const handle = plexer?.handle?.trim();
   return {
     sessionToken: claim.sessionToken && claim.sessionToken.length > 0 ? claim.sessionToken : null,
@@ -70,14 +73,14 @@ function plexerRegistrationWarning(plexerId: string | null, plexerVersion: strin
 }
 
 
-interface CallerFacts<C extends SessionClaim> { readonly claim: C; readonly verified: VerifiedProcess; readonly harness: string; readonly cwd: string; readonly environment: ReturnType<typeof claimedEnvironment>; }
-function callerFacts<C extends SessionClaim>(orchDir: OrchDir, claim: C, daemonToken: string): CallerFacts<C> {
+interface CallerFacts<C extends SessionClaim> { readonly claim: C; readonly verified: VerifiedProcess; readonly harness: string; readonly cwd: string; readonly environment: ClaimedEnvironment; }
+async function callerFacts<C extends SessionClaim>(orchDir: OrchDir, claim: C, daemonToken: string): Promise<CallerFacts<C>> {
   if (claim.token !== daemonToken) throw new RpcError("IDENTITY_REQUIRED", "identity RPC requires the daemon token");
   const harness = claim.harness.trim();
   const cwd = claim.cwd.trim();
   if (!harness || !cwd) throw new RpcError("IDENTITY_UNAVAILABLE", "session registration requires the caller's harness and cwd");
   const verified = verifiedSessionProcess(orchDir, claim);
-  return { claim, verified, harness, cwd, environment: claimedEnvironment(claim) };
+  return { claim, verified, harness, cwd, environment: await claimedEnvironment(claim) };
 }
 
 /** The registration answer for a caller that resolved to the agent it was started inside. */
@@ -87,8 +90,8 @@ function enclosingIdentity(orchDir: OrchDir, id: string): RegisterSessionRespons
   return { id, label: row.label ?? row.name, kind: "session", unleased: [] };
 }
 
-export function registerSession(orchDir: OrchDir, params: ParamsOf<"register-session">, daemonToken: string, logger?: Logger): RegisterSessionResponse {
-  const facts = callerFacts(orchDir, params, daemonToken);
+export async function registerSession(orchDir: OrchDir, params: ParamsOf<"register-session">, daemonToken: string, logger?: Logger): Promise<RegisterSessionResponse> {
+  const facts = await callerFacts(orchDir, params, daemonToken);
   const { process } = facts.verified;
   const alreadyRegistered = agentIdByProcess(orchDir, process) !== null;
   // The live agent this process was started inside: the terminal a harness was typed into.
@@ -110,8 +113,8 @@ export function registerSession(orchDir: OrchDir, params: ParamsOf<"register-ses
   return { id: identity.id, label: identity.label, kind: identity.kind, ...(registrationWarning ? { registrationWarning } : {}), unleased: alreadyRegistered ? [] : orphanAgents(orchDir) };
 }
 
-export function claimIdentity(orchDir: OrchDir, params: ParamsOf<"claim-identity">, daemonToken: string): ClaimIdentityResponse {
-  const facts = callerFacts(orchDir, params, daemonToken);
+export async function claimIdentity(orchDir: OrchDir, params: ParamsOf<"claim-identity">, daemonToken: string): Promise<ClaimIdentityResponse> {
+  const facts = await callerFacts(orchDir, params, daemonToken);
   const id = facts.claim.id;
   if (!id) throw new RpcError("IDENTITY_REQUIRED", "claim-identity requires an agent id");
   const token = facts.environment.sessionToken;

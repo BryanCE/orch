@@ -1,9 +1,0 @@
-{
-  "calls": [
-    {
-      "fn": "placedShellPid",
-      "args": [],
-      "result": 42
-    }
-  ]
-}

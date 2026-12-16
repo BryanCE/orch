@@ -1,5 +1,5 @@
 import type { OrchDir } from "../types/core.ts";
-import { execFile } from "node:child_process";
+import { runCommand } from "../command.ts";
 import { resolveAdapter } from "../adapters/registry.ts";
 import { echoesPrompts, NO_EXTENSION, takesModel } from "../shared/harness.ts";
 import { agentExtension } from "../store/extension-rows.ts";
@@ -14,7 +14,7 @@ import { setTuning } from "../store/interval-rows.ts";
 import { awaitControlOutcome } from "./outcome.ts";
 import { attachedLink, pushToLink } from "./agent-links.ts";
 import { paneBoundary } from "./pane-boundary.ts";
-import { sleep } from "../util.ts";
+import { errorMessage, sleep } from "../util.ts";
 import { expectEcho, heldPrompts, type TypedPrompt } from "./echo.ts";
 import type { OrchSettings } from "../types/settings.ts";
 import type { Backend, BackendHandle } from "../types/backend.ts";
@@ -60,17 +60,14 @@ export function resolveTargetRoute(orchDir: OrchDir, agent: HereAgent): { backen
 }
 
 /** Execute an adapter-built argv machine-locally, throwing on spawn failure or nonzero exit. */
-function runAdapterCommand(command: AdapterCommand, timeoutMs: number): Promise<void> {
+async function runAdapterCommand(command: AdapterCommand, timeoutMs: number): Promise<void> {
   const [bin, ...args] = command.argv;
-  if (!bin) return Promise.reject(new Error("adapter returned an empty command"));
-  return new Promise((resolve, reject) => {
-    const child = execFile(bin, args, { timeout: timeoutMs }, (error) => {
-      if (error) reject(new Error(`${bin} failed: ${error.message}`));
-      else resolve();
-    });
-    if (command.stdin !== undefined) child.stdin?.write(command.stdin);
-    child.stdin?.end();
-  });
+  if (!bin) throw new Error("adapter returned an empty command");
+  try {
+    await runCommand(bin, args, { timeout: timeoutMs, input: command.stdin });
+  } catch (error: unknown) {
+    throw new Error(`${bin} failed: ${errorMessage(error)}`, { cause: error });
+  }
 }
 
 /**
@@ -128,14 +125,14 @@ async function deliverPrompt(orchDir: OrchDir, agent: HereAgent, driven: Driven,
 }
 
 /** Type the text into the agent's input. A session that reports each prompt it takes acks it that way. */
-function typePrompt(orchDir: OrchDir, agent: HereAgent, extension: ExtensionRole, prompt: TypedPrompt): ControlBoundaryOutcome {
+async function typePrompt(orchDir: OrchDir, agent: HereAgent, extension: ExtensionRole, prompt: TypedPrompt): Promise<ControlBoundaryOutcome> {
   const route = resolveTargetRoute(orchDir, agent);
   // Input is the capability, not a pane: an environment that holds the agent's terminal
   // types into it as a pane would.
   const input = route?.backend.agentInput ?? null;
   if (route === undefined || (input === null && route.backend.placementInventory === null)) return { outcome: "answer", reason: "not-placed", text: `${agent.id} is placed nowhere; ${prompt.kind} does not apply.` };
   if (!input) return { outcome: "answer", reason: "no-environment-role", text: `this environment does not provide ${prompt.kind}` };
-  input.submit(route.handle, prompt.text);
+  await input.submit(route.handle, prompt.text);
   if (!echoesPrompts(extension)) return { outcome: "invoke", ack: "none" };
   expectEcho(agent.id, prompt);
   return { outcome: "invoke", ack: "echo" };
@@ -143,15 +140,15 @@ function typePrompt(orchDir: OrchDir, agent: HereAgent, extension: ExtensionRole
 
 /** Type again every prompt a harness never took. Text typed while it was still starting is lost;
  *  its first status report says it is ready now. */
-export function retypeOnReady(orchDir: OrchDir, agent: HereAgent): void {
+export async function retypeOnReady(orchDir: OrchDir, agent: HereAgent): Promise<void> {
   const held = heldPrompts(agent.id);
   if (held.length === 0) return;
   const route = resolveTargetRoute(orchDir, agent);
-  for (const prompt of held) route?.backend.agentInput?.submit(route.handle, prompt.text);
+  for (const prompt of held) await route?.backend.agentInput?.submit(route.handle, prompt.text);
 }
 
 /** A link applies the answer to the blocked tool call. A session whose question ends its turn takes it as its next prompt. */
-function deliverAnswer(orchDir: OrchDir, agent: HereAgent, driven: Driven, action: Extract<ControlAction, { kind: "answer" }>): ControlBoundaryOutcome {
+async function deliverAnswer(orchDir: OrchDir, agent: HereAgent, driven: Driven, action: Extract<ControlAction, { kind: "answer" }>): Promise<ControlBoundaryOutcome> {
   const { adapter, extension } = driven;
   const bridged = takesLinkAction(agent, extension, "answer");
   if (!bridged && !echoesPrompts(extension)) {
@@ -160,7 +157,7 @@ function deliverAnswer(orchDir: OrchDir, agent: HereAgent, driven: Driven, actio
   requireLiveAgent(orchDir, agent, adapter, "answer");
   const questionId = pendingQuestion(orchDir, agent.id)?.id;
   if (questionId === undefined) return { outcome: "answer", reason: "not-asking", text: `${agent.id} is not asking a question` };
-  if (!bridged) return typePrompt(orchDir, agent, extension, { id: action.id, kind: "answer", text: action.text });
+  if (!bridged) return await typePrompt(orchDir, agent, extension, { id: action.id, kind: "answer", text: action.text });
   pushToLink(agent, { id: action.id, message: { action: "answer", text: action.text, questionId, optionId: action.optionId } });
   return { outcome: "invoke", ack: "expected" };
 }
@@ -236,7 +233,7 @@ async function deliverLifecycle(orchDir: OrchDir, agent: HereAgent, adapter: Age
   }
   const command = adapter.lifecycleControl.lifecycleCmd(verb);
   if (!command) throw new Error(`cannot ${verb} ${target}: adapter ${adapter.id} returned no ${verb} command`);
-  route.backend.agentInput.submit(route.handle, command.text);
+  await route.backend.agentInput.submit(route.handle, command.text);
   return { outcome: "invoke", ack: "none" };
 }
 
@@ -254,9 +251,9 @@ async function deliverAbort(orchDir: OrchDir, agent: HereAgent, timeouts: OrchSe
   const plan = paneBoundary(agentView(orchDir, agent.id)?.name ?? agent.id, "abort", pane, route !== undefined);
   if (plan.outcome === "answer") return plan;
   const { input: keys, handle } = plan.role;
-  keys.sendKeys(handle, ["Escape"]);
+  await keys.sendKeys(handle, ["Escape"]);
   await sleep(timeouts.abort_gap_ms);
-  keys.sendKeys(handle, ["Escape"]);
+  await keys.sendKeys(handle, ["Escape"]);
   return { outcome: "invoke", ack: "none" };
 }
 

@@ -57,7 +57,7 @@ async function hostRows(state: DaemonState, rows: readonly StatusRow[]): Promise
 
 /** The fleet's rows, each agent on a linked host carrying what that host knows of it now. */
 export async function statusAnywhere(state: DaemonState, params: ParamsOf<"status">): Promise<ResultOf<"status">> {
-  const local = fleetStatus(state, params.caller);
+  const local = await fleetStatus(state, params.caller);
   const far = await hostRows(state, local.rows);
   return {
     names: local.names,
@@ -72,14 +72,15 @@ export async function statusAnywhere(state: DaemonState, params: ParamsOf<"statu
 }
 
 /** For a linked host's orchd: the rows of the agents it asked this host to run, and the place
- *  in this orchd's event log they were read at. Read in one turn, so every event after that
- *  place is newer than the rows. */
-export function peerStatus(state: DaemonState, context: RpcRequestContext): PeerFleetStatus {
+ *  in this orchd's event log they were read from. The place is read before the rows, so every
+ *  event the rows do not hold comes after that place. */
+export async function peerStatus(state: DaemonState, context: RpcRequestContext): Promise<PeerFleetStatus> {
   const peer = requirePeer(context);
-  const fleet = fleetStatus(state, null);
+  const place = { seq: newestEventSeq(state.directory), log: eventLogId(state.directory) };
+  const fleet = await fleetStatus(state, null);
   return {
     names: fleet.names,
     rows: fleet.rows.filter((row) => originOf(state.directory, row.key)?.askedBy === peer),
-    place: { seq: newestEventSeq(state.directory), log: eventLogId(state.directory) },
+    place,
   };
 }

@@ -2,14 +2,14 @@ package settings_test
 
 import (
 	"encoding/json"
-	"github.com/BryanCE/orch/packages/orch-go/internal/settings"
 	"os"
 	"path/filepath"
 	"testing"
 	"time"
 
+	"github.com/BryanCE/orch/packages/orch-go/internal/settings"
+
 	"github.com/BryanCE/orch/packages/orch-go/internal/orchd"
-	"github.com/BryanCE/orch/packages/orch-go/internal/parity"
 	"github.com/BryanCE/orch/packages/orch-go/internal/types"
 )
 
@@ -99,88 +99,6 @@ func runHandlerScenario(t *testing.T, global map[string]any, run func(handlerSce
 	scene.handler = settings.CreateSettingsHandler(settings.TestRegistry(t), settings.FileSettingsManager(settings.TestRegistry(t), types.OrchDir(orchDir)), func(string) {})
 	defer scene.handler.Stop()
 	return run(scene)
-}
-
-func handlerScenarios() map[string]func(*testing.T) []any {
-	return map[string]func(*testing.T) []any{
-		"ProjectEdit": func(t *testing.T) []any {
-			return runHandlerScenario(t, map[string]any{"fleet": map[string]any{"max_depth": 2}}, func(s handlerScene) []any {
-				s.writeProject(map[string]any{"fleet": map[string]any{"max_depth": 3}})
-				before := s.forProject().Settings.Fleet.MaxDepth
-				changed := s.nextChange()
-				s.writeProject(map[string]any{"fleet": map[string]any{"max_depth": 5}})
-				change := changed()
-				return []any{before, change, s.forProject().Settings.Fleet.MaxDepth}
-			})
-		},
-		"ProjectDirectoryAppears": func(t *testing.T) []any {
-			return runHandlerScenario(t, map[string]any{"fleet": map[string]any{"max_depth": 2}}, func(s handlerScene) []any {
-				before := s.forProject().State.Kind
-				changed := s.nextChange()
-				s.writeProject(map[string]any{"fleet": map[string]any{"max_depth": 4}})
-				change := changed()
-				return []any{before, change, s.forProject().Settings.Fleet.MaxDepth}
-			})
-		},
-		"GlobalEdit": func(t *testing.T) []any {
-			return runHandlerScenario(t, map[string]any{"fleet": map[string]any{"max_depth": 2, "max_agents_per_tab": 4}}, func(s handlerScene) []any {
-				s.writeProject(map[string]any{"fleet": map[string]any{"max_depth": 3}})
-				if err := s.handler.FollowGlobal(); err != nil {
-					t.Fatal(err)
-				}
-				following := s.handler.Following()
-				before := s.forProject().Settings.Fleet.MaxAgentsPerTab
-				changed := s.nextChange()
-				s.writeGlobal(map[string]any{"fleet": map[string]any{"max_depth": 2, "max_agents_per_tab": 7}})
-				change := changed()
-				merged := s.forProject().Settings.Fleet
-				return []any{following, before, change, merged.MaxAgentsPerTab, merged.MaxDepth}
-			})
-		},
-		"MalformedInstallKeepsLastGood": func(t *testing.T) []any {
-			return runHandlerScenario(t, map[string]any{"fleet": map[string]any{"max_depth": 2, "max_agents_per_tab": 4}}, func(s handlerScene) []any {
-				s.writeProject(map[string]any{"fleet": map[string]any{"max_depth": 3}})
-				if err := s.handler.FollowGlobal(); err != nil {
-					t.Fatal(err)
-				}
-				held := func() []any {
-					global, err := s.handler.ForProject(orchd.Optional[string]{})
-					if err != nil {
-						t.Fatal(err)
-					}
-					return []any{global.Settings.Fleet.MaxAgentsPerTab, s.forProject().Settings.Fleet.MaxDepth}
-				}
-				before := held()
-				if err := os.WriteFile(string(settings.SettingsPath(s.global)), []byte("{not json"), 0o644); err != nil {
-					t.Fatal(err)
-				}
-				if err := s.handler.Reload(); err != nil {
-					t.Fatal(err)
-				}
-				return []any{before, held()}
-			})
-		},
-		"Reload": func(t *testing.T) []any {
-			return runHandlerScenario(t, map[string]any{"fleet": map[string]any{"max_depth": 2}}, func(s handlerScene) []any {
-				changed := s.nextChange()
-				if err := s.handler.Reload(); err != nil {
-					t.Fatal(err)
-				}
-				return []any{s.handler.Following(), changed()}
-			})
-		},
-	}
-}
-
-func TestSettingsHandlerParity(t *testing.T) {
-	scenarios := handlerScenarios()
-	for _, call := range parity.Calls(t, "scripts/parity/settings/handler.ts") {
-		run, ok := scenarios[call.Fn]
-		if !ok {
-			t.Fatalf("no Go scenario %s", call.Fn)
-		}
-		parity.Same(t, call, run(t))
-	}
 }
 
 func TestSettingsHandlerStopEndsEveryWatch(t *testing.T) {

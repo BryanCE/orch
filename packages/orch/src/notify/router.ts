@@ -82,7 +82,7 @@ class NotifierRegistry {
     try {
       if (entry.id === "command" && !commandAvailable(config)) return { available: false, reason: "configured command is not on PATH" };
       if (await notifier.available(this.settings)) return { available: true };
-      const dormant = notifier.dormant?.(this.settings) ?? null;
+      const dormant = (await notifier.dormant?.(this.settings)) ?? null;
       return dormant === null ? { available: false, reason: "host integration unavailable" } : { available: false, dormant };
     } catch (error: unknown) { return { available: false, error: oneLine(error) }; }
   }

@@ -3,7 +3,7 @@ import { closeTargetsFor } from "../../../entities/close-targets.ts";
 import type { ParamsOf, ResultOf } from "../../../protocol/methods.ts";
 import type { DaemonState } from "../state.ts";
 
-export function closeTargets(state: DaemonState, params: ParamsOf<"close-targets">): ResultOf<"close-targets"> {
+export function closeTargets(state: DaemonState, params: ParamsOf<"close-targets">): Promise<ResultOf<"close-targets">> {
   return closeTargetsFor(
     state.directory,
     globalSettings(state),

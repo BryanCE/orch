@@ -33,9 +33,9 @@ type answerPayload struct {
 	optionID   orchd.Optional[string]
 }
 
-// ModelPayload changes an agent's model.
-type ModelPayload struct {
-	Model string
+// modelPayload changes an agent's model.
+type modelPayload struct {
+	model string
 }
 
 // AbortPayload stops the run an agent is in.
@@ -44,7 +44,7 @@ type AbortPayload struct{}
 func (DispatchPayload) isOutboxPayload() {}
 func (MessagePayload) isOutboxPayload()  {}
 func (answerPayload) isOutboxPayload()   {}
-func (ModelPayload) isOutboxPayload()    {}
+func (modelPayload) isOutboxPayload()    {}
 func (AbortPayload) isOutboxPayload()    {}
 
 // MessageOf is the message a payload carries, and false for every other payload.
@@ -52,7 +52,7 @@ func MessageOf(payload OutboxPayload) (MessagePayload, bool) {
 	switch held := payload.(type) {
 	case MessagePayload:
 		return held, true
-	case DispatchPayload, answerPayload, ModelPayload, AbortPayload:
+	case DispatchPayload, answerPayload, modelPayload, AbortPayload:
 	}
 	return MessagePayload{}, false
 }
@@ -60,7 +60,7 @@ func MessageOf(payload OutboxPayload) (MessagePayload, bool) {
 func (DispatchPayload) OutboxAction() string { return "dispatch" }
 func (MessagePayload) OutboxAction() string  { return "message" }
 func (answerPayload) OutboxAction() string   { return "answer" }
-func (ModelPayload) OutboxAction() string    { return "model" }
+func (modelPayload) OutboxAction() string    { return "model" }
 func (AbortPayload) OutboxAction() string    { return "abort" }
 
 func (p DispatchPayload) MarshalJSON() ([]byte, error) {
@@ -88,11 +88,11 @@ func (p answerPayload) MarshalJSON() ([]byte, error) {
 	}{p.OutboxAction(), p.Text, p.questionID, p.optionID})
 }
 
-func (p ModelPayload) MarshalJSON() ([]byte, error) {
+func (p modelPayload) MarshalJSON() ([]byte, error) {
 	return json.Marshal(struct {
 		Action string `json:"action"`
 		Model  string `json:"model"`
-	}{p.OutboxAction(), p.Model})
+	}{p.OutboxAction(), p.model})
 }
 
 func (p AbortPayload) MarshalJSON() ([]byte, error) {
@@ -129,7 +129,7 @@ func DecodeOutboxPayload(raw []byte) (OutboxPayload, error) {
 		return decodeAnswer(fields, text)
 	case "model":
 		model, err := text("model")
-		return ModelPayload{Model: model}, err
+		return modelPayload{model: model}, err
 	case "abort":
 		return AbortPayload{}, nil
 	}

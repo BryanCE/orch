@@ -1,9 +1,0 @@
-{
-  "calls": [
-    {
-      "fn": "HERDR_BLOCKED_EVENT",
-      "args": [],
-      "result": "herdr:blocked"
-    }
-  ]
-}

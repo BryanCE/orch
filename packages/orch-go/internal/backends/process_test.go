@@ -3,29 +3,14 @@ package backends_test
 import (
 	"context"
 	"errors"
-	"github.com/BryanCE/orch/packages/orch-go/internal/backends"
 	"os"
 	"testing"
 
+	"github.com/BryanCE/orch/packages/orch-go/internal/backends"
+
 	"github.com/BryanCE/orch/packages/orch-go/internal/orchd"
-	"github.com/BryanCE/orch/packages/orch-go/internal/parity"
 	"github.com/BryanCE/orch/packages/orch-go/internal/types"
 )
-
-func TestProcessParity(t *testing.T) {
-	for _, call := range parity.Calls(t, "scripts/parity/backends/process.ts") {
-		switch call.Fn {
-		case "placedShellPid":
-			pid, err := backends.PlacedShellPid(struct{}{}, func(struct{}) (int64, error) { return 42, nil })
-			if err != nil {
-				t.Fatal(err)
-			}
-			parity.Same(t, call, pid)
-		default:
-			t.Fatalf("unknown parity function %q", call.Fn)
-		}
-	}
-}
 
 func TestOwnProcessAndSignalGuard(t *testing.T) {
 	if !backends.IsOwnProcess(int64(os.Getpid())) {

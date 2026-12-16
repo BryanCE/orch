@@ -7,9 +7,11 @@ import { fakeAdapter as makeFakeAdapter } from "./helpers/adapter.ts";
 import { createHerdrCli, type HerdrExecutor } from "../src/backends/herdr/cli.ts";
 import { PLEXER_TIMEOUTS } from "../src/config.ts";
 import { AgentGoneError } from "../src/control/agent-gone.ts";
-import { retryingSync } from "../src/retry.ts";
+import { retryingAsync } from "../src/retry.ts";
 import { mintAgentId } from "../src/shared/agent-id.ts";
 import { isolateOrchEnv, restoreOrchEnv } from "./helpers/env.ts";
+import { answering } from "./helpers/answering.ts";
+import { rejection } from "./helpers/rejection.ts";
 import { ENVIRONMENT_ENV } from "../src/shared/environment.ts";
 import { HERDR_BLOCKED_EVENT, HerdrBackend } from "../src/backends/herdr/index.ts";
 
@@ -68,7 +70,7 @@ function agentStart(name: string, pane: string, agentArgs: readonly string[] = [
 // being served to unrelated suites that had asked for the real thing. Injecting
 // the runner scopes the fake to this file and keeps the real argv building,
 // parsing and error wrapping under test.
-const fakeExecutor: HerdrExecutor = (_command, args) => {
+const fakeExecutor: HerdrExecutor = answering((_command: string, args: string[]) => {
   herdrArgv.push([...args]);
   const [command, subcommand] = args;
   if (command === "pane" && subcommand === "process-info") return paneProcessInfo(args[3] ?? "");
@@ -113,7 +115,7 @@ const fakeExecutor: HerdrExecutor = (_command, args) => {
   if (command === "agent" && subcommand === "start") {
     if (agentNotReady) {
       throw Object.assign(new Error("herdr agent start failed"), {
-        status: 1,
+        code: 1,
         stderr: JSON.stringify({ error: { code: "agent_not_ready", message: "startup dialog" } }),
       });
     }
@@ -121,7 +123,7 @@ const fakeExecutor: HerdrExecutor = (_command, args) => {
   }
   // Every mutation answers with an empty body, never JSON.
   return "";
-};
+});
 
 const testDir: OrchDir = tempOrchDir("orch-backend-herdr-");
 const backend = new HerdrBackend(createHerdrCli(fakeExecutor));
@@ -170,7 +172,7 @@ describe("HerdrBackend", () => {
     expect(typeof backend.groupLayout.read).toBe("function");
   });
 
-  test("starts an authority-bearing herdr agent with the adapter command", () => {
+  test("starts an authority-bearing herdr agent with the adapter command", async () => {
     expect(backend.id).toBe("herdr");
     expect(backend.placement).not.toBeNull();
     expect(backend.placementInventory).not.toBeNull();
@@ -183,7 +185,7 @@ describe("HerdrBackend", () => {
 
     // No caller pane, so the agent gets its own tab in the workspace it was
     // handed — never one this process went looking for.
-    const handle = backend.spawn(fakeAdapter, { project: "/fleet/project", form: "tui", cwd: testDir, workspace: "ws-test", orchDir: testDir });
+    const handle = await backend.spawn(fakeAdapter, { project: "/fleet/project", form: "tui", cwd: testDir, workspace: "ws-test", orchDir: testDir });
 
     expect(handle).toBe("w0:p9");
     // The launch line is typed once the shell owns the terminal, and the pane is
@@ -196,36 +198,36 @@ describe("HerdrBackend", () => {
     ]);
   });
 
-  test("starts the mapped herdr harness kind in the pane it created", () => {
+  test("starts the mapped herdr harness kind in the pane it created", async () => {
     herdrArgv.length = 0;
-    backend.spawn(fakeAdapter, { project: "/fleet/project", form: "tui", cwd: testDir, workspace: "ws-test", orchDir: testDir });
+    await backend.spawn(fakeAdapter, { project: "/fleet/project", form: "tui", cwd: testDir, workspace: "ws-test", orchDir: testDir });
 
     expect(lastCall("agent", "start")).toEqual(agentStart("pi-agent", "w0:p9"));
   });
 
-  test("agent_not_ready keeps the pane and does not close it", () => {
+  test("agent_not_ready keeps the pane and does not close it", async () => {
     herdrArgv.length = 0;
     agentNotReady = true;
     try {
-      expect(backend.spawn(fakeAdapter, { project: "/fleet/project", form: "tui", cwd: testDir, workspace: "ws-test", orchDir: testDir })).toBe("w0:p9");
+      expect(await backend.spawn(fakeAdapter, { project: "/fleet/project", form: "tui", cwd: testDir, workspace: "ws-test", orchDir: testDir })).toBe("w0:p9");
     } finally {
       agentNotReady = false;
     }
     expect(herdrArgv.some((args) => args[0] === "pane" && args[1] === "close")).toBe(false);
   });
 
-  test("a caller pane is split rather than given a new tab", () => {
+  test("a caller pane is split rather than given a new tab", async () => {
     herdrArgv.length = 0;
-    backend.spawn(fakeAdapter, { project: "/fleet/project", form: "tui", cwd: testDir, workspace: "ws-test", split: "down", targetHandle: "w0:p1", orchDir: testDir });
+    await backend.spawn(fakeAdapter, { project: "/fleet/project", form: "tui", cwd: testDir, workspace: "ws-test", split: "down", targetHandle: "w0:p1", orchDir: testDir });
 
     expect(herdrArgv[0]).toEqual(
       ["pane", "split", "w0:p1", "--direction", "down", "--cwd", testDir, "--env", environmentStampArg, "--env", `ORCH_DIR=${testDir}`, "--env", "ORCH_PROJECT=/fleet/project", "--no-focus"],
     );
   });
 
-  test("pane and tab creation always preserves focus", () => {
+  test("pane and tab creation always preserves focus", async () => {
     herdrArgv.length = 0;
-    backend.spawn(fakeAdapter, { project: "/fleet/project", form: "tui", cwd: testDir, workspace: "ws-test", targetHandle: "w0:p1", orchDir: testDir });
+    await backend.spawn(fakeAdapter, { project: "/fleet/project", form: "tui", cwd: testDir, workspace: "ws-test", targetHandle: "w0:p1", orchDir: testDir });
     const creations = herdrArgv.filter((args) =>
       (args[0] === "tab" && args[1] === "create") || (args[0] === "pane" && args[1] === "split"),
     );
@@ -233,17 +235,17 @@ describe("HerdrBackend", () => {
     expect(creations.every((args) => args.includes("--no-focus"))).toBe(true);
   });
 
-  test("split direction clamps to herdr's right|down", () => {
+  test("split direction clamps to herdr's right|down", async () => {
     herdrArgv.length = 0;
-    backend.spawn(fakeAdapter, { project: "/fleet/project", form: "tui", cwd: testDir, workspace: "ws-test", split: "right", targetHandle: "w0:p1", orchDir: testDir });
+    await backend.spawn(fakeAdapter, { project: "/fleet/project", form: "tui", cwd: testDir, workspace: "ws-test", split: "right", targetHandle: "w0:p1", orchDir: testDir });
 
     expect(herdrArgv[0]?.[4]).toBe("right");
   });
 
-  test("env reaches the pane through herdr's --env, not an argv prefix", () => {
+  test("env reaches the pane through herdr's --env, not an argv prefix", async () => {
     herdrArgv.length = 0;
     const key = mintAgentId();
-    backend.spawn(fakeAdapter, { project: "/fleet/project", form: "tui", cwd: testDir, workspace: "ws-test", targetHandle: "w0:p1", key, orchDir: orchDirAt("/tmp/orchdir"), env: { FOO: "bar" } });
+    await backend.spawn(fakeAdapter, { project: "/fleet/project", form: "tui", cwd: testDir, workspace: "ws-test", targetHandle: "w0:p1", key, orchDir: orchDirAt("/tmp/orchdir"), env: { FOO: "bar" } });
 
     const split = herdrArgv[0] ?? [];
     expect(split).toContain("--env");
@@ -253,13 +255,13 @@ describe("HerdrBackend", () => {
     expect(split).not.toContain("env");
   });
 
-  test("a handed-over pane is launched into directly, never split or closed", () => {
+  test("a handed-over pane is launched into directly, never split or closed", async () => {
     // A tab is born with a shell pane and the root agent runs IN it. Splitting
     // off it and closing it instead left an orphan whenever herdr declined the
     // close, and every later tiling decision balanced against that phantom.
     herdrArgv.length = 0;
     freshPane("w0:p9");
-    const handle = backend.spawn(fakeAdapter, { project: "/fleet/project", form: "tui", cwd: testDir, workspace: "ws-test", group: "t9", intoHandle: "w0:p9", orchDir: testDir });
+    const handle = await backend.spawn(fakeAdapter, { project: "/fleet/project", form: "tui", cwd: testDir, workspace: "ws-test", group: "t9", intoHandle: "w0:p9", orchDir: testDir });
 
     expect(handle).toBe("w0:p9");
     expect(herdrArgv).toEqual([
@@ -269,9 +271,9 @@ describe("HerdrBackend", () => {
     ]);
   });
 
-  test("a place running a command splits a pane, then types the quoted command into its shell", () => {
+  test("a place running a command splits a pane, then types the quoted command into its shell", async () => {
     herdrArgv.length = 0;
-    const placed = backend.commandPlacement.open({ cwd: testDir, workspace: "ws-test", targetHandle: "w0:p1", split: "right", env: { ORCH_DIR: testDir }, command: ["/opt/orch's/orch.js", "attach", "agent00001"] });
+    const placed = await backend.commandPlacement.open({ cwd: testDir, workspace: "ws-test", targetHandle: "w0:p1", split: "right", env: { ORCH_DIR: testDir }, command: ["/opt/orch's/orch.js", "attach", "agent00001"] });
 
     expect(placed.handle).toBe("w0:p3");
     expect(herdrArgv).toEqual([
@@ -280,18 +282,18 @@ describe("HerdrBackend", () => {
     ]);
   });
 
-  test("a command run into a handed-over place opens nothing", () => {
+  test("a command run into a handed-over place opens nothing", async () => {
     herdrArgv.length = 0;
-    const placed = backend.commandPlacement.open({ cwd: testDir, workspace: "ws-test", intoHandle: "w0:p9", command: ["orch", "attach", "agent00001"] });
+    const placed = await backend.commandPlacement.open({ cwd: testDir, workspace: "ws-test", intoHandle: "w0:p9", command: ["orch", "attach", "agent00001"] });
 
     expect(placed.handle).toBe("w0:p9");
     expect(herdrArgv).toEqual([["pane", "run", "w0:p9", "exec 'orch' 'attach' 'agent00001'"]]);
   });
 
-  test("a group is created with the environment its own pane will launch under", () => {
+  test("a group is created with the environment its own pane will launch under", async () => {
     herdrArgv.length = 0;
     const key = mintAgentId();
-    const created = backend.groupHome.create({ workspace: "ws-test", cwd: testDir, label: "fleet", env: { [LAUNCH_ENV]: key } });
+    const created = await backend.groupHome.create({ workspace: "ws-test", cwd: testDir, label: "fleet", env: { [LAUNCH_ENV]: key } });
 
     expect(created.rootHandle).toBe("w0:p9");
     expect(herdrArgv[0]).toEqual([
@@ -303,53 +305,53 @@ describe("HerdrBackend", () => {
   // Bug 7: `tab create` without `--workspace` lands in whatever workspace the
   // human has focused, which was another project's. orch resolves the
   // coordinate from the caller's RECORDED place; herdr never picks one.
-  test("a group with no coordinate is refused, not placed wherever herdr is focused", () => {
+  test("a group with no coordinate is refused, not placed wherever herdr is focused", async () => {
     herdrArgv.length = 0;
-    expect(() => backend.groupHome.create({ workspace: undefined, cwd: testDir, label: "fleet" }))
-      .toThrow("no herdr workspace was resolved");
+    expect((await rejection(backend.groupHome.create({ workspace: undefined, cwd: testDir, label: "fleet" }))).message)
+      .toContain("no herdr workspace was resolved");
     expect(lastCall("tab", "create")).toBeUndefined();
   });
 
-  test("a pane with no coordinate is refused the same way", () => {
+  test("a pane with no coordinate is refused the same way", async () => {
     herdrArgv.length = 0;
-    expect(() => backend.placement.open({ workspace: undefined, cwd: testDir }))
-      .toThrow("no herdr workspace was resolved");
+    expect((await rejection(backend.placement.open({ workspace: undefined, cwd: testDir }))).message)
+      .toContain("no herdr workspace was resolved");
     expect(lastCall("pane", "split")).toBeUndefined();
     expect(lastCall("tab", "create")).toBeUndefined();
   });
 
-  test("the inventory answers which workspace holds a pane, and null for one herdr no longer lists", () => {
-    expect(backend.placementInventory.coordinateOf("w0:p2")).toBe("ws-test");
-    expect(backend.placementInventory.coordinateOf("w9:p9")).toBeNull();
+  test("the inventory answers which workspace holds a pane, and null for one herdr no longer lists", async () => {
+    expect(await backend.placementInventory.coordinateOf("w0:p2")).toBe("ws-test");
+    expect(await backend.placementInventory.coordinateOf("w9:p9")).toBeNull();
   });
 
-  test("a pane is focused when its workspace shows it, not when herdr's one global focus names it", () => {
-    const focused = backend.placementInventory.list().filter((pane) => pane.focused).map((pane) => pane.handle);
+  test("a pane is focused when its workspace shows it, not when herdr's one global focus names it", async () => {
+    const focused = (await backend.placementInventory.list()).filter((pane) => pane.focused).map((pane) => pane.handle);
     expect(focused).toEqual(["w0:p2"]);
   });
 
-  test("the pane host closes a pane through herdr", () => {
-    backend.placement.close("w0:p2");
+  test("the pane host closes a pane through herdr", async () => {
+    await backend.placement.close("w0:p2");
     expect(herdrArgv.at(-1)).toEqual(["pane", "close", "w0:p2"]);
   });
 
-  test("a planned target pane is split directly, never re-seated afterwards", () => {
+  test("a planned target pane is split directly, never re-seated afterwards", async () => {
     // The pane is born in the planned neighbour's tab, so the same-tab move
     // that used to follow only bounced it through a throwaway tab and back.
     herdrArgv.length = 0;
-    backend.spawn(fakeAdapter, { project: "/fleet/project", form: "tui", cwd: testDir, workspace: "ws-test", group: "t1", split: "down", targetHandle: "w0:p1", orchDir: testDir });
+    await backend.spawn(fakeAdapter, { project: "/fleet/project", form: "tui", cwd: testDir, workspace: "ws-test", group: "t1", split: "down", targetHandle: "w0:p1", orchDir: testDir });
 
     expect(herdrArgv[0]?.slice(0, 5)).toEqual(["pane", "split", "w0:p1", "--direction", "down"]);
     expect(lastCall("agent", "start")).toEqual(agentStart("pi-agent", "w0:p3"));
     expect(herdrArgv.some((args) => args[1] === "move")).toBe(false);
   });
 
-  test("a grouped spawn with no planned target splits a pane already in that tab, never the caller's pane", () => {
+  test("a grouped spawn with no planned target splits a pane already in that tab, never the caller's pane", async () => {
     herdrArgv.length = 0;
     const previous = process.env.HERDR_PANE_ID;
     process.env.HERDR_PANE_ID = "w0:p2";
     try {
-      backend.spawn(fakeAdapter, { project: "/fleet/project", form: "tui", cwd: testDir, group: "t1", workspace: "ws-test", orchDir: testDir });
+      await backend.spawn(fakeAdapter, { project: "/fleet/project", form: "tui", cwd: testDir, group: "t1", workspace: "ws-test", orchDir: testDir });
     } finally {
       if (previous === undefined) delete process.env.HERDR_PANE_ID;
       else process.env.HERDR_PANE_ID = previous;
@@ -359,11 +361,11 @@ describe("HerdrBackend", () => {
     expect(herdrArgv.some((args) => args[1] === "move")).toBe(false);
   });
 
-  test("a same-tab re-seat bounces through a throwaway tab so herdr executes it", () => {
+  test("a same-tab re-seat bounces through a throwaway tab so herdr executes it", async () => {
     // herdr answers a same-tab move with `changed: false, reason: "same_tab"`
     // and touches nothing, which is what silently ignored every planned target.
     moveResults.push({ changed: false, reason: "same_tab" });
-    expect(backend.groupHome.move({ handle: "w0:p3", group: "t1", split: "right", against: "w0:p1" })).toBeUndefined();
+    expect(await backend.groupHome.move({ handle: "w0:p3", group: "t1", split: "right", against: "w0:p1" })).toBeUndefined();
     expect(herdrArgv.slice(-3)).toEqual([
       ["pane", "move", "w0:p3", "--tab", "t1", "--split", "right", "--no-focus", "--target-pane", "w0:p1"],
       ["pane", "move", "w0:p3", "--new-tab", "--no-focus"],
@@ -371,74 +373,74 @@ describe("HerdrBackend", () => {
     ]);
   });
 
-  test("adopts herdr's replacement pane id after move", () => {
+  test("adopts herdr's replacement pane id after move", async () => {
     moveResults.push({ changed: true, pane: { pane_id: "w0:p7" } });
-    expect(backend.groupHome.move({ handle: "w0:p3", group: "t1", split: "right" })).toBeUndefined();
+    expect(await backend.groupHome.move({ handle: "w0:p3", group: "t1", split: "right" })).toBeUndefined();
   });
 
-  test("refuses a live herdr agent name before start", () => {
+  test("refuses a live herdr agent name before start", async () => {
     liveAgentNames.add("pi-agent");
     try {
-      expect(() => backend.spawn(fakeAdapter, { project: "/fleet/project", form: "tui", cwd: testDir, workspace: "ws-test", orchDir: testDir })).toThrow("herdr agent name collision: pi-agent");
+      expect((await rejection(backend.spawn(fakeAdapter, { project: "/fleet/project", form: "tui", cwd: testDir, workspace: "ws-test", orchDir: testDir }))).message).toContain("herdr agent name collision: pi-agent");
     } finally {
       liveAgentNames.clear();
     }
   });
 
-  test("reads recent unwrapped pane output", () => {
+  test("reads recent unwrapped pane output", async () => {
     herdrArgv.length = 0;
-    backend.screen.read("w0:p1", 12);
+    await backend.screen.read("w0:p1", 12);
     expect(herdrArgv).toEqual([["pane", "read", "w0:p1", "--source", "recent-unwrapped", "--lines", "12"]]);
   });
 
-  test("a refused move surfaces herdr's reason instead of claiming success", () => {
+  test("a refused move surfaces herdr's reason instead of claiming success", async () => {
     moveResults.push({ changed: false, reason: "tab_not_found" });
-    expect(() => backend.groupHome.move({ handle: "w0:p3", group: "t9", split: "right" })).toThrow("tab_not_found");
+    expect((await rejection(backend.groupHome.move({ handle: "w0:p3", group: "t9", split: "right" }))).message).toContain("tab_not_found");
   });
 
-  test("groupLayout reads tab geometry straight off the pane listing", () => {
-    expect(backend.groupLayout.read("t1")).toEqual({
+  test("groupLayout reads tab geometry straight off the pane listing", async () => {
+    expect(await backend.groupLayout.read("t1")).toEqual({
       group: "t1",
       placements: [
         { handle: "w0:p1", rect: { width: 100, height: 50, x: 0, y: 0 } },
         { handle: "w0:p2", rect: { width: 100, height: 50, x: 100, y: 0 } },
       ],
     });
-    expect(() => backend.groupLayout.read("t2")).toThrow("no panes on tab t2");
+    expect((await rejection(backend.groupLayout.read("t2"))).message).toContain("no panes on tab t2");
   });
 
-  test("pane input reports gone handles without retrying and retries plain failures", () => {
+  test("pane input reports gone handles without retrying and retries plain failures", async () => {
     const gone = Object.assign(new Error("pane is gone"), {
       stderr: JSON.stringify({ error: { code: "pane_not_found" } }),
     });
     let goneCalls = 0;
     const goneBackend = new HerdrBackend(createHerdrCli((_command, _args, _options, policy) => {
-      const operation = (): string => {
+      const operation = answering((): string => {
         goneCalls += 1;
         throw gone;
-      };
-      return policy === undefined ? operation() : retryingSync("herdr", operation, policy);
+      });
+      return policy === undefined ? operation() : retryingAsync("herdr", operation, policy);
     }));
-    expect(() => goneBackend.agentInput.submit("w0:p1", "ls")).toThrow(AgentGoneError);
+    expect(await rejection(goneBackend.agentInput.submit("w0:p1", "ls"))).toBeInstanceOf(AgentGoneError);
     expect(goneCalls).toBe(1);
 
     const failure = new Error("temporary failure");
     let failureCalls = 0;
     const failureBackend = new HerdrBackend(createHerdrCli((_command, _args, _options, policy) => {
-      const operation = (): string => {
+      const operation = answering((): string => {
         failureCalls += 1;
         throw failure;
-      };
-      return policy === undefined ? operation() : retryingSync("herdr", operation, policy);
+      });
+      return policy === undefined ? operation() : retryingAsync("herdr", operation, policy);
     }));
-    expect(() => failureBackend.agentInput.submit("w0:p1", "ls")).toThrow("temporary failure");
+    expect((await rejection(failureBackend.agentInput.submit("w0:p1", "ls"))).message).toContain("temporary failure");
     expect(failureCalls).toBe(4);
   });
 
-  test("pane rename failure reaches the role caller", () => {
+  test("pane rename failure reaches the role caller", async () => {
     paneRenameFails = true;
     try {
-      expect(() => backend.labeling.setLabel("w0:p1", "renamed")).toThrow("pane rename failed");
+      expect((await rejection(backend.labeling.setLabel("w0:p1", "renamed"))).message).toContain("pane rename failed");
     } finally {
       paneRenameFails = false;
     }
@@ -452,10 +454,10 @@ describe("HerdrBackend", () => {
 // itself (`wF`), which is the unmarked home E8 forbids and the display bug
 // ADR-0001 is about.
 describe("HerdrBackend space home", () => {
-  test("opens an orch-marked workspace for a pack the caller did not label", () => {
+  test("opens an orch-marked workspace for a pack the caller did not label", async () => {
     herdrArgv.length = 0;
 
-    expect(backend.spaceHome.create({ kind: "pack", id: "p1" }, { cwd: testDir }))
+    expect(await backend.spaceHome.create({ kind: "pack", id: "p1" }, { cwd: testDir }))
       .toEqual({ coordinate: "w7", rootGroup: "t7", rootHandle: "w7:p1" });
     expect(lastCall("workspace", "create")).toEqual([
       "workspace", "create", "--cwd", testDir, "--no-focus",
@@ -463,15 +465,15 @@ describe("HerdrBackend space home", () => {
     ]);
   });
 
-  test("a space home the human named keeps that name", () => {
+  test("a space home the human named keeps that name", async () => {
     herdrArgv.length = 0;
-    backend.spaceHome.create({ kind: "space", id: "s7" }, { cwd: testDir, label: "release" });
+    await backend.spaceHome.create({ kind: "space", id: "s7" }, { cwd: testDir, label: "release" });
     expect(lastCall("workspace", "create")?.slice(-2)).toEqual(["--label", "release"]);
   });
 
   // E10: the coordinate is orch's to STORE and hand back, never a name orch says.
-  test("create hands back the plexer coordinate, the root tab and the root pane, and says none of them", () => {
-    const created = backend.spaceHome.create({ kind: "space", id: "s8" }, { cwd: testDir });
+  test("create hands back the plexer coordinate, the root tab and the root pane, and says none of them", async () => {
+    const created = await backend.spaceHome.create({ kind: "space", id: "s8" }, { cwd: testDir });
     expect(created.coordinate).toBe("w7");
     expect(created.rootGroup).toBe("t7");
     expect(created.rootHandle).toBe("w7:p1");

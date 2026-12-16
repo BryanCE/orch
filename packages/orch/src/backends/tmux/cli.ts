@@ -1,6 +1,6 @@
-import { type ExecFileSyncOptionsWithStringEncoding } from "node:child_process";
 import { DEFAULT_TOOL_RETRY, plexerExecOptions, runTool, runToolBestEffort, toolErrorDetail } from "../tool-exec.ts";
 import type { RetryPolicy } from "../../types/core.ts";
+import type { ToolExecOptions } from "../../types/backend.ts";
 
 /** One tmux pane row from the shared inventory query (D1). */
 export interface TmuxPane {
@@ -29,20 +29,20 @@ export function noTmuxServer(error: unknown): boolean {
   return /no server running|error connecting to/.test(toolErrorDetail(error));
 }
 
-/** With no tmux server running, every retry fails the same way, and each wait blocks
- *  orchd: four tries cost an enumeration about 1.8s on a machine that runs no tmux. */
+/** With no tmux server running, every retry fails the same way: four tries cost an
+ *  enumeration about 1.8s on a machine that runs no tmux. */
 export const TMUX_RETRY: RetryPolicy = {
   ...DEFAULT_TOOL_RETRY,
   retryable: (error) => !noTmuxServer(error),
 };
 
 /** Run tmux and swallow any failure, returning null instead of throwing. */
-export function bestEffortTmux(args: string[]): string | null {
+export function bestEffortTmux(args: string[]): Promise<string | null> {
   return runToolBestEffort("tmux", args, TMUX_RETRY);
 }
 
 /** Run tmux and let a failure throw (matches herdrExec: callers treat it as an error). */
-export function execTmux(args: string[], options: ExecFileSyncOptionsWithStringEncoding = plexerExecOptions()): string {
+export function execTmux(args: string[], options: ToolExecOptions = plexerExecOptions()): Promise<string> {
   return runTool("tmux", args, TMUX_RETRY, options);
 }
 
@@ -85,8 +85,8 @@ function parsePaneRow(line: string): TmuxPane | null {
 }
 
 /** Every pane across every session, from one `list-panes -a` call (D1). */
-function tmuxPanes(): TmuxPane[] {
-  const output = bestEffortTmux(["list-panes", "-a", "-F", PANE_FORMAT]);
+async function tmuxPanes(): Promise<TmuxPane[]> {
+  const output = await bestEffortTmux(["list-panes", "-a", "-F", PANE_FORMAT]);
   if (!output) return [];
   return output.split(/\r?\n/).flatMap((line) => {
     const pane = parsePaneRow(line);
@@ -95,8 +95,8 @@ function tmuxPanes(): TmuxPane[] {
 }
 
 /** Panes stamped with an orch presence key, i.e. panes orch itself spawned. */
-export function orchPanes(): TmuxPane[] {
-  return tmuxPanes().filter((pane) => pane.agentKey.length > 0);
+export async function orchPanes(): Promise<TmuxPane[]> {
+  return (await tmuxPanes()).filter((pane) => pane.agentKey.length > 0);
 }
 
 const RECT_FORMAT = ["#{pane_id}", "#{pane_width}", "#{pane_height}", "#{pane_left}", "#{pane_top}"].join(FIELD_SEP);
@@ -108,8 +108,8 @@ function parseRectRow(line: string): TmuxPaneRect | null {
 }
 
 /** Every pane of one window with its geometry, orch-spawned or not. Throws on failure. */
-export function windowPaneRects(window: string): TmuxPaneRect[] {
-  return execTmux(["list-panes", "-t", window, "-F", RECT_FORMAT])
+export async function windowPaneRects(window: string): Promise<TmuxPaneRect[]> {
+  return (await execTmux(["list-panes", "-t", window, "-F", RECT_FORMAT]))
     .split(/\r?\n/)
     .flatMap((line) => {
       const pane = parseRectRow(line);

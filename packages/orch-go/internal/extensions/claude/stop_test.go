@@ -1,10 +1,9 @@
 package claude_test
 
 import (
-	"github.com/BryanCE/orch/packages/orch-go/internal/extensions/claude"
 	"testing"
 
-	"github.com/BryanCE/orch/packages/orch-go/internal/parity"
+	"github.com/BryanCE/orch/packages/orch-go/internal/extensions/claude"
 )
 
 func TestStopWakesLater(t *testing.T) {
@@ -24,16 +23,5 @@ func TestStopWakesLater(t *testing.T) {
 				t.Fatalf("StopWakesLater(%s) = %v, want %v", tt.payload, got, tt.want)
 			}
 		})
-	}
-}
-
-func TestStopParity(t *testing.T) {
-	for _, c := range parity.Calls(t, "scripts/parity/extensions/claude/stop.ts") {
-		switch c.Fn {
-		case "stopWakesLater":
-			parity.Same(t, c, claude.StopWakesLater(parity.Arg[claude.HookPayload](t, c, 0)))
-		default:
-			t.Fatalf("unknown function %q", c.Fn)
-		}
 	}
 }

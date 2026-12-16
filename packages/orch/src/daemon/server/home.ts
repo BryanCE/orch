@@ -27,9 +27,9 @@ export function homeLabel(name: string): string {
  * place. The coordinate is for orch to STORE and to hand back to the plexer —
  * never to display and never to use as an orch id.
  */
-export function openHome(request: OpenHomeRequest): CreatedHome {
+export async function openHome(request: OpenHomeRequest): Promise<CreatedHome> {
   const { services, subject, plexerId, home, cwd, label, env, grant, actor } = request;
-  const created = home.create(subject, { cwd, label: homeLabel(label), env });
+  const created = await home.create(subject, { cwd, label: homeLabel(label), env });
   recordSubjectHome(services.orchDir, guardOf(services.orchDir, services.settings.current().grants), { subject, plexerId, handle: created.coordinate, grant: grant ?? null, actor });
   return created;
 }
@@ -37,10 +37,10 @@ export function openHome(request: OpenHomeRequest): CreatedHome {
 /** The recorded home coordinate the plexer still lists. A home the human closed
  *  from the plexer side leaves its row open; that row is dropped here so the
  *  subject is owed a fresh home instead of a spawn into a coordinate that is gone. */
-export function listedHomeHandle(services: DaemonContext, subject: HomeSubject, plexerId: string, role: SpaceHomeRole | null): string | null {
+export async function listedHomeHandle(services: DaemonContext, subject: HomeSubject, plexerId: string, role: SpaceHomeRole | null): Promise<string | null> {
   const handle = homeHandle(services.orchDir, subject, plexerId);
   if (handle === null) return null;
-  if (role === null || role.list().some((home) => home.coordinate === handle)) return handle;
+  if (role === null || (await role.list()).some((home) => home.coordinate === handle)) return handle;
   clearHome(services.orchDir, subject);
   return null;
 }

@@ -121,7 +121,7 @@ export async function deliverWrite(state: DaemonState, agent: HereAgent, payload
   }
   const watched = state.server?.watching(canonicalTarget) ?? false;
   const { stream, text } = writeForms(directory, write, canonicalTarget, watched, state.services.settings.effective().fleet.worker_peer_tools);
-  if (write.action === "message" && messageLanding(directory, state.services.settings.current().mail, write.from, agent, watched) === "events") {
+  if (write.action === "message" && await messageLanding(directory, state.services.settings.current().mail, write.from, agent, watched) === "events") {
     return deliverToSessionStream(state, agent, write.action, id, stream, log);
   }
   const kind = write.action === "dispatch" ? "run" : "message";
@@ -138,7 +138,7 @@ export async function deliverWrite(state: DaemonState, agent: HereAgent, payload
       log.warn("dispatch.gone", { target: canonicalTarget, reason: "no delivery route" });
       return "gone";
     }
-    route.backend.agentInput.submit(String(route.handle), text);
+    await route.backend.agentInput.submit(String(route.handle), text);
     return "acked";
   }
   return deliverControlledWrite(state, agent, kind, text, id, log);

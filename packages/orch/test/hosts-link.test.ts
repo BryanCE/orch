@@ -585,7 +585,7 @@ describe("driving an agent wherever it runs", () => {
     fars.push(far);
     const key = farAgent(far, { askedBy: hostIdentity().id, spawner: null });
     const near = await nearDriving(far, key);
-    expect(resolveLifecycleEntity(near.state, { caller: operatorCaller(near.orchDir), target: key }).place).toEqual({ kind: "host", host: "box" });
+    expect((await resolveLifecycleEntity(near.state, { caller: operatorCaller(near.orchDir), target: key })).place).toEqual({ kind: "host", host: "box" });
   });
 
   test("renaming an agent on a linked host renames it in both stores, and its host answers for the border", async () => {

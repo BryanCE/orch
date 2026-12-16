@@ -139,7 +139,7 @@ describe("a space is user-created, and absence falls back to the repo root", () 
     expect(checkWall(dir, mine, theirs, { crossSpace: true })).toEqual({ allowed: true });
   });
 
-  test("an agent placed in no space reports none, even inside a plexer workspace", () => {
+  test("an agent placed in no space reports none, even inside a plexer workspace", async () => {
     const orchDir = storeDir("orch-space-a7-plexer-");
     // The agent IS in a herdr workspace — that is its plexer coordinate, and a
     // real fact about its environment. It is not a space: nobody created one.
@@ -152,7 +152,7 @@ describe("a space is user-created, and absence falls back to the repo root", () 
     }));
     process.env.ORCH_DIR = orchDir;
 
-    const entity = buildEntities(orchDir, testServices({ orchDir, settings: {} }).settings.current()).find((candidate) => candidate.key === id)!;
+    const entity = (await buildEntities(orchDir, testServices({ orchDir, settings: {} }).settings.current())).find((candidate) => candidate.key === id)!;
     expect(entitySpace(orchDir, entity)).toBeNull();
     expect(JSON.stringify(entity)).not.toContain("\"space\":\"wF");
   });
@@ -255,23 +255,23 @@ describe("space policy", () => {
     expect(scopeToSpace(spaceOfIn(agentViewIndex(dir)), items, (item) => item, null, { all: false })).toBe(items);
   });
 
-  test("2.7 status displays the composed space, not text sliced from a key", () => {
+  test("2.7 status displays the composed space, not text sliced from a key", async () => {
     const { actorKey } = identityFixture();
     const rawOrchDir = process.env.ORCH_DIR;
     if (rawOrchDir === undefined) throw new Error("ORCH_DIR missing");
     const orchDir = orchDirAt(rawOrchDir);
-    const entity = buildEntities(orchDir, testServices({ orchDir, settings: {} }).settings.current()).find((candidate) => candidate.key === actorKey)!;
+    const entity = (await buildEntities(orchDir, testServices({ orchDir, settings: {} }).settings.current())).find((candidate) => candidate.key === actorKey)!;
 
     expect(entitySpace(orchDir, entity)).toBe("reported-space");
     expect(actorKey).not.toContain("reported-space");
   });
 
-  test("6.6 structured identity drives status and policy, not serialized key text", () => {
+  test("6.6 structured identity drives status and policy, not serialized key text", async () => {
     const { actorKey, targetKey } = identityFixture();
     const rawOrchDir = process.env.ORCH_DIR;
     if (rawOrchDir === undefined) throw new Error("ORCH_DIR missing");
     const root = orchDirAt(rawOrchDir);
-    const entities = buildEntities(root, testServices({ orchDir: root, settings: {} }).settings.current());
+    const entities = await buildEntities(root, testServices({ orchDir: root, settings: {} }).settings.current());
     const actor = entities.find((entity) => entity.key === actorKey)!;
     const target = entities.find((entity) => entity.key === targetKey)!;
     const actorSpace = entitySpace(root, actor);

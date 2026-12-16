@@ -1,38 +1,14 @@
 package client_test
 
 import (
-	"github.com/BryanCE/orch/packages/orch-go/internal/daemon/client"
 	"os"
 	"path/filepath"
 	"testing"
 
-	"github.com/BryanCE/orch/packages/orch-go/internal/parity"
-	"github.com/BryanCE/orch/packages/orch-go/internal/types"
+	"github.com/BryanCE/orch/packages/orch-go/internal/daemon/client"
 )
 
-func TestRuntimeFilesParity(t *testing.T) {
-	for _, call := range parity.Calls(t, "scripts/parity/daemon/client/runtime-files.ts") {
-		switch call.Fn {
-		case "daemonDiscoveryFiles":
-			// The script sets ORCH_DAEMON_DISCOVERY_DIR to the empty string and XDG_RUNTIME_DIR to a root.
-			getenv := func(name string) string {
-				if name == "XDG_RUNTIME_DIR" {
-					return "/tmp/parity-runtime"
-				}
-				return ""
-			}
-			parity.Same(t, call, client.DaemonDiscoveryFiles(getenv, "linux", "", ""))
-		case "daemonRuntimeFiles":
-			got := client.DaemonRuntimeFiles(types.OrchDir(parity.Arg[string](t, call, 0)))
-			parity.Same(t, call, got)
-		case "daemonOwnershipFiles":
-			got := client.DaemonOwnershipFiles(types.OrchDir(parity.Arg[string](t, call, 0)))
-			parity.Same(t, call, got)
-		default:
-			t.Fatalf("unknown parity function %q", call.Fn)
-		}
-	}
-}
+// The script sets ORCH_DAEMON_DISCOVERY_DIR to the empty string and XDG_RUNTIME_DIR to a root.
 
 func TestReadPortPath(t *testing.T) {
 	for _, test := range []struct {

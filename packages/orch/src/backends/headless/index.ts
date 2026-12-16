@@ -162,15 +162,15 @@ export class HeadlessBackend implements Backend<HeadlessHandle> {
   }
 
   /** Start the agent and record it in this orch dir's store. */
-  spawn(adapter: AgentAdapter, opts: BackendSpawnOpts): HeadlessHandle {
-    const launched = this.launch(adapter, opts);
+  async spawn(adapter: AgentAdapter, opts: BackendSpawnOpts): Promise<HeadlessHandle> {
+    const launched = await this.launch(adapter, opts);
     registerSpawnedAgent(orchDirectory(opts.orchDir), unplacedRegistration(headlessBackend, adapter.id, launched.handle.key, opts, { handle: JSON.stringify(launched.handle), process: hostedHere(launched.process.pid, launched.process.startToken) }));
     return launched.handle;
   }
 
   /** Start the adapter's restricted worker command detached, redirecting output to a log,
    *  and record nothing: the caller records it, here or on the host that asked for it. */
-  launch(adapter: AgentAdapter, opts: BackendSpawnOpts): { readonly handle: HeadlessHandle; readonly process: LocalProcess } {
+  async launch(adapter: AgentAdapter, opts: BackendSpawnOpts): Promise<{ readonly handle: HeadlessHandle; readonly process: LocalProcess }> {
     const directory = orchDirectory(opts.orchDir);
     // The caller mints the serialized identity BEFORE launch (one key per agent)
     // and passes it via LAUNCH_ENV; the backend never mints a second one. The
@@ -229,7 +229,7 @@ export class HeadlessBackend implements Backend<HeadlessHandle> {
     // orchd holds the child object, so its exit reaches orchd here: the liveness pass acts on it at once.
     child.once("exit", () => { onChildExit?.(); });
     const handle = makeHeadlessHandle(pid, key);
-    return { handle, process: this.process.running(handle) };
+    return { handle, process: await this.process.running(handle) };
   }
 
   /** The agent's recorded handle with a fresh liveness result, while its process lives.

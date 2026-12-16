@@ -30,3 +30,5 @@ func NewProviderHud(statusReporter func(orchd.Optional[string]) func(types.PaneS
 func (r *Registry) DetectBackends(ctx context.Context) (map[string]BackendDetection, error) {
 	return r.detectBackends(ctx)
 }
+
+var WrapHeadless = wrapHeadless

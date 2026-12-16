@@ -1,0 +1,854 @@
+bun test v1.4.0 (34cbb9a40)
+
+test\a-row-is-not-a-pane.test.ts:
+(pass) a row is not evidence that a pane exists (U1, U4) > a recorded handle the plexer does not list is reported as NO pane [110.04ms]
+(pass) a row is not evidence that a pane exists (U1, U4) > the agent itself is still there ΓÇö losing a pane costs a shortcut, not a life [72.78ms]
+(pass) a row is not evidence that a pane exists (U1, U4) > a handle the plexer DOES list is kept [57.89ms]
+
+test\answer-dispatch.test.ts:
+(pass) answer over the bridge > question choices retain order and deliver the selected id and label [460.72ms]
+(pass) answer over the bridge > dropping a question prevents an answer [60.41ms]
+(pass) answer over the bridge > await-answer returns pending after its wait elapses [83.56ms]
+(pass) answer over the bridge > await-answer refuses unknown and foreign question ids [51.85ms]
+(pass) answer over the bridge > superseding a question wakes every waiter of the old question [55.97ms]
+(pass) answer over the bridge > a question notice refuses unknown option kinds [1.09ms]
+(pass) answer over the bridge > option question answered with 2 [60.06ms]
+(pass) answer over the bridge > option question answered with 3 [55.86ms]
+(pass) answer over the bridge > option question answered with yes [57.49ms]
+(pass) answer over the bridge > free-text question is delivered with no option [59.48ms]
+(pass) answer over the bridge > a message down to an asking agent answers it: answered, an answer delivery, the question settled [57.59ms]
+(pass) answer over the bridge > a message with a question id that is not the pending one is refused [57.39ms]
+(pass) answer over the bridge > a message with a question id to an agent that is not asking is refused [52.88ms]
+(pass) answer over the bridge > pushes the answer and its question id [65.38ms]
+(pass) answer over the bridge > returns not-asking without pushing [59.98ms]
+(pass) answer over the bridge > reports a detached bridge for a live asking agent [56.68ms]
+(pass) answer over the bridge > reports a gone asking agent [59.06ms]
+(pass) answer over the bridge > answers with a clear absence when the adapter takes no answers [59.04ms]
+
+test\backend-headless.test.ts:
+(pass) HeadlessBackend > refuses to spawn with no prompt ΓÇö a headless agent runs its prompt and exits [37.97ms]
+(pass) HeadlessBackend > spawns a detached process and records its handle [405.13ms]
+(pass) HeadlessBackend > completes a headless dispatch round-trip and leaves a readable result [403.76ms]
+(pass) HeadlessBackend > records and mirrors the headless log for Codex session-tail parsing [388.48ms]
+(pass) HeadlessBackend > signals a matching recorded process through the injected killer [349.88ms]
+(pass) HeadlessBackend > refuses to signal a pid whose process instance was replaced [0.18ms]
+(pass) HeadlessBackend > never signals a dead pid [0.13ms]
+
+test\backend-herdr-predicates.test.ts:
+(pass) herdr environment predicates > neither variable set [0.18ms]
+(pass) herdr environment predicates > HERDR_ENV=1 only [0.06ms]
+(pass) herdr environment predicates > HERDR_PANE_ID only [0.04ms]
+(pass) herdr environment predicates > both variables set [0.03ms]
+
+test\backend-herdr.test.ts:
+(pass) HerdrBackend > current identity uses the explicit id, not the launch environment [1.58ms]
+(pass) HerdrBackend > composes a complete group role bundle [0.10ms]
+(pass) HerdrBackend > starts an authority-bearing herdr agent with the adapter command [2.48ms]
+(pass) HerdrBackend > starts the mapped herdr harness kind in the pane it created [0.29ms]
+(pass) HerdrBackend > agent_not_ready keeps the pane and does not close it [0.25ms]
+(pass) HerdrBackend > a caller pane is split rather than given a new tab [0.13ms]
+(pass) HerdrBackend > pane and tab creation always preserves focus [0.16ms]
+(pass) HerdrBackend > split direction clamps to herdr's right|down [0.10ms]
+(pass) HerdrBackend > env reaches the pane through herdr's --env, not an argv prefix [0.21ms]
+(pass) HerdrBackend > a handed-over pane is launched into directly, never split or closed [0.10ms]
+(pass) HerdrBackend > a place running a command splits a pane, then types the quoted command into its shell [0.22ms]
+(pass) HerdrBackend > a command run into a handed-over place opens nothing [0.06ms]
+(pass) HerdrBackend > a group is created with the environment its own pane will launch under [0.71ms]
+(pass) HerdrBackend > a group with no coordinate is refused, not placed wherever herdr is focused [0.08ms]
+(pass) HerdrBackend > a pane with no coordinate is refused the same way [0.04ms]
+(pass) HerdrBackend > the inventory answers which workspace holds a pane, and null for one herdr no longer lists [0.50ms]
+(pass) HerdrBackend > a pane is focused when its workspace shows it, not when herdr's one global focus names it [0.95ms]
+(pass) HerdrBackend > the pane host closes a pane through herdr [0.05ms]
+(pass) HerdrBackend > a planned target pane is split directly, never re-seated afterwards [0.19ms]
+(pass) HerdrBackend > a grouped spawn with no planned target splits a pane already in that tab, never the caller's pane [0.55ms]
+(pass) HerdrBackend > a same-tab re-seat bounces through a throwaway tab so herdr executes it [0.57ms]
+(pass) HerdrBackend > adopts herdr's replacement pane id after move [0.28ms]
+(pass) HerdrBackend > refuses a live herdr agent name before start [0.48ms]
+(pass) HerdrBackend > reads recent unwrapped pane output [0.11ms]
+(pass) HerdrBackend > a refused move surfaces herdr's reason instead of claiming success [0.08ms]
+(pass) HerdrBackend > groupLayout reads tab geometry straight off the pane listing [0.21ms]
+(pass) HerdrBackend > pane input reports gone handles without retrying and retries plain failures [1761.57ms]
+(pass) HerdrBackend > pane rename failure reaches the role caller [0.20ms]
+(pass) HerdrBackend space home > opens an orch-marked workspace for a pack the caller did not label [1.14ms]
+(pass) HerdrBackend space home > a space home the human named keeps that name [0.13ms]
+(pass) HerdrBackend space home > create hands back the plexer coordinate, the root tab and the root pane, and says none of them [0.08ms]
+
+test\backend-orca-cli.test.ts:
+(pass) Orca CLI > terminals lists rows with JSON [0.37ms]
+(pass) Orca CLI > terminals passes a worktree selector [0.07ms]
+(pass) Orca CLI > ack surfaces gone handle error codes [0.27ms]
+(pass) Orca CLI > json rejects a wrong result shape with a null code [0.52ms]
+(pass) Orca CLI > serverStatus reads the app version [0.12ms]
+(pass) Orca CLI > serverStatus reports a down server when the status command cannot connect [0.13ms]
+(pass) Orca CLI > uses the Orca IDE binary on Linux [0.01ms]
+
+test\backend-orca-hud.test.ts:
+(pass) the orca OSC pane HUD > is inactive without an id or outside an orca pane [58.61ms]
+(pass) the orca OSC pane HUD > writes working state and suppresses unchanged frames [61.16ms]
+(pass) the orca OSC pane HUD > maps asking to waiting and idle to done [58.19ms]
+(pass) the orca OSC pane HUD > ignores unknown states [59.87ms]
+(pass) the orca OSC pane HUD > re-resolves the tty after a write failure [57.36ms]
+(pass) the orca OSC pane HUD > retries a pane whose shell is not up yet [56.21ms]
+(pass) the orca OSC pane HUD > does not report to a different pane [56.30ms]
+
+test\backend-orca.test.ts:
+(pass) OrcaBackend > placementInventory.list returns terminal targets [0.46ms]
+(pass) OrcaBackend > groupHome.list returns terminal groups [0.20ms]
+(pass) OrcaBackend > placement.open creates a terminal in the cwd worktree [0.45ms]
+(pass) OrcaBackend > placement.open selects a worktree by id [0.09ms]
+(pass) OrcaBackend > a caller pane is split rather than given a new tab [0.36ms]
+(pass) OrcaBackend > placement.open with a target splits that handle [0.10ms]
+(pass) OrcaBackend > screen.read returns the requested tail [0.23ms]
+(pass) OrcaBackend > agentInput.submit sends text and enter [0.13ms]
+(pass) OrcaBackend > agentInput.sendKeys sends interrupt for C-c [0.08ms]
+(pass) OrcaBackend > agentInput.sendKeys sends the Escape byte [0.11ms]
+(pass) OrcaBackend > pane input reports gone handles [0.15ms]
+(pass) OrcaBackend > serverInfo.running reports the Orca version or null when down [0.18ms]
+(pass) OrcaBackend > spawn types the launch environment and adapter command [0.34ms]
+(pass) OrcaBackend > spawn intoHandle sends to the handed-over terminal [0.12ms]
+(pass) OrcaBackend > identity.current returns the minted id only inside Orca [0.09ms]
+(pass) OrcaBackend > isInsideSession mirrors ORCA_PANE_KEY [0.06ms]
+
+test\backend-process-role.test.ts:
+(pass) ProcessRole > headless provider records pid and start token and safely kills it [402.51ms]
+(pass) ProcessRole > herdr provider records pid and start token and safely kills it [377.18ms]
+(pass) ProcessRole > tmux provider records pid and start token and safely kills it [384.67ms]
+(pass) ProcessRole > reports replaced when a pid is reused by a different process token [0.32ms]
+(pass) ProcessRole > running returns the process identity for a resolved handle [0.18ms]
+(pass) ProcessRole > running throws when the environment reports no process [0.15ms]
+(pass) ProcessRole > running records a null token when the OS cannot provide one [0.06ms]
+(pass) ProcessRole > the default signal refuses orch's own process and its parent [0.06ms]
+(pass) ProcessRole > kill signals a live record that carries no start token [0.06ms]
+
+test\backend-space-home.test.ts:
+(pass) tmux space home > focus switches the client to the session holding the space [3.72ms]
+(pass) tmux space home > create names the session after the space and returns its root window and pane [0.40ms]
+(pass) tmux space home > rename and close address the session coordinate [0.13ms]
+(pass) tmux space home > list reports every session as a coordinate with a label [0.17ms]
+(pass) tmux space home > list with no tmux server running is empty, so a spawn opens a session that starts one [0.20ms]
+(pass) tmux space home > list still throws a tmux failure that is not a missing server [0.10ms]
+(pass) a home orch opens is never unmarked (E8) > an unlabelled pack home is named for the pack it was opened for [0.11ms]
+(pass) a home orch opens is never unmarked (E8) > an unlabelled space home is named for the space, not for the pack [0.04ms]
+(pass) a home orch opens is never unmarked (E8) > a subject id the plexer would refuse is made safe, never passed through [0.04ms]
+(pass) a home orch opens is never unmarked (E8) > a caller-supplied label is used verbatim [0.05ms]
+
+test\backend-tmux.test.ts:
+(pass) TmuxBackend > current identity uses the explicit id, not the launch environment [1.30ms]
+(pass) TmuxBackend > does not expose legacy top-level group methods [0.09ms]
+(pass) TmuxBackend > composes a complete group role bundle [0.05ms]
+(pass) TmuxBackend > exposes tmux pane roles [0.05ms]
+(pass) TmuxBackend > reads the pane shell pid as the pane process [0.52ms]
+(pass) TmuxBackend > reports tmux availability [5.31ms]
+(pass) TmuxBackend > reflects the TMUX environment [0.18ms]
+(pass) TmuxBackend > rejects an empty handle without invoking tmux [0.14ms]
+(pass) TmuxBackend > the pane inventory surfaces only orch-spawned panes [0.46ms]
+(pass) TmuxBackend > status-facing inventory displays the tmux session workspace [0.13ms]
+(pass) TmuxBackend > the pane screen returns captured text and throws when capture-pane fails [1753.06ms]
+(pass) TmuxBackend > setLabel and renameAgent write two distinct pane options [0.40ms]
+(pass) TmuxBackend > placement.open splits the requested target with cwd and environment [0.31ms]
+(pass) TmuxBackend > spawn places the agent into an existing group via split-window when opts.group is set [0.38ms]
+(pass) TmuxBackend > spawn splits the planned target pane, not whatever pane the window has active [0.13ms]
+(pass) TmuxBackend > groupLayout reports every pane in a window with its cell geometry [0.26ms]
+(pass) TmuxBackend > spawn opens a new window via new-window when no group is given [0.18ms]
+(pass) TmuxBackend > groups() and workspaces() are scoped to windows/sessions containing an orch pane [0.26ms]
+(pass) TmuxBackend > createGroup opens a window and reports its root pane, throwing on failure [0.23ms]
+(pass) an agent is launched with its fleet's project scope (1.13) > a tmux agent in a worktree carries the FLEET's project, not its own cwd [0.18ms]
+(pass) an agent is launched with its fleet's project scope (1.13) > a tmux agent opened in a fresh window carries it too [0.12ms]
+(pass) an agent is launched with its fleet's project scope (1.13) > an empty value is dropped rather than exported as a configured blank [0.15ms]
+
+test\census-asks-plexers-in-use.test.ts:
+(pass) the census asks only the plexers in use > an enabled plexer that is not the default and holds no agent is never asked [48.26ms]
+(pass) the census asks only the plexers in use > a plexer a live agent sits in is asked for its panes [56.79ms]
+
+test\check-bridge.test.ts:
+(pass) ACP wire code stays in src/acp/ > rejects an SDK import under src/control/ [0.08ms]
+(pass) ACP wire code stays in src/acp/ > rejects a wire method under src/adapters/ [0.06ms]
+(pass) ACP wire code stays in src/acp/ > allows both files under src/acp/ [0.01ms]
+(pass) ACP wire code stays in src/acp/ > rejects every wire method in nested extensions with each quote style [0.06ms]
+(pass) ACP wire code stays in src/acp/ > normalizes paths and leaves other scopes and method names alone [0.02ms]
+(pass) mods have no Node API > allows a clean relative and alias graph [0.28ms]
+(pass) mods have no Node API > names a Node module two files deep [0.04ms]
+(pass) mods have no Node API > skips whole and named type-only imports [0.05ms]
+(pass) mods have no Node API > allows an unresolved package import [0.02ms]
+(pass) mods have no Node API > rejects a bare Node builtin import [0.02ms]
+(pass) mods have no Node API > allows the mod to read launch env through Claude [0.02ms]
+(pass) harness bundles do not reach the store > clean entry has no store chain [0.08ms]
+(pass) harness bundles do not reach the store > finds direct and transitive store imports with full chains [0.10ms]
+(pass) harness bundles do not reach the store > ignores import type [0.02ms]
+(pass) harness bundles do not reach the store > parses only bun build entries from build scripts [0.12ms]
+(pass) presence filenames stay limited to the live protocol > inbox.jsonl is no longer a presence-filename breach [0.41ms]
+(pass) presence filenames stay limited to the live protocol > status.json is a state-file breach [0.02ms]
+(pass) Rule 18 forbids state files and fs.watch outside their sanctioned sites > status.json is forbidden under src but allowed outside the scanned scopes [0.01ms]
+(pass) Rule 18 forbids state files and fs.watch outside their sanctioned sites > fs.watch is forbidden outside src/settings/watch.ts [0.01ms]
+(pass) Rule 18 forbids state files and fs.watch outside their sanctioned sites > a cargo target path is cargo's to name [0.03ms]
+(pass) 10.1 packages must not import concrete backends/adapters (checkPackageImportLine) > flags a concrete backend implementation import [0.02ms]
+(pass) 10.1 packages must not import concrete backends/adapters (checkPackageImportLine) > flags a concrete agent adapter import [0.02ms]
+(pass) 10.1 packages must not import concrete backends/adapters (checkPackageImportLine) > allows the registry / port / store / settings seams [0.02ms]
+(pass) 10.1 packages must not import concrete backends/adapters (checkPackageImportLine) > passes the clean tree: no line of the real web server is flagged [0.29ms]
+(pass) composition happens only at roots (checkCompositionRootLine) > flags ORCH_DIR reads outside src/orch-dir.ts [0.05ms]
+(pass) composition happens only at roots (checkCompositionRootLine) > flags createServices calls in a harness extension [0.04ms]
+(pass) composition happens only at roots (checkCompositionRootLine) > flags createServices calls outside the three roots
+(pass) composition happens only at roots (checkCompositionRootLine) > flags imports of removed global composition exports [0.04ms]
+(pass) composition happens only at roots (checkCompositionRootLine) > allows createServices calls in each composition root [0.02ms]
+(pass) composition happens only at roots (checkCompositionRootLine) > allows the ORCH_DIR read in src/orch-dir.ts and the declaration in src/services.ts [0.02ms]
+(pass) 10.2 adapter control strategies are dispatcher-only (checkDispatcherCallLine) > flags .message / .answer / .setModel called from a command [0.04ms]
+(pass) 10.2 adapter control strategies are dispatcher-only (checkDispatcherCallLine) > allows the dispatcher itself and the adapter implementations
+(pass) 10.2 adapter control strategies are dispatcher-only (checkDispatcherCallLine) > allows the shared harness model port outside the adapter dispatcher
+(pass) 10.2 adapter control strategies are dispatcher-only (checkDispatcherCallLine) > passes the clean tree: every .message/.answer/.setModel call lives in dispatch.ts [0.17ms]
+(pass) worktree providers are reached through their registry (checkCoreScopeLine) > core importing a concrete provider fails, the registry passes [0.07ms]
+(pass) 10.4 string-form identity branches are forbidden in core (checkCoreScopeLine) > flags === / !== against a quoted provider or backend id [0.03ms]
+(pass) 10.4 string-form identity branches are forbidden in core (checkCoreScopeLine) > flags ?? and || default-provider fallbacks [0.02ms]
+(pass) 10.4 string-form identity branches are forbidden in core (checkCoreScopeLine) > allows a benign line with none of those shapes [0.02ms]
+(pass) 10.4 string-form identity branches are forbidden in core (checkCoreScopeLine) > the setup smoke test holds no exemption: the branch was deleted, not blessed [0.02ms]
+(pass) 10.4 string-form identity branches are forbidden in core (checkCoreScopeLine) > passes the clean tree: setup.ts has no identity-branch line, exempted or otherwise [2.68ms]
+(pass) 10.4 spawner reply addresses cannot fall back to owner tokens (checkSpawnerReplyFallbackLine) > flags spawner key and spawnerIdentity key owner-token fallbacks [0.07ms]
+(pass) 10.4 spawner reply addresses cannot fall back to owner tokens (checkSpawnerReplyFallbackLine) > allows a benign line
+(pass) 10.4 spawner reply addresses cannot fall back to owner tokens (checkSpawnerReplyFallbackLine) > passes the clean tree: reply addresses never use owner-token fallbacks [0.53ms]
+(pass) 10.5 identity construction is issuer-only (checkIdentityConstructionLine) > flags object literals that synthesize an identity [0.09ms]
+(pass) 10.5 identity construction is issuer-only (checkIdentityConstructionLine) > flags concatenated and template identity keys [0.08ms]
+(pass) 10.5 identity construction is issuer-only (checkIdentityConstructionLine) > allows a fresh spawn mint and the issuer modules [0.02ms]
+(pass) 10.5 identity construction is issuer-only (checkIdentityConstructionLine) > no file is exempt from the identity-construction rule
+(pass) 10.5 identity construction is issuer-only (checkIdentityConstructionLine) > passes the clean tree: every identity construction is allowed or registered [0.61ms]
+(pass) 10.6 per-harness session parser banned from commands (checkCommandsParserLine) > flags a parseSession import or call [0.04ms]
+(pass) 10.6 per-harness session parser banned from commands (checkCommandsParserLine) > allows the port-based read
+(pass) 10.6 per-harness session parser banned from commands (checkCommandsParserLine) > passes the clean tree: no command imports parseSession [0.17ms]
+(pass) 10.8 environment branches use capabilities, not plexer/harness ids (checkEnvironmentCapabilityLine) > a deleted capability bag or optional method is not exempt [0.30ms]
+(pass) 10.8 environment branches use capabilities, not plexer/harness ids (checkEnvironmentCapabilityLine) > the exempted names are the roles the ports actually declare [0.05ms]
+(pass) 10.8 environment branches use capabilities, not plexer/harness ids (checkEnvironmentCapabilityLine) > nullable data on the port is not exempted as a role [0.01ms]
+(pass) 10.8 environment branches use capabilities, not plexer/harness ids (checkEnvironmentCapabilityLine) > flags plexer and harness identity branches [0.08ms]
+(pass) 10.8 environment branches use capabilities, not plexer/harness ids (checkEnvironmentCapabilityLine) > flags method-presence capability checks [0.07ms]
+(pass) 10.8 environment branches use capabilities, not plexer/harness ids (checkEnvironmentCapabilityLine) > allows a branch inside a concrete backend
+(pass) 10.8 environment branches use capabilities, not plexer/harness ids (checkEnvironmentCapabilityLine) > passes the clean tree: no file in ANY scanned scope branches on an environment id [59.90ms]
+(pass) 10.8 environment branches use capabilities, not plexer/harness ids (checkEnvironmentCapabilityLine) > the core-scope allowlist is EMPTY, so no line holds a standing exemption [0.08ms]
+(pass) 10.8 environment branches use capabilities, not plexer/harness ids (checkEnvironmentCapabilityLine) > allows capability-driven code [0.02ms]
+(pass) 10.7 leases and provenance stay in separate columns (checkLeaseProvenanceLine) > flags INSERT and UPDATE SQL that welds a lease holder into spawned_by [0.23ms]
+(pass) 10.7 leases and provenance stay in separate columns (checkLeaseProvenanceLine) > flags lease row types carrying a provenance field [0.02ms]
+(pass) 10.7 leases and provenance stay in separate columns (checkLeaseProvenanceLine) > allows separate lease and provenance rows [0.04ms]
+(pass) 10.7 leases and provenance stay in separate columns (checkLeaseProvenanceLine) > passes the clean tree: no source line crosses lease and provenance columns [28.49ms]
+(pass) launch env reads stay in identity/launch.ts (checkLaunchEnvLine) > flags a launch env read outside launch.ts with the file and constant named [0.42ms]
+(pass) launch env reads stay in identity/launch.ts (checkLaunchEnvLine) > allows the launch env read inside identity/launch.ts [0.02ms]
+(pass) launch env reads stay in identity/launch.ts (checkLaunchEnvLine) > flags a bare launch env name literal outside launch.ts [0.03ms]
+(pass) launch env reads stay in identity/launch.ts (checkLaunchEnvLine) > flags a comment mentioning the launch env name outside launch.ts [0.02ms]
+(pass) an integration is named only in its own code > every spelling fails in core: literal, key, identifier, type, constant, comment [1.08ms]
+(pass) an integration is named only in its own code > help pages are core [0.07ms]
+(pass) an integration is named only in its own code > a word that only contains a name passes; a hyphen still splits words [0.06ms]
+(pass) an integration is named only in its own code > citing the rule file names no harness [0.04ms]
+(pass) an integration is named only in its own code > an integration's own code names itself and its own kind [0.07ms]
+(pass) an integration is named only in its own code > an integration's own code names no integration of the other kind [0.02ms]
+(pass) an integration is named only in its own code > the id sets are spelled once each, in their own definition line [0.61ms]
+
+test\check-layers.test.ts:
+(pass) the CLI is client, orchd's modules are server, the rest is shared [0.16ms]
+(pass) a client or shared module loading server code is a violation; server loading server is not [0.13ms]
+(pass) a client module reaching server code through shared modules is traced with its chain [0.12ms]
+(pass) the baseline only shrinks: a new load fails, and so does an entry the code no longer has [0.05ms]
+(pass) the real tree is scanned: the graph holds the CLI and orchd entry points [88.23ms]
+(pass) the driver and drizzle are named by value, type-only, subpath and dynamic imports alike [0.25ms]
+
+test\cli-backends-herdr-headless.test.ts:
+(pass) backend registry selection is backend-independent > herdr, headless, held, tmux, and orca are all registered [0.09ms]
+(pass) backend registry selection is backend-independent > explicit headless selection resolves the headless backend [3.61ms]
+(pass) backend registry selection is backend-independent > unknown explicit backend id throws with the supported list [0.18ms]
+(pass) backend registry selection is backend-independent > unknown adapter is rejected with supported adapter ids [0.07ms]
+(pass) backend registry selection is backend-independent > Claude fleet selection produces Claude launch commands [0.21ms]
+(pass) backend registry selection is backend-independent > Claude and pi remain selectable on every registered backend [0.18ms]
+(pass) backend registry selection is backend-independent > implicit selection follows the capability probe, never throwing [14.99ms]
+(pass) backend registry selection is backend-independent > implicit selection falls back to headless when no plexer answers [4.06ms]
+(pass) headless common path: identity key -> presence > spawn uses the caller-minted key verbatim and creates its presence dir [440.75ms]
+(pass) headless common path: identity key -> presence > spawn refuses a launch with no caller-minted key [0.91ms]
+(pass) headless common path: identity key -> presence > one adapter uses the same opaque key across headless and tmux routes [0.11ms]
+(pass) headless common path: identity key -> presence > a key carries no environment to read back out of it [0.02ms]
+
+test\close-always.test.ts:
+{"closed":["panename01","panekey001","paneid0001"],"results":[{"target":"panename01","handle":"pane-name","outcome":"done","error":null},{"target":"panekey001","handle":"pane-key","outcome":"done","error":null},{"target":"paneid0001","handle":"pane-id","outcome":"done","error":null}],"requested":3,"ok":3,"stream":false}
+(pass) close always works > closes a foreign-space target by name, key, or pane id [123.97ms]
+{"closed":[],"results":[{"target":"survives01","handle":"pane-survives","outcome":"error","error":"pane-survives is still listed by headless after the close"}],"requested":1,"ok":0,"stream":false}
+(pass) close always works > a successful backend close retains a pane that is still listed [488.48ms]
+{"closed":[],"results":[{"target":"signalfai1","handle":"pane-signal-failed","outcome":"error","error":"cannot signal process 9700: orch is running in it"}],"requested":1,"ok":0,"stream":false}
+(pass) close always works > a failed signal retains the registry and presence and reports failure [73.17ms]
+{"closed":["presence01"],"results":[{"target":"presence01","handle":"pane-presence-only","outcome":"done","error":null}],"requested":1,"ok":1,"stream":false}
+(pass) close always works > presence pid without a recorded process closes the pane without signalling and ends the row [84.80ms]
+{"closed":["owned00001"],"results":[{"target":"owned00001","handle":"pane-owned","outcome":"done","error":null}],"requested":1,"ok":1,"stream":false}
+(pass) close always works > close ignores owner and spawnedBy gates [72.52ms]
+{"outcome":"answer","reason":"no-environment-role","text":"this pane environment does not provide abort"}
+(pass) close always works > abort ignores owner gate [77.47ms]
+{"closed":["duplicate1"],"results":[{"target":"duplicate1","handle":"pane-duplicate","outcome":"done","error":null}],"requested":1,"ok":1,"stream":false}
+(pass) close always works > duplicate close targets count once [71.48ms]
+{"closed":["deadpane01"],"results":[{"target":"deadpane01","handle":"99999999","outcome":"done","error":null}],"requested":1,"ok":1,"stream":false}
+(pass) close always works > dead pane-less close is a successful no-op that ends the row and leaves presence to reap [79.33ms]
+(pass) close always works > message remains blocked by the space wall [59.79ms]
+
+test\close-authority.test.ts:
+(pass) who may end an agent (D7) > ownership is self, provenance descendants, or an open lease [55.67ms]
+(pass) who may end an agent (D7) > the human may close anything [52.05ms]
+(pass) who may end an agent (D7) > a raw terminal with an orch row is still the human [0.18ms]
+(pass) who may end an agent (D7) > a harness session with no orch row has no authority [0.02ms]
+(pass) who may end an agent (D7) > an orch may close the slaves it owns, at any depth [53.58ms]
+(pass) who may end an agent (D7) > an agent may NOT close another orch's slaves, and is told whose it is [53.04ms]
+(pass) who may end an agent (D7) > an agent may not close a peer orch either [51.85ms]
+(pass) who may end an agent (D7) > an agent may always close itself ΓÇö acting on yourself is not driving a fleet [52.06ms]
+(pass) who may end an agent (D7) > adopting grants the right to end, and the spawner keeps it [52.60ms]
+(pass) who may end an agent (D7) > a sweep takes the caller's tree and adoptions, never the caller or another tree [55.33ms]
+(pass) who may end an agent (D7) > a provenance cycle terminates instead of hanging [53.52ms]
+
+test\close-gone-agent.test.ts:
+(pass) agent-closed on an agent that is already gone > a key the store never held is a no-op success [8.30ms]
+(pass) agent-closed on an agent that is already gone > a second close of an ended agent changes nothing [54.46ms]
+
+test\close-is-keyed-by-agent-id.test.ts:
+(pass) close is keyed by the agent id, never by a plexer coordinate (U10) > an agent whose pane is gone is never handed to the plexer as a pane [84.03ms]
+(pass) close is keyed by the agent id, never by a plexer coordinate (U10) > an agent whose pane is gone still ends, and reports done [92.23ms]
+(pass) close is keyed by the agent id, never by a plexer coordinate (U10) > what a human is told they closed is the agent, not the plexer's coordinate [72.88ms]
+(pass) close is keyed by the agent id, never by a plexer coordinate (U10) > the --json closed list names agents, so a caller can map it back [76.34ms]
+(pass) close is keyed by the agent id, never by a plexer coordinate (U10) > the plexer is still handed the real handle when there IS a pane [77.87ms]
+
+test\close-reports-every-target.test.ts:
+(pass) close reports an outcome for every target it was given (U2) > --json carries a per-target outcome, not just the successes [88.19ms]
+(pass) close reports an outcome for every target it was given (U2) > a failed target reports outcome error WITH the real error text [78.45ms]
+(pass) close reports an outcome for every target it was given (U2) > a pane the plexer no longer has is CLOSED, not failed [75.64ms]
+(pass) close reports an outcome for every target it was given (U2) > the exit code still reflects whether every target closed [77.63ms]
+
+test\command-space-fields.test.ts:
+(pass) command space fields > status and wall entities use the composed space, and it is nowhere in the key [52.03ms]
+(pass) command space fields > skipBackends keeps the authoritative presence entity shape [52.90ms]
+(pass) command space fields > status reports a mixed pi and Claude fleet with the same identity fields [55.21ms]
+
+test\commands-lifecycle.test.ts:
+(pass) commands/lifecycle > an environment that reports no foreground reports nothing running [0.46ms]
+(pass) commands/lifecycle > --all targets the agents this orch holds a live lease on, and drops them when it releases [82.06ms]
+(pass) commands/lifecycle > restart --all with no agent to act on says so, not the usage line [74.97ms]
+(pass) commands/lifecycle > restart --harness quits with the old harness, launches the new one, and records it [666.62ms]
+(pass) commands/lifecycle > restart --harness refuses an agent whose environment takes no input [86.51ms]
+
+test\commands-space.test.ts:
+(pass) orch space ΓÇö orch's own grouping > a space is created, listed, renamed and deleted with no space-home role [74.44ms]
+(pass) orch space ΓÇö orch's own grouping > create refuses a name already in use [69.07ms]
+(pass) orch space ΓÇö orch's own grouping > delete refuses a space that still holds agents [67.84ms]
+(pass) orch space ΓÇö the plexer's home > create makes a home and records only its coordinate [90.82ms]
+(pass) orch space ΓÇö the plexer's home > list reports that a space has a home without naming the coordinate [81.42ms]
+(pass) orch space ΓÇö the plexer's home > rename renames orch's space and its home [81.86ms]
+(pass) orch space ΓÇö the plexer's home > delete closes the home and drops its coordinate [79.85ms]
+(pass) orch space ΓÇö the plexer's home > focus focuses the recorded coordinate [78.05ms]
+(pass) orch space ΓÇö the plexer's home > a home made in another plexer is not this environment's to focus [64.97ms]
+(pass) orch space ΓÇö absence is an answer > focus with no space-home role names the space and what is missing [64.72ms]
+(pass) orch space ΓÇö absence is an answer > the plain-text answer names the space too [63.14ms]
+(pass) orch space ΓÇö vocabulary and wiring > cmdSpace lists through the resolved environment [48.93ms]
+(pass) orch space ΓÇö vocabulary and wiring > orch ws is gone [1.35ms]
+(pass) orch space ΓÇö vocabulary and wiring > space help never says workspace and offers create/rename/delete [1.31ms]
+(pass) orch space ΓÇö vocabulary and wiring > no space output ever says workspace [84.45ms]
+
+test\control-dispatch.test.ts:
+(pass) deliverControl abort > sends two Escapes for an adapter without a bridge [567.33ms]
+(pass) deliverControl abort > calls the link abort once and sends no keys [53.52ms]
+(pass) deliverControl abort > sends two Escapes when the attached link cannot abort [554.65ms]
+(pass) deliverControl abort > delivers abort past a live foreign lease [55.43ms]
+(pass) deliverControl abort > an abort through keys leaves a working agent aborted [566.99ms]
+(pass) deliverControl abort > an abort through keys leaves a blocked agent aborted [567.87ms]
+(pass) deliverControl abort > an abort through keys leaves a idle agent idle [563.13ms]
+(pass) deliverControl bridge dispatch > pushes run and message with their action ids [77.25ms]
+(pass) deliverControl bridge dispatch > messages through a link when the adapter has no bridge [57.02ms]
+(pass) deliverControl bridge dispatch > queues dispatch for a detached adapter bridge [60.67ms]
+(pass) deliverControl bridge dispatch > reports a detached bridge for a live agent [51.99ms]
+(pass) deliverControl bridge dispatch > reports a gone agent before pushing to its link [56.46ms]
+(pass) deliverControl bridge dispatch > answers only when status has no pending question [56.08ms]
+(pass) deliverControl bridge dispatch > pushes an answer with the asking question id [55.45ms]
+  warning: pi --list-models failed; pi lists no models (pi --list-models failed after 2 attempts: Executable not found in $PATH: "pi")
+(pass) deliverControl bridge dispatch > pushes model changes and waits for the control outcome [569.51ms]
+  warning: pi --list-models failed; pi lists no models (pi --list-models failed after 2 attempts: Executable not found in $PATH: "pi")
+(pass) deliverControl bridge dispatch > rejects an outcome whose applied pin differs from the request [572.66ms]
+(pass) deliverControl bridge dispatch > uses the backend input path when the adapter bridge takes no messages [57.96ms]
+(pass) deliverControl bridge dispatch > a claude agent on the hooks gets typed text that its prompt report acks; one on the mod gets its link [61.07ms]
+(pass) deliverControl bridge dispatch > a session the human started gets typed text with no link, and its link when it holds one [55.89ms]
+
+test\daemon-capacity-hold.test.ts:
+(pass) orchd holds the fleet capacity > serves the held value until a view changes, then recomputes [57.41ms]
+(pass) orchd holds the fleet capacity > forgetCapacity drops the held value [39.08ms]
+
+test\daemon-credential.test.ts:
+(skip) the token file is the whole credential > the token is 0600
+(skip) the token file is the whole credential > $ORCH_DIR is 0700, so same-uid is a boundary the filesystem enforces
+(skip) the token file is the whole credential > a token left loose by an earlier run is tightened, not trusted
+(skip) the token file is the whole credential > a runtime directory the daemon creates is 0700 too
+(pass) the token file is the whole credential > nothing else is enrolled: there is no allowlist beside the token [7.63ms]
+
+test\daemon-decision-trail.test.ts:
+(pass) daemon decision trail > records a lease refused against a live holder [65.15ms]
+(pass) daemon decision trail > records a lease allowed over a dead holder [65.16ms]
+(pass) daemon decision trail > records a not-placed boundary answer with its reason [71.39ms]
+
+test\daemon-events.test.ts:
+ 96 | 
+ 97 | describe("daemon presence events", () => {
+ 98 |   test("a report for an unregistered agent throws and publishes nothing", () => {
+ 99 |     const orchDir = tempOrchDir();
+100 |     const events: NotifyEvent[] = [];
+101 |     expect(() => report(orchDir, mintAgentId(), { state: "working" }, (event) => events.push(event))).toThrow();
+                                                                                                            ^
+error: expect(received).toThrow()
+
+Received function did not throw
+Received value: undefined
+
+      at <anonymous> (C:\dev\personal\orch\packages\orch\test\daemon-events.test.ts:101:103)
+(fail) daemon presence events > a report for an unregistered agent throws and publishes nothing [1.30ms]
+(pass) daemon presence events > reports publish only changed-state transitions [62.83ms]
+(pass) daemon presence events > an RPC subscriber receives a presence transition [70.52ms]
+(pass) daemon presence events > a dispatched transition writes the full run row [63.33ms]
+(pass) daemon presence events > a result report stores the complete result text [66.46ms]
+(pass) daemon presence events > a prompt taken at launch settles a run its reports never name [59.26ms]
+(pass) daemon presence events > a prompt no delivery carried starts the launch run still waiting [59.23ms]
+(pass) daemon presence events > a result that names no model or usage keeps what the working run recorded [56.60ms]
+(pass) daemon presence events > a result's own usage replaces the working run's [57.09ms]
+(pass) daemon presence events > a status report after the result leaves the settled run alone [57.99ms]
+(pass) daemon presence events > a prompt report refuses a delivery with unknown without changing status [56.90ms]
+(pass) daemon presence events > a prompt report refuses a delivery with wrong target without changing status [59.06ms]
+(pass) daemon presence events > a prompt report refuses a delivery with wrong action without changing status [60.67ms]
+(pass) daemon presence events > a prompt report refuses a delivery with foreign run without changing status [56.21ms]
+(pass) daemon presence events > a prompt report binds the run to the dispatch that carried it [56.95ms]
+(pass) daemon presence events > a prompt report with no delivery binds the dispatch orchd typed, by its echo, and acks it [59.53ms]
+(pass) daemon presence events > a message or an answer keeps the run it lands in [61.12ms]
+(pass) daemon presence events > an answer orchd typed keeps the run it lands in, so the run still ends [54.32ms]
+(pass) daemon presence events > a prompt no delivery carried into a run still open keeps that run [57.22ms]
+(pass) daemon presence events > a result report with no dispatch id settles the run its status row holds [56.87ms]
+(pass) daemon presence events > a prompt no delivery carried opens a run that is no dispatch of orch's, once the last run started [51.89ms]
+(pass) daemon presence events > repeated transitions upsert one run and only terminal states set finishedAt [55.06ms]
+(pass) daemon presence events > a status without a dispatch id does not write history [59.54ms]
+orch: a queued store write failed 72 | 		const params = query.params.length === 0 ? query.params : fillPlaceholders(query.params, placeholderValues);
+73 | 		logger.logQuery(sql, params);
+74 | 		if (resultKind === "sync") try {
+75 | 			return executors.run(params);
+76 | 		} catch (e) {
+77 | 			throw new DrizzleQueryError(sql, params, e);
+              ^
+DrizzleQueryError: Failed query: insert into "runs" ("dispatch_id", "agent_key", "adapter", "model", "space", "task", "state", "started_at", "finished_at", "tokens_in", "tokens_out", "cache_read", "cache_write", "cost", "turns", "result", "last_error") values (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?) on conflict ("runs"."dispatch_id") do update set "agent_key" = ?, "adapter" = ?, "model" = ?, "space" = ?, "task" = ?, "state" = ?, "finished_at" = ?, "tokens_in" = ?, "tokens_out" = ?, "cache_read" = ?, "cache_write" = ?, "cost" = ?, "turns" = ?, "result" = ?, "last_error" = ?
+params: dispatch-broken,runsbroken,pi,,,,working,1767484800000,,,,,,,,,,runsbroken,pi,,,,working,,,,,,,,,
+  query: "insert into \"runs\" (\"dispatch_id\", \"agent_key\", \"adapter\", \"model\", \"space\", \"task\", \"state\", \"started_at\", \"finished_at\", \"tokens_in\", \"tokens_out\", \"cache_read\", \"cache_write\", \"cost\", \"turns\", \"result\", \"last_error\") values (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?) on conflict (\"runs\".\"dispatch_id\") do update set \"agent_key\" = ?, \"adapter\" = ?, \"model\" = ?, \"space\" = ?, \"task\" = ?, \"state\" = ?, \"finished_at\" = ?, \"tokens_in\" = ?, \"tokens_out\" = ?, \"cache_read\" = ?, \"cache_write\" = ?, \"cost\" = ?, \"turns\" = ?, \"result\" = ?, \"last_error\" = ?",
+ params: [
+  "dispatch-broken", "runsbroken", "pi", null, null, null, "working", 1767484800000, null,
+  null, null, null, null, null, null, null, null, "runsbroken", "pi", null, null, null,
+  "working", null, null, null, null, null, null, null, null, null
+],
+
+      at run (C:\dev\personal\orch\node_modules\drizzle-orm\sqlite-core\async\session.js:77:10)
+      at <anonymous> (C:\dev\personal\orch\packages\orch\src\store\run-rows.ts:69:8)
+      at withTransaction (C:\dev\personal\orch\packages\orch\src\store\connection.ts:475:20)
+      at drainOneByOne (C:\dev\personal\orch\packages\orch\src\store\connection.ts:343:7)
+      at drainWrites (C:\dev\personal\orch\packages\orch\src\store\connection.ts:360:3)
+      at orm (C:\dev\personal\orch\packages\orch\src\store\connection.ts:368:3)
+      at latestResultTexts (C:\dev\personal\orch\packages\orch\src\store\run-rows.ts:87:16)
+      at <anonymous> (C:\dev\personal\orch\packages\orch\src\presence\store.ts:402:18)
+      at upsertRun (C:\dev\personal\orch\packages\orch\src\store\run-rows.ts:71:40)
+      at acceptStatusReport (C:\dev\personal\orch\packages\orch\src\daemon\server\status-report.ts:128:70)
+
+70 | 		const { query, logger, executors, fastPath, resultKind } = this;
+71 | 		const sql = query._sql ? query._sql.join(" ") : query.sql;
+72 | 		const params = query.params.length === 0 ? query.params : fillPlaceholders(query.params, placeholderValues);
+73 | 		logger.logQuery(sql, params);
+74 | 		if (resultKind === "sync") try {
+75 | 			return executors.run(params);
+                         ^
+error: history disabled
+ errcode: 1811,
+  errstr: "constraint failed",
+    code: "ERR_SQLITE_ERROR"
+
+      at run (C:\dev\personal\orch\node_modules\drizzle-orm\sqlite-core\async\session.js:75:21)
+      at <anonymous> (C:\dev\personal\orch\packages\orch\src\store\run-rows.ts:69:8)
+      at withTransaction (C:\dev\personal\orch\packages\orch\src\store\connection.ts:475:20)
+      at drainOneByOne (C:\dev\personal\orch\packages\orch\src\store\connection.ts:343:7)
+      at drainWrites (C:\dev\personal\orch\packages\orch\src\store\connection.ts:360:3)
+      at orm (C:\dev\personal\orch\packages\orch\src\store\connection.ts:368:3)
+      at latestResultTexts (C:\dev\personal\orch\packages\orch\src\store\run-rows.ts:87:16)
+      at <anonymous> (C:\dev\personal\orch\packages\orch\src\presence\store.ts:402:18)
+      at upsertRun (C:\dev\personal\orch\packages\orch\src\store\run-rows.ts:71:40)
+
+orch: a queued store write failed 72 | 		const params = query.params.length === 0 ? query.params : fillPlaceholders(query.params, placeholderValues);
+73 | 		logger.logQuery(sql, params);
+74 | 		if (resultKind === "sync") try {
+75 | 			return executors.run(params);
+76 | 		} catch (e) {
+77 | 			throw new DrizzleQueryError(sql, params, e);
+              ^
+DrizzleQueryError: Failed query: insert into "runs" ("dispatch_id", "agent_key", "adapter", "model", "space", "task", "state", "started_at", "finished_at", "tokens_in", "tokens_out", "cache_read", "cache_write", "cost", "turns", "result", "last_error") values (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?) on conflict ("runs"."dispatch_id") do update set "agent_key" = ?, "adapter" = ?, "model" = ?, "space" = ?, "task" = ?, "state" = ?, "finished_at" = ?, "tokens_in" = ?, "tokens_out" = ?, "cache_read" = ?, "cache_write" = ?, "cost" = ?, "turns" = ?, "result" = ?, "last_error" = ?
+params: dispatch-broken,runsbroken,pi,,,,done,1767484800000,1767484860000,,,,,,,,,runsbroken,pi,,,,done,1767484860000,,,,,,,,
+  query: "insert into \"runs\" (\"dispatch_id\", \"agent_key\", \"adapter\", \"model\", \"space\", \"task\", \"state\", \"started_at\", \"finished_at\", \"tokens_in\", \"tokens_out\", \"cache_read\", \"cache_write\", \"cost\", \"turns\", \"result\", \"last_error\") values (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?) on conflict (\"runs\".\"dispatch_id\") do update set \"agent_key\" = ?, \"adapter\" = ?, \"model\" = ?, \"space\" = ?, \"task\" = ?, \"state\" = ?, \"finished_at\" = ?, \"tokens_in\" = ?, \"tokens_out\" = ?, \"cache_read\" = ?, \"cache_write\" = ?, \"cost\" = ?, \"turns\" = ?, \"result\" = ?, \"last_error\" = ?",
+ params: [
+  "dispatch-broken", "runsbroken", "pi", null, null, null, "done", 1767484800000, 1767484860000,
+  null, null, null, null, null, null, null, null, "runsbroken", "pi", null, null, null,
+  "done", 1767484860000, null, null, null, null, null, null, null, null
+],
+
+      at run (C:\dev\personal\orch\node_modules\drizzle-orm\sqlite-core\async\session.js:77:10)
+      at <anonymous> (C:\dev\personal\orch\packages\orch\src\store\run-rows.ts:69:8)
+      at withTransaction (C:\dev\personal\orch\packages\orch\src\store\connection.ts:475:20)
+      at drainOneByOne (C:\dev\personal\orch\packages\orch\src\store\connection.ts:343:7)
+      at drainWrites (C:\dev\personal\orch\packages\orch\src\store\connection.ts:360:3)
+      at orm (C:\dev\personal\orch\packages\orch\src\store\connection.ts:368:3)
+      at latestResultTexts (C:\dev\personal\orch\packages\orch\src\store\run-rows.ts:87:16)
+      at <anonymous> (C:\dev\personal\orch\packages\orch\src\presence\store.ts:402:18)
+      at upsertRun (C:\dev\personal\orch\packages\orch\src\store\run-rows.ts:71:40)
+      at acceptStatusReport (C:\dev\personal\orch\packages\orch\src\daemon\server\status-report.ts:128:70)
+
+70 | 		const { query, logger, executors, fastPath, resultKind } = this;
+71 | 		const sql = query._sql ? query._sql.join(" ") : query.sql;
+72 | 		const params = query.params.length === 0 ? query.params : fillPlaceholders(query.params, placeholderValues);
+73 | 		logger.logQuery(sql, params);
+74 | 		if (resultKind === "sync") try {
+75 | 			return executors.run(params);
+                         ^
+error: history disabled
+ errcode: 1811,
+  errstr: "constraint failed",
+    code: "ERR_SQLITE_ERROR"
+
+      at run (C:\dev\personal\orch\node_modules\drizzle-orm\sqlite-core\async\session.js:75:21)
+      at <anonymous> (C:\dev\personal\orch\packages\orch\src\store\run-rows.ts:69:8)
+      at withTransaction (C:\dev\personal\orch\packages\orch\src\store\connection.ts:475:20)
+      at drainOneByOne (C:\dev\personal\orch\packages\orch\src\store\connection.ts:343:7)
+      at drainWrites (C:\dev\personal\orch\packages\orch\src\store\connection.ts:360:3)
+      at orm (C:\dev\personal\orch\packages\orch\src\store\connection.ts:368:3)
+      at latestResultTexts (C:\dev\personal\orch\packages\orch\src\store\run-rows.ts:87:16)
+      at <anonymous> (C:\dev\personal\orch\packages\orch\src\presence\store.ts:402:18)
+      at upsertRun (C:\dev\personal\orch\packages\orch\src\store\run-rows.ts:71:40)
+
+(pass) daemon presence events > a throwing history write does not stop event delivery [67.91ms]
+(pass) daemon presence events > a flapping status file cannot storm the stream with repeat transitions [0.34ms]
+(pass) daemon presence events > a genuine repeat of the same transition for new work still publishes [0.11ms]
+(pass) daemon presence events > the same transition twice in a row is a repeat, however far apart [0.08ms]
+(pass) daemon presence events > a second turn of one run ends on a done that is published [0.08ms]
+(pass) daemon presence events > presence transitions resolve the human name before emission [64.62ms]
+(pass) daemon presence events > presence transitions use the normalized agent name after rename [54.90ms]
+(pass) daemon presence events > status rows preserve the complete asking transition payload [51.98ms]
+(pass) daemon presence events > transition events use blocked messages while asking events use pending questions [52.98ms]
+(pass) daemon presence events > an asking report publishes an asking event [56.49ms]
+(pass) daemon presence events > an asking transition drives command sink delivery [95.36ms]
+(pass) daemon presence events > liveness announces a dead process as exited, then reaps its rows [77.62ms]
+(pass) status history > only a state change appends a line, holding what moved and the open question [66.91ms]
+(pass) harness events > a reported event is published about its agent, with its time and a summary cut at the setting [54.59ms]
+(pass) harness events > an event about an agent the store does not hold is refused [0.62ms]
+(pass) harness events > a harness event never repeats, reaches no monitor, and notifies for no state [57.34ms]
+
+test\daemon-held-stop.test.ts:
+(pass) stopping orchd while it holds agents > daemon-status counts the held agents [12.86ms]
+(pass) stopping orchd while it holds agents > reload names how many agents it would end and refuses without --yes [9.62ms]
+(pass) stopping orchd while it holds agents > stop refuses with held agents, or when orchd cannot say, unless confirmed [0.12ms]
+
+test\daemon-lifecycle.test.ts:
+(pass) daemon lifecycle > acquires once and refuses a second live owner [7.87ms]
+(pass) daemon lifecycle > reclaims a dead lock only when its socket does not answer [8.84ms]
+(pass) daemon lifecycle > reclaims an unreadable lock, which a crash truncated and no daemon owns [14.23ms]
+(pass) daemon lifecycle > refuses an unreadable lock while the socket still answers [2.32ms]
+(pass) daemon lifecycle > clears the lock, socket and port a departed daemon owned, keeping the log [2.52ms]
+(pass) daemon lifecycle > refuses a stale lock when the socket probe cannot answer [9.33ms]
+(pass) daemon lifecycle > retries if a stale lock disappears during reclaim [3.08ms]
+Bun is a fast JavaScript runtime, package manager, bundler, and test runner. (1.4.0+34cbb9a40)
+
+Usage: bun <command> [...flags] [...args]
+
+Commands:
+  run       ./my-script.ts       Execute a file with Bun
+            lint                 Run a package.json script
+  test                           Run unit tests with Bun
+  x         eslint               Execute a package binary (CLI), installing if needed (bunx)
+  repl                           Start a REPL session with Bun
+  exec                           Run a shell script directly with Bun
+
+  install                        Install dependencies for a package.json (bun i)
+  add       zod                  Add a dependency to package.json (bun a)
+  remove    moment               Remove a dependency from package.json (bun rm)
+  update    tailwindcss          Update outdated dependencies
+  audit                          Check installed packages for vulnerabilities
+  dedupe                         Remove duplicate versions from the lockfile
+  prune                          Remove packages that are not in the lockfile from node_modules
+  outdated                       Display latest versions of outdated dependencies
+  link      [<package>]          Register or link a local npm package
+  unlink                         Unregister a local npm package
+  publish                        Publish a package to the npm registry
+  patch <pkg>                    Prepare a package for patching
+  pm <subcommand>                Additional package management utilities
+  info      elysia               Display package metadata from the registry
+  why       @shumai/shumai       Explain why a package is installed
+
+  build     ./a.ts ./b.jsx       Bundle TypeScript & JavaScript into a single file
+
+  init                           Start an empty Bun project from a built-in template
+  create    svelte               Create a new project from a template (bun c)
+  upgrade                        Upgrade to latest version of Bun.
+
+  <command> --help               Print help text for command.
+
+Learn more about Bun:            https://bun.com/docs
+Join our Discord community:      https://bun.com/discord
+(pass) daemon lifecycle > daemonizes to an explicit orch dir and supports attached foreground mode [180.34ms]
+(pass) daemon lifecycle > reexecs with the current argv and hands over the lock [6.63ms]
+Bun is a fast JavaScript runtime, package manager, bundler, and test runner. (1.4.0+34cbb9a40)
+
+Usage: bun <command> [...flags] [...args]
+
+Commands:
+  run       ./my-script.ts       Execute a file with Bun
+            lint                 Run a package.json script
+  test                           Run unit tests with Bun
+  x         next                 Execute a package binary (CLI), installing if needed (bunx)
+  repl                           Start a REPL session with Bun
+  exec                           Run a shell script directly with Bun
+
+  install                        Install dependencies for a package.json (bun i)
+  add       hono                 Add a dependency to package.json (bun a)
+  remove    @parcel/core         Remove a dependency from package.json (bun rm)
+  update    react                Update outdated dependencies
+  audit                          Check installed packages for vulnerabilities
+  dedupe                         Remove duplicate versions from the lockfile
+  prune                          Remove packages that are not in the lockfile from node_modules
+  outdated                       Display latest versions of outdated dependencies
+  link      [<package>]          Register or link a local npm package
+  unlink                         Unregister a local npm package
+  publish                        Publish a package to the npm registry
+  patch <pkg>                    Prepare a package for patching
+  pm <subcommand>                Additional package management utilities
+  info      lyra                 Display package metadata from the registry
+  why       @remix-run/dev       Explain why a package is installed
+
+  build     ./a.ts ./b.jsx       Bundle TypeScript & JavaScript into a single file
+
+  init                           Start an empty Bun project from a built-in template
+  create    svelte               Create a new project from a template (bun c)
+  upgrade                        Upgrade to latest version of Bun.
+
+  <command> --help               Print help text for command.
+
+Learn more about Bun:            https://bun.com/docs
+Join our Discord community:      https://bun.com/discord
+(pass) daemon lifecycle > a lock whose orchd file is gone is an error that names the file and the fix [9.66ms]
+(pass) daemon lifecycle > rejects a recycled pid identity [16.16ms]
+(pass) daemon lifecycle > foreign machine registration cannot be signalled for another store [11.76ms]
+(pass) daemon lifecycle > only a provable lock owner may be signalled [14.77ms]
+(pass) daemon lifecycle > hash is stable and changes when entrypoint content changes [15.30ms]
+
+test\daemon-link-identify.test.ts:
+(pass) daemon link identity > uses the launch credential without an RPC when there is no session token [7.29ms]
+(pass) daemon link identity > registers a session and returns the id from the RPC [436.35ms]
+(pass) daemon link identity > returns the launch credential without an RPC when a session token exists [10.58ms]
+(pass) daemon link identity > claims the session once attached when spawn registers the row after the launch [455.40ms]
+(pass) daemon link identity > lets go of the link when another session holds the id [446.64ms]
+
+test\daemon-log-tail.test.ts:
+(pass) daemon log tail > skips a CLI line after the daemon line [12.90ms]
+(pass) daemon log tail > a crash reads as its event and its message on one line [8.21ms]
+
+test\daemon-no-peer-credentials.test.ts:
+(pass) the daemon asks for a token and nothing else > no peer-credential or ancestry syscall appears in the daemon at all [7.07ms]
+(pass) the daemon asks for a token and nothing else > a caller the daemon has no relationship to is accepted on the token alone [452.96ms]
+(pass) the daemon asks for a token and nothing else > that same stranger without the token is refused, so the token is what decided [14.15ms]
+
+test\daemon-registration.test.ts:
+(pass) machine daemon registration > refuses a second start and names the live socket [8.82ms]
+(pass) machine daemon registration > the refusal a second start prints names the live daemon's pid [12.42ms]
+(pass) machine daemon registration > doctor names both when a second daemon is live beside the registered one [16.26ms]
+(pass) machine daemon registration > evicts a registration whose process instance no longer matches [15.40ms]
+(pass) machine daemon registration > routes a different orch dir to its own runtime files [9.19ms]
+(pass) machine daemon registration > doctor distinguishes registered-but-dead from live-and-registered [15.10ms]
+(skip) machine daemon registration > the discovery directory is created with mode 0700
+(pass) machine daemon registration > an empty discovery variable is unset and the runtime root is used [0.76ms]
+(pass) the environment orchd starts with > drops a package runner's node_modules/.bin folders from PATH and keeps the rest [0.18ms]
+
+test\daemon-reload-after-reply.test.ts:
+(pass) reload restarts nothing until the work it queued runs [1.35ms]
+
+test\daemon-renags-questions.test.ts:
+(pass) question persistence > keeps multiple pending questions and supersedes them on request [56.33ms]
+(pass) question persistence > returns question options in offered order [53.51ms]
+(pass) question re-ask policy > nothing due emits nothing [0.32ms]
+(pass) question re-ask policy > an overdue question emits its first re-ask [0.05ms]
+(pass) question re-ask policy > an emitted re-ask waits for the interval before emitting again [0.04ms]
+(pass) question re-ask policy > a settled question emits no further re-asks [0.04ms]
+(pass) question re-ask policy > the limit emits one final gave-up event and then stays silent [0.04ms]
+
+test\daemon-rpc-identity.test.ts:
+(pass) daemon identity RPCs > claim-identity stamps a minted id [422.31ms]
+(pass) daemon identity RPCs > claim-identity refuses an unknown id by naming it [408.45ms]
+(pass) daemon identity RPCs > register-session mints one id per session token [792.22ms]
+(pass) daemon identity RPCs > the removed method is unknown [0.18ms]
+
+test\daemon-rpc.test.ts:
+(pass) daemon RPC > rejects a hello response with a malformed optional field [0.31ms]
+(pass) daemon RPC > hello translates an absent daemon instead of reading a missing token [5041.82ms]
+(pass) daemon RPC > an unreachable agent yields a boundary answer, and the outbox is not left pending [3240.30ms]
+(pass) daemon RPC > round-trips a call over the real unix socket [9.33ms]
+(pass) daemon RPC > capacity answers the scoped fleet capacity [7.35ms]
+(pass) daemon RPC > logs one rpc record when a request is answered [9.29ms]
+(pass) daemon RPC > issues one session identity to sequential invocations from one session [802.81ms]
+(pass) daemon RPC > enqueue returns a queued task visible to listTasks [1756.06ms]
+(pass) daemon RPC > hello returns live spawned agents with no live holder, never a root [813.62ms]
+(pass) daemon RPC > hello returns an empty unleased list when none exist [414.98ms]
+(pass) daemon RPC > a TCP hello with the daemon token gets an identity [418.06ms]
+(pass) daemon RPC > refuses a hello that reports no session pid [14.12ms]
+(pass) daemon RPC > refuses a hello without its environment [10.97ms]
+(pass) daemon RPC > same session pid keeps its id and a different session pid gets another [1792.58ms]
+(pass) daemon RPC > refuses a TCP hello without a token [9.97ms]
+(pass) daemon RPC > refuses a TCP hello with a wrong token [7.46ms]
+(pass) daemon RPC > writes the daemon token with owner-only permissions [9.57ms]
+(pass) daemon RPC > returns an error for an unknown method [7.01ms]
+(pass) daemon RPC > reports malformed lines and keeps the connection alive [18.79ms]
+(pass) daemon RPC > delivers pushed subscription events [71.72ms]
+(pass) daemon RPC > replays durable events after a daemon restart without a gap [338.30ms]
+(pass) daemon RPC > knows which agent watches through an open stream, and forgets it when the stream closes [65.69ms]
+(pass) daemon RPC > refuses a second orch monitor from one watcher, keeps its other streams, and arms again after the first closes [131.20ms]
+(pass) daemon RPC > removes a stale unix socket when the daemon owns the lock [12.55ms]
+(pass) daemon RPC > has a catchable absent-daemon error [0.65ms]
+(pass) daemon RPC > calls a slow daemon unreachable, not absent [109.48ms]
+(pass) daemon RPC > says a request orchd took may have run when its answer times out [110.02ms]
+(pass) daemon RPC > calls a refused endpoint absent so a wedged daemon is still reclaimable [2.67ms]
+(pass) daemon RPC > dispatch reports queued while a live agent has no bridge [2985.53ms]
+(pass) daemon RPC > attach reports open rows and re-pushes them [2925.91ms]
+
+test\daemon-status-lease.test.ts:
+(pass) daemon status lease payload > reports the current holder and its liveness [56.60ms]
+(pass) daemon status lease payload > distinguishes a known unleased agent from an unknown key [52.78ms]
+
+test\daemon-transport-parity.test.ts:
+(pass) both transports carry one mechanism > a bound TCP port does not displace the unix socket or become its own service [9.89ms]
+(pass) both transports carry one mechanism > the credential is demanded identically on both [12.60ms]
+(pass) both transports carry one mechanism > a missing credential is refused identically on both [13.85ms]
+(pass) both transports carry one mechanism > the same token registers the same session whichever transport carried it [802.45ms]
+
+test\dispatch-channel-first.test.ts:
+(pass) work reaches an agent through its link > a headless agent receives a dispatch through the link [60.92ms]
+(pass) work reaches an agent through its link > a capless adapter still gets the not-placed boundary answer [73.98ms]
+
+test\dispatch-prompt-file.test.ts:
+(pass) a dispatch prompt can come from a file instead of argv > --file is parsed off the positionals [0.39ms]
+(pass) a dispatch prompt can come from a file instead of argv > the file body is the prompt, apostrophes and newlines intact [11.05ms]
+(pass) a dispatch prompt can come from a file instead of argv > without --file the positionals after the target are the prompt [0.15ms]
+(pass) a dispatch prompt can come from a file instead of argv > a typed prompt and --file together is a refusal, never a silent winner [1.76ms]
+(pass) a dispatch prompt can come from a file instead of argv > an empty file is refused: a dispatch with no prompt is not a dispatch [1.55ms]
+(pass) a dispatch prompt can come from a file instead of argv > a missing file names itself in the refusal [0.38ms]
+(pass) --with points the agent at context it opens on demand > --with is repeatable and parsed off the positionals [0.19ms]
+(pass) --with points the agent at context it opens on demand > a file reference is absolute and typed as a file [1.66ms]
+(pass) --with points the agent at context it opens on demand > a directory reference is typed as a directory [1.85ms]
+(pass) --with points the agent at context it opens on demand > a missing path dies at dispatch, naming the flag [0.82ms]
+(pass) --with points the agent at context it opens on demand > the task tells the agent where to look and to open paths only when needed; content is never inlined [0.16ms]
+(pass) --with points the agent at context it opens on demand > no references leaves the instructions untouched [0.02ms]
+
+test\doctor-backends.test.ts:
+(pass) doctor backend and presence checks > reports every registered backend and composed roles [23.08ms]
+(pass) doctor backend and presence checks > passes with herdr active while an enabled tmux sits outside a session [0.05ms]
+(pass) doctor backend and presence checks > marks the active backend and renders one backend per line [0.05ms]
+(pass) doctor backend and presence checks > warns (not fails) when the available active backend is outside a live session [0.04ms]
+(pass) doctor backend and presence checks > fails when any enabled backend is unavailable, active or not [0.02ms]
+(pass) doctor backend and presence checks > honours the configured default over the probe order [0.02ms]
+(pass) doctor backend and presence checks > reports only records missing the current schema stamp [4.16ms]
+
+test\doctor-checks.test.ts:
+(pass) doctor provenance-depth checks > finds a live agent deeper than fleet.max_depth [72.90ms]
+(pass) doctor provenance-depth checks > accepts a live agent at fleet.max_depth [60.52ms]
+(pass) doctor unclaimed-agent checks > finds an old unclaimed live agent with its age [61.59ms]
+(pass) doctor unclaimed-agent checks > ignores a claimed agent [64.75ms]
+(pass) doctor unclaimed-agent checks > ignores a fresh unclaimed agent under the threshold [57.86ms]
+(pass) doctor notification-sink checks > reports no sinks as healthy [1.91ms]
+(pass) doctor notification-sink checks > rejects a webhook with a malformed URL [5.48ms]
+(skip) doctor notification-sink checks > uses the notify-send prerequisite install command in desktop remediation
+(pass) doctor notification-sink checks > warns for a command binary missing from PATH [11.80ms]
+(pass) doctor notification-sink checks > accepts a command binary present on the injected PATH [5.24ms]
+(pass) doctor notification-sink checks > warns when a notifier omits done from its on list [3.53ms]
+(pass) doctor notification-sink checks > does not warn when a notifier includes done in its on list [4.97ms]
+(pass) doctor notification-sink checks > keeps unavailable notifier failures when done is omitted [9.61ms]
+(pass) doctor notification-sink checks > warns for a notifier that is set up and whose program is not running now [3.70ms]
+(pass) doctor notification-sink checks > fails a notifier that cannot deliver and is not merely stopped [5.08ms]
+(pass) grant signing > null settings skip the check [0.75ms]
+(pass) grant signing > not chosen warns that no grant can be approved [66.03ms]
+(pass) grant signing > off by choice and a signer set are both ok, and say which [218.65ms]
+
+test\doctor-claude-hooks.test.ts:
+Claude Code hooks: wrote C:\Users\Bryan\AppData\Local\Temp\orch-doctor-claude-hooks-orchdir-xcksGY\claude\settings.hooks.json
+  warning: C:\Users\Bryan\AppData\Local\Temp\orch-doctor-claude-package-6rPZ0H\dist\extensions\claude-mod.js is missing from the install; fix: npm install -g @bryance/orch
+(pass) doctor Claude hooks shim check > a missing hooks file warns, and the fix writes it from the install file's keys and orch's hooks [140.49ms]
+Claude Code hooks: wrote C:\Users\Bryan\AppData\Local\Temp\orch-doctor-claude-hooks-orchdir-xcksGY\claude\settings.hooks.json
+  warning: C:\Users\Bryan\AppData\Local\Temp\orch-doctor-claude-package-6rPZ0H\dist\extensions\claude-mod.js is missing from the install; fix: npm install -g @bryance/orch
+(pass) doctor Claude hooks shim check > the hooks run on the declared runtime, node [147.30ms]
+Claude Code hooks: wrote C:\Users\Bryan\AppData\Local\Temp\orch-doctor-claude-hooks-orchdir-xcksGY\claude\settings.hooks.json
+  warning: C:\Users\Bryan\AppData\Local\Temp\orch-doctor-claude-package-6rPZ0H\dist\extensions\claude-mod.js is missing from the install; fix: npm install -g @bryance/orch
+(pass) doctor Claude hooks shim check > the hooks run on the declared runtime, deno [145.23ms]
+Claude Code hooks: wrote C:\Users\Bryan\AppData\Local\Temp\orch-doctor-claude-hooks-orchdir-xcksGY\claude\settings.hooks.json
+  warning: C:\Users\Bryan\AppData\Local\Temp\orch-doctor-claude-package-6rPZ0H\dist\extensions\claude-mod.js is missing from the install; fix: npm install -g @bryance/orch
+(pass) doctor Claude hooks shim check > the hooks run on the declared runtime, bun [163.29ms]
+(pass) doctor Claude hooks shim check > hooks that point at another shim are stale [40.35ms]
+Claude Code hooks: wrote C:\Users\Bryan\AppData\Local\Temp\orch-doctor-claude-hooks-orchdir-xcksGY\claude\settings.hooks.json
+  warning: C:\Users\Bryan\AppData\Local\Temp\orch-doctor-claude-package-6rPZ0H\dist\extensions\claude-mod.js is missing from the install; fix: npm install -g @bryance/orch
+(pass) doctor Claude hooks shim check > a change to the install file's keys makes the hooks file stale [74.19ms]
+(pass) doctor Claude hooks shim check > a missing shim asks for setup [1.76ms]
+(pass) doctor Claude hooks shim check > a malformed install file fails and offers no rewrite that would lose the user's keys [9.46ms]
+
+test\doctor-claude-plugin.test.ts:
+Claude Code hooks: wrote C:\Users\Bryan\AppData\Local\Temp\orch-doctor-claude-plugin-tI8kpi\claude\settings.hooks.json
+  warning: C:\Users\Bryan\AppData\Local\Temp\orch-claude-package-artcyP\dist\scripts\claude-hooks.js is missing from the install; fix: npm install -g @bryance/orch
+Claude Code plugin: wrote C:\Users\Bryan\AppData\Local\Temp\orch-doctor-claude-plugin-tI8kpi\claude\plugin
+(pass) doctor Claude plugin check > accepts current settings and plugin files [55.88ms]
+Claude Code hooks: wrote C:\Users\Bryan\AppData\Local\Temp\orch-doctor-claude-plugin-gW3Mdp\claude\settings.hooks.json
+  warning: C:\Users\Bryan\AppData\Local\Temp\orch-claude-package-8hOvDq\dist\scripts\claude-hooks.js is missing from the install; fix: npm install -g @bryance/orch
+Claude Code plugin: wrote C:\Users\Bryan\AppData\Local\Temp\orch-doctor-claude-plugin-gW3Mdp\claude\plugin
+Claude Code hooks: wrote C:\Users\Bryan\AppData\Local\Temp\orch-doctor-claude-plugin-gW3Mdp\claude\settings.hooks.json
+  warning: C:\Users\Bryan\AppData\Local\Temp\orch-claude-package-8hOvDq\dist\scripts\claude-hooks.js is missing from the install; fix: npm install -g @bryance/orch
+Claude Code plugin: wrote C:\Users\Bryan\AppData\Local\Temp\orch-doctor-claude-plugin-gW3Mdp\claude\plugin
+(pass) doctor Claude plugin check > repairs missing user plugin keys and keeps other settings [73.40ms]
+Claude Code hooks: wrote C:\Users\Bryan\AppData\Local\Temp\orch-doctor-claude-plugin-ia279E\claude\settings.hooks.json
+  warning: C:\Users\Bryan\AppData\Local\Temp\orch-claude-package-jjObn3\dist\scripts\claude-hooks.js is missing from the install; fix: npm install -g @bryance/orch
+Claude Code plugin: wrote C:\Users\Bryan\AppData\Local\Temp\orch-doctor-claude-plugin-ia279E\claude\plugin
+(pass) doctor Claude plugin check > fails on malformed user settings without offering a fix [37.17ms]
+Claude Code hooks: wrote C:\Users\Bryan\AppData\Local\Temp\orch-doctor-claude-plugin-yOSQrM\claude\settings.hooks.json
+  warning: C:\Users\Bryan\AppData\Local\Temp\orch-claude-package-VKMWpG\dist\scripts\claude-hooks.js is missing from the install; fix: npm install -g @bryance/orch
+Claude Code plugin: wrote C:\Users\Bryan\AppData\Local\Temp\orch-doctor-claude-plugin-yOSQrM\claude\plugin
+Claude Code hooks: wrote C:\Users\Bryan\AppData\Local\Temp\orch-doctor-claude-plugin-yOSQrM\claude\settings.hooks.json
+  warning: C:\Users\Bryan\AppData\Local\Temp\orch-claude-package-VKMWpG\dist\scripts\claude-hooks.js is missing from the install; fix: npm install -g @bryance/orch
+Claude Code plugin: wrote C:\Users\Bryan\AppData\Local\Temp\orch-doctor-claude-plugin-yOSQrM\claude\plugin
+(pass) doctor Claude plugin check > warns when the marketplace file is missing [67.70ms]
+(pass) doctor Claude plugin check > warns when the mod bundle is missing [3.15ms]
+Claude Code hooks: wrote C:\Users\Bryan\AppData\Local\Temp\orch-doctor-claude-plugin-9Mqvni\claude\settings.hooks.json
+  warning: C:\Users\Bryan\AppData\Local\Temp\orch-claude-package-nNNRqh\dist\scripts\claude-hooks.js is missing from the install; fix: npm install -g @bryance/orch
+Claude Code plugin: wrote C:\Users\Bryan\AppData\Local\Temp\orch-doctor-claude-plugin-9Mqvni\claude\plugin
+Claude Code hooks: wrote C:\Users\Bryan\AppData\Local\Temp\orch-doctor-claude-plugin-9Mqvni\claude\settings.hooks.json
+  warning: C:\Users\Bryan\AppData\Local\Temp\orch-claude-package-nNNRqh\dist\scripts\claude-hooks.js is missing from the install; fix: npm install -g @bryance/orch
+Claude Code plugin: wrote C:\Users\Bryan\AppData\Local\Temp\orch-doctor-claude-plugin-9Mqvni\claude\plugin
+(pass) doctor Claude plugin check > rewrites a plugin file with different text [70.65ms]
+Claude Code hooks: wrote C:\Users\Bryan\AppData\Local\Temp\orch-doctor-claude-plugin-BiFVvc\claude\settings.hooks.json
+  warning: C:\Users\Bryan\AppData\Local\Temp\orch-claude-package-NbwvLM\dist\scripts\claude-hooks.js is missing from the install; fix: npm install -g @bryance/orch
+Claude Code plugin: wrote C:\Users\Bryan\AppData\Local\Temp\orch-doctor-claude-plugin-BiFVvc\claude\plugin
+(pass) doctor Claude plugin check > writes missing settings and plugin files [39.07ms]
+(pass) doctor Claude plugin check > fails on malformed settings and offers no fix [11.02ms]
+Claude Code hooks: wrote C:\Users\Bryan\AppData\Local\Temp\orch-doctor-claude-plugin-K8I47r\claude\settings.hooks.json
+  warning: C:\Users\Bryan\AppData\Local\Temp\orch-claude-package-0SY35x\dist\scripts\claude-hooks.js is missing from the install; fix: npm install -g @bryance/orch
+Claude Code plugin: wrote C:\Users\Bryan\AppData\Local\Temp\orch-doctor-claude-plugin-K8I47r\claude\plugin
+(pass) doctor Claude plugin check > keeps user settings keys through a rewrite [35.72ms]
+Claude Code hooks: wrote C:\Users\Bryan\AppData\Local\Temp\orch-doctor-claude-plugin-VQDMP2\claude\settings.hooks.json
+  warning: C:\Users\Bryan\AppData\Local\Temp\orch-claude-package-QqzMra\dist\scripts\claude-hooks.js is missing from the install; fix: npm install -g @bryance/orch
+Claude Code plugin: wrote C:\Users\Bryan\AppData\Local\Temp\orch-doctor-claude-plugin-VQDMP2\claude\plugin
+(pass) doctor Claude plugin check > removes the old hooks key on rewrite [34.13ms]
+Claude Code hooks: wrote C:\Users\Bryan\AppData\Local\Temp\orch-doctor-claude-plugin-kUjjqO\claude\settings.hooks.json
+  warning: C:\Users\Bryan\AppData\Local\Temp\orch-claude-package-M1Mb0y\dist\scripts\claude-hooks.js is missing from the install; fix: npm install -g @bryance/orch
+Claude Code plugin: wrote C:\Users\Bryan\AppData\Local\Temp\orch-doctor-claude-plugin-kUjjqO\claude\plugin
+Claude Code hooks: wrote C:\Users\Bryan\AppData\Local\Temp\orch-doctor-claude-plugin-kUjjqO\claude\settings.hooks.json
+  warning: C:\Users\Bryan\AppData\Local\Temp\orch-claude-package-M1Mb0y\dist\scripts\claude-hooks.js is missing from the install; fix: npm install -g @bryance/orch
+Claude Code plugin: wrote C:\Users\Bryan\AppData\Local\Temp\orch-doctor-claude-plugin-kUjjqO\claude\plugin
+(pass) doctor Claude plugin check > follows workers.inherit_mcp for the connector switch [68.36ms]
+Claude Code hooks: wrote C:\Users\Bryan\AppData\Local\Temp\orch-doctor-claude-plugin-lMkNIZ\claude\settings.hooks.json
+  warning: C:\Users\Bryan\AppData\Local\Temp\orch-claude-package-z3Zgqj\dist\scripts\claude-hooks.js is missing from the install; fix: npm install -g @bryance/orch
+Claude Code plugin: wrote C:\Users\Bryan\AppData\Local\Temp\orch-doctor-claude-plugin-lMkNIZ\claude\plugin
+(pass) doctor Claude plugin check > a mod that the installed Claude refuses fails with its reason and offers no fix [43.44ms]
+Claude Code hooks: wrote C:\Users\Bryan\AppData\Local\Temp\orch-doctor-claude-plugin-Up24tp\claude\settings.hooks.json
+  warning: C:\Users\Bryan\AppData\Local\Temp\orch-claude-package-jUQbzD\dist\scripts\claude-hooks.js is missing from the install; fix: npm install -g @bryance/orch
+Claude Code plugin: wrote C:\Users\Bryan\AppData\Local\Temp\orch-doctor-claude-plugin-Up24tp\claude\plugin
+(pass) doctor Claude plugin check > a mod that the installed Claude takes is ok, and stale files are reported before Claude is asked [55.80ms]
+
+test\doctor-dead-agents.test.ts:
+(pass) doctor dead agent rows > describes a dead agent by name and project, not a bare key [114.06ms]
+(pass) doctor dead agent rows > offers no fix and never touches the agent's history [110.11ms]
+(pass) doctor dead agent rows > a live agent is not reported [96.73ms]
+
+test\doctor-declared-vs-reality-tuning.test.ts:
+(pass) doctor declared tuning versus reality > matching model and effort produces no finding [55.77ms]
+(pass) doctor declared tuning versus reality > different effort reports both ladder specs [57.33ms]
+(pass) doctor declared tuning versus reality > different model reports both ladder specs [56.64ms]
+(pass) doctor declared tuning versus reality > missing status produces no tuning finding [52.14ms]
+
+test\doctor-declared-vs-reality.test.ts:
+(pass) doctor declared-vs-reality > describes composed and absent backend roles [13.18ms]

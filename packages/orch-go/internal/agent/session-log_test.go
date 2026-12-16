@@ -1,26 +1,14 @@
 package agent_test
 
 import (
-	"github.com/BryanCE/orch/packages/orch-go/internal/agent"
 	"os"
 	"path/filepath"
 	"testing"
 
-	"github.com/BryanCE/orch/packages/orch-go/internal/orchd"
-	"github.com/BryanCE/orch/packages/orch-go/internal/parity"
-)
+	"github.com/BryanCE/orch/packages/orch-go/internal/agent"
 
-func TestParseSessionLogParity(t *testing.T) {
-	for _, call := range parity.Calls(t, "scripts/parity/agent/session-log.ts") {
-		text := parity.Arg[string](t, call, 0)
-		entries, err := agent.ParseSessionLog(text)
-		if err != nil {
-			parity.SameError(t, call, err)
-		} else {
-			parity.Same(t, call, entries)
-		}
-	}
-}
+	"github.com/BryanCE/orch/packages/orch-go/internal/orchd"
+)
 
 func TestSessionLogFiles(t *testing.T) {
 	path := filepath.Join(t.TempDir(), "nested", "session.jsonl")

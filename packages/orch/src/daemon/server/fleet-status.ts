@@ -43,14 +43,14 @@ function processLookup(directory: OrchDir, views: ReadonlyMap<string, AgentView>
   };
 }
 
-export function buildFleetStatus(settings: OrchSettings, options: FleetStatusOptions): FleetStatus {
+export async function buildFleetStatus(settings: OrchSettings, options: FleetStatusOptions): Promise<FleetStatus> {
   const directory = options.directory;
   const fleet = agentViewIndex(directory);
   const views = liveViews(fleet);
   const leaseFacts = options.leaseFacts ?? fleetLeaseFacts(directory, fleet);
   const processOf = processLookup(directory, views);
   options.onPhase?.("index");
-  const entities = sortEntities(buildEntities(directory, settings));
+  const entities = sortEntities(await buildEntities(directory, settings));
   options.onPhase?.("entities");
   const asking = askingHostNames(directory);
   const rows = entities.map((entity) => statusRowFromEntity(entity, views, leaseFacts, (id) => pendingQuestion(directory, id)?.question, processOf, (id) => asking.get(id) ?? null, directory, options.caller));

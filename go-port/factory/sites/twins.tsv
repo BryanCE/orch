@@ -1,2 +1,0 @@
-file	site	decision	owner
-packages/orch-go/twins-baseline.json (8 lines, each `type ~ type`)	two types with the same fields	by the rule "derive from the authoritative schema": when one side is generated (internal/orchd), the hand type is deleted and its users take the generated type; when the two mean different things and only look alike, one of them gets the field or the named type that says the difference, with a row here and its reason. Never a type alias to hide the pair	types

@@ -22,6 +22,7 @@ import type { CallerScope } from "../src/commands/status/options.ts";
 import { testServices } from "./helpers/services.ts";
 import { servedServices } from "./helpers/daemon-state.ts";
 import { statusRowFixture } from "./helpers/status-row.ts";
+import { rejection } from "./helpers/rejection.ts";
 import { errorMessage } from "../src/util.ts";
 import { callerCredential } from "../src/identity/credential.ts";
 import type { RpcServer } from "../src/types/daemon.ts";
@@ -143,7 +144,7 @@ describe("session agent visibility", () => {
     }
   });
 
-  test.serial("a session cannot resolve a foreign target, even when it shares provenance", () => {
+  test.serial("a session cannot resolve a foreign target, even when it shares provenance", async () => {
     const root = tempOrchDir("orch-session-visibility-");
     const oldDir = process.env.ORCH_DIR;
     const oldMarker = process.env.PI_CODING_AGENT;
@@ -162,8 +163,8 @@ describe("session agent visibility", () => {
     acquireLease(root, "foreigntag1", "otherhold1a", 5);
     try {
       const credential = callerCredential();
-      expect(resolveTargetFor(root, services(root).settings.current(), credential, "held-one").key).toBe("heldagent1");
-      expect(() => resolveTargetFor(root, services(root).settings.current(), credential, "foreign")).toThrow("No target matches \"foreign\". Run 'orch status' to list agents.");
+      expect((await resolveTargetFor(root, services(root).settings.current(), credential, "held-one")).key).toBe("heldagent1");
+      expect((await rejection(resolveTargetFor(root, services(root).settings.current(), credential, "foreign"))).message).toContain("No target matches \"foreign\". Run 'orch status' to list agents.");
     } finally {
       if (oldDir === undefined) delete process.env.ORCH_DIR; else process.env.ORCH_DIR = oldDir;
       if (oldMarker === undefined) delete process.env.PI_CODING_AGENT; else process.env.PI_CODING_AGENT = oldMarker;

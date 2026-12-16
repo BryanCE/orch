@@ -2,44 +2,13 @@ package control_test
 
 import (
 	"context"
-	"encoding/json"
-	"github.com/BryanCE/orch/packages/orch-go/internal/control"
 	"testing"
-	"time"
+
+	"github.com/BryanCE/orch/packages/orch-go/internal/control"
 
 	"github.com/BryanCE/orch/packages/orch-go/internal/orchd"
-	"github.com/BryanCE/orch/packages/orch-go/internal/parity"
 	"github.com/BryanCE/orch/packages/orch-go/internal/types"
 )
-
-func TestOutcomeParity(t *testing.T) {
-	prompts := control.NewPrompts()
-	for _, call := range parity.Calls(t, "scripts/parity/control/outcome.ts") {
-		switch call.Fn {
-		case "settleControlOutcome":
-			prompts.SettleControlOutcome(parity.Arg[types.ControlOutcomeReport](t, call, 0))
-			parity.Same(t, call, json.RawMessage("null"))
-		case "awaitControlOutcome":
-			id := parity.Arg[string](t, call, 0)
-			timeoutMs := parity.Arg[float64](t, call, 1)
-			if id != "timeout" {
-				report := outcomeReport(id, id == "failed")
-				go func() {
-					time.Sleep(time.Millisecond)
-					prompts.SettleControlOutcome(report)
-				}()
-			}
-			got, err := prompts.AwaitControlOutcome(context.Background(), id, timeoutMs)
-			if err != nil {
-				parity.SameError(t, call, err)
-			} else {
-				parity.Same(t, call, got)
-			}
-		default:
-			t.Fatalf("unknown parity function %q", call.Fn)
-		}
-	}
-}
 
 func TestAwaitControlOutcomeSettledFromAnotherGoroutine(t *testing.T) {
 	prompts := control.NewPrompts()

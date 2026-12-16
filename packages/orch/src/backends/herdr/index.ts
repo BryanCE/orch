@@ -39,9 +39,9 @@ const HERDR_BACKEND: BackendId = "herdr";
  * as an ordinary failure it retried every 30 seconds forever, and each retry
  * delayed the dispatches of every other agent.
  */
-function reportGoneHandle(handle: HerdrHandle, deliver: () => void): void {
+async function reportGoneHandle(handle: HerdrHandle, deliver: () => Promise<void>): Promise<void> {
   try {
-    deliver();
+    await deliver();
   } catch (error: unknown) {
     if (error instanceof HerdrCommandError && error.code !== null && GONE_HANDLE_CODES.has(error.code)) {
       throw new AgentGoneError(handle, `herdr reports ${error.code}`);
@@ -55,8 +55,8 @@ function reportGoneHandle(handle: HerdrHandle, deliver: () => void): void {
 const SUPPORTED_HERDR = ">=0.8.0";
 
 /** The workspace holding one pane, or null when herdr no longer lists it. */
-function paneWorkspace(handle: HerdrHandle, cli: HerdrCli): string | null {
-  return cli.panes().find((pane) => pane.pane_id === handle)?.workspace_id ?? null;
+async function paneWorkspace(handle: HerdrHandle, cli: HerdrCli): Promise<string | null> {
+  return (await cli.panes()).find((pane) => pane.pane_id === handle)?.workspace_id ?? null;
 }
 
 /** The workspace a pane or tab opens in is the one orch resolved and asked for.
@@ -134,21 +134,21 @@ export class HerdrBackend implements Backend<HerdrHandle> {
   // herdr keeps no logs orch owns.
   readonly logPruning: null = null;
   readonly versionInfo: VersionRole = {
-    installed: (): string | null => this.installedVersion(),
+    installed: (): Promise<string | null> => this.cli.version(),
     supported: (): string => SUPPORTED_HERDR,
   };
-  readonly serverInfo: ServerInfoRole = { running: (): ServerReport | null => this.serverReport() };
+  readonly serverInfo: ServerInfoRole = { running: (): Promise<ServerReport | null> => this.serverReport() };
   readonly agentInput: AgentInputRole<HerdrHandle> = {
     shell: "posix",
-    submit: (handle: HerdrHandle, text: string): void => { reportGoneHandle(handle, () => this.cli.ack(["pane", "run", handle, text], undefined, HERDR_INPUT_RETRY)); },
-    sendKeys: (handle: HerdrHandle, keys: readonly string[]): void => { reportGoneHandle(handle, () => this.cli.ack(["pane", "send-keys", handle, ...keys], undefined, HERDR_INPUT_RETRY)); },
-    focus: (handle: HerdrHandle): void => { this.cli.ack(["agent", "focus", handle]); },
+    submit: (handle: HerdrHandle, text: string): Promise<void> => reportGoneHandle(handle, () => this.cli.ack(["pane", "run", handle, text], undefined, HERDR_INPUT_RETRY)),
+    sendKeys: (handle: HerdrHandle, keys: readonly string[]): Promise<void> => reportGoneHandle(handle, () => this.cli.ack(["pane", "send-keys", handle, ...keys], undefined, HERDR_INPUT_RETRY)),
+    focus: (handle: HerdrHandle): Promise<void> => this.cli.ack(["agent", "focus", handle]),
   };
   // A shell sits under the harness in its place: a relaunch is typed at it.
   readonly relaunching = null;
   readonly foreground: ForegroundRole<HerdrHandle> = {
-    read: (handle) => {
-      const out = this.cli.exec(["pane", "process-info", "--pane", handle]);
+    read: async (handle) => {
+      const out = await this.cli.exec(["pane", "process-info", "--pane", handle]);
       const parsed = herdrReply(processInfoReplySchema).safeParse(JSON.parse(out));
       if (!parsed.success) throw new Error(`herdr pane process-info returned invalid response for ${handle}`);
       const info = parsed.data.process_info;
@@ -160,16 +160,16 @@ export class HerdrBackend implements Backend<HerdrHandle> {
     },
   };
   readonly placement: PlacementRole<HerdrHandle> = {
-    open: (request: PlacementRequest<HerdrHandle>) => {
+    open: async (request: PlacementRequest<HerdrHandle>) => {
       const workspace = targetWorkspace(request.workspace);
       const targetHandle = typeof request.targetHandle === "string"
         ? request.targetHandle
         : typeof request.group === "string"
-          ? this.panesWithMetadata().find((pane) => pane.group === request.group)?.handle ?? null
+          ? (await this.panesWithMetadata()).find((pane) => pane.group === request.group)?.handle ?? null
           : null;
-      return { handle: this.openPane(workspace, { cwd: request.cwd, env: request.env, split: request.split }, targetHandle) };
+      return { handle: await this.openPane(workspace, { cwd: request.cwd, env: request.env, split: request.split }, targetHandle) };
     },
-    close: (handle) => { this.cli.ack(["pane", "close", handle]); },
+    close: (handle) => this.cli.ack(["pane", "close", handle]),
   };
   /** herdr opens no pane with a command of its own, and its `agent start` runs only
    *  herdr's executable for a harness kind, so the command is typed into the
@@ -177,14 +177,13 @@ export class HerdrBackend implements Backend<HerdrHandle> {
    *  the command does, the way a tmux pane opened with a command does. A pane this
    *  opened is closed again when typing fails. */
   readonly commandPlacement: CommandPlacementRole<HerdrHandle> = {
-    open: (request) => placeCommand(request, this.placement, (handle, command) => {
-      this.cli.ack(["pane", "run", handle, `exec ${shellLine(command.command)}`], undefined, HERDR_INPUT_RETRY);
-    }),
+    open: (request) => placeCommand(request, this.placement, (handle, command) =>
+      this.cli.ack(["pane", "run", handle, `exec ${shellLine(command.command)}`], undefined, HERDR_INPUT_RETRY)),
   };
   readonly placementInventory: PlacementInventoryRole<HerdrHandle> = {
-    current: () => {
+    current: async () => {
       const handle = callerPaneHandle();
-      return handle ? { handle, workspace: paneWorkspace(handle, this.cli), group: null } : null;
+      return handle ? { handle, workspace: await paneWorkspace(handle, this.cli), group: null } : null;
     },
     list: () => this.panesWithMetadata(),
     coordinateOf: (handle) => paneWorkspace(handle, this.cli),
@@ -193,41 +192,41 @@ export class HerdrBackend implements Backend<HerdrHandle> {
   readonly screen: ScreenRole<HerdrHandle> = {
     read: (handle, lines) => this.cli.exec(["pane", "read", handle, "--source", "recent-unwrapped", "--lines", String(lines)]),
   };
-  readonly zooming: ZoomRole<HerdrHandle> = { setZoom: (handle, mode) => { this.cli.ack(["pane", "zoom", handle, ZOOM_FLAGS[mode]]); } };
-  readonly labeling: LabelRole<HerdrHandle> = { setLabel: (handle, name) => { this.cli.ack(["pane", "rename", handle, name]); } };
-  readonly agentNaming: AgentNamingRole<HerdrHandle> = { renameAgent: (handle, name) => { this.cli.ack(["agent", "rename", handle, name]); } };
+  readonly zooming: ZoomRole<HerdrHandle> = { setZoom: (handle, mode) => this.cli.ack(["pane", "zoom", handle, ZOOM_FLAGS[mode]]) };
+  readonly labeling: LabelRole<HerdrHandle> = { setLabel: (handle, name) => this.cli.ack(["pane", "rename", handle, name]) };
+  readonly agentNaming: AgentNamingRole<HerdrHandle> = { renameAgent: (handle, name) => this.cli.ack(["agent", "rename", handle, name]) };
   readonly groupHome: GroupHomeRole<HerdrHandle> = {
-    list: () => [...this.cli.tabs().values()].map(groupFromTab),
-    create: (opts: CreateGroupRequest): CreatedGroup<HerdrHandle> => {
+    list: async () => [...(await this.cli.tabs()).values()].map(groupFromTab),
+    create: async (opts: CreateGroupRequest): Promise<CreatedGroup<HerdrHandle>> => {
       const args = ["tab", "create", "--workspace", targetWorkspace(opts.workspace), "--cwd", opts.cwd, "--no-focus"];
       if (opts.label) args.push("--label", opts.label);
       args.push(...this.paneEnvFlags({ env: opts.env }));
-      const result = this.cli.json(args, tabOpenReplySchema);
+      const result = await this.cli.json(args, tabOpenReplySchema);
       return { group: groupFromTab(result.tab), rootHandle: result.root_pane.pane_id };
     },
-    rename: (coordinate, label) => { this.cli.ack(["tab", "rename", coordinate, label]); },
-    close: (coordinate) => { this.cli.ack(["tab", "close", coordinate]); },
-    focus: (coordinate) => { this.cli.ack(["tab", "focus", coordinate]); },
-    move: (request: MoveRequest<HerdrHandle>) => {
+    rename: (coordinate, label) => this.cli.ack(["tab", "rename", coordinate, label]),
+    close: (coordinate) => this.cli.ack(["tab", "close", coordinate]),
+    focus: (coordinate) => this.cli.ack(["tab", "focus", coordinate]),
+    move: async (request: MoveRequest<HerdrHandle>) => {
       if (request.group === null) {
         const args = ["pane", "move", request.handle, "--new-tab", "--no-focus"];
         if (request.label) args.push("--label", request.label);
-        this.cli.json(args, moveReplySchema);
+        await this.cli.json(args, moveReplySchema);
         return;
       }
-      const move = this.movePaneIntoTab(request.handle, request.group, request.split, request.against ?? request.targetHandle);
+      const move = await this.movePaneIntoTab(request.handle, request.group, request.split, request.against ?? request.targetHandle);
       if (move.changed) return;
       if (move.reason !== "same_tab") throw new Error(`herdr refused to move ${request.handle} into ${request.group}: ${move.reason ?? "unchanged"}`);
       const bounceArgs = ["pane", "move", request.handle, "--new-tab", "--no-focus"];
-      const bouncedResult = this.cli.json(bounceArgs, moveReplySchema);
+      const bouncedResult = await this.cli.json(bounceArgs, moveReplySchema);
       const bounced = bouncedResult?.move_result?.pane?.pane_id ?? request.handle;
-      const reseated = this.movePaneIntoTab(bounced, request.group, request.split, request.against ?? request.targetHandle);
+      const reseated = await this.movePaneIntoTab(bounced, request.group, request.split, request.against ?? request.targetHandle);
       if (!reseated.changed) throw new Error(`herdr left ${bounced} outside tab ${request.group}`);
     },
   };
   readonly groupLayout: GroupLayoutRole<HerdrHandle> = {
-    read: (group: string): BackendGroupLayout<HerdrHandle> => {
-      const panes = this.cli.panes().filter((pane) => pane.tab_id === group);
+    read: async (group: string): Promise<BackendGroupLayout<HerdrHandle>> => {
+      const panes = (await this.cli.panes()).filter((pane) => pane.tab_id === group);
       const [first] = panes;
       if (first === undefined) throw new Error(`no panes on tab ${group}`);
       const rects = panes.flatMap((pane) => pane.rect ? [{ handle: pane.pane_id, rect: pane.rect }] : []);
@@ -235,18 +234,18 @@ export class HerdrBackend implements Backend<HerdrHandle> {
     },
   };
   readonly spaceHome: SpaceHomeRole<HerdrHandle> = {
-    list: (): readonly PlexerHome[] => this.herdrWorkspaces(),
-    create: (subject: HomeSubject, request): CreatedHome<HerdrHandle> => {
+    list: (): Promise<readonly PlexerHome[]> => this.herdrWorkspaces(),
+    create: (subject: HomeSubject, request): Promise<CreatedHome<HerdrHandle>> => {
       // E8: the home orch opens is marked for the subject it was opened for.
       // Without a label herdr names the workspace itself (`wF`), and the pack
       // inside it reads as random agents beside the human's own panes.
       return this.openWorkspace({ cwd: request.cwd, label: homeLabel(subject, request.label), env: request.env });
     },
-    rename: (coordinate, label): void => { this.cli.ack(["workspace", "rename", coordinate, label]); },
+    rename: (coordinate, label): Promise<void> => this.cli.ack(["workspace", "rename", coordinate, label]),
     // Closing takes the worktree homes opened under this one with it. Rule 11: close is
     // never gated, and a close that refuses is a home the human cannot kill through orch.
-    close: (coordinate): void => { this.cli.ack(["workspace", "close", coordinate, "--group"]); },
-    focus: (coordinate): void => { this.cli.ack(["workspace", "focus", coordinate]); },
+    close: (coordinate): Promise<void> => this.cli.ack(["workspace", "close", coordinate, "--group"]),
+    focus: (coordinate): Promise<void> => this.cli.ack(["workspace", "focus", coordinate]),
   };
 
   /** True when the herdr binary is resolvable on PATH. */
@@ -254,18 +253,14 @@ export class HerdrBackend implements Backend<HerdrHandle> {
     return binaryOnPath("herdr");
   }
 
-  private installedVersion(): string | null {
-    return this.cli.version();
-  }
-
   /** herdr's server as the version port describes one. A server that is not
    *  running is null: there is nothing for the installed client to disagree with. */
-  private serverReport(): ServerReport | null {
+  private async serverReport(): Promise<ServerReport | null> {
     // A client that cannot run, or a server that does not answer, IS the answer:
     // no server. Throwing here made one missing binary the failure of every
     // command that reads the fleet.
     try {
-      const status = this.cli.serverStatus();
+      const status = await this.cli.serverStatus();
       return status.running ? { version: status.version, compatible: status.endpointCompatible } : null;
     } catch {
       return null;
@@ -292,14 +287,14 @@ export class HerdrBackend implements Backend<HerdrHandle> {
   }
 
   /** Create a pane first, then start herdr's canonical harness in that pane. */
-  spawn(adapter: AgentAdapter, opts: BackendSpawnOpts): HerdrHandle {
+  async spawn(adapter: AgentAdapter, opts: BackendSpawnOpts): Promise<HerdrHandle> {
     // Validate before adopting or opening a pane: an adopted pane is not ours
     // to clean up if herdr cannot honor the request.
     this.launchArgs(adapter, opts);
     // A handed-over pane is the caller's to clean up, and it is already seated.
     const adopted = typeof opts.intoHandle === "string" ? opts.intoHandle : null;
     const opened = adopted === null;
-    const handle = adopted ?? this.placement.open({
+    const handle = adopted ?? (await this.placement.open({
       cwd: opts.cwd ?? process.cwd(),
       workspace: opts.workspace,
       group: opts.group,
@@ -308,16 +303,16 @@ export class HerdrBackend implements Backend<HerdrHandle> {
       // string, so it is narrowed here rather than trusted (as tmux does too).
       targetHandle: typeof opts.targetHandle === "string" ? opts.targetHandle : undefined,
       env: agentLaunchEnv(opts, HERDR_ENVIRONMENT_STAMP),
-    }).handle;
+    })).handle;
     if (!opened) {
-      this.startAgentInPane(adapter, handle, opts);
+      await this.startAgentInPane(adapter, handle, opts);
       return handle;
     }
     try {
-      this.startAgentInPane(adapter, handle, opts);
+      await this.startAgentInPane(adapter, handle, opts);
     } catch (error: unknown) {
       try {
-        this.cli.ack(["pane", "close", handle]);
+        await this.cli.ack(["pane", "close", handle]);
       } catch (cleanupError: unknown) {
         const original = errorMessage(error);
         const cleanup = errorMessage(cleanupError);
@@ -330,17 +325,16 @@ export class HerdrBackend implements Backend<HerdrHandle> {
 
   /** Name a pane for its agent and boot the harness in it. Cleanup is the
    *  caller's: only it knows whether the pane is one it just opened. */
-  private startAgentInPane(adapter: AgentAdapter, handle: HerdrHandle, opts: BackendSpawnOpts): void {
+  private async startAgentInPane(adapter: AgentAdapter, handle: HerdrHandle, opts: BackendSpawnOpts): Promise<void> {
     const name = paneName(adapter, opts);
-    this.cli.ack(["pane", "rename", handle, name]);
+    await this.cli.ack(["pane", "rename", handle, name]);
     if (!/^[a-z][a-z0-9_-]{0,31}$/.test(name)) throw new Error(`invalid herdr agent name: ${name}`);
-    if ([...this.cli.names().values()].includes(name)) throw new Error(`herdr agent name collision: ${name}`);
+    if ([...(await this.cli.names()).values()].includes(name)) throw new Error(`herdr agent name collision: ${name}`);
     // herdr owns the readiness handshake: `agent start` pins the pane's terminal
     // id, retries `agent_pane_busy` while the shell is still initializing, and
-    // only then submits the launch. Polling for a shell here raced that retry and
-    // blocked orch's loop doing it. `cli.startAgent` supplies `--timeout`.
+    // only then submits the launch. `cli.startAgent` supplies `--timeout`.
     const args = this.launchArgs(adapter, opts);
-    this.cli.startAgent(["agent", "start", name, "--kind", adapter.id, "--pane", handle], args);
+    await this.cli.startAgent(["agent", "start", name, "--kind", adapter.id, "--pane", handle], args);
   }
 
   /** A given program's arguments are used when the spawn names one; otherwise the adapter supplies them.
@@ -372,13 +366,13 @@ export class HerdrBackend implements Backend<HerdrHandle> {
    * existing pane and picks its own executable, so orch makes the pane and runs
    * its own adapter command line in it.
    */
-  private openPane(workspace: string, opts: Pick<BackendSpawnOpts, "cwd" | "env" | "split">, splitFrom: HerdrHandle | null): HerdrHandle {
+  private async openPane(workspace: string, opts: Pick<BackendSpawnOpts, "cwd" | "env" | "split">, splitFrom: HerdrHandle | null): Promise<HerdrHandle> {
     const flags = ["--cwd", opts.cwd ?? process.cwd(), ...this.paneEnvFlags(opts), "--no-focus"];
     // No pane to split from — a shell outside herdr — so the agent gets a tab.
     const opened: { command: string; args: string[] } = splitFrom
       ? { command: "pane split", args: ["pane", "split", splitFrom, "--direction", opts.split === "down" ? "down" : "right", ...flags] }
       : { command: "tab create", args: ["tab", "create", "--workspace", workspace, ...flags] };
-    const result = this.cli.json(opened.args, paneOpenReplySchema);
+    const result = await this.cli.json(opened.args, paneOpenReplySchema);
     const handle = result.pane?.pane_id ?? result.root_pane?.pane_id;
     if (!handle) throw new Error(`herdr ${opened.command} returned no pane: ${JSON.stringify(result)}`);
     return handle;
@@ -386,11 +380,9 @@ export class HerdrBackend implements Backend<HerdrHandle> {
 
   /** Every pane with its workspace, tab, name and agent metadata. Private:
    *  `placementInventory` is the one public address for this (2.2). */
-  private panesWithMetadata(): BackendTarget<HerdrHandle>[] {
-    const tabs = this.cli.tabs();
-    const names = this.cli.names();
-    const shown = this.cli.shownPanes();
-    return this.cli.panes().map((pane) => {
+  private async panesWithMetadata(): Promise<BackendTarget<HerdrHandle>[]> {
+    const [tabs, names, shown, panes] = await Promise.all([this.cli.tabs(), this.cli.names(), this.cli.shownPanes(), this.cli.panes()]);
+    return panes.map((pane) => {
       const tab = pane.tab_id ? tabs.get(pane.tab_id) : undefined;
       return {
         handle: pane.pane_id,
@@ -406,10 +398,10 @@ export class HerdrBackend implements Backend<HerdrHandle> {
   }
 
   /** One `pane move` into a tab, retaining herdr's replacement pane id. */
-  private movePaneIntoTab(handle: HerdrHandle, group: string, split: BackendSplit, against?: HerdrHandle): { handle: HerdrHandle; changed: boolean; reason: string | null } {
+  private async movePaneIntoTab(handle: HerdrHandle, group: string, split: BackendSplit, against?: HerdrHandle): Promise<{ handle: HerdrHandle; changed: boolean; reason: string | null }> {
     const args = ["pane", "move", handle, "--tab", group, "--split", split, "--no-focus"];
     if (against) args.push("--target-pane", against);
-    const result = this.cli.json(args, moveReplySchema);
+    const result = await this.cli.json(args, moveReplySchema);
     return {
       handle: result?.move_result?.pane?.pane_id ?? handle,
       changed: result?.move_result?.changed !== false,
@@ -418,8 +410,8 @@ export class HerdrBackend implements Backend<HerdrHandle> {
   }
 
   /** Geometry of the tab containing a pane. Throws when unresolvable. */
-  private tabLayoutOf(handle: HerdrHandle): BackendGroupLayout<HerdrHandle> {
-    const result = this.cli.json(
+  private async tabLayoutOf(handle: HerdrHandle): Promise<BackendGroupLayout<HerdrHandle>> {
+    const result = await this.cli.json(
       ["pane", "layout", "--pane", handle],
       layoutReplySchema,
     );
@@ -431,10 +423,10 @@ export class HerdrBackend implements Backend<HerdrHandle> {
   }
 
   /** Open a workspace of orch's own. Throws on failure. */
-  private openWorkspace(opts: { cwd: string; label?: string | null; env?: Readonly<Record<string, string>> }): CreatedHome<HerdrHandle> {
+  private async openWorkspace(opts: { cwd: string; label?: string | null; env?: Readonly<Record<string, string>> }): Promise<CreatedHome<HerdrHandle>> {
     const args = ["workspace", "create", "--cwd", opts.cwd, "--no-focus", ...this.paneEnvFlags({ env: opts.env })];
     if (opts.label) args.push("--label", opts.label);
-    const result = this.cli.json(args, workspaceOpenReplySchema);
+    const result = await this.cli.json(args, workspaceOpenReplySchema);
     const coordinate = result?.workspace?.workspace_id;
     const rootGroup = result?.root_pane?.tab_id;
     const rootHandle = result?.root_pane?.pane_id;
@@ -443,8 +435,8 @@ export class HerdrBackend implements Backend<HerdrHandle> {
   }
 
   /** Throws on herdr failure (callers surface the error). */
-  private herdrWorkspaces(): PlexerHome[] {
-    const result = this.cli.json(["workspace", "list"], workspaceListReplySchema);
+  private async herdrWorkspaces(): Promise<PlexerHome[]> {
+    const result = await this.cli.json(["workspace", "list"], workspaceListReplySchema);
     return result.workspaces.map((workspace) => ({
       coordinate: workspace.workspace_id,
       label: workspace.label ?? null,

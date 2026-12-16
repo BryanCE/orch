@@ -49,12 +49,12 @@ export interface DaemonState {
 
 /** The fleet as the daemon sees it, in orch's one status-row shape. Serving a reduced
  *  second shape here is what left the method unusable and every client reading files. */
-export function fleetStatus(state: DaemonState, caller: string | null): FleetStatus {
+export async function fleetStatus(state: DaemonState, caller: string | null): Promise<FleetStatus> {
   const directory = state.directory;
   const clock = phaseClock();
   const facts = fleetLeaseFacts(directory, agentViewIndex(directory));
   clock.lap("leases");
-  const fleet = buildFleetStatus(globalSettings(state), { directory, leaseFacts: facts, caller, onPhase: (phase) => { clock.lap(phase); } });
+  const fleet = await buildFleetStatus(globalSettings(state), { directory, leaseFacts: facts, caller, onPhase: (phase) => { clock.lap(phase); } });
   state.services.logger.trace("status.phases", clock.phases());
   return { names: fleet.names, rows: fleet.rows.map((row) => ({ ...row, bridgeAttached: linkAttached(row.key) })) };
 }

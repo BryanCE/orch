@@ -56,9 +56,9 @@ class CapturingPaneBackend extends FakePanedBackend {
     super({ id: "herdr" });
   }
 
-  override spawn(_adapter: AgentAdapter, opts: BackendSpawnOpts): string {
+  override spawn(_adapter: AgentAdapter, opts: BackendSpawnOpts): Promise<string> {
     this.captured.push(opts);
-    return `%${this.captured.length + 6}`;
+    return Promise.resolve(`%${this.captured.length + 6}`);
   }
 
   seen(): BackendSpawnOpts | undefined {
@@ -162,7 +162,7 @@ describe("the preferred quicklist reaches every launch route", () => {
     expect(launchArgv(piAdapter, testLaunch(), { model: "openai/gpt-5.6" }, directory)).not.toContain("--models");
   });
 
-  test("a headless launch forwards the quicklist into the adapter's own options", () => {
+  test("a headless launch forwards the quicklist into the adapter's own options", async () => {
     const directory = makeTempOrchDir();
     let captured: SpawnOpts | undefined;
     class CapturingPiAdapter extends PiAdapter {
@@ -179,7 +179,7 @@ describe("the preferred quicklist reaches every launch route", () => {
     // The key a real spawn hands a backend is the minted id alone — registration parses it
     // through the one identity boundary, and a `<plexer>~<space>~<name>` key welds environment
     // into identity, which Rule 11 forbids.
-    new HeadlessBackend().spawn(adapter, { project: "/fleet/project", form: "oneshot",
+    await new HeadlessBackend().spawn(adapter, { project: "/fleet/project", form: "oneshot",
       key: mintAgentId(),
       cwd: directory,
       orchDir: directory,
@@ -206,13 +206,9 @@ describe("the preferred quicklist reaches every launch route", () => {
       expect(RPC_PARAMS["spawn-headless"].safeParse({ ...HEADLESS_BASE, readOnly: true }).success).toBe(false);
     });
 
-    test("a policy the asking host sends is dropped: the launching host builds its own", () => {
-      const parsed = RPC_PARAMS["spawn-headless"].safeParse({ ...HEADLESS_BASE, preferredModels: QUICKLIST, env: { A: "1" } });
-      expect(parsed.success).toBe(true);
-      if (parsed.success) {
-        expect("preferredModels" in parsed.data).toBe(false);
-        expect("env" in parsed.data).toBe(false);
-      }
+    test("a policy the asking host sends is refused: the launching host builds its own", () => {
+      expect(RPC_PARAMS["spawn-headless"].safeParse({ ...HEADLESS_BASE, preferredModels: QUICKLIST }).success).toBe(false);
+      expect(RPC_PARAMS["spawn-headless"].safeParse({ ...HEADLESS_BASE, env: { A: "1" } }).success).toBe(false);
     });
   });
   

@@ -71,9 +71,9 @@ class KeyRecordingBackend extends FakePanedBackend {
     super({ id: "herdr" });
   }
 
-  override spawn(_adapter: AgentAdapter, opts: BackendSpawnOpts): BackendHandle {
+  override spawn(_adapter: AgentAdapter, opts: BackendSpawnOpts): Promise<BackendHandle> {
     this.envKey = opts.key;
-    return this.paneHandle;
+    return Promise.resolve(this.paneHandle);
   }
 }
 

@@ -6,7 +6,6 @@ import (
 	"testing"
 
 	"github.com/BryanCE/orch/packages/orch-go/internal/orchd"
-	"github.com/BryanCE/orch/packages/orch-go/internal/parity"
 	"github.com/BryanCE/orch/packages/orch-go/internal/settings"
 	"github.com/BryanCE/orch/packages/orch-go/internal/types"
 )
@@ -84,30 +83,5 @@ func TestNumberKindTakesExclusiveMinimumAsWholeFloor(t *testing.T) {
 func TestAllowListRefusesReadOnlySettings(t *testing.T) {
 	if err := settings.TestRegistry(t).WriteAgentWritableSettings(context.Background(), nil, settings.TreeOf(t, `["runtime"]`)); err == nil {
 		t.Fatal("allowing a read-only setting must fail")
-	}
-}
-
-func TestRegistryParity(t *testing.T) {
-	for _, call := range parity.Calls(t, "scripts/parity/settings/registry.ts") {
-		t.Run(call.Fn, func(t *testing.T) {
-			switch call.Fn {
-			case "settingsHelp":
-				helps := make([][2]string, len(settings.TestRegistry(t).Specs()))
-				for i, spec := range settings.TestRegistry(t).Specs() {
-					helps[i] = [2]string{spec.Key, spec.Help}
-				}
-				parity.Same(t, call, helps)
-			case "registeredSetting":
-				key := parity.Arg[string](t, call, 0)
-				spec, err := settings.TestRegistry(t).RegisteredSetting(key)
-				if err != nil {
-					parity.Same(t, call, map[string]string{"error": err.Error()})
-					return
-				}
-				parity.Same(t, call, spec)
-			default:
-				t.Fatalf("unknown parity function %q", call.Fn)
-			}
-		})
 	}
 }

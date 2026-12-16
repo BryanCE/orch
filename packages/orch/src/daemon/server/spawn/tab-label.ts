@@ -41,11 +41,11 @@ export function freeTabLabel(taken: ReadonlySet<string>, random: RandomSource = 
 }
 
 /** Labels of the tabs on this plexer that hold an agent presence reports alive. */
-export function liveTabLabels(backend: Pick<Backend, "id" | "placementInventory">, views: ReadonlyMap<string, AgentView>, presence: ReadonlyMap<string, PresenceEntry>): Set<string> {
+export async function liveTabLabels(backend: Pick<Backend, "id" | "placementInventory">, views: ReadonlyMap<string, AgentView>, presence: ReadonlyMap<string, PresenceEntry>): Promise<Set<string>> {
   const handles = new Set([...views.values()]
     .filter((view) => view.environment.plexer === backend.id && notDead(presence.get(view.id)))
     .map((view) => view.environment.handle));
-  return new Set((backend.placementInventory?.list() ?? [])
+  return new Set(((await backend.placementInventory?.list()) ?? [])
     .filter((target) => handles.has(String(target.handle)))
     .flatMap((target) => target.groupLabel === null ? [] : [target.groupLabel]));
 }

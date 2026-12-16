@@ -23,7 +23,7 @@ type TmuxHandle = string;
 
 /** Injected home command runner for hermetic provider tests. */
 interface TmuxBackendDeps {
-  readonly homeExec?: (args: string[]) => string;
+  readonly homeExec?: (args: string[]) => Promise<string>;
 }
 
 const TMUX_BACKEND: BackendId = "tmux";
@@ -67,7 +67,7 @@ export class TmuxBackend implements Backend<TmuxHandle> {
   readonly offers: readonly StdioKind[] = ["terminal"];
   readonly install: Prerequisite = { docsUrl: "https://github.com/tmux/tmux/wiki/Installing" };
   readonly process = new LocalProcessRole<TmuxHandle>(placedShellPid(() => this.foreground));
-  private readonly homeExec: (args: string[]) => string;
+  private readonly homeExec: (args: string[]) => Promise<string>;
 
   constructor(deps: TmuxBackendDeps = {}) {
     this.homeExec = deps.homeExec ?? ((args) => execTmux(args));
@@ -86,33 +86,33 @@ export class TmuxBackend implements Backend<TmuxHandle> {
 
   readonly agentInput: AgentInputRole<TmuxHandle> = {
     shell: "posix",
-    submit: (handle: TmuxHandle, text: string): void => {
-      if (bestEffortTmux(["send-keys", "-t", handle, "--", text]) === null
-        || bestEffortTmux(["send-keys", "-t", handle, "--", "Enter"]) === null) throw new Error(`tmux failed to submit text to ${handle}`);
+    submit: async (handle: TmuxHandle, text: string): Promise<void> => {
+      if (await bestEffortTmux(["send-keys", "-t", handle, "--", text]) === null
+        || await bestEffortTmux(["send-keys", "-t", handle, "--", "Enter"]) === null) throw new Error(`tmux failed to submit text to ${handle}`);
     },
-    sendKeys: (handle: TmuxHandle, keys: readonly string[]): void => {
-      if (bestEffortTmux(["send-keys", "-t", handle, "--", ...keys]) === null) throw new Error(`tmux failed to send keys to ${handle}`);
+    sendKeys: async (handle: TmuxHandle, keys: readonly string[]): Promise<void> => {
+      if (await bestEffortTmux(["send-keys", "-t", handle, "--", ...keys]) === null) throw new Error(`tmux failed to send keys to ${handle}`);
     },
-    focus: (handle: TmuxHandle): void => {
-      if (bestEffortTmux(["select-window", "-t", handle]) === null || bestEffortTmux(["select-pane", "-t", handle]) === null) throw new Error(`tmux failed to focus ${handle}`);
+    focus: async (handle: TmuxHandle): Promise<void> => {
+      if (await bestEffortTmux(["select-window", "-t", handle]) === null || await bestEffortTmux(["select-pane", "-t", handle]) === null) throw new Error(`tmux failed to focus ${handle}`);
     },
   };
   // A shell sits under the harness in its place: a relaunch is typed at it.
   readonly relaunching = null;
   readonly foreground: ForegroundRole<TmuxHandle> = {
-    read: (handle: TmuxHandle) => {
-      const shellPid = Number(execTmux(["display-message", "-p", "-t", handle, "#{pane_pid}"]).trim());
-      const current = execTmux(["display-message", "-p", "-t", handle, "#{pane_current_command}"]).trim();
+    read: async (handle: TmuxHandle) => {
+      const shellPid = Number((await execTmux(["display-message", "-p", "-t", handle, "#{pane_pid}"])).trim());
+      const current = (await execTmux(["display-message", "-p", "-t", handle, "#{pane_current_command}"])).trim();
       return { shellPid: Number.isSafeInteger(shellPid) && shellPid > 0 ? shellPid : null, foregroundPid: null, processes: current ? [current] : [] };
     },
   };
   readonly placement: PlacementRole<TmuxHandle> = {
-    open: (request) => {
+    open: async (request) => {
       const target = request.targetHandle ?? request.group;
       if (!target) throw new Error("tmux pane placement requires a target pane or group");
       const orientation = request.split === "right" ? "-h" : "-v";
       const envArgs = tmuxEnvArgs(request.env ?? {});
-      const output = bestEffortTmux([
+      const output = await bestEffortTmux([
         "split-window", "-t", target, orientation, "-P", "-F", "#{pane_id}",
         "-c", request.cwd, ...envArgs, "--", "bash",
       ]);
@@ -120,29 +120,29 @@ export class TmuxBackend implements Backend<TmuxHandle> {
       if (!handle) throw new Error("tmux split-window returned no pane id");
       return { handle };
     },
-    close: (handle) => {
+    close: async (handle) => {
       if (typeof handle !== "string" || handle.length === 0) return;
-      bestEffortTmux(["kill-pane", "-t", handle]);
+      await bestEffortTmux(["kill-pane", "-t", handle]);
     },
   };
   /** A pane running the command under a login shell, as an agent's pane runs its harness:
    *  the pane closes when the command ends. */
   readonly commandPlacement: CommandPlacementRole<TmuxHandle> = {
-    open: (request) => {
+    open: async (request) => {
       const envArgs = tmuxEnvArgs(request.env ?? {});
       const line = shellLine(request.command);
-      if (typeof request.intoHandle === "string") return { handle: this.runInPane(request.intoHandle, request.cwd, envArgs, line) };
+      if (typeof request.intoHandle === "string") return { handle: await this.runInPane(request.intoHandle, request.cwd, envArgs, line) };
       const target = request.targetHandle ?? request.group;
-      return { handle: target ? this.placeInGroup(target, request.split, request.cwd, envArgs, line) : this.placeInNewWindow(request.cwd, envArgs, line) };
+      return { handle: await (target ? this.placeInGroup(target, request.split, request.cwd, envArgs, line) : this.placeInNewWindow(request.cwd, envArgs, line)) };
     },
   };
   readonly placementInventory: PlacementInventoryRole<TmuxHandle> = {
-    current: () => {
+    current: async () => {
       const handle = callerTmuxPane();
-      return handle ? { handle, workspace: this.sessionOf(handle), group: null } : null;
+      return handle ? { handle, workspace: await this.sessionOf(handle), group: null } : null;
     },
     // Every orch pane with its workspace, group and name (D1, D2).
-    list: () => orchPanes().map((pane) => ({
+    list: async () => (await orchPanes()).map((pane) => ({
       handle: pane.paneId,
       workspace: pane.session || null,
       group: pane.windowId || null,
@@ -152,21 +152,21 @@ export class TmuxBackend implements Backend<TmuxHandle> {
       focused: pane.paneActive && pane.windowActive && pane.sessionAttached,
       sessionPath: null,
     })),
-    coordinateOf: (handle) => this.sessionOf(handle) || null,
+    coordinateOf: async (handle) => (await this.sessionOf(handle)) || null,
   };
   /** The last visible lines of a pane's screen. Throws on failure (D7). */
   readonly screen: ScreenRole<TmuxHandle> = { read: (handle, lines) => execTmux(["capture-pane", "-p", "-t", handle, "-S", `-${lines}`]) };
   readonly zooming: ZoomRole<TmuxHandle> | null = null;
   /** The pane border label. */
-  readonly labeling: LabelRole<TmuxHandle> = { setLabel: (handle, name) => { if (bestEffortTmux(["select-pane", "-t", handle, "-T", name]) === null) throw new Error(`tmux failed to rename pane ${handle}`); } };
+  readonly labeling: LabelRole<TmuxHandle> = { setLabel: async (handle, name) => { if (await bestEffortTmux(["select-pane", "-t", handle, "-T", name]) === null) throw new Error(`tmux failed to rename pane ${handle}`); } };
   /** The agent shown for a pane (the `@orch_agent_name` pane option). */
-  readonly agentNaming: AgentNamingRole<TmuxHandle> = { renameAgent: (handle, name) => { if (bestEffortTmux(["set-option", "-p", "-t", handle, "@orch_agent_name", name]) === null) throw new Error(`tmux failed to rename agent ${handle}`); } };
+  readonly agentNaming: AgentNamingRole<TmuxHandle> = { renameAgent: async (handle, name) => { if (await bestEffortTmux(["set-option", "-p", "-t", handle, "@orch_agent_name", name]) === null) throw new Error(`tmux failed to rename agent ${handle}`); } };
   readonly groupHome: GroupHomeRole<TmuxHandle> = {
-    list: () => {
-      const byWindow = groupPanesBy(orchPanes(), (pane) => pane.windowId);
+    list: async () => {
+      const byWindow = groupPanesBy(await orchPanes(), (pane) => pane.windowId);
       return [...byWindow.entries()].map(([windowId, panes]) => groupFromWindowPanes(windowId, panes));
     },
-    create: (opts: CreateGroupRequest): CreatedGroup<TmuxHandle> => {
+    create: async (opts: CreateGroupRequest): Promise<CreatedGroup<TmuxHandle>> => {
       const args = ["new-window", "-P", "-F", "#{window_id}\t#{window_index}\t#{pane_id}"];
       // No coordinate resolved means tmux picks its own current session; orch
       // never invents one to pass (E10).
@@ -174,50 +174,50 @@ export class TmuxBackend implements Backend<TmuxHandle> {
       args.push("-c", opts.cwd);
       if (opts.label) args.push("-n", opts.label);
       args.push(...tmuxEnvArgs(opts.env ?? {}));
-      const [windowId, windowIndex, paneId] = execTmux(args).trim().split("\t");
+      const [windowId, windowIndex, paneId] = (await execTmux(args)).trim().split("\t");
       if (!windowId || !paneId) throw new Error("tmux new-window returned no window/pane id");
       const index = Number(windowIndex);
       return { group: { id: windowId, label: opts.label ?? null, workspace: opts.workspace ?? null, focused: false, number: Number.isFinite(index) ? index : null, placementCount: 1, status: null }, rootHandle: paneId };
     },
-    rename: (coordinate, label) => { execTmux(["rename-window", "-t", coordinate, label]); },
-    close: (coordinate) => { execTmux(["kill-window", "-t", coordinate]); },
-    focus: (coordinate) => { execTmux(["select-window", "-t", coordinate]); },
-    move: (request: MoveRequest<TmuxHandle>): void => {
+    rename: async (coordinate, label) => { await execTmux(["rename-window", "-t", coordinate, label]); },
+    close: async (coordinate) => { await execTmux(["kill-window", "-t", coordinate]); },
+    focus: async (coordinate) => { await execTmux(["select-window", "-t", coordinate]); },
+    move: async (request: MoveRequest<TmuxHandle>): Promise<void> => {
       if (request.group === null) {
         const args = ["break-pane", "-d", "-s", request.handle];
         if (request.label) args.push("-n", request.label);
-        execTmux(args);
+        await execTmux(args);
         return;
       }
       const orientation = request.split === "right" ? "-h" : "-v";
       const target = request.against ?? request.targetHandle ?? request.group;
-      execTmux(["join-pane", orientation, "-s", request.handle, "-t", target]);
+      await execTmux(["join-pane", orientation, "-s", request.handle, "-t", target]);
     },
   };
   readonly groupLayout: GroupLayoutRole<TmuxHandle> = {
-    read: (group: string): BackendGroupLayout<TmuxHandle> => {
-      const panes = windowPaneRects(group);
+    read: async (group: string): Promise<BackendGroupLayout<TmuxHandle>> => {
+      const panes = await windowPaneRects(group);
       if (!panes.length) throw new Error(`no panes on window ${group}`);
       return { group, placements: panes.map((pane) => ({ handle: pane.paneId, rect: pane.rect })) };
     },
   };
   readonly spaceHome: SpaceHomeRole<TmuxHandle> = {
-    list: (): readonly PlexerHome[] => this.sessionNames().map((coordinate) => ({ coordinate, label: coordinate })),
-    create: (subject: HomeSubject, request): CreatedHome<TmuxHandle> => {
+    list: async (): Promise<readonly PlexerHome[]> => (await this.sessionNames()).map((coordinate) => ({ coordinate, label: coordinate })),
+    create: async (subject: HomeSubject, request): Promise<CreatedHome<TmuxHandle>> => {
       // E8: never unmarked. A `new-session` with no `-s` takes tmux's own
       // counter for a name, which says nothing about who opened it or what for.
       const args = ["new-session", "-d", "-P", "-F", "#{session_name}\t#{window_id}\t#{pane_id}", "-c", request.cwd,
         "-s", homeLabel(subject, request.label), ...tmuxEnvArgs(request.env ?? {})];
-      const [coordinate, rootGroup, rootHandle] = this.homeExec(args).trim().split("\t");
+      const [coordinate, rootGroup, rootHandle] = (await this.homeExec(args)).trim().split("\t");
       if (!coordinate || !rootGroup || !rootHandle) throw new Error("tmux new-session returned no session/window/pane id");
       return { coordinate, rootGroup, rootHandle };
     },
-    rename: (coordinate, label): void => { this.homeExec(["rename-session", "-t", coordinate, label]); },
-    close: (coordinate): void => { this.homeExec(["kill-session", "-t", coordinate]); },
+    rename: async (coordinate, label): Promise<void> => { await this.homeExec(["rename-session", "-t", coordinate, label]); },
+    close: async (coordinate): Promise<void> => { await this.homeExec(["kill-session", "-t", coordinate]); },
     // A space's home here IS a tmux session, so focusing it moves the attached
     // client to that session. `select-window` addresses a window inside one and
     // left `orch space focus` silently landing on the wrong home.
-    focus: (coordinate): void => { this.homeExec(["switch-client", "-t", coordinate]); },
+    focus: async (coordinate): Promise<void> => { await this.homeExec(["switch-client", "-t", coordinate]); },
   };
 
   isAvailable(): boolean {
@@ -229,9 +229,9 @@ export class TmuxBackend implements Backend<TmuxHandle> {
   }
 
   /** Every session name. No server running holds no sessions; a spawn's `new-session` starts one. */
-  private sessionNames(): string[] {
+  private async sessionNames(): Promise<string[]> {
     try {
-      return this.homeExec(["list-sessions", "-F", "#{session_name}"])
+      return (await this.homeExec(["list-sessions", "-F", "#{session_name}"]))
         .split(/\r?\n/)
         .map((line) => line.trim())
         .filter((coordinate) => coordinate.length > 0);
@@ -242,8 +242,8 @@ export class TmuxBackend implements Backend<TmuxHandle> {
   }
 
   /** Resolve the session owning a pane. Kept protected for hermetic tests. */
-  protected sessionOf(pane: string): string {
-    return bestEffortTmux(["display-message", "-p", "-t", pane, "#{session_name}"])?.trim() ?? "";
+  protected async sessionOf(pane: string): Promise<string> {
+    return (await bestEffortTmux(["display-message", "-p", "-t", pane, "#{session_name}"]))?.trim() ?? "";
   }
 
   /** Identity of the calling pane, resolved from the explicit orch id. */
@@ -256,9 +256,9 @@ export class TmuxBackend implements Backend<TmuxHandle> {
   }
 
   /** Split one pane (or the group's active pane) to place a new pane inside a group (D8). */
-  private placeInGroup(target: string, split: BackendSplit | undefined, cwd: string, envArgs: readonly string[], command: string): TmuxHandle {
+  private async placeInGroup(target: string, split: BackendSplit | undefined, cwd: string, envArgs: readonly string[], command: string): Promise<TmuxHandle> {
     const orientation = split === "right" ? "-h" : "-v";
-    const output = bestEffortTmux([
+    const output = await bestEffortTmux([
       "split-window",
       "-t",
       target,
@@ -280,9 +280,9 @@ export class TmuxBackend implements Backend<TmuxHandle> {
   /** Replace a pane's shell with the command, so a window's own pane becomes the
    *  agent's rather than a second pane being opened beside it and the first
    *  left to be closed — a close tmux is free to refuse. */
-  private runInPane(handle: TmuxHandle, cwd: string, envArgs: readonly string[], command: string): TmuxHandle {
+  private async runInPane(handle: TmuxHandle, cwd: string, envArgs: readonly string[], command: string): Promise<TmuxHandle> {
     const target = String(handle);
-    const respawned = bestEffortTmux(["respawn-pane", "-k", "-t", target, "-c", cwd, ...envArgs, "--", "bash", "-lc", command]);
+    const respawned = await bestEffortTmux(["respawn-pane", "-k", "-t", target, "-c", cwd, ...envArgs, "--", "bash", "-lc", command]);
     if (respawned === null) throw new Error(`tmux could not start the agent in pane ${target}`);
     return target;
   }
@@ -294,8 +294,8 @@ export class TmuxBackend implements Backend<TmuxHandle> {
   }
 
   /** Open a fresh window to place a new pane when no group is given. */
-  private placeInNewWindow(cwd: string, envArgs: readonly string[], command: string): TmuxHandle {
-    const output = bestEffortTmux([
+  private async placeInNewWindow(cwd: string, envArgs: readonly string[], command: string): Promise<TmuxHandle> {
+    const output = await bestEffortTmux([
       "new-window",
       "-P",
       "-F",
@@ -311,7 +311,7 @@ export class TmuxBackend implements Backend<TmuxHandle> {
     return this.requirePaneHandle(output, "new-window");
   }
 
-  spawn(adapter: AgentAdapter, opts: BackendSpawnOpts): TmuxHandle {
+  async spawn(adapter: AgentAdapter, opts: BackendSpawnOpts): Promise<TmuxHandle> {
     if (!this.isInsideSession()) throw new Error("tmux spawn requires running inside a tmux session");
     // The adapter's argv, quoted for the pane's shell.
     const command = shellCommand("posix", launchProgram(adapter, opts));
@@ -322,14 +322,14 @@ export class TmuxBackend implements Backend<TmuxHandle> {
     // A planned target pane wins over the group: `-t <window>` splits whatever
     // pane happens to be active there, which makes placement depend on focus.
     const splitTarget = typeof opts.targetHandle === "string" ? opts.targetHandle : opts.group;
-    const handle = typeof opts.intoHandle === "string"
+    const handle = await (typeof opts.intoHandle === "string"
       ? this.runInPane(opts.intoHandle, cwd, envArgs, command)
       : splitTarget
         ? this.placeInGroup(splitTarget, opts.split, cwd, envArgs, command)
-        : this.placeInNewWindow(cwd, envArgs, command);
+        : this.placeInNewWindow(cwd, envArgs, command));
 
-    bestEffortTmux(["set-option", "-p", "-t", handle, "@orch_agent_key", opts.key ?? ""]);
-    bestEffortTmux(["set-option", "-p", "-t", handle, "@orch_agent", String(adapter.id)]);
+    await bestEffortTmux(["set-option", "-p", "-t", handle, "@orch_agent_key", opts.key ?? ""]);
+    await bestEffortTmux(["set-option", "-p", "-t", handle, "@orch_agent", String(adapter.id)]);
     return handle;
   }
 

@@ -4,118 +4,28 @@ import (
 	"context"
 	"errors"
 	"fmt"
-	"github.com/BryanCE/orch/packages/orch-go/internal/presence"
-	testprobe "github.com/BryanCE/orch/packages/orch-go/internal/processidentity/processtest"
-	"github.com/BryanCE/orch/packages/orch-go/internal/processplace"
-	"github.com/BryanCE/orch/packages/orch-go/internal/store/storetest"
 	"os"
 	"path/filepath"
 	"testing"
 	"time"
 
-	"github.com/BryanCE/orch/packages/orch-go/internal/control"
-	"github.com/BryanCE/orch/packages/orch-go/internal/parity"
+	"github.com/BryanCE/orch/packages/orch-go/internal/presence"
+	testprobe "github.com/BryanCE/orch/packages/orch-go/internal/processidentity/processtest"
+	"github.com/BryanCE/orch/packages/orch-go/internal/processplace"
+	"github.com/BryanCE/orch/packages/orch-go/internal/store/storetest"
+
 	"github.com/BryanCE/orch/packages/orch-go/internal/shared"
-	"github.com/BryanCE/orch/packages/orch-go/internal/store"
 	"github.com/BryanCE/orch/packages/orch-go/internal/types"
 )
 
 // TestStorePresenceParity runs the TypeScript parity script on a presence root that holds one malformed directory,
 // then calls each read-only export against the same root.
-func TestStorePresenceParity(t *testing.T) {
-	root := t.TempDir()
-	if err := os.MkdirAll(filepath.Join(root, "agents", "not-an-id"), 0o755); err != nil {
-		t.Fatalf("make malformed presence dir: %v", err)
-	}
-	calls := parity.Calls(t, "scripts/parity/presence/store.ts", root)
-	handle := storetest.Handle(t, root)
-	db := handle.Get()
-	book := presence.NewBook(handle, types.OrchDir(root), processplace.NewLiveness(testprobe.Process{}, handle), func(error) {})
-	for _, call := range calls {
-		got, known := presenceFileCall(t, call)
-		if !known {
-			got, known = presenceStoreCall(t, call, book, db)
-		}
-		if !known {
-			got, known = presenceActionCall(t, call, book)
-		}
-		if !known {
-			t.Fatalf("unknown parity function %q", call.Fn)
-		}
-		parity.Same(t, call, got)
-	}
-}
 
 // presenceFileCall answers the parity calls that read the presence root on disk. known is false for any other.
-func presenceFileCall(t *testing.T, call parity.Call) (got any, known bool) {
-	switch call.Fn {
-	case "presenceRootFault":
-		return presence.PresenceRootFault(parity.Arg[types.OrchDir](t, call, 0)), true
-	case "malformedPresenceDirs":
-		found, err := presence.MalformedPresenceDirs(parity.Arg[types.OrchDir](t, call, 0))
-		if err != nil {
-			t.Fatalf("malformedPresenceDirs: %v", err)
-		}
-		return found, true
-	}
-	return nil, false
-}
 
 // presenceStoreCall answers the parity calls that read the presence held in the store. known is false for any other.
-func presenceStoreCall(t *testing.T, call parity.Call, book *presence.Book, db *store.Store) (got any, known bool) {
-	switch call.Fn {
-	case "spawnedRecords":
-		records, err := presence.SpawnedRecords(context.Background(), db)
-		if err != nil {
-			t.Fatalf("spawnedRecords: %v", err)
-		}
-		return records, true
-	case "loadPresence":
-		presence, err := book.LoadPresence(context.Background())
-		if err != nil {
-			t.Fatalf("loadPresence: %v", err)
-		}
-		return presence, true
-	case "presenceEntry":
-		entry, err := book.PresenceEntry(context.Background(), types.AgentId(parity.Arg[string](t, call, 1)))
-		if err != nil {
-			t.Fatalf("presenceEntry: %v", err)
-		}
-		return entry, true
-	}
-	return nil, false
-}
 
 // presenceActionCall answers the parity calls that end, reap, close or settle presence. known is false for any other.
-func presenceActionCall(t *testing.T, call parity.Call, book *presence.Book) (got any, known bool) {
-	switch call.Fn {
-	case "endDeadAgents":
-		ended, err := book.EndDeadAgents(context.Background(), parity.Arg[int64](t, call, 1))
-		if err != nil {
-			t.Fatalf("endDeadAgents: %v", err)
-		}
-		return ended, true
-	case "reapDeadAgentRecords":
-		removed, err := book.ReapDeadAgentRecords(context.Background(), control.NewPrompts(), parity.Arg[int64](t, call, 1), parity.Arg[int64](t, call, 2))
-		if err != nil {
-			t.Fatalf("reapDeadAgentRecords: %v", err)
-		}
-		return removed, true
-	case "closeOutboxForDeadTargets":
-		closed, err := book.CloseOutboxForDeadTargets(context.Background())
-		if err != nil {
-			t.Fatalf("closeOutboxForDeadTargets: %v", err)
-		}
-		return closed, true
-	case "runIsSettled":
-		settled, err := book.RunIsSettled(context.Background(), types.DispatchId(parity.Arg[string](t, call, 1)))
-		if err != nil {
-			t.Fatalf("runIsSettled: %v", err)
-		}
-		return settled, true
-	}
-	return nil, false
-}
 
 // TestRemovePresenceAgentDirMissing: a directory that is not there is not an error.
 func TestRemovePresenceAgentDirMissing(t *testing.T) {

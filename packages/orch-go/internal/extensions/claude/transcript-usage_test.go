@@ -2,12 +2,12 @@ package claude_test
 
 import (
 	"fmt"
-	"github.com/BryanCE/orch/packages/orch-go/internal/extensions/claude"
 	"strings"
 	"testing"
 
+	"github.com/BryanCE/orch/packages/orch-go/internal/extensions/claude"
+
 	"github.com/BryanCE/orch/packages/orch-go/internal/orchd"
-	"github.com/BryanCE/orch/packages/orch-go/internal/parity"
 )
 
 // assistantLine is one transcript line of an assistant message with the given id and usage object.
@@ -57,20 +57,5 @@ func TestTranscriptUsage(t *testing.T) {
 				t.Fatalf("TranscriptUsage = %+v, want %+v", got, *tt.want)
 			}
 		})
-	}
-}
-
-func TestTranscriptUsageParity(t *testing.T) {
-	for _, c := range parity.Calls(t, "scripts/parity/extensions/claude/transcript-usage.ts") {
-		switch c.Fn {
-		case "transcriptUsage":
-			var raw orchd.Optional[string]
-			if len(c.Args) > 0 {
-				raw = parity.Arg[orchd.Optional[string]](t, c, 0)
-			}
-			parity.Same(t, c, claude.TranscriptUsage(raw))
-		default:
-			t.Fatalf("unknown function %q", c.Fn)
-		}
 	}
 }

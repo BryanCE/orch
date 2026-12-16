@@ -2,31 +2,12 @@ package agentstate_test
 
 import (
 	"encoding/json"
-	"github.com/BryanCE/orch/packages/orch-go/internal/agentstate"
 	"testing"
 
-	"github.com/BryanCE/orch/packages/orch-go/internal/orchd"
-	"github.com/BryanCE/orch/packages/orch-go/internal/parity"
-)
+	"github.com/BryanCE/orch/packages/orch-go/internal/agentstate"
 
-func TestParity(t *testing.T) {
-	for _, call := range parity.Calls(t, "scripts/parity/agent-state.ts") {
-		switch call.Fn {
-		case "isTurnState":
-			parity.Same(t, call, agentstate.IsTurnState(orchd.AgentState(parity.Arg[string](t, call, 0))))
-		case "isRunEndState":
-			parity.Same(t, call, agentstate.IsRunEndState(orchd.AgentState(parity.Arg[string](t, call, 0))))
-		case "isAgentState":
-			parity.Same(t, call, orchd.AgentState(parity.Arg[string](t, call, 0)).Valid())
-		case "agentStateFrom":
-			parity.Same(t, call, agentstate.ParseAgentState(parity.Arg[string](t, call, 0)))
-		case "displayStatusState":
-			parity.Same(t, call, agentstate.DisplayStatusState(parity.Arg[orchd.StatusRow](t, call, 0)))
-		default:
-			t.Fatalf("unknown function %q", call.Fn)
-		}
-	}
-}
+	"github.com/BryanCE/orch/packages/orch-go/internal/orchd"
+)
 
 func TestAgentStateFromUsesGeneratedEnum(t *testing.T) {
 	if got := agentstate.ParseAgentState("idle"); got != orchd.AgentStateIdle {

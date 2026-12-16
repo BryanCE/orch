@@ -18,6 +18,7 @@ import { servedServices } from "./helpers/daemon-state.ts";
 import { FakePanedBackend, withRegisteredBackendAsync } from "./helpers/backend.ts";
 import { isolateOrchEnv, restoreOrchEnv } from "./helpers/env.ts";
 import { captureStdout } from "./helpers/stdout.ts";
+import { answering } from "./helpers/answering.ts";
 const dirs: OrchDir[] = [];
 const servers: RpcServer[] = [];
 
@@ -43,17 +44,17 @@ function fakeSpaceHome(calls: HomeCall[]): SpaceHomeRole {
   const homes = new Map<string, string | null>();
   let next = 0;
   return {
-    list: (): readonly PlexerHome[] => [...homes].map(([coordinate, label]) => ({ coordinate, label })),
-    create: (subject: { kind: "space" | "pack"; id: string }, request: CreateHomeRequest): CreatedHome => {
+    list: answering((): readonly PlexerHome[] => [...homes].map(([coordinate, label]) => ({ coordinate, label }))),
+    create: answering((subject: { kind: "space" | "pack"; id: string }, request: CreateHomeRequest): CreatedHome => {
       next += 1;
       const coordinate = `hc-${next}`;
       homes.set(coordinate, request.label ?? null);
       calls.push({ method: "create", args: [subject.kind, subject.id, request.label ?? ""] });
       return { coordinate, rootGroup: `${coordinate}:t1`, rootHandle: `${coordinate}:p1` };
-    },
-    rename: (coordinate: string, label: string): void => { homes.set(coordinate, label); calls.push({ method: "rename", args: [coordinate, label] }); },
-    close: (coordinate: string): void => { homes.delete(coordinate); calls.push({ method: "close", args: [coordinate] }); },
-    focus: (coordinate: string): void => { calls.push({ method: "focus", args: [coordinate] }); },
+    }),
+    rename: answering((coordinate: string, label: string): void => { homes.set(coordinate, label); calls.push({ method: "rename", args: [coordinate, label] }); }),
+    close: answering((coordinate: string): void => { homes.delete(coordinate); calls.push({ method: "close", args: [coordinate] }); }),
+    focus: answering((coordinate: string): void => { calls.push({ method: "focus", args: [coordinate] }); }),
   };
 }
 

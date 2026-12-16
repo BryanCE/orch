@@ -1,9 +1,0 @@
-{
-  "calls": [
-    {
-      "fn": "nodePtyProvider",
-      "args": [],
-      "result": {}
-    }
-  ]
-}

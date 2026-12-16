@@ -4,6 +4,7 @@ package server
 import (
 	"context"
 	"encoding/json"
+	"errors"
 	"fmt"
 	"net/http"
 	"net/url"
@@ -18,7 +19,7 @@ import (
 )
 
 // CheckRelease reports which release the configured channel points at against the installed orch.
-func CheckRelease(ctx context.Context, settings types.UpdateSettings, installed util.PackageManifest, client *http.Client) (orchd.UpdateCheckResult, error) {
+func CheckRelease(ctx context.Context, settings types.UpdateSettings, installed util.PackageManifest, client *http.Client) (release orchd.UpdateCheckResult, err error) {
 	base := strings.TrimRight(settings.RegistryURL, "/")
 	request, err := http.NewRequestWithContext(ctx, http.MethodGet, base+"/"+url.PathEscape(installed.Name), nil)
 	if err != nil {
@@ -38,7 +39,7 @@ func CheckRelease(ctx context.Context, settings types.UpdateSettings, installed 
 	if err != nil {
 		return orchd.UpdateCheckResult{}, fmt.Errorf("could not reach %s to check for a newer orch: %w", settings.RegistryURL, err)
 	}
-	defer response.Body.Close()
+	defer func() { err = errors.Join(err, response.Body.Close()) }()
 	if response.StatusCode < http.StatusOK || response.StatusCode >= http.StatusMultipleChoices {
 		return orchd.UpdateCheckResult{}, fmt.Errorf("%s answered %d for %s: it is not published there, or the registry is down", settings.RegistryURL, response.StatusCode, installed.Name)
 	}

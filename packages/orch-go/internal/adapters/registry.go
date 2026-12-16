@@ -6,6 +6,7 @@ import (
 	"strings"
 	"sync"
 
+	orchlog "github.com/BryanCE/orch/packages/orch-go/internal/log"
 	"github.com/BryanCE/orch/packages/orch-go/internal/presence"
 	"github.com/BryanCE/orch/packages/orch-go/internal/types"
 )
@@ -22,18 +23,25 @@ func AllAdapters(packageRoot string, book *presence.Book) []types.AgentAdapter {
 }
 
 // WarmAdapterCatalogues starts every harness's registry query at once and waits for none of them.
-func WarmAdapterCatalogues(ctx context.Context, catalogue types.ModelCatalogue, packageRoot string, book *presence.Book) {
+// A harness whose warm-up fails is logged: nothing waits on it, and a spawn asks the harness again.
+func WarmAdapterCatalogues(ctx context.Context, catalogue types.ModelCatalogue, packageRoot string, book *presence.Book, logger types.Logger) {
 	for _, adapter := range AllAdapters(packageRoot, book) {
 		if adapter.ModelWarm != nil {
 			warm := adapter.ModelWarm
-			go func() { _ = warm.WarmModels(ctx, catalogue) }()
+			go func() {
+				if err := warm.WarmModels(ctx, catalogue); err != nil {
+					logger.Warn("models.warm-failed", orchlog.Err(err))
+				}
+			}()
 		}
 	}
 }
 
 // RefreshAdapterCatalogues discards every stored catalogue and asks the harnesses again, resolving once they have all answered.
 func RefreshAdapterCatalogues(ctx context.Context, catalogue types.ModelCatalogue, packageRoot string, book *presence.Book) error {
-	catalogue.Forget()
+	if err := catalogue.Forget(); err != nil {
+		return err
+	}
 	adapters := AllAdapters(packageRoot, book)
 	errors := make([]error, len(adapters))
 	var wait sync.WaitGroup

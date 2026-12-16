@@ -166,24 +166,24 @@ func checkSocketCall(t *testing.T, call parity.Call, base string) {
 		dir, fake := setUp(t, base, call)
 		params := parity.Arg[json.RawMessage](t, call, 1)
 		value, err := RelayOnce(ctx, types.OrchDir(dir), "report-status", params, parity.Arg[int64](t, call, 2))
-		sameScrubbed(t, call, base, withSent{Value: outcome(value, err), Sent: sentOf(fake)})
+		sameScrubbed(t, call, base, withSent{Value: outcome(value, err), Sent: sentOf(t, fake)})
 	case "reportOnce":
 		dir, fake := setUp(t, base, call)
 		params := parity.Arg[wire.ReportStatusParams](t, call, 1)
 		accepted, err := ReportOnce(ctx, types.OrchDir(dir), wire.ReportStatusCall(params), parity.Arg[int64](t, call, 2))
-		sameScrubbed(t, call, base, withSent{Value: outcome(accepted, err), Sent: sentOf(fake)})
+		sameScrubbed(t, call, base, withSent{Value: outcome(accepted, err), Sent: sentOf(t, fake)})
 	case "reportUntilAccepted":
 		checkReportUntilAccepted(t, call, base)
 	case "requestOutcome":
 		dir, fake := setUp(t, base, call)
 		params := parity.Arg[wire.ReportStatusParams](t, call, 1)
 		answer, err := requestOutcome(ctx, types.OrchDir(dir), wire.ReportStatusCall(params), parity.Arg[int64](t, call, 2))
-		sameScrubbed(t, call, base, withSent{Value: answerValue(answer, err), Sent: sentOf(fake)})
+		sameScrubbed(t, call, base, withSent{Value: answerValue(answer, err), Sent: sentOf(t, fake)})
 	case "openJsonLineLink":
 		_, fake := setUp(t, base, call)
 		endpoint := SocketPath(inBase(parity.Arg[string](t, call, 1), base))
 		record := runLink(t, endpoint)
-		sameScrubbed(t, call, base, withSent{Value: record, Sent: sentOf(fake)})
+		sameScrubbed(t, call, base, withSent{Value: record, Sent: sentOf(t, fake)})
 	default:
 		t.Fatalf("unknown parity function %q", call.Fn)
 	}
@@ -200,7 +200,7 @@ func checkRequestJsonLine(t *testing.T, call parity.Call, base string) {
 		t.Fatal(err)
 	}
 	value, err := RequestJsonLine(t.Context(), endpoint, json.RawMessage(payload), parity.Arg[int64](t, call, 2))
-	sameScrubbed(t, call, base, withSent{Value: outcome(value, err), Sent: sentOf(fake)})
+	sameScrubbed(t, call, base, withSent{Value: outcome(value, err), Sent: sentOf(t, fake)})
 }
 
 func checkReportUntilAccepted(t *testing.T, call parity.Call, base string) {
@@ -213,7 +213,7 @@ func checkReportUntilAccepted(t *testing.T, call parity.Call, base string) {
 		sameScrubbed(t, call, base, outcome(accepted, err))
 		return
 	}
-	sameScrubbed(t, call, base, withSent{Value: outcome(accepted, nil), Sent: sentOf(fake)})
+	sameScrubbed(t, call, base, withSent{Value: outcome(accepted, nil), Sent: sentOf(t, fake)})
 }
 
 // TestLinkFiftyConcurrentCalls has fifty goroutines call at once on one connection. The reader goroutine hands each

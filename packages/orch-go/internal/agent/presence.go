@@ -10,6 +10,7 @@ import (
 	"github.com/BryanCE/orch/packages/orch-go/internal/identity"
 	"github.com/BryanCE/orch/packages/orch-go/internal/identity/launch"
 	"github.com/BryanCE/orch/packages/orch-go/internal/js"
+	"github.com/BryanCE/orch/packages/orch-go/internal/log"
 	"github.com/BryanCE/orch/packages/orch-go/internal/orchd"
 	"github.com/BryanCE/orch/packages/orch-go/internal/text"
 	"github.com/BryanCE/orch/packages/orch-go/internal/types"
@@ -160,6 +161,7 @@ type presenceOptions struct {
 	SetModel         func(types.HarnessResolvedModel) error
 	SetThinkingLevel func(types.ThinkingLevel)
 	FindModel        findRegistryModel
+	Logger           types.Logger
 }
 
 type presenceAnswer struct {
@@ -208,9 +210,17 @@ func createAgentPresence(options presenceOptions) *agentPresence {
 	}, func() {
 		presence.mu.Lock()
 		defer presence.mu.Unlock()
-		_ = presence.writeStatusLocked(context.Background())
+		presence.report("presence.status-write-failed", presence.writeStatusLocked(context.Background()))
 	})
 	return presence
+}
+
+// report logs a failed best-effort presence step through the presence's logger: the harness event that ran it
+// has no caller to return the error to, and the next lifecycle event tries again.
+func (p *agentPresence) report(event string, err error) {
+	if err != nil {
+		p.options.Logger.Warn(event, log.Err(err))
+	}
 }
 
 // SetLastCtx stores the context used by later deliveries.
@@ -251,11 +261,13 @@ func (p *agentPresence) InitPresence(ctx context.Context, harness types.HarnessC
 		return err
 	}
 	p.State.Key = key.Value
-	p.options.Daemon.Attach(key.Value, func(delivery types.BridgeDelivery) { _ = p.RouteDelivery(context.Background(), delivery) }, func() { _ = p.ForgetKey(context.Background()) })
+	p.options.Daemon.Attach(key.Value, func(delivery types.BridgeDelivery) {
+		p.report("presence.delivery-failed", p.RouteDelivery(context.Background(), delivery))
+	}, func() { p.report("presence.forget-key-failed", p.ForgetKey(context.Background())) })
 	if err := p.writeStatusLocked(ctx); err != nil {
 		return err
 	}
-	go func() { _ = p.LoadName(context.Background()) }()
+	go func() { p.report("presence.load-name-failed", p.LoadName(context.Background())) }()
 	return nil
 }
 

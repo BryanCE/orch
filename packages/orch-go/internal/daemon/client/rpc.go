@@ -176,6 +176,7 @@ type Subscription struct {
 	delay    time.Duration
 	baseWait time.Duration
 	capWait  time.Duration
+	logger   types.Logger
 }
 
 // Close stops the subscription and drops its connection.
@@ -188,7 +189,9 @@ func (s *Subscription) Close() {
 		s.retry = nil
 	}
 	if s.conn != nil {
-		_ = s.conn.Close()
+		if err := s.conn.Close(); err != nil && !errors.Is(err, net.ErrClosed) && s.logger != nil {
+			s.logger.Warn("events.close-failed", log.Err(err))
+		}
 		s.conn = nil
 	}
 }
@@ -209,7 +212,7 @@ func (s *Subscription) isClosed() bool {
 // newSubscription makes a subscription that resumes from the options' place, waiting between reconnects as they say.
 func newSubscription(options SubscribeOptions) *Subscription {
 	baseWait, capWait := reconnectWaits(options)
-	return &Subscription{place: options.Place, baseWait: baseWait, capWait: capWait, delay: baseWait}
+	return &Subscription{place: options.Place, baseWait: baseWait, capWait: capWait, delay: baseWait, logger: options.Logger}
 }
 
 // reconnectWaits is the first and the largest wait between reconnects.

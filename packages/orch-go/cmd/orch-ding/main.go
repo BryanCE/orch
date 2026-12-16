@@ -14,6 +14,7 @@ package main
 import (
 	"context"
 	"encoding/json"
+	"errors"
 	"fmt"
 	"io"
 	"os"
@@ -50,12 +51,15 @@ func titleOf(payload string) string {
 
 // readPayload reads the event from stdin. A terminal stdin means nobody piped an event in;
 // reading it would hang.
-func readPayload() string {
+func readPayload() (string, error) {
 	if util.IsTerminal(os.Stdin) {
-		return ""
+		return "", nil
 	}
-	payload, _ := io.ReadAll(os.Stdin)
-	return string(payload)
+	payload, err := io.ReadAll(os.Stdin)
+	if err != nil {
+		return "", fmt.Errorf("read event: %w", err)
+	}
+	return string(payload), nil
 }
 
 // appendLine appends one line to the ding log.
@@ -65,14 +69,18 @@ func appendLine(path, line string) error {
 		return err
 	}
 	if _, err := file.WriteString(line); err != nil {
-		_ = file.Close()
-		return err
+		return errors.Join(err, file.Close())
 	}
 	return file.Close()
 }
 
 func main() {
-	title := titleOf(readPayload())
+	payload, err := readPayload()
+	if err != nil {
+		fmt.Fprintln(os.Stderr, err)
+		os.Exit(orchd.ExitCodeFailure)
+	}
+	title := titleOf(payload)
 	if log := os.Getenv("ORCH_DING_LOG"); log != "" {
 		stamp := time.Now().UTC().Format("2006-01-02T15:04:05.000Z")
 		if err := appendLine(log, stamp+" "+title+"\n"); err != nil {
@@ -87,5 +95,12 @@ func main() {
 	run := func(ctx context.Context, name string, args ...string) ([]byte, error) {
 		return exec.CommandContext(ctx, name, args...).CombinedOutput()
 	}
-	sinks.PlayDing(context.Background(), os.Getenv, exists, run, func(bell string) { fmt.Fprint(os.Stderr, bell) })
+	ringStderr := func(bell string) error {
+		_, err := fmt.Fprint(os.Stderr, bell)
+		return err
+	}
+	if _, err := sinks.PlayDing(context.Background(), os.Getenv, exists, run, ringStderr); err != nil {
+		fmt.Fprintln(os.Stderr, err)
+		os.Exit(orchd.ExitCodeFailure)
+	}
 }

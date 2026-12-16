@@ -167,7 +167,7 @@ type defaultModelRole interface {
 type ModelCatalogue interface {
 	Read(bin string, argv []string, stdin orchd.Optional[string]) string
 	Warm(ctx context.Context, bin string, argv []string, stdin orchd.Optional[string]) error
-	Forget()
+	Forget() error
 }
 
 // modelCatalogueRole provides a harness's model listing.

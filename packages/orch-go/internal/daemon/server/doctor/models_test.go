@@ -15,7 +15,7 @@ func (c doctorModelCatalogue) Read(string, []string, orchd.Optional[string]) str
 func (doctorModelCatalogue) Warm(context.Context, string, []string, orchd.Optional[string]) error {
 	return nil
 }
-func (doctorModelCatalogue) Forget() {}
+func (doctorModelCatalogue) Forget() error { return nil }
 
 func TestCheckHarnessModelsParity(t *testing.T) {
 	const output = "provider model context maxTokens input cost\nopenai gpt-4 1 2 3 4"

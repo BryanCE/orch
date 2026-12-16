@@ -2,6 +2,7 @@ package sinks
 
 import (
 	"context"
+	"fmt"
 	"slices"
 	"strings"
 	"sync"
@@ -31,7 +32,7 @@ type NotifierRegistryOptions struct {
 	Exists        func(string) bool
 	Runner        run.Runner
 	DingAvailable func() bool
-	PlayDing      func(context.Context) bool
+	PlayDing      func(context.Context) (bool, error)
 	Fetch         func(context.Context, string, string, string, time.Duration) (bool, error)
 }
 
@@ -239,13 +240,15 @@ func (r *NotifierRegistry) Notify(ctx context.Context, entries []types.NotifyEnt
 			continue
 		}
 		go func(entry types.NotifyEntry) {
-			_, _ = r.Deliver(ctx, entry, event, getenv)
+			if _, err := r.Deliver(ctx, entry, event, getenv); err != nil {
+				r.warnFailure(fmt.Sprintf("%s notifier failed: %v", entry.ID, err))
+			}
 		}(entry)
 	}
 }
 
 // Deliver sends one event through the builtin notifier registry.
-func Deliver(ctx context.Context, orchDir types.OrchDir, configured types.GlobalSettings, entry types.NotifyEntry, event types.NotifyEvent, logger types.Logger, getenv func(string) string, exists func(string) bool, runner run.Runner, dingAvailable func() bool, playDing func(context.Context) bool, fetch func(context.Context, string, string, string, time.Duration) (bool, error)) (bool, error) {
+func Deliver(ctx context.Context, orchDir types.OrchDir, configured types.GlobalSettings, entry types.NotifyEntry, event types.NotifyEvent, logger types.Logger, getenv func(string) string, exists func(string) bool, runner run.Runner, dingAvailable func() bool, playDing func(context.Context) (bool, error), fetch func(context.Context, string, string, string, time.Duration) (bool, error)) (bool, error) {
 	registry := CreateNotifierRegistry(orchDir, configured, nil, NotifierRegistryOptions{Logger: logger, Getenv: getenv, Exists: exists, Runner: runner, DingAvailable: dingAvailable, PlayDing: playDing, Fetch: fetch})
 	return registry.Deliver(ctx, entry, event, getenv)
 }

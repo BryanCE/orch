@@ -160,7 +160,7 @@ func registerAgentTools(harness types.HarnessApi, presence *agentPresence, optio
 	}
 	refreshLabels := func() {
 		if options.RefreshLabels != nil {
-			go func() { _ = options.RefreshLabels() }()
+			go func() { presence.report("presence.refresh-labels-failed", options.RefreshLabels()) }()
 		}
 	}
 
@@ -184,11 +184,11 @@ func registerAgentTools(harness types.HarnessApi, presence *agentPresence, optio
 	// A handler whose identify or status write fails leaves the state as it is; the next lifecycle event tries again.
 	harness.On("session_start", func(_ json.RawMessage, harnessCtx types.HarnessContext) json.RawMessage {
 		presence.SetLastCtx(harnessCtx)
-		_ = presence.InitPresence(context.Background(), harnessCtx)
+		presence.report("presence.init-failed", presence.InitPresence(context.Background(), harnessCtx))
 		presence.UpdateSessionRef(harnessCtx)
 		presence.UpdateModel(harnessCtx)
 		publishStatus(presence)
-		_ = presence.ModelControl.OnSessionStart()
+		presence.report("presence.session-start-control-failed", presence.ModelControl.OnSessionStart())
 		refreshLabels()
 		return nil
 	})
@@ -202,7 +202,7 @@ func registerAgentTools(harness types.HarnessApi, presence *agentPresence, optio
 					withPresenceLock(presence, func() {
 						presence.State.Model = &orchd.ModelRef{Provider: provider, Id: id}
 					})
-					_ = presence.ModelControl.OnModelSelect(resolvedModel{Provider: provider, ID: id})
+					presence.report("presence.model-select-control-failed", presence.ModelControl.OnModelSelect(resolvedModel{Provider: provider, ID: id}))
 				}
 			}
 		}
@@ -216,7 +216,7 @@ func registerAgentTools(harness types.HarnessApi, presence *agentPresence, optio
 				withPresenceLock(presence, func() {
 					presence.State.Thinking = orchd.Some(level)
 				})
-				_ = presence.ModelControl.OnThinkingLevelSelect(types.ThinkingLevel(level))
+				presence.report("presence.thinking-select-control-failed", presence.ModelControl.OnThinkingLevelSelect(types.ThinkingLevel(level)))
 			}
 		}
 		publishStatus(presence)
@@ -240,7 +240,7 @@ func registerAgentTools(harness types.HarnessApi, presence *agentPresence, optio
 
 	harness.On("agent_start", func(_ json.RawMessage, harnessCtx types.HarnessContext) json.RawMessage {
 		presence.SetLastCtx(harnessCtx)
-		_ = presence.InitPresence(context.Background(), harnessCtx)
+		presence.report("presence.init-failed", presence.InitPresence(context.Background(), harnessCtx))
 		withPresenceLock(presence, func() {
 			started := float64(presence.options.Now().UnixMilli())
 			presence.State.State = orchd.AgentStateWorking
@@ -367,10 +367,10 @@ func registerAgentTools(harness types.HarnessApi, presence *agentPresence, optio
 	return nil
 }
 
-// publishStatus writes the presence's current status to orchd. The write is best-effort, as the status is
+// publishStatus writes the presence's current status to orchd. A failed write is logged, as the status is
 // rewritten on every lifecycle event.
 func publishStatus(presence *agentPresence) {
-	_ = presence.WriteStatus(context.Background())
+	presence.report("presence.status-write-failed", presence.WriteStatus(context.Background()))
 }
 
 // withPresenceLock runs fn with the presence's state lock held. fn must not call a presence method, which takes the same lock.
@@ -539,7 +539,7 @@ func recordFailedAgentRun(presence *agentPresence, message types.AssistantMessag
 		finalText = trimmed + "\n\n" + finalText
 	}
 	recordFullText(presence, finalText)
-	_ = presence.WriteResult(context.Background(), finalText)
+	presence.report("presence.result-write-failed", presence.WriteResult(context.Background(), finalText))
 	publishStatus(presence)
 }
 

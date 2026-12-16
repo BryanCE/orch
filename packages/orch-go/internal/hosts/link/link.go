@@ -50,8 +50,8 @@ type linkProcess interface {
 	Stderr() io.Reader
 	// Exited receives once when the process is gone: its exit code, or nil when a signal ended it.
 	Exited() <-chan *int64
-	// Kill ends the process.
-	Kill()
+	// Kill ends the process. A process that already ended is not an error.
+	Kill() error
 }
 
 // linkSpawner starts the far process of a link with the arguments the far verb takes.
@@ -197,7 +197,14 @@ func (l *HostLink) Retarget(host types.HostSettings) {
 	}
 	l.host = host
 	if l.process != nil {
-		l.process.Kill()
+		l.killProcess(l.process)
+	}
+}
+
+// killProcess ends a far process. Nothing waits on the kill, so a failure goes to the link's logger.
+func (l *HostLink) killProcess(process linkProcess) {
+	if err := process.Kill(); err != nil {
+		l.links.logger.Warn("link.kill-failed", orchlog.Text("host", l.name), orchlog.Err(err))
 	}
 }
 
@@ -294,7 +301,7 @@ func (l *HostLink) Close() {
 	l.wanted = false
 	l.redials++
 	if l.process != nil {
-		l.process.Kill()
+		l.killProcess(l.process)
 	} else if l.state.Kind == orchd.HostLinkStateBackoff {
 		l.state = linkState{Kind: orchd.HostLinkStateDown, Reason: l.state.Reason, At: l.state.At}
 	}
@@ -869,23 +876,28 @@ func (l *HostLink) startProcess(d *dial, host types.HostSettings, links types.Or
 	}()
 }
 
-// sshSpawner starts the far orchd over ssh, with its three pipes held here.
-func sshSpawner(orchDir types.OrchDir, host types.HostSettings, links types.OrchSettingsLinks, args []string) (linkProcess, error) {
-	remote, err := hosts.SpawnRemoteOrch(orchDir, host, sshLinksOf(links), args)
-	if err != nil {
-		return nil, err
+// sshSpawner starts the far orchd over ssh, with its three pipes held here. A pipe that fails to close
+// after the process ends goes to logger.
+func sshSpawner(logger types.Logger) linkSpawner {
+	return func(orchDir types.OrchDir, host types.HostSettings, links types.OrchSettingsLinks, args []string) (linkProcess, error) {
+		remote, err := hosts.SpawnRemoteOrch(orchDir, host, sshLinksOf(links), args)
+		if err != nil {
+			return nil, err
+		}
+		return linkProcessOf(remote, logger), nil
 	}
-	return linkProcessOf(remote), nil
 }
 
 // linkProcessOf is a started ssh process as the far side of a link: its pipes, and how it ended.
-func linkProcessOf(remote *hosts.RemoteOrch) linkProcess {
+func linkProcessOf(remote *hosts.RemoteOrch, logger types.Logger) linkProcess {
 	process := &sshProcess{stdin: remote.Stdin, stdout: remote.Stdout, stderr: remote.Stderr, exited: make(chan *int64, 1), command: remote.Command}
 	go func() {
 		process.exited <- exitCodeOf(remote.Command.Wait())
 		close(process.exited)
 		// Nothing writes to a process that has gone; the read ends stay open until their readers reach the end.
-		_ = remote.Stdin.Close()
+		if err := remote.Stdin.Close(); err != nil && !errors.Is(err, os.ErrClosed) {
+			logger.Warn("link.stdin-close-failed", orchlog.Err(err))
+		}
 	}()
 	return process
 }
@@ -905,8 +917,11 @@ func (p *sshProcess) Stderr() io.Reader     { return p.stderr }
 func (p *sshProcess) Exited() <-chan *int64 { return p.exited }
 
 // Kill ends the process. A process that already ended cannot be killed, and Exited says so.
-func (p *sshProcess) Kill() {
-	_ = p.command.Process.Kill()
+func (p *sshProcess) Kill() error {
+	if err := p.command.Process.Kill(); err != nil && !errors.Is(err, os.ErrProcessDone) {
+		return fmt.Errorf("kill ssh process: %w", err)
+	}
+	return nil
 }
 
 // exitCodeOf is the exit code of a process that ended: nil when a signal ended it or it failed to end cleanly.
@@ -964,7 +979,7 @@ func (l *HostLink) endDial(d *dial, reason string) {
 	d.mu.Unlock()
 	l.settle(d, nil, errors.New(reason))
 	if d.proc != nil {
-		d.proc.Kill()
+		l.killProcess(d.proc)
 	}
 }
 
@@ -1351,7 +1366,7 @@ type HostLinks struct {
 // and hand each host's events to events, its agents' rows to agents, and the name of a host whose link
 // opened or closed to changed. The far process is started over ssh.
 func NewHostLinks(ctx context.Context, orchDir types.OrchDir, store *store.Store, settings func() types.GlobalSettings, logger types.Logger, now func() time.Time, events hostEventSink, agents hostAgentsSink, changed func(host string)) *HostLinks {
-	return &HostLinks{ctx: ctx, orchDir: orchDir, store: store, settings: settings, logger: logger, now: now, events: events, agents: agents, changed: changed, spawn: sshSpawner, links: map[string]*HostLink{}}
+	return &HostLinks{ctx: ctx, orchDir: orchDir, store: store, settings: settings, logger: logger, now: now, events: events, agents: agents, changed: changed, spawn: sshSpawner(logger), links: map[string]*HostLink{}}
 }
 
 // Link returns the link for a configured host. It refuses a name settings does not give a host.

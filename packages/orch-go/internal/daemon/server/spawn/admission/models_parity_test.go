@@ -23,7 +23,7 @@ func (parityModelCatalogue) Read(bin string, _ []string, _ orchd.Optional[string
 func (parityModelCatalogue) Warm(context.Context, string, []string, orchd.Optional[string]) error {
 	return nil
 }
-func (parityModelCatalogue) Forget() {}
+func (parityModelCatalogue) Forget() error { return nil }
 
 func TestAdmitLaunchModelParity(t *testing.T) {
 	calls := parity.Calls(t, "scripts/parity/daemon/server/spawn/models.ts", t.TempDir())

@@ -5,6 +5,7 @@ import (
 	"sort"
 	"testing"
 
+	"github.com/BryanCE/orch/packages/orch-go/internal/log/logtest"
 	"github.com/BryanCE/orch/packages/orch-go/internal/orchd"
 	"github.com/BryanCE/orch/packages/orch-go/internal/parity"
 	"github.com/BryanCE/orch/packages/orch-go/internal/settings"
@@ -21,7 +22,7 @@ func TestAgentToolsParity(t *testing.T) {
 	for _, call := range parity.Calls(t, "scripts/parity/agent/tools.ts") {
 		harness := newAgentToolsHarness()
 		identity := types.HarnessIdentity{AgentID: "pi", SettleEvent: "agent_settled"}
-		presence := createAgentPresence(presenceOptions{Identity: identity})
+		presence := createAgentPresence(presenceOptions{Logger: logtest.Discard{}, Identity: identity})
 		options := types.AgentToolsOptions{Identity: identity, Worker: true}
 		if err := registerAgentTools(harness, presence, options, settingsManager); err != nil {
 			t.Fatal(err)

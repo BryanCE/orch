@@ -176,7 +176,7 @@ func (s *runningOpencodeServer) Pid() int                       { return s.pid }
 func (s *runningOpencodeServer) ClientEnv() map[string]string   { return cloneEnv(s.env) }
 func (s *runningOpencodeServer) Exited() <-chan struct{}        { return s.exited }
 func (s *runningOpencodeServer) OnStderr(listener func(string)) { s.child.OnStderr(listener) }
-func (s *runningOpencodeServer) Call(ctx context.Context, method, path string, body requestBody) (json.RawMessage, error) {
+func (s *runningOpencodeServer) Call(ctx context.Context, method, path string, body requestBody) (answer json.RawMessage, err error) {
 	var reader io.Reader
 	if body != nil {
 		data, err := json.Marshal(body)
@@ -197,7 +197,7 @@ func (s *runningOpencodeServer) Call(ctx context.Context, method, path string, b
 	if err != nil {
 		return nil, err
 	}
-	defer func() { _ = response.Body.Close() }()
+	defer func() { err = errors.Join(err, response.Body.Close()) }()
 	data, err := io.ReadAll(response.Body)
 	if err != nil {
 		return nil, err
@@ -243,7 +243,9 @@ func (s *runningOpencodeServer) follow(ctx context.Context, listener serverListe
 			}
 			gap = false
 			scanEvents(ctx, response.Body, listener)
-			_ = response.Body.Close()
+			if closeErr := response.Body.Close(); closeErr != nil {
+				s.logger.Debug("opencode.event-stream-close-failed", orchlog.Err(closeErr))
+			}
 		}
 		if ctx.Err() != nil {
 			return

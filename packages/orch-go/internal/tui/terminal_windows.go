@@ -42,7 +42,7 @@ type consoleScreenBufferInfo struct {
 var ErrWindowsTerminal = errors.New("Windows console operation failed")
 
 // SetRawMode disables line processing and echo while preserving the original console mode.
-func SetRawMode(file *os.File) (func(), error) {
+func SetRawMode(file *os.File) (func() error, error) {
 	kernel32 := syscall.NewLazyDLL("kernel32.dll")
 	getConsoleMode := kernel32.NewProc("GetConsoleMode")
 	setConsoleMode := kernel32.NewProc("SetConsoleMode")
@@ -59,8 +59,14 @@ func SetRawMode(file *os.File) (func(), error) {
 		return nil, windowsConsoleError("SetConsoleMode", callErr)
 	}
 	var once sync.Once
-	return func() {
-		once.Do(func() { _, _, _ = setConsoleMode.Call(handle, uintptr(saved)) })
+	var restoreErr error
+	return func() error {
+		once.Do(func() {
+			if ok, _, callErr := setConsoleMode.Call(handle, uintptr(saved)); ok == 0 {
+				restoreErr = windowsConsoleError("SetConsoleMode", callErr)
+			}
+		})
+		return restoreErr
 	}, nil
 }
 

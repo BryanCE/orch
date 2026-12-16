@@ -130,18 +130,22 @@ func (d *daemonLink) Identify(ctx context.Context, harness string, sessionToken 
 		if err != nil {
 			return orchd.Optional[string]{}, err
 		}
-		d.mu.Lock()
 		var fields map[string]json.RawMessage
 		if err := json.Unmarshal(data, &fields); err != nil {
 			return orchd.Optional[string]{}, err
 		}
-		fields["id"], _ = json.Marshal(credential.Value)
-		fields["sessionToken"], _ = json.Marshal(token)
+		if fields["id"], err = json.Marshal(credential.Value); err != nil {
+			return orchd.Optional[string]{}, err
+		}
+		if fields["sessionToken"], err = json.Marshal(token); err != nil {
+			return orchd.Optional[string]{}, err
+		}
 		data, err = json.Marshal(fields)
 		if err != nil {
 			return orchd.Optional[string]{}, err
 		}
 		raw := json.RawMessage(data)
+		d.mu.Lock()
 		d.launchClaim = &raw
 		d.mu.Unlock()
 	}

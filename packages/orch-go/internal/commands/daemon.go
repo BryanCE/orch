@@ -299,7 +299,9 @@ func stopDaemon(ctx context.Context, orchDir types.OrchDir, jsonOut bool, confir
 	if err := confirmEndsHeld("stop", held, confirmed); err != nil {
 		return err
 	}
-	client.TerminateDaemon(int(*pid), timeouts.DaemonStopExitMS, timeouts.ExitPollMS)
+	if err := client.TerminateDaemon(int(*pid), timeouts.DaemonStopExitMS, timeouts.ExitPollMS); err != nil && !util.PIDAlive(int(*pid)) {
+		return fmt.Errorf("stop orchd (pid %d): %w", *pid, err)
+	}
 	if util.PIDAlive(int(*pid)) {
 		return fmt.Errorf("timed out stopping orchd (pid %d)", *pid)
 	}

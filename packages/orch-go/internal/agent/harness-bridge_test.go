@@ -8,6 +8,7 @@ import (
 	"path/filepath"
 	"testing"
 
+	"github.com/BryanCE/orch/packages/orch-go/internal/log/logtest"
 	"github.com/BryanCE/orch/packages/orch-go/internal/orchd"
 	"github.com/BryanCE/orch/packages/orch-go/internal/types"
 )
@@ -126,7 +127,7 @@ func TestCompactionContextReportsModelAndTokens(t *testing.T) {
 }
 
 func TestHarnessBridgeOwnKeyIsNilUntilIdentified(t *testing.T) {
-	presence := createAgentPresence(presenceOptions{})
+	presence := createAgentPresence(presenceOptions{Logger: logtest.Discard{}})
 	bridge := harnessBridge{presence: presence, worker: true}
 	if bridge.OwnKey() != nil || !bridge.Worker() {
 		t.Fatal("a bridge with no key reported one")

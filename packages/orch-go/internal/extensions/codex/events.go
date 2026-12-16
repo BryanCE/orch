@@ -287,26 +287,40 @@ func transcriptResult(path orchd.Optional[string]) orchd.Optional[string] {
 // DetectCodexState detects a coarse state from Codex output and process signals.
 func DetectCodexState(input types.StateDetectionInput) orchd.AgentState {
 	records := parseRecords(input.Output)
-	for _, record := range records {
-		if record.hasEvent(isPermissionEvent) {
-			return orchd.AgentStateBlocked
-		}
+	if anyRecordHas(records, isPermissionEvent) {
+		return orchd.AgentStateBlocked
 	}
-	if input.Signal.Set && input.Signal.Value != "" || input.ExitCode.Set && input.ExitCode.Value != 0 {
+	if codexProcessFailed(input) {
 		return orchd.AgentStateError
 	}
-	for _, record := range records {
-		if record.hasEvent(isCompletionEvent) {
-			if input.ExitCode.Set && input.ExitCode.Value == 0 {
-				return orchd.AgentStateDone
-			}
-			return orchd.AgentStateIdle
+	exitedClean := input.ExitCode.Set && input.ExitCode.Value == 0
+	if anyRecordHas(records, isCompletionEvent) {
+		if exitedClean {
+			return orchd.AgentStateDone
 		}
+		return orchd.AgentStateIdle
 	}
-	if input.ExitCode.Set && input.ExitCode.Value == 0 {
+	if exitedClean {
 		return orchd.AgentStateDone
 	}
 	return orchd.AgentStateWorking
+}
+
+// anyRecordHas reports whether any record has an event that matches.
+func anyRecordHas(records []*record, matches func(string) bool) bool {
+	for _, item := range records {
+		if item.hasEvent(matches) {
+			return true
+		}
+	}
+	return false
+}
+
+// codexProcessFailed reports whether the Codex process was ended by a signal or exited non-zero.
+func codexProcessFailed(input types.StateDetectionInput) bool {
+	signaled := input.Signal.Set && input.Signal.Value != ""
+	exitFailed := input.ExitCode.Set && input.ExitCode.Value != 0
+	return signaled || exitFailed
 }
 
 // ExtractCodexResult reads the final result from notify output, an output file, or a transcript.

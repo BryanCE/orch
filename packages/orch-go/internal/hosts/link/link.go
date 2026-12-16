@@ -825,50 +825,7 @@ func (l *HostLink) startProcess(d *dial, host types.HostSettings, links types.Or
 	})
 
 	client.FramedLineReader(proc.Stdout(), func(raw string) {
-		now := l.now()
-		l.mu.Lock()
-		l.lastHeard = now
-		l.mu.Unlock()
-		line := wire.DecodeLine(raw)
-		if line == nil {
-			return
-		}
-		answer := greetingOf(line)
-		if answer == nil {
-			l.receive(line)
-			return
-		}
-		if d.isSettled() {
-			return
-		}
-		greetingTimer.Stop()
-		if answer.greeting == nil {
-			if answer.reason == "unreadable" {
-				l.endDial(d, fmt.Sprintf("%s answered with a greeting this orch cannot read, so it runs orch built from another commit. Build this machine's commit there", l.name))
-			} else {
-				l.endDial(d, fmt.Sprintf("%s refused the link: %s", l.name, answer.reason))
-			}
-			return
-		}
-		d.mu.Lock()
-		d.greeted = true
-		d.stderr = nil
-		d.mu.Unlock()
-		outcome, err := l.greeted(*answer.greeting, func(reason string) { l.endDial(d, reason) })
-		if err != nil {
-			l.endDial(d, err.Error())
-			return
-		}
-		if outcome.refused {
-			// Another machine answered on this route. Redialing reaches it again, so the link waits for a person.
-			l.mu.Lock()
-			l.wanted = false
-			l.state = linkState{Kind: orchd.HostLinkStateBlocked, Reason: outcome.reason, At: l.now()}
-			l.mu.Unlock()
-			l.endDial(d, outcome.reason)
-			return
-		}
-		go l.finishDial(d, *answer.greeting, outcome.synced)
+		l.acceptFarLine(d, greetingTimer, raw)
 	})
 
 	go func() {
@@ -883,6 +840,55 @@ func (l *HostLink) startProcess(d *dial, host types.HostSettings, links types.Or
 		l.settle(d, nil, errors.New(reason))
 		l.linkDown(proc, reason)
 	}()
+}
+
+// acceptFarLine handles one line the far process wrote to stdout: the greeting that starts the dial's link,
+// or else a line the link receives. The greeting timer stops once any line arrives.
+func (l *HostLink) acceptFarLine(d *dial, greetingTimer *time.Timer, raw string) {
+	now := l.now()
+	l.mu.Lock()
+	l.lastHeard = now
+	l.mu.Unlock()
+	line := wire.DecodeLine(raw)
+	if line == nil {
+		return
+	}
+	answer := greetingOf(line)
+	if answer == nil {
+		l.receive(line)
+		return
+	}
+	if d.isSettled() {
+		return
+	}
+	greetingTimer.Stop()
+	if answer.greeting == nil {
+		if answer.reason == "unreadable" {
+			l.endDial(d, fmt.Sprintf("%s answered with a greeting this orch cannot read, so it runs orch built from another commit. Build this machine's commit there", l.name))
+		} else {
+			l.endDial(d, fmt.Sprintf("%s refused the link: %s", l.name, answer.reason))
+		}
+		return
+	}
+	d.mu.Lock()
+	d.greeted = true
+	d.stderr = nil
+	d.mu.Unlock()
+	outcome, err := l.greeted(*answer.greeting, func(reason string) { l.endDial(d, reason) })
+	if err != nil {
+		l.endDial(d, err.Error())
+		return
+	}
+	if outcome.refused {
+		// Another machine answered on this route. Redialing reaches it again, so the link waits for a person.
+		l.mu.Lock()
+		l.wanted = false
+		l.state = linkState{Kind: orchd.HostLinkStateBlocked, Reason: outcome.reason, At: l.now()}
+		l.mu.Unlock()
+		l.endDial(d, outcome.reason)
+		return
+	}
+	go l.finishDial(d, *answer.greeting, outcome.synced)
 }
 
 // sshSpawner starts the far orchd over ssh, with its three pipes held here. A pipe that fails to close
@@ -1274,31 +1280,59 @@ func (l *HostLink) linkDown(proc linkProcess, reason string) {
 	}
 	pending := l.pending
 	l.pending = map[int64]chan pendingOutcome{}
-	screenKeys := make([]string, 0, len(l.screens))
-	for key := range l.screens {
-		screenKeys = append(screenKeys, key)
-	}
-	if !l.wanted {
-		// A blocked link keeps saying why; any other is simply down.
-		if l.state.Kind != orchd.HostLinkStateBlocked {
-			l.state = linkState{Kind: orchd.HostLinkStateDown, Reason: reason, At: now}
-		}
-	} else {
-		l.scheduleRetryLocked(reason, now, established)
-	}
+	screenKeys := l.screenKeysLocked()
 	wanted := l.wanted
+	l.settleDownLocked(reason, now, established)
 	l.mu.Unlock()
 
-	if was.Greeting != nil && (was.Kind == orchd.HostLinkStateUp || was.Kind == orchd.HostLinkStateSynchronizing) {
-		if err := l.links.store.CloseHostLink(l.ctx, was.Greeting.Host.Id, now); err != nil {
-			l.links.logger.Warn("host.link-close-failed", orchlog.Text("host", l.name), orchlog.Text("error", err.Error()))
-		}
-		l.links.changed(l.name)
-		l.links.logger.Warn("host.link-down", orchlog.Text("host", l.name), orchlog.Text("reason", reason))
+	l.announceLinkDown(was, now, reason)
+	l.failPendingReplies(pending, reason)
+	l.endScreensOnDown(screenKeys, wanted, established, reason)
+}
+
+// settleDownLocked sets what a link that just went down says about itself: a link still wanted schedules its
+// redial, a blocked link keeps saying why, and any other is simply down. The caller holds l.mu.
+func (l *HostLink) settleDownLocked(reason string, now int64, established bool) {
+	if l.wanted {
+		l.scheduleRetryLocked(reason, now, established)
+		return
 	}
+	if l.state.Kind != orchd.HostLinkStateBlocked {
+		l.state = linkState{Kind: orchd.HostLinkStateDown, Reason: reason, At: now}
+	}
+}
+
+// screenKeysLocked lists the keys of the screens open on this link. The caller holds l.mu.
+func (l *HostLink) screenKeysLocked() []string {
+	keys := make([]string, 0, len(l.screens))
+	for key := range l.screens {
+		keys = append(keys, key)
+	}
+	return keys
+}
+
+// announceLinkDown records a link that was up or synchronizing as closed, and logs why it went down.
+func (l *HostLink) announceLinkDown(was linkState, now int64, reason string) {
+	if was.Greeting == nil || (was.Kind != orchd.HostLinkStateUp && was.Kind != orchd.HostLinkStateSynchronizing) {
+		return
+	}
+	if err := l.links.store.CloseHostLink(l.ctx, was.Greeting.Host.Id, now); err != nil {
+		l.links.logger.Warn("host.link-close-failed", orchlog.Text("host", l.name), orchlog.Text("error", err.Error()))
+	}
+	l.links.changed(l.name)
+	l.links.logger.Warn("host.link-down", orchlog.Text("host", l.name), orchlog.Text("reason", reason))
+}
+
+// failPendingReplies answers every request still waiting on this link with the link going offline.
+func (l *HostLink) failPendingReplies(pending map[int64]chan pendingOutcome, reason string) {
 	for _, reply := range pending {
 		reply <- pendingOutcome{err: &linkUnanswered{Message: fmt.Sprintf("%s went offline: %s", l.name, reason)}}
 	}
+}
+
+// endScreensOnDown ends the open screens when the link is no longer wanted, and tells them it is reconnecting
+// when it was established and will redial.
+func (l *HostLink) endScreensOnDown(screenKeys []string, wanted, established bool, reason string) {
 	if !wanted {
 		for _, key := range screenKeys {
 			l.takeScreen(key, endChunk(fmt.Sprintf("%s went offline", l.name)))

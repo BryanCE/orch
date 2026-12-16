@@ -55,60 +55,13 @@ func CheckNotifiers(ctx context.Context, orchDir types.OrchDir, current *types.O
 		replacement = notifiers
 	}
 	notifierRegistry := sinks.CreateNotifierRegistry(orchDir, settings.GlobalSettingsOf(*current), replacement, server.NotifierOptions(logger))
-	failures := []string{}
-	warnings := []string{}
+	findings := notifierFindings{failures: []string{}, warnings: []string{}}
 	for index, entry := range configured {
-		number := index + 1
-		adapter := entry.ID
-		effectiveOn := make([]string, 0, len(settings.NOTIFY_DEFAULT_ON))
-		if entry.On != nil {
-			for _, state := range entry.On {
-				effectiveOn = append(effectiveOn, string(state))
-			}
-		} else {
-			effectiveOn = append(effectiveOn, settings.NOTIFY_DEFAULT_ON...)
-		}
-		includesDone := false
-		for _, state := range effectiveOn {
-			if state == "done" {
-				includesDone = true
-			}
-		}
-		if !includesDone {
-			warnings = append(warnings, adapter+": effective \"on\" list omits \"done\"; fix: orch settings notify add "+adapter+" --only=blocked,error,done")
-		}
-		name := adapter
-		if name == "" {
-			name = "notifier #" + strconv.Itoa(number)
-		}
-		if errs := notifierRegistry.Validate(entry); len(errs) > 0 {
-			fields := make([]string, 0, len(errs))
-			for _, message := range errs {
-				field := "the required field"
-				if match := notifyRequiredField.FindStringSubmatch(message); match != nil {
-					field = match[1]
-				}
-				fields = append(fields, field+" = \"...\"")
-			}
-			failures = append(failures, name+": "+strings.Join(errs, ", ")+"; fix: add "+strings.Join(fields, ", ")+" to [[notify]]")
-			continue
-		}
-		result, err := notifierRegistry.Reachable(ctx, entry, os.Getenv)
-		if err != nil {
+		if err := findings.check(ctx, notifierRegistry, entry, index+1); err != nil {
 			return types.CheckResult{}, err
 		}
-		switch outcome := result.(type) {
-		case sinks.Reachable:
-		case sinks.Dormant:
-			warnings = append(warnings, adapter+": "+outcome.Reason)
-		case sinks.Unreachable:
-			failures = append(failures, name+": "+outcome.Reason+"; "+notifierRemediation(notifierRegistry, entry))
-		case sinks.ProbeFailed:
-			failures = append(failures, name+": "+outcome.Message+"; "+notifierRemediation(notifierRegistry, entry))
-		default:
-			return types.CheckResult{}, fmt.Errorf("unhandled reachability %T", result)
-		}
 	}
+	failures, warnings := findings.failures, findings.warnings
 
 	if len(failures) > 0 {
 		return types.CheckResult{CheckFinding: orchd.CheckFinding{Id: id, Label: label, Status: types.CheckStatusFail, Detail: strings.Join(failures, "; ")}}, nil
@@ -117,6 +70,76 @@ func CheckNotifiers(ctx context.Context, orchDir types.OrchDir, current *types.O
 		return types.CheckResult{CheckFinding: orchd.CheckFinding{Id: id, Label: label, Status: types.CheckStatusWarn, Detail: strings.Join(warnings, "; ")}}, nil
 	}
 	return types.CheckResult{CheckFinding: orchd.CheckFinding{Id: id, Label: label, Status: types.CheckStatusOk, Detail: util.CountOf(float64(len(configured)), "configured notifier") + ", all available"}}, nil
+}
+
+// notifierFindings gathers what each notifier entry fails or warns on.
+type notifierFindings struct {
+	failures []string
+	warnings []string
+}
+
+// check validates one notifier entry, the number-th, and probes whether it can deliver.
+func (f *notifierFindings) check(ctx context.Context, notifierRegistry *sinks.NotifierRegistry, entry types.NotifyEntry, number int) error {
+	adapter := entry.ID
+	if !notifiesOnDone(entry) {
+		f.warnings = append(f.warnings, adapter+": effective \"on\" list omits \"done\"; fix: orch settings notify add "+adapter+" --only=blocked,error,done")
+	}
+	name := adapter
+	if name == "" {
+		name = "notifier #" + strconv.Itoa(number)
+	}
+	if errs := notifierRegistry.Validate(entry); len(errs) > 0 {
+		f.failures = append(f.failures, name+": "+strings.Join(errs, ", ")+"; fix: add "+strings.Join(missingFields(errs), ", ")+" to [[notify]]")
+		return nil
+	}
+	result, err := notifierRegistry.Reachable(ctx, entry, os.Getenv)
+	if err != nil {
+		return err
+	}
+	switch outcome := result.(type) {
+	case sinks.Reachable:
+	case sinks.Dormant:
+		f.warnings = append(f.warnings, adapter+": "+outcome.Reason)
+	case sinks.Unreachable:
+		f.failures = append(f.failures, name+": "+outcome.Reason+"; "+notifierRemediation(notifierRegistry, entry))
+	case sinks.ProbeFailed:
+		f.failures = append(f.failures, name+": "+outcome.Message+"; "+notifierRemediation(notifierRegistry, entry))
+	default:
+		return fmt.Errorf("unhandled reachability %T", result)
+	}
+	return nil
+}
+
+// notifiesOnDone reports whether a notifier entry's effective "on" list, its own or the default,
+// includes done.
+func notifiesOnDone(entry types.NotifyEntry) bool {
+	if entry.On == nil {
+		for _, state := range settings.NOTIFY_DEFAULT_ON {
+			if state == "done" {
+				return true
+			}
+		}
+		return false
+	}
+	for _, state := range entry.On {
+		if string(state) == "done" {
+			return true
+		}
+	}
+	return false
+}
+
+// missingFields is the setting line each validation error asks for.
+func missingFields(errs []string) []string {
+	fields := make([]string, 0, len(errs))
+	for _, message := range errs {
+		field := "the required field"
+		if match := notifyRequiredField.FindStringSubmatch(message); match != nil {
+			field = match[1]
+		}
+		fields = append(fields, field+" = \"...\"")
+	}
+	return fields
 }
 
 // notifierRemediation is the fix a notifier entry that cannot deliver gets.
@@ -146,36 +169,8 @@ func CheckNotifySinks(backends *registry.Registry, current *types.OrchSettings, 
 	desktop := checkNotifications(backends, bins)
 	unavailable := []string{}
 	for index, sink := range entries {
-		name := sink.ID + " sink #" + strconv.Itoa(index+1)
-		switch sink.ID {
-		case "webhook":
-			target := "undefined"
-			if sink.URL.Set {
-				target = sink.URL.Value
-			}
-			parsed, err := url.Parse(target)
-			switch {
-			case err != nil || parsed.Scheme == "" || ((parsed.Scheme == "http" || parsed.Scheme == "https") && parsed.Host == ""):
-				unavailable = append(unavailable, name+" URL is not well-formed")
-			case parsed.Scheme != "http" && parsed.Scheme != "https":
-				unavailable = append(unavailable, name+" URL is not http/https")
-			}
-		case "command":
-			binary := ""
-			if argv := sinks.CommandArgv(sink.Command); len(argv) > 0 {
-				binary = argv[0]
-			}
-			if binary == "" || !util.BinaryOnPath(os.Getenv, binary, string(host.HostOsCurrent())) {
-				unavailable = append(unavailable, name+" binary "+js.Quote(binary)+" is not on PATH")
-			}
-		case "sound":
-			if !sinks.SoundAvailable(os.Getenv) {
-				unavailable = append(unavailable, name+" has no sound player: install "+strings.Join(sinks.SoundTierBinaries(), " or "))
-			}
-		default:
-			if desktop.Status != types.CheckStatusOk {
-				unavailable = append(unavailable, name+" has no available desktop notification tier")
-			}
+		if problem := sinkProblem(sink, desktop); problem != "" {
+			unavailable = append(unavailable, sink.ID+" sink #"+strconv.Itoa(index+1)+problem)
 		}
 	}
 
@@ -183,4 +178,45 @@ func CheckNotifySinks(backends *registry.Registry, current *types.OrchSettings, 
 		return types.CheckResult{CheckFinding: orchd.CheckFinding{Id: id, Label: label, Status: types.CheckStatusWarn, Detail: "undeliverable: " + strings.Join(unavailable, "; ")}}
 	}
 	return types.CheckResult{CheckFinding: orchd.CheckFinding{Id: id, Label: label, Status: types.CheckStatusOk, Detail: util.CountOf(float64(len(entries)), "configured sink") + ", all deliverable"}}
+}
+
+// sinkProblem is why a sink cannot deliver on this host, as the tail after its name, or empty when it can.
+func sinkProblem(sink types.NotifyEntry, desktop types.CheckResult) string {
+	switch sink.ID {
+	case "webhook":
+		return webhookProblem(sink)
+	case "command":
+		binary := ""
+		if argv := sinks.CommandArgv(sink.Command); len(argv) > 0 {
+			binary = argv[0]
+		}
+		if binary == "" || !util.BinaryOnPath(os.Getenv, binary, string(host.HostOsCurrent())) {
+			return " binary " + js.Quote(binary) + " is not on PATH"
+		}
+	case "sound":
+		if !sinks.SoundAvailable(os.Getenv) {
+			return " has no sound player: install " + strings.Join(sinks.SoundTierBinaries(), " or ")
+		}
+	default:
+		if desktop.Status != types.CheckStatusOk {
+			return " has no available desktop notification tier"
+		}
+	}
+	return ""
+}
+
+// webhookProblem is why a webhook sink's URL cannot be posted to, or empty when it can.
+func webhookProblem(sink types.NotifyEntry) string {
+	target := "undefined"
+	if sink.URL.Set {
+		target = sink.URL.Value
+	}
+	parsed, err := url.Parse(target)
+	switch {
+	case err != nil || parsed.Scheme == "" || ((parsed.Scheme == "http" || parsed.Scheme == "https") && parsed.Host == ""):
+		return " URL is not well-formed"
+	case parsed.Scheme != "http" && parsed.Scheme != "https":
+		return " URL is not http/https"
+	}
+	return ""
 }

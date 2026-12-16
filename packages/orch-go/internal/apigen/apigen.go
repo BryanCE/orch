@@ -104,56 +104,86 @@ func constantsSource(data []byte) ([]byte, error) {
 	var out bytes.Buffer
 	out.WriteString(header)
 	fmt.Fprintf(&out, "package %s\n\nconst (\n", Package)
-	for _, group := range slices.Sorted(maps.Keys(document.Constants)) {
-		for _, key := range slices.Sorted(maps.Keys(document.Constants[group])) {
-			fmt.Fprintf(&out, "\t%s = %q\n", pascal(group)+pascal(key), document.Constants[group][key])
+	writeConstantLines(&out, document.Constants)
+	out.WriteString(")\n\nconst (\n")
+	writeExitCodeLines(&out, *cli.ExitCodes)
+	out.WriteString(")\n\n")
+	writeErrorTables(&out, document.Errors)
+	out.WriteString("// SettingsDefaultsJSON is SETTINGS_DEFAULTS: the value of each setting a settings.json leaves out.\n")
+	fmt.Fprintf(&out, "const SettingsDefaultsJSON = %s\n", strconv.Quote(defaults.String()))
+	writeSessionEnvs(&out, document.SessionEnv)
+	if err := writeCLIJSON(&out, document.CLI); err != nil {
+		return nil, err
+	}
+	return format.Source(out.Bytes())
+}
+
+// writeConstantLines writes each x-orch constant as a Go constant, in group then key order.
+func writeConstantLines(out *bytes.Buffer, constants map[string]map[string]string) {
+	for _, group := range slices.Sorted(maps.Keys(constants)) {
+		for _, key := range slices.Sorted(maps.Keys(constants[group])) {
+			fmt.Fprintf(out, "\t%s = %q\n", pascal(group)+pascal(key), constants[group][key])
 		}
 	}
-	out.WriteString(")\n\nconst (\n")
-	for _, exit := range *cli.ExitCodes {
+}
+
+// writeExitCodeLines writes each CLI exit code as a documented Go constant.
+func writeExitCodeLines(out *bytes.Buffer, exits []exitCode) {
+	for _, exit := range exits {
 		name := pascal(exit.Name)
-		fmt.Fprintf(&out, "\t// ExitCode%s %s\n", name, exit.Meaning)
-		fmt.Fprintf(&out, "\tExitCode%s = %d\n", name, exit.Code)
+		fmt.Fprintf(out, "\t// ExitCode%s %s\n", name, exit.Meaning)
+		fmt.Fprintf(out, "\tExitCode%s = %d\n", name, exit.Code)
 	}
-	out.WriteString(")\n\n// StatusByCode is the HTTP status a REST call answers each error code with.\n")
+}
+
+// writeErrorTables writes the status-by-code and methods-by-code maps.
+func writeErrorTables(out *bytes.Buffer, errs *errorTables) {
+	out.WriteString("// StatusByCode is the HTTP status a REST call answers each error code with.\n")
 	out.WriteString("var StatusByCode = map[string]int{\n")
-	for _, code := range slices.Sorted(maps.Keys(document.Errors.StatusByCode)) {
-		fmt.Fprintf(&out, "\t%q: %d,\n", code, document.Errors.StatusByCode[code])
+	for _, code := range slices.Sorted(maps.Keys(errs.StatusByCode)) {
+		fmt.Fprintf(out, "\t%q: %d,\n", code, errs.StatusByCode[code])
 	}
 	out.WriteString("}\n\n")
 	out.WriteString("// MethodsByCode is the methods that answer an error code only some methods answer. Any method may answer a code with no entry.\n")
 	out.WriteString("var MethodsByCode = map[string][]string{\n")
-	for _, code := range slices.Sorted(maps.Keys(document.Errors.MethodsByCode)) {
-		fmt.Fprintf(&out, "\t%q: {", code)
-		for i, method := range document.Errors.MethodsByCode[code] {
+	for _, code := range slices.Sorted(maps.Keys(errs.MethodsByCode)) {
+		fmt.Fprintf(out, "\t%q: {", code)
+		for i, method := range errs.MethodsByCode[code] {
 			if i > 0 {
 				out.WriteString(", ")
 			}
-			fmt.Fprintf(&out, "%q", method)
+			fmt.Fprintf(out, "%q", method)
 		}
 		out.WriteString("},\n")
 	}
 	out.WriteString("}\n\n")
-	out.WriteString("// SettingsDefaultsJSON is SETTINGS_DEFAULTS: the value of each setting a settings.json leaves out.\n")
-	fmt.Fprintf(&out, "const SettingsDefaultsJSON = %s\n", strconv.Quote(defaults.String()))
+}
+
+// writeSessionEnvs writes the SessionEnv type and the list of every harness's SessionEnv.
+func writeSessionEnvs(out *bytes.Buffer, envs []sessionEnv) {
 	out.WriteString("\n// SessionEnv is the environment variables one harness marks its sessions with. An empty name\n// means the harness exports no such variable.\ntype SessionEnv struct {\n\tHarness    string\n\tMarker     string\n\tSessionID  string\n\tSessionPID string\n}\n\n")
 	out.WriteString("// SessionEnvs is every harness's SessionEnv, in the order a caller's session is looked for.\n")
-	if len(document.SessionEnv) == 0 {
+	if len(envs) == 0 {
 		out.WriteString("var SessionEnvs = []SessionEnv{}\n")
-	} else {
-		out.WriteString("var SessionEnvs = []SessionEnv{\n")
-		for _, env := range document.SessionEnv {
-			fmt.Fprintf(&out, "\t{Harness: %q, Marker: %q, SessionID: %q, SessionPID: %q},\n", env.Harness, env.Marker, env.SessionID, env.SessionPID)
-		}
-		out.WriteString("}\n")
+		return
 	}
-	if len(document.CLI) > 0 {
-		var cli bytes.Buffer
-		if err := json.Compact(&cli, document.CLI); err != nil {
-			return nil, fmt.Errorf("read x-orch-cli: %w", err)
-		}
-		out.WriteString("\n// CLIJSON is the command line as the registry declares it: {\"commands\": []CommandSpec,\n// \"globalFlags\": []FlagSpec}, in the registry's order.\n")
-		fmt.Fprintf(&out, "const CLIJSON = %s\n", strconv.Quote(cli.String()))
+	out.WriteString("var SessionEnvs = []SessionEnv{\n")
+	for _, env := range envs {
+		fmt.Fprintf(out, "\t{Harness: %q, Marker: %q, SessionID: %q, SessionPID: %q},\n", env.Harness, env.Marker, env.SessionID, env.SessionPID)
 	}
-	return format.Source(out.Bytes())
+	out.WriteString("}\n")
+}
+
+// writeCLIJSON writes the compacted command line as CLIJSON, and nothing when the document has none.
+func writeCLIJSON(out *bytes.Buffer, raw json.RawMessage) error {
+	if len(raw) == 0 {
+		return nil
+	}
+	var cli bytes.Buffer
+	if err := json.Compact(&cli, raw); err != nil {
+		return fmt.Errorf("read x-orch-cli: %w", err)
+	}
+	out.WriteString("\n// CLIJSON is the command line as the registry declares it: {\"commands\": []CommandSpec,\n// \"globalFlags\": []FlagSpec}, in the registry's order.\n")
+	fmt.Fprintf(out, "const CLIJSON = %s\n", strconv.Quote(cli.String()))
+	return nil
 }

@@ -165,187 +165,11 @@ func notifyEvent(params wire.NotifyParams, host orchd.HostIdentity, asking bool)
 
 // RpcHandlers is the handler of every RPC method, bound to one daemon state.
 func RpcHandlers(state *server.DaemonState, facts launch.HostFacts) (types.RpcHandlers, error) {
-	directory := state.Directory
-	services := state.Services
-	publish := func(event orchd.NotifyEvent) {
-		server.PublishFromOrchd(state, event)
-	}
-	installGrants := func() (types.GrantSettings, error) {
-		install, err := state.Services.GlobalSettings()
-		return install.Grants, err
-	}
-	activeHud := func(ctx context.Context, id string) types.PaneHud {
-		return state.Backends.ActivePaneHud(ctx, state.Records(), &id)
-	}
-
 	typed := wire.Handlers{
-		DaemonStatus: func(_ context.Context, _ types.RpcEventEmitter, _ types.RpcRequestContext) (wire.DaemonStatusResult, error) {
-			state.Mu.Lock()
-			defer state.Mu.Unlock()
-			running := func(on bool) orchd.Subsystem {
-				if on {
-					return orchd.Subsystem("running")
-				}
-				return orchd.Subsystem("stopped")
-			}
-			result := wire.DaemonStatusResult{
-				Pid:       int64(os.Getpid()),
-				StartedAt: state.Boot.StartedAt.UTC().Format("2006-01-02T15:04:05.000Z"),
-				UptimeSec: state.Clock().Sub(state.Boot.StartedAt).Milliseconds() / units.MSPerSecond,
-				CodeHash:  state.Boot.CodeHash,
-				Socket:    "unknown",
-				Held:      state.Held.Count(),
-			}
-			if state.Server != nil {
-				result.Socket = state.Server.Transport()
-				result.TcpEndpoint = state.Server.TcpEndpoint()
-			}
-			result.Subsystems.WorkLoop = running(state.WorkLoopRunning)
-			result.Subsystems.LivenessTick = running(state.LivenessTick != nil)
-			result.Subsystems.SettingsWatch = running(state.Services.SettingsHandler.Following())
-			return result, nil
-		},
-		SubscribeEvents: func(ctx context.Context, _ wire.SubscribeEventsParams, _ types.RpcEventEmitter, _ types.RpcRequestContext) (wire.SubscribeEventsResult, error) {
-			seq, err := state.Store.Get().NewestEventSeq(ctx)
-			if err != nil {
-				return wire.SubscribeEventsResult{}, err
-			}
-			log, err := server.EventLogID(ctx, state.Store.Get(), state.Boot.CodeHash, state.Clock())
-			if err != nil {
-				return wire.SubscribeEventsResult{}, err
-			}
-			return wire.SubscribeEventsResult{Subscribed: true, Place: orchd.EventLogPlace{Seq: seq, Log: log}}, nil
-		},
-		// A bundled harness links no plexer, so the two things it used to ask its pane directly it now
-		// asks orchd, the only process that talks to one.
-		EnvironmentLabels: func(ctx context.Context, params wire.EnvironmentLabelsParams, _ types.RpcEventEmitter, _ types.RpcRequestContext) (wire.EnvironmentLabelsResult, error) {
-			var none wire.EnvironmentLabelsResult
-			var labels *orchd.PaneLabels
-			read := activeHud(ctx, params.Id).ReadLabels(func(applied orchd.PaneLabels) { labels = &applied })
-			select {
-			case <-read:
-			case <-ctx.Done():
-				return none, ctx.Err()
-			}
-			if labels == nil {
-				return none, nil
-			}
-			return *labels, nil
-		},
-		PeerView: func(ctx context.Context, params wire.PeerViewParams, _ types.RpcEventEmitter, _ types.RpcRequestContext) (wire.PeerViewResult, error) {
-			allSpaces := params.AllSpaces.Set && params.AllSpaces.Value
-			return server.PeerView(ctx, state.Liveness, state.Store.Get(), state.Presence, params.OwnKey, params.Keys, allSpaces, params.ProjectRoot)
-		},
-		Notify: func(ctx context.Context, params wire.NotifyParams, _ types.RpcEventEmitter, _ types.RpcRequestContext) (wire.NotifyResult, error) {
-			current, err := services.Settings.Current()
-			if err != nil {
-				return wire.NotifyResult{}, err
-			}
-			display := current.Notification
-			host, err := server.HeldAgentHost(ctx, state.Store.Get(), params.Key)
-			if err != nil {
-				return wire.NotifyResult{}, err
-			}
-			hud := activeHud(ctx, params.Key)
-			if params.NewState == orchd.AgentStateAsking {
-				composed, err := notifyEvent(params, host, true)
-				if err != nil {
-					return wire.NotifyResult{}, err
-				}
-				hud.Notify(composed, display)
-				return wire.NotifyResult{Ok: true}, nil
-			}
-			composed, err := notifyEvent(params, host, false)
-			if err != nil {
-				return wire.NotifyResult{}, err
-			}
-			hud.Notify(composed, display)
-			return wire.NotifyResult{Ok: true}, nil
-		},
-		ReportStatus: func(ctx context.Context, params wire.ReportStatusParams, _ types.RpcEventEmitter, _ types.RpcRequestContext) (wire.ReportStatusResult, error) {
-			defer state.Wake.Wake()
-			ignored, err := harnessReportIgnored(ctx, state.Store.Get(), params.Key)
-			if err != nil || ignored {
-				return wire.ReportStatusResult{Ok: true}, err
-			}
-			accepted, err := server.AcceptStatusReport(state, ctx, directory, state.Store.Get(), state.Control, params.Key, params.Status, publish, state.Clock().UnixMilli())
-			return wire.ReportStatusResult{Ok: orchd.OkOk(accepted.Ok)}, err
-		},
-		ReportResult: func(ctx context.Context, params wire.ReportResultParams, _ types.RpcEventEmitter, _ types.RpcRequestContext) (wire.ReportResultResult, error) {
-			defer state.Wake.Wake()
-			ignored, err := harnessReportIgnored(ctx, state.Store.Get(), params.Key)
-			if err != nil || ignored {
-				return wire.ReportResultResult{Ok: true}, err
-			}
-			accepted, err := server.AcceptResultReport(state, ctx, directory, state.Store.Get(), params.Key, params.Result, state.Clock().UnixMilli())
-			return wire.ReportResultResult{Ok: orchd.OkOk(accepted.Ok)}, err
-		},
-		ReportPrompt: func(ctx context.Context, params wire.ReportPromptParams, _ types.RpcEventEmitter, _ types.RpcRequestContext) (wire.ReportPromptResult, error) {
-			defer state.Wake.Wake()
-			var delivery server.PromptDelivery
-			if params.Delivery != nil {
-				delivery = &server.PromptDeliveryValue{Action: orchd.ReportPromptBodyDeliveryAction(params.Delivery.Action), Id: params.Delivery.Id}
-			}
-			accepted, err := server.AcceptPromptReport(state, ctx, directory, state.Store.Get(), state.Control, params.Key, params.Prompt, delivery, publish, state.Clock().UnixMilli())
-			return wire.ReportPromptResult{Ok: orchd.OkOk(accepted.Ok)}, err
-		},
-		ReportHarnessEvent: func(ctx context.Context, params wire.ReportHarnessEventParams, _ types.RpcEventEmitter, _ types.RpcRequestContext) (wire.ReportHarnessEventResult, error) {
-			ignored, err := harnessReportIgnored(ctx, state.Store.Get(), params.Key)
-			if err != nil || ignored {
-				return wire.ReportHarnessEventResult{Ok: true}, err
-			}
-			current, err := services.Settings.Current()
-			if err != nil {
-				return wire.ReportHarnessEventResult{}, err
-			}
-			summaryChars := current.Daemon.HarnessEventChars
-			for _, reported := range params.Events {
-				event, err := server.HarnessEventFromReport(ctx, state.Store.Get(), params.Key, server.ReportedHarnessEvent{Event: reported.Event, At: float64(reported.At), Summary: reported.Summary}, int(summaryChars))
-				if err != nil {
-					return wire.ReportHarnessEventResult{}, err
-				}
-				publish(event)
-			}
-			return wire.ReportHarnessEventResult{Ok: true}, nil
-		},
-		ToolGate: func(ctx context.Context, params wire.ToolGateParams, _ types.RpcEventEmitter, _ types.RpcRequestContext) (wire.ToolGateResult, error) {
-			ruling, err := server.LockRulingSettings(ctx, state, orchd.Some(params.Key), params.Cwd)
-			if err != nil {
-				return wire.ToolGateResult{}, err
-			}
-			return handlers.GateToolCall(ctx, state, ruling, params)
-		},
-		CommandLock: func(ctx context.Context, params wire.CommandLockParams, _ types.RpcEventEmitter, _ types.RpcRequestContext) (wire.CommandLockResult, error) {
-			ruling, err := server.LockRulingSettings(ctx, state, params.Agent, params.Cwd)
-			if err != nil {
-				return wire.CommandLockResult{}, err
-			}
-			process, err := processidentity.HostedPid(params.Pid)
-			if err != nil {
-				return wire.CommandLockResult{}, err
-			}
-			settings := handlers.LockSettings{LockedCommands: ruling.LockedCommands, LockWaitMs: ruling.Timeouts.LockWaitMS}
-			request := handlers.LockRequest{Command: params.Command, Cwd: params.Cwd, Agent: params.Agent, Held: params.Held, WaitingSince: params.WaitingSince, Process: process}
-			return handlers.LockCommand(state, ctx, state.Store.Get(), state.Presence, settings, request, params.Hold, publish)
-		},
-		CommandUnlock: func(ctx context.Context, params wire.CommandUnlockParams, _ types.RpcEventEmitter, _ types.RpcRequestContext) (wire.CommandUnlockResult, error) {
-			process, err := processidentity.HostedPid(params.Pid)
-			if err != nil {
-				return wire.CommandUnlockResult{}, err
-			}
-			return handlers.UnlockCommand(ctx, state.Store.Get(), &state.Waits.Lock, process)
-		},
 		Status: withState(state, handlers.StatusAnywhere),
 		PeerStatus: withContext(state, func(ctx context.Context, state *server.DaemonState, _ wire.PeerStatusParams, request types.RpcRequestContext) (wire.PeerStatusResult, error) {
 			return handlers.PeerStatus(ctx, state, request)
 		}),
-		Attach: func(ctx context.Context, params wire.AttachParams, _ types.RpcEventEmitter, _ types.RpcRequestContext) (wire.AttachResult, error) {
-			open, err := state.Store.Get().SelectOpenOutboxForTarget(ctx, params.Key)
-			if err != nil {
-				return wire.AttachResult{}, err
-			}
-			return wire.AttachResult{Attached: true, Open: float64(len(open))}, nil
-		},
 		Dispatch: withState(state, handlers.Dispatch),
 		Enqueue:  withState(state, handlers.Enqueue),
 		Message: func(ctx context.Context, params wire.MessageParams, _ types.RpcEventEmitter, _ types.RpcRequestContext) (wire.MessageResult, error) {
@@ -388,20 +212,6 @@ func RpcHandlers(state *server.DaemonState, facts launch.HostFacts) (types.RpcHa
 		SpaceCreate: withState(state, handlers.CreateSpace),
 		SpaceRename: withState(state, handlers.RenameSpace),
 		SpaceDelete: withState(state, handlers.DeleteSpace),
-		Grants: func(ctx context.Context, _ types.RpcEventEmitter, _ types.RpcRequestContext) (wire.GrantsResult, error) {
-			grants, err := installGrants()
-			if err != nil {
-				return wire.GrantsResult{}, err
-			}
-			return handlers.ListGrantsEverywhere(ctx, state, grants)
-		},
-		GrantSigner: func(ctx context.Context, _ types.RpcEventEmitter, _ types.RpcRequestContext) (wire.GrantSignerResult, error) {
-			grants, err := installGrants()
-			if err != nil {
-				return wire.GrantSignerResult{}, err
-			}
-			return handlers.ReadSigner(ctx, state, grants)
-		},
 		Hosts: func(ctx context.Context, _ types.RpcEventEmitter, _ types.RpcRequestContext) (wire.HostsResult, error) {
 			views, err := state.Hosts.Views(ctx)
 			return wire.HostsResult{Hosts: views}, err
@@ -421,25 +231,11 @@ func RpcHandlers(state *server.DaemonState, facts launch.HostFacts) (types.RpcHa
 		Reviews: func(ctx context.Context, _ types.RpcEventEmitter, _ types.RpcRequestContext) (wire.ReviewsResult, error) {
 			return handlers.ReviewsOf(ctx, state, run.Exec)
 		},
-		AgentWorktree: withRunner(state, handlers.AgentWorktree),
-		PeerWorktree: func(ctx context.Context, params wire.PeerWorktreeParams, emit types.RpcEventEmitter, request types.RpcRequestContext) (wire.PeerWorktreeResult, error) {
-			act := handlers.PeerWorktreeHandler(state, run.Exec)
-			id := receiptID(request)
-			if id == nil {
-				return act(ctx, params, emit, request)
-			}
-			return onceReply(state.Receipts, *id, func() (wire.PeerWorktreeResult, error) { return act(ctx, params, emit, request) })
-		},
-		SettingsRead:  withContext(state, handlers.ReadSettings),
-		SettingsWrite: withContext(state, handlers.WriteSettings),
-		SkillsInstall: withContext(state, handlers.InstallSkillsOn),
-		PromptEntries: withContext(state, handlers.ChangePromptEntriesOn),
-		SettingsReload: func(_ context.Context, _ types.RpcEventEmitter, _ types.RpcRequestContext) (wire.SettingsReloadResult, error) {
-			if err := state.Services.SettingsHandler.Reload(); err != nil {
-				return wire.SettingsReloadResult{}, err
-			}
-			return wire.SettingsReloadResult{Ok: true}, nil
-		},
+		AgentWorktree:     withRunner(state, handlers.AgentWorktree),
+		SettingsRead:      withContext(state, handlers.ReadSettings),
+		SettingsWrite:     withContext(state, handlers.WriteSettings),
+		SkillsInstall:     withContext(state, handlers.InstallSkillsOn),
+		PromptEntries:     withContext(state, handlers.ChangePromptEntriesOn),
 		HarnessCatalogues: withContext(state, handlers.HarnessCatalogues),
 		CatalogueRefresh:  withContext(state, handlers.RefreshCatalogues),
 		AdmitModel: withState(state, func(ctx context.Context, state *server.DaemonState, params wire.AdmitModelParams) (wire.AdmitModelResult, error) {
@@ -454,13 +250,6 @@ func RpcHandlers(state *server.DaemonState, facts launch.HostFacts) (types.RpcHa
 		PeerGrant: withContext(state, func(ctx context.Context, state *server.DaemonState, params wire.PeerGrantParams, request types.RpcRequestContext) (wire.PeerGrantResult, error) {
 			return handlers.PeerGrant(ctx, state.Store.Get(), params, request, state.Clock())
 		}),
-		PeerDrive: func(ctx context.Context, params wire.PeerDriveParams, _ types.RpcEventEmitter, request types.RpcRequestContext) (wire.PeerDriveResult, error) {
-			id := receiptID(request)
-			if id == nil {
-				return handlers.PeerDrive(ctx, state, params, request)
-			}
-			return onceReply(state.Receipts, *id, func() (wire.PeerDriveResult, error) { return handlers.PeerDrive(ctx, state, params, request) })
-		},
 		Grant:          withGrants(state, handlers.DecideGrantAnywhere),
 		GrantChallenge: withGrants(state, handlers.ChallengeGrantAnywhere),
 		GrantSigned:    withGrants(state, handlers.ApproveSignedAnywhere),
@@ -488,13 +277,6 @@ func RpcHandlers(state *server.DaemonState, facts launch.HostFacts) (types.RpcHa
 		QueueIntake: withStoreAt(state, func(ctx context.Context, db *store.Store, params wire.QueueIntakeParams, now time.Time) (wire.QueueIntakeResult, error) {
 			return handlers.IntakeQueued(ctx, db, orchd.QueueIntakeBody{By: params.By, Agent: params.Agent, Space: params.Space, Close: params.Close}, now)
 		}),
-		Clean: func(ctx context.Context, params wire.CleanParams, _ types.RpcEventEmitter, _ types.RpcRequestContext) (wire.CleanResult, error) {
-			install, err := state.Services.GlobalSettings()
-			if err != nil {
-				return wire.CleanResult{}, err
-			}
-			return handlers.CleanStore(ctx, directory, state.Store.Get(), state.Probe, state.Presence, state.Control, install.Worktrees, services.Logger, orchd.CleanBody{All: params.All, WorktreesIn: params.WorktreesIn}, state.Clock(), run.Exec)
-		},
 		Fleet:       withState(state, handlers.FleetSnapshot),
 		Capacity:    withState(state, handlers.CapacityOf),
 		Runs:        withState(state, handlers.RunsOf),
@@ -520,65 +302,24 @@ func RpcHandlers(state *server.DaemonState, facts launch.HostFacts) (types.RpcHa
 		OrchPair: withStore(state, func(ctx context.Context, db *store.Store, params wire.OrchPairParams) (wire.OrchPairResult, error) {
 			return server.PairOrchs(ctx, db, params, state.Clock)
 		}),
-		OrchUnpair: withStore(state, server.UnpairOrchs),
-		MailText: withStore(state, func(ctx context.Context, db *store.Store, params wire.MailTextParams) (wire.MailTextResult, error) {
-			mail, err := server.ReadMail(ctx, db, params.Caller, params.Code)
-			if err != nil {
-				return wire.MailTextResult{}, err
-			}
-			return wire.MailTextResult{Id: mail.ID, Text: mail.Text}, nil
-		}),
+		OrchUnpair:   withStore(state, server.UnpairOrchs),
 		Question:     withState(state, handlers.RecordAgentQuestion),
 		AwaitAnswer:  withState(state, handlers.AwaitAnswer),
 		DropQuestion: withState(state, handlers.DropAgentQuestion),
 		Questions:    withState(state, handlers.ListPendingQuestions),
-		Ack: withState(state, func(ctx context.Context, state *server.DaemonState, params wire.AckParams) (wire.AckResult, error) {
-			acked, err := server.AckOutboxRow(ctx, state, params.Id)
-			if err != nil {
-				return wire.AckResult{}, err
-			}
-			return wire.AckResult{Ok: orchd.OkOk(acked["ok"])}, nil
-		}),
-		ControlOutcome: withStore(state, func(ctx context.Context, db *store.Store, params wire.ControlOutcomeParams) (wire.ControlOutcomeResult, error) {
-			report := types.ControlOutcomeReport{
-				ControlOutcomeBody: orchd.ControlOutcomeBody{Id: params.Id, Command: params.Command, Requested: params.Requested, Applied: params.Applied, Error: params.Error},
-				Key:                params.Key,
-			}
-			if err := server.RecordControlOutcome(ctx, report, db, state.Presence, state.Control, state.Clock); err != nil {
-				return wire.ControlOutcomeResult{}, err
-			}
-			return wire.ControlOutcomeResult{Ok: true}, nil
-		}),
 		Reload: func(ctx context.Context, _ types.RpcEventEmitter, _ types.RpcRequestContext) (wire.ReloadResult, error) {
 			server.AfterReply(ctx, func() { server.NewDaemonOwner(state.Probe).Restart(state) })
 			return wire.ReloadResult{Ok: true}, nil
 		},
-		UpdateCheck: func(ctx context.Context, _ types.RpcEventEmitter, _ types.RpcRequestContext) (wire.UpdateCheckResult, error) {
-			install, err := state.Services.GlobalSettings()
-			if err != nil {
-				return wire.UpdateCheckResult{}, err
-			}
-			manifest, err := util.PackageManifestAt()
-			if err != nil {
-				return wire.UpdateCheckResult{}, err
-			}
-			return server.CheckRelease(ctx, install.Update, manifest, nil)
-		},
-		Update: func(ctx context.Context, params wire.UpdateParams, _ types.RpcEventEmitter, _ types.RpcRequestContext) (wire.UpdateResult, error) {
-			install, err := state.Services.GlobalSettings()
-			if err != nil {
-				return wire.UpdateResult{}, err
-			}
-			manifest, err := util.PackageManifestAt()
-			if err != nil {
-				return wire.UpdateResult{}, err
-			}
-			update := server.UpdateParams{Version: params.Version, ActorIsOperator: params.ActorIsOperator.Set && params.ActorIsOperator.Value}
-			return server.UpdateOrch(ctx, install.Update, manifest, nil, update, run.Exec, func() {
-				server.AfterReply(ctx, func() { server.NewDaemonOwner(state.Probe).Restart(state) })
-			})
-		},
 	}
+	fillDaemonHandlers(&typed, state)
+	fillPeerHandlers(&typed, state)
+	fillReportStatusHandlers(&typed, state)
+	fillHarnessEventHandlers(&typed, state)
+	fillNotifyHandlers(&typed, state)
+	fillCommandHandlers(&typed, state)
+	fillUpdateHandlers(&typed, state)
+	fillGrantSettingsHandlers(&typed, state)
 
 	// The handler sets other files own are part of the table too, each under its method's name.
 	machine := handlers.MachineHandlers(state, facts)
@@ -628,6 +369,320 @@ func RpcHandlers(state *server.DaemonState, facts launch.HostFacts) (types.RpcHa
 		}
 	}
 	return table, nil
+}
+
+// fillDaemonHandlers sets the handlers that report the daemon itself: its status, its event stream,
+// its mail and its outbox attachments.
+func fillDaemonHandlers(typed *wire.Handlers, state *server.DaemonState) {
+	typed.DaemonStatus = func(_ context.Context, _ types.RpcEventEmitter, _ types.RpcRequestContext) (wire.DaemonStatusResult, error) {
+		state.Mu.Lock()
+		defer state.Mu.Unlock()
+		running := func(on bool) orchd.Subsystem {
+			if on {
+				return orchd.Subsystem("running")
+			}
+			return orchd.Subsystem("stopped")
+		}
+		result := wire.DaemonStatusResult{
+			Pid:       int64(os.Getpid()),
+			StartedAt: state.Boot.StartedAt.UTC().Format("2006-01-02T15:04:05.000Z"),
+			UptimeSec: state.Clock().Sub(state.Boot.StartedAt).Milliseconds() / units.MSPerSecond,
+			CodeHash:  state.Boot.CodeHash,
+			Socket:    "unknown",
+			Held:      state.Held.Count(),
+		}
+		if state.Server != nil {
+			result.Socket = state.Server.Transport()
+			result.TcpEndpoint = state.Server.TcpEndpoint()
+		}
+		result.Subsystems.WorkLoop = running(state.WorkLoopRunning)
+		result.Subsystems.LivenessTick = running(state.LivenessTick != nil)
+		result.Subsystems.SettingsWatch = running(state.Services.SettingsHandler.Following())
+		return result, nil
+	}
+	typed.SubscribeEvents = func(ctx context.Context, _ wire.SubscribeEventsParams, _ types.RpcEventEmitter, _ types.RpcRequestContext) (wire.SubscribeEventsResult, error) {
+		seq, err := state.Store.Get().NewestEventSeq(ctx)
+		if err != nil {
+			return wire.SubscribeEventsResult{}, err
+		}
+		log, err := server.EventLogID(ctx, state.Store.Get(), state.Boot.CodeHash, state.Clock())
+		if err != nil {
+			return wire.SubscribeEventsResult{}, err
+		}
+		return wire.SubscribeEventsResult{Subscribed: true, Place: orchd.EventLogPlace{Seq: seq, Log: log}}, nil
+	}
+	typed.MailText = withStore(state, func(ctx context.Context, db *store.Store, params wire.MailTextParams) (wire.MailTextResult, error) {
+		mail, err := server.ReadMail(ctx, db, params.Caller, params.Code)
+		if err != nil {
+			return wire.MailTextResult{}, err
+		}
+		return wire.MailTextResult{Id: mail.ID, Text: mail.Text}, nil
+	})
+	typed.Attach = func(ctx context.Context, params wire.AttachParams, _ types.RpcEventEmitter, _ types.RpcRequestContext) (wire.AttachResult, error) {
+		open, err := state.Store.Get().SelectOpenOutboxForTarget(ctx, params.Key)
+		if err != nil {
+			return wire.AttachResult{}, err
+		}
+		return wire.AttachResult{Attached: true, Open: float64(len(open))}, nil
+	}
+}
+
+// fillPeerHandlers sets the handlers that answer for a bundled harness's pane and for linked peers.
+func fillPeerHandlers(typed *wire.Handlers, state *server.DaemonState) {
+	// A bundled harness links no plexer, so the two things it used to ask its pane directly it now
+	// asks orchd, the only process that talks to one.
+	typed.EnvironmentLabels = func(ctx context.Context, params wire.EnvironmentLabelsParams, _ types.RpcEventEmitter, _ types.RpcRequestContext) (wire.EnvironmentLabelsResult, error) {
+		var none wire.EnvironmentLabelsResult
+		var labels *orchd.PaneLabels
+		read := readActivePaneHud(ctx, state, params.Id).ReadLabels(func(applied orchd.PaneLabels) { labels = &applied })
+		select {
+		case <-read:
+		case <-ctx.Done():
+			return none, ctx.Err()
+		}
+		if labels == nil {
+			return none, nil
+		}
+		return *labels, nil
+	}
+	typed.PeerView = func(ctx context.Context, params wire.PeerViewParams, _ types.RpcEventEmitter, _ types.RpcRequestContext) (wire.PeerViewResult, error) {
+		allSpaces := params.AllSpaces.Set && params.AllSpaces.Value
+		return server.PeerView(ctx, state.Liveness, state.Store.Get(), state.Presence, params.OwnKey, params.Keys, allSpaces, params.ProjectRoot)
+	}
+	typed.PeerWorktree = func(ctx context.Context, params wire.PeerWorktreeParams, emit types.RpcEventEmitter, request types.RpcRequestContext) (wire.PeerWorktreeResult, error) {
+		act := handlers.PeerWorktreeHandler(state, run.Exec)
+		id := receiptID(request)
+		if id == nil {
+			return act(ctx, params, emit, request)
+		}
+		return onceReply(state.Receipts, *id, func() (wire.PeerWorktreeResult, error) { return act(ctx, params, emit, request) })
+	}
+	typed.PeerDrive = func(ctx context.Context, params wire.PeerDriveParams, _ types.RpcEventEmitter, request types.RpcRequestContext) (wire.PeerDriveResult, error) {
+		id := receiptID(request)
+		if id == nil {
+			return handlers.PeerDrive(ctx, state, params, request)
+		}
+		return onceReply(state.Receipts, *id, func() (wire.PeerDriveResult, error) { return handlers.PeerDrive(ctx, state, params, request) })
+	}
+}
+
+// fillReportStatusHandlers sets the handlers an agent uses to report its status, its result and its prompt.
+func fillReportStatusHandlers(typed *wire.Handlers, state *server.DaemonState) {
+	directory := state.Directory
+	publish := makeOrchdPublisher(state)
+	typed.ReportStatus = func(ctx context.Context, params wire.ReportStatusParams, _ types.RpcEventEmitter, _ types.RpcRequestContext) (wire.ReportStatusResult, error) {
+		defer state.Wake.Wake()
+		ignored, err := harnessReportIgnored(ctx, state.Store.Get(), params.Key)
+		if err != nil || ignored {
+			return wire.ReportStatusResult{Ok: true}, err
+		}
+		accepted, err := server.AcceptStatusReport(state, ctx, directory, state.Store.Get(), state.Control, params.Key, params.Status, publish, state.Clock().UnixMilli())
+		return wire.ReportStatusResult{Ok: orchd.OkOk(accepted.Ok)}, err
+	}
+	typed.ReportResult = func(ctx context.Context, params wire.ReportResultParams, _ types.RpcEventEmitter, _ types.RpcRequestContext) (wire.ReportResultResult, error) {
+		defer state.Wake.Wake()
+		ignored, err := harnessReportIgnored(ctx, state.Store.Get(), params.Key)
+		if err != nil || ignored {
+			return wire.ReportResultResult{Ok: true}, err
+		}
+		accepted, err := server.AcceptResultReport(state, ctx, directory, state.Store.Get(), params.Key, params.Result, state.Clock().UnixMilli())
+		return wire.ReportResultResult{Ok: orchd.OkOk(accepted.Ok)}, err
+	}
+	typed.ReportPrompt = func(ctx context.Context, params wire.ReportPromptParams, _ types.RpcEventEmitter, _ types.RpcRequestContext) (wire.ReportPromptResult, error) {
+		defer state.Wake.Wake()
+		var delivery server.PromptDelivery
+		if params.Delivery != nil {
+			delivery = &server.PromptDeliveryValue{Action: orchd.ReportPromptBodyDeliveryAction(params.Delivery.Action), Id: params.Delivery.Id}
+		}
+		accepted, err := server.AcceptPromptReport(state, ctx, directory, state.Store.Get(), state.Control, params.Key, params.Prompt, delivery, publish, state.Clock().UnixMilli())
+		return wire.ReportPromptResult{Ok: orchd.OkOk(accepted.Ok)}, err
+	}
+}
+
+// fillHarnessEventHandlers sets the handler that publishes the events a harness reports, and the tool gate.
+func fillHarnessEventHandlers(typed *wire.Handlers, state *server.DaemonState) {
+	services := state.Services
+	publish := makeOrchdPublisher(state)
+	typed.ReportHarnessEvent = func(ctx context.Context, params wire.ReportHarnessEventParams, _ types.RpcEventEmitter, _ types.RpcRequestContext) (wire.ReportHarnessEventResult, error) {
+		ignored, err := harnessReportIgnored(ctx, state.Store.Get(), params.Key)
+		if err != nil || ignored {
+			return wire.ReportHarnessEventResult{Ok: true}, err
+		}
+		current, err := services.Settings.Current()
+		if err != nil {
+			return wire.ReportHarnessEventResult{}, err
+		}
+		summaryChars := current.Daemon.HarnessEventChars
+		for _, reported := range params.Events {
+			event, err := server.HarnessEventFromReport(ctx, state.Store.Get(), params.Key, server.ReportedHarnessEvent{Event: reported.Event, At: float64(reported.At), Summary: reported.Summary}, int(summaryChars))
+			if err != nil {
+				return wire.ReportHarnessEventResult{}, err
+			}
+			publish(event)
+		}
+		return wire.ReportHarnessEventResult{Ok: true}, nil
+	}
+	typed.ToolGate = func(ctx context.Context, params wire.ToolGateParams, _ types.RpcEventEmitter, _ types.RpcRequestContext) (wire.ToolGateResult, error) {
+		ruling, err := server.LockRulingSettings(ctx, state, orchd.Some(params.Key), params.Cwd)
+		if err != nil {
+			return wire.ToolGateResult{}, err
+		}
+		return handlers.GateToolCall(ctx, state, ruling, params)
+	}
+}
+
+// fillNotifyHandlers sets the handlers that paint an agent's notification on its pane, and that unlock a command.
+func fillNotifyHandlers(typed *wire.Handlers, state *server.DaemonState) {
+	services := state.Services
+	typed.Notify = func(ctx context.Context, params wire.NotifyParams, _ types.RpcEventEmitter, _ types.RpcRequestContext) (wire.NotifyResult, error) {
+		current, err := services.Settings.Current()
+		if err != nil {
+			return wire.NotifyResult{}, err
+		}
+		display := current.Notification
+		host, err := server.HeldAgentHost(ctx, state.Store.Get(), params.Key)
+		if err != nil {
+			return wire.NotifyResult{}, err
+		}
+		hud := readActivePaneHud(ctx, state, params.Key)
+		if params.NewState == orchd.AgentStateAsking {
+			composed, err := notifyEvent(params, host, true)
+			if err != nil {
+				return wire.NotifyResult{}, err
+			}
+			hud.Notify(composed, display)
+			return wire.NotifyResult{Ok: true}, nil
+		}
+		composed, err := notifyEvent(params, host, false)
+		if err != nil {
+			return wire.NotifyResult{}, err
+		}
+		hud.Notify(composed, display)
+		return wire.NotifyResult{Ok: true}, nil
+	}
+	typed.CommandUnlock = func(ctx context.Context, params wire.CommandUnlockParams, _ types.RpcEventEmitter, _ types.RpcRequestContext) (wire.CommandUnlockResult, error) {
+		process, err := processidentity.HostedPid(params.Pid)
+		if err != nil {
+			return wire.CommandUnlockResult{}, err
+		}
+		return handlers.UnlockCommand(ctx, state.Store.Get(), &state.Waits.Lock, process)
+	}
+}
+
+// fillCommandHandlers sets the handlers that take a command's lock, clean the store, and record the
+// outbox acks and control outcomes.
+func fillCommandHandlers(typed *wire.Handlers, state *server.DaemonState) {
+	directory := state.Directory
+	services := state.Services
+	publish := makeOrchdPublisher(state)
+	typed.CommandLock = func(ctx context.Context, params wire.CommandLockParams, _ types.RpcEventEmitter, _ types.RpcRequestContext) (wire.CommandLockResult, error) {
+		ruling, err := server.LockRulingSettings(ctx, state, params.Agent, params.Cwd)
+		if err != nil {
+			return wire.CommandLockResult{}, err
+		}
+		process, err := processidentity.HostedPid(params.Pid)
+		if err != nil {
+			return wire.CommandLockResult{}, err
+		}
+		settings := handlers.LockSettings{LockedCommands: ruling.LockedCommands, LockWaitMs: ruling.Timeouts.LockWaitMS}
+		request := handlers.LockRequest{Command: params.Command, Cwd: params.Cwd, Agent: params.Agent, Held: params.Held, WaitingSince: params.WaitingSince, Process: process}
+		return handlers.LockCommand(state, ctx, state.Store.Get(), state.Presence, settings, request, params.Hold, publish)
+	}
+	typed.Clean = func(ctx context.Context, params wire.CleanParams, _ types.RpcEventEmitter, _ types.RpcRequestContext) (wire.CleanResult, error) {
+		install, err := state.Services.GlobalSettings()
+		if err != nil {
+			return wire.CleanResult{}, err
+		}
+		return handlers.CleanStore(ctx, directory, state.Store.Get(), state.Probe, state.Presence, state.Control, install.Worktrees, services.Logger, orchd.CleanBody{All: params.All, WorktreesIn: params.WorktreesIn}, state.Clock(), run.Exec)
+	}
+	typed.Ack = withState(state, func(ctx context.Context, state *server.DaemonState, params wire.AckParams) (wire.AckResult, error) {
+		acked, err := server.AckOutboxRow(ctx, state, params.Id)
+		if err != nil {
+			return wire.AckResult{}, err
+		}
+		return wire.AckResult{Ok: orchd.OkOk(acked["ok"])}, nil
+	})
+	typed.ControlOutcome = withStore(state, func(ctx context.Context, db *store.Store, params wire.ControlOutcomeParams) (wire.ControlOutcomeResult, error) {
+		report := types.ControlOutcomeReport{
+			ControlOutcomeBody: orchd.ControlOutcomeBody{Id: params.Id, Command: params.Command, Requested: params.Requested, Applied: params.Applied, Error: params.Error},
+			Key:                params.Key,
+		}
+		if err := server.RecordControlOutcome(ctx, report, db, state.Presence, state.Control, state.Clock); err != nil {
+			return wire.ControlOutcomeResult{}, err
+		}
+		return wire.ControlOutcomeResult{Ok: true}, nil
+	})
+}
+
+// fillUpdateHandlers sets the handlers that check for a new release and update the orch to it.
+func fillUpdateHandlers(typed *wire.Handlers, state *server.DaemonState) {
+	typed.UpdateCheck = func(ctx context.Context, _ types.RpcEventEmitter, _ types.RpcRequestContext) (wire.UpdateCheckResult, error) {
+		install, err := state.Services.GlobalSettings()
+		if err != nil {
+			return wire.UpdateCheckResult{}, err
+		}
+		manifest, err := util.PackageManifestAt()
+		if err != nil {
+			return wire.UpdateCheckResult{}, err
+		}
+		return server.CheckRelease(ctx, install.Update, manifest, nil)
+	}
+	typed.Update = func(ctx context.Context, params wire.UpdateParams, _ types.RpcEventEmitter, _ types.RpcRequestContext) (wire.UpdateResult, error) {
+		install, err := state.Services.GlobalSettings()
+		if err != nil {
+			return wire.UpdateResult{}, err
+		}
+		manifest, err := util.PackageManifestAt()
+		if err != nil {
+			return wire.UpdateResult{}, err
+		}
+		update := server.UpdateParams{Version: params.Version, ActorIsOperator: params.ActorIsOperator.Set && params.ActorIsOperator.Value}
+		return server.UpdateOrch(ctx, install.Update, manifest, nil, update, run.Exec, func() {
+			server.AfterReply(ctx, func() { server.NewDaemonOwner(state.Probe).Restart(state) })
+		})
+	}
+}
+
+// fillGrantSettingsHandlers sets the handlers that list the grants, name the signer, and reload the settings.
+func fillGrantSettingsHandlers(typed *wire.Handlers, state *server.DaemonState) {
+	typed.Grants = func(ctx context.Context, _ types.RpcEventEmitter, _ types.RpcRequestContext) (wire.GrantsResult, error) {
+		grants, err := readInstallGrants(state)
+		if err != nil {
+			return wire.GrantsResult{}, err
+		}
+		return handlers.ListGrantsEverywhere(ctx, state, grants)
+	}
+	typed.GrantSigner = func(ctx context.Context, _ types.RpcEventEmitter, _ types.RpcRequestContext) (wire.GrantSignerResult, error) {
+		grants, err := readInstallGrants(state)
+		if err != nil {
+			return wire.GrantSignerResult{}, err
+		}
+		return handlers.ReadSigner(ctx, state, grants)
+	}
+	typed.SettingsReload = func(_ context.Context, _ types.RpcEventEmitter, _ types.RpcRequestContext) (wire.SettingsReloadResult, error) {
+		if err := state.Services.SettingsHandler.Reload(); err != nil {
+			return wire.SettingsReloadResult{}, err
+		}
+		return wire.SettingsReloadResult{Ok: true}, nil
+	}
+}
+
+// readActivePaneHud reads the HUD of the pane the agent with the given key is active in.
+func readActivePaneHud(ctx context.Context, state *server.DaemonState, id string) types.PaneHud {
+	return state.Backends.ActivePaneHud(ctx, state.Records(), &id)
+}
+
+// makeOrchdPublisher returns the function that publishes an orchd event to the daemon's subscribers.
+func makeOrchdPublisher(state *server.DaemonState) func(orchd.NotifyEvent) {
+	return func(event orchd.NotifyEvent) {
+		server.PublishFromOrchd(state, event)
+	}
+}
+
+// readInstallGrants reads the grant settings of the install.
+func readInstallGrants(state *server.DaemonState) (types.GrantSettings, error) {
+	install, err := state.Services.GlobalSettings()
+	return install.Grants, err
 }
 
 // governance is how a method's handler is wrapped before it runs.

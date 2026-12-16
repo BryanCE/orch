@@ -1118,11 +1118,141 @@ func tabLayout(ctx context.Context, backend types.Backend[types.BackendHandle], 
 	return places, nil
 }
 
+// noGroupsTileAnswer is the answer to `tile` in an environment that provides no groups.
+func noGroupsTileAnswer() (wire.TileResult, error) {
+	reason := "no-environment-role"
+	text := "this environment does not provide groups"
+	var result wire.TileResult
+	if err := result.FromEnvironmentAnswer(orchd.TileResultAnswer{Outcome: "answer", Reason: orchd.EnvironmentAnswerReason(reason), Text: text}); err != nil {
+		return wire.TileResult{}, err
+	}
+	return result, nil
+}
+
+// tileTarget is the open tab a `tile` lands in, with the adapter and model its agent launches with.
+type tileTarget struct {
+	adapter types.AgentAdapter
+	model   string
+	tab     orchd.BackendGroup
+	layout  types.BackendGroupLayout[types.BackendHandle]
+}
+
+// resolveTileTarget admits the agent's harness and model, finds the tab `tile` names and checks the
+// caller's capacity and the tab's.
+func resolveTileTarget(ctx context.Context, state *server.DaemonState, params wire.TileParams, caller admission.CallerSelf, settingsFile types.OrchSettings, backend types.Backend[types.BackendHandle], groupHome types.GroupHomeRole[types.BackendHandle], groupLayout types.GroupLayoutRole[types.BackendHandle]) (tileTarget, error) {
+	agent := params.Agent
+	adapter, err := admission.ResolveAdapterOrDie(string(agent.Harness), state.PackageRoot(), state.Presence)
+	if err != nil {
+		return tileTarget{}, err
+	}
+	model, err := admission.AdmitLaunchModel(settingsFile, types.AdapterId(agent.Harness), state.Services.Models, agent.Model, state.PackageRoot(), state.Presence)
+	if err != nil {
+		return tileTarget{}, err
+	}
+	fleet, err := admission.LiveFleetOf(ctx, state.Store.Get(), state.Presence)
+	if err != nil {
+		return tileTarget{}, err
+	}
+	tab, err := tabs.ResolveTabFor(ctx, state, backend, groupHome, params.Caller, params.Tab)
+	if err != nil {
+		return tileTarget{}, err
+	}
+	layout, err := backends.ReadGroupLayout(ctx, groupLayout, tab.Id)
+	if err != nil {
+		return tileTarget{}, err
+	}
+	// `tab.workspace` is the plexer's coordinate; orch's space is the caller's own, and the two are
+	// never interchanged.
+	space := caller.Space
+	if err := admission.AssertSpawnCapacity(settingsFile, space, 1, fleet.Views, fleet.Presence); err != nil {
+		return tileTarget{}, err
+	}
+	tabName := tab.Label.Else(tab.Id).Value
+	if err := admission.AssertTabCapacity(settingsFile, tabName, int64(len(layout.Placements)), 1); err != nil {
+		return tileTarget{}, err
+	}
+	return tileTarget{adapter: adapter, model: model, tab: tab, layout: layout}, nil
+}
+
+// spawnTileAgent launches the agent and places it in the target tab, at the spot the planner picks
+// against the tab's live geometry. It returns the agent created and the spec it was created from.
+func spawnTileAgent(ctx context.Context, state *server.DaemonState, process spawn.Process, params wire.TileParams, caller admission.CallerSelf, directory string, settingsFile types.OrchSettings, backend types.Backend[types.BackendHandle], groupLayout types.GroupLayoutRole[types.BackendHandle], target tileTarget) (orchd.SpawnCreatedAgent, types.TabSpawnSpec, error) {
+	agent := params.Agent
+	intent := spawn.WorktreeIntentOf(params.Worktree, settingsFile)
+	worker := !placement.MaySpawnBelow(caller.Depth, settingsFile.Fleet.MaxDepth)
+	launched, err := launch.PrepareLaunch(ctx, state, launchRequest(target.adapter, directory, target.model, agent.Name, nil, worker), refusal.NewSpawnRefusalError)
+	if err != nil {
+		return orchd.SpawnCreatedAgent{}, types.TabSpawnSpec{}, err
+	}
+	workspace, err := spawn.PrepareWorkspace(process, params.Cwd, intent, agent.Name, target.adapter)
+	if err != nil {
+		return orchd.SpawnCreatedAgent{}, types.TabSpawnSpec{}, err
+	}
+	registeredHeld, err := state.Backends.Backend(types.BackendIdHeld)
+	if err != nil {
+		return orchd.SpawnCreatedAgent{}, types.TabSpawnSpec{}, err
+	}
+	selected, err := spawn.SelectSpawnForm(orchd.Optional[orchd.FormId]{}, settingsFile.Defaults.Forms, target.adapter, backend, registeredHeld)
+	if err != nil {
+		return orchd.SpawnCreatedAgent{}, types.TabSpawnSpec{}, err
+	}
+	// Same planner `spawn` uses, off the same tab-wide geometry.
+	slot, err := backends.NextTilePlacement(ctx, groupLayout, target.tab.Id, settingsFile.Tiling.FirstSplit)
+	if err != nil {
+		return orchd.SpawnCreatedAgent{}, types.TabSpawnSpec{}, err
+	}
+	spec := types.TabSpawnSpec{
+		PrepareTerminal: server.TerminalPreparer(state),
+		Backend:         backend, Adapter: target.adapter, AdapterId: types.AdapterId(agent.Harness), Name: agent.Name, Cwd: workspace.Cwd, Worktree: workspace.Worktree, Space: caller.Space,
+		Project:   directory,
+		Form:      selected.Form,
+		Workspace: target.tab.Workspace,
+		Group:     target.tab.Id,
+		Placement: &slot,
+		Model:     target.model,
+		Thinking:  orchd.Some(types.ThinkingLevel(agent.Thinking)),
+		Launch:    launched,
+		Spawner:   caller.Id,
+		Owner:     caller.Id,
+	}
+	created, err := spawn.SpawnOneIntoTab(ctx, state.Store.Get(), state.Presence, &state.Waits.Agent, daemonContext(state), spec)
+	if err != nil {
+		spawn.DiscardUnusedWorkspace(process, state.Services.Logger, intent, workspace.Worktree)
+		return orchd.SpawnCreatedAgent{}, types.TabSpawnSpec{}, refusal.NewSpawnRefusalError("tile failed: " + err.Error())
+	}
+	return created, spec, nil
+}
+
+// tiledAnswer is the answer to `tile`: the agent placed, its harness, and the tab's layout as it reads now.
+func tiledAnswer(ctx context.Context, state *server.DaemonState, params wire.TileParams, backend types.Backend[types.BackendHandle], groupLayout types.GroupLayoutRole[types.BackendHandle], target tileTarget, created orchd.SpawnCreatedAgent, spec types.TabSpawnSpec) (wire.TileResult, error) {
+	agent := params.Agent
+	extension, err := state.Store.Get().AgentExtension(ctx, created.Key, target.adapter)
+	if err != nil {
+		return wire.TileResult{}, err
+	}
+	places, err := tabLayout(ctx, backend, groupLayout, target.tab.Id)
+	if err != nil {
+		return wire.TileResult{}, err
+	}
+	result := orchd.TileResultTiled{
+		Outcome: "tiled", Tab: target.layout.Group,
+		Agent: spawnedAgent{
+			Key: created.Key, Handle: created.Handle, Name: created.Name, Cwd: created.Cwd, Branch: created.Branch,
+			Harness: orchd.AdapterId(agent.Harness), Model: target.model, Thinking: orchd.ThinkingLevel(agent.Thinking),
+		},
+		Harness: harnessTraits(target.adapter, orchd.Some(spec.Form), extension),
+		Layout:  places,
+	}
+	tiled, err := orchd.NewTileResultTiled(result)
+	if err != nil {
+		return wire.TileResult{}, err
+	}
+	return tiled, nil
+}
+
 // TileAgent is `tile`: add one agent to an open tab, at the spot the planner picks against the
 // tab's live geometry. Growing a fleet is tiling one agent at a time, so `spawn` places by the same planner.
 func TileAgent(ctx context.Context, state *server.DaemonState, process spawn.Process, params wire.TileParams) (wire.TileResult, error) {
-	db := state.Store.Get()
-	services := state.Services
 	caller, err := spawner(ctx, state, params.Caller)
 	if err != nil {
 		return wire.TileResult{}, err
@@ -1141,109 +1271,15 @@ func TileAgent(ctx context.Context, state *server.DaemonState, process spawn.Pro
 	}
 	groupHome, groupLayout := backend.Roles().GroupHome, backend.Roles().GroupLayout
 	if groupHome == nil || groupLayout == nil {
-		reason := "no-environment-role"
-		text := "this environment does not provide groups"
-		var result wire.TileResult
-		if err := result.FromEnvironmentAnswer(orchd.TileResultAnswer{Outcome: "answer", Reason: orchd.EnvironmentAnswerReason(reason), Text: text}); err != nil {
-			return wire.TileResult{}, err
-		}
-		return result, nil
+		return noGroupsTileAnswer()
 	}
-	agent := params.Agent
-	adapter, err := admission.ResolveAdapterOrDie(string(agent.Harness), state.PackageRoot(), state.Presence)
+	target, err := resolveTileTarget(ctx, state, params, caller, settingsFile, backend, *groupHome, *groupLayout)
 	if err != nil {
 		return wire.TileResult{}, err
 	}
-	model, err := admission.AdmitLaunchModel(settingsFile, types.AdapterId(agent.Harness), services.Models, agent.Model, state.PackageRoot(), state.Presence)
+	created, spec, err := spawnTileAgent(ctx, state, process, params, caller, directory, settingsFile, backend, *groupLayout, target)
 	if err != nil {
 		return wire.TileResult{}, err
 	}
-	fleet, err := admission.LiveFleetOf(ctx, db, state.Presence)
-	if err != nil {
-		return wire.TileResult{}, err
-	}
-	tab, err := tabs.ResolveTabFor(ctx, state, backend, *groupHome, params.Caller, params.Tab)
-	if err != nil {
-		return wire.TileResult{}, err
-	}
-	layout, err := backends.ReadGroupLayout(ctx, *groupLayout, tab.Id)
-	if err != nil {
-		return wire.TileResult{}, err
-	}
-	// `tab.workspace` is the plexer's coordinate; orch's space is the caller's own, and the two are
-	// never interchanged.
-	space := caller.Space
-	if err := admission.AssertSpawnCapacity(settingsFile, space, 1, fleet.Views, fleet.Presence); err != nil {
-		return wire.TileResult{}, err
-	}
-	tabName := tab.Label.Else(tab.Id).Value
-	if err := admission.AssertTabCapacity(settingsFile, tabName, int64(len(layout.Placements)), 1); err != nil {
-		return wire.TileResult{}, err
-	}
-	intent := spawn.WorktreeIntentOf(params.Worktree, settingsFile)
-	worker := !placement.MaySpawnBelow(caller.Depth, settingsFile.Fleet.MaxDepth)
-	launched, err := launch.PrepareLaunch(ctx, state, launchRequest(adapter, directory, model, agent.Name, nil, worker), refusal.NewSpawnRefusalError)
-	if err != nil {
-		return wire.TileResult{}, err
-	}
-	workspace, err := spawn.PrepareWorkspace(process, params.Cwd, intent, agent.Name, adapter)
-	if err != nil {
-		return wire.TileResult{}, err
-	}
-	registeredHeld, err := state.Backends.Backend(types.BackendIdHeld)
-	if err != nil {
-		return wire.TileResult{}, err
-	}
-	selected, err := spawn.SelectSpawnForm(orchd.Optional[orchd.FormId]{}, settingsFile.Defaults.Forms, adapter, backend, registeredHeld)
-	if err != nil {
-		return wire.TileResult{}, err
-	}
-	// Same planner `spawn` uses, off the same tab-wide geometry.
-	placement, err := backends.NextTilePlacement(ctx, *groupLayout, tab.Id, settingsFile.Tiling.FirstSplit)
-	if err != nil {
-		return wire.TileResult{}, err
-	}
-	thinking := types.ThinkingLevel(agent.Thinking)
-	spec := types.TabSpawnSpec{
-		PrepareTerminal: server.TerminalPreparer(state),
-		Backend:         backend, Adapter: adapter, AdapterId: types.AdapterId(agent.Harness), Name: agent.Name, Cwd: workspace.Cwd, Worktree: workspace.Worktree, Space: space,
-		Project:   directory,
-		Form:      selected.Form,
-		Workspace: tab.Workspace,
-		Group:     tab.Id,
-		Placement: &placement,
-		Model:     model,
-		Thinking:  orchd.Some(thinking),
-		Launch:    launched,
-		Spawner:   caller.Id,
-		Owner:     caller.Id,
-	}
-	created, err := spawn.SpawnOneIntoTab(ctx, db, state.Presence, &state.Waits.Agent, daemonContext(state), spec)
-	if err != nil {
-		spawn.DiscardUnusedWorkspace(process, services.Logger, intent, workspace.Worktree)
-		return wire.TileResult{}, refusal.NewSpawnRefusalError("tile failed: " + err.Error())
-	}
-	extension, err := db.AgentExtension(ctx, created.Key, adapter)
-	if err != nil {
-		return wire.TileResult{}, err
-	}
-	places, err := tabLayout(ctx, backend, *groupLayout, tab.Id)
-	if err != nil {
-		return wire.TileResult{}, err
-	}
-	form := spec.Form
-	result := orchd.TileResultTiled{
-		Outcome: "tiled", Tab: layout.Group,
-		Agent: spawnedAgent{
-			Key: created.Key, Handle: created.Handle, Name: created.Name, Cwd: created.Cwd, Branch: created.Branch,
-			Harness: orchd.AdapterId(agent.Harness), Model: model, Thinking: orchd.ThinkingLevel(agent.Thinking),
-		},
-		Harness: harnessTraits(adapter, orchd.Some(form), extension),
-		Layout:  places,
-	}
-	tiled, err := orchd.NewTileResultTiled(result)
-	if err != nil {
-		return wire.TileResult{}, err
-	}
-	return tiled, nil
+	return tiledAnswer(ctx, state, params, backend, *groupLayout, target, created, spec)
 }

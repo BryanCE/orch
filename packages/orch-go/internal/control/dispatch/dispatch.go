@@ -335,19 +335,11 @@ func deliverModel(ctx context.Context, held *links.Held, liveness *processplace.
 	if err := requireLiveAgent(ctx, liveness, agent, adapter, "set model on"); err != nil {
 		return nil, err
 	}
-	if adapter.ModelControl != nil {
-		if command := adapter.ModelControl.SetModel(types.ModelRequest{Key: string(agent.ID), Model: model, Id: id}); command != nil {
-			if err := runAdapterCommand(ctx, *command, timeoutMs, runner); err != nil {
-				return nil, err
-			}
-		}
+	if err := setAdapterModel(ctx, adapter, agent, model, id, timeoutMs, runner); err != nil {
+		return nil, err
 	}
 	if takesLinkAction(held, agent, extension, "model") {
-		delivery, err := bridgeDelivery(id, orchd.BridgeMessageModel{Action: orchd.BridgeMessageModelActionModel, Model: model}, (*orchd.BridgeMessage).FromBridgeMessageModel)
-		if err != nil {
-			return nil, err
-		}
-		if err := held.PushToLink(agent, delivery); err != nil {
+		if err := pushModelToLink(held, agent, id, model); err != nil {
 			return nil, err
 		}
 	}
@@ -355,6 +347,40 @@ func deliverModel(ctx context.Context, held *links.Held, liveness *processplace.
 	if err != nil {
 		return nil, err
 	}
+	tuning, err := verifyAppliedModel(model, outcome)
+	if err != nil {
+		return nil, err
+	}
+	if err := db.SetTuning(ctx, string(agent.ID), now().UnixMilli(), tuning); err != nil {
+		return nil, err
+	}
+	return invoke(types.ControlAckNone), nil
+}
+
+// setAdapterModel runs the adapter's model-control command for the model, when the adapter has one that applies.
+func setAdapterModel(ctx context.Context, adapter types.AgentAdapter, agent types.HereAgent, model, id string, timeoutMs int64, runner run.Runner) error {
+	if adapter.ModelControl == nil {
+		return nil
+	}
+	command := adapter.ModelControl.SetModel(types.ModelRequest{Key: string(agent.ID), Model: model, Id: id})
+	if command == nil {
+		return nil
+	}
+	return runAdapterCommand(ctx, *command, timeoutMs, runner)
+}
+
+// pushModelToLink sends the model change down the agent's link as a bridge message.
+func pushModelToLink(held *links.Held, agent types.HereAgent, id, model string) error {
+	delivery, err := bridgeDelivery(id, orchd.BridgeMessageModel{Action: orchd.BridgeMessageModelActionModel, Model: model}, (*orchd.BridgeMessage).FromBridgeMessageModel)
+	if err != nil {
+		return err
+	}
+	return held.PushToLink(agent, delivery)
+}
+
+// verifyAppliedModel checks the model and thinking level the agent reported back against those pinned,
+// and returns the tuning the agent confirmed.
+func verifyAppliedModel(model string, outcome types.ControlOutcomeReport) (types.TuningValues, error) {
 	split := policy.SplitThinkingSuffix(model)
 	var wanted orchd.Optional[string]
 	if split.Thinking.Set {
@@ -372,12 +398,9 @@ func deliverModel(ctx context.Context, held *links.Held, liveness *processplace.
 		}
 	}
 	if applied == nil || applied.Model != split.Bare || reported != wanted {
-		return nil, fmt.Errorf("pinned %s, agent reports %s", model, reportedText)
+		return types.TuningValues{}, fmt.Errorf("pinned %s, agent reports %s", model, reportedText)
 	}
-	if err := db.SetTuning(ctx, string(agent.ID), now().UnixMilli(), types.TuningValues{Model: applied.Model, Thinking: reported}); err != nil {
-		return nil, err
-	}
-	return invoke(types.ControlAckNone), nil
+	return types.TuningValues{Model: applied.Model, Thinking: reported}, nil
 }
 
 // resolveBackendHandle is the backend holding a target, and its current handle. It reads the registry pane

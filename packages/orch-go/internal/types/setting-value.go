@@ -89,35 +89,55 @@ func (v ListValue) MarshalJSON() ([]byte, error) { return schema.Encode(v.Tree),
 
 // SettingValueTree is a setting value as the JSON tree it is written as.
 func SettingValueTree(value SettingValue) (*schema.Value, error) {
+	if tree, ok := buildScalarValueTree(value); ok {
+		return tree, nil
+	}
+	if tree, ok := buildHeldValueTree(value); ok {
+		return tree, nil
+	}
+	return nil, fmt.Errorf("unknown setting value %T", value)
+}
+
+// buildScalarValueTree is the JSON tree of a scalar setting value, false for any other value.
+func buildScalarValueTree(value SettingValue) (*schema.Value, bool) {
 	switch held := value.(type) {
 	case UnsetValue:
-		return &schema.Value{Kind: schema.Null}, nil
+		return &schema.Value{Kind: schema.Null}, true
 	case BooleanValue:
-		return &schema.Value{Kind: schema.Bool, Bool: bool(held)}, nil
+		return &schema.Value{Kind: schema.Bool, Bool: bool(held)}, true
 	case NumberValue:
-		return &schema.Value{Kind: schema.Number, Num: float64(held)}, nil
+		return &schema.Value{Kind: schema.Number, Num: float64(held)}, true
 	case ChoiceValue:
-		return &schema.Value{Kind: schema.String, Str: string(held)}, nil
+		return &schema.Value{Kind: schema.String, Str: string(held)}, true
 	case TextValue:
-		return &schema.Value{Kind: schema.String, Str: string(held)}, nil
+		return &schema.Value{Kind: schema.String, Str: string(held)}, true
 	case PromptValue:
-		return &schema.Value{Kind: schema.String, Str: string(held)}, nil
+		return &schema.Value{Kind: schema.String, Str: string(held)}, true
 	case SignerValue:
-		return &schema.Value{Kind: schema.String, Str: string(held)}, nil
+		return &schema.Value{Kind: schema.String, Str: string(held)}, true
 	case MultiValue:
-		return TextTree(held), nil
-	case SinksValue:
-		return held.Tree, nil
-	case ModelsValue:
-		return held.Tree, nil
-	case CompactionValue:
-		return held.Tree, nil
-	case LineupValue:
-		return held.Tree, nil
-	case ListValue:
-		return held.Tree, nil
+		return TextTree(held), true
 	default:
-		return nil, fmt.Errorf("unknown setting value %T", value)
+		return nil, false
+	}
+}
+
+// buildHeldValueTree is the JSON tree a value holds for the kinds that carry an open JSON shape, false for any
+// other value.
+func buildHeldValueTree(value SettingValue) (*schema.Value, bool) {
+	switch held := value.(type) {
+	case SinksValue:
+		return held.Tree, true
+	case ModelsValue:
+		return held.Tree, true
+	case CompactionValue:
+		return held.Tree, true
+	case LineupValue:
+		return held.Tree, true
+	case ListValue:
+		return held.Tree, true
+	default:
+		return nil, false
 	}
 }
 
@@ -135,31 +155,34 @@ func SettingValueOf(kind SettingKindName, tree *schema.Value) (SettingValue, err
 	if tree == nil || tree.Kind == schema.Null {
 		return UnsetValue{}, nil
 	}
+	if reader, ok := scalarReaders[kind]; ok {
+		if tree.Kind == reader.kind {
+			return reader.read(tree), nil
+		}
+		return nil, fmt.Errorf("a %s setting cannot hold %s", kind, schema.Encode(tree))
+	}
+	return readStructuredValue(kind, tree)
+}
+
+// scalarReader reads the JSON tree of a scalar setting: the JSON kind the tree must be, and the value it makes.
+type scalarReader struct {
+	kind schema.Kind
+	read func(tree *schema.Value) SettingValue
+}
+
+// scalarReaders read the scalar setting kinds, keyed by the setting kind.
+var scalarReaders = map[SettingKindName]scalarReader{
+	SettingKindBoolean: {schema.Bool, func(tree *schema.Value) SettingValue { return BooleanValue(tree.Bool) }},
+	SettingKindNumber:  {schema.Number, func(tree *schema.Value) SettingValue { return NumberValue(tree.Num) }},
+	SettingKindChoice:  {schema.String, func(tree *schema.Value) SettingValue { return ChoiceValue(tree.Str) }},
+	SettingKindText:    {schema.String, func(tree *schema.Value) SettingValue { return TextValue(tree.Str) }},
+	SettingKindPrompt:  {schema.String, func(tree *schema.Value) SettingValue { return PromptValue(tree.Str) }},
+	SettingKindSigner:  {schema.String, func(tree *schema.Value) SettingValue { return SignerValue(tree.Str) }},
+}
+
+// readStructuredValue reads a non-null JSON tree as the value of a setting of a kind that is not scalar.
+func readStructuredValue(kind SettingKindName, tree *schema.Value) (SettingValue, error) {
 	switch kind {
-	case SettingKindBoolean:
-		if tree.Kind == schema.Bool {
-			return BooleanValue(tree.Bool), nil
-		}
-	case SettingKindNumber:
-		if tree.Kind == schema.Number {
-			return NumberValue(tree.Num), nil
-		}
-	case SettingKindChoice:
-		if tree.Kind == schema.String {
-			return ChoiceValue(tree.Str), nil
-		}
-	case SettingKindText:
-		if tree.Kind == schema.String {
-			return TextValue(tree.Str), nil
-		}
-	case SettingKindPrompt:
-		if tree.Kind == schema.String {
-			return PromptValue(tree.Str), nil
-		}
-	case SettingKindSigner:
-		if tree.Kind == schema.String {
-			return SignerValue(tree.Str), nil
-		}
 	case SettingKindMulti:
 		if texts, ok := TreeTexts(tree); ok {
 			return MultiValue(texts), nil

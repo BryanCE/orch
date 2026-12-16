@@ -15,6 +15,7 @@ import (
 	"github.com/BryanCE/orch/packages/orch-go/internal/control"
 	"github.com/BryanCE/orch/packages/orch-go/internal/parity"
 	"github.com/BryanCE/orch/packages/orch-go/internal/shared"
+	"github.com/BryanCE/orch/packages/orch-go/internal/store"
 	"github.com/BryanCE/orch/packages/orch-go/internal/types"
 )
 
@@ -30,63 +31,89 @@ func TestStorePresenceParity(t *testing.T) {
 	db := handle.Get()
 	book := NewBook(handle, types.OrchDir(root), processplace.NewLiveness(testprobe.Process{}, handle), func(error) {})
 	for _, call := range calls {
-		var got any
-		switch call.Fn {
-		case "presenceRootFault":
-			got = PresenceRootFault(parity.Arg[types.OrchDir](t, call, 0))
-		case "malformedPresenceDirs":
-			found, err := MalformedPresenceDirs(parity.Arg[types.OrchDir](t, call, 0))
-			if err != nil {
-				t.Fatalf("malformedPresenceDirs: %v", err)
-			}
-			got = found
-		case "spawnedRecords":
-			records, err := SpawnedRecords(context.Background(), db)
-			if err != nil {
-				t.Fatalf("spawnedRecords: %v", err)
-			}
-			got = records
-		case "loadPresence":
-			presence, err := book.LoadPresence(context.Background())
-			if err != nil {
-				t.Fatalf("loadPresence: %v", err)
-			}
-			got = presence
-		case "presenceEntry":
-			entry, err := book.PresenceEntry(context.Background(), parity.Arg[string](t, call, 1))
-			if err != nil {
-				t.Fatalf("presenceEntry: %v", err)
-			}
-			got = entry
-		case "endDeadAgents":
-			ended, err := book.EndDeadAgents(context.Background(), parity.Arg[int64](t, call, 1))
-			if err != nil {
-				t.Fatalf("endDeadAgents: %v", err)
-			}
-			got = ended
-		case "reapDeadAgentRecords":
-			removed, err := book.ReapDeadAgentRecords(context.Background(), control.NewPrompts(), parity.Arg[int64](t, call, 1), parity.Arg[int64](t, call, 2))
-			if err != nil {
-				t.Fatalf("reapDeadAgentRecords: %v", err)
-			}
-			got = removed
-		case "closeOutboxForDeadTargets":
-			closed, err := book.CloseOutboxForDeadTargets(context.Background())
-			if err != nil {
-				t.Fatalf("closeOutboxForDeadTargets: %v", err)
-			}
-			got = closed
-		case "runIsSettled":
-			settled, err := book.RunIsSettled(context.Background(), parity.Arg[string](t, call, 1))
-			if err != nil {
-				t.Fatalf("runIsSettled: %v", err)
-			}
-			got = settled
-		default:
+		got, known := presenceFileCall(t, call)
+		if !known {
+			got, known = presenceStoreCall(t, call, book, db)
+		}
+		if !known {
+			got, known = presenceActionCall(t, call, book)
+		}
+		if !known {
 			t.Fatalf("unknown parity function %q", call.Fn)
 		}
 		parity.Same(t, call, got)
 	}
+}
+
+// presenceFileCall answers the parity calls that read the presence root on disk. known is false for any other.
+func presenceFileCall(t *testing.T, call parity.Call) (got any, known bool) {
+	switch call.Fn {
+	case "presenceRootFault":
+		return PresenceRootFault(parity.Arg[types.OrchDir](t, call, 0)), true
+	case "malformedPresenceDirs":
+		found, err := MalformedPresenceDirs(parity.Arg[types.OrchDir](t, call, 0))
+		if err != nil {
+			t.Fatalf("malformedPresenceDirs: %v", err)
+		}
+		return found, true
+	}
+	return nil, false
+}
+
+// presenceStoreCall answers the parity calls that read the presence held in the store. known is false for any other.
+func presenceStoreCall(t *testing.T, call parity.Call, book *Book, db *store.Store) (got any, known bool) {
+	switch call.Fn {
+	case "spawnedRecords":
+		records, err := SpawnedRecords(context.Background(), db)
+		if err != nil {
+			t.Fatalf("spawnedRecords: %v", err)
+		}
+		return records, true
+	case "loadPresence":
+		presence, err := book.LoadPresence(context.Background())
+		if err != nil {
+			t.Fatalf("loadPresence: %v", err)
+		}
+		return presence, true
+	case "presenceEntry":
+		entry, err := book.PresenceEntry(context.Background(), parity.Arg[string](t, call, 1))
+		if err != nil {
+			t.Fatalf("presenceEntry: %v", err)
+		}
+		return entry, true
+	}
+	return nil, false
+}
+
+// presenceActionCall answers the parity calls that end, reap, close or settle presence. known is false for any other.
+func presenceActionCall(t *testing.T, call parity.Call, book *Book) (got any, known bool) {
+	switch call.Fn {
+	case "endDeadAgents":
+		ended, err := book.EndDeadAgents(context.Background(), parity.Arg[int64](t, call, 1))
+		if err != nil {
+			t.Fatalf("endDeadAgents: %v", err)
+		}
+		return ended, true
+	case "reapDeadAgentRecords":
+		removed, err := book.ReapDeadAgentRecords(context.Background(), control.NewPrompts(), parity.Arg[int64](t, call, 1), parity.Arg[int64](t, call, 2))
+		if err != nil {
+			t.Fatalf("reapDeadAgentRecords: %v", err)
+		}
+		return removed, true
+	case "closeOutboxForDeadTargets":
+		closed, err := book.CloseOutboxForDeadTargets(context.Background())
+		if err != nil {
+			t.Fatalf("closeOutboxForDeadTargets: %v", err)
+		}
+		return closed, true
+	case "runIsSettled":
+		settled, err := book.RunIsSettled(context.Background(), parity.Arg[string](t, call, 1))
+		if err != nil {
+			t.Fatalf("runIsSettled: %v", err)
+		}
+		return settled, true
+	}
+	return nil, false
 }
 
 // TestRemovePresenceAgentDirMissing: a directory that is not there is not an error.

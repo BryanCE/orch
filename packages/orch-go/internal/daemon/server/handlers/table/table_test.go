@@ -128,6 +128,16 @@ func TestBindersPassTheStateAndTheParams(t *testing.T) {
 	if result, err := stored(ctx, 5, nil, types.RpcRequestContext{}); err != nil || result != 5 {
 		t.Fatalf("withStore = %d, %v", result, err)
 	}
+	checkWithContextBinder(t, ctx, state)
+	none := bare(func(context.Context) (int, error) { return 9, nil })
+	if result, err := none(ctx, nil, types.RpcRequestContext{}); err != nil || result != 9 {
+		t.Fatalf("bare = %d, %v", result, err)
+	}
+}
+
+// checkWithContextBinder checks that withContext hands its handler the state and the request's peer.
+func checkWithContextBinder(t *testing.T, ctx context.Context, state *server.DaemonState) {
+	t.Helper()
 	peer := orchd.HostId("peer-a")
 	contextual := withContext(state, func(_ context.Context, _ *server.DaemonState, params int, request types.RpcRequestContext) (int, error) {
 		if !request.Peer.Set || request.Peer.Value != peer {
@@ -137,10 +147,6 @@ func TestBindersPassTheStateAndTheParams(t *testing.T) {
 	})
 	if result, err := contextual(ctx, 6, nil, types.RpcRequestContext{Peer: orchd.Some(peer)}); err != nil || result != 6 {
 		t.Fatalf("withContext = %d, %v", result, err)
-	}
-	none := bare(func(context.Context) (int, error) { return 9, nil })
-	if result, err := none(ctx, nil, types.RpcRequestContext{}); err != nil || result != 9 {
-		t.Fatalf("bare = %d, %v", result, err)
 	}
 }
 

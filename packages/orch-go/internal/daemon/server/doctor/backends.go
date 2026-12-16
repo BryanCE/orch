@@ -14,31 +14,46 @@ import (
 // activeBackend is the backend orch would actually pick, given the configured default.
 func activeBackend(reports []types.DoctorBackendReport, configured orchd.Optional[string]) *types.DoctorBackendReport {
 	if configured.Set && configured.Value != "" {
-		for index := range reports {
-			report := &reports[index]
-			if report.Id != configured.Value {
-				continue
-			}
-			if !report.Enabled.Set || report.Enabled.Value {
-				return report
-			}
-			return nil
-		}
+		return configuredBackend(reports, configured.Value)
+	}
+	inSession := firstBackend(reports, func(report *types.DoctorBackendReport) bool {
+		return containsRole(report.Roles, "placementInventory") && backendDetected(report) && report.InsideSession && backendEnabled(report)
+	})
+	if inSession != nil {
+		return inSession
+	}
+	return firstBackend(reports, func(report *types.DoctorBackendReport) bool {
+		return !containsRole(report.Roles, "placementInventory") && backendEnabled(report)
+	})
+}
+
+// configuredBackend is the report of the configured backend when it is enabled, and nil otherwise.
+func configuredBackend(reports []types.DoctorBackendReport, id string) *types.DoctorBackendReport {
+	report := firstBackend(reports, func(report *types.DoctorBackendReport) bool { return report.Id == id })
+	if report == nil || !backendEnabled(report) {
 		return nil
 	}
+	return report
+}
+
+// firstBackend is the first report that matches, or nil.
+func firstBackend(reports []types.DoctorBackendReport, matches func(*types.DoctorBackendReport) bool) *types.DoctorBackendReport {
 	for index := range reports {
-		report := &reports[index]
-		if containsRole(report.Roles, "placementInventory") && report.Detected.Set && report.Detected.Value && report.InsideSession && (!report.Enabled.Set || report.Enabled.Value) {
-			return report
-		}
-	}
-	for index := range reports {
-		report := &reports[index]
-		if !containsRole(report.Roles, "placementInventory") && (!report.Enabled.Set || report.Enabled.Value) {
-			return report
+		if matches(&reports[index]) {
+			return &reports[index]
 		}
 	}
 	return nil
+}
+
+// backendEnabled reports whether a backend is enabled; one that does not say is.
+func backendEnabled(report *types.DoctorBackendReport) bool {
+	return !report.Enabled.Set || report.Enabled.Value
+}
+
+// backendDetected reports whether a backend was detected on this host.
+func backendDetected(report *types.DoctorBackendReport) bool {
+	return report.Detected.Set && report.Detected.Value
 }
 
 func containsRole(roles []string, target string) bool {
@@ -71,9 +86,9 @@ func backendVerdict(id, label string, rows, failures, warnings []string, empty s
 func BackendCapabilitiesVerdict(backends []types.DoctorBackendReport, configured orchd.Optional[string]) types.CheckResult {
 	active := activeBackend(backends, configured)
 	unavailable := make([]string, 0)
-	for _, backend := range backends {
-		if (!backend.Enabled.Set || backend.Enabled.Value) && (!backend.Detected.Set || !backend.Detected.Value) {
-			unavailable = append(unavailable, backend.Id)
+	for index := range backends {
+		if backendEnabled(&backends[index]) && !backendDetected(&backends[index]) {
+			unavailable = append(unavailable, backends[index].Id)
 		}
 	}
 	failReasons := make([]string, 0)
@@ -81,18 +96,21 @@ func BackendCapabilitiesVerdict(backends []types.DoctorBackendReport, configured
 	if len(unavailable) != 0 {
 		failReasons = append(failReasons, "unavailable: "+strings.Join(unavailable, ", "))
 	}
-	if active != nil && active.Detected.Set && active.Detected.Value && !active.InsideSession {
+	if active != nil && backendDetected(active) && !active.InsideSession {
 		warnReasons = append(warnReasons, fmt.Sprintf("active backend %s is not inside a live session - open a %s workspace and re-run", active.Id, active.Id))
 	}
 	rows := make([]string, 0, len(backends))
 	for index := range backends {
-		backend := backends[index]
-		detected := backend.Detected.Set && backend.Detected.Value
-		enabled := !backend.Enabled.Set || backend.Enabled.Value
-		isActive := &backends[index] == active || (backend.Active.Set && backend.Active.Value)
-		rows = append(rows, fmt.Sprintf("%s%s: detected=%t, enabled=%t, active=%t, insideSession=%t, roles=%s", backend.Id, activeMarker(isActive), detected, enabled, isActive, backend.InsideSession, rolesText(backend.Roles)))
+		backend := &backends[index]
+		isActive := backend == active || (backend.Active.Set && backend.Active.Value)
+		rows = append(rows, backendRow(backend, isActive))
 	}
 	return backendVerdict("backend-environments", "Backend environments", rows, failReasons, warnReasons, "no supported backends", backends)
+}
+
+// backendRow describes one backend for the environments report.
+func backendRow(backend *types.DoctorBackendReport, isActive bool) string {
+	return fmt.Sprintf("%s%s: detected=%t, enabled=%t, active=%t, insideSession=%t, roles=%s", backend.Id, activeMarker(isActive), backendDetected(backend), backendEnabled(backend), isActive, backend.InsideSession, rolesText(backend.Roles))
 }
 
 func backendVerdictStatus(failures, warnings int) types.CheckStatus {

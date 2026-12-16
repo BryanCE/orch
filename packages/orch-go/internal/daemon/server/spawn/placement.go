@@ -269,14 +269,9 @@ func SpawnOneIntoTab(ctx context.Context, db *store.Store, book *presence.Book, 
 	if err := policy.AssertNameFree(fleet.Views, fleet.Presence, spec.Name, spec.Space); err != nil {
 		return orchd.SpawnCreatedAgent{}, err
 	}
-	var key string
-	if spec.Key.Set {
-		key = spec.Key.Value
-	} else {
-		key, err = shared.MintAgentId()
-		if err != nil {
-			return orchd.SpawnCreatedAgent{}, err
-		}
+	key, err := chooseSpawnKey(spec)
+	if err != nil {
+		return orchd.SpawnCreatedAgent{}, err
 	}
 	env := spec.Env
 	if env == nil {
@@ -290,27 +285,7 @@ func SpawnOneIntoTab(ctx context.Context, db *store.Store, book *presence.Book, 
 	if err != nil {
 		return orchd.SpawnCreatedAgent{}, err
 	}
-	launched, err := func() (types.BackendHandle, error) {
-		launchEnv := env
-		if terminal != nil {
-			launchEnv = map[string]string{}
-			for name, value := range env {
-				launchEnv[name] = value
-			}
-			for name, value := range terminal.Env {
-				launchEnv[name] = value
-			}
-		}
-		place, err := resolveSpawnPlace(ctx, spec, launchEnv)
-		if err != nil {
-			return nil, err
-		}
-		opts := spawnOptsOf(orchDir, spec, key, launchEnv, thinking)
-		if terminal != nil {
-			opts.Program = terminal.Program
-		}
-		return launchSpawnBackend(ctx, spec, opts, place)
-	}()
+	launched, err := launchTabAgent(ctx, spec, orchDir, key, env, thinking, terminal)
 	if err != nil {
 		if terminal != nil {
 			terminal.Abandon()
@@ -327,6 +302,43 @@ func SpawnOneIntoTab(ctx context.Context, db *store.Store, book *presence.Book, 
 		}
 	}
 	return created, nil
+}
+
+// chooseSpawnKey returns the key a spawn names, or a freshly minted one when it names none.
+func chooseSpawnKey(spec types.TabSpawnSpec) (string, error) {
+	if spec.Key.Set {
+		return spec.Key.Value, nil
+	}
+	return shared.MintAgentId()
+}
+
+// launchTabAgent launches the agent's backend handle in the place its spawn resolves, with a terminal's program when it has one.
+func launchTabAgent(ctx context.Context, spec types.TabSpawnSpec, orchDir types.OrchDir, key string, env map[string]string, thinking types.ThinkingLevel, terminal *types.PreparedTerminal) (types.BackendHandle, error) {
+	launchEnv := tabLaunchEnv(env, terminal)
+	place, err := resolveSpawnPlace(ctx, spec, launchEnv)
+	if err != nil {
+		return nil, err
+	}
+	opts := spawnOptsOf(orchDir, spec, key, launchEnv, thinking)
+	if terminal != nil {
+		opts.Program = terminal.Program
+	}
+	return launchSpawnBackend(ctx, spec, opts, place)
+}
+
+// tabLaunchEnv is the environment a tab launch runs with: the agent's own, plus the terminal's when it has one.
+func tabLaunchEnv(env map[string]string, terminal *types.PreparedTerminal) map[string]string {
+	if terminal == nil {
+		return env
+	}
+	launchEnv := map[string]string{}
+	for name, value := range env {
+		launchEnv[name] = value
+	}
+	for name, value := range terminal.Env {
+		launchEnv[name] = value
+	}
+	return launchEnv
 }
 
 // tileAgentIntoGroup adds one agent to a group at the spot the planner picks for it against the

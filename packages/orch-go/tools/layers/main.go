@@ -171,16 +171,8 @@ func check(root string, opts options, out io.Writer) int {
 		return failWith(out, err)
 	}
 	found := loads(files, buildGraph(files))
-	current := make([]string, 0, len(found))
-	byLine := make(map[string]load, len(found))
-	for _, l := range found {
-		current = append(current, l.line())
-		byLine[l.line()] = l
-	}
-	baselinePath := opts.baseline
-	if !filepath.IsAbs(baselinePath) {
-		baselinePath = filepath.Join(root, baselinePath)
-	}
+	current, byLine := loadLines(found)
+	baselinePath := baselineFile(root, opts.baseline)
 	if opts.initialize {
 		return initBaseline(baselinePath, opts.baseline, current, out)
 	}
@@ -189,18 +181,57 @@ func check(root string, opts options, out io.Writer) int {
 		return failWith(out, err)
 	}
 	added, stale := baseline.Ratchet(current, held)
-	if opts.prune && len(stale) > 0 {
-		kept := slices.DeleteFunc(slices.Clone(held), func(line string) bool { return slices.Contains(stale, line) })
-		if err := baseline.Write(baselinePath, kept); err != nil {
+	if opts.prune {
+		stale, err = pruneLoads(baselinePath, held, stale, out)
+		if err != nil {
 			return failWith(out, err)
 		}
-		gate.Say(out, "check:layers pruned %d loads gone from the code\n", len(stale))
-		stale = nil
 	}
 	databaseFound, err := databaseLoads(root)
 	if err != nil {
 		return failWith(out, err)
 	}
+	if reportFindings(out, byLine, added, stale, databaseFound) {
+		return 1
+	}
+	gate.Say(out, "check:layers ok: %d files, %d baseline loads left\n", len(files), len(current))
+	return 0
+}
+
+// loadLines spells each load as a baseline line, and maps each line back to its load.
+func loadLines(found []load) ([]string, map[string]load) {
+	current := make([]string, 0, len(found))
+	byLine := make(map[string]load, len(found))
+	for _, l := range found {
+		current = append(current, l.line())
+		byLine[l.line()] = l
+	}
+	return current, byLine
+}
+
+// baselineFile is the baseline path, resolved against root unless it is absolute.
+func baselineFile(root, name string) string {
+	if filepath.IsAbs(name) {
+		return name
+	}
+	return filepath.Join(root, name)
+}
+
+// pruneLoads deletes the baseline lines gone from the code, and returns the stale lines left, which are none.
+func pruneLoads(baselinePath string, held, stale []string, out io.Writer) ([]string, error) {
+	if len(stale) == 0 {
+		return stale, nil
+	}
+	kept := slices.DeleteFunc(slices.Clone(held), func(line string) bool { return slices.Contains(stale, line) })
+	if err := baseline.Write(baselinePath, kept); err != nil {
+		return stale, err
+	}
+	gate.Say(out, "check:layers pruned %d loads gone from the code\n", len(stale))
+	return nil, nil
+}
+
+// reportFindings prints every failing load and stale baseline line, and reports whether there is any.
+func reportFindings(out io.Writer, byLine map[string]load, added, stale []string, databaseFound []databaseLoad) bool {
 	for _, l := range databaseFound {
 		gate.Say(out, "check:layers FAIL %s\n", l.failure())
 	}
@@ -213,11 +244,7 @@ func check(root string, opts options, out io.Writer) int {
 	if len(added) > 0 || len(databaseFound) > 0 {
 		gate.Explain(out, "layers", gate.CheckLayers)
 	}
-	if len(added) > 0 || len(stale) > 0 || len(databaseFound) > 0 {
-		return 1
-	}
-	gate.Say(out, "check:layers ok: %d files, %d baseline loads left\n", len(files), len(current))
-	return 0
+	return len(added) > 0 || len(stale) > 0 || len(databaseFound) > 0
 }
 
 // failWith reports err as a failed check and returns the exit code.

@@ -128,18 +128,26 @@ func askClause(extension *types.ExtensionRole) string {
 	}
 	return ""
 }
-func workerRulesHeader(getenv func(string) string, extension *types.ExtensionRole, c types.WorkerHeaderContext) string {
-	lead := workerHeaderLead
-	ask := askClause(extension)
-	spawner := ""
+
+// buildSpawnerClause tells the worker how to end its turn, by whether its spawner can receive replies.
+func buildSpawnerClause(extension *types.ExtensionRole, c types.WorkerHeaderContext) string {
 	if extension != nil && extension.Bridge != nil && c.SpawnerRepliable.Set && c.SpawnerRepliable.Value {
-		spawner = " End your turn with your final report as your last reply; orch delivers it to the orch."
+		spawner := " End your turn with your final report as your last reply; orch delivers it to the orch."
 		if extension.Bridge.Asks == types.BridgeAskModeTool && (c.MaySpawn || c.WorkerPeerTools.Set && c.WorkerPeerTools.Value) {
 			spawner += " Use orch_send target \"spawner\" (or its name) only for a question, blocker, or finding the orch needs before the task ends. Never relay through siblings."
 		}
-	} else if !c.SpawnerRepliable.Set || !c.SpawnerRepliable.Value {
-		spawner = " finish, write your result, END the turn - orch collects your final reply as your result; NEVER route a report through another agent."
+		return spawner
 	}
+	if !c.SpawnerRepliable.Set || !c.SpawnerRepliable.Value {
+		return " finish, write your result, END the turn - orch collects your final reply as your result; NEVER route a report through another agent."
+	}
+	return ""
+}
+
+func workerRulesHeader(getenv func(string) string, extension *types.ExtensionRole, c types.WorkerHeaderContext) string {
+	lead := workerHeaderLead
+	ask := askClause(extension)
+	spawner := buildSpawnerClause(extension, c)
 	if c.ReadOnly != nil {
 		return lead + readOnlyClause(*c.ReadOnly) + " Every orch verb (spawn, dispatch, close, reset, status) stays forbidden. Do the work yourself. A slice too big for one agent is reported back, not split by you. Never spawn subagents." + ask + spawner
 	}

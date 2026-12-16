@@ -41,31 +41,40 @@ func databaseLoads(root string) ([]databaseLoad, error) {
 			if err != nil || entry.IsDir() || !strings.HasSuffix(filePath, ".go") {
 				return err
 			}
-			rel, err := filepath.Rel(root, filePath)
-			if err != nil {
-				return err
-			}
-			rel = filepath.ToSlash(rel)
-			if strings.HasPrefix(rel, storeDir) {
-				return nil
-			}
-			parsed, err := parser.ParseFile(token.NewFileSet(), filePath, nil, parser.ImportsOnly)
-			if err != nil {
-				return err
-			}
-			for _, spec := range parsed.Imports {
-				target, err := strconv.Unquote(spec.Path.Value)
-				if err != nil {
-					return err
-				}
-				if slices.Contains(databaseImports, target) {
-					found = append(found, databaseLoad{file: rel, pkg: target})
-				}
-			}
-			return nil
+			imports, err := findDatabaseImports(root, filePath)
+			found = append(found, imports...)
+			return err
 		})
 		if err != nil {
 			return nil, err
+		}
+	}
+	return found, nil
+}
+
+// findDatabaseImports lists the database imports of one file outside the store, with the file's path from
+// root. A file in the store has none.
+func findDatabaseImports(root, filePath string) ([]databaseLoad, error) {
+	rel, err := filepath.Rel(root, filePath)
+	if err != nil {
+		return nil, err
+	}
+	rel = filepath.ToSlash(rel)
+	if strings.HasPrefix(rel, storeDir) {
+		return nil, nil
+	}
+	parsed, err := parser.ParseFile(token.NewFileSet(), filePath, nil, parser.ImportsOnly)
+	if err != nil {
+		return nil, err
+	}
+	var found []databaseLoad
+	for _, spec := range parsed.Imports {
+		target, err := strconv.Unquote(spec.Path.Value)
+		if err != nil {
+			return nil, err
+		}
+		if slices.Contains(databaseImports, target) {
+			found = append(found, databaseLoad{file: rel, pkg: target})
 		}
 	}
 	return found, nil

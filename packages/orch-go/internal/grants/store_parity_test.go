@@ -34,49 +34,9 @@ func TestStoreGrantsParity(t *testing.T) {
 	guard := StoreGrants(ctx, db, func() time.Time { return time.UnixMilli(12) })
 	for _, call := range calls {
 		t.Run(call.Fn, func(t *testing.T) {
-			var value json.RawMessage
-			switch call.Fn {
-			case "request":
-				action := parity.Arg[types.GrantAction](t, call, 0)
-				by := parity.Arg[string](t, call, 1)
-				reuse := parity.Arg[bool](t, call, 2)
-				request, err := guard.Request(ctx, action, orchd.Some(by), reuse)
-				if err != nil {
-					parity.SameResult(t, call, storeParityResult{}, err)
-					return
-				}
-				request.Id = "<id>"
-				value, err = json.Marshal(request)
-				if err != nil {
-					t.Fatal(err)
-				}
-			case "gate":
-				action := parity.Arg[types.GrantAction](t, call, 0)
-				by := parity.Arg[string](t, call, 1)
-				verdict, err := guard.Gate(ctx, action, orchd.Some(by))
-				if err != nil {
-					parity.SameResult(t, call, storeParityResult{}, err)
-					return
-				}
-				verdict.RequestID = "<id>"
-				value, err = json.Marshal(verdict)
-				if err != nil {
-					t.Fatal(err)
-				}
-			case "spend":
-				action := parity.Arg[types.GrantAction](t, call, 0)
-				by := parity.Arg[string](t, call, 1)
-				spent, err := guard.Spend(ctx, action, orchd.Some(by))
-				if err != nil {
-					parity.SameResult(t, call, storeParityResult{}, err)
-					return
-				}
-				value, err = json.Marshal(spent)
-				if err != nil {
-					t.Fatal(err)
-				}
-			default:
-				t.Fatalf("unknown parity function %q", call.Fn)
+			value, ok := storeCallValue(ctx, t, guard, call)
+			if !ok {
+				return
 			}
 			rows, err := db.PendingGrantRequests(ctx)
 			if err != nil {
@@ -90,5 +50,57 @@ func TestStoreGrantsParity(t *testing.T) {
 			}
 			parity.Same(t, call, storeParityResult{Value: value, Rows: normalized})
 		})
+	}
+}
+
+// storeCallValue runs one store grant call and returns its JSON value with generated ids replaced.
+// It reports false when the call failed, after comparing the error.
+func storeCallValue(ctx context.Context, t *testing.T, guard StoreGuard, call parity.Call) (json.RawMessage, bool) {
+	switch call.Fn {
+	case "request":
+		action := parity.Arg[types.GrantAction](t, call, 0)
+		by := parity.Arg[string](t, call, 1)
+		reuse := parity.Arg[bool](t, call, 2)
+		request, err := guard.Request(ctx, action, orchd.Some(by), reuse)
+		if err != nil {
+			parity.SameResult(t, call, storeParityResult{}, err)
+			return nil, false
+		}
+		request.Id = "<id>"
+		value, err := json.Marshal(request)
+		if err != nil {
+			t.Fatal(err)
+		}
+		return value, true
+	case "gate":
+		action := parity.Arg[types.GrantAction](t, call, 0)
+		by := parity.Arg[string](t, call, 1)
+		verdict, err := guard.Gate(ctx, action, orchd.Some(by))
+		if err != nil {
+			parity.SameResult(t, call, storeParityResult{}, err)
+			return nil, false
+		}
+		verdict.RequestID = "<id>"
+		value, err := json.Marshal(verdict)
+		if err != nil {
+			t.Fatal(err)
+		}
+		return value, true
+	case "spend":
+		action := parity.Arg[types.GrantAction](t, call, 0)
+		by := parity.Arg[string](t, call, 1)
+		spent, err := guard.Spend(ctx, action, orchd.Some(by))
+		if err != nil {
+			parity.SameResult(t, call, storeParityResult{}, err)
+			return nil, false
+		}
+		value, err := json.Marshal(spent)
+		if err != nil {
+			t.Fatal(err)
+		}
+		return value, true
+	default:
+		t.Fatalf("unknown parity function %q", call.Fn)
+		return nil, false
 	}
 }

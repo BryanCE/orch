@@ -70,18 +70,7 @@ type peerHandlers struct {
 func NewPeerHandlers(here func() orchd.HostIdentity, reader agent.AgentReader, probe processidentity.InstanceProbe) peerHandlers {
 	return peerHandlers{
 		PeerAlive: func(_ context.Context, params wire.PeerAliveParams, _ types.RpcEventEmitter, request types.RpcRequestContext) (wire.PeerAliveResult, error) {
-			if _, err := RequirePeer(request); err != nil {
-				return wire.PeerAliveResult{}, err
-			}
-			alive := make([]bool, 0, len(params.Processes))
-			for _, process := range params.Processes {
-				local, err := processHere(process, here())
-				if err != nil {
-					return wire.PeerAliveResult{}, err
-				}
-				alive = append(alive, processidentity.RecordedInstanceIsLive(local, probe))
-			}
-			return wire.PeerAliveResult{Alive: alive}, nil
+			return answerPeerAlive(here, probe, params, request)
 		},
 		PeerRead: func(ctx context.Context, params wire.PeerReadParams, _ types.RpcEventEmitter, request types.RpcRequestContext) (wire.PeerReadResult, error) {
 			if _, err := RequireOriginPeer(ctx, reader.Store, request, params.Key); err != nil {
@@ -94,30 +83,51 @@ func NewPeerHandlers(here func() orchd.HostIdentity, reader agent.AgentReader, p
 			return agent.ReadAgent(ctx, reader, placed, params.Read)
 		},
 		PeerQuestions: func(ctx context.Context, _ wire.PeerQuestionsParams, _ types.RpcEventEmitter, request types.RpcRequestContext) (wire.PeerQuestionsResult, error) {
-			peer, err := RequirePeer(request)
-			if err != nil {
-				return wire.PeerQuestionsResult{}, err
-			}
-			rows, err := reader.Store.PendingQuestions(ctx)
-			if err != nil {
-				return wire.PeerQuestionsResult{}, err
-			}
-			questions := []orchd.PendingQuestion{}
-			for _, row := range rows {
-				origin, err := reader.Store.OriginOf(ctx, row.AgentID)
-				if err != nil {
-					return wire.PeerQuestionsResult{}, err
-				}
-				if origin == nil || orchd.HostId(origin.AskedBy) != peer {
-					continue
-				}
-				view, err := questionView(ctx, reader.Store, row)
-				if err != nil {
-					return wire.PeerQuestionsResult{}, err
-				}
-				questions = append(questions, view)
-			}
-			return wire.PeerQuestionsResult{Questions: questions}, nil
+			return answerPeerQuestions(ctx, reader, request)
 		},
 	}
+}
+
+// answerPeerAlive answers whether each process a peer recorded on this host is still live.
+func answerPeerAlive(here func() orchd.HostIdentity, probe processidentity.InstanceProbe, params wire.PeerAliveParams, request types.RpcRequestContext) (wire.PeerAliveResult, error) {
+	if _, err := RequirePeer(request); err != nil {
+		return wire.PeerAliveResult{}, err
+	}
+	alive := make([]bool, 0, len(params.Processes))
+	for _, process := range params.Processes {
+		local, err := processHere(process, here())
+		if err != nil {
+			return wire.PeerAliveResult{}, err
+		}
+		alive = append(alive, processidentity.RecordedInstanceIsLive(local, probe))
+	}
+	return wire.PeerAliveResult{Alive: alive}, nil
+}
+
+// answerPeerQuestions lists the pending questions of the agents the asking peer asked this host to run.
+func answerPeerQuestions(ctx context.Context, reader agent.AgentReader, request types.RpcRequestContext) (wire.PeerQuestionsResult, error) {
+	peer, err := RequirePeer(request)
+	if err != nil {
+		return wire.PeerQuestionsResult{}, err
+	}
+	rows, err := reader.Store.PendingQuestions(ctx)
+	if err != nil {
+		return wire.PeerQuestionsResult{}, err
+	}
+	questions := []orchd.PendingQuestion{}
+	for _, row := range rows {
+		origin, err := reader.Store.OriginOf(ctx, row.AgentID)
+		if err != nil {
+			return wire.PeerQuestionsResult{}, err
+		}
+		if origin == nil || orchd.HostId(origin.AskedBy) != peer {
+			continue
+		}
+		view, err := questionView(ctx, reader.Store, row)
+		if err != nil {
+			return wire.PeerQuestionsResult{}, err
+		}
+		questions = append(questions, view)
+	}
+	return wire.PeerQuestionsResult{Questions: questions}, nil
 }

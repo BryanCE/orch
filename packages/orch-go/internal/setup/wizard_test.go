@@ -57,6 +57,12 @@ func (p *scriptedPrompter) LogWarning(string) {}
 
 func TestWizardPrompting(t *testing.T) {
 	p := &scriptedPrompter{answers: []string{"deno", "claude", "backend", "model", "high"}}
+	wizardRuntimeAndBackendPicks(t, p)
+	wizardModelAndThinkingPicks(t, p)
+}
+
+// wizardRuntimeAndBackendPicks checks the runtime, default adapter and default backend prompts, in the order the scripted answers are consumed.
+func wizardRuntimeAndBackendPicks(t *testing.T, p *scriptedPrompter) {
 	selected, err := SelectRuntime(p)
 	if err != nil || selected == nil || *selected != "deno" {
 		t.Fatalf("SelectRuntime = %v, %v", selected, err)
@@ -69,12 +75,16 @@ func TestWizardPrompting(t *testing.T) {
 	if err != nil || selected == nil || *selected != "backend" {
 		t.Fatalf("SelectDefaultBackend = %v, %v", selected, err)
 	}
+}
+
+// wizardModelAndThinkingPicks checks the default model and member thinking prompts, in the order the scripted answers are consumed.
+func wizardModelAndThinkingPicks(t *testing.T, p *scriptedPrompter) {
 	model := orchd.HarnessModel{Spec: "model"}
 	chosen, err := SelectDefaultModel(p, "claude", []orchd.HarnessModel{model}, orchd.Some("model:high"))
 	if err != nil || chosen != orchd.Some("model:high") {
 		t.Fatalf("SelectDefaultModel = %v, %v", chosen, err)
 	}
-	selected, err = SelectMemberThinking(p, "claude", "model", "high")
+	selected, err := SelectMemberThinking(p, "claude", "model", "high")
 	if err != nil || selected == nil || *selected != "high" {
 		t.Fatalf("SelectMemberThinking = %v, %v", selected, err)
 	}
@@ -82,6 +92,12 @@ func TestWizardPrompting(t *testing.T) {
 
 func TestWizardMultiselectUsesScriptedAnswers(t *testing.T) {
 	p := &scriptedPrompter{multi: [][]string{{"claude"}, {"backend"}, {"model"}, {"desktop"}}}
+	wizardAdapterAndBackendMultiselect(t, p)
+	wizardModelAndNotifierMultiselect(t, p)
+}
+
+// wizardAdapterAndBackendMultiselect checks the adapter and backend multiselects, in the order the scripted answers are consumed.
+func wizardAdapterAndBackendMultiselect(t *testing.T, p *scriptedPrompter) {
 	got, err := SelectAdapters(p, []string{"claude"})
 	if err != nil || len(got) != 1 || got[0] != "claude" {
 		t.Fatalf("SelectAdapters = %v, %v", got, err)
@@ -90,12 +106,16 @@ func TestWizardMultiselectUsesScriptedAnswers(t *testing.T) {
 	if err != nil || len(got) != 1 || got[0] != "backend" {
 		t.Fatalf("SelectBackends = %v, %v", got, err)
 	}
+}
+
+// wizardModelAndNotifierMultiselect checks the allowed-model and notifier multiselects, in the order the scripted answers are consumed.
+func wizardModelAndNotifierMultiselect(t *testing.T, p *scriptedPrompter) {
 	models := []orchd.HarnessModel{{Spec: "model"}}
 	picked, err := SelectAllowedModels(p, "claude", models, []string{"model"})
 	if err != nil || len(picked) != 1 || picked[0] != "model" {
 		t.Fatalf("SelectAllowedModels = %v, %v", picked, err)
 	}
-	got, err = SelectNotifiers(p, []orchd.NotifierChoice{{Id: "desktop", Label: "Desktop", Available: true}})
+	got, err := SelectNotifiers(p, []orchd.NotifierChoice{{Id: "desktop", Label: "Desktop", Available: true}})
 	if err != nil || len(got) != 1 || got[0] != "desktop" {
 		t.Fatalf("SelectNotifiers = %v, %v", got, err)
 	}

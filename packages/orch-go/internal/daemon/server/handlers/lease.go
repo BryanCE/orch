@@ -424,47 +424,64 @@ func Detach(ctx context.Context, state *server.DaemonState, params wire.DetachPa
 // Adopt adopts the named targets. `--all` adopts every orphan. A live holder's agent and a root (a
 // terminal, a harness session) stay out: a sweep that took them would be the opposite of deliberate.
 func Adopt(ctx context.Context, state *server.DaemonState, params wire.AdoptParams) (wire.AdoptResult, error) {
-	db := state.Store.Get()
 	orchID, err := actorOrDie(params.Actor)
 	if err != nil {
 		return wire.AdoptResult{}, err
 	}
-	results := []adoptedAgent{}
-	if !params.All.Set || !params.All.Value {
-		targets := params.Targets
-		if len(targets) == 0 {
-			return wire.AdoptResult{}, errors.New("adopt names its targets or asks for --all")
-		}
-		for _, target := range targets {
-			adopted, err := AdoptAgent(ctx, state.Liveness, db, target, orchID, types.LeaseOptions{Now: state.Clock().UnixMilli(), Steal: params.Steal})
-			if err != nil {
-				return wire.AdoptResult{}, err
-			}
-			results = append(results, adopted)
-		}
-		return wire.AdoptResult{Results: results}, nil
+	var results []adoptedAgent
+	if params.All.Set && params.All.Value {
+		results, err = adoptAllOrphans(ctx, state, orchID)
+	} else {
+		results, err = adoptNamedTargets(ctx, state, params, orchID)
 	}
-	live, err := db.LiveAgents(ctx)
 	if err != nil {
 		return wire.AdoptResult{}, err
 	}
+	return wire.AdoptResult{Results: results}, nil
+}
+
+// adoptNamedTargets adopts each agent the request names.
+func adoptNamedTargets(ctx context.Context, state *server.DaemonState, params wire.AdoptParams, orchID string) ([]adoptedAgent, error) {
+	if len(params.Targets) == 0 {
+		return nil, errors.New("adopt names its targets or asks for --all")
+	}
+	results := []adoptedAgent{}
+	for _, target := range params.Targets {
+		adopted, err := AdoptAgent(ctx, state.Liveness, state.Store.Get(), target, orchID, types.LeaseOptions{Now: state.Clock().UnixMilli(), Steal: params.Steal})
+		if err != nil {
+			return nil, err
+		}
+		results = append(results, adopted)
+	}
+	return results, nil
+}
+
+// adoptAllOrphans adopts every live orphan other than the adopting orch itself.
+func adoptAllOrphans(ctx context.Context, state *server.DaemonState, orchID string) ([]adoptedAgent, error) {
+	db := state.Store.Get()
+	live, err := db.LiveAgents(ctx)
+	if err != nil {
+		return nil, err
+	}
+	results := []adoptedAgent{}
 	for _, row := range live {
 		if row.ID == orchID {
 			continue
 		}
 		orphan, err := authority.IsOrphan(ctx, state.Liveness, db, row)
 		if err != nil {
-			return wire.AdoptResult{}, err
+			return nil, err
 		}
-		if orphan {
-			adopted, err := AdoptAgent(ctx, state.Liveness, db, row.ID, orchID, types.LeaseOptions{Now: state.Clock().UnixMilli()})
-			if err != nil {
-				return wire.AdoptResult{}, err
-			}
-			results = append(results, adopted)
+		if !orphan {
+			continue
 		}
+		adopted, err := AdoptAgent(ctx, state.Liveness, db, row.ID, orchID, types.LeaseOptions{Now: state.Clock().UnixMilli()})
+		if err != nil {
+			return nil, err
+		}
+		results = append(results, adopted)
 	}
-	return wire.AdoptResult{Results: results}, nil
+	return results, nil
 }
 
 // Orphans is what `orch adopt` lists before the caller names any: every live orphan.

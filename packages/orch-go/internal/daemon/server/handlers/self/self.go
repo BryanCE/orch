@@ -41,47 +41,71 @@ func CallerSelf(ctx context.Context, db *store.Store, book *presence.Book, param
 		return orchd.SelfResult{}, err
 	}
 	if result.View != nil {
-		views, viewErr := db.AgentViews(ctx)
-		if viewErr != nil {
-			return orchd.SelfResult{}, viewErr
+		depth, depthErr := agentDepthOf(ctx, db, self.ID)
+		if depthErr != nil {
+			return orchd.SelfResult{}, depthErr
 		}
-		lookup := make(map[string]policy.ProvenanceNode, len(views))
-		for _, view := range views {
-			lookup[view.Id] = policy.ProvenanceNode{SpawnedBy: view.SpawnedBy}
-		}
-		result.Depth = int64(policy.DepthOf(lookup, self.ID))
+		result.Depth = depth
 	}
-	row, err := db.AgentByID(ctx, self.ID)
+	stored, err := storedIdentityOf(ctx, db, book, self.ID)
 	if err != nil {
 		return orchd.SelfResult{}, err
-	}
-	if row == nil {
-		return result, nil
-	}
-	storedProcess, err := db.CallerProcess(ctx, self.ID)
-	if err != nil {
-		return orchd.SelfResult{}, err
-	}
-	stored := &orchd.StoredIdentity{SessionToken: row.SessionToken}
-	if row.ClaimedAt.Set {
-		claimedAt := row.ClaimedAt.Value
-		stored.ClaimedAt = orchd.Some(claimedAt)
-	}
-	if storedProcess != nil {
-		host, hostErr := db.HostByID(ctx, orchd.HostId(storedProcess.Host))
-		if hostErr != nil {
-			return orchd.SelfResult{}, hostErr
-		}
-		entry, presenceErr := book.PresenceEntry(ctx, self.ID)
-		if presenceErr != nil {
-			return orchd.SelfResult{}, presenceErr
-		}
-		liveness := orchd.LivenessDead
-		if entry != nil {
-			liveness = entry.Liveness
-		}
-		stored.Process = &orchd.StoredProcess{Host: host, Liveness: liveness, Pid: storedProcess.Pid, Since: float64(storedProcess.Since), StartToken: storedProcess.StartToken}
 	}
 	result.Stored = stored
 	return result, nil
+}
+
+// agentDepthOf counts the ancestors of an agent through its spawn provenance.
+func agentDepthOf(ctx context.Context, db *store.Store, agentID string) (int64, error) {
+	views, err := db.AgentViews(ctx)
+	if err != nil {
+		return 0, err
+	}
+	lookup := make(map[string]policy.ProvenanceNode, len(views))
+	for _, view := range views {
+		lookup[view.Id] = policy.ProvenanceNode{SpawnedBy: view.SpawnedBy}
+	}
+	return int64(policy.DepthOf(lookup, agentID)), nil
+}
+
+// storedIdentityOf reads the agent's stored session, claim time and process. It is nil when the agent row is gone.
+func storedIdentityOf(ctx context.Context, db *store.Store, book *presence.Book, agentID string) (*orchd.StoredIdentity, error) {
+	row, err := db.AgentByID(ctx, agentID)
+	if err != nil || row == nil {
+		return nil, err
+	}
+	stored := &orchd.StoredIdentity{SessionToken: row.SessionToken}
+	if row.ClaimedAt.Set {
+		stored.ClaimedAt = orchd.Some(row.ClaimedAt.Value)
+	}
+	storedProcess, err := db.CallerProcess(ctx, agentID)
+	if err != nil {
+		return nil, err
+	}
+	if storedProcess == nil {
+		return stored, nil
+	}
+	process, err := storedProcessOf(ctx, db, book, agentID, storedProcess)
+	if err != nil {
+		return nil, err
+	}
+	stored.Process = process
+	return stored, nil
+}
+
+// storedProcessOf builds an agent's stored process with its host and current liveness.
+func storedProcessOf(ctx context.Context, db *store.Store, book *presence.Book, agentID string, storedProcess *store.StoredProcess) (*orchd.StoredProcess, error) {
+	host, err := db.HostByID(ctx, orchd.HostId(storedProcess.Host))
+	if err != nil {
+		return nil, err
+	}
+	entry, err := book.PresenceEntry(ctx, agentID)
+	if err != nil {
+		return nil, err
+	}
+	liveness := orchd.LivenessDead
+	if entry != nil {
+		liveness = entry.Liveness
+	}
+	return &orchd.StoredProcess{Host: host, Liveness: liveness, Pid: storedProcess.Pid, Since: float64(storedProcess.Since), StartToken: storedProcess.StartToken}, nil
 }

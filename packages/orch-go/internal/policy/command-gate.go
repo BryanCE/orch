@@ -377,7 +377,7 @@ func (s *shellScan) step() {
 		text, end := doubleQuoted(s.command, s.pos+1, s.found)
 		s.addWord(text)
 		s.pos = end
-	case c == '`' || (c == '$' && next == '('):
+	case startsSubstitution(c, next):
 		body, end := substitution(s.command, s.pos)
 		scanCommandLine(body, s.found)
 		s.addWord(s.command[s.pos:end])
@@ -389,11 +389,21 @@ func (s *shellScan) step() {
 	case c == ' ' || c == '\t':
 		s.endWord()
 		s.pos++
-	case c == '<' || c == '>' || (c == '&' && next == '>'):
+	case startsRedirect(c, next):
 		s.redirect(c)
 	default:
 		s.punctuate(c, next)
 	}
+}
+
+// startsSubstitution reports whether a backquote or a $( opens a command substitution.
+func startsSubstitution(c, next byte) bool {
+	return c == '`' || (c == '$' && next == '(')
+}
+
+// startsRedirect reports whether c opens a redirection operator.
+func startsRedirect(c, next byte) bool {
+	return c == '<' || c == '>' || (c == '&' && next == '>')
 }
 
 // singleQuoted adds the text up to the closing single quote as a word, unscanned.

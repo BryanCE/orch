@@ -18,25 +18,34 @@ func headerArgs(t *testing.T, c parity.Call, first int) (*types.ExtensionRole, t
 	return parity.Arg[*types.ExtensionRole](t, c, first), parity.Arg[types.WorkerHeaderContext](t, c, first+1)
 }
 
+// makeDistroGetenv is the environment a worker sees, with the WSL distro it runs in.
+func makeDistroGetenv(distro string) func(string) string {
+	return func(key string) string {
+		if key == "WSL_DISTRO_NAME" {
+			return distro
+		}
+		return ""
+	}
+}
+
+// readOptionalWorkerPlace reads the worker place the call recorded first, or nil when it was recorded as null or left out.
+func readOptionalWorkerPlace(t *testing.T, c parity.Call) *placement.WorkerPlace {
+	t.Helper()
+	if len(c.Args) > 0 && string(c.Args[0]) != "null" {
+		return parity.Arg[*placement.WorkerPlace](t, c, 0)
+	}
+	return nil
+}
+
 func TestWorkerPromptParity(t *testing.T) {
 	for _, c := range parity.Calls(t, "scripts/parity/worker-prompt.ts") {
 		switch c.Fn {
 		case "workerPlaceContext":
-			var place *placement.WorkerPlace
-			if len(c.Args) > 0 && string(c.Args[0]) != "null" {
-				place = parity.Arg[*placement.WorkerPlace](t, c, 0)
-			}
-			parity.Same(t, c, WorkerPlaceContext(place))
+			parity.Same(t, c, WorkerPlaceContext(readOptionalWorkerPlace(t, c)))
 		case "workerRules":
 			parity.Same(t, c, WorkerRules(parity.Arg[types.OrchSettings](t, c, 0)))
 		case "workerHeaderFor":
-			distro := parity.Arg[string](t, c, 0)
-			getenv := func(key string) string {
-				if key == "WSL_DISTRO_NAME" {
-					return distro
-				}
-				return ""
-			}
+			getenv := makeDistroGetenv(parity.Arg[string](t, c, 0))
 			extension, context := headerArgs(t, c, 1)
 			parity.Same(t, c, WorkerHeaderFor(getenv, extension, context))
 		case "stripWorkerHeader":
@@ -46,13 +55,7 @@ func TestWorkerPromptParity(t *testing.T) {
 		case "prepareWorkerTask":
 			parity.Same(t, c, PrepareWorkerTask(parity.Arg[string](t, c, 0)))
 		case "workerPrompt":
-			distro := parity.Arg[string](t, c, 0)
-			getenv := func(key string) string {
-				if key == "WSL_DISTRO_NAME" {
-					return distro
-				}
-				return ""
-			}
+			getenv := makeDistroGetenv(parity.Arg[string](t, c, 0))
 			extension, context := headerArgs(t, c, 3)
 			parity.Same(t, c, WorkerPrompt(getenv, parity.Arg[string](t, c, 1), parity.Arg[bool](t, c, 2), extension, context))
 		default:

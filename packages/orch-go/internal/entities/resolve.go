@@ -98,60 +98,81 @@ func nameHolders(entities []orchd.Entity, localTarget string) []orchd.Entity {
 }
 
 func matchInPool(entities []orchd.Entity, target string) (*orchd.Entity, error) {
+	exact := dedupeEntities(append(addressedEntities(entities, target), nameHolders(entities, target)...))
+	if match, err := singleEntityMatch(target, exact); match != nil || err != nil {
+		return match, err
+	}
+	suffix := dedupeEntities(suffixEntityMatches(entities, target))
+	if match, err := singleEntityMatch(target, suffix); match != nil || err != nil {
+		return match, err
+	}
+	byAgent := dedupeEntities(agentEntityMatches(entities, target))
+	return singleEntityMatch(target, byAgent)
+}
+
+// addressedEntities are the entities whose key or pane handle is exactly target.
+func addressedEntities(entities []orchd.Entity, target string) []orchd.Entity {
 	addressed := make([]orchd.Entity, 0)
 	for _, entity := range entities {
 		if entity.Key == target || (entity.PaneId.Set && entity.PaneId.Value == target) {
 			addressed = append(addressed, entity)
 		}
 	}
-	exact := dedupeEntities(append(addressed, nameHolders(entities, target)...))
-	if len(exact) == 1 {
-		return &exact[0], nil
-	}
-	if len(exact) > 1 {
-		return nil, ambiguous(target, exact)
-	}
+	return addressed
+}
 
+// suffixEntityMatches are the entities whose key or pane handle names target by its end or its start.
+func suffixEntityMatches(entities []orchd.Entity, target string) []orchd.Entity {
 	suffix := make([]orchd.Entity, 0)
 	for _, entity := range entities {
-		matched := false
-		for _, id := range []string{entity.Key, pointerString(entity.PaneId)} {
-			if id == "" {
-				continue
-			}
-			short := id
-			if index := strings.LastIndex(id, ":"); index >= 0 {
-				short = id[index+1:]
-			}
-			if id == target || strings.HasSuffix(id, ":"+target) || strings.HasPrefix(short, target) || strings.HasSuffix(id, target) {
-				matched = true
-				break
-			}
-		}
-		if matched {
+		if entityAddressMatchesSuffix(entity, target) {
 			suffix = append(suffix, entity)
 		}
 	}
-	suffix = dedupeEntities(suffix)
-	if len(suffix) == 1 {
-		return &suffix[0], nil
-	}
-	if len(suffix) > 1 {
-		return nil, ambiguous(target, suffix)
-	}
+	return suffix
+}
 
+// entityAddressMatchesSuffix reports whether the entity's key or pane handle matches target by suffix.
+func entityAddressMatchesSuffix(entity orchd.Entity, target string) bool {
+	for _, id := range []string{entity.Key, pointerString(entity.PaneId)} {
+		if idMatchesSuffix(id, target) {
+			return true
+		}
+	}
+	return false
+}
+
+// idMatchesSuffix reports whether id is target, ends with it, or starts with it after its last ":".
+func idMatchesSuffix(id string, target string) bool {
+	if id == "" {
+		return false
+	}
+	short := id
+	if index := strings.LastIndex(id, ":"); index >= 0 {
+		short = id[index+1:]
+	}
+	return id == target || strings.HasSuffix(id, ":"+target) || strings.HasPrefix(short, target) || strings.HasSuffix(id, target)
+}
+
+// agentEntityMatches are the entities whose agent id is target.
+func agentEntityMatches(entities []orchd.Entity, target string) []orchd.Entity {
 	byAgent := make([]orchd.Entity, 0)
 	for _, entity := range entities {
 		if entity.Agent.Set && entity.Agent.Value == target {
 			byAgent = append(byAgent, entity)
 		}
 	}
-	byAgent = dedupeEntities(byAgent)
-	if len(byAgent) == 1 {
-		return &byAgent[0], nil
+	return byAgent
+}
+
+// singleEntityMatch is the only entity in matches, nil when there are none, and an ambiguity error when
+// there are several.
+func singleEntityMatch(target string, matches []orchd.Entity) (*orchd.Entity, error) {
+	if len(matches) == 1 {
+		return &matches[0], nil
 	}
-	if len(byAgent) > 1 {
-		return nil, ambiguous(target, byAgent)
+	if len(matches) > 1 {
+		return nil, ambiguous(target, matches)
 	}
 	return nil, nil
 }

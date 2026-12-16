@@ -123,49 +123,63 @@ func closeHere(ctx context.Context, state *server.DaemonState, agent types.HereA
 		return types.SignalOutcomeGone, nil
 	}
 	record := wire.AgentClosedParams{Key: string(agent.ID), Actor: actor}
-	endSession := func() {
-		sessionCtx := context.WithoutCancel(ctx)
-		go func() {
-			if err := state.Sessions.End(sessionCtx, string(agent.ID)); err != nil {
-				state.Services.Logger.ForAgent(string(agent.ID)).Warn("held-session.end-failed", orchlog.Text("message", err.Error()))
-			}
-		}()
-	}
 	// An agent that is one session on a process other agents share ends with its session: the
 	// process is not its own to signal.
 	if state.Sessions.SharesProcess(string(agent.ID)) {
-		endSession()
-		if err := closeAgent(ctx, state, record); err != nil {
+		if err := recordClose(ctx, state, agent, record); err != nil {
 			return "", err
 		}
-		releaseWorktree(ctx, state, agent)
 		return types.SignalOutcomeSignalled, nil
 	}
-	target, err := links.CloseTargetOf(state.Backends, *wireTarget)
+	signalled, err := signalClose(ctx, state, *wireTarget)
 	if err != nil {
 		return "", err
+	}
+	if err := recordClose(ctx, state, agent, record); err != nil {
+		return "", err
+	}
+	if signalled {
+		return types.SignalOutcomeSignalled, nil
+	}
+	return types.SignalOutcomeGone, nil
+}
+
+// signalClose signals an agent's process and closes its pane, reporting whether anything was
+// signalled or closed by its backend.
+func signalClose(ctx context.Context, state *server.DaemonState, wireTarget orchd.CloseTarget) (bool, error) {
+	target, err := links.CloseTargetOf(state.Backends, wireTarget)
+	if err != nil {
+		return false, err
 	}
 	current, err := state.Services.Settings.Current()
 	if err != nil {
-		return "", err
+		return false, err
 	}
 	timing := links.ExitTiming{ExitPollMs: current.Timeouts.ExitPollMS, CloseExitMs: current.Timeouts.CloseExitMS}
 	attempt, err := links.AttemptClose(ctx, target, timing)
 	if err != nil {
-		return "", err
+		return false, err
 	}
 	if attempt.Failure != "" {
-		return "", fmt.Errorf("%s", attempt.Failure)
+		return false, fmt.Errorf("%s", attempt.Failure)
 	}
-	endSession()
+	return attempt.Signalled || attempt.ClosedByBackend, nil
+}
+
+// recordClose ends the agent's held session in the background, records the ending, and releases its
+// worktree when it holds no work.
+func recordClose(ctx context.Context, state *server.DaemonState, agent types.HereAgent, record wire.AgentClosedParams) error {
+	sessionCtx := context.WithoutCancel(ctx)
+	go func() {
+		if err := state.Sessions.End(sessionCtx, string(agent.ID)); err != nil {
+			state.Services.Logger.ForAgent(string(agent.ID)).Warn("held-session.end-failed", orchlog.Text("message", err.Error()))
+		}
+	}()
 	if err := closeAgent(ctx, state, record); err != nil {
-		return "", err
+		return err
 	}
 	releaseWorktree(ctx, state, agent)
-	if attempt.Signalled || attempt.ClosedByBackend {
-		return types.SignalOutcomeSignalled, nil
-	}
-	return types.SignalOutcomeGone, nil
+	return nil
 }
 
 // CloseAnywhere answers `agent-closed`: end an agent where it runs and record the ending. One on a

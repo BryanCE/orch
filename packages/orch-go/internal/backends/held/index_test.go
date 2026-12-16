@@ -87,6 +87,13 @@ func TestHeldPidReadsOnlyPositivePids(t *testing.T) {
 
 func TestBackendOffersAndRefusesToSpawn(t *testing.T) {
 	backend := NewHeldBackend(nil)
+	checkHeldBackendOffers(t, backend)
+	checkHeldBackendRefusesSpawn(t, backend)
+	checkHeldBackendRoles(t, backend)
+}
+
+// checkHeldBackendOffers checks the backend's ID, its stdio offers, availability and session placement.
+func checkHeldBackendOffers(t *testing.T, backend *heldBackend) {
 	if backend.ID() != types.BackendIdHeld {
 		t.Fatalf("ID = %s", backend.ID())
 	}
@@ -99,10 +106,18 @@ func TestBackendOffersAndRefusesToSpawn(t *testing.T) {
 	if backend.IsInsideSession() {
 		t.Fatal("a held agent is never inside a session")
 	}
+}
+
+// checkHeldBackendRefusesSpawn checks that the backend refuses to spawn a claude agent.
+func checkHeldBackendRefusesSpawn(t *testing.T, backend *heldBackend) {
 	_, err := backend.Spawn(context.Background(), types.AgentAdapter{Id: "claude"}, types.BackendSpawnOpts{})
 	if err == nil || !strings.HasPrefix(err.Error(), "cannot spawn a held claude agent here: only orchd holds a PTY") {
 		t.Fatalf("Spawn error = %v", err)
 	}
+}
+
+// checkHeldBackendRoles checks which pane roles the backend has.
+func checkHeldBackendRoles(t *testing.T, backend *heldBackend) {
 	if backend.Identity() != nil || backend.Roles().Placement != nil || backend.Roles().LogPruning != nil || backend.Roles().Screen != nil {
 		t.Fatal("a held agent has no pane roles")
 	}

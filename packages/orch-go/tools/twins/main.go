@@ -194,6 +194,17 @@ func structsOf(file *ast.File, dir string, declared typeTable) []shape {
 
 // enumsOf is each named type of file with at least two typed string constants, keyed by its constant values.
 func enumsOf(file *ast.File, dir string) []shape {
+	found := []shape{}
+	for name, texts := range enumConstTexts(file) {
+		if len(texts) >= 2 {
+			found = append(found, shape{dir: dir, name: name, keys: sortedKeys(texts, kindUnknown)})
+		}
+	}
+	return found
+}
+
+// enumConstTexts is the string value of each typed string constant of file, keyed by its type name.
+func enumConstTexts(file *ast.File) map[string][]string {
 	values := map[string][]string{}
 	for _, declaration := range file.Decls {
 		group, ok := declaration.(*ast.GenDecl)
@@ -215,13 +226,7 @@ func enumsOf(file *ast.File, dir string) []shape {
 			}
 		}
 	}
-	found := []shape{}
-	for name, texts := range values {
-		if len(texts) >= 2 {
-			found = append(found, shape{dir: dir, name: name, keys: sortedKeys(texts, kindUnknown)})
-		}
-	}
-	return found
+	return values
 }
 
 func sortedKeys(names []string, fieldKind kind) []key {

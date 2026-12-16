@@ -500,6 +500,22 @@ func (r herdrGroupHome) Move(ctx context.Context, request types.MoveRequest[herd
 		}
 		return fmt.Errorf("herdr refused to move %s into %s: %s", request.Handle, request.Group.Value, reason)
 	}
+	return r.bounceAndReseatPane(request, against)
+}
+
+// moveToNewTab moves a pane without a group into a tab of its own, labeled when the request carries a label.
+func (r herdrGroupHome) moveToNewTab(request types.MoveRequest[herdrHandle]) error {
+	args := []string{"pane", "move", string(request.Handle), "--new-tab", "--no-focus"}
+	if request.Label.Set && request.Label.Value != "" {
+		args = append(args, "--label", request.Label.Value)
+	}
+	_, err := backends.ReadCliJSON(r.herdr.cli.JSON, "herdr", args, parse[moveReply])
+	return err
+}
+
+// bounceAndReseatPane moves a pane that herdr refused to move within its own tab out to a new tab, then
+// moves it back into the group beside the target.
+func (r herdrGroupHome) bounceAndReseatPane(request types.MoveRequest[herdrHandle], against *herdrHandle) error {
 	bounced, err := backends.ReadCliJSON(r.herdr.cli.JSON, "herdr", []string{"pane", "move", string(request.Handle), "--new-tab", "--no-focus"}, parse[moveReply])
 	if err != nil {
 		return err

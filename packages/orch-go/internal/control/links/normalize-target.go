@@ -31,6 +31,27 @@ func NormalizeControlTarget(ctx context.Context, db *store.Store, book *presence
 	if err != nil {
 		return "", err
 	}
+	matches, err := matchingAgentViews(ctx, db, target, views)
+	if err != nil {
+		return "", err
+	}
+	resolved, err := preferLiveAgentViews(ctx, book, matches)
+	if err != nil {
+		return "", err
+	}
+	keys := uniqueAgentViewIDs(resolved)
+	if len(keys) == 1 {
+		return keys[0], nil
+	}
+	if len(keys) > 1 {
+		return "", fmt.Errorf("control target %s is ambiguous: %s", target, strings.Join(keys, ", "))
+	}
+	return "", fmt.Errorf("control target %s does not resolve to a presence identity", target)
+}
+
+// matchingAgentViews keeps the views the target names by agent name, or by handle when the handle's agent
+// is here.
+func matchingAgentViews(ctx context.Context, db *store.Store, target string, views []orchd.AgentView) ([]orchd.AgentView, error) {
 	matches := make([]orchd.AgentView, 0)
 	for _, candidate := range views {
 		handleMatches := candidate.Environment.Handle.Set && candidate.Environment.Handle.Value == target
@@ -40,7 +61,7 @@ func NormalizeControlTarget(ctx context.Context, db *store.Store, book *presence
 		if candidate.Name != target && handleMatches {
 			here, err := processplace.HereAgentIfAny(ctx, db, candidate.Id)
 			if err != nil {
-				return "", err
+				return nil, err
 			}
 			if here == nil {
 				continue
@@ -48,9 +69,14 @@ func NormalizeControlTarget(ctx context.Context, db *store.Store, book *presence
 		}
 		matches = append(matches, candidate)
 	}
+	return matches, nil
+}
+
+// preferLiveAgentViews keeps the matches with a live presence, or every match when none is live.
+func preferLiveAgentViews(ctx context.Context, book *presence.Book, matches []orchd.AgentView) ([]orchd.AgentView, error) {
 	presenceByAgent, err := book.LoadPresence(ctx)
 	if err != nil {
-		return "", err
+		return nil, err
 	}
 	live := make([]orchd.AgentView, 0, len(matches))
 	for _, candidate := range matches {
@@ -59,23 +85,21 @@ func NormalizeControlTarget(ctx context.Context, db *store.Store, book *presence
 			live = append(live, candidate)
 		}
 	}
-	resolved := matches
 	if len(live) > 0 {
-		resolved = live
+		return live, nil
 	}
-	keys := make([]string, 0, len(resolved))
-	seen := make(map[string]struct{}, len(resolved))
-	for _, candidate := range resolved {
+	return matches, nil
+}
+
+// uniqueAgentViewIDs returns the agent ids of the views, each id once, in order.
+func uniqueAgentViewIDs(views []orchd.AgentView) []string {
+	keys := make([]string, 0, len(views))
+	seen := make(map[string]struct{}, len(views))
+	for _, candidate := range views {
 		if _, ok := seen[candidate.Id]; !ok {
 			seen[candidate.Id] = struct{}{}
 			keys = append(keys, candidate.Id)
 		}
 	}
-	if len(keys) == 1 {
-		return keys[0], nil
-	}
-	if len(keys) > 1 {
-		return "", fmt.Errorf("control target %s is ambiguous: %s", target, strings.Join(keys, ", "))
-	}
-	return "", fmt.Errorf("control target %s does not resolve to a presence identity", target)
+	return keys
 }

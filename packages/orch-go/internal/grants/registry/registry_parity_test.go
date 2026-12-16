@@ -41,28 +41,41 @@ func TestRegistryParity(t *testing.T) {
 				t.Fatal(err)
 			}
 			var guard types.Guard = composed
-			if call.Fn == "guardFor.signing" || call.Fn == "guardFor.signer" || call.Fn == "guardFor.pending" || call.Fn == "guardFor.approve" {
+			if agentGuardCalls[call.Fn] {
 				guard, err = GuardFor(ctx, orchDir, db, settings, "agent-without-origin", func() time.Time { return time.UnixMilli(100) }, getenv, nil, "", "linux", "amd64", runner)
 				if err != nil {
 					t.Fatal(err)
 				}
 			}
-			switch call.Fn {
-			case "guardOf.signing", "guardFor.signing":
-				got, callErr := guard.Signing(ctx)
-				parity.SameResult(t, call, got, callErr)
-			case "guardOf.signer", "guardFor.signer":
-				got, callErr := guard.Signer(ctx)
-				parity.SameResult(t, call, got, callErr)
-			case "guardOf.pending", "guardFor.pending":
-				got, callErr := guard.Pending(ctx)
-				parity.SameResult(t, call, got, callErr)
-			case "guardOf.approve", "guardFor.approve":
-				got, callErr := guard.Approve(ctx, "missing-request")
-				parity.SameResult(t, call, got, callErr)
-			default:
-				t.Fatalf("unknown parity function %q", call.Fn)
-			}
+			checkRegistryCall(ctx, t, guard, call)
 		})
+	}
+}
+
+// agentGuardCalls are the parity calls that run against a guard for an agent with no origin.
+var agentGuardCalls = map[string]bool{
+	"guardFor.signing": true,
+	"guardFor.signer":  true,
+	"guardFor.pending": true,
+	"guardFor.approve": true,
+}
+
+// checkRegistryCall runs one parity call's guard method and compares its result with the TypeScript one.
+func checkRegistryCall(ctx context.Context, t *testing.T, guard types.Guard, call parity.Call) {
+	switch call.Fn {
+	case "guardOf.signing", "guardFor.signing":
+		got, callErr := guard.Signing(ctx)
+		parity.SameResult(t, call, got, callErr)
+	case "guardOf.signer", "guardFor.signer":
+		got, callErr := guard.Signer(ctx)
+		parity.SameResult(t, call, got, callErr)
+	case "guardOf.pending", "guardFor.pending":
+		got, callErr := guard.Pending(ctx)
+		parity.SameResult(t, call, got, callErr)
+	case "guardOf.approve", "guardFor.approve":
+		got, callErr := guard.Approve(ctx, "missing-request")
+		parity.SameResult(t, call, got, callErr)
+	default:
+		t.Fatalf("unknown parity function %q", call.Fn)
 	}
 }

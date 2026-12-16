@@ -70,51 +70,74 @@ func decodeValue(decoder *json.Decoder) (*Value, error) {
 	case string:
 		return &Value{Kind: String, Str: typed}, nil
 	case json.Number:
-		number, err := strconv.ParseFloat(typed.String(), 64)
-		if err != nil && !math.IsInf(number, 0) {
-			return nil, err
-		}
-		return &Value{Kind: Number, Num: number}, nil
+		return parseNumberValue(typed)
 	case json.Delim:
 		if typed == '[' {
-			array := &Value{Kind: Array, Items: []*Value{}}
-			for decoder.More() {
-				item, err := decodeValue(decoder)
-				if err != nil {
-					return nil, err
-				}
-				array.Items = append(array.Items, item)
-			}
-			_, err := decoder.Token()
-			return array, err
+			return decodeArrayValue(decoder)
 		}
-		object := &Value{Kind: Object, Fields: map[string]*Value{}}
-		for decoder.More() {
-			keyToken, err := decoder.Token()
-			if err != nil {
-				return nil, err
-			}
-			var key string
-			switch held := keyToken.(type) {
-			case string:
-				key = held
-			case json.Delim, bool, float64, json.Number, nil:
-				return nil, fmt.Errorf("schema: object key is not a string")
-			}
-			field, err := decodeValue(decoder)
-			if err != nil {
-				return nil, err
-			}
-			if _, seen := object.Fields[key]; !seen {
-				object.Keys = append(object.Keys, key)
-			}
-			object.Fields[key] = field
-		}
-		object.Keys = javascriptKeyOrder(object.Keys)
-		_, err := decoder.Token()
-		return object, err
+		return decodeObjectValue(decoder)
 	}
 	return nil, fmt.Errorf("schema: unexpected token %v", token)
+}
+
+// parseNumberValue reads a JSON number token as a Number value; an out-of-range number keeps its infinity.
+func parseNumberValue(number json.Number) (*Value, error) {
+	parsed, err := strconv.ParseFloat(number.String(), 64)
+	if err != nil && !math.IsInf(parsed, 0) {
+		return nil, err
+	}
+	return &Value{Kind: Number, Num: parsed}, nil
+}
+
+// decodeArrayValue reads the items of an array whose opening bracket is already consumed.
+func decodeArrayValue(decoder *json.Decoder) (*Value, error) {
+	array := &Value{Kind: Array, Items: []*Value{}}
+	for decoder.More() {
+		item, err := decodeValue(decoder)
+		if err != nil {
+			return nil, err
+		}
+		array.Items = append(array.Items, item)
+	}
+	_, err := decoder.Token()
+	return array, err
+}
+
+// decodeObjectValue reads the fields of an object whose opening brace is already consumed.
+func decodeObjectValue(decoder *json.Decoder) (*Value, error) {
+	object := &Value{Kind: Object, Fields: map[string]*Value{}}
+	for decoder.More() {
+		key, err := readObjectKey(decoder)
+		if err != nil {
+			return nil, err
+		}
+		field, err := decodeValue(decoder)
+		if err != nil {
+			return nil, err
+		}
+		if _, seen := object.Fields[key]; !seen {
+			object.Keys = append(object.Keys, key)
+		}
+		object.Fields[key] = field
+	}
+	object.Keys = javascriptKeyOrder(object.Keys)
+	_, err := decoder.Token()
+	return object, err
+}
+
+// readObjectKey reads the next token as an object key, which must be a string.
+func readObjectKey(decoder *json.Decoder) (string, error) {
+	keyToken, err := decoder.Token()
+	if err != nil {
+		return "", err
+	}
+	switch held := keyToken.(type) {
+	case string:
+		return held, nil
+	case json.Delim, bool, float64, json.Number, nil:
+		return "", fmt.Errorf("schema: object key is not a string")
+	}
+	return "", nil
 }
 
 // javascriptKeyOrder puts keys that are array indexes first, in ascending order, and leaves the rest
@@ -232,49 +255,64 @@ func writeValue(out *strings.Builder, v *Value, indent string, depth int) {
 	case Bool:
 		out.WriteString(strconv.FormatBool(v.Bool))
 	case Number:
-		if math.IsInf(v.Num, 0) || math.IsNaN(v.Num) {
-			out.WriteString("null")
-		} else {
-			out.WriteString(js.Number(v.Num))
-		}
+		writeNumber(out, v.Num)
 	case String:
 		out.WriteString(js.Quote(v.Str))
 	case Array:
-		if len(v.Items) == 0 {
-			out.WriteString("[]")
-			return
-		}
-		out.WriteByte('[')
-		for i, item := range v.Items {
-			if i > 0 {
-				out.WriteByte(',')
-			}
-			writeLineBreak(out, indent, depth+1)
-			writeValue(out, item, indent, depth+1)
-		}
-		writeLineBreak(out, indent, depth)
-		out.WriteByte(']')
+		writeArrayValue(out, v, indent, depth)
 	case Object:
-		if len(v.Keys) == 0 {
-			out.WriteString("{}")
-			return
-		}
-		out.WriteByte('{')
-		for i, key := range v.Keys {
-			if i > 0 {
-				out.WriteByte(',')
-			}
-			writeLineBreak(out, indent, depth+1)
-			out.WriteString(js.Quote(key))
-			out.WriteByte(':')
-			if indent != "" {
-				out.WriteByte(' ')
-			}
-			writeValue(out, v.Fields[key], indent, depth+1)
-		}
-		writeLineBreak(out, indent, depth)
-		out.WriteByte('}')
+		writeObjectValue(out, v, indent, depth)
 	}
+}
+
+// writeNumber writes a finite number the way JavaScript does; NaN and infinities become null.
+func writeNumber(out *strings.Builder, number float64) {
+	if math.IsInf(number, 0) || math.IsNaN(number) {
+		out.WriteString("null")
+		return
+	}
+	out.WriteString(js.Number(number))
+}
+
+// writeArrayValue writes the items of an array, one to a line when indent is set.
+func writeArrayValue(out *strings.Builder, v *Value, indent string, depth int) {
+	if len(v.Items) == 0 {
+		out.WriteString("[]")
+		return
+	}
+	out.WriteByte('[')
+	for i, item := range v.Items {
+		if i > 0 {
+			out.WriteByte(',')
+		}
+		writeLineBreak(out, indent, depth+1)
+		writeValue(out, item, indent, depth+1)
+	}
+	writeLineBreak(out, indent, depth)
+	out.WriteByte(']')
+}
+
+// writeObjectValue writes the fields of an object in key order, one to a line when indent is set.
+func writeObjectValue(out *strings.Builder, v *Value, indent string, depth int) {
+	if len(v.Keys) == 0 {
+		out.WriteString("{}")
+		return
+	}
+	out.WriteByte('{')
+	for i, key := range v.Keys {
+		if i > 0 {
+			out.WriteByte(',')
+		}
+		writeLineBreak(out, indent, depth+1)
+		out.WriteString(js.Quote(key))
+		out.WriteByte(':')
+		if indent != "" {
+			out.WriteByte(' ')
+		}
+		writeValue(out, v.Fields[key], indent, depth+1)
+	}
+	writeLineBreak(out, indent, depth)
+	out.WriteByte('}')
 }
 
 // writeLineBreak starts a new line indented to depth; compact output has no line breaks.

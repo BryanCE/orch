@@ -143,46 +143,9 @@ func PlanSpawn(backends *registry.Registry, params wire.SpawnParams, settings ty
 	if backend == nil {
 		backend = requested.Backend
 	}
-	agents := make([]SpawnAgentPlan, 0, len(params.Agents))
-	for _, agent := range params.Agents {
-		var requestedForm orchd.Optional[types.FormId]
-		if params.Form.Set {
-			requestedForm = orchd.Some(types.FormId(params.Form.Value))
-		}
-		plan := SpawnAgentPlan{
-			RequestedForm: requestedForm, Name: agent.Name, Adapter: types.AdapterId(agent.Harness), Model: agent.Model,
-			Thinking: types.ThinkingLevel(agent.Thinking), Prompt: agent.Prompt, Backend: backend, ReadOnly: agent.ReadOnly,
-		}
-		// A far agent's launch is built on its host, which refuses what it cannot run.
-		if params.Host.Set {
-			plan.Form = orchd.Optional[orchd.FormId]{}
-			agents = append(agents, plan)
-			continue
-		}
-		adapter, err := admission.ResolveAdapterOrDie(string(agent.Harness), packageRoot, book)
-		if err != nil {
-			return SpawnSettings{}, err
-		}
-		// Refused here, before anything is made, as its launch would refuse it.
-		if err := launch.RequireReadOnlyAble(adapter, agent.Name, agent.ReadOnly, refusal.NewSpawnRefusalError, packageRoot, book); err != nil {
-			return SpawnSettings{}, err
-		}
-		held, err := backends.Backend(types.BackendIdHeld)
-		if err != nil {
-			return SpawnSettings{}, err
-		}
-		heldBackend, err := registry.AgentBackend(context.Background(), held)
-		if err != nil {
-			return SpawnSettings{}, err
-		}
-		selected, err := SelectSpawnForm(requestedForm, settings.Defaults.Forms, adapter, backend, heldBackend)
-		if err != nil {
-			return SpawnSettings{}, err
-		}
-		form := selected.Form
-		plan.Form = orchd.Some(form)
-		plan.Backend = selected.Backend
-		agents = append(agents, plan)
+	agents, err := planSpawnAgents(backends, params, settings, backend, packageRoot, book)
+	if err != nil {
+		return SpawnSettings{}, err
 	}
 	if len(agents) == 0 {
 		return SpawnSettings{}, refusal.NewSpawnRefusalError("spawn requires at least one agent")
@@ -213,4 +176,63 @@ func PlanSpawn(backends *registry.Registry, params wire.SpawnParams, settings ty
 		Fleet:         settings.Fleet,
 		Tiling:        settings.Tiling,
 	}, nil
+}
+
+// planSpawnAgents plans each agent a spawn launches, on the backend the spawn runs on.
+func planSpawnAgents(backends *registry.Registry, params wire.SpawnParams, settings types.OrchSettings, backend types.Backend[types.BackendHandle], packageRoot string, book *presence.Book) ([]SpawnAgentPlan, error) {
+	agents := make([]SpawnAgentPlan, 0, len(params.Agents))
+	for _, agent := range params.Agents {
+		plan, err := planSpawnAgent(backends, params, settings, backend, packageRoot, book, agent)
+		if err != nil {
+			return nil, err
+		}
+		agents = append(agents, plan)
+	}
+	return agents, nil
+}
+
+// planSpawnAgent plans one agent a spawn launches: its form and backend when it runs here, and nothing
+// more when it runs on a linked host.
+func planSpawnAgent(backends *registry.Registry, params wire.SpawnParams, settings types.OrchSettings, backend types.Backend[types.BackendHandle], packageRoot string, book *presence.Book, agent orchd.SpawnAgent) (SpawnAgentPlan, error) {
+	var requestedForm orchd.Optional[types.FormId]
+	if params.Form.Set {
+		requestedForm = orchd.Some(types.FormId(params.Form.Value))
+	}
+	plan := SpawnAgentPlan{
+		RequestedForm: requestedForm, Name: agent.Name, Adapter: types.AdapterId(agent.Harness), Model: agent.Model,
+		Thinking: types.ThinkingLevel(agent.Thinking), Prompt: agent.Prompt, Backend: backend, ReadOnly: agent.ReadOnly,
+	}
+	// A far agent's launch is built on its host, which refuses what it cannot run.
+	if params.Host.Set {
+		plan.Form = orchd.Optional[orchd.FormId]{}
+		return plan, nil
+	}
+	adapter, err := admission.ResolveAdapterOrDie(string(agent.Harness), packageRoot, book)
+	if err != nil {
+		return SpawnAgentPlan{}, err
+	}
+	// Refused here, before anything is made, as its launch would refuse it.
+	if err := launch.RequireReadOnlyAble(adapter, agent.Name, agent.ReadOnly, refusal.NewSpawnRefusalError, packageRoot, book); err != nil {
+		return SpawnAgentPlan{}, err
+	}
+	selected, err := selectAgentForm(backends, requestedForm, settings, adapter, backend)
+	if err != nil {
+		return SpawnAgentPlan{}, err
+	}
+	plan.Form = orchd.Some(selected.Form)
+	plan.Backend = selected.Backend
+	return plan, nil
+}
+
+// selectAgentForm picks the form an agent runs and the backend that holds it, matched against the held backend.
+func selectAgentForm(backends *registry.Registry, requested orchd.Optional[types.FormId], settings types.OrchSettings, adapter types.AgentAdapter, backend types.Backend[types.BackendHandle]) (selectedForm, error) {
+	held, err := backends.Backend(types.BackendIdHeld)
+	if err != nil {
+		return selectedForm{}, err
+	}
+	heldBackend, err := registry.AgentBackend(context.Background(), held)
+	if err != nil {
+		return selectedForm{}, err
+	}
+	return SelectSpawnForm(requested, settings.Defaults.Forms, adapter, backend, heldBackend)
 }

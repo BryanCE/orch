@@ -224,6 +224,28 @@ func keptAfterEnding(ctx context.Context, db *store.Store, agentID string, keepM
 // reference holding, never a failure. It answers with the ids removed.
 func (book *Book) ReapDeadAgentRecords(ctx context.Context, prompts *control.Prompts, keepMs, now int64) ([]string, error) {
 	db := book.db()
+	dead, err := book.deadAgentsToReap(ctx, db, keepMs, now)
+	if err != nil {
+		return nil, err
+	}
+	removed := []string{}
+	for len(dead) > 0 {
+		leaves, reaped, err := reapLeafWave(ctx, db, prompts, dead)
+		if err != nil {
+			return nil, err
+		}
+		if len(leaves) == 0 {
+			break
+		}
+		removed = append(removed, reaped...)
+		dead = withoutIDs(dead, leaves)
+	}
+	return removed, nil
+}
+
+// deadAgentsToReap lists the agents whose process is gone and that ended at least keepMs before now, and whose
+// records are still here.
+func (book *Book) deadAgentsToReap(ctx context.Context, db *store.Store, keepMs, now int64) ([]string, error) {
 	presence, err := book.PresenceList(ctx)
 	if err != nil {
 		return nil, err
@@ -246,39 +268,44 @@ func (book *Book) ReapDeadAgentRecords(ctx context.Context, prompts *control.Pro
 			dead = append(dead, entry.Key)
 		}
 	}
-	removed := []string{}
-	for len(dead) > 0 {
-		referenced, err := spawnerIDs(ctx, db)
-		if err != nil {
-			return nil, err
-		}
-		leaves := []string{}
-		for _, id := range dead {
-			if _, named := referenced[id]; !named {
-				leaves = append(leaves, id)
-			}
-		}
-		if len(leaves) == 0 {
-			break
-		}
-		for _, id := range leaves {
-			if err := ReapAgentRecord(ctx, db, prompts, id); err != nil {
-				if !isForeignKeyRefusal(err) {
-					return nil, err
-				}
-				continue
-			}
-			removed = append(removed, id)
-		}
-		remaining := []string{}
-		for _, id := range dead {
-			if !contains(leaves, id) {
-				remaining = append(remaining, id)
-			}
-		}
-		dead = remaining
+	return dead, nil
+}
+
+// reapLeafWave reaps every dead agent that no remaining row points at. It answers with the agents it found
+// unreferenced, and the ids it removed; a foreign key refusal leaves that agent for a later sweep.
+func reapLeafWave(ctx context.Context, db *store.Store, prompts *control.Prompts, dead []string) ([]string, []string, error) {
+	referenced, err := spawnerIDs(ctx, db)
+	if err != nil {
+		return nil, nil, err
 	}
-	return removed, nil
+	leaves := []string{}
+	for _, id := range dead {
+		if _, named := referenced[id]; !named {
+			leaves = append(leaves, id)
+		}
+	}
+	removed := []string{}
+	for _, id := range leaves {
+		if err := ReapAgentRecord(ctx, db, prompts, id); err != nil {
+			if !isForeignKeyRefusal(err) {
+				return nil, nil, err
+			}
+			continue
+		}
+		removed = append(removed, id)
+	}
+	return leaves, removed, nil
+}
+
+// withoutIDs is the ids of list that are not in drop, in their order.
+func withoutIDs(list, drop []string) []string {
+	remaining := []string{}
+	for _, id := range list {
+		if !contains(drop, id) {
+			remaining = append(remaining, id)
+		}
+	}
+	return remaining
 }
 
 // contains is whether list holds value.
@@ -524,36 +551,17 @@ func (book *Book) heldPresenceOf(ctx context.Context, db *store.Store) (*heldPre
 		return nil, err
 	}
 	current := &heldPresence{
-		statuses:  make(map[string]orchd.AgentStatusRow, len(statusRows)),
+		statuses:  statusesByAgent(statusRows),
 		results:   results,
 		settled:   settled,
 		places:    map[string]types.AgentPlace{},
 		processes: map[string]store.StoredProcess{},
 		liveness:  map[string]orchd.Liveness{},
 	}
-	for _, row := range statusRows {
-		current.statuses[row.AgentId] = row
-	}
 	for agentID, location := range locations {
-		place, err := processplace.PlaceLocation(agentID, location, linked)
-		if err != nil {
+		if err := book.placeHeldAgent(ctx, db, current, agentID, location, linked, recorded); err != nil {
 			return nil, err
 		}
-		var process *store.StoredProcess
-		switch place.(type) {
-		case types.HereAgentPlace:
-			if found, ok := recorded[agentID]; ok {
-				process = &found
-				current.processes[agentID] = found
-			}
-		case types.LinkedAgentPlace, types.UnreachableAgentPlace:
-		}
-		liveness, err := book.livenessOf(ctx, db, agentID, place, process, linked)
-		if err != nil {
-			return nil, err
-		}
-		current.places[agentID] = place
-		current.liveness[agentID] = liveness
 	}
 	book.heldMu.Lock()
 	if existing, ok := book.held[db]; ok {
@@ -573,6 +581,40 @@ func (book *Book) heldPresenceOf(ctx context.Context, db *store.Store) (*heldPre
 		}
 	})
 	return current, nil
+}
+
+// statusesByAgent indexes the status rows by the agent each one belongs to.
+func statusesByAgent(rows []orchd.AgentStatusRow) map[string]orchd.AgentStatusRow {
+	statuses := make(map[string]orchd.AgentStatusRow, len(rows))
+	for _, row := range rows {
+		statuses[row.AgentId] = row
+	}
+	return statuses
+}
+
+// placeHeldAgent records where one agent is, the process it runs as when that process is here, and whether it
+// is alive, into the held presence.
+func (book *Book) placeHeldAgent(ctx context.Context, db *store.Store, current *heldPresence, agentID string, location types.AgentLocation, linked map[orchd.HostId]store.LinkedHost, recorded map[string]store.StoredProcess) error {
+	place, err := processplace.PlaceLocation(agentID, location, linked)
+	if err != nil {
+		return err
+	}
+	var process *store.StoredProcess
+	switch place.(type) {
+	case types.HereAgentPlace:
+		if found, ok := recorded[agentID]; ok {
+			process = &found
+			current.processes[agentID] = found
+		}
+	case types.LinkedAgentPlace, types.UnreachableAgentPlace:
+	}
+	liveness, err := book.livenessOf(ctx, db, agentID, place, process, linked)
+	if err != nil {
+		return err
+	}
+	current.places[agentID] = place
+	current.liveness[agentID] = liveness
+	return nil
 }
 
 // applyRun applies a recorded run to the held presence. A run with a text result is the newest for its agent. A

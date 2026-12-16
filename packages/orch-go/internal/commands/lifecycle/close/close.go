@@ -215,30 +215,9 @@ func CmdAbort(ctx context.Context, services types.Services, args []string) error
 	if err != nil {
 		return err
 	}
-	switch kind {
-	case orchd.AbortedKindAnswer:
-		answer, err := result.AsAnswer()
-		if err != nil {
-			return err
-		}
-		if asJSON {
-			raw, err := json.Marshal(result)
-			if err != nil {
-				return err
-			}
-			commands.Stdout.Print(fmt.Sprintf("%s\n", raw))
-		} else {
-			commands.Stdout.Print(fmt.Sprintf("%s\n", answer.Text))
-		}
-		return nil
-	case orchd.AbortedKindAborted:
-		if asJSON {
-			commands.Stdout.Print(orchjson.Text(orchd.AbortOutput{Target: resolved.Key, Aborted: true}, false) + "\n")
-		} else {
-			commands.Stdout.Print(fmt.Sprintf("Aborted %s.\n", commands.LifecycleTargetName(resolved)))
-		}
-	default:
-		return fmt.Errorf("abort: unknown outcome kind %q", kind)
+	answered, err := printAbortOutcome(result, kind, resolved, asJSON)
+	if err != nil || answered {
+		return err
 	}
 	// The text is a message: the cancelled turn is gone, and this is what runs instead.
 	if text != "" {
@@ -249,4 +228,45 @@ func CmdAbort(ctx context.Context, services types.Services, args []string) error
 		return control.CmdMessage(ctx, client, message)
 	}
 	return nil
+}
+
+// printAbortOutcome prints the daemon's abort outcome: the answer it returned, or the aborted target.
+// answered reports that the outcome was an answer, which ends the abort without a follow-up message.
+func printAbortOutcome(result wire.AbortResult, kind orchd.AbortedKind, resolved commands.ResolvedLifecycle, asJSON bool) (answered bool, err error) {
+	switch kind {
+	case orchd.AbortedKindAnswer:
+		return true, printAbortAnswer(result, asJSON)
+	case orchd.AbortedKindAborted:
+		printAbortedTarget(resolved, asJSON)
+		return false, nil
+	default:
+		return false, fmt.Errorf("abort: unknown outcome kind %q", kind)
+	}
+}
+
+// printAbortAnswer prints the abort answer, as JSON of the whole result when asJSON is set.
+func printAbortAnswer(result wire.AbortResult, asJSON bool) error {
+	answer, err := result.AsAnswer()
+	if err != nil {
+		return err
+	}
+	if !asJSON {
+		commands.Stdout.Print(fmt.Sprintf("%s\n", answer.Text))
+		return nil
+	}
+	raw, err := json.Marshal(result)
+	if err != nil {
+		return err
+	}
+	commands.Stdout.Print(fmt.Sprintf("%s\n", raw))
+	return nil
+}
+
+// printAbortedTarget reports that the target was aborted, as JSON when asJSON is set.
+func printAbortedTarget(resolved commands.ResolvedLifecycle, asJSON bool) {
+	if asJSON {
+		commands.Stdout.Print(orchjson.Text(orchd.AbortOutput{Target: resolved.Key, Aborted: true}, false) + "\n")
+		return
+	}
+	commands.Stdout.Print(fmt.Sprintf("Aborted %s.\n", commands.LifecycleTargetName(resolved)))
 }

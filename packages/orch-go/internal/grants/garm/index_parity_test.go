@@ -23,78 +23,94 @@ func TestGarmIndexParity(t *testing.T) {
 				Mode   string `json:"mode"`
 			}](t, call, 0)
 			commands := make([]map[string]any, 0)
-			runner := func(_ context.Context, command run.Command) ([]byte, error) {
-				var input map[string]any
-				var request struct {
-					Op string `json:"op"`
-				}
-				if err := json.Unmarshal([]byte(command.Input), &input); err != nil {
-					return nil, err
-				}
-				if err := json.Unmarshal([]byte(command.Input), &request); err != nil {
-					return nil, err
-				}
-				commands = append(commands, map[string]any{"args": command.Args, "input": input})
-				switch test.Mode {
-				case "unstarted":
-					return nil, errors.New("no such file")
-				case "exit":
-					return nil, &exec.ExitError{Stderr: []byte("pin wrong")}
-				case "refused":
-					return []byte(`{"refused":{"code":"not-approved","message":"nobody signed"}}`), nil
-				case "shape":
-					return []byte(`{"ok":"wrong shape"}`), nil
-				}
-				replies := map[string]any{
-					"state": map[string]any{"signing": nil}, "pending": map[string]any{"requests": []any{}},
-					"request": map[string]any{"request": map[string]any{"id": "r1", "action": map[string]any{"kind": "command.run", "params": map[string]string{"cmd": "ls"}}, "by": nil, "at": 5}, "new": true},
-					"admit":   map[string]any{"granted": true}, "spend": map[string]any{"spent": true},
-					"approve": map[string]any{"id": "r1", "expires": 500}, "deny": map[string]any{"id": "r1"},
-					"challenge":      map[string]any{"id": "r1", "nonce": "n1", "action": map[string]any{"kind": "command.run", "params": map[string]string{"cmd": "ls"}}, "expires": 500, "signer": map[string]any{"signer": "pin", "key_name": "primary"}},
-					"approve-signed": map[string]any{"id": "r1", "expires": 500}, "set-signing": map[string]any{"state": "ready", "key_name": "primary"},
-				}
-				return json.Marshal(map[string]any{"ok": replies[request.Op]})
-			}
+			runner := garmParityRunner(test.Mode, &commands)
 			settings := types.GrantSettings{KeyName: "primary", ChallengeTTLMS: 1000, CallTimeoutMS: 1000, ApprovalTTLMS: 500}
 			garm := GarmOf(types.OrchDir("/orch"), settings, "/bin/garm", []string{"PATH=/bin"}, runner)
 			action := types.GrantAction{Kind: types.GrantKindCommandRun, Params: map[string]string{"cmd": "ls"}}
-			var result any
-			var err error
-			switch test.Method {
-			case "Signing":
-				result, err = garm.Signing(context.Background())
-			case "Pending":
-				result, err = garm.Pending(context.Background())
-			case "Request":
-				result, err = garm.Request(context.Background(), action, orchd.Optional[string]{}, true)
-			case "Gate":
-				result, err = garm.Gate(context.Background(), action, orchd.Optional[string]{})
-			case "Spend":
-				result, err = garm.Spend(context.Background(), action, orchd.Optional[string]{})
-			case "Approve":
-				result, err = garm.Approve(context.Background(), "r1")
-			case "Deny":
-				err = garm.Deny(context.Background(), "r1")
-			case "Challenge":
-				result, err = garm.Challenge(context.Background(), "r1")
-			case "ApproveSigned":
-				result, err = garm.ApproveSigned(context.Background(), "r1", "n1", "sig")
-			case "SetSigning":
-				result, err = garm.SetSigning(context.Background(), "off", nil)
-			default:
-				t.Fatalf("unknown method %q", test.Method)
-			}
-			got := map[string]any{"result": result, "commands": commands}
-			if err != nil {
-				message := strings.ReplaceAll(err.Error(), "/bin/garm", "<garm>")
-				if test.Mode == "shape" {
-					message = "wrong shape"
-				}
-				got = map[string]any{"error": message, "commands": commands}
-			} else if test.Method == "Deny" {
-				got = map[string]any{"commands": commands}
-			}
+			result, err := callGarmMethod(t, garm, test.Method, action)
+			got := garmParityOutcome(test.Method, test.Mode, result, err, commands)
 			parity.Same(t, call, got)
 		})
 	}
+}
+
+// garmParityRunner stands in for the garm binary. It records each command it is given and answers as the mode says.
+func garmParityRunner(mode string, commands *[]map[string]any) run.Runner {
+	return func(_ context.Context, command run.Command) ([]byte, error) {
+		var input map[string]any
+		var request struct {
+			Op string `json:"op"`
+		}
+		if err := json.Unmarshal([]byte(command.Input), &input); err != nil {
+			return nil, err
+		}
+		if err := json.Unmarshal([]byte(command.Input), &request); err != nil {
+			return nil, err
+		}
+		*commands = append(*commands, map[string]any{"args": command.Args, "input": input})
+		switch mode {
+		case "unstarted":
+			return nil, errors.New("no such file")
+		case "exit":
+			return nil, &exec.ExitError{Stderr: []byte("pin wrong")}
+		case "refused":
+			return []byte(`{"refused":{"code":"not-approved","message":"nobody signed"}}`), nil
+		case "shape":
+			return []byte(`{"ok":"wrong shape"}`), nil
+		}
+		replies := map[string]any{
+			"state": map[string]any{"signing": nil}, "pending": map[string]any{"requests": []any{}},
+			"request": map[string]any{"request": map[string]any{"id": "r1", "action": map[string]any{"kind": "command.run", "params": map[string]string{"cmd": "ls"}}, "by": nil, "at": 5}, "new": true},
+			"admit":   map[string]any{"granted": true}, "spend": map[string]any{"spent": true},
+			"approve": map[string]any{"id": "r1", "expires": 500}, "deny": map[string]any{"id": "r1"},
+			"challenge":      map[string]any{"id": "r1", "nonce": "n1", "action": map[string]any{"kind": "command.run", "params": map[string]string{"cmd": "ls"}}, "expires": 500, "signer": map[string]any{"signer": "pin", "key_name": "primary"}},
+			"approve-signed": map[string]any{"id": "r1", "expires": 500}, "set-signing": map[string]any{"state": "ready", "key_name": "primary"},
+		}
+		return json.Marshal(map[string]any{"ok": replies[request.Op]})
+	}
+}
+
+// callGarmMethod calls the Garm method that the parity case names.
+func callGarmMethod(t *testing.T, garm Garm, method string, action types.GrantAction) (any, error) {
+	ctx := context.Background()
+	switch method {
+	case "Signing":
+		return garm.Signing(ctx)
+	case "Pending":
+		return garm.Pending(ctx)
+	case "Request":
+		return garm.Request(ctx, action, orchd.Optional[string]{}, true)
+	case "Gate":
+		return garm.Gate(ctx, action, orchd.Optional[string]{})
+	case "Spend":
+		return garm.Spend(ctx, action, orchd.Optional[string]{})
+	case "Approve":
+		return garm.Approve(ctx, "r1")
+	case "Deny":
+		return nil, garm.Deny(ctx, "r1")
+	case "Challenge":
+		return garm.Challenge(ctx, "r1")
+	case "ApproveSigned":
+		return garm.ApproveSigned(ctx, "r1", "n1", "sig")
+	case "SetSigning":
+		return garm.SetSigning(ctx, "off", nil)
+	default:
+		t.Fatalf("unknown method %q", method)
+		return nil, nil
+	}
+}
+
+// garmParityOutcome shapes what one call returned into the value the recorded case compares.
+func garmParityOutcome(method, mode string, result any, err error, commands []map[string]any) map[string]any {
+	if err != nil {
+		message := strings.ReplaceAll(err.Error(), "/bin/garm", "<garm>")
+		if mode == "shape" {
+			message = "wrong shape"
+		}
+		return map[string]any{"error": message, "commands": commands}
+	}
+	if method == "Deny" {
+		return map[string]any{"commands": commands}
+	}
+	return map[string]any{"result": result, "commands": commands}
 }

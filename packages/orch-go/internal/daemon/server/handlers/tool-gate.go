@@ -155,27 +155,25 @@ func GateToolCall(ctx context.Context, state *server.DaemonState, settings types
 	if !request.Command.Set || len(policy.MatchedPatterns(request.Command.Value, policy.GatedPatterns(settings))) == 0 {
 		return runRuling(orchd.ToolGateResultRunRulingRun)
 	}
-	call := shellCall{command: request.Command.Value, request: request}
-	denied, err := deniedRuling(ctx, db, settings, call)
-	if err != nil {
-		return wire.ToolGateResult{}, err
+	return ruleShellCall(ctx, state, settings, shellCall{command: request.Command.Value, request: request})
+}
+
+// ruleShellCall is the first ruling a gated shell call meets: denied, gated, then locked. A call none
+// of them rules on runs.
+func ruleShellCall(ctx context.Context, state *server.DaemonState, settings types.OrchSettings, call shellCall) (wire.ToolGateResult, error) {
+	rulings := []func() (*wire.ToolGateResult, error){
+		func() (*wire.ToolGateResult, error) { return deniedRuling(ctx, state.Store.Get(), settings, call) },
+		func() (*wire.ToolGateResult, error) { return gatedRuling(ctx, state, settings, call) },
+		func() (*wire.ToolGateResult, error) { return lockedRuling(settings, call) },
 	}
-	if denied != nil {
-		return *denied, nil
-	}
-	gated, err := gatedRuling(ctx, state, settings, call)
-	if err != nil {
-		return wire.ToolGateResult{}, err
-	}
-	if gated != nil {
-		return *gated, nil
-	}
-	locked, err := lockedRuling(settings, call)
-	if err != nil {
-		return wire.ToolGateResult{}, err
-	}
-	if locked != nil {
-		return *locked, nil
+	for _, rule := range rulings {
+		ruling, err := rule()
+		if err != nil {
+			return wire.ToolGateResult{}, err
+		}
+		if ruling != nil {
+			return *ruling, nil
+		}
 	}
 	return runRuling(orchd.ToolGateResultRunRulingRun)
 }

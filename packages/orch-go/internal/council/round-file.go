@@ -40,13 +40,7 @@ func ParseRoundFile(text string, scale int) roundFileParse {
 	for i, line := range lines {
 		lines[i] = js.TrimEnd(line)
 	}
-	var match []string
-	for _, line := range lines {
-		if found := scoreLine.FindStringSubmatch(line); found != nil {
-			match = found
-			break
-		}
-	}
+	match := findScoreMatch(lines)
 	if match == nil {
 		return roundFileParse{Problem: fmt.Sprintf("the file has no `Score: <n>/%d` line", scale)}
 	}
@@ -58,18 +52,39 @@ func ParseRoundFile(text string, scale int) roundFileParse {
 	if score > scale {
 		return roundFileParse{Problem: fmt.Sprintf("the score %d is above %d", score, scale)}
 	}
-	heading := -1
-	for i, line := range lines {
-		if line == "## Improvements" {
-			heading = i
-			break
-		}
-	}
+	heading := findImprovementsHeading(lines)
 	if heading == -1 {
 		return roundFileParse{Problem: "the file has no `## Improvements` heading"}
 	}
+	improvements := readImprovements(lines[heading+1:])
+	return roundFileParse{OK: true, Review: &roundReview{Score: score, Improvements: improvements}}
+}
+
+// findScoreMatch returns the submatches of the first Score line, or nil when there is none.
+func findScoreMatch(lines []string) []string {
+	for _, line := range lines {
+		if found := scoreLine.FindStringSubmatch(line); found != nil {
+			return found
+		}
+	}
+	return nil
+}
+
+// findImprovementsHeading returns the index of the Improvements heading, or -1 when there is none.
+func findImprovementsHeading(lines []string) int {
+	for i, line := range lines {
+		if line == "## Improvements" {
+			return i
+		}
+	}
+	return -1
+}
+
+// readImprovements collects the numbered items up to the next heading, folding each wrapped line into the
+// item before it.
+func readImprovements(lines []string) []string {
 	improvements := []string{}
-	for _, line := range lines[heading+1:] {
+	for _, line := range lines {
 		if headingLine.MatchString(line) {
 			break
 		}
@@ -79,5 +94,5 @@ func ParseRoundFile(text string, scale int) roundFileParse {
 			improvements[len(improvements)-1] += " " + js.Trim(line)
 		}
 	}
-	return roundFileParse{OK: true, Review: &roundReview{Score: score, Improvements: improvements}}
+	return improvements
 }

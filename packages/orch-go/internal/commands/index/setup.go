@@ -213,45 +213,16 @@ func installPrerequisites(ctx context.Context, reg *settings.Registry, services 
 		return false, err
 	}
 	printLines(probe.Lines)
-	missing, skillDirs := probe.Missing, probe.SkillDirs
-	current, err := services.Settings.Current()
-	if err != nil {
+	if err := linkPrerequisiteSkills(reg, services, probe.SkillDirs); err != nil {
 		return false, err
 	}
-	if len(current.Skills.Link) == 0 && len(skillDirs) > 0 {
-		if err := reg.WriteRegisteredSetting(services.Settings, "skills.link", types.MultiValue(skillDirs)); err != nil {
-			return false, err
-		}
+	missing := make([]setup.InstallChoice, len(probe.Missing))
+	for i, entry := range probe.Missing {
+		missing[i] = setup.InstallChoice{Bin: entry.Bin, Cmd: entry.Cmd}
 	}
-	var bins []string
-	switch {
-	case options.Install.Set && options.Install.Value:
-		for _, entry := range missing {
-			bins = append(bins, entry.Bin)
-		}
-	case len(missing) > 0 && !options.Install.Set && options.Interactive:
-		choices := make([]setup.InstallChoice, len(missing))
-		for i, entry := range missing {
-			choices[i] = setup.InstallChoice{Bin: entry.Bin, Cmd: entry.Cmd}
-		}
-		picked, err := setup.ChooseInstalls(prompter, choices)
-		if err != nil {
-			return false, err
-		}
-		if picked == nil {
-			return false, nil
-		}
-		for _, entry := range missing {
-			if !contains(picked, entry.Bin) {
-				commands.Stdout.Print(fmt.Sprintf("  skipped %s - install later with: %s\n", entry.Bin, entry.Cmd))
-			}
-		}
-		bins = picked
-	default:
-		for _, entry := range missing {
-			commands.Stdout.Print(fmt.Sprintf("  install %s: %s\n", entry.Bin, entry.Cmd))
-		}
-		bins = nil
+	bins, proceed, err := chooseInstallBins(prompter, options, missing)
+	if err != nil || !proceed {
+		return false, err
 	}
 	if len(bins) == 0 {
 		return true, nil
@@ -262,6 +233,48 @@ func installPrerequisites(ctx context.Context, reg *settings.Registry, services 
 	}
 	printLines(installed.Lines)
 	return true, nil
+}
+
+// linkPrerequisiteSkills records the skill directories the probe found, when no skill link is recorded yet.
+func linkPrerequisiteSkills(reg *settings.Registry, services types.Services, skillDirs []string) error {
+	current, err := services.Settings.Current()
+	if err != nil {
+		return err
+	}
+	if len(current.Skills.Link) != 0 || len(skillDirs) == 0 {
+		return nil
+	}
+	return reg.WriteRegisteredSetting(services.Settings, "skills.link", types.MultiValue(skillDirs))
+}
+
+// chooseInstallBins picks the missing binaries to install: all with --install, none with --no-install, else the multiselect on a TTY. proceed is false only when that multiselect is cancelled.
+func chooseInstallBins(prompter setup.Prompter, options composition.SetupOptions, missing []setup.InstallChoice) (bins []string, proceed bool, err error) {
+	switch {
+	case options.Install.Set && options.Install.Value:
+		for _, entry := range missing {
+			bins = append(bins, entry.Bin)
+		}
+		return bins, true, nil
+	case len(missing) > 0 && !options.Install.Set && options.Interactive:
+		picked, err := setup.ChooseInstalls(prompter, missing)
+		if err != nil {
+			return nil, false, err
+		}
+		if picked == nil {
+			return nil, false, nil
+		}
+		for _, entry := range missing {
+			if !contains(picked, entry.Bin) {
+				commands.Stdout.Print(fmt.Sprintf("  skipped %s - install later with: %s\n", entry.Bin, entry.Cmd))
+			}
+		}
+		return picked, true, nil
+	default:
+		for _, entry := range missing {
+			commands.Stdout.Print(fmt.Sprintf("  install %s: %s\n", entry.Bin, entry.Cmd))
+		}
+		return nil, true, nil
+	}
 }
 
 func contains(values []string, want string) bool {
@@ -433,35 +446,56 @@ func configureNotifiers(ctx context.Context, reg *settings.Registry, services ty
 	}
 	selections := []setup.NotifierSelection{}
 	for _, id := range picked {
-		var choice *orchd.NotifierChoice
-		for i := range choices {
-			if choices[i].Id == id {
-				choice = &choices[i]
-				break
-			}
-		}
+		choice := findNotifierChoice(choices, id)
 		if choice == nil || !choice.Available {
 			continue
 		}
-		config := setup.NotifierConfig{Fields: map[string]setup.FieldAnswer{}}
-		fields := verbs.NotifierFields(choice)
-		for _, field := range fields {
-			label := field.Label
-			if label == "" {
-				label = field.Name
-			}
-			answer, err := setup.PromptText(prompter, id+": "+label, nil)
-			if err != nil {
-				return err
-			}
-			if !answer.Set {
-				return nil // cancel skips the whole notifier step
-			}
-			// Keep command strings in settings; the notifier router normalizes them at delivery time.
-			config.Fields[field.Name] = setup.FieldAnswer{Line: answer.Value}
+		selection, cancelled, err := promptNotifierSelection(prompter, id, choice)
+		if err != nil {
+			return err
 		}
-		selections = append(selections, setup.NotifierSelection{ID: id, RequiredFields: fields, Config: config})
+		if cancelled {
+			return nil // cancel skips the whole notifier step
+		}
+		selections = append(selections, selection)
 	}
+	return recordNotifierEntries(ctx, reg, services, selections)
+}
+
+// findNotifierChoice returns the probed choice with the given id, or nil when there is none.
+func findNotifierChoice(choices []orchd.NotifierChoice, id string) *orchd.NotifierChoice {
+	for i := range choices {
+		if choices[i].Id == id {
+			return &choices[i]
+		}
+	}
+	return nil
+}
+
+// promptNotifierSelection asks for each field the notifier declares. cancelled is true when any field prompt is cancelled.
+func promptNotifierSelection(prompter setup.Prompter, id string, choice *orchd.NotifierChoice) (selection setup.NotifierSelection, cancelled bool, err error) {
+	config := setup.NotifierConfig{Fields: map[string]setup.FieldAnswer{}}
+	fields := verbs.NotifierFields(choice)
+	for _, field := range fields {
+		label := field.Label
+		if label == "" {
+			label = field.Name
+		}
+		answer, err := setup.PromptText(prompter, id+": "+label, nil)
+		if err != nil {
+			return setup.NotifierSelection{}, false, err
+		}
+		if !answer.Set {
+			return setup.NotifierSelection{}, true, nil
+		}
+		// Keep command strings in settings; the notifier router normalizes them at delivery time.
+		config.Fields[field.Name] = setup.FieldAnswer{Line: answer.Value}
+	}
+	return setup.NotifierSelection{ID: id, RequiredFields: fields, Config: config}, false, nil
+}
+
+// recordNotifierEntries builds the notify entries from the selections, warns about any missing required fields, and writes the complete ones to settings.json.
+func recordNotifierEntries(ctx context.Context, reg *settings.Registry, services types.Services, selections []setup.NotifierSelection) error {
 	built := setup.BuildSelectedNotifyEntries(selections)
 	for _, failure := range built.Errors {
 		joined := strings.Join(failure.Missing, ", ")

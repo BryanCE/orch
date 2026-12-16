@@ -119,17 +119,9 @@ func NeedsViewer(plan SpawnAgentPlan) bool {
 // own, none of them has a screen, or nothing here can show them. It refuses the spawn when the tab
 // cannot take them, by the cap the placed path enforces.
 func PlanViewers(ctx context.Context, request ViewerPlanRequest) (*viewerPlan, error) {
-	services, settings, environment, actor := request.Services, request.Settings, request.Environment, request.Actor
-	for _, agent := range settings.Agents {
-		offersOutput := false
-		for _, stdio := range agent.Backend.Offers() {
-			if stdio != types.StdioKindNone {
-				offersOutput = true
-			}
-		}
-		if agent.Backend.Roles().Placement != nil || !offersOutput {
-			return nil, nil
-		}
+	services, settings, environment := request.Services, request.Settings, request.Environment
+	if anyAgentInOwnPane(settings.Agents) {
+		return nil, nil
 	}
 	shown := []SpawnAgentPlan{}
 	for _, agent := range settings.Agents {
@@ -153,15 +145,7 @@ func PlanViewers(ctx context.Context, request ViewerPlanRequest) (*viewerPlan, e
 	placement, err := ResolveSpawnPlacement(ctx, request.Store, types.SpawnPlacementRequest{
 		Services: daemonContext, Backend: backend, Space: settings.Space, CallerPlexer: orchd.Some(callerPlexer), CallerHandle: environment.Handle,
 		GrantNewHome: func() (types.GrantAction, error) {
-			current, err := services.Settings.Current()
-			if err != nil {
-				return types.GrantAction{}, err
-			}
-			guard, err := request.Guard(ctx, current.Grants)
-			if err != nil {
-				return types.GrantAction{}, err
-			}
-			return admission.AssertNewSpaceGranted(ctx, actor, settings, backend, guard)
+			return grantViewerHome(ctx, request, backend)
 		},
 	})
 	if err != nil {
@@ -177,44 +161,86 @@ func PlanViewers(ctx context.Context, request ViewerPlanRequest) (*viewerPlan, e
 	}
 	first := shown[0].Name
 	tabLabel := viewerLabel(settings.Tab.Else(first).Value, host)
-	var named *orchd.BackendGroup
-	if settings.Tab.Set {
-		named, err = FindGroupInSpace(ctx, backend, placement.Workspace, settings.Tab.Value)
-		if err != nil {
-			return nil, err
-		}
-	}
-	existing := named
-	if existing == nil {
-		existing, err = FindGroupInSpace(ctx, backend, placement.Workspace, tabLabel)
-		if err != nil {
-			return nil, err
-		}
-	}
-	fleetSettings := types.OrchSettings{Fleet: settings.Fleet}
-	var tab viewerTab
-	if existing == nil {
-		// The label always names a tab: the tab the spawn names, or the first shown agent's name.
-		label := tabLabel
-		if err := admission.AssertTabCapacity(fleetSettings, label, 0, requested); err != nil {
-			return nil, err
-		}
-		tab = viewerTab{Label: label}
-	} else {
-		layout, err := backends.ReadGroupLayout(ctx, roles.groupLayout, existing.Id)
-		if err != nil {
-			return nil, err
-		}
-		name := existing.Label.Else(existing.Id).Value
-		if err := admission.AssertTabCapacity(fleetSettings, name, int64(len(layout.Placements)), requested); err != nil {
-			return nil, err
-		}
-		tab = viewerTab{Group: existing}
+	tab, err := resolveViewerTab(ctx, roles, placement.Workspace, settings, tabLabel, requested)
+	if err != nil {
+		return nil, err
 	}
 	return &viewerPlan{
 		Backend: roles.backend, Role: roles.role, GroupHome: roles.groupHome, GroupLayout: roles.groupLayout, Labeling: roles.labeling,
 		Workspace: placement.Workspace, Tab: tab, FirstSplit: settings.Tiling.FirstSplit,
 	}, nil
+}
+
+// anyAgentInOwnPane reports whether one of the agents sits in a pane of its own or has no screen to show.
+func anyAgentInOwnPane(agents []SpawnAgentPlan) bool {
+	for _, agent := range agents {
+		if agent.Backend.Roles().Placement != nil || !backendOffersOutput(agent.Backend) {
+			return true
+		}
+	}
+	return false
+}
+
+// backendOffersOutput reports whether a backend offers any stdio a viewer can show.
+func backendOffersOutput(backend types.Backend[types.BackendHandle]) bool {
+	for _, stdio := range backend.Offers() {
+		if stdio != types.StdioKindNone {
+			return true
+		}
+	}
+	return false
+}
+
+// grantViewerHome asks whether the spawn's new space is granted, for the plexer that opens its home.
+func grantViewerHome(ctx context.Context, request ViewerPlanRequest, backend types.Backend[types.BackendHandle]) (types.GrantAction, error) {
+	current, err := request.Services.Settings.Current()
+	if err != nil {
+		return types.GrantAction{}, err
+	}
+	guard, err := request.Guard(ctx, current.Grants)
+	if err != nil {
+		return types.GrantAction{}, err
+	}
+	return admission.AssertNewSpaceGranted(ctx, request.Actor, request.Settings, backend, guard)
+}
+
+// resolveViewerTab returns the tab a spawn's panes fill: an open tab it names or shares a label with,
+// or the label of a new one, after checking the tab has room for the panes.
+func resolveViewerTab(ctx context.Context, roles *viewerRoles, workspace orchd.Optional[string], settings SpawnSettings, tabLabel string, requested int64) (viewerTab, error) {
+	backend := roles.backend
+	var named *orchd.BackendGroup
+	if settings.Tab.Set {
+		var err error
+		named, err = FindGroupInSpace(ctx, backend, workspace, settings.Tab.Value)
+		if err != nil {
+			return viewerTab{}, err
+		}
+	}
+	existing := named
+	if existing == nil {
+		var err error
+		existing, err = FindGroupInSpace(ctx, backend, workspace, tabLabel)
+		if err != nil {
+			return viewerTab{}, err
+		}
+	}
+	fleetSettings := types.OrchSettings{Fleet: settings.Fleet}
+	if existing == nil {
+		// The label always names a tab: the tab the spawn names, or the first shown agent's name.
+		if err := admission.AssertTabCapacity(fleetSettings, tabLabel, 0, requested); err != nil {
+			return viewerTab{}, err
+		}
+		return viewerTab{Label: tabLabel}, nil
+	}
+	layout, err := backends.ReadGroupLayout(ctx, roles.groupLayout, existing.Id)
+	if err != nil {
+		return viewerTab{}, err
+	}
+	name := existing.Label.Else(existing.Id).Value
+	if err := admission.AssertTabCapacity(fleetSettings, name, int64(len(layout.Placements)), requested); err != nil {
+		return viewerTab{}, err
+	}
+	return viewerTab{Group: existing}, nil
 }
 
 // AttachCommand is the command a viewer pane runs: the orch binary at entrypoint attaching to one agent.

@@ -75,12 +75,8 @@ func ResolveTabFor(ctx context.Context, state *server.DaemonState, backend types
 		return orchd.BackendGroup{}, fmt.Errorf("No groups available.")
 	}
 	candidates := groups.GroupsNamed(groupsInHome, target)
-	if len(candidates) == 1 {
-		return candidates[0], nil
-	}
-	if len(candidates) > 1 {
-		state.Services.Logger.Error("tabs.ambiguous", orchlog.Text("target", target), orchlog.Texts("candidates", candidateIds(candidates)))
-		return orchd.BackendGroup{}, refusal.AmbiguousTargetRefusal(target, groups.AmbiguousGroups(candidates))
+	if len(candidates) > 0 {
+		return pickNamedTab(state, target, candidates)
 	}
 	credential, err := credentialOf(caller)
 	if err != nil {
@@ -90,18 +86,40 @@ func ResolveTabFor(ctx context.Context, state *server.DaemonState, backend types
 	if err != nil {
 		return orchd.BackendGroup{}, err
 	}
-	plexer := resolved.Entity.Backend
-	if resolved.View != nil && resolved.View.Environment.Plexer.Set {
-		plexer = resolved.View.Environment.Plexer
-	}
-	if plexer.Set && plexer.Value != string(backend.ID()) {
-		return orchd.BackendGroup{}, fmt.Errorf("Target %q belongs to backend %s.", target, plexer.Value)
+	if err := assertTargetOnPlexer(resolved, backend, target); err != nil {
+		return orchd.BackendGroup{}, err
 	}
 	place, err := resolved.Place.AsHost()
 	if err == nil {
 		return orchd.BackendGroup{}, fmt.Errorf("%s runs on host %s, so no tab on this machine holds it", target, place.Host)
 	}
-	here, err := processplace.PlaceHere(ctx, state.Store.Get(), resolved.Key)
+	return findTabByPane(ctx, state, resolved.Key, groupsInHome, target)
+}
+
+// pickNamedTab returns the one tab a target names, and refuses the target when more than one tab carries its name.
+func pickNamedTab(state *server.DaemonState, target string, candidates []orchd.BackendGroup) (orchd.BackendGroup, error) {
+	if len(candidates) == 1 {
+		return candidates[0], nil
+	}
+	state.Services.Logger.Error("tabs.ambiguous", orchlog.Text("target", target), orchlog.Texts("candidates", candidateIds(candidates)))
+	return orchd.BackendGroup{}, refusal.AmbiguousTargetRefusal(target, groups.AmbiguousGroups(candidates))
+}
+
+// assertTargetOnPlexer refuses a target that belongs to a plexer other than the one the tab verb acts on.
+func assertTargetOnPlexer(resolved wire.ResolveLifecycleResult, backend types.Backend[types.BackendHandle], target string) error {
+	plexer := resolved.Entity.Backend
+	if resolved.View != nil && resolved.View.Environment.Plexer.Set {
+		plexer = resolved.View.Environment.Plexer
+	}
+	if plexer.Set && plexer.Value != string(backend.ID()) {
+		return fmt.Errorf("Target %q belongs to backend %s.", target, plexer.Value)
+	}
+	return nil
+}
+
+// findTabByPane asks the pane holding the target for its tab, and returns that tab from the home's list.
+func findTabByPane(ctx context.Context, state *server.DaemonState, key string, groupsInHome []orchd.BackendGroup, target string) (orchd.BackendGroup, error) {
+	here, err := processplace.PlaceHere(ctx, state.Store.Get(), key)
 	if err != nil {
 		return orchd.BackendGroup{}, err
 	}
@@ -145,17 +163,9 @@ func assertGroupAgentsOwned(ctx context.Context, state *server.DaemonState, back
 	if err != nil {
 		return err
 	}
-	handles := make(map[string]struct{})
-	if inventory := backend.Roles().PlacementInventory; inventory != nil {
-		panes, err := (*inventory).List(ctx)
-		if err != nil {
-			return err
-		}
-		for _, pane := range panes {
-			if pane.Group.Set && pane.Group.Value == group {
-				handles[fmt.Sprint(pane.Handle)] = struct{}{}
-			}
-		}
+	handles, err := paneHandlesInGroup(ctx, backend, group)
+	if err != nil {
+		return err
 	}
 	views, err := db.AgentViews(ctx)
 	if err != nil {
@@ -168,13 +178,35 @@ func assertGroupAgentsOwned(ctx context.Context, state *server.DaemonState, back
 		if _, exists := handles[view.Environment.Handle.Value]; !exists {
 			continue
 		}
-		holder := view.HeldBy.OrchId
-		owns := holder == selfID || (selfKind == orchd.CallerKindOperator && shared.SameSpace(view.Environment.Space, selfSpace))
-		if !owns {
-			return fmt.Errorf("Group %s holds agent %s owned by %s. Use --steal to override.", group, view.Id, holder)
+		if !ownsAgentView(view, selfID, selfKind, selfSpace) {
+			return fmt.Errorf("Group %s holds agent %s owned by %s. Use --steal to override.", group, view.Id, view.HeldBy.OrchId)
 		}
 	}
 	return nil
+}
+
+// paneHandlesInGroup returns the handles of the panes that belong to a group, by handle.
+func paneHandlesInGroup(ctx context.Context, backend types.Backend[types.BackendHandle], group string) (map[string]struct{}, error) {
+	handles := make(map[string]struct{})
+	inventory := backend.Roles().PlacementInventory
+	if inventory == nil {
+		return handles, nil
+	}
+	panes, err := (*inventory).List(ctx)
+	if err != nil {
+		return nil, err
+	}
+	for _, pane := range panes {
+		if pane.Group.Set && pane.Group.Value == group {
+			handles[fmt.Sprint(pane.Handle)] = struct{}{}
+		}
+	}
+	return handles, nil
+}
+
+// ownsAgentView reports whether the caller holds an agent, or is an operator in the agent's space.
+func ownsAgentView(view orchd.AgentView, selfID string, selfKind types.CallerKind, selfSpace orchd.Optional[string]) bool {
+	return view.HeldBy.OrchId == selfID || (selfKind == orchd.CallerKindOperator && shared.SameSpace(view.Environment.Space, selfSpace))
 }
 
 func listTabs(ctx context.Context, state *server.DaemonState, backend types.Backend[types.BackendHandle], home types.GroupHomeRole[types.BackendHandle], caller orchd.Caller, all bool) (tabResult, error) {
@@ -248,7 +280,6 @@ func TabVerb(ctx context.Context, state *server.DaemonState, params wire.TabPara
 	if homePointer == nil || *homePointer == nil {
 		return orchd.NewTabResultAnswer(orchd.TabResultAnswer{Kind: orchd.TabResultAnswerKindAnswer, Reason: orchd.TabResultAnswerReasonNoEnvironmentRole, Text: "this environment does not provide groups"})
 	}
-	caller := params.Caller
 	kind, err := params.Action.Kind()
 	if err != nil {
 		return tabResult{}, err
@@ -256,52 +287,77 @@ func TabVerb(ctx context.Context, state *server.DaemonState, params wire.TabPara
 	home := *homePointer
 	switch kind {
 	case orchd.TabActionKindList:
-		listAction, err := params.Action.AsList()
-		if err != nil {
-			return tabResult{}, err
-		}
-		credential, err := credentialOf(caller)
-		if err != nil {
-			return tabResult{}, err
-		}
-		return listTabs(ctx, state, backend, home, credential, listAction.All)
+		return runListTabs(ctx, state, backend, home, params)
 	case orchd.TabActionKindNew:
-		newAction, err := params.Action.AsNew()
-		if err != nil {
-			return tabResult{}, err
-		}
-		credential, err := credentialOf(caller)
-		if err != nil {
-			return tabResult{}, err
-		}
-		return newTab(ctx, state, backend, home, credential, newAction)
+		return runNewTab(ctx, state, backend, home, params)
 	case orchd.TabActionKindRename:
-		action, err := params.Action.AsRename()
-		if err != nil {
-			return tabResult{}, err
-		}
-		return changeTab(ctx, state, backend, home, params, action.Target, func(group orchd.BackendGroup) error {
-			return home.Rename(ctx, group.Id, action.Label)
-		})
+		return runRenameTab(ctx, state, backend, home, params)
 	case orchd.TabActionKindClose:
-		action, err := params.Action.AsClose()
-		if err != nil {
-			return tabResult{}, err
-		}
-		return changeTab(ctx, state, backend, home, params, action.Target, func(group orchd.BackendGroup) error {
-			return home.Close(ctx, group.Id)
-		})
+		return runCloseTab(ctx, state, backend, home, params)
 	case orchd.TabActionKindFocus:
-		action, err := params.Action.AsFocus()
-		if err != nil {
-			return tabResult{}, err
-		}
-		return changeTab(ctx, state, backend, home, params, action.Target, func(group orchd.BackendGroup) error {
-			return home.Focus(ctx, group.Id)
-		})
+		return runFocusTab(ctx, state, backend, home, params)
 	default:
 		return tabResult{}, fmt.Errorf("unknown tab action %s", kind)
 	}
+}
+
+// runListTabs runs the list verb: the tabs in the caller's home, narrowed to its space unless all is asked.
+func runListTabs(ctx context.Context, state *server.DaemonState, backend types.Backend[types.BackendHandle], home types.GroupHomeRole[types.BackendHandle], params wire.TabParams) (tabResult, error) {
+	listAction, err := params.Action.AsList()
+	if err != nil {
+		return tabResult{}, err
+	}
+	credential, err := credentialOf(params.Caller)
+	if err != nil {
+		return tabResult{}, err
+	}
+	return listTabs(ctx, state, backend, home, credential, listAction.All)
+}
+
+// runNewTab runs the new verb: a tab opened in the caller's space, or in the space the verb names.
+func runNewTab(ctx context.Context, state *server.DaemonState, backend types.Backend[types.BackendHandle], home types.GroupHomeRole[types.BackendHandle], params wire.TabParams) (tabResult, error) {
+	newAction, err := params.Action.AsNew()
+	if err != nil {
+		return tabResult{}, err
+	}
+	credential, err := credentialOf(params.Caller)
+	if err != nil {
+		return tabResult{}, err
+	}
+	return newTab(ctx, state, backend, home, credential, newAction)
+}
+
+// runRenameTab runs the rename verb on the tab the verb names.
+func runRenameTab(ctx context.Context, state *server.DaemonState, backend types.Backend[types.BackendHandle], home types.GroupHomeRole[types.BackendHandle], params wire.TabParams) (tabResult, error) {
+	action, err := params.Action.AsRename()
+	if err != nil {
+		return tabResult{}, err
+	}
+	return changeTab(ctx, state, backend, home, params, action.Target, func(group orchd.BackendGroup) error {
+		return home.Rename(ctx, group.Id, action.Label)
+	})
+}
+
+// runCloseTab runs the close verb on the tab the verb names.
+func runCloseTab(ctx context.Context, state *server.DaemonState, backend types.Backend[types.BackendHandle], home types.GroupHomeRole[types.BackendHandle], params wire.TabParams) (tabResult, error) {
+	action, err := params.Action.AsClose()
+	if err != nil {
+		return tabResult{}, err
+	}
+	return changeTab(ctx, state, backend, home, params, action.Target, func(group orchd.BackendGroup) error {
+		return home.Close(ctx, group.Id)
+	})
+}
+
+// runFocusTab runs the focus verb on the tab the verb names.
+func runFocusTab(ctx context.Context, state *server.DaemonState, backend types.Backend[types.BackendHandle], home types.GroupHomeRole[types.BackendHandle], params wire.TabParams) (tabResult, error) {
+	action, err := params.Action.AsFocus()
+	if err != nil {
+		return tabResult{}, err
+	}
+	return changeTab(ctx, state, backend, home, params, action.Target, func(group orchd.BackendGroup) error {
+		return home.Focus(ctx, group.Id)
+	})
 }
 
 // changeTab resolves the named tab, refuses it when another holder owns an agent in it, then applies the change.

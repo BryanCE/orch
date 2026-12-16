@@ -65,46 +65,23 @@ func main() {
 		fail(err)
 	}
 	if *show {
-		for _, pair := range pairs {
-			first, second, _ := strings.Cut(pair, " = ")
-			spans := shared[pair]
-			fmt.Printf("%s L%d-%d = %s L%d-%d\n", first, spans[0].from, spans[0].to, second, spans[1].from, spans[1].to)
-		}
+		printPairSpans(pairs, shared)
 		return
 	}
 	held, err := baseline.Read(*baselinePath, `"a = b"`)
 	if err != nil {
 		fail(err)
 	}
-	now := map[string]bool{}
-	for _, pair := range pairs {
-		now[pair] = true
-	}
-	allowed := map[string]bool{}
-	for _, pair := range held {
-		allowed[pair] = true
-	}
-	var stale []string
-	for _, pair := range held {
-		if !now[pair] {
-			stale = append(stale, pair)
-		}
-	}
+	now := makePairSet(pairs)
+	stale := findGonePairs(held, now)
 	if *prune && len(stale) > 0 {
-		kept := slices.DeleteFunc(slices.Clone(held), func(pair string) bool { return !now[pair] })
-		if err := baseline.Write(*baselinePath, kept); err != nil {
+		if err := pruneGonePairs(*baselinePath, held, now); err != nil {
 			fail(err)
 		}
 		fmt.Printf("check:dupes pruned %d pairs gone from the code\n", len(stale))
 		stale = nil
 	}
-	copied := false
-	for _, pair := range pairs {
-		if !allowed[pair] {
-			fmt.Printf("check:dupes FAIL %s: the same code twice\n", pair)
-			copied = true
-		}
-	}
+	copied := reportCopiedPairs(pairs, held)
 	if copied {
 		gate.Explain(os.Stdout, "dupes", gate.CheckDupes)
 	}
@@ -114,6 +91,57 @@ func main() {
 	if copied || len(stale) > 0 {
 		os.Exit(1)
 	}
+}
+
+// printPairSpans prints each pair with the lines each side shares.
+func printPairSpans(pairs []string, shared map[string][2]span) {
+	for _, pair := range pairs {
+		first, second, _ := strings.Cut(pair, " = ")
+		spans := shared[pair]
+		fmt.Printf("%s L%d-%d = %s L%d-%d\n", first, spans[0].from, spans[0].to, second, spans[1].from, spans[1].to)
+	}
+}
+
+// makePairSet is the set of pairs found in the code now.
+func makePairSet(pairs []string) map[string]bool {
+	now := map[string]bool{}
+	for _, pair := range pairs {
+		now[pair] = true
+	}
+	return now
+}
+
+// findGonePairs lists the baseline pairs that are no longer in the code.
+func findGonePairs(held []string, now map[string]bool) []string {
+	var stale []string
+	for _, pair := range held {
+		if !now[pair] {
+			stale = append(stale, pair)
+		}
+	}
+	return stale
+}
+
+// pruneGonePairs rewrites the baseline without the pairs that are no longer in the code.
+func pruneGonePairs(path string, held []string, now map[string]bool) error {
+	kept := slices.DeleteFunc(slices.Clone(held), func(pair string) bool { return !now[pair] })
+	return baseline.Write(path, kept)
+}
+
+// reportCopiedPairs prints each pair in the code that the baseline does not allow, and reports whether any.
+func reportCopiedPairs(pairs []string, held []string) bool {
+	allowed := map[string]bool{}
+	for _, pair := range held {
+		allowed[pair] = true
+	}
+	copied := false
+	for _, pair := range pairs {
+		if !allowed[pair] {
+			fmt.Printf("check:dupes FAIL %s: the same code twice\n", pair)
+			copied = true
+		}
+	}
+	return copied
 }
 
 func fail(err error) {
@@ -173,6 +201,19 @@ func windows(path string, seen map[uint64][]occurrence) error {
 	if err != nil {
 		return err
 	}
+	functions := collectDeclaredFunctions(path, parsed)
+	file := files.File(parsed.Pos())
+	tokens, positions := scanSourceTokens(source, file)
+	for _, fn := range functions {
+		start, _ := slices.BinarySearch(positions, fn.from)
+		end, _ := slices.BinarySearch(positions, fn.to)
+		recordSharedWindows(seen, fn, file, tokens[start:end], positions[start:])
+	}
+	return nil
+}
+
+// collectDeclaredFunctions lists the functions and methods with a body that parsed declares in path.
+func collectDeclaredFunctions(path string, parsed *ast.File) []function {
 	var functions []function
 	for _, decl := range parsed.Decls {
 		declared, ok := decl.(*ast.FuncDecl)
@@ -185,7 +226,11 @@ func windows(path string, seen map[uint64][]occurrence) error {
 		}
 		functions = append(functions, function{file: path, name: name, from: declared.Body.Lbrace, to: declared.Body.Rbrace})
 	}
-	file := files.File(parsed.Pos())
+	return functions
+}
+
+// scanSourceTokens returns the normalized token of each token in source, and where each one starts.
+func scanSourceTokens(source []byte, file *token.File) ([]string, []token.Pos) {
 	var lexer scanner.Scanner
 	lexer.Init(file, source, nil, 0)
 	var tokens []string
@@ -200,23 +245,28 @@ func windows(path string, seen map[uint64][]occurrence) error {
 		positions = append(positions, position)
 		previous = kind
 	}
-	for _, fn := range functions {
-		start, _ := slices.BinarySearch(positions, fn.from)
-		end, _ := slices.BinarySearch(positions, fn.to)
-		body := tokens[start:end]
-		for i := 0; i+window <= len(body); i++ {
-			hash := fnv.New64a()
-			for _, part := range body[i : i+window] {
-				hash.Write([]byte(part))
-				hash.Write([]byte{0})
-			}
-			key := hash.Sum64()
-			if !slices.ContainsFunc(seen[key], func(held occurrence) bool { return held.id == fn.id() }) {
-				seen[key] = append(seen[key], occurrence{id: fn.id(), line: file.Line(positions[start+i])})
-			}
+	return tokens, positions
+}
+
+// recordSharedWindows records each window of body under fn, once per function, with the line it starts on.
+// positions holds the start of each token of body.
+func recordSharedWindows(seen map[uint64][]occurrence, fn function, file *token.File, body []string, positions []token.Pos) {
+	for i := 0; i+window <= len(body); i++ {
+		key := hashTokenWindow(body[i : i+window])
+		if !slices.ContainsFunc(seen[key], func(held occurrence) bool { return held.id == fn.id() }) {
+			seen[key] = append(seen[key], occurrence{id: fn.id(), line: file.Line(positions[i])})
 		}
 	}
-	return nil
+}
+
+// hashTokenWindow is the FNV-64a hash of a run of normalized tokens, each one terminated by a zero byte.
+func hashTokenWindow(run []string) uint64 {
+	hash := fnv.New64a()
+	for _, part := range run {
+		hash.Write([]byte(part))
+		hash.Write([]byte{0})
+	}
+	return hash.Sum64()
 }
 
 // normalized is a token as the comparison sees it: a local name is any name, a member name after a dot

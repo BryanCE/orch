@@ -155,20 +155,30 @@ func resolveFromViews(entities []orchd.Entity, views map[string]orchd.AgentView,
 	if hasPane {
 		handle = pane.Handle
 	}
+	return targetResolution{Ent: soleLinkedEntity(entities, address, handle, found.Name), View: found}, nil
+}
+
+// soleLinkedEntity is the one entity that belongs to the view at address, pane handle or name; nil when
+// no entity or more than one matches.
+func soleLinkedEntity(entities []orchd.Entity, address string, handle orchd.Optional[string], name string) *orchd.Entity {
 	var linked *orchd.Entity
 	count := 0
 	for _, candidate := range entities {
-		matches := candidate.Key == address || handle.Set && candidate.PaneId.Set && candidate.PaneId.Value == handle.Value || candidate.Name.Set && candidate.Name.Value == found.Name
-		if matches {
+		if entityLinksView(candidate, address, handle, name) {
 			copy := candidate
 			linked = &copy
 			count++
 		}
 	}
 	if count != 1 {
-		linked = nil
+		return nil
 	}
-	return targetResolution{Ent: linked, View: found}, nil
+	return linked
+}
+
+// entityLinksView reports whether an entity is the view at address, sharing its pane handle or its name.
+func entityLinksView(candidate orchd.Entity, address string, handle orchd.Optional[string], name string) bool {
+	return candidate.Key == address || handle.Set && candidate.PaneId.Set && candidate.PaneId.Value == handle.Value || candidate.Name.Set && candidate.Name.Value == name
 }
 
 func entityFromView(view orchd.AgentView, pane *store.AgentPane, presence map[string]orchd.PresenceEntry) orchd.Entity {
@@ -218,15 +228,9 @@ func LifecycleResolutionFor(ctx context.Context, backends *registry.Registry, db
 	if err != nil {
 		return LifecycleResolution{}, err
 	}
-	views := make(map[string]orchd.AgentView)
-	for key, view := range allViews {
-		allowed, err := CallerMayResolveFor(ctx, db, credential, orchd.Entity{Key: key})
-		if err != nil {
-			return LifecycleResolution{}, err
-		}
-		if allowed {
-			views[key] = view
-		}
+	views, err := callerViewsFor(ctx, db, credential, allViews)
+	if err != nil {
+		return LifecycleResolution{}, err
 	}
 	loadedEntries, err := book.PresenceList(ctx)
 	if err != nil {
@@ -241,42 +245,15 @@ func LifecycleResolutionFor(ctx context.Context, backends *registry.Registry, db
 	if err != nil {
 		return LifecycleResolution{}, err
 	}
-	filtered := make([]orchd.Entity, 0, len(entities))
-	for _, entity := range entities {
-		allowed, err := CallerMayResolveFor(ctx, db, credential, entity)
-		if err != nil {
-			return LifecycleResolution{}, err
-		}
-		if allowed {
-			filtered = append(filtered, entity)
-		}
-	}
-	inventory, err := resolveFromInventory(filtered, views, panes, target)
+	filtered, err := callerEntitiesFor(ctx, db, credential, entities)
 	if err != nil {
 		return LifecycleResolution{}, err
 	}
-	composed := inventory
-	if composed.Ent == nil {
-		composed, err = resolveFromViews(filtered, views, panes, presence, target)
-		if err != nil {
-			return LifecycleResolution{}, err
-		}
+	composed, err := resolveComposedTarget(filtered, views, panes, presence, target)
+	if err != nil {
+		return LifecycleResolution{}, err
 	}
-	view := composed.View
-	if view == nil && composed.Ent != nil {
-		view = shared.ViewForKey(views, composed.Ent.Key)
-	}
-	var entity *orchd.Entity
-	if composed.Ent != nil {
-		entity = composed.Ent
-	} else if composed.View != nil {
-		var pane *store.AgentPane
-		if found, ok := panes[composed.View.Id]; ok {
-			pane = &found
-		}
-		built := entityFromView(*composed.View, pane, presence)
-		entity = &built
-	}
+	entity := entityForResolution(composed, panes, presence)
 	if entity == nil {
 		return LifecycleResolution{}, RefuseForeignTarget(target)
 	}
@@ -287,14 +264,85 @@ func LifecycleResolutionFor(ctx context.Context, backends *registry.Registry, db
 	if !allowed {
 		return LifecycleResolution{}, RefuseForeignTarget(target)
 	}
-	var pane *store.AgentPane
-	if view != nil {
-		if found, ok := panes[view.Id]; ok {
-			pane = &found
-		}
-	}
+	view := viewForResolution(composed, views)
+	pane := paneForView(panes, view)
 	backendID := paneBackend(pane, entity.Backend)
 	return LifecycleResolution{Entity: *entity, Key: entity.Key, View: view, BackendID: backendID, Handle: lifecycleHandle(*entity, pane)}, nil
+}
+
+// callerViewsFor keeps the views the caller may resolve.
+func callerViewsFor(ctx context.Context, db *store.Store, credential orchd.Caller, allViews map[string]orchd.AgentView) (map[string]orchd.AgentView, error) {
+	views := make(map[string]orchd.AgentView)
+	for key, view := range allViews {
+		allowed, err := CallerMayResolveFor(ctx, db, credential, orchd.Entity{Key: key})
+		if err != nil {
+			return nil, err
+		}
+		if allowed {
+			views[key] = view
+		}
+	}
+	return views, nil
+}
+
+// callerEntitiesFor keeps the entities the caller may resolve.
+func callerEntitiesFor(ctx context.Context, db *store.Store, credential orchd.Caller, entities []orchd.Entity) ([]orchd.Entity, error) {
+	filtered := make([]orchd.Entity, 0, len(entities))
+	for _, entity := range entities {
+		allowed, err := CallerMayResolveFor(ctx, db, credential, entity)
+		if err != nil {
+			return nil, err
+		}
+		if allowed {
+			filtered = append(filtered, entity)
+		}
+	}
+	return filtered, nil
+}
+
+// resolveComposedTarget resolves a target from inventory, falling back to the agent views when the
+// inventory has no entity for it.
+func resolveComposedTarget(filtered []orchd.Entity, views map[string]orchd.AgentView, panes HerePanes, presence map[string]orchd.PresenceEntry, target string) (targetResolution, error) {
+	inventory, err := resolveFromInventory(filtered, views, panes, target)
+	if err != nil {
+		return targetResolution{}, err
+	}
+	if inventory.Ent != nil {
+		return inventory, nil
+	}
+	return resolveFromViews(filtered, views, panes, presence, target)
+}
+
+// viewForResolution is the view a resolution names, or the one held under its entity's key.
+func viewForResolution(composed targetResolution, views map[string]orchd.AgentView) *orchd.AgentView {
+	if composed.View != nil || composed.Ent == nil {
+		return composed.View
+	}
+	return shared.ViewForKey(views, composed.Ent.Key)
+}
+
+// entityForResolution is the entity a resolution names, built from its view when it has none; nil when
+// the resolution names neither.
+func entityForResolution(composed targetResolution, panes HerePanes, presence map[string]orchd.PresenceEntry) *orchd.Entity {
+	if composed.Ent != nil {
+		return composed.Ent
+	}
+	if composed.View == nil {
+		return nil
+	}
+	built := entityFromView(*composed.View, paneForView(panes, composed.View), presence)
+	return &built
+}
+
+// paneForView is the pane listed for a view, or nil when there is no view or no pane.
+func paneForView(panes HerePanes, view *orchd.AgentView) *store.AgentPane {
+	if view == nil {
+		return nil
+	}
+	if found, ok := panes[view.Id]; ok {
+		return &found
+	}
+	return nil
 }
 
 func mapKeys(views map[string]orchd.AgentView) []string {

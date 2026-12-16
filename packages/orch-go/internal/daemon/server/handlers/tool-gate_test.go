@@ -1,17 +1,18 @@
-package handlers
+package handlers_test
 
 import (
 	"context"
 	"testing"
 
 	"github.com/BryanCE/orch/packages/orch-go/internal/daemon/server"
+	"github.com/BryanCE/orch/packages/orch-go/internal/daemon/server/handlers"
 	"github.com/BryanCE/orch/packages/orch-go/internal/orchd"
 	"github.com/BryanCE/orch/packages/orch-go/internal/protocol/wire"
 	"github.com/BryanCE/orch/packages/orch-go/internal/types"
 )
 
 func TestRefusal(t *testing.T) {
-	ruling, err := refusalRuling("because")
+	ruling, err := handlers.XRefusalRuling("because")
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -30,12 +31,12 @@ func TestRefusal(t *testing.T) {
 }
 
 func TestLockedRulingWithNoLockedCommands(t *testing.T) {
-	ruling, err := lockedRuling(types.OrchSettings{}, shellCall{command: "bun test"})
+	ruling, err := handlers.XLockedRuling(types.OrchSettings{}, handlers.NewShellCall("bun test"))
 	if err != nil || ruling != nil {
 		t.Fatalf("no locked commands means no lock ruling, got %v %v", ruling, err)
 	}
 }
 
 func TestGateToolCallSignature(t *testing.T) {
-	var _ func(context.Context, *server.DaemonState, types.OrchSettings, wire.ToolGateParams) (wire.ToolGateResult, error) = GateToolCall
+	var _ func(context.Context, *server.DaemonState, types.OrchSettings, wire.ToolGateParams) (wire.ToolGateResult, error) = handlers.GateToolCall
 }

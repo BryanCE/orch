@@ -174,17 +174,19 @@ func mergedLoaderOf(reg *Registry, directory string, global types.SettingsManage
 // WithGlobalManager runs use with the global file's own manager behind manager, and returns what use returns.
 // A manager that is the global file itself runs use with itself.
 func WithGlobalManager[T any](manager types.SettingsManager, use func(global types.SettingsManager) (T, error)) (T, error) {
+	global := manager
 	switch scope := manager.Scope().(type) {
+	case types.GlobalSettingsScope, *types.GlobalSettingsScope:
 	case types.ProjectSettingsScope:
-		return use(scope.Global)
+		global = scope.Global
 	case *types.ProjectSettingsScope:
-		return use(scope.Global)
+		global = scope.Global
 	case types.ViewSettingsScope:
-		return use(scope.Global)
+		global = scope.Global
 	case *types.ViewSettingsScope:
-		return use(scope.Global)
+		global = scope.Global
 	}
-	return use(manager)
+	return use(global)
 }
 
 // forget drops the held snapshot, so the next read loads it again.

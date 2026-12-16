@@ -85,12 +85,6 @@ type wireSigning struct {
 	Key     *orchd.EnrolledKey `json:"key"`
 }
 
-// wireSignerRef names the signer that signs a challenge and the name of its key.
-type wireSignerRef struct {
-	Signer  types.SignerKind `json:"signer"`
-	KeyName string           `json:"key_name"`
-}
-
 // wireStep is one answer to set-signing: the request to approve first, the key that is ready, or
 // the signing that is set.
 type wireStep struct {

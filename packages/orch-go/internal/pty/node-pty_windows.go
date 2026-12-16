@@ -55,7 +55,7 @@ func (provider NodePtyProvider) Spawn(ctx context.Context, request types.PtySpaw
 	if err != nil {
 		return nil, err
 	}
-	return child.handle(), nil
+	return types.LendPtyProcess(child), nil
 }
 
 func (provider NodePtyProvider) spawn(request types.PtySpawnRequest) (result *windowsPtyProcess, err error) {
@@ -247,13 +247,9 @@ func (p *windowsPtyProcess) Kill() error {
 	}
 	return nil
 }
-func (p *windowsPtyProcess) onData(listener func(string))        { p.listeners.onData(listener) }
-func (p *windowsPtyProcess) onExit(listener func(types.PtyExit)) { p.listeners.onExit(listener) }
+func (p *windowsPtyProcess) OnData(listener func(string))        { p.listeners.onData(listener) }
+func (p *windowsPtyProcess) OnExit(listener func(types.PtyExit)) { p.listeners.onExit(listener) }
 
-// handle lends the process's operations as a types.PtyProcess.
-func (p *windowsPtyProcess) handle() *types.PtyProcess {
-	return &types.PtyProcess{Pid: p.Pid, Write: p.Write, Resize: p.Resize, Kill: p.Kill, OnData: p.onData, OnExit: p.onExit}
-}
 func (p *windowsPtyProcess) readOutput() {
 	buffer := make([]byte, readChunk)
 	for {

@@ -99,7 +99,8 @@ func TestEditCompactionCancelsWhenNoEnabledHarnessTakesAPoint(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	session := &shell.Session{Layers: shell.SettingsLayers{Registry: reg, Global: fixedSettings{}}, Save: shell.GlobalSaveMode{}}
+	layers := shell.SettingsLayers{Registry: reg, Global: fixedSettings{}}
+	session := &shell.Session{Layers: layers, Save: shell.GlobalSaveMode{}, Edit: shell.XEditFile(layers, shell.GlobalSaveMode{})}
 	offers := composition.HarnessOffers(func(context.Context, []types.AdapterId) ([]composition.HarnessOffer, error) {
 		return []composition.HarnessOffer{{Id: "claude", Compaction: false}}, nil
 	})

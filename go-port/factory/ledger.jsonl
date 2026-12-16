@@ -537,3 +537,6 @@
 {"at": "2026-12-16 12:57:55", "event": "proved", "cause": "twins", "proved": true}
 {"at": "2026-12-16 12:57:55", "event": "proved", "cause": "json-test", "proved": true}
 {"at": "2026-12-16 12:58:16", "event": "progress", "cause": null, "percent": 100.0}
+{"at": "2026-12-16 13:01:05", "event": "proved", "cause": "compile", "proved": false}
+{"at": "2026-12-16 13:01:05", "event": "proved", "cause": "guards", "proved": false}
+{"at": "2026-12-16 13:01:07", "event": "progress", "cause": null, "percent": 100.0}

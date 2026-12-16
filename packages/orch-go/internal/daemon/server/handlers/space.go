@@ -37,7 +37,7 @@ func SpaceListing(ctx context.Context, db *store.Store, target string, plexerID 
 
 // homePlexer is the plexer the caller works in, which settings name, and its home role when it
 // composes one.
-func homePlexer(state *server.DaemonState) (types.BackendId, spaceHomeRole, error) {
+func homePlexer(state *server.DaemonState) (types.BackendId, types.SpaceHomeRole[types.BackendHandle], error) {
 	settings, err := state.Services.GlobalSettings()
 	if err != nil {
 		return "", nil, err
@@ -46,19 +46,16 @@ func homePlexer(state *server.DaemonState) (types.BackendId, spaceHomeRole, erro
 	if err != nil {
 		return "", nil, err
 	}
-	var home spaceHomeRole
+	var home types.SpaceHomeRole[types.BackendHandle]
 	if role := backend.Roles().SpaceHome; role != nil {
 		home = *role
 	}
 	return backend.ID(), home, nil
 }
 
-// spaceHomeRole is the role that holds a space as a home in a plexer.
-type spaceHomeRole = types.SpaceHomeRole[types.BackendHandle]
-
 // drivableHome is the home a recorded coordinate names, when this plexer composes the role that
 // opened it.
-func drivableHome(home spaceHomeRole, space orchd.SpaceListing) (spaceHomeRole, string, bool) {
+func drivableHome(home types.SpaceHomeRole[types.BackendHandle], space orchd.SpaceListing) (types.SpaceHomeRole[types.BackendHandle], string, bool) {
 	if home == nil || !space.Home.Set {
 		return nil, "", false
 	}

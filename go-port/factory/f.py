@@ -100,9 +100,10 @@ def of_cause(entry, name):
 
 
 def state_of(name, history):
-    """done: its proof passed. parked: set aside. cell: it has a place of work. open: nobody works on it."""
+    """done: its latest proof passed. parked: set aside. cell: it has a place of work. open: nobody works on it."""
     mine = [entry for entry in history if of_cause(entry, name)]
-    if any(entry["event"] in ("landed", "proved") and entry.get("proved") for entry in mine):
+    proofs = [entry for entry in mine if entry["event"] in ("landed", "proved") and "proved" in entry]
+    if proofs and proofs[-1]["proved"]:
         return "done"
     if mine and mine[-1]["event"] == "parked":
         return "parked"
@@ -1508,8 +1509,7 @@ def run_verb(verb, rest):
     elif verb == "prove":
         cause = cause_named(rest[0])
         passed = subprocess.run(["bash", "-c", cause["proof"]], cwd=REPO, capture_output=True).returncode == 0
-        if passed:
-            record("proved", cause["id"], proved=True)
+        record("proved", cause["id"], proved=passed)
         print(f"{cause['id']}: " + ("DONE: the proof passes in the checkout." if passed else f"the proof does not pass yet: {cause['proof']}"))
     elif verb == "measure":
         measure()

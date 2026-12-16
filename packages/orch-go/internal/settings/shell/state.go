@@ -101,25 +101,26 @@ func agentSettingsOf(current types.OrchSettings) policy.AgentSettingsInput {
 	return policy.AgentSettingsInput{Agents: policy.AgentSettings{WritableSettings: current.Agents.WritableSettings}}
 }
 
+// projectLayer is the project file's own keys and the settings the editor shows: the project's merge, or
+// with no project an empty root and the global file.
+func projectLayer(layers SettingsLayers) (*schema.Value, types.SettingsManager, error) {
+	if layers.Project == nil {
+		return &schema.Value{Kind: schema.Object}, layers.Global, nil
+	}
+	root, err := rawRoot(layers.Project, true)
+	return root, layers.Project, err
+}
+
 // loadEntries rebuilds every row from disk: the value in force, the file it comes from, and the
 // global value a project value replaces. Both editors show the same rows.
 func loadEntries(layers SettingsLayers) ([]types.EditorSetting, error) {
-	project := &schema.Value{Kind: schema.Object}
-	if layers.Project != nil {
-		root, err := rawRoot(layers.Project, true)
-		if err != nil {
-			return nil, err
-		}
-		project = root
+	project, shown, err := projectLayer(layers)
+	if err != nil {
+		return nil, err
 	}
 	global, err := rawRoot(layers.Global, false)
 	if err != nil {
 		return nil, err
-	}
-	// The shown settings are the project's merge, or the global file's when there is no project.
-	shown := layers.Global
-	if layers.Project != nil {
-		shown = layers.Project
 	}
 	current, err := shown.Current()
 	if err != nil {
@@ -226,12 +227,17 @@ func openSession(layers SettingsLayers, save SaveMode, terminal terminal) (*sess
 	if err != nil {
 		return nil, err
 	}
-	edit := layers.Global
-	switch local := save.(type) {
+	return &session{State: settings.CreateEditorState(entries), Layers: layers, Save: save, Edit: editFile(layers, save), Terminal: terminal}, nil
+}
+
+// editFile is the file a session's edits write: the local file in local save mode, else the global one.
+func editFile(layers SettingsLayers, save SaveMode) types.SettingsManager {
+	switch mode := save.(type) {
 	case LocalSaveMode:
-		edit = local.Local
+		return mode.Local
+	case GlobalSaveMode:
 	}
-	return &session{State: settings.CreateEditorState(entries), Layers: layers, Save: save, Edit: edit, Terminal: terminal}, nil
+	return layers.Global
 }
 
 // localRefusal is why the local editor refuses to write spec: a global-only key has no place in a

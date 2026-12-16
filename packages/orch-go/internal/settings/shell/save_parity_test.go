@@ -38,7 +38,8 @@ func TestSettingsShellSaveParity(t *testing.T) {
 			}
 			focused := rows[index]
 			state := settings.CreateEditorState(rows)
-			session := &shell.Session{State: state, Layers: shell.SettingsLayers{Registry: reg, Global: manager, Save: func(ctx context.Context, write func() error) error { return write() }}, Save: shell.GlobalSaveMode{}}
+			layers := shell.SettingsLayers{Registry: reg, Global: manager, Save: func(ctx context.Context, write func() error) error { return write() }}
+			session := &shell.Session{State: state, Layers: layers, Save: shell.GlobalSaveMode{}, Edit: shell.XEditFile(layers, shell.GlobalSaveMode{})}
 			editing := types.EditingState{Mode: "editing", Settings: rows, FocusedIndex: int64(index), Focused: focused, Draft: types.BooleanValue(false), PendingWrites: []types.PendingWrite{}}
 			value, err := types.DecodeSettingValue(focused.Spec.Type.Kind, picked)
 			if err != nil {

@@ -262,13 +262,14 @@ func PeerDrive(ctx context.Context, state *server.DaemonState, params wire.PeerD
 	if err != nil {
 		return wire.PeerDriveResult{}, err
 	}
+	return drivePeerVariant(ctx, state, variant, key, actor, kind)
+}
+
+// drivePeerVariant runs one peer drive on the agent key, through the same code this orchd drives its own agents with.
+func drivePeerVariant(ctx context.Context, state *server.DaemonState, variant orchd.PeerDriveVariant, key string, actor string, kind orchd.PeerDriveKind) (wire.PeerDriveResult, error) {
 	switch v := variant.(type) {
 	case orchd.PeerDriveReap:
-		reaped, err := reapForPeer(ctx, state.Liveness, dbOf(state), state.Control, key)
-		if err != nil {
-			return wire.PeerDriveResult{}, err
-		}
-		return orchd.NewPeerDriveResultReap(orchd.PeerDriveResultReap{Action: orchd.PeerDriveResultReapActionReap, Reaped: reaped})
+		return reapPeerAgent(ctx, state, key)
 	case orchd.PeerDriveDispatch:
 		return placeAndDrive(ctx, state, key, v, actor, driveDispatchHere)
 	case orchd.PeerDriveMessage:
@@ -291,6 +292,15 @@ func PeerDrive(ctx context.Context, state *server.DaemonState, params wire.PeerD
 		return placeAndDrive(ctx, state, key, v, actor, driveWaitHere)
 	}
 	return wire.PeerDriveResult{}, fmt.Errorf("unknown peer drive %s", kind)
+}
+
+// reapPeerAgent reaps the agent key for the peer that asked this host to run it.
+func reapPeerAgent(ctx context.Context, state *server.DaemonState, key string) (wire.PeerDriveResult, error) {
+	reaped, err := reapForPeer(ctx, state.Liveness, dbOf(state), state.Control, key)
+	if err != nil {
+		return wire.PeerDriveResult{}, err
+	}
+	return orchd.NewPeerDriveResultReap(orchd.PeerDriveResultReap{Action: orchd.PeerDriveResultReapActionReap, Reaped: reaped})
 }
 
 // driveDispatchHere dispatches a peer's text, or its worker's text, to an agent placed here.

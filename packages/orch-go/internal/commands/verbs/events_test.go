@@ -91,11 +91,6 @@ func TestEventsScopeNotice(t *testing.T) {
 	}
 }
 
-type fakeTransport struct{}
-
-func (fakeTransport) Done() <-chan struct{} { return nil }
-func (fakeTransport) Close()                {}
-
 func TestWriteEventsNotices(t *testing.T) {
 	var notices []string
 	ports := verbs.EventsLiveStreamPorts{

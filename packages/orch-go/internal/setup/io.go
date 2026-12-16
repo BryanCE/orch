@@ -540,7 +540,9 @@ func startSpinner(out io.Writer, message string) (stop func(finished string) err
 func (p terminalPrompter[Term]) LogStep(message string) { p.line(logText(blue(markInfo), message)) }
 
 // LogWarning emits one warning line inside the wizard's guide rail.
-func (p terminalPrompter[Term]) LogWarning(message string) { p.line(logText(yellow(markWarn), message)) }
+func (p terminalPrompter[Term]) LogWarning(message string) {
+	p.line(logText(yellow(markWarn), message))
+}
 
 // logText formats one message on the guide rail under mark, as @clack/prompts' log does.
 func logText(mark, message string) string {

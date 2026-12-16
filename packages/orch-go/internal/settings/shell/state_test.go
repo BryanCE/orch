@@ -87,11 +87,8 @@ func (s *savedWrites) save(_ context.Context, _ func() error) error {
 }
 
 func stubSession(reg *settings.Registry, mode shell.SaveMode, saved *savedWrites, rows ...types.EditorSetting) *shell.Session {
-	return &shell.Session{
-		State:  settings.CreateEditorState(rows),
-		Layers: shell.SettingsLayers{Registry: reg, Global: globalManager("{}"), Save: saved.save},
-		Save:   mode,
-	}
+	layers := shell.SettingsLayers{Registry: reg, Global: globalManager("{}"), Save: saved.save}
+	return &shell.Session{State: settings.CreateEditorState(rows), Layers: layers, Save: mode, Edit: shell.XEditFile(layers, mode)}
 }
 
 func TestRawRoot(t *testing.T) {

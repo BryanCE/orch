@@ -33,6 +33,7 @@ var XLocalRefusal = localRefusal
 var XModelNote = modelNote
 var XOpenFocused = openFocused
 var XOpenSession = openSession
+var XEditFile = editFile
 var XPickedSinks = pickedSinks
 var XPromptCount = promptCount
 var XPromptFrame = promptFrame

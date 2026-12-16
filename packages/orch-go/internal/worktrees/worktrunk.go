@@ -101,7 +101,6 @@ type worktrunk struct {
 	exec   types.WorktreeExec
 }
 
-
 // worktrunkWorktrees returns worktrunk. Its `worktree-path` template picks the location and its project hooks
 // run on create, merge and remove, which is the reason to choose it.
 //

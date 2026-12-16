@@ -29,6 +29,7 @@ linters:
         - types\.SettingValue$
         - types\.OutboxPayload$
         - types\.Guard$
+        - types\.SpaceHomeRole\[
         - types\.ScreenLookup$
         - types\.ControlBoundaryOutcome$
         - types\.PeerResolution$

@@ -99,3 +99,11 @@ type Accepted = accepted
 func AtAgentHost[T any](ctx context.Context, state *server.DaemonState, key string, act agentHostActs[T]) (T, error) {
 	return atAgentHost(ctx, state, key, act)
 }
+
+var XRefusalRuling = refusalRuling
+var XLockedRuling = lockedRuling
+
+type XShellCall = shellCall
+
+// NewShellCall is a shell call of command, as the gate reads it from a harness's tool call.
+func NewShellCall(command string) shellCall { return shellCall{command: command} }

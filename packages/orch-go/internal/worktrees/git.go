@@ -76,7 +76,6 @@ type gitProvider struct {
 	exec   types.WorktreeExec
 }
 
-
 // gitWorktrees returns plain `git worktree`, in a directory orch keeps under the repository root.
 func gitWorktrees(config types.WorktreeConfig, exec types.WorktreeExec) *gitProvider {
 	return &gitProvider{config: config, exec: exec}

@@ -8,6 +8,8 @@ import (
 	"net"
 	"os"
 	"path/filepath"
+	"slices"
+	"strconv"
 	"strings"
 	"testing"
 	"time"
@@ -143,6 +145,10 @@ const fakeModelEnv = "ORCH_TEST_FAKE_MODEL"
 // TestMain runs the tests, or the fake harness when the fake on PATH started this binary.
 func TestMain(m *testing.M) {
 	if os.Getenv(fakeHarnessEnv) == "pi" {
+		if err := recordFakeProcess(os.Getenv(fakeModelEnv)); err != nil {
+			fmt.Fprintln(os.Stderr, err)
+			os.Exit(1)
+		}
 		os.Exit(fakePi(os.Args[1:]))
 	}
 	// The suite stands in for a human at a terminal: the session that runs it is no caller of its orchd.
@@ -199,21 +205,46 @@ func fakeHarness(t *testing.T, name string) fakeModel {
 	// Registered last, so it runs before the bin directory goes and after the daemon stops.
 	t.Cleanup(func() {
 		model.release(t)
-		unlinkWhenExited(t, link)
+		awaitFakesExited(t, model.file)
+		if err := os.Remove(link); err != nil {
+			t.Error(err)
+		}
 	})
 	return model
 }
 
-// unlinkWhenExited removes the fake harness's link once no process runs it. Windows keeps a running program's file
-// locked, and the fake exits a moment after its release.
-func unlinkWhenExited(t *testing.T, link string) {
+// fakeProcesses is the folder where each fake harness process records its id, beside the model's answer file.
+func fakeProcesses(answer string) string { return answer + ".pids" }
+
+// recordFakeProcess records this fake harness process's id, so the test can wait for it to exit.
+func recordFakeProcess(answer string) error {
+	folder := fakeProcesses(answer)
+	if err := os.MkdirAll(folder, 0o700); err != nil {
+		return err
+	}
+	return os.WriteFile(filepath.Join(folder, strconv.Itoa(os.Getpid())), nil, 0o600)
+}
+
+// awaitFakesExited waits until no fake harness process runs. Windows holds open every file a running process
+// has open, and lets a hard link to its program go while it runs, so only its exit frees the test's folders.
+func awaitFakesExited(t *testing.T, answer string) {
 	t.Helper()
+	entries, err := os.ReadDir(fakeProcesses(answer))
+	if err != nil && !os.IsNotExist(err) {
+		t.Fatal(err)
+	}
 	for deadline := time.Now().Add(10 * time.Second); time.Now().Before(deadline); time.Sleep(20 * time.Millisecond) {
-		if err := os.Remove(link); err == nil || os.IsNotExist(err) {
+		if !slices.ContainsFunc(entries, func(entry os.DirEntry) bool { return fakeRuns(entry.Name()) }) {
 			return
 		}
 	}
-	t.Errorf("the fake harness still runs: %s is locked", link)
+	t.Errorf("a fake harness process still runs after its release")
+}
+
+// fakeRuns reports whether the fake harness process with the recorded id still runs.
+func fakeRuns(recorded string) bool {
+	pid, err := strconv.Atoi(recorded)
+	return err == nil && util.PIDAlive(pid)
 }
 
 // fakeModelAnswer waits for the test to answer the run, and returns the answer.

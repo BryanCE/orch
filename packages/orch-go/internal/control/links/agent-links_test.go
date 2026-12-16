@@ -43,7 +43,7 @@ func TestAgentLinksParity(t *testing.T) {
 }
 
 func TestAgentLinkRegistryOperations(t *testing.T) {
-	DropLinks()
+	agentLinks := &Held{links: map[string]types.AgentLink{}}
 	first := &testAgentLink{takes: []types.BridgeAction{"abort"}}
 	second := &testAgentLink{takes: []types.BridgeAction{"dispatch"}}
 	agentLinks.Lock()
@@ -51,22 +51,22 @@ func TestAgentLinkRegistryOperations(t *testing.T) {
 	agentLinks.links["second"] = second
 	agentLinks.order = []string{"first", "second"}
 	agentLinks.Unlock()
-	if !LinkAttached("first") || len(AttachedBridgeKeys()) != 2 {
+	if !agentLinks.LinkAttached("first") || len(agentLinks.AttachedBridgeKeys()) != 2 {
 		t.Fatal("attached link registry did not preserve entries")
 	}
-	if got := DropLinks(); got != 2 || first.closed != 1 || second.closed != 1 {
+	if got := agentLinks.DropLinks(); got != 2 || first.closed != 1 || second.closed != 1 {
 		t.Fatalf("DropLinks() = %d, closes = %d/%d", got, first.closed, second.closed)
 	}
-	if LinkAttached("first") || len(AttachedBridgeKeys()) != 0 {
+	if agentLinks.LinkAttached("first") || len(agentLinks.AttachedBridgeKeys()) != 0 {
 		t.Fatal("DropLinks left links attached")
 	}
-	if err := PushToLink(types.HereAgent{ID: "agent"}, orchd.BridgeDelivery{}); !IsLinkDetached(err) {
+	if err := agentLinks.PushToLink(types.HereAgent{ID: "agent"}, orchd.BridgeDelivery{}); !IsLinkDetached(err) {
 		t.Fatalf("PushToLink() error = %v, want LinkDetachedError", err)
 	}
 }
 
 func TestDetachLinkReturnsLastHeldKeyInInsertionOrder(t *testing.T) {
-	DropLinks()
+	agentLinks := &Held{links: map[string]types.AgentLink{}}
 	held := &testAgentLink{}
 	keys := []string{"a", "b", "c", "d", "e"}
 	agentLinks.Lock()
@@ -76,12 +76,12 @@ func TestDetachLinkReturnsLastHeldKeyInInsertionOrder(t *testing.T) {
 	agentLinks.order = append([]string(nil), keys...)
 	agentLinks.Unlock()
 	// An empty key fails to normalize without reading the store, so the fallback walks every held key.
-	released := DetachLink(context.Background(), nil, nil, "", held)
+	released := agentLinks.DetachLink(context.Background(), nil, nil, "", held)
 	if released == nil || *released != "e" {
 		t.Fatalf("DetachLink() = %v, want last held key e", released)
 	}
-	if len(AttachedBridgeKeys()) != 0 {
-		t.Fatalf("DetachLink left keys attached: %v", AttachedBridgeKeys())
+	if len(agentLinks.AttachedBridgeKeys()) != 0 {
+		t.Fatalf("DetachLink left keys attached: %v", agentLinks.AttachedBridgeKeys())
 	}
 }
 

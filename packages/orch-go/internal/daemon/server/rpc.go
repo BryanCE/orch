@@ -551,7 +551,7 @@ func (s *RpcServer) bridgeLink(key string, push func(orchd.BridgeDelivery), clos
 
 // attachLink holds the link for a key on this orchd, and wakes the waiters on the agent's status.
 func (s *RpcServer) attachLink(key string, link types.AgentLink) error {
-	attached, err := links.AttachLink(s.ctx, s.database(), s.state.Presence, key, link)
+	attached, err := s.state.Links.AttachLink(s.ctx, s.database(), s.state.Presence, key, link)
 	if err != nil {
 		return err
 	}
@@ -562,7 +562,7 @@ func (s *RpcServer) attachLink(key string, link types.AgentLink) error {
 // detachLink drops the link for a key this orchd holds, and wakes the waiters on the agent's status
 // when a link was released.
 func (s *RpcServer) detachLink(key string, link types.AgentLink) {
-	if released := links.DetachLink(s.ctx, s.database(), s.state.Presence, key, link); released != nil {
+	if released := s.state.Links.DetachLink(s.ctx, s.database(), s.state.Presence, key, link); released != nil {
 		AgentStatusChanged(s.state, *released)
 	}
 }
@@ -1407,7 +1407,7 @@ func (s *RpcServer) Watching(agentID string) bool {
 
 // AttachedBridgeCount counts the bridges this orchd holds.
 func (s *RpcServer) AttachedBridgeCount() int64 {
-	return int64(len(links.AttachedBridgeKeys()))
+	return int64(len(s.state.Links.AttachedBridgeKeys()))
 }
 
 // Transport names the endpoint the server listens on: unix or tcp.

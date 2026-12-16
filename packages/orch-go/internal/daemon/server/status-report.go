@@ -639,7 +639,7 @@ func StartLivenessTick(state *DaemonState, ctx context.Context, orchDir types.Or
 	tick := func() error {
 		startedAt := time.Now().UnixMilli()
 		if handle.StoreReplaced() {
-			if err := ReopenReplacedStore(ctx, handle, orchDir, logger); err != nil {
+			if err := ReopenReplacedStore(ctx, &state.Links, handle, orchDir, logger); err != nil {
 				return err
 			}
 			state.Census = entities.NewCensus(state.Backends)

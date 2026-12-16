@@ -3,6 +3,7 @@ package handlers
 import (
 	"context"
 	"encoding/json"
+	"github.com/BryanCE/orch/packages/orch-go/internal/control/links"
 	"testing"
 
 	dispatch "github.com/BryanCE/orch/packages/orch-go/internal/control/dispatch"
@@ -41,10 +42,10 @@ func TestTextWriteOf(t *testing.T) {
 func TestUsesSessionStream(t *testing.T) {
 	agent := "agent"
 	session := "session"
-	if usesSessionStream(nil, "k", nil) || usesSessionStream(&agent, "k", nil) {
+	if usesSessionStream(&links.Held{}, nil, "k", nil) || usesSessionStream(&links.Held{}, &agent, "k", nil) {
 		t.Fatal("an agent row or no kind never uses the session stream")
 	}
-	if !usesSessionStream(&session, "k", (*dispatch.TargetRoute)(nil)) {
+	if !usesSessionStream(&links.Held{}, &session, "k", (*dispatch.TargetRoute)(nil)) {
 		t.Fatal("a raw session with no route uses the session stream")
 	}
 }

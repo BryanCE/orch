@@ -2,6 +2,7 @@ package server
 
 import (
 	"context"
+	"github.com/BryanCE/orch/packages/orch-go/internal/control/links"
 	"sync"
 	"time"
 
@@ -38,6 +39,8 @@ type DaemonState struct {
 	Wake     *WakeSignal
 	// outboxInFlight is the outbox rows a delivery attempt of this orchd holds now.
 	outboxInFlight inFlight
+	// Links is the link each attached bridge holds.
+	Links links.Held
 	// Sessions is the session orchd holds for each agent it runs over a session link.
 	Sessions HeldSessions
 	// Waits holds the requests that wait on a change open, until it comes.

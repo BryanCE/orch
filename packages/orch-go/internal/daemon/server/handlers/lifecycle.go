@@ -369,7 +369,7 @@ func deliverAgentControl(ctx context.Context, state *server.DaemonState, agent t
 	if err != nil {
 		return nil, err
 	}
-	return dispatch.DeliverControl(ctx, state.Liveness, state.Backends, state.Directory, dbOf(state), state.Presence, state.Control, state.PackageRoot(), settings, state.Services.Models, agent, action, state.Clock, run.Exec)
+	return dispatch.DeliverControl(ctx, &state.Links, state.Liveness, state.Backends, state.Directory, dbOf(state), state.Presence, state.Control, state.PackageRoot(), settings, state.Services.Models, agent, action, state.Clock, run.Exec)
 }
 
 // applyModel switches the model of an agent this orchd runs, ruled on already.

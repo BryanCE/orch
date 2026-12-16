@@ -42,22 +42,29 @@ func parseOmpModelsOutput(stdout string) []orchd.HarnessModel {
 	}
 	models := make([]orchd.HarnessModel, 0, len(rows))
 	for _, row := range rows {
-		var entry map[string]json.RawMessage
-		if err := json.Unmarshal(row, &entry); err != nil || entry == nil {
-			continue
+		if model, ok := ompModel(row); ok {
+			models = append(models, model)
 		}
-		provider, providerOK := jsonString(entry["provider"])
-		id, idOK := jsonString(entry["id"])
-		if !providerOK || !idOK || provider == "" || id == "" {
-			continue
-		}
-		model := orchd.HarnessModel{Spec: provider + "/" + id}
-		if name, ok := jsonString(entry["name"]); ok && name != "" {
-			model.Label = name
-		}
-		models = append(models, model)
 	}
 	return models
+}
+
+// ompModel reads one omp model row; a row without a provider and an id is no model.
+func ompModel(row json.RawMessage) (orchd.HarnessModel, bool) {
+	var entry map[string]json.RawMessage
+	if err := json.Unmarshal(row, &entry); err != nil || entry == nil {
+		return orchd.HarnessModel{}, false
+	}
+	provider, providerOK := jsonString(entry["provider"])
+	id, idOK := jsonString(entry["id"])
+	if !providerOK || !idOK || provider == "" || id == "" {
+		return orchd.HarnessModel{}, false
+	}
+	model := orchd.HarnessModel{Spec: provider + "/" + id}
+	if name, ok := jsonString(entry["name"]); ok && name != "" {
+		model.Label = name
+	}
+	return model, true
 }
 
 func jsonString(value json.RawMessage) (string, bool) {

@@ -2,6 +2,7 @@ package placement
 
 import (
 	"fmt"
+	"slices"
 	"sort"
 	"strings"
 
@@ -57,39 +58,45 @@ func ExpandModelSpec(config types.OrchSettings, harness types.AdapterId, offered
 			allowed = append(allowed, model)
 		}
 	}
+	return expansionOf(bare, matchingModels(allowed, bare))
+}
+
+// matchingModels are the models with bare as one of their names, else those with a name that
+// contains it, ignoring case.
+func matchingModels(allowed []orchd.HarnessModel, bare string) []orchd.HarnessModel {
 	exact := make([]orchd.HarnessModel, 0)
 	for _, model := range allowed {
 		if has(ModelNames(model), bare) {
 			exact = append(exact, model)
 		}
 	}
-	matching := exact
-	if len(exact) == 0 {
-		needle := strings.ToLower(bare)
-		for _, model := range allowed {
-			for _, name := range ModelNames(model) {
-				if strings.Contains(strings.ToLower(name), needle) {
-					matching = append(matching, model)
-					break
-				}
-			}
+	if len(exact) > 0 {
+		return exact
+	}
+	needle := strings.ToLower(bare)
+	for _, model := range allowed {
+		if slices.ContainsFunc(ModelNames(model), func(name string) bool { return strings.Contains(strings.ToLower(name), needle) }) {
+			exact = append(exact, model)
 		}
 	}
+	return exact
+}
+
+// expansionOf says what bare expands to, given the models that match it.
+func expansionOf(bare string, matching []orchd.HarnessModel) modelExpansion {
 	candidates := make([]string, len(matching))
 	for i, model := range matching {
 		candidates[i] = model.Spec
 	}
-	if len(candidates) > 1 {
+	switch len(candidates) {
+	case 0:
+		return modelExpansion{Kind: "unlisted", From: orchd.Some(bare)}
+	case 1:
+		return modelExpansion{Kind: "expanded", Spec: orchd.Some(candidates[0]), From: orchd.Some(bare)}
+	default:
 		sort.Strings(candidates)
-		from := bare
-		return modelExpansion{Kind: "ambiguous", From: orchd.Some(from), Candidates: candidates}
+		return modelExpansion{Kind: "ambiguous", From: orchd.Some(bare), Candidates: candidates}
 	}
-	if len(candidates) == 1 {
-		from, spec := bare, candidates[0]
-		return modelExpansion{Kind: "expanded", Spec: orchd.Some(spec), From: orchd.Some(from)}
-	}
-	from := bare
-	return modelExpansion{Kind: "unlisted", From: orchd.Some(from)}
 }
 
 func nearestOffered(offered []orchd.HarnessModel, bare string) []string {
@@ -154,19 +161,8 @@ func AdmitModel(config types.OrchSettings, adapter types.AgentAdapter, catalogue
 	split := policy.SplitThinkingSuffix(model)
 	bare := split.Bare
 	expansion := ExpandModelSpec(config, adapter.Id, offered, bare)
-	if expansion.Kind == "ambiguous" {
-		return "", fmt.Errorf("model %s matches several %s models (%s); name one. %s", bare, adapter.Id, strings.Join(expansion.Candidates, ", "), correctedSpecHint(adapter.Id, expansion.Candidates))
-	}
-	if expansion.Kind == "unlisted" {
-		excluded := make([]string, 0)
-		for _, spec := range nearestOffered(offered, bare) {
-			if strings.Contains(strings.ToLower(spec), strings.ToLower(bare)) {
-				excluded = append(excluded, spec)
-			}
-		}
-		if len(excluded) > 0 {
-			return "", allowlistRefusal(config, adapter.Id, offered, fmt.Sprintf("model %s matches only %s, none in", bare, strings.Join(excluded, ", ")))
-		}
+	if err := refuseExpansion(config, adapter.Id, offered, bare, expansion); err != nil {
+		return "", err
 	}
 	spec := bare
 	if expansion.Kind != "unlisted" && expansion.Spec.Set {
@@ -175,25 +171,47 @@ func AdmitModel(config types.OrchSettings, adapter types.AgentAdapter, catalogue
 	if err := AssertModelListed(adapter.Id, offered, spec); err != nil {
 		return "", err
 	}
-	allowed := false
-	for _, candidate := range offered {
-		if candidate.Spec == spec {
-			allowed = IsAllowedModel(config, adapter.Id, candidate)
-			break
-		}
-	}
-	if !allowed {
-		if len(offered) == 0 {
-			allowed = true
-		} else {
-			return "", allowlistRefusal(config, adapter.Id, offered, fmt.Sprintf("model %s is not in", spec))
-		}
+	if err := requireAllowed(config, adapter.Id, offered, spec); err != nil {
+		return "", err
 	}
 	var thinking orchd.Optional[string]
 	if split.Thinking.Set {
 		thinking = orchd.Some(string(split.Thinking.Value))
 	}
 	return policy.ModelSpec(spec, thinking), nil
+}
+
+// refuseExpansion explains why bare cannot launch: it names several models, or only models the
+// allowlist excludes.
+func refuseExpansion(config types.OrchSettings, harness types.AdapterId, offered []orchd.HarnessModel, bare string, expansion modelExpansion) error {
+	if expansion.Kind == "ambiguous" {
+		return fmt.Errorf("model %s matches several %s models (%s); name one. %s", bare, harness, strings.Join(expansion.Candidates, ", "), correctedSpecHint(harness, expansion.Candidates))
+	}
+	if expansion.Kind != "unlisted" {
+		return nil
+	}
+	excluded := make([]string, 0)
+	for _, spec := range nearestOffered(offered, bare) {
+		if strings.Contains(strings.ToLower(spec), strings.ToLower(bare)) {
+			excluded = append(excluded, spec)
+		}
+	}
+	if len(excluded) == 0 {
+		return nil
+	}
+	return allowlistRefusal(config, harness, offered, fmt.Sprintf("model %s matches only %s, none in", bare, strings.Join(excluded, ", ")))
+}
+
+// requireAllowed refuses a listed spec the allowlist excludes; a harness that lists nothing allows any.
+func requireAllowed(config types.OrchSettings, harness types.AdapterId, offered []orchd.HarnessModel, spec string) error {
+	if len(offered) == 0 {
+		return nil
+	}
+	index := slices.IndexFunc(offered, func(candidate orchd.HarnessModel) bool { return candidate.Spec == spec })
+	if index >= 0 && IsAllowedModel(config, harness, offered[index]) {
+		return nil
+	}
+	return allowlistRefusal(config, harness, offered, fmt.Sprintf("model %s is not in", spec))
 }
 
 func has(values []string, value string) bool {

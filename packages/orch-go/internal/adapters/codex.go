@@ -42,6 +42,24 @@ func codexConfigPath(getenv func(string) string) string {
 	return filepath.Join(codexHome(getenv), "config.toml")
 }
 
+// reportKeptNotify says why an edit leaves codex's config as it is, and reports whether it did.
+func reportKeptNotify(out io.Writer, logger types.Logger, configPath string, edit codexNotifyEdit) (bool, error) {
+	var err error
+	switch edit.Status {
+	case "ambiguous":
+		logger.Warn("codex.notify-config-ambiguous", orchlog.Text("path", configPath))
+		_, err = fmt.Fprintf(out, "  warning: could not read the top-level notify key in %s; Codex notify not changed\n", configPath)
+	case "foreign":
+		logger.Warn("codex.notify-foreign", orchlog.Text("path", configPath), orchlog.Text("value", edit.ForeignValue))
+		_, err = fmt.Fprintf(out, "  warning: %s already has a non-orch notify program (%s); leaving it - codex notify presence is disabled (headless session-tail parsing still works)\n", configPath, edit.ForeignValue)
+	case "unchanged":
+		_, err = fmt.Fprintf(out, "Codex notify: already configured in %s\n", configPath)
+	default:
+		return false, nil
+	}
+	return true, err
+}
+
 // installCodexNotifyShim wires the orch notify command into the top-level notify key of codex's config.toml.
 // It covers orch setup and any codex session not launched through orch's own argv, and never overwrites a foreign value.
 func installCodexNotifyShim(getenv func(string) string, out io.Writer, logger types.Logger) error {
@@ -61,17 +79,7 @@ func installCodexNotifyShim(getenv func(string) string, out io.Writer, logger ty
 		return err
 	}
 	edit := EditCodexNotifyConfig(string(raw), argv)
-	switch edit.Status {
-	case "ambiguous":
-		logger.Warn("codex.notify-config-ambiguous", orchlog.Text("path", configPath))
-		_, err = fmt.Fprintf(out, "  warning: could not read the top-level notify key in %s; Codex notify not changed\n", configPath)
-		return err
-	case "foreign":
-		logger.Warn("codex.notify-foreign", orchlog.Text("path", configPath), orchlog.Text("value", edit.ForeignValue))
-		_, err = fmt.Fprintf(out, "  warning: %s already has a non-orch notify program (%s); leaving it - codex notify presence is disabled (headless session-tail parsing still works)\n", configPath, edit.ForeignValue)
-		return err
-	case "unchanged":
-		_, err = fmt.Fprintf(out, "Codex notify: already configured in %s\n", configPath)
+	if reported, err := reportKeptNotify(out, logger, configPath, edit); reported || err != nil {
 		return err
 	}
 	if err := os.MkdirAll(filepath.Dir(configPath), 0o777); err != nil {

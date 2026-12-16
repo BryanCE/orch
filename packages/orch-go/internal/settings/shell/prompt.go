@@ -52,41 +52,11 @@ func promptCount(count int) string {
 }
 
 func runPick(ctx context.Context, session *Session, picked string) error {
-	if picked == addChoice {
-		label := "entry text"
-		text, err := askValue(ctx, session, label, "", orchd.Some("Never pass --model."), blankRefusal(label))
-		if err != nil || !text.Set {
-			return err
-		}
-		entry := settings.PromptEntryFromText(text.Value)
-		if entry != nil {
-			change, err := promptAddChange(string(*entry))
-			if err != nil {
-				return err
-			}
-			return applyPrompts(ctx, session, change, func(listed orchd.PromptEntriesResult) string {
-				return "entry added to " + listed.File.Path
-			})
-		}
-		return nil
-	}
-	if picked == nameFileChoice {
-		label := "file path (made if missing)"
-		file, err := askValue(ctx, session, label, "", orchd.Some("~/notes/agent-rules.md"), blankRefusal(label))
-		if err != nil || !file.Set {
-			return err
-		}
-		base, err := os.Getwd()
-		if err != nil {
-			return err
-		}
-		change, err := promptSetChange(file.Value, base)
-		if err != nil {
-			return err
-		}
-		return applyPrompts(ctx, session, change, func(listed orchd.PromptEntriesResult) string {
-			return settings.APPEND_SYSTEM_KEY + " reads " + listed.File.Path
-		})
+	switch picked {
+	case addChoice:
+		return addPromptEntry(ctx, session)
+	case nameFileChoice:
+		return namePromptFile(ctx, session)
 	}
 	positionText := picked
 	if len(positionText) > len(removePrefix) {
@@ -104,6 +74,46 @@ func runPick(ctx context.Context, session *Session, picked string) error {
 	}
 	return applyPrompts(ctx, session, change, func(orchd.PromptEntriesResult) string {
 		return "entry " + strconv.Itoa(position) + " removed"
+	})
+}
+
+// addPromptEntry asks for an entry's text and adds it to the prompt file.
+func addPromptEntry(ctx context.Context, session *Session) error {
+	label := "entry text"
+	text, err := askValue(ctx, session, label, "", orchd.Some("Never pass --model."), blankRefusal(label))
+	if err != nil || !text.Set {
+		return err
+	}
+	entry := settings.PromptEntryFromText(text.Value)
+	if entry == nil {
+		return nil
+	}
+	change, err := promptAddChange(string(*entry))
+	if err != nil {
+		return err
+	}
+	return applyPrompts(ctx, session, change, func(listed orchd.PromptEntriesResult) string {
+		return "entry added to " + listed.File.Path
+	})
+}
+
+// namePromptFile asks for the file the prompt entries live in and records it.
+func namePromptFile(ctx context.Context, session *Session) error {
+	label := "file path (made if missing)"
+	file, err := askValue(ctx, session, label, "", orchd.Some("~/notes/agent-rules.md"), blankRefusal(label))
+	if err != nil || !file.Set {
+		return err
+	}
+	base, err := os.Getwd()
+	if err != nil {
+		return err
+	}
+	change, err := promptSetChange(file.Value, base)
+	if err != nil {
+		return err
+	}
+	return applyPrompts(ctx, session, change, func(listed orchd.PromptEntriesResult) string {
+		return settings.APPEND_SYSTEM_KEY + " reads " + listed.File.Path
 	})
 }
 

@@ -105,19 +105,28 @@ func (h *Handler) ForProject(directory orchd.Optional[string]) (types.ProjectSet
 	if !file.Set || stopped || !util.IsDirectory(key) {
 		return value, nil
 	}
+	return h.followProject(key, file.Value, value)
+}
+
+// readValidProject reads a project's settings and refuses a value that does not validate.
+func (h *Handler) readValidProject(key string) (types.ProjectSettings, error) {
+	next, err := ProjectSettings(h.registry, key, h.global, ReadProjectFile)
+	if err != nil {
+		return types.ProjectSettings{}, err
+	}
+	if _, err := ValidProjectSettings(next); err != nil {
+		return types.ProjectSettings{}, err
+	}
+	return next, nil
+}
+
+// followProject watches a project's settings file and holds its value, keeping the first holder when
+// another caller got there first.
+func (h *Handler) followProject(key, file string, value types.ProjectSettings) (types.ProjectSettings, error) {
 	entry := &heldProject{value: value}
-	watch, err := watchFile(file.Value, fileWatchOptions[types.ProjectSettings]{
+	watch, err := watchFile(file, fileWatchOptions[types.ProjectSettings]{
 		// A file that will not parse, such as one caught mid-save, keeps the last good value.
-		Load: func() (types.ProjectSettings, error) {
-			next, err := ProjectSettings(h.registry, key, h.global, ReadProjectFile)
-			if err != nil {
-				return types.ProjectSettings{}, err
-			}
-			if _, err := ValidProjectSettings(next); err != nil {
-				return types.ProjectSettings{}, err
-			}
-			return next, nil
-		},
+		Load: func() (types.ProjectSettings, error) { return h.readValidProject(key) },
 		OnChange: func(next types.ProjectSettings) {
 			h.mu.Lock()
 			entry.value = next

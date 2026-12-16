@@ -232,44 +232,27 @@ func ReadNameList(invocation cli.CommandAt, flag string, list orchd.Optional[str
 
 // statusColumnKeys returns the JSON row keys for a lower-cased table column.
 func statusColumnKeys(column string) ([]string, bool) {
-	switch column {
-	case "host":
-		return []string{"host"}, true
-	case "id":
-		return []string{"key", "agentId"}, true
-	case "env":
-		return []string{"paneId"}, true
-	case "name":
-		return []string{"name"}, true
-	case "owner":
-		return []string{"lease", "leaseKnown"}, true
-	case "branch":
-		return []string{"branch"}, true
-	case "tab":
-		return []string{"tab"}, true
-	case "agent", "harness":
-		return []string{"agent"}, true
-	case "form":
-		return []string{"form"}, true
-	case "cwd":
-		return []string{"cwd"}, true
-	case "worktree":
-		return []string{"worktree"}, true
-	case "model":
-		return []string{"model"}, true
-	case "state":
-		return []string{"state", "stateFallback", "exited"}, true
-	case "cost":
-		return []string{"cost"}, true
-	case "ctx":
-		return []string{"ctxPercent"}, true
-	case "task":
-		return []string{"task"}, true
-	case "last":
-		return []string{"lastText"}, true
-	default:
-		return nil, false
-	}
+	keys, known := map[string][]string{
+		"host":     {"host"},
+		"id":       {"key", "agentId"},
+		"env":      {"paneId"},
+		"name":     {"name"},
+		"owner":    {"lease", "leaseKnown"},
+		"branch":   {"branch"},
+		"tab":      {"tab"},
+		"agent":    {"agent"},
+		"harness":  {"agent"},
+		"form":     {"form"},
+		"cwd":      {"cwd"},
+		"worktree": {"worktree"},
+		"model":    {"model"},
+		"state":    {"state", "stateFallback", "exited"},
+		"cost":     {"cost"},
+		"ctx":      {"ctxPercent"},
+		"task":     {"task"},
+		"last":     {"lastText"},
+	}[column]
+	return keys, known
 }
 
 // StatusHide is what `--hide` removes: whole columns, and the rows in some states.

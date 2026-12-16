@@ -106,6 +106,31 @@ func WriteSettingsPreferredModels(reg *Registry, ctx context.Context, settings t
 	return writeModelPatterns(reg, ctx, settings, "preferred", preferred)
 }
 
+// grownAllowlist is a harness's allowlist with its default model added, and whether adding it changed
+// the list. A held value that is not a list is left alone.
+func grownAllowlist(held, model *schema.Value) (*schema.Value, bool) {
+	if held == nil || held.Kind != schema.Array {
+		return nil, false
+	}
+	patterns := make([]string, 0, len(held.Items))
+	for _, item := range held.Items {
+		patterns = append(patterns, item.Str)
+	}
+	var recorded orchd.Optional[string]
+	if model != nil && model.Kind == schema.String {
+		recorded = orchd.Some(model.Str)
+	}
+	effective := AllowlistWithDefault(patterns, recorded)
+	if len(effective) == len(patterns) {
+		return nil, false
+	}
+	items := make([]*schema.Value, len(effective))
+	for index, pattern := range effective {
+		items[index] = &schema.Value{Kind: schema.String, Str: pattern}
+	}
+	return &schema.Value{Kind: schema.Array, Items: items}, true
+}
+
 // withDefaultsAllowed adds each harness's default model to its allowlist. An empty list already allows every model.
 func withDefaultsAllowed(root *schema.Value) *schema.Value {
 	allowed := root.Get("models").Get("allowed")
@@ -116,27 +141,9 @@ func withDefaultsAllowed(root *schema.Value) *schema.Value {
 	grown := map[string]*schema.Value{}
 	for _, harness := range orchd.AdapterIdValues {
 		name := string(harness)
-		held := allowed.Get(name)
-		if held == nil || held.Kind != schema.Array {
-			continue
+		if list, isGrown := grownAllowlist(allowed.Get(name), defaultModels.Get(name)); isGrown {
+			grown[name] = list
 		}
-		patterns := make([]string, 0, len(held.Items))
-		for _, item := range held.Items {
-			patterns = append(patterns, item.Str)
-		}
-		var recorded orchd.Optional[string]
-		if model := defaultModels.Get(name); model != nil && model.Kind == schema.String {
-			recorded = orchd.Some(model.Str)
-		}
-		effective := AllowlistWithDefault(patterns, recorded)
-		if len(effective) == len(patterns) {
-			continue
-		}
-		items := make([]*schema.Value, len(effective))
-		for index, pattern := range effective {
-			items[index] = &schema.Value{Kind: schema.String, Str: pattern}
-		}
-		grown[name] = &schema.Value{Kind: schema.Array, Items: items}
 	}
 	if len(grown) == 0 {
 		return root
@@ -395,30 +402,35 @@ func ApplySettingsRepairs(reg *Registry, ctx context.Context, settings settingsU
 	})
 }
 
+// renameRepair moves the value at the repair's from path to its to path, refusing to overwrite one.
+func renameRepair(root *schema.Value, repair types.SettingsRepair) (*schema.Value, error) {
+	from, err := repairText(repair, "from", repair.From)
+	if err != nil {
+		return nil, err
+	}
+	to, err := repairText(repair, "to", repair.To)
+	if err != nil {
+		return nil, err
+	}
+	source := objectPathValue(root, strings.Split(from, "."))
+	if objectPathValue(root, strings.Split(to, ".")) != nil {
+		return nil, fmt.Errorf("cannot rename %s to %s: destination already holds a value", writeJSONQuote(from), writeJSONQuote(to))
+	}
+	if source == nil {
+		return root, nil
+	}
+	dropped, err := deleteSettingsPath(root, strings.Split(from, "."))
+	if err != nil {
+		return nil, err
+	}
+	return setSettingsPath(dropped, strings.Split(to, "."), source)
+}
+
 // applyRepair returns the root with one set, drop or rename repair made.
 func applyRepair(root *schema.Value, repair types.SettingsRepair) (*schema.Value, error) {
 	switch repair.Kind {
 	case types.SettingsRepairRename:
-		from, err := repairText(repair, "from", repair.From)
-		if err != nil {
-			return nil, err
-		}
-		to, err := repairText(repair, "to", repair.To)
-		if err != nil {
-			return nil, err
-		}
-		source := objectPathValue(root, strings.Split(from, "."))
-		if objectPathValue(root, strings.Split(to, ".")) != nil {
-			return nil, fmt.Errorf("cannot rename %s to %s: destination already holds a value", writeJSONQuote(from), writeJSONQuote(to))
-		}
-		if source == nil {
-			return root, nil
-		}
-		dropped, err := deleteSettingsPath(root, strings.Split(from, "."))
-		if err != nil {
-			return nil, err
-		}
-		return setSettingsPath(dropped, strings.Split(to, "."), source)
+		return renameRepair(root, repair)
 	case types.SettingsRepairSet:
 		path, err := repairText(repair, "path", repair.Path)
 		if err != nil {

@@ -20,7 +20,18 @@ var actionSentence = map[orchd.GrantKind]string{
 // IsGrantKind reports whether value names a grant action.
 func IsGrantKind(value string) bool {
 	_, ok := actionSentence[orchd.GrantKind(value)]
-	return ok || value == "constructor" || value == "toString" || value == "toLocaleString" || value == "valueOf" || value == "hasOwnProperty" || value == "isPrototypeOf" || value == "propertyIsEnumerable" || value == "__defineGetter__" || value == "__defineSetter__" || value == "__lookupGetter__" || value == "__lookupSetter__" || value == "__proto__"
+	return ok || isObjectPrototypeKey(value)
+}
+
+// isObjectPrototypeKey reports whether value is a key every JavaScript object inherits, which the
+// TypeScript `in` check on the sentence table also accepts.
+func isObjectPrototypeKey(value string) bool {
+	switch value {
+	case "constructor", "toString", "toLocaleString", "valueOf", "hasOwnProperty", "isPrototypeOf",
+		"propertyIsEnumerable", "__defineGetter__", "__defineSetter__", "__lookupGetter__", "__lookupSetter__", "__proto__":
+		return true
+	}
+	return false
 }
 
 // RenderGrantRequest renders orch's action sentence and the request parameters for a human.

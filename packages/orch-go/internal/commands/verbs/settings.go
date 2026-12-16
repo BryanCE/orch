@@ -363,6 +363,19 @@ func switchDefault(ctx context.Context, session *commands.SettingsSession, key, 
 // Every harness names models in its own vocabulary, so this walks them one at a time: the
 // default it launches on, then the one list that is both what it may launch and what its
 // own picker cycles.
+// modelTargets are the harnesses to pick models for: the one --harness names, else every enabled one.
+func modelTargets(flags cli.ParsedFlags, enabled []types.AdapterId) ([]types.AdapterId, error) {
+	only, given := flags.Value("--harness")
+	if !given {
+		return enabled, nil
+	}
+	checked, err := composition.ValidateSetupFlag("harness", only, idStrings(enabled))
+	if err != nil {
+		return nil, err
+	}
+	return []types.AdapterId{types.AdapterId(checked)}, nil
+}
+
 func settingsModels(ctx context.Context, services types.Services, prompter setup.Prompter, session *commands.SettingsSession, flags cli.ParsedFlags) error {
 	current, err := currentSettings(session)
 	if err != nil {
@@ -372,13 +385,9 @@ func settingsModels(ctx context.Context, services types.Services, prompter setup
 	if len(enabled) == 0 {
 		return refusal.Die("no harnesses are installed - run: orch setup")
 	}
-	targets := enabled
-	if only, given := flags.Value("--harness"); given {
-		checked, err := composition.ValidateSetupFlag("harness", only, idStrings(enabled))
-		if err != nil {
-			return err
-		}
-		targets = []types.AdapterId{types.AdapterId(checked)}
+	targets, err := modelTargets(flags, enabled)
+	if err != nil {
+		return err
 	}
 	interactive := util.IsTerminal(os.Stdout)
 	model, modelGiven := flags.Value("--model")
@@ -443,6 +452,17 @@ type skillsFlags struct {
 	link      []string
 }
 
+// linkRoots are the non-empty directories of a comma-separated --link.
+func linkRoots(text string) []string {
+	link := []string{}
+	for _, root := range strings.Split(text, ",") {
+		if root = js.Trim(root); root != "" {
+			link = append(link, root)
+		}
+	}
+	return link
+}
+
 func readSkillsFlags(invocation cli.Invocation) (skillsFlags, error) {
 	flags := invocation.Flags
 	storeFlag := orchd.Maybe(flags.Value("--store"))
@@ -455,12 +475,7 @@ func readSkillsFlags(invocation cli.Invocation) (skillsFlags, error) {
 	}
 	var link []string
 	if linkGiven {
-		link = []string{}
-		for _, root := range strings.Split(linkText, ",") {
-			if root = js.Trim(root); root != "" {
-				link = append(link, root)
-			}
-		}
+		link = linkRoots(linkText)
 	}
 	if !install.Set && !storeFlag.Set && link == nil {
 		return skillsFlags{}, cli.UsageErrorFor(invocation.Command, invocation.Path, "")
@@ -669,46 +684,37 @@ func printNotifyEntries(session *commands.SettingsSession, asJSON bool) error {
 	return nil
 }
 
-// addNotifyEntry records one sink over whatever it already had, so a re-add changes only what the flags name.
-func addNotifyEntry(ctx context.Context, services types.Services, session *commands.SettingsSession, invocation cli.Invocation) error {
-	flags, positional := invocation.Flags, invocation.Positional
-	if len(positional) != 1 {
-		return cli.UsageErrorFor(invocation.Command, invocation.Path, "")
-	}
-	id := positional[0]
+// notifierChoice is the sink named id among those the session's host offers.
+func notifierChoice(ctx context.Context, services types.Services, session *commands.SettingsSession, id string) (*orchd.NotifierChoice, error) {
 	client := settingsDaemon(services)
 	machineMs := commands.MachineMs(client)
 	probe, err := commands.AskDaemon(ctx, client, wire.NotifierProbeCall(wire.NotifierProbeParams{Host: session.Host}), &machineMs)
 	if err != nil {
-		return err
+		return nil, err
 	}
-	var choice *orchd.NotifierChoice
 	known := make([]string, len(probe.Choices))
 	for index := range probe.Choices {
 		known[index] = probe.Choices[index].Id
 		if probe.Choices[index].Id == id {
-			choice = &probe.Choices[index]
+			return &probe.Choices[index], nil
 		}
 	}
-	if choice == nil {
-		return refusal.Die(fmt.Sprintf("Unknown notify sink \"%s\". Supported: %s.", id, strings.Join(known, ", ")))
-	}
-	names := fieldNames(choice.RequiredFields)
-	if err := rejectUndeclaredFlags(invocation.Undeclared, names); err != nil {
-		return err
-	}
+	return nil, refusal.Die(fmt.Sprintf("Unknown notify sink \"%s\". Supported: %s.", id, strings.Join(known, ", ")))
+}
 
-	current, err := currentSettings(session)
-	if err != nil {
-		return err
-	}
-	var recorded types.NotifyEntry
-	for _, entry := range current.Notify {
+// recordedSink is the entry already recorded for the sink id, or an empty one.
+func recordedSink(entries []types.NotifyEntry, id string) types.NotifyEntry {
+	for _, entry := range entries {
 		if entry.ID == id {
-			recorded = entry
-			break
+			return entry
 		}
 	}
+	return types.NotifyEntry{}
+}
+
+// sinkConfig is the sink's answers: each field from its flag, else as recorded, and the states from
+// --only, else as recorded.
+func sinkConfig(invocation cli.Invocation, recorded types.NotifyEntry, names []string) (setup.NotifierConfig, error) {
 	config := setup.NotifierConfig{Fields: map[string]setup.FieldAnswer{}, On: recorded.On}
 	for _, name := range names {
 		if held, found := sinkFieldValue(invocation.Undeclared, name); found {
@@ -717,32 +723,29 @@ func addNotifyEntry(ctx context.Context, services types.Services, session *comma
 			config.Fields[name] = answer
 		}
 	}
-	onlyText, onlyGiven := flags.Value("--only")
+	onlyText, onlyGiven := invocation.Flags.Value("--only")
 	states, err := readNotifyStates(onlyText, onlyGiven)
 	if err != nil {
-		return err
+		return config, err
 	}
 	if states != nil {
 		config.On = states
 	}
+	return config, nil
+}
 
-	requiredFields := NotifierFields(choice)
-	built := setup.BuildSelectedNotifyEntries([]setup.NotifierSelection{{ID: id, RequiredFields: requiredFields, Config: config}})
-	written := built.Entries
-	if len(built.Errors) > 0 {
-		missing := built.Errors[0].Missing
-		flagsMissing := make([]string, len(missing))
-		for index, field := range missing {
-			flagsMissing[index] = "--" + field + "=<value>"
-		}
-		return refusal.Die(fmt.Sprintf("%s needs %s.", id, strings.Join(flagsMissing, " ")))
+// missingFieldsRefusal names the flags a sink still needs.
+func missingFieldsRefusal(id string, missing []string) error {
+	flagsMissing := make([]string, len(missing))
+	for index, field := range missing {
+		flagsMissing[index] = "--" + field + "=<value>"
 	}
+	return refusal.Die(fmt.Sprintf("%s needs %s.", id, strings.Join(flagsMissing, " ")))
+}
 
-	if len(written) == 0 {
-		return refusal.Die(id + " produced no settings entry.")
-	}
-	replacement := written[0]
-	merged := append([]types.NotifyEntry{}, current.Notify...)
+// withSink is a copy of entries with replacement in place of every entry for the sink id, or added.
+func withSink(entries []types.NotifyEntry, id string, replacement types.NotifyEntry) []types.NotifyEntry {
+	merged := append([]types.NotifyEntry{}, entries...)
 	replaced := false
 	for index, entry := range merged {
 		if entry.ID == id {
@@ -753,7 +756,41 @@ func addNotifyEntry(ctx context.Context, services types.Services, session *comma
 	if !replaced {
 		merged = append(merged, replacement)
 	}
-	if err := WriteNotifyEntryEdit(ctx, session.Registry, session, session.Global, merged, false); err != nil {
+	return merged
+}
+
+// addNotifyEntry records one sink over whatever it already had, so a re-add changes only what the flags name.
+func addNotifyEntry(ctx context.Context, services types.Services, session *commands.SettingsSession, invocation cli.Invocation) error {
+	positional := invocation.Positional
+	if len(positional) != 1 {
+		return cli.UsageErrorFor(invocation.Command, invocation.Path, "")
+	}
+	id := positional[0]
+	choice, err := notifierChoice(ctx, services, session, id)
+	if err != nil {
+		return err
+	}
+	names := fieldNames(choice.RequiredFields)
+	if err := rejectUndeclaredFlags(invocation.Undeclared, names); err != nil {
+		return err
+	}
+	current, err := currentSettings(session)
+	if err != nil {
+		return err
+	}
+	config, err := sinkConfig(invocation, recordedSink(current.Notify, id), names)
+	if err != nil {
+		return err
+	}
+	built := setup.BuildSelectedNotifyEntries([]setup.NotifierSelection{{ID: id, RequiredFields: NotifierFields(choice), Config: config}})
+	written := built.Entries
+	if len(built.Errors) > 0 {
+		return missingFieldsRefusal(id, built.Errors[0].Missing)
+	}
+	if len(written) == 0 {
+		return refusal.Die(id + " produced no settings entry.")
+	}
+	if err := WriteNotifyEntryEdit(ctx, session.Registry, session, session.Global, withSink(current.Notify, id, written[0]), false); err != nil {
 		return err
 	}
 	commands.Print(fmt.Sprintf("notify  %s%s\n\n", session.Global.File(), onHost(session)))
@@ -906,42 +943,45 @@ func readEntry(invocation cli.Invocation, words []string) (settings.PromptEntry,
 }
 
 // settingsPrompt lists, adds, removes or clears the entries orch puts in the header of every task.
+// promptChangeOf is the prompt change the subcommand asks for: add, remove, clear, or list.
+func promptChangeOf(invocation cli.Invocation) (orchd.PromptChange, error) {
+	positional := invocation.Positional
+	switch invocation.Command.Name {
+	case "add":
+		entry, err := readEntry(invocation, positional)
+		if err != nil {
+			return orchd.PromptChange{}, err
+		}
+		return orchd.NewPromptChangeAdd(orchd.PromptChangeAdd{Entry: string(entry)})
+	case "remove":
+		if len(positional) != 1 {
+			return orchd.PromptChange{}, cli.UsageErrorFor(invocation.Command, invocation.Path, "")
+		}
+		position, err := readEntryNumber(invocation, positional[0])
+		if err != nil {
+			return orchd.PromptChange{}, err
+		}
+		return orchd.NewPromptChangeRemove(orchd.PromptChangeRemove{Position: int64(position)})
+	case "clear":
+		if len(positional) > 0 {
+			return orchd.PromptChange{}, cli.UsageErrorFor(invocation.Command, invocation.Path, "")
+		}
+		return orchd.NewPromptChangeClear(orchd.PromptChangeClear{})
+	default:
+		if len(positional) > 0 {
+			return orchd.PromptChange{}, cli.UsageErrorFor(invocation.Command, invocation.Path, "")
+		}
+		return orchd.NewPromptChangeList(orchd.PromptChangeList{})
+	}
+}
+
 func settingsPrompt(ctx context.Context, services types.DaemonClient, session *commands.SettingsSession, invocation cli.Invocation) error {
 	local := invocation.Flags.Has("--local")
-	positional := invocation.Positional
 	layer := "global"
 	if local {
 		layer = "local"
 	}
-	var change orchd.PromptChange
-	var err error
-	switch invocation.Command.Name {
-	case "add":
-		entry, entryErr := readEntry(invocation, positional)
-		if entryErr != nil {
-			return entryErr
-		}
-		change, err = orchd.NewPromptChangeAdd(orchd.PromptChangeAdd{Entry: string(entry)})
-	case "remove":
-		if len(positional) != 1 {
-			return cli.UsageErrorFor(invocation.Command, invocation.Path, "")
-		}
-		position, positionErr := readEntryNumber(invocation, positional[0])
-		if positionErr != nil {
-			return positionErr
-		}
-		change, err = orchd.NewPromptChangeRemove(orchd.PromptChangeRemove{Position: int64(position)})
-	case "clear":
-		if len(positional) > 0 {
-			return cli.UsageErrorFor(invocation.Command, invocation.Path, "")
-		}
-		change, err = orchd.NewPromptChangeClear(orchd.PromptChangeClear{})
-	default:
-		if len(positional) > 0 {
-			return cli.UsageErrorFor(invocation.Command, invocation.Path, "")
-		}
-		change, err = orchd.NewPromptChangeList(orchd.PromptChangeList{})
-	}
+	change, err := promptChangeOf(invocation)
 	if err != nil {
 		return err
 	}
@@ -1209,11 +1249,10 @@ func printInstallSummary(current types.OrchSettings) {
 	commands.Print(fmt.Sprintf("  notify              %d\n", len(current.Notify)))
 }
 
-// settingsRoot prints each resolvable setting with its winning source, sets one, or switches the active default via --harness/--plexer.
-func settingsRoot(ctx context.Context, services types.DaemonClient, session *commands.SettingsSession, invocation cli.Invocation) error {
-	flags, positional := invocation.Flags, invocation.Positional
-	local := flags.Has("--local")
-	if flags.Has("--clear") {
+// settingsKeyVerb clears one key with --clear, or sets one key to a value.
+func settingsKeyVerb(ctx context.Context, services types.DaemonClient, session *commands.SettingsSession, invocation cli.Invocation, local bool) error {
+	positional := invocation.Positional
+	if invocation.Flags.Has("--clear") {
 		if len(positional) != 1 {
 			return cli.UsageErrorFor(invocation.Command, invocation.Path, "")
 		}
@@ -1222,8 +1261,15 @@ func settingsRoot(ctx context.Context, services types.DaemonClient, session *com
 	if len(positional) == 2 {
 		return setSingleSetting(ctx, services, session, positional[0], positional[1], local)
 	}
-	if len(positional) > 0 {
-		return cli.UsageErrorFor(invocation.Command, invocation.Path, "")
+	return cli.UsageErrorFor(invocation.Command, invocation.Path, "")
+}
+
+// settingsRoot prints each resolvable setting with its winning source, sets one, or switches the active default via --harness/--plexer.
+func settingsRoot(ctx context.Context, services types.DaemonClient, session *commands.SettingsSession, invocation cli.Invocation) error {
+	flags, positional := invocation.Flags, invocation.Positional
+	local := flags.Has("--local")
+	if flags.Has("--clear") || len(positional) > 0 {
+		return settingsKeyVerb(ctx, services, session, invocation, local)
 	}
 	project, err := projectFileOf(session)
 	if err != nil {
@@ -1236,11 +1282,11 @@ func settingsRoot(ctx context.Context, services types.DaemonClient, session *com
 	if err != nil || switched {
 		return err
 	}
-	provenance := []provenanceRow{}
 	collected, err := collectSettingsProvenance(session, current, project)
 	if err != nil {
 		return err
 	}
+	provenance := []provenanceRow{}
 	for _, row := range collected {
 		if !local || row.Source == types.SettingSourceProject {
 			provenance = append(provenance, row)
@@ -1257,6 +1303,11 @@ func settingsRoot(ctx context.Context, services types.DaemonClient, session *com
 	return nil
 }
 
+// wantsLocal reports whether the invocation acts on this directory's project file.
+func wantsLocal(invocation cli.Invocation, editing bool, mode shell.SaveModeKind) bool {
+	return invocation.Flags.Has("--local") || (editing && mode == shell.SaveModeKindLocal)
+}
+
 // CmdSettings is `orch settings` and every subcommand under it, then each harness file the settings build is brought in step.
 func CmdSettings(ctx context.Context, reg *settings.Registry, services types.Services, args []string, runner run.Runner, prompter setup.Prompter) error {
 	mode, editing := SettingsEditorMode(args, util.IsTerminal(os.Stdin))
@@ -1265,7 +1316,7 @@ func CmdSettings(ctx context.Context, reg *settings.Registry, services types.Ser
 		return err
 	}
 	host := orchd.Maybe(invocation.Flags.Value("--host"))
-	if host.Set && (invocation.Flags.Has("--local") || (editing && mode == shell.SaveModeKindLocal)) {
+	if host.Set && wantsLocal(invocation, editing, mode) {
 		return refusal.Die("--local acts on this directory's project file, on this machine. Drop --local: orch settings --host reads and writes that host's global file.")
 	}
 	var directory *string
@@ -1281,6 +1332,11 @@ func CmdSettings(ctx context.Context, reg *settings.Registry, services types.Ser
 	if editing {
 		return launchSettingsEditor(ctx, services, session, mode, runner)
 	}
+	return runSettingsVerb(ctx, services, client, prompter, session, invocation)
+}
+
+// runSettingsVerb runs the settings subcommand the invocation names, or the root verb.
+func runSettingsVerb(ctx context.Context, services types.Services, client types.DaemonClient, prompter setup.Prompter, session *commands.SettingsSession, invocation cli.Invocation) error {
 	subcommand := ""
 	if len(invocation.Path) > 1 {
 		subcommand = invocation.Path[1]

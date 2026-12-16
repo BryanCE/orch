@@ -9,6 +9,7 @@ import (
 	orchlog "github.com/BryanCE/orch/packages/orch-go/internal/log"
 	"os"
 	"os/signal"
+	"slices"
 	"strings"
 	"sync"
 	"syscall"
@@ -101,44 +102,42 @@ func eventFieldsOf(event orchd.NotifyEvent) eventFields {
 	}
 	switch kind {
 	case orchd.NotifyEventKindTransition:
-		value, err := event.AsTransition()
-		if err != nil {
-			return eventFields{}
-		}
-		return eventFields{key: value.Key, kind: kind, newState: string(value.NewState), oldState: string(value.OldState), space: value.Space, holder: value.Holder, spawnedBy: value.SpawnedBy}
+		return decodedFields(event.AsTransition, func(value orchd.NotifyEventTransition) eventFields {
+			return eventFields{key: value.Key, kind: kind, newState: string(value.NewState), oldState: string(value.OldState), space: value.Space, holder: value.Holder, spawnedBy: value.SpawnedBy}
+		})
 	case orchd.NotifyEventKindAsking:
-		value, err := event.AsAsking()
-		if err != nil {
-			return eventFields{}
-		}
-		return eventFields{key: value.Key, kind: kind, newState: string(value.NewState), oldState: string(value.OldState), space: value.Space, holder: value.Holder, spawnedBy: value.SpawnedBy}
+		return decodedFields(event.AsAsking, func(value orchd.NotifyEventAsking) eventFields {
+			return eventFields{key: value.Key, kind: kind, newState: string(value.NewState), oldState: string(value.OldState), space: value.Space, holder: value.Holder, spawnedBy: value.SpawnedBy}
+		})
 	case orchd.NotifyEventKindMessage:
-		value, err := event.AsMessage()
-		if err != nil {
-			return eventFields{}
-		}
-		return eventFields{key: value.Key, kind: kind, newState: string(value.NewState), space: value.Space, holder: value.Holder, spawnedBy: value.SpawnedBy}
+		return decodedFields(event.AsMessage, func(value orchd.NotifyEventMessage) eventFields {
+			return eventFields{key: value.Key, kind: kind, newState: string(value.NewState), space: value.Space, holder: value.Holder, spawnedBy: value.SpawnedBy}
+		})
 	case orchd.NotifyEventKindClosed:
-		value, err := event.AsClosed()
-		if err != nil {
-			return eventFields{}
-		}
-		return eventFields{key: value.Key, kind: kind, newState: string(value.NewState), oldState: string(value.OldState), space: value.Space, holder: value.Holder, spawnedBy: value.SpawnedBy}
+		return decodedFields(event.AsClosed, func(value orchd.NotifyEventClosed) eventFields {
+			return eventFields{key: value.Key, kind: kind, newState: string(value.NewState), oldState: string(value.OldState), space: value.Space, holder: value.Holder, spawnedBy: value.SpawnedBy}
+		})
 	case orchd.NotifyEventKindHarness:
-		value, err := event.AsHarness()
-		if err != nil {
-			return eventFields{}
-		}
-		return eventFields{key: value.Key, kind: kind, newState: string(value.NewState), space: value.Space, holder: value.Holder, spawnedBy: value.SpawnedBy}
+		return decodedFields(event.AsHarness, func(value orchd.NotifyEventHarness) eventFields {
+			return eventFields{key: value.Key, kind: kind, newState: string(value.NewState), space: value.Space, holder: value.Holder, spawnedBy: value.SpawnedBy}
+		})
 	case orchd.NotifyEventKindTask:
-		value, err := event.AsTask()
-		if err != nil {
-			return eventFields{}
-		}
-		return eventFields{key: value.Key, kind: kind, newState: string(value.NewState), oldState: string(value.OldState), space: value.Space, holder: value.Holder, spawnedBy: value.SpawnedBy}
+		return decodedFields(event.AsTask, func(value orchd.NotifyEventTask) eventFields {
+			return eventFields{key: value.Key, kind: kind, newState: string(value.NewState), oldState: string(value.OldState), space: value.Space, holder: value.Holder, spawnedBy: value.SpawnedBy}
+		})
 	default:
 		return eventFields{}
 	}
+}
+
+// decodedFields is the fields build reads from the event as decode decodes it, or none when it does
+// not decode.
+func decodedFields[T any](decode func() (T, error), build func(T) eventFields) eventFields {
+	value, err := decode()
+	if err != nil {
+		return eventFields{}
+	}
+	return build(value)
 }
 
 func inWatcherScope(event orchd.NotifyEvent, scope policy.ResolvedCallerScope, callerSpace orchd.Optional[string]) bool {
@@ -284,13 +283,9 @@ func CmdNotify(ctx context.Context, services types.Services, args []string) erro
 		return cli.UsageErrorFor(invocation.Command, invocation.Path, "")
 	}
 	asJSON := invocation.Flags.Has("--json")
-	state := "blocked"
-	if value, given := invocation.Flags.Value("--state"); given {
-		state = value
-	}
-	if !orchd.AgentState(state).Valid() || state == "asking" {
-		reason := fmt.Sprintf("--state cannot be \"%s\"", state)
-		return cli.UsageErrorFor(invocation.Command, invocation.Path, reason)
+	state, err := testedState(invocation)
+	if err != nil {
+		return err
 	}
 	settings, err := services.Settings.Current()
 	if err != nil {
@@ -312,20 +307,26 @@ func CmdNotify(ctx context.Context, services types.Services, args []string) erro
 		commands.Print(orchjson.Text(tested.Results, false) + "\n")
 	} else {
 		for _, result := range tested.Results {
-			word := "fail"
-			if result.Ok {
-				word = "ok"
-			}
-			commands.Print(fmt.Sprintf("notify %v: %s\n", result.Sink, word))
+			commands.Print(fmt.Sprintf("notify %v: %s\n", result.Sink, map[bool]string{true: "ok", false: "fail"}[result.Ok]))
 		}
 	}
-	for _, result := range tested.Results {
-		if !result.Ok {
-			commands.ExitCode = orchd.ExitCodeFailure
-			break
-		}
+	if slices.ContainsFunc(tested.Results, func(result orchd.NotifySinkOutcome) bool { return !result.Ok }) {
+		commands.ExitCode = orchd.ExitCodeFailure
 	}
 	return nil
+}
+
+// testedState is the --state a notify test sends, blocked when none is given; asking is refused.
+func testedState(invocation cli.Invocation) (string, error) {
+	state := "blocked"
+	if value, given := invocation.Flags.Value("--state"); given {
+		state = value
+	}
+	if !orchd.AgentState(state).Valid() || state == "asking" {
+		reason := fmt.Sprintf("--state cannot be \"%s\"", state)
+		return "", cli.UsageErrorFor(invocation.Command, invocation.Path, reason)
+	}
+	return state, nil
 }
 
 // eventsLiveStreamPorts is what StartEventsLiveStream reaches the machine through.

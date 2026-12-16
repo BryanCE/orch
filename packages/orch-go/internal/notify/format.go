@@ -105,37 +105,41 @@ func transitionSummary(event View) string {
 	task := event.Task.Value
 	switch event.NewState {
 	case "done":
-		if last := trimmedText(event.LastText); last.Set {
-			return last.Value
-		}
-		if trimmed := text.TextString(task); trimmed.Set {
-			return trimmed.Value
-		}
-		return "state changed"
+		return doneSummary(event)
 	case "error":
 		if event.LastError.Set {
 			return event.LastError.Value
 		}
-		if task != "" {
-			return task
-		}
-		return "agent error"
+		return taskOr(task, "agent error")
 	case "blocked":
-		if task != "" {
-			return task
-		}
-		return "agent needs input"
+		return taskOr(task, "agent needs input")
 	case "waiting":
 		return lockWaitSummary(event)
 	default:
 		if event.OldState.Value == "waiting" {
 			return lockWaitSummary(event)
 		}
-		if task != "" {
-			return task
-		}
-		return "state changed"
+		return taskOr(task, "state changed")
 	}
+}
+
+// doneSummary is a finished agent's last text, else its trimmed task.
+func doneSummary(event View) string {
+	if last := trimmedText(event.LastText); last.Set {
+		return last.Value
+	}
+	if trimmed := text.TextString(event.Task.Value); trimmed.Set {
+		return trimmed.Value
+	}
+	return "state changed"
+}
+
+// taskOr is the task when there is one, else fallback.
+func taskOr(task, fallback string) string {
+	if task != "" {
+		return task
+	}
+	return fallback
 }
 
 func mailSummary(mail *orchd.NotifyMail) string {

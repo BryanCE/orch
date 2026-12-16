@@ -50,53 +50,65 @@ func TestW11PolicyParity(t *testing.T) {
 	for _, script := range []string{"scripts/parity/policy/memory.ts", "scripts/parity/policy/read-only.ts", "scripts/parity/policy/tool-gate-text.ts"} {
 		recorded = append(recorded, parity.Calls(t, script))
 	}
+	answers := w11Answers()
 	for _, calls := range recorded {
 		for _, call := range calls {
-			switch call.Fn {
-			case "heldLocksEnv":
-				parity.Same(t, call, HeldLocksEnv)
-			case "commandPatternMessage":
-				parity.Same(t, call, CommandPatternMessage)
-			case "memoryRefusal":
-				parity.Same(t, call, MemoryRefusal(parity.Arg[types.OrchSettings](t, call, 0), parity.Arg[int64](t, call, 1)))
-			case "formatMemoryLine":
-				parity.Same(t, call, FormatMemoryLine(parity.Arg[types.OrchSettings](t, call, 0), parity.Arg[int64](t, call, 1)))
-			case "wholeCommandMatch":
-				parity.Same(t, call, WholeCommandMatch(parity.Arg[string](t, call, 0), parity.Arg[[]string](t, call, 1)))
-			case "isCommandPattern":
-				parity.Same(t, call, CommandWords.MatchString(parity.Arg[string](t, call, 0)))
-			case "matchedPatterns":
-				parity.Same(t, call, MatchedPatterns(parity.Arg[string](t, call, 0), parity.Arg[[]string](t, call, 1)))
-			case "gatedPatterns":
-				parity.Same(t, call, GatedPatterns(parity.Arg[types.OrchSettings](t, call, 0)))
-			case "heldPatterns":
-				var env map[string]string
-				if err := json.Unmarshal(call.Args[0], &env); err != nil {
-					t.Fatal(err)
-				}
-				parity.Same(t, call, HeldPatterns(env))
-			case "lockedCommandLine":
-				got, err := LockedCommandLine(parity.Arg[string](t, call, 0), parity.Arg[[]string](t, call, 1))
-				if err != nil {
-					t.Fatal(err)
-				}
-				call.Result = swapEntrypoint(t, call.Result, tsEntrypoint, goEntrypoint)
-				parity.Same(t, call, got)
-			case "OUT_DIR_ENV":
-				parity.Same(t, call, OutDirEnv)
-			case "readOnlyEnv":
-				parity.Same(t, call, ReadOnlyEnv(parity.Arg[ReadOnly](t, call, 0)))
-			case "readOnlyTools":
-				parity.Same(t, call, ReadOnlyTools(parity.Arg[types.ToolVocabulary](t, call, 0), parity.Arg[ReadOnly](t, call, 1)))
-			case "readOnlyGate":
-				parity.Same(t, call, ReadOnlyGate(parity.Arg[map[string]string](t, call, 0), parity.Arg[string](t, call, 1), parity.Arg[types.ToolVocabulary](t, call, 2)))
-			case "readOnlyRefusal":
-				parity.Same(t, call, ReadOnlyRefusal(parity.Arg[ReadOnlyGateData](t, call, 0), parity.ArgText(t, call, 1), parity.Arg[json.RawMessage](t, call, 2)))
-			case "noRuling":
-				parity.Same(t, call, NoRuling)
-			default:
+			answer, known := answers[call.Fn]
+			if !known {
 				t.Fatalf("unknown parity function %q", call.Fn)
 			}
+			if call.Fn == "lockedCommandLine" {
+				call.Result = swapEntrypoint(t, call.Result, tsEntrypoint, goEntrypoint)
+			}
+			parity.Same(t, call, answer(t, call))
 		}
+	}
+}
+
+// w11Answers maps each TypeScript function the parity scripts call to the Go answer for one call.
+func w11Answers() map[string]func(*testing.T, parity.Call) any {
+	return map[string]func(*testing.T, parity.Call) any{
+		"heldLocksEnv":          func(t *testing.T, call parity.Call) any { return HeldLocksEnv },
+		"commandPatternMessage": func(t *testing.T, call parity.Call) any { return CommandPatternMessage },
+		"memoryRefusal": func(t *testing.T, call parity.Call) any {
+			return MemoryRefusal(parity.Arg[types.OrchSettings](t, call, 0), parity.Arg[int64](t, call, 1))
+		},
+		"formatMemoryLine": func(t *testing.T, call parity.Call) any {
+			return FormatMemoryLine(parity.Arg[types.OrchSettings](t, call, 0), parity.Arg[int64](t, call, 1))
+		},
+		"wholeCommandMatch": func(t *testing.T, call parity.Call) any {
+			return WholeCommandMatch(parity.Arg[string](t, call, 0), parity.Arg[[]string](t, call, 1))
+		},
+		"isCommandPattern": func(t *testing.T, call parity.Call) any {
+			return CommandWords.MatchString(parity.Arg[string](t, call, 0))
+		},
+		"matchedPatterns": func(t *testing.T, call parity.Call) any {
+			return MatchedPatterns(parity.Arg[string](t, call, 0), parity.Arg[[]string](t, call, 1))
+		},
+		"gatedPatterns": func(t *testing.T, call parity.Call) any {
+			return GatedPatterns(parity.Arg[types.OrchSettings](t, call, 0))
+		},
+		"OUT_DIR_ENV": func(t *testing.T, call parity.Call) any { return OutDirEnv },
+		"readOnlyEnv": func(t *testing.T, call parity.Call) any { return ReadOnlyEnv(parity.Arg[ReadOnly](t, call, 0)) },
+		"readOnlyTools": func(t *testing.T, call parity.Call) any {
+			return ReadOnlyTools(parity.Arg[types.ToolVocabulary](t, call, 0), parity.Arg[ReadOnly](t, call, 1))
+		},
+		"readOnlyGate": func(t *testing.T, call parity.Call) any {
+			return ReadOnlyGate(parity.Arg[map[string]string](t, call, 0), parity.Arg[string](t, call, 1), parity.Arg[types.ToolVocabulary](t, call, 2))
+		},
+		"readOnlyRefusal": func(t *testing.T, call parity.Call) any {
+			return ReadOnlyRefusal(parity.Arg[ReadOnlyGateData](t, call, 0), parity.ArgText(t, call, 1), parity.Arg[json.RawMessage](t, call, 2))
+		},
+		"noRuling": func(t *testing.T, call parity.Call) any { return NoRuling },
+		"heldPatterns": func(t *testing.T, call parity.Call) any {
+			return HeldPatterns(parity.Arg[map[string]string](t, call, 0))
+		},
+		"lockedCommandLine": func(t *testing.T, call parity.Call) any {
+			got, err := LockedCommandLine(parity.Arg[string](t, call, 0), parity.Arg[[]string](t, call, 1))
+			if err != nil {
+				t.Fatal(err)
+			}
+			return got
+		},
 	}
 }

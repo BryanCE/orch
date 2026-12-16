@@ -307,38 +307,46 @@ func piViewEntries(entries []*schema.Value) []orchd.SessionViewEntry {
 		if message == nil || message.Kind != schema.Object {
 			continue
 		}
-		timestamp := stringOr(entry, "timestamp", "")
-		switch message.Text("role") {
-		case "user":
-			text := BlockText(message.Get("content"))
-			if js.Trim(text) != "" {
-				items = append(items, orchd.SessionViewEntry{Role: orchd.User, Text: text, Timestamp: timestamp})
-			}
-		case "assistant":
-			text := BlockText(message.Get("content"))
-			if js.Trim(text) != "" {
-				items = append(items, orchd.SessionViewEntry{Role: orchd.Assistant, Text: text, Timestamp: timestamp})
-				continue
-			}
-			if blocks := toolCallBlocks(message.Get("content")); len(blocks) > 0 {
-				calls := make([]orchd.SessionToolCall, 0, len(blocks))
-				for _, block := range blocks {
-					calls = append(calls, orchd.SessionToolCall{Arg: toolCallArg(block), Name: stringOr(block, "name", "tool")})
-				}
-				items = append(items, orchd.SessionViewEntry{Role: orchd.Assistant, Timestamp: timestamp, ToolCalls: calls})
-			}
-		case "toolResult":
-			text := BlockText(message.Get("content"))
-			tool := stringOr(message, "toolName", "tool")
-			var isError orchd.Optional[bool]
-			if value := message.Get("isError"); value != nil && value.Kind == schema.Bool {
-				flag := value.Bool
-				isError = orchd.Some(flag)
-			}
-			items = append(items, orchd.SessionViewEntry{Role: orchd.Tool, Tool: tool, Text: text, IsError: isError, Timestamp: timestamp})
+		if item, ok := piViewEntry(message, stringOr(entry, "timestamp", "")); ok {
+			items = append(items, item)
 		}
 	}
 	return items
+}
+
+// piViewEntry is the view row of one message, absent for a turn with nothing to show.
+func piViewEntry(message *schema.Value, timestamp string) (orchd.SessionViewEntry, bool) {
+	switch message.Text("role") {
+	case "user":
+		text := BlockText(message.Get("content"))
+		return orchd.SessionViewEntry{Role: orchd.User, Text: text, Timestamp: timestamp}, js.Trim(text) != ""
+	case "assistant":
+		return piAssistantEntry(message, timestamp)
+	case "toolResult":
+		var isError orchd.Optional[bool]
+		if value := message.Get("isError"); value != nil && value.Kind == schema.Bool {
+			isError = orchd.Some(value.Bool)
+		}
+		text := BlockText(message.Get("content"))
+		return orchd.SessionViewEntry{Role: orchd.Tool, Tool: stringOr(message, "toolName", "tool"), Text: text, IsError: isError, Timestamp: timestamp}, true
+	}
+	return orchd.SessionViewEntry{}, false
+}
+
+// piAssistantEntry is an assistant turn's text, else its tool calls, absent when it has neither.
+func piAssistantEntry(message *schema.Value, timestamp string) (orchd.SessionViewEntry, bool) {
+	if text := BlockText(message.Get("content")); js.Trim(text) != "" {
+		return orchd.SessionViewEntry{Role: orchd.Assistant, Text: text, Timestamp: timestamp}, true
+	}
+	blocks := toolCallBlocks(message.Get("content"))
+	if len(blocks) == 0 {
+		return orchd.SessionViewEntry{}, false
+	}
+	calls := make([]orchd.SessionToolCall, 0, len(blocks))
+	for _, block := range blocks {
+		calls = append(calls, orchd.SessionToolCall{Arg: toolCallArg(block), Name: stringOr(block, "name", "tool")})
+	}
+	return orchd.SessionViewEntry{Role: orchd.Assistant, Timestamp: timestamp, ToolCalls: calls}, true
 }
 
 // toolCallBlocks gives the tool-call blocks of an assistant message's content, in order.
@@ -510,20 +518,20 @@ func installExtensionLink(packageRoot, harness, extensionDir string, extension t
 	if err := os.RemoveAll(destination); err != nil {
 		return err
 	}
-	copied := opts != nil && opts.Copy.Set && opts.Copy.Value
-	if copied {
-		if err := util.CopyFile(bundle, destination, info.Mode().Perm()); err != nil {
-			return err
-		}
-	} else if err := os.Symlink(bundle, destination); err != nil {
+	detail, err := placeBundle(bundle, destination, info.Mode().Perm(), opts != nil && opts.Copy.Set && opts.Copy.Value)
+	if err != nil {
 		return err
-	}
-	detail := util.ARROW + " " + bundle
-	if copied {
-		detail = "(copy)"
 	}
 	_, err = fmt.Fprintf(os.Stdout, "  %s %s\n", destination, detail)
 	return err
+}
+
+// placeBundle copies the bundle to destination, or links it there, and says which it did.
+func placeBundle(bundle, destination string, mode os.FileMode, copied bool) (string, error) {
+	if copied {
+		return "(copy)", util.CopyFile(bundle, destination, mode)
+	}
+	return util.ARROW + " " + bundle, os.Symlink(bundle, destination)
 }
 
 // writeTrustEntry pre-approves a workspace in a harness's trust store so its first launch does not block.

@@ -312,6 +312,29 @@ func listLines(screen SettingsScreen, visible []int, columns int) ([]string, int
 	return lines, focus
 }
 
+// repairLine draws one defect: its padded path, value and problem, and the tag of the repair chosen.
+func repairLine(d ViewDefect, choice types.RepairChoice, focused bool, pathWidth, columns int) string {
+	path := d.Path
+	if path == "" {
+		path = "(whole file)"
+	}
+	path += strings.Repeat(" ", max(0, pathWidth-len([]rune(path))))
+	value := ""
+	if d.Value != nil {
+		value = "= " + DisplayTree(d.Value)
+	}
+	text := fmt.Sprintf("%s%s  %s  %s", map[bool]string{true: " > ", false: "   "}[focused], path, value, d.Problem)
+	tag := "[" + RepairActionLabel(d, choice) + "]"
+	text = fitView(text, columns-1-len([]rune(tag))-2)
+	if focused {
+		return inverse(text + "  " + tag)
+	}
+	if choice == types.RepairChoiceLeave {
+		return text + "  " + dim(tag)
+	}
+	return text + "  " + cyan(tag)
+}
+
 // RepairFrame draws the complete settings repair screen.
 func RepairFrame(screen RepairScreen, columns, rows int) string {
 	lines := []string{}
@@ -328,30 +351,10 @@ func RepairFrame(screen RepairScreen, columns, rows int) string {
 			choice = screen.Choices[i]
 		}
 		focused := i == screen.FocusedIndex
-		path := d.Path
-		if path == "" {
-			path = "(whole file)"
-		}
-		path += strings.Repeat(" ", max(0, pathWidth-len([]rune(path))))
-		value := ""
-		if d.Value != nil {
-			value = "= " + DisplayTree(d.Value)
-		}
-		text := fmt.Sprintf("%s%s  %s  %s", map[bool]string{true: " > ", false: "   "}[focused], path, value, d.Problem)
-		tag := "[" + RepairActionLabel(d, choice) + "]"
-		text = fitView(text, columns-1-len([]rune(tag))-2)
 		if focused {
 			focus = len(lines)
-			lines = append(lines, inverse(text+"  "+tag))
-		} else {
-			shown := tag
-			if choice == types.RepairChoiceLeave {
-				shown = dim(tag)
-			} else {
-				shown = cyan(tag)
-			}
-			lines = append(lines, text+"  "+shown)
 		}
+		lines = append(lines, repairLine(d, choice, focused, pathWidth, columns))
 	}
 	count := len(screen.Defects)
 	headline := fmt.Sprintf("%d keys in this file cannot be read. Nothing changes until you save.", count)

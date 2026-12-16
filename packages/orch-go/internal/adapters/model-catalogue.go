@@ -184,7 +184,7 @@ func (c *ModelCatalogue) startQuery(ctx context.Context, query catalogueQuery) <
 		}()
 		stdout, err := c.retry(ctx, query)
 		if err == nil {
-			c.report("models.record-failed", c.record(query, query.binary, stdout))
+			c.reportRecord(c.record(query, query.binary, stdout))
 			return
 		}
 		answer, ok, cachedErr := c.cached(query)
@@ -194,7 +194,7 @@ func (c *ModelCatalogue) startQuery(ctx context.Context, query catalogueQuery) <
 				binary = answer.Binary
 				stdout = answer.Stdout
 			}
-			c.report("models.record-failed", c.record(query, binary, stdout))
+			c.reportRecord(c.record(query, binary, stdout))
 		}
 	}()
 	return done
@@ -214,18 +214,18 @@ func (c *ModelCatalogue) Read(bin string, argv []string, stdin orchd.Optional[st
 	stdout, queryErr := c.retry(c.ctx, query)
 	if queryErr != nil {
 		c.deps.Logger.Warn("models.catalogue-failed", orchlog.Text("command", query.command), orchlog.Text("bin", query.bin), orchlog.Err(queryErr))
-		c.report("models.record-failed", c.record(query, query.binary, ""))
+		c.reportRecord(c.record(query, query.binary, ""))
 		return ""
 	}
-	c.report("models.record-failed", c.record(query, query.binary, stdout))
+	c.reportRecord(c.record(query, query.binary, stdout))
 	return stdout
 }
 
-// report logs a catalogue write that failed where no caller waits on it: a background query, or a read
+// reportRecord logs a catalogue write that failed where no caller waits on it: a background query, or a read
 // that answers from the harness even when the store refuses the answer.
-func (c *ModelCatalogue) report(event string, err error) {
+func (c *ModelCatalogue) reportRecord(err error) {
 	if err != nil {
-		c.deps.Logger.Warn(event, orchlog.Err(err))
+		c.deps.Logger.Warn("models.record-failed", orchlog.Err(err))
 	}
 }
 

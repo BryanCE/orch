@@ -132,23 +132,7 @@ func cmdStatusLive(ctx context.Context, services types.Services, options statusO
 	if !util.IsTerminal(os.Stdout) || !util.IsTerminal(os.Stdin) {
 		return refusal.Die("--live needs a terminal")
 	}
-	if err := client.EnsureDaemon(ctx, services.Settings, os.Getenv, services.OrchDir, services.Logger, commands.Stdout); err != nil {
-		return err
-	}
-	if err := commands.RegisterCaller(ctx, commands.DaemonClientOf(services)); err != nil {
-		return err
-	}
-	self, err := commands.WhoAmI(ctx, commands.DaemonClientOf(services))
-	if err != nil {
-		return err
-	}
-	caller := callerScopeOf(self)
-	if options.All {
-		if err := commands.RefuseNonOperatorOverride(self, "--all"); err != nil {
-			return err
-		}
-	}
-	agentKey, err := resolveStatusAgent(ctx, commands.DaemonClientOf(services), options)
+	view, err := openLiveView(ctx, services, options)
 	if err != nil {
 		return err
 	}
@@ -156,96 +140,22 @@ func cmdStatusLive(ctx context.Context, services types.Services, options statusO
 	if err != nil {
 		return err
 	}
-
-	var mu sync.Mutex
-	stopped := false
-	done := make(chan struct{})
-	fleet := orchd.FleetStatus{Names: orchd.FleetNames{Agents: map[string]string{}, Spaces: map[string]string{}}, Rows: []orchd.StatusRow{}}
-	host := false
-	tableOptions := func() statusTableOptions {
-		return statusTableOptions{All: options.All, Host: host, Human: options.Human, Columns: columnNames(options.Hide.Columns)}
-	}
-	isStopped := func() bool {
-		mu.Lock()
-		defer mu.Unlock()
-		return stopped
-	}
-	refreshController := createRefreshController(func() {
-		if isStopped() {
-			return
-		}
-		result, err := readStatusResult(ctx, commands.DaemonClientOf(services), options, caller, agentKey)
-		if isStopped() {
-			return
-		}
-		mu.Lock()
-		if err != nil {
-			frame := "daemon unreachable - retrying on next event"
-			rendered := renderLiveStatus(fleet, tableOptions(), services.Now(), &frame)
-			mu.Unlock()
-			commands.Print(rendered)
-			return
-		}
-		fleet = result.FleetStatus
-		host = result.Host
-		rendered := renderLiveStatus(fleet, tableOptions(), services.Now(), nil)
-		mu.Unlock()
-		commands.Print(rendered)
-	})
-	refresh := func() { refreshController.Trigger() }
-	var subscription *client.Subscription
-	stop := func() {
-		mu.Lock()
-		if stopped {
-			mu.Unlock()
-			return
-		}
-		stopped = true
-		sub := subscription
-		mu.Unlock()
-		refreshController.Stop()
-		if sub != nil {
-			sub.Close()
-		}
-		close(done)
-	}
+	view.refresher = createRefreshController(func() { view.redraw(ctx) })
 
 	commands.Print(tui.EnterAltScreen)
 	defer func() { commands.Print(tui.ExitAltScreen) }()
-	subscribed := client.SubscribeEvents(ctx, string(services.OrchDir), client.SubscribeOptions{Logger: services.Logger, TimeoutMs: settings.Daemon.RequestTimeoutMS, ReconnectBaseMs: settings.Daemon.ReconnectBaseMS, ReconnectCapMs: settings.Daemon.ReconnectCapMS}, func(types.NotifyEvent, int64) { refresh() }, client.IgnoreRefusal)
-	mu.Lock()
-	subscription = subscribed
-	mu.Unlock()
-	defer func() {
-		mu.Lock()
-		sub := subscription
-		mu.Unlock()
-		if sub != nil {
-			sub.Close()
-		}
-	}()
+	subscribed := client.SubscribeEvents(ctx, string(services.OrchDir), client.SubscribeOptions{Logger: services.Logger, TimeoutMs: settings.Daemon.RequestTimeoutMS, ReconnectBaseMs: settings.Daemon.ReconnectBaseMS, ReconnectCapMs: settings.Daemon.ReconnectCapMS}, func(types.NotifyEvent, int64) { view.refresh() }, client.IgnoreRefusal)
+	view.mu.Lock()
+	view.subscription = subscribed
+	view.mu.Unlock()
+	defer view.closeSubscription()
 	restore, err := tui.SetRawMode(os.Stdin)
 	if err != nil {
 		return err
 	}
 	defer func() { err = errors.Join(err, restore()) }()
-	go func() {
-		buffer := make([]byte, 1024)
-		for {
-			count, err := os.Stdin.Read(buffer)
-			if count > 0 {
-				input := string(buffer[:count])
-				if strings.Contains(input, "q") || strings.Contains(input, "\x1b") || strings.Contains(input, tui.CtrlC) {
-					stop()
-					return
-				}
-			}
-			if err != nil {
-				return
-			}
-		}
-	}()
-	stopResize := tui.OnResize(refresh)
+	go view.watchKeys()
+	stopResize := tui.OnResize(view.refresh)
 	defer stopResize()
 	signals := make(chan os.Signal, 1)
 	signal.Notify(signals, os.Interrupt, syscall.SIGTERM)
@@ -253,16 +163,146 @@ func cmdStatusLive(ctx context.Context, services types.Services, options statusO
 	go func() {
 		select {
 		case <-signals:
-			stop()
-		case <-done:
+			view.stop()
+		case <-view.done:
 		}
 	}()
-	refresh()
+	view.refresh()
 	select {
-	case <-done:
+	case <-view.done:
 	case <-ctx.Done():
-		stop()
+		view.stop()
 	}
 	commands.ExitCode = orchd.ExitCodeSuccess
 	return nil
+}
+
+// liveView is the running live status view: the fleet it last drew and how to stop it.
+type liveView struct {
+	services types.Services
+	options  statusOptions
+	caller   CallerScope
+	agentKey orchd.Optional[string]
+	done     chan struct{}
+
+	refresher *refreshController
+
+	mu           sync.Mutex
+	stopped      bool
+	fleet        orchd.FleetStatus
+	host         bool
+	subscription *client.Subscription
+}
+
+// openLiveView reaches the daemon as a registered caller, checks the caller may use the options, and
+// names the agent the view follows.
+func openLiveView(ctx context.Context, services types.Services, options statusOptions) (*liveView, error) {
+	if err := client.EnsureDaemon(ctx, services.Settings, os.Getenv, services.OrchDir, services.Logger, commands.Stdout); err != nil {
+		return nil, err
+	}
+	if err := commands.RegisterCaller(ctx, commands.DaemonClientOf(services)); err != nil {
+		return nil, err
+	}
+	self, err := commands.WhoAmI(ctx, commands.DaemonClientOf(services))
+	if err != nil {
+		return nil, err
+	}
+	if options.All {
+		if err := commands.RefuseNonOperatorOverride(self, "--all"); err != nil {
+			return nil, err
+		}
+	}
+	agentKey, err := resolveStatusAgent(ctx, commands.DaemonClientOf(services), options)
+	if err != nil {
+		return nil, err
+	}
+	return &liveView{
+		services: services, options: options, caller: callerScopeOf(self), agentKey: agentKey, done: make(chan struct{}),
+		fleet: orchd.FleetStatus{Names: orchd.FleetNames{Agents: map[string]string{}, Spaces: map[string]string{}}, Rows: []orchd.StatusRow{}},
+	}, nil
+}
+
+// tableOptions are the table options for the host column as last read.
+func (v *liveView) tableOptions() statusTableOptions {
+	return statusTableOptions{All: v.options.All, Host: v.host, Human: v.options.Human, Columns: columnNames(v.options.Hide.Columns)}
+}
+
+// isStopped reports whether the view has stopped.
+func (v *liveView) isStopped() bool {
+	v.mu.Lock()
+	defer v.mu.Unlock()
+	return v.stopped
+}
+
+// refresh asks for a redraw.
+func (v *liveView) refresh() { v.refresher.Trigger() }
+
+// redraw reads the fleet and draws it, or draws the last fleet with a retry line when the daemon is
+// unreachable.
+func (v *liveView) redraw(ctx context.Context) {
+	if v.isStopped() {
+		return
+	}
+	result, err := readStatusResult(ctx, commands.DaemonClientOf(v.services), v.options, v.caller, v.agentKey)
+	if v.isStopped() {
+		return
+	}
+	v.mu.Lock()
+	if err != nil {
+		frame := "daemon unreachable - retrying on next event"
+		rendered := renderLiveStatus(v.fleet, v.tableOptions(), v.services.Now(), &frame)
+		v.mu.Unlock()
+		commands.Print(rendered)
+		return
+	}
+	v.fleet = result.FleetStatus
+	v.host = result.Host
+	rendered := renderLiveStatus(v.fleet, v.tableOptions(), v.services.Now(), nil)
+	v.mu.Unlock()
+	commands.Print(rendered)
+}
+
+// stop ends the view once: no more redraws, no subscription, and done closed.
+func (v *liveView) stop() {
+	v.mu.Lock()
+	if v.stopped {
+		v.mu.Unlock()
+		return
+	}
+	v.stopped = true
+	sub := v.subscription
+	v.mu.Unlock()
+	v.refresher.Stop()
+	if sub != nil {
+		sub.Close()
+	}
+	close(v.done)
+}
+
+// closeSubscription closes the event subscription, when there is one.
+func (v *liveView) closeSubscription() {
+	v.mu.Lock()
+	sub := v.subscription
+	v.mu.Unlock()
+	if sub != nil {
+		sub.Close()
+	}
+}
+
+// watchKeys stops the view on q, escape or ctrl+c, until standard input ends.
+func (v *liveView) watchKeys() {
+	buffer := make([]byte, 1024)
+	for {
+		count, err := os.Stdin.Read(buffer)
+		if count > 0 {
+			input := string(buffer[:count])
+			if strings.Contains(input, "q") || strings.Contains(input, "\x1b") || strings.Contains(input, tui.CtrlC) {
+				v.stop()
+				return
+			}
+		}
+		if err != nil {
+			return
+		}
+	}
 }

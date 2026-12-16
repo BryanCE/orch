@@ -57,34 +57,7 @@ func dropEdit(path []string) settingsEdit {
 // walkEdits adds the edits that turn base into next at path.
 func walkEdits(path []string, base, next *schema.Value, edits *[]settingsEdit) {
 	if isRecordValue(base) || isRecordValue(next) {
-		if len(path) > 0 && !isRecordValue(next) && next != nil {
-			*edits = append(*edits, setEdit(path, next))
-			return
-		}
-		// An empty object has no leaves to walk, so it is set whole, or the write would drop it.
-		if len(path) > 0 && isRecordValue(next) && len(next.Keys) == 0 && !isRecordValue(base) {
-			*edits = append(*edits, setEdit(path, next))
-			return
-		}
-		before := &schema.Value{Kind: schema.Object, Fields: map[string]*schema.Value{}}
-		if isRecordValue(base) {
-			before = base
-		}
-		after := &schema.Value{Kind: schema.Object, Fields: map[string]*schema.Value{}}
-		if isRecordValue(next) {
-			after = next
-		}
-		if len(path) > 0 && !isRecordValue(base) && base != nil {
-			*edits = append(*edits, dropEdit(path))
-		}
-		seen := map[string]bool{}
-		for _, key := range append(append([]string{}, before.Keys...), after.Keys...) {
-			if seen[key] {
-				continue
-			}
-			seen[key] = true
-			walkEdits(append(append([]string{}, path...), key), before.Get(key), after.Get(key), edits)
-		}
+		walkRecordEdits(path, base, next, edits)
 		return
 	}
 	if sameValue(base, next) {
@@ -95,6 +68,40 @@ func walkEdits(path []string, base, next *schema.Value, edits *[]settingsEdit) {
 		return
 	}
 	*edits = append(*edits, setEdit(path, next))
+}
+
+// walkRecordEdits adds the edits at path where base or next is an object: a whole set where the
+// object is replaced or arrives empty, else a walk of every key either side holds.
+func walkRecordEdits(path []string, base, next *schema.Value, edits *[]settingsEdit) {
+	if len(path) > 0 && !isRecordValue(next) && next != nil {
+		*edits = append(*edits, setEdit(path, next))
+		return
+	}
+	// An empty object has no leaves to walk, so it is set whole, or the write would drop it.
+	if len(path) > 0 && isRecordValue(next) && len(next.Keys) == 0 && !isRecordValue(base) {
+		*edits = append(*edits, setEdit(path, next))
+		return
+	}
+	if len(path) > 0 && !isRecordValue(base) && base != nil {
+		*edits = append(*edits, dropEdit(path))
+	}
+	before, after := recordOrEmpty(base), recordOrEmpty(next)
+	seen := map[string]bool{}
+	for _, key := range append(append([]string{}, before.Keys...), after.Keys...) {
+		if seen[key] {
+			continue
+		}
+		seen[key] = true
+		walkEdits(append(append([]string{}, path...), key), before.Get(key), after.Get(key), edits)
+	}
+}
+
+// recordOrEmpty is value when it is an object, else an empty object.
+func recordOrEmpty(value *schema.Value) *schema.Value {
+	if isRecordValue(value) {
+		return value
+	}
+	return &schema.Value{Kind: schema.Object, Fields: map[string]*schema.Value{}}
 }
 
 // SettingsEdits is the leaves `next` sets or drops against `base`: the text a writer read and the

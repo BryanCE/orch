@@ -65,44 +65,53 @@ func CompareVersions(left, right string) (int, error) {
 			return int(pair[0] - pair[1]), nil
 		}
 	}
-	if a.prerelease == "" && b.prerelease != "" {
-		return 1, nil
+	return comparePrereleases(a.prerelease, b.prerelease), nil
+}
+
+// comparePrereleases orders two prerelease tags: no tag sorts after any tag, and tags compare
+// identifier by identifier, a shorter run of equal identifiers first.
+func comparePrereleases(left, right string) int {
+	if left == right {
+		return 0
 	}
-	if a.prerelease != "" && b.prerelease == "" {
-		return -1, nil
+	if left == "" {
+		return 1
 	}
-	if a.prerelease == b.prerelease {
-		return 0, nil
+	if right == "" {
+		return -1
 	}
-	aa, bb := strings.Split(a.prerelease, "."), strings.Split(b.prerelease, ".")
+	aa, bb := strings.Split(left, "."), strings.Split(right, ".")
 	for i := 0; i < len(aa) || i < len(bb); i++ {
 		if i == len(aa) {
-			return -1, nil
+			return -1
 		}
 		if i == len(bb) {
-			return 1, nil
+			return 1
 		}
-		x, y := aa[i], bb[i]
-		if x == y {
-			continue
+		if aa[i] != bb[i] {
+			return compareIdentifiers(aa[i], bb[i])
 		}
-		numericX := numericIdentifierPattern.MatchString(x)
-		numericY := numericIdentifierPattern.MatchString(y)
-		if numericX && numericY {
-			return int(digitsValue(x) - digitsValue(y)), nil
-		}
-		if numericX != numericY {
-			if numericX {
-				return -1, nil
-			}
-			return 1, nil
-		}
-		if x < y {
-			return -1, nil
-		}
-		return 1, nil
 	}
-	return 0, nil
+	return 0
+}
+
+// compareIdentifiers orders two unequal prerelease identifiers: numbers subtract, a number sorts
+// before text, and text compares by byte order.
+func compareIdentifiers(x, y string) int {
+	numericX := numericIdentifierPattern.MatchString(x)
+	numericY := numericIdentifierPattern.MatchString(y)
+	switch {
+	case numericX && numericY:
+		return int(digitsValue(x) - digitsValue(y))
+	case numericX:
+		return -1
+	case numericY:
+		return 1
+	case x < y:
+		return -1
+	default:
+		return 1
+	}
 }
 
 // VersionInRange evaluates the explicit range grammar an integration states its floor in.
@@ -119,28 +128,26 @@ func VersionInRange(version, value string) bool {
 		if err != nil {
 			return false
 		}
-		switch match[1] {
-		case ">=":
-			if comparison < 0 {
-				return false
-			}
-		case "<=":
-			if comparison > 0 {
-				return false
-			}
-		case ">":
-			if comparison <= 0 {
-				return false
-			}
-		case "<":
-			if comparison >= 0 {
-				return false
-			}
-		default:
-			if comparison != 0 {
-				return false
-			}
+		if !rangeAdmits(match[1], comparison) {
+			return false
 		}
 	}
 	return true
+}
+
+// rangeAdmits reports whether a version that compares to the term's version as comparison meets the
+// term's operator; no operator means equal.
+func rangeAdmits(operator string, comparison int) bool {
+	switch operator {
+	case ">=":
+		return comparison >= 0
+	case "<=":
+		return comparison <= 0
+	case ">":
+		return comparison > 0
+	case "<":
+		return comparison < 0
+	default:
+		return comparison == 0
+	}
 }

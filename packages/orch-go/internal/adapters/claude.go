@@ -455,21 +455,28 @@ func syncWorkerSettings(root string, orchDir types.OrchDir, settingsValue types.
 		return nil, err
 	}
 	wrote = hooksWrote || wrote
-	files, err := expectedPluginFiles(root, orchDir, settingsValue)
-	if err != nil && !errors.Is(err, os.ErrNotExist) {
+	pluginWrote, err := syncBuiltPlugin(root, orchDir, settingsValue)
+	if err != nil {
 		return nil, err
 	}
-	if err == nil {
-		pluginWrote, syncErr := syncPluginFiles(orchDir, files)
-		if syncErr != nil {
-			return nil, syncErr
-		}
-		wrote = pluginWrote || wrote
-	}
+	wrote = pluginWrote || wrote
 	if wrote {
 		return &settingsPath, nil
 	}
 	return nil, nil
+}
+
+// syncBuiltPlugin rewrites the plugin files that differ from the built plugin, and reports whether it
+// wrote any. A plugin that was never built has nothing to sync.
+func syncBuiltPlugin(root string, orchDir types.OrchDir, settingsValue types.OrchSettings) (bool, error) {
+	files, err := expectedPluginFiles(root, orchDir, settingsValue)
+	if errors.Is(err, os.ErrNotExist) {
+		return false, nil
+	}
+	if err != nil {
+		return false, err
+	}
+	return syncPluginFiles(orchDir, files)
 }
 
 func expectedPluginFiles(root string, orchDir types.OrchDir, settingsValue types.OrchSettings) (map[string]string, error) {
@@ -553,8 +560,8 @@ func missingFromInstall(out io.Writer, file string) error {
 	return err
 }
 
-// installClaudeExtensions installs both extensions: the worker settings, the hooks settings with the hook shim, and the built plugin.
-func installClaudeExtensions(getenv func(string) string, out io.Writer, logger types.Logger, orchDir types.OrchDir, settingsValue types.OrchSettings, pkgRoot string) error {
+// writeClaudeSettings writes the worker settings and the hooks settings derived from them.
+func writeClaudeSettings(out io.Writer, orchDir types.OrchDir, settingsValue types.OrchSettings) error {
 	settingsPath := claudeSettingsPath(orchDir)
 	_, expected, err := expectedWorkerSettings(settingsPath, settingsValue)
 	if err != nil {
@@ -571,17 +578,38 @@ func installClaudeExtensions(getenv func(string) string, out io.Writer, logger t
 	if err := writeWorkerSettings(hooksPath, hooks); err != nil {
 		return err
 	}
-	if _, err := fmt.Fprintf(out, "Claude Code hooks: wrote %s\n", hooksPath); err != nil {
-		return err
-	}
+	_, err = fmt.Fprintf(out, "Claude Code hooks: wrote %s\n", hooksPath)
+	return err
+}
+
+// warnIfShimMissing warns when the install has no Claude hook shim beside the binary.
+func warnIfShimMissing(out io.Writer, logger types.Logger) error {
 	shim, err := util.Sibling(util.BinaryClaudeHook)
 	if err != nil {
 		return err
 	}
 	if _, err := os.Stat(shim); err != nil {
-		if err := warnMissingFromInstall(out, logger, "claude.shim-missing", shim); err != nil {
-			return err
-		}
+		return warnMissingFromInstall(out, logger, "claude.shim-missing", shim)
+	}
+	return nil
+}
+
+// writeMarketplace writes the plugin marketplace file when it differs from orch's.
+func writeMarketplace(orchDir types.OrchDir) error {
+	marketplace := claudeMarketplaceFile(orchDir)
+	if old := shared.FileText(orchd.Some(marketplace)); old.Set && old.Value == claudeMarketplaceText {
+		return nil
+	}
+	return throughTemporary(marketplace, claudeMarketplaceText, func(temporary string) error { return os.Rename(temporary, marketplace) })
+}
+
+// installClaudeExtensions installs both extensions: the worker settings, the hooks settings with the hook shim, and the built plugin.
+func installClaudeExtensions(getenv func(string) string, out io.Writer, logger types.Logger, orchDir types.OrchDir, settingsValue types.OrchSettings, pkgRoot string) error {
+	if err := writeClaudeSettings(out, orchDir, settingsValue); err != nil {
+		return err
+	}
+	if err := warnIfShimMissing(out, logger); err != nil {
+		return err
 	}
 	files, err := expectedPluginFiles(pkgRoot, orchDir, settingsValue)
 	if errors.Is(err, os.ErrNotExist) {
@@ -593,12 +621,8 @@ func installClaudeExtensions(getenv func(string) string, out io.Writer, logger t
 	if _, err := syncPluginFiles(orchDir, files); err != nil {
 		return err
 	}
-	marketplace := claudeMarketplaceFile(orchDir)
-	marketplaceText := claudeMarketplaceText
-	if old := shared.FileText(orchd.Some(marketplace)); !old.Set || old.Value != marketplaceText {
-		if err := throughTemporary(marketplace, marketplaceText, func(temporary string) error { return os.Rename(temporary, marketplace) }); err != nil {
-			return err
-		}
+	if err := writeMarketplace(orchDir); err != nil {
+		return err
 	}
 	if err := installLeadSettings(getenv, out, orchDir); err != nil {
 		return err

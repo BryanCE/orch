@@ -225,18 +225,7 @@ func (s *runningOpencodeServer) Listen(listener serverListener) func() {
 func (s *runningOpencodeServer) follow(ctx context.Context, listener serverListener) {
 	gap := false
 	for ctx.Err() == nil {
-		req, err := http.NewRequestWithContext(ctx, http.MethodGet, s.url+"/api/event", nil)
-		if err == nil {
-			req.Header.Set("Authorization", s.authorization)
-			req.Header.Set("Accept", "text/event-stream")
-		}
-		var response *http.Response
-		if err == nil {
-			response, err = http.DefaultClient.Do(req)
-		}
-		if err == nil && (response.StatusCode < 200 || response.StatusCode >= 300 || response.Body == nil) {
-			err = fmt.Errorf("opencode GET /api/event answered %d", response.StatusCode)
-		}
+		response, err := s.openEvents(ctx)
 		if err == nil {
 			if gap {
 				listener.Resync()
@@ -258,6 +247,25 @@ func (s *runningOpencodeServer) follow(ctx context.Context, listener serverListe
 		}
 	}
 }
+
+// openEvents opens the server's event stream, refusing an answer that is not a stream.
+func (s *runningOpencodeServer) openEvents(ctx context.Context) (*http.Response, error) {
+	req, err := http.NewRequestWithContext(ctx, http.MethodGet, s.url+"/api/event", nil)
+	if err != nil {
+		return nil, err
+	}
+	req.Header.Set("Authorization", s.authorization)
+	req.Header.Set("Accept", "text/event-stream")
+	response, err := http.DefaultClient.Do(req)
+	if err != nil {
+		return nil, err
+	}
+	if response.StatusCode < 200 || response.StatusCode >= 300 || response.Body == nil {
+		return nil, fmt.Errorf("opencode GET /api/event answered %d", response.StatusCode)
+	}
+	return response, nil
+}
+
 func scanEvents(ctx context.Context, body io.Reader, listener serverListener) {
 	scanner := bufio.NewScanner(body)
 	for scanner.Scan() {
@@ -340,11 +348,10 @@ func (o *opencodeServerOwner) Borrow(ctx context.Context, open types.SessionOpen
 	}
 	return s, release, nil
 }
-func (o *opencodeServerOwner) start(ctx context.Context, open types.SessionOpenContext) (*runningOpencodeServer, error) {
-	password := o.password
-	if password == "" {
-		return nil, errors.New("opencode server password is empty")
-	}
+
+// serverEnv is this process's environment for the server, with the server password in place of the
+// legacy one.
+func serverEnv(password string) map[string]string {
 	env := make(map[string]string)
 	for _, pair := range os.Environ() {
 		key, value, found := strings.Cut(pair, "=")
@@ -353,39 +360,55 @@ func (o *opencodeServerOwner) start(ctx context.Context, open types.SessionOpenC
 		}
 	}
 	env[PasswordEnv] = password
+	return env
+}
+
+// serverAnnouncement is the url the server says it listens on, or why it never said.
+type serverAnnouncement struct {
+	url string
+	err error
+}
+
+// awaitAnnouncement reads the server's output to its end and sends the first url it announces, or
+// why none came.
+func awaitAnnouncement(output io.Reader, ready chan<- serverAnnouncement) {
+	lines := bufio.NewScanner(output)
+	announced := false
+	for lines.Scan() {
+		if announced {
+			continue
+		}
+		message, err := decodeLoose[struct {
+			URL string `json:"url"`
+		}](lines.Bytes())
+		if err == nil && message.URL != "" {
+			announced = true
+			ready <- serverAnnouncement{url: message.URL}
+		}
+	}
+	if announced {
+		return
+	}
+	if err := lines.Err(); err != nil {
+		ready <- serverAnnouncement{err: err}
+		return
+	}
+	ready <- serverAnnouncement{err: errors.New("opencode serve closed its output before it listened")}
+}
+
+func (o *opencodeServerOwner) start(ctx context.Context, open types.SessionOpenContext) (*runningOpencodeServer, error) {
+	password := o.password
+	if password == "" {
+		return nil, errors.New("opencode server password is empty")
+	}
+	env := serverEnv(password)
 	cwd, err := os.Getwd()
 	if err != nil {
 		return nil, err
 	}
 	child := open.Pipes.Spawn(types.PipesSpawn{Argv: []string{"opencode", "serve", "--stdio", "--hostname=" + orchd.NetworkLoopbackHost, "--port=0"}, Cwd: cwd, Env: env})
-	type announcement struct {
-		url string
-		err error
-	}
-	ready := make(chan announcement, 1)
-	go func() {
-		lines := bufio.NewScanner(child.Output)
-		announced := false
-		for lines.Scan() {
-			if announced {
-				continue
-			}
-			message, err := decodeLoose[struct {
-				URL string `json:"url"`
-			}](lines.Bytes())
-			if err == nil && message.URL != "" {
-				announced = true
-				ready <- announcement{url: message.URL}
-			}
-		}
-		if !announced {
-			if err := lines.Err(); err != nil {
-				ready <- announcement{err: err}
-			} else {
-				ready <- announcement{err: errors.New("opencode serve closed its output before it listened")}
-			}
-		}
-	}()
+	ready := make(chan serverAnnouncement, 1)
+	go awaitAnnouncement(child.Output, ready)
 	settings := open.Settings()
 	readyMs := settings.Timeouts.ServerReadyMS
 	timer := time.NewTimer(time.Duration(readyMs) * time.Millisecond)

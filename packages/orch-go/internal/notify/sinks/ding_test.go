@@ -2,6 +2,7 @@ package sinks
 
 import (
 	"context"
+	"fmt"
 	"os"
 	"path/filepath"
 	"runtime"
@@ -29,31 +30,26 @@ func TestDingParity(t *testing.T) {
 	}
 }
 
-func TestPlayDingRunsPlayersInSourceOrder(t *testing.T) {
-	current := tiersFor(host.HostOsCurrent())
-	directory := t.TempDir()
-	for _, tier := range current.tiers {
-		name := tier.bin
-		if runtime.GOOS == "windows" {
-			name += ".EXE"
-		}
-		mode := os.FileMode(0o700)
-		if runtime.GOOS == "windows" {
-			mode = 0o600
-		}
-		if err := os.WriteFile(filepath.Join(directory, name), nil, mode); err != nil {
+// writePlayers puts an empty executable for each tier's player in directory.
+func writePlayers(t *testing.T, directory string, tiers []soundTier) {
+	t.Helper()
+	name, mode := "%s", os.FileMode(0o700)
+	if runtime.GOOS == "windows" {
+		name, mode = "%s.EXE", 0o600
+	}
+	for _, tier := range tiers {
+		if err := os.WriteFile(filepath.Join(directory, fmt.Sprintf(name, tier.bin)), nil, mode); err != nil {
 			t.Fatal(err)
 		}
 	}
-	getenv := func(key string) string {
-		if key == "PATH" {
-			return directory
-		}
-		if key == "ORCH_DING_SOUND" {
-			return "/recorded/sound"
-		}
-		return ""
-	}
+}
+
+func TestPlayDingRunsPlayersInSourceOrder(t *testing.T) {
+	current := tiersFor(host.HostOsCurrent())
+	directory := t.TempDir()
+	writePlayers(t, directory, current.tiers)
+	env := map[string]string{"PATH": directory, "ORCH_DING_SOUND": "/recorded/sound"}
+	getenv := func(key string) string { return env[key] }
 	var tried []string
 	var bell string
 	played, err := PlayDing(context.Background(), getenv, func(path string) bool { return path == "/recorded/sound" }, func(_ context.Context, name string, args ...string) ([]byte, error) {

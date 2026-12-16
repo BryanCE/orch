@@ -125,6 +125,30 @@ func paneText(value orchd.Optional[string], fallback string) string {
 	return value.Value
 }
 
+// inSpace are the entities in space.
+func inSpace(entities []orchd.Entity, space orchd.Optional[string]) []orchd.Entity {
+	kept := entities[:0:0]
+	for _, entity := range entities {
+		if shared.SameSpace(entity.Space, space) {
+			kept = append(kept, entity)
+		}
+	}
+	return kept
+}
+
+// paneListRows are the `--json` rows of the panes, each state its backend's, else its presence's.
+func paneListRows(entities []orchd.Entity, spaces map[string]string) orchd.PaneListOutput {
+	rows := make(orchd.PaneListOutput, len(entities))
+	for i, e := range entities {
+		state := e.BackendStatus
+		if !state.Set {
+			state = presenceState(e)
+		}
+		rows[i] = orchd.PaneListRow{Key: e.Key, PaneId: e.PaneId, Name: e.Name, Tab: e.TabLabel, Agent: e.Agent, Focused: e.Focused, State: state, BackendStatus: e.BackendStatus, SessionPath: e.SessionPath, PresenceOnly: e.PresenceOnly, Space: e.Space, SpaceName: shared.SpaceName(e.Space, spaces)}
+	}
+	return rows
+}
+
 func listPanes(ctx context.Context, services types.Services, flags cli.ParsedFlags) error {
 	all := flags.Has("--all")
 	jsonOut := flags.Has("--json")
@@ -135,13 +159,7 @@ func listPanes(ctx context.Context, services types.Services, flags cli.ParsedFla
 	}
 	entities := fleet.Entities
 	if !all && self.Space.Set {
-		kept := entities[:0:0]
-		for _, entity := range entities {
-			if shared.SameSpace(entity.Space, self.Space) {
-				kept = append(kept, entity)
-			}
-		}
-		entities = kept
+		entities = inSpace(entities, self.Space)
 	}
 	current, err := services.Settings.Current()
 	if err != nil {
@@ -149,15 +167,7 @@ func listPanes(ctx context.Context, services types.Services, flags cli.ParsedFla
 	}
 	spaces := current.Spaces
 	if jsonOut {
-		rows := make(orchd.PaneListOutput, len(entities))
-		for i, e := range entities {
-			state := e.BackendStatus
-			if !state.Set {
-				state = presenceState(e)
-			}
-			rows[i] = orchd.PaneListRow{Key: e.Key, PaneId: e.PaneId, Name: e.Name, Tab: e.TabLabel, Agent: e.Agent, Focused: e.Focused, State: state, BackendStatus: e.BackendStatus, SessionPath: e.SessionPath, PresenceOnly: e.PresenceOnly, Space: e.Space, SpaceName: shared.SpaceName(e.Space, spaces)}
-		}
-		commands.Print(orchjson.Text(rows, true) + "\n")
+		commands.Print(orchjson.Text(paneListRows(entities, spaces), true) + "\n")
 		return nil
 	}
 	homes := map[string]bool{}
@@ -678,16 +688,22 @@ func CmdMove(ctx context.Context, services types.Services, args []string) error 
 	if acted == nil {
 		return nil
 	}
-	if options.json {
+	printMoved(*acted, options.json, newTab)
+	return nil
+}
+
+// printMoved reports a done move: as JSON, or as the group it went to.
+func printMoved(acted actedPane, asJSON, newTab bool) {
+	switch {
+	case asJSON:
 		commands.Print(orchjson.Text(orchd.MoveOutput{Target: acted.done.Handle, Moved: orchd.MoveOutputMovedTrue, NewTab: newTab, Tab: acted.done.Group}, false) + "\n")
-	} else if newTab {
+	case newTab:
 		commands.Print(fmt.Sprintf("Moved %sto a new group.\n", acted.name))
-	} else {
+	default:
 		groupID := "<nil>"
 		if acted.done.Group.Set {
 			groupID = acted.done.Group.Value
 		}
 		commands.Print(fmt.Sprintf("Moved %sto group %s.\n", acted.name, groupID))
 	}
-	return nil
 }

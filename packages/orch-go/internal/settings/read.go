@@ -60,6 +60,21 @@ func unknownProviderId(root *schema.Value, path []string) *providerIdIssue {
 	}
 }
 
+// runtimeError says the file declares no runtime, or one orch does not support, and lists the
+// accepted ones.
+func runtimeError(file string, root *schema.Value) error {
+	runtimes := orchd.OrchRuntimeValues
+	accepted := make([]string, len(runtimes))
+	for index, runtime := range runtimes {
+		accepted[index] = string(runtime)
+	}
+	problem := `has no top-level "runtime" key, so orch does not know which JS runtime to run its harness shims under`
+	if found := root.Get("runtime"); found != nil {
+		problem = fmt.Sprintf("declares runtime %s, which is not a runtime orch supports", jsonOrUndefined(found))
+	}
+	return fmt.Errorf("%s: %s. Accepted values: %s.\nRun: orch setup", file, problem, strings.Join(accepted, ", "))
+}
+
 // invalidSettingsError is plain guidance naming the file, what is wrong, and the exact command that
 // fixes it. A raw schema issue dump never reaches the operator.
 func invalidSettingsError(file string, parsed *schema.Value, issues []schema.Issue) error {
@@ -77,19 +92,8 @@ func invalidSettingsError(file string, parsed *schema.Value, issues []schema.Iss
 		}
 	}
 	// The runtime is declared, never inferred: there is deliberately no default-on-read.
-	for _, path := range paths {
-		if len(path) > 0 && path[0] == "runtime" {
-			runtimes := orchd.OrchRuntimeValues
-			accepted := make([]string, len(runtimes))
-			for index, runtime := range runtimes {
-				accepted[index] = string(runtime)
-			}
-			problem := `has no top-level "runtime" key, so orch does not know which JS runtime to run its harness shims under`
-			if found := root.Get("runtime"); found != nil {
-				problem = fmt.Sprintf("declares runtime %s, which is not a runtime orch supports", jsonOrUndefined(found))
-			}
-			return fmt.Errorf("%s: %s. Accepted values: %s.\nRun: orch setup", file, problem, strings.Join(accepted, ", "))
-		}
+	if slices.ContainsFunc(paths, func(path []string) bool { return len(path) > 0 && path[0] == "runtime" }) {
+		return runtimeError(file, root)
 	}
 	for _, path := range paths {
 		if provider := unknownProviderId(root, path); provider != nil {

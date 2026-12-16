@@ -15,7 +15,7 @@ func failingHandler(context.Context, json.RawMessage, types.RpcEventEmitter, typ
 }
 
 func TestInvokeReturnsHandlerError(t *testing.T) {
-	s := &rpcServer{}
+	s := &RpcServer{}
 	_, err := s.invoke(context.Background(), types.RpcHandlers{"boom": failingHandler}, wire.Request{Method: "boom"}, nil, types.RpcRequestContext{})
 	if err == nil || err.Error() != "handler failed" {
 		t.Fatalf("error = %v, want handler error", err)

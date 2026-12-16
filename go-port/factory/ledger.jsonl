@@ -373,3 +373,7 @@
 {"at": "2026-12-16 11:07:59", "event": "committed", "cause": null, "commit": "7f7ab2af", "title": "Go port: named-ids lands; 0 left, goal 0", "failed": ""}
 {"at": "2026-12-16 11:09:26", "event": "landed", "cause": "named-ids", "files": [], "file_count": 0, "proved": true}
 {"at": "2026-12-16 11:09:27", "event": "progress", "cause": null, "percent": 88, "counts": {"errors": 24, "globals": 53, "lint-small": 3, "assert": 0, "cyclop": 0, "ireturn": 39, "testpackage": 48, "exported": 573, "oneimpl": 0, "twins": 5}}
+{"at": "2026-12-16 11:09:34", "event": "committed", "cause": null, "commit": "ced0281e", "title": "Go port: named-ids lands; 0 left, goal 0", "failed": ""}
+{"at": "2026-12-16 11:09:53", "event": "proved", "cause": "assert", "proved": true}
+{"at": "2026-12-16 11:09:54", "event": "proved", "cause": "cyclop", "proved": true}
+{"at": "2026-12-16 11:09:54", "event": "proved", "cause": "oneimpl", "proved": true}

@@ -73,7 +73,7 @@ func TakeOnTask(ctx context.Context, s *store.Store, now time.Time, id, takerID 
 	if taker == nil || taker.Ending != nil {
 		return orchd.Task{}, fmt.Errorf("Unknown live task taker: %s", takerID)
 	}
-	if err := s.RescopeTask(ctx, id, taker.RootAgentID); err != nil {
+	if err := s.RescopeTask(ctx, id, string(taker.RootAgentID)); err != nil {
 		return orchd.Task{}, err
 	}
 	return RequireTask(ctx, s, now, id)
@@ -97,7 +97,7 @@ func fitsAgent(ctx context.Context, s *store.Store, task orchd.Task, agentID typ
 	if err != nil {
 		return false, err
 	}
-	if task.Opts.Harness != "" && (agent == nil || agent.HarnessID != task.Opts.Harness) {
+	if task.Opts.Harness != "" && (agent == nil || agent.HarnessID != types.AdapterId(task.Opts.Harness)) {
 		return false, nil
 	}
 	return checkAgentModel(ctx, s, task, agentID)
@@ -164,7 +164,7 @@ func ClaimTask(ctx context.Context, s *store.Store, now time.Time, id, agentID, 
 
 // checkClaimScope reports whether the agent may claim task id, where a failed task also counts its scope.
 func checkClaimScope(ctx context.Context, s *store.Store, task orchd.Task, agent types.AgentId, id types.TaskId) (bool, error) {
-	eligible, err := inOpenScope(ctx, s, agent, string(id))
+	eligible, err := inOpenScope(ctx, s, agent, id)
 	if err != nil || eligible {
 		return eligible, err
 	}
@@ -201,16 +201,16 @@ func scopeIncludesAgent(ctx context.Context, s *store.Store, task orchd.Task, ag
 		return task.ScopeAgentId.Value == string(agentID), nil
 	}
 	if task.ScopePackId.Set {
-		return task.ScopePackId.Value == agent.RootAgentID, nil
+		return task.ScopePackId.Value == string(agent.RootAgentID), nil
 	}
 	if task.ScopeSpaceId.Set {
-		return inOpenScope(ctx, s, agentID, task.Id)
+		return inOpenScope(ctx, s, agentID, types.TaskId(task.Id))
 	}
 	return false, nil
 }
 
 // inOpenScope reports whether task id is among the open tasks agentID's scope reaches.
-func inOpenScope(ctx context.Context, s *store.Store, agentID types.AgentId, id string) (bool, error) {
+func inOpenScope(ctx context.Context, s *store.Store, agentID types.AgentId, id types.TaskId) (bool, error) {
 	open, err := s.OpenTasksInScope(ctx, types.ScopeQuery{AgentId: orchd.Some(string(agentID))})
 	if err != nil {
 		return false, err

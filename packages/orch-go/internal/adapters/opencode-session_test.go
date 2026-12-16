@@ -144,17 +144,17 @@ type fakeSessionLinkEvents struct {
 	entries chan []orchd.SessionViewEntry
 }
 
-func (e *fakeSessionLinkEvents) OnTurnStarted(id string)                    { e.started <- id }
+func (e *fakeSessionLinkEvents) OnTurnStarted(id types.DeliveryId)          { e.started <- string(id) }
 func (e *fakeSessionLinkEvents) OnEntries(entries []orchd.SessionViewEntry) { e.entries <- entries }
 func (*fakeSessionLinkEvents) OnTurnEnded(types.TurnOutcome, string)        {}
 func (*fakeSessionLinkEvents) OnAsk(types.SessionAsk) string                { return "question" }
 func (*fakeSessionLinkEvents) OnAsksSettled()                               {}
-func (*fakeSessionLinkEvents) OnAskDropped(string)                          {}
-func (e *fakeSessionLinkEvents) OnApplied(id string)                        { e.applied <- id }
+func (*fakeSessionLinkEvents) OnAskDropped(types.QuestionId)                {}
+func (e *fakeSessionLinkEvents) OnApplied(id types.DeliveryId)              { e.applied <- string(id) }
 func (*fakeSessionLinkEvents) OnOutcome(orchd.ControlOutcomeBody)           {}
 func (*fakeSessionLinkEvents) OnError(error)                                {}
 func (*fakeSessionLinkEvents) OnLoad()                                      {}
-func (*fakeSessionLinkEvents) OnReset(string)                               {}
+func (*fakeSessionLinkEvents) OnReset(types.SessionId)                      {}
 
 func (server *fakeOpencodeSessionServer) Call(_ context.Context, method, path string, body adapters.XrequestBody) (json.RawMessage, error) {
 	server.calls = append(server.calls, fakeOpencodeSessionCall{method: method, path: path, body: body})

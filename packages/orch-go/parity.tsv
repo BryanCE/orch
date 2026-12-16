@@ -559,6 +559,7 @@ src/commands/spawn/up.ts	internal/commands/spawn
 -	internal/store/storetest	Go only: builds store files for tests that need a file the store did not make.
 -	internal/js	Go only: what JavaScript gives the TypeScript orch for free, such as number printing, trim and the safe integer bound.
 -	internal/orchd	Go only: the one decoder of the generated command catalogue. Go only: the three states of an optional nullable field, which TypeScript writes as undefined, null or a value.
+-	internal/output	Go only: a command's standard output, which keeps the first write that failed so the command line reports it once.
 -	internal/parity	Go only: the Go half of every parity test.
 -	internal/run	Go only: Package run starts a process and returns what it printed. Go only: starts a command in its own session on Linux and macOS, so it outlives its parent's process group. Go only: starts a command in its own process group on Windows, so it outlives its parent's.
 -	internal/schema	Go only: Issue is one problem zod reports, with its keys in zod's order. Go only: Package schema rejects what the TypeScript side's zod schemas reject, with the same error text. `scripts/parity/schema/validate.ts` holds it to zod. Go only: Kind is the JSON type of a Value.

@@ -81,7 +81,7 @@ func sendToEach(ctx context.Context, members []sittingMember, send func(ctx cont
 		if err != nil {
 			return orchd.CouncilDelivery{}, err
 		}
-		return orchd.CouncilDelivery{Member: member.Name, Key: member.AgentId, Id: taken.ID, Ack: taken.Ack}, nil
+		return orchd.CouncilDelivery{Member: member.Name, Key: string(member.AgentId), Id: taken.ID, Ack: taken.Ack}, nil
 	})
 	sent := councilSent{Deliveries: []orchd.CouncilDelivery{}, Refused: []orchd.CouncilRefusal{}}
 	for index, delivery := range deliveries {
@@ -127,7 +127,7 @@ func sittingMembers(ctx context.Context, db *store.Store, council types.CouncilR
 	}
 	sitting := []sittingMember{}
 	for _, member := range members {
-		view, err := db.AgentView(ctx, member.AgentId)
+		view, err := db.AgentView(ctx, string(member.AgentId))
 		if err != nil {
 			return nil, err
 		}
@@ -265,7 +265,7 @@ func ConveneCouncil(ctx context.Context, state *server.DaemonState, process spaw
 		return none, err
 	}
 	id := util.RandomUUID()
-	record := types.CouncilRecord{Id: id, Name: params.Name, Directory: directory, ConvenedBy: convenedBy, Scale: float64(scale), ConvenedAt: state.Clock().UnixMilli()}
+	record := types.CouncilRecord{Id: types.CouncilId(id), Name: params.Name, Directory: directory, ConvenedBy: convenedBy, Scale: float64(scale), ConvenedAt: state.Clock().UnixMilli()}
 	if err := db.InsertCouncil(ctx, record, councilMembersOf(spawned)); err != nil {
 		return none, err
 	}
@@ -359,7 +359,7 @@ func seatedNotes(seated []spawnindex.SpawnedFleet) []string {
 func councilMembersOf(spawned spawnindex.SpawnedFleet) []types.CouncilMember {
 	members := make([]types.CouncilMember, len(spawned.Agents))
 	for index, agent := range spawned.Agents {
-		members[index] = types.CouncilMember{AgentId: agent.Key, Name: agent.Name}
+		members[index] = types.CouncilMember{AgentId: types.AgentId(agent.Key), Name: agent.Name}
 	}
 	return members
 }
@@ -456,7 +456,7 @@ func (r roundDispatch) dispatchTo(ctx context.Context, seat sittingMember) (acce
 		harness := orchd.AdapterId(view.HarnessId)
 		worker.Harness = orchd.Some(harness)
 	}
-	dispatching := wire.DispatchParams{Caller: r.params.Caller, Actor: r.params.Actor, ActorSpace: r.params.ActorSpace, ActorIsOperator: r.params.ActorIsOperator, Steal: r.params.Steal, CrossSpace: r.params.CrossSpace, Target: member.AgentId, Text: text, Worker: &worker}
+	dispatching := wire.DispatchParams{Caller: r.params.Caller, Actor: r.params.Actor, ActorSpace: r.params.ActorSpace, ActorIsOperator: r.params.ActorIsOperator, Steal: r.params.Steal, CrossSpace: r.params.CrossSpace, Target: string(member.AgentId), Text: text, Worker: &worker}
 	taken, err := handlers.Dispatch(ctx, r.state, dispatching)
 	if err != nil {
 		return accepted{}, err
@@ -470,7 +470,7 @@ func (r roundDispatch) dispatchTo(ctx context.Context, seat sittingMember) (acce
 
 // clearMemberSession clears the session of one member before a fresh round.
 func clearMemberSession(ctx context.Context, state *server.DaemonState, params wire.CouncilRoundParams, member types.CouncilMember) error {
-	clearing := wire.ClearSessionParams{Caller: params.Caller, Actor: params.Actor, ActorSpace: params.ActorSpace, ActorIsOperator: params.ActorIsOperator, Steal: params.Steal, CrossSpace: params.CrossSpace, Target: member.AgentId}
+	clearing := wire.ClearSessionParams{Caller: params.Caller, Actor: params.Actor, ActorSpace: params.ActorSpace, ActorIsOperator: params.ActorIsOperator, Steal: params.Steal, CrossSpace: params.CrossSpace, Target: string(member.AgentId)}
 	_, err := handlers.ClearSession(ctx, state, clearing)
 	return err
 }
@@ -526,7 +526,7 @@ func CouncilMessage(ctx context.Context, state *server.DaemonState, params wire.
 		return none, refusal.Die(fmt.Sprintf("no member of council %s is still writing round %d. Say it in the text of the next round", council.Name, round))
 	}
 	sent := sendToEach(ctx, targets, func(ctx context.Context, seat sittingMember) (accepted, error) {
-		messaging := wire.MessageParams{Caller: params.Caller, Actor: params.Actor, ActorSpace: params.ActorSpace, ActorIsOperator: params.ActorIsOperator, Steal: params.Steal, CrossSpace: params.CrossSpace, Target: seat.Member.AgentId, Text: params.Text}
+		messaging := wire.MessageParams{Caller: params.Caller, Actor: params.Actor, ActorSpace: params.ActorSpace, ActorIsOperator: params.ActorIsOperator, Steal: params.Steal, CrossSpace: params.CrossSpace, Target: string(seat.Member.AgentId), Text: params.Text}
 		sentMessage, err := handlers.Message(ctx, state, messaging)
 		if err != nil {
 			return accepted{}, err
@@ -568,7 +568,7 @@ func CouncilScores(ctx context.Context, state *server.DaemonState, params wire.C
 	}
 	reviews := make([]orchd.CouncilReview, len(records))
 	for index, review := range records {
-		run, err := db.SelectRun(ctx, review.DispatchId)
+		run, err := db.SelectRun(ctx, string(review.DispatchId))
 		if err != nil {
 			return none, err
 		}
@@ -619,7 +619,7 @@ func CloseCouncilNamed(ctx context.Context, state *server.DaemonState, params wi
 	by := orchd.Governance{Caller: params.Caller, Actor: params.Actor, ActorSpace: params.ActorSpace, ActorIsOperator: params.ActorIsOperator, Steal: params.Steal, CrossSpace: params.CrossSpace}
 	closed := []string{}
 	for _, seat := range sitting {
-		if _, err := handlers.CloseAnywhere(ctx, state, closingBy(by, seat.Member.AgentId)); err != nil {
+		if _, err := handlers.CloseAnywhere(ctx, state, closingBy(by, string(seat.Member.AgentId))); err != nil {
 			return none, err
 		}
 		closed = append(closed, seat.Member.Name)

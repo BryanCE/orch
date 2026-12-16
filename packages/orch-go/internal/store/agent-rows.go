@@ -49,8 +49,8 @@ func scanJoinedAgent(scan scanRow) (joinedAgent, error) {
 // agentRowOf is a joined agent as the store reads it back: its ending is set only for a closed agent.
 func agentRowOf(joined joinedAgent) types.AgentRow {
 	row := types.AgentRow{
-		ID: joined.agent.ID, SpawnedBy: joined.agent.SpawnedBy, RootAgentID: joined.agent.RootAgentID,
-		HarnessID: joined.agent.HarnessID, Name: joined.agent.Name, Label: joined.agent.Label,
+		ID: types.AgentId(joined.agent.ID), SpawnedBy: joined.agent.SpawnedBy, RootAgentID: types.AgentId(joined.agent.RootAgentID),
+		HarnessID: types.AdapterId(joined.agent.HarnessID), Name: joined.agent.Name, Label: joined.agent.Label,
 		Kind: orchd.CallerKind(joined.agent.Kind), ClaimedAt: floatColumn(joined.agent.ClaimedAt),
 		SessionToken: joined.agent.SessionToken, CreatedAt: float64(joined.agent.CreatedAt),
 	}
@@ -191,7 +191,7 @@ func (s *Store) InsertAgent(ctx context.Context, input types.AgentInput) (types.
 	if err != nil {
 		return types.AgentRow{}, err
 	}
-	if err := s.RefreshAgent(ctx, input.ID); err != nil {
+	if err := s.RefreshAgent(ctx, string(input.ID)); err != nil {
 		return types.AgentRow{}, err
 	}
 	return row, nil
@@ -212,16 +212,16 @@ func insertAgent(ctx context.Context, q queryer, input types.AgentInput) (types.
 		if err != nil {
 			return types.AgentRow{}, err
 		}
-		root = parentRoot
+		root = types.AgentId(parentRoot)
 	}
-	harnessKnown, err := rowExists(ctx, q, HarnessesTable, input.HarnessID)
+	harnessKnown, err := rowExists(ctx, q, HarnessesTable, string(input.HarnessID))
 	if err != nil {
 		return types.AgentRow{}, err
 	}
 	if !harnessKnown {
 		return types.AgentRow{}, fmt.Errorf("unknown harness: %s", input.HarnessID)
 	}
-	taken, err := rowExists(ctx, q, AgentsTable, input.ID)
+	taken, err := rowExists(ctx, q, AgentsTable, string(input.ID))
 	if err != nil {
 		return types.AgentRow{}, err
 	}
@@ -233,13 +233,13 @@ func insertAgent(ctx context.Context, q queryer, input types.AgentInput) (types.
 		return types.AgentRow{}, err
 	}
 	row := AgentsRow{
-		ID: input.ID, SpawnedBy: input.SpawnedBy, RootAgentID: root, HarnessID: input.HarnessID,
+		ID: string(input.ID), SpawnedBy: input.SpawnedBy, RootAgentID: string(root), HarnessID: string(input.HarnessID),
 		Name: input.Name, Label: input.Label, Kind: string(orchd.CallerKindAgent), CreatedAt: createdAt,
 	}
 	if err := insertAgentRow(ctx, q, row); err != nil {
 		return types.AgentRow{}, err
 	}
-	if err := openLocation(ctx, q, input.ID, createdAt, input.Host.Id, input.Cwd); err != nil {
+	if err := openLocation(ctx, q, string(input.ID), createdAt, input.Host.Id, input.Cwd); err != nil {
 		return types.AgentRow{}, err
 	}
 	return agentRowOf(joinedAgent{agent: row}), nil
@@ -506,17 +506,17 @@ func (s *Store) ChildrenOf(ctx context.Context, spawnedBy string) ([]types.Agent
 // isLiveAgentIdentity reports whether raw JSON has the shape of a session identity and names an agent that has not
 // ended. The identity is decoded at this boundary.
 func (s *Store) isLiveAgentIdentity(ctx context.Context, raw json.RawMessage) (bool, error) {
-	var identity struct {
-		ID   types.AgentId `json:"id"`
-		Kind string        `json:"kind"`
+	var identity orchd.RegisteredSession
+	var labelled struct {
+		Label orchd.Optional[string] `json:"label"`
 	}
-	if err := json.Unmarshal(raw, &identity); err != nil {
+	if json.Unmarshal(raw, &identity) != nil || json.Unmarshal(raw, &labelled) != nil {
 		return false, nil
 	}
-	if identity.ID == "" || identity.Kind != sessionAgentKind {
+	if identity.Id == "" || !labelled.Label.Set || identity.Kind != sessionAgentKind {
 		return false, nil
 	}
-	live, err := liveAgentID(ctx, s.db, stmt(AgentsTable+".id = ?", string(identity.ID)))
+	live, err := liveAgentID(ctx, s.db, stmt(AgentsTable+".id = ?", identity.Id))
 	if err != nil {
 		return false, err
 	}
@@ -608,7 +608,7 @@ func (s *Store) recordPlexer(ctx context.Context, input types.SessionAgentInput,
 // falls back to its open process instance. Pids are never identities either way.
 func (s *Store) GetOrCreateSessionAgent(ctx context.Context, input types.SessionAgentInput) (sessionRegistration, error) {
 	now := int64(input.Now)
-	if err := s.EnsureHarness(ctx, input.HarnessID, input.HarnessID, &now); err != nil {
+	if err := s.EnsureHarness(ctx, string(input.HarnessID), string(input.HarnessID), &now); err != nil {
 		return sessionRegistration{}, err
 	}
 	if err := s.EnsureHost(ctx, input.Host, now); err != nil {
@@ -735,7 +735,7 @@ func (s *Store) startSessionAgent(ctx context.Context, input types.SessionAgentI
 	}
 	// Whoever started it holds it, as a spawner holds its spawn.
 	if parent != nil {
-		if _, err := acquireLease(ctx, s.db, id, parent.ID, now); err != nil {
+		if _, err := acquireLease(ctx, s.db, id, string(parent.ID), now); err != nil {
 			return sessionAgent{}, err
 		}
 	}
@@ -764,16 +764,16 @@ func buildNewAgentRow(id string, now int64, input types.SessionAgentInput, paren
 	var parentID orchd.Optional[string]
 	root := id
 	if parent != nil {
-		parentID = orchd.Some(parent.ID)
-		root = parent.RootAgentID
+		parentID = orchd.Some(string(parent.ID))
+		root = string(parent.RootAgentID)
 	}
-	kind, err := registeredKind(input.HarnessID, parentID)
+	kind, err := registeredKind(string(input.HarnessID), parentID)
 	if err != nil {
 		return AgentsRow{}, err
 	}
 	return AgentsRow{
-		ID: id, SpawnedBy: parentID, RootAgentID: root, HarnessID: input.HarnessID,
-		Name: input.HarnessID + "-" + id[:8], Label: orchd.Some(input.Label), Kind: string(kind), SessionToken: input.SessionToken, CreatedAt: now,
+		ID: id, SpawnedBy: parentID, RootAgentID: root, HarnessID: string(input.HarnessID),
+		Name: string(input.HarnessID) + "-" + id[:8], Label: orchd.Some(input.Label), Kind: string(kind), SessionToken: input.SessionToken, CreatedAt: now,
 	}, nil
 }
 

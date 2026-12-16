@@ -67,7 +67,7 @@ func CallerMayResolveFor(ctx context.Context, db *store.Store, credential orchd.
 	if err != nil || caller == nil {
 		return false, err
 	}
-	holds, err := db.HoldsLease(ctx, entity.Key, caller.ID)
+	holds, err := db.HoldsLease(ctx, entity.Key, string(caller.ID))
 	if err != nil {
 		return false, nil
 	}
@@ -234,7 +234,7 @@ func refuseBehindWall(ctx context.Context, db *store.Store, credential orchd.Cal
 		}
 		var ownKey string
 		if self != nil {
-			ownKey = self.ID
+			ownKey = string(self.ID)
 		}
 		err = authority.SpaceWall(ctx, db, ownKey, foreign.Key, false)
 		if errors.Is(err, authority.ErrWalled) {

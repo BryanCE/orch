@@ -14,13 +14,13 @@ type GuardChallenge = orchd.GrantChallengeResult
 
 type SigningStep struct {
 	State     string        `json:"state"`
-	RequestID string        `json:"requestId,omitempty"`
+	RequestID RequestId     `json:"requestId,omitempty"`
 	KeyName   string        `json:"keyName,omitempty"`
 	Signing   *GrantSigning `json:"signing,omitempty"`
 }
 type GateVerdict struct {
-	Granted   bool   `json:"granted"`
-	RequestID string `json:"requestId,omitempty"`
+	Granted   bool      `json:"granted"`
+	RequestID RequestId `json:"requestId,omitempty"`
 }
 
 // GrantLayerGuard is the grants one layer holds: every method takes ctx and returns an error,

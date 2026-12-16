@@ -44,7 +44,7 @@ func selfSpace(ctx context.Context, db *store.Store, caller orchd.Caller) (types
 	if self == nil {
 		return "", kind, orchd.Optional[string]{}, nil
 	}
-	space, err := selfid.SpaceOfAgent(ctx, db, self.ID)
+	space, err := selfid.SpaceOfAgent(ctx, db, string(self.ID))
 	return types.AgentId(self.ID), kind, space, err
 }
 

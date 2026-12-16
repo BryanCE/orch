@@ -29,7 +29,7 @@ type MessagePayload struct {
 // answerPayload is the answer to a question an agent asked. OptionID is the option picked, or nil.
 type answerPayload struct {
 	Text       string
-	QuestionID string
+	QuestionID QuestionId
 	OptionID   orchd.Optional[string]
 }
 
@@ -83,7 +83,7 @@ func (p answerPayload) MarshalJSON() ([]byte, error) {
 	return json.Marshal(struct {
 		Action     string                 `json:"action"`
 		Text       string                 `json:"text"`
-		QuestionID string                 `json:"questionId"`
+		QuestionID QuestionId             `json:"questionId"`
 		OptionID   orchd.Optional[string] `json:"optionId"`
 	}{p.OutboxAction(), p.Text, p.QuestionID, p.OptionID})
 }
@@ -162,5 +162,5 @@ func decodeAnswer(fields map[string]json.RawMessage, text func(string) (string, 
 	if raw, present := fields["optionId"]; !present || json.Unmarshal(raw, &option) != nil {
 		return nil, fmt.Errorf("outbox answer payload has no optionId")
 	}
-	return answerPayload{Text: body, QuestionID: question, OptionID: option}, nil
+	return answerPayload{Text: body, QuestionID: QuestionId(question), OptionID: option}, nil
 }

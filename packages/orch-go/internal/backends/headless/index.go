@@ -244,7 +244,7 @@ func (b *headlessBackend) Spawn(ctx context.Context, adapter types.AgentAdapter,
 		return types.HeadlessHandle{}, err
 	}
 	now := float64(b.now().UnixMilli())
-	input := backends.UnplacedRegistration(cwd, now, headlessBackendID, string(adapter.Id), launched.handle.Key, opts, backends.LaunchedAgent{Handle: recorded, Process: hosted})
+	input := backends.UnplacedRegistration(cwd, now, headlessBackendID, adapter.Id, launched.handle.Key, opts, backends.LaunchedAgent{Handle: recorded, Process: hosted})
 	if b.records == nil {
 		return types.HeadlessHandle{}, errors.New("headless spawn requires the agent records of orchd")
 	}

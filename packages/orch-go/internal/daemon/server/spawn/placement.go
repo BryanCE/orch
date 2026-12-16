@@ -139,7 +139,7 @@ func OpenFleetHome(ctx context.Context, state *server.DaemonState, request types
 	}
 	grant := request.Home.Grant
 	created, err := server.OpenHome(ctx, state, types.OpenHomeRequest{
-		Services: request.Services, Subject: request.Home.Subject, PlexerId: string(backend.ID()), Home: *role,
+		Services: request.Services, Subject: request.Home.Subject, PlexerId: backend.ID(), Home: *role,
 		Cwd: request.Cwd, Label: homeName(request.LabelDirectory, request.Home.Subject), Env: request.Env, Grant: &grant, Actor: request.Actor,
 	})
 	if err != nil {
@@ -237,7 +237,7 @@ func registerSpawnedTabAgent(ctx context.Context, db *store.Store, agents *serve
 	_, err = registration.RegisterSpawnedAgent(ctx, db, types.SpawnRegistration{
 		Form:      spec.Form,
 		Extension: orchd.Some(extension),
-		Key:       key, HarnessID: string(spec.AdapterId), BackendID: orchd.Some(backendID), Placed: spec.Backend.Roles().PlacementInventory != nil,
+		Key:       key, HarnessID: spec.AdapterId, BackendID: orchd.Some(backendID), Placed: spec.Backend.Roles().PlacementInventory != nil,
 		Handle: orchd.Some(handleText), Cwd: spec.Cwd, Project: orchd.Some(project), Name: spec.Name, Model: spec.Model, Thinking: orchd.Some(thinkingValue), Space: spec.Space.Value,
 		Spawner:  spec.Spawner,
 		Owner:    spec.Owner.Value,

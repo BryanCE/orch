@@ -76,8 +76,8 @@ func matches(r orchd.LogRecord, f RecordFilter) bool {
 
 // boundIDs are the ids a logger stamps on every record it writes.
 type boundIDs struct {
-	correlationID string
-	agentID       string
+	correlationID types.CorrelationId
+	agentID       types.AgentId
 }
 
 // logger writes leveled records to the log file, stamped with the ids it is bound to.
@@ -117,12 +117,16 @@ func (l *logger) Debug(event string, fields ...types.LogField) {
 func (l *logger) Trace(event string, fields ...types.LogField) {
 	l.write(types.LogLevelTrace, event, fields)
 }
-func (l *logger) ForCorrelation(id string) types.Logger {
+func (l *logger) ForCorrelation(id types.CorrelationId) types.Logger {
 	next := *l
 	next.bound.correlationID = id
 	return &next
 }
-func (l *logger) ForAgent(id string) types.Logger { next := *l; next.bound.agentID = id; return &next }
+func (l *logger) ForAgent(id types.AgentId) types.Logger {
+	next := *l
+	next.bound.agentID = id
+	return &next
+}
 
 // logRecord names the generated record, so the record embeds it and its fields are written flat.
 type logRecord = orchd.LogRecord
@@ -149,7 +153,7 @@ func (l *logger) write(level types.LogLevel, event string, fields []types.LogFie
 	if len(encodedFields) > 0 {
 		recordFields = encodedFields
 	}
-	record := logRecordJSON{logRecord: logRecord{Proc: l.options.Proc, Pid: int64(l.pid), At: at, Level: orchd.LogLevel(level), Event: event, CorrelationId: l.bound.correlationID, AgentId: l.bound.agentID}, Fields: recordFields}
+	record := logRecordJSON{logRecord: logRecord{Proc: l.options.Proc, Pid: int64(l.pid), At: at, Level: orchd.LogLevel(level), Event: event, CorrelationId: string(l.bound.correlationID), AgentId: string(l.bound.agentID)}, Fields: recordFields}
 	data, err := json.Marshal(record)
 	if err != nil {
 		return

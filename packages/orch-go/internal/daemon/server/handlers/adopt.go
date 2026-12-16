@@ -39,7 +39,7 @@ func AdoptPaneAgent(ctx context.Context, state *server.DaemonState, params wire.
 	input := types.SpawnRegistration{
 		Form:      types.FormId(params.Form),
 		Key:       params.Key,
-		HarnessID: params.HarnessId,
+		HarnessID: types.AdapterId(params.HarnessId),
 		BackendID: orchd.Some(backendID),
 		Handle:    orchd.Some(handle),
 		Cwd:       params.Cwd,

@@ -299,7 +299,7 @@ func preTrust(ctx context.Context, state *server.DaemonState, agent types.HereAg
 // restart in a form passes nil for both command and relaunch.
 func awaitRelaunchedBridge(ctx context.Context, state *server.DaemonState, agent types.HereAgent, wasUpdatedAt *float64, command orchd.Optional[string], relaunch *orchd.Relaunch) (*orchd.LifecycleOutcome, error) {
 	return awaitBridgeOutcome(ctx, state, agent, wasUpdatedAt, command, relaunch, func(seconds int64) string {
-		state.Services.Logger.ForAgent(string(agent.ID)).Warn("lifecycle.restart-bridge-timeout")
+		state.Services.Logger.ForAgent(agent.ID).Warn("lifecycle.restart-bridge-timeout")
 		return fmt.Sprintf("relaunched but bridge status did not refresh within %ds", seconds)
 	})
 }
@@ -549,7 +549,7 @@ func restartInPane(ctx context.Context, state *server.DaemonState, agent types.H
 		return nil, err
 	}
 	if !exited {
-		state.Services.Logger.ForAgent(key).Warn("lifecycle.restart-exit-timeout", orchlog.Text("command", quitText))
+		state.Services.Logger.ForAgent(agent.ID).Warn("lifecycle.restart-exit-timeout", orchlog.Text("command", quitText))
 		reason := fmt.Sprintf("agent did not exit after %s - skipping relaunch", quitText)
 		return outcomeOf(ctx, state, agent, orchd.LifecycleOutcome{Ok: false, Reason: orchd.Some(reason), Command: orchd.Some(planned.command)})
 	}

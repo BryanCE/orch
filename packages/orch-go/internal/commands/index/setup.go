@@ -522,7 +522,7 @@ func recordNotifierEntries(ctx context.Context, reg *settings.Registry, services
 		}
 		ids := make([]string, len(built.Entries))
 		for i, entry := range built.Entries {
-			ids[i] = entry.ID
+			ids[i] = string(entry.ID)
 		}
 		commands.Stdout.Print(fmt.Sprintf("  recorded %d notifier(s): %s\n", len(built.Entries), strings.Join(ids, ", ")))
 	}

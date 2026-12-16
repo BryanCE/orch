@@ -26,7 +26,7 @@ func ApplyLinkModel(ctx context.Context, delivery orchd.BridgeDelivery, model st
 	go func() {
 		applied, err := apply(ctx, parts.Bare, thinking)
 		if err == nil {
-			events.OnApplied(delivery.Id)
+			events.OnApplied(types.DeliveryId(delivery.Id))
 			outcome.Applied = &struct {
 				Model    string              `json:"model"`
 				Thinking orchd.ThinkingLevel `json:"thinking,omitempty"`

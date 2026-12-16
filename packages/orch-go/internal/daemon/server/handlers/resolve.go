@@ -22,7 +22,7 @@ func ownershipOf(ctx context.Context, db *store.Store, credential orchd.Caller, 
 	}
 	var holder orchd.Optional[string]
 	if lease != nil {
-		holder = orchd.Some(lease.OrchID)
+		holder = orchd.Some(string(lease.OrchID))
 	}
 	owns, err := authority.CallerOwns(ctx, db, credential, key, holder)
 	if err != nil {

@@ -12,8 +12,8 @@ type agentReadLoggerFake struct {
 	forAgent string
 }
 
-func (fake *agentReadLoggerFake) ForAgent(agentID string) types.Logger {
-	fake.forAgent = agentID
+func (fake *agentReadLoggerFake) ForAgent(agentID types.AgentId) types.Logger {
+	fake.forAgent = string(agentID)
 	return fake
 }
 

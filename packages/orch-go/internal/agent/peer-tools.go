@@ -34,7 +34,7 @@ func (tool peerTool) Description() string                   { return tool.descri
 func (tool peerTool) PromptSnippet() orchd.Optional[string] { return tool.promptSnippet }
 func (tool peerTool) PromptGuidelines() []string            { return tool.promptGuidelines }
 func (tool peerTool) Parameters() json.RawMessage           { return tool.parameters }
-func (tool peerTool) Execute(_ string, params, _, _ json.RawMessage, ctx types.HarnessContext) json.RawMessage {
+func (tool peerTool) Execute(_ types.ToolCallId, params, _, _ json.RawMessage, ctx types.HarnessContext) json.RawMessage {
 	return tool.execute(params, ctx)
 }
 

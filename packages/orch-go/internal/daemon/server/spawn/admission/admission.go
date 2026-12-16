@@ -258,7 +258,7 @@ func AssertNewSpaceGranted(ctx context.Context, actor orchd.Optional[string], se
 	}
 	id := string(backend.ID())
 	return types.GrantAction{}, refusal.NewSpawnRefusalError("orch is not running inside a " + id + " space, so this spawn would open a NEW " + id + " space.\n" +
-		"Ask the user to approve it in another terminal:\n\n    orch grant " + admitted.RequestID + "\n\n" +
+		"Ask the user to approve it in another terminal:\n\n    orch grant " + string(admitted.RequestID) + "\n\n" +
 		"then retry this exact command. Or pass --space <space> to place the fleet in an open space," +
 		" or drop --plexer and pass --prompt to launch headless with no space at all.")
 }

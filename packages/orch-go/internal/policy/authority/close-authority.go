@@ -56,7 +56,7 @@ func RefuseClose(ctx context.Context, db *store.Store, authority types.CloseAuth
 	if authority.Kind == "human" {
 		return orchd.Optional[string]{}, nil
 	}
-	owns, err := OwnsAgent(ctx, db, authority.AgentID, agentId)
+	owns, err := OwnsAgent(ctx, db, string(authority.AgentID), agentId)
 	if err != nil {
 		return orchd.Optional[string]{}, err
 	}

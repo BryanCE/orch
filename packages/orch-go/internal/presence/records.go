@@ -23,7 +23,7 @@ func (book *Book) Records() *types.AgentRecords {
 		RegisterSpawned: records.registerSpawned,
 		RecordRelaunch:  records.recordRelaunch,
 		RecordedHandle:  records.recordedHandle,
-		PaneHandle:      records.PaneHandle,
+		PaneHandle:      records.paneHandle,
 	}
 }
 
@@ -53,7 +53,7 @@ func (r storeRecords) recordedHandle(ctx context.Context, agent types.HereAgent)
 	return pane.Handle, nil
 }
 
-func (r storeRecords) PaneHandle(ctx context.Context, id string, backend types.BackendId) orchd.Optional[string] {
+func (r storeRecords) paneHandle(ctx context.Context, id string, backend types.BackendId) orchd.Optional[string] {
 	pane, err := processplace.HerePane(ctx, r.db(), id, nil)
 	if err != nil || pane == nil || !pane.Plexer.Set || pane.Plexer.Value != string(backend) {
 		return orchd.Optional[string]{}

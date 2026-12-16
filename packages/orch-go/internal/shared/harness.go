@@ -57,7 +57,7 @@ func EchoesPrompts(extension types.ExtensionRole) bool {
 }
 
 // offeredExtension returns the extension the harness offers under id, if it offers one.
-func offeredExtension(adapter types.AgentAdapter, id string) *types.ExtensionRole {
+func offeredExtension(adapter types.AgentAdapter, id types.ExtensionName) *types.ExtensionRole {
 	for i := range adapter.Extensions {
 		if adapter.Extensions[i].Id == id {
 			return &adapter.Extensions[i]
@@ -86,11 +86,11 @@ func SpawnExtension(adapter types.AgentAdapter, chosen orchd.Optional[string], c
 		}
 		return types.ExtensionRole{}, tooOld(adapter.Extensions[len(adapter.Extensions)-1])
 	}
-	extension := offeredExtension(adapter, chosen.Value)
+	extension := offeredExtension(adapter, types.ExtensionName(chosen.Value))
 	if extension == nil {
 		offered := make([]string, len(adapter.Extensions))
 		for i, item := range adapter.Extensions {
-			offered[i] = item.Id
+			offered[i] = string(item.Id)
 		}
 		return types.ExtensionRole{}, refuse(fmt.Sprintf("harness %s has no %s extension; it offers %s", adapter.Id, chosen.Value, strings.Join(offered, ", ")))
 	}

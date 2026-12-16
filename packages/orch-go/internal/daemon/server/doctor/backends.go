@@ -158,7 +158,7 @@ func serverRow(server *types.ServerReport) string {
 }
 
 // serverMismatch describes a server the installed client cannot fully drive.
-func serverMismatch(plexerID string, server *types.ServerReport) *string {
+func serverMismatch(plexerID types.BackendId, server *types.ServerReport) *string {
 	if server == nil || !server.Compatible.Set || server.Compatible.Value {
 		return nil
 	}
@@ -178,7 +178,7 @@ func backendVersionsVerdict(observations []types.BackendVersionObservation) type
 	for _, observation := range observations {
 		server := observation.Server
 		if !observation.Detected {
-			rows = append(rows, observation.PlexerID+": not installed")
+			rows = append(rows, fmt.Sprintf("%s: not installed", observation.PlexerID))
 		} else if !observation.Installed.Set {
 			reason := fmt.Sprintf("%s: installed but '%s --version' reported no version orch could read (supported %s)", observation.PlexerID, observation.PlexerID, observation.Range)
 			unreadable = append(unreadable, reason)
@@ -229,7 +229,7 @@ func checkBackendVersions(ctx context.Context, backends *registry.Registry) type
 				}
 			}
 		}
-		observation := types.BackendVersionObservation{PlexerID: string(backend.ID()), Range: role.Supported(), Detected: detected, Installed: installed, Server: server}
+		observation := types.BackendVersionObservation{PlexerID: backend.ID(), Range: role.Supported(), Detected: detected, Installed: installed, Server: server}
 		observations = append(observations, observation)
 	}
 	verdict := backendVersionsVerdict(observations)

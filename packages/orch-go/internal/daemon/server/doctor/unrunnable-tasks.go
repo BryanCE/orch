@@ -17,7 +17,7 @@ import (
 )
 
 type missingScope struct {
-	taskID string
+	taskID types.TaskId
 	kind   string
 	scope  string
 }
@@ -95,7 +95,7 @@ func checkUnrunnableTasks(ctx context.Context, s *store.Store, now time.Time) (t
 	if err != nil {
 		return types.CheckResult{}, err
 	}
-	missingIDs := make(map[string]struct{}, len(missing))
+	missingIDs := make(map[types.TaskId]struct{}, len(missing))
 	for _, item := range missing {
 		missingIDs[item.taskID] = struct{}{}
 	}
@@ -114,10 +114,10 @@ func checkUnrunnableTasks(ctx context.Context, s *store.Store, now time.Time) (t
 }
 
 // unrunnableTaskLines reports each unrunnable task whose scope still exists but holds no live agent.
-func unrunnableTaskLines(tasks []orchd.Task, missingIDs map[string]struct{}) []string {
+func unrunnableTaskLines(tasks []orchd.Task, missingIDs map[types.TaskId]struct{}) []string {
 	lines := make([]string, 0)
 	for _, task := range tasks {
-		if _, absent := missingIDs[task.Id]; absent || task.State != "unrunnable" {
+		if _, absent := missingIDs[types.TaskId(task.Id)]; absent || task.State != "unrunnable" {
 			continue
 		}
 		lines = append(lines, fmt.Sprintf("task %s | %s | %s: no live agent remains in its recorded scope. Fix: deliberately take it on, leave it, or reap it (never automatic)", task.Id, task.State, text.Truncate(task.Text, 60)))
@@ -126,10 +126,10 @@ func unrunnableTaskLines(tasks []orchd.Task, missingIDs map[string]struct{}) []s
 }
 
 // staleTaskLines reports each stale task that is still queued and claimable, with its age.
-func staleTaskLines(tasks []orchd.Task, missingIDs map[string]struct{}, now time.Time) []string {
+func staleTaskLines(tasks []orchd.Task, missingIDs map[types.TaskId]struct{}, now time.Time) []string {
 	lines := make([]string, 0)
 	for _, task := range tasks {
-		if _, absent := missingIDs[task.Id]; absent || !task.Stale || task.State != "queued" {
+		if _, absent := missingIDs[types.TaskId(task.Id)]; absent || !task.Stale || task.State != "queued" {
 			continue
 		}
 		lines = append(lines, fmt.Sprintf("task %s | %s | %s: queued for %s and still claimable (stale, not unrunnable). Fix: dispatch or claim it; never delete it on age", task.Id, task.State, text.Truncate(task.Text, 60), queuedAge(task.CreatedAt, now)))

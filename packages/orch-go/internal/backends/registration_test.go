@@ -28,7 +28,7 @@ func TestUnplacedRegistrationParity(t *testing.T) {
 		if err := json.Unmarshal(call.Result, &expected); err != nil {
 			t.Fatal(err)
 		}
-		got := backends.UnplacedRegistration(expected.Cwd, expected.Now, types.BackendId(backend.ID), harness, key, opts, launched)
+		got := backends.UnplacedRegistration(expected.Cwd, expected.Now, types.BackendId(backend.ID), types.AdapterId(harness), key, opts, launched)
 		parity.Same(t, call, got)
 	}
 }

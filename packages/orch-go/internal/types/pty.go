@@ -73,12 +73,12 @@ func (AgentHeldTerminal) Kind() heldTerminalKind { return heldTerminalKindAgent 
 func (terminal AgentHeldTerminal) HeldId() string { return string(terminal.Agent.ID) }
 
 type LoginHeldTerminal struct {
-	ID string `json:"id"`
+	ID HeldId `json:"id"`
 }
 
 func (LoginHeldTerminal) Kind() heldTerminalKind { return heldTerminalKindLogin }
 
-func (terminal LoginHeldTerminal) HeldId() string { return terminal.ID }
+func (terminal LoginHeldTerminal) HeldId() string { return string(terminal.ID) }
 
 // HeldPtysByPid is the PTYs this orchd holds, as a backend role reaches them.
 type HeldPtysByPid interface {

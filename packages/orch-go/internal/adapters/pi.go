@@ -200,12 +200,12 @@ type PiBridgeAdapter struct {
 }
 
 // Argv builds a terminal launch that continues a pi session: the interactive launch, then the resume flag and the session id.
-func (p PiBridgeAdapter) Argv(opts types.SpawnOpts, sessionID string) ([]string, error) {
+func (p PiBridgeAdapter) Argv(opts types.SpawnOpts, sessionID types.SessionId) ([]string, error) {
 	argv, err := p.harness.InteractiveArgv(opts)
 	if err != nil {
 		return nil, err
 	}
-	return append(argv, p.resumeFlag, sessionID), nil
+	return append(argv, p.resumeFlag, string(sessionID)), nil
 }
 
 // Message: the bridge takes messages; nothing to run.

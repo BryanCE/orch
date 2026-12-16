@@ -114,7 +114,7 @@ func extractText(content json.RawMessage) string {
 
 // agentPresenceState is the live presence state one agent keeps about itself.
 type agentPresenceState struct {
-	Agent            string                  `json:"agent"`
+	Agent            types.AdapterId         `json:"agent"`
 	Key              string                  `json:"key"`
 	Label            orchd.Optional[string]  `json:"label"`
 	TabLabel         orchd.Optional[string]  `json:"tabLabel"`
@@ -269,7 +269,7 @@ func (p *agentPresence) initPresence(ctx context.Context, harness types.HarnessC
 	if p.options.GetSessionID != nil {
 		sessionID = p.options.GetSessionID(harness)
 	}
-	key, err := p.options.Daemon.Identify(ctx, p.options.Identity.AgentID, sessionID)
+	key, err := p.options.Daemon.Identify(ctx, string(p.options.Identity.AgentID), sessionID)
 	p.mu.Lock()
 	defer p.mu.Unlock()
 	p.Identifying = false
@@ -429,7 +429,7 @@ func (p *agentPresence) updateModel(ctx types.HarnessContext) {
 	defer p.mu.Unlock()
 	if p.options.GetModel != nil {
 		if model := p.options.GetModel(ctx); model != nil {
-			p.State.Model = &orchd.ModelRef{Provider: model.Provider, Id: model.ID}
+			p.State.Model = &orchd.ModelRef{Provider: model.Provider, Id: string(model.ID)}
 		}
 	}
 	if p.options.GetThinkingLevel != nil {

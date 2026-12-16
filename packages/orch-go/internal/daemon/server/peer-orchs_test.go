@@ -28,7 +28,7 @@ func TestPeerOrchsParity(t *testing.T) {
 		switch call.Fn {
 		case "IsLeadingOrch":
 			id := parity.Arg[string](t, call, 0)
-			row := types.AgentRow{ID: id, Kind: orchd.CallerKindSession}
+			row := types.AgentRow{ID: types.AgentId(id), Kind: orchd.CallerKindSession}
 			if id == "peer-b" {
 				spawner := "missing"
 				row.SpawnedBy = orchd.Some(spawner)

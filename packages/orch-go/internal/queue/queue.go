@@ -38,7 +38,7 @@ func mapTask(ctx context.Context, s *store.Store, now time.Time, row types.TaskR
 	if err := json.Unmarshal(row.Opts, &opts); err != nil {
 		return orchd.Task{}, fmt.Errorf("Malformed task options for task %s", row.Id)
 	}
-	attempts, err := s.AttemptsOf(ctx, row.Id)
+	attempts, err := s.AttemptsOf(ctx, string(row.Id))
 	if err != nil {
 		return orchd.Task{}, err
 	}
@@ -55,7 +55,7 @@ func mapTask(ctx context.Context, s *store.Store, now time.Time, row types.TaskR
 	if knownState != nil {
 		state = *knownState
 	} else {
-		known, err := s.TaskState(ctx, row.Id)
+		known, err := s.TaskState(ctx, string(row.Id))
 		if err != nil {
 			return orchd.Task{}, err
 		}
@@ -65,7 +65,7 @@ func mapTask(ctx context.Context, s *store.Store, now time.Time, row types.TaskR
 		}
 	}
 	return orchd.Task{
-		Id: row.Id, Text: row.Text, Opts: opts, EnqueuedBy: row.EnqueuedBy,
+		Id: string(row.Id), Text: row.Text, Opts: opts, EnqueuedBy: row.EnqueuedBy,
 		ScopeAgentId: row.ScopeAgentId, ScopePackId: row.ScopePackId, ScopeSpaceId: row.ScopeSpaceId,
 		CreatedAt: time.UnixMilli(row.CreatedAt).UTC().Format("2006-01-02T15:04:05.000Z"),
 		UpdatedAt: time.UnixMilli(updatedAt).UTC().Format("2006-01-02T15:04:05.000Z"),
@@ -84,18 +84,18 @@ func PackIntakes(ctx context.Context, s *store.Store, packID string) ([]orchd.Pa
 }
 
 func packsOpenTo(ctx context.Context, s *store.Store, enqueuer types.AgentRow) (map[string]struct{}, error) {
-	packs := map[string]struct{}{enqueuer.RootAgentID: {}}
-	leases, err := s.LeasesByOrch(ctx, enqueuer.ID)
+	packs := map[string]struct{}{string(enqueuer.RootAgentID): {}}
+	leases, err := s.LeasesByOrch(ctx, string(enqueuer.ID))
 	if err != nil {
 		return nil, err
 	}
 	for _, lease := range leases {
-		held, err := s.AgentByID(ctx, lease.AgentID)
+		held, err := s.AgentByID(ctx, string(lease.AgentID))
 		if err != nil {
 			return nil, err
 		}
 		if held != nil && held.Ending == nil {
-			packs[held.RootAgentID] = struct{}{}
+			packs[string(held.RootAgentID)] = struct{}{}
 		}
 	}
 	return packs, nil
@@ -129,13 +129,13 @@ func selectedScope(ctx context.Context, s *store.Store, enqueuedBy types.AgentId
 	if selection.SpaceId != "" {
 		return spaceScopeFor(ctx, s, enqueuedBy, spaceID(selection.SpaceId))
 	}
-	return types.TaskScope{ScopePackId: orchd.Some(enqueuer.RootAgentID)}, nil
+	return types.TaskScope{ScopePackId: orchd.Some(string(enqueuer.RootAgentID))}, nil
 }
 
 // requireSingleScope returns an error when a selection names more than one scope.
 func requireSingleScope(selection types.TaskScopeSelection) error {
 	chosen := 0
-	for _, value := range []string{selection.AgentId, selection.PackId, selection.SpaceId} {
+	for _, value := range []string{string(selection.AgentId), string(selection.PackId), string(selection.SpaceId)} {
 		if value != "" {
 			chosen++
 		}
@@ -155,7 +155,7 @@ func agentScopeFor(ctx context.Context, s *store.Store, enqueuedBy types.AgentId
 	if err != nil {
 		return types.TaskScope{}, err
 	}
-	if agentID != enqueuedBy && (lease == nil || lease.OrchID != string(enqueuedBy)) {
+	if agentID != enqueuedBy && (lease == nil || lease.OrchID != types.OrchId(enqueuedBy)) {
 		return types.TaskScope{}, fmt.Errorf("Agent-scoped enqueue requires the lease for %s", agentID)
 	}
 	return types.TaskScope{ScopeAgentId: orchd.Some(string(agentID))}, nil
@@ -265,7 +265,7 @@ func AddTasks(ctx context.Context, s *store.Store, now time.Time, texts []string
 				return err
 			}
 			created := createdAt + int64(index)
-			err = s.EnqueueTask(ctx, types.NewTask{TaskScope: selected, Id: id, Text: text, Opts: encoded, EnqueuedBy: enqueuedBy, CreatedAt: created})
+			err = s.EnqueueTask(ctx, types.NewTask{TaskScope: selected, Id: types.TaskId(id), Text: text, Opts: encoded, EnqueuedBy: enqueuedBy, CreatedAt: created})
 			if err != nil {
 				return err
 			}

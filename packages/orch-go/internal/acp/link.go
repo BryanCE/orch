@@ -23,13 +23,13 @@ type AcpLink struct {
 
 // queuedPrompt is a prompt waiting for its turn.
 type queuedPrompt struct {
-	id   string
+	id   types.DeliveryId
 	text string
 }
 
 // pendingAsk is a permission ask waiting for its answer.
 type pendingAsk struct {
-	id     string
+	id     types.QuestionId
 	answer chan orchd.Optional[string]
 }
 
@@ -137,7 +137,7 @@ func (h linkHandlers) OnUpdate(update acpgo.SessionUpdate) {
 func (h linkHandlers) OnPermission(ctx context.Context, ask types.SessionAsk) (orchd.Optional[string], error) {
 	l := h.link
 	id := l.events.OnAsk(ask)
-	pending := &pendingAsk{id: id, answer: make(chan orchd.Optional[string], 1)}
+	pending := &pendingAsk{id: types.QuestionId(id), answer: make(chan orchd.Optional[string], 1)}
 	l.mu.Lock()
 	l.asks = append(l.asks, pending)
 	l.mu.Unlock()
@@ -237,13 +237,13 @@ func (l *acpLink) deliver(delivery orchd.BridgeDelivery, kind orchd.BridgeMessag
 		if err != nil {
 			return err
 		}
-		l.queuePrompt(delivery.Id, message.Text)
+		l.queuePrompt(types.DeliveryId(delivery.Id), message.Text)
 	case orchd.BridgeMessageKindMessage:
 		message, err := delivery.Message.AsMessage()
 		if err != nil {
 			return err
 		}
-		l.queuePrompt(delivery.Id, message.Text)
+		l.queuePrompt(types.DeliveryId(delivery.Id), message.Text)
 	case orchd.BridgeMessageKindAnswer:
 		message, err := delivery.Message.AsAnswer()
 		if err != nil {
@@ -263,7 +263,7 @@ func (l *acpLink) deliver(delivery orchd.BridgeDelivery, kind orchd.BridgeMessag
 }
 
 // queuePrompt adds a prompt to the queue and starts it when the link is idle.
-func (l *acpLink) queuePrompt(id string, text string) {
+func (l *acpLink) queuePrompt(id types.DeliveryId, text string) {
 	l.mu.Lock()
 	l.prompts = append(l.prompts, queuedPrompt{id: id, text: text})
 	l.mu.Unlock()
@@ -277,7 +277,7 @@ func (l *acpLink) answer(delivery orchd.BridgeDelivery, message orchd.BridgeMess
 	l.mu.Lock()
 	index := -1
 	for i, ask := range l.asks {
-		if ask.id == message.QuestionId {
+		if ask.id == types.QuestionId(message.QuestionId) {
 			index = i
 			break
 		}
@@ -292,7 +292,7 @@ func (l *acpLink) answer(delivery orchd.BridgeDelivery, message orchd.BridgeMess
 	remaining := len(l.asks)
 	l.mu.Unlock()
 	ask.answer <- message.OptionId
-	l.events.OnApplied(delivery.Id)
+	l.events.OnApplied(types.DeliveryId(delivery.Id))
 	if remaining == 0 {
 		l.events.OnAsksSettled()
 	}
@@ -343,7 +343,7 @@ func (l *acpLink) Reset() func() error {
 		if err != nil {
 			return err
 		}
-		l.events.OnReset(sessionID)
+		l.events.OnReset(types.SessionId(sessionID))
 		return nil
 	}
 }

@@ -311,7 +311,7 @@ func sendPeerMessage(ctx context.Context, daemon types.DaemonAsker, target, mess
 	if err := json.Unmarshal(data, &response); err != nil {
 		return "", err
 	}
-	label := recipientLabel(types.Recipient{Name: peer.Name, Harness: orchd.Some(peer.Harness), TransportID: peer.Key})
+	label := recipientLabel(types.Recipient{Name: peer.Name, Harness: orchd.Some(peer.Harness), TransportID: types.AgentId(peer.Key)})
 	if response.Ack == "sent" {
 		return "sent to " + label, nil
 	}

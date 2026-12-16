@@ -23,7 +23,7 @@ func TestPtyParity(t *testing.T) {
 			if shape.Kind == "agent" {
 				terminal = types.AgentHeldTerminal{Agent: *shape.Agent}
 			} else {
-				terminal = types.LoginHeldTerminal{ID: *shape.ID}
+				terminal = types.LoginHeldTerminal{ID: types.HeldId(*shape.ID)}
 			}
 			parity.Same(t, c, terminal.HeldId())
 		default:

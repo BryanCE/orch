@@ -15,7 +15,7 @@ import (
 )
 
 // leaseTestAgent records one agent, spawned by spawnedBy or a root when that is absent.
-func leaseTestAgent(t *testing.T, ctx context.Context, db *store.Store, id string, spawnedBy orchd.Optional[string]) {
+func leaseTestAgent(t *testing.T, ctx context.Context, db *store.Store, id types.AgentId, spawnedBy orchd.Optional[string]) {
 	t.Helper()
 	if err := db.EnsureHarness(ctx, "pi", "pi", nil); err != nil {
 		t.Fatal(err)
@@ -27,7 +27,7 @@ func leaseTestAgent(t *testing.T, ctx context.Context, db *store.Store, id strin
 	}
 	_, err = db.InsertAgent(ctx, types.AgentInput{
 		ID: id, SpawnedBy: spawnedBy, HarnessID: "pi", Host: here,
-		Cwd: "/work", Name: id, CreatedAt: 1,
+		Cwd: "/work", Name: string(id), CreatedAt: 1,
 	})
 	if err != nil {
 		t.Fatal(err)

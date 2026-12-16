@@ -19,7 +19,7 @@ func (s *Store) writeAgent(ctx context.Context, agentID string, body func(ctx co
 // leaseOf is a lease row as the store reads it back: its release reason is one a lease closes with, or
 // nil for an open lease.
 func leaseOf(row AgentLeasesRow) (types.Lease, error) {
-	lease := types.Lease{ID: row.ID, AgentID: row.AgentID, OrchID: row.OrchID, Since: float64(row.Since)}
+	lease := types.Lease{ID: row.ID, AgentID: types.AgentId(row.AgentID), OrchID: types.OrchId(row.OrchID), Since: float64(row.Since)}
 	if row.Until.Set {
 		until := float64(row.Until.Value)
 		lease.Until = orchd.Some(until)
@@ -205,7 +205,7 @@ func (s *Store) HoldsLease(ctx context.Context, agentID, holder string) (bool, e
 	if err != nil {
 		return false, err
 	}
-	return lease != nil && lease.OrchID == holder, nil
+	return lease != nil && lease.OrchID == types.OrchId(holder), nil
 }
 
 // leaseHistory returns every lease agentID has ever had, oldest first. History is read from the lease

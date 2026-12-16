@@ -12,8 +12,8 @@ import (
 )
 
 // terminalArgv is the terminal program attached to sessionId on the server, started in the agent's directory.
-func terminalArgv(server opencodeServer, sessionID string, cwd string) []string {
-	return []string{"opencode", "--server", server.URL(), "--session", sessionID, cwd}
+func terminalArgv(server opencodeServer, sessionID types.SessionId, cwd string) []string {
+	return []string{"opencode", "--server", server.URL(), "--session", string(sessionID), cwd}
 }
 
 // launchOf is what the launch asks of the session: its model and thinking level, and the variables
@@ -142,7 +142,7 @@ func (t opencodeTerminal) Attach(ctx context.Context, opts types.BackendSpawnOpt
 type opencodeTerminalSession struct {
 	server      opencodeServer
 	release     func()
-	sessionID   string
+	sessionID   types.SessionId
 	cwd         string
 	launch      sessionLaunch
 	openContext types.SessionOpenContext
@@ -155,11 +155,11 @@ func (s opencodeTerminalSession) Argv() []string { return terminalArgv(s.server,
 func (s opencodeTerminalSession) Env() map[string]string { return s.server.ClientEnv() }
 
 // sessionId is the session the terminal program attaches to.
-func (s opencodeTerminalSession) sessionId() string { return s.sessionID }
+func (s opencodeTerminalSession) sessionId() types.SessionId { return s.sessionID }
 
 // Open drives the session; a session that restarts moves the terminal program to the fresh one.
 func (s opencodeTerminalSession) Open(ctx context.Context, events types.SessionLinkEvents, relaunch types.TerminalRelaunch) (types.HeldSession, error) {
-	follow := func(next string) error {
+	follow := func(next types.SessionId) error {
 		return relaunch(ctx, terminalArgv(s.server, next, s.cwd))
 	}
 	return driveSession(s.server, s.sessionID, s.cwd, s.launch, follow, events, s.openContext), nil

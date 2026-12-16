@@ -80,7 +80,7 @@ type SmokeSteps struct {
 type OpenHomeRequest struct {
 	Services DaemonContext                `json:"-"`
 	Subject  HomeSubject                  `json:"subject"`
-	PlexerId string                       `json:"plexerId"`
+	PlexerId BackendId                    `json:"plexerId"`
 	Home     SpaceHomeRole[BackendHandle] `json:"home"`
 	Cwd      string                       `json:"cwd"`
 	Label    string                       `json:"label"`
@@ -125,8 +125,8 @@ type TabSpawnSpec struct {
 
 // LeasePayload is the lease held for one agent.
 type LeasePayload struct {
-	HolderId    string `json:"holderId"`
-	HolderAlive bool   `json:"holderAlive"`
+	HolderId    AgentId `json:"holderId"`
+	HolderAlive bool    `json:"holderAlive"`
 }
 
 // LeaseStatusPayload describes the lease as recorded.

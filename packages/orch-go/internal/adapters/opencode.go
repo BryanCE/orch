@@ -187,8 +187,8 @@ func (opencodeLifecycle) LifecycleCmd(verb types.LifecycleVerb) *types.Lifecycle
 
 type opencodeResume struct{}
 
-func (opencodeResume) Argv(opts types.SpawnOpts, sessionID string) ([]string, error) {
-	return []string{"opencode", "--session", sessionID}, nil
+func (opencodeResume) Argv(opts types.SpawnOpts, sessionID types.SessionId) ([]string, error) {
+	return []string{"opencode", "--session", string(sessionID)}, nil
 }
 
 type opencodeModels struct{ adapter *opencodeAdapter }

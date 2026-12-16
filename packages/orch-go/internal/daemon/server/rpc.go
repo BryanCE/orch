@@ -84,7 +84,7 @@ func (state *connectionState) onClose(fn func()) {
 type cliStream struct {
 	pid     int64
 	verb    orchd.StreamVerb
-	watcher string
+	watcher types.AgentId
 }
 
 // watchState is a connection's watch: the caller it watches for, and the push of each event it sees.
@@ -977,7 +977,7 @@ func (s *rpcServer) replaySubscription(w *socketWriter, state *connectionState, 
 }
 
 // armedMonitor returns the live `orch monitor` this watcher already holds, if any.
-func (s *rpcServer) armedMonitor(watcher string) (cliStream, bool) {
+func (s *rpcServer) armedMonitor(watcher types.AgentId) (cliStream, bool) {
 	s.shared.mu.Lock()
 	defer s.shared.mu.Unlock()
 	for _, stream := range s.shared.streams {
@@ -996,7 +996,7 @@ func (s *rpcServer) subscribeRequest(w *socketWriter, state *connectionState, re
 		answer(w, state, wire.ErrorResponse(request.ID, "INVALID_PARAMS", err.Error()))
 		return false
 	}
-	var watcher string
+	var watcher types.AgentId
 	if params.Caller != nil {
 		selfIdentity, err := selfid.SelfIdentityOf(s.ctx, s.database(), *params.Caller)
 		if err != nil {
@@ -1428,7 +1428,7 @@ func (s *rpcServer) StreamPids() []int64 {
 }
 
 // Watching reports whether an agent is watching events: through a CLI stream, or through a watch.
-func (s *rpcServer) Watching(agentID string) bool {
+func (s *rpcServer) Watching(agentID types.AgentId) bool {
 	s.shared.mu.Lock()
 	for _, stream := range s.shared.streams {
 		if stream.watcher == agentID {
@@ -1445,7 +1445,7 @@ func (s *rpcServer) Watching(agentID string) bool {
 		callerSelf, err := selfhandler.CallerSelf(s.ctx, s.database(), s.state.Presence, struct {
 			Caller orchd.Caller `json:"caller"`
 		}{Caller: watch.caller})
-		if err == nil && callerSelf.Id.Set && callerSelf.Id.Value == agentID {
+		if err == nil && callerSelf.Id.Set && callerSelf.Id.Value == string(agentID) {
 			return true
 		}
 	}

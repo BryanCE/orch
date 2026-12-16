@@ -295,6 +295,6 @@ func NotifySinkLabel(sink types.NotifyEntry) string {
 		}
 		return "command "
 	default:
-		return sink.ID
+		return string(sink.ID)
 	}
 }

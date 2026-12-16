@@ -13,7 +13,7 @@ func IsOrphan(ctx context.Context, liveness *processplace.Liveness, db *store.St
 	if !agent.SpawnedBy.Set {
 		return false, nil
 	}
-	lease, err := db.CurrentLease(ctx, agent.ID)
+	lease, err := db.CurrentLease(ctx, string(agent.ID))
 	if err != nil {
 		return false, err
 	}

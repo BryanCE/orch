@@ -620,7 +620,7 @@ func WriteSettingsFullTree(reg *Registry, ctx context.Context, settings types.Se
 // WriteSettingsNotify upserts notifier entries into the settings.json `notify` array, keyed by sink id: an id
 // already configured is replaced where it sits, a new one is appended. One sink id, one entry.
 func WriteSettingsNotify(reg *Registry, ctx context.Context, settings types.SettingsManager, entries []types.NotifyEntry) error {
-	written := map[string]*schema.Value{}
+	written := map[types.NotifySinkId]*schema.Value{}
 	for _, entry := range entries {
 		encoded, err := writeJSONValue(entry)
 		if err != nil {
@@ -630,10 +630,10 @@ func WriteSettingsNotify(reg *Registry, ctx context.Context, settings types.Sett
 	}
 	return updateSettingsFile(reg, ctx, settings, func(root *schema.Value) (*schema.Value, error) {
 		upserted := &schema.Value{Kind: schema.Array}
-		configured := map[string]bool{}
+		configured := map[types.NotifySinkId]bool{}
 		if existing := root.Get("notify"); existing != nil && existing.Kind == schema.Array {
 			for _, item := range existing.Items {
-				id := item.Text("id")
+				id := types.NotifySinkId(item.Text("id"))
 				configured[id] = true
 				if replacement, isWritten := written[id]; isWritten {
 					upserted.Items = append(upserted.Items, replacement)

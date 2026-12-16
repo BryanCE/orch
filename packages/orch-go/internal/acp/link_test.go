@@ -38,7 +38,7 @@ func (e *linkEvents) record(call string) {
 	}
 }
 
-func (e *linkEvents) OnTurnStarted(id string) { e.record("turn-started " + id) }
+func (e *linkEvents) OnTurnStarted(id types.DeliveryId) { e.record("turn-started " + string(id)) }
 func (e *linkEvents) OnEntries(entries []orchd.SessionViewEntry) {
 	e.mu.Lock()
 	e.entries = append(e.entries, entries...)
@@ -53,12 +53,12 @@ func (e *linkEvents) OnTurnEnded(outcome types.TurnOutcome, text string) {
 }
 func (e *linkEvents) OnAsk(ask types.SessionAsk) string {
 	e.asked <- ask
-	e.record("ask " + ask.ToolCallId)
-	return "q-" + ask.ToolCallId
+	e.record("ask " + string(ask.ToolCallId))
+	return "q-" + string(ask.ToolCallId)
 }
 func (e *linkEvents) OnAsksSettled()                     { e.record("asks-settled") }
-func (e *linkEvents) OnAskDropped(id string)             { e.record("ask-dropped " + id) }
-func (e *linkEvents) OnApplied(id string)                { e.record("applied " + id) }
+func (e *linkEvents) OnAskDropped(id types.QuestionId)   { e.record("ask-dropped " + string(id)) }
+func (e *linkEvents) OnApplied(id types.DeliveryId)      { e.record("applied " + string(id)) }
 func (e *linkEvents) OnOutcome(orchd.ControlOutcomeBody) { e.record("outcome") }
 func (e *linkEvents) OnError(err error) {
 	e.mu.Lock()
@@ -66,8 +66,8 @@ func (e *linkEvents) OnError(err error) {
 	e.mu.Unlock()
 	e.record("error " + err.Error())
 }
-func (e *linkEvents) OnLoad()           { e.record("load") }
-func (e *linkEvents) OnReset(id string) { e.record("reset " + id) }
+func (e *linkEvents) OnLoad()                    { e.record("load") }
+func (e *linkEvents) OnReset(id types.SessionId) { e.record("reset " + string(id)) }
 
 // has reports whether the call was recorded.
 func (e *linkEvents) has(call string) bool {

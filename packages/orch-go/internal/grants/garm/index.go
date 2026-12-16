@@ -91,10 +91,10 @@ type wireSignerRef struct {
 // wireStep is one answer to set-signing: the request to approve first, the key that is ready, or
 // the signing that is set.
 type wireStep struct {
-	State   string       `json:"state"`
-	ID      string       `json:"id"`
-	KeyName string       `json:"key_name"`
-	Signing *wireSigning `json:"signing"`
+	State   string          `json:"state"`
+	ID      types.RequestId `json:"id"`
+	KeyName string          `json:"key_name"`
+	Signing *wireSigning    `json:"signing"`
 }
 
 // wireRefusal is garm's refusal of a call: its code and its reason.
@@ -368,7 +368,7 @@ func (g client) Gate(ctx context.Context, action types.GrantAction, by orchd.Opt
 	if err != nil {
 		return types.GateVerdict{}, err
 	}
-	return types.GateVerdict{Granted: false, RequestID: request.Id}, nil
+	return types.GateVerdict{Granted: false, RequestID: types.RequestId(request.Id)}, nil
 }
 
 // Spend uses garm's approval of exactly action once, on behalf of by. It reports false when none passes.

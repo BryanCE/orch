@@ -112,17 +112,17 @@ func scopeFromFlags(ctx context.Context, services types.DaemonClient, flags type
 		if err != nil {
 			return types.TaskScopeSelection{}, err
 		}
-		return types.TaskScopeSelection{AgentId: agent.Id}, nil
+		return types.TaskScopeSelection{AgentId: types.AgentId(agent.Id)}, nil
 	}
 	if flags.Pack.Set {
 		agent, err := orchAgent(ctx, services, flags.Pack.Value)
 		if err != nil {
 			return types.TaskScopeSelection{}, err
 		}
-		return types.TaskScopeSelection{PackId: agent.RootAgentId}, nil
+		return types.TaskScopeSelection{PackId: types.PackId(agent.RootAgentId)}, nil
 	}
 	if flags.Space.Set {
-		return types.TaskScopeSelection{SpaceId: flags.Space.Value}, nil
+		return types.TaskScopeSelection{SpaceId: types.SpaceId(flags.Space.Value)}, nil
 	}
 	return types.TaskScopeSelection{}, nil
 }
@@ -178,7 +178,7 @@ func enqueueTexts(ctx context.Context, services types.DaemonClient, flags cli.Pa
 		return nil, err
 	}
 	params := wire.EnqueueParams{EnqueuedBy: enqueuedBy, Texts: texts, Opts: options}
-	params.Scope.AgentId, params.Scope.PackId, params.Scope.SpaceId = scope.AgentId, scope.PackId, scope.SpaceId
+	params.Scope.AgentId, params.Scope.PackId, params.Scope.SpaceId = string(scope.AgentId), string(scope.PackId), string(scope.SpaceId)
 	call := wire.EnqueueCall(params)
 	enqueued, err := client.RpcCall(ctx, string(services.OrchDir), call, settings.Daemon.RequestTimeoutMS)
 	if err != nil {

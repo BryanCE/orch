@@ -19,8 +19,8 @@ func RecordControlOutcome(ctx context.Context, report types.ControlOutcomeReport
 		return err
 	}
 	if err := db.InsertControlOutcome(ctx, types.ControlOutcomeRecord{
-		ID:        report.Id,
-		AgentID:   report.Key,
+		ID:        types.DeliveryId(report.Id),
+		AgentID:   types.AgentId(report.Key),
 		Command:   report.Command,
 		Requested: requested,
 		SettledAt: float64(settledAt),

@@ -19,7 +19,7 @@ import (
 // NotifierRegistry holds the settings every availability probe is judged against, along with the registered sinks.
 type NotifierRegistry struct {
 	settings  types.GlobalSettings
-	notifiers map[string]types.Notifier
+	notifiers map[types.NotifySinkId]types.Notifier
 	warn      func(string)
 }
 
@@ -40,7 +40,7 @@ func CreateNotifierRegistry(_ types.OrchDir, configured types.GlobalSettings, no
 	if notifiers == nil {
 		notifiers = NewNotifiers().CreateBuiltinNotifiers(options.Getenv, options.Exists, options.Runner, options.DingAvailable, options.PlayDing, options.Fetch)
 	}
-	registry := &NotifierRegistry{settings: configured, notifiers: make(map[string]types.Notifier), warn: options.Warn}
+	registry := &NotifierRegistry{settings: configured, notifiers: make(map[types.NotifySinkId]types.Notifier), warn: options.Warn}
 	if registry.warn == nil && options.Logger != nil {
 		registry.warn = func(message string) {
 			options.Logger.Warn("notify.failed", orchlog.Text("message", message))
@@ -48,7 +48,7 @@ func CreateNotifierRegistry(_ types.OrchDir, configured types.GlobalSettings, no
 	}
 	for _, notifier := range notifiers {
 		if contains(settings.NOTIFY_IDS, notifier.Id()) {
-			registry.notifiers[notifier.Id()] = notifier
+			registry.notifiers[types.NotifySinkId(notifier.Id())] = notifier
 		}
 	}
 	return registry
@@ -101,7 +101,7 @@ func findConfigErrors(entry types.NotifyEntry, notifier types.Notifier, config t
 	var errors []string
 	for _, field := range notifier.Metadata().RequiredConfig {
 		if !provides(config, field.Name) {
-			errors = append(errors, entry.ID+" requires "+field.Name)
+			errors = append(errors, string(entry.ID)+" requires "+field.Name)
 		}
 	}
 	return errors
@@ -121,7 +121,7 @@ func (r *NotifierRegistry) Deliver(ctx context.Context, entry types.NotifyEntry,
 	}
 	notifier, exists := r.notifiers[entry.ID]
 	if !exists {
-		r.warnFailure(entry.ID + " notifier is not registered")
+		r.warnFailure(string(entry.ID) + " notifier is not registered")
 		return false, nil
 	}
 	config := configFor(entry)
@@ -154,7 +154,7 @@ func eventStateFromJSON(event types.NotifyEvent) *orchd.AgentState {
 func (r *NotifierRegistry) Validate(entry types.NotifyEntry) []string {
 	notifier, exists := r.notifiers[entry.ID]
 	if !exists {
-		return []string{"unknown notifier: " + entry.ID}
+		return []string{"unknown notifier: " + string(entry.ID)}
 	}
 	return findConfigErrors(entry, notifier, configFor(entry))
 }

@@ -20,8 +20,8 @@ type thinkingLevel = types.ThinkingLevel
 
 // resolvedModel is a model returned by the harness registry.
 type resolvedModel struct {
-	Provider string `json:"provider"`
-	ID       string `json:"id"`
+	Provider string        `json:"provider"`
+	ID       types.ModelId `json:"id"`
 }
 
 // findRegistryModel finds a registry model by provider and id.
@@ -117,7 +117,7 @@ func createModelControl(find findRegistryModel, setModel func(resolvedModel) err
 		if err != nil {
 			return err
 		}
-		outcome := buildModelOutcome(id, policy.ModelSpec(pin.Provider+"/"+pin.ID, thinkingText(pinThinking)))
+		outcome := buildModelOutcome(id, policy.ModelSpec(pin.Provider+"/"+string(pin.ID), thinkingText(pinThinking)))
 		if err := apply(*pin, pinThinking); err != nil {
 			outcome.Error = err.Error()
 		} else {
@@ -162,7 +162,7 @@ func markModelApplied(outcome *orchd.ControlOutcomeBody, model resolvedModel, ge
 	outcome.Applied = &struct {
 		Model    string              `json:"model"`
 		Thinking orchd.ThinkingLevel `json:"thinking,omitempty"`
-	}{Model: model.Provider + "/" + model.ID}
+	}{Model: model.Provider + "/" + string(model.ID)}
 	if thinking := getThinkingLevel(); thinking != nil {
 		outcome.Applied.Thinking = types.ThinkingLevel(*thinking)
 	}

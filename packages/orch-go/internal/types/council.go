@@ -11,7 +11,7 @@ var councilName = regexp.MustCompile(`^[A-Za-z0-9][A-Za-z0-9_-]*$`)
 
 // CouncilRecord is a council as the store holds it.
 type CouncilRecord struct {
-	Id         string                `json:"id"`
+	Id         CouncilId             `json:"id"`
 	Name       string                `json:"name"`
 	Directory  string                `json:"directory"`
 	ConvenedBy string                `json:"convenedBy"`
@@ -22,14 +22,14 @@ type CouncilRecord struct {
 
 // CouncilMember is an agent that sits on a council under its convened name.
 type CouncilMember struct {
-	AgentId string `json:"agentId"`
-	Name    string `json:"name"`
+	AgentId AgentId `json:"agentId"`
+	Name    string  `json:"name"`
 }
 
 // ReviewRecord is one member's review of one round asked for by one dispatch.
 type ReviewRecord struct {
-	DispatchId string                  `json:"dispatchId"`
-	CouncilId  string                  `json:"councilId"`
+	DispatchId DispatchId              `json:"dispatchId"`
+	CouncilId  CouncilId               `json:"councilId"`
 	Round      int64                   `json:"round"`
 	Member     string                  `json:"member"`
 	AskedAt    int64                   `json:"askedAt"`

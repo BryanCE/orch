@@ -922,12 +922,12 @@ func (a *claudeAdapter) InteractiveArgv(opts types.SpawnOpts) ([]string, error) 
 }
 
 // Argv builds a terminal launch that continues a Claude session: the interactive launch, then `--resume` and the session id.
-func (a *claudeAdapter) Argv(opts types.SpawnOpts, sessionID string) ([]string, error) {
+func (a *claudeAdapter) Argv(opts types.SpawnOpts, sessionID types.SessionId) ([]string, error) {
 	argv, err := a.InteractiveArgv(opts)
 	if err != nil {
 		return nil, err
 	}
-	return append(argv, "--resume", sessionID), nil
+	return append(argv, "--resume", string(sessionID)), nil
 }
 
 // HeadlessCmd runs Claude Code's print mode for detached workers.

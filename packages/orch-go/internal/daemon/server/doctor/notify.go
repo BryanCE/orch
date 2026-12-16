@@ -82,14 +82,14 @@ type notifierFindings struct {
 func (f *notifierFindings) check(ctx context.Context, notifierRegistry *sinks.NotifierRegistry, entry types.NotifyEntry, number int) error {
 	adapter := entry.ID
 	if !notifiesOnDone(entry) {
-		f.warnings = append(f.warnings, adapter+": effective \"on\" list omits \"done\"; fix: orch settings notify add "+adapter+" --only=blocked,error,done")
+		f.warnings = append(f.warnings, fmt.Sprintf("%s: effective \"on\" list omits \"done\"; fix: orch settings notify add %s --only=blocked,error,done", adapter, adapter))
 	}
 	name := adapter
 	if name == "" {
-		name = "notifier #" + strconv.Itoa(number)
+		name = types.NotifySinkId("notifier #" + strconv.Itoa(number))
 	}
 	if errs := notifierRegistry.Validate(entry); len(errs) > 0 {
-		f.failures = append(f.failures, name+": "+strings.Join(errs, ", ")+"; fix: add "+strings.Join(missingFields(errs), ", ")+" to [[notify]]")
+		f.failures = append(f.failures, string(name)+": "+strings.Join(errs, ", ")+"; fix: add "+strings.Join(missingFields(errs), ", ")+" to [[notify]]")
 		return nil
 	}
 	result, err := notifierRegistry.Reachable(ctx, entry, os.Getenv)
@@ -99,11 +99,11 @@ func (f *notifierFindings) check(ctx context.Context, notifierRegistry *sinks.No
 	switch outcome := result.(type) {
 	case sinks.Reachable:
 	case sinks.Dormant:
-		f.warnings = append(f.warnings, adapter+": "+outcome.Reason)
+		f.warnings = append(f.warnings, string(adapter)+": "+outcome.Reason)
 	case sinks.Unreachable:
-		f.failures = append(f.failures, name+": "+outcome.Reason+"; "+notifierRemediation(notifierRegistry, entry))
+		f.failures = append(f.failures, string(name)+": "+outcome.Reason+"; "+notifierRemediation(notifierRegistry, entry))
 	case sinks.ProbeFailed:
-		f.failures = append(f.failures, name+": "+outcome.Message+"; "+notifierRemediation(notifierRegistry, entry))
+		f.failures = append(f.failures, string(name)+": "+outcome.Message+"; "+notifierRemediation(notifierRegistry, entry))
 	default:
 		return fmt.Errorf("unhandled reachability %T", result)
 	}
@@ -152,7 +152,7 @@ func notifierRemediation(notifierRegistry *sinks.NotifierRegistry, entry types.N
 	if entry.Command != nil {
 		command = entry.Command.Argv
 	}
-	return sinks.NotifierRemediation(entry.ID, command, declared)
+	return sinks.NotifierRemediation(string(entry.ID), command, declared)
 }
 
 // checkNotifySinks reports each configured sink that cannot deliver on this host.
@@ -170,7 +170,7 @@ func checkNotifySinks(backends *registry.Registry, current *types.OrchSettings, 
 	unavailable := []string{}
 	for index, sink := range entries {
 		if problem := sinkProblem(sink, desktop); problem != "" {
-			unavailable = append(unavailable, sink.ID+" sink #"+strconv.Itoa(index+1)+problem)
+			unavailable = append(unavailable, string(sink.ID)+" sink #"+strconv.Itoa(index+1)+problem)
 		}
 	}
 

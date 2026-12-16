@@ -72,10 +72,10 @@ type errorTables struct {
 
 // sessionEnv is one harness's entry in x-orch-session-env: the variables it marks its sessions with.
 type sessionEnv struct {
-	Harness    string `json:"harness"`
-	Marker     string `json:"marker"`
-	SessionID  string `json:"sessionId"`
-	SessionPID string `json:"sessionPid"`
+	Harness       string `json:"harness"`
+	Marker        string `json:"marker"`
+	SessionIDVar  string `json:"sessionId"`
+	SessionPIDVar string `json:"sessionPid"`
 }
 
 // constantsSource declares every x-orch constant, named group then key, the error tables, and the
@@ -169,7 +169,7 @@ func writeSessionEnvs(out *bytes.Buffer, envs []sessionEnv) {
 	}
 	out.WriteString("var SessionEnvs = []SessionEnv{\n")
 	for _, env := range envs {
-		fmt.Fprintf(out, "\t{Harness: %q, Marker: %q, SessionID: %q, SessionPID: %q},\n", env.Harness, env.Marker, env.SessionID, env.SessionPID)
+		fmt.Fprintf(out, "\t{Harness: %q, Marker: %q, SessionID: %q, SessionPID: %q},\n", env.Harness, env.Marker, env.SessionIDVar, env.SessionPIDVar)
 	}
 	out.WriteString("}\n")
 }

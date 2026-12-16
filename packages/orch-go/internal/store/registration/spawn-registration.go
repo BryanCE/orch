@@ -18,8 +18,8 @@ import (
 // spawnRow is the part of a registration every spawn writes: the agent row's identity, harness, directory, project,
 // name and spawner.
 type spawnRow struct {
-	Key       string
-	HarnessID string
+	Key       types.AgentId
+	HarnessID types.AdapterId
 	Cwd       string
 	Project   string
 	Name      string
@@ -55,7 +55,7 @@ func RegisterHostedAgent(ctx context.Context, s *store.Store, input types.Hosted
 		if err != nil {
 			return err
 		}
-		spawnerID, err := insertSpawnedAgentRow(ctx, s, input.Key, input.HarnessID, input.Cwd, input.Project, input.Name, input.Spawner, input.Host, now)
+		spawnerID, err := insertSpawnedAgentRow(ctx, s, types.AgentId(input.Key), input.HarnessID, input.Cwd, input.Project, input.Name, input.Spawner, input.Host, now)
 		if err != nil {
 			return err
 		}
@@ -90,7 +90,7 @@ func writeSpawnedAgent(ctx context.Context, s *store.Store, input types.SpawnReg
 	if err := ensureSpawnPlexer(ctx, s, input, now); err != nil {
 		return "", err
 	}
-	spawnerID, err := insertSpawnedAgentRow(ctx, s, input.Key, input.HarnessID, input.Cwd, input.Project.Value, input.Name, input.Spawner, host, now)
+	spawnerID, err := insertSpawnedAgentRow(ctx, s, types.AgentId(input.Key), input.HarnessID, input.Cwd, input.Project.Value, input.Name, input.Spawner, host, now)
 	if err != nil {
 		return "", err
 	}
@@ -175,7 +175,7 @@ func writeSpawnOrigin(ctx context.Context, s *store.Store, agentID types.AgentId
 }
 
 // insertSpawnedAgentRow builds the common spawn row from the registration fields and writes it.
-func insertSpawnedAgentRow(ctx context.Context, s *store.Store, key, harnessID, cwd, project, name string, spawner orchd.Optional[string], host orchd.HostIdentity, now int64) (string, error) {
+func insertSpawnedAgentRow(ctx context.Context, s *store.Store, key types.AgentId, harnessID types.AdapterId, cwd, project, name string, spawner orchd.Optional[string], host orchd.HostIdentity, now int64) (string, error) {
 	row := spawnRow{Key: key, HarnessID: harnessID, Cwd: cwd, Project: project, Name: name, Spawner: spawner}
 	return insertSpawnedRow(ctx, s, row, host, now)
 }
@@ -195,7 +195,7 @@ func insertSpawnedRow(ctx context.Context, s *store.Store, row spawnRow, host or
 			spawnerID = row.Spawner.Value
 		}
 	}
-	if err := s.EnsureHarness(ctx, row.HarnessID, row.HarnessID, &now); err != nil {
+	if err := s.EnsureHarness(ctx, string(row.HarnessID), string(row.HarnessID), &now); err != nil {
 		return "", err
 	}
 	if _, err := s.InsertAgent(ctx, types.AgentInput{
@@ -204,7 +204,7 @@ func insertSpawnedRow(ctx context.Context, s *store.Store, row spawnRow, host or
 		return "", err
 	}
 	if row.Project != "" {
-		if err := s.SetProject(ctx, row.Key, row.Project); err != nil {
+		if err := s.SetProject(ctx, string(row.Key), row.Project); err != nil {
 			return "", err
 		}
 	}
@@ -294,7 +294,7 @@ func writeLaneAndExtension(ctx context.Context, s *store.Store, agentID types.Ag
 		}
 	}
 	if input.Extension.Set {
-		return s.SetExtension(ctx, string(agentID), now, input.Extension.Value)
+		return s.SetExtension(ctx, string(agentID), now, types.ExtensionName(input.Extension.Value))
 	}
 	return nil
 }

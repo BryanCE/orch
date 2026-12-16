@@ -29,7 +29,7 @@ func TestOpencodeAdapterParity(t *testing.T) {
 		case "LifecycleCmd":
 			parity.Same(t, recorded, adapter.LifecycleCmd(parity.Arg[types.LifecycleVerb](t, recorded, 0)))
 		case "ResumeArgv":
-			sameArgv(t, recorded)(adapters.XopencodeResume{}.Argv(parity.Arg[types.SpawnOpts](t, recorded, 0), parity.Arg[string](t, recorded, 1)))
+			sameArgv(t, recorded)(adapters.XopencodeResume{}.Argv(parity.Arg[types.SpawnOpts](t, recorded, 0), parity.Arg[types.SessionId](t, recorded, 1)))
 		default:
 			t.Fatalf("unknown parity function %s", recorded.Fn)
 		}

@@ -22,7 +22,7 @@ func TestOrphanParity(t *testing.T) {
 		switch call.Fn {
 		case "isOrphan":
 			input := parity.Arg[struct {
-				ID        string                 `json:"id"`
+				ID        types.AgentId          `json:"id"`
 				SpawnedBy orchd.Optional[string] `json:"spawnedBy"`
 			}](t, call, 0)
 			got, err := authority.IsOrphan(ctx, processplace.NewLiveness(testprobe.Process{}, handle), db, types.AgentRow{ID: input.ID, SpawnedBy: input.SpawnedBy})

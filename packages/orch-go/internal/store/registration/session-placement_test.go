@@ -65,7 +65,7 @@ func seedSessionPlacementStore(t *testing.T, ctx context.Context, s *store.Store
 		t.Fatal(err)
 	}
 	for _, agent := range []struct {
-		id   string
+		id   types.AgentId
 		host orchd.HostIdentity
 		cwd  string
 		name string
@@ -84,7 +84,7 @@ func seedSessionPlacementStore(t *testing.T, ctx context.Context, s *store.Store
 // placeSessionPlacementSteps runs the session placements the TypeScript parity script records, in order.
 func placeSessionPlacementSteps(t *testing.T, ctx context.Context, s *store.Store, here orchd.HostIdentity) {
 	for _, step := range []struct {
-		id      string
+		id      types.AgentId
 		session types.SessionAgentInput
 	}{
 		{"agent-one", sessionFor(here, 10, orchd.Some("tmux"), orchd.Some("%1"), orchd.Some("space-a"))},

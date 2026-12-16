@@ -26,7 +26,7 @@ func outboxMessage(row OutboxRow) (types.OutboxMessage, error) {
 	if err != nil {
 		return types.OutboxMessage{}, fmt.Errorf("invalid outbox payload for %s: %w", row.ID, err)
 	}
-	return types.OutboxMessage{ID: row.ID, Target: row.Target, Payload: payload, State: types.OutboxState(row.State), Attempts: row.Attempts, CreatedAt: float64(row.CreatedAt), NextAttemptAt: float64(row.NextAttemptAt)}, nil
+	return types.OutboxMessage{ID: types.DeliveryId(row.ID), Target: row.Target, Payload: payload, State: types.OutboxState(row.State), Attempts: row.Attempts, CreatedAt: float64(row.CreatedAt), NextAttemptAt: float64(row.NextAttemptAt)}, nil
 }
 
 // InsertOutboxMessage queues a message for delivery.
@@ -72,7 +72,7 @@ func (s *Store) SelectOpenOutboxTargets(ctx context.Context) ([]string, error) {
 }
 
 // SelectOutboxMessage returns one message by id, whatever its state.
-func (s *Store) SelectOutboxMessage(ctx context.Context, id string) (*types.OutboxMessage, error) {
+func (s *Store) SelectOutboxMessage(ctx context.Context, id types.DeliveryId) (*types.OutboxMessage, error) {
 	return queryRecord(ctx, s.db, stmt("SELECT "+OutboxColumns+" FROM outbox WHERE id = ? LIMIT 1", id), ScanOutbox, outboxMessage)
 }
 
@@ -90,13 +90,13 @@ func (s *Store) OutboxMessageState(ctx context.Context, id string) (*types.Outbo
 }
 
 // outboxMessageUnsent reports whether no channel has taken this write.
-func (s *Store) outboxMessageUnsent(ctx context.Context, id string) (bool, error) {
+func (s *Store) outboxMessageUnsent(ctx context.Context, id types.DeliveryId) (bool, error) {
 	_, found, err := queryRow(ctx, s.db, stmt("SELECT 1 FROM outbox WHERE id = ? AND state = 'pending' LIMIT 1", id), scanValue[int])
 	return found, err
 }
 
 // OutboxMessageOpen reports whether this write has not settled.
-func (s *Store) OutboxMessageOpen(ctx context.Context, id string) (bool, error) {
+func (s *Store) OutboxMessageOpen(ctx context.Context, id types.DeliveryId) (bool, error) {
 	_, found, err := queryRow(ctx, s.db, stmt("SELECT 1 FROM outbox WHERE id = ? AND state IN ('pending', 'awaiting') LIMIT 1", id), scanValue[int])
 	return found, err
 }
@@ -107,18 +107,18 @@ func (s *Store) settleOutbox(ctx context.Context, id, state string) error {
 }
 
 // MarkOutboxAwaiting records that a channel took the write and an ack is expected.
-func (s *Store) MarkOutboxAwaiting(ctx context.Context, id string) error {
+func (s *Store) MarkOutboxAwaiting(ctx context.Context, id types.DeliveryId) error {
 	_, err := s.db.Exec(ctx, stmt("UPDATE outbox SET state = 'awaiting' WHERE id = ? AND state = 'pending'", id))
 	return err
 }
 
 // MarkOutboxDelivered records delivery of a write.
-func (s *Store) MarkOutboxDelivered(ctx context.Context, id string) error {
+func (s *Store) MarkOutboxDelivered(ctx context.Context, id types.DeliveryId) error {
 	return s.settleOutbox(ctx, id, "delivered")
 }
 
 // MarkOutboxUndeliverable closes a write whose target is gone.
-func (s *Store) MarkOutboxUndeliverable(ctx context.Context, id string) error {
+func (s *Store) MarkOutboxUndeliverable(ctx context.Context, id types.DeliveryId) error {
 	return s.settleOutbox(ctx, id, "undeliverable")
 }
 
@@ -132,7 +132,7 @@ func (s *Store) CloseOutboxForTarget(ctx context.Context, target string) (int64,
 }
 
 // BumpOutboxAttempt increments attempts and sets the next retry time while the write remains open.
-func (s *Store) BumpOutboxAttempt(ctx context.Context, id string, nextAttemptAt float64) error {
+func (s *Store) BumpOutboxAttempt(ctx context.Context, id types.DeliveryId, nextAttemptAt float64) error {
 	attempts, found, err := queryRow(ctx, s.db, stmt("SELECT attempts FROM outbox WHERE id = ?", id), scanValue[int64])
 	if err != nil || !found {
 		return err

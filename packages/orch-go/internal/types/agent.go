@@ -10,8 +10,8 @@ import (
 
 // HarnessResolvedModel is a model as the harness's own registry hands it back.
 type HarnessResolvedModel struct {
-	Provider string `json:"provider"`
-	ID       string `json:"id"`
+	Provider string  `json:"provider"`
+	ID       ModelId `json:"id"`
 }
 
 // harnessSessionManager is the session file, id, and message branch orch reconciles presence against.
@@ -78,7 +78,7 @@ type HarnessTool interface {
 	PromptSnippet() orchd.Optional[string]
 	PromptGuidelines() []string
 	Parameters() json.RawMessage
-	Execute(toolCallID string, params json.RawMessage, signal json.RawMessage, onUpdate json.RawMessage, ctx HarnessContext) json.RawMessage
+	Execute(toolCallID ToolCallId, params json.RawMessage, signal json.RawMessage, onUpdate json.RawMessage, ctx HarnessContext) json.RawMessage
 }
 
 // HarnessApi is the harness API surface the control plane binds to.
@@ -114,7 +114,7 @@ const (
 
 // HarnessIdentity identifies one harness build and its settle signal.
 type HarnessIdentity struct {
-	AgentID     string         `json:"agentId"`
+	AgentID     AdapterId      `json:"agentId"`
 	SettleEvent string         `json:"settleEvent"`
 	Tools       ToolVocabulary `json:"tools"`
 }

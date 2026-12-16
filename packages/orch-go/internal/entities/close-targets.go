@@ -305,7 +305,7 @@ func collectSweptTargets(ctx context.Context, backends *registry.Registry, db *s
 	}
 	swept := []orchd.CloseTarget{}
 	for _, candidate := range candidates {
-		include, err := authority.Sweeps(ctx, db, self.ID, candidate.Key)
+		include, err := authority.Sweeps(ctx, db, string(self.ID), candidate.Key)
 		if err != nil {
 			return nil, err
 		}

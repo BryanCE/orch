@@ -261,10 +261,10 @@ func prepareTaskDispatch(ctx context.Context, state *DaemonState, options types.
 	} else {
 		dispatchID = util.RandomUUID()
 	}
-	correlated := options.Logger.ForCorrelation(dispatchID)
+	correlated := options.Logger.ForCorrelation(types.CorrelationId(dispatchID))
 	log := correlated
 	if runnerID != nil {
-		log = correlated.ForAgent(string(*runnerID))
+		log = correlated.ForAgent(*runnerID)
 	}
 	return taskDispatch{prompt: prompt, dispatchID: dispatchID, log: log}, nil
 }

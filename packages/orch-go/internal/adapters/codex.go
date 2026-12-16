@@ -259,12 +259,12 @@ func (a codexACP) Install() types.Prerequisite {
 
 type codexResume struct{ adapter *codexAdapter }
 
-func (r codexResume) Argv(opts types.SpawnOpts, sessionID string) ([]string, error) {
+func (r codexResume) Argv(opts types.SpawnOpts, sessionID types.SessionId) ([]string, error) {
 	argv, err := r.adapter.InteractiveArgv(opts)
 	if err != nil {
 		return nil, err
 	}
-	return append(append(argv, "resume"), sessionID), nil
+	return append(append(argv, "resume"), string(sessionID)), nil
 }
 
 // InstallShim registers the orch notify command as codex's completion writer.

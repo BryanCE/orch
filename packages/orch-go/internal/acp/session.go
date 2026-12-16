@@ -403,7 +403,7 @@ func (s *acpSession) permission(ctx context.Context, request acpgo.RequestPermis
 	if request.ToolCall.Title.Set && !request.ToolCall.Title.Null {
 		title = request.ToolCall.Title.Value
 	}
-	ask := types.SessionAsk{ToolCallId: string(request.ToolCall.ToolCallID), Title: title, Options: questionOptions(request.Options)}
+	ask := types.SessionAsk{ToolCallId: types.ToolCallId(request.ToolCall.ToolCallID), Title: title, Options: questionOptions(request.Options)}
 	answered := make(chan permissionAnswer, 1)
 	go func() {
 		optionID, err := s.handlers.OnPermission(askCtx, ask)

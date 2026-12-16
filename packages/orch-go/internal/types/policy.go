@@ -46,8 +46,8 @@ type WorkerPolicy struct {
 type CallerKind = orchd.CallerKind
 
 type CloseAuthority struct {
-	Kind    string `json:"kind"`
-	AgentID string `json:"agentId,omitempty"`
+	Kind    string  `json:"kind"`
+	AgentID AgentId `json:"agentId,omitempty"`
 }
 type LaunchPolicy struct {
 	Workers         WorkerPolicy           `json:"workers"`

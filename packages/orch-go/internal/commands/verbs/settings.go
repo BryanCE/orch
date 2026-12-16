@@ -657,7 +657,7 @@ func notifyEntryRow(entry types.NotifyEntry) string {
 			states[index] = string(state)
 		}
 	}
-	return fmt.Sprintf("  %s  %s  %s\n", padUTF16(entry.ID, 8), padUTF16(strings.Join(states, ","), 26), notifyEntryTarget(entry))
+	return fmt.Sprintf("  %s  %s  %s\n", padUTF16(string(entry.ID), 8), padUTF16(strings.Join(states, ","), 26), notifyEntryTarget(entry))
 }
 
 func printNotifyEntries(session *commands.SettingsSession, asJSON bool) error {
@@ -704,7 +704,7 @@ func notifierChoice(ctx context.Context, services types.Services, session *comma
 }
 
 // recordedSink is the entry already recorded for the sink id, or an empty one.
-func recordedSink(entries []types.NotifyEntry, id string) types.NotifyEntry {
+func recordedSink(entries []types.NotifyEntry, id types.NotifySinkId) types.NotifyEntry {
 	for _, entry := range entries {
 		if entry.ID == id {
 			return entry
@@ -745,7 +745,7 @@ func missingFieldsRefusal(id string, missing []string) error {
 }
 
 // withSink is a copy of entries with replacement in place of every entry for the sink id, or added.
-func withSink(entries []types.NotifyEntry, id string, replacement types.NotifyEntry) []types.NotifyEntry {
+func withSink(entries []types.NotifyEntry, id types.NotifySinkId, replacement types.NotifyEntry) []types.NotifyEntry {
 	merged := append([]types.NotifyEntry{}, entries...)
 	replaced := false
 	for index, entry := range merged {
@@ -779,7 +779,7 @@ func addNotifyEntry(ctx context.Context, services types.Services, session *comma
 	if err != nil {
 		return err
 	}
-	config, err := sinkConfig(invocation, recordedSink(current.Notify, id), names)
+	config, err := sinkConfig(invocation, recordedSink(current.Notify, types.NotifySinkId(id)), names)
 	if err != nil {
 		return err
 	}
@@ -791,7 +791,7 @@ func addNotifyEntry(ctx context.Context, services types.Services, session *comma
 	if len(written) == 0 {
 		return refusal.Die(id + " produced no settings entry.")
 	}
-	if err := WriteNotifyEntryEdit(ctx, session.Registry, session, session.Global, withSink(current.Notify, id, written[0]), false); err != nil {
+	if err := WriteNotifyEntryEdit(ctx, session.Registry, session, session.Global, withSink(current.Notify, types.NotifySinkId(id), written[0]), false); err != nil {
 		return err
 	}
 	commands.Stdout.Print(fmt.Sprintf("notify  %s%s\n\n", session.Global.File(), onHost(session)))
@@ -834,14 +834,14 @@ func removeNotifyEntry(ctx context.Context, session *commands.SettingsSession, i
 	if len(invocation.Positional) != 1 {
 		return cli.UsageErrorFor(invocation.Command, invocation.Path, "")
 	}
-	id := invocation.Positional[0]
+	id := types.NotifySinkId(invocation.Positional[0])
 	current, err := currentSettings(session)
 	if err != nil {
 		return err
 	}
 	configured := current.Notify
 	kept := []types.NotifyEntry{}
-	ids := []string{}
+	ids := []types.NotifySinkId{}
 	found := false
 	for _, candidate := range configured {
 		candidateID := candidate.ID
@@ -855,7 +855,7 @@ func removeNotifyEntry(ctx context.Context, session *commands.SettingsSession, i
 	if !found {
 		listed := "(none)"
 		if len(ids) > 0 {
-			listed = strings.Join(ids, ", ")
+			listed = strings.Join(idStrings(ids), ", ")
 		}
 		return refusal.Die(fmt.Sprintf("No \"%s\" notify sink is configured. Configured: %s.", id, listed))
 	}

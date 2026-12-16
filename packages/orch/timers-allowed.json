@@ -165,12 +165,6 @@
       "reason": "deadline: The HTTP response arrives by network completion; the context timeout only bounds a webhook that does not answer."
     }
   },
-  "packages/orch-go/internal/processidentity/process-identity_unix.go": {
-    "context.WithTimeout": {
-      "count": 1,
-      "reason": "deadline: The command's exit supplies completion by event; the context timeout only bounds a stuck OS process probe."
-    }
-  },
   "packages/orch-go/internal/retry/retry.go": {
     "sleep": {
       "count": 1,
@@ -211,6 +205,12 @@
     "time.NewTimer": {
       "count": 1,
       "reason": "deadline: The unit's end is the event a waiting call needs, but a unit that never ends must not hold a store call past the busy timeout."
+    }
+  },
+  "packages/orch-go/internal/util/start-token_unix.go": {
+    "context.WithTimeout": {
+      "count": 1,
+      "reason": "deadline: The command's exit supplies completion by event; the context timeout only bounds a stuck OS process probe."
     }
   },
   "packages/orch-go/internal/util/util.go": {

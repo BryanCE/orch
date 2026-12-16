@@ -11,14 +11,14 @@ import (
 type record struct {
 	Level  types.LogLevel
 	Event  string
-	Agent  string
+	Agent  types.AgentId
 	Fields map[string]types.LogValue
 }
 
 // Recorder is a logger that keeps every record it is given.
 type Recorder struct {
 	state *recorderState
-	agent string
+	agent types.AgentId
 }
 
 type recorderState struct {
@@ -84,17 +84,19 @@ func (r *Recorder) Debug(event string, fields ...types.LogField) {
 func (r *Recorder) Trace(event string, fields ...types.LogField) {
 	r.keep(types.LogLevelTrace, event, fields)
 }
-func (r *Recorder) ForCorrelation(string) types.Logger { return r }
-func (r *Recorder) ForAgent(id string) types.Logger    { return &Recorder{state: r.state, agent: id} }
+func (r *Recorder) ForCorrelation(types.CorrelationId) types.Logger { return r }
+func (r *Recorder) ForAgent(id types.AgentId) types.Logger {
+	return &Recorder{state: r.state, agent: id}
+}
 
 // Discard is a logger that drops every record.
 type Discard struct{}
 
-func (Discard) SetLevel(types.LogLevel)            {}
-func (Discard) Error(string, ...types.LogField)    {}
-func (Discard) Warn(string, ...types.LogField)     {}
-func (Discard) Info(string, ...types.LogField)     {}
-func (Discard) Debug(string, ...types.LogField)    {}
-func (Discard) Trace(string, ...types.LogField)    {}
-func (Discard) ForCorrelation(string) types.Logger { return Discard{} }
-func (Discard) ForAgent(string) types.Logger       { return Discard{} }
+func (Discard) SetLevel(types.LogLevel)                         {}
+func (Discard) Error(string, ...types.LogField)                 {}
+func (Discard) Warn(string, ...types.LogField)                  {}
+func (Discard) Info(string, ...types.LogField)                  {}
+func (Discard) Debug(string, ...types.LogField)                 {}
+func (Discard) Trace(string, ...types.LogField)                 {}
+func (Discard) ForCorrelation(types.CorrelationId) types.Logger { return Discard{} }
+func (Discard) ForAgent(types.AgentId) types.Logger             { return Discard{} }

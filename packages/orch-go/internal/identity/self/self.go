@@ -23,7 +23,7 @@ func processOfCaller(credential orchd.Caller) (orchd.HostedProcess, error) {
 // SelfIdentityOf returns the agent a credential names, resolved against the store. This is orchd's half of identity.
 func SelfIdentityOf(ctx context.Context, s *store.Store, credential orchd.Caller) (*types.SelfIdentity, error) {
 	if credential.Launch.Set {
-		return &types.SelfIdentity{ID: credential.Launch.Value}, nil
+		return &types.SelfIdentity{ID: types.AgentId(credential.Launch.Value)}, nil
 	}
 	if token, ok := sessionTokenOf(credential); ok {
 		id, err := s.AgentIDBySessionToken(ctx, token)
@@ -46,7 +46,7 @@ func identityOf(id *string) *types.SelfIdentity {
 	if id == nil {
 		return nil
 	}
-	return &types.SelfIdentity{ID: *id}
+	return &types.SelfIdentity{ID: types.AgentId(*id)}
 }
 
 // processIdentityOf names the agent a credential's process is. A caller with no session that is no
@@ -67,7 +67,7 @@ func processIdentityOf(ctx context.Context, s *store.Store, credential orchd.Cal
 	if err != nil || !enclosing.Set {
 		return nil, err
 	}
-	return &types.SelfIdentity{ID: enclosing.Value}, nil
+	return &types.SelfIdentity{ID: types.AgentId(enclosing.Value)}, nil
 }
 
 // SpaceOfAgent returns the space one agent is composed into. A missing row is a real answer: an agent in no space is
@@ -86,5 +86,5 @@ func CallerSpaceOf(ctx context.Context, s *store.Store, credential orchd.Caller)
 	if err != nil || identity == nil {
 		return orchd.Optional[string]{}, err
 	}
-	return SpaceOfAgent(ctx, s, identity.ID)
+	return SpaceOfAgent(ctx, s, string(identity.ID))
 }

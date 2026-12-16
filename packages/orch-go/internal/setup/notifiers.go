@@ -100,7 +100,7 @@ func collectRequiredConfig(fields []orchd.NotifierField, provided NotifierConfig
 
 // renderNotifyEntry renders one selected notifier as a strict settings.json notify entry.
 func renderNotifyEntry(id string, config NotifierConfig) (types.NotifyEntry, error) {
-	entry := types.NotifyEntry{ID: id}
+	entry := types.NotifyEntry{ID: types.NotifySinkId(id)}
 	if err := setNotifyTarget(&entry, id, config); err != nil {
 		return types.NotifyEntry{}, err
 	}

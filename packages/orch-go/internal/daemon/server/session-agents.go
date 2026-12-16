@@ -150,7 +150,7 @@ func sessionContext(state *DaemonState, key string) (types.SessionOpenContext, e
 		return types.SessionOpenContext{}, err
 	}
 	return types.SessionOpenContext{
-		Logger: state.Services.Logger.ForAgent(key),
+		Logger: state.Services.Logger.ForAgent(types.AgentId(key)),
 		Settings: func() types.GlobalSettings {
 			current, _ := state.Services.Settings.Current()
 			return current
@@ -164,7 +164,7 @@ func sessionOpen(cwd string, sessionID orchd.Optional[string]) types.SessionOpen
 	if !sessionID.Set {
 		return types.SessionOpenNew{Cwd: cwd}
 	}
-	return types.SessionOpenExisting{Cwd: cwd, SessionId: sessionID.Value}
+	return types.SessionOpenExisting{Cwd: cwd, SessionId: types.SessionId(sessionID.Value)}
 }
 
 // publishTo hands an event orchd's own work raised to the daemon's notification path.
@@ -205,7 +205,7 @@ func newSessionLinkEvents(state *DaemonState, key string, screen *heldWriter, se
 		key:      key,
 		screen:   screen,
 		setAside: setAside,
-		logger:   state.Services.Logger.ForAgent(key),
+		logger:   state.Services.Logger.ForAgent(types.AgentId(key)),
 		logPath:  headless.LogPathOf(string(state.Directory), key),
 	}
 }
@@ -226,9 +226,9 @@ func (events *sessionLinkEvents) report(patch types.StatusPatch) {
 }
 
 // OnTurnStarted records the delivery a turn started from, and reports the agent working.
-func (events *sessionLinkEvents) OnTurnStarted(deliveryID string) {
+func (events *sessionLinkEvents) OnTurnStarted(deliveryID types.DeliveryId) {
 	if deliveryID != "" {
-		id := deliveryID
+		id := string(deliveryID)
 		events.dispatchID = orchd.Some(id)
 	} else {
 		events.dispatchID = orchd.Optional[string]{}
@@ -300,9 +300,9 @@ func (events *sessionLinkEvents) OnAsksSettled() {
 }
 
 // OnAskDropped drops a question the session no longer asks.
-func (events *sessionLinkEvents) OnAskDropped(questionID string) {
+func (events *sessionLinkEvents) OnAskDropped(questionID types.QuestionId) {
 	events.guarded("question", func() error {
-		if err := events.state.Store.Get().DropQuestion(context.Background(), questionID, events.state.Clock().UnixMilli()); err != nil {
+		if err := events.state.Store.Get().DropQuestion(context.Background(), string(questionID), events.state.Clock().UnixMilli()); err != nil {
 			return err
 		}
 		events.state.Waits.Question.Changed(events.key)
@@ -311,9 +311,9 @@ func (events *sessionLinkEvents) OnAskDropped(questionID string) {
 }
 
 // OnApplied acknowledges the outbox row a delivery came from.
-func (events *sessionLinkEvents) OnApplied(deliveryID string) {
+func (events *sessionLinkEvents) OnApplied(deliveryID types.DeliveryId) {
 	events.guarded("ack", func() error {
-		_, err := AckOutboxRow(context.Background(), events.state, deliveryID)
+		_, err := AckOutboxRow(context.Background(), events.state, string(deliveryID))
 		return err
 	})
 }
@@ -344,14 +344,14 @@ func (events *sessionLinkEvents) OnLoad() {
 }
 
 // OnReset reports the agent idle on the fresh session a reset opened.
-func (events *sessionLinkEvents) OnReset(newSessionID string) {
+func (events *sessionLinkEvents) OnReset(newSessionID types.SessionId) {
 	idle := orchd.AgentStateIdle
-	id := newSessionID
+	id := string(newSessionID)
 	events.report(types.StatusPatch{State: idle, SessionId: orchd.PatchSet(id), LastText: orchd.PatchReset[string](), LastError: orchd.PatchReset[string](), FinishedAt: orchd.PatchReset[float64](), BlockedMessage: orchd.PatchReset[string]()})
 }
 
 // reportAttached is the step after a link is attached and the session log open: the agent reports idle on its session.
-func reportAttached(ctx context.Context, state *DaemonState, key string, link types.AgentLink, sessionID string) error {
+func reportAttached(ctx context.Context, state *DaemonState, key string, link types.AgentLink, sessionID types.SessionId) error {
 	db := state.Store.Get()
 	logPath := headless.LogPathOf(string(state.Directory), key)
 	attached, err := state.Links.AttachLink(ctx, db, state.Presence, key, link)
@@ -363,7 +363,7 @@ func reportAttached(ctx context.Context, state *DaemonState, key string, link ty
 		return err
 	}
 	idle := orchd.AgentStateIdle
-	_, err = AcceptStatusReport(state, ctx, state.Directory, db, state.Control, key, types.StatusPatch{State: idle, SessionId: orchd.PatchSet(sessionID), SessionPath: orchd.PatchSet(logPath)}, publishTo(state), state.Clock().UnixMilli())
+	_, err = AcceptStatusReport(state, ctx, state.Directory, db, state.Control, key, types.StatusPatch{State: idle, SessionId: orchd.PatchSet(string(sessionID)), SessionPath: orchd.PatchSet(logPath)}, publishTo(state), state.Clock().UnixMilli())
 	return err
 }
 

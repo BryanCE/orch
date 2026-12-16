@@ -77,7 +77,7 @@ func leadingCallerID(ctx context.Context, s *store.Store, credential orchd.Calle
 	if self == nil {
 		return "", fmt.Errorf("only a leading %s, a harness session a human started, may reach other %ss", policy.Term("orch"), policy.Term("orch"))
 	}
-	row, err := s.AgentByID(ctx, self.ID)
+	row, err := s.AgentByID(ctx, string(self.ID))
 	if err != nil {
 		return "", err
 	}
@@ -91,7 +91,7 @@ func leadingCallerID(ctx context.Context, s *store.Store, credential orchd.Calle
 	if !leading {
 		return "", fmt.Errorf("only a leading %s, a harness session a human started, may reach other %ss", policy.Term("orch"), policy.Term("orch"))
 	}
-	return self.ID, nil
+	return string(self.ID), nil
 }
 
 func peerOrchOf(ctx context.Context, s *store.Store, id string) (*orchd.PeerOrch, error) {
@@ -177,18 +177,18 @@ func findVisiblePeer(ctx context.Context, liveness *processplace.Liveness, s *st
 		return nil, nil
 	}
 	if seen != nil {
-		if _, ok := seen[row.ID]; !ok {
+		if _, ok := seen[string(row.ID)]; !ok {
 			return nil, nil
 		}
 	}
-	live, err := liveness.AgentIsLive(ctx, types.AgentId(row.ID), linked)
+	live, err := liveness.AgentIsLive(ctx, row.ID, linked)
 	if err != nil {
 		return nil, err
 	}
 	if !live {
 		return nil, nil
 	}
-	return peerOrchOf(ctx, s, row.ID)
+	return peerOrchOf(ctx, s, string(row.ID))
 }
 
 func pairIDs(ids []string) ([2]string, error) {

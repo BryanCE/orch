@@ -67,7 +67,7 @@ func headlessBackend(backends *registry.Registry) (types.Backend[types.HeadlessH
 
 // Enqueue adds tasks to the queue and wakes the work loop.
 func Enqueue(ctx context.Context, state *server.DaemonState, params wire.EnqueueParams) (wire.EnqueueResult, error) {
-	scope := types.TaskScopeSelection{AgentId: params.Scope.AgentId, PackId: params.Scope.PackId, SpaceId: params.Scope.SpaceId}
+	scope := types.TaskScopeSelection{AgentId: types.AgentId(params.Scope.AgentId), PackId: types.PackId(params.Scope.PackId), SpaceId: types.SpaceId(params.Scope.SpaceId)}
 	tasks, err := queue.AddTasks(ctx, state.Store.Get(), state.Clock(), params.Texts, params.Opts, params.EnqueuedBy, scope)
 	if err != nil {
 		return wire.EnqueueResult{}, err
@@ -279,7 +279,7 @@ func spawnHeldLaunch(ctx context.Context, state *server.DaemonState, adapter typ
 	// A spawn with no work idles until its first dispatch.
 	if firstPrompt.Set {
 		id := util.RandomUUID()
-		message := types.OutboxMessageInput{ID: id, Target: key, Payload: types.DispatchPayload{Text: firstPrompt.Value}, CreatedAt: types.Millis(state.Clock())}
+		message := types.OutboxMessageInput{ID: types.DeliveryId(id), Target: key, Payload: types.DispatchPayload{Text: firstPrompt.Value}, CreatedAt: types.Millis(state.Clock())}
 		if err := state.Store.Get().InsertOutboxMessage(ctx, message); err != nil {
 			return wire.SpawnHeadlessResult{}, err
 		}
@@ -323,7 +323,7 @@ func spawnOnHost(ctx context.Context, state *server.DaemonState, hostName string
 	}
 	thinking := types.ThinkingLevel(params.Thinking)
 	_, err = registration.RegisterHostedAgent(ctx, state.Store.Get(), types.HostedSpawnRegistration{
-		Form: types.FormId(launched.Form), Key: params.Key, HarnessID: params.Adapter, Cwd: params.Cwd, Project: params.Cwd,
+		Form: types.FormId(launched.Form), Key: params.Key, HarnessID: types.AdapterId(params.Adapter), Cwd: params.Cwd, Project: params.Cwd,
 		Name: params.Name, Model: params.Model, Thinking: orchd.Some(thinking), Spawner: params.Spawner, Host: greeting.Host,
 		Now: orchd.Some(types.Millis(state.Clock())),
 	})
@@ -380,7 +380,7 @@ func deliverAgentControl(ctx context.Context, state *server.DaemonState, agent t
 // applyModel switches the model of an agent this orchd runs, ruled on already.
 func applyModel(ctx context.Context, state *server.DaemonState, agent types.HereAgent, model string) (wire.SetModelResult, error) {
 	id := util.RandomUUID()
-	outcome, err := deliverAgentControl(ctx, state, agent, types.ControlModel{Model: model, Id: id})
+	outcome, err := deliverAgentControl(ctx, state, agent, types.ControlModel{Model: model, Id: types.DeliveryId(id)})
 	if err != nil {
 		return wire.SetModelResult{}, err
 	}
@@ -604,7 +604,7 @@ func Reclaim(ctx context.Context, db *store.Store, params wire.ReclaimParams, no
 		if err := db.SetHarness(ctx, params.Target, relaunch.HarnessId, at); err != nil {
 			return wire.ReclaimResult{}, err
 		}
-		if err := db.SetExtension(ctx, params.Target, at, relaunch.Extension); err != nil {
+		if err := db.SetExtension(ctx, params.Target, at, types.ExtensionName(relaunch.Extension)); err != nil {
 			return wire.ReclaimResult{}, err
 		}
 		thinking := string(relaunch.Thinking)
@@ -745,7 +745,7 @@ func questionVisibleTo(ctx context.Context, db *store.Store, credential orchd.Ca
 		return func(string) (bool, error) { return false, nil }, nil
 	}
 	caller := self.ID
-	return func(agentID string) (bool, error) { return db.HoldsLease(ctx, agentID, caller) }, nil
+	return func(agentID string) (bool, error) { return db.HoldsLease(ctx, agentID, string(caller)) }, nil
 }
 
 // questionView is one pending question as every reader sees it, from the store of the host its

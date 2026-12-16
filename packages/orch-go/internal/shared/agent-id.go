@@ -58,7 +58,7 @@ func AgentIdFromRow(value string) (string, error) {
 // AgentLogger is logger bound to the agent key names, or logger itself when key is no agent id.
 func AgentLogger(logger types.Logger, key string) types.Logger {
 	if IsAgentId(key) {
-		return logger.ForAgent(key)
+		return logger.ForAgent(types.AgentId(key))
 	}
 	return logger
 }

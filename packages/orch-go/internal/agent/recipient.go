@@ -33,10 +33,10 @@ type recipientStatus struct {
 }
 
 // recipientFromStatus builds the recipient an agent's own presence record describes.
-func recipientFromStatus(key, space string, status recipientStatus) types.Recipient {
+func recipientFromStatus(key types.AgentId, space string, status recipientStatus) types.Recipient {
 	name, hasName := statusString(status.Label)
 	if !hasName {
-		name = notify.AbstractAgentLabel(space, key)
+		name = notify.AbstractAgentLabel(space, string(key))
 	}
 	harness, hasHarness := statusString(status.Agent)
 	return types.Recipient{Name: name, Harness: orchd.Maybe(harness, hasHarness), TransportID: key}

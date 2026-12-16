@@ -71,7 +71,7 @@ func SetSigner(ctx context.Context, state *server.DaemonState, settings types.Gr
 // signer must sign, the key name a new signer enrolls under, or the choice made.
 type signerSetStep struct {
 	State     string             `json:"state"`
-	RequestID string             `json:"requestId,omitempty"`
+	RequestID types.RequestId    `json:"requestId,omitempty"`
 	KeyName   string             `json:"keyName,omitempty"`
 	Signing   *orchd.SigningView `json:"signing,omitempty"`
 }
@@ -81,7 +81,7 @@ func signerSetResultOf(step signerSetStep) (wire.GrantSignerSetResult, error) {
 	switch step.State {
 	case "needs-approval":
 		return orchd.NewGrantSignerSetResultNeedsApproval(orchd.GrantSignerSetResultNeedsApproval{
-			RequestId: step.RequestID, State: orchd.GrantSignerSetResultNeedsApprovalState(step.State),
+			RequestId: string(step.RequestID), State: orchd.GrantSignerSetResultNeedsApprovalState(step.State),
 		})
 	case "ready":
 		return orchd.NewGrantSignerSetResultReady(orchd.GrantSignerSetResultReady{

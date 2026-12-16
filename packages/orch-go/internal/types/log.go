@@ -59,6 +59,6 @@ type Logger interface {
 	Info(event string, fields ...LogField)
 	Debug(event string, fields ...LogField)
 	Trace(event string, fields ...LogField)
-	ForCorrelation(correlationID string) Logger
-	ForAgent(agentID string) Logger
+	ForCorrelation(correlationID CorrelationId) Logger
+	ForAgent(agentID AgentId) Logger
 }

@@ -252,7 +252,7 @@ func seedParityStore(t *testing.T, ctx context.Context, dir string) {
 		t.Fatal(err)
 	}
 	for _, agent := range []struct {
-		id   string
+		id   types.AgentId
 		host orchd.HostIdentity
 		cwd  string
 		at   float64
@@ -261,7 +261,7 @@ func seedParityStore(t *testing.T, ctx context.Context, dir string) {
 		{"agent-b", hostB, "/work/b", 2},
 		{"agent-z", hostZ, "/work/z", 3},
 	} {
-		if _, err := goStore.InsertAgent(ctx, types.AgentInput{ID: agent.id, HarnessID: "claude", Host: agent.host, Cwd: agent.cwd, Name: agentName(agent.id), CreatedAt: agent.at}); err != nil {
+		if _, err := goStore.InsertAgent(ctx, types.AgentInput{ID: agent.id, HarnessID: "claude", Host: agent.host, Cwd: agent.cwd, Name: agentName(string(agent.id)), CreatedAt: agent.at}); err != nil {
 			t.Fatal(err)
 		}
 	}

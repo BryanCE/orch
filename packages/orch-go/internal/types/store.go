@@ -7,9 +7,9 @@ import (
 )
 
 type AgentInput struct {
-	ID        string                 `json:"id"`
+	ID        AgentId                `json:"id"`
 	SpawnedBy orchd.Optional[string] `json:"spawnedBy,omitzero"`
-	HarnessID string                 `json:"harnessId"`
+	HarnessID AdapterId              `json:"harnessId"`
 	Host      orchd.HostIdentity     `json:"host"`
 	Cwd       string                 `json:"cwd"`
 	Name      string                 `json:"name"`
@@ -24,7 +24,7 @@ type SessionAgentInput struct {
 	Pid           int64                  `json:"pid"`
 	StartToken    string                 `json:"startToken"`
 	SessionToken  orchd.Optional[string] `json:"sessionToken,omitzero"`
-	HarnessID     string                 `json:"harnessId"`
+	HarnessID     AdapterId              `json:"harnessId"`
 	Cwd           string                 `json:"cwd"`
 	Label         string                 `json:"label"`
 	Host          orchd.HostIdentity     `json:"host"`
@@ -36,10 +36,10 @@ type SessionAgentInput struct {
 	Now           float64                `json:"now"`
 }
 type AgentRow struct {
-	ID           string                  `json:"id"`
+	ID           AgentId                 `json:"id"`
 	SpawnedBy    orchd.Optional[string]  `json:"spawnedBy"`
-	RootAgentID  string                  `json:"rootAgentId"`
-	HarnessID    string                  `json:"harnessId"`
+	RootAgentID  AgentId                 `json:"rootAgentId"`
+	HarnessID    AdapterId               `json:"harnessId"`
 	Name         string                  `json:"name"`
 	Label        orchd.Optional[string]  `json:"label"`
 	Kind         CallerKind              `json:"kind"`
@@ -130,7 +130,7 @@ type TuningValues struct {
 	Thinking orchd.Optional[string] `json:"thinking,omitzero"`
 }
 type OutboxMessageInput struct {
-	ID        string        `json:"id"`
+	ID        DeliveryId    `json:"id"`
 	Target    string        `json:"target"`
 	Payload   OutboxPayload `json:"payload"`
 	CreatedAt float64       `json:"createdAt"`
@@ -145,7 +145,7 @@ const (
 )
 
 type OutboxMessage struct {
-	ID            string        `json:"id"`
+	ID            DeliveryId    `json:"id"`
 	Target        string        `json:"target"`
 	Payload       OutboxPayload `json:"payload"`
 	State         OutboxState   `json:"state"`
@@ -154,8 +154,8 @@ type OutboxMessage struct {
 	NextAttemptAt float64       `json:"nextAttemptAt"`
 }
 type ControlOutcomeRecord struct {
-	ID        string          `json:"id"`
-	AgentID   string          `json:"agentId"`
+	ID        DeliveryId      `json:"id"`
+	AgentID   AgentId         `json:"agentId"`
 	Command   string          `json:"command"`
 	Requested json.RawMessage `json:"requested"`
 	SettledAt float64         `json:"settledAt"`
@@ -168,7 +168,7 @@ type ControlOutcomeRecord struct {
 type HostedSpawnRegistration struct {
 	Form      FormId                              `json:"form"`
 	Key       string                              `json:"key"`
-	HarnessID string                              `json:"harnessId"`
+	HarnessID AdapterId                           `json:"harnessId"`
 	Cwd       string                              `json:"cwd"`
 	Project   string                              `json:"project"`
 	Name      string                              `json:"name"`
@@ -189,8 +189,8 @@ const (
 
 type Lease struct {
 	ID            int64                              `json:"id"`
-	AgentID       string                             `json:"agentId"`
-	OrchID        string                             `json:"orchId"`
+	AgentID       AgentId                            `json:"agentId"`
+	OrchID        OrchId                             `json:"orchId"`
 	Since         float64                            `json:"since"`
 	Until         orchd.Optional[float64]            `json:"until"`
 	ReleaseReason orchd.Optional[LeaseReleaseReason] `json:"releaseReason"`

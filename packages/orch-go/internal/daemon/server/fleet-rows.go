@@ -43,7 +43,7 @@ func leasePayloadFrom(key string, facts shared.LeaseFacts) (types.LeaseStatusPay
 	if err != nil {
 		return types.LeaseStatusPayload{}, err
 	}
-	return types.LeaseStatusPayload{Lease: &types.LeasePayload{HolderId: lease.OrchId, HolderAlive: alive}, LeaseKnown: true}, nil
+	return types.LeaseStatusPayload{Lease: &types.LeasePayload{HolderId: types.AgentId(lease.OrchId), HolderAlive: alive}, LeaseKnown: true}, nil
 }
 
 // formatModel is the model as a `provider/model` spec carrying its thinking level.
@@ -349,7 +349,7 @@ func statusRowFromEntity(
 		AskedBy:       askedByOf(key),
 	}
 	if lease.Lease != nil {
-		row.Lease = &orchd.StatusRowLease{HolderAlive: lease.Lease.HolderAlive, HolderId: lease.Lease.HolderId}
+		row.Lease = &orchd.StatusRowLease{HolderAlive: lease.Lease.HolderAlive, HolderId: string(lease.Lease.HolderId)}
 	}
 	if agentView != nil {
 		rootAgentID := agentView.RootAgentId

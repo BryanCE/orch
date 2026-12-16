@@ -42,8 +42,8 @@ func stampGovernance(ctx context.Context, state *DaemonState, params json.RawMes
 	if self == nil {
 		return schema.Encode(value), nil
 	}
-	value.Set("actor", &schema.Value{Kind: schema.String, Str: self.ID})
-	space, err := selfid.SpaceOfAgent(ctx, db, self.ID)
+	value.Set("actor", &schema.Value{Kind: schema.String, Str: string(self.ID)})
+	space, err := selfid.SpaceOfAgent(ctx, db, string(self.ID))
 	if err != nil {
 		return nil, err
 	}

@@ -27,7 +27,7 @@ func LeadOf(ctx context.Context, db *store.Store, id string) (orchd.Optional[str
 		return orchd.Optional[string]{}, err
 	}
 	if lease != nil {
-		return orchd.Some(lease.OrchID), nil
+		return orchd.Some(string(lease.OrchID)), nil
 	}
 	view, err := db.AgentView(ctx, id)
 	if err != nil {
@@ -156,8 +156,8 @@ func targetPaneFocused(ctx context.Context, backends *registry.Registry, db *sto
 
 // mail is the full text of one message.
 type mail struct {
-	ID   string `json:"id"`
-	Text string `json:"text"`
+	ID   types.DeliveryId `json:"id"`
+	Text string           `json:"text"`
 }
 
 // ReadMail is the full text of one message the caller sent or received, named by its id or the
@@ -181,14 +181,14 @@ func ReadMail(ctx context.Context, db *store.Store, credential orchd.Caller, cod
 		if !ok {
 			continue
 		}
-		if row.Target == caller || payload.From == caller {
+		if row.Target == string(caller) || payload.From == string(caller) {
 			mine = append(mine, mail{ID: row.ID, Text: payload.Text})
 		}
 	}
 	if len(mine) > 1 {
 		ids := make([]string, len(mine))
 		for i, each := range mine {
-			ids[i] = each.ID
+			ids[i] = string(each.ID)
 		}
 		return mail{}, fmt.Errorf("%s names several messages; give more of the id: %s", code, strings.Join(ids, ", "))
 	}
@@ -208,7 +208,7 @@ type messageBody struct {
 
 // queuedMessage is the message orchd queued.
 type queuedMessage struct {
-	ID string `json:"id"`
+	ID types.DeliveryId `json:"id"`
 }
 
 // queueMessage queues a message orchd sends on an agent's behalf: a settled task's result to its
@@ -218,14 +218,14 @@ func queueMessage(ctx context.Context, wake *wakeSignal, db *store.Store, fleet 
 	if err := authority.SpaceWall(ctx, db, row.From, target, fleet.CrossSpace); err != nil {
 		return queuedMessage{}, err
 	}
-	id := util.RandomUUID()
+	id := types.DeliveryId(util.RandomUUID())
 	payload := types.MessagePayload{From: row.From, Sender: row.Sender, Text: row.Text}
 	if err := db.InsertOutboxMessage(ctx, types.OutboxMessageInput{ID: id, Target: target, Payload: payload, CreatedAt: types.Millis(at)}); err != nil {
 		return queuedMessage{}, err
 	}
 	OutboxQueued(ctx, wake, db)
 	if logger != nil {
-		logger.ForCorrelation(id).Info("message.accepted", orchlog.Text("from", row.From), orchlog.Text("target", target))
+		logger.ForCorrelation(types.CorrelationId(id)).Info("message.accepted", orchlog.Text("from", row.From), orchlog.Text("target", target))
 	}
 	return queuedMessage{ID: id}, nil
 }

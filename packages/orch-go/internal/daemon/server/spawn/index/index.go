@@ -654,7 +654,7 @@ func launchPrepared(ctx context.Context, state *server.DaemonState, prepared []t
 		agent, err := launchOne(ctx, state, item, plan, where)
 		if err != nil {
 			recordFailure(func(fields ...types.LogField) {
-				state.Services.Logger.ForAgent(item.Key).Error("spawn.launch-failed", fields...)
+				state.Services.Logger.ForAgent(types.AgentId(item.Key)).Error("spawn.launch-failed", fields...)
 			}, item.Name, err, "launch agent", "launch", notes, &failures)
 			continue
 		}

@@ -103,14 +103,14 @@ func IntakeQueued(ctx context.Context, s *store.Store, params orchd.QueueIntakeB
 	}
 	pack := agent.RootAgentID
 	if params.Space == "" {
-		intakes, err := queue.PackIntakes(ctx, s, pack)
+		intakes, err := queue.PackIntakes(ctx, s, string(pack))
 		return orchd.QueueIntakeResult{Intakes: intakes}, err
 	}
 	var intakes []orchd.PackIntake
 	if params.Close {
-		intakes, err = queue.ClosePackIntake(ctx, s, now, pack, params.Space, params.By)
+		intakes, err = queue.ClosePackIntake(ctx, s, now, string(pack), params.Space, params.By)
 	} else {
-		intakes, err = queue.OpenPackIntake(ctx, s, now, pack, params.Space, params.By)
+		intakes, err = queue.OpenPackIntake(ctx, s, now, string(pack), params.Space, params.By)
 	}
 	return orchd.QueueIntakeResult{Intakes: intakes}, err
 }

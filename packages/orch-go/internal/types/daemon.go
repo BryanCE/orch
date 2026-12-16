@@ -20,8 +20,8 @@ type RpcRequestContext struct {
 
 // UnleasedAgent is an agent without a lease.
 type UnleasedAgent struct {
-	Id   string `json:"id"`
-	Name string `json:"name"`
+	Id   AgentId `json:"id"`
+	Name string  `json:"name"`
 }
 
 // RpcMethod names an RPC method.
@@ -67,7 +67,7 @@ type RpcServer interface {
 	Emit(event NotifyEvent)
 	SubscriberCount() int64
 	StreamPids() []int64
-	Watching(agentId string) bool
+	Watching(agentId AgentId) bool
 	AttachedBridgeCount() int64
 	Transport() string
 	SocketPath() string

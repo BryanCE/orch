@@ -29,7 +29,7 @@ import (
 // promptAction is prompt text bound for a live agent: new work to submit, or a mid-run interjection.
 type promptAction struct {
 	kind types.ControlActionKind
-	id   string
+	id   types.DeliveryId
 	text string
 }
 
@@ -179,12 +179,12 @@ type bridgeMessage interface {
 }
 
 // bridgeDelivery builds the delivery a link takes from its message.
-func bridgeDelivery[Message bridgeMessage](id string, message Message, from func(*orchd.BridgeMessage, Message) error) (orchd.BridgeDelivery, error) {
+func bridgeDelivery[Message bridgeMessage](id types.DeliveryId, message Message, from func(*orchd.BridgeMessage, Message) error) (orchd.BridgeDelivery, error) {
 	var union orchd.BridgeMessage
 	if err := from(&union, message); err != nil {
 		return orchd.BridgeDelivery{}, err
 	}
-	return orchd.BridgeDelivery{Id: id, Message: union}, nil
+	return orchd.BridgeDelivery{Id: string(id), Message: union}, nil
 }
 
 // invoke is the outcome of a delivery that went through, with its acknowledgement mode.
@@ -225,15 +225,14 @@ func deliverPrompt(ctx context.Context, held *links.Held, liveness *processplace
 		}
 		return invoke(types.ControlAckExpected), nil
 	}
-	id := action.id
-	command := adapter.Harness.Message(types.MessageRequest{Key: string(agent.ID), Text: action.text, Id: orchd.Some(id)})
+	command := adapter.Harness.Message(types.MessageRequest{Key: string(agent.ID), Text: action.text, Id: orchd.Some(string(action.id))})
 	if command != nil {
 		if err := runAdapterCommand(ctx, *command, timeouts.AdapterCommandMS, runner); err != nil {
 			return nil, err
 		}
 		return invoke(types.ControlAckNone), nil
 	}
-	return typePrompt(ctx, backends, db, prompts, agent, extension, control.TypedPrompt{ID: action.id, Kind: string(action.kind), Text: action.text})
+	return typePrompt(ctx, backends, db, prompts, agent, extension, control.TypedPrompt{ID: string(action.id), Kind: string(action.kind), Text: action.text})
 }
 
 // typePrompt types the text into the agent's input. A session that reports each prompt it takes acks it that way.
@@ -306,7 +305,7 @@ func deliverAnswer(ctx context.Context, held *links.Held, liveness *processplace
 		return answer("not-asking", fmt.Sprintf("%s is not asking a question", agent.ID)), nil
 	}
 	if !bridged {
-		return typePrompt(ctx, backends, db, prompts, agent, extension, control.TypedPrompt{ID: action.Id, Kind: "answer", Text: action.Text})
+		return typePrompt(ctx, backends, db, prompts, agent, extension, control.TypedPrompt{ID: string(action.Id), Kind: "answer", Text: action.Text})
 	}
 	delivery, err := bridgeDelivery(action.Id, orchd.BridgeMessageAnswer{Action: orchd.BridgeMessageAnswerActionAnswer, Text: action.Text, QuestionId: question.ID, OptionId: action.OptionId}, (*orchd.BridgeMessage).FromBridgeMessageAnswer)
 	if err != nil {
@@ -321,7 +320,7 @@ func deliverAnswer(ctx context.Context, held *links.Held, liveness *processplace
 // deliverModel retargets an agent's model, then confirms the agent actually took it. Orch rules on the
 // allowlist here, once, for every harness, and the agent reports back through the presence control
 // outcome, so a model the harness could not resolve surfaces as an error instead of a false "accepted".
-func deliverModel(ctx context.Context, held *links.Held, liveness *processplace.Liveness, db *store.Store, prompts *control.Prompts, settings types.OrchSettings, catalogue types.ModelCatalogue, agent types.HereAgent, driven driven, requested, id string, timeoutMs int64, now func() time.Time, runner run.Runner) (types.ControlBoundaryOutcome, error) {
+func deliverModel(ctx context.Context, held *links.Held, liveness *processplace.Liveness, db *store.Store, prompts *control.Prompts, settings types.OrchSettings, catalogue types.ModelCatalogue, agent types.HereAgent, driven driven, requested string, id types.DeliveryId, timeoutMs int64, now func() time.Time, runner run.Runner) (types.ControlBoundaryOutcome, error) {
 	adapter, extension := driven.adapter, driven.extension
 	if !shared.TakesModel(adapter, extension) && !takesLinkAction(held, agent, extension, "model") {
 		return answer("no-environment-role", fmt.Sprintf("cannot set the model on %s: adapter %s has no running-session model control and no link that takes one", agent.ID, adapter.Id)), nil
@@ -343,7 +342,7 @@ func deliverModel(ctx context.Context, held *links.Held, liveness *processplace.
 			return nil, err
 		}
 	}
-	outcome, err := prompts.AwaitControlOutcome(ctx, id, float64(timeoutMs))
+	outcome, err := prompts.AwaitControlOutcome(ctx, string(id), float64(timeoutMs))
 	if err != nil {
 		return nil, err
 	}
@@ -358,7 +357,7 @@ func deliverModel(ctx context.Context, held *links.Held, liveness *processplace.
 }
 
 // setAdapterModel runs the adapter's model-control command for the model, when the adapter has one that applies.
-func setAdapterModel(ctx context.Context, adapter types.AgentAdapter, agent types.HereAgent, model, id string, timeoutMs int64, runner run.Runner) error {
+func setAdapterModel(ctx context.Context, adapter types.AgentAdapter, agent types.HereAgent, model string, id types.DeliveryId, timeoutMs int64, runner run.Runner) error {
 	if adapter.ModelControl == nil {
 		return nil
 	}
@@ -370,7 +369,7 @@ func setAdapterModel(ctx context.Context, adapter types.AgentAdapter, agent type
 }
 
 // pushModelToLink sends the model change down the agent's link as a bridge message.
-func pushModelToLink(held *links.Held, agent types.HereAgent, id, model string) error {
+func pushModelToLink(held *links.Held, agent types.HereAgent, id types.DeliveryId, model string) error {
 	delivery, err := bridgeDelivery(id, orchd.BridgeMessageModel{Action: orchd.BridgeMessageModelActionModel, Model: model}, (*orchd.BridgeMessage).FromBridgeMessageModel)
 	if err != nil {
 		return err

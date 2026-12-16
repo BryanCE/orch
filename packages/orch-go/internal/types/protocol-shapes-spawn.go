@@ -8,7 +8,7 @@ type SpawnRegistration struct {
 	Form      FormId                              `json:"form"`
 	Extension orchd.Optional[string]              `json:"extension,omitzero"`
 	Key       string                              `json:"key"`
-	HarnessID string                              `json:"harnessId"`
+	HarnessID AdapterId                           `json:"harnessId"`
 	BackendID orchd.Optional[string]              `json:"backendId,omitzero"`
 	Placed    bool                                `json:"placed"`
 	Handle    orchd.Optional[string]              `json:"handle,omitzero"`

@@ -204,7 +204,7 @@ func restartPipes(ctx context.Context, state *server.DaemonState, agent types.He
 // switchPlan is the session and role a switch to a form rests on.
 type switchPlan struct {
 	target    formRole
-	sessionID string
+	sessionID types.SessionId
 }
 
 // planSwitch is the session and role a switch to `form` rests on, or the first refusal. Nothing of

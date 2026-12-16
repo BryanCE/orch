@@ -18,7 +18,7 @@ type linkModelEvents struct {
 	err     chan error
 }
 
-func (events linkModelEvents) OnApplied(id string) { events.applied <- id }
+func (events linkModelEvents) OnApplied(id types.DeliveryId) { events.applied <- string(id) }
 func (events linkModelEvents) OnOutcome(outcome orchd.ControlOutcomeBody) {
 	events.outcome <- outcome
 	close(events.outcome)

@@ -16,7 +16,7 @@ type TaskScope struct {
 // NewTask is a queued task before persistence.
 type NewTask struct {
 	TaskScope
-	Id         string          `json:"id"`
+	Id         TaskId          `json:"id"`
 	Text       string          `json:"text"`
 	Opts       json.RawMessage `json:"opts"`
 	EnqueuedBy string          `json:"enqueuedBy"`
@@ -28,7 +28,7 @@ type TaskId string
 
 // TaskRow is the store shape of a task; instants are epoch milliseconds.
 type TaskRow struct {
-	Id           string                 `json:"id"`
+	Id           TaskId                 `json:"id"`
 	Text         string                 `json:"text"`
 	Opts         json.RawMessage        `json:"opts"`
 	EnqueuedBy   string                 `json:"enqueuedBy"`
@@ -64,9 +64,9 @@ type ScopeQuery struct {
 
 // TaskScopeSelection is an optional selection of scope dimensions.
 type TaskScopeSelection struct {
-	AgentId string `json:"agentId,omitempty"`
-	PackId  string `json:"packId,omitempty"`
-	SpaceId string `json:"spaceId,omitempty"`
+	AgentId AgentId `json:"agentId,omitempty"`
+	PackId  PackId  `json:"packId,omitempty"`
+	SpaceId SpaceId `json:"spaceId,omitempty"`
 }
 
 // TaskOptions are the validated options for a queued task.

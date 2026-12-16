@@ -83,7 +83,7 @@ func launchPolicy(services types.DaemonServices, request types.LaunchRequest, re
 	if err != nil {
 		return types.LaunchPolicy{}, err
 	}
-	return types.LaunchPolicy{Workers: workers, Tools: tools, Env: env, PreferredModels: preferredModels, Extension: extension.Id, Worker: request.Worker}, nil
+	return types.LaunchPolicy{Workers: workers, Tools: tools, Env: env, PreferredModels: preferredModels, Extension: string(extension.Id), Worker: request.Worker}, nil
 }
 
 // RefreshShim brings a harness's shim up to the global file's settings. A launch does it through PrepareLaunch;
@@ -137,7 +137,7 @@ func PrepareRelaunch(ctx context.Context, state *server.DaemonState, view orchd.
 		if err != nil {
 			return types.LaunchPolicy{}, err
 		}
-		launch.Extension = extension.Id
+		launch.Extension = string(extension.Id)
 	}
 	return launch, nil
 }

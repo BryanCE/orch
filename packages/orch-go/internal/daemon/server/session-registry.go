@@ -122,7 +122,7 @@ func plexerRegistrationWarning(backends *registry.Registry, plexerID, plexerVers
 type callerFacts struct {
 	claim       orchd.SessionClaim
 	verified    verifiedProcess
-	harness     string
+	harness     types.AdapterId
 	cwd         string
 	environment claimedEnvironment
 }
@@ -145,7 +145,7 @@ func getCallerFacts(ctx context.Context, backends *registry.Registry, db *store.
 		return callerFacts{}, err
 	}
 	plexer := backends.DetectPlexer(ctx, shared.PlexerEnv(claim.PlexerEnv), clock, run.Exec)
-	return callerFacts{claim: claim, verified: verified, harness: harness, cwd: cwd, environment: claimedEnvironmentFor(claim, host, plexer)}, nil
+	return callerFacts{claim: claim, verified: verified, harness: types.AdapterId(harness), cwd: cwd, environment: claimedEnvironmentFor(claim, host, plexer)}, nil
 }
 
 func enclosingIdentity(ctx context.Context, db *store.Store, id string) (orchd.RegisteredSession, error) {
@@ -197,11 +197,11 @@ func registerSession(ctx context.Context, state *DaemonState, params orchd.Sessi
 	if err != nil {
 		return orchd.RegisteredSession{}, err
 	}
-	if err := registration.PlaceSession(ctx, db, string(identityResult.ID), input); err != nil {
+	if err := registration.PlaceSession(ctx, db, identityResult.ID, input); err != nil {
 		return orchd.RegisteredSession{}, err
 	}
 	if identityResult.Repointed && logger != nil {
-		logger.Info("session.repointed", orchlog.Text("agentId", string(identityResult.ID)), orchlog.Text("harnessId", facts.harness))
+		logger.Info("session.repointed", orchlog.Text("agentId", string(identityResult.ID)), orchlog.Text("harnessId", string(facts.harness)))
 	}
 	warning := plexerRegistrationWarning(state.Backends, facts.environment.plexerID, facts.environment.plexerVersion)
 	unleased, err := unleasedOrphans(ctx, state, db, alreadyRegistered == nil)
@@ -233,7 +233,7 @@ func unleasedOrphans(ctx context.Context, state *DaemonState, db *store.Store, f
 		return nil, err
 	}
 	for _, orphan := range orphans {
-		unleased = append(unleased, orchd.Orphan{Id: orphan.Id, Name: orphan.Name})
+		unleased = append(unleased, orchd.Orphan{Id: string(orphan.Id), Name: orphan.Name})
 	}
 	return unleased, nil
 }

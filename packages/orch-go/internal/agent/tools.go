@@ -88,7 +88,7 @@ func (askTool) Parameters() json.RawMessage {
 
 // Execute asks the orchestrator and returns its answer. The question is recorded as this agent's asking state
 // while it waits; the state the agent had before is restored when the call ends, answered or not.
-func (tool askTool) Execute(_ string, raw json.RawMessage, _ json.RawMessage, _ json.RawMessage, harnessCtx types.HarnessContext) json.RawMessage {
+func (tool askTool) Execute(_ types.ToolCallId, raw json.RawMessage, _ json.RawMessage, _ json.RawMessage, harnessCtx types.HarnessContext) json.RawMessage {
 	var params askParams
 	if json.Unmarshal(raw, &params) != nil {
 		return tool.timedOut()
@@ -273,7 +273,7 @@ func buildModelSelectHook(presence *agentPresence) func(json.RawMessage, types.H
 					withPresenceLock(presence, func() {
 						presence.State.Model = &orchd.ModelRef{Provider: provider, Id: id}
 					})
-					presence.report("presence.model-select-control-failed", presence.ModelControl.OnModelSelect(resolvedModel{Provider: provider, ID: id}))
+					presence.report("presence.model-select-control-failed", presence.ModelControl.OnModelSelect(resolvedModel{Provider: provider, ID: types.ModelId(id)}))
 				}
 			}
 		}
@@ -470,7 +470,7 @@ func notificationAgent(state agentPresenceState) orchd.Optional[string] {
 	if state.Label.Set {
 		return state.Label
 	}
-	return orchd.Some(state.Agent)
+	return orchd.Some(string(state.Agent))
 }
 
 // notificationFor builds the state-change notification for the agent whose presence state is state.

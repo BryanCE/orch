@@ -111,7 +111,7 @@ func liveWorktreePaths(ctx context.Context, db *store.Store, book *presence.Book
 	if err != nil {
 		return nil, err
 	}
-	ids := []string{}
+	ids := []types.AgentId{}
 	for _, agent := range agents {
 		if entry, ok := entries[agent.ID]; ok && entry.Liveness != orchd.LivenessDead {
 			ids = append(ids, agent.ID)

@@ -67,7 +67,7 @@ func (g storeGuard) Gate(ctx context.Context, action types.GrantAction, by orchd
 	if err != nil {
 		return types.GateVerdict{}, err
 	}
-	return types.GateVerdict{Granted: false, RequestID: request.Id}, nil
+	return types.GateVerdict{Granted: false, RequestID: types.RequestId(request.Id)}, nil
 }
 func (g storeGuard) Spend(ctx context.Context, action types.GrantAction, by orchd.Optional[string]) (bool, error) {
 	spent := false

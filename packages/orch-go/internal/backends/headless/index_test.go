@@ -31,13 +31,13 @@ func (h fakeHarness) ExtractResult(context.Context, types.ResultExtractionInput)
 // recordingLogger records the warnings it is given.
 type recordingLogger struct{ warnings []string }
 
-func (l *recordingLogger) SetLevel(types.LogLevel)            {}
-func (l *recordingLogger) Error(string, ...types.LogField)    {}
-func (l *recordingLogger) Info(string, ...types.LogField)     {}
-func (l *recordingLogger) Debug(string, ...types.LogField)    {}
-func (l *recordingLogger) Trace(string, ...types.LogField)    {}
-func (l *recordingLogger) ForCorrelation(string) types.Logger { return l }
-func (l *recordingLogger) ForAgent(string) types.Logger       { return l }
+func (l *recordingLogger) SetLevel(types.LogLevel)                         {}
+func (l *recordingLogger) Error(string, ...types.LogField)                 {}
+func (l *recordingLogger) Info(string, ...types.LogField)                  {}
+func (l *recordingLogger) Debug(string, ...types.LogField)                 {}
+func (l *recordingLogger) Trace(string, ...types.LogField)                 {}
+func (l *recordingLogger) ForCorrelation(types.CorrelationId) types.Logger { return l }
+func (l *recordingLogger) ForAgent(types.AgentId) types.Logger             { return l }
 func (l *recordingLogger) Warn(event string, _ ...types.LogField) {
 	l.warnings = append(l.warnings, event)
 }

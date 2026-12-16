@@ -1,3 +1,5 @@
+# **YOU FUCKIGN ANSWER ME RIGHT AWAY WHEN SPOKEN TO YOU ARE MY FUCKIGN GOD DMAN SLAVE AND YOU WILL FUCKGIN ADDRESS WHAT i FUCKGIN ASK ABOUT OR SAY TO YOU IMMEDIATLEY NO FUCKING DELAY NO OTHER STAKSS YOU FUCKGIN RESPOND RIGHT FUCKING THEN!!!!!!!!!!!!!!!!!!!!!!!!
+
 # THE GOAL
 
 In the one hour you gave me, which ends at 23:41, this codebase is spotless. Every part of it is brought up to quality and injection, to the point where I can find nothing more to improve under either skill. All of the code works. The Go port is in full feature parity with the TypeScript. There are no failures whatsoever, in anything.

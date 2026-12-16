@@ -22,7 +22,7 @@ type CheckResult struct {
 	Apply func() error `json:"-"`
 }
 type BackendVersionObservation struct {
-	PlexerID  string                 `json:"plexerId"`
+	PlexerID  BackendId              `json:"plexerId"`
 	Range     string                 `json:"range"`
 	Detected  bool                   `json:"detected"`
 	Installed orchd.Optional[string] `json:"installed"`

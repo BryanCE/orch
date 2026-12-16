@@ -33,7 +33,7 @@ func TestSpawnExtensionUsesVersionRole(t *testing.T) {
 	}
 	chosen := "plugin"
 	got, err := shared.SpawnExtension(adapter, orchd.Some(chosen), 321, func(reason string) error { return fmt.Errorf("%s", reason) })
-	if err != nil || got.Id != chosen {
+	if err != nil || string(got.Id) != chosen {
 		t.Fatalf("SpawnExtension = %+v, %v", got, err)
 	}
 	if fake.calls != 1 || fake.timeout != 321 {
@@ -49,7 +49,7 @@ func TestSpawnExtensionWithoutVersionRole(t *testing.T) {
 	}
 	chosen := "plugin"
 	got, err := shared.SpawnExtension(adapter, orchd.Some(chosen), 321, func(reason string) error { return fmt.Errorf("%s", reason) })
-	if err != nil || got.Id != chosen {
+	if err != nil || string(got.Id) != chosen {
 		t.Fatalf("SpawnExtension without version role = %+v, %v", got, err)
 	}
 }

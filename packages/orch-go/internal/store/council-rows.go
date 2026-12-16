@@ -52,7 +52,7 @@ func (s *Store) CouncilAt(ctx context.Context, directory string) (*types.Council
 }
 
 // CouncilMembersOf returns the agents that sit on a council, by name.
-func (s *Store) CouncilMembersOf(ctx context.Context, councilID string) ([]types.CouncilMember, error) {
+func (s *Store) CouncilMembersOf(ctx context.Context, councilID types.CouncilId) ([]types.CouncilMember, error) {
 	return queryRows(ctx, s.db, stmt("SELECT agent_id, name FROM council_members WHERE council_id = ? ORDER BY name", councilID), func(scan scanRow) (types.CouncilMember, error) {
 		var value types.CouncilMember
 		err := scan(&value.AgentId, &value.Name)
@@ -61,13 +61,13 @@ func (s *Store) CouncilMembersOf(ctx context.Context, councilID string) ([]types
 }
 
 // CloseCouncil closes a council. A closed council takes no further round.
-func (s *Store) CloseCouncil(ctx context.Context, councilID string, now int64) error {
+func (s *Store) CloseCouncil(ctx context.Context, councilID types.CouncilId, now int64) error {
 	_, err := s.db.Exec(ctx, stmt("UPDATE councils SET closed_at = ? WHERE id = ? AND closed_at IS NULL", now, councilID))
 	return err
 }
 
 // LastRound returns the number of the council's newest round, or 0 before its first.
-func (s *Store) LastRound(ctx context.Context, councilID string) (int64, error) {
+func (s *Store) LastRound(ctx context.Context, councilID types.CouncilId) (int64, error) {
 	var round sql.NullInt64
 	err := s.db.QueryRow(ctx, stmt("SELECT MAX(round) FROM council_reviews WHERE council_id = ?", councilID))(&round)
 	if err != nil {
@@ -82,7 +82,7 @@ func (s *Store) LastRound(ctx context.Context, councilID string) (int64, error) 
 // AskReview records that a round's prompt went to a member.
 type ReviewRequest struct {
 	DispatchID string
-	CouncilID  string
+	CouncilID  types.CouncilId
 	Round      int64
 	Member     string
 	AskedAt    int64
@@ -129,7 +129,7 @@ func (s *Store) ScoreReview(ctx context.Context, dispatchID string, now int64, o
 }
 
 // CouncilReviewsOf returns every review of a council, by round and then by member.
-func (s *Store) CouncilReviewsOf(ctx context.Context, councilID string) ([]types.ReviewRecord, error) {
+func (s *Store) CouncilReviewsOf(ctx context.Context, councilID types.CouncilId) ([]types.ReviewRecord, error) {
 	return queryRows(ctx, s.db, stmt("SELECT dispatch_id, council_id, round, member, asked_at, score, problem, scored_at FROM council_reviews WHERE council_id = ? ORDER BY round, member", councilID), func(scan scanRow) (types.ReviewRecord, error) {
 		var value types.ReviewRecord
 		var verdict reviewVerdict

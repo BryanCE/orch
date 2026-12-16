@@ -33,12 +33,12 @@ type chromeOutcome struct {
 type adoptedAgent = orchd.AdoptedAgent
 
 // liveRecordedProcess reports whether the process recorded for an agent is alive, wherever it runs.
-func liveRecordedProcess(ctx context.Context, liveness *processplace.Liveness, db *store.Store, agentID string) (bool, error) {
+func liveRecordedProcess(ctx context.Context, liveness *processplace.Liveness, db *store.Store, agentID types.AgentId) (bool, error) {
 	linked, err := db.LinkedHosts(ctx)
 	if err != nil {
 		return false, err
 	}
-	return liveness.AgentIsLive(ctx, types.AgentId(agentID), linked)
+	return liveness.AgentIsLive(ctx, agentID, linked)
 }
 
 // actorOrDie is the orch a lease verb acts as. A caller with no registered identity holds nothing.
@@ -84,10 +84,10 @@ func displayName(row types.AgentRow) string {
 	if row.Name != "" {
 		return row.Name
 	}
-	return row.ID
+	return string(row.ID)
 }
 
-func liveDescendants(ctx context.Context, db *store.Store, parentID string, result []types.AgentRow) ([]types.AgentRow, error) {
+func liveDescendants(ctx context.Context, db *store.Store, parentID types.AgentId, result []types.AgentRow) ([]types.AgentRow, error) {
 	children, err := db.ChildrenOf(ctx, parentID)
 	if err != nil {
 		return nil, err
@@ -104,7 +104,7 @@ func liveDescendants(ctx context.Context, db *store.Store, parentID string, resu
 	return result, nil
 }
 
-func allDescendants(ctx context.Context, db *store.Store, parentID string, result []types.AgentRow) ([]types.AgentRow, error) {
+func allDescendants(ctx context.Context, db *store.Store, parentID types.AgentId, result []types.AgentRow) ([]types.AgentRow, error) {
 	children, err := db.ChildrenOf(ctx, parentID)
 	if err != nil {
 		return nil, err
@@ -122,14 +122,14 @@ func allDescendants(ctx context.Context, db *store.Store, parentID string, resul
 // assertNotHeldByLiveForeignOrch is C3 - the one place that answers "may this orch drive that agent?".
 // Mutual exclusion, never authorization: only a LIVE foreign holder excludes, and only a deliberate
 // --steal takes an agent from one.
-func assertNotHeldByLiveForeignOrch(ctx context.Context, liveness *processplace.Liveness, db *store.Store, row types.AgentRow, holderID string, orchID string, opts types.LeaseOptions) error {
+func assertNotHeldByLiveForeignOrch(ctx context.Context, liveness *processplace.Liveness, db *store.Store, row types.AgentRow, holderID types.OrchId, orchID types.OrchId, opts types.LeaseOptions) error {
 	if orchID != "" && holderID == orchID {
 		return nil
 	}
 	if opts.Steal.Set && opts.Steal.Value {
 		return nil
 	}
-	live, err := liveRecordedProcess(ctx, liveness, db, holderID)
+	live, err := liveRecordedProcess(ctx, liveness, db, types.AgentId(holderID))
 	if err != nil {
 		return err
 	}
@@ -146,7 +146,7 @@ func assertNotHeldByLiveForeignOrch(ctx context.Context, liveness *processplace.
 // a stale row, and refusing to release it strands the agent permanently - every driving verb is gated on
 // that same lease, so detach is the only way out and must never be blocked by the thing it exists to
 // clear. C4: taking it from a LIVE orch is deliberate, and that is what --steal is.
-func detachAgent(ctx context.Context, liveness *processplace.Liveness, db *store.Store, target, orchID string, opts types.LeaseOptions) (wire.DetachResult, error) {
+func detachAgent(ctx context.Context, liveness *processplace.Liveness, db *store.Store, target string, orchID types.OrchId, opts types.LeaseOptions) (wire.DetachResult, error) {
 	now := opts.Now
 	row, err := resolveTarget(ctx, db, target)
 	if err != nil {
@@ -157,22 +157,22 @@ func detachAgent(ctx context.Context, liveness *processplace.Liveness, db *store
 		return wire.DetachResult{}, err
 	}
 	if lease == nil {
-		return wire.DetachResult{Id: row.ID, Name: displayName(row), Released: false}, nil
+		return wire.DetachResult{Id: string(row.ID), Name: displayName(row), Released: false}, nil
 	}
 	if lease.OrchID != orchID {
-		if err := assertNotHeldByLiveForeignOrch(ctx, liveness, db, row, lease.OrchID, string(orchID), opts); err != nil {
+		if err := assertNotHeldByLiveForeignOrch(ctx, liveness, db, row, lease.OrchID, orchID, opts); err != nil {
 			return wire.DetachResult{}, err
 		}
 		// Closed as "expired", not "released": no caller held it to release.
 		if err := db.ExpireLease(ctx, row.ID, now); err != nil {
 			return wire.DetachResult{}, err
 		}
-		return wire.DetachResult{Id: row.ID, Name: displayName(row), Released: true}, nil
+		return wire.DetachResult{Id: string(row.ID), Name: displayName(row), Released: true}, nil
 	}
-	if err := db.ReleaseLease(ctx, row.ID, orchID, now, nil); err != nil {
+	if err := db.ReleaseLease(ctx, row.ID, string(orchID), now, nil); err != nil {
 		return wire.DetachResult{}, err
 	}
-	return wire.DetachResult{Id: row.ID, Name: displayName(row), Released: true}, nil
+	return wire.DetachResult{Id: string(row.ID), Name: displayName(row), Released: true}, nil
 }
 
 // adoptAgent adopts an unleased agent, one whose holder is no longer alive, or - with --steal - one a
@@ -187,7 +187,7 @@ func adoptAgent(ctx context.Context, liveness *processplace.Liveness, db *store.
 	if row.Ending != nil {
 		return adoptedAgent{}, fmt.Errorf("%s has ended and cannot be adopted.", displayName(row))
 	}
-	if row.ID == string(orchID) {
+	if row.ID == orchID {
 		return adoptedAgent{}, fmt.Errorf("Cannot adopt the calling orch agent %s.", displayName(row))
 	}
 	if !row.SpawnedBy.Set {
@@ -197,34 +197,34 @@ func adoptAgent(ctx context.Context, liveness *processplace.Liveness, db *store.
 	if err != nil {
 		return adoptedAgent{}, err
 	}
-	if lease != nil && lease.OrchID == string(orchID) {
-		return adoptedAgent{Id: row.ID, Name: displayName(row), Adopted: false}, nil
+	if lease != nil && lease.OrchID == types.OrchId(orchID) {
+		return adoptedAgent{Id: string(row.ID), Name: displayName(row), Adopted: false}, nil
 	}
 	if lease != nil {
-		if err := assertNotHeldByLiveForeignOrch(ctx, liveness, db, row, lease.OrchID, string(orchID), opts); err != nil {
+		if err := assertNotHeldByLiveForeignOrch(ctx, liveness, db, row, lease.OrchID, types.OrchId(orchID), opts); err != nil {
 			return adoptedAgent{}, err
 		}
 	}
 	if _, err := db.AdoptLease(ctx, row.ID, string(orchID), now); err != nil {
 		return adoptedAgent{}, err
 	}
-	return adoptedAgent{Id: row.ID, Name: displayName(row), Adopted: true}, nil
+	return adoptedAgent{Id: string(row.ID), Name: displayName(row), Adopted: true}, nil
 }
 
 // renameTarget renames an agent in the store. C4f - an agent may rename ITSELF with no lease in force,
 // because acting on itself is not driving. Renaming ANOTHER agent is driving, so it meets the same
 // live-foreign-holder gate as dispatch/message/model/reset.
-func renameTarget(ctx context.Context, liveness *processplace.Liveness, db *store.Store, book *presence.Book, target string, callerID string, name string) (orchd.LeaseResult, error) {
+func renameTarget(ctx context.Context, liveness *processplace.Liveness, db *store.Store, book *presence.Book, target string, callerID types.AgentId, name string) (orchd.LeaseResult, error) {
 	row, err := resolveTarget(ctx, db, target)
 	if err != nil {
 		return orchd.LeaseResult{}, err
 	}
 	if callerID == "" || row.ID != callerID {
-		if err := assertRenameAllowed(ctx, liveness, db, row, types.AgentId(callerID)); err != nil {
+		if err := assertRenameAllowed(ctx, liveness, db, row, callerID); err != nil {
 			return orchd.LeaseResult{}, err
 		}
 	}
-	if err := assertNameFreeFor(ctx, db, book, types.AgentId(row.ID), name); err != nil {
+	if err := assertNameFreeFor(ctx, db, book, row.ID, name); err != nil {
 		return orchd.LeaseResult{}, err
 	}
 	renamed, err := db.RenameAgent(ctx, row.ID, name)
@@ -234,7 +234,7 @@ func renameTarget(ctx context.Context, liveness *processplace.Liveness, db *stor
 	if !renamed {
 		return orchd.LeaseResult{}, fmt.Errorf("No agent matches \"%s\".", target)
 	}
-	return orchd.LeaseResult{Id: row.ID, Name: name}, nil
+	return orchd.LeaseResult{Id: string(row.ID), Name: name}, nil
 }
 
 // assertRenameAllowed refuses renaming another agent whose lease a live foreign orch holds.
@@ -243,7 +243,7 @@ func assertRenameAllowed(ctx context.Context, liveness *processplace.Liveness, d
 	if err != nil || lease == nil {
 		return err
 	}
-	return assertNotHeldByLiveForeignOrch(ctx, liveness, db, row, lease.OrchID, string(callerID), types.LeaseOptions{})
+	return assertNotHeldByLiveForeignOrch(ctx, liveness, db, row, lease.OrchID, types.OrchId(callerID), types.LeaseOptions{})
 }
 
 // assertNameFreeFor refuses a name a live agent in the same space as agentID holds.
@@ -322,7 +322,7 @@ func reapResolved(ctx context.Context, db *store.Store, prompts *control.Prompts
 	if err := presence.ReapAgentRecord(ctx, db, prompts, row.ID); err != nil {
 		return orchd.LeaseResult{}, err
 	}
-	return orchd.LeaseResult{Id: row.ID, Name: displayName(row)}, nil
+	return orchd.LeaseResult{Id: string(row.ID), Name: displayName(row)}, nil
 }
 
 // reapCandidates classifies a candidate without reading the store or inspecting processes.
@@ -354,12 +354,12 @@ func reapCandidates(rows []orchd.ReapCandidate) ([]orchd.ReapCandidate, error) {
 	return candidates, nil
 }
 
-func reapOwnership(ctx context.Context, liveness *processplace.Liveness, directory types.OrchDir, db *store.Store, agentID, callerID string) (orchd.ReapOwnership, error) {
+func reapOwnership(ctx context.Context, liveness *processplace.Liveness, directory types.OrchDir, db *store.Store, agentID, callerID types.AgentId) (orchd.ReapOwnership, error) {
 	linked, err := db.LinkedHosts(ctx)
 	if err != nil {
 		return orchd.ReapOwnership{}, err
 	}
-	drive := agent.DeriveDriveState(ctx, liveness, agentID, types.DriveStateOptions{Directory: orchd.Some(directory), CurrentOrchID: orchd.Some(callerID)}, db, linked)
+	drive := agent.DeriveDriveState(ctx, liveness, agentID, types.DriveStateOptions{Directory: orchd.Some(directory), CurrentOrchID: orchd.Some(string(callerID))}, db, linked)
 	switch drive.Kind {
 	case orchd.DriveStateKindLeased:
 		var ownership orchd.ReapOwnership
@@ -382,7 +382,7 @@ func reapOwnership(ctx context.Context, liveness *processplace.Liveness, directo
 	}
 }
 
-func classifiedReapCandidates(ctx context.Context, liveness *processplace.Liveness, directory types.OrchDir, db *store.Store, callerID string) ([]orchd.ReapCandidate, error) {
+func classifiedReapCandidates(ctx context.Context, liveness *processplace.Liveness, directory types.OrchDir, db *store.Store, callerID types.AgentId) ([]orchd.ReapCandidate, error) {
 	live, err := db.LiveAgents(ctx)
 	if err != nil {
 		return nil, err
@@ -401,9 +401,9 @@ func classifiedReapCandidates(ctx context.Context, liveness *processplace.Livene
 			return nil, err
 		}
 		inputs = append(inputs, orchd.ReapCandidate{
-			Id:          row.ID,
+			Id:          string(row.ID),
 			Name:        displayName(row),
-			HarnessId:   row.HarnessID,
+			HarnessId:   string(row.HarnessID),
 			CreatedAt:   row.CreatedAt,
 			Ownership:   ownership,
 			ProcessLive: processLive,
@@ -418,7 +418,7 @@ func Detach(ctx context.Context, state *server.DaemonState, params wire.DetachPa
 	if err != nil {
 		return wire.DetachResult{}, err
 	}
-	return detachAgent(ctx, state.Liveness, state.Store.Get(), params.Target, actor, types.LeaseOptions{Now: state.Clock().UnixMilli(), Steal: params.Steal})
+	return detachAgent(ctx, state.Liveness, state.Store.Get(), params.Target, types.OrchId(actor), types.LeaseOptions{Now: state.Clock().UnixMilli(), Steal: params.Steal})
 }
 
 // Adopt adopts the named targets. `--all` adopts every orphan. A live holder's agent and a root (a
@@ -465,7 +465,7 @@ func adoptAllOrphans(ctx context.Context, state *server.DaemonState, orchID type
 	}
 	results := []adoptedAgent{}
 	for _, row := range live {
-		if row.ID == string(orchID) {
+		if row.ID == orchID {
 			continue
 		}
 		orphan, err := authority.IsOrphan(ctx, state.Liveness, db, row)
@@ -492,7 +492,7 @@ func Orphans(ctx context.Context, state *server.DaemonState) (wire.OrphansResult
 	}
 	agents := make([]orchd.Orphan, 0, len(orphans))
 	for _, orphan := range orphans {
-		agents = append(agents, orchd.Orphan{Id: orphan.Id, Name: orphan.Name})
+		agents = append(agents, orchd.Orphan{Id: string(orphan.Id), Name: orphan.Name})
 	}
 	return wire.OrphansResult{Agents: agents}, nil
 }
@@ -501,7 +501,7 @@ func Orphans(ctx context.Context, state *server.DaemonState) (wire.OrphansResult
 // on a linked host is renamed by that host's orchd in its own store and pane. A border that could not
 // follow is reported, and never undoes the rename.
 func Rename(ctx context.Context, state *server.DaemonState, params wire.RenameParams) (wire.RenameResult, error) {
-	renamed, err := renameTarget(ctx, state.Liveness, state.Store.Get(), state.Presence, params.Target, params.Actor, params.Name)
+	renamed, err := renameTarget(ctx, state.Liveness, state.Store.Get(), state.Presence, params.Target, types.AgentId(params.Actor), params.Name)
 	if err != nil {
 		return wire.RenameResult{}, err
 	}
@@ -563,7 +563,7 @@ func showName(ctx context.Context, state *server.DaemonState, here types.HereAge
 
 func chromeFailed(state *server.DaemonState, here types.HereAgent, route *dispatch.TargetRoute, cause error) chromeOutcome {
 	message := cause.Error()
-	state.Services.Logger.ForAgent(string(here.ID)).Warn("rename.chrome-failed", orchlog.Text("handle", fmt.Sprint(route.Handle)), orchlog.Text("error", message))
+	state.Services.Logger.ForAgent(here.ID).Warn("rename.chrome-failed", orchlog.Text("handle", fmt.Sprint(route.Handle)), orchlog.Text("error", message))
 	return chromeOutcome{Chrome: orchd.ChromeStateFailed, ChromeError: orchd.Some(message)}
 }
 
@@ -573,7 +573,7 @@ func ReapCandidateList(ctx context.Context, state *server.DaemonState, params wi
 	if err != nil {
 		return wire.ReapCandidatesResult{}, err
 	}
-	candidates, err := classifiedReapCandidates(ctx, state.Liveness, state.Directory, state.Store.Get(), actor)
+	candidates, err := classifiedReapCandidates(ctx, state.Liveness, state.Directory, state.Store.Get(), types.AgentId(actor))
 	if err != nil {
 		return wire.ReapCandidatesResult{}, err
 	}
@@ -589,12 +589,12 @@ func reapAnywhere(ctx context.Context, state *server.DaemonState, target string,
 	if err != nil {
 		return orchd.LeaseResult{}, err
 	}
-	return atAgentHost(ctx, state, row.ID, agentHostActs[orchd.LeaseResult]{
+	return atAgentHost(ctx, state, string(row.ID), agentHostActs[orchd.LeaseResult]{
 		Here: func(ctx context.Context, _ types.HereAgent) (orchd.LeaseResult, error) {
-			return reapAgent(ctx, state.Liveness, db, state.Control, row.ID)
+			return reapAgent(ctx, state.Liveness, db, state.Control, string(row.ID))
 		},
 		There: func(ctx context.Context, hostLink *link.HostLink, _ types.LinkedHost) (orchd.LeaseResult, error) {
-			request, err := orchd.NewPeerDriveReap(orchd.PeerDriveReap{Action: orchd.PeerDriveReapActionReap, Key: row.ID, Actor: orchd.NonEmpty(actor)})
+			request, err := orchd.NewPeerDriveReap(orchd.PeerDriveReap{Action: orchd.PeerDriveReapActionReap, Key: string(row.ID), Actor: orchd.NonEmpty(actor)})
 			if err != nil {
 				return orchd.LeaseResult{}, err
 			}
@@ -630,7 +630,7 @@ func Reap(ctx context.Context, state *server.DaemonState, params wire.ReapParams
 		if err != nil {
 			return wire.ReapResult{}, err
 		}
-		candidates, err := classifiedReapCandidates(ctx, state.Liveness, state.Directory, state.Store.Get(), actor)
+		candidates, err := classifiedReapCandidates(ctx, state.Liveness, state.Directory, state.Store.Get(), types.AgentId(actor))
 		if err != nil {
 			return wire.ReapResult{}, err
 		}

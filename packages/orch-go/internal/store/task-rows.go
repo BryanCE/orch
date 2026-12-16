@@ -30,7 +30,7 @@ func taskRecord(row TasksRow) (types.TaskRow, error) {
 	if err != nil {
 		return types.TaskRow{}, err
 	}
-	return types.TaskRow{Id: row.ID, Text: row.Text, Opts: opts, EnqueuedBy: row.EnqueuedBy, ScopeAgentId: row.ScopeAgentID, ScopePackId: row.ScopePackID, ScopeSpaceId: row.ScopeSpaceID, CreatedAt: row.CreatedAt}, nil
+	return types.TaskRow{Id: types.TaskId(row.ID), Text: row.Text, Opts: opts, EnqueuedBy: row.EnqueuedBy, ScopeAgentId: row.ScopeAgentID, ScopePackId: row.ScopePackID, ScopeSpaceId: row.ScopeSpaceID, CreatedAt: row.CreatedAt}, nil
 }
 
 type TaskAttemptRow struct {

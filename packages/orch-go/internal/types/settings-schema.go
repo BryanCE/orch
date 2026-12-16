@@ -9,7 +9,7 @@ import (
 
 // NotifyEntry is one configured notification sink.
 type NotifyEntry struct {
-	ID      string                 `json:"id"`
+	ID      NotifySinkId           `json:"id"`
 	On      []orchd.AgentState     `json:"on,omitempty"`
 	URL     orchd.Optional[string] `json:"url,omitzero"`
 	Command *NotifyCommand         `json:"command,omitempty"`

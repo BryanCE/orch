@@ -55,7 +55,7 @@ type Recipient struct {
 	Name        string                 `json:"name"`
 	Harness     orchd.Optional[string] `json:"harness"`
 	Multiplexer orchd.Optional[string] `json:"multiplexer"`
-	TransportID string                 `json:"transportId"`
+	TransportID AgentId                `json:"transportId"`
 }
 
 // ShimScope is the filesystem scope a shim invocation is allowed.
@@ -98,7 +98,7 @@ type ExtensionName string
 
 // SelfIdentity is the orch identity for one session.
 type SelfIdentity struct {
-	ID string `json:"id"`
+	ID AgentId `json:"id"`
 }
 
 // AmbiguousCandidate is one candidate an ambiguous target matched.

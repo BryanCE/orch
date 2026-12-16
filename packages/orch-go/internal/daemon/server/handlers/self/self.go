@@ -31,13 +31,13 @@ func CallerSelf(ctx context.Context, db *store.Store, book *presence.Book, param
 	if self == nil {
 		return result, nil
 	}
-	result.Id = orchd.Some(self.ID)
-	space, err := selfid.SpaceOfAgent(ctx, db, self.ID)
+	result.Id = orchd.Some(string(self.ID))
+	space, err := selfid.SpaceOfAgent(ctx, db, string(self.ID))
 	if err != nil {
 		return orchd.SelfResult{}, err
 	}
 	result.Space = space
-	result.View, err = db.AgentView(ctx, self.ID)
+	result.View, err = db.AgentView(ctx, string(self.ID))
 	if err != nil {
 		return orchd.SelfResult{}, err
 	}

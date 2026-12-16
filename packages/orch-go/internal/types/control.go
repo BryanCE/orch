@@ -19,16 +19,16 @@ const (
 
 // ControlRun is a run action.
 type ControlRun struct {
-	Text string `json:"text"`
-	Id   string `json:"id"`
+	Text string     `json:"text"`
+	Id   DeliveryId `json:"id"`
 }
 
 func (ControlRun) Kind() ControlActionKind { return ControlActionRun }
 
 // ControlMessage is a message action.
 type ControlMessage struct {
-	Text string `json:"text"`
-	Id   string `json:"id"`
+	Text string     `json:"text"`
+	Id   DeliveryId `json:"id"`
 }
 
 func (ControlMessage) Kind() ControlActionKind { return ControlActionMessage }
@@ -37,15 +37,15 @@ func (ControlMessage) Kind() ControlActionKind { return ControlActionMessage }
 type ControlAnswer struct {
 	Text     string                 `json:"text"`
 	OptionId orchd.Optional[string] `json:"optionId"`
-	Id       string                 `json:"id"`
+	Id       DeliveryId             `json:"id"`
 }
 
 func (ControlAnswer) Kind() ControlActionKind { return controlActionAnswer }
 
 // ControlModel is a model action.
 type ControlModel struct {
-	Model string `json:"model"`
-	Id    string `json:"id"`
+	Model string     `json:"model"`
+	Id    DeliveryId `json:"id"`
 }
 
 func (ControlModel) Kind() ControlActionKind { return controlActionModel }

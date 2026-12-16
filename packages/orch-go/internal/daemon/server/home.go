@@ -43,7 +43,7 @@ func OpenHome(ctx context.Context, state *DaemonState, request types.OpenHomeReq
 		return types.CreatedHome[types.BackendHandle]{}, err
 	}
 	err = recordSubjectHome(ctx, state.Store.Get(), guard, subjectHomeRecord{
-		subject: request.Subject, plexerID: request.PlexerId, handle: created.Coordinate, grant: request.Grant, actor: request.Actor,
+		subject: request.Subject, plexerID: string(request.PlexerId), handle: created.Coordinate, grant: request.Grant, actor: request.Actor,
 		at: state.Clock(),
 	})
 	if err != nil {

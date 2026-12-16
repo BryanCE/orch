@@ -52,7 +52,7 @@ func selfKindOf(ctx context.Context, db *store.Store, credential orchd.Caller) (
 	if self == nil {
 		return orchd.CallerKindSession, nil
 	}
-	row, err := db.AgentByID(ctx, self.ID)
+	row, err := db.AgentByID(ctx, string(self.ID))
 	if err != nil {
 		return "", err
 	}

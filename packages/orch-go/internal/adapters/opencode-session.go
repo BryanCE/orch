@@ -230,13 +230,13 @@ func launchModel(ctx context.Context, server opencodeServer, spec string, thinki
 	}
 }
 
-func sessionPath(sessionID, suffix string) string {
-	return "/api/session/" + url.PathEscape(sessionID) + suffix
+func sessionPath(sessionID types.SessionId, suffix string) string {
+	return "/api/session/" + url.PathEscape(string(sessionID)) + suffix
 }
 
 // openSessionID creates a session on the model, or checks the recorded one exists and moves it to
 // the model, and returns its id.
-func openSessionID(ctx context.Context, server opencodeServer, open types.SessionOpen, model *modelRef) (string, error) {
+func openSessionID(ctx context.Context, server opencodeServer, open types.SessionOpen, model *modelRef) (types.SessionId, error) {
 	switch request := open.(type) {
 	case types.SessionOpenNew:
 		body := sessionCreateBody{Location: sessionLocation{Directory: request.Cwd}, Model: model}
@@ -252,7 +252,7 @@ func openSessionID(ctx context.Context, server opencodeServer, open types.Sessio
 		if !id.Set {
 			return "", fmt.Errorf("opencode created a session without an id")
 		}
-		return id.Value, nil
+		return types.SessionId(id.Value), nil
 	case types.SessionOpenExisting:
 		if _, err := server.Call(ctx, "GET", sessionPath(request.SessionId, ""), nil); err != nil {
 			return "", err
@@ -269,7 +269,7 @@ func openSessionID(ctx context.Context, server opencodeServer, open types.Sessio
 }
 
 // openSessionOn creates a session or checks the recorded one exists, then applies its model and variables.
-func openSessionOn(ctx context.Context, server opencodeServer, open types.SessionOpen, launch sessionLaunch, openContext types.SessionOpenContext) (string, error) {
+func openSessionOn(ctx context.Context, server opencodeServer, open types.SessionOpen, launch sessionLaunch, openContext types.SessionOpenContext) (types.SessionId, error) {
 	var model *modelRef
 	if launch.Model.Set {
 		resolved, err := launchModel(ctx, server, launch.Model.Value, launch.Thinking, openContext)
@@ -289,12 +289,15 @@ func openSessionOn(ctx context.Context, server opencodeServer, open types.Sessio
 }
 
 // terminalFollow moves the attached terminal program to a fresh session.
-type terminalFollow func(sessionID string) error
+type terminalFollow func(sessionID types.SessionId) error
 
 // followNothing is the follow of a session that no terminal program attaches to.
-func followNothing(string) error { return nil }
+func followNothing(types.SessionId) error { return nil }
 
-type sessionPending struct{ deliveryID, inboxID string }
+type sessionPending struct {
+	deliveryID types.DeliveryId
+	inboxID    string
+}
 type streamNotice struct {
 	event  *serverEvent
 	resync bool
@@ -311,21 +314,22 @@ type sessionLink struct {
 	ctx                   context.Context
 	cancel                context.CancelFunc
 	stop                  func()
-	sessionID             string
+	sessionID             types.SessionId
 	current               sessionLaunch
 	used, running, closed bool
 	pending               []sessionPending
 	turnText, turnMessage string
-	toolNames, asks       map[string]string
+	toolNames             map[string]string
+	asks                  map[types.QuestionId]string
 	notices               chan streamNotice
 	link                  *opencodeAgentLink
 }
 type opencodeAgentLink struct{ session *sessionLink }
 
 // driveSession drives an open session through the shared server until the link closes or the server is lost.
-func driveSession(server opencodeServer, openedID, cwd string, launch sessionLaunch, follow terminalFollow, events types.SessionLinkEvents, openContext types.SessionOpenContext) types.HeldSession {
+func driveSession(server opencodeServer, openedID types.SessionId, cwd string, launch sessionLaunch, follow terminalFollow, events types.SessionLinkEvents, openContext types.SessionOpenContext) types.HeldSession {
 	ctx, cancel := context.WithCancel(context.Background())
-	s := &sessionLink{server: server, cwd: cwd, launch: launch, current: launch, follow: follow, events: events, openContext: openContext, ctx: ctx, cancel: cancel, sessionID: openedID, toolNames: map[string]string{}, asks: map[string]string{}, notices: make(chan streamNotice, 64)}
+	s := &sessionLink{server: server, cwd: cwd, launch: launch, current: launch, follow: follow, events: events, openContext: openContext, ctx: ctx, cancel: cancel, sessionID: openedID, toolNames: map[string]string{}, asks: map[types.QuestionId]string{}, notices: make(chan streamNotice, 64)}
 	link := &opencodeAgentLink{session: s}
 	s.link = link
 	s.stop = server.Listen(sessionListener{notices: s.notices})
@@ -395,7 +399,7 @@ func (s *sessionLink) dropAsks() {
 	}
 	clear(s.asks)
 }
-func (s *sessionLink) startTurn(id string) {
+func (s *sessionLink) startTurn(id types.DeliveryId) {
 	s.used = true
 	s.running = true
 	s.turnText = ""
@@ -410,9 +414,9 @@ func (s *sessionLink) endTurn(state orchd.AgentState, message orchd.Optional[str
 	s.dropAsks()
 	s.events.OnTurnEnded(types.TurnOutcome{State: state, Error: message}, s.turnText)
 }
-func eventSessionID(data json.RawMessage) string {
+func eventSessionID(data json.RawMessage) types.SessionId {
 	event, err := decodeLoose[struct {
-		SessionID string `json:"sessionID"`
+		SessionID types.SessionId `json:"sessionID"`
 	}](data)
 	if err != nil {
 		return ""
@@ -592,12 +596,12 @@ func (s *sessionLink) ask(request permissionRequest) {
 		}
 	}
 	title := text.TextString(request.Message).Else(text.TextString(request.Action).Else("permission").Value + ": " + strings.Join(request.Resources, ", ")).Value
-	q := types.SessionAsk{ToolCallId: id.Value, Title: title, Options: []orchd.QuestionOption{
+	q := types.SessionAsk{ToolCallId: types.ToolCallId(id.Value), Title: title, Options: []orchd.QuestionOption{
 		{Id: "once", Label: "Allow once", Kind: orchd.AllowOnce},
 		{Id: "always", Label: "Always allow", Kind: orchd.AllowAlways},
 		{Id: "reject", Label: "Reject", Kind: orchd.RejectOnce},
 	}}
-	s.asks[s.events.OnAsk(q)] = id.Value
+	s.asks[types.QuestionId(s.events.OnAsk(q))] = id.Value
 }
 func (s *sessionLink) settleAsk(id string) {
 	for q, request := range s.asks {
@@ -655,7 +659,7 @@ func (s *sessionLink) catchUp() {
 }
 
 // shiftPending takes the oldest delivery no turn has taken; its id, or "" when none waits.
-func (s *sessionLink) shiftPending() string {
+func (s *sessionLink) shiftPending() types.DeliveryId {
 	if len(s.pending) == 0 {
 		return ""
 	}
@@ -680,17 +684,17 @@ func (s *sessionLink) takeDelivered(messages []sessionMessage) {
 }
 
 // sessionActive reports whether opencode lists the session as running: an entry of a list, or a key of a record.
-func sessionActive(response json.RawMessage, id string) bool {
+func sessionActive(response json.RawMessage, id types.SessionId) bool {
 	active := envelopeData(response)
 	if len(active) == 0 {
 		return false
 	}
 	switch active[0] {
 	case '[':
-		return slices.ContainsFunc(dataRecords[idRecord](response), func(session idRecord) bool { return session.ID == id })
+		return slices.ContainsFunc(dataRecords[idRecord](response), func(session idRecord) bool { return session.ID == string(id) })
 	case '{':
 		sessions, err := decodeLoose[map[string]json.RawMessage](active)
-		_, listed := sessions[id]
+		_, listed := sessions[string(id)]
 		return err == nil && listed
 	}
 	return false
@@ -793,8 +797,8 @@ func (s *sessionLink) promptFrom(d orchd.BridgeDelivery, value, mode string, err
 
 func (s *sessionLink) answer(d orchd.BridgeDelivery, message orchd.BridgeMessageAnswer) {
 	s.mu.Lock()
-	request := s.asks[message.QuestionId]
-	delete(s.asks, message.QuestionId)
+	request := s.asks[types.QuestionId(message.QuestionId)]
+	delete(s.asks, types.QuestionId(message.QuestionId))
 	s.mu.Unlock()
 	if request == "" || !message.OptionId.Set {
 		s.events.OnError(fmt.Errorf("No open opencode permission for %s", message.QuestionId))
@@ -806,7 +810,7 @@ func (s *sessionLink) answer(d orchd.BridgeDelivery, message orchd.BridgeMessage
 			s.events.OnError(err)
 			return
 		}
-		s.events.OnApplied(d.Id)
+		s.events.OnApplied(types.DeliveryId(d.Id))
 		s.mu.Lock()
 		if len(s.asks) == 0 {
 			s.events.OnAsksSettled()
@@ -852,11 +856,11 @@ func (s *sessionLink) prompt(d orchd.BridgeDelivery, value, mode string) {
 	data, _ := dataRecord[idRecord](response, "prompt")
 	inboxID := text.TextString(data.ID).Value
 	s.mu.Lock()
-	s.pending = append(s.pending, sessionPending{deliveryID: d.Id, inboxID: inboxID})
+	s.pending = append(s.pending, sessionPending{deliveryID: types.DeliveryId(d.Id), inboxID: inboxID})
 	s.mu.Unlock()
 	v := value
 	s.events.OnEntries([]orchd.SessionViewEntry{{Role: orchd.SessionViewEntryRole("user"), Text: v}})
-	s.events.OnApplied(d.Id)
+	s.events.OnApplied(types.DeliveryId(d.Id))
 }
 func (l *opencodeAgentLink) Abort() func() {
 	s := l.session

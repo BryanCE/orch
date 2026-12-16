@@ -357,7 +357,7 @@ func reportSentMessage(outcome messageOutcome, suffix string, json bool) error {
 
 // reportRefusedMessage logs and reports a target that refused the message.
 func reportRefusedMessage(services types.DaemonClient, outcome messageOutcome, json bool) error {
-	services.Logger.ForAgent(outcome.Key).Warn("message.refused", orchlog.Text("reason", outcome.Reason), orchlog.Text("target", outcome.Key))
+	services.Logger.ForAgent(types.AgentId(outcome.Key)).Warn("message.refused", orchlog.Text("reason", outcome.Reason), orchlog.Text("target", outcome.Key))
 	if json {
 		return commands.PrintJSON(orchd.MessageRefusedOutput{Target: outcome.Key, Name: outcome.Name, Refused: outcome.Reason}, false)
 	}
@@ -511,7 +511,7 @@ func DispatchToAgent(ctx context.Context, services types.DaemonClient, logger ty
 	// The CLI end of the correlation chain. The id is minted by the daemon, so this is the first moment
 	// the CLI can name the dispatch it just made — without this record half the system writes nothing
 	// anywhere, ever.
-	logger.ForCorrelation(delivered.Id).ForAgent(key).Info("dispatch.cli-accepted", orchlog.Text("target", key))
+	logger.ForCorrelation(types.CorrelationId(delivered.Id)).ForAgent(types.AgentId(key)).Info("dispatch.cli-accepted", orchlog.Text("target", key))
 	return dispatched{Accepted: true, ID: delivered.Id, Ack: types.DeliveryAck(delivered.Ack)}, nil
 }
 

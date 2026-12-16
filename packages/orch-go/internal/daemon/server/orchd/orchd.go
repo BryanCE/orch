@@ -470,7 +470,7 @@ func logHeldExit(logger types.Logger, key string, ended types.PtyExit, screen st
 	if ended.Signal.Set {
 		signal = orchlog.Int("signal", ended.Signal.Value)
 	}
-	agentLogger := logger.ForAgent(key)
+	agentLogger := logger.ForAgent(types.AgentId(key))
 	if ended.ExitCode == 0 {
 		agentLogger.Info("held.exit", orchlog.Int("exitCode", ended.ExitCode), signal, orchlog.Text("screen", screen))
 	} else {
@@ -751,7 +751,7 @@ func makePresencePublisher(ctx context.Context, state *server.DaemonState, paint
 			key := fields.Key
 			go func() {
 				if err := state.Sessions.End(ctx, key); err != nil {
-					state.Services.Logger.ForAgent(key).Warn("held-session.end-failed", orchlog.Text("message", err.Error()))
+					state.Services.Logger.ForAgent(types.AgentId(key)).Warn("held-session.end-failed", orchlog.Text("message", err.Error()))
 				}
 			}()
 		}

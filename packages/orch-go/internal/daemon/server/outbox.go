@@ -23,7 +23,7 @@ type inFlight struct {
 }
 
 // AckOutboxRow settles an acknowledged outbox row and wakes the work loop.
-func AckOutboxRow(ctx context.Context, state *DaemonState, id string) (map[string]bool, error) {
+func AckOutboxRow(ctx context.Context, state *DaemonState, id types.DeliveryId) (map[string]bool, error) {
 	db := state.Store.Get()
 	row, err := db.SelectOutboxMessage(ctx, id)
 	if err != nil {
@@ -32,7 +32,7 @@ func AckOutboxRow(ctx context.Context, state *DaemonState, id string) (map[strin
 	if err := db.MarkOutboxDelivered(ctx, id); err != nil {
 		return nil, err
 	}
-	log := state.Services.Logger.ForCorrelation(id)
+	log := state.Services.Logger.ForCorrelation(types.CorrelationId(id))
 	if row == nil {
 		log.Debug("dispatch.acked", orchlog.Null("target"))
 	} else {
@@ -73,7 +73,7 @@ const (
 // it, the target is gone, or its attempts run out.
 type Outbox struct {
 	state       *DaemonState
-	send        func(target string, payload json.RawMessage, id string) (types.OutboxDelivery, error)
+	send        func(target string, payload json.RawMessage, id types.DeliveryId) (types.OutboxDelivery, error)
 	now         func() time.Time
 	maxAttempts int64
 	logger      types.Logger
@@ -82,14 +82,14 @@ type Outbox struct {
 // NewOutbox makes the outbox over this orchd's state: send carries one write to its target, now is the
 // clock retry times are set by, maxAttempts is how many failed sends a write gets, and logger records
 // each attempt.
-func NewOutbox(state *DaemonState, send func(target string, payload json.RawMessage, id string) (types.OutboxDelivery, error), now func() time.Time, maxAttempts int64, logger types.Logger) Outbox {
+func NewOutbox(state *DaemonState, send func(target string, payload json.RawMessage, id types.DeliveryId) (types.OutboxDelivery, error), now func() time.Time, maxAttempts int64, logger types.Logger) Outbox {
 	return Outbox{state: state, send: send, now: now, maxAttempts: maxAttempts, logger: logger}
 }
 
 // attempt sends one queued write once and records how it went.
 func (o Outbox) attempt(ctx context.Context, message types.OutboxMessage) (attemptResult, error) {
 	state := o.state
-	key := string(state.Directory) + "\x00" + message.ID
+	key := string(state.Directory) + "\x00" + string(message.ID)
 	db := state.Store.Get()
 	if result, claimed, err := claimOutboxAttempt(ctx, state, db, key, message.ID); err != nil || !claimed {
 		return result, err
@@ -99,7 +99,7 @@ func (o Outbox) attempt(ctx context.Context, message types.OutboxMessage) (attem
 	defer wakeOutbox(state.Wake)
 	defer releaseOutboxAttempt(state, key)
 
-	log := o.logger.ForCorrelation(message.ID)
+	log := o.logger.ForCorrelation(types.CorrelationId(message.ID))
 	log.Info("dispatch.delivering", orchlog.Text("target", message.Target), orchlog.Int("attempt", message.Attempts))
 	payload, err := json.Marshal(message.Payload)
 	if err != nil {
@@ -116,7 +116,7 @@ func (o Outbox) attempt(ctx context.Context, message types.OutboxMessage) (attem
 
 // claimOutboxAttempt takes the in-flight key for a row, or reports why the row is not attempted now. claimed is
 // true only when the key was taken.
-func claimOutboxAttempt(ctx context.Context, state *DaemonState, db *store.Store, key string, id string) (attemptResult, bool, error) {
+func claimOutboxAttempt(ctx context.Context, state *DaemonState, db *store.Store, key string, id types.DeliveryId) (attemptResult, bool, error) {
 	state.outboxInFlight.mu.Lock()
 	defer state.outboxInFlight.mu.Unlock()
 	if _, ok := state.outboxInFlight.keys[key]; ok {
@@ -198,7 +198,7 @@ func (o Outbox) retryOutboxAttempt(ctx context.Context, db *store.Store, log typ
 }
 
 // Deliver sends the one write its caller queued.
-func (o Outbox) Deliver(ctx context.Context, id string) error {
+func (o Outbox) Deliver(ctx context.Context, id types.DeliveryId) error {
 	db := o.state.Store.Get()
 	message, err := db.SelectOutboxMessage(ctx, id)
 	if err != nil || message == nil {

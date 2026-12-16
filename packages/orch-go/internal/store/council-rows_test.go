@@ -38,16 +38,16 @@ func replayCouncilCall(t *testing.T, s *store.Store, call parity.Call) {
 		got, err := s.CouncilAt(ctx, parity.Arg[string](t, call, 0))
 		sameOrError(t, call, got, err)
 	case "councilMembersOf":
-		got, err := s.CouncilMembersOf(ctx, parity.Arg[string](t, call, 0))
+		got, err := s.CouncilMembersOf(ctx, parity.Arg[types.CouncilId](t, call, 0))
 		sameOrError(t, call, got, err)
 	case "lastRound":
-		got, err := s.LastRound(ctx, parity.Arg[string](t, call, 0))
+		got, err := s.LastRound(ctx, parity.Arg[types.CouncilId](t, call, 0))
 		sameOrError(t, call, got, err)
 	case "waitingReview":
 		got, err := s.WaitingReview(ctx, parity.Arg[string](t, call, 0))
 		sameOrError(t, call, got, err)
 	case "councilReviewsOf":
-		got, err := s.CouncilReviewsOf(ctx, parity.Arg[string](t, call, 0))
+		got, err := s.CouncilReviewsOf(ctx, parity.Arg[types.CouncilId](t, call, 0))
 		sameOrError(t, call, got, err)
 	default:
 		t.Fatalf("unknown parity function %q", call.Fn)

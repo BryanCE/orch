@@ -15,8 +15,8 @@ func coversAgent(ctx context.Context, db *store.Store, appliesTo []types.Role, a
 		return false, err
 	}
 	role := types.Role(policy.RoleOf(struct {
-		ID          string `json:"id"`
-		RootAgentID string `json:"rootAgentId"`
+		ID          types.AgentId `json:"id"`
+		RootAgentID types.AgentId `json:"rootAgentId"`
 	}{ID: row.ID, RootAgentID: row.RootAgentID}))
 	for _, candidate := range appliesTo {
 		if candidate == role {

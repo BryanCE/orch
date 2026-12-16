@@ -359,7 +359,7 @@ func recordHeldAgent(ctx context.Context, records *types.AgentRecords, adapter t
 		return backends.LaunchedAgent{}, err
 	}
 	now := types.Millis(clock())
-	if err := records.RegisterSpawned(ctx, backends.UnplacedRegistration(cwd, now, heldBackendID, string(adapter.Id), key, opts, launched)); err != nil {
+	if err := records.RegisterSpawned(ctx, backends.UnplacedRegistration(cwd, now, heldBackendID, adapter.Id, key, opts, launched)); err != nil {
 		return backends.LaunchedAgent{}, err
 	}
 	return launched, nil

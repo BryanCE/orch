@@ -9,12 +9,12 @@ import (
 )
 
 // PlaceSession places the session's environment after its identity transaction commits.
-func PlaceSession(ctx context.Context, s *store.Store, agentID string, input types.SessionAgentInput) error {
+func PlaceSession(ctx context.Context, s *store.Store, agentID types.AgentId, input types.SessionAgentInput) error {
 	linked, err := s.LinkedHosts(ctx)
 	if err != nil {
 		return err
 	}
-	place, err := processplace.PlaceAgent(ctx, s, agentID, linked)
+	place, err := processplace.PlaceAgent(ctx, s, string(agentID), linked)
 	if err != nil {
 		return err
 	}
@@ -23,7 +23,7 @@ func PlaceSession(ctx context.Context, s *store.Store, agentID string, input typ
 			return err
 		}
 	}
-	return writeSessionSpace(ctx, s, types.AgentId(agentID), input)
+	return writeSessionSpace(ctx, s, agentID, input)
 }
 
 // writePlacedPane states the plexer and handle a session carries for the pane the agent runs in, where the pane

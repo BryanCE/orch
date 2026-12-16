@@ -14,16 +14,16 @@ func CallerOwns(ctx context.Context, db *store.Store, credential orchd.Caller, a
 	if err != nil || token == nil {
 		return false, err
 	}
-	if holder.Set && holder.Value == token.ID {
+	if holder.Set && holder.Value == string(token.ID) {
 		return true, nil
 	}
 	kind, err := CallerKindOf(ctx, db, credential)
 	if err != nil || kind != "operator" {
 		return false, err
 	}
-	actorSpace, err := selfid.SpaceOfAgent(ctx, db, token.ID)
+	actorSpace, err := selfid.SpaceOfAgent(ctx, db, string(token.ID))
 	if err != nil || !actorSpace.Set {
 		return false, err
 	}
-	return OperatorControls(ctx, db, token.ID, agentID, actorSpace.Value, true)
+	return OperatorControls(ctx, db, string(token.ID), agentID, actorSpace.Value, true)
 }

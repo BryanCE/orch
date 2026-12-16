@@ -30,7 +30,7 @@ func (server *routedOpencodeServer) Call(_ context.Context, _, path string, _ ad
 // linkEventLog records what a session link reports, one line per report, in order.
 type linkEventLog struct{ lines chan string }
 
-func (log linkEventLog) OnTurnStarted(id string) { log.lines <- "started " + id }
+func (log linkEventLog) OnTurnStarted(id types.DeliveryId) { log.lines <- "started " + string(id) }
 func (log linkEventLog) OnEntries(entries []orchd.SessionViewEntry) {
 	for _, entry := range entries {
 		said := ""
@@ -51,13 +51,13 @@ func (log linkEventLog) OnAsk(ask types.SessionAsk) string {
 	log.lines <- "ask " + ask.Title
 	return "question"
 }
-func (log linkEventLog) OnAsksSettled()                 { log.lines <- "settled" }
-func (log linkEventLog) OnAskDropped(id string)         { log.lines <- "dropped " + id }
-func (linkEventLog) OnApplied(string)                   {}
-func (linkEventLog) OnOutcome(orchd.ControlOutcomeBody) {}
-func (log linkEventLog) OnError(err error)              { log.lines <- "error " + err.Error() }
-func (linkEventLog) OnLoad()                            {}
-func (linkEventLog) OnReset(string)                     {}
+func (log linkEventLog) OnAsksSettled()                   { log.lines <- "settled" }
+func (log linkEventLog) OnAskDropped(id types.QuestionId) { log.lines <- "dropped " + string(id) }
+func (linkEventLog) OnApplied(types.DeliveryId)           {}
+func (linkEventLog) OnOutcome(orchd.ControlOutcomeBody)   {}
+func (log linkEventLog) OnError(err error)                { log.lines <- "error " + err.Error() }
+func (linkEventLog) OnLoad()                              {}
+func (linkEventLog) OnReset(types.SessionId)              {}
 func (log linkEventLog) want(t *testing.T, lines ...string) {
 	t.Helper()
 	for _, want := range lines {

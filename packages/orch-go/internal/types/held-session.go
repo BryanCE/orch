@@ -14,14 +14,14 @@ type TurnOutcome struct {
 
 // SessionAsk is a tool call waiting for permission.
 type SessionAsk struct {
-	ToolCallId string                 `json:"toolCallId"`
+	ToolCallId ToolCallId             `json:"toolCallId"`
 	Title      string                 `json:"title"`
 	Options    []orchd.QuestionOption `json:"options"`
 }
 
 // DeliveryEvents receives what became of one control delivery: applied, its outcome, or an error.
 type DeliveryEvents interface {
-	OnApplied(deliveryId string)
+	OnApplied(deliveryId DeliveryId)
 	OnOutcome(outcome orchd.ControlOutcomeBody)
 	OnError(error error)
 }
@@ -29,14 +29,14 @@ type DeliveryEvents interface {
 // SessionLinkEvents receives transcript, turn, permission and delivery events from a held session.
 type SessionLinkEvents interface {
 	DeliveryEvents
-	OnTurnStarted(deliveryId string)
+	OnTurnStarted(deliveryId DeliveryId)
 	OnEntries(entries []orchd.SessionViewEntry)
 	OnTurnEnded(outcome TurnOutcome, text string)
 	OnAsk(ask SessionAsk) string
 	OnAsksSettled()
-	OnAskDropped(questionId string)
+	OnAskDropped(questionId QuestionId)
 	OnLoad()
-	OnReset(sessionId string)
+	OnReset(sessionId SessionId)
 }
 
 // sessionOpenKind identifies a session-open variant.
@@ -62,8 +62,8 @@ func (SessionOpenNew) Kind() sessionOpenKind { return sessionOpenKindNew }
 
 // SessionOpenExisting opens the conversation named by a recorded session id.
 type SessionOpenExisting struct {
-	Cwd       string `json:"cwd"`
-	SessionId string `json:"sessionId"`
+	Cwd       string    `json:"cwd"`
+	SessionId SessionId `json:"sessionId"`
 }
 
 // Kind identifies this as an existing session.
@@ -79,7 +79,7 @@ type SessionOpenContext struct {
 // HeldSession is a session open in a held process.
 type HeldSession struct {
 	Link      AgentLink                       `json:"-"`
-	SessionId string                          `json:"sessionId"`
+	SessionId SessionId                       `json:"sessionId"`
 	Close     func(ctx context.Context) error `json:"-"`
 }
 
@@ -107,7 +107,7 @@ type TerminalRelaunch func(ctx context.Context, argv []string) error
 type TerminalSession struct {
 	Argv      []string
 	Env       map[string]string
-	SessionId string
+	SessionId SessionId
 	Open      func(ctx context.Context, events SessionLinkEvents, relaunch TerminalRelaunch) (HeldSession, error)
 	Release   func()
 }

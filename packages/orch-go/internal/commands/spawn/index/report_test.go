@@ -22,14 +22,16 @@ import (
 
 type taggedLogger struct{ agent string }
 
-func (l *taggedLogger) SetLevel(types.LogLevel)              {}
-func (l *taggedLogger) Error(string, ...types.LogField)      {}
-func (l *taggedLogger) Warn(string, ...types.LogField)       {}
-func (l *taggedLogger) Info(string, ...types.LogField)       {}
-func (l *taggedLogger) Debug(string, ...types.LogField)      {}
-func (l *taggedLogger) Trace(string, ...types.LogField)      {}
-func (l *taggedLogger) ForCorrelation(string) types.Logger   { return l }
-func (l *taggedLogger) ForAgent(agentID string) types.Logger { return &taggedLogger{agent: agentID} }
+func (l *taggedLogger) SetLevel(types.LogLevel)                         {}
+func (l *taggedLogger) Error(string, ...types.LogField)                 {}
+func (l *taggedLogger) Warn(string, ...types.LogField)                  {}
+func (l *taggedLogger) Info(string, ...types.LogField)                  {}
+func (l *taggedLogger) Debug(string, ...types.LogField)                 {}
+func (l *taggedLogger) Trace(string, ...types.LogField)                 {}
+func (l *taggedLogger) ForCorrelation(types.CorrelationId) types.Logger { return l }
+func (l *taggedLogger) ForAgent(agentID types.AgentId) types.Logger {
+	return &taggedLogger{agent: string(agentID)}
+}
 
 func TestSpawnLogger(t *testing.T) {
 	base := &taggedLogger{}

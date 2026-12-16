@@ -18,8 +18,8 @@ import (
 
 // listingOf is a space with the home coordinate ONE plexer holds for it: a home recorded in
 // another plexer is not the caller's to drive, so it reads as none.
-func listingOf(ctx context.Context, db *store.Store, space orchd.SpaceRow, plexerID string) (orchd.SpaceListing, error) {
-	home, err := db.HomeHandle(ctx, types.HomeSubject{Kind: types.HomeSubjectSpace, ID: space.Id}, plexerID)
+func listingOf(ctx context.Context, db *store.Store, space orchd.SpaceRow, plexerID types.BackendId) (orchd.SpaceListing, error) {
+	home, err := db.HomeHandle(ctx, types.HomeSubject{Kind: types.HomeSubjectSpace, ID: space.Id}, string(plexerID))
 	if err != nil {
 		return orchd.SpaceListing{}, err
 	}
@@ -27,7 +27,7 @@ func listingOf(ctx context.Context, db *store.Store, space orchd.SpaceRow, plexe
 }
 
 // SpaceListing is one space, with the home the given plexer holds for it.
-func SpaceListing(ctx context.Context, db *store.Store, target, plexerID string) (orchd.SpaceListing, error) {
+func SpaceListing(ctx context.Context, db *store.Store, target string, plexerID types.BackendId) (orchd.SpaceListing, error) {
 	space, err := db.FindSpace(ctx, target)
 	if err != nil {
 		return orchd.SpaceListing{}, err
@@ -37,7 +37,7 @@ func SpaceListing(ctx context.Context, db *store.Store, target, plexerID string)
 
 // homePlexer is the plexer the caller works in, which settings name, and its home role when it
 // composes one.
-func homePlexer(state *server.DaemonState) (string, spaceHomeRole, error) {
+func homePlexer(state *server.DaemonState) (types.BackendId, spaceHomeRole, error) {
 	settings, err := state.Services.GlobalSettings()
 	if err != nil {
 		return "", nil, err
@@ -50,7 +50,7 @@ func homePlexer(state *server.DaemonState) (string, spaceHomeRole, error) {
 	if role := backend.Roles().SpaceHome; role != nil {
 		home = *role
 	}
-	return string(backend.ID()), home, nil
+	return backend.ID(), home, nil
 }
 
 // spaceHomeRole is the role that holds a space as a home in a plexer.

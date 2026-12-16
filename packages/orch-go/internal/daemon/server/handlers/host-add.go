@@ -159,7 +159,7 @@ func AuthorizeHostHandler(state *server.DaemonState) func(ctx context.Context, p
 		}); err != nil {
 			return wire.HostAuthorizeResult{}, err
 		}
-		login := types.LoginHeldTerminal{ID: key}
+		login := types.LoginHeldTerminal{ID: types.HeldId(key)}
 		ending := &heldScreenEnding{
 			Reason: loginEnded,
 			// Nobody is left to type into the login once its viewer lets go.

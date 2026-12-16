@@ -116,7 +116,7 @@ func compareOutboxSelectCall(t *testing.T, s *store.Store, call parity.Call) {
 		}
 		parity.Same(t, call, got)
 	case "selectOutboxMessage":
-		got, err := s.SelectOutboxMessage(context.Background(), parity.Arg[string](t, call, 0))
+		got, err := s.SelectOutboxMessage(context.Background(), parity.Arg[types.DeliveryId](t, call, 0))
 		if err != nil {
 			t.Fatal(err)
 		}
@@ -137,13 +137,13 @@ func compareOutboxStateCall(t *testing.T, s *store.Store, call parity.Call) {
 		}
 		parity.Same(t, call, got)
 	case "outboxMessageUnsent":
-		got, err := s.OutboxMessageUnsent(context.Background(), parity.Arg[string](t, call, 0))
+		got, err := s.OutboxMessageUnsent(context.Background(), parity.Arg[types.DeliveryId](t, call, 0))
 		if err != nil {
 			t.Fatal(err)
 		}
 		parity.Same(t, call, got)
 	case "outboxMessageOpen":
-		got, err := s.OutboxMessageOpen(context.Background(), parity.Arg[string](t, call, 0))
+		got, err := s.OutboxMessageOpen(context.Background(), parity.Arg[types.DeliveryId](t, call, 0))
 		if err != nil {
 			t.Fatal(err)
 		}

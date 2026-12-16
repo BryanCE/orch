@@ -62,9 +62,9 @@ type MessageRequest struct {
 
 // ModelRequest is a request passed to an adapter when switching a live session's model.
 type ModelRequest struct {
-	Key   string `json:"key"`
-	Model string `json:"model"`
-	Id    string `json:"id"`
+	Key   string     `json:"key"`
+	Model string     `json:"model"`
+	Id    DeliveryId `json:"id"`
 }
 
 // AdapterCommand is a command a backend can execute on an adapter's behalf.
@@ -190,7 +190,7 @@ type AcpRole interface {
 
 // ResumeRole builds a terminal launch that continues a harness-native session.
 type ResumeRole interface {
-	Argv(opts SpawnOpts, sessionId string) ([]string, error)
+	Argv(opts SpawnOpts, sessionId SessionId) ([]string, error)
 }
 
 // BridgeAction is the action on a protocol bridge message.
@@ -225,7 +225,7 @@ type HookReportRole struct {
 
 // ExtensionRole describes one way a harness session reports to orch and takes deliveries.
 type ExtensionRole struct {
-	Id        string                 `json:"id"`
+	Id        ExtensionName          `json:"id"`
 	Bridge    *BridgeRole            `json:"bridge"`
 	Hooks     *HookReportRole        `json:"hooks"`
 	Supported orchd.Optional[string] `json:"supported"`

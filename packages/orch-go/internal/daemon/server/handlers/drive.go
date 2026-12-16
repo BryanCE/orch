@@ -102,11 +102,11 @@ func releaseWorktree(ctx context.Context, state *server.DaemonState, agent types
 		var outcome string
 		outcome, err = removeEmptyWorktreeHere(ctx, dbOf(state), settings.Worktrees, agent, run.Exec)
 		if err == nil && outcome != "none" {
-			state.Services.Logger.ForAgent(string(agent.ID)).Info("close.worktree", orchlog.Text("outcome", outcome))
+			state.Services.Logger.ForAgent(agent.ID).Info("close.worktree", orchlog.Text("outcome", outcome))
 		}
 	}
 	if err != nil {
-		state.Services.Logger.ForAgent(string(agent.ID)).Warn("close.worktree-failed", orchlog.Text("message", err.Error()))
+		state.Services.Logger.ForAgent(agent.ID).Warn("close.worktree-failed", orchlog.Text("message", err.Error()))
 	}
 }
 
@@ -172,7 +172,7 @@ func recordClose(ctx context.Context, state *server.DaemonState, agent types.Her
 	sessionCtx := context.WithoutCancel(ctx)
 	go func() {
 		if err := state.Sessions.End(sessionCtx, string(agent.ID)); err != nil {
-			state.Services.Logger.ForAgent(string(agent.ID)).Warn("held-session.end-failed", orchlog.Text("message", err.Error()))
+			state.Services.Logger.ForAgent(agent.ID).Warn("held-session.end-failed", orchlog.Text("message", err.Error()))
 		}
 	}()
 	if err := closeAgent(ctx, state, record); err != nil {
@@ -281,7 +281,7 @@ func PeerDrive(ctx context.Context, state *server.DaemonState, params wire.PeerD
 		return wire.PeerDriveResult{}, err
 	}
 	key, actor := head.Key, head.Actor
-	state.Services.Logger.ForAgent(key).Info("peer.drive", orchlog.Text("peer", string(peer)), orchlog.Text("action", string(kind)), orchlog.TextOrNull("actor", orchd.NonEmpty(actor)))
+	state.Services.Logger.ForAgent(types.AgentId(key)).Info("peer.drive", orchlog.Text("peer", string(peer)), orchlog.Text("action", string(kind)), orchlog.TextOrNull("actor", orchd.NonEmpty(actor)))
 	if kind == orchd.PeerDriveKindReap {
 		reaped, err := reapForPeer(ctx, state.Liveness, dbOf(state), state.Control, key)
 		if err != nil {

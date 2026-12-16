@@ -85,7 +85,7 @@ func TestStoreGrants(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if verdict.Granted || verdict.RequestID != request.Id {
+	if verdict.Granted || verdict.RequestID != types.RequestId(request.Id) {
 		t.Fatalf("verdict = %#v", verdict)
 	}
 }

@@ -219,9 +219,9 @@ func TestAfterUnitRunsAfterTheCommitAndNeverAfterARollback(t *testing.T) {
 	}
 }
 
-func addAgent(ctx context.Context, t *testing.T, s *store.Store, id string) {
+func addAgent(ctx context.Context, t *testing.T, s *store.Store, id types.AgentId) {
 	t.Helper()
-	if _, err := s.InsertAgent(ctx, types.AgentInput{ID: id, HarnessID: "pi", Host: testHostIdentity(), Cwd: "/tmp", Name: id, CreatedAt: 2}); err != nil {
+	if _, err := s.InsertAgent(ctx, types.AgentInput{ID: id, HarnessID: "pi", Host: testHostIdentity(), Cwd: "/tmp", Name: string(id), CreatedAt: 2}); err != nil {
 		t.Fatal(err)
 	}
 }

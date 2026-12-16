@@ -11,17 +11,17 @@ import (
 // quietEvents is a SessionLinkEvents that ignores everything.
 type quietEvents struct{}
 
-func (quietEvents) OnTurnStarted(string)                  {}
+func (quietEvents) OnTurnStarted(types.DeliveryId)        {}
 func (quietEvents) OnEntries([]orchd.SessionViewEntry)    {}
 func (quietEvents) OnTurnEnded(types.TurnOutcome, string) {}
 func (quietEvents) OnAsk(types.SessionAsk) string         { return "" }
 func (quietEvents) OnAsksSettled()                        {}
-func (quietEvents) OnAskDropped(string)                   {}
-func (quietEvents) OnApplied(string)                      {}
+func (quietEvents) OnAskDropped(types.QuestionId)         {}
+func (quietEvents) OnApplied(types.DeliveryId)            {}
 func (quietEvents) OnOutcome(orchd.ControlOutcomeBody)    {}
 func (quietEvents) OnError(error)                         {}
 func (quietEvents) OnLoad()                               {}
-func (quietEvents) OnReset(string)                        {}
+func (quietEvents) OnReset(types.SessionId)               {}
 
 // acpTestDriver builds a driver whose process facts are fixed.
 func acpTestDriver(role types.AcpRole) acpDriver {

@@ -8,6 +8,7 @@ import { allBackends, getBackend, resolveBackend } from "../src/backends/registr
 import { TmuxBackend } from "../src/backends/tmux/index.ts";
 import { HerdrBackend } from "../src/backends/herdr/index.ts";
 import { orchDirAt } from "../src/orch-dir.ts";
+import { TEST_HERE } from "./helpers/host.ts";
 
 const originalTmux = process.env.TMUX;
 const originalHerdrEnv = process.env.HERDR_ENV;
@@ -160,7 +161,7 @@ describe("tmux backend registry and capabilities", () => {
     seedAgent(foreign, { adapter: "pi", backend: "tmux", space: "side" }, orchDir);
     if (previousOrchDir === undefined) delete process.env.ORCH_DIR;
     else process.env.ORCH_DIR = previousOrchDir;
-    const decision = checkWall(orchDir, operator, foreign, { crossSpace: false });
+    const decision = checkWall(TEST_HERE, orchDir, operator, foreign, { crossSpace: false });
     removeTempDir(orchDir);
     expect(decision).toEqual({ allowed: false, reason: `space wall: actor space main cannot write to target space side (${foreign})` });
   });

@@ -52,8 +52,8 @@ describe("the herdr HUD reads its pane from the composer, never from the key", (
     const root = tempOrchDir();
     const key = seedPaneAgent(root, "herdr", "%3");
     expect(process.env[LAUNCH_ENV]).toBeUndefined();
-    expect(herdrHud.paneHandle(key, root)).toBe("%3");
-    expect(herdrHud.hudActive(key, root)).toBe(true);
+    expect(herdrHud.paneHandle(TEST_HERE, key, root)).toBe("%3");
+    expect(herdrHud.hudActive(TEST_HERE, key, root)).toBe(true);
   });
 
   test("the handle follows the agent when it moves pane", () => {
@@ -61,21 +61,21 @@ describe("the herdr HUD reads its pane from the composer, never from the key", (
     const key = seedPaneAgent(root, "herdr", "%3");
     // The identity key never changes; only the environment does.
     placeAgent(key, { adapter: "pi", handle: "%9" }, root);
-    expect(herdrHud.paneHandle(key, root)).toBe("%9");
+    expect(herdrHud.paneHandle(TEST_HERE, key, root)).toBe("%9");
     expect(process.env[LAUNCH_ENV]).toBeUndefined();
   });
 
   test("an agent on another plexer is not a herdr pane", () => {
     const root = tempOrchDir();
     const key = seedPaneAgent(root, "tmux", "%1");
-    expect(herdrHud.paneHandle(key, root)).toBeNull();
-    expect(herdrHud.hudActive(key, root)).toBe(false);
+    expect(herdrHud.paneHandle(TEST_HERE, key, root)).toBeNull();
+    expect(herdrHud.hudActive(TEST_HERE, key, root)).toBe(false);
   });
 
   test("a process orch never launched is not a herdr pane", () => {
     const root = tempOrchDir();
-    expect(herdrHud.paneHandle(null, root)).toBeNull();
-    expect(herdrHud.hudActive(null, root)).toBe(false);
+    expect(herdrHud.paneHandle(TEST_HERE, null, root)).toBeNull();
+    expect(herdrHud.hudActive(TEST_HERE, null, root)).toBe(false);
   });
 
   test("a key that is not a minted id resolves to no pane at all", () => {
@@ -83,7 +83,7 @@ describe("the herdr HUD reads its pane from the composer, never from the key", (
     // carries a plexer and a handle, and nothing may read them back out of it.
     const malformed = "herdr~wF~%3";
     const root = tempOrchDir();
-    expect(herdrHud.paneHandle(malformed, root)).toBeNull();
-    expect(herdrHud.hudActive(malformed, root)).toBe(false);
+    expect(herdrHud.paneHandle(TEST_HERE, malformed, root)).toBeNull();
+    expect(herdrHud.hudActive(TEST_HERE, malformed, root)).toBe(false);
   });
 });

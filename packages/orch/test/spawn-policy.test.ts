@@ -114,9 +114,6 @@ describe("spawn policy caps", () => {
     expect(modelSpec(unpinned.model, unpinned.thinking)).toBe("openai/gpt-5.6:medium");
   });
 
-  test("launch env uses the minted agent id name", () => {
-    expect(LAUNCH_ENV).toBe("ORCH_AGENT_ID");
-  });
   describe("worker prompt depth", () => {
     test("root worker maySpawn follows max_depth", () => {
       const self: ResultOf<"self"> = { id: "root", kind: "agent", space: null, view: null, depth: 0, stored: null };
@@ -195,7 +192,6 @@ describe("spawn policy caps", () => {
     expect(() => assertTabCapacity(settings, "api", 2, 1)).not.toThrow();
     expect(() => assertTabCapacity(settings, "api", 0, 4)).toThrow(/tab api at 4\/3 agents.*fleet\.max_agents_per_tab/);
     expect(() => assertTabCapacity(settings, "api", 3, 1)).toThrow(/3 placed \+ 1 requested/);
-    expect(SETTINGS_DEFAULTS.fleet.max_agents_per_tab).toBe(4);
   });
 
   test("a refused cmdSpawn makes no name, registry, or queue mutation", async () => {

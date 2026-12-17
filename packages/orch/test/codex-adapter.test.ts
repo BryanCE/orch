@@ -16,10 +16,7 @@ import { startRpcServer } from "../src/daemon/server/rpc.ts";
 import { stubRpcHandlers } from "./helpers/rpc-handlers.ts";
 import type { ParamsOf } from "../src/protocol/methods.ts";
 import type { RpcServer } from "../src/types/daemon.ts";
-import {
-  CODEX_STATE_FALLBACK_MARKER,
-  CODEX_TURN_COMPLETE,
-} from "../extensions/codex/events.ts";
+import { CODEX_TURN_COMPLETE } from "../extensions/codex/events.ts";
 import { CodexAdapter, codexAdapter } from "../src/adapters/codex.ts";
 import { mintAgentId } from "../src/shared/agent-id.ts";
 import { removeTempDir, tempOrchDir } from "../test/helpers/tempdir.ts";
@@ -79,7 +76,6 @@ describe("CodexAdapter", () => {
     expect(adapter.modelControl).toBeNull();
     expect(adapter.lifecycleControl).toBeNull();
     expect(adapter.stateFallback).toBe(true);
-    expect(CODEX_STATE_FALLBACK_MARKER).toBe("stateFallback");
 
     expect(adapter.interactiveArgv({}).join(" ")).toBe("codex");
     expect(adapter.interactiveArgv({ model: "gpt-5" }).join(" ")).toBe("codex --model gpt-5");

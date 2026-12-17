@@ -1,43 +1,39 @@
-import { afterEach, beforeEach, describe, expect, test } from "bun:test";
-import { LAUNCH_ENV } from "../src/identity/launch.ts";
+import { afterEach, describe, expect, test } from "bun:test";
+import { LAUNCH_ENV, launchCredential } from "../src/identity/launch.ts";
 import { HARNESS_SESSION_ENV } from "../src/shared/session-env.ts";
 import { Database } from "bun:sqlite";
 import { existsSync, readFileSync, rmSync } from "node:fs";
 import { join } from "node:path";
 import { claimAgent, ensureHarness, getOrCreateSessionAgent, insertAgent } from "../src/store/agent-rows.ts";
-import { assertStoreRecreatable, closeAllStores, livePresenceHolders, orm, storeFiles, storeReplaced } from "../src/store/connection.ts";
+import { assertStoreRecreatable, closeAllStores, livePresenceHolders, orm, storeFiles, storeReplaced, StoreSkewError, storeSkewAdvice } from "../src/store/connection.ts";
 import { processStartToken } from "../src/process-identity.ts";
 import { removeTempDir, tempOrchDir } from "./helpers/tempdir.ts";
 import { seedAgent, seedLiveProcess, seedOperator } from "./helpers/agent.ts";
 
 import type { OrchDir } from "../src/types/core.ts";
-import { testHost } from "./helpers/host.ts";
-import { TEST_HERE, TEST_HOST } from "./helpers/host.ts";
+import { TEST_HERE, TEST_HOST, testHost } from "./helpers/host.ts";
 const dirs: OrchDir[] = [];
 const originalOrchDir = process.env.ORCH_DIR;
-const originalAgentKey = process.env[LAUNCH_ENV];
-const originalHarnessMarker = process.env[HARNESS_SESSION_ENV.pi.marker];
-const originalSessionId = process.env[HARNESS_SESSION_ENV.pi.sessionId];
 const SPAWNED_SESSION_TOKEN = "store-guard-session";
 
 /** A1: `launch env` carries a minted agent id and nothing else. */
 const SPAWNED_AGENT_KEY = "s3p4wn3d01";
 
-beforeEach(() => {
-  // Every test starts as the user; the spawned-agent tests set the credential themselves.
-  delete process.env[LAUNCH_ENV];
-});
+/** The environment of the user: no launch credential. */
+const USER_ENV = (): undefined => undefined;
+
+/** The environment of a spawned agent. */
+const SPAWNED: Readonly<Record<string, string>> = {
+  [LAUNCH_ENV]: SPAWNED_AGENT_KEY,
+  [HARNESS_SESSION_ENV.pi.marker]: "1",
+  [HARNESS_SESSION_ENV.pi.sessionId]: SPAWNED_SESSION_TOKEN,
+};
+const SPAWNED_ENV = (name: string): string | undefined => SPAWNED[name];
 
 afterEach(() => {
   closeAllStores();
   if (originalOrchDir === undefined) delete process.env.ORCH_DIR;
   else process.env.ORCH_DIR = originalOrchDir;
-  if (originalAgentKey === undefined) delete process.env[LAUNCH_ENV];
-  else process.env[LAUNCH_ENV] = originalAgentKey;
-  if (originalHarnessMarker === undefined) delete process.env[HARNESS_SESSION_ENV.pi.marker];
-  else process.env[HARNESS_SESSION_ENV.pi.marker] = originalHarnessMarker;
-  if (originalSessionId === undefined) delete process.env[HARNESS_SESSION_ENV.pi.sessionId];
-  else process.env[HARNESS_SESSION_ENV.pi.sessionId] = originalSessionId;
   while (dirs.length > 0) removeTempDir(dirs.pop()!);
 });
 
@@ -70,14 +66,26 @@ function seedUnmigratedLiveProcess(path: string): void {
   database.close();
 }
 
+/** The skew the open path throws for this store. */
+function openSkew(dir: OrchDir): StoreSkewError {
+  try {
+    orm(dir);
+  } catch (error: unknown) {
+    if (error instanceof StoreSkewError) return error;
+    throw error;
+  }
+  throw new Error("expected the open to refuse the store, and it opened");
+}
+
 describe("store migration guards", () => {
   test("a store predating the migrations is refused, not rebuilt over", () => {
     const dir = fixture();
     const path = unmigrated(dir);
     const before = readFileSync(path);
 
-    expect(() => orm(dir)).toThrow(/does not match orch's migrations/i);
-    expect(() => orm(dir)).toThrow(/orch daemon stop/);
+    const skew = openSkew(dir);
+    expect(skew.message).toMatch(/does not match orch's migrations/i);
+    expect(storeSkewAdvice(dir, skew, { spawned: false, liveWorkers: false })).toMatch(/orch daemon stop/);
     expect(readFileSync(path)).toEqual(before);
     expect(existsSync(join(dir, "orch.db-wal"))).toBe(false);
   });
@@ -88,7 +96,10 @@ describe("store migration guards", () => {
     seedUnmigratedLiveProcess(path);
     const before = readFileSync(path);
 
-    expect(() => orm(dir)).toThrow(/live workers/i);
+    const skew = openSkew(dir);
+    const liveWorkers = livePresenceHolders(TEST_HERE, dir).workers.length > 0;
+    expect(liveWorkers).toBe(true);
+    expect(storeSkewAdvice(dir, skew, { spawned: false, liveWorkers })).toMatch(/live workers/i);
     expect(readFileSync(path)).toEqual(before);
     expect(existsSync(join(dir, "orch.db-wal"))).toBe(false);
   });
@@ -131,21 +142,14 @@ function claimSpawnedAgent(dir: OrchDir): void {
   if (result.kind !== "stamped") throw new Error(`failed to claim fixture agent: ${result.kind}`);
 }
 
-function exportSpawnedIdentity(): void {
-  process.env[LAUNCH_ENV] = SPAWNED_AGENT_KEY;
-  process.env[HARNESS_SESSION_ENV.pi.marker] = "1";
-  process.env[HARNESS_SESSION_ENV.pi.sessionId] = SPAWNED_SESSION_TOKEN;
-}
-
 describe("a slave never reaps or recreates the store", () => {
   test("a spawned agent hitting a schema-mismatched store errors and mutates nothing", () => {
     const dir = fixture();
     claimSpawnedAgent(dir);
     const path = unmigrated(dir);
     const before = readFileSync(path);
-    exportSpawnedIdentity();
 
-    const message = refusalMessage(() => orm(dir));
+    const message = storeSkewAdvice(dir, openSkew(dir), { spawned: launchCredential(SPAWNED_ENV) !== null, liveWorkers: false });
 
     // The skew, named.
     expect(message).toContain("does not match orch's migrations");
@@ -169,7 +173,7 @@ describe("a slave never reaps or recreates the store", () => {
 
     // No [LAUNCH_ENV]: this is the user, and the living agent's identity is
     // still not collateral.
-    const message = refusalMessage(() => assertStoreRecreatable(TEST_HERE, (name) => process.env[name], dir));
+    const message = refusalMessage(() => assertStoreRecreatable(TEST_HERE, USER_ENV, dir));
 
     expect(message).toMatch(/live/i);
     expect(message).toContain("worker");
@@ -189,7 +193,7 @@ describe("a slave never reaps or recreates the store", () => {
     const holders = livePresenceHolders(TEST_HERE, dir);
     expect(holders.workers).toEqual([]);
     expect([...holders.registered].sort()).toEqual([operator, session].sort());
-    expect(() => assertStoreRecreatable(TEST_HERE, (name) => process.env[name], dir)).not.toThrow();
+    expect(() => assertStoreRecreatable(TEST_HERE, USER_ENV, dir)).not.toThrow();
   });
 
   test("the user may recreate once nothing is live", () => {
@@ -199,15 +203,14 @@ describe("a slave never reaps or recreates the store", () => {
     // Same unparseable id, dead pid: still not a live holder.
     seedAgent("herdr~w1~dead", { adapter: "pi" }, dir);
 
-    expect(() => assertStoreRecreatable(TEST_HERE, (name) => process.env[name], dir)).not.toThrow();
+    expect(() => assertStoreRecreatable(TEST_HERE, USER_ENV, dir)).not.toThrow();
   });
 
   test("a spawned agent is refused a recreate even with nothing live", () => {
     const dir = fixture();
     claimSpawnedAgent(dir);
     closeAllStores();
-    exportSpawnedIdentity();
 
-    expect(refusalMessage(() => assertStoreRecreatable(TEST_HERE, (name) => process.env[name], dir))).toMatch(/spawned agent/i);
+    expect(refusalMessage(() => assertStoreRecreatable(TEST_HERE, SPAWNED_ENV, dir))).toMatch(/spawned agent/i);
   });
 });

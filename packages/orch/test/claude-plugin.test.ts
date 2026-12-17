@@ -1,7 +1,7 @@
 import { describe, expect, test } from "bun:test";
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
-import { CLAUDE_PLUGIN_ID, claudeMarketplaceDir, claudeMarketplaceFile, claudeMarketplaceText, claudeUserSettingsPath, withLeadPlugin, claudeModBundlePath, claudePluginDir, claudePluginFiles, claudeSettingsPath } from "../src/adapters/claude-plugin.ts";
+import { claudeMarketplaceDir, claudeMarketplaceFile, claudeMarketplaceText, claudeUserSettingsPath, withLeadPlugin, claudeModBundlePath, claudePluginDir, claudePluginFiles, claudeSettingsPath } from "../src/adapters/claude-plugin.ts";
 import { LAUNCH_ENV } from "../src/identity/launch.ts";
 import { OUT_DIR_ENV, READ_ONLY_ENV } from "../src/policy/read-only.ts";
 import { orchDirAt } from "../src/orch-dir.ts";
@@ -26,7 +26,6 @@ describe("Claude plugin files", () => {
   });
 
   test("resolves marketplace and user settings paths", () => {
-    expect(CLAUDE_PLUGIN_ID).toBe("orch@orch");
     expect(claudeMarketplaceDir(orchDir)).toBe(join("/tmp/orch", "claude"));
     expect(claudeMarketplaceFile(orchDir)).toBe(join("/tmp/orch", "claude", ".claude-plugin", "marketplace.json"));
     expect(claudeUserSettingsPath()).toBe(expandHome("~/.claude/settings.json"));

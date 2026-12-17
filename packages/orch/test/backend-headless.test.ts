@@ -87,7 +87,7 @@ afterAll(() => {
 describe("HeadlessBackend", () => {
   test("refuses to spawn with no prompt — a headless agent runs its prompt and exits", async () => {
     for (const prompt of [undefined, "", "   "]) {
-      expect((await rejection(backend.spawn(fakeAdapter, { project: "/fleet/project", form: "oneshot", key: "fake-promptless", prompt, orchDir: testOrchDir }))).message)
+      expect((await rejection(backend.spawn(fakeAdapter, { project: "/fleet/project", form: "oneshot", key: "fake-promptless", prompt, orchDir: testOrchDir }, TEST_HERE))).message)
         .toMatch(/no prompt/);
     }
     expect(hereAgentIfAny(TEST_HERE, testOrchDir, "fake-promptless")).toBeNull();
@@ -100,7 +100,7 @@ describe("HeadlessBackend", () => {
     expect(backend.logPruning).not.toBeNull();
     expect(backend.handleLookup).not.toBeNull();
     expect(backend.identity).toBeNull();
-    const handle = await backend.spawn(fakeAdapter, { project: "/fleet/project", form: "oneshot", key, prompt: "sleep", orchDir: testOrchDir });
+    const handle = await backend.spawn(fakeAdapter, { project: "/fleet/project", form: "oneshot", key, prompt: "sleep", orchDir: testOrchDir }, TEST_HERE);
     handles.push(handle);
 
     await until("the headless agent", () => fs.existsSync(path.join(testOrchDir, "agents", key, "status.json")));
@@ -129,7 +129,7 @@ describe("HeadlessBackend", () => {
         ].join(" ")];
       },
     });
-    const handle = await backend.spawn(adapter, { project: "/fleet/project", form: "oneshot", key, prompt: "dispatch", orchDir: testOrchDir });
+    const handle = await backend.spawn(adapter, { project: "/fleet/project", form: "oneshot", key, prompt: "dispatch", orchDir: testOrchDir }, TEST_HERE);
     handles.push(handle);
     const dir = path.join(testOrchDir, "agents", key);
     await until("the headless agent", () => fs.existsSync(path.join(dir, "status.json")));
@@ -139,7 +139,7 @@ describe("HeadlessBackend", () => {
 
   test("records and mirrors the headless log for Codex session-tail parsing", async () => {
     const key = "hcodextal1";
-    const handle = await backend.spawn(codexLogAdapter, { project: "/fleet/project", form: "oneshot", key, prompt: "tail", orchDir: testOrchDir });
+    const handle = await backend.spawn(codexLogAdapter, { project: "/fleet/project", form: "oneshot", key, prompt: "tail", orchDir: testOrchDir }, TEST_HERE);
     handles.push(handle);
     const statusPath = path.join(testOrchDir, "agents", key, "status.json");
     await until("the headless agent", () => fs.existsSync(statusPath));

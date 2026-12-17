@@ -17,6 +17,7 @@ import type { RpcServer } from "../src/types/daemon.ts";
 import type { Services } from "../src/types/services.ts";
 
 import type { OrchDir } from "../src/types/core.ts";
+import { TEST_HERE } from "./helpers/host.ts";
 // Every launch route hands the same per-harness model allowlist to the adapter that builds the command.
 
 const oldOrchDir = process.env.ORCH_DIR;
@@ -184,7 +185,7 @@ describe("the model allowlist reaches every launch route", () => {
       prompt: "go",
       model: "openai/gpt-5.6",
       allowedModels: ALLOWED,
-    });
+    }, TEST_HERE);
 
     expect(captured?.allowedModels).toEqual(ALLOWED);
   });

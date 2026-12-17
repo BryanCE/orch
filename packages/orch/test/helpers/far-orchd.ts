@@ -70,7 +70,8 @@ export async function startFarOrchd(greeting: HostGreeting, options: FarOrchdOpt
     ack: own.ack,
     "control-outcome": own["control-outcome"],
     "report-status": own["report-status"],
-    ...peerHandlers({ host: greeting.host, box: TEST_HERE.box }, { orchDir, logger: recordingLogger().logger, held: () => state.held }),
+    // It runs in the test process: its agents are on the test host, and it also answers as the host it greets as.
+    ...peerHandlers({ host: TEST_HOST, box: new Set([TEST_HOST.id, greeting.host.id]) }, { orchDir, logger: recordingLogger().logger, held: () => state.held }),
     "peer-drive": (params, _emit, context) => peerDrive(state, params, context),
     "peer-status": (_params, _emit, context) => peerStatus(state, context),
     ...heldScreenHandlers(TEST_HERE, orchDir, () => screens, () => SETTINGS_DEFAULTS.attach.queue_bytes),

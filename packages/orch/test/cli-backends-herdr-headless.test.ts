@@ -17,6 +17,7 @@ import { until } from "./helpers/until.ts";
 import { rejection } from "./helpers/rejection.ts";
 
 import type { OrchDir } from "../src/types/core.ts";
+import { TEST_HERE } from "./helpers/host.ts";
 const originalOrchDir = process.env.ORCH_DIR;
 const dirs: OrchDir[] = [];
 
@@ -132,7 +133,7 @@ describe("headless common path: identity key -> presence", () => {
     // The spawner mints the identity BEFORE launch (one id per agent) and passes
     // it via opts.key; the backend never mints its own.
     const key = mintAgentId();
-    const handle = await backend.spawn(spawnAdapter, { project: "/fleet/project", form: "oneshot", key, orchDir: dir, cwd: dir, prompt: "write your presence and exit" });
+    const handle = await backend.spawn(spawnAdapter, { project: "/fleet/project", form: "oneshot", key, orchDir: dir, cwd: dir, prompt: "write your presence and exit" }, TEST_HERE);
 
     // The handle carries the caller's key unchanged — the minted id, nothing else.
     expect(handle.key).toBe(key);
@@ -156,7 +157,7 @@ describe("headless common path: identity key -> presence", () => {
   test("spawn refuses a launch with no caller-minted key", async () => {
     const dir = tempDir("orch-cli-headless-nokey-");
     process.env.ORCH_DIR = dir;
-    expect((await rejection(new HeadlessBackend().spawn(makeFakeAdapter(), { project: "/fleet/project", form: "oneshot", orchDir: dir, cwd: dir }))).message)
+    expect((await rejection(new HeadlessBackend().spawn(makeFakeAdapter(), { project: "/fleet/project", form: "oneshot", orchDir: dir, cwd: dir }, TEST_HERE))).message)
       .toMatch(/requires a caller-minted presence key/);
   });
 

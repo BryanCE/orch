@@ -61,8 +61,8 @@ describe("the orca OSC pane HUD", () => {
     const root = tempOrchDir();
     const key = seedPaneAgent(root, "tmux", "term-1");
     const hud = createOrcaHud({ shellPidOf: answering(() => 42), ttyOf: () => "/dev/pts/7", writeTty: () => undefined });
-    expect(hud.hudActive(null, root)).toBe(false);
-    expect(hud.hudActive(key, root)).toBe(false);
+    expect(hud.hudActive(TEST_HERE, null, root)).toBe(false);
+    expect(hud.hudActive(TEST_HERE, key, root)).toBe(false);
   });
 
   test("writes working state and suppresses unchanged frames", async () => {
@@ -74,7 +74,7 @@ describe("the orca OSC pane HUD", () => {
       ttyOf: () => "/dev/pts/7",
       writeTty: (tty, frame) => writes.push({ tty, frame }),
     });
-    const report = hud.createPaneStatusReporter(key, "term-1", root);
+    const report = hud.createPaneStatusReporter(TEST_HERE, key, "term-1", root);
     const snapshot = { state: "working", task: "fix cli", cost: 0 };
     report(snapshot);
     report(snapshot);
@@ -87,7 +87,7 @@ describe("the orca OSC pane HUD", () => {
     const key = seedPaneAgent(root, "orca", "term-1");
     const writes: WrittenFrame[] = [];
     const hud = createOrcaHud({ shellPidOf: answering(() => 42), ttyOf: () => "/dev/pts/7", writeTty: (tty, frame) => writes.push({ tty, frame }) });
-    const report = hud.createPaneStatusReporter(key, "term-1", root);
+    const report = hud.createPaneStatusReporter(TEST_HERE, key, "term-1", root);
     report({ state: "asking", cost: 0 });
     report({ state: "idle", cost: 0 });
     await queuedFramesWritten();
@@ -102,7 +102,7 @@ describe("the orca OSC pane HUD", () => {
     const key = seedPaneAgent(root, "orca", "term-1");
     const writes: WrittenFrame[] = [];
     const hud = createOrcaHud({ shellPidOf: answering(() => 42), ttyOf: () => "/dev/pts/7", writeTty: (tty, frame) => writes.push({ tty, frame }) });
-    hud.createPaneStatusReporter(key, "term-1", root)({ state: "unknown-state", cost: 0 });
+    hud.createPaneStatusReporter(TEST_HERE, key, "term-1", root)({ state: "unknown-state", cost: 0 });
     await queuedFramesWritten();
     expect(writes).toHaveLength(0);
   });
@@ -127,7 +127,7 @@ describe("the orca OSC pane HUD", () => {
         writes.push({ tty, frame });
       },
     });
-    const report = hud.createPaneStatusReporter(key, "term-1", root);
+    const report = hud.createPaneStatusReporter(TEST_HERE, key, "term-1", root);
     report({ state: "working", task: "fix cli", cost: 0 });
     report({ state: "working", task: "fix cli", cost: 0 });
     await queuedFramesWritten();
@@ -148,7 +148,7 @@ describe("the orca OSC pane HUD", () => {
       ttyOf: () => "/dev/pts/7",
       writeTty: (tty, frame) => writes.push({ tty, frame }),
     });
-    const report = hud.createPaneStatusReporter(key, "term-1", root);
+    const report = hud.createPaneStatusReporter(TEST_HERE, key, "term-1", root);
     report({ state: "working", task: "first", cost: 0 });
     report({ state: "working", task: "second", cost: 0 });
     await queuedFramesWritten();
@@ -161,7 +161,7 @@ describe("the orca OSC pane HUD", () => {
     const key = seedPaneAgent(root, "orca", "term-1");
     const writes: WrittenFrame[] = [];
     const hud = createOrcaHud({ shellPidOf: answering(() => 42), ttyOf: () => "/dev/pts/7", writeTty: (tty, frame) => writes.push({ tty, frame }) });
-    hud.createPaneStatusReporter(key, "term-2", root)({ state: "working", task: "fix cli", cost: 0 });
+    hud.createPaneStatusReporter(TEST_HERE, key, "term-2", root)({ state: "working", task: "fix cli", cost: 0 });
     await queuedFramesWritten();
     expect(writes).toHaveLength(0);
   });

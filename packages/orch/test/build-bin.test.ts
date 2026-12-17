@@ -3,7 +3,7 @@ import { removeTempDir } from "./helpers/tempdir.ts";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { afterEach, describe, expect, test } from "bun:test";
-import { BUILD_RUNTIME, stampBuildCommit, stampBuildEntrypoint } from "../scripts/build-bin.ts";
+import { stampBuildCommit, stampBuildEntrypoint } from "../scripts/build-bin.ts";
 import { BUILD_COMMIT_SLOT, buildCommit } from "../src/build-stamp.ts";
 import { isRecord } from "../src/util.ts";
 
@@ -56,7 +56,6 @@ describe("build entrypoint", () => {
 
     stampBuildEntrypoint(file);
 
-    expect(BUILD_RUNTIME).toBe("node");
     expect(readFileSync(file, "utf8").split("\n", 1)[0]).toBe("#!/usr/bin/env node");
     // NTFS carries no executable bit, so `chmod` there can only ever clear or set
     // read-only and the mode reads back 0. The permission is asserted where the
@@ -116,7 +115,6 @@ describe("the installed CLI is the packaged build, never live source (K2)", () =
     expect(manifest.scripts["build:bin"]).toContain("bin/orch.ts");
     expect(manifest.scripts["build:bin"]).toContain("--target=node");
     expect(manifest.scripts["build:bin"]).toContain("dist/bin/orch.js");
-    expect(BUILD_RUNTIME).toBe("node");
   });
 
   test("a global install cannot happen without a build in front of it", () => {

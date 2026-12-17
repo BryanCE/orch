@@ -60,7 +60,7 @@ describe("adapter and runtime hardening", () => {
     try {
       // The caller mints the identity BEFORE launch (one key per agent); the
       // backend never generates a fallback key of its own.
-      expect(() => backend.spawn(adapter, { project: "/fleet/project", form: "oneshot", orchDir: directory })).toThrow(/caller-minted presence key/);
+      expect(() => backend.spawn(adapter, { project: "/fleet/project", form: "oneshot", orchDir: directory }, TEST_HERE)).toThrow(/caller-minted presence key/);
       expect(hereAgentIfAny(TEST_HERE, directory, "any-key")).toBeNull();
     } finally {
       if (previous === undefined) delete process.env.ORCH_DIR;

@@ -39,11 +39,11 @@ import { settingsFixtureText } from "../test/helpers/settings.ts";
 import { settingsPath } from "../src/settings/schema.ts";
 import type { OrchDir } from "../src/types/core.ts";
 import type { AgentState } from "../src/agent-state.ts";
-import { readHere } from "../src/hosts/identity.ts";
+import { rememberHere } from "../src/hosts/identity.ts";
 import { detectHost } from "../src/host.ts";
 
-/** This machine, read once: this script is its own root. */
-const HERE = readHere(detectHost((name) => process.env[name]), hostname());
+/** This machine, read at first need: this script is its own root. */
+const HERE = rememberHere(detectHost((name) => process.env[name]), hostname);
 
 interface BenchOptions {
   agents: number;

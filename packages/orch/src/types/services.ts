@@ -104,7 +104,7 @@ export interface DaemonServices extends Omit<Services, "settings"> {
    *  held. Null: the global file alone. */
   readonly settingsFor: (directory: string | null) => ProjectSettings;
   readonly models: ModelCatalogue;
-  /** This orchd's own host, read once at its root. */
+  /** This orchd's own host. */
   readonly here: Here;
 }
 

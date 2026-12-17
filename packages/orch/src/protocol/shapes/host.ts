@@ -11,7 +11,8 @@ export const HOST_IDENTITY = z.strictObject({ id: HOST_ID, name: z.string().desc
  *  box are two hosts, because each OS mints its own. The name is for people. */
 export type HostIdentity = z.infer<typeof HOST_IDENTITY>;
 
-/** This orchd's own host, read once at orchd's root and handed down. `box` is the hosts whose
+/** This orchd's own host, built once at orchd's root and handed down; the machine is read the
+ *  first time a part is asked for. `box` is the hosts whose
  *  processes the OS here answers for: this host, and from inside WSL the Windows side of the same
  *  machine, whose pids WSL reaches through interop. Every other host is somewhere else, reached
  *  over a link or not at all. */

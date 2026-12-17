@@ -1,11 +1,11 @@
 // This machine's identity: its hashed machine id, read from the file or the OS tool that holds
-// it. Reading it starts `reg` or `ioreg`, so only orchd's root asks, once; a client gets the host from orchd.
+// it. Reading it starts `reg` or `ioreg`, so only orchd asks, at its first need; a client gets the host from orchd.
 import { readFileSync } from "node:fs";
 import { execFileSync } from "node:child_process";
 import { createHash } from "node:crypto";
 import { hostIdFrom } from "../host.ts";
 import type { Host, HostId, HostOs } from "../types/host.ts";
-import type { Here } from "../protocol/shapes/host.ts";
+import type { Here, HostIdentity } from "../protocol/shapes/host.ts";
 
 /** Number of hex characters in a published host identity. */
 const HOST_ID_HEX_LENGTH = 32;
@@ -49,10 +49,12 @@ function machineId(os: HostOs): string {
   return id;
 }
 
-/** Read this host from the machine. Only a root calls it: it starts `reg` or `ioreg`. A WSL
- *  distro answers with its own id and a name that says it is WSL. */
-export function readHere(host: Host, hostname: string): Here {
-  const id = publishedHostId(machineId(host.os));
+function identify(host: Host, hostname: () => string): HostIdentity {
+  const name = hostname();
+  return { id: publishedHostId(machineId(host.os)), name: host.wsl ? `${name}-wsl` : name, os: host.os };
+}
+
+function boxOf(host: Host, id: HostId): ReadonlySet<HostId> {
   const box = new Set<HostId>([id]);
   if (host.wsl) {
     try {
@@ -60,5 +62,18 @@ export function readHere(host: Host, hostname: string): Here {
       if (windows !== null) box.add(publishedHostId(windows));
     } catch { /* interop off: the Windows side is not reachable from here */ }
   }
-  return { host: { id, name: host.wsl ? `${hostname}-wsl` : hostname, os: host.os }, box };
+  return box;
+}
+
+/** The Here that reads the machine the first time each part is asked for, and answers that read
+ *  after. A root builds it once; the reads start `reg` or `ioreg`, so nothing runs until a caller
+ *  needs the answer. A WSL distro answers with its own id and a name that says it is WSL. */
+export function rememberHere(host: Host, hostname: () => string): Here {
+  let identity: HostIdentity | undefined;
+  let box: ReadonlySet<HostId> | undefined;
+  const identityOnce = (): HostIdentity => identity ??= identify(host, hostname);
+  return {
+    get host() { return identityOnce(); },
+    get box() { return box ??= boxOf(host, identityOnce().id); },
+  };
 }

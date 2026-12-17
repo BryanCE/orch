@@ -6,12 +6,12 @@ import { errorMessage } from "../../src/util.ts";
 import { provenDaemonPid, terminateDaemon } from "../../src/daemon/client/process.ts";
 import { buildStore, reportStore } from "./build.ts";
 import { targetStoreDir } from "./store.ts";
-import { readHere } from "../../src/hosts/identity.ts";
+import { rememberHere } from "../../src/hosts/identity.ts";
 import { detectHost } from "../../src/host.ts";
 import { hostname } from "node:os";
 
-/** This machine, read once: this script is its own root. */
-const HERE = readHere(detectHost((name) => process.env[name]), hostname());
+/** This machine, read at first need: this script is its own root. */
+const HERE = rememberHere(detectHost((name) => process.env[name]), hostname);
 
 // Total reset: keep a copy of the store, remove it, and rebuild it empty at the
 // current migration. This is the answer to a breaking schema change, and it

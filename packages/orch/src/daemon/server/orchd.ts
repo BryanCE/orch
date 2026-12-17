@@ -19,7 +19,7 @@ import { startRpcServer } from "./rpc.ts";
 import { Receipts } from "./receipts.ts";
 import { logLevelFor } from "../../settings/read.ts";
 import { createServices, daemonServicesOf } from "../../services.ts";
-import { readHere } from "../../hosts/identity.ts";
+import { rememberHere } from "../../hosts/identity.ts";
 import { machineFromProcess } from "../../machine.ts";
 import { createModelCatalogue } from "../../adapters/model-catalogue.ts";
 import { runWorkLoop } from "./work-loop.ts";
@@ -159,7 +159,7 @@ export async function startDaemon(): Promise<DaemonState> {
   const bootState = boot(client.machine.getenv);
   // Settings are the base layer: composed first, held as state, and every subsystem above is
   // served from them or told of their changes.
-  const services = daemonServicesOf(client, createModelCatalogue(client.orchDir, client.logger, client.machine.now), readHere(client.host, client.machine.hostname()));
+  const services = daemonServicesOf(client, createModelCatalogue(client.orchDir, client.logger, client.machine.now), rememberHere(client.host, client.machine.hostname));
   const settingsHandler = services.settingsHandler;
   const directory = services.orchDir;
   // orchd holds a held or headless agent's process, so its exit is an event: liveness is read at once.

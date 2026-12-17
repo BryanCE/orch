@@ -10,11 +10,11 @@ import { provenDaemonPid, terminateDaemon } from "../src/daemon/client/process.t
 import { assertStoreRecreatable } from "../src/store/connection.ts";
 import { pidAlive } from "../src/util.ts";
 import { packagedSkillNames, resolveSkillRoot } from "../src/setup/skills.ts";
-import { readHere } from "../src/hosts/identity.ts";
+import { rememberHere } from "../src/hosts/identity.ts";
 import { detectHost } from "../src/host.ts";
 
-/** This machine, read once: this script is its own root. */
-const HERE = readHere(detectHost((name) => process.env[name]), hostname());
+/** This machine, read at first need: this script is its own root. */
+const HERE = rememberHere(detectHost((name) => process.env[name]), hostname);
 
 // `bun reset` erases every artifact an orch install writes, so the next
 // build + install runs the first-time-user flow instead of half-adopting a

@@ -1,3 +1,4 @@
+import type { Machine } from "../machine.ts";
 /**
  * The env vars a harness session exports, and the full allowlist an orch shim may
  * read.
@@ -56,15 +57,15 @@ export function harnessSessionEnvs(): SessionEnvironment[] {
   return Object.entries(HARNESS_SESSION_ENV).map(([id, env]) => ({ id, marker: env.marker, sessionId: "sessionId" in env ? env.sessionId : undefined, sessionPid: "sessionPid" in env ? env.sessionPid : undefined }));
 }
 
-export function callerSession(adapters: readonly AgentAdapter[] = []): CallerSession | null {
+export function callerSession(getenv: Machine["getenv"], adapters: readonly AgentAdapter[] = []): CallerSession | null {
   const candidates: readonly SessionEnvironment[] = adapters.length > 0
     ? adapters.map((adapter) => ({ id: adapter.id, marker: adapter.sessionEnvMarker, sessionId: adapter.sessionIdEnv, sessionPid: adapter.sessionPidEnv }))
     : harnessSessionEnvs();
   const marked = candidates.find((adapter) =>
-    adapter.marker !== undefined && optionalString(process.env[adapter.marker]) !== undefined);
+    adapter.marker !== undefined && optionalString(getenv(adapter.marker)) !== undefined);
   if (!marked) return null;
-  const sessionId = marked.sessionId ? optionalString(process.env[marked.sessionId]) ?? null : null;
-  const rawPid = marked.sessionPid ? optionalString(process.env[marked.sessionPid]) : undefined;
+  const sessionId = marked.sessionId ? optionalString(getenv(marked.sessionId)) ?? null : null;
+  const rawPid = marked.sessionPid ? optionalString(getenv(marked.sessionPid)) : undefined;
   const pid = rawPid !== undefined && /^[0-9]+$/.test(rawPid) ? Number(rawPid) : null;
   return { harnessId: marked.id, sessionId, pid: pid !== null && pid > 0 ? pid : null };
 }

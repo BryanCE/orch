@@ -2,8 +2,9 @@ package spawn_test
 
 import (
 	"context"
-	"github.com/BryanCE/orch/packages/orch-go/internal/daemon/server/spawn"
 	"testing"
+
+	"github.com/BryanCE/orch/packages/orch-go/internal/daemon/server/spawn"
 
 	"github.com/BryanCE/orch/packages/orch-go/internal/orchd"
 	"github.com/BryanCE/orch/packages/orch-go/internal/types"
@@ -96,7 +97,7 @@ func (f *fakeWorkspaceTrust) PreTrustWorkspace(cwd string) error {
 func TestPrepareWorkspaceUsesWorkspaceTrustRole(t *testing.T) {
 	trust := &fakeWorkspaceTrust{}
 	adapter := types.AgentAdapter{WorkspaceTrust: trust}
-	workspace, err := spawn.PrepareWorkspace(spawn.Process{}, "/from", nil, "name", adapter)
+	workspace, err := spawn.PrepareWorkspace(t.Context(), spawn.Process{}, "/from", nil, "name", adapter)
 	if err != nil || workspace.Cwd != "/from" || workspace.Worktree != nil {
 		t.Fatalf("workspace = %+v, err = %v", workspace, err)
 	}
@@ -106,7 +107,7 @@ func TestPrepareWorkspaceUsesWorkspaceTrustRole(t *testing.T) {
 }
 
 func TestPrepareWorkspaceWithoutWorktree(t *testing.T) {
-	workspace, err := spawn.PrepareWorkspace(spawn.Process{}, "/from", nil, "name", types.AgentAdapter{})
+	workspace, err := spawn.PrepareWorkspace(t.Context(), spawn.Process{}, "/from", nil, "name", types.AgentAdapter{})
 	if err != nil || workspace.Cwd != "/from" || workspace.Worktree != nil {
 		t.Fatalf("workspace = %+v, err = %v", workspace, err)
 	}

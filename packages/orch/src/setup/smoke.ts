@@ -32,7 +32,7 @@ function buildSmokePrompt(): string {
 
 /** The result the agent reported, read through orchd; undefined until it reports one. */
 async function readSmokeResult(services: Services, key: string): Promise<string | undefined> {
-  const { reading } = await askDaemon(services, "agent-read", { caller: callerCredential(), key, read: { kind: "result" } });
+  const { reading } = await askDaemon(services, "agent-read", { caller: callerCredential(services.machine.getenv), key, read: { kind: "result" } });
   if (reading.kind !== "result" || reading.lookup.kind !== "found" || reading.lookup.source !== "presence") return undefined;
   const payload = reading.lookup.payload;
   return typeof payload === "string" ? nonEmpty(payload) : JSON.stringify(payload);
@@ -40,7 +40,7 @@ async function readSmokeResult(services: Services, key: string): Promise<string 
 
 /** Holds through orchd until the agent's result is stored or `waitMs` passes; true when it is stored. */
 async function awaitSmokeResult(services: Services, key: string, waitMs: number): Promise<boolean> {
-  const { reached } = await askDaemon(services, "agent-wait", { caller: callerCredential(), target: key, until: { kind: "result" }, timeoutMs: waitMs }, waitMs + hostCallTimeoutMs(services));
+  const { reached } = await askDaemon(services, "agent-wait", { caller: callerCredential(services.machine.getenv), target: key, until: { kind: "result" }, timeoutMs: waitMs }, waitMs + hostCallTimeoutMs(services));
   return reached;
 }
 

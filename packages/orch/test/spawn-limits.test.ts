@@ -85,20 +85,20 @@ describe("spawn limits", () => {
   test("schema loads global and workspace caps", () => {
     const dir = storeDir();
     writeSettingsFixture(dir, { fleet: { max_agents_total: 12, max_agents_per_space: { wD: 4 } } });
-    expect(fileSettingsManager(dir).current().fleet).toEqual({ max_agents_total: 12, max_agents_per_pack: 10, max_agents_per_tab: 4, max_depth: 1, max_agents_per_space: { wD: 4 }, min_free_memory_mb: 2048, worker_peer_tools: false, cross_space: false });
+    expect(fileSettingsManager(dir, Date.now).current().fleet).toEqual({ max_agents_total: 12, max_agents_per_pack: 10, max_agents_per_tab: 4, max_depth: 1, max_agents_per_space: { wD: 4 }, min_free_memory_mb: 2048, worker_peer_tools: false, cross_space: false });
   });
 
   test.each([0, -1, 1.5])("rejects invalid cap %s with file and key", (value) => {
     const dir = storeDir();
     writeSettingsFixture(dir, { fleet: { max_agents_total: value } });
-    expect(() => fileSettingsManager(dir).current()).toThrow(/settings\.json/);
-    expect(() => fileSettingsManager(dir).current()).toThrow(/fleet\.max_agents_total/);
+    expect(() => fileSettingsManager(dir, Date.now).current()).toThrow(/settings\.json/);
+    expect(() => fileSettingsManager(dir, Date.now).current()).toThrow(/fleet\.max_agents_total/);
   });
 
   test("omitted fleet caps normalize to defaults", () => {
     const dir = storeDir();
     writeSettingsFixture(dir);
-    expect(fileSettingsManager(dir).current().fleet).toEqual({ max_agents_total: undefined, max_agents_per_pack: 10, max_agents_per_tab: 4, max_depth: 1, max_agents_per_space: {}, min_free_memory_mb: 2048, worker_peer_tools: false, cross_space: false });
+    expect(fileSettingsManager(dir, Date.now).current().fleet).toEqual({ max_agents_total: undefined, max_agents_per_pack: 10, max_agents_per_tab: 4, max_depth: 1, max_agents_per_space: {}, min_free_memory_mb: 2048, worker_peer_tools: false, cross_space: false });
   });
 
   test("global boundary refusal data counts the whole request", () => {
@@ -106,7 +106,7 @@ describe("spawn limits", () => {
     const data = records([["a", "wA"], ["b", "wB"], ["c", "wB"], ["d", "wC"], ["e", "wC"]]);
     expect([...liveSpawnCounts(data.views, data.presence).entries()]).toEqual([["wA", 1], ["wB", 2], ["wC", 2]]);
     writeSettingsFixture(dir, { fleet: { max_agents_total: 6 } });
-    const settings = fileSettingsManager(dir).current();
+    const settings = fileSettingsManager(dir, Date.now).current();
     expect(settings.fleet.max_agents_total).toBe(6);
     expect(capacityRefusal(settings, "wA", 2, data)).toBe(`spawn refused: would put host ${hostIdentity().name} at 7/6 agents (5 live + 2 requested; fleet.max_agents_total)`);
   });
@@ -114,7 +114,7 @@ describe("spawn limits", () => {
   test("one workspace may use the full global allotment", () => {
     const dir = storeDir();
     writeSettingsFixture(dir, { fleet: { max_agents_total: 6 } });
-    const settings = fileSettingsManager(dir).current();
+    const settings = fileSettingsManager(dir, Date.now).current();
     const data = records([["a", "wD"], ["b", "wD"], ["c", "wD"]]);
     expect(liveSpawnCounts(data.views, data.presence).get("wD")).toBe(3);
     expect(() => assertSpawnCapacity(settings, "wD", 3, data.views, data.presence)).not.toThrow();
@@ -123,7 +123,7 @@ describe("spawn limits", () => {
   test("workspace cap is independent of global headroom", () => {
     const dir = storeDir();
     writeSettingsFixture(dir, { fleet: { max_agents_total: 12, max_agents_per_space: { wD: 4 } } });
-    const settings = fileSettingsManager(dir).current();
+    const settings = fileSettingsManager(dir, Date.now).current();
     const data = records([["a", "wD"], ["b", "wD"], ["c", "wD"]]);
     expect(capacityRefusal(settings, "wD", 2, data)).toBe("spawn refused: would put wD at 5/4 agents (3 live + 2 requested; fleet.max_agents_per_space.wD)");
   });
@@ -131,7 +131,7 @@ describe("spawn limits", () => {
   test("uncapped space is bounded only by global count", () => {
     const dir = storeDir();
     writeSettingsFixture(dir, { fleet: { max_agents_total: 6 } });
-    const settings = fileSettingsManager(dir).current();
+    const settings = fileSettingsManager(dir, Date.now).current();
     const data = records([["a", "wD"], ["b", "wX"]]);
     expect(() => assertSpawnCapacity(settings, "wX", 4, data.views, data.presence)).not.toThrow();
     expect(capacityRefusal(settings, "wX", 5, data)).toBe(`spawn refused: would put host ${hostIdentity().name} at 7/6 agents (2 live + 5 requested; fleet.max_agents_total)`);
@@ -140,7 +140,7 @@ describe("spawn limits", () => {
   test("the total is this host's: agents the fleet runs on another host leave its headroom whole", () => {
     const dir = storeDir();
     writeSettingsFixture(dir, { fleet: { max_agents_total: 3 } });
-    const settings = fileSettingsManager(dir).current();
+    const settings = fileSettingsManager(dir, Date.now).current();
     const data = records([["a", "wD"], ["b", "wD"], ["far-1", "wD"], ["far-2", "wD"]]);
     const far = testHost("far-id", "far");
     for (const id of ["far-1", "far-2"]) data.views.set(id, agentViewFixture(id, { environment: { space: "wD", host: far } }));
@@ -151,7 +151,7 @@ describe("spawn limits", () => {
   test("a space cap counts the space's agents on every host", () => {
     const dir = storeDir();
     writeSettingsFixture(dir, { fleet: { max_agents_per_space: { wD: 2 } } });
-    const settings = fileSettingsManager(dir).current();
+    const settings = fileSettingsManager(dir, Date.now).current();
     const data = records([["a", "wD"], ["far-1", "wD"]]);
     data.views.set("far-1", agentViewFixture("far-1", { environment: { space: "wD", host: testHost("far-id", "far") } }));
     expect(() => assertSpaceCapacity(settings, "wD", 1, data.views, data.presence)).toThrow("spawn refused: would put wD at 3/2 agents (2 live + 1 requested; fleet.max_agents_per_space.wD)");
@@ -183,7 +183,7 @@ describe("spawn limits", () => {
   test("doctor reports an unsatisfiable workspace cap without a fix", async () => {
     const dir = storeDir();
     writeSettingsFixture(dir, { fleet: { max_agents_total: 4, max_agents_per_space: { wX: 8 } } });
-    const result = await checkSpawnLimits(fileSettingsManager(dir).current());
+    const result = await checkSpawnLimits(fileSettingsManager(dir, Date.now).current());
     expect(result.status).toBe("warn");
     expect(result.fix).toBeUndefined();
     expect(result.detail).toContain("fleet.max_agents_per_space.wX");
@@ -194,6 +194,6 @@ describe("spawn limits", () => {
   test("doctor accepts satisfiable limits", async () => {
     const dir = storeDir();
     writeSettingsFixture(dir, { fleet: { max_agents_total: 8, max_agents_per_space: { wX: 4 } } });
-    expect(await checkSpawnLimits(fileSettingsManager(dir).current())).toMatchObject({ status: "ok" });
+    expect(await checkSpawnLimits(fileSettingsManager(dir, Date.now).current())).toMatchObject({ status: "ok" });
   });
 });

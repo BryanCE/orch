@@ -193,7 +193,7 @@ class HostLink {
       return await this.connect();
     } catch (error: unknown) {
       const seen = this.lastSeen();
-      throw new Error(`${this.name} is offline: ${errorMessage(error)}. ${seen === null ? "orch has never reached it." : `Last seen ${formatAge(seen)} ago.`}`);
+      throw new Error(`${this.name} is offline: ${errorMessage(error)}. ${seen === null ? "orch has never reached it." : `Last seen ${formatAge(seen, this.now())} ago.`}`);
     }
   }
 

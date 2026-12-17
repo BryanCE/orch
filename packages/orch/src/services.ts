@@ -23,8 +23,8 @@ export interface ServicesOptions {
  *  the web UI) runs on these; orchd adds what only it holds, its model catalogue, at its own root. */
 export function createServices(options: ServicesOptions): Services {
   const orchDir = options.orchDir ?? envOrchDir(options.machine.getenv);
-  const settings = options.settings ?? fileSettingsManager(orchDir);
-  const logger = options.logger ?? createLogger({ file: logFile(orchDir), level: logLevelFor(settings.effective()), proc: options.proc ?? "cli" });
+  const settings = options.settings ?? fileSettingsManager(orchDir, options.machine.now);
+  const logger = options.logger ?? createLogger({ file: logFile(orchDir), level: logLevelFor(options.machine.getenv, settings.effective()), proc: options.proc ?? "cli" });
   const host = options.host ?? detectHost();
   return { machine: options.machine, orchDir, settings, logger, host };
 }
@@ -33,6 +33,6 @@ export function createServices(options: ServicesOptions): Services {
  *  setting is served from, and the model catalogue orchd's root builds. Nothing below a root calls
  *  this. */
 export function daemonServicesOf(client: Services, models: ModelCatalogue): DaemonServices {
-  const settingsHandler = createSettingsHandler(client.settings, (message) => client.logger.warn("config.warning", { message }));
+  const settingsHandler = createSettingsHandler(client.settings, (message) => client.logger.warn("config.warning", { message }), client.machine.now);
   return { ...client, settingsHandler, settingsFor: settingsHandler.forProject, models };
 }

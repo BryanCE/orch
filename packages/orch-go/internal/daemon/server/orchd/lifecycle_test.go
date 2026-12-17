@@ -3,7 +3,6 @@ package orchd_test
 import (
 	"context"
 	"fmt"
-	"github.com/BryanCE/orch/packages/orch-go/internal/daemon/server/orchd"
 	"net"
 	"os"
 	"path/filepath"
@@ -13,13 +12,16 @@ import (
 	"testing"
 	"time"
 
+	"github.com/BryanCE/orch/packages/orch-go/internal/daemon/server/orchd"
+	"github.com/BryanCE/orch/packages/orch-go/internal/machine"
+	"github.com/BryanCE/orch/packages/orch-go/internal/machine/machinetest"
+
 	"github.com/BryanCE/orch/packages/orch-go/internal/agent"
 	"github.com/BryanCE/orch/packages/orch-go/internal/assets"
 	"github.com/BryanCE/orch/packages/orch-go/internal/buildstamp"
 	"github.com/BryanCE/orch/packages/orch-go/internal/commands"
 	"github.com/BryanCE/orch/packages/orch-go/internal/commands/index"
 	"github.com/BryanCE/orch/packages/orch-go/internal/log/logtest"
-	"github.com/BryanCE/orch/packages/orch-go/internal/machine"
 	proto "github.com/BryanCE/orch/packages/orch-go/internal/orchd"
 	"github.com/BryanCE/orch/packages/orch-go/internal/output"
 	"github.com/BryanCE/orch/packages/orch-go/internal/services"
@@ -88,7 +90,7 @@ func bootOrchd(t *testing.T) (context.Context, types.OrchDir) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	state, err := orchd.StartDaemon(ctx, machine.FromOS(), reg, false, stay)
+	state, err := orchd.StartDaemon(ctx, machinetest.OS(t), reg, false, stay)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -128,10 +130,10 @@ func TestOrchdBootsAndAnswers(t *testing.T) {
 }
 
 // orch runs one command line in this process, as the CLI does, and returns what it printed and its exit code.
-func orch(ctx context.Context, args ...string) (string, int) {
+func orch(ctx context.Context, t *testing.T, args ...string) (string, int) {
 	cwd, _ := os.Getwd()
 	var printed strings.Builder
-	code := index.CommandLine{Machine: machine.FromOS(), Cwd: cwd, Files: assets.Files, Stdout: output.New(&printed)}.Run(ctx, args)
+	code := index.CommandLine{Machine: machinetest.OS(t), Cwd: cwd, Files: assets.Files, Stdout: output.New(&printed)}.Run(ctx, args)
 	return printed.String(), code
 }
 
@@ -304,7 +306,7 @@ func fakePi(args []string) int {
 // the session, attaches, reports the run working, and when the model answers reports the result and done.
 func fakePiRun(reg *settings.Registry, prompt string) error {
 	ctx := context.Background()
-	composed, err := services.CreateServices(reg, machine.FromOS())
+	composed, err := services.CreateServices(reg, machine.Facts{Getenv: os.Getenv, Environ: os.Environ, Now: time.Now, Hostname: os.Hostname})
 	if err != nil {
 		return err
 	}
@@ -317,7 +319,7 @@ func fakePiRun(reg *settings.Registry, prompt string) error {
 	if !key.Set {
 		return fmt.Errorf("orchd gave the session no key")
 	}
-	link.Attach(key.Value, func(proto.BridgeDelivery) {}, nil)
+	link.Attach(context.Background(), key.Value, func(proto.BridgeDelivery) {}, nil)
 	defer link.Detach()
 	for deadline := time.Now().Add(20 * time.Second); !link.Attached(); time.Sleep(20 * time.Millisecond) {
 		if time.Now().After(deadline) {
@@ -374,7 +376,7 @@ func TestOrchdAnswersTheReadVerbs(t *testing.T) {
 	ctx, _ := bootOrchd(t)
 	for _, verb := range [][]string{{"status"}, {"status", "--json"}, {"status", "--capacity"}, {"whoami"}, {"runs"}, {"questions"}, {"orchs"}, {"host"}, {"queue", "list"}, {"logs"}, {"daemon", "status"}} {
 		t.Run(strings.Join(verb, " "), func(t *testing.T) {
-			printed, code := orch(ctx, verb...)
+			printed, code := orch(ctx, t, verb...)
 			if code != 0 {
 				t.Fatalf("exit %d: %s", code, printed)
 			}
@@ -383,9 +385,9 @@ func TestOrchdAnswersTheReadVerbs(t *testing.T) {
 }
 
 // runOrch runs one orch command line and fails the test when it exits non-zero. It returns what the command printed.
-func runOrch(t *testing.T, ctx context.Context, args ...string) string {
+func runOrch(ctx context.Context, t *testing.T, args ...string) string {
 	t.Helper()
-	printed, code := orch(ctx, args...)
+	printed, code := orch(ctx, t, args...)
 	t.Logf("orch %s -> exit %d\n%s", strings.Join(args, " "), code, printed)
 	if code != 0 {
 		t.Fatalf("orch %s failed", strings.Join(args, " "))
@@ -396,15 +398,15 @@ func runOrch(t *testing.T, ctx context.Context, args ...string) string {
 func TestOrchdRunsAHeadlessAgent(t *testing.T) {
 	model := fakeHarness(t, "pi")
 	ctx, _ := bootOrchd(t)
-	runOrch(t, ctx, "spawn", "probe", "--plexer", "headless", "--harness", "pi", "--model", "fake/model", "--prompt", "say ready")
+	runOrch(ctx, t, "spawn", "probe", "--plexer", "headless", "--harness", "pi", "--model", "fake/model", "--prompt", "say ready")
 	model.answer(t, "ready")
-	runOrch(t, ctx, "wait", "probe")
-	if result := runOrch(t, ctx, "result", "probe"); !strings.Contains(result, "ready") {
+	runOrch(ctx, t, "wait", "probe")
+	if result := runOrch(ctx, t, "result", "probe"); !strings.Contains(result, "ready") {
 		t.Fatalf("result does not hold the agent's answer: %s", result)
 	}
-	runOrch(t, ctx, "status", "--json")
-	if tail := runOrch(t, ctx, "tail", "probe"); !strings.Contains(tail, "turns: 1") || strings.Contains(tail, "(no entries)") {
+	runOrch(ctx, t, "status", "--json")
+	if tail := runOrch(ctx, t, "tail", "probe"); !strings.Contains(tail, "turns: 1") || strings.Contains(tail, "(no entries)") {
 		t.Fatalf("tail does not show the turn: %s", tail)
 	}
-	runOrch(t, ctx, "close", "probe")
+	runOrch(ctx, t, "close", "probe")
 }

@@ -37,7 +37,7 @@ describe("waitHere until an agent's kind of wait holds", () => {
     const key = mintAgentId();
     seedAgent(key, { adapter: "pi" }, directory);
     const waited = waitHere(state, key, { kind: "result" }, 2_000);
-    acceptResultReport(directory, key, { text: "done", finishedAt: Date.now(), dispatchId: "dispatch-1" });
+    acceptResultReport(directory, key, { text: "done", finishedAt: Date.now(), dispatchId: "dispatch-1" }, Date.now());
     expect((await waited).reached).toBe(true);
   });
 

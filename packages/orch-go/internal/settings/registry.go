@@ -174,14 +174,14 @@ func (r *Registry) writeDefaultAdapter(ctx context.Context, manager types.Settin
 	if value.Kind != schema.String || !shared.IsAdapterId(value.Str) {
 		return errors.New("defaults.adapter must be a known adapter id")
 	}
-	return WriteSettingsDefault(r, ctx, manager, "adapter", value.Str)
+	return WriteSettingsDefault(ctx, r, manager, "adapter", value.Str)
 }
 
 func (r *Registry) writeDefaultBackend(ctx context.Context, manager types.SettingsManager, value *schema.Value) error {
 	if value.Kind != schema.String || !shared.IsBackendId(value.Str) {
 		return errors.New("defaults.backend must be a known backend id")
 	}
-	return WriteSettingsDefault(r, ctx, manager, "backend", value.Str)
+	return WriteSettingsDefault(ctx, r, manager, "backend", value.Str)
 }
 
 // notifyEntry checks one picked sink against the schema that owns its shape.
@@ -276,19 +276,19 @@ func (r *Registry) writeNotifySinks(ctx context.Context, manager types.SettingsM
 		}
 		entries = append(entries, entry)
 	}
-	return WriteNotifyEntries(r, ctx, manager, entries)
+	return WriteNotifyEntries(ctx, r, manager, entries)
 }
 
 // WriteNotifyEntries persists whole notify entries - `orch settings notify add`'s writer, and this row's.
 // A REPLACE: unchecking a sink and `notify remove` both have to be able to take one away, which setup's
 // additive `writeSettingsNotify` cannot say.
-func WriteNotifyEntries(reg *Registry, ctx context.Context, manager types.SettingsManager, entries []types.NotifyEntry) error {
+func WriteNotifyEntries(ctx context.Context, reg *Registry, manager types.SettingsManager, entries []types.NotifyEntry) error {
 	copied := append([]types.NotifyEntry{}, entries...)
 	value, err := orchjson.JsonValueFrom(copied)
 	if err != nil {
 		return err
 	}
-	return WriteSettingsValue(reg, ctx, manager, "notify", value)
+	return WriteSettingsValue(ctx, reg, manager, "notify", value)
 }
 
 // writeAgentWritableSettings checks the allow list against the registry, so a typo fails here and never
@@ -310,7 +310,7 @@ func (r *Registry) writeAgentWritableSettings(ctx context.Context, manager types
 			return fmt.Errorf("%s: %s is read-only and cannot be allowed", policy.WritableSettingsKey, key)
 		}
 	}
-	return writeSettingsField(r, ctx, manager, policy.WritableSettingsKey, types.TextTree(keys))
+	return writeSettingsField(ctx, r, manager, policy.WritableSettingsKey, types.TextTree(keys))
 }
 
 func writeSettingValue(ctx context.Context, manager types.SettingsManager, writer settingWriter, value types.SettingValue) error {
@@ -325,7 +325,7 @@ func (r *Registry) writeAppendSystem(ctx context.Context, manager types.Settings
 	if value.Kind != schema.String {
 		return errors.New(APPEND_SYSTEM_KEY + " takes a file path or the text of one entry")
 	}
-	return writeAppendSystemPrompt(r, ctx, manager, value.Str)
+	return writeAppendSystemPrompt(ctx, r, manager, value.Str)
 }
 
 func (r *Registry) writerFor(key string) settingWriter {
@@ -347,7 +347,7 @@ func (r *Registry) writerFor(key string) settingWriter {
 func (r *Registry) clearerFor(key string) settingClearer {
 	if key == APPEND_SYSTEM_KEY {
 		return func(ctx context.Context, manager types.SettingsManager) error {
-			_, err := ClearPromptEntries(r, ctx, manager)
+			_, err := ClearPromptEntries(ctx, r, manager)
 			return err
 		}
 	}
@@ -369,12 +369,12 @@ func (r *Registry) buildSettingRow(decl settingDecl, group string, writable bool
 	}
 	if writer == nil {
 		writer = func(ctx context.Context, manager types.SettingsManager, value *schema.Value) error {
-			return writeSettingsField(r, ctx, manager, key, value)
+			return writeSettingsField(ctx, r, manager, key, value)
 		}
 	}
 	if clearer == nil {
 		clearer = func(ctx context.Context, manager types.SettingsManager) error {
-			return clearSettingsValue(r, ctx, manager, key)
+			return clearSettingsValue(ctx, r, manager, key)
 		}
 	}
 	row.write = writer

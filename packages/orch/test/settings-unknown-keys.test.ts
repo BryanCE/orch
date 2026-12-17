@@ -76,7 +76,7 @@ describe("a key this build does not declare", () => {
   test("a write keeps the keys another build wrote on disk", () => {
     const directory = tempDir();
     const file = writeSettingsFixture(directory, { fleet: { spawn_cap: 3 }, future_section: { on: true } });
-    writeSettingsValue(fileSettingsManager(directory), "fleet.max_depth", 4);
+    writeSettingsValue(fileSettingsManager(directory, Date.now), "fleet.max_depth", 4);
     const written: unknown = JSON.parse(readFileSync(file, "utf8"));
     expect(written).toMatchObject({ fleet: { max_depth: 4, spawn_cap: 3 }, future_section: { on: true } });
   });

@@ -75,7 +75,7 @@ describe("repairing a settings.json the schema rejects", () => {
     const file = join(directory, "settings.json");
 
     const state = choose(createRepairState(settingsDefects(file)), "schemaVersion", "set");
-    applySettingsRepairs(fileSettingsManager(directory), plannedRepairs(state));
+    applySettingsRepairs(fileSettingsManager(directory, Date.now), plannedRepairs(state));
 
     expect(settingsDefects(file)).toEqual([]);
     expect([...ignoredSettingsKeys(file)].sort()).toEqual(STALE_KEYS);
@@ -96,7 +96,7 @@ describe("repairing a settings.json the schema rejects", () => {
     expect(typo?.suggestion).toBe("fleet.max_depth");
     expect(typo?.value).toBe(6);
 
-    applySettingsRepairs(fileSettingsManager(directory), plannedRepairs(choose(createRepairState(defects), "fleet.max_dpeth", "rename")));
+    applySettingsRepairs(fileSettingsManager(directory, Date.now), plannedRepairs(choose(createRepairState(defects), "fleet.max_dpeth", "rename")));
 
     expect(settingsDefects(file)).toEqual([]);
     // The whole point: the 6 someone typed is still a 6.
@@ -110,7 +110,7 @@ describe("repairing a settings.json the schema rejects", () => {
 
     const state = createRepairState(settingsDefects(file));
     expect(plannedRepairs(state)).toEqual([]);
-    applySettingsRepairs(fileSettingsManager(directory), plannedRepairs(state));
+    applySettingsRepairs(fileSettingsManager(directory, Date.now), plannedRepairs(state));
 
     expect(readFileSync(file, "utf8")).toBe(before);
   });

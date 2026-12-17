@@ -15,7 +15,7 @@ const COLUMNS = ["NAME", "HARNESS", "SPACE", "HOST", "PROJECT"];
 const NO_ORCHS = "No leading orch you are paired with is live.";
 
 export function readOrchs(services: Services): Promise<PeerOrch[]> {
-  return readRpc(services, "orchs", { caller: callerCredential() }).then((answer) => answer.orchs);
+  return readRpc(services, "orchs", { caller: callerCredential(services.machine.getenv) }).then((answer) => answer.orchs);
 }
 
 function orchRow(orch: PeerOrch): string[] {
@@ -36,7 +36,7 @@ async function changePair(services: Services, verb: keyof typeof PAIR_METHODS, i
   const orchs = await readOrchs(services);
   const one = onlyOrch(orchs, first);
   const other = onlyOrch(orchs, second);
-  await readRpc(services, PAIR_METHODS[verb], { caller: callerCredential(), orchs: [one.id, other.id] });
+  await readRpc(services, PAIR_METHODS[verb], { caller: callerCredential(services.machine.getenv), orchs: [one.id, other.id] });
   process.stdout.write(`${PAIR_DONE[verb]} ${one.name} and ${other.name}.\n`);
 }
 

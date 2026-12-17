@@ -18,8 +18,6 @@ import (
 	"github.com/BryanCE/orch/packages/orch-go/internal/daemon/server/spawn/admission"
 	spawnindex "github.com/BryanCE/orch/packages/orch-go/internal/daemon/server/spawn/index"
 	"github.com/BryanCE/orch/packages/orch-go/internal/daemon/server/tabs"
-	"github.com/BryanCE/orch/packages/orch-go/internal/hosts"
-	"github.com/BryanCE/orch/packages/orch-go/internal/machine"
 	"github.com/BryanCE/orch/packages/orch-go/internal/orchd"
 	"github.com/BryanCE/orch/packages/orch-go/internal/processidentity"
 	"github.com/BryanCE/orch/packages/orch-go/internal/protocol/wire"
@@ -205,7 +203,9 @@ func RpcHandlers(state *server.DaemonState, facts launch.HostFacts) (types.RpcHa
 		Reap:           withState(state, handlers.Reap),
 		ReapCandidates: withState(state, handlers.ReapCandidateList),
 		Reclaim:        withStoreAt(state, handlers.Reclaim),
-		SetHandle:      withStoreAt(state, handlers.MoveHandle),
+		SetHandle: func(ctx context.Context, params wire.SetHandleParams, _ types.RpcEventEmitter, _ types.RpcRequestContext) (wire.SetHandleResult, error) {
+			return handlers.MoveHandle(ctx, state.Here, state.Store.Get(), params, state.Clock())
+		},
 		Spaces: func(ctx context.Context, _ types.RpcEventEmitter, _ types.RpcRequestContext) (wire.SpacesResult, error) {
 			return handlers.SpaceListings(ctx, state)
 		},
@@ -288,7 +288,7 @@ func RpcHandlers(state *server.DaemonState, facts launch.HostFacts) (types.RpcHa
 		}),
 		ResolveTarget: withState(state, handlers.ResolveTargetEntity),
 		Self: withStore(state, func(ctx context.Context, db *store.Store, params wire.SelfParams) (wire.SelfResult, error) {
-			return self.CallerSelf(ctx, db, state.Presence, self.CallerSelfParams{Caller: params.Caller})
+			return self.CallerSelf(ctx, state.Here, db, state.Presence, self.CallerSelfParams{Caller: params.Caller})
 		}),
 		ResolveLifecycle: withState(state, handlers.ResolveLifecycleEntity),
 		CloseTargets:     withState(state, handlers.CloseTargets),
@@ -297,23 +297,21 @@ func RpcHandlers(state *server.DaemonState, facts launch.HostFacts) (types.RpcHa
 			return handlers.Orphans(ctx, state)
 		},
 		Orchs: withStore(state, func(ctx context.Context, db *store.Store, params wire.OrchsParams) (wire.OrchsResult, error) {
-			orchs, err := server.PeerOrchs(ctx, state.Liveness, db, params.Caller)
+			orchs, err := server.PeerOrchs(ctx, state.Here, state.Liveness, db, params.Caller)
 			return wire.OrchsResult{Orchs: orchs}, err
 		}),
 		OrchPair: withStore(state, func(ctx context.Context, db *store.Store, params wire.OrchPairParams) (wire.OrchPairResult, error) {
-			return server.PairOrchs(ctx, db, params, state.Clock)
+			return server.PairOrchs(ctx, state.Here, db, params, state.Clock)
 		}),
-		OrchUnpair:   withStore(state, server.UnpairOrchs),
+		OrchUnpair: func(ctx context.Context, params orchd.OrchPairRequest, _ types.RpcEventEmitter, _ types.RpcRequestContext) (orchd.Ok, error) {
+			return server.UnpairOrchs(ctx, state.Here, state.Store.Get(), params)
+		},
 		Question:     withState(state, handlers.RecordAgentQuestion),
 		AwaitAnswer:  withState(state, handlers.AwaitAnswer),
 		DropQuestion: withState(state, handlers.DropAgentQuestion),
 		Questions:    withState(state, handlers.ListPendingQuestions),
 		Reload: func(ctx context.Context, _ types.RpcEventEmitter, _ types.RpcRequestContext) (wire.ReloadResult, error) {
-			server.AfterReply(ctx, func() {
-				// Restart must outlive the request whose reply triggers it.
-				restartCtx := context.WithoutCancel(ctx)
-				server.NewDaemonOwner(state.Probe, machine.Facts{Getenv: state.Getenv, Environ: state.Environ, Now: state.Clock, Hostname: state.Hostname}).Restart(restartCtx, state)
-			})
+			restartAfterReply(ctx, state)
 			return wire.ReloadResult{Ok: true}, nil
 		},
 	}
@@ -341,11 +339,11 @@ func RpcHandlers(state *server.DaemonState, facts launch.HostFacts) (types.RpcHa
 	typed.ScreenInput = screens.ScreenInput
 	typed.ScreenResize = screens.ScreenResize
 	typed.ScreenDetach = screens.ScreenDetach
-	identity, err := hosts.HostIdentity()
+	identity, err := state.Here.Identity()
 	if err != nil {
 		return nil, err
 	}
-	peers := handlers.NewPeerHandlers(func() orchd.HostIdentity { return identity }, handlers.AgentReaderOf(state), state.Probe)
+	peers := handlers.NewPeerHandlers(state.Here, func() orchd.HostIdentity { return identity }, handlers.AgentReaderOf(state), state.Probe)
 	typed.PeerAlive = peers.PeerAlive
 	typed.PeerRead = peers.PeerRead
 	typed.PeerQuestions = peers.PeerQuestions
@@ -417,7 +415,7 @@ func fillDaemonHandlers(typed *wire.Handlers, state *server.DaemonState) {
 		return wire.SubscribeEventsResult{Subscribed: true, Place: orchd.EventLogPlace{Seq: seq, Log: log}}, nil
 	}
 	typed.MailText = withStore(state, func(ctx context.Context, db *store.Store, params wire.MailTextParams) (wire.MailTextResult, error) {
-		mail, err := server.ReadMail(ctx, db, params.Caller, params.Code)
+		mail, err := server.ReadMail(ctx, state.Here, db, params.Caller, params.Code)
 		if err != nil {
 			return wire.MailTextResult{}, err
 		}
@@ -481,7 +479,7 @@ func fillReportStatusHandlers(typed *wire.Handlers, state *server.DaemonState) {
 		if err != nil || ignored {
 			return wire.ReportStatusResult{Ok: true}, err
 		}
-		accepted, err := server.AcceptStatusReport(state, ctx, directory, state.Store.Get(), state.Control, params.Key, params.Status, publish, state.Clock().UnixMilli())
+		accepted, err := server.AcceptStatusReport(ctx, state, directory, state.Store.Get(), state.Control, params.Key, params.Status, publish, state.Clock().UnixMilli())
 		return wire.ReportStatusResult{Ok: orchd.OkOk(accepted.Ok)}, err
 	}
 	typed.ReportResult = func(ctx context.Context, params wire.ReportResultParams, _ types.RpcEventEmitter, _ types.RpcRequestContext) (wire.ReportResultResult, error) {
@@ -490,7 +488,7 @@ func fillReportStatusHandlers(typed *wire.Handlers, state *server.DaemonState) {
 		if err != nil || ignored {
 			return wire.ReportResultResult{Ok: true}, err
 		}
-		accepted, err := server.AcceptResultReport(state, ctx, directory, state.Store.Get(), params.Key, params.Result, state.Clock().UnixMilli())
+		accepted, err := server.AcceptResultReport(ctx, state, directory, state.Store.Get(), params.Key, params.Result, state.Clock().UnixMilli())
 		return wire.ReportResultResult{Ok: orchd.OkOk(accepted.Ok)}, err
 	}
 	typed.ReportPrompt = func(ctx context.Context, params wire.ReportPromptParams, _ types.RpcEventEmitter, _ types.RpcRequestContext) (wire.ReportPromptResult, error) {
@@ -499,7 +497,7 @@ func fillReportStatusHandlers(typed *wire.Handlers, state *server.DaemonState) {
 		if params.Delivery != nil {
 			delivery = &server.PromptDeliveryValue{Action: orchd.ReportPromptBodyDeliveryAction(params.Delivery.Action), Id: types.DeliveryId(params.Delivery.Id)}
 		}
-		accepted, err := server.AcceptPromptReport(state, ctx, directory, state.Store.Get(), state.Control, params.Key, params.Prompt, delivery, publish, state.Clock().UnixMilli())
+		accepted, err := server.AcceptPromptReport(ctx, state, directory, state.Store.Get(), state.Control, params.Key, params.Prompt, delivery, publish, state.Clock().UnixMilli())
 		return wire.ReportPromptResult{Ok: orchd.OkOk(accepted.Ok)}, err
 	}
 }
@@ -566,7 +564,7 @@ func fillNotifyHandlers(typed *wire.Handlers, state *server.DaemonState) {
 		return wire.NotifyResult{Ok: true}, nil
 	}
 	typed.CommandUnlock = func(ctx context.Context, params wire.CommandUnlockParams, _ types.RpcEventEmitter, _ types.RpcRequestContext) (wire.CommandUnlockResult, error) {
-		process, err := processidentity.HostedPid(ctx, params.Pid)
+		process, err := processidentity.HostedPid(ctx, state.Here, params.Pid)
 		if err != nil {
 			return wire.CommandUnlockResult{}, err
 		}
@@ -585,20 +583,20 @@ func fillCommandHandlers(typed *wire.Handlers, state *server.DaemonState) {
 		if err != nil {
 			return wire.CommandLockResult{}, err
 		}
-		process, err := processidentity.HostedPid(ctx, params.Pid)
+		process, err := processidentity.HostedPid(ctx, state.Here, params.Pid)
 		if err != nil {
 			return wire.CommandLockResult{}, err
 		}
 		settings := handlers.LockSettings{LockedCommands: ruling.LockedCommands, LockWaitMs: ruling.Timeouts.LockWaitMS}
 		request := handlers.LockRequest{Command: params.Command, Cwd: params.Cwd, Agent: params.Agent, Held: params.Held, WaitingSince: params.WaitingSince, Process: process}
-		return handlers.LockCommand(state, ctx, state.Store.Get(), state.Presence, settings, request, params.Hold, publish)
+		return handlers.LockCommand(ctx, state, state.Store.Get(), state.Presence, settings, request, params.Hold, publish)
 	}
 	typed.Clean = func(ctx context.Context, params wire.CleanParams, _ types.RpcEventEmitter, _ types.RpcRequestContext) (wire.CleanResult, error) {
 		install, err := state.Services.GlobalSettings()
 		if err != nil {
 			return wire.CleanResult{}, err
 		}
-		return handlers.CleanStore(ctx, directory, state.Store.Get(), state.Probe, state.Presence, state.Control, install.Worktrees, services.Logger, orchd.CleanBody{All: params.All, WorktreesIn: params.WorktreesIn}, state.Clock(), run.Exec)
+		return handlers.CleanStore(ctx, state.Here, directory, state.Store.Get(), state.Probe, state.Presence, state.Control, install.Worktrees, services.Logger, orchd.CleanBody{All: params.All, WorktreesIn: params.WorktreesIn}, state.Clock(), run.Exec)
 	}
 	typed.Ack = withState(state, func(ctx context.Context, state *server.DaemonState, params wire.AckParams) (wire.AckResult, error) {
 		acked, err := server.AckOutboxRow(ctx, state, types.DeliveryId(params.Id))
@@ -642,13 +640,7 @@ func fillUpdateHandlers(typed *wire.Handlers, state *server.DaemonState) {
 			return wire.UpdateResult{}, err
 		}
 		update := server.UpdateParams{Version: params.Version, ActorIsOperator: params.ActorIsOperator.Set && params.ActorIsOperator.Value}
-		return server.UpdateOrch(ctx, install.Update, manifest, nil, update, run.Exec, func() {
-			server.AfterReply(ctx, func() {
-				// Restart must outlive the request whose reply triggers it.
-				restartCtx := context.WithoutCancel(ctx)
-				server.NewDaemonOwner(state.Probe, machine.Facts{Getenv: state.Getenv, Environ: state.Environ, Now: state.Clock, Hostname: state.Hostname}).Restart(restartCtx, state)
-			})
-		})
+		return server.UpdateOrch(ctx, install.Update, manifest, nil, update, run.Exec, func() { restartAfterReply(ctx, state) })
 	}
 }
 
@@ -707,4 +699,11 @@ func governedAs(state *server.DaemonState, handler types.RpcHandler, orPeer bool
 		return server.GovernedOrPeer(state, handler)
 	}
 	return server.Governed(state, handler)
+}
+
+// restartAfterReply restarts orchd once the reply that asked for it is written. The restart outlives the request.
+func restartAfterReply(ctx context.Context, state *server.DaemonState) {
+	server.AfterReply(ctx, func() {
+		server.NewDaemonOwner(state.Probe, state.Facts()).Restart(context.WithoutCancel(ctx), state)
+	})
 }

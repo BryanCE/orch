@@ -10,6 +10,7 @@ import (
 
 	"github.com/BryanCE/orch/packages/orch-go/internal/backends/registry"
 	dispatch "github.com/BryanCE/orch/packages/orch-go/internal/control/dispatch"
+	"github.com/BryanCE/orch/packages/orch-go/internal/hosts"
 	selfid "github.com/BryanCE/orch/packages/orch-go/internal/identity/self"
 	orchlog "github.com/BryanCE/orch/packages/orch-go/internal/log"
 	"github.com/BryanCE/orch/packages/orch-go/internal/orchd"
@@ -57,7 +58,7 @@ func (v MessageEdge) valid() bool {
 // PeerEdge is the edge a message travels when it is `across` or `up`, ruled on here: two leading
 // orchs pass only when the human paired them, and a message up passes the space wall. Nil for a
 // message down, which the drive gate rules on.
-func PeerEdge(ctx context.Context, db *store.Store, fleet types.OrchSettingsFleet, from, target string) (*MessageEdge, error) {
+func PeerEdge(ctx context.Context, thisHost hosts.Here, db *store.Store, fleet types.OrchSettingsFleet, from, target string) (*MessageEdge, error) {
 	joined, err := joinsLeadingOrchs(ctx, db, from, target)
 	if err != nil {
 		return nil, err
@@ -76,7 +77,7 @@ func PeerEdge(ctx context.Context, db *store.Store, fleet types.OrchSettingsFlee
 	if !lead.Set || lead.Value != target {
 		return nil, nil
 	}
-	if err := authority.SpaceWall(ctx, db, from, target, fleet.CrossSpace); err != nil {
+	if err := authority.SpaceWall(ctx, thisHost, db, from, target, fleet.CrossSpace); err != nil {
 		return nil, err
 	}
 	edge := messageEdgeUp
@@ -162,8 +163,8 @@ type mail struct {
 
 // ReadMail is the full text of one message the caller sent or received, named by its id or the
 // start of it.
-func ReadMail(ctx context.Context, db *store.Store, credential orchd.Caller, code string) (mail, error) {
-	self, err := selfid.SelfIdentityOf(ctx, db, credential)
+func ReadMail(ctx context.Context, thisHost hosts.Here, db *store.Store, credential orchd.Caller, code string) (mail, error) {
+	self, err := selfid.SelfIdentityOf(ctx, thisHost, db, credential)
 	if err != nil {
 		return mail{}, err
 	}
@@ -214,8 +215,8 @@ type queuedMessage struct {
 // queueMessage queues a message orchd sends on an agent's behalf: a settled task's result to its
 // enqueuer. The task was ruled on when it was queued, so only the space wall rules here. The outbox
 // drain delivers the row, and MessageLanding picks its route then. The logger may be nil.
-func queueMessage(ctx context.Context, wake *wakeSignal, db *store.Store, fleet types.OrchSettingsFleet, target string, row messageBody, at time.Time, logger types.Logger) (queuedMessage, error) {
-	if err := authority.SpaceWall(ctx, db, row.From, target, fleet.CrossSpace); err != nil {
+func queueMessage(ctx context.Context, thisHost hosts.Here, wake *wakeSignal, db *store.Store, fleet types.OrchSettingsFleet, target string, row messageBody, at time.Time, logger types.Logger) (queuedMessage, error) {
+	if err := authority.SpaceWall(ctx, thisHost, db, row.From, target, fleet.CrossSpace); err != nil {
 		return queuedMessage{}, err
 	}
 	id := types.DeliveryId(util.RandomUUID())

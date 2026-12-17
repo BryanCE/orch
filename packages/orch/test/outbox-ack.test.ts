@@ -52,7 +52,7 @@ describe("socket outbox acknowledgements", () => {
   test("an ack settles an awaiting row and later delivery skips it", async () => {
     const dir = fixture();
     const id = "acknowledged";
-    insertOutboxMessage(dir, { id, target: "agent", payload: message("hello") });
+    insertOutboxMessage(dir, { createdAt: Date.now(), id, target: "agent", payload: message("hello") });
     const calls: string[] = [];
     const deliveryDeps = deps(3, (_target, _payload, deliveryId) => {
       calls.push(deliveryId);
@@ -74,7 +74,7 @@ describe("socket outbox acknowledgements", () => {
   test("a detached bridge retries a pending row and logs the reason", async () => {
     const dir = fixture();
     const id = "detached";
-    insertOutboxMessage(dir, { id, target: "agent", payload: message("hello") });
+    insertOutboxMessage(dir, { createdAt: Date.now(), id, target: "agent", payload: message("hello") });
     const result = await drainOutbox(dir, deps(3, (target) =>
       Promise.reject(new LinkDetachedError(target))));
 
@@ -89,7 +89,7 @@ describe("socket outbox acknowledgements", () => {
   test("a gone agent settles its row as undeliverable on the first attempt", async () => {
     const dir = fixture();
     const id = "gone";
-    insertOutboxMessage(dir, { id, target: "agent", payload: message("hello") });
+    insertOutboxMessage(dir, { createdAt: Date.now(), id, target: "agent", payload: message("hello") });
     await drainOutbox(dir, deps(3, (target) =>
       Promise.reject(new AgentGoneError(target, "ended"))));
 
@@ -99,8 +99,8 @@ describe("socket outbox acknowledgements", () => {
 
   test("failed delivery at the cap settles, while one attempt earlier retries", async () => {
     const dir = fixture();
-    insertOutboxMessage(dir, { id: "at-cap", target: "agent", payload: message("cap") });
-    insertOutboxMessage(dir, { id: "before-cap", target: "agent", payload: message("retry") });
+    insertOutboxMessage(dir, { createdAt: Date.now(), id: "at-cap", target: "agent", payload: message("cap") });
+    insertOutboxMessage(dir, { createdAt: Date.now(), id: "before-cap", target: "agent", payload: message("retry") });
     bumpOutboxAttempt(dir, "at-cap", 0);
     bumpOutboxAttempt(dir, "at-cap", 0);
     bumpOutboxAttempt(dir, "before-cap", 0);
@@ -117,9 +117,9 @@ describe("socket outbox acknowledgements", () => {
 
   test("redelivery covers every open row for one target, regardless of nextAttemptAt", async () => {
     const dir = fixture();
-    insertOutboxMessage(dir, { id: "old", target: "target", payload: message("old") });
-    insertOutboxMessage(dir, { id: "new", target: "target", payload: message("new") });
-    insertOutboxMessage(dir, { id: "other", target: "other", payload: message("other") });
+    insertOutboxMessage(dir, { createdAt: Date.now(), id: "old", target: "target", payload: message("old") });
+    insertOutboxMessage(dir, { createdAt: Date.now(), id: "new", target: "target", payload: message("new") });
+    insertOutboxMessage(dir, { createdAt: Date.now(), id: "other", target: "other", payload: message("other") });
     bumpOutboxAttempt(dir, "old", 999_999);
     bumpOutboxAttempt(dir, "new", 999_999);
     bumpOutboxAttempt(dir, "other", 999_999);
@@ -139,9 +139,9 @@ describe("socket outbox acknowledgements", () => {
 
   test("open-row selection excludes settled rows", () => {
     const dir = fixture();
-    insertOutboxMessage(dir, { id: "pending", target: "agent", payload: message("pending") });
-    insertOutboxMessage(dir, { id: "delivered", target: "agent", payload: message("delivered") });
-    insertOutboxMessage(dir, { id: "gone", target: "agent", payload: message("gone") });
+    insertOutboxMessage(dir, { createdAt: Date.now(), id: "pending", target: "agent", payload: message("pending") });
+    insertOutboxMessage(dir, { createdAt: Date.now(), id: "delivered", target: "agent", payload: message("delivered") });
+    insertOutboxMessage(dir, { createdAt: Date.now(), id: "gone", target: "agent", payload: message("gone") });
     markOutboxDelivered(dir, "delivered");
     markOutboxUndeliverable(dir, "gone");
 
@@ -150,7 +150,7 @@ describe("socket outbox acknowledgements", () => {
 
   test("malformed stored payloads are rejected", () => {
     const dir = fixture();
-    insertOutboxMessage(dir, { id: "malformed", target: "agent", payload: message("hello") });
+    insertOutboxMessage(dir, { createdAt: Date.now(), id: "malformed", target: "agent", payload: message("hello") });
     orm(dir).update(outbox).set({ payload: JSON.stringify({ action: "unknown", text: "hello" }) }).run();
 
     expect(() => selectOutboxMessage(dir, "malformed")).toThrow("invalid outbox payload for malformed");

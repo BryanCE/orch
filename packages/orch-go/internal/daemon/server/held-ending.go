@@ -6,7 +6,6 @@ import (
 	"fmt"
 	"time"
 
-	"github.com/BryanCE/orch/packages/orch-go/internal/hosts"
 	orchlog "github.com/BryanCE/orch/packages/orch-go/internal/log"
 	"github.com/BryanCE/orch/packages/orch-go/internal/orchd"
 	"github.com/BryanCE/orch/packages/orch-go/internal/processplace"
@@ -16,7 +15,7 @@ import (
 // EndHeldAgents ends every live agent whose PTY this orchd holds, with why orchd is going as its reason,
 // and publishes its ending. Called before the PTYs go, so the events name live agents.
 func EndHeldAgents(ctx context.Context, state *DaemonState, why string, now func() time.Time) error {
-	host, err := hosts.HostIdentity()
+	host, err := state.Here.Identity()
 	if err != nil {
 		return err
 	}
@@ -32,11 +31,11 @@ func EndHeldAgents(ctx context.Context, state *DaemonState, why string, now func
 			continue
 		}
 		at := now()
-		place, err := processplace.PlaceHere(ctx, db, id)
+		place, err := processplace.PlaceHere(ctx, state.Here, db, id)
 		if err != nil {
 			return err
 		}
-		written, err := writeAgentStatus(state, ctx, place, types.StatusPatch{
+		written, err := writeAgentStatus(ctx, state, place, types.StatusPatch{
 			State: orchd.AgentStateExited, LastError: orchd.PatchSet(reason),
 		}, at.UnixMilli())
 		if err != nil {
@@ -88,7 +87,7 @@ func (o daemonOwner) Restart(ctx context.Context, state *DaemonState) {
 		logHeldEndingError(state, err)
 		return
 	}
-	if err := o.reexecSelf(state.Directory); err != nil {
+	if err := o.reexecSelf(ctx, state.Directory); err != nil {
 		logHeldEndingError(state, err)
 	}
 }

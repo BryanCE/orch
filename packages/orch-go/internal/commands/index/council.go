@@ -176,7 +176,7 @@ func conveneOutcome(ctx context.Context, out *output.Output, services types.Serv
 	}
 	switch outcome := variant.(type) {
 	case orchd.EnvironmentAnswer:
-		spawnindex.AnswerNoEnvironmentRole(request.JSON, outcome.Text)
+		spawnindex.AnswerNoEnvironmentRole(out, request.JSON, outcome.Text)
 		return nil
 	case orchd.CouncilConveneResultConvened:
 		if err := spawnindex.ReportSpawned(ctx, out, services, request, outcome.Spawned); err != nil {
@@ -510,21 +510,13 @@ func printCouncilDeliveries[T any](out *output.Output, result T, deliveries []or
 
 // cmdCouncil runs `orch council <convene|round|message|scores|close>`.
 func cmdCouncil(ctx context.Context, out *output.Output, reg *settings.Registry, services types.Services, args []string) error {
-	return commands.RunSubcommand(ctx, services, "council", args, commands.Subcommands{
-		"convene": func(ctx context.Context, services types.Services, invocation cli.Invocation) error {
+	return commands.RunSubcommand(ctx, out, services, "council", args, commands.Subcommands{
+		"convene": func(ctx context.Context, out *output.Output, services types.Services, invocation cli.Invocation) error {
 			return convene(ctx, out, reg, services, invocation)
 		},
-		"round": func(ctx context.Context, services types.Services, invocation cli.Invocation) error {
-			return round(ctx, out, services, invocation)
-		},
-		"message": func(ctx context.Context, services types.Services, invocation cli.Invocation) error {
-			return message(ctx, out, services, invocation)
-		},
-		"scores": func(ctx context.Context, services types.Services, invocation cli.Invocation) error {
-			return scoresCommand(ctx, out, services, invocation)
-		},
-		"close": func(ctx context.Context, services types.Services, invocation cli.Invocation) error {
-			return closeCommand(ctx, out, services, invocation)
-		},
+		"round":   round,
+		"message": message,
+		"scores":  scoresCommand,
+		"close":   closeCommand,
 	})
 }

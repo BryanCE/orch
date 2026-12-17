@@ -71,7 +71,7 @@ describe("notifier setup logic", () => {
     const directory: OrchDir = tempOrchDir("orch-setup-notifiers-");
     try {
       writeSettingsFixture(directory, { notify: [entry] });
-      expect(fileSettingsManager(directory).current().notify).toEqual([{
+      expect(fileSettingsManager(directory, Date.now).current().notify).toEqual([{
         id: "command",
         command: ["sh", "-c", "echo ok"],
       }]);

@@ -11,6 +11,7 @@ import (
 	"slices"
 	"strings"
 	"testing"
+	"time"
 
 	"github.com/BryanCE/orch/packages/orch-go/internal/commands"
 	"github.com/BryanCE/orch/packages/orch-go/internal/commands/spawn"
@@ -57,7 +58,7 @@ func TestSpawnLogger(t *testing.T) {
 }
 
 func TestConfirmAgentsCameUpWithoutStartupSignalWaitsForNoAgent(t *testing.T) {
-	services := types.DaemonClient{Logger: &taggedLogger{}}
+	services := types.DaemonClient{Logger: &taggedLogger{}, Getenv: func(string) string { return "" }, Environ: func() []string { return nil }, Now: time.Now}
 	up, known, err := index.ConfirmAgentsCameUp(context.Background(), output.New(&bytes.Buffer{}), services, orchd.HarnessTraits{Id: "pi"}, []index.SpawnedAgent{{Key: "a"}}, false)
 	if err != nil {
 		t.Fatal(err)
@@ -103,7 +104,7 @@ func TestReportShortfallReturnsExitStatus(t *testing.T) {
 		t.Fatal(err)
 	}
 	var status commands.ExitStatus
-	err := index.ReportShortfall(output.New(&bytes.Buffer{}), &taggedLogger{}, 2, 3)
+	err := index.ReportShortfall(output.New(&bytes.Buffer{}), &taggedLogger{}, 3, 2)
 	if !errors.As(err, &status) || status != commands.ExitStatus(orchd.ExitCodeFailure) {
 		t.Fatalf("shortfall error = %v, want exit status %d", err, orchd.ExitCodeFailure)
 	}
@@ -138,7 +139,7 @@ func servePinAnswers(t *testing.T, reached bool) (types.DaemonClient, *clienttes
 	settings.Daemon.RequestTimeoutMS = 5000
 	settings.Links.ConnectTimeoutS = 1
 	settings.Links.RequestTimeoutMS = 5000
-	return types.DaemonClient{OrchDir: types.OrchDir(dir), Settings: fixedSettings{settings: settings}, Logger: &taggedLogger{}}, fake
+	return types.DaemonClient{OrchDir: types.OrchDir(dir), Settings: fixedSettings{settings: settings}, Logger: &taggedLogger{}, Getenv: func(string) string { return "" }, Environ: func() []string { return nil }, Now: time.Now}, fake
 }
 
 // requestMethods is the method of each request line the fake was sent, in order.
@@ -285,7 +286,7 @@ func TestTwoAgentsOneReachedAndOneNotCountsTheOne(t *testing.T) {
 	settings.Daemon.RequestTimeoutMS = 5000
 	settings.Links.ConnectTimeoutS = 1
 	settings.Links.RequestTimeoutMS = 5000
-	services := types.DaemonClient{OrchDir: types.OrchDir(dir), Settings: fixedSettings{settings: settings}, Logger: &taggedLogger{}}
+	services := types.DaemonClient{OrchDir: types.OrchDir(dir), Settings: fixedSettings{settings: settings}, Getenv: func(string) string { return "" }, Environ: func() []string { return nil }, Now: time.Now, Logger: &taggedLogger{}}
 	var spawned index.Spawned
 	if err := json.Unmarshal([]byte(headlessFleetJSON), &spawned); err != nil {
 		t.Fatal(err)

@@ -6,6 +6,7 @@ import (
 	"slices"
 	"strings"
 
+	"github.com/BryanCE/orch/packages/orch-go/internal/hosts"
 	selfid "github.com/BryanCE/orch/packages/orch-go/internal/identity/self"
 	"github.com/BryanCE/orch/packages/orch-go/internal/orchd"
 	"github.com/BryanCE/orch/packages/orch-go/internal/policy/authority"
@@ -55,16 +56,16 @@ func stillRunning(entity orchd.Entity) bool {
 	return !entity.Ended && (entity.Presence == nil || types.NotDead(entity.Presence))
 }
 
-// CallerMayResolveFor reports whether the caller is an operator or currently holds the entity's lease.
-func CallerMayResolveFor(ctx context.Context, db *store.Store, credential orchd.Caller, entity orchd.Entity) (bool, error) {
-	kind, err := authority.CallerKindOf(ctx, db, credential)
+// callerMayResolveFor reports whether the caller is an operator or currently holds the entity's lease.
+func callerMayResolveFor(ctx context.Context, thisHost hosts.Here, db *store.Store, credential orchd.Caller, entity orchd.Entity) (bool, error) {
+	kind, err := authority.CallerKindOf(ctx, thisHost, db, credential)
 	if err != nil {
 		return false, err
 	}
 	if kind == orchd.CallerKindOperator {
 		return true, nil
 	}
-	caller, err := selfid.SelfIdentityOf(ctx, db, credential)
+	caller, err := selfid.SelfIdentityOf(ctx, thisHost, db, credential)
 	if err != nil || caller == nil {
 		return false, err
 	}
@@ -75,9 +76,21 @@ func CallerMayResolveFor(ctx context.Context, db *store.Store, credential orchd.
 	return holds, nil
 }
 
-// RefuseForeignTarget refuses a target that does not match an entity.
-func RefuseForeignTarget(target string) error {
+// refuseForeignTarget refuses a target that does not match an entity.
+func refuseForeignTarget(target string) error {
 	return refusal.Die("No target matches \"" + target + "\". Run 'orch status' to list agents.")
+}
+
+// RequireCallerMayResolve refuses a key the caller may not resolve, with the refusal a missing target gets.
+func RequireCallerMayResolve(ctx context.Context, thisHost hosts.Here, db *store.Store, credential orchd.Caller, key string) error {
+	allowed, err := callerMayResolveFor(ctx, thisHost, db, credential, orchd.Entity{Key: key})
+	if err != nil {
+		return err
+	}
+	if !allowed {
+		return refuseForeignTarget(key)
+	}
+	return nil
 }
 
 func nameHolders(entities []orchd.Entity, localTarget string) []orchd.Entity {
@@ -180,14 +193,14 @@ type ResolveOptions struct {
 }
 
 // ResolveTargetFor resolves a target within the caller's space unless explicitly unscoped.
-func ResolveTargetFor(ctx context.Context, db *store.Store, book *presence.Book, settings types.OrchSettings, census *Census, credential orchd.Caller, target string, opts *ResolveOptions) (orchd.Entity, error) {
-	everything, err := BuildEntities(ctx, db, book, settings, census)
+func ResolveTargetFor(ctx context.Context, thisHost hosts.Here, db *store.Store, book *presence.Book, settings types.OrchSettings, census *Census, credential orchd.Caller, target string, opts *ResolveOptions) (orchd.Entity, error) {
+	everything, err := BuildEntities(ctx, thisHost, db, book, settings, census)
 	if err != nil {
 		return orchd.Entity{}, err
 	}
 	crossSpace := opts != nil && opts.CrossSpace
 	crossWall := crossSpace || (opts != nil && opts.All)
-	pool, err := scopeEntitiesToSpaceFor(ctx, db, credential, everything, crossWall)
+	pool, err := scopeEntitiesToSpaceFor(ctx, thisHost, db, credential, everything, crossWall)
 	if err != nil {
 		return orchd.Entity{}, err
 	}
@@ -196,35 +209,35 @@ func ResolveTargetFor(ctx context.Context, db *store.Store, book *presence.Book,
 		return orchd.Entity{}, err
 	}
 	if match != nil {
-		allowed, err := CallerMayResolveFor(ctx, db, credential, *match)
+		allowed, err := callerMayResolveFor(ctx, thisHost, db, credential, *match)
 		if err != nil {
 			return orchd.Entity{}, err
 		}
 		if allowed {
 			return *match, nil
 		}
-		return orchd.Entity{}, RefuseForeignTarget(target)
+		return orchd.Entity{}, refuseForeignTarget(target)
 	}
 	if !crossWall {
-		return orchd.Entity{}, refuseBehindWall(ctx, db, credential, everything, target)
+		return orchd.Entity{}, refuseBehindWall(ctx, thisHost, db, credential, everything, target)
 	}
-	return orchd.Entity{}, RefuseForeignTarget(target)
+	return orchd.Entity{}, refuseForeignTarget(target)
 }
 
-func refuseBehindWall(ctx context.Context, db *store.Store, credential orchd.Caller, everything []orchd.Entity, target string) error {
-	kind, err := authority.CallerKindOf(ctx, db, credential)
+func refuseBehindWall(ctx context.Context, thisHost hosts.Here, db *store.Store, credential orchd.Caller, everything []orchd.Entity, target string) error {
+	kind, err := authority.CallerKindOf(ctx, thisHost, db, credential)
 	if err != nil {
 		return err
 	}
 	if kind != orchd.CallerKindOperator {
-		return RefuseForeignTarget(target)
+		return refuseForeignTarget(target)
 	}
 	foreign, err := matchInPool(everything, target)
 	if err != nil {
 		return err
 	}
 	if foreign != nil {
-		self, err := selfid.SelfIdentityOf(ctx, db, credential)
+		self, err := selfid.SelfIdentityOf(ctx, thisHost, db, credential)
 		if err != nil {
 			return err
 		}
@@ -232,7 +245,7 @@ func refuseBehindWall(ctx context.Context, db *store.Store, credential orchd.Cal
 		if self != nil {
 			ownKey = string(self.ID)
 		}
-		err = authority.SpaceWall(ctx, db, ownKey, foreign.Key, false)
+		err = authority.SpaceWall(ctx, thisHost, db, ownKey, foreign.Key, false)
 		if errors.Is(err, authority.ErrWalled) {
 			return refusal.Die(err.Error())
 		}
@@ -240,5 +253,5 @@ func refuseBehindWall(ctx context.Context, db *store.Store, credential orchd.Cal
 			return err
 		}
 	}
-	return RefuseForeignTarget(target)
+	return refuseForeignTarget(target)
 }

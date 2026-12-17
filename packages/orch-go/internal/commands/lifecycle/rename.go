@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
+
 	orchjson "github.com/BryanCE/orch/packages/orch-go/internal/json"
 	orchlog "github.com/BryanCE/orch/packages/orch-go/internal/log"
 	"github.com/BryanCE/orch/packages/orch-go/internal/output"
@@ -121,7 +122,7 @@ func CmdRename(ctx context.Context, out *output.Output, services types.Services,
 	if err != nil {
 		return err
 	}
-	client := types.DaemonClient{OrchDir: services.OrchDir, Settings: services.Settings, Logger: services.Logger}
+	client := commands.DaemonClientOf(services)
 	self, err := commands.WhoAmI(ctx, out, client)
 	if err != nil {
 		return err

@@ -26,6 +26,8 @@ export function leaseHolderIsAlive(directory: OrchDir, holderId: string): boolea
 
 export interface DaemonState {
   readonly services: DaemonServices;
+  /** When this orchd started, read once from the root's clock. */
+  readonly startedAt: Date;
   readonly directory: OrchDir;
   readonly workController: AbortController;
   readonly wake: WakeSignal;

@@ -47,7 +47,7 @@ describe("orch spawn waits for each agent to come up", () => {
         waits.push(params);
         return { reached: params.target === "agent-up", state: null };
       },
-    }), { logger: recordingLogger().logger }));
+    }), { now: Date.now, logger: recordingLogger().logger }));
     const services = testServices({ orchDir: dir, settings: { enabled: { adapters: ["pi"], backends: ["headless"] }, defaults: { adapter: "pi", backend: "headless", models: { pi: "openrouter/openai/gpt-5.6-luna" } } } });
     const request = resolveSpawnSettings(parseSpawnFlags(["alpha", "beta", "--json"]), services.settings.current());
 

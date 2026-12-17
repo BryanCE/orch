@@ -20,7 +20,7 @@ describe("queue replay keeps typed scope", () => {
     for (const [id, parent] of [["a",null],["a1","a"],["b",null]] as const) {
       seedAgentRow(dir, { id, spawnedBy: parent, cwd: "/tmp", createdAt: 1 });
     }
-    const task = addTask(dir, "do x", {}, "a");
+    const task = addTask(dir, Date.now(), "do x", {}, "a");
     expect(listTasks(dir)[0]?.scopePackId).toBe("a");
     expect(nextQueuedTask(dir, "a1", 1)?.id).toBe(task.id);
     expect(nextQueuedTask(dir, "b", 1)).toBeUndefined();

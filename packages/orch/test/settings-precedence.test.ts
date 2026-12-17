@@ -24,7 +24,7 @@ describe("settings precedence", () => {
       hosts: { gpu1: { dest: "bryan@gpu1", orch_dir: "/srv/orch" } },
     });
 
-    expect(fileSettingsManager(directory).current()).toMatchObject({
+    expect(fileSettingsManager(directory, Date.now).current()).toMatchObject({
       notify: [{ id: "webhook", on: ["done", "error"], url: "https://example.test/orch" }],
       hosts: { gpu1: { dest: "bryan@gpu1", orch_dir: "/srv/orch" } },
     });
@@ -34,6 +34,6 @@ describe("settings precedence", () => {
     const directory = tempDir();
     writeSettingsFixture(directory, { daemon: { tcp_port: "many" } });
 
-    expect(() => fileSettingsManager(directory).current()).toThrow(/daemon\.tcp_port/);
+    expect(() => fileSettingsManager(directory, Date.now).current()).toThrow(/daemon\.tcp_port/);
   });
 });

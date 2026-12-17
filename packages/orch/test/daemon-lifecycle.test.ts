@@ -31,8 +31,8 @@ describe("daemon lifecycle", () => {
   test("acquires once and refuses a second live owner", () => {
     const orchDir = makeOrchDir();
 
-    expect(acquireDaemonLock(orchDir, () => false)).toBe(true);
-    expect(acquireDaemonLock(orchDir, () => false)).toBe(false);
+    expect(acquireDaemonLock(orchDir, new Date(), () => false)).toBe(true);
+    expect(acquireDaemonLock(orchDir, new Date(), () => false)).toBe(false);
 
     const lock = readLock(orchDir);
     expect(lock.pid).toBe(process.pid);
@@ -45,18 +45,18 @@ describe("daemon lifecycle", () => {
     const orchDir = makeOrchDir();
     writeLock(orchDir, { pid: 999999999 });
 
-    expect(acquireDaemonLock(orchDir)).toBe(true);
+    expect(acquireDaemonLock(orchDir, new Date())).toBe(true);
     releaseDaemonLock(orchDir);
 
     writeLock(orchDir, { pid: 999999999 });
-    expect(acquireDaemonLock(orchDir, () => true)).toBe(false);
+    expect(acquireDaemonLock(orchDir, new Date(), () => true)).toBe(false);
   });
 
   test("reclaims an unreadable lock, which a crash truncated and no daemon owns", () => {
     const orchDir = makeOrchDir();
     for (const unreadable of ["", "not json", JSON.stringify({ pid: 1 })]) {
       writeFileSync(join(orchDir, "orchd.lock"), unreadable);
-      expect(acquireDaemonLock(orchDir, () => false)).toBe(true);
+      expect(acquireDaemonLock(orchDir, new Date(), () => false)).toBe(true);
       releaseDaemonLock(orchDir);
     }
   });
@@ -64,7 +64,7 @@ describe("daemon lifecycle", () => {
   test("refuses an unreadable lock while the socket still answers", () => {
     const orchDir = makeOrchDir();
     writeFileSync(join(orchDir, "orchd.lock"), "");
-    expect(acquireDaemonLock(orchDir, () => true)).toBe(false);
+    expect(acquireDaemonLock(orchDir, new Date(), () => true)).toBe(false);
   });
 
   test("clears the lock, socket and port a departed daemon owned, keeping the log", () => {
@@ -84,14 +84,14 @@ describe("daemon lifecycle", () => {
   test("refuses a stale lock when the socket probe cannot answer", () => {
     const orchDir = makeOrchDir();
     writeLock(orchDir, { pid: 0 });
-    expect(acquireDaemonLock(orchDir, () => { /* noop before throwing */ throw new Error("probe failed"); })).toBe(false);
+    expect(acquireDaemonLock(orchDir, new Date(), () => { /* noop before throwing */ throw new Error("probe failed"); })).toBe(false);
     releaseDaemonLock(orchDir);
   });
 
   test("retries if a stale lock disappears during reclaim", () => {
     const orchDir = makeOrchDir();
     writeLock(orchDir, { pid: 999999999 });
-    expect(acquireDaemonLock(orchDir, (socket) => {
+    expect(acquireDaemonLock(orchDir, new Date(), (socket) => {
       rmSync(join(orchDir, "orchd.lock"));
       expect(socket).toBe(join(orchDir, "orchd.sock"));
       return false;
@@ -119,7 +119,7 @@ describe("daemon lifecycle", () => {
 
   test("reexecs with the current argv and hands over the lock", () => {
     const orchDir = makeOrchDir();
-    expect(acquireDaemonLock(orchDir, () => false)).toBe(true);
+    expect(acquireDaemonLock(orchDir, new Date(), () => false)).toBe(true);
     const exit = Object.getOwnPropertyDescriptor(process, "exit");
     const oldOrchDir = process.env.ORCH_DIR;
     const oldArgv = [...process.argv];
@@ -131,7 +131,7 @@ describe("daemon lifecycle", () => {
       configurable: true,
     });
     try {
-      expect(() => reexecSelf(orchDir)).toThrow("exit:0");
+      expect(() => reexecSelf(orchDir, process.env)).toThrow("exit:0");
       expect(() => readFileSync(join(orchDir, "orchd.lock"))).toThrow();
     } finally {
       process.argv.splice(0, process.argv.length, ...oldArgv);
@@ -150,11 +150,11 @@ describe("daemon lifecycle", () => {
 
   test("rejects a recycled pid identity", () => {
     const orchDir = makeOrchDir();
-    expect(acquireDaemonLock(orchDir)).toBe(true);
+    expect(acquireDaemonLock(orchDir, new Date())).toBe(true);
     writeLock(orchDir, { ...readLock(orchDir), startToken: "not-the-current-process" });
 
     expect(readDaemonLock(orchDir)).toBeNull();
-    expect(acquireDaemonLock(orchDir, () => false)).toBe(true);
+    expect(acquireDaemonLock(orchDir, new Date(), () => false)).toBe(true);
     releaseDaemonLock(orchDir);
   });
 
@@ -176,7 +176,7 @@ describe("daemon lifecycle", () => {
 
   test("only a provable lock owner may be signalled", () => {
     const orchDir = makeOrchDir();
-    expect(acquireDaemonLock(orchDir)).toBe(true);
+    expect(acquireDaemonLock(orchDir, new Date())).toBe(true);
 
     // This process really did take the lock, so it is signallable.
     expect(provenDaemonPid(orchDir)).toBe(process.pid);

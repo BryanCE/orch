@@ -2,7 +2,6 @@
   "internal/adapters gochecknoglobals 3",
   "internal/backends/orca gochecknoglobals 2",
   "internal/buildstamp gochecknoglobals 2",
-  "internal/commands gochecknoglobals 2",
   "internal/commands/status gochecknoglobals 1",
   "internal/extensions/omp gochecknoglobals 2",
   "internal/notify gochecknoglobals 2",

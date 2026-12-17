@@ -45,7 +45,7 @@ func IsLinkDetached(err error) bool {
 // AttachLink replaces any link held for the key: a restarted bridge wins over the one it replaced.
 // It returns the canonical key the link is held under, the key waiters on the agent are woken by.
 func (agentLinks *Held) AttachLink(ctx context.Context, db *store.Store, book *presence.Book, key string, link types.AgentLink) (string, error) {
-	canonical, err := NormalizeControlTarget(ctx, db, book, key)
+	canonical, err := NormalizeControlTarget(ctx, book.Here(), db, book, key)
 	if err != nil {
 		return "", err
 	}
@@ -68,7 +68,7 @@ func (agentLinks *Held) AttachLink(ctx context.Context, db *store.Store, book *p
 // DetachLink removes the link only if it is still the one held, so a stale close never drops a newer attach.
 // It returns the key the link was held under, or nil when no key held it.
 func (agentLinks *Held) DetachLink(ctx context.Context, db *store.Store, book *presence.Book, key string, link types.AgentLink) *string {
-	canonical, err := NormalizeControlTarget(ctx, db, book, key)
+	canonical, err := NormalizeControlTarget(ctx, book.Here(), db, book, key)
 	agentLinks.mu.Lock()
 	defer agentLinks.mu.Unlock()
 	if err == nil && sameLink(agentLinks.links[canonical], link) {
@@ -133,7 +133,7 @@ func (agentLinks *Held) DropLinks() int {
 
 // LinkTakes reports whether the link held for a target takes action.
 func (agentLinks *Held) LinkTakes(ctx context.Context, db *store.Store, book *presence.Book, target string, action types.BridgeAction) (bool, error) {
-	key, err := NormalizeControlTarget(ctx, db, book, target)
+	key, err := NormalizeControlTarget(ctx, book.Here(), db, book, target)
 	if err != nil {
 		return false, err
 	}

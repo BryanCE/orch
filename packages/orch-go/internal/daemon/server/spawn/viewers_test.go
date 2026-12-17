@@ -2,9 +2,11 @@ package spawn_test
 
 import (
 	"context"
-	"github.com/BryanCE/orch/packages/orch-go/internal/daemon/server/spawn"
 	"path/filepath"
 	"testing"
+
+	"github.com/BryanCE/orch/packages/orch-go/internal/daemon/server/spawn"
+	"github.com/BryanCE/orch/packages/orch-go/internal/hosts/hoststest"
 
 	"github.com/BryanCE/orch/packages/orch-go/internal/backends/registry"
 	"github.com/BryanCE/orch/packages/orch-go/internal/orchd"
@@ -33,7 +35,7 @@ func TestNeedsViewer(t *testing.T) {
 }
 
 func TestViewerHostNamesLinkedHost(t *testing.T) {
-	host, err := spawn.ViewerHost(spawn.SpawnSettings{Host: &types.SpawnHost{Name: "far"}})
+	host, err := spawn.ViewerHost(hoststest.Here(t), spawn.SpawnSettings{Host: &types.SpawnHost{Name: "far"}})
 	if err != nil || host != "far" {
 		t.Fatalf("host = %q, err = %v", host, err)
 	}

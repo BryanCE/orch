@@ -1,3 +1,6 @@
+import { projectRoot } from "../src/util.ts";
+import { launchCredential } from "../src/identity/launch.ts";
+import { callerCredential } from "../src/identity/credential.ts";
 import { PI_IDENTITY } from "../extensions/pi/vocabulary.ts";
 import type { OrchDir } from "../src/types/core.ts";
 import { afterEach, describe, expect, test } from "bun:test";
@@ -66,6 +69,7 @@ function fakeDaemon(): {
   const acks: string[] = [];
   let detached = 0;
   const daemon: DaemonLink = {
+    caller: () => callerCredential((name: string) => process.env[name]), launchKey: () => launchCredential((name: string) => process.env[name]), project: () => projectRoot((name: string) => process.env[name]),
     isAcked: (id) => acked.has(id),
     markAcked: (id) => { acked.add(id); },
     ask: () => Promise.resolve(undefined),

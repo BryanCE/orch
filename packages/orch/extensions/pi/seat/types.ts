@@ -1,3 +1,4 @@
+import type { Machine } from "orch/core/machine.ts";
 import type { Effect, Stream } from "effect";
 import type { PackAbortError, PackSendError } from "./domain.ts";
 import type { DaemonLink } from "orch/core/types/agent.ts";
@@ -36,6 +37,7 @@ export interface PackSnapshot {
 }
 
 export interface OrchSeatOptions {
+  readonly machine: Machine;
   readonly orchDir: OrchDir;
   /** This session's orch identity, once presence has minted it. */
   readonly ownKey: () => string | undefined;

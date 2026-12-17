@@ -5,9 +5,7 @@
 //
 // Nothing here is backend-aware: the status sink and daemon link are injected by
 // the composition root.
-import { launchCredential } from "../identity/launch.ts";
-import { callerCredential } from "../identity/credential.ts";
-import { isRecord, isUnknownArray, projectRoot, sessionFilePath } from "../util.ts";
+import { isRecord, isUnknownArray, sessionFilePath } from "../util.ts";
 import { createModelControl } from "./model-control.ts";
 import { isSessionUsage, sessionUsageCost } from "../shared/session-usage.ts";
 import type { AgentState } from "../shared/harness.ts";
@@ -88,7 +86,7 @@ export function createAgentPresence(options: AgentPresenceOptions) {
     label: null,
     tabLabel: null,
     cwd: process.cwd(),
-    project: projectRoot(),
+    project: daemon.project(),
     state: "idle",
     lastError: undefined,
     model: undefined,
@@ -114,7 +112,7 @@ export function createAgentPresence(options: AgentPresenceOptions) {
 
   /** The name comes from orch's record; a pane label that landed first wins. */
   async function loadName(): Promise<void> {
-    const self = await daemon.ask("self", { caller: callerCredential() });
+    const self = await daemon.ask("self", { caller: daemon.caller() });
     if (self?.view && state.label === null) state.label = self.view.name;
   }
 
@@ -354,7 +352,7 @@ export function createAgentPresence(options: AgentPresenceOptions) {
   function initPresence(ctx: HarnessContext): void {
     lastCtx = ctx;
     if (state.key !== "" || identifying) return;
-    if (launchCredential() === null && !ctx.hasUI) return;
+    if (daemon.launchKey() === null && !ctx.hasUI) return;
     identifying = true;
     void (async () => {
       try {
@@ -367,7 +365,7 @@ export function createAgentPresence(options: AgentPresenceOptions) {
           void routeDelivery(delivery).catch(() => {
             /* A failed apply remains unacked for daemon redelivery. */
           });
-        }, launchCredential() === null ? forgetKey : undefined);
+        }, daemon.launchKey() === null ? forgetKey : undefined);
         writeStatus();
       } catch {
         // The next agent_start retries when orchd is ready.

@@ -42,7 +42,7 @@ async function startReportServer(orchDir: OrchDir): Promise<ReportCapture> {
   const server = await startRpcServer(orchDir, stubRpcHandlers({
     "report-status": (params) => { statuses.push(params); return { ok: true }; },
     "report-result": (params) => { results.push(params); return { ok: true }; },
-  }), { logger: recordingLogger().logger });
+  }), { now: Date.now, logger: recordingLogger().logger });
   return { statuses, results, server };
 }
 

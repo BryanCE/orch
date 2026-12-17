@@ -115,7 +115,7 @@ export async function acceptStatusReport(
   key: string,
   patch: StatusPatch,
   publish: (event: NotifyEvent) => void,
-  now = Date.now(),
+  now: number,
 ): Promise<{ ok: true }> {
   if (agentView(orchDir, key) === null) throw new Error(`agent ${key} does not exist`);
   // Writing a late report would bring an ended agent back as done; the monitor would then see it exit twice.
@@ -132,8 +132,8 @@ export async function acceptStatusReport(
   const previousState = previous?.state;
   if (previous !== undefined && isAgentState(previousState) && isAgentState(current.state) && previousState !== current.state) {
     publish(current.state === "asking"
-      ? askingEventFromRow(orchDir, current, previousState, 1, false)
-      : transitionEventFromRow(orchDir, current, previousState, current.state));
+      ? askingEventFromRow(orchDir, current, previousState, 1, false, new Date(now))
+      : transitionEventFromRow(orchDir, current, previousState, current.state, new Date(now)));
   }
   // A harness's first report says it is ready for input: a prompt typed before then is typed again.
   // The report is recorded first, so no later report of this agent comes between its parts.
@@ -175,7 +175,7 @@ function promptStatus(orchDir: OrchDir, key: string, prompt: string, delivery: P
 /** Open the run of the prompt an agent takes at launch, which no dispatch carries: its status row
  *  holds the run's id, which a harness's status and result reports keep, and the row has no start
  *  until the agent takes the prompt. The run then outlives the agent. */
-export function openLaunchRun(orchDir: OrchDir, key: string, prompt: string, now = Date.now()): void {
+export function openLaunchRun(orchDir: OrchDir, key: string, prompt: string, now: number): void {
   writeAgentStatus(orchDir, placeHere(orchDir, key), { dispatchId: randomUUID(), task: prepareWorkerTask(prompt), startedAt: null, finishedAt: null }, now);
 }
 
@@ -199,7 +199,7 @@ function requireOwnDispatch(orchDir: OrchDir, key: string, delivery: NonNullable
 
 /** A prompt the agent took. A bridge names the delivery that carried it; a prompt orchd typed is
  *  matched to its delivery by its echo. */
-export function acceptPromptReport(orchDir: OrchDir, key: string, prompt: string, reported: PromptDelivery, publish: (event: NotifyEvent) => void, now = Date.now()): Promise<{ ok: true }> {
+export function acceptPromptReport(orchDir: OrchDir, key: string, prompt: string, reported: PromptDelivery, publish: (event: NotifyEvent) => void, now: number): Promise<{ ok: true }> {
   const delivery = reported ?? echoedDelivery(key, prompt);
   if (delivery !== null) requireOwnDispatch(orchDir, key, delivery);
   return acceptStatusReport(orchDir, key, promptStatus(orchDir, key, prompt, delivery, now), publish, now);
@@ -209,7 +209,7 @@ export function acceptResultReport(
   orchDir: OrchDir,
   key: string,
   result: ResultReport,
-  now = Date.now(),
+  now: number,
 ): { ok: true } {
   if (agentView(orchDir, key) === null) throw new Error(`agent ${key} does not exist`);
   writeResult(key, orchDir, { ts: now, key, ...result });
@@ -252,6 +252,7 @@ export function startLivenessTick(
   publish: (event: NotifyEvent) => void,
   logger: Logger,
   endedRowsMs: () => number,
+  now: () => number,
 ): { pass(): void; stop(): void } {
   // An agent is alive while its harness process runs. Once it is gone its
   // exit is announced, it is ended unless it still owns a running agent, and
@@ -260,7 +261,7 @@ export function startLivenessTick(
   // orchd runs it at once when it sees a process end itself. Both run on the one
   // thread, so a pass never overlaps another.
   const pass = (): void => {
-    const startedAt = Date.now();
+    const startedAt = performance.now();
     if (storeReplaced(orchDir)) reopenReplacedStore(orchDir, logger);
     if (probeAllProcesses(orchDir)) forgetCapacity(orchDir);
     let exited = 0;
@@ -268,18 +269,18 @@ export function startLivenessTick(
       const row = entry.status;
       if (row === null || row.state === "exited" || !isAgentState(row.state)) continue;
       if (entry.liveness !== "dead") continue;
-      const now = Date.now();
-      const { current: updated } = writeAgentState(orchDir, row.agentId, { state: "exited", finishedAt: now }, now);
-      logStateChange(orchDir, updated, now);
+      const exitedAt = now();
+      const { current: updated } = writeAgentState(orchDir, row.agentId, { state: "exited", finishedAt: exitedAt }, exitedAt);
+      logStateChange(orchDir, updated, exitedAt);
       exited += 1;
-      publish(transitionEventFromRow(orchDir, updated, row.state, "exited", new Date(now)));
+      publish(transitionEventFromRow(orchDir, updated, row.state, "exited", new Date(exitedAt)));
     }
     releaseDeadHolders(orchDir);
-    const ended = endDeadAgents(orchDir, Date.now());
+    const ended = endDeadAgents(orchDir, now());
     if (ended.length > 0) logger.info("agents.ended", { agents: ended.join(",") });
-    const reaped = reapDeadAgentRecords(orchDir, endedRowsMs(), Date.now());
+    const reaped = reapDeadAgentRecords(orchDir, endedRowsMs(), now());
     if (reaped.length > 0) logger.info("agents.reaped", { agents: reaped.join(",") });
-    logger.trace("tick.liveness", { exited, ended: ended.length, reaped: reaped.length, elapsedMs: Date.now() - startedAt });
+    logger.trace("tick.liveness", { exited, ended: ended.length, reaped: reaped.length, elapsedMs: performance.now() - startedAt });
   };
   let timer: ReturnType<typeof setTimeout>;
   const arm = (): void => {

@@ -9,6 +9,7 @@ import (
 	"time"
 
 	"github.com/BryanCE/orch/packages/orch-go/internal/daemon/server/doctor"
+	"github.com/BryanCE/orch/packages/orch-go/internal/hosts/hoststest"
 	testprobe "github.com/BryanCE/orch/packages/orch-go/internal/processidentity/processtest"
 	"github.com/BryanCE/orch/packages/orch-go/internal/processplace"
 	"github.com/BryanCE/orch/packages/orch-go/internal/store/storetest"
@@ -56,7 +57,7 @@ func TestPresenceDoctorEmptyStore(t *testing.T) {
 	if unscoped.Status != types.CheckStatusOk || unscoped.Detail != "no unscoped tasks" {
 		t.Fatalf("unscoped result = %#v", unscoped)
 	}
-	dead, err := doctor.CheckDeadAgents(ctx, db, presence.NewBook(handle, types.OrchDir(dir), processplace.NewLiveness(testprobe.Process{}, handle), func(error) {}), now)
+	dead, err := doctor.CheckDeadAgents(ctx, db, presence.NewBook(handle, types.OrchDir(dir), processplace.NewLiveness(hoststest.Here(t), testprobe.Process{}, handle), func(error) {}), now)
 	if err != nil {
 		t.Fatal(err)
 	}

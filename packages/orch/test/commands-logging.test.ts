@@ -113,7 +113,7 @@ describe("orch logs", () => {
   });
 
   test("--since 0 keeps every record instead of being read as a missing value", async () => {
-    expect(parseLogOptions(["--since", "0"]).since).toBe(0);
+    expect(parseLogOptions(["--since", "0"], Date.now()).since).toBe(0);
     const directory = fixture();
     seedLogs(directory);
     const lines = await logLines(directory, ["--since", "0"]);
@@ -129,7 +129,7 @@ describe("orch logs", () => {
   });
 
   test("--since names the accepted forms when the value fits none", () => {
-    expect(() => parseLogOptions(["--since", "ten minutes"])).toThrow(`invalid duration "ten minutes": expected ${DURATION_FORMS}`);
+    expect(() => parseLogOptions(["--since", "ten minutes"], Date.now())).toThrow(`invalid duration "ten minutes": expected ${DURATION_FORMS}`);
   });
 
   test("renders a readable line: instant, level, event, correlation, agent, fields", async () => {

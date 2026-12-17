@@ -96,7 +96,7 @@ export function transcriptLines(
   width: number,
   theme: Theme,
 ): string[] {
-  const now = Date.now();
+  const now = performance.now();
   if (!cache.reading && now - cache.readAt >= READ_TTL_MS) {
     cache.reading = true;
     cache.readAt = now;

@@ -277,13 +277,13 @@ func RemovePromptEntry(reg *Registry, manager types.SettingsManager, position in
 }
 
 // ClearPromptEntries drops every entry this level adds and makes a project level fall back to the global level.
-func ClearPromptEntries(reg *Registry, ctx context.Context, manager types.SettingsManager) (PromptEntries, error) {
+func ClearPromptEntries(ctx context.Context, reg *Registry, manager types.SettingsManager) (PromptEntries, error) {
 	level, err := managedPromptLevel(reg, manager)
 	if err != nil {
 		return PromptEntries{}, err
 	}
 	if level.file.PromptFileKind() == "named" {
-		if err := clearSettingsValue(reg, ctx, manager, APPEND_SYSTEM_KEY); err != nil {
+		if err := clearSettingsValue(ctx, reg, manager, APPEND_SYSTEM_KEY); err != nil {
 			return PromptEntries{}, err
 		}
 	}
@@ -296,7 +296,7 @@ func isPromptFile(file promptPath) bool {
 }
 
 // namePromptFile makes file this level's file, creating it empty if needed.
-func namePromptFile(reg *Registry, ctx context.Context, manager types.SettingsManager, file promptPath) error {
+func namePromptFile(ctx context.Context, reg *Registry, manager types.SettingsManager, file promptPath) error {
 	if err := os.MkdirAll(filepath.Dir(string(file)), 0o777); err != nil {
 		return err
 	}
@@ -311,26 +311,26 @@ func namePromptFile(reg *Registry, ctx context.Context, manager types.SettingsMa
 	if err != nil {
 		return err
 	}
-	return WriteSettingsValue(reg, ctx, manager, APPEND_SYSTEM_KEY, value)
+	return WriteSettingsValue(ctx, reg, manager, APPEND_SYSTEM_KEY, value)
 }
 
 // writeAppendSystemPrompt writes a file path or one prompt entry, using the current directory as its base.
-func writeAppendSystemPrompt(reg *Registry, ctx context.Context, manager types.SettingsManager, text string) error {
+func writeAppendSystemPrompt(ctx context.Context, reg *Registry, manager types.SettingsManager, text string) error {
 	base, err := os.Getwd()
 	if err != nil {
 		return err
 	}
-	return WriteAppendSystemPromptFrom(reg, ctx, manager, text, base, os.Getenv)
+	return WriteAppendSystemPromptFrom(ctx, reg, manager, text, base, os.Getenv)
 }
 
 // WriteAppendSystemPromptFrom writes a file path or one prompt entry, resolving relative paths against base.
-func WriteAppendSystemPromptFrom(reg *Registry, ctx context.Context, manager types.SettingsManager, text string, base string, getenv func(string) string) error {
+func WriteAppendSystemPromptFrom(ctx context.Context, reg *Registry, manager types.SettingsManager, text string, base string, getenv func(string) string) error {
 	if js.Trim(text) == "" {
 		return errors.New(APPEND_SYSTEM_KEY + " takes a file path or the text of one entry")
 	}
 	named := promptPathFrom(base, text, getenv)
 	if isPromptFile(named) {
-		return namePromptFile(reg, ctx, manager, named)
+		return namePromptFile(ctx, reg, manager, named)
 	}
 	entry := PromptEntryFromText(text)
 	if entry == nil || strings.IndexFunc(string(*entry), js.IsSpace) < 0 {

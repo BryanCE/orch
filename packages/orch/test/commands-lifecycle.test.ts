@@ -72,7 +72,7 @@ describe("commands/lifecycle", () => {
         defaults: { adapter: "pi", backend: "headless" },
       } }, servers);
       expect(await ownedAgentKeys(services)).toContain(key);
-      releaseLease(root, key, orchId);
+      releaseLease(root, key, orchId, Date.now());
       expect(await ownedAgentKeys(services)).not.toContain(key);
     });
   });
@@ -80,7 +80,7 @@ describe("commands/lifecycle", () => {
   test("restart --all with no agent to act on says so, not the usage line", async () => {
     await withFleet(async (root, key, orchId) => {
       const services = await swapServices(root);
-      releaseLease(root, key, orchId);
+      releaseLease(root, key, orchId, Date.now());
       const refusal = await cmdRestart(services, ["--all"]).then(() => null, (error: unknown) => error);
       expect(refusal instanceof Error ? refusal.message : null).toStartWith("orch restart --all: you own no agents");
     });

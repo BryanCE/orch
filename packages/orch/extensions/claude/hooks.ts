@@ -16,6 +16,7 @@ import { randomUUID } from "node:crypto";
 import { readFileSync } from "node:fs";
 import { callerCredential } from "orch/core/identity/credential.ts";
 import { presenceSession } from "orch/core/daemon/client/report-session.ts";
+import { machineFromProcess, type Machine } from "orch/core/machine.ts";
 import { reportOnce, reportUntilAccepted, requestUntilAnswered, type ReportMethod } from "orch/core/daemon/client/socket.ts";
 import type { ParamsOf } from "../../src/protocol/methods.ts";
 import { isRecord } from "orch/core/json.ts";
@@ -66,15 +67,16 @@ function modelValue(input: JsonRecord): { provider: string; id: string } | undef
 }
 
 /** The env names of a read-only launch that are set, with their values: orchd reads them at each tool call. */
-function readOnlyLaunchEnv(): Record<string, string> {
+function readOnlyLaunchEnv(getenv: Machine["getenv"]): Record<string, string> {
   return Object.fromEntries([READ_ONLY_ENV, OUT_DIR_ENV].flatMap((name) => {
-    const text = process.env[name];
+    const text = getenv(name);
     return text === undefined ? [] : [[name, text]];
   }));
 }
 
 const input = readJsonStdin();
-const session = presenceSession((name) => process.env[name]);
+const machine = machineFromProcess();
+const session = presenceSession(machine.getenv);
 if (session.kind === "not-orch") process.exit(0);
 const { key, orchDir, settings } = session;
 const cliEvent = process.argv.slice(2).find((argument) => !argument.startsWith("-"));
@@ -83,7 +85,7 @@ const transcriptPath = textValue(input.transcript_path ?? input.transcriptPath);
 const sessionRefs: StatusPatch = {
   sessionPath: transcriptPath ?? undefined,
   sessionId: textValue(input.session_id ?? input.sessionId) ?? undefined,
-  project: projectRoot(),
+  project: projectRoot(machine.getenv),
 };
 
 function report<M extends ReportMethod>(method: M, params: ParamsOf<M>): Promise<boolean> {
@@ -101,7 +103,7 @@ async function gateToolCall(): Promise<void> {
   if (call === undefined) return;
   const cwd = textValue(input.cwd) ?? process.cwd();
   const wait = { deadline: Date.now() + settings.daemon.request_timeout_ms, timeoutMs: settings.daemon.request_timeout_ms, pollMs: settings.daemon.bridge_reconnect_ms };
-  const answer = await requestUntilAnswered(orchDir, "tool-gate", gateRequest(key, cwd, readOnlyLaunchEnv(), call), wait, () => true);
+  const answer = await requestUntilAnswered(orchDir, "tool-gate", gateRequest(key, cwd, readOnlyLaunchEnv(machine.getenv), call), wait, () => true);
   const output = preToolUseOutput(call, answer);
   if (output !== undefined) process.stdout.write(JSON.stringify(output));
 }
@@ -112,7 +114,7 @@ async function reportStart(): Promise<void> {
   const waiting: StatusPatch = input.source === "compact" ? {} : { state: "idle", finishedAt: null, blockedMessage: null };
   const combined = { ...sessionRefs, ...waiting, model: modelValue(input) };
   const status = { ...combined, filesTouched: combined.filesTouched == null ? combined.filesTouched : [...combined.filesTouched] };
-  await reportUntilAccepted(orchDir, { key, caller: callerCredential() }, "report-status", { key, status }, {
+  await reportUntilAccepted(orchDir, { key, caller: callerCredential(machine.getenv) }, "report-status", { key, status }, {
     timeoutMs: settings.daemon.report_timeout_ms,
     waitMs: settings.timeouts.spawn_attach_ms,
     pollMs: settings.timeouts.spawn_attach_poll_ms,

@@ -37,15 +37,15 @@ afterEach(async () => {
 describe("orch settings thinking", () => {
   test("writes the global default and reads back through loadSettings", () => {
     const dir = fixture();
-    writeSettingsThinking(fileSettingsManager(dir), { thinking: "high" });
-    expect(fileSettingsManager(dir).current().defaults.thinking).toBe("high");
+    writeSettingsThinking(fileSettingsManager(dir, Date.now), { thinking: "high" });
+    expect(fileSettingsManager(dir, Date.now).current().defaults.thinking).toBe("high");
   });
 
   test("writes a per-harness override without disturbing the global default", () => {
     const dir = fixture();
-    writeSettingsThinking(fileSettingsManager(dir), { thinking: "high" });
-    writeSettingsThinking(fileSettingsManager(dir), { byHarness: { codex: "medium" } });
-    const settings = fileSettingsManager(dir).current();
+    writeSettingsThinking(fileSettingsManager(dir, Date.now), { thinking: "high" });
+    writeSettingsThinking(fileSettingsManager(dir, Date.now), { byHarness: { codex: "medium" } });
+    const settings = fileSettingsManager(dir, Date.now).current();
     expect(settings.defaults.thinking).toBe("high");
     expect(settings.defaults.thinking_by_harness?.codex).toBe("medium");
   });
@@ -54,29 +54,29 @@ describe("orch settings thinking", () => {
     const dir = fixture();
     // orchd brings the harness files in step with what the command wrote.
     await serveFileDaemon(dir, servers);
-    await cmdSettings(createServices({ machine: machineFromProcess(), orchDir: dir, settings: fileSettingsManager(dir) }), ["thinking", "xhigh"]);
-    expect(fileSettingsManager(dir).current().defaults.thinking).toBe("xhigh");
+    await cmdSettings(createServices({ machine: machineFromProcess(), orchDir: dir, settings: fileSettingsManager(dir, Date.now) }), ["thinking", "xhigh"]);
+    expect(fileSettingsManager(dir, Date.now).current().defaults.thinking).toBe("xhigh");
   });
 
   test("the command sets a per-harness level with --harness", async () => {
     const dir = fixture();
     await serveFileDaemon(dir, servers);
-    await cmdSettings(createServices({ machine: machineFromProcess(), orchDir: dir, settings: fileSettingsManager(dir) }), ["thinking", "low", "--harness=pi"]);
-    const settings = fileSettingsManager(dir).current();
+    await cmdSettings(createServices({ machine: machineFromProcess(), orchDir: dir, settings: fileSettingsManager(dir, Date.now) }), ["thinking", "low", "--harness=pi"]);
+    const settings = fileSettingsManager(dir, Date.now).current();
     expect(settings.defaults.thinking_by_harness?.pi).toBe("low");
   });
 
   test("a level orch does not know is refused, naming the valid levels", async () => {
     const dir = fixture();
     await serveFileDaemon(dir, servers);
-    expect((await rejection(cmdSettings(createServices({ machine: machineFromProcess(), orchDir: dir, settings: fileSettingsManager(dir) }), ["thinking", "ludicrous"]))).message).toMatch(/off.*minimal.*low.*medium.*high.*xhigh.*max/s);
+    expect((await rejection(cmdSettings(createServices({ machine: machineFromProcess(), orchDir: dir, settings: fileSettingsManager(dir, Date.now) }), ["thinking", "ludicrous"]))).message).toMatch(/off.*minimal.*low.*medium.*high.*xhigh.*max/s);
   });
 
   test("clearing a per-harness override falls back to the global default", () => {
     const dir = fixture();
-    writeSettingsThinking(fileSettingsManager(dir), { thinking: "high", byHarness: { pi: "low" } });
-    writeSettingsThinking(fileSettingsManager(dir), { byHarness: { pi: null } });
-    const settings = fileSettingsManager(dir).current();
+    writeSettingsThinking(fileSettingsManager(dir, Date.now), { thinking: "high", byHarness: { pi: "low" } });
+    writeSettingsThinking(fileSettingsManager(dir, Date.now), { byHarness: { pi: null } });
+    const settings = fileSettingsManager(dir, Date.now).current();
     expect(settings.defaults.thinking).toBe("high");
     expect(settings.defaults.thinking_by_harness?.pi).toBeUndefined();
   });

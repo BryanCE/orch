@@ -10,7 +10,7 @@ import type { StartupSignal } from "../../protocol/shapes/spawn.ts";
 export async function agentCameUp(services: DaemonClient, key: string, startup: StartupSignal): Promise<boolean> {
   const timeoutMs = services.settings.current().timeouts.spawn_attach_ms;
   try {
-    const waited = await rpcCall(services.orchDir, "agent-wait", { caller: callerCredential(), target: key, until: { kind: "up", startup }, timeoutMs }, timeoutMs + hostCallTimeoutMs(services));
+    const waited = await rpcCall(services.orchDir, "agent-wait", { caller: callerCredential(services.machine.getenv), target: key, until: { kind: "up", startup }, timeoutMs }, timeoutMs + hostCallTimeoutMs(services));
     return waited.reached;
   } catch {
     return false;

@@ -21,20 +21,20 @@ function fixture(): OrchDir {
 describe("queue facade storage", () => {
   test("state is derived from attempts rather than stored on tasks", () => {
     const dir = fixture();
-    const task = addTask(dir, "x", {}, "a");
+    const task = addTask(dir, Date.now(), "x", {}, "a");
     expect(orm(dir).all(sql`PRAGMA table_info(tasks)`)).not.toContainEqual(expect.objectContaining({ name: "state" }));
-    expect(claimTask(dir, task.id, "a", "d")).toBe(true);
+    expect(claimTask(dir, Date.now(), task.id, "a", "d")).toBe(true);
     expect(listTasks(dir)[0]?.state).toBe("claimed");
-    recordTaskDone(dir, task.id, { ok: true });
+    recordTaskDone(dir, Date.now(), task.id, { ok: true });
     expect(listTasks(dir)[0]).toMatchObject({ state: "done", attempts: [expect.objectContaining({ result: { ok: true } })] });
   });
 
   test("retention deletes only settled tasks older than the cutoff", () => {
     const dir = fixture();
-    const old = addTask(dir, "old", {}, "a");
-    claimTask(dir, old.id, "a", "old");
-    recordTaskFailure(dir, old.id, "no");
-    const queued = addTask(dir, "queued", {}, "a");
+    const old = addTask(dir, Date.now(), "old", {}, "a");
+    claimTask(dir, Date.now(), old.id, "a", "old");
+    recordTaskFailure(dir, Date.now(), old.id, "no");
+    const queued = addTask(dir, Date.now(), "queued", {}, "a");
     const settled = row(orm(dir), sql`SELECT until FROM task_attempts WHERE task_id=${old.id}`) as { until: number };
     expect(deleteSettledTasksBefore(dir, settled.until + 1)).toBe(1);
     expect(listTasks(dir).map((task) => task.id)).toEqual([queued.id]);
@@ -42,7 +42,7 @@ describe("queue facade storage", () => {
 
   test("retention never removes a queued task based on its age", () => {
     const dir = fixture();
-    const queued = addTask(dir, "old queued", {}, "a");
+    const queued = addTask(dir, Date.now(), "old queued", {}, "a");
     orm(dir).run(sql`UPDATE tasks SET created_at=1 WHERE id=${queued.id}`);
     expect(deleteSettledTasksBefore(dir, Date.now())).toBe(0);
     expect(listTasks(dir).map((task) => task.id)).toEqual([queued.id]);
@@ -50,16 +50,16 @@ describe("queue facade storage", () => {
 
   test("agent-scoped tasks become unrunnable when their agent ends", () => {
     const dir = fixture();
-    const task = addTask(dir, "target", {}, "a", { agentId: "a" });
+    const task = addTask(dir, Date.now(), "target", {}, "a", { agentId: "a" });
     orm(dir).run(sql`INSERT INTO agent_endings(agent_id,ended_at,closed_by) VALUES ('a',2,NULL)`);
     expect(listTasks(dir)[0]).toMatchObject({ id: task.id, state: "unrunnable" });
   });
 
   test("completed tasks stay done after their scope agent ends", () => {
     const dir = fixture();
-    const task = addTask(dir, "finished", {}, "a", { agentId: "a" });
-    claimTask(dir, task.id, "a", "done");
-    recordTaskDone(dir, task.id);
+    const task = addTask(dir, Date.now(), "finished", {}, "a", { agentId: "a" });
+    claimTask(dir, Date.now(), task.id, "a", "done");
+    recordTaskDone(dir, Date.now(), task.id);
     orm(dir).run(sql`INSERT INTO agent_endings(agent_id,ended_at,closed_by) VALUES ('a',2,NULL)`);
     expect(listTasks(dir)[0]).toMatchObject({ id: task.id, state: "done" });
   });
@@ -67,14 +67,14 @@ describe("queue facade storage", () => {
   test("a dead orch does not make a pack task unrunnable while a member lives", () => {
     const dir = fixture();
     seedAgentRow(dir, { id: "b", spawnedBy: "a", cwd: "/tmp", createdAt: 1 });
-    const task = addTask(dir, "pack work", {}, "a");
+    const task = addTask(dir, Date.now(), "pack work", {}, "a");
     orm(dir).run(sql`INSERT INTO agent_endings(agent_id,ended_at,closed_by) VALUES ('a',2,NULL)`);
     expect(listTasks(dir)[0]).toMatchObject({ id: task.id, state: "queued" });
   });
 
   test("pack-scoped tasks become unrunnable when every pack member ends", () => {
     const dir = fixture();
-    const task = addTask(dir, "pack work", {}, "a");
+    const task = addTask(dir, Date.now(), "pack work", {}, "a");
     orm(dir).run(sql`INSERT INTO agent_endings(agent_id,ended_at,closed_by) VALUES ('a',2,NULL)`);
     expect(listTasks(dir)[0]).toMatchObject({ id: task.id, state: "unrunnable" });
   });

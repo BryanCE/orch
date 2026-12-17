@@ -1,0 +1,8 @@
+{
+  "packages/orch/src/machine.ts": {
+    "process.env": {
+      "count": 2,
+      "reason": "machineFromProcess is the one read of the real machine; a root calls it once."
+    }
+  }
+}

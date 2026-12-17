@@ -53,7 +53,7 @@ import type { LinkedHost } from "../../../types/process.ts";
 import { addTasks } from "../../../queue.ts";
 
 export function enqueue(state: DaemonState, params: ParamsOf<"enqueue">): ResultOf<"enqueue"> {
-  const tasks = addTasks(state.directory, params.texts, params.opts, params.enqueuedBy, params.scope);
+  const tasks = addTasks(state.directory, state.services.machine.now(), params.texts, params.opts, params.enqueuedBy, params.scope);
   state.wake.wake();
   return { tasks };
 }
@@ -105,7 +105,7 @@ export async function spawnHeadless(state: DaemonState, params: ParamsOf<"spawn-
     return spawnHeldLaunch(state, adapter, { ...opts, key, firstPrompt: prompt, spawner: peer === undefined ? params.spawner : null, ...(peer === undefined ? {} : { origin: { askedBy: peer, spawner: params.spawner } }) });
   }
   if (prompt === null) throw new Error(`cannot spawn ${key}: a headless agent needs its prompt at launch`);
-  return spawnDetached(directory, adapter, { ...opts, key, spawner: params.spawner }, prompt);
+  return spawnDetached(directory, adapter, { ...opts, key, spawner: params.spawner }, prompt, state.services.machine.now());
 }
 
 /** The form an agent launches in. A local spawn's plan resolved it already; only a linked host's
@@ -124,9 +124,9 @@ function firstPrompt(state: DaemonState, params: ParamsOf<"spawn-headless">, ext
 
 /** Launch a headless agent, detached. It takes its prompt at launch, not as a dispatch: its run
  *  opens here, before its first report. */
-async function spawnDetached(directory: OrchDir, adapter: AgentAdapter, opts: BackendSpawnOpts & { readonly key: string }, prompt: string): Promise<ResultOf<"spawn-headless">> {
+async function spawnDetached(directory: OrchDir, adapter: AgentAdapter, opts: BackendSpawnOpts & { readonly key: string }, prompt: string, now: number): Promise<ResultOf<"spawn-headless">> {
   const handle = await headlessBackend.spawn(adapter, opts);
-  openLaunchRun(directory, opts.key, prompt);
+  openLaunchRun(directory, opts.key, prompt, now);
   const running = await headlessBackend.process.running(handle);
   return { form: opts.form, key: opts.key, backend: headlessBackend.id, handle: JSON.stringify(handle), process: hostedHere(running.pid, running.startToken) };
 }
@@ -144,7 +144,7 @@ export async function spawnHeldLaunch(state: DaemonState, adapter: AgentAdapter,
       : await startHeldAgent(state.held, adapter, opts, "new-agent");
   // A spawn with no work idles until its first dispatch.
   if (opts.firstPrompt !== null) {
-    insertOutboxMessage(state.directory, { id: randomUUID(), target: opts.key, payload: { action: "dispatch", text: opts.firstPrompt } });
+    insertOutboxMessage(state.directory, { createdAt: state.services.machine.now(), id: randomUUID(), target: opts.key, payload: { action: "dispatch", text: opts.firstPrompt } });
     wakeOutbox();
     state.wake.wake();
   }
@@ -185,7 +185,7 @@ export async function setModel(state: DaemonState, params: ParamsOf<"set-model">
 
 /** Switch the model of an agent this orchd runs, ruled on already. */
 export async function applyModel(state: DaemonState, agent: HereAgent, model: string): Promise<{ ok: true; applied: string }> {
-  const outcome = await deliverControl(state.directory, agentSettings(state, agent.id), state.services.models, agent, { kind: "model", model, id: randomUUID() });
+  const outcome = await deliverControl(state.directory, state.services.machine.now(), agentSettings(state, agent.id), state.services.models, agent, { kind: "model", model, id: randomUUID() });
   // A boundary answer is the refusal itself: reporting the model applied would hide it.
   if (outcome.outcome === "answer") throw new Error(outcome.text);
   return { ok: true, applied: model };
@@ -280,7 +280,7 @@ export async function clearHere(state: DaemonState, agent: HereAgent): Promise<R
 
 /** Apply a lifecycle verb to an agent this orchd runs, ruled on already. */
 export async function applyVerb(state: DaemonState, agent: HereAgent, verb: LifecycleVerb): Promise<{ ok: true; verb: LifecycleVerb }> {
-  const outcome = await deliverControl(state.directory, agentSettings(state, agent.id), state.services.models, agent, { kind: "lifecycle", verb });
+  const outcome = await deliverControl(state.directory, state.services.machine.now(), agentSettings(state, agent.id), state.services.models, agent, { kind: "lifecycle", verb });
   // A boundary answer is the refusal itself: waiting on a verb never sent only times out.
   if (outcome.outcome === "answer") throw new Error(`cannot ${verb} ${agent.id}: ${outcome.text}`);
   return { ok: true, verb };

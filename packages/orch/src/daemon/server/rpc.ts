@@ -78,6 +78,7 @@ interface ServerShared {
   readonly watches: Map<Socket, Watch>;
   readonly monitor: () => OrchSettings["monitor"];
   readonly greeting: () => HostGreeting;
+  readonly now: () => number;
 }
 
 /** The callback that runs the work a request queued with `afterReply`, once its reply is written.
@@ -131,7 +132,7 @@ function logRpc(logger: Logger, request: RpcRequest, transport: "unix" | "tcp", 
     id: request.id,
     transport,
     ok: error === undefined,
-    elapsedMs: Date.now() - startedAt,
+    elapsedMs: performance.now() - startedAt,
   };
   if (error !== undefined) fields.error = errorMessage(error);
   logger.trace("rpc", fields);
@@ -153,7 +154,7 @@ function attachRequest(
   logger: Logger,
 ): AttachOutcome {
   if (request.method !== "attach") return { kind: "not-attach" };
-  const startedAt = Date.now();
+  const startedAt = performance.now();
   const key = request.params.key;
   detachConnectionBridge(orchDir, state);
   let link: AgentLink;
@@ -202,7 +203,7 @@ function dispatchRequest(
   logger: Logger,
   notifyBridgeAttached?: () => void,
 ): void {
-  const startedAt = Date.now();
+  const startedAt = performance.now();
   const queued: (() => void)[] = [];
   const hooks: RequestHooks = { afterReply: (work) => { queued.push(work); } };
   Promise.resolve()
@@ -401,11 +402,11 @@ function handleLine(
     return;
   }
   if (request.method === "register-session" || request.method === "claim-identity") {
-    const startedAt = Date.now();
+    const startedAt = performance.now();
     Promise.resolve()
       .then(() => request.method === "register-session"
-        ? registerSession(orchDir, request.params, daemonToken, logger)
-        : claimIdentity(orchDir, request.params, daemonToken))
+        ? registerSession(orchDir, shared.now(), request.params, daemonToken, logger)
+        : claimIdentity(orchDir, shared.now(), request.params, daemonToken))
       .then((identity) => {
         const parsedIdentity = RPC_RESULTS["register-session"].safeParse(identity);
         if (parsedIdentity.success) state.identity = parsedIdentity.data;
@@ -526,7 +527,7 @@ export async function startRpcServer(
   const watches = new Map<Socket, Watch>();
   const sockets = new Set<Socket>();
   const connectionCleanups = new Set<() => void>();
-  const replayBuffer = new ReplayBuffer(orchDir);
+  const replayBuffer = new ReplayBuffer(orchDir, options.now);
   const logger = options.logger;
   const bus = createEventBus(logger);
   const unsubscribeBus = bus.on((event) => {
@@ -553,7 +554,7 @@ export async function startRpcServer(
     }
   });
   const daemonToken = writeDaemonToken(paths.token);
-  const shared: ServerShared = { subscriptions, replayBuffer, peers, streams, watches, monitor: options.monitor ?? (() => SETTINGS_DEFAULTS.monitor), greeting: options.greeting ?? hostGreeting };
+  const shared: ServerShared = { subscriptions, replayBuffer, peers, streams, watches, monitor: options.monitor ?? (() => SETTINGS_DEFAULTS.monitor), greeting: options.greeting ?? hostGreeting, now: options.now };
   const attachFor = (transport: "unix" | "tcp") => (socket: Socket): void => {
     sockets.add(socket);
     const cleanup = attachConnection(socket, handlers, shared, orchDir, transport, daemonToken, options.onBridgeAttached, logger);

@@ -35,7 +35,7 @@ function seed(d: OrchDir) {
 }
 
 function addTask(d: OrchDir, id: string, scope: { scopeAgentId: string } | { scopePackId: string } | { scopeSpaceId: string }, enqueuedBy = "a") {
-  enqueueTask(d, { id, text: id, opts: { id, nested: [1, true] }, enqueuedBy, ...scope });
+  enqueueTask(d, { createdAt: Date.now(), id, text: id, opts: { id, nested: [1, true] }, enqueuedBy, ...scope });
 }
 
 describe("task and attempt rows", () => {

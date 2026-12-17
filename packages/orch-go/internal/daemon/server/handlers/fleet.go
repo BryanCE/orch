@@ -4,6 +4,8 @@ package handlers
 
 import (
 	"context"
+
+	"github.com/BryanCE/orch/packages/orch-go/internal/hosts"
 	"github.com/BryanCE/orch/packages/orch-go/internal/processplace"
 
 	"github.com/BryanCE/orch/packages/orch-go/internal/daemon/server"
@@ -36,7 +38,7 @@ func FleetSnapshot(ctx context.Context, state *server.DaemonState, params wire.F
 	}
 	// The response's presence order follows the store's agent order.
 	clock.Lap("presence")
-	built, err := entities.BuildEntities(ctx, db, state.Presence, settings, state.Census, entities.BuildEntitiesOptions{SkipBackends: params.SkipBackends.Set && params.SkipBackends.Value})
+	built, err := entities.BuildEntities(ctx, state.Here, db, state.Presence, settings, state.Census, entities.BuildEntitiesOptions{SkipBackends: params.SkipBackends.Set && params.SkipBackends.Value})
 	if err != nil {
 		return wire.FleetResult{}, err
 	}
@@ -48,8 +50,8 @@ func FleetSnapshot(ctx context.Context, state *server.DaemonState, params wire.F
 
 // reapedExactKey reports whether target is a reaped agent: it has no presence, only history, and an
 // operator may still read it by exact key.
-func reapedExactKey(ctx context.Context, db *store.Store, book *presence.Book, credential orchd.Caller, target string) (bool, error) {
-	kind, err := authority.CallerKindOf(ctx, db, credential)
+func reapedExactKey(ctx context.Context, thisHost hosts.Here, db *store.Store, book *presence.Book, credential orchd.Caller, target string) (bool, error) {
+	kind, err := authority.CallerKindOf(ctx, thisHost, db, credential)
 	if err != nil {
 		return false, err
 	}
@@ -86,7 +88,7 @@ func RunsOf(ctx context.Context, state *server.DaemonState, params wire.RunsPara
 	db := state.Store.Get()
 	var agentKey string
 	if params.Target != "" {
-		reaped, err := reapedExactKey(ctx, db, state.Presence, params.Caller, params.Target)
+		reaped, err := reapedExactKey(ctx, state.Here, db, state.Presence, params.Caller, params.Target)
 		if err != nil {
 			return wire.RunsResult{}, err
 		}
@@ -97,7 +99,7 @@ func RunsOf(ctx context.Context, state *server.DaemonState, params wire.RunsPara
 			if err != nil {
 				return wire.RunsResult{}, err
 			}
-			resolved, err := entities.ResolveTargetFor(ctx, db, state.Presence, settings, state.Census, params.Caller, params.Target, nil)
+			resolved, err := entities.ResolveTargetFor(ctx, state.Here, db, state.Presence, settings, state.Census, params.Caller, params.Target, nil)
 			if err != nil {
 				return wire.RunsResult{}, err
 			}

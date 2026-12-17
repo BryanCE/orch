@@ -54,7 +54,7 @@ function send(directory: OrchDir, actor: string, target: string, text: string) {
 
 /** Pair two leads the way `orch orchs pair` does: as the human. */
 function pair(directory: OrchDir, one: string, other: string): void {
-  pairOrchs(directory, { caller: operatorCaller(directory), orchs: [one, other] });
+  pairOrchs(directory, Date.now(), { caller: operatorCaller(directory), orchs: [one, other] });
 }
 
 /** A live process above the runner's parent: a lead runs there, so the runner and its parent,
@@ -247,7 +247,7 @@ describe("pairing leading orchs", () => {
     const web = seedSession(directory, "claude", "tok-web");
     const api = seedSession(directory, "codex", "tok-api");
 
-    expect(() => pairOrchs(directory, { caller: credentialOf("claude", "tok-web"), orchs: [web, api] }))
+    expect(() => pairOrchs(directory, Date.now(), { caller: credentialOf("claude", "tok-web"), orchs: [web, api] }))
       .toThrow("orch orchs pair is the human's to run, from their own terminal.");
   });
 

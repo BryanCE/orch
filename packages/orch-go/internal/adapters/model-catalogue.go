@@ -29,7 +29,6 @@ type CatalogueDependencies struct {
 	Logger      types.Logger
 	Runner      run.Runner
 	BinaryStamp func(string) orchd.Optional[string]
-	Now         func() time.Time
 	sleep       func(context.Context, time.Duration) error
 }
 
@@ -44,6 +43,7 @@ type catalogueQuery struct {
 // modelCatalogue reads and refreshes the model list of each harness, one refresh at a time per harness.
 type modelCatalogue struct {
 	ctx    context.Context
+	now    func() time.Time
 	deps   CatalogueDependencies
 	mu     sync.Mutex
 	stored map[string]types.StoredCatalogue
@@ -52,10 +52,7 @@ type modelCatalogue struct {
 
 // CreateModelCatalogue builds one model catalogue for one composed process. Its in-memory answers
 // and in-flight queries are deliberately private to this instance.
-func CreateModelCatalogue(ctx context.Context, _ types.OrchDir, deps CatalogueDependencies) *modelCatalogue {
-	if deps.Now == nil {
-		panic("model catalogue clock is required")
-	}
+func CreateModelCatalogue(ctx context.Context, now func() time.Time, deps CatalogueDependencies) *modelCatalogue {
 	if deps.sleep == nil {
 		deps.sleep = func(ctx context.Context, delay time.Duration) error {
 			timer := time.NewTimer(delay)
@@ -68,7 +65,7 @@ func CreateModelCatalogue(ctx context.Context, _ types.OrchDir, deps CatalogueDe
 			}
 		}
 	}
-	return &modelCatalogue{ctx: ctx, deps: deps, active: make(map[string]chan struct{})}
+	return &modelCatalogue{ctx: ctx, now: now, deps: deps, active: make(map[string]chan struct{})}
 }
 
 func (c *modelCatalogue) query(bin string, argv []string, stdin orchd.Optional[string]) catalogueQuery {
@@ -97,7 +94,7 @@ func (c *modelCatalogue) stale(entry types.StoredCatalogue) bool {
 	if entry.Stdout == "" {
 		limit = catalogueRetry
 	}
-	return c.deps.Now().Sub(time.UnixMilli(int64(entry.At))) >= limit
+	return c.now().Sub(time.UnixMilli(int64(entry.At))) >= limit
 }
 
 func (c *modelCatalogue) cached(query catalogueQuery) (types.StoredCatalogue, bool, error) {
@@ -114,7 +111,7 @@ func (c *modelCatalogue) cached(query catalogueQuery) (types.StoredCatalogue, bo
 }
 
 func (c *modelCatalogue) record(query catalogueQuery, binary orchd.Optional[string], stdout string) error {
-	entry := types.StoredCatalogue{Binary: binary, At: float64(c.deps.Now().UnixMilli()), Stdout: stdout}
+	entry := types.StoredCatalogue{Binary: binary, At: float64(c.now().UnixMilli()), Stdout: stdout}
 	c.mu.Lock()
 	if err := c.cataloguesLocked(); err != nil {
 		c.mu.Unlock()

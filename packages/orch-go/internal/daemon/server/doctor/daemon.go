@@ -2,6 +2,7 @@
 package doctor
 
 import (
+	"context"
 	"os"
 	"strconv"
 
@@ -12,12 +13,12 @@ import (
 )
 
 // checkDaemonRegistration verifies the machine declaration independently from any project's ORCH_DIR.
-func checkDaemonRegistration(getenv func(string) string, hostOS string, tempDir, home string, alive func(int64) bool) types.CheckResult {
+func checkDaemonRegistration(ctx context.Context, getenv func(string) string, hostOS string, tempDir, home string, alive func(int64) bool) types.CheckResult {
 	registration := client.ReadDaemonRegistration(getenv, hostOS, tempDir, home)
 	if registration == nil {
 		return types.CheckResult{CheckFinding: orchd.CheckFinding{Id: "orchd-registration", Label: "orchd registration", Status: types.CheckStatusOk, Detail: "no daemon is registered on this machine"}}
 	}
-	live := client.LiveDaemonRegistration(getenv, hostOS, tempDir, home, nil)
+	live := client.LiveDaemonRegistration(ctx, getenv, hostOS, tempDir, home, nil)
 	if live != nil && alive(registration.Pid) {
 		return types.CheckResult{CheckFinding: orchd.CheckFinding{Id: "orchd-registration", Label: "orchd registration", Status: types.CheckStatusOk, Detail: "live-and-registered daemon (pid " + itoa(registration.Pid) + ") at socket " + registration.Socket + "; token " + registration.Token}}
 	}
@@ -26,9 +27,9 @@ func checkDaemonRegistration(getenv func(string) string, hostOS string, tempDir,
 }
 
 // checkOsExecutors reports which OS side orch can actually run something on.
-func checkOsExecutors(getenv func(string) string, hostOS string, tempDir, home string, alive func(int64) bool) types.CheckResult {
+func checkOsExecutors(ctx context.Context, getenv func(string) string, hostOS string, tempDir, home string, alive func(int64) bool) types.CheckResult {
 	id, label, here := "os-executors", "OS-side executors", string(host.HostOsCurrent())
-	registration := client.LiveDaemonRegistration(getenv, hostOS, tempDir, home, nil)
+	registration := client.LiveDaemonRegistration(ctx, getenv, hostOS, tempDir, home, nil)
 	if registration == nil || !alive(registration.Pid) {
 		return types.CheckResult{CheckFinding: orchd.CheckFinding{Id: id, Label: label, Status: types.CheckStatusOk, Detail: "orch runs processes on the " + here + " side; no daemon is registered on this machine"}}
 	}
@@ -39,11 +40,11 @@ func checkOsExecutors(getenv func(string) string, hostOS string, tempDir, home s
 }
 
 // checkDaemonPresence reports whether orchd is absent, invalid, stale, or running.
-func checkDaemonPresence(orchDir types.OrchDir, alive func(int64) bool) types.CheckResult {
+func checkDaemonPresence(ctx context.Context, orchDir types.OrchDir, alive func(int64) bool) types.CheckResult {
 	files := client.DaemonRuntimeFiles(orchDir)
 	_, statErr := os.Stat(files.Lock)
 	exists := statErr == nil
-	lock := client.ReadDaemonLock(orchDir)
+	lock := client.ReadDaemonLock(ctx, orchDir)
 	if !exists {
 		return types.CheckResult{CheckFinding: orchd.CheckFinding{Id: "orchd", Label: "orchd presence", Status: types.CheckStatusOk, Detail: "orchd is absent (daemon is optional)"}}
 	}
@@ -57,8 +58,8 @@ func checkDaemonPresence(orchDir types.OrchDir, alive func(int64) bool) types.Ch
 }
 
 // checkDaemonStaleness reports whether the running daemon's code differs from the file it runs from.
-func checkDaemonStaleness(orchDir types.OrchDir) (types.CheckResult, error) {
-	code, err := client.ReadDaemonCode(orchDir)
+func checkDaemonStaleness(ctx context.Context, orchDir types.OrchDir) (types.CheckResult, error) {
+	code, err := client.ReadDaemonCode(ctx, orchDir)
 	if err != nil {
 		return types.CheckResult{}, err
 	}
@@ -79,13 +80,13 @@ func staleLockResult(lockFile, why string) types.CheckResult {
 }
 
 // checkDaemonLock reports whether the orchd lock belongs to a live daemon.
-func checkDaemonLock(orchDir types.OrchDir, alive func(int64) bool) types.CheckResult {
+func checkDaemonLock(ctx context.Context, orchDir types.OrchDir, alive func(int64) bool) types.CheckResult {
 	files := client.DaemonRuntimeFiles(orchDir)
 	_, statErr := os.Stat(files.Lock)
 	if os.IsNotExist(statErr) {
 		return types.CheckResult{CheckFinding: orchd.CheckFinding{Id: "orchd-lock", Label: "orchd lock", Status: types.CheckStatusOk, Detail: "no orchd lock"}}
 	}
-	lock := client.ReadDaemonLock(orchDir)
+	lock := client.ReadDaemonLock(ctx, orchDir)
 	if lock == nil {
 		return staleLockResult(files.Lock, "names no verifiable daemon")
 	}

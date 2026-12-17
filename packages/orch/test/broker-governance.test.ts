@@ -191,7 +191,7 @@ describe("daemon governWrite enforcement", () => {
 
     expect(() => withTransaction(dir, () => {
       governWrite(dir, "targetaaa1", params);
-      insertOutboxMessage(dir, { id: "failed", target: "targetaaa1", payload: { action: "dispatch", text: "hi" } });
+      insertOutboxMessage(dir, { createdAt: Date.now(), id: "failed", target: "targetaaa1", payload: { action: "dispatch", text: "hi" } });
     })).toThrow();
     expect(currentLease(dir, "targetaaa1")?.orchId).toBe("holderaaa1");
     expect(selectPendingOutbox(dir, 0)).toEqual([]);
@@ -206,7 +206,7 @@ describe("daemon governWrite enforcement", () => {
 
     withTransaction(dir, () => {
       governWrite(dir, "targetaaa1", params);
-      insertOutboxMessage(dir, { id: "accepted", target: "targetaaa1", payload: { action: "dispatch", text: "hi" } });
+      insertOutboxMessage(dir, { createdAt: Date.now(), id: "accepted", target: "targetaaa1", payload: { action: "dispatch", text: "hi" } });
     });
     expect(selectPendingOutbox(dir, 0).map((message) => message.id)).toEqual(["accepted"]);
   });

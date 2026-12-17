@@ -31,7 +31,7 @@ test("orchd answers a request while another request runs a slow command", async 
       if (calls === 1) await runTool(process.execPath, SLOW_COMMAND, ONCE);
       return daemonStatusFixture();
     },
-  }), { logger: recordingLogger().logger }));
+  }), { now: Date.now, logger: recordingLogger().logger }));
   const ask = async (name: string): Promise<void> => {
     await rpcCall(dir, "daemon-status", undefined, SETTINGS_DEFAULTS.daemon.request_timeout_ms);
     answered.push(name);

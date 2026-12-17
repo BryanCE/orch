@@ -49,7 +49,7 @@ export function insertOutboxMessage(directory: OrchDir, message: OutboxMessageIn
       target: message.target,
       payload: JSON.stringify(message.payload),
       state: "pending",
-      createdAt: message.createdAt ?? Date.now(),
+      createdAt: message.createdAt,
       nextAttemptAt: 0,
     }).run();
   });

@@ -60,7 +60,7 @@ export async function cmdRuns(services: Services, args: string[]): Promise<void>
   const target = positional[0];
   const limit = readCount(invocation);
   const json = flags.has("--json");
-  const { runs } = await readRpc(services, "runs", { caller: callerCredential(), ...(target === undefined ? {} : { target }), ...(limit === undefined ? {} : { limit }) });
+  const { runs } = await readRpc(services, "runs", { caller: callerCredential(services.machine.getenv), ...(target === undefined ? {} : { target }), ...(limit === undefined ? {} : { limit }) });
   if (json) {
     const output = runs satisfies z.infer<typeof RUNS_OUTPUT>;
     process.stdout.write(JSON.stringify(output, null, 2) + "\n");

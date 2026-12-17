@@ -8,6 +8,7 @@ import (
 	"github.com/BryanCE/orch/packages/orch-go/internal/agent"
 	"github.com/BryanCE/orch/packages/orch-go/internal/control/links"
 	"github.com/BryanCE/orch/packages/orch-go/internal/entities"
+	"github.com/BryanCE/orch/packages/orch-go/internal/hosts"
 	"github.com/BryanCE/orch/packages/orch-go/internal/orchd"
 	"github.com/BryanCE/orch/packages/orch-go/internal/presence"
 	"github.com/BryanCE/orch/packages/orch-go/internal/processplace"
@@ -40,6 +41,7 @@ func NewFleet(held *links.Held, handle *store.Handle, book *presence.Book, liven
 // placed by that host, and carries whether that host's link is down.
 func processLookup(
 	ctx context.Context,
+	thisHost hosts.Here,
 	db *store.Store,
 	views map[string]orchd.AgentView,
 	linked map[orchd.HostId]store.LinkedHost,
@@ -50,7 +52,7 @@ func processLookup(
 		if _, ok := views[string(agentID)]; !ok {
 			return nil, nil
 		}
-		place, err := processplace.PlaceAgentIfAny(ctx, db, string(agentID), linked)
+		place, err := processplace.PlaceAgentIfAny(ctx, thisHost, db, string(agentID), linked)
 		if err != nil || place == nil {
 			return nil, err
 		}
@@ -123,9 +125,9 @@ func (fleet *fleet) build(ctx context.Context, caller orchd.Optional[string], la
 	leaseFacts := agent.FleetLeaseFacts(ctx, fleet.liveness, db, index, linked)
 	lap("leases")
 	views := store.LiveViews(index)
-	processOf := processLookup(ctx, db, views, linked)
+	processOf := processLookup(ctx, fleet.book.Here(), db, views, linked)
 	lap("index")
-	built, err := entities.BuildEntities(ctx, db, fleet.book, settings, fleet.census)
+	built, err := entities.BuildEntities(ctx, fleet.book.Here(), db, fleet.book, settings, fleet.census)
 	if err != nil {
 		return orchd.FleetStatus{}, err
 	}

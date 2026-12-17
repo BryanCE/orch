@@ -1,3 +1,4 @@
+import { machineFromProcess } from "../src/machine.ts";
 import { afterEach, beforeEach, describe, expect, test } from "bun:test";
 import { mkdirSync, writeFileSync } from "node:fs";
 import { dirname } from "node:path";
@@ -34,19 +35,19 @@ function claimDir(): OrchDir {
 
 describe("a session claim names the session's own process", () => {
   test("a plain shell registers as the human under its own process", () => {
-    const claim = sessionClaim(claimDir());
+    const claim = sessionClaim(machineFromProcess(), claimDir());
     expect(claim.harness).toBe(OPERATOR_HARNESS_ID);
     expect(claim.pid).toBe(process.ppid);
   });
 
   test("a harness marker with no session id and no pid is refused", () => {
     process.env.PI_CODING_AGENT = "true";
-    expect(() => sessionClaim(claimDir())).toThrow("pi session exported no session id and no session pid");
+    expect(() => sessionClaim(machineFromProcess(), claimDir())).toThrow("pi session exported no session id and no session pid");
   });
 
   test("a bridge inside the harness registers the harness process itself", () => {
     process.env.PI_CODING_AGENT = "true";
-    const claim = sessionClaim(claimDir(), undefined, { harness: "pi", sessionToken: undefined, pid: process.pid });
+    const claim = sessionClaim(machineFromProcess(), claimDir(), undefined, { harness: "pi", sessionToken: undefined, pid: process.pid });
     expect(claim.harness).toBe("pi");
     expect(claim.pid).toBe(process.pid);
   });

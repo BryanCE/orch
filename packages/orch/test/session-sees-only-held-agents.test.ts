@@ -162,7 +162,7 @@ describe("session agent visibility", () => {
     acquireLease(root, "heldagent1", "sesshold1a", 4);
     acquireLease(root, "foreigntag1", "otherhold1a", 5);
     try {
-      const credential = callerCredential();
+      const credential = callerCredential((name: string) => process.env[name]);
       expect((await resolveTargetFor(root, services(root).settings.current(), credential, "held-one")).key).toBe("heldagent1");
       expect((await rejection(resolveTargetFor(root, services(root).settings.current(), credential, "foreign"))).message).toContain("No target matches \"foreign\". Run 'orch status' to list agents.");
     } finally {

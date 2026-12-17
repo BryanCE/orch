@@ -25,7 +25,7 @@ import { taskWithReferences } from "../worker-prompt.ts";
 import { clearSession } from "./lifecycle/reset.ts";
 import { admitModel, pinModels, refuseModelChange } from "./spawn/models.ts";
 import { contextReference, readPromptFile } from "./prompt-file.ts";
-import type { Services } from "../types/services.ts";
+import type { DaemonClient, Services } from "../types/services.ts";
 import type { AdapterId } from "../types/adapter.ts";
 import type { ThinkingLevel } from "../types/policy.ts";
 import type { AgentFlags, DispatchToAgentOptions, WriteGovernance } from "../types/command.ts";
@@ -121,7 +121,7 @@ export async function cmdPipe(services: Services, args: string[]) {
 async function readMessage(services: Services, invocation: Invocation): Promise<void> {
   const [code] = invocation.positional;
   if (code === undefined || invocation.positional.length > 1) throw usageError(invocation);
-  const mail = await readRpc(services, "mail-text", { caller: callerCredential(), code });
+  const mail = await readRpc(services, "mail-text", { caller: callerCredential(services.machine.getenv), code });
   process.stdout.write(invocation.flags.has("--json") ? `${JSON.stringify(mail)}\n` : `${mail.text}\n`);
 }
 
@@ -157,7 +157,7 @@ async function heldTargets(services: Services, self: CallerSelf): Promise<{ key:
   registeredId(self);
   refuseNonOperatorOverride(self, "--all");
   const fleet = await readFleet(services, true);
-  const { keys } = await readRpc(services, "owned-agents", { caller: callerCredential(), live: true });
+  const { keys } = await readRpc(services, "owned-agents", { caller: callerCredential(services.machine.getenv), live: true });
   return keys.map((key) => ({ key, name: displayName(fleet.views.find((view) => view.id === key)?.name, key) }));
 }
 
@@ -232,7 +232,7 @@ export async function cmdModel(services: Services, args: string[]): Promise<void
 
 /** Retarget an agent's model. Throws with the agent's own reason when it refuses —
  *  the daemon does not return until the agent has confirmed the change. */
-async function setAgentModel(services: Pick<Services, "orchDir" | "settings" | "logger">, agentKey: string, modelArg: string, gov: WriteGovernance = {}): Promise<{ old: string | null; now: string; unchanged: boolean }> {
+async function setAgentModel(services: DaemonClient, agentKey: string, modelArg: string, gov: WriteGovernance = {}): Promise<{ old: string | null; now: string; unchanged: boolean }> {
   const { status: old } = await readRpc(services, "agent-status", { target: agentKey });
   // A presence record stores the model structurally; render it in the same provider/id:thinking
   // form the caller passes, so the reported previous value and the no-op comparison both work.
@@ -242,7 +242,7 @@ async function setAgentModel(services: Pick<Services, "orchDir" | "settings" | "
 }
 
 /** Deliver a prompt through orchd's canonical dispatch path. */
-export async function dispatchToAgent(services: Pick<Services, "orchDir" | "settings" | "logger">, logger: Services["logger"], key: string, text: string, options: DispatchToAgentOptions = {}): Promise<{ accepted: true; id: string; ack: DeliveryAck }> {
+export async function dispatchToAgent(services: DaemonClient, logger: Services["logger"], key: string, text: string, options: DispatchToAgentOptions = {}): Promise<{ accepted: true; id: string; ack: DeliveryAck }> {
   const delivered = await writeRpc(
     services,
     "dispatch",

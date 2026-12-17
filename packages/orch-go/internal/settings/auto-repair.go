@@ -49,7 +49,7 @@ func AutomaticSettingsRepair(ctx context.Context, reg *Registry, manager types.S
 	return &automaticRepair{
 		Changes: changes,
 		Apply: func() error {
-			return ApplySettingsRepairs(reg, ctx, manager, repairs)
+			return ApplySettingsRepairs(ctx, reg, manager, repairs)
 		},
 	}, nil
 }

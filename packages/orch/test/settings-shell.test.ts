@@ -1,3 +1,4 @@
+import { projectSettingsStorage } from "../src/settings/storage.ts";
 import type { OrchDir } from "../src/types/core.ts";
 import { afterEach, describe, expect, test } from "bun:test";
 import { removeTempDir, tempOrchDir } from "./helpers/tempdir.ts";
@@ -52,8 +53,8 @@ function layered(globalValues: Record<string, unknown>, local: Record<string, un
   const project = tempDir("orch-settings-project-");
   writeSettingsFixture(directory, globalValues);
   if (local !== null) writeProjectSettingsFixture(project, local);
-  const global = fileSettingsManager(directory);
-  return { global, project: projectSettingsManager(project, global), signer: null, save: writeNow, prompts: (): Promise<never> => Promise.reject(new Error("prompts are orchd's")) };
+  const global = fileSettingsManager(directory, Date.now);
+  return { global, project: projectSettingsManager(project, global, (file) => projectSettingsStorage(file, Date.now)), signer: null, save: writeNow, prompts: (): Promise<never> => Promise.reject(new Error("prompts are orchd's")) };
 }
 
 describe("one editor, two files", () => {
@@ -78,7 +79,7 @@ describe("one editor, two files", () => {
 
     expect(session.status).toBe(`council.rounds saved to global ${layers.global.file}`);
     expect(layers.global.current().council.rounds).toBe(5);
-    expect(projectSettingsManager(tempDir("orch-settings-project-"), layers.global).current().council.rounds).toBe(5);
+    expect(projectSettingsManager(tempDir("orch-settings-project-"), layers.global, (file) => projectSettingsStorage(file, Date.now)).current().council.rounds).toBe(5);
   });
 
   test("a global save under a local value says the local value still applies", async () => {
@@ -145,8 +146,8 @@ describe("settings shell decisions", () => {
   test("registered writes use the registry entry", () => {
     const directory = tempDir("orch-settings-shell-");
     writeSettingsFixture(directory, { defaults: { adapter: "pi", backend: "headless" } });
-    writeRegisteredSetting(fileSettingsManager(directory), "fleet.max_depth", 4);
-    expect(fileSettingsManager(directory).current().fleet.max_depth).toBe(4);
+    writeRegisteredSetting(fileSettingsManager(directory, Date.now), "fleet.max_depth", 4);
+    expect(fileSettingsManager(directory, Date.now).current().fleet.max_depth).toBe(4);
     const text = readFileSync(join(directory, "settings.json"), "utf8");
     expect(text).toContain('"max_depth": 4');
   });
@@ -154,7 +155,7 @@ describe("settings shell decisions", () => {
   test("a committed choice shows its saved value on the next screen", async () => {
     const directory = tempDir("orch-settings-shell-");
     writeSettingsFixture(directory, { mail: { to_spawner: "prompt" } });
-    const manager = fileSettingsManager(directory);
+    const manager = fileSettingsManager(directory, Date.now);
     const session = sessionOver({ global: manager, project: null, signer: null, save: writeNow, prompts: (): Promise<never> => Promise.reject(new Error("prompts are orchd's")) });
     focusOn(session, "mail.to_spawner");
     await writeCommitted(session, committedEdit(session, "prompt-unless-focused"), "mail.to_spawner");
@@ -167,7 +168,7 @@ describe("settings shell decisions", () => {
   test("the a key flips whether an agent may write the focused row", async () => {
     const directory = tempDir("orch-settings-shell-");
     writeSettingsFixture(directory, { defaults: { adapter: "pi", backend: "headless" } });
-    const manager = fileSettingsManager(directory);
+    const manager = fileSettingsManager(directory, Date.now);
     const session = sessionOver({ global: manager, project: null, signer: null, save: writeNow, prompts: (): Promise<never> => Promise.reject(new Error("prompts are orchd's")) });
 
     focusOn(session, "fleet.max_depth");
@@ -201,7 +202,7 @@ describe("the grant signer row", () => {
   test("the signer shows first among the grants rows, as orchd holds it", () => {
     const directory = tempDir("orch-settings-shell-");
     writeSettingsFixture(directory, {});
-    const manager = fileSettingsManager(directory);
+    const manager = fileSettingsManager(directory, Date.now);
     const signer: SignerRow = { shown: "tpm", set: () => Promise.resolve("set") };
     const entries = loadEntries({ global: manager, project: null, signer, save: writeNow, prompts: (): Promise<never> => Promise.reject(new Error("prompts are orchd's")) });
     const signerIndex = entries.findIndex((entry) => entry.spec.key === GRANT_SIGNER_KEY);
@@ -213,14 +214,14 @@ describe("the grant signer row", () => {
   test("with orchd silent, there is no signer row", () => {
     const directory = tempDir("orch-settings-shell-");
     writeSettingsFixture(directory, {});
-    const manager = fileSettingsManager(directory);
+    const manager = fileSettingsManager(directory, Date.now);
     expect(loadEntries({ global: manager, project: null, signer: null, save: writeNow, prompts: (): Promise<never> => Promise.reject(new Error("prompts are orchd's")) }).some((entry) => entry.spec.key === GRANT_SIGNER_KEY)).toBe(false);
   });
 
   test("the signer row takes no reset and is never agent-writable", async () => {
     const directory = tempDir("orch-settings-shell-");
     writeSettingsFixture(directory, {});
-    const manager = fileSettingsManager(directory);
+    const manager = fileSettingsManager(directory, Date.now);
     const signer: SignerRow = { shown: "tpm", set: () => Promise.resolve("set") };
     const session = sessionOver({ global: manager, project: null, signer, save: writeNow, prompts: (): Promise<never> => Promise.reject(new Error("prompts are orchd's")) });
     focusOn(session, GRANT_SIGNER_KEY);

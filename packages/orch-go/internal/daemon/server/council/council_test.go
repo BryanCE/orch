@@ -11,6 +11,7 @@ import (
 	"time"
 
 	"github.com/BryanCE/orch/packages/orch-go/internal/daemon/server/council"
+	"github.com/BryanCE/orch/packages/orch-go/internal/hosts/hoststest"
 	testprobe "github.com/BryanCE/orch/packages/orch-go/internal/processidentity/processtest"
 	"github.com/BryanCE/orch/packages/orch-go/internal/processplace"
 	"github.com/BryanCE/orch/packages/orch-go/internal/store/storetest"
@@ -118,7 +119,7 @@ func TestScoreFinishedRunLeavesAStillRunningRunAlone(t *testing.T) {
 	run := orchd.RunRecord{State: "running", DispatchId: "d", AgentKey: "k"}
 	dir := t.TempDir()
 	handle := storetest.Handle(t, dir)
-	if err := council.ScoreFinishedRun(context.Background(), handle.Get(), presence.NewBook(handle, types.OrchDir(dir), processplace.NewLiveness(testprobe.Process{}, handle), func(error) {}), run, time.Now()); err != nil {
+	if err := council.ScoreFinishedRun(context.Background(), hoststest.Here(t), handle.Get(), presence.NewBook(handle, types.OrchDir(dir), processplace.NewLiveness(hoststest.Here(t), testprobe.Process{}, handle), func(error) {}), run, time.Now()); err != nil {
 		t.Fatal(err)
 	}
 }

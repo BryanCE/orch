@@ -90,7 +90,7 @@ async function launchModel(server: OpencodeServer, spec: string, thinking: Think
   const { server_ready_ms: waitMs, spawn_attach_poll_ms: pollMs } = context.settings().timeouts;
   // A cold server lists a partial catalogue at first (t3code's makeOpenCode2ModelLoader); read it
   // again until the model shows or the wait runs out.
-  const deadline = Date.now() + waitMs;
+  const deadline = performance.now() + waitMs;
   for (;;) {
     const models = dataList(await server.call("GET", "/api/model"));
     const model = models.find((candidate) => candidate.providerID === ref.providerID && candidate.id === ref.id);
@@ -102,7 +102,7 @@ async function launchModel(server: OpencodeServer, spec: string, thinking: Think
       context.logger.warn("opencode.thinking-not-offered", { model: spec, thinking, variants: variants.join(", ") });
       return ref;
     }
-    if (Date.now() >= deadline) {
+    if (performance.now() >= deadline) {
       const offered = models.map((candidate) => `${String(candidate.providerID)}/${String(candidate.id)}`);
       throw new Error(`opencode offers no model ${spec}; it offers ${offered.join(", ")}`);
     }

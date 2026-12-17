@@ -2,9 +2,12 @@ package server
 
 import (
 	"context"
-	"github.com/BryanCE/orch/packages/orch-go/internal/control/links"
 	"sync"
 	"time"
+
+	"github.com/BryanCE/orch/packages/orch-go/internal/control/links"
+	"github.com/BryanCE/orch/packages/orch-go/internal/hosts"
+	"github.com/BryanCE/orch/packages/orch-go/internal/machine"
 
 	"github.com/BryanCE/orch/packages/orch-go/internal/backends/registry"
 	"github.com/BryanCE/orch/packages/orch-go/internal/control"
@@ -36,6 +39,8 @@ type DaemonState struct {
 	Environ func() []string
 	// Hostname returns the machine host name for this daemon.
 	Hostname func() (string, error)
+	// Here is this daemon's host, read once.
+	Here hosts.Here
 	// Store is the store connection orchd holds for its whole life. The TypeScript side finds it
 	// by Directory; a Go function reads it with Store.Get().
 	Store *store.Handle
@@ -108,4 +113,9 @@ func (s *DaemonState) PackageRoot() string { return s.Root }
 // Records is what orchd keeps about its agents, as a backend reads and writes it.
 func (state *DaemonState) Records() *types.AgentRecords {
 	return state.Presence.Records()
+}
+
+// Facts is this orchd's machine: its environment, clock and host name.
+func (state *DaemonState) Facts() machine.Facts {
+	return machine.Facts{Getenv: state.Getenv, Environ: state.Environ, Now: state.Clock, Hostname: state.Hostname}
 }

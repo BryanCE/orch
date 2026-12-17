@@ -264,7 +264,7 @@ function reviewOutcome(directory: OrchDir, agentId: string, review: ReviewRecord
 
 /** Score the review a finished run was asked for. A run that is no council round, or one still
  *  going, is left alone. The score goes to the store and to the member's history. */
-export function scoreFinishedRun(directory: OrchDir, run: RunRecord, now = Date.now()): void {
+export function scoreFinishedRun(directory: OrchDir, run: RunRecord, now: number): void {
   if (run.state !== "done" && run.finishedAt === undefined) return;
   const waiting = waitingReview(directory, run.dispatchId);
   if (waiting === undefined) return;

@@ -32,7 +32,7 @@ describe("events pending-question snapshot", () => {
       question: "Approve the change?",
       askedAt: 100,
     };
-    const server = await startRpcServer(root, stubRpcHandlers({ questions: () => ({ questions: [question] }) }), { logger: recordingLogger().logger });
+    const server = await startRpcServer(root, stubRpcHandlers({ questions: () => ({ questions: [question] }) }), { now: Date.now, logger: recordingLogger().logger });
     const received: { event: NotifyEvent; seq: number }[] = [];
     const { promise: firstEvent, resolve: arrived } = Promise.withResolvers<void>();
     const context: EventsContext = {

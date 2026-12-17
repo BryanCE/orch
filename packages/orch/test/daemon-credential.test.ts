@@ -36,7 +36,7 @@ function tempDir(): OrchDir {
 }
 
 async function start(orchDir: OrchDir): Promise<RpcServer> {
-  const server = await startRpcServer(orchDir, stubRpcHandlers(), { logger: recordingLogger().logger });  servers.push(server);
+  const server = await startRpcServer(orchDir, stubRpcHandlers(), { now: Date.now, logger: recordingLogger().logger });  servers.push(server);
   return server;
 }
 

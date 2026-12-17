@@ -49,7 +49,7 @@ describe("orchd event subscription", () => {
     let first: EventSubscription | undefined;
     let second: EventSubscription | undefined;
     try {
-      server = await startRpcServer(orchDir, stubRpcHandlers(), { logger: recordingLogger().logger });
+      server = await startRpcServer(orchDir, stubRpcHandlers(), { now: Date.now, logger: recordingLogger().logger });
       server.emit(event("one"));
       server.emit(event("two"));
       server.emit(event("three"));

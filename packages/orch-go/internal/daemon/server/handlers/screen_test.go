@@ -2,9 +2,11 @@ package handlers_test
 
 import (
 	"context"
+	"fmt"
+	"testing"
+
 	"github.com/BryanCE/orch/packages/orch-go/internal/daemon/server/handlers"
 	"github.com/BryanCE/orch/packages/orch-go/internal/orchd"
-	"testing"
 
 	"github.com/BryanCE/orch/packages/orch-go/internal/log/logtest"
 
@@ -63,5 +65,33 @@ func TestAttachHeldRefusesWhenNothingHeld(t *testing.T) {
 	err := handlers.AttachHeld(holder, nil, types.LoginHeldTerminal{ID: "k"}, handlers.XScreenSize{Cols: 80, Rows: 24}, 1024, nil, logtest.NewRecorder())
 	if err == nil {
 		t.Error("attaching a terminal nobody holds returned no error")
+	}
+}
+
+// recordedScreens is a screen connection that holds no screen and records each one closed.
+type recordedScreens struct{ closed []string }
+
+func (*recordedScreens) Open(string, types.ScreenSource, int64) {}
+func (*recordedScreens) Push(string, orchd.ScreenChunk)         {}
+func (*recordedScreens) Source(key string) (types.ScreenSource, error) {
+	return nil, fmt.Errorf("no screen %s is attached", key)
+}
+func (s *recordedScreens) Close(key string) { s.closed = append(s.closed, key) }
+func (*recordedScreens) CloseAll()          {}
+
+func TestScreenDetachClosesTheViewersScreen(t *testing.T) {
+	screens := &recordedScreens{}
+	handlers := handlers.XHeldScreenHandlers(&server.DaemonState{}, func() handlers.HeldPtys { return emptyHolder{} }, func() int64 { return 0 })
+	result, err := handlers.ScreenDetach(t.Context(), wire.ScreenDetachParams{Key: "a"}, nil, types.RpcRequestContext{Screens: screens})
+	if err != nil || !result.Ok || len(screens.closed) != 1 || screens.closed[0] != "a" {
+		t.Fatalf("result %+v err %v closed %v", result, err, screens.closed)
+	}
+}
+
+func TestScreenInputToAScreenNotAttachedIsRefused(t *testing.T) {
+	handlers := handlers.XHeldScreenHandlers(&server.DaemonState{}, func() handlers.HeldPtys { return emptyHolder{} }, func() int64 { return 0 })
+	_, err := handlers.ScreenInput(t.Context(), wire.ScreenInputParams{Key: "a", Data: "x"}, nil, types.RpcRequestContext{Screens: &recordedScreens{}})
+	if err == nil || err.Error() != "no screen a is attached" {
+		t.Fatalf("err = %v", err)
 	}
 }

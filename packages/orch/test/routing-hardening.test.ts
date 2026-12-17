@@ -33,7 +33,7 @@ describe("store hardening", () => {
     const dir = tempDir("orch-routing-store-");
     seedPack(dir);
     const text = "'); DROP TABLE tasks; --";
-    const task = addTask(dir, text, { constraints: { value: text } }, "orch");
+    const task = addTask(dir, Date.now(), text, { constraints: { value: text } }, "orch");
     const tasks = listTasks(dir);
 
     expect(tasks.find((candidate) => candidate.id === task.id)?.text).toBe(text);
@@ -78,9 +78,9 @@ describe("store hardening", () => {
   test("the attempt insert claim is exactly once", () => {
     const dir = tempDir("orch-routing-claim-");
     seedPack(dir);
-    const task = addTask(dir, "claim me", {}, "orch");
-    expect(claimTask(dir, task.id, "worker", "dispatch-a")).toBe(true);
-    expect(claimTask(dir, task.id, "orch", "dispatch-b")).toBe(false);
+    const task = addTask(dir, Date.now(), "claim me", {}, "orch");
+    expect(claimTask(dir, Date.now(), task.id, "worker", "dispatch-a")).toBe(true);
+    expect(claimTask(dir, Date.now(), task.id, "orch", "dispatch-b")).toBe(false);
     expect(listTasks(dir).find((candidate) => candidate.id === task.id)?.attempts[0]?.agentId).toBe("worker");
   });
 });

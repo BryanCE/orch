@@ -9,7 +9,6 @@ import (
 	"sync"
 
 	"github.com/BryanCE/orch/packages/orch-go/internal/daemon/server"
-	"github.com/BryanCE/orch/packages/orch-go/internal/hosts"
 	"github.com/BryanCE/orch/packages/orch-go/internal/hosts/link"
 	orchlog "github.com/BryanCE/orch/packages/orch-go/internal/log"
 	"github.com/BryanCE/orch/packages/orch-go/internal/orchd"
@@ -42,7 +41,7 @@ func withHostFacts(row, there orchd.StatusRow) orchd.StatusRow {
 // link is up. A host that cannot answer now leaves its rows as this store has them.
 func hostRows(ctx context.Context, state *server.DaemonState, rows []orchd.StatusRow) (map[string]orchd.StatusRow, error) {
 	db := state.Store.Get()
-	identity, err := hosts.HostIdentity()
+	identity, err := state.Here.Identity()
 	if err != nil {
 		return nil, err
 	}

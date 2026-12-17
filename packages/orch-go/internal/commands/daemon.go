@@ -149,7 +149,7 @@ func ReadRpc[R any](ctx context.Context, out *output.Output, services types.Daem
 
 func startDaemon(ctx context.Context, out *output.Output, now func() time.Time, getenv func(string) string, environ func() []string, source client.TimeoutsSource, orchDir types.OrchDir, logger types.Logger, foreground bool, timeouts types.OrchSettingsTimeouts, statusTimeoutMs int64, jsonOut bool) error {
 	directory := orchDir
-	if err := refuseOtherGlobalDaemon(getenv, directory); err != nil {
+	if err := refuseOtherGlobalDaemon(ctx, getenv, directory); err != nil {
 		return err
 	}
 	livePid := client.LiveDaemonPid(ctx, getenv, directory)
@@ -175,13 +175,22 @@ func startDaemon(ctx context.Context, out *output.Output, now func() time.Time, 
 		return err
 	}
 	if foreground {
-		code := client.RunForeground(entrypoint, []string{}, environ())
-		if code != 0 {
-			return ExitStatus(code)
-		}
-		return nil
+		return runDaemonHere(entrypoint, environ())
 	}
-	if _, err := client.Daemonize(directory, entrypoint, []string{}, environ()); err != nil {
+	return launchDaemon(ctx, out, now, source, directory, entrypoint, environ(), jsonOut)
+}
+
+// runDaemonHere runs orchd in this terminal until it exits, and fails with its exit code.
+func runDaemonHere(entrypoint string, env []string) error {
+	if code := client.RunForeground(entrypoint, []string{}, env); code != 0 {
+		return ExitStatus(code)
+	}
+	return nil
+}
+
+// launchDaemon starts orchd detached and announces it once it answers.
+func launchDaemon(ctx context.Context, out *output.Output, now func() time.Time, source client.TimeoutsSource, directory types.OrchDir, entrypoint string, env []string, jsonOut bool) error {
+	if _, err := client.Daemonize(directory, entrypoint, []string{}, env); err != nil {
 		return err
 	}
 	// Never announce a start the daemon did not make: it exits silently when it
@@ -195,7 +204,7 @@ func startDaemon(ctx context.Context, out *output.Output, now func() time.Time, 
 }
 
 // refuseOtherGlobalDaemon refuses a start while a live global daemon serves another orch directory.
-func refuseOtherGlobalDaemon(getenv func(string) string, directory types.OrchDir) error {
+func refuseOtherGlobalDaemon(ctx context.Context, getenv func(string) string, directory types.OrchDir) error {
 	global := client.LiveDaemonRegistration(ctx, getenv, string(host.HostOsCurrent()), os.TempDir(), "", nil)
 	if global == nil {
 		return nil

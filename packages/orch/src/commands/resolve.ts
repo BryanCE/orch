@@ -19,7 +19,7 @@ export function targetName(resolved: { readonly view?: { readonly name: string |
 /** The lifecycle resolver, answered by orchd: the agent, who holds it, and where it runs. It
  *  hands out no backend. A verb that acts on the agent asks orchd, which acts where it runs. */
 export function resolveLifecycle(services: DaemonClient, target: string): Promise<ResolvedLifecycle> {
-  return readRpc(services, "resolve-lifecycle", { caller: callerCredential(), target });
+  return readRpc(services, "resolve-lifecycle", { caller: callerCredential(services.machine.getenv), target });
 }
 
 /** How a resolved agent is addressed in output: its pane handle here, else its key. */
@@ -47,7 +47,7 @@ export function refuseForeignHolder(
 
 export function resolveEntity(services: DaemonClient, target: string, options: ResolveOptions = {}): Promise<ResolvedTarget> {
   return readRpc(services, "resolve-target", {
-    caller: callerCredential(),
+    caller: callerCredential(services.machine.getenv),
     target,
     ...(options.all === true ? { all: true } : {}),
     ...(options.crossSpace === true ? { crossSpace: true } : {}),

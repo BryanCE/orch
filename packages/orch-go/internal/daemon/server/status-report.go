@@ -276,7 +276,7 @@ func requireAgentExists(ctx context.Context, db *store.Store, key string) error 
 
 // writeAgentStatus records a status an agent here reports about itself, as Book.RecordAgentStatus
 // does, and then wakes the waiters on the agent's status.
-func writeAgentStatus(state *DaemonState, ctx context.Context, agent types.HereAgent, patch types.StatusPatch, now int64) (presence.StatusWrite, error) {
+func writeAgentStatus(ctx context.Context, state *DaemonState, agent types.HereAgent, patch types.StatusPatch, now int64) (presence.StatusWrite, error) {
 	write, err := state.Presence.RecordAgentStatus(ctx, agent, patch, now)
 	if err != nil {
 		return presence.StatusWrite{}, err
@@ -287,7 +287,7 @@ func writeAgentStatus(state *DaemonState, ctx context.Context, agent types.HereA
 
 // WriteAgentState records a status that names no machine, as Book.RecordAgentState does, and then
 // wakes the waiters on the agent's status.
-func WriteAgentState(state *DaemonState, ctx context.Context, db *store.Store, agentID types.AgentId, patch types.PlaceFreeStatusPatch, now int64) (presence.StatusWrite, error) {
+func WriteAgentState(ctx context.Context, state *DaemonState, db *store.Store, agentID types.AgentId, patch types.PlaceFreeStatusPatch, now int64) (presence.StatusWrite, error) {
 	write, err := state.Presence.RecordAgentState(ctx, agentID, patch, now)
 	if err != nil {
 		return presence.StatusWrite{}, err
@@ -317,7 +317,7 @@ func reportIsLate(ctx context.Context, db *store.Store, book *presence.Book, key
 
 // AcceptStatusReport records the status an agent's harness reports, logs a change of state, opens or
 // updates the agent's run, and publishes the transition.
-func AcceptStatusReport(state *DaemonState, ctx context.Context, orchDir types.OrchDir, db *store.Store, prompts *control.Prompts, key string, patch types.StatusPatch, publish func(orchd.NotifyEvent), now int64) (reportAccepted, error) {
+func AcceptStatusReport(ctx context.Context, state *DaemonState, orchDir types.OrchDir, db *store.Store, prompts *control.Prompts, key string, patch types.StatusPatch, publish func(orchd.NotifyEvent), now int64) (reportAccepted, error) {
 	late, err := reportIsLate(ctx, db, state.Presence, key)
 	if err != nil {
 		return entities.ErrorValue[reportAccepted](err)
@@ -326,7 +326,7 @@ func AcceptStatusReport(state *DaemonState, ctx context.Context, orchDir types.O
 		return reportAccepted{Ok: true}, nil
 	}
 	// An agent reports to the orchd on its own host; a report about one elsewhere is refused.
-	here, err := processplace.PlaceHere(ctx, db, key)
+	here, err := processplace.PlaceHere(ctx, state.Here, db, key)
 	if err != nil {
 		return reportAccepted{}, err
 	}
@@ -334,7 +334,7 @@ func AcceptStatusReport(state *DaemonState, ctx context.Context, orchDir types.O
 	if err != nil {
 		return reportAccepted{}, err
 	}
-	written, err := writeAgentStatus(state, ctx, here, kept, now)
+	written, err := writeAgentStatus(ctx, state, here, kept, now)
 	if err != nil {
 		return reportAccepted{}, err
 	}
@@ -468,14 +468,14 @@ func promptStatus(ctx context.Context, db *store.Store, key string, prompt strin
 // OpenLaunchRun opens the run of the prompt an agent takes at launch, which no dispatch carries: its status
 // row holds the run's id, which a harness's status and result reports keep, and the row has no start
 // until the agent takes the prompt. The run then outlives the agent.
-func OpenLaunchRun(state *DaemonState, ctx context.Context, db *store.Store, key string, prompt string, now int64) error {
-	here, err := processplace.PlaceHere(ctx, db, key)
+func OpenLaunchRun(ctx context.Context, state *DaemonState, db *store.Store, key string, prompt string, now int64) error {
+	here, err := processplace.PlaceHere(ctx, state.Here, db, key)
 	if err != nil {
 		return err
 	}
 	dispatchID := util.RandomUUID()
 	task := workerprompt.PrepareWorkerTask(prompt)
-	_, err = writeAgentStatus(state, ctx, here, types.StatusPatch{
+	_, err = writeAgentStatus(ctx, state, here, types.StatusPatch{
 		DispatchId: orchd.PatchSet(dispatchID),
 		Task:       orchd.PatchSet(task),
 		StartedAt:  orchd.PatchReset[float64](),
@@ -519,7 +519,7 @@ func requireOwnDispatch(ctx context.Context, db *store.Store, key string, delive
 
 // AcceptPromptReport records a prompt the agent took. A bridge names the delivery that carried it; a prompt
 // orchd typed is matched to its delivery by its echo.
-func AcceptPromptReport(state *DaemonState, ctx context.Context, orchDir types.OrchDir, db *store.Store, prompts *control.Prompts, key string, prompt string, reported PromptDelivery, publish func(orchd.NotifyEvent), now int64) (reportAccepted, error) {
+func AcceptPromptReport(ctx context.Context, state *DaemonState, orchDir types.OrchDir, db *store.Store, prompts *control.Prompts, key string, prompt string, reported PromptDelivery, publish func(orchd.NotifyEvent), now int64) (reportAccepted, error) {
 	delivery := reported
 	if delivery == nil {
 		delivery = echoedDelivery(prompts, key, prompt)
@@ -533,11 +533,11 @@ func AcceptPromptReport(state *DaemonState, ctx context.Context, orchDir types.O
 	if err != nil {
 		return reportAccepted{}, err
 	}
-	return AcceptStatusReport(state, ctx, orchDir, db, prompts, key, status, publish, now)
+	return AcceptStatusReport(ctx, state, orchDir, db, prompts, key, status, publish, now)
 }
 
 // AcceptResultReport records the result an agent reports and settles the run it belongs to.
-func AcceptResultReport(state *DaemonState, ctx context.Context, orchDir types.OrchDir, db *store.Store, key string, result types.ResultReport, now int64) (reportAccepted, error) {
+func AcceptResultReport(ctx context.Context, state *DaemonState, orchDir types.OrchDir, db *store.Store, key string, result types.ResultReport, now int64) (reportAccepted, error) {
 	err := requireAgentExists(ctx, db, key)
 	if err != nil {
 		return reportAccepted{}, err
@@ -677,7 +677,7 @@ func (t livenessTick) Pass() {
 // runs. Once it is gone its exit is announced, it is ended unless it still owns a running agent, and its
 // rows leave the store `endedRowsMs` after it ended, once nothing points at them; the JSONL history keeps
 // what it did.
-func StartLivenessTick(state *DaemonState, ctx context.Context, orchDir types.OrchDir, handle *store.Handle, capacity *capacityCache, prompts *control.Prompts, intervalMs func() int64, publish func(orchd.NotifyEvent), logger types.Logger, endedRowsMs func() int64) livenessTick {
+func StartLivenessTick(ctx context.Context, state *DaemonState, orchDir types.OrchDir, handle *store.Handle, capacity *capacityCache, prompts *control.Prompts, intervalMs func() int64, publish func(orchd.NotifyEvent), logger types.Logger, endedRowsMs func() int64) livenessTick {
 	tick := func() error {
 		return livenessPass(ctx, state, handle, orchDir, capacity, prompts, publish, logger, endedRowsMs)
 	}
@@ -798,7 +798,7 @@ func exitDeadAgents(ctx context.Context, state *DaemonState, db *store.Store, he
 		}
 		now := state.Clock().UnixMilli()
 		exitedState, finishedAt := orchd.AgentState("exited"), float64(now)
-		written, err := WriteAgentState(state, ctx, db, types.AgentId(row.AgentId), types.PlaceFreeStatusPatch{State: exitedState, FinishedAt: orchd.PatchSet(finishedAt)}, now)
+		written, err := WriteAgentState(ctx, state, db, types.AgentId(row.AgentId), types.PlaceFreeStatusPatch{State: exitedState, FinishedAt: orchd.PatchSet(finishedAt)}, now)
 		if err != nil {
 			return exited, err
 		}

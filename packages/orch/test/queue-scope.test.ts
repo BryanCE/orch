@@ -45,67 +45,67 @@ function fixture(): OrchDir {
 describe("queue scope invariants", () => {
   test("a failed pack task retries on another pack member, while an agent task stays pinned", () => {
     const dir = fixture();
-    const packTask = addTask(dir, "pack retry", {}, "x");
-    expect(claimTask(dir, packTask.id, "x", "pack-x")).toBe(true);
-    expect(recordTaskFailure(dir, packTask.id, "failed on x").state).toBe("failed");
-    expect(claimTask(dir, packTask.id, "y", "pack-y")).toBe(true);
+    const packTask = addTask(dir, Date.now(), "pack retry", {}, "x");
+    expect(claimTask(dir, Date.now(), packTask.id, "x", "pack-x")).toBe(true);
+    expect(recordTaskFailure(dir, Date.now(), packTask.id, "failed on x").state).toBe("failed");
+    expect(claimTask(dir, Date.now(), packTask.id, "y", "pack-y")).toBe(true);
     expect(attemptsOf(dir, packTask.id).map((attempt) => attempt.agentId)).toEqual(["x", "y"]);
 
-    enqueueTask(dir, {
+    enqueueTask(dir, { createdAt: Date.now(),
       id: "agent-retry",
       text: "agent retry",
       opts: {},
       enqueuedBy: "pack",
       scopeAgentId: "x",
     });
-    expect(claimTask(dir, "agent-retry", "x", "agent-x")).toBe(true);
-    expect(recordTaskFailure(dir, "agent-retry", "failed on x").state).toBe("failed");
-    expect(claimTask(dir, "agent-retry", "y", "agent-y")).toBe(false);
+    expect(claimTask(dir, Date.now(), "agent-retry", "x", "agent-x")).toBe(true);
+    expect(recordTaskFailure(dir, Date.now(), "agent-retry", "failed on x").state).toBe("failed");
+    expect(claimTask(dir, Date.now(), "agent-retry", "y", "agent-y")).toBe(false);
     expect(attemptsOf(dir, "agent-retry").map((attempt) => attempt.agentId)).toEqual(["x"]);
   });
 
   test("cancel is allowed for the enqueuer or a lease holder of a targeted agent", () => {
     const dir = fixture();
     orm(dir).run(sql`INSERT INTO agent_leases(agent_id,orch_id,since) VALUES ('x','other',1)`);
-    const byEnqueuer = addTask(dir, "cancel me", {}, "x", { agentId: "x" });
-    expect(cancelTask(dir, byEnqueuer.id, "x").state).toBe("cancelled");
-    const byLease = addTask(dir, "cancel leased", {}, "x", { agentId: "x" });
-    expect(cancelTask(dir, byLease.id, "other").state).toBe("cancelled");
+    const byEnqueuer = addTask(dir, Date.now(), "cancel me", {}, "x", { agentId: "x" });
+    expect(cancelTask(dir, byEnqueuer.id, "x", Date.now()).state).toBe("cancelled");
+    const byLease = addTask(dir, Date.now(), "cancel leased", {}, "x", { agentId: "x" });
+    expect(cancelTask(dir, byLease.id, "other", Date.now()).state).toBe("cancelled");
   });
 
   test("cancel refuses a caller who is neither enqueuer nor targeted lease holder", () => {
     const dir = fixture();
-    const task = addTask(dir, "protected", {}, "x", { agentId: "x" });
-    const result = cancelTask(dir, task.id, "y");
+    const task = addTask(dir, Date.now(), "protected", {}, "x", { agentId: "x" });
+    const result = cancelTask(dir, task.id, "y", Date.now());
     expect(result.error).toContain("not permitted");
     expect(result.state).toBe("queued");
   });
 
   test("edit is allowed only for the enqueuer while queued", () => {
     const dir = fixture();
-    const task = addTask(dir, "editable", {}, "x");
+    const task = addTask(dir, Date.now(), "editable", {}, "x");
     expect(editTask(dir, task.id, "x", { text: "edited" }).text).toBe("edited");
     const refused = editTask(dir, task.id, "y", { text: "no" });
     expect(refused.error).toContain("not editable");
-    expect(claimTask(dir, task.id, "x", "dispatch")).toBe(true);
+    expect(claimTask(dir, Date.now(), task.id, "x", "dispatch")).toBe(true);
     const afterClaim = editTask(dir, task.id, "x", { text: "no" });
     expect(afterClaim.error).toContain("not editable");
   });
 
   test("an orphan has exactly take-on, leave, and reap resolutions", () => {
     const dir = fixture();
-    const task = addTask(dir, "orphan", {}, "x", { agentId: "x" });
+    const task = addTask(dir, Date.now(), "orphan", {}, "x", { agentId: "x" });
     orm(dir).run(sql`INSERT INTO agent_endings(agent_id,ended_at,closed_by) VALUES ('x',2,NULL)`);
     expect(takeOnTask(dir, task.id, "other").scopePackId).toBe("other");
     expect(() => reapTask(dir, task.id, "other")).toThrow(/unrunnable/);
-    const orphan = addTask(dir, "orphan again", {}, "x", { agentId: "x" });
+    const orphan = addTask(dir, Date.now(), "orphan again", {}, "x", { agentId: "x" });
     expect(reapTask(dir, orphan.id, "other")).toBe(true);
     expect(row(orm(dir), sql`SELECT id FROM tasks WHERE id=${orphan.id}`)).toBeUndefined();
   });
 
   test("stale queued work is surfaced distinctly and never deleted by age", () => {
     const dir = fixture();
-    const task = addTask(dir, "old but claimable", {}, "x");
+    const task = addTask(dir, Date.now(), "old but claimable", {}, "x");
     orm(dir).run(sql`UPDATE tasks SET created_at=${Date.now() - 3 * 24 * 60 * 60 * 1000} WHERE id=${task.id}`);
     const listed = listTasks(dir);
     expect(listed[0]).toMatchObject({ id: task.id, state: "queued", stale: true });
@@ -115,7 +115,7 @@ describe("queue scope invariants", () => {
 
   test("two concurrent claims have one winner and one one_open_attempt violation", async () => {
     const dir = fixture();
-    enqueueTask(dir, {
+    enqueueTask(dir, { createdAt: Date.now(),
       id: "race",
       text: "race",
       opts: {},

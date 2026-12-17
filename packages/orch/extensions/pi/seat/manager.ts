@@ -114,7 +114,7 @@ const makeManager = Effect.gen(function* () {
   };
 
   const enrich = (entry: Entry, force = false) => {
-    const now = Date.now();
+    const now = performance.now();
     if (!force && now - entry.enrichedAt < ENRICH_TTL_MS) return;
     entry.enrichedAt = now;
     const request = ++entry.enrichRequest;
@@ -149,7 +149,7 @@ const makeManager = Effect.gen(function* () {
       applyTransition(existing.snapshot, transition);
       enrich(existing);
     } else {
-      const entry: Entry = { snapshot: snapshotFrom(transition), enrichedAt: 0, enrichRequest: 0 };
+      const entry: Entry = { snapshot: snapshotFrom(transition), enrichedAt: Number.NEGATIVE_INFINITY, enrichRequest: 0 };
       entries.set(transition.key, entry);
       enrich(entry);
     }

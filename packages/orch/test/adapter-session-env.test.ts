@@ -23,15 +23,15 @@ describe("adapter-owned session environment", () => {
   test("resolves each caller harness through the public session resolver", () => {
     clearHarnessEnv();
     process.env.CODEX_PID = "123";
-    expect(callerSession()?.harnessId).toBe("codex");
+    expect(callerSession((name: string) => process.env[name])?.harnessId).toBe("codex");
     clearHarnessEnv();
     process.env.PI_CODING_AGENT = "1";
-    expect(callerSession()?.harnessId).toBe("pi");
+    expect(callerSession((name: string) => process.env[name])?.harnessId).toBe("pi");
     clearHarnessEnv();
     process.env.CLAUDECODE = "1";
-    expect(callerSession()?.harnessId).toBe("claude");
+    expect(callerSession((name: string) => process.env[name])?.harnessId).toBe("claude");
     clearHarnessEnv();
-    expect(callerSession()?.harnessId ?? "cli").toBe("cli");
+    expect(callerSession((name: string) => process.env[name])?.harnessId ?? "cli").toBe("cli");
   });
 
   test("keeps harness env literals inside adapter modules and the one session-env table", () => {
@@ -47,6 +47,6 @@ describe("adapter-owned session environment", () => {
     clearHarnessEnv();
     process.env.NOVEL_HARNESS_MARKER = "present";
     const adapter = fakeAdapter({ id: "omp", sessionEnvMarker: "NOVEL_HARNESS_MARKER" });
-    expect(callerSession([adapter])?.harnessId).toBe("omp");
+    expect(callerSession((name: string) => process.env[name], [adapter])?.harnessId).toBe("omp");
   });
 });

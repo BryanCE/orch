@@ -162,7 +162,7 @@ describe("this process's own identity is the id and nothing else", () => {
     tempOrchDir();
     const id = mintAgentId();
     process.env[LAUNCH_ENV] = id;
-    expect(selfIdentityOf(orchDirAt(process.env.ORCH_DIR!), callerCredential())).toEqual({ id });
+    expect(selfIdentityOf(orchDirAt(process.env.ORCH_DIR!), callerCredential((name: string) => process.env[name]))).toEqual({ id });
   });
 
 });

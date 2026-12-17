@@ -21,7 +21,7 @@ afterEach(() => { closeAllStores(); while (directories.length) removeTempDir(dir
 describe("doctor task scopes", () => {
   test("a facade-enqueued task has exactly one typed scope", () => {
     const dir = fixture();
-    addTask(dir, "scoped", {}, "a");
+    addTask(dir, Date.now(), "scoped", {}, "a");
     expect(checkUnscopedTasks(dir, () => Date.now())).toMatchObject({ status: "ok", detail: "no unscoped tasks" });
   });
 
@@ -33,7 +33,7 @@ describe("doctor task scopes", () => {
 
   test("doctor lists unrunnable tasks and deliberate resolutions without deleting", () => {
     const dir = fixture();
-    addTask(dir, "orphan", {}, "a", { agentId: "a" });
+    addTask(dir, Date.now(), "orphan", {}, "a", { agentId: "a" });
     orm(dir).run(sql`INSERT INTO agent_endings(agent_id,ended_at,closed_by) VALUES ('a',2,NULL)`);
     const result = checkUnrunnableTasks(dir, () => Date.now());
     expect(result.status).toBe("warn");

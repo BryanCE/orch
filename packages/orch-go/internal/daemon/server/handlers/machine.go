@@ -8,7 +8,6 @@ import (
 	"github.com/BryanCE/orch/packages/orch-go/internal/daemon/server"
 	"github.com/BryanCE/orch/packages/orch-go/internal/daemon/server/doctor"
 	"github.com/BryanCE/orch/packages/orch-go/internal/daemon/server/launch"
-	"github.com/BryanCE/orch/packages/orch-go/internal/hosts"
 	"github.com/BryanCE/orch/packages/orch-go/internal/notify"
 	"github.com/BryanCE/orch/packages/orch-go/internal/notify/sinks"
 	"github.com/BryanCE/orch/packages/orch-go/internal/orchd"
@@ -64,7 +63,7 @@ func doctorRun(ctx context.Context, state *server.DaemonState, params wire.Docto
 		return wire.DoctorResult{}, err
 	}
 	run := func() ([]types.CheckResult, error) {
-		return doctor.RunDoctor(ctx, state.Liveness, doctorContext)
+		return doctor.RunDoctor(ctx, state.Here, state.Liveness, doctorContext)
 	}
 	// A fix may have written a settings file: load every one before checking again, as an edit would.
 	rerun := func() ([]types.CheckResult, error) {
@@ -115,7 +114,7 @@ func notifyTest(ctx context.Context, state *server.DaemonState, params wire.Noti
 	if err != nil {
 		return wire.NotifyTestResult{}, err
 	}
-	identity, err := hosts.HostIdentity()
+	identity, err := state.Here.Identity()
 	if err != nil {
 		return wire.NotifyTestResult{}, err
 	}
@@ -144,7 +143,7 @@ func notifyTest(ctx context.Context, state *server.DaemonState, params wire.Noti
 		group.Add(1)
 		go func() {
 			defer group.Done()
-			delivered, err := sinks.Deliver(ctx, services.OrchDir, settings, sink, types.NotifyEvent(event), services.Logger, os.Getenv, sinks.ExistingSoundFile, run.Exec, func() bool { return sinks.SoundAvailable(os.Getenv) }, playSound, notify.PostWebhook)
+			delivered, err := sinks.Deliver(ctx, services.OrchDir, settings, sink, types.NotifyEvent(event), services.Logger, state.Getenv, sinks.ExistingSoundFile, run.Exec, func() bool { return sinks.SoundAvailable(state.Getenv) }, playSound, notify.PostWebhook)
 			results[index] = notifyTestOutcome{Sink: notify.NotifySinkLabel(sink), Ok: err == nil && delivered}
 		}()
 	}
@@ -171,13 +170,13 @@ func MachineHandlers(state *server.DaemonState, facts launch.HostFacts) machineH
 			return doctorRun(ctx, state, params)
 		},
 		SetupPrerequisites: func(ctx context.Context, params wire.SetupPrerequisitesParams, _ types.RpcEventEmitter, _ types.RpcRequestContext) (wire.SetupPrerequisitesResult, error) {
-			return launch.SetupPrerequisites(facts, ctx, state.Backends, os.Getenv, state.PackageRoot(), state.Presence, params)
+			return launch.SetupPrerequisites(ctx, facts, state.Backends, state.Getenv, state.PackageRoot(), state.Presence, params)
 		},
 		SetupInstall: func(ctx context.Context, params wire.SetupInstallParams, _ types.RpcEventEmitter, _ types.RpcRequestContext) (wire.SetupInstallResult, error) {
-			return launch.SetupInstall(facts, ctx, state.Backends, os.Getenv, state.PackageRoot(), state.Presence, state.Services.Logger, params, run.Exec)
+			return launch.SetupInstall(ctx, facts, state.Backends, state.Getenv, state.PackageRoot(), state.Presence, state.Services.Logger, params, run.Exec)
 		},
 		SetupIntegrate: func(ctx context.Context, params wire.SetupIntegrateParams, _ types.RpcEventEmitter, _ types.RpcRequestContext) (wire.SetupIntegrateResult, error) {
-			return launch.SetupIntegrate(facts, ctx, state.Backends, os.Getenv, state.Services, state.Presence, params, state.PackageRoot())
+			return launch.SetupIntegrate(ctx, facts, state.Backends, state.Getenv, state.Services, state.Presence, params, state.PackageRoot())
 		},
 		NotifierProbe: func(ctx context.Context, params wire.NotifierProbeParams, _ types.RpcEventEmitter, request types.RpcRequestContext) (wire.NotifierProbeResult, error) {
 			if params.Host.Set {
@@ -191,7 +190,7 @@ func MachineHandlers(state *server.DaemonState, facts launch.HostFacts) machineH
 			if err != nil {
 				return wire.NotifierProbeResult{}, err
 			}
-			choices, err := server.ProbeNotifiers(ctx, current, state.Notifiers.CreateBuiltinNotifiers(os.Getenv, sinks.ExistingSoundFile, run.Exec, func() bool { return sinks.SoundAvailable(os.Getenv) }, playSound, notify.PostWebhook))
+			choices, err := server.ProbeNotifiers(ctx, current, state.Notifiers.CreateBuiltinNotifiers(state.Getenv, sinks.ExistingSoundFile, run.Exec, func() bool { return sinks.SoundAvailable(state.Getenv) }, playSound, notify.PostWebhook))
 			if err != nil {
 				return wire.NotifierProbeResult{}, err
 			}

@@ -1,6 +1,7 @@
 package server_test
 
 import (
+	"context"
 	"encoding/json"
 	"os"
 	"path/filepath"
@@ -10,7 +11,7 @@ import (
 
 	"github.com/BryanCE/orch/packages/orch-go/internal/daemon/client"
 	"github.com/BryanCE/orch/packages/orch-go/internal/daemon/server"
-	"github.com/BryanCE/orch/packages/orch-go/internal/machine"
+	"github.com/BryanCE/orch/packages/orch-go/internal/machine/machinetest"
 	"github.com/BryanCE/orch/packages/orch-go/internal/orchd"
 	testprobe "github.com/BryanCE/orch/packages/orch-go/internal/processidentity/processtest"
 	"github.com/BryanCE/orch/packages/orch-go/internal/types"
@@ -36,7 +37,7 @@ func TestAcquireExclusiveFile(t *testing.T) {
 }
 
 func TestNewDaemonOwnerIsThisMachinesOwn(t *testing.T) {
-	owner := server.NewDaemonOwner(testprobe.Process{}, machine.FromOS())
+	owner := server.NewDaemonOwner(testprobe.Process{}, machinetest.OS(t))
 	if owner.Pid != int64(os.Getpid()) || owner.Executable == "" || owner.HostOS == "" {
 		t.Fatalf("owner = %+v", owner)
 	}
@@ -67,13 +68,13 @@ func TestAcquireDaemonLock(t *testing.T) {
 	dir := types.OrchDir(t.TempDir())
 	owner := server.DaemonOwner{
 		Pid:        123,
-		StartToken: func(int) (string, bool) { return "start", true },
-		LockHolderIsLive: func(types.OrchDir) bool {
+		StartToken: func(context.Context, int) (string, bool) { return "start", true },
+		LockHolderIsLive: func(context.Context, types.OrchDir) bool {
 			return false
 		},
 	}
 	boot := testBoot(t)
-	acquired, err := owner.AcquireLock(dir, boot)
+	acquired, err := owner.AcquireLock(t.Context(), dir, boot)
 	if err != nil || !acquired {
 		t.Fatalf("acquired=%v err=%v", acquired, err)
 	}
@@ -95,10 +96,10 @@ func TestAcquireDaemonLockOmitsUnknownStartToken(t *testing.T) {
 	dir := types.OrchDir(t.TempDir())
 	owner := server.DaemonOwner{
 		Pid:              123,
-		StartToken:       func(int) (string, bool) { return "", false },
-		LockHolderIsLive: func(types.OrchDir) bool { return false },
+		StartToken:       func(context.Context, int) (string, bool) { return "", false },
+		LockHolderIsLive: func(context.Context, types.OrchDir) bool { return false },
 	}
-	acquired, err := owner.AcquireLock(dir, testBoot(t))
+	acquired, err := owner.AcquireLock(t.Context(), dir, testBoot(t))
 	if err != nil || !acquired {
 		t.Fatalf("acquired=%v err=%v", acquired, err)
 	}
@@ -167,8 +168,8 @@ func TestReexecSelfReleasesBeforeStartingAndExiting(t *testing.T) {
 			return ""
 		},
 		HostOS: "linux", Pid: 123,
-		StartToken:  func(int) (string, bool) { return token, true },
-		ProcessLive: func(types.LocalProcess) bool { return true },
+		StartToken:  func(context.Context, int) (string, bool) { return token, true },
+		ProcessLive: func(context.Context, types.LocalProcess) bool { return true },
 		Executable:  "/bin/orchd",
 		Args:        []string{"--serve"},
 		Environment: []string{"A=B"},
@@ -187,7 +188,7 @@ func TestReexecSelfReleasesBeforeStartingAndExiting(t *testing.T) {
 			}
 		},
 	}
-	if err := owner.ReexecSelf(dir); err != nil {
+	if err := owner.ReexecSelf(t.Context(), dir); err != nil {
 		t.Fatal(err)
 	}
 	if !reflect.DeepEqual(order, []string{"start", "exit"}) {

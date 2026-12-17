@@ -75,7 +75,7 @@ describe("commands/setup", () => {
     const orchDir = tempOrchDir("orch-setup-characterization-");
     tempDirs.push(orchDir);
     writeSettingsFixture(orchDir, {});
-    const settings = fileSettingsManager(orchDir);
+    const settings = fileSettingsManager(orchDir, Date.now);
     const probes: SetupProbes = {
       offers: (harnesses) => Promise.resolve(harnesses.map((id) => ({ id, models: [], suggested: null, compaction: false, error: null, signIn: null }))),
       plexers: () => Promise.resolve({ available: new Set<string>(), recommended: new Set<string>() }),

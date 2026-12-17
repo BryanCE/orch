@@ -9,7 +9,7 @@ import { daemonOutage } from "../../daemon/client/reach.ts";
 import type { CallerSelf } from "../self.ts";
 import { isAgentId } from "../../shared/agent-id.ts";
 import type { Logger, OrchDir } from "../../types/core.ts";
-import type { DaemonClient, Services } from "../../types/services.ts";
+import type { DaemonClient } from "../../types/services.ts";
 import type { AdapterId } from "../../types/adapter.ts";
 import type { DeliveryAck } from "../../types/control.ts";
 import type { ResultOf } from "../../protocol/methods.ts";
@@ -121,7 +121,7 @@ function warnUnregisteredAgents(logger: Logger, created: readonly SpawnedAgent[]
 /** Hand every launch prompt to orchd. The outbox holds a write whose bridge is not
  *  attached yet and re-pushes it on attach, so a stalled agent still gets its prompt:
  *  skipping it here is what turned a slow attach into a dropped dispatch. */
-async function dispatchSpawnPrompts(services: Pick<Services, "orchDir" | "settings" | "logger">, self: CallerSelf, request: SpawnRequest, created: readonly SpawnedAgent[]): Promise<{ name: string; key: string; id: string; ack: DeliveryAck }[]> {
+async function dispatchSpawnPrompts(services: DaemonClient, self: CallerSelf, request: SpawnRequest, created: readonly SpawnedAgent[]): Promise<{ name: string; key: string; id: string; ack: DeliveryAck }[]> {
   const { logger } = services;
   const settingsFile = services.settings.current();
   const dispatches: { name: string; key: string; id: string; ack: DeliveryAck }[] = [];
@@ -147,7 +147,7 @@ async function dispatchSpawnPrompts(services: Pick<Services, "orchDir" | "settin
 
 /** A placed fleet: confirm it came up, pin each model a running session takes, dispatch the
  *  launch prompts, and report. */
-export async function reportSpawnResults(services: Pick<Services, "orchDir" | "settings" | "logger">, self: CallerSelf, request: SpawnRequest, spawned: Spawned): Promise<void> {
+export async function reportSpawnResults(services: DaemonClient, self: CallerSelf, request: SpawnRequest, spawned: Spawned): Promise<void> {
   const { logger } = services;
   const created = spawned.agents;
   reportShortfall(logger, spawned.requested, created.length);
@@ -183,7 +183,7 @@ function createdAgent(agent: SpawnedAgent): { key: string; handle: string; name:
 /** A headless fleet: the same gate the placed path uses, since returning before an agent comes
  *  up hands the caller a key it cannot dispatch to yet. An agent on another host comes up to
  *  that host's orchd, never this one, so nothing here watches for it. */
-export async function reportHeadlessSpawn(services: Pick<Services, "orchDir" | "logger" | "settings">, request: Pick<SpawnRequest, "json">, spawned: Spawned): Promise<void> {
+export async function reportHeadlessSpawn(services: DaemonClient, request: Pick<SpawnRequest, "json">, spawned: Spawned): Promise<void> {
   const created = spawned.agents;
   reportShortfall(services.logger, spawned.requested, created.length);
   if (spawned.host !== null) {

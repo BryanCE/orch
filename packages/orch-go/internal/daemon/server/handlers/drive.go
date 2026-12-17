@@ -5,8 +5,8 @@ import (
 	"encoding/json"
 
 	"fmt"
+
 	orchlog "github.com/BryanCE/orch/packages/orch-go/internal/log"
-	"os"
 
 	"github.com/BryanCE/orch/packages/orch-go/internal/agentstate"
 	"github.com/BryanCE/orch/packages/orch-go/internal/control/links"
@@ -31,7 +31,7 @@ func recordAbortedTurn(ctx context.Context, state *server.DaemonState, agentID t
 		return nil
 	}
 	finishedAt := types.Millis(state.Clock())
-	_, err = server.AcceptStatusReport(state, ctx, state.Directory, dbOf(state), state.Control, string(key), orchd.StatusPatch{State: orchd.AgentStateAborted, FinishedAt: orchd.PatchSet(finishedAt)}, func(event orchd.NotifyEvent) {
+	_, err = server.AcceptStatusReport(ctx, state, state.Directory, dbOf(state), state.Control, string(key), orchd.StatusPatch{State: orchd.AgentStateAborted, FinishedAt: orchd.PatchSet(finishedAt)}, func(event orchd.NotifyEvent) {
 		server.PublishFromOrchd(state, types.NotifyEvent(event))
 	}, state.Clock().UnixMilli())
 	return err
@@ -113,7 +113,7 @@ func releaseWorktree(ctx context.Context, state *server.DaemonState, agent types
 // closeHere ends an agent this orchd runs: signal its process and close its pane, then record the
 // ending here. One already ended is a no-op, as a close is.
 func closeHere(ctx context.Context, state *server.DaemonState, agent types.HereAgent, actor string) (types.SignalOutcome, error) {
-	wireTarget, err := entities.CloseTargetOfAgent(ctx, state.Backends, dbOf(state), state.Presence, agent, func(address string, backendID orchd.Optional[string]) {
+	wireTarget, err := entities.CloseTargetOfAgent(ctx, state.Here, state.Backends, dbOf(state), state.Presence, agent, func(address string, backendID orchd.Optional[string]) {
 		state.Services.Logger.Warn("close.unknown-backend", orchlog.TextOrNull("backend", backendID), orchlog.Text("handle", address))
 	})
 	if err != nil {
@@ -147,7 +147,7 @@ func closeHere(ctx context.Context, state *server.DaemonState, agent types.HereA
 // signalClose signals an agent's process and closes its pane, reporting whether anything was
 // signalled or closed by its backend.
 func signalClose(ctx context.Context, state *server.DaemonState, wireTarget orchd.CloseTarget) (bool, error) {
-	target, err := links.CloseTargetOf(state.Backends, wireTarget)
+	target, err := links.CloseTargetOf(state.Here, state.Backends, wireTarget)
 	if err != nil {
 		return false, err
 	}
@@ -238,7 +238,7 @@ func peerDriveHeadOf(params wire.PeerDriveParams) (peerDriveHead, orchd.PeerDriv
 
 // placeAndDrive places the agent of key here, then drives it with act for the variant it is given.
 func placeAndDrive[V any](ctx context.Context, state *server.DaemonState, key string, variant V, actor string, act func(context.Context, *server.DaemonState, V, types.HereAgent, string) (wire.PeerDriveResult, error)) (wire.PeerDriveResult, error) {
-	agent, err := processplace.PlaceHere(ctx, dbOf(state), key)
+	agent, err := processplace.PlaceHere(ctx, state.Here, dbOf(state), key)
 	if err != nil {
 		return wire.PeerDriveResult{}, err
 	}
@@ -312,7 +312,7 @@ func driveDispatchHere(ctx context.Context, state *server.DaemonState, variant o
 		if err != nil {
 			return wire.PeerDriveResult{}, err
 		}
-		text, err = server.WorkerText(os.Getenv, ctx, state, key, projectSettings, variant.Text, *variant.Worker, types.WorkerHeaderContext{}, nil)
+		text, err = server.WorkerText(ctx, state, key, projectSettings, variant.Text, *variant.Worker, types.WorkerHeaderContext{}, nil)
 		if err != nil {
 			return wire.PeerDriveResult{}, err
 		}

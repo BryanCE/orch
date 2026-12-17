@@ -4,10 +4,11 @@ import (
 	"context"
 	"errors"
 	"fmt"
-	orchlog "github.com/BryanCE/orch/packages/orch-go/internal/log"
 	"slices"
 	"sync"
 	"time"
+
+	orchlog "github.com/BryanCE/orch/packages/orch-go/internal/log"
 
 	"github.com/BryanCE/orch/packages/orch-go/internal/agent"
 	"github.com/BryanCE/orch/packages/orch-go/internal/backends"
@@ -220,7 +221,7 @@ func (events *sessionLinkEvents) guarded(what string, run func() error) {
 
 func (events *sessionLinkEvents) report(patch types.StatusPatch) {
 	events.guarded("status", func() error {
-		_, err := AcceptStatusReport(events.state, events.state.Work, events.state.Directory, events.state.Store.Get(), events.state.Control, events.key, patch, publishTo(events.state), events.state.Clock().UnixMilli())
+		_, err := AcceptStatusReport(events.state.Work, events.state, events.state.Directory, events.state.Store.Get(), events.state.Control, events.key, patch, publishTo(events.state), events.state.Clock().UnixMilli())
 		return err
 	})
 }
@@ -264,7 +265,7 @@ func (events *sessionLinkEvents) OnTurnEnded(outcome types.TurnOutcome, text str
 	events.report(types.StatusPatch{State: state, LastError: outcome.Error.PatchOrKeep(), LastText: orchd.PatchSet(text), FinishedAt: orchd.PatchSet(finished)})
 	if outcome.State == orchd.AgentStateDone {
 		events.guarded("result", func() error {
-			_, err := AcceptResultReport(events.state, events.state.Work, events.state.Directory, events.state.Store.Get(), events.key, types.ResultReport{Text: text, DispatchId: events.dispatchID.PatchOrKeep(), FinishedAt: finished}, events.state.Clock().UnixMilli())
+			_, err := AcceptResultReport(events.state.Work, events.state, events.state.Directory, events.state.Store.Get(), events.key, types.ResultReport{Text: text, DispatchId: events.dispatchID.PatchOrKeep(), FinishedAt: finished}, events.state.Clock().UnixMilli())
 			return err
 		})
 	}
@@ -363,7 +364,7 @@ func reportAttached(ctx context.Context, state *DaemonState, key string, link ty
 		return err
 	}
 	idle := orchd.AgentStateIdle
-	_, err = AcceptStatusReport(state, ctx, state.Directory, db, state.Control, key, types.StatusPatch{State: idle, SessionId: orchd.PatchSet(string(sessionID)), SessionPath: orchd.PatchSet(logPath)}, publishTo(state), state.Clock().UnixMilli())
+	_, err = AcceptStatusReport(ctx, state, state.Directory, db, state.Control, key, types.StatusPatch{State: idle, SessionId: orchd.PatchSet(string(sessionID)), SessionPath: orchd.PatchSet(logPath)}, publishTo(state), state.Clock().UnixMilli())
 	return err
 }
 
@@ -398,7 +399,7 @@ func StartSessionAgent(ctx context.Context, state *DaemonState, adapter types.Ag
 	initialSettings := sessionCtx.Settings()
 	cols, rows := initialSettings.Pty.Cols, initialSettings.Pty.Rows
 	var screen *heldWriter
-	launched, err := held.RecordHeld(ctx, state.Records(), recording, adapter, opts, key, process.Pid, state.Clock)
+	launched, err := held.RecordHeld(ctx, state.Here, state.Records(), recording, adapter, opts, key, process.Pid, state.Clock)
 	if err == nil {
 		screen, err = state.Held.openScreen(key, types.PtyScreenSize{Cols: cols, Rows: rows})
 	}
@@ -574,7 +575,7 @@ func (terminal terminalControl) Relaunch(ctx context.Context, argv []string) err
 	if !terminal.quit.Set {
 		return fmt.Errorf("harness %s declares no text that quits its terminal program", terminal.adapter.Id)
 	}
-	here, err := processplace.PlaceHere(ctx, terminal.state.Store.Get(), terminal.key)
+	here, err := processplace.PlaceHere(ctx, terminal.state.Here, terminal.state.Store.Get(), terminal.key)
 	if err != nil {
 		return err
 	}
@@ -682,7 +683,7 @@ func StartAttachedTerminal(ctx context.Context, state *DaemonState, adapter type
 		prepared.Abandon()
 		return backends.LaunchedAgent{}, fmt.Errorf("harness %s gave an empty terminal program", adapter.Id)
 	}
-	launched, err := held.StartHeldAgent(ctx, state.Records(), state.Held, adapter, prepared.Opts, recording, &held.HeldProgram{File: program[0], Args: program[1:]}, state.Environ, state.Clock)
+	launched, err := held.StartHeldAgent(ctx, state.Here, state.Records(), state.Held, adapter, prepared.Opts, recording, &held.HeldProgram{File: program[0], Args: program[1:]}, state.Environ, state.Clock)
 	if err != nil {
 		prepared.Abandon()
 		return backends.LaunchedAgent{}, err

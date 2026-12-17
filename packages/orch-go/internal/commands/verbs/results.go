@@ -6,13 +6,13 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
-	orchjson "github.com/BryanCE/orch/packages/orch-go/internal/json"
-	orchlog "github.com/BryanCE/orch/packages/orch-go/internal/log"
-	"os"
 	"regexp"
 	"strconv"
 	"strings"
 	"time"
+
+	orchjson "github.com/BryanCE/orch/packages/orch-go/internal/json"
+	orchlog "github.com/BryanCE/orch/packages/orch-go/internal/log"
 
 	"github.com/BryanCE/orch/packages/orch-go/internal/cli"
 	"github.com/BryanCE/orch/packages/orch-go/internal/commands"
@@ -35,7 +35,7 @@ type hostedResult struct {
 }
 
 // readResult is the agent's result, read by the orchd whose store holds it.
-func readResult(ctx context.Context, services types.DaemonClient, key string) (hostedResult, error) {
+func readResult(ctx context.Context, out *output.Output, services types.DaemonClient, key string) (hostedResult, error) {
 	read, err := orchd.NewAgentReadResultVariant(orchd.AgentReadResultVariant{Kind: orchd.AgentReadResultVariantKindResult})
 	if err != nil {
 		return hostedResult{}, err
@@ -56,7 +56,7 @@ func missingResult(reason string) hostedResult {
 }
 
 // resolveResultTarget resolves the target to an entity, or, when the target is refused, to what run history holds of it.
-func resolveResultTarget(ctx context.Context, services types.DaemonClient, target string) (*commands.ResolvedTarget, *hostedResult, error) {
+func resolveResultTarget(ctx context.Context, out *output.Output, services types.DaemonClient, target string) (*commands.ResolvedTarget, *hostedResult, error) {
 	resolved, err := commands.ResolveEntity(ctx, out, services, target, commands.ResolveOptions{})
 	if err == nil {
 		return &resolved, nil, nil
@@ -75,8 +75,8 @@ func resolveResultTarget(ctx context.Context, services types.DaemonClient, targe
 	return nil, &missing, nil
 }
 
-func lookupResultBody(ctx context.Context, services types.DaemonClient, self commands.CallerSelf, target string, steal bool) (hostedResult, error) {
-	entity, hosted, err := resolveResultTarget(ctx, services, target)
+func lookupResultBody(ctx context.Context, out *output.Output, services types.DaemonClient, self commands.CallerSelf, target string, steal bool) (hostedResult, error) {
+	entity, hosted, err := resolveResultTarget(ctx, out, services, target)
 	if err != nil {
 		return hostedResult{}, err
 	}
@@ -86,12 +86,12 @@ func lookupResultBody(ctx context.Context, services types.DaemonClient, self com
 	if _, err := commands.ResolveOwnedTarget(ctx, out, services, self, target, commands.ResolveOwnedOptions{Override: steal}); err != nil {
 		return hostedResult{}, err
 	}
-	return readResult(ctx, services, entity.Entity.Key)
+	return readResult(ctx, out, services, entity.Entity.Key)
 }
 
 // lookupResult resolves one target without writing output. Refusals become data for multi-target callers.
-func lookupResult(ctx context.Context, services types.DaemonClient, self commands.CallerSelf, target string, steal bool) (hostedResult, error) {
-	hosted, err := lookupResultBody(ctx, services, self, target, steal)
+func lookupResult(ctx context.Context, out *output.Output, services types.DaemonClient, self commands.CallerSelf, target string, steal bool) (hostedResult, error) {
+	hosted, err := lookupResultBody(ctx, out, services, self, target, steal)
 	var refused refusal.CommandRefusal
 	if err != nil && errors.As(err, &refused) {
 		return missingResult(refused.Message), nil
@@ -217,7 +217,7 @@ func CmdResult(ctx context.Context, out *output.Output, services types.Services,
 	lookups, cancel := context.WithCancel(ctx)
 	defer cancel()
 	entries, errs := util.Concurrently(positional, func(_ int, target string) (resultEntry, error) {
-		hosted, err := lookupResult(lookups, client, self, target, steal)
+		hosted, err := lookupResult(lookups, out, client, self, target, steal)
 		if err != nil {
 			cancel()
 			return resultEntry{}, err
@@ -387,7 +387,7 @@ func tailEntries(entries []orchd.SessionViewEntry, count int64) string {
 }
 
 // readTail is the agent's session tail, read by the orchd whose store holds it. It refuses when there is none.
-func readTail(ctx context.Context, services types.DaemonClient, key string, lines int64) (orchd.Optional[string], orchd.Optional[string], orchd.SessionView, error) {
+func readTail(ctx context.Context, out *output.Output, services types.DaemonClient, key string, lines int64) (orchd.Optional[string], orchd.Optional[string], orchd.SessionView, error) {
 	read, err := orchd.NewAgentReadTail(orchd.AgentReadTail{Kind: orchd.AgentReadTailKindTail, Lines: lines})
 	if err != nil {
 		return orchd.Optional[string]{}, orchd.Optional[string]{}, orchd.SessionView{}, err
@@ -469,7 +469,7 @@ func CmdTail(ctx context.Context, out *output.Output, services types.Services, a
 	if err != nil {
 		return err
 	}
-	host, sessionPath, view, err := readTail(ctx, client, resolved.Entity.Key, lines)
+	host, sessionPath, view, err := readTail(ctx, out, client, resolved.Entity.Key, lines)
 	if err != nil {
 		return err
 	}

@@ -2,7 +2,6 @@ package spawn
 
 import (
 	"context"
-	"os"
 
 	"github.com/BryanCE/orch/packages/orch-go/internal/commands/verbs"
 	"github.com/BryanCE/orch/packages/orch-go/internal/daemon/client"

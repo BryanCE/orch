@@ -16,8 +16,8 @@ import (
 // PlaceProcess says where a recorded process runs, from here: a local process the OS here answers for, a
 // process on a linked host that only its link may be asked about, or a process on a host orch has no way
 // to reach. linked is the linked hosts, read once by a caller that places many processes.
-func PlaceProcess(process orchd.HostedProcess, linked map[orchd.HostId]store.LinkedHost) (types.ProcessPlace, error) {
-	local, err := processidentity.LocalProcessOf(process)
+func PlaceProcess(thisHost hosts.Here, process orchd.HostedProcess, linked map[orchd.HostId]store.LinkedHost) (types.ProcessPlace, error) {
+	local, err := processidentity.LocalProcessOf(thisHost, process)
 	if err != nil {
 		return nil, err
 	}
@@ -37,12 +37,12 @@ func linkedHostOf(host store.LinkedHost) types.LinkedHost {
 
 // PlaceLocation places an agent from its open host row: here on this orchd's own host, on a linked host, or on a
 // host this orchd cannot reach. linked is the linked hosts, read once by a caller that places many agents.
-func PlaceLocation(id string, location types.AgentLocation, linked map[orchd.HostId]store.LinkedHost) (types.AgentPlace, error) {
+func PlaceLocation(thisHost hosts.Here, id string, location types.AgentLocation, linked map[orchd.HostId]store.LinkedHost) (types.AgentPlace, error) {
 	agentID, err := shared.AgentIdFromRow(id)
 	if err != nil {
 		return nil, err
 	}
-	self, err := hosts.HostIdentity()
+	self, err := thisHost.Identity()
 	if err != nil {
 		return nil, err
 	}
@@ -82,21 +82,21 @@ func HereOrNull(place types.AgentPlace) *types.HereAgent {
 
 // PlaceAgent places an agent, from its open host row. Total for every agent the store holds; an unknown id is an
 // error.
-func PlaceAgent(ctx context.Context, s *store.Store, id string, linked map[orchd.HostId]store.LinkedHost) (types.AgentPlace, error) {
+func PlaceAgent(ctx context.Context, thisHost hosts.Here, s *store.Store, id string, linked map[orchd.HostId]store.LinkedHost) (types.AgentPlace, error) {
 	location, err := s.AgentHost(ctx, types.AgentId(id))
 	if err != nil {
 		return nil, err
 	}
-	return PlaceLocation(id, location, linked)
+	return PlaceLocation(thisHost, id, location, linked)
 }
 
 // PlaceHere returns the agent that must run here, for code that only ever acts on its own agents: a spawn this
 // orchd just recorded, a process it holds. One on another host is refused by name.
-func PlaceHere(ctx context.Context, s *store.Store, id string) (types.HereAgent, error) {
+func PlaceHere(ctx context.Context, thisHost hosts.Here, s *store.Store, id string) (types.HereAgent, error) {
 	var here types.HereAgent
 	err := s.Atomically(ctx, func(ctx context.Context) error {
 		var err error
-		here, err = placeHere(ctx, s, id)
+		here, err = placeHere(ctx, thisHost, s, id)
 		return err
 	})
 	return here, err
@@ -104,7 +104,7 @@ func PlaceHere(ctx context.Context, s *store.Store, id string) (types.HereAgent,
 
 // placeHere reads the agent's place through reader, so a caller inside a unit of work that just wrote the agent
 // places it before the work commits.
-func placeHere(ctx context.Context, reader *store.Store, id string) (types.HereAgent, error) {
+func placeHere(ctx context.Context, thisHost hosts.Here, reader *store.Store, id string) (types.HereAgent, error) {
 	linked, err := reader.LinkedHosts(ctx)
 	if err != nil {
 		return types.HereAgent{}, err
@@ -113,7 +113,7 @@ func placeHere(ctx context.Context, reader *store.Store, id string) (types.HereA
 	if err != nil {
 		return types.HereAgent{}, err
 	}
-	place, err := PlaceLocation(id, location, linked)
+	place, err := PlaceLocation(thisHost, id, location, linked)
 	if err != nil {
 		return types.HereAgent{}, err
 	}
@@ -136,7 +136,7 @@ func placeHere(ctx context.Context, reader *store.Store, id string) (types.HereA
 }
 
 // PlaceAgentIfAny places an agent, or returns nil when the store holds no agent with this id.
-func PlaceAgentIfAny(ctx context.Context, s *store.Store, id string, linked map[orchd.HostId]store.LinkedHost) (types.AgentPlace, error) {
+func PlaceAgentIfAny(ctx context.Context, thisHost hosts.Here, s *store.Store, id string, linked map[orchd.HostId]store.LinkedHost) (types.AgentPlace, error) {
 	location, err := s.AgentLocation(ctx, types.AgentId(id))
 	if err != nil {
 		return nil, err
@@ -149,18 +149,18 @@ func PlaceAgentIfAny(ctx context.Context, s *store.Store, id string, linked map[
 		if row == nil {
 			return nil, nil
 		}
-		return PlaceAgent(ctx, s, id, linked)
+		return PlaceAgent(ctx, thisHost, s, id, linked)
 	}
-	return PlaceLocation(id, *location, linked)
+	return PlaceLocation(thisHost, id, *location, linked)
 }
 
 // HereAgentIfAny is the agent with this id, when the store holds it and it runs here; nil otherwise.
-func HereAgentIfAny(ctx context.Context, s *store.Store, id string) (*types.HereAgent, error) {
+func HereAgentIfAny(ctx context.Context, thisHost hosts.Here, s *store.Store, id string) (*types.HereAgent, error) {
 	linked, err := s.LinkedHosts(ctx)
 	if err != nil {
 		return nil, err
 	}
-	place, err := PlaceAgentIfAny(ctx, s, id, linked)
+	place, err := PlaceAgentIfAny(ctx, thisHost, s, id, linked)
 	if err != nil || place == nil {
 		return nil, err
 	}
@@ -169,7 +169,7 @@ func HereAgentIfAny(ctx context.Context, s *store.Store, id string) (*types.Here
 
 // HereAgents places every agent among ids that runs here, in one read of the open host rows. An agent on
 // another host, and an id the store does not hold, is left out.
-func HereAgents(ctx context.Context, s *store.Store, ids []string) ([]types.HereAgent, error) {
+func HereAgents(ctx context.Context, thisHost hosts.Here, s *store.Store, ids []string) ([]types.HereAgent, error) {
 	locations, err := s.AgentLocations(ctx)
 	if err != nil {
 		return nil, err
@@ -184,7 +184,7 @@ func HereAgents(ctx context.Context, s *store.Store, ids []string) ([]types.Here
 		if !ok {
 			continue
 		}
-		place, err := PlaceLocation(id, location, linked)
+		place, err := PlaceLocation(thisHost, id, location, linked)
 		if err != nil {
 			return nil, err
 		}
@@ -214,18 +214,22 @@ func livenessAt(ctx context.Context, probe processidentity.InstanceProbe, place 
 // process here, and the store for an agent on a linked host.
 // Only its ending says an agent elsewhere is gone: unknown is never dead.
 type Liveness struct {
-	probe  processidentity.InstanceProbe
-	handle *store.Handle
+	thisHost hosts.Here
+	probe    processidentity.InstanceProbe
+	handle   *store.Handle
 }
 
 // NewLiveness builds the one liveness owner over the OS probe here and orchd's store.
-func NewLiveness(probe processidentity.InstanceProbe, handle *store.Handle) *Liveness {
-	return &Liveness{probe: probe, handle: handle}
+func NewLiveness(thisHost hosts.Here, probe processidentity.InstanceProbe, handle *store.Handle) *Liveness {
+	return &Liveness{thisHost: thisHost, probe: probe, handle: handle}
 }
+
+// Here is the host whose processes this liveness owner probes.
+func (liveness *Liveness) Here() hosts.Here { return liveness.thisHost }
 
 // Process is whether a recorded process is alive, wherever it runs, given the linked hosts.
 func (liveness *Liveness) Process(ctx context.Context, process orchd.HostedProcess, linked map[orchd.HostId]store.LinkedHost) (orchd.Liveness, error) {
-	place, err := PlaceProcess(process, linked)
+	place, err := PlaceProcess(liveness.thisHost, process, linked)
 	if err != nil {
 		return "", err
 	}
@@ -262,7 +266,7 @@ func (liveness *Liveness) Placed(ctx context.Context, place types.AgentPlace, pr
 // another host is live until its ending is recorded. An id the store does not hold is not live.
 func (liveness *Liveness) AgentIsLive(ctx context.Context, agentID types.AgentId, linked map[orchd.HostId]store.LinkedHost) (bool, error) {
 	db := liveness.handle.Get()
-	place, err := PlaceAgentIfAny(ctx, db, string(agentID), linked)
+	place, err := PlaceAgentIfAny(ctx, liveness.thisHost, db, string(agentID), linked)
 	if err != nil || place == nil {
 		return false, err
 	}

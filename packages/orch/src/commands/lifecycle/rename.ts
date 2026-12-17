@@ -9,7 +9,7 @@ import { parseCommand, twoWords } from "../registry.ts";
 import type { AgentView } from "../../protocol/shapes/fleet.ts";
 import type { ChromeOutcome } from "../../protocol/shapes/pane.ts";
 import type { WriteGovernance } from "../../types/command.ts";
-import type { Services } from "../../types/services.ts";
+import type { DaemonClient, Services } from "../../types/services.ts";
 import type { z } from "zod";
 import { RENAME_OUTPUT } from "../../protocol/output/lifecycle.ts";
 
@@ -28,7 +28,7 @@ export function renamedLine(oldName: string, newName: string, outcome: ChromeOut
  * not follow is reported and never rewrites whether the rename happened.
  */
 export async function renameAgent(
-  services: Pick<Services, "orchDir" | "settings" | "logger">,
+  services: DaemonClient,
   resolved: Pick<ResolvedLifecycle, "key" | "view">,
   name: string,
   gov: WriteGovernance = {},

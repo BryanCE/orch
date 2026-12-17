@@ -58,14 +58,14 @@ describe("orch presence notifications", () => {
 
     try {
       const { emitAndNotify } = await import("../src/daemon/server/events.ts");
-      const entries = fileSettingsManager(orchDir).current().notify;
+      const entries = fileSettingsManager(orchDir, Date.now).current().notify;
       expect(entries).toEqual([{ id: "command", on: ["working"], command }]);
       const settings = testServices({ orchDir, settings: { notify: [{ id: "command", on: ["working"], command }] } }).settings;
       const publish = (event: Parameters<typeof emitAndNotify>[2]): void => {
         emitAndNotify(() => { /* no rpc server in this test */ }, entries, event, orchDir, settings);
       };
-      acceptStatusReport(orchDir, key, { state: "idle" }, publish);
-      acceptStatusReport(orchDir, key, { state: "working" }, publish);
+      await acceptStatusReport(orchDir, key, { state: "idle" }, publish, Date.now());
+      await acceptStatusReport(orchDir, key, { state: "working" }, publish, Date.now());
       const payload: Record<string, unknown> = await waitForFile(output);
       expect(payload).toMatchObject({ space: "space", newState: "working" });
       expect(payload.title).toEqual(expect.stringContaining("WORKING [space] Test agent"));

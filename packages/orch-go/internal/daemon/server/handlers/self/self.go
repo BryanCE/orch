@@ -3,6 +3,7 @@ package self
 import (
 	"context"
 
+	"github.com/BryanCE/orch/packages/orch-go/internal/hosts"
 	selfid "github.com/BryanCE/orch/packages/orch-go/internal/identity/self"
 	"github.com/BryanCE/orch/packages/orch-go/internal/orchd"
 	"github.com/BryanCE/orch/packages/orch-go/internal/policy"
@@ -17,13 +18,13 @@ type CallerSelfParams struct {
 }
 
 // CallerSelf says who the caller is: its id, kind, space, view, depth and stored identity.
-func CallerSelf(ctx context.Context, db *store.Store, book *presence.Book, params CallerSelfParams) (orchd.SelfResult, error) {
+func CallerSelf(ctx context.Context, thisHost hosts.Here, db *store.Store, book *presence.Book, params CallerSelfParams) (orchd.SelfResult, error) {
 	credential := params.Caller
-	self, err := selfid.SelfIdentityOf(ctx, db, credential)
+	self, err := selfid.SelfIdentityOf(ctx, thisHost, db, credential)
 	if err != nil {
 		return orchd.SelfResult{}, err
 	}
-	kind, err := authority.CallerKindOf(ctx, db, credential)
+	kind, err := authority.CallerKindOf(ctx, thisHost, db, credential)
 	if err != nil {
 		return orchd.SelfResult{}, err
 	}

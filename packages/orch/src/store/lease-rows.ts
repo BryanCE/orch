@@ -39,7 +39,7 @@ export function openLeaseId(orchDir: OrchDir, agentId: string): number | null {
   return openLease(orchDir, agentId)?.id ?? null;
 }
 
-export function acquireLease(orchDir: OrchDir, agentId: string, orchId: string, since = Date.now()): number {
+export function acquireLease(orchDir: OrchDir, agentId: string, orchId: string, since: number): number {
   const id = withTransaction(orchDir, () => {
     if (openLease(orchDir, agentId)) throw new Error("one_lease");
     return insertLease(orchDir, agentId, orchId, since);
@@ -66,17 +66,17 @@ function closeLease(
   if (changes !== 1) throw new Error(orchId === null ? "no_lease" : "lease_holder");
 }
 
-export function releaseLease(orchDir: OrchDir, agentId: string, orchId: string, until = Date.now(), fence?: number): void {
+export function releaseLease(orchDir: OrchDir, agentId: string, orchId: string, until: number, fence?: number): void {
   withTransaction(orchDir, () => closeLease(orchDir, agentId, orchId, until, "released", fence));
   refreshAgent(orchDir, agentId);
 }
 
-export function expireLease(orchDir: OrchDir, agentId: string, until = Date.now()): void {
+export function expireLease(orchDir: OrchDir, agentId: string, until: number): void {
   withTransaction(orchDir, () => closeLease(orchDir, agentId, null, until, "expired"));
   refreshAgent(orchDir, agentId);
 }
 
-export function handoffLease(orchDir: OrchDir, agentId: string, from: string, to: string, since = Date.now(), fence?: number): number {
+export function handoffLease(orchDir: OrchDir, agentId: string, from: string, to: string, since: number, fence?: number): number {
   const id = withTransaction(orchDir, () => {
     closeLease(orchDir, agentId, from, since, "handoff", fence);
     return insertLease(orchDir, agentId, to, since);
@@ -85,7 +85,7 @@ export function handoffLease(orchDir: OrchDir, agentId: string, from: string, to
   return id;
 }
 
-export function adoptLease(orchDir: OrchDir, agentId: string, orchId: string, since = Date.now()): number {
+export function adoptLease(orchDir: OrchDir, agentId: string, orchId: string, since: number): number {
   const id = withTransaction(orchDir, () => {
     if (openLease(orchDir, agentId)) closeLease(orchDir, agentId, null, since, "adopted");
     return insertLease(orchDir, agentId, orchId, since);

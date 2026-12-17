@@ -22,7 +22,7 @@ describe("commands/queue", () => {
       const db = orm(dir);
       db.run(sql`INSERT INTO harnesses(id,name) VALUES ('pi','Pi')`);
       seedAgentRow(dir, { id: "orch", cwd: "/tmp", createdAt: 1, kind: "session" });
-      const task = addTask(dir, "seam task", {}, "orch");
+      const task = addTask(dir, Date.now(), "seam task", {}, "orch");
       const servers: RpcServer[] = [];
       const services = await servedServices({ orchDir: dir, settings: { defaults: { adapter: "pi", backend: "headless" } } }, servers);
       try { await cmdQueue(services, ["list", "--json"]); } finally { while (servers.length) await servers.pop()!.close(); }
@@ -41,11 +41,11 @@ describe("commands/queue", () => {
       const db = orm(dir);
       db.run(sql`INSERT INTO harnesses(id,name) VALUES ('pi','Pi')`);
       seedAgentRow(dir, { id: "orch", cwd: "/tmp", createdAt: 1, kind: "session" });
-      const task = addTask(dir, "compile", { agent: "pi" }, "orch");
+      const task = addTask(dir, Date.now(), "compile", { agent: "pi" }, "orch");
       expect(listTasks(dir)).toHaveLength(1);
-      expect(cancelTask(dir, task.id, "orch")).toMatchObject({ id: task.id, state: "cancelled" });
+      expect(cancelTask(dir, task.id, "orch", Date.now())).toMatchObject({ id: task.id, state: "cancelled" });
       expect(listTasks(dir).filter((entry) => entry.state === "cancelled")).toHaveLength(1);
-      expect(() => cancelTask(dir, "missing", "orch")).toThrow("Unknown queue task");
+      expect(() => cancelTask(dir, "missing", "orch", Date.now())).toThrow("Unknown queue task");
     } finally { closeAllStores(); removeTempDir(dir); }
   });
   test("renders empty queues without throwing", () => renderQueueTasks([]));

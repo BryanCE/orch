@@ -1,3 +1,4 @@
+import { machineFromProcess } from "../src/machine.ts";
 import type { OrchDir } from "../src/types/core.ts";
 import { placeHere } from "../src/process-place.ts";
 import { afterEach, beforeEach, describe, expect, test } from "bun:test";
@@ -66,7 +67,7 @@ async function start(onBridgeAttached?: (key: string) => void, logger: Logger = 
   const directory = directories[directories.length - 1]!;
   const server = await startRpcServer(directory, stubRpcHandlers({
     attach: () => ({ attached: true, open: 1 }),
-  }), { onBridgeAttached, logger });
+  }), { now: Date.now, onBridgeAttached, logger });
   servers.push(server);
   return server;
 }
@@ -212,7 +213,7 @@ describe("daemon bridge links", () => {
   test("a bridge link hears when orchd does not know its key", async () => {
     await start();
     const directory = directories[0]!;
-    const link = createDaemonLink(directory, testServices({ orchDir: directory, settings: {} }).settings);
+    const link = createDaemonLink(machineFromProcess(), directory, testServices({ orchDir: directory, settings: {} }).settings);
     let unknown = 0;
     link.attach(mintAgentId(), () => undefined, () => { unknown += 1; });
     await until("bridge state", () => unknown === 1);

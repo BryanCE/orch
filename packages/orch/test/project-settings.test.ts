@@ -1,3 +1,4 @@
+import { projectSettingsStorage } from "../src/settings/storage.ts";
 import { describe, test, expect, afterEach } from "bun:test";
 import { existsSync, mkdirSync, readFileSync } from "node:fs";
 import * as path from "node:path";
@@ -19,7 +20,7 @@ function install(settings: Record<string, unknown>) {
   const orchDir: OrchDir = tempOrchDir("orch-project-install-");
   dirs.push(orchDir);
   writeSettingsFixture(orchDir, settings);
-  return fileSettingsManager(orchDir);
+  return fileSettingsManager(orchDir, Date.now);
 }
 function project(): string {
   const dir = tempOrchDir("orch-project-dir-");
@@ -117,7 +118,7 @@ describe("projectSettings", () => {
     const home = project();
     const orchDir = orchDirAt(path.join(home, ".orch"));
     writeSettingsFixture(orchDir, {});
-    const result = projectSettings(home, fileSettingsManager(orchDir));
+    const result = projectSettings(home, fileSettingsManager(orchDir, Date.now));
     expect(result.file).toBeNull();
     expect(result.state).toEqual({ kind: "none" });
   });
@@ -137,7 +138,7 @@ describe("project writes", () => {
   test("the first write creates the file and its directory", () => {
     const manager = install({});
     const dir = project();
-    writeRegisteredSetting(projectSettingsManager(dir, manager), "workers.verify_commands", ["bunx oxlint"]);
+    writeRegisteredSetting(projectSettingsManager(dir, manager, (file) => projectSettingsStorage(file, Date.now)), "workers.verify_commands", ["bunx oxlint"]);
     expect(JSON.parse(readFileSync(path.join(dir, ".orch", "settings.json"), "utf8"))).toEqual({
       schemaVersion: 1, workers: { verify_commands: ["bunx oxlint"] },
     });
@@ -146,37 +147,37 @@ describe("project writes", () => {
   test("a project write leaves the global file alone and wins over it", () => {
     const manager = install({ workers: { verify_commands: ["go vet"] } });
     const dir = project();
-    writeRegisteredSetting(projectSettingsManager(dir, manager), "workers.verify_commands", ["bunx oxlint"]);
-    expect(projectSettingsManager(dir, manager).current().workers.verify_commands).toEqual(["bunx oxlint"]);
+    writeRegisteredSetting(projectSettingsManager(dir, manager, (file) => projectSettingsStorage(file, Date.now)), "workers.verify_commands", ["bunx oxlint"]);
+    expect(projectSettingsManager(dir, manager, (file) => projectSettingsStorage(file, Date.now)).current().workers.verify_commands).toEqual(["bunx oxlint"]);
     expect(manager.current().workers.verify_commands).toEqual(["go vet"]);
   });
   test("an global-only key is refused on write, by name", () => {
     const manager = install({});
     const dir = project();
-    expect(() => writeRegisteredSetting(projectSettingsManager(dir, manager), "daemon.tcp_port", 9)).toThrow("global-only");
+    expect(() => writeRegisteredSetting(projectSettingsManager(dir, manager, (file) => projectSettingsStorage(file, Date.now)), "daemon.tcp_port", 9)).toThrow("global-only");
     expect(existsSync(path.join(dir, ".orch", "settings.json"))).toBe(false);
   });
   test("a clear removes the project's value so the global file's applies", () => {
     const manager = install({ workers: { verify_commands: ["go vet"] } });
     const dir = project();
-    writeRegisteredSetting(projectSettingsManager(dir, manager), "workers.verify_commands", ["bunx oxlint"]);
-    clearRegisteredSetting(projectSettingsManager(dir, manager), "workers.verify_commands");
-    expect(projectSettingsManager(dir, manager).current().workers.verify_commands).toEqual(["go vet"]);
+    writeRegisteredSetting(projectSettingsManager(dir, manager, (file) => projectSettingsStorage(file, Date.now)), "workers.verify_commands", ["bunx oxlint"]);
+    clearRegisteredSetting(projectSettingsManager(dir, manager, (file) => projectSettingsStorage(file, Date.now)), "workers.verify_commands");
+    expect(projectSettingsManager(dir, manager, (file) => projectSettingsStorage(file, Date.now)).current().workers.verify_commands).toEqual(["go vet"]);
   });
   test("an empty list written to the local file stays there and overrides the global list", () => {
     const manager = install({ workers: { verify_commands: ["go vet"] } });
     const dir = project();
-    writeRegisteredSetting(projectSettingsManager(dir, manager), "workers.verify_commands", []);
+    writeRegisteredSetting(projectSettingsManager(dir, manager, (file) => projectSettingsStorage(file, Date.now)), "workers.verify_commands", []);
     expect(JSON.parse(readFileSync(path.join(dir, ".orch", "settings.json"), "utf8"))).toEqual({
       schemaVersion: 1, workers: { verify_commands: [] },
     });
-    expect(projectSettingsManager(dir, manager).current().workers.verify_commands).toEqual([]);
+    expect(projectSettingsManager(dir, manager, (file) => projectSettingsStorage(file, Date.now)).current().workers.verify_commands).toEqual([]);
   });
   test("a clear removes each section it leaves empty, and keeps a section that still holds a key", () => {
     const manager = install({});
     const dir = project();
     writeProjectSettingsFixture(dir, { council: { models: { pi: ["a"] } }, models: { allowed: { pi: ["a"] } } });
-    const local = projectSettingsManager(dir, manager);
+    const local = projectSettingsManager(dir, manager, (file) => projectSettingsStorage(file, Date.now));
     clearRegisteredSetting(local, "council.models");
     const parsed: unknown = JSON.parse(readFileSync(path.join(dir, ".orch", "settings.json"), "utf8"));
     expect(parsed).not.toHaveProperty("council");
@@ -186,7 +187,7 @@ describe("project writes", () => {
     const manager = install({});
     const dir = project();
     writeProjectSettingsFixture(dir, { defaults: {}, council: {}, workers: { verify_commands: ["x"] }, models: { allowed: { pi: ["a"] } } });
-    clearRegisteredSetting(projectSettingsManager(dir, manager), "models.allowed");
+    clearRegisteredSetting(projectSettingsManager(dir, manager, (file) => projectSettingsStorage(file, Date.now)), "models.allowed");
     const parsed: unknown = JSON.parse(readFileSync(path.join(dir, ".orch", "settings.json"), "utf8"));
     expect(parsed).toEqual({ schemaVersion: 1, workers: { verify_commands: ["x"] } });
   });
@@ -194,13 +195,13 @@ describe("project writes", () => {
     const manager = install({});
     const dir = project();
     writeProjectSettingsText(dir, "{ nope");
-    expect(() => writeRegisteredSetting(projectSettingsManager(dir, manager), "workers.verify_commands", ["bunx oxlint"])).toThrow("expected valid JSON");
+    expect(() => writeRegisteredSetting(projectSettingsManager(dir, manager, (file) => projectSettingsStorage(file, Date.now)), "workers.verify_commands", ["bunx oxlint"])).toThrow("expected valid JSON");
   });
   test("the global file's own directory has no project manager", () => {
     const home = project();
     const orchDir = orchDirAt(path.join(home, ".orch"));
     writeSettingsFixture(orchDir, {});
-    expect(() => projectSettingsManager(home, fileSettingsManager(orchDir))).toThrow("no project file");
+    expect(() => projectSettingsManager(home, fileSettingsManager(orchDir, Date.now), (file) => projectSettingsStorage(file, Date.now))).toThrow("no project file");
   });
   test("a view reads the merged settings and writes the global file", () => {
     const manager = install({ workers: { verify_commands: ["go vet"] } });

@@ -485,10 +485,10 @@ func chooseDefaultModel(ctx context.Context, p setup.Prompter, request defaultMo
 // RecordHarnessModels records what a model pick chose. Each map merges over what settings.json holds, so a
 // harness the pick never asked about keeps every list it had.
 func RecordHarnessModels(ctx context.Context, reg *settings.Registry, manager types.SettingsManager, current types.OrchSettings, chosen types.HarnessModelChoices) error {
-	if err := settings.WriteSettingsModels(reg, ctx, manager, overlaid(current.Defaults.Models, chosen.Defaults)); err != nil {
+	if err := settings.WriteSettingsModels(ctx, reg, manager, overlaid(current.Defaults.Models, chosen.Defaults)); err != nil {
 		return err
 	}
-	return settings.WriteSettingsAllowedModels(reg, ctx, manager, overlaid(current.Models.Allowed, chosen.Allowed))
+	return settings.WriteSettingsAllowedModels(ctx, reg, manager, overlaid(current.Models.Allowed, chosen.Allowed))
 }
 
 // overlaid is a new per-harness map: base, with each entry of over put on top.
@@ -534,28 +534,28 @@ func RecordComposition(ctx context.Context, reg *settings.Registry, manager type
 func persistComposition(ctx context.Context, reg *settings.Registry, manager types.SettingsManager, runtime runtime.OrchRuntime, adapters []types.AdapterId, defaultAdapter types.AdapterId, backends []types.BackendId, defaultBackend types.BackendId, models types.HarnessModelChoices) error {
 	// Record the runtime FIRST: it is a required key with no default, so no other write can produce a
 	// valid file until it is present.
-	if err := settings.WriteSettingsRuntime(reg, ctx, manager, runtime); err != nil {
+	if err := settings.WriteSettingsRuntime(ctx, reg, manager, runtime); err != nil {
 		return err
 	}
 	// Then the installed sets: WriteSettingsDefault validates the default against them.
-	if err := settings.WriteSettingsEnabled(reg, ctx, manager, settings.SettingsEnabled{Adapters: adapters, Backends: backends}); err != nil {
+	if err := settings.WriteSettingsEnabled(ctx, reg, manager, settings.SettingsEnabled{Adapters: adapters, Backends: backends}); err != nil {
 		return err
 	}
-	if err := settings.WriteSettingsDefault(reg, ctx, manager, "adapter", string(defaultAdapter)); err != nil {
+	if err := settings.WriteSettingsDefault(ctx, reg, manager, "adapter", string(defaultAdapter)); err != nil {
 		return err
 	}
-	if err := settings.WriteSettingsDefault(reg, ctx, manager, "backend", string(defaultBackend)); err != nil {
+	if err := settings.WriteSettingsDefault(ctx, reg, manager, "backend", string(defaultBackend)); err != nil {
 		return err
 	}
 	// Every launch path resolves its harness's model from here. An install without one fails at the first spawn.
-	if err := settings.WriteSettingsModels(reg, ctx, manager, models.Defaults); err != nil {
+	if err := settings.WriteSettingsModels(ctx, reg, manager, models.Defaults); err != nil {
 		return err
 	}
-	if err := settings.WriteSettingsAllowedModels(reg, ctx, manager, models.Allowed); err != nil {
+	if err := settings.WriteSettingsAllowedModels(ctx, reg, manager, models.Allowed); err != nil {
 		return err
 	}
 	// Seed the complete live settings tree only after composition writes have landed.
-	return settings.WriteSettingsFullTree(reg, ctx, manager)
+	return settings.WriteSettingsFullTree(ctx, reg, manager)
 }
 
 // buildCompositionSummary is the report of the selection just recorded: one line per setting, and a model

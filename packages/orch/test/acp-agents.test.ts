@@ -87,7 +87,7 @@ function stateOf(orchDir: OrchDir, key: string): string | undefined {
 
 /** Serves this harness's handler table on its socket, as orchd does, so a report reaches it over RPC. */
 async function serve(harness: Harness): Promise<void> {
-  const server = await startRpcServer(harness.orchDir, rpcHandlers(harness.state), { logger: harness.state.services.logger });
+  const server = await startRpcServer(harness.orchDir, rpcHandlers(harness.state), { now: Date.now, logger: harness.state.services.logger });
   servers.push(server);
   harness.state.server = server;
 }

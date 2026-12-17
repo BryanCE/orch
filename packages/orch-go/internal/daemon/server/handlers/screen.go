@@ -8,9 +8,9 @@ import (
 
 	"errors"
 	"fmt"
+
 	"github.com/BryanCE/orch/packages/orch-go/internal/daemon/server"
 	"github.com/BryanCE/orch/packages/orch-go/internal/entities"
-	"github.com/BryanCE/orch/packages/orch-go/internal/hosts"
 	"github.com/BryanCE/orch/packages/orch-go/internal/hosts/link"
 	orchlog "github.com/BryanCE/orch/packages/orch-go/internal/log"
 	"github.com/BryanCE/orch/packages/orch-go/internal/orchd"
@@ -184,7 +184,7 @@ func heldScreenHandlers(state *server.DaemonState, holder func() HeldPtys, queue
 			if _, err := requireOriginPeer(ctx, db, request, types.AgentId(params.Key)); err != nil {
 				return wire.PeerAttachScreenResult{}, err
 			}
-			agent, err := processplace.PlaceHere(ctx, db, params.Key)
+			agent, err := processplace.PlaceHere(ctx, state.Here, db, params.Key)
 			if err != nil {
 				return wire.PeerAttachScreenResult{}, err
 			}
@@ -243,13 +243,8 @@ func ScreenHandlers(state *server.DaemonState, holder func() HeldPtys) screenHan
 			if request.Peer.Set {
 				return wire.AttachScreenResult{}, errors.New("a linked host's orchd attaches with peer-attach-screen")
 			}
-			db := state.Store.Get()
-			may, err := entities.CallerMayResolveFor(ctx, db, params.Caller, orchd.Entity{Key: params.Key})
-			if err != nil {
+			if err := entities.RequireCallerMayResolve(ctx, state.Here, state.Store.Get(), params.Caller, params.Key); err != nil {
 				return wire.AttachScreenResult{}, err
-			}
-			if !may {
-				return wire.AttachScreenResult{}, entities.RefuseForeignTarget(params.Key)
 			}
 			size := screenSize{Cols: params.Cols, Rows: params.Rows}
 			return atAgentHost(ctx, state, params.Key, agentHostActs[wire.AttachScreenResult]{
@@ -258,7 +253,7 @@ func ScreenHandlers(state *server.DaemonState, holder func() HeldPtys) screenHan
 					if err := attachHeld(holder(), request.Screens, terminal, size, queueBytes(), nil, state.Services.Logger); err != nil {
 						return wire.AttachScreenResult{}, err
 					}
-					identity, err := hosts.HostIdentity()
+					identity, err := state.Here.Identity()
 					if err != nil {
 						return wire.AttachScreenResult{}, err
 					}

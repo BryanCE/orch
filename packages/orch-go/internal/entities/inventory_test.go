@@ -4,6 +4,7 @@ import (
 	"context"
 	"testing"
 
+	"github.com/BryanCE/orch/packages/orch-go/internal/hosts/hoststest"
 	testprobe "github.com/BryanCE/orch/packages/orch-go/internal/processidentity/processtest"
 	"github.com/BryanCE/orch/packages/orch-go/internal/processplace"
 	"github.com/BryanCE/orch/packages/orch-go/internal/store/storetest"
@@ -171,7 +172,7 @@ func TestPresenceOnlyEntityOfAKnownAgent(t *testing.T) {
 		Views:  map[string]orchd.AgentView{"a1": view},
 		Census: entities.CensusSnapshot{"tmux": {"%5": {}}},
 	})
-	entity, err := entities.PresenceOnlyEntity(entry, f)
+	entity, err := entities.PresenceOnlyEntity(hoststest.Here(t), entry, f)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -218,7 +219,7 @@ func TestEntityFromBackendTargetJoinsThePaneToItsAgent(t *testing.T) {
 	if byHandle["%5"] != shared.AddressOf(view, presences) {
 		t.Fatalf("HandlesByKey = %v", byHandle)
 	}
-	entity, err := entities.EntityFromBackendTarget(fakeRegistered{unexpectedBackend: unexpectedBackend{t: t}, id: "tmux"}, target, byHandle, f, used)
+	entity, err := entities.EntityFromBackendTarget(hoststest.Here(t), fakeRegistered{unexpectedBackend: unexpectedBackend{t: t}, id: "tmux"}, target, byHandle, f, used)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -242,7 +243,7 @@ func TestBuildEntitiesOverAnEmptyStore(t *testing.T) {
 	ctx := context.Background()
 	dir := t.TempDir()
 	handle := storetest.Handle(t, dir)
-	built, err := entities.BuildEntities(ctx, handle.Get(), presence.NewBook(handle, types.OrchDir(dir), processplace.NewLiveness(testprobe.Process{}, handle), func(error) {}), types.OrchSettings{}, entities.NewCensus(registry.NewRegistryOf()), entities.BuildEntitiesOptions{SkipBackends: true})
+	built, err := entities.BuildEntities(ctx, hoststest.Here(t), handle.Get(), presence.NewBook(handle, types.OrchDir(dir), processplace.NewLiveness(hoststest.Here(t), testprobe.Process{}, handle), func(error) {}), types.OrchSettings{}, entities.NewCensus(registry.NewRegistryOf()), entities.BuildEntitiesOptions{SkipBackends: true})
 	if err != nil {
 		t.Fatal(err)
 	}

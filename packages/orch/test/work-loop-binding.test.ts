@@ -76,6 +76,7 @@ describe("Cq4: results go to the enqueuer, not the runner", () => {
     const { logger, records } = recordingLogger();
     const services = testDaemonServices({ orchDir: dir, settings: {} });
     await runWorkLoop({
+      now: Date.now,
       logger,
       orchDir: dir,
       wake: controlledWake,
@@ -98,8 +99,9 @@ describe("Cq4: results go to the enqueuer, not the runner", () => {
     process.env.ORCH_DIR = dir;
     const published: NotifyEvent[] = [];
     try {
-      const task = addTask(dir, "cross-pack result", {}, "enq");
+      const task = addTask(dir, Date.now(), "cross-pack result", {}, "enq");
       await runWorkLoop({
+    now: Date.now,
     logger: testLogger,
         orchDir: dir,
         wake: createWakeSignal(),
@@ -132,9 +134,10 @@ describe("a pushed task stays with its agent", () => {
   test("an agent holding a claimed task gets no second task before it reports", async () => {
     const dir = fleet();
     const services = testDaemonServices({ orchDir: dir, settings: {} });
-    const first = addTask(dir, "first", {}, "enq");
-    const second = addTask(dir, "second", {}, "enq");
+    const first = addTask(dir, Date.now(), "first", {}, "enq");
+    const second = addTask(dir, Date.now(), "second", {}, "enq");
     const pass = () => runWorkLoop({
+      now: Date.now,
       logger: testLogger, orchDir: dir, wake: createWakeSignal(), tickMs: () => 10, once: true, json: true,
       settings: services.settings, settingsFor: services.settingsFor, deliver: () => Promise.resolve("queued"),
       // The agent has not reported yet: it still reads idle.
@@ -149,9 +152,10 @@ describe("a pushed task stays with its agent", () => {
   test("a task's prompt goes to its agent's outbox under the claimed attempt's dispatch id", async () => {
     const dir = fleet();
     const services = testDaemonServices({ orchDir: dir, settings: {} });
-    const task = addTask(dir, "the work", {}, "enq");
+    const task = addTask(dir, Date.now(), "the work", {}, "enq");
     const delivered: { key: string; text: string; id: string }[] = [];
     await runWorkLoop({
+      now: Date.now,
       logger: testLogger, orchDir: dir, wake: createWakeSignal(), tickMs: () => 10, once: true, json: true,
       settings: services.settings, settingsFor: services.settingsFor,
       deliver: (key, text, id) => { delivered.push({ key, text, id }); return Promise.resolve("queued"); },

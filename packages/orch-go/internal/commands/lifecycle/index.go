@@ -4,12 +4,12 @@ package lifecycle
 import (
 	"context"
 	"fmt"
+	"strings"
+
 	"github.com/BryanCE/orch/packages/orch-go/internal/identity"
 	orchjson "github.com/BryanCE/orch/packages/orch-go/internal/json"
 	"github.com/BryanCE/orch/packages/orch-go/internal/output"
 	"github.com/BryanCE/orch/packages/orch-go/internal/refusal"
-	"os"
-	"strings"
 
 	"github.com/BryanCE/orch/packages/orch-go/internal/cli"
 	"github.com/BryanCE/orch/packages/orch-go/internal/commands"

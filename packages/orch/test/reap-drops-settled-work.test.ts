@@ -32,11 +32,11 @@ describe("reap drops a dead agent's settled work", () => {
   test("settled tasks it enqueued, ran or cancelled no longer pin it", () => {
     const d = fixture();
     seedLiveProcess(d, "boss");
-    enqueueTask(d, { id: "ran", text: "t", opts: {}, enqueuedBy: "boss", scopeAgentId: "worker" });
+    enqueueTask(d, { createdAt: Date.now(), id: "ran", text: "t", opts: {}, enqueuedBy: "boss", scopeAgentId: "worker" });
     insertAttempt(d, "ran", "worker", "dispatch-1", 1);
     settleAttempt(d, "ran", 1, 2, "done");
-    enqueueTask(d, { id: "dropped", text: "t", opts: {}, enqueuedBy: "worker", scopePackId: "boss" });
-    insertCancellation(d, "dropped", "worker");
+    enqueueTask(d, { createdAt: Date.now(), id: "dropped", text: "t", opts: {}, enqueuedBy: "worker", scopePackId: "boss" });
+    insertCancellation(d, "dropped", "worker", Date.now());
 
     expect(reapDeadAgentRecords(d, 0, Date.now())).toEqual(["worker"]);
     expect(agentView(d, "worker")).toBeNull();
@@ -46,7 +46,7 @@ describe("reap drops a dead agent's settled work", () => {
   test("a queued task keeps its dead enqueuer until it settles", () => {
     const d = fixture();
     seedLiveProcess(d, "boss");
-    enqueueTask(d, { id: "waiting", text: "t", opts: {}, enqueuedBy: "worker", scopePackId: "boss" });
+    enqueueTask(d, { createdAt: Date.now(), id: "waiting", text: "t", opts: {}, enqueuedBy: "worker", scopePackId: "boss" });
 
     expect(reapDeadAgentRecords(d, 0, Date.now())).toEqual([]);
     expect(agentView(d, "worker")).not.toBeNull();

@@ -27,7 +27,7 @@ func stampGovernance(ctx context.Context, state *DaemonState, params json.RawMes
 		return nil, err
 	}
 	db := state.Store.Get()
-	kind, err := authority.CallerKindOf(ctx, db, credential)
+	kind, err := authority.CallerKindOf(ctx, state.Here, db, credential)
 	if err != nil {
 		return nil, err
 	}
@@ -35,7 +35,7 @@ func stampGovernance(ctx context.Context, state *DaemonState, params json.RawMes
 		return nil, err
 	}
 	withoutActor(value)
-	self, err := selfid.SelfIdentityOf(ctx, db, credential)
+	self, err := selfid.SelfIdentityOf(ctx, state.Here, db, credential)
 	if err != nil {
 		return nil, err
 	}

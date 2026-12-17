@@ -75,9 +75,9 @@ func lockStateOf(ctx context.Context, book *presence.Book, agent types.AgentId) 
 }
 
 // moveAgent records the agent's lock state and publishes the move, with why in `reason`.
-func moveAgent(state *server.DaemonState, ctx context.Context, db *store.Store, agent types.AgentId, from orchd.AgentState, to orchd.AgentState, reason string, publish lockPublish) error {
+func moveAgent(ctx context.Context, state *server.DaemonState, db *store.Store, agent types.AgentId, from orchd.AgentState, to orchd.AgentState, reason string, publish lockPublish) error {
 	now := state.Clock()
-	write, err := server.WriteAgentState(state, ctx, db, agent, types.PlaceFreeStatusPatch{State: to}, now.UnixMilli())
+	write, err := server.WriteAgentState(ctx, state, db, agent, types.PlaceFreeStatusPatch{State: to}, now.UnixMilli())
 	if err != nil {
 		return err
 	}
@@ -121,14 +121,14 @@ func gaveUpVerdict(pattern string, holder string, waitedMs float64) (wire.Comman
 
 // blockedVerdict: a live holder blocks, so wait, or give up once `timeouts.lock_wait_ms` has
 // passed.
-func blockedVerdict(state *server.DaemonState, ctx context.Context, db *store.Store, book *presence.Book, limitMs int64, waitedMs int64, blocking store.CommandLockRow, agent orchd.Optional[string], publish lockPublish) (wire.CommandLockResult, error) {
+func blockedVerdict(ctx context.Context, state *server.DaemonState, db *store.Store, book *presence.Book, limitMs int64, waitedMs int64, blocking store.CommandLockRow, agent orchd.Optional[string], publish lockPublish) (wire.CommandLockResult, error) {
 	holder, err := holderName(ctx, db, blocking)
 	if err != nil {
 		return wire.CommandLockResult{}, err
 	}
 	if waitedMs >= limitMs {
 		if agent.Set {
-			if err := moveAgent(state, ctx, db, types.AgentId(agent.Value), orchd.AgentStateWaiting, orchd.AgentStateWorking, fmt.Sprintf(`gave up on "%s" after %s, held by %s`, blocking.Pattern, seconds(waitedMs), holder), publish); err != nil {
+			if err := moveAgent(ctx, state, db, types.AgentId(agent.Value), orchd.AgentStateWaiting, orchd.AgentStateWorking, fmt.Sprintf(`gave up on "%s" after %s, held by %s`, blocking.Pattern, seconds(waitedMs), holder), publish); err != nil {
 				return wire.CommandLockResult{}, err
 			}
 		}
@@ -142,7 +142,7 @@ func blockedVerdict(state *server.DaemonState, ctx context.Context, db *store.St
 		}
 	}
 	if agent.Set && lockState != nil && *lockState != orchd.AgentStateWaiting {
-		if err := moveAgent(state, ctx, db, types.AgentId(agent.Value), *lockState, orchd.AgentStateWaiting, fmt.Sprintf(`waiting for "%s", held by %s`, blocking.Pattern, holder), publish); err != nil {
+		if err := moveAgent(ctx, state, db, types.AgentId(agent.Value), *lockState, orchd.AgentStateWaiting, fmt.Sprintf(`waiting for "%s", held by %s`, blocking.Pattern, holder), publish); err != nil {
 			return wire.CommandLockResult{}, err
 		}
 	}
@@ -173,8 +173,8 @@ func wantedPatterns(ctx context.Context, db *store.Store, locked types.OrchSetti
 // LockCommand answers `orch lock`. Without hold it returns the ruling as it stands now. With hold, while
 // the ruling is wait, it waits on the blocking pattern until a change of that pattern or the wait limit,
 // and rules again, so its reply is run or gave-up.
-func LockCommand(state *server.DaemonState, ctx context.Context, db *store.Store, book *presence.Book, settings LockSettings, params LockRequest, hold bool, publish lockPublish) (wire.CommandLockResult, error) {
-	ruling, err := ruleLock(state, ctx, db, book, settings, params, publish)
+func LockCommand(ctx context.Context, state *server.DaemonState, db *store.Store, book *presence.Book, settings LockSettings, params LockRequest, hold bool, publish lockPublish) (wire.CommandLockResult, error) {
+	ruling, err := ruleLock(ctx, state, db, book, settings, params, publish)
 	if err != nil {
 		return wire.CommandLockResult{}, err
 	}
@@ -191,7 +191,7 @@ func LockCommand(state *server.DaemonState, ctx context.Context, db *store.Store
 		}
 		waitedMs := state.Clock().UnixMilli() - int64(params.WaitingSince)
 		held, err := state.Waits.Lock.SettledWithin(ctx, []string{pattern}, time.Duration(settings.LockWaitMs-waitedMs)*time.Millisecond, state.Clock, func() (bool, error) {
-			next, err := ruleLock(state, ctx, db, book, settings, params, publish)
+			next, err := ruleLock(ctx, state, db, book, settings, params, publish)
 			if err != nil {
 				return false, err
 			}
@@ -206,7 +206,7 @@ func LockCommand(state *server.DaemonState, ctx context.Context, db *store.Store
 			return wire.CommandLockResult{}, err
 		}
 		if !held {
-			ruling, err = ruleLock(state, ctx, db, book, settings, params, publish)
+			ruling, err = ruleLock(ctx, state, db, book, settings, params, publish)
 			if err != nil {
 				return wire.CommandLockResult{}, err
 			}
@@ -231,7 +231,7 @@ func waitOn(ruling wire.CommandLockResult) (string, bool, error) {
 
 // ruleLock is the ruling on the lock as it stands now: run and take it, or wait or give up. A live
 // holder is any holder the liveness test does not call dead.
-func ruleLock(state *server.DaemonState, ctx context.Context, db *store.Store, book *presence.Book, settings LockSettings, params LockRequest, publish lockPublish) (wire.CommandLockResult, error) {
+func ruleLock(ctx context.Context, state *server.DaemonState, db *store.Store, book *presence.Book, settings LockSettings, params LockRequest, publish lockPublish) (wire.CommandLockResult, error) {
 	agent, err := knownLockAgent(ctx, db, params)
 	if err != nil {
 		return wire.CommandLockResult{}, err
@@ -251,13 +251,13 @@ func ruleLock(state *server.DaemonState, ctx context.Context, db *store.Store, b
 	}
 	waitedMs := state.Clock().UnixMilli() - int64(params.WaitingSince)
 	if blocking != nil {
-		return blockedVerdict(state, ctx, db, book, settings.LockWaitMs, waitedMs, *blocking, agent, publish)
+		return blockedVerdict(ctx, state, db, book, settings.LockWaitMs, waitedMs, *blocking, agent, publish)
 	}
 	if err := takeWantedLocks(ctx, state, db, params, agent, wanted, rows, own); err != nil {
 		return wire.CommandLockResult{}, err
 	}
 	if agent.Set {
-		if err := resumeWaitingAgent(state, ctx, db, book, types.AgentId(agent.Value), wanted, waitedMs, publish); err != nil {
+		if err := resumeWaitingAgent(ctx, state, db, book, types.AgentId(agent.Value), wanted, waitedMs, publish); err != nil {
 			return wire.CommandLockResult{}, err
 		}
 	}
@@ -328,7 +328,7 @@ func holdsPattern(rows []store.CommandLockRow, pattern string, own func(store.Co
 }
 
 // resumeWaitingAgent moves an agent that waited on the lock back to working, saying what it got.
-func resumeWaitingAgent(state *server.DaemonState, ctx context.Context, db *store.Store, book *presence.Book, agentID types.AgentId, wanted []string, waitedMs int64, publish lockPublish) error {
+func resumeWaitingAgent(ctx context.Context, state *server.DaemonState, db *store.Store, book *presence.Book, agentID types.AgentId, wanted []string, waitedMs int64, publish lockPublish) error {
 	lockState, err := lockStateOf(ctx, book, agentID)
 	if err != nil {
 		return err
@@ -337,7 +337,7 @@ func resumeWaitingAgent(state *server.DaemonState, ctx context.Context, db *stor
 		return nil
 	}
 	joined := strings.Join(wanted, `", "`)
-	return moveAgent(state, ctx, db, agentID, orchd.AgentStateWaiting, orchd.AgentStateWorking, fmt.Sprintf(`got "%s" after %s`, joined, seconds(waitedMs)), publish)
+	return moveAgent(ctx, state, db, agentID, orchd.AgentStateWaiting, orchd.AgentStateWorking, fmt.Sprintf(`got "%s" after %s`, joined, seconds(waitedMs)), publish)
 }
 
 // UnlockCommand releases every lock a process holds, and wakes the requests waiting on locks for each

@@ -8,7 +8,7 @@ import { resolveLifecycle, targetName } from "../resolve.ts";
 import { callerCredential } from "../../identity/credential.ts";
 import { firstPositional, parseCommand, parseCommandJson } from "../registry.ts";
 import { usageError } from "../../cli/usage.ts";
-import type { Services } from "../../types/services.ts";
+import type { DaemonClient, Services } from "../../types/services.ts";
 import type { ResultOf } from "../../protocol/methods.ts";
 import type { z } from "zod";
 import { ABORT_OUTPUT, CLOSE_OUTPUT } from "../../protocol/output/lifecycle.ts";
@@ -49,7 +49,7 @@ interface CloseOutcome {
  *  Prose on stderr is not something a caller
  *  can act on, and a payload carrying only the successes cannot tell a full
  *  sweep from a half one. A target named twice is closed once. */
-type CloseServices = Pick<Services, "orchDir" | "settings" | "logger">;
+type CloseServices = DaemonClient;
 
 async function closeEachTarget(services: CloseServices, targets: readonly CloseTargetWire[], json: boolean): Promise<{ results: CloseOutcome[]; closed: string[]; ok: number }> {
   const logger = services.logger;
@@ -102,7 +102,7 @@ async function reportClose(
 
 /** Close one agent as another command's step: refused or failed ends that command. */
 export async function closeAgentQuietly(services: Services, target: string): Promise<void> {
-  const answer = await readRpc(services, "close-targets", { caller: callerCredential(), targets: [target], all: false });
+  const answer = await readRpc(services, "close-targets", { caller: callerCredential(services.machine.getenv), targets: [target], all: false });
   if (answer.refusal !== null) die(answer.refusal);
   const { results, ok } = await closeEachTarget(services, answer.targets, true);
   if (ok !== results.length) die(`could not close ${target}: ${results.map((result) => result.error).join("; ")}`);
@@ -116,7 +116,7 @@ export async function cmdClose(services: Services, args: string[]): Promise<void
   const json = flags.has("--json");
   if (!all && !positional.length) throw usageError(invocation);
 
-  const answer = await readRpc(services, "close-targets", { caller: callerCredential(), targets: [...positional], all });
+  const answer = await readRpc(services, "close-targets", { caller: callerCredential(services.machine.getenv), targets: [...positional], all });
   if (answer.refusal !== null) die(answer.refusal);
   await reportClose(services, await closeEachTarget(services, answer.targets, json), { all, stream, json });
 }

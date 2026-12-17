@@ -191,7 +191,7 @@ describe("a held agent on a linked host, driven from here", () => {
     expect(await deliverTaskPrompt(far.state, key, "the queued work", id)).toBe("queued");
     await until("the far bridge's ack", () => outboxMessageState(far.orchDir, id) === "delivered");
     expect(deliveries.map((delivery) => delivery.id)).toEqual([id]);
-    await acceptPromptReport(far.orchDir, key, "the queued work", { id, action: "dispatch" }, () => undefined);
+    await acceptPromptReport(far.orchDir, key, "the queued work", { id, action: "dispatch" }, () => undefined, Date.now());
     expect(selectAgentStatus(far.orchDir, key)?.dispatchId).toBe(id);
   });
 });

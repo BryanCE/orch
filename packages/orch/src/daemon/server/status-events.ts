@@ -98,7 +98,7 @@ export function transitionEventFromRow(
   row: AgentStatusRow,
   previous: AgentState,
   state: Exclude<AgentState, "asking">,
-  now = new Date(),
+  now: Date,
 ): TransitionEvent {
   return {
     ...composeBase(orchDir, row, state, now),
@@ -114,7 +114,7 @@ export function askingEventFromRow(
   previous: AgentState,
   askCount: number,
   gaveUp: boolean,
-  now = new Date(),
+  now: Date,
 ): AskingEvent {
   return {
     ...composeBase(orchDir, row, "asking", now),

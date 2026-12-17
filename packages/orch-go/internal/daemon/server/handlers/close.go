@@ -18,6 +18,7 @@ func CloseTargets(ctx context.Context, state *server.DaemonState, params wire.Cl
 	}
 	return entities.CloseTargetsFor(
 		ctx,
+		state.Here,
 		state.Backends,
 		dbOf(state),
 		state.Presence,

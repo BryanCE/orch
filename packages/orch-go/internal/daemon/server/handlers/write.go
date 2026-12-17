@@ -5,16 +5,15 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
-	orchlog "github.com/BryanCE/orch/packages/orch-go/internal/log"
-	"os"
 	"regexp"
 	"strconv"
+
+	orchlog "github.com/BryanCE/orch/packages/orch-go/internal/log"
 
 	"github.com/BryanCE/orch/packages/orch-go/internal/control"
 	dispatch "github.com/BryanCE/orch/packages/orch-go/internal/control/dispatch"
 	"github.com/BryanCE/orch/packages/orch-go/internal/control/links"
 	"github.com/BryanCE/orch/packages/orch-go/internal/daemon/server"
-	"github.com/BryanCE/orch/packages/orch-go/internal/hosts"
 	"github.com/BryanCE/orch/packages/orch-go/internal/hosts/link"
 	"github.com/BryanCE/orch/packages/orch-go/internal/js"
 	"github.com/BryanCE/orch/packages/orch-go/internal/orchd"
@@ -76,7 +75,7 @@ func sessionMessageEvent(ctx context.Context, state *server.DaemonState, agent t
 	if err != nil {
 		return orchd.NotifyEvent{}, err
 	}
-	host, err := hosts.HostIdentity()
+	host, err := state.Here.Identity()
 	if err != nil {
 		return orchd.NotifyEvent{}, err
 	}
@@ -129,7 +128,7 @@ func deliverToSessionStream(ctx context.Context, state *server.DaemonState, agen
 // host's orchd's to deliver, writes to it go over its link, so it is gone from here.
 func deliverOutboxWrite(ctx context.Context, state *server.DaemonState, target string, payload json.RawMessage, id types.DeliveryId) (types.OutboxDelivery, error) {
 	db := dbOf(state)
-	canonicalTarget, err := links.NormalizeControlTarget(ctx, db, state.Presence, target)
+	canonicalTarget, err := links.NormalizeControlTarget(ctx, state.Here, db, state.Presence, target)
 	if err != nil {
 		return "", err
 	}
@@ -138,7 +137,7 @@ func deliverOutboxWrite(ctx context.Context, state *server.DaemonState, target s
 	if err != nil {
 		return "", err
 	}
-	place, err := processplace.PlaceAgentIfAny(ctx, db, canonicalTarget, linked)
+	place, err := processplace.PlaceAgentIfAny(ctx, state.Here, db, canonicalTarget, linked)
 	if err != nil {
 		return "", err
 	}
@@ -348,7 +347,7 @@ func governWrite(ctx context.Context, state *server.DaemonState, target string, 
 	db := dbOf(state)
 	actor := params.Actor
 	cross := crossesSpaces(state, params)
-	if err := authority.SpaceWall(ctx, db, actor, target, cross); err != nil {
+	if err := authority.SpaceWall(ctx, state.Here, db, actor, target, cross); err != nil {
 		return err
 	}
 	lease, err := db.CurrentLease(ctx, types.AgentId(target))
@@ -503,7 +502,7 @@ func confirmWrite(id string, send func() (types.WriteAck, error)) (accepted, err
 // placedKey is the agent a write names, for placing it. A target that names no agent stays as
 // written, and this host's delivery answers for it as it always has.
 func placedKey(ctx context.Context, state *server.DaemonState, target string) string {
-	key, err := links.NormalizeControlTarget(ctx, dbOf(state), state.Presence, target)
+	key, err := links.NormalizeControlTarget(ctx, state.Here, dbOf(state), state.Presence, target)
 	if err != nil {
 		return target
 	}
@@ -538,7 +537,7 @@ func Dispatch(ctx context.Context, state *server.DaemonState, params wire.Dispat
 				if err != nil {
 					return accepted{}, err
 				}
-				body, err = server.WorkerText(os.Getenv, ctx, state, agent.ID, projectSettings, text, *params.Worker, types.WorkerHeaderContext{}, nil)
+				body, err = server.WorkerText(ctx, state, agent.ID, projectSettings, text, *params.Worker, types.WorkerHeaderContext{}, nil)
 				if err != nil {
 					return accepted{}, err
 				}
@@ -640,7 +639,7 @@ func messageEdge(ctx context.Context, state *server.DaemonState, from string, ta
 	if err != nil {
 		return "", err
 	}
-	edge, err := server.PeerEdge(ctx, dbOf(state), settings.Fleet, from, target)
+	edge, err := server.PeerEdge(ctx, state.Here, dbOf(state), settings.Fleet, from, target)
 	if err != nil {
 		return "", err
 	}

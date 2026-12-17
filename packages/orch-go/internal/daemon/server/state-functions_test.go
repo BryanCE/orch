@@ -4,14 +4,16 @@ import (
 	"context"
 	"crypto/sha256"
 	"encoding/hex"
-	"github.com/BryanCE/orch/packages/orch-go/internal/daemon/server"
-	testprobe "github.com/BryanCE/orch/packages/orch-go/internal/processidentity/processtest"
-	"github.com/BryanCE/orch/packages/orch-go/internal/processplace"
-	"github.com/BryanCE/orch/packages/orch-go/internal/store/storetest"
 	"os"
 	"path/filepath"
 	"testing"
 	"time"
+
+	"github.com/BryanCE/orch/packages/orch-go/internal/daemon/server"
+	"github.com/BryanCE/orch/packages/orch-go/internal/hosts/hoststest"
+	testprobe "github.com/BryanCE/orch/packages/orch-go/internal/processidentity/processtest"
+	"github.com/BryanCE/orch/packages/orch-go/internal/processplace"
+	"github.com/BryanCE/orch/packages/orch-go/internal/store/storetest"
 
 	"github.com/BryanCE/orch/packages/orch-go/internal/types"
 )
@@ -41,7 +43,7 @@ func TestLeaseHolderIsAliveUnknownAgent(t *testing.T) {
 	directory := t.TempDir()
 	handle := storetest.Handle(t, directory)
 	db := handle.Get()
-	alive, err := server.LeaseHolderIsAlive(ctx, processplace.NewLiveness(testprobe.Process{}, handle), db, "missing")
+	alive, err := server.LeaseHolderIsAlive(ctx, processplace.NewLiveness(hoststest.Here(t), testprobe.Process{}, handle), db, "missing")
 	if err != nil {
 		t.Fatal(err)
 	}

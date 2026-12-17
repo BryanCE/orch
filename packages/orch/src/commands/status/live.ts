@@ -112,9 +112,9 @@ export async function cmdStatusLive(services: Services, options: StatusOptions):
       if (stopped) return;
       fleet = result;
       host = result.host;
-      process.stdout.write(renderLiveStatus(fleet, tableOptions(), new Date()));
+      process.stdout.write(renderLiveStatus(fleet, tableOptions(), new Date(services.machine.now())));
     } catch {
-      if (!stopped) process.stdout.write(renderLiveStatus(fleet, tableOptions(), new Date(), "daemon unreachable - retrying on next event"));
+      if (!stopped) process.stdout.write(renderLiveStatus(fleet, tableOptions(), new Date(services.machine.now()), "daemon unreachable - retrying on next event"));
     }
   });
   const refresh = (): void => refreshController.trigger();

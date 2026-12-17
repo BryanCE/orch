@@ -149,7 +149,7 @@ function authorizeInstructions(name: string, step: ResultOf<"host-key">): string
 async function presentedKeys(services: Services, host: HostSettings): Promise<ResultOf<"host-scan">> {
   let scan: ResultOf<"host-scan">;
   try {
-    scan = await askDaemon(services, "host-scan", { caller: callerCredential(), host }, hostCallTimeoutMs(services));
+    scan = await askDaemon(services, "host-scan", { caller: callerCredential(services.machine.getenv), host }, hostCallTimeoutMs(services));
   } catch (error: unknown) {
     die(`could not fetch ${host.dest}'s host key: ${errorMessage(error)}`);
   }
@@ -167,7 +167,7 @@ async function installKey(services: Services, host: HostSettings): Promise<strin
   const end = await viewScreen(services, socket, detachByte(services.settings.current().attach.detach_key), {
     key,
     replace: false,
-    open: (send, size) => { send("host-authorize", { caller: callerCredential(), host, key, ...size }); },
+    open: (send, size) => { send("host-authorize", { caller: callerCredential(services.machine.getenv), host, key, ...size }); },
     opened: () => undefined,
     output: (data) => { output += data; },
   });
@@ -218,7 +218,7 @@ async function addHost(services: Services, invocation: Invocation): Promise<void
   if (isCancel(answer) || answer !== true) die(`${name} was not added.`);
   const shell = stated.shell ?? (scan.windows ? await askWindowsShell(name) : "posix");
   const host: HostSettings = { ...stated, ...(shell === "posix" ? {} : { shell }) };
-  await readRpc(services, "host-trust", { caller: callerCredential(), host, keys: scan.keys });
+  await readRpc(services, "host-trust", { caller: callerCredential(services.machine.getenv), host, keys: scan.keys });
   const settings = await openSettingsSession(services, null, null).catch((error: unknown) => die(errorMessage(error)));
   await settings.save(() => writeSettingsValue(settings.global, `hosts.${name}`, host)).catch((error: unknown) => die(errorMessage(error)));
   process.stdout.write(`\nLogging in to ${name} once, as ${host.dest}, to install orch's key. Type that account's password if ssh asks.\n\n`);

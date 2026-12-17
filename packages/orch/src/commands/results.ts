@@ -38,7 +38,7 @@ async function resolveResultTarget(services: Services, target: string): Promise<
     return await resolveEntity(services, target);
   } catch (error: unknown) {
     if (!(error instanceof CommandRefusal)) throw error;
-    const { runs } = await readRpc(services, "runs", { caller: callerCredential(), target, limit: 1 }).catch(() => ({ runs: [] }));
+    const { runs } = await readRpc(services, "runs", { caller: callerCredential(services.machine.getenv), target, limit: 1 }).catch(() => ({ runs: [] }));
     const historical = runs[0];
     if (historical?.result !== undefined) {
       services.logger.info("result.history-fallback", { target });
@@ -130,7 +130,7 @@ interface PendingQuestion { view: PendingQuestionView }
 
 /** Read pending questions from orchd; the daemon owns their answerable state. */
 async function collectPendingQuestions(services: Services, all: boolean): Promise<{ pending: PendingQuestion[] }> {
-  const answer = await readRpc(services, "questions", { caller: callerCredential(), all });
+  const answer = await readRpc(services, "questions", { caller: callerCredential(services.machine.getenv), all });
   return { pending: answer.questions.map((view) => ({ view })) };
 }
 

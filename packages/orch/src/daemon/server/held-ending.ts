@@ -22,7 +22,7 @@ export function endHeldAgents(state: DaemonState, why: string): void {
     const now = state.services.machine.now();
     const { previous, current } = writeAgentStatus(directory, placeHere(directory, id), { state: "exited", lastError: reason }, now);
     const was = previous !== undefined && isAgentState(previous.state) ? previous.state : "unknown";
-    publishFromOrchd(state, transitionEventFromRow(directory, current, was, "exited"));
+    publishFromOrchd(state, transitionEventFromRow(directory, current, was, "exited", new Date(state.services.machine.now())));
     endAgent(directory, id, now, null);
   }
 }
@@ -32,5 +32,5 @@ export function endHeldAgents(state: DaemonState, why: string): void {
  *  it once the reply that asked for it has been written. */
 export function restartOrchd(state: DaemonState): void {
   endHeldAgents(state, "restarted");
-  void state.server?.close().then(() => reexecSelf(state.directory));
+  void state.server?.close().then(() => reexecSelf(state.directory, state.services.machine.environ()));
 }

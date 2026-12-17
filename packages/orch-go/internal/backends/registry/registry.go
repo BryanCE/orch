@@ -3,10 +3,12 @@ package registry
 import (
 	"context"
 	"fmt"
-	"github.com/BryanCE/orch/packages/orch-go/internal/js"
 	"strings"
 	"sync"
 	"time"
+
+	"github.com/BryanCE/orch/packages/orch-go/internal/hosts"
+	"github.com/BryanCE/orch/packages/orch-go/internal/js"
 
 	"github.com/BryanCE/orch/packages/orch-go/internal/backends/headless"
 	"github.com/BryanCE/orch/packages/orch-go/internal/backends/held"
@@ -134,12 +136,12 @@ func NewRegistryOf(backends ...Backend) *Registry {
 // now is the clock and random supplies random values. records is what orchd keeps about its agents: headless records its agents through
 // it. ptys is the PTYs orchd holds, headlessExit runs when a headless child exits, and observeToolExec is
 // told of every attempt to run a plexer CLI. logger takes what a headless child's exit and the HUD report. Every function is required.
-func NewRegistry(ctx context.Context, getenv func(string) string, environ func() []string, now func() time.Time, random func() float64, records *types.AgentRecords, ptys types.HeldPtysByPid, headlessExit func(), observeToolExec func(types.ToolExecRecord), logger types.Logger) *Registry {
+func NewRegistry(ctx context.Context, thisHost hosts.Here, getenv func(string) string, environ func() []string, now func() time.Time, random func() float64, records *types.AgentRecords, ptys types.HeldPtysByPid, headlessExit func(), observeToolExec func(types.ToolExecRecord), logger types.Logger) *Registry {
 	herdrBackend := herdr.NewHerdrBackend(ctx, getenv, now, observeToolExec)
 	orcaBackend := orca.NewOrcaBackend(ctx, getenv, now, observeToolExec)
 	r := NewRegistryOf(
 		wrapPlaced(herdrBackend),
-		wrapHeadless(headless.NewHeadlessBackend(records, func(exitErr error) {
+		wrapHeadless(headless.NewHeadlessBackend(thisHost, records, func(exitErr error) {
 			if exitErr != nil {
 				logger.Debug("headless.child-exited", orchlog.Err(exitErr))
 			}

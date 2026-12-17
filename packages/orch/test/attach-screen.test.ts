@@ -96,7 +96,7 @@ async function viewer(orchDir: OrchDir): Promise<{ lines: RpcLine[]; screens: ()
 }
 
 async function serveScreens(state: DaemonState, holder: FakeScreenHolder): Promise<void> {
-  const server = await startRpcServer(state.directory, stubRpcHandlers(screenHandlers(state, () => holder)), { logger: recordingLogger().logger });
+  const server = await startRpcServer(state.directory, stubRpcHandlers(screenHandlers(state, () => holder)), { now: Date.now, logger: recordingLogger().logger });
   servers.push(server);
 }
 

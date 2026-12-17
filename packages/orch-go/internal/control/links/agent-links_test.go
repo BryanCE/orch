@@ -4,6 +4,12 @@ import (
 	"context"
 	"testing"
 
+	"github.com/BryanCE/orch/packages/orch-go/internal/hosts/hoststest"
+	"github.com/BryanCE/orch/packages/orch-go/internal/presence"
+	testprobe "github.com/BryanCE/orch/packages/orch-go/internal/processidentity/processtest"
+	"github.com/BryanCE/orch/packages/orch-go/internal/processplace"
+	"github.com/BryanCE/orch/packages/orch-go/internal/store/storetest"
+
 	"github.com/BryanCE/orch/packages/orch-go/internal/control/links"
 
 	"github.com/BryanCE/orch/packages/orch-go/internal/orchd"
@@ -49,7 +55,10 @@ func TestDetachLinkReturnsLastHeldKeyInInsertionOrder(t *testing.T) {
 	}
 	agentLinks := links.HoldLinks(keys, attached)
 	// An empty key fails to normalize without reading the store, so the fallback walks every held key.
-	released := agentLinks.DetachLink(context.Background(), nil, nil, "", held)
+	dir := t.TempDir()
+	handle := storetest.Handle(t, dir)
+	book := presence.NewBook(handle, types.OrchDir(dir), processplace.NewLiveness(hoststest.Here(t), testprobe.Process{}, handle), func(error) {})
+	released := agentLinks.DetachLink(context.Background(), handle.Get(), book, "", held)
 	if released == nil || *released != "e" {
 		t.Fatalf("DetachLink() = %v, want last held key e", released)
 	}

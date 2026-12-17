@@ -7,9 +7,6 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
-	orchjson "github.com/BryanCE/orch/packages/orch-go/internal/json"
-	orchlog "github.com/BryanCE/orch/packages/orch-go/internal/log"
-	"github.com/BryanCE/orch/packages/orch-go/internal/run"
 	"io/fs"
 	"os"
 	"os/exec"
@@ -17,6 +14,11 @@ import (
 	"strconv"
 	"strings"
 	"time"
+
+	"github.com/BryanCE/orch/packages/orch-go/internal/hosts"
+	orchjson "github.com/BryanCE/orch/packages/orch-go/internal/json"
+	orchlog "github.com/BryanCE/orch/packages/orch-go/internal/log"
+	"github.com/BryanCE/orch/packages/orch-go/internal/run"
 
 	"github.com/BryanCE/orch/packages/orch-go/internal/backends"
 	"github.com/BryanCE/orch/packages/orch-go/internal/js"
@@ -119,6 +121,7 @@ func headlessPidOfRecorded(recorded string) orchd.Optional[int64] {
 // headlessBackend is the detached process backend. Dead entries stay observable in the agent store,
 // while close can only signal a registered process with matching presence ownership.
 type headlessBackend struct {
+	thisHost     hosts.Here
 	records      *types.AgentRecords
 	environ      func() []string
 	now          func() time.Time
@@ -132,8 +135,8 @@ var _ types.Backend[types.HeadlessHandle] = (*headlessBackend)(nil)
 
 // NewHeadlessBackend composes the headless backend on this operating system: records holds its
 // agents, and onExit is told of every child exit.
-func NewHeadlessBackend(records *types.AgentRecords, onExit func(error), environ func() []string, now func() time.Time) *headlessBackend {
-	b := &headlessBackend{records: records, environ: environ, now: now, onExit: onExit}
+func NewHeadlessBackend(thisHost hosts.Here, records *types.AgentRecords, onExit func(error), environ func() []string, now func() time.Time) *headlessBackend {
+	b := &headlessBackend{thisHost: thisHost, records: records, environ: environ, now: now, onExit: onExit}
 	b.process = backends.NewLocalProcessRole[types.HeadlessHandle](headlessPid, backends.SystemOS{Environ: environ})
 	b.handleLookup = headlessHandleLookup{backend: b}
 	b.logPruning = b.pruneLogFiles
@@ -232,7 +235,7 @@ func (b *headlessBackend) Spawn(ctx context.Context, adapter types.AgentAdapter,
 	if err != nil {
 		return types.HeadlessHandle{}, err
 	}
-	hosted, err := processidentity.HostedHere(launched.process.Pid, launched.process.StartToken)
+	hosted, err := processidentity.HostedHere(b.thisHost, launched.process.Pid, launched.process.StartToken)
 	if err != nil {
 		return types.HeadlessHandle{}, err
 	}

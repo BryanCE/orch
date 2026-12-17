@@ -96,7 +96,7 @@ async function launch(harness: Harness, form: FormId, sessionId: string | null, 
     form, key, name: "switcher", spawner, orchDir: harness.orchDir, cwd: harness.orchDir,
     model: "next", thinking: "medium", firstPrompt: null,
   });
-  if (sessionId !== null) acceptStatusReport(harness.orchDir, key, { sessionId }, () => undefined);
+  if (sessionId !== null) await acceptStatusReport(harness.orchDir, key, { sessionId }, () => undefined, Date.now());
   return key;
 }
 

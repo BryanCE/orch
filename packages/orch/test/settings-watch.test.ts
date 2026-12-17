@@ -37,7 +37,7 @@ describe("watchSettings", () => {
     const orchDir = tempOrchDir();
     writeSettingsFixture(orchDir, { fleet: { max_depth: 2 } });
     const changes: OrchSettings[] = [];
-    const manager = fileSettingsManager(orchDir);
+    const manager = fileSettingsManager(orchDir, Date.now);
     const watch = watchSettings(manager, { load: () => { manager.reload(); return manager.current(); }, onChange: (settings) => changes.push(settings) });
     watches.push(watch);
 
@@ -54,7 +54,7 @@ describe("watchSettings", () => {
     writeSettingsFixture(orchDir, { fleet: { max_depth: 2 } });
     const changes: OrchSettings[] = [];
     const warnings: string[] = [];
-    const manager = fileSettingsManager(orchDir);
+    const manager = fileSettingsManager(orchDir, Date.now);
     const watch = watchSettings(manager, {
       load: () => { manager.reload(); return manager.current(); },
       onChange: (settings) => changes.push(settings),
@@ -78,7 +78,7 @@ describe("watchSettings", () => {
     const orchDir = tempOrchDir();
     writeSettingsFixture(orchDir, { fleet: { max_depth: 2 } });
     let changes = 0;
-    const manager = fileSettingsManager(orchDir);
+    const manager = fileSettingsManager(orchDir, Date.now);
     const watch = watchSettings(manager, { load: () => { manager.reload(); return manager.current(); }, onChange: () => { changes++; } });
     watches.push(watch);
     expect(changes).toBe(1);
@@ -91,7 +91,7 @@ describe("watchSettings", () => {
     const orchDir = tempOrchDir();
     writeSettingsFixture(orchDir, { fleet: { max_depth: 2 } });
     let changes = 0;
-    const manager = fileSettingsManager(orchDir);
+    const manager = fileSettingsManager(orchDir, Date.now);
     const watch = watchSettings(manager, { load: () => { manager.reload(); return manager.current(); }, onChange: () => { changes++; } });
     expect(changes).toBe(1);
 

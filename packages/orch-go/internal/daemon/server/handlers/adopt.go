@@ -30,7 +30,7 @@ func AdoptPaneAgent(ctx context.Context, state *server.DaemonState, params wire.
 	if err != nil {
 		return wire.AdoptAgentResult{}, err
 	}
-	process, err := processidentity.HostedHere(running.Pid, running.StartToken)
+	process, err := processidentity.HostedHere(state.Here, running.Pid, running.StartToken)
 	if err != nil {
 		return wire.AdoptAgentResult{}, err
 	}
@@ -61,7 +61,7 @@ func AdoptPaneAgent(ctx context.Context, state *server.DaemonState, params wire.
 	}
 	input.Worktree = params.Worktree
 	input.Now = orchd.Some(types.Millis(state.Clock()))
-	if _, err := registration.RegisterSpawnedAgent(ctx, state.Store.Get(), input); err != nil {
+	if _, err := registration.RegisterSpawnedAgent(ctx, state.Here, state.Store.Get(), input); err != nil {
 		return wire.AdoptAgentResult{}, err
 	}
 	state.Waits.Agent.Changed(params.Key)

@@ -102,17 +102,17 @@ type thinkingStrategy interface {
 	Set(level ThinkingLevel)
 }
 
-// WorkerLaunchRole provides complete worker launch commands.
-type WorkerLaunchRole interface {
+// workerLaunchRole provides complete worker launch commands.
+type workerLaunchRole interface {
 	RestrictedInteractiveArgv(opts SpawnOpts) ([]string, error)
 	RestrictedHeadlessCmd(prompt string, opts SpawnOpts) ([]string, error)
 }
 
-// HarnessRole is what every adapter does, the methods the TypeScript AgentAdapter declares beside
+// harnessRole is what every adapter does, the methods the TypeScript AgentAdapter declares beside
 // its roles: build the launch commands, read an agent's state and result, and build the command
 // that messages it. An adapter that reads the store for its state or result is built with its
 // reader, so the two reads take ctx and return an error.
-type HarnessRole interface {
+type harnessRole interface {
 	InteractiveArgv(opts SpawnOpts) ([]string, error)
 	HeadlessCmd(prompt string, opts SpawnOpts) ([]string, error)
 	DetectState(ctx context.Context, input StateDetectionInput) (orchd.AgentState, error)
@@ -276,12 +276,12 @@ type Prerequisite struct {
 // AgentAdapter describes a supported harness and its capabilities.
 type AgentAdapter struct {
 	Id               AdapterId                    `json:"id"`
-	Harness          HarnessRole                  `json:"-"`
+	Harness          harnessRole                  `json:"-"`
 	Install          Prerequisite                 `json:"install"`
 	PreferredForm    orchd.Optional[orchd.FormId] `json:"preferredForm"`
 	SkillsDir        orchd.Optional[string]       `json:"skillsDir"`
 	Thinking         thinkingStrategy             `json:"-"`
-	WorkerLaunch     WorkerLaunchRole             `json:"-"`
+	WorkerLaunch     workerLaunchRole             `json:"-"`
 	ModelControl     modelControlRole             `json:"-"`
 	LifecycleControl lifecycleControlRole         `json:"-"`
 	SessionView      sessionViewRole              `json:"-"`

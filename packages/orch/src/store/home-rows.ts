@@ -47,7 +47,7 @@ export function recordHome(
   subject: HomeSubject,
   plexerId: string,
   handle: string,
-  now: number = Date.now(),
+  now: number,
 ): void {
   ensurePlexer(directory, plexerId, plexerId);
   const values = { since: now, until: null, plexerId, handle };

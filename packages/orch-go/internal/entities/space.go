@@ -3,6 +3,7 @@ package entities
 import (
 	"context"
 
+	"github.com/BryanCE/orch/packages/orch-go/internal/hosts"
 	selfid "github.com/BryanCE/orch/packages/orch-go/internal/identity/self"
 	"github.com/BryanCE/orch/packages/orch-go/internal/orchd"
 	"github.com/BryanCE/orch/packages/orch-go/internal/policy/authority"
@@ -19,8 +20,8 @@ func entitySpace(ctx context.Context, db *store.Store, entity orchd.Entity) (orc
 }
 
 // scopeEntitiesToSpaceFor scopes entities to the caller's space unless explicitly unscoped.
-func scopeEntitiesToSpaceFor(ctx context.Context, db *store.Store, credential orchd.Caller, entities []orchd.Entity, all bool) ([]orchd.Entity, error) {
-	current, err := selfid.CallerSpaceOf(ctx, db, credential)
+func scopeEntitiesToSpaceFor(ctx context.Context, thisHost hosts.Here, db *store.Store, credential orchd.Caller, entities []orchd.Entity, all bool) ([]orchd.Entity, error) {
+	current, err := selfid.CallerSpaceOf(ctx, thisHost, db, credential)
 	if err != nil {
 		return nil, err
 	}

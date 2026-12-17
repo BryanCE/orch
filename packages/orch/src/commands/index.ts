@@ -208,7 +208,7 @@ export function runCommand(argv: string[]): void {
   if (topic !== null) { process.stdout.write(topic); return; }
   const machine = machineFromProcess();
   const orchDir = envOrchDir(machine.getenv);
-  const services = createServices({ machine, orchDir, settings: projectViewSettingsManager(projectRoot(), fileSettingsManager(orchDir)) });
+  const services = createServices({ machine, orchDir, settings: projectViewSettingsManager(projectRoot(machine.getenv), fileSettingsManager(orchDir, machine.now)) });
   try {
     const directory = services.orchDir;
     // The setup gate never surfaces a raw config error. Either it routes into the wizard, or it

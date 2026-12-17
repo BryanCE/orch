@@ -3,13 +3,15 @@ package handlers_test
 import (
 	"context"
 	"fmt"
-	"github.com/BryanCE/orch/packages/orch-go/internal/daemon/server/handlers"
-	"github.com/BryanCE/orch/packages/orch-go/internal/processplace"
-	"github.com/BryanCE/orch/packages/orch-go/internal/store/storetest"
 	"os"
 	"slices"
 	"testing"
 	"time"
+
+	"github.com/BryanCE/orch/packages/orch-go/internal/daemon/server/handlers"
+	"github.com/BryanCE/orch/packages/orch-go/internal/hosts/hoststest"
+	"github.com/BryanCE/orch/packages/orch-go/internal/processplace"
+	"github.com/BryanCE/orch/packages/orch-go/internal/store/storetest"
 
 	"github.com/BryanCE/orch/packages/orch-go/internal/daemon/server"
 	"github.com/BryanCE/orch/packages/orch-go/internal/orchd"
@@ -38,7 +40,7 @@ func TestHeldBy(t *testing.T) {
 }
 
 func TestLockHandlersHaveTheirSignatures(t *testing.T) {
-	var _ func(*server.DaemonState, context.Context, *store.Store, *presence.Book, handlers.LockSettings, handlers.LockRequest, bool, handlers.XLockPublish) (wire.CommandLockResult, error) = handlers.LockCommand
+	var _ func(context.Context, *server.DaemonState, *store.Store, *presence.Book, handlers.LockSettings, handlers.LockRequest, bool, handlers.XLockPublish) (wire.CommandLockResult, error) = handlers.LockCommand
 	var _ func(context.Context, *store.Store, *server.Waiters, orchd.HostedProcess) (wire.CommandUnlockResult, error) = handlers.UnlockCommand
 }
 
@@ -48,7 +50,7 @@ func lockStore(t *testing.T) (*store.Store, *presence.Book, *server.DaemonState)
 	t.Helper()
 	dir := t.TempDir()
 	handle := storetest.Handle(t, dir)
-	liveness := processplace.NewLiveness(processidentity.OSProbe{}, handle)
+	liveness := processplace.NewLiveness(hoststest.Here(t), processidentity.OSProbe{}, handle)
 	state := &server.DaemonState{Wake: server.CreateWakeSignal(), Liveness: liveness, Clock: time.Now}
 	return handle.Get(), presence.NewBook(handle, types.OrchDir(dir), liveness, func(error) {}), state
 }
@@ -60,13 +62,13 @@ func lockSettings(waitMs int64) handlers.LockSettings {
 func noPublish(orchd.NotifyEvent) {}
 
 func testLockCommand(ctx context.Context, db *store.Store, book *presence.Book, state *server.DaemonState, settings handlers.LockSettings, params handlers.LockRequest, hold bool, publish handlers.XLockPublish) (wire.CommandLockResult, error) {
-	return handlers.LockCommand(state, ctx, db, book, settings, params, hold, publish)
+	return handlers.LockCommand(ctx, state, db, book, settings, params, hold, publish)
 }
 
 // holderRequest is a `command` request from the live process pid on this host.
 func holderRequest(t *testing.T, pid int, command string) handlers.LockRequest {
 	t.Helper()
-	process, err := processidentity.HostedPid(t.Context(), int64(pid))
+	process, err := processidentity.HostedPid(t.Context(), hoststest.Here(t), int64(pid))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -82,7 +84,7 @@ func testHolder(t *testing.T) handlers.LockRequest {
 // testCaller is a `bun test` caller on this host whose pid is not the holder's.
 func testCaller(t *testing.T) handlers.LockRequest {
 	t.Helper()
-	process, err := processidentity.HostedHere(2, orchd.Optional[string]{})
+	process, err := processidentity.HostedHere(hoststest.Here(t), 2, orchd.Optional[string]{})
 	if err != nil {
 		t.Fatal(err)
 	}

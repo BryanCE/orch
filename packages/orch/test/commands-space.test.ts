@@ -192,7 +192,7 @@ describe("orch space — the plexer's home", () => {
   test("a home made in another plexer is not this environment's to focus", async () => {
     const services = await served("tmux");
     insertSpace(services.orchDir, "space00001", "Release", undefined, Date.now());
-    recordHome(services.orchDir, { kind: "space", id: "space00001" }, "herdr", "hc-1");
+    recordHome(services.orchDir, { kind: "space", id: "space00001" }, "herdr", "hc-1", Date.now());
     const answer = json(await space(homed(services, [], "tmux"), ["focus", "Release", "--json"]));
     expect(answer).toMatchObject({ outcome: "answer", reason: "no-environment-role" });
   });

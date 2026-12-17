@@ -18,8 +18,8 @@ func ObservedHere(pid int64, startToken orchd.Optional[string]) (types.LocalProc
 }
 
 // LocalProcessOf returns a recorded process as the operating system here sees it, or nil when it runs on another host.
-func LocalProcessOf(process orchd.HostedProcess) (*types.LocalProcess, error) {
-	ids, err := hosts.BoxHostIDs()
+func LocalProcessOf(thisHost hosts.Here, process orchd.HostedProcess) (*types.LocalProcess, error) {
+	ids, err := thisHost.BoxIDs()
 	if err != nil {
 		return nil, err
 	}
@@ -36,8 +36,8 @@ func LocalProcessOf(process orchd.HostedProcess) (*types.LocalProcess, error) {
 }
 
 // HostedHere names a process this host's operating system reported with this host's identity.
-func HostedHere(pid int64, startToken orchd.Optional[string]) (orchd.HostedProcess, error) {
-	host, err := hosts.HostIdentity()
+func HostedHere(thisHost hosts.Here, pid int64, startToken orchd.Optional[string]) (orchd.HostedProcess, error) {
+	host, err := thisHost.Identity()
 	if err != nil {
 		return orchd.HostedProcess{}, err
 	}
@@ -46,10 +46,10 @@ func HostedHere(pid int64, startToken orchd.Optional[string]) (orchd.HostedProce
 
 // HostedPid records a process on this host by its pid: a caller on this machine names its own pid, and
 // orchd reads the rest from the operating system.
-func HostedPid(ctx context.Context, pid int64) (orchd.HostedProcess, error) {
+func HostedPid(ctx context.Context, thisHost hosts.Here, pid int64) (orchd.HostedProcess, error) {
 	var token orchd.Optional[string]
 	if value, ok := (OSProbe{}).StartToken(ctx, int(pid)); ok {
 		token = orchd.Some(value)
 	}
-	return HostedHere(pid, token)
+	return HostedHere(thisHost, pid, token)
 }

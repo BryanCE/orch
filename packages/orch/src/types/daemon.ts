@@ -58,6 +58,7 @@ export interface EndpointPaths {
 }
 
 export interface RpcServerOptions {
+  readonly now: () => number;
   /** How many bytes of events may wait for one subscriber; absent and nothing bounds it. */
   readonly subscriberQueueBytes?: () => number;
   /** Current monitor filters and rendering limits, read for each watched event. */
@@ -208,6 +209,8 @@ export interface WorkOptions {
   wake: WakeSignal;
   /** How long the loop waits with nothing to wake it before it sweeps and re-asks. */
   tickMs: () => number;
+  /** The wall clock of the orchd that runs the loop. */
+  now: () => number;
   signal?: AbortSignal;
   once?: boolean;
   continuous?: boolean;

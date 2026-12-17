@@ -64,7 +64,7 @@ describe("worker prompt capability composition", () => {
         agentId: key,
         state: "done",
         task: workerPrompt("real task", false, getAdapter(adapter)?.extensions[0]),
-      }), "working", "done");
+      }), "working", "done", new Date());
       expect(event?.type).toBe("transition");
       if (event?.type !== "transition") throw new Error("expected transition event");
       expect(event.task).toBe("real task");

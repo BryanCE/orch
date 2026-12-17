@@ -4,6 +4,7 @@ import (
 	"context"
 	"fmt"
 
+	"github.com/BryanCE/orch/packages/orch-go/internal/hosts"
 	selfid "github.com/BryanCE/orch/packages/orch-go/internal/identity/self"
 	"github.com/BryanCE/orch/packages/orch-go/internal/orchd"
 	"github.com/BryanCE/orch/packages/orch-go/internal/store"
@@ -15,7 +16,7 @@ import (
 // no live agent above it, and its own operator row. A process started inside an agent's tree
 // is that agent and has its kind, never the human's. A caller orch cannot place is a session:
 // the least it can be, never the human by default.
-func CallerKindOf(ctx context.Context, db *store.Store, credential orchd.Caller) (types.CallerKind, error) {
+func CallerKindOf(ctx context.Context, thisHost hosts.Here, db *store.Store, credential orchd.Caller) (types.CallerKind, error) {
 	session := credential.Session
 	id := credential.Launch
 	if id.Set {
@@ -30,7 +31,7 @@ func CallerKindOf(ctx context.Context, db *store.Store, credential orchd.Caller)
 	if session != nil || id.Set {
 		return orchd.CallerKindSession, nil
 	}
-	return selfKindOf(ctx, db, credential)
+	return selfKindOf(ctx, thisHost, db, credential)
 }
 
 // launchClaimedBy reports whether the agent launched as id has claimed its row with this session.
@@ -44,8 +45,8 @@ func launchClaimedBy(ctx context.Context, db *store.Store, id types.AgentId, ses
 
 // selfKindOf is the kind of the agent whose process tree the caller runs in, or a session when there
 // is none.
-func selfKindOf(ctx context.Context, db *store.Store, credential orchd.Caller) (types.CallerKind, error) {
-	self, err := selfid.SelfIdentityOf(ctx, db, credential)
+func selfKindOf(ctx context.Context, thisHost hosts.Here, db *store.Store, credential orchd.Caller) (types.CallerKind, error) {
+	self, err := selfid.SelfIdentityOf(ctx, thisHost, db, credential)
 	if err != nil {
 		return "", err
 	}
@@ -63,8 +64,8 @@ func selfKindOf(ctx context.Context, db *store.Store, credential orchd.Caller) (
 }
 
 // RequireOperator returns an error unless the caller is the operator, the human's own terminal.
-func RequireOperator(ctx context.Context, db *store.Store, credential orchd.Caller, act string) error {
-	kind, err := CallerKindOf(ctx, db, credential)
+func RequireOperator(ctx context.Context, thisHost hosts.Here, db *store.Store, credential orchd.Caller, act string) error {
+	kind, err := CallerKindOf(ctx, thisHost, db, credential)
 	if err != nil {
 		return err
 	}

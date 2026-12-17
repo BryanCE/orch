@@ -6,6 +6,7 @@ import (
 
 	"github.com/BryanCE/orch/packages/orch-go/internal/agent"
 	"github.com/BryanCE/orch/packages/orch-go/internal/daemon/client"
+	"github.com/BryanCE/orch/packages/orch-go/internal/hosts"
 	"github.com/BryanCE/orch/packages/orch-go/internal/orchd"
 	"github.com/BryanCE/orch/packages/orch-go/internal/processidentity"
 	"github.com/BryanCE/orch/packages/orch-go/internal/processplace"
@@ -41,7 +42,7 @@ func requireOriginPeer(ctx context.Context, db *store.Store, request types.RpcRe
 
 // processHere is a process a peer asked about, as the OS here sees it: one on the host this orchd
 // greets peers as, or on another side of this same box.
-func processHere(process orchd.HostedProcess, here orchd.HostIdentity) (types.LocalProcess, error) {
+func processHere(thisHost hosts.Here, process orchd.HostedProcess, here orchd.HostIdentity) (types.LocalProcess, error) {
 	if process.Host == here.Id {
 		observed, err := processidentity.ObservedHere(process.Pid, process.StartToken)
 		if err != nil {
@@ -49,7 +50,7 @@ func processHere(process orchd.HostedProcess, here orchd.HostIdentity) (types.Lo
 		}
 		return observed, nil
 	}
-	local, err := processidentity.LocalProcessOf(process)
+	local, err := processidentity.LocalProcessOf(thisHost, process)
 	if err != nil {
 		return types.LocalProcess{}, err
 	}
@@ -67,16 +68,16 @@ type peerHandlers struct {
 }
 
 // NewPeerHandlers makes the peer methods.
-func NewPeerHandlers(here func() orchd.HostIdentity, reader agent.AgentReader, probe processidentity.InstanceProbe) peerHandlers {
+func NewPeerHandlers(thisHost hosts.Here, here func() orchd.HostIdentity, reader agent.AgentReader, probe processidentity.InstanceProbe) peerHandlers {
 	return peerHandlers{
-		PeerAlive: func(_ context.Context, params wire.PeerAliveParams, _ types.RpcEventEmitter, request types.RpcRequestContext) (wire.PeerAliveResult, error) {
-			return answerPeerAlive(here, probe, params, request)
+		PeerAlive: func(ctx context.Context, params wire.PeerAliveParams, _ types.RpcEventEmitter, request types.RpcRequestContext) (wire.PeerAliveResult, error) {
+			return answerPeerAlive(ctx, thisHost, here, probe, params, request)
 		},
 		PeerRead: func(ctx context.Context, params wire.PeerReadParams, _ types.RpcEventEmitter, request types.RpcRequestContext) (wire.PeerReadResult, error) {
 			if _, err := requireOriginPeer(ctx, reader.Store, request, types.AgentId(params.Key)); err != nil {
 				return wire.PeerReadResult{}, err
 			}
-			placed, err := processplace.PlaceHere(ctx, reader.Store, params.Key)
+			placed, err := processplace.PlaceHere(ctx, thisHost, reader.Store, params.Key)
 			if err != nil {
 				return wire.PeerReadResult{}, err
 			}
@@ -89,17 +90,17 @@ func NewPeerHandlers(here func() orchd.HostIdentity, reader agent.AgentReader, p
 }
 
 // answerPeerAlive answers whether each process a peer recorded on this host is still live.
-func answerPeerAlive(here func() orchd.HostIdentity, probe processidentity.InstanceProbe, params wire.PeerAliveParams, request types.RpcRequestContext) (wire.PeerAliveResult, error) {
+func answerPeerAlive(ctx context.Context, thisHost hosts.Here, here func() orchd.HostIdentity, probe processidentity.InstanceProbe, params wire.PeerAliveParams, request types.RpcRequestContext) (wire.PeerAliveResult, error) {
 	if _, err := requirePeer(request); err != nil {
 		return wire.PeerAliveResult{}, err
 	}
 	alive := make([]bool, 0, len(params.Processes))
 	for _, process := range params.Processes {
-		local, err := processHere(process, here())
+		local, err := processHere(thisHost, process, here())
 		if err != nil {
 			return wire.PeerAliveResult{}, err
 		}
-		alive = append(alive, processidentity.RecordedInstanceIsLive(local, probe))
+		alive = append(alive, processidentity.RecordedInstanceIsLive(ctx, local, probe))
 	}
 	return wire.PeerAliveResult{Alive: alive}, nil
 }

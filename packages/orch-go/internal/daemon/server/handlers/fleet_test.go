@@ -25,7 +25,7 @@ func TestRunOfAndAgentStatusOfMissing(t *testing.T) {
 func TestProcessLiveWithoutAProcess(t *testing.T) {
 	ctx, state := servertest.IdleState(t.Context(), t, t.TempDir())
 	db := state.Store.Get()
-	leaseTestAgent(t, ctx, db, "agent-a", orchd.Optional[string]{})
+	leaseTestAgent(ctx, t, db, "agent-a", orchd.Optional[string]{})
 	got, err := handlers.ProcessLive(ctx, state.Liveness, db, wire.ProcessLiveParams{Target: "agent-a"})
 	if err != nil || got.Live {
 		t.Fatalf("ProcessLive = %+v, %v", got, err)

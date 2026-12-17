@@ -2,9 +2,10 @@ package doctor_test
 
 import (
 	"context"
-	"github.com/BryanCE/orch/packages/orch-go/internal/daemon/server/doctor"
 	"strings"
 	"testing"
+
+	"github.com/BryanCE/orch/packages/orch-go/internal/daemon/server/doctor"
 
 	"github.com/BryanCE/orch/packages/orch-go/internal/backends/registry"
 	"github.com/BryanCE/orch/packages/orch-go/internal/orchd"
@@ -40,7 +41,7 @@ func TestCheckNotifiersFailsAnEntryMissingItsField(t *testing.T) {
 }
 
 func TestCheckNotifySinks(t *testing.T) {
-	if got := doctor.CheckNotifySinks(registry.NewRegistryOf(), nil, types.BinaryStatus{}); got.Status != types.CheckStatusOk || got.Detail != "no notify sinks configured" {
+	if got := doctor.CheckNotifySinks(t.Context(), registry.NewRegistryOf(), nil, types.BinaryStatus{}); got.Status != types.CheckStatusOk || got.Detail != "no notify sinks configured" {
 		t.Fatalf("no sinks = %+v", got)
 	}
 	bad := "not a url"
@@ -51,7 +52,7 @@ func TestCheckNotifySinks(t *testing.T) {
 		{ID: "webhook"},
 		{ID: "command"},
 	}}
-	got := doctor.CheckNotifySinks(registry.NewRegistryOf(), current, types.BinaryStatus{})
+	got := doctor.CheckNotifySinks(t.Context(), registry.NewRegistryOf(), current, types.BinaryStatus{})
 	if got.Status != types.CheckStatusWarn || got.Id != "notify-sinks" {
 		t.Fatalf("undeliverable sinks = %+v", got)
 	}
@@ -66,14 +67,14 @@ func TestCheckNotifySinks(t *testing.T) {
 		}
 	}
 	good := "https://example.com/hook"
-	ok := doctor.CheckNotifySinks(registry.NewRegistryOf(), &types.OrchSettings{Notify: []types.NotifyEntry{{ID: "webhook", URL: orchd.Some(good)}}}, types.BinaryStatus{})
+	ok := doctor.CheckNotifySinks(t.Context(), registry.NewRegistryOf(), &types.OrchSettings{Notify: []types.NotifyEntry{{ID: "webhook", URL: orchd.Some(good)}}}, types.BinaryStatus{})
 	if ok.Status != types.CheckStatusOk || ok.Detail != "1 configured sink, all deliverable" {
 		t.Fatalf("one good sink = %+v", ok)
 	}
 }
 
 func TestCheckNotificationsNamesItsCheck(t *testing.T) {
-	got := doctor.CheckNotifications(registry.NewRegistryOf(), types.BinaryStatus{})
+	got := doctor.CheckNotifications(t.Context(), registry.NewRegistryOf(), types.BinaryStatus{})
 	if got.Id != "notifications" || got.Label != "Desktop notifications" {
 		t.Fatalf("notifications = %+v", got)
 	}

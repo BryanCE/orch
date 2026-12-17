@@ -4,6 +4,7 @@ import (
 	"context"
 	"time"
 
+	"github.com/BryanCE/orch/packages/orch-go/internal/hosts"
 	"github.com/BryanCE/orch/packages/orch-go/internal/orchd"
 	"github.com/BryanCE/orch/packages/orch-go/internal/processplace"
 	"github.com/BryanCE/orch/packages/orch-go/internal/store"
@@ -13,12 +14,13 @@ import (
 
 // storeRecords keeps the agent records in orchd's store.
 type storeRecords struct {
-	db func() *store.Store
+	db       func() *store.Store
+	thisHost hosts.Here
 }
 
 // Records is the agent records a backend reads and writes, kept in the Book's store.
 func (book *Book) Records() *types.AgentRecords {
-	records := storeRecords{db: book.db}
+	records := storeRecords{db: book.db, thisHost: book.liveness.Here()}
 	return &types.AgentRecords{
 		RegisterSpawned: records.registerSpawned,
 		RecordRelaunch:  records.recordRelaunch,
@@ -28,13 +30,13 @@ func (book *Book) Records() *types.AgentRecords {
 }
 
 func (r storeRecords) registerSpawned(ctx context.Context, input types.SpawnRegistration) error {
-	_, err := registration.RegisterSpawnedAgent(ctx, r.db(), input)
+	_, err := registration.RegisterSpawnedAgent(ctx, r.thisHost, r.db(), input)
 	return err
 }
 
 func (r storeRecords) recordRelaunch(ctx context.Context, key string, process types.ProcessInstance, handle string, at time.Time) error {
 	db := r.db()
-	agent, err := processplace.PlaceHere(ctx, db, key)
+	agent, err := processplace.PlaceHere(ctx, r.thisHost, db, key)
 	if err != nil {
 		return err
 	}
@@ -54,7 +56,7 @@ func (r storeRecords) recordedHandle(ctx context.Context, agent types.HereAgent)
 }
 
 func (r storeRecords) paneHandle(ctx context.Context, id string, backend types.BackendId) orchd.Optional[string] {
-	pane, err := processplace.HerePane(ctx, r.db(), id, nil)
+	pane, err := processplace.HerePane(ctx, r.thisHost, r.db(), id, nil)
 	if err != nil || pane == nil || !pane.Plexer.Set || pane.Plexer.Value != string(backend) {
 		return orchd.Optional[string]{}
 	}

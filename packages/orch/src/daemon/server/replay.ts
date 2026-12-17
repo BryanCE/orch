@@ -29,10 +29,10 @@ function buffered(rows: readonly StoredEvent[]): BufferedEvent[] {
 export const REPLAY_WINDOW = 1_000;
 
 export class ReplayBuffer {
-  constructor(private readonly orchDir: OrchDir) {}
+  constructor(private readonly orchDir: OrchDir, private readonly now: () => number) {}
 
   push(event: NotifyEvent): BufferedEvent {
-    const stored = appendEvent(this.orchDir, Date.now(), event);
+    const stored = appendEvent(this.orchDir, this.now(), event);
     return { event, seq: stored.seq };
   }
 

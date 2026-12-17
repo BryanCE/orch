@@ -107,7 +107,7 @@ func (d *daemonLink) Identify(ctx context.Context, harness string, sessionToken 
 		return d.registerHarnessSession(ctx, session)
 	}
 	if token.Set {
-		if err := d.stageLaunchClaim(session, credential, token); err != nil {
+		if err := d.stageLaunchClaim(ctx, session, credential, token); err != nil {
 			return orchd.Optional[string]{}, err
 		}
 	}
@@ -116,7 +116,7 @@ func (d *daemonLink) Identify(ctx context.Context, harness string, sessionToken 
 
 // registerHarnessSession asks orchd to register the session and returns the id it assigns.
 func (d *daemonLink) registerHarnessSession(ctx context.Context, session *client.HarnessSession) (orchd.Optional[string], error) {
-	claim, err := client.SessionClaim(os.Getenv, d.orchDir, "", session)
+	claim, err := client.SessionClaim(ctx, os.Getenv, d.orchDir, "", session)
 	if err != nil {
 		return orchd.Optional[string]{}, err
 	}
@@ -138,8 +138,8 @@ func (d *daemonLink) registerHarnessSession(ctx context.Context, session *client
 }
 
 // stageLaunchClaim keeps the session claim, carrying the launch credential and session token, for attach.
-func (d *daemonLink) stageLaunchClaim(session *client.HarnessSession, credential orchd.Optional[string], token orchd.Optional[string]) error {
-	claim, err := client.SessionClaim(os.Getenv, d.orchDir, "", session)
+func (d *daemonLink) stageLaunchClaim(ctx context.Context, session *client.HarnessSession, credential orchd.Optional[string], token orchd.Optional[string]) error {
+	claim, err := client.SessionClaim(ctx, os.Getenv, d.orchDir, "", session)
 	if err != nil {
 		return err
 	}

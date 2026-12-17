@@ -20,6 +20,7 @@ import (
 	"github.com/BryanCE/orch/packages/orch-go/internal/daemon/server/spawn/project"
 	"github.com/BryanCE/orch/packages/orch-go/internal/daemon/server/tabs"
 	"github.com/BryanCE/orch/packages/orch-go/internal/entities"
+	"github.com/BryanCE/orch/packages/orch-go/internal/hosts"
 	orchlog "github.com/BryanCE/orch/packages/orch-go/internal/log"
 	"github.com/BryanCE/orch/packages/orch-go/internal/orchd"
 	"github.com/BryanCE/orch/packages/orch-go/internal/policy/placement"
@@ -80,7 +81,7 @@ func spawner(ctx context.Context, state *server.DaemonState, caller *orchd.Calle
 	if caller == nil {
 		return admission.CallerSelf{}, refusal.NewSpawnRefusalError("a spawn names its caller; this request carried no credential")
 	}
-	return self.CallerSelf(ctx, state.Store.Get(), state.Presence, self.CallerSelfParams{Caller: *caller})
+	return self.CallerSelf(ctx, state.Here, state.Store.Get(), state.Presence, self.CallerSelfParams{Caller: *caller})
 }
 
 // callerEnvironment returns the caller's recorded place: every spawn starts from where the caller is.
@@ -287,10 +288,10 @@ func firstWork(plan spawn.SpawnAgentPlan, context orchd.WorkerCallerContext) (or
 
 // assertHeadlessCapacity rules on capacity. A host's total is its own: agents bound for a linked
 // host are counted and ruled on there.
-func assertHeadlessCapacity(settingsFile types.OrchSettings, settings spawn.SpawnSettings, space orchd.Optional[string], fleet admission.LiveFleet) error {
+func assertHeadlessCapacity(thisHost hosts.Here, settingsFile types.OrchSettings, settings spawn.SpawnSettings, space orchd.Optional[string], fleet admission.LiveFleet) error {
 	count := int64(len(settings.Agents))
 	if settings.Host == nil {
-		return admission.AssertSpawnCapacity(settingsFile, space, count, fleet.Views, fleet.Presence)
+		return admission.AssertSpawnCapacity(thisHost, settingsFile, space, count, fleet.Views, fleet.Presence)
 	}
 	return admission.AssertSpaceCapacity(settingsFile, space, count, fleet.Views, fleet.Presence)
 }
@@ -301,12 +302,12 @@ func fleetSettings(settings spawn.SpawnSettings) types.OrchSettings {
 }
 
 // admit loads the live fleet and applies the spawn policy.
-func admit(ctx context.Context, db *store.Store, book *presence.Book, settingsFile types.OrchSettings, space orchd.Optional[string], count int64, callerID orchd.Optional[string]) (admission.LiveFleet, error) {
+func admit(ctx context.Context, thisHost hosts.Here, db *store.Store, book *presence.Book, settingsFile types.OrchSettings, space orchd.Optional[string], count int64, callerID orchd.Optional[string]) (admission.LiveFleet, error) {
 	fleet, err := admission.LiveFleetOf(ctx, db, book)
 	if err != nil {
 		return admission.LiveFleet{}, err
 	}
-	if err := admission.AssertSpawnPolicy(settingsFile, space, count, fleet.Views, fleet.Presence, callerID); err != nil {
+	if err := admission.AssertSpawnPolicy(thisHost, settingsFile, space, count, fleet.Views, fleet.Presence, callerID); err != nil {
 		return admission.LiveFleet{}, err
 	}
 	return fleet, nil
@@ -337,15 +338,15 @@ func executeHeadlessSpawn(ctx context.Context, state *server.DaemonState, proces
 	// Headless agents have no placement environment; without an explicit space, use NULL rather
 	// than inventing a space that the caller's environment does not belong to.
 	space := settings.Space
-	fleet, err := admit(ctx, db, state.Presence, settingsFile, space, int64(len(settings.Agents)), caller.Id)
+	fleet, err := admit(ctx, state.Here, db, state.Presence, settingsFile, space, int64(len(settings.Agents)), caller.Id)
 	if err != nil {
 		return spawnResult{}, err
 	}
-	if err := assertHeadlessCapacity(settingsFile, settings, space, fleet); err != nil {
+	if err := assertHeadlessCapacity(state.Here, settingsFile, settings, space, fleet); err != nil {
 		return spawnResult{}, err
 	}
 	maySpawn := placement.MaySpawnBelow(caller.Depth, settingsFile.Fleet.MaxDepth)
-	viewers, err := spawn.PlanViewers(ctx, spawn.ViewerPlanRequest{Services: services, Backends: state.Backends, Store: db, Settings: settings, Environment: environment, Actor: caller.Id, Guard: guardOf(state)})
+	viewers, err := spawn.PlanViewers(ctx, state.Here, spawn.ViewerPlanRequest{Services: services, Backends: state.Backends, Store: db, Settings: settings, Environment: environment, Actor: caller.Id, Guard: guardOf(state)})
 	if err != nil {
 		return entities.ErrorValue[spawnResult](err)
 	}
@@ -359,7 +360,7 @@ func executeHeadlessSpawn(ctx context.Context, state *server.DaemonState, proces
 	}
 	panes := map[string]string{}
 	if viewers != nil {
-		host, err := spawn.ViewerHost(settings)
+		host, err := spawn.ViewerHost(state.Here, settings)
 		if err != nil {
 			return spawnResult{}, err
 		}
@@ -374,7 +375,7 @@ func executeHeadlessSpawn(ctx context.Context, state *server.DaemonState, proces
 
 // prepareHeadlessAgent plans one named headless agent and, when it has a form, prepares its workspace.
 // On another host, --dir names a directory there: nothing here is made or trusted for it.
-func prepareHeadlessAgent(state *server.DaemonState, process spawn.Process, settings spawn.SpawnSettings, name string) (spawn.SpawnAgentPlan, string, *types.AgentWorktree, error) {
+func prepareHeadlessAgent(ctx context.Context, state *server.DaemonState, process spawn.Process, settings spawn.SpawnSettings, name string) (spawn.SpawnAgentPlan, string, *types.AgentWorktree, error) {
 	plan, err := planFor(settings, name)
 	if err != nil {
 		return spawn.SpawnAgentPlan{}, "", nil, err
@@ -385,7 +386,7 @@ func prepareHeadlessAgent(state *server.DaemonState, process spawn.Process, sett
 		if err != nil {
 			return spawn.SpawnAgentPlan{}, "", nil, err
 		}
-		workspace, err := spawn.PrepareWorkspace(process, settings.Cwd, settings.Worktree, name, adapter)
+		workspace, err := spawn.PrepareWorkspace(ctx, process, settings.Cwd, settings.Worktree, name, adapter)
 		if err != nil {
 			return spawn.SpawnAgentPlan{}, "", nil, err
 		}
@@ -401,14 +402,14 @@ func launchHeadlessNames(ctx context.Context, state *server.DaemonState, process
 	services := state.Services
 	created := []orchd.SpawnCreatedAgent{}
 	for _, name := range names {
-		plan, cwd, worktree, err := prepareHeadlessAgent(state, process, settings, name)
+		plan, cwd, worktree, err := prepareHeadlessAgent(ctx, state, process, settings, name)
 		if err != nil {
 			return nil, err
 		}
 		launched, err := launchHeadless(ctx, state, params, caller, settings, plan, name, cwd, directory, worktree, maySpawn)
 		if err != nil {
 			message := err.Error()
-			spawn.DiscardUnusedWorkspace(process, services.Logger, settings.Worktree, worktree)
+			spawn.DiscardUnusedWorkspace(ctx, process, services.Logger, settings.Worktree, worktree)
 			services.Logger.Error("spawn.failed", orchlog.Text("backend", settings.Backend), orchlog.Text("name", name), orchlog.Text("error", message))
 			notes.Push(settings.Backend + " spawn failed for " + name + ": " + message)
 			break
@@ -509,7 +510,7 @@ func prepareAgents(ctx context.Context, state *server.DaemonState, process spawn
 	fail := func(err error) ([]types.PreparedAgent, error) {
 		// No tab exists yet, so a fleet that cannot get all its worktrees leaves none behind.
 		for _, item := range prepared {
-			spawn.DiscardUnusedWorkspace(process, state.Services.Logger, settings.Worktree, item.Worktree)
+			spawn.DiscardUnusedWorkspace(ctx, process, state.Services.Logger, settings.Worktree, item.Worktree)
 		}
 		return nil, err
 	}
@@ -526,13 +527,13 @@ func prepareAgents(ctx context.Context, state *server.DaemonState, process spawn
 		if err != nil {
 			return fail(err)
 		}
-		workspace, err := spawn.PrepareWorkspace(process, settings.Cwd, settings.Worktree, name, adapter)
+		workspace, err := spawn.PrepareWorkspace(ctx, process, settings.Cwd, settings.Worktree, name, adapter)
 		if err != nil {
 			return fail(err)
 		}
 		key, err := shared.MintAgentId()
 		if err != nil {
-			spawn.DiscardUnusedWorkspace(process, state.Services.Logger, settings.Worktree, workspace.Worktree)
+			spawn.DiscardUnusedWorkspace(ctx, process, state.Services.Logger, settings.Worktree, workspace.Worktree)
 			return fail(err)
 		}
 		form := plan.Form
@@ -683,7 +684,7 @@ func launchOne(ctx context.Context, state *server.DaemonState, item types.Prepar
 	thinking := plan.Thinking
 	group := where.groupID
 	key := item.Key
-	return spawn.SpawnOneIntoTab(ctx, state.Store.Get(), state.Presence, &state.Waits.Agent, daemonContext(state), types.TabSpawnSpec{
+	return spawn.SpawnOneIntoTab(ctx, state.Here, state.Store.Get(), state.Presence, &state.Waits.Agent, daemonContext(state), types.TabSpawnSpec{
 		PrepareTerminal: server.TerminalPreparer(state),
 		Backend:         where.backend, Adapter: adapter, AdapterId: plan.Adapter, Name: item.Name, Cwd: item.Cwd, Space: where.space, Workspace: where.workspace, Group: string(group),
 		Project: projectDir,
@@ -737,7 +738,7 @@ func placeSpawn(ctx context.Context, state *server.DaemonState, settings spawn.S
 		return types.SpawnPlacement{}, err
 	}
 	// No space is NULL, never "": a sentinel string is a space name nobody created.
-	if err := admission.AssertSpawnCapacity(settingsFile, placement.Space, int64(len(settings.Agents)), fleet.Views, fleet.Presence); err != nil {
+	if err := admission.AssertSpawnCapacity(state.Here, settingsFile, placement.Space, int64(len(settings.Agents)), fleet.Views, fleet.Presence); err != nil {
 		return types.SpawnPlacement{}, err
 	}
 	return placement, nil
@@ -817,7 +818,7 @@ func spawnIntoNewTab(ctx context.Context, state *server.DaemonState, process spa
 	}
 	for _, item := range prepared {
 		if !launched[item.Key] {
-			spawn.DiscardUnusedWorkspace(process, state.Services.Logger, settings.Worktree, item.Worktree)
+			spawn.DiscardUnusedWorkspace(ctx, process, state.Services.Logger, settings.Worktree, item.Worktree)
 		}
 	}
 	if len(created) == 0 {
@@ -863,7 +864,7 @@ func planCallerSpawn(ctx context.Context, state *server.DaemonState, params wire
 	if err != nil {
 		return spawn.SpawnSettings{}, err
 	}
-	if err := admission.AdmitSpawn(settings0); err != nil {
+	if err := admission.AdmitSpawn(state.Here, settings0); err != nil {
 		return spawn.SpawnSettings{}, err
 	}
 	return settings0, nil
@@ -945,7 +946,7 @@ func SpawnAgents(ctx context.Context, state *server.DaemonState, process spawn.P
 	if !space.Set {
 		space = caller.Space
 	}
-	if _, err := admit(ctx, db, state.Presence, settingsFile, space, int64(len(params.Agents)), caller.Id); err != nil {
+	if _, err := admit(ctx, state.Here, db, state.Presence, settingsFile, space, int64(len(params.Agents)), caller.Id); err != nil {
 		return spawnResult{}, err
 	}
 	environment, err := callerEnvironment(caller)
@@ -1166,7 +1167,7 @@ func resolveTileTarget(ctx context.Context, state *server.DaemonState, params wi
 	// `tab.workspace` is the plexer's coordinate; orch's space is the caller's own, and the two are
 	// never interchanged.
 	space := caller.Space
-	if err := admission.AssertSpawnCapacity(settingsFile, space, 1, fleet.Views, fleet.Presence); err != nil {
+	if err := admission.AssertSpawnCapacity(state.Here, settingsFile, space, 1, fleet.Views, fleet.Presence); err != nil {
 		return tileTarget{}, err
 	}
 	tabName := tab.Label.Else(tab.Id).Value
@@ -1186,7 +1187,7 @@ func spawnTileAgent(ctx context.Context, state *server.DaemonState, process spaw
 	if err != nil {
 		return orchd.SpawnCreatedAgent{}, types.TabSpawnSpec{}, err
 	}
-	workspace, err := spawn.PrepareWorkspace(process, params.Cwd, intent, agent.Name, target.adapter)
+	workspace, err := spawn.PrepareWorkspace(ctx, process, params.Cwd, intent, agent.Name, target.adapter)
 	if err != nil {
 		return orchd.SpawnCreatedAgent{}, types.TabSpawnSpec{}, err
 	}
@@ -1217,9 +1218,9 @@ func spawnTileAgent(ctx context.Context, state *server.DaemonState, process spaw
 		Spawner:   caller.Id,
 		Owner:     caller.Id,
 	}
-	created, err := spawn.SpawnOneIntoTab(ctx, state.Store.Get(), state.Presence, &state.Waits.Agent, daemonContext(state), spec)
+	created, err := spawn.SpawnOneIntoTab(ctx, state.Here, state.Store.Get(), state.Presence, &state.Waits.Agent, daemonContext(state), spec)
 	if err != nil {
-		spawn.DiscardUnusedWorkspace(process, state.Services.Logger, intent, workspace.Worktree)
+		spawn.DiscardUnusedWorkspace(ctx, process, state.Services.Logger, intent, workspace.Worktree)
 		return orchd.SpawnCreatedAgent{}, types.TabSpawnSpec{}, refusal.NewSpawnRefusalError("tile failed: " + err.Error())
 	}
 	return created, spec, nil

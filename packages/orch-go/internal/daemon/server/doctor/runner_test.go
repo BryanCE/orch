@@ -3,15 +3,17 @@ package doctor_test
 import (
 	"context"
 	"errors"
+	"reflect"
+	"testing"
+	"time"
+
 	"github.com/BryanCE/orch/packages/orch-go/internal/backends/registry"
 	"github.com/BryanCE/orch/packages/orch-go/internal/daemon/server/doctor"
+	"github.com/BryanCE/orch/packages/orch-go/internal/hosts/hoststest"
 	"github.com/BryanCE/orch/packages/orch-go/internal/orchd"
 	testprobe "github.com/BryanCE/orch/packages/orch-go/internal/processidentity/processtest"
 	"github.com/BryanCE/orch/packages/orch-go/internal/processplace"
 	"github.com/BryanCE/orch/packages/orch-go/internal/store/storetest"
-	"reflect"
-	"testing"
-	"time"
 
 	"github.com/BryanCE/orch/packages/orch-go/internal/presence"
 	orchsettings "github.com/BryanCE/orch/packages/orch-go/internal/settings"
@@ -166,12 +168,12 @@ func TestRunDoctorWithNoSettingsReportsEveryCheckItCanRun(t *testing.T) {
 	handler := orchsettings.CreateSettingsHandler(reg, orchsettings.FileSettingsManager(reg, types.OrchDir(dir)), func(string) {})
 	t.Cleanup(handler.Stop)
 	services := doctor.WithSettingsRegistry(doctor.DoctorContext{
-		OrchDir: types.OrchDir(dir), SettingsFor: handler.ForProject, Project: t.TempDir(), Store: db, Presence: presence.NewBook(handle, types.OrchDir(dir), processplace.NewLiveness(testprobe.Process{}, handle), func(error) {}), Backends: registry.NewRegistryOf(), Lookup: none, HostOS: "linux",
-		Getenv: func(string) string { return "" }, TempDir: t.TempDir(), Home: t.TempDir(),
+		OrchDir: types.OrchDir(dir), SettingsFor: handler.ForProject, Project: t.TempDir(), Store: db, Presence: presence.NewBook(handle, types.OrchDir(dir), processplace.NewLiveness(hoststest.Here(t), testprobe.Process{}, handle), func(error) {}), Backends: registry.NewRegistryOf(), Lookup: none, HostOS: "linux",
+		Getenv: func(string) string { return "" }, Environ: func() []string { return nil }, TempDir: t.TempDir(), Home: t.TempDir(),
 		Alive: func(int64) bool { return false }, Now: time.Now,
 		CommandNames: func() ([]string, error) { return nil, nil },
 	}, reg)
-	results, err := doctor.RunDoctor(ctx, processplace.NewLiveness(testprobe.Process{}, handle), services)
+	results, err := doctor.RunDoctor(ctx, hoststest.Here(t), processplace.NewLiveness(hoststest.Here(t), testprobe.Process{}, handle), services)
 	if err != nil {
 		t.Fatal(err)
 	}

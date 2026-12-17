@@ -5,9 +5,7 @@ import { Type, type TSchema } from "typebox";
 import { term } from "../policy/vocabulary.ts";
 import { modelSpec } from "../policy/thinking.ts";
 import { recipientLabel } from "../recipient.ts";
-import { callerCredential } from "../identity/credential.ts";
-import { launchCredential } from "../identity/launch.ts";
-import { isRecord, optionalString, projectRoot } from "../util.ts";
+import { isRecord, optionalString } from "../util.ts";
 import { truncate } from "../text.ts";
 // Type-only: erased at compile time, so it creates no runtime edge back to
 // presence.ts (which imports this module's peer operations).
@@ -27,13 +25,13 @@ function peerModel(status: unknown): string | undefined {
 // escape and nothing to split apart. So the presence directory name IS the key,
 // with no encoding step either way (see src/presence/store.ts).
 async function peerViewFor(daemon: DaemonLink, ownKey: string, keys: string[], allSpaces: boolean): Promise<PeerView | undefined> {
-  const answer = await daemon.ask("peer-view", { ownKey, keys, allSpaces, projectRoot: projectRoot() });
+  const answer = await daemon.ask("peer-view", { ownKey, keys, allSpaces, projectRoot: daemon.project() });
   return answer;
 }
 
 async function livePeers(daemon: DaemonLink, ownKey: string, allSpaces = false): Promise<{ peers: Peer[]; view: PeerView } | undefined> {
   try {
-    const view = await daemon.ask("peer-view", { ownKey, keys: [], allSpaces, projectRoot: projectRoot() });
+    const view = await daemon.ask("peer-view", { ownKey, keys: [], allSpaces, projectRoot: daemon.project() });
     // The daemon owns enumeration and liveness; request the fleet through its
     // canonical peer-view response rather than inspecting presence locally.
     if (view === undefined) return undefined;
@@ -76,7 +74,7 @@ interface Spawner {
 
 /** This agent's spawner, from orch's record of its provenance. */
 async function ownSpawner(daemon: DaemonLink): Promise<Spawner | undefined> {
-  const view = (await daemon.ask("self", { caller: callerCredential() }))?.view;
+  const view = (await daemon.ask("self", { caller: daemon.caller() }))?.view;
   if (!view?.spawnedBy) return undefined;
   return { key: view.spawnedBy, name: view.spawnedByName };
 }
@@ -185,7 +183,7 @@ export async function peerSummaries(daemon: DaemonLink, ownKey: string, allSpace
 export async function sendPeerMessage(daemon: DaemonLink, target: string, text: string, ownKey: string, allSpaces = false): Promise<string> {
   const resolved = await resolvePeer(daemon, target, ownKey, allSpaces);
   if ("error" in resolved) return resolved.error;
-  const response = await daemon.ask("message", { target: resolved.peer.key, text, caller: callerCredential() });
+  const response = await daemon.ask("message", { target: resolved.peer.key, text, caller: daemon.caller() });
   if (response === undefined) return "error: daemon unreachable; message not sent";
   // The sender knows a peer by its name and harness, not by the transport key that routed there.
   const label = recipientLabel({
@@ -318,7 +316,7 @@ export function registerPeerTools(harness: HarnessApi, presence: AgentPresence, 
   }, "error: unable to list peer agents", async (params, ownKey) => JSON.stringify(await peerSummaries(daemon, ownKey, params.all_spaces === true)));
 
   // A spawned agent may reply; whether its spawner is live is the daemon's answer at send time.
-  if (launchCredential() !== null) {
+  if (daemon.launchKey() !== null) {
     registerPeerTool<OrchSendParams>({
       name: "orch_send",
       label: `Send to ${term("orch")} Agent`,

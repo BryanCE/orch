@@ -573,7 +573,7 @@ describe("driving an agent wherever it runs", () => {
       form: "tui", key: "foreign-orch", harnessId: "pi", placed: false, cwd: "/tmp", project: null, name: "foreign-orch", model: "openai/gpt-5.6", spawner: null,
       process: { host: hostIdentity().id, pid: process.pid, startToken: processStartToken(process.pid) ?? null }, 
     });
-    acquireLease(near.orchDir, key, "foreign-orch");
+    acquireLease(near.orchDir, key, "foreign-orch", Date.now());
     const aborted = await abortAnywhere(near.state, { target: key, actor: "someone-else" });
     // The far agent is headless: no pane, so the far orchd answers why abort does not apply.
     expect(aborted).toEqual({ outcome: "answer", reason: "no-pane", text: `${key} has no pane; abort does not apply.` });

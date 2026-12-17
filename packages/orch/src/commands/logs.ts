@@ -16,7 +16,7 @@ function logLevel(invocation: CommandAt, value: string): LogLevel {
 }
 
 /** The options as typed; `agent` is still the target the caller named, not a minted id. */
-export function parseLogOptions(args: string[], now = Date.now()): LogOptions {
+export function parseLogOptions(args: string[], now: number): LogOptions {
   const invocation = parseCommand("logs", args);
   const { flags, positional } = invocation;
   if (positional.length > 0) throw usageError(invocation);
@@ -51,7 +51,7 @@ async function selectedRecords(services: Services, options: LogOptions): Promise
 }
 
 export async function cmdLogs(services: Services, args: string[]): Promise<void> {
-  const options = parseLogOptions(args);
+  const options = parseLogOptions(args, services.machine.now());
   const { host, records } = await selectedRecords(services, options);
   if (options.json) for (const record of records) process.stdout.write(`${JSON.stringify(record)}\n`);
   else {

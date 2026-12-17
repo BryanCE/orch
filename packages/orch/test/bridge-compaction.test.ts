@@ -8,7 +8,7 @@ import type { HarnessApi, HarnessCompactOptions, HarnessContext, HarnessEventHan
 
 const orchDir = tempOrchDir("orch-bridge-compaction-");
 writeSettingsFixture(orchDir, { workers: { compact_at_tokens: { pi: { "openai-codex/gpt-5.6-luna": 100_000 } } } });
-const settings = fileSettingsManager(orchDir);
+const settings = fileSettingsManager(orchDir, Date.now);
 afterAll(() => removeTempDir(orchDir));
 
 /** A harness that keeps its turn_end handler, and a context whose usage and model the test sets. */

@@ -87,7 +87,7 @@ export function enqueueTask(dir: OrchDir, input: NewTask): void {
     scopeAgentId: "scopeAgentId" in input ? input.scopeAgentId : null,
     scopePackId: "scopePackId" in input ? input.scopePackId : null,
     scopeSpaceId: "scopeSpaceId" in input ? input.scopeSpaceId : null,
-    createdAt: input.createdAt ?? Date.now(),
+    createdAt: input.createdAt,
   }).run();
 }
 
@@ -118,7 +118,7 @@ export function deleteUnrunnableTask(dir: OrchDir, taskId: string): boolean {
   return true;
 }
 
-export function insertAttempt(dir: OrchDir, taskId: string, agentId: string, dispatchId: string, since = Date.now()): void {
+export function insertAttempt(dir: OrchDir, taskId: string, agentId: string, dispatchId: string, since: number): void {
   orm(dir).insert(taskAttempts).values({ taskId, since, agentId, dispatchId }).run();
 }
 
@@ -151,7 +151,7 @@ export function settleAttempt(
     .run(), "open task attempt not found");
 }
 
-export function insertCancellation(dir: OrchDir, taskId: string, cancelledBy: string, cancelledAt = Date.now()): void {
+export function insertCancellation(dir: OrchDir, taskId: string, cancelledBy: string, cancelledAt: number): void {
   orm(dir).insert(taskCancellations).values({ taskId, cancelledAt, cancelledBy }).run();
 }
 
@@ -306,11 +306,11 @@ function intakenSpacesOf(dir: OrchDir, packId: string): string[] {
     .where(and(eq(packIntakes.packId, packId), isNull(packIntakes.until))).all().map((row) => row.spaceId);
 }
 
-export function openIntake(dir: OrchDir, packId: string, spaceId: string, since = Date.now()): void {
+export function openIntake(dir: OrchDir, packId: string, spaceId: string, since: number): void {
   orm(dir).insert(packIntakes).values({ packId, spaceId, since }).run();
 }
 
-export function closeIntake(dir: OrchDir, packId: string, spaceId: string, until = Date.now()): void {
+export function closeIntake(dir: OrchDir, packId: string, spaceId: string, until: number): void {
   orm(dir).update(packIntakes).set({ until })
     .where(and(eq(packIntakes.packId, packId), eq(packIntakes.spaceId, spaceId), isNull(packIntakes.until))).run();
 }

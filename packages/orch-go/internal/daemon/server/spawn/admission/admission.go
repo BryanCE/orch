@@ -77,11 +77,11 @@ func capacitySettings(settings types.OrchSettings) policy.CapacitySettings {
 // livePackMembers counts the live members of the spawner's pack, the spawner itself included. A
 // bare operator session has no pack: its scope is the space it spawns into, and with no space
 // named it fills nothing but the fleet it asks for.
-func livePackMembers(settings types.OrchSettings, space orchd.Optional[string], views map[string]orchd.AgentView, presenceByID map[string]*orchd.PresenceEntry, packRoot orchd.Optional[string]) (float64, error) {
+func livePackMembers(thisHost hosts.Here, settings types.OrchSettings, space orchd.Optional[string], views map[string]orchd.AgentView, presenceByID map[string]*orchd.PresenceEntry, packRoot orchd.Optional[string]) (float64, error) {
 	if !packRoot.Set && !space.Set {
 		return 1, nil
 	}
-	host, err := hosts.HostIdentity()
+	host, err := thisHost.Identity()
 	if err != nil {
 		return 0, err
 	}
@@ -108,7 +108,7 @@ func livePackMembers(settings types.OrchSettings, space orchd.Optional[string], 
 
 // spawnPolicyError returns a spawn policy refusal without allocating a handle, worktree, or queue entry.
 // It is absent when the spawn fits.
-func spawnPolicyError(settings types.OrchSettings, space orchd.Optional[string], requested int64, views map[string]orchd.AgentView, presenceByID map[string]*orchd.PresenceEntry, spawnerID orchd.Optional[string]) (orchd.Optional[string], error) {
+func spawnPolicyError(thisHost hosts.Here, settings types.OrchSettings, space orchd.Optional[string], requested int64, views map[string]orchd.AgentView, presenceByID map[string]*orchd.PresenceEntry, spawnerID orchd.Optional[string]) (orchd.Optional[string], error) {
 	// Depth is read off the ONE provenance walk (`policy/provenance.go`); the pack root is the fact
 	// the store already holds (`agents.root_agent_id`), so nothing here re-derives what a row
 	// states. A spawner with no row of its own (a self-registered orch) is its own root at depth 0.
@@ -130,7 +130,7 @@ func spawnPolicyError(settings types.OrchSettings, space orchd.Optional[string],
 		}
 		packRoot = orchd.Some(root)
 	}
-	live, err := livePackMembers(settings, space, views, presenceByID, packRoot)
+	live, err := livePackMembers(thisHost, settings, space, views, presenceByID, packRoot)
 	if err != nil {
 		return orchd.Optional[string]{}, err
 	}
@@ -143,8 +143,8 @@ func spawnPolicyError(settings types.OrchSettings, space orchd.Optional[string],
 }
 
 // AssertSpawnPolicy refuses a spawn the policy refuses.
-func AssertSpawnPolicy(settings types.OrchSettings, space orchd.Optional[string], requested int64, views map[string]orchd.AgentView, presenceByID map[string]*orchd.PresenceEntry, spawnerID orchd.Optional[string]) error {
-	refused, err := spawnPolicyError(settings, space, requested, views, presenceByID, spawnerID)
+func AssertSpawnPolicy(thisHost hosts.Here, settings types.OrchSettings, space orchd.Optional[string], requested int64, views map[string]orchd.AgentView, presenceByID map[string]*orchd.PresenceEntry, spawnerID orchd.Optional[string]) error {
+	refused, err := spawnPolicyError(thisHost, settings, space, requested, views, presenceByID, spawnerID)
 	if err != nil {
 		return err
 	}
@@ -181,8 +181,8 @@ func AssertSpaceCapacity(settings types.OrchSettings, space orchd.Optional[strin
 
 // assertHostCapacity refuses a spawn that would put this host past `fleet.max_agents_total`. The
 // limit is this host's own: it counts the agents that run here, and only this host's orchd rules on it.
-func assertHostCapacity(settings types.OrchSettings, requested int64, views map[string]orchd.AgentView, presenceByID map[string]*orchd.PresenceEntry) error {
-	host, err := hosts.HostIdentity()
+func assertHostCapacity(thisHost hosts.Here, settings types.OrchSettings, requested int64, views map[string]orchd.AgentView, presenceByID map[string]*orchd.PresenceEntry) error {
+	host, err := thisHost.Identity()
 	if err != nil {
 		return err
 	}
@@ -195,10 +195,10 @@ func assertHostCapacity(settings types.OrchSettings, requested int64, views map[
 
 // assertHostMemory refuses a spawn while this host is under `fleet.min_free_memory_mb`. The memory
 // is this host's, so the refusal names it: the asker may be another host's orchd.
-func assertHostMemory(settings types.OrchSettings) error {
+func assertHostMemory(thisHost hosts.Here, settings types.OrchSettings) error {
 	lowMemory := policy.MemoryRefusal(settings, policy.AvailableMemoryMb())
 	if lowMemory != nil && *lowMemory != "" {
-		host, err := hosts.HostIdentity()
+		host, err := thisHost.Identity()
 		if err != nil {
 			return err
 		}
@@ -208,25 +208,25 @@ func assertHostMemory(settings types.OrchSettings) error {
 }
 
 // AssertSpawnCapacity rules on the space cap and this host's total, for agents that will run here.
-func AssertSpawnCapacity(settings types.OrchSettings, space orchd.Optional[string], requested int64, views map[string]orchd.AgentView, presenceByID map[string]*orchd.PresenceEntry) error {
+func AssertSpawnCapacity(thisHost hosts.Here, settings types.OrchSettings, space orchd.Optional[string], requested int64, views map[string]orchd.AgentView, presenceByID map[string]*orchd.PresenceEntry) error {
 	if err := AssertSpaceCapacity(settings, space, requested, views, presenceByID); err != nil {
 		return err
 	}
-	return assertHostCapacity(settings, requested, views, presenceByID)
+	return assertHostCapacity(thisHost, settings, requested, views, presenceByID)
 }
 
 // AssertHostAdmits rules on this host's own limits, for agents another host's orchd asked it to
 // run: its memory floor and its agent total. The asking orchd ruled on depth, pack and space; it
 // cannot rule on these, because they are this host's settings and this host's agents.
-func AssertHostAdmits(ctx context.Context, db *store.Store, book *presence.Book, settings types.OrchSettings, requested int64) error {
-	if err := assertHostMemory(settings); err != nil {
+func AssertHostAdmits(ctx context.Context, thisHost hosts.Here, db *store.Store, book *presence.Book, settings types.OrchSettings, requested int64) error {
+	if err := assertHostMemory(thisHost, settings); err != nil {
 		return err
 	}
 	fleet, err := LiveFleetOf(ctx, db, book)
 	if err != nil {
 		return err
 	}
-	return assertHostCapacity(settings, requested, fleet.Views, fleet.Presence)
+	return assertHostCapacity(thisHost, settings, requested, fleet.Views, fleet.Presence)
 }
 
 // newSpaceAction is exactly what opening a space for this fleet would do. Every field the human
@@ -286,10 +286,10 @@ func AdmitSpawnModels(params wire.SpawnParams, settingsFile types.OrchSettings, 
 // AdmitSpawn refuses a planned spawn before it creates anything: the host's memory and the name
 // prefix. A refused spawn leaves no handle, no worktree and no queue entry. Depth and pack size
 // refused before the plan (AssertSpawnPolicy).
-func AdmitSpawn(settings types.SpawnSettings) error {
+func AdmitSpawn(thisHost hosts.Here, settings types.SpawnSettings) error {
 	// Memory is the limit of the host the agents run on; a linked host's orchd checks its own.
 	if settings.Host == nil {
-		if err := assertHostMemory(types.OrchSettings{Fleet: settings.Fleet}); err != nil {
+		if err := assertHostMemory(thisHost, types.OrchSettings{Fleet: settings.Fleet}); err != nil {
 			return err
 		}
 	}

@@ -287,7 +287,7 @@ class AgentView implements Component, Focusable {
   private input = new Input();
   /** Scroll offset in lines from the bottom of the transcript. 0 = pinned to bottom. */
   private scrollOffset = 0;
-  private cache: TranscriptCache = { lines: [], readAt: 0, reading: false, width: 0 };
+  private cache: TranscriptCache = { lines: [], readAt: Number.NEGATIVE_INFINITY, reading: false, width: 0 };
   private renderTimer?: ReturnType<typeof setTimeout>;
   private readonly live: LiveRender;
 

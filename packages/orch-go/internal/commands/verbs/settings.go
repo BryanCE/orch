@@ -58,10 +58,6 @@ func idStrings[T ~string](ids []T) []string {
 	return out
 }
 
-func settingsDaemon(services types.Services) types.DaemonClient {
-	return types.DaemonClient{OrchDir: services.OrchDir, Settings: services.Settings, Logger: services.Logger}
-}
-
 // currentSettings is the effective settings, or a plain-language exit. A load error (invalid settings, a
 // legacy config.toml) must never reach the user as a stack trace or a partial table.
 func currentSettings(session *commands.SettingsSession) (types.OrchSettings, error) {
@@ -393,7 +389,7 @@ func settingsModels(ctx context.Context, out *output.Output, services types.Serv
 	if !interactive && !modelGiven {
 		return refusal.Die("orch settings models needs a terminal to pick on; without one, name the model: --model <harness>=<model>")
 	}
-	client := settingsDaemon(services)
+	client := commands.DaemonClientOf(services)
 	// Catalogues are stored and refreshed on a cycle, so an operator who just installed a model
 	// needs a way to say "ask again now" rather than picking from yesterday's list.
 	if flags.Has("--refresh") {
@@ -668,7 +664,7 @@ func printNotifyEntries(out *output.Output, session *commands.SettingsSession, a
 
 // notifierChoice is the sink named id among those the session's host offers.
 func notifierChoice(ctx context.Context, out *output.Output, services types.Services, session *commands.SettingsSession, id string) (*orchd.NotifierChoice, error) {
-	client := settingsDaemon(services)
+	client := commands.DaemonClientOf(services)
 	machineMs := commands.MachineMs(client)
 	probe, err := commands.AskDaemon(ctx, out, client, wire.NotifierProbeCall(wire.NotifierProbeParams{Host: session.Host}), &machineMs)
 	if err != nil {
@@ -790,9 +786,9 @@ func addNotifyEntry(ctx context.Context, out *output.Output, services types.Serv
 func WriteNotifyEntryEdit(ctx context.Context, reg *settings.Registry, session *commands.SettingsSession, manager types.SettingsManager, entries []types.NotifyEntry, upsert bool) error {
 	write := func() error {
 		if upsert {
-			return settings.WriteSettingsNotify(reg, ctx, manager, entries)
+			return settings.WriteSettingsNotify(ctx, reg, manager, entries)
 		}
-		return settings.WriteNotifyEntries(reg, ctx, manager, entries)
+		return settings.WriteNotifyEntries(ctx, reg, manager, entries)
 	}
 	if session == nil {
 		return write()
@@ -976,8 +972,8 @@ func settingsPrompt(ctx context.Context, out *output.Output, services types.Daem
 
 // signerRow is the grant signer's row, read from orchd; nil when orchd does not answer, and the editor
 // shows every other row.
-func signerRow(ctx context.Context, services types.DaemonClient, runner run.Runner) *shell.SignerRow {
-	current, err := commands.CurrentSigning(ctx, services)
+func signerRow(ctx context.Context, out *output.Output, services types.DaemonClient, runner run.Runner) *shell.SignerRow {
+	current, err := commands.CurrentSigning(ctx, out, services)
 	if err != nil {
 		return nil
 	}
@@ -993,7 +989,7 @@ func signerRow(ctx context.Context, services types.DaemonClient, runner run.Runn
 		if err != nil {
 			return "", err
 		}
-		next, err := commands.CurrentSigning(ctx, services)
+		next, err := commands.CurrentSigning(ctx, out, services)
 		if err != nil {
 			return "", err
 		}
@@ -1003,8 +999,8 @@ func signerRow(ctx context.Context, services types.DaemonClient, runner run.Runn
 	return row
 }
 
-func launchSettingsEditor(ctx context.Context, services types.Services, session *commands.SettingsSession, mode shell.SaveModeKind, runner run.Runner) (err error) {
-	client := settingsDaemon(services)
+func launchSettingsEditor(ctx context.Context, out *output.Output, services types.Services, session *commands.SettingsSession, mode shell.SaveModeKind, runner run.Runner) (err error) {
+	client := commands.DaemonClientOf(services)
 	var saveMode shell.SaveMode = shell.GlobalSaveMode{}
 	var project orchd.Optional[string]
 	if mode == shell.SaveModeKindLocal {
@@ -1043,7 +1039,7 @@ func launchSettingsEditor(ctx context.Context, services types.Services, session 
 		},
 	}
 	if !session.Host.Set {
-		layers.Signer = signerRow(ctx, client, runner)
+		layers.Signer = signerRow(ctx, out, client, runner)
 	}
 	terminal, restore, err := tui.OpenTerminal()
 	if err != nil {
@@ -1148,7 +1144,7 @@ const agentColumn = "agent"
 
 func printSettingsJSON(out *output.Output, current types.OrchSettings, provenance []provenanceRow, project types.ProjectSettings) {
 	enabledSet := len(current.Enabled.Adapters) > 0 || len(current.Enabled.Backends) > 0
-	out := orchjson.OrderedObject[orchd.SettingProvenance]{}
+	document := orchjson.OrderedObject[orchd.SettingProvenance]{}
 	positions := map[string]int{}
 	put := func(key string, entry orchd.SettingProvenance) {
 		if position, present := positions[key]; present {
@@ -1302,14 +1298,14 @@ func CmdSettings(ctx context.Context, out *output.Output, reg *settings.Registry
 	if !host.Set {
 		directory = commands.ProjectDirectoryOf(services.Settings)
 	}
-	client := settingsDaemon(services)
+	client := commands.DaemonClientOf(services)
 	opened, err := commands.OpenSettingsSession(ctx, out, reg, client, host, directory)
 	if err != nil {
 		return refusal.Die(err.Error())
 	}
 	session := &opened
 	if editing {
-		return launchSettingsEditor(ctx, services, session, mode, runner)
+		return launchSettingsEditor(ctx, out, services, session, mode, runner)
 	}
 	return runSettingsVerb(ctx, out, services, client, prompter, session, invocation)
 }

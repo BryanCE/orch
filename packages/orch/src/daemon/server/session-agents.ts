@@ -101,7 +101,7 @@ function sessionEvents(state: DaemonState, key: string, screen: { write(text: st
     }
   };
   const report = (patch: Parameters<typeof acceptStatusReport>[2]): void => {
-    acceptStatusReport(directory, key, patch, publish).catch((error: unknown) => { dropped("status", error); });
+    acceptStatusReport(directory, key, patch, publish, state.services.machine.now()).catch((error: unknown) => { dropped("status", error); });
   };
   let dispatchId: string | null = null;
   return {
@@ -118,14 +118,14 @@ function sessionEvents(state: DaemonState, key: string, screen: { write(text: st
       }
     },
     onTurnEnded(outcome, text) {
-      const finishedAt = Date.now();
+      const finishedAt = state.services.machine.now();
       report({ state: outcome.state, lastError: outcome.error, lastText: text, finishedAt });
-      if (outcome.state === "done") guarded("result", () => { acceptResultReport(directory, key, { text, dispatchId, finishedAt }); });
+      if (outcome.state === "done") guarded("result", () => { acceptResultReport(directory, key, { text, dispatchId, finishedAt }, state.services.machine.now()); });
     },
     onAsk(ask) {
       const id = randomUUID();
       guarded("question", () => {
-        recordQuestion(directory, { id, agentId: key, question: ask.title, askedAt: Date.now(), options: ask.options, supersede: false });
+        recordQuestion(directory, { id, agentId: key, question: ask.title, askedAt: state.services.machine.now(), options: ask.options, supersede: false });
         questionWaiters.changed(key);
       });
       report({ state: "asking", blockedMessage: ask.title });
@@ -135,13 +135,13 @@ function sessionEvents(state: DaemonState, key: string, screen: { write(text: st
       report({ state: "working", blockedMessage: null });
     },
     onAskDropped(questionId) {
-      guarded("question", () => { dropQuestion(directory, questionId, Date.now()); questionWaiters.changed(key); });
+      guarded("question", () => { dropQuestion(directory, questionId, state.services.machine.now()); questionWaiters.changed(key); });
     },
     onApplied(deliveryId) {
       guarded("ack", () => { ackOutboxRow(state, deliveryId); });
     },
     onOutcome(outcome) {
-      guarded("outcome", () => { recordControlOutcome(directory, { ...outcome, key }); });
+      guarded("outcome", () => { recordControlOutcome(directory, state.services.machine.now(), { ...outcome, key }); });
     },
     onError(error) {
       logger.error("held-session.error", { message: error.message });
@@ -162,7 +162,7 @@ async function reportAttached(state: DaemonState, key: string, link: AgentLink, 
   const logPath = logPathOf(directory, key);
   agentStatusChanged(attachLink(directory, key, link));
   openSessionLog(logPath);
-  await acceptStatusReport(directory, key, { state: "idle", sessionId, sessionPath: logPath }, (event) => { publishFromOrchd(state, event); });
+  await acceptStatusReport(directory, key, { state: "idle", sessionId, sessionPath: logPath }, (event) => { publishFromOrchd(state, event); }, state.services.machine.now());
 }
 
 function openContext(state: DaemonState, key: string): SessionOpenContext {

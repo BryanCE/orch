@@ -11,7 +11,7 @@ import { placeLabel, resolveLifecycle, refuseForeignHolder, targetName } from ".
 import { whoAmI } from "../self.ts";
 import { requireLifecycleTargets } from "./index.ts";
 
-import type { Services } from "../../types/services.ts";
+import type { DaemonClient, Services } from "../../types/services.ts";
 import type { z } from "zod";
 import { RESET_OUTPUT } from "../../protocol/output/lifecycle.ts";
 
@@ -19,7 +19,7 @@ interface ClearedAgent { key: string; handle: string; name: string }
 
 /** Clear one agent's session and wait for it to come back ready. orchd does both where the
  *  agent runs: here, or through its host's orchd, which clears and waits on its own agent. */
-export async function clearSession(services: Pick<Services, "orchDir" | "settings" | "logger">, target: string, steal: boolean): Promise<ClearedAgent> {
+export async function clearSession(services: DaemonClient, target: string, steal: boolean): Promise<ClearedAgent> {
   const self = await whoAmI(services);
   const resolved = await resolveLifecycle(services, target);
   refuseForeignHolder(self, target, resolved, steal);

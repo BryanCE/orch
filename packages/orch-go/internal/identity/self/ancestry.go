@@ -3,6 +3,7 @@ package self
 import (
 	"context"
 
+	"github.com/BryanCE/orch/packages/orch-go/internal/hosts"
 	"github.com/BryanCE/orch/packages/orch-go/internal/orchd"
 	"github.com/BryanCE/orch/packages/orch-go/internal/processidentity"
 	"github.com/BryanCE/orch/packages/orch-go/internal/store"
@@ -10,8 +11,8 @@ import (
 
 // EnclosingAgent returns the nearest ancestor of process with a live row, absent when there is none. Only the OS here can walk a
 // process's ancestors, so a process on another host has none.
-func EnclosingAgent(ctx context.Context, s *store.Store, process orchd.HostedProcess) (orchd.Optional[string], error) {
-	local, err := processidentity.LocalProcessOf(process)
+func EnclosingAgent(ctx context.Context, thisHost hosts.Here, s *store.Store, process orchd.HostedProcess) (orchd.Optional[string], error) {
+	local, err := processidentity.LocalProcessOf(thisHost, process)
 	if err != nil || local == nil {
 		return orchd.Optional[string]{}, err
 	}

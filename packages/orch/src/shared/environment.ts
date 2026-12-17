@@ -1,3 +1,4 @@
+import type { Machine } from "../machine.ts";
 // What the environment this agent runs in can do, handed to it at spawn.
 //
 // A LEAF, and the reason a bundled harness artifact links no plexer: orch knows
@@ -52,8 +53,8 @@ export function environmentStamp(environment: EnvironmentRoles): Record<string, 
 
 /** The roles orch stamped at spawn. An unstamped process composes nothing —
  *  a driving session in a plain terminal is the normal case, not an error. */
-export function agentEnvironment(): EnvironmentRoles {
-  const raw = process.env[ENVIRONMENT_ENV];
+export function agentEnvironment(getenv: Machine["getenv"]): EnvironmentRoles {
+  const raw = getenv(ENVIRONMENT_ENV);
   if (!raw) return BARE;
   try {
     const parsed: unknown = JSON.parse(raw);

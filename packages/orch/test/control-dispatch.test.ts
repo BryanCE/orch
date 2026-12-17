@@ -1,3 +1,4 @@
+import type { ModelCatalogue } from "../src/types/adapter.ts";
 import { placeHere } from "../src/process-place.ts";
 import type { OrchDir } from "../src/types/core.ts";
 import { orchDirAt } from "../src/orch-dir.ts";
@@ -60,10 +61,17 @@ function detachLink(key: string, link: AgentLink): void {
   daemonDetachBridge(requiredOrchDir(), key, link);
 }
 
-function deliverControl(targetKey: string, action: Parameters<typeof daemonDeliverControl>[4]): ReturnType<typeof daemonDeliverControl> {
+/** pi's model listing, so no test here runs the installed pi. */
+const PI_MODELS: ModelCatalogue = {
+  read: () => "provider model context max-out thinking images\nprovider model 400K 128K yes yes\n",
+  warm: () => Promise.resolve(),
+  forget: () => undefined,
+};
+
+function deliverControl(targetKey: string, action: Parameters<typeof daemonDeliverControl>[5]): ReturnType<typeof daemonDeliverControl> {
   const orchDir = requiredOrchDir();
-  const services = testDaemonServices({ orchDir, settings: {} });
-  return daemonDeliverControl(orchDir, services.settingsFor(null).settings, services.models, placeHere(orchDir, targetKey), action);
+  const services = testDaemonServices({ orchDir, settings: {}, models: PI_MODELS });
+  return daemonDeliverControl(orchDir, Date.now(), services.settingsFor(null).settings, services.models, placeHere(orchDir, targetKey), action);
 }
 
 /** A live agent: registered with this runner as its process, plus its status. */

@@ -6,6 +6,7 @@ import (
 	"context"
 	"fmt"
 	"os"
+	"time"
 
 	"github.com/BryanCE/orch/packages/orch-go/internal/daemon/server/orchd"
 	"github.com/BryanCE/orch/packages/orch-go/internal/machine"
@@ -19,7 +20,7 @@ func main() {
 		fmt.Fprintln(os.Stderr, err)
 		os.Exit(protocolorchd.ExitCodeFailure)
 	}
-	state, err := orchd.StartDaemon(context.Background(), machine.FromOS(), reg, true, os.Exit)
+	state, err := orchd.StartDaemon(context.Background(), machine.Facts{Getenv: os.Getenv, Environ: os.Environ, Now: time.Now, Hostname: os.Hostname}, reg, true, os.Exit)
 	if err != nil {
 		fmt.Fprintln(os.Stderr, err)
 		os.Exit(protocolorchd.ExitCodeFailure)

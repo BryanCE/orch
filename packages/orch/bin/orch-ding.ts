@@ -10,6 +10,7 @@
 //   ORCH_DING_LOG    file to append one "<timestamp> <title>" line to per event
 //   ORCH_DING_SOUND  sound file to play instead of the host's default
 import { appendFileSync } from "node:fs";
+import { machineFromProcess } from "../src/machine.ts";
 import { playDing } from "../src/notify/ding.ts";
 import { isRecord } from "../src/util.ts";
 
@@ -37,8 +38,9 @@ async function readPayload(): Promise<string> {
 }
 
 const title = titleOf(await readPayload());
-const log = process.env.ORCH_DING_LOG;
-if (log) appendFileSync(log, `${new Date().toISOString()} ${title}\n`);
+const machine = machineFromProcess();
+const log = machine.getenv("ORCH_DING_LOG");
+if (log) appendFileSync(log, `${new Date(machine.now()).toISOString()} ${title}\n`);
 if (process.stdout.isTTY) process.stdout.write(`ding: ${title}\n`);
 
 await playDing();

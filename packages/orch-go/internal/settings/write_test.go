@@ -77,7 +77,7 @@ func (m *writeTestManager) written(t *testing.T) map[string]any {
 func TestWriteSettingsAllowedModels(t *testing.T) {
 	manager := newWriteTestManager()
 	allowed := map[types.AdapterId][]string{orchd.Claude: {"opus*"}, orchd.Codex: {}, orchd.Omp: {}, orchd.Opencode: {}, orchd.Pi: {}}
-	if err := settings.WriteSettingsAllowedModels(settings.TestRegistry(t), context.Background(), manager, allowed); err != nil {
+	if err := settings.WriteSettingsAllowedModels(context.Background(), settings.TestRegistry(t), manager, allowed); err != nil {
 		t.Fatal(err)
 	}
 	got := objectOf(t, manager.written(t)["models"])["allowed"]
@@ -89,26 +89,26 @@ func TestWriteSettingsAllowedModels(t *testing.T) {
 
 func TestWriteSettingsValueAndClear(t *testing.T) {
 	manager := newWriteTestManager()
-	if err := settings.WriteSettingsValue(settings.TestRegistry(t), context.Background(), manager, "queue.max_retries", 7); err != nil {
+	if err := settings.WriteSettingsValue(context.Background(), settings.TestRegistry(t), manager, "queue.max_retries", 7); err != nil {
 		t.Fatal(err)
 	}
 	if got := objectOf(t, manager.written(t)["queue"])["max_retries"]; got != float64(7) {
 		t.Fatalf("queue.max_retries = %v", got)
 	}
-	if err := settings.ClearSettingsValue(settings.TestRegistry(t), context.Background(), manager, "queue.max_retries"); err != nil {
+	if err := settings.ClearSettingsValue(context.Background(), settings.TestRegistry(t), manager, "queue.max_retries"); err != nil {
 		t.Fatal(err)
 	}
 	if _, present := manager.written(t)["queue"]; present {
 		t.Fatal("an emptied queue section stayed")
 	}
-	if err := settings.ClearSettingsValue(settings.TestRegistry(t), context.Background(), manager, "queue.absent"); err != nil {
+	if err := settings.ClearSettingsValue(context.Background(), settings.TestRegistry(t), manager, "queue.absent"); err != nil {
 		t.Fatalf("clearing an absent key: %v", err)
 	}
 }
 
 func TestWriteSettingsRuntime(t *testing.T) {
 	manager := newWriteTestManager()
-	if err := settings.WriteSettingsRuntime(settings.TestRegistry(t), context.Background(), manager, runtime.OrchRuntimeBun); err != nil {
+	if err := settings.WriteSettingsRuntime(context.Background(), settings.TestRegistry(t), manager, runtime.OrchRuntimeBun); err != nil {
 		t.Fatal(err)
 	}
 	if got := manager.written(t)["runtime"]; got != "bun" {
@@ -118,24 +118,24 @@ func TestWriteSettingsRuntime(t *testing.T) {
 
 func TestWriteSettingsDefault(t *testing.T) {
 	manager := newWriteTestManager()
-	if err := settings.WriteSettingsDefault(settings.TestRegistry(t), context.Background(), manager, "adapter", "claude"); err != nil {
+	if err := settings.WriteSettingsDefault(context.Background(), settings.TestRegistry(t), manager, "adapter", "claude"); err != nil {
 		t.Fatal(err)
 	}
-	if err := settings.WriteSettingsDefault(settings.TestRegistry(t), context.Background(), manager, "backend", "tmux"); err != nil {
+	if err := settings.WriteSettingsDefault(context.Background(), settings.TestRegistry(t), manager, "backend", "tmux"); err != nil {
 		t.Fatal(err)
 	}
 	defaults := objectOf(t, manager.written(t)["defaults"])
 	if defaults["adapter"] != "claude" || defaults["backend"] != "tmux" {
 		t.Fatalf("defaults = %v", defaults)
 	}
-	if err := settings.WriteSettingsDefault(settings.TestRegistry(t), context.Background(), manager, "form", "tui"); err == nil {
+	if err := settings.WriteSettingsDefault(context.Background(), settings.TestRegistry(t), manager, "form", "tui"); err == nil {
 		t.Fatal("a key other than adapter or backend was accepted")
 	}
 }
 
 func TestWriteSettingsDefaultOutsideEnabledIsRefused(t *testing.T) {
 	manager := newWriteTestManager()
-	err := settings.WriteSettingsDefault(settings.TestRegistry(t), context.Background(), manager, "adapter", "codex")
+	err := settings.WriteSettingsDefault(context.Background(), settings.TestRegistry(t), manager, "adapter", "codex")
 	if err == nil {
 		t.Fatal("a default outside the enabled adapters was written")
 	}
@@ -148,7 +148,7 @@ func TestWriteSettingsModels(t *testing.T) {
 	manager := newWriteTestManager()
 	models := make(map[types.AdapterId]string)
 	models[orchd.Claude] = "opus"
-	if err := settings.WriteSettingsModels(settings.TestRegistry(t), context.Background(), manager, models); err != nil {
+	if err := settings.WriteSettingsModels(context.Background(), settings.TestRegistry(t), manager, models); err != nil {
 		t.Fatal(err)
 	}
 	got := objectOf(t, manager.written(t)["defaults"])["models"]
@@ -164,7 +164,7 @@ func TestWriteSettingsThinking(t *testing.T) {
 	byHarness[orchd.Claude] = &level
 	byHarness[orchd.Pi] = &level
 	update := settings.ThinkingUpdate{Thinking: orchd.Some(level), ByHarness: byHarness}
-	if err := settings.WriteSettingsThinking(settings.TestRegistry(t), context.Background(), manager, update); err != nil {
+	if err := settings.WriteSettingsThinking(context.Background(), settings.TestRegistry(t), manager, update); err != nil {
 		t.Fatal(err)
 	}
 	defaults := objectOf(t, manager.written(t)["defaults"])
@@ -177,7 +177,7 @@ func TestWriteSettingsThinking(t *testing.T) {
 	clearPi := make(map[types.AdapterId]*types.ThinkingLevel)
 	clearPi[orchd.Pi] = nil
 	cleared := settings.ThinkingUpdate{ByHarness: clearPi}
-	if err := settings.WriteSettingsThinking(settings.TestRegistry(t), context.Background(), manager, cleared); err != nil {
+	if err := settings.WriteSettingsThinking(context.Background(), settings.TestRegistry(t), manager, cleared); err != nil {
 		t.Fatal(err)
 	}
 	defaults = objectOf(t, manager.written(t)["defaults"])
@@ -192,7 +192,7 @@ func TestWriteSettingsSkills(t *testing.T) {
 	update := settings.SkillsUpdate{Install: true}
 	settings.SetStore(&update, orchd.Some(store))
 	settings.SetLink(&update, []string{"claude"})
-	if err := settings.WriteSettingsSkills(settings.TestRegistry(t), context.Background(), manager, update); err != nil {
+	if err := settings.WriteSettingsSkills(context.Background(), settings.TestRegistry(t), manager, update); err != nil {
 		t.Fatal(err)
 	}
 	skills := objectOf(t, manager.written(t)["skills"])
@@ -200,7 +200,7 @@ func TestWriteSettingsSkills(t *testing.T) {
 	if !reflect.DeepEqual(skills, want) {
 		t.Fatalf("skills = %v, want %v", skills, want)
 	}
-	if err := settings.WriteSettingsSkills(settings.TestRegistry(t), context.Background(), manager, settings.SkillsUpdate{Install: false}); err != nil {
+	if err := settings.WriteSettingsSkills(context.Background(), settings.TestRegistry(t), manager, settings.SkillsUpdate{Install: false}); err != nil {
 		t.Fatal(err)
 	}
 	skills = objectOf(t, manager.written(t)["skills"])
@@ -212,7 +212,7 @@ func TestWriteSettingsSkills(t *testing.T) {
 func TestWriteSettingsEnabled(t *testing.T) {
 	manager := newWriteTestManager()
 	enabled := settings.SettingsEnabled{Adapters: []types.AdapterId{types.AdapterId("pi")}, Backends: []types.BackendId{types.BackendId("tmux")}}
-	if err := settings.WriteSettingsEnabled(settings.TestRegistry(t), context.Background(), manager, enabled); err != nil {
+	if err := settings.WriteSettingsEnabled(context.Background(), settings.TestRegistry(t), manager, enabled); err != nil {
 		t.Fatal(err)
 	}
 	got := manager.written(t)["enabled"]
@@ -224,7 +224,7 @@ func TestWriteSettingsEnabled(t *testing.T) {
 
 func TestWriteSettingsFullTree(t *testing.T) {
 	manager := newWriteTestManager()
-	if err := settings.WriteSettingsFullTree(settings.TestRegistry(t), context.Background(), manager); err != nil {
+	if err := settings.WriteSettingsFullTree(context.Background(), settings.TestRegistry(t), manager); err != nil {
 		t.Fatal(err)
 	}
 	root := manager.written(t)
@@ -240,10 +240,10 @@ func TestWriteSettingsFullTree(t *testing.T) {
 
 func TestWriteSettingsNotify(t *testing.T) {
 	manager := newWriteTestManager()
-	if err := settings.WriteSettingsNotify(settings.TestRegistry(t), context.Background(), manager, []types.NotifyEntry{{ID: "desktop"}}); err != nil {
+	if err := settings.WriteSettingsNotify(context.Background(), settings.TestRegistry(t), manager, []types.NotifyEntry{{ID: "desktop"}}); err != nil {
 		t.Fatal(err)
 	}
-	if err := settings.WriteSettingsNotify(settings.TestRegistry(t), context.Background(), manager, []types.NotifyEntry{{ID: "sound"}, {ID: "desktop"}}); err != nil {
+	if err := settings.WriteSettingsNotify(context.Background(), settings.TestRegistry(t), manager, []types.NotifyEntry{{ID: "sound"}, {ID: "desktop"}}); err != nil {
 		t.Fatal(err)
 	}
 	var notify []any
@@ -271,7 +271,7 @@ func TestWriteSettingsNotify(t *testing.T) {
 
 func TestApplySettingsRepairs(t *testing.T) {
 	manager := newWriteTestManager()
-	if err := settings.ApplySettingsRepairs(settings.TestRegistry(t), context.Background(), manager, nil); err != nil {
+	if err := settings.ApplySettingsRepairs(context.Background(), settings.TestRegistry(t), manager, nil); err != nil {
 		t.Fatal(err)
 	}
 	if manager.text.Value != writeTestBase {
@@ -285,7 +285,7 @@ func TestApplySettingsRepairs(t *testing.T) {
 		{Kind: types.SettingsRepairSet, Path: orchd.Some(path), Value: json.RawMessage(set)},
 		{Kind: types.SettingsRepairRename, From: orchd.Some(from), To: orchd.Some(to)},
 	}
-	if err := settings.ApplySettingsRepairs(settings.TestRegistry(t), context.Background(), manager, repairs); err != nil {
+	if err := settings.ApplySettingsRepairs(context.Background(), settings.TestRegistry(t), manager, repairs); err != nil {
 		t.Fatal(err)
 	}
 	queue := objectOf(t, manager.written(t)["queue"])
@@ -296,7 +296,7 @@ func TestApplySettingsRepairs(t *testing.T) {
 		t.Fatal("a renamed key stayed at its old name")
 	}
 	drop := []types.SettingsRepair{{Kind: types.SettingsRepairDrop, Path: orchd.Some(to)}}
-	if err := settings.ApplySettingsRepairs(settings.TestRegistry(t), context.Background(), manager, drop); err != nil {
+	if err := settings.ApplySettingsRepairs(context.Background(), settings.TestRegistry(t), manager, drop); err != nil {
 		t.Fatal(err)
 	}
 	if _, present := manager.written(t)["queue"]; present {
@@ -308,7 +308,7 @@ func TestApplySettingsRepairsRenameOntoValue(t *testing.T) {
 	manager := newWriteTestManager()
 	from := "runtime"
 	to := "enabled"
-	err := settings.ApplySettingsRepairs(settings.TestRegistry(t), context.Background(), manager, []types.SettingsRepair{{Kind: types.SettingsRepairRename, From: orchd.Some(from), To: orchd.Some(to)}})
+	err := settings.ApplySettingsRepairs(context.Background(), settings.TestRegistry(t), manager, []types.SettingsRepair{{Kind: types.SettingsRepairRename, From: orchd.Some(from), To: orchd.Some(to)}})
 	if err == nil || err.Error() != `cannot rename "runtime" to "enabled": destination already holds a value` {
 		t.Fatalf("error = %v", err)
 	}
@@ -360,7 +360,7 @@ func TestWithoutEmptySectionsAndLists(t *testing.T) {
 func TestWriteEmptyListToLocalFileKeepsKey(t *testing.T) {
 	global := newWriteTestManager()
 	local := &writeTestManager{file: "/tmp/project/.orch/settings.json", scope: types.ProjectSettingsScope{Directory: "/tmp/project", Global: global}}
-	if err := settings.WriteSettingsValue(settings.TestRegistry(t), context.Background(), local, "workers.allow_tools", []any{}); err != nil {
+	if err := settings.WriteSettingsValue(context.Background(), settings.TestRegistry(t), local, "workers.allow_tools", []any{}); err != nil {
 		t.Fatal(err)
 	}
 	var workers map[string]any

@@ -8,14 +8,6 @@ import (
 	"github.com/BryanCE/orch/packages/orch-go/internal/types"
 )
 
-// screenOutput is the writable connection receiving screen lines.
-type screenOutput interface {
-	Write(data string) bool
-	Destroyed() bool
-	WritableEnded() bool
-	OnDrain(handler func())
-}
-
 type attachedScreen struct {
 	source     types.ScreenSource
 	stale      bool
@@ -30,7 +22,7 @@ type queuedScreen struct {
 }
 
 type screens struct {
-	out         screenOutput
+	out         *socketWriter
 	attached    map[string]*attachedScreen
 	queue       []queuedScreen
 	queuedBytes int
@@ -39,7 +31,7 @@ type screens struct {
 }
 
 // screenConnection manages the screens attached to one connection writing to out.
-func screenConnection(out screenOutput) *screens {
+func screenConnection(out *socketWriter) *screens {
 	s := &screens{out: out, attached: make(map[string]*attachedScreen)}
 	out.OnDrain(s.drain)
 	return s
@@ -157,8 +149,7 @@ func (s *screens) Source(key string) (types.ScreenSource, error) {
 	return screen.source, nil
 }
 
-func (s *screens) Attached(key string) bool { return s.attached[key] != nil }
-func (s *screens) Close(key string)         { s.release(key) }
+func (s *screens) Close(key string) { s.release(key) }
 
 func (s *screens) CloseAll() {
 	keys := make([]string, 0, len(s.attached))

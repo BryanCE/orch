@@ -1379,7 +1379,8 @@ func (l *HostLink) redialAfter(redial int64, wait time.Duration) {
 
 // HostLinks keeps every configured host's link in step with settings.hosts.
 type HostLinks struct {
-	ctx context.Context
+	ctx      context.Context
+	thisHost hosts.Here
 	// orchDir is this orchd's orch dir, which the ssh command is built for.
 	orchDir types.OrchDir
 	// store holds the host rows and the agents' rows.
@@ -1403,8 +1404,8 @@ type HostLinks struct {
 // The links read the hosts from settings as they are now, keep their rows in store, stamp them by now,
 // and hand each host's events to events, its agents' rows to agents, and the name of a host whose link
 // opened or closed to changed. The far process is started over ssh.
-func NewHostLinks(ctx context.Context, orchDir types.OrchDir, store *store.Store, settings func() types.GlobalSettings, logger types.Logger, now func() time.Time, events hostEventSink, agents hostAgentsSink, changed func(host string)) *HostLinks {
-	return &HostLinks{ctx: ctx, orchDir: orchDir, store: store, settings: settings, logger: logger, now: now, events: events, agents: agents, changed: changed, spawn: sshSpawner(logger), links: map[string]*HostLink{}}
+func NewHostLinks(ctx context.Context, thisHost hosts.Here, orchDir types.OrchDir, store *store.Store, settings func() types.GlobalSettings, logger types.Logger, now func() time.Time, events hostEventSink, agents hostAgentsSink, changed func(host string)) *HostLinks {
+	return &HostLinks{ctx: ctx, thisHost: thisHost, orchDir: orchDir, store: store, settings: settings, logger: logger, now: now, events: events, agents: agents, changed: changed, spawn: sshSpawner(logger), links: map[string]*HostLink{}}
 }
 
 // Link returns the link for a configured host. It refuses a name settings does not give a host.
@@ -1433,7 +1434,7 @@ func (h *HostLinks) Link(name string) (*HostLink, error) {
 // Follow brings up the link to every configured host that runs an agent this orchd holds a row for
 // and has not seen end, so its events reach this orchd from the moment it starts.
 func (h *HostLinks) Follow(ctx context.Context) error {
-	self, err := hosts.HostIdentity()
+	self, err := h.thisHost.Identity()
 	if err != nil {
 		return err
 	}

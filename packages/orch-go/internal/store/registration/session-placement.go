@@ -3,18 +3,19 @@ package registration
 import (
 	"context"
 
+	"github.com/BryanCE/orch/packages/orch-go/internal/hosts"
 	"github.com/BryanCE/orch/packages/orch-go/internal/processplace"
 	"github.com/BryanCE/orch/packages/orch-go/internal/store"
 	"github.com/BryanCE/orch/packages/orch-go/internal/types"
 )
 
 // PlaceSession places the session's environment after its identity transaction commits.
-func PlaceSession(ctx context.Context, s *store.Store, agentID types.AgentId, input types.SessionAgentInput) error {
+func PlaceSession(ctx context.Context, thisHost hosts.Here, s *store.Store, agentID types.AgentId, input types.SessionAgentInput) error {
 	linked, err := s.LinkedHosts(ctx)
 	if err != nil {
 		return err
 	}
-	place, err := processplace.PlaceAgent(ctx, s, string(agentID), linked)
+	place, err := processplace.PlaceAgent(ctx, thisHost, s, string(agentID), linked)
 	if err != nil {
 		return err
 	}

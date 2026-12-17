@@ -17,7 +17,7 @@ export type NewTask = TaskScope & {
   text: string;
   opts: unknown;
   enqueuedBy: string;
-  createdAt?: number;
+  createdAt: number;
 };
 
 export interface TaskRow {

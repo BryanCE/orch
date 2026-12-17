@@ -180,11 +180,11 @@ describe("fleet ownership scoping", () => {
 
   test("owner token is this process's own registered id, and nothing before it registers", () => {
     const dir = makeDir();
-    expect(selfIdentityOf(dir, callerCredential())?.id).toBeUndefined();
+    expect(selfIdentityOf(dir, callerCredential((name: string) => process.env[name]))?.id).toBeUndefined();
     // The stamped owner must equal the daemon write actor, or an orchestrator
     // cannot control the agents it spawned. It is never the raw backend pane id.
     const orchId = seedOperator(dir);
-    expect(selfIdentityOf(dir, callerCredential())?.id).toBe(orchId);
+    expect(selfIdentityOf(dir, callerCredential((name: string) => process.env[name]))?.id).toBe(orchId);
   });
 
   test("spawn stamps the caller's registered id as the holder on its record", async () => {
@@ -385,7 +385,7 @@ describe("a spawned agent touches only what it spawned", () => {
     const dir = makeDir();
     process.env[LAUNCH_ENV] = agentKey;
     try {
-      expect(selfIdentityOf(dir, callerCredential())?.id).toBe(agentKey);
+      expect(selfIdentityOf(dir, callerCredential((name: string) => process.env[name]))?.id).toBe(agentKey);
     } finally {
       delete process.env[LAUNCH_ENV];
     }

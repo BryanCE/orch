@@ -29,15 +29,6 @@ func (o *Output) Write(p []byte) (int, error) {
 // Print writes text and keeps its error.
 func (o *Output) Print(text string) { o.keep(io.WriteString(o.target(), text)) }
 
-// Redirect sends later writes to to and returns the writer it had.
-func (o *Output) Redirect(to io.Writer) io.Writer {
-	o.mu.Lock()
-	defer o.mu.Unlock()
-	previous := o.to
-	o.to = to
-	return previous
-}
-
 // Err is the first write error, or nil.
 func (o *Output) Err() error {
 	o.mu.Lock()

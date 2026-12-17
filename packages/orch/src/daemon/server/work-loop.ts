@@ -157,7 +157,7 @@ function taskEvent(orchDir: OrchDir, entry: PresenceEntry, task: TaskRec, oldSta
   };
 }
 
-function settleClaimedTasks(orchDir: OrchDir, settings: ReturnType<WorkOptions["settings"]["current"]>, emit: (event: NotifyEvent) => void, logger: import("../../types/core.ts").Logger): void {
+function settleClaimedTasks(orchDir: OrchDir, at: number, settings: ReturnType<WorkOptions["settings"]["current"]>, emit: (event: NotifyEvent) => void, logger: import("../../types/core.ts").Logger): void {
   const runners = runnersByAgent(orchDir, loadPresence(orchDir));
   for (const task of listTasks(orchDir)) {
     if (task.state !== "claimed") continue;
@@ -167,18 +167,18 @@ function settleClaimedTasks(orchDir: OrchDir, settings: ReturnType<WorkOptions["
     // Failure closes this attempt. Scope, not the former runner, decides where
     // a retry may land; pack work therefore survives one member disappearing.
     if (!agent || agent.liveness === "dead") {
-      const settled = recordTaskFailure(orchDir, task.id, `claiming agent ${attempt.agentId} is gone`);
+      const settled = recordTaskFailure(orchDir, at, task.id, `claiming agent ${attempt.agentId} is gone`);
       if (agent) emit(taskEvent(orchDir, agent, settled, task.state, settled.state, attempt.error ?? undefined));
       continue;
     }
     const status = agent.status;
     if (!statusSpeaksForTask(status, task)) continue;
     if (status?.state === "done") {
-      const settled = recordTaskDone(orchDir, task.id, agent.result);
-      deliverTaskResult(orchDir, settings, task.id, logger);
+      const settled = recordTaskDone(orchDir, at, task.id, agent.result);
+      deliverTaskResult(orchDir, at, settings, task.id, logger);
       emit(taskEvent(orchDir, agent, settled, task.state, settled.state));
     }
-    if (status?.state === "error") settleError(orchDir, settings, task, status.lastError ?? "agent reported error", agent, emit, logger);
+    if (status?.state === "error") settleError(orchDir, at, settings, task, status.lastError ?? "agent reported error", agent, emit, logger);
   }
 }
 
@@ -230,13 +230,13 @@ function reaskEvent(orchDir: OrchDir, question: QuestionRow, nowMs: number, askC
   return { ...event, task: `Q: ${question.question}` };
 }
 
-function settleError(orchDir: OrchDir, settings: ReturnType<WorkOptions["settings"]["current"]>, task: TaskRec, error: string, entry: PresenceEntry, emit: (event: NotifyEvent) => void, logger: import("../../types/core.ts").Logger): void {
+function settleError(orchDir: OrchDir, at: number, settings: ReturnType<WorkOptions["settings"]["current"]>, task: TaskRec, error: string, entry: PresenceEntry, emit: (event: NotifyEvent) => void, logger: import("../../types/core.ts").Logger): void {
   // A failed attempt remains derived as failed until the next attempt INSERT.
   // Selection policy below enforces max_retries + 1 total attempts.
-  const settled = recordTaskFailure(orchDir, task.id, error);
+  const settled = recordTaskFailure(orchDir, at, task.id, error);
   // Cq4: a failure reports back too — silence is the worst outcome for the
   // orch that asked, and it may be in another pack with nothing else to read.
-  deliverTaskResult(orchDir, settings, task.id, logger);
+  deliverTaskResult(orchDir, at, settings, task.id, logger);
   emit(taskEvent(orchDir, entry, settled, task.state, settled.state, error));
 }
 
@@ -248,7 +248,7 @@ async function assignTask(options: WorkOptions, entry: PresenceEntry, task: Task
     await (options.dispatch ?? ((entry, task) => dispatchTask(options, entry, task)))(entry, task);
   } catch (error) {
     const current = requireTask(orchDir, task.id);
-    settleError(orchDir, options.settings.current(), current, String(error), entry, emit, options.logger);
+    settleError(orchDir, options.now(), options.settings.current(), current, String(error), entry, emit, options.logger);
   }
 }
 
@@ -263,10 +263,10 @@ export async function runWorkLoop(options: WorkOptions): Promise<void> {
   const questionState = new Map<string, QuestionReaskState>();
   let lastSweepAt = Number.NEGATIVE_INFINITY;
   while (!options.signal?.aborted) {
-    const passStartedAt = Date.now();
+    const passStartedAt = performance.now();
     const settings = options.settings.current();
+    const nowMs = options.now();
     if (settings !== undefined) {
-      const nowMs = Date.now();
       const sweepIntervalMs = settings.retention.sweep_interval_ms;
       if (sweepIntervalMs !== undefined && nowMs - lastSweepAt >= sweepIntervalMs) {
         lastSweepAt = nowMs;
@@ -290,7 +290,7 @@ export async function runWorkLoop(options: WorkOptions): Promise<void> {
     }
     const maxRetries = settings.queue.max_retries;
     const presence = loadPresence(orchDir);
-    settleClaimedTasks(orchDir, settings, emit, options.logger);
+    settleClaimedTasks(orchDir, nowMs, settings, emit, options.logger);
     const tasks = listTasks(orchDir);
     // An agent holding a claimed task has it, even before its first report: it takes no other.
     const holding = new Set(tasks.filter((task) => task.state === "claimed").map((task) => currentAttempt(task)?.agentId));
@@ -303,7 +303,7 @@ export async function runWorkLoop(options: WorkOptions): Promise<void> {
       // agent id and open pack intake. A foreign pack never sees this task.
       const task = nextQueuedTask(orchDir, agentId, maxRetries, tasks);
       const dispatchId = randomUUID();
-      if (!task || !claimTask(orchDir, task.id, agentId, dispatchId)) continue;
+      if (!task || !claimTask(orchDir, nowMs, task.id, agentId, dispatchId)) continue;
       const claimed = requireTask(orchDir, task.id);
       emit(taskEvent(orchDir, entry, claimed, task.state, claimed.state));
       claims.push({ entry, claimed });
@@ -312,12 +312,12 @@ export async function runWorkLoop(options: WorkOptions): Promise<void> {
     await mapWithLimit(claims, options.settings.current().queue.dispatch_concurrency, ({ entry, claimed }) => assignTask(options, entry, claimed, emit));
     const assigned = claims.length;
     if (options.once) {
-      settleClaimedTasks(orchDir, settings, emit, options.logger);
+      settleClaimedTasks(orchDir, nowMs, settings, emit, options.logger);
       return;
     }
     const claimed = tasks.some((task) => task.state === "claimed");
     if (assigned === 0 && !claimed && !options.continuous) return;
-    options.logger.trace("tick.work", { idle: idle.length, claimed: assigned, open: tasks.length, elapsedMs: Date.now() - passStartedAt });
+    options.logger.trace("tick.work", { idle: idle.length, claimed: assigned, open: tasks.length, elapsedMs: performance.now() - passStartedAt });
     await options.wake.next(options.tickMs(), options.signal);
   }
 }

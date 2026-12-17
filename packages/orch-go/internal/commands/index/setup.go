@@ -86,7 +86,7 @@ func offerSkills(
 	default:
 		install = current.Skills.Install
 	}
-	if err := settings.WriteSettingsSkills(reg, ctx, services.Settings, settings.SkillsUpdate{Install: install}); err != nil {
+	if err := settings.WriteSettingsSkills(ctx, reg, services.Settings, settings.SkillsUpdate{Install: install}); err != nil {
 		return err
 	}
 	out.Print("Skills:\n")
@@ -317,7 +317,7 @@ func installSetupComposition(ctx context.Context, out *output.Output, reg *setti
 	if err != nil {
 		return nil, err
 	}
-	printLines(integrated.Lines)
+	printLines(out, integrated.Lines)
 	ask := func(ctx context.Context, roots setup.SkillRoots, recorded bool) (bool, error) {
 		return askSkillsConsent(ctx, prompter, roots, recorded)
 	}

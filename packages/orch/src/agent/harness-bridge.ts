@@ -13,7 +13,6 @@ import { createAgentPresence } from "./presence.ts";
 import { agentEnvironment, isBlockedSignal } from "../shared/environment.ts";
 import { registerAgentTools } from "./tools.ts";
 import { registerCompaction } from "./compaction.ts";
-import { launchCredential } from "../identity/launch.ts";
 import { ORCH_TOOLS, isWorkerLaunch } from "../policy/workers.ts";
 import { readOnlyGate } from "../policy/read-only.ts";
 import { nonEmpty } from "../text.ts";
@@ -39,8 +38,8 @@ export function registerHarnessBridge(
   // This bridge knows no plexer. What its environment composes was decided by
   // orch at spawn and stamped into the launch env; what its environment KNOWS is
   // answered by orchd, the one process that talks to a plexer at all.
-  const environment = agentEnvironment();
-  const daemon = createDaemonLink(options.orchDir, options.settings);
+  const environment = agentEnvironment(options.machine.getenv);
+  const daemon = createDaemonLink(options.machine, options.orchDir, options.settings);
 
   const presence = createAgentPresence({ harness, identity, extensionHash, daemon, now: options.machine.now });
 
@@ -71,7 +70,7 @@ export function registerHarnessBridge(
     worker,
   }, options.settings);
   // The point is a worker setting: a session orch did not launch keeps the harness default.
-  if (launchCredential() !== null) registerCompaction(harness, identity, options.settings);
+  if (daemon.launchKey() !== null) registerCompaction(harness, identity, options.settings);
 
   // The environment names its own blocked signal; the bridge only listens for
   // whatever it was told. An environment that raises none names none.

@@ -13,8 +13,7 @@ import { Receipts } from "../../src/daemon/server/receipts.ts";
 import type { OrchDir } from "../../src/types/core.ts";
 import type { RpcServer } from "../../src/types/daemon.ts";
 import type { DaemonServices, Services } from "../../src/types/services.ts";
-import { createModelCatalogue } from "../../src/adapters/model-catalogue.ts";
-import { testServices, type TestServicesOptions } from "./services.ts";
+import { NO_MODELS, testServices, type TestServicesOptions } from "./services.ts";
 import { createServices, daemonServicesOf } from "../../src/services.ts";
 import { machineFromProcess } from "../../src/machine.ts";
 
@@ -22,7 +21,7 @@ import { machineFromProcess } from "../../src/machine.ts";
  *  test reaches orchd the way it does in use. No loop, no timers; close it after. */
 export async function serveDaemon(services: Services | DaemonServices): Promise<RpcServer> {
   const state = idleDaemonState(services, services.orchDir);
-  const server = await startRpcServer(services.orchDir, rpcHandlers(state), { logger: services.logger });
+  const server = await startRpcServer(services.orchDir, rpcHandlers(state), { now: Date.now, logger: services.logger });
   state.server = server;
   return server;
 }
@@ -45,11 +44,12 @@ export async function serveFileDaemon(orchDir: OrchDir, servers: RpcServer[]): P
 /** A daemon that has booted nothing: no server, no loop, no timers. Its held PTYs come
  *  from `pty`, a fake unless the test hands in its own. */
 export function idleDaemonState(services: Services | DaemonServices, directory: OrchDir, pty: PtyProvider = new FakePtyProvider(), pipes: PipesProvider = fakePipes().provider): DaemonState {
-  // A client's services gain the catalogue orchd builds at its root; a test's own listing stays.
-  const daemon: DaemonServices = "models" in services ? services : daemonServicesOf(services, createModelCatalogue(services.orchDir, services.logger));
+  // A client's services gain an empty model listing; a test's own listing stays.
+  const daemon: DaemonServices = "models" in services ? services : daemonServicesOf(services, NO_MODELS);
   const state: DaemonState = {
     services: daemon,
     directory,
+    startedAt: new Date(),
     workController: new AbortController(),
     wake: createWakeSignal(),
     server: undefined,

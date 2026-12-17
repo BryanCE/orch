@@ -26,17 +26,11 @@ type reviewItem = orchd.ReviewItem
 
 // cmdReview reviews finished worktree agents.
 func cmdReview(ctx context.Context, out *output.Output, services types.Services, args []string) error {
-	return commands.RunSubcommand(ctx, services, "review", args, commands.Subcommands{
-		"list": func(ctx context.Context, services types.Services, invocation cli.Invocation) error {
-			return reviewList(ctx, out, services, invocation)
-		},
-		"approve": func(ctx context.Context, services types.Services, invocation cli.Invocation) error {
-			return reviewApprove(ctx, out, services, invocation)
-		},
-		"reject": func(ctx context.Context, services types.Services, invocation cli.Invocation) error {
-			return reviewReject(ctx, out, services, invocation)
-		},
-		"review": func(ctx context.Context, services types.Services, invocation cli.Invocation) error {
+	return commands.RunSubcommand(ctx, out, services, "review", args, commands.Subcommands{
+		"list":    reviewList,
+		"approve": reviewApprove,
+		"reject":  reviewReject,
+		"review": func(ctx context.Context, out *output.Output, services types.Services, invocation cli.Invocation) error {
 			if len(invocation.Positional) > 0 {
 				return cli.UsageErrorFor(invocation.Command, invocation.Path, "")
 			}

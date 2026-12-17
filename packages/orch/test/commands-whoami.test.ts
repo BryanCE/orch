@@ -18,7 +18,7 @@ afterEach(() => { restoreOrchEnv(); });
 
 async function whoami(self: ResultOf<"self">, args: string[] = []): Promise<string> {
   const root = orchDirAt(process.env.ORCH_DIR!);
-  const server = await startRpcServer(root, stubRpcHandlers({ self: () => self }), { logger: recordingLogger().logger });
+  const server = await startRpcServer(root, stubRpcHandlers({ self: () => self }), { now: Date.now, logger: recordingLogger().logger });
   try {
     return await captureStdout(() => cmdWhoami(testServices({ orchDir: root, settings: {} }), args));
   } finally {

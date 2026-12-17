@@ -38,7 +38,7 @@ function nextChange(handler: SettingsHandler, waitMs = 2_000): Promise<SettingsC
 }
 
 function handlerOver(directory: OrchDir): SettingsHandler {
-  const handler = createSettingsHandler(fileSettingsManager(directory), () => undefined);
+  const handler = createSettingsHandler(fileSettingsManager(directory, Date.now), () => undefined, Date.now);
   handlers.push(handler);
   return handler;
 }

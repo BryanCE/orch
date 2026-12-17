@@ -10,7 +10,7 @@ import type { DaemonClient, Services } from "../types/services.ts";
 
 export type CallerSelf = ResultOf<"self">;
 
-export function whoAmI(services: DaemonClient, caller: CallerCredential = callerCredential()): Promise<CallerSelf> {
+export function whoAmI(services: DaemonClient, caller: CallerCredential = callerCredential(services.machine.getenv)): Promise<CallerSelf> {
   return readRpc(services, "self", { caller });
 }
 
@@ -19,7 +19,7 @@ export function whoAmI(services: DaemonClient, caller: CallerCredential = caller
 export async function registerCaller(services: Pick<Services, "orchDir" | "logger"> & DaemonClient): Promise<void> {
   const self = await whoAmI(services);
   if (self.id === null) announceUnleasedAgents(
-    await rpcRegisterSession(services.orchDir, services.logger, services.settings.current().daemon.request_timeout_ms),
+    await rpcRegisterSession(services.machine, services.orchDir, services.logger, services.settings.current().daemon.request_timeout_ms),
     (text) => { process.stdout.write(text); },
   );
 }

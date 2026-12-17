@@ -6,7 +6,7 @@ import { agentCameUp } from "./up.ts";
 import type { AdapterId } from "../../types/adapter.ts";
 import type { ThinkingLevel } from "../../types/policy.ts";
 import type { Logger } from "../../types/core.ts";
-import type { DaemonClient, Services } from "../../types/services.ts";
+import type { DaemonClient } from "../../types/services.ts";
 import type { ResultOf } from "../../protocol/methods.ts";
 import type { StartupSignal } from "../../protocol/shapes/spawn.ts";
 
@@ -41,7 +41,7 @@ async function deliverModelPin(services: DaemonClient, key: string, model: strin
  *  its failure is a warning the caller reads, never an exit code that tells an
  *  automated caller to retry a spawn that already created agents. */
 export async function pinModels(
-  services: Pick<Services, "orchDir" | "settings" | "logger">,
+  services: DaemonClient,
   logger: Logger,
   created: readonly { key: string; handle: string; name: string; model: string; thinking: ThinkingLevel; startup?: StartupSignal | null }[],
 ): Promise<string[]> {

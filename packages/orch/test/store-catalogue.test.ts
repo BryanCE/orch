@@ -86,14 +86,14 @@ describe("model catalogue binary stamp", () => {
     const orchDir = fixture();
     writeCatalogue(orchDir, command, { binary: binaryStamp("bun"), at: Date.now(), stdout: "stored" });
 
-    expect(createModelCatalogue(orchDir, recordingLogger().logger).read("bun", argv)).toBe("stored");
+    expect(createModelCatalogue(orchDir, recordingLogger().logger, Date.now).read("bun", argv)).toBe("stored");
   });
 
   test("a stored answer from another binary is asked again and replaced", () => {
     const orchDir = fixture();
     writeCatalogue(orchDir, command, { binary: "/old/bun@1", at: Date.now(), stdout: "stored" });
 
-    expect(createModelCatalogue(orchDir, recordingLogger().logger).read("bun", argv)).toBe("fresh");
+    expect(createModelCatalogue(orchDir, recordingLogger().logger, Date.now).read("bun", argv)).toBe("fresh");
     expect(readCatalogues(orchDir).get(command)?.binary).toBe(binaryStamp("bun"));
   });
 });

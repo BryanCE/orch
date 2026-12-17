@@ -168,7 +168,7 @@ async function deliverAnswer(orchDir: OrchDir, agent: HereAgent, driven: Driven,
  * through the presence control outcome, so a model the harness could not resolve
  * surfaces as an error instead of a false "accepted".
  */
-async function deliverModel(orchDir: OrchDir, settings: OrchSettings, catalogue: ModelCatalogue, agent: HereAgent, driven: Driven, requested: string, id: string, timeoutMs: number): Promise<ControlBoundaryOutcome> {
+async function deliverModel(orchDir: OrchDir, at: number, settings: OrchSettings, catalogue: ModelCatalogue, agent: HereAgent, driven: Driven, requested: string, id: string, timeoutMs: number): Promise<ControlBoundaryOutcome> {
   const { adapter, extension } = driven;
   if (!takesModel(adapter, extension) && !takesLinkAction(agent, extension, "model")) {
     return { outcome: "answer", reason: "no-environment-role", text: `cannot set the model on ${agent.id}: adapter ${adapter.id} has no running-session model control and no link that takes one` };
@@ -191,7 +191,7 @@ async function deliverModel(orchDir: OrchDir, settings: OrchSettings, catalogue:
   if (applied === undefined || applied.model !== bare || applied.thinking !== thinking) {
     throw new Error(`pinned ${model}, agent reports ${reported}`);
   }
-  setTuning(orchDir, agent.id, Date.now(), { model: applied.model, thinking: applied.thinking });
+  setTuning(orchDir, agent.id, at, { model: applied.model, thinking: applied.thinking });
   return { outcome: "invoke", ack: "none" };
 }
 
@@ -259,7 +259,7 @@ async function deliverAbort(orchDir: OrchDir, agent: HereAgent, timeouts: OrchSe
 
 /** Apply one control action to an agent this orchd runs through its recorded adapter, failing
  *  loudly on any gap. */
-export async function deliverControl(orchDir: OrchDir, settings: OrchSettings, catalogue: ModelCatalogue, agent: HereAgent, action: ControlAction): Promise<ControlBoundaryOutcome> {
+export async function deliverControl(orchDir: OrchDir, at: number, settings: OrchSettings, catalogue: ModelCatalogue, agent: HereAgent, action: ControlAction): Promise<ControlBoundaryOutcome> {
   if (action.kind === "abort") return deliverAbort(orchDir, agent, settings.timeouts);
   const timeoutMs = settings.timeouts.adapter_command_ms;
   const adapter = resolveTargetAdapter(orchDir, agent.id);
@@ -271,5 +271,5 @@ export async function deliverControl(orchDir: OrchDir, settings: OrchSettings, c
   // one thing E14 says an absence must never become.
   if (action.kind === "answer") return deliverAnswer(orchDir, agent, driven, action);
   if (action.kind === "lifecycle") return deliverLifecycle(orchDir, agent, adapter, action.verb);
-  return deliverModel(orchDir, settings, catalogue, agent, driven, action.model, action.id, timeoutMs);
+  return deliverModel(orchDir, at, settings, catalogue, agent, driven, action.model, action.id, timeoutMs);
 }

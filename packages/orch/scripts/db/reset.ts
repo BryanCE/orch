@@ -58,7 +58,7 @@ function restoreStore(copies: readonly StoreCopy[]): void {
 const holders = livePresenceHolders(ORCH_DIR);
 if (!isDryRun) {
   try {
-    assertStoreRecreatable(ORCH_DIR);
+    assertStoreRecreatable((name) => process.env[name], ORCH_DIR);
   } catch (error: unknown) {
     process.stderr.write(`${errorMessage(error)}\n`);
     process.exit(1);

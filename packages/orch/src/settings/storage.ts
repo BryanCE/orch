@@ -21,16 +21,16 @@ export interface SettingsStorage {
 
 /** `$orchDir/settings.json`. Absent file is null. A legacy `config.toml` next to
  *  an absent settings.json is an error, never read, never migrated (Rule 8). */
-export function fileSettingsStorage(orchDir: OrchDir): SettingsStorage {
-  return fileStorageAt(settingsPath(orchDir), () => ensurePrivateDir(orchDir));
+export function fileSettingsStorage(orchDir: OrchDir, now: () => number): SettingsStorage {
+  return fileStorageAt(settingsPath(orchDir), () => ensurePrivateDir(orchDir), now);
 }
 
 /** A project's settings file. Its directory is made on the first write. */
-export function projectSettingsStorage(file: SettingsFilePath): SettingsStorage {
-  return fileStorageAt(file, () => filesystem.mkdirSync(path.dirname(file), { recursive: true }));
+export function projectSettingsStorage(file: SettingsFilePath, now: () => number): SettingsStorage {
+  return fileStorageAt(file, () => filesystem.mkdirSync(path.dirname(file), { recursive: true }), now);
 }
 
-function fileStorageAt(file: SettingsFilePath, ensureDir: () => void): SettingsStorage {
+function fileStorageAt(file: SettingsFilePath, ensureDir: () => void, now: () => number): SettingsStorage {
   const read = (): string | null => {
     try {
       return filesystem.readFileSync(file, "utf8");
@@ -60,7 +60,7 @@ function fileStorageAt(file: SettingsFilePath, ensureDir: () => void): SettingsS
           if (errnoCode(error) !== "EEXIST") throw error;
           let stale = false;
           try {
-            stale = filesystem.statSync(lock).mtimeMs < Date.now() - policy.stale_ms;
+            stale = filesystem.statSync(lock).mtimeMs < now() - policy.stale_ms;
           } catch (statError: unknown) {
             if (errnoCode(statError) !== "ENOENT") throw statError;
           }

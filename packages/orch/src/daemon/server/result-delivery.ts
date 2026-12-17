@@ -19,7 +19,7 @@ import { SETTINGS_DEFAULTS } from "../../settings/schema.ts";
  * Best-effort on purpose: the task is already settled when this runs, and an
  * undeliverable result must never unsettle it or throw into the work loop.
  */
-export function deliverTaskResult(orchDir: OrchDir, settings: GlobalSettings | null, taskId: string, logger?: Logger): void {
+export function deliverTaskResult(orchDir: OrchDir, at: number, settings: GlobalSettings | null, taskId: string, logger?: Logger): void {
   const task = taskById(orchDir, taskId);
   if (!task) return;
   const attempts = attemptsOf(orchDir, taskId);
@@ -40,7 +40,7 @@ export function deliverTaskResult(orchDir: OrchDir, settings: GlobalSettings | n
 
   if (settings === null) return;
   try {
-    queueMessage(orchDir, { ...SETTINGS_DEFAULTS.fleet, ...settings.fleet }, task.enqueuedBy, { from: settled.agentId, sender: runnerName, text: body }, logger);
+    queueMessage(orchDir, at, { ...SETTINGS_DEFAULTS.fleet, ...settings.fleet }, task.enqueuedBy, { from: settled.agentId, sender: runnerName, text: body }, logger);
   } catch (error) {
     // A walled enqueuer has nowhere to receive: an answer, and the settlement stands. Any other error is a fault.
     if (!(error instanceof WallRefusal)) throw error;

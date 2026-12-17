@@ -84,7 +84,7 @@ async function heldFar(id: string, hostName?: string): Promise<HeldFar> {
 
 /** What the far agent's bridge reports to its own orchd, as it would over that host's socket. */
 async function farReports(held: HeldFar, patch: StatusPatch): Promise<void> {
-  await acceptStatusReport(held.far.orchDir, held.key, patch, (event) => { publishFromOrchd(held.far.state, event); });
+  await acceptStatusReport(held.far.orchDir, held.key, patch, (event) => { publishFromOrchd(held.far.state, event); }, Date.now());
 }
 
 async function read(held: HeldFar, reading: ParamsOf<"agent-read">["read"]): Promise<ResultOf<"agent-read">> {
@@ -130,7 +130,7 @@ describe("reading an agent held on another host, from this host's orchd", () => 
   test("result reads what the far agent reported there", async () => {
     const held = await heldFar("read-result");
     await farReports(held, { state: "working", dispatchId: "d-far" });
-    acceptResultReport(held.far.orchDir, held.key, { text: "the far work is done", dispatchId: "d-far", finishedAt: Date.now() });
+    acceptResultReport(held.far.orchDir, held.key, { text: "the far work is done", dispatchId: "d-far", finishedAt: Date.now() }, Date.now());
     drainWrites(held.far.orchDir);
     const answer = await read(held, { kind: "result" });
     expect(answer).toEqual({ host: "box", reading: { kind: "result", lookup: { kind: "found", source: "dispatch", payload: "the far work is done" } } });

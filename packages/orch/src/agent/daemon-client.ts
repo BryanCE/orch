@@ -1,3 +1,6 @@
+import { projectRoot } from "../util.ts";
+import type { Machine } from "../machine.ts";
+import { callerCredential } from "../identity/credential.ts";
 import type { OrchDir } from "../types/core.ts";
 import { launchCredential } from "../identity/launch.ts";
 import { sessionClaim } from "../daemon/client/registration.ts";
@@ -27,7 +30,7 @@ type LinkAnswer = { readonly result: unknown } | { readonly refused: RpcErrorCod
 
 const NO_ANSWER: LinkAnswer = { refused: undefined };
 
-export function createDaemonLink(orchDir: OrchDir, settings: SettingsManager): DaemonLink {
+export function createDaemonLink(machine: Machine, orchDir: OrchDir, settings: SettingsManager): DaemonLink {
   const ackedMessageIds = new Set<string>();
 
   const pending = new Map<number, (answer: LinkAnswer) => void>();
@@ -52,12 +55,12 @@ export function createDaemonLink(orchDir: OrchDir, settings: SettingsManager): D
   async function identify(harness: string, sessionToken?: string): Promise<string | undefined> {
     const token = nonEmpty(sessionToken);
     try {
-      const credential = launchCredential();
+      const credential = launchCredential(machine.getenv);
       // The bridge runs inside the harness, so this process IS the session's process.
       const session = { harness, sessionToken: token, pid: process.pid };
-      if (credential === null) return (await ask("register-session", sessionClaim(orchDir, undefined, session)))?.id;
+      if (credential === null) return (await ask("register-session", sessionClaim(machine, orchDir, undefined, session)))?.id;
       // Spawn registers the row after the launch, so the claim waits for an attach to prove the row exists.
-      if (token !== undefined) launchClaim = { ...sessionClaim(orchDir, undefined, session), id: credential, sessionToken: token };
+      if (token !== undefined) launchClaim = { ...sessionClaim(machine, orchDir, undefined, session), id: credential, sessionToken: token };
       return credential;
     } catch {
       return undefined;
@@ -217,6 +220,9 @@ export function createDaemonLink(orchDir: OrchDir, settings: SettingsManager): D
   };
 
   return {
+    caller: () => callerCredential(machine.getenv),
+    launchKey: () => launchCredential(machine.getenv),
+    project: () => projectRoot(machine.getenv),
     isAcked: (id: string): boolean => ackedMessageIds.has(id),
     markAcked: (id: string): void => {
       ackedMessageIds.add(id);

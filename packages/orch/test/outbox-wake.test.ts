@@ -59,7 +59,7 @@ describe("outbox wake", () => {
     const orchDir = fixture();
     const seen = outboxWakeCount();
     const waiting = outboxWaitSince(seen, undefined);
-    insertOutboxMessage(orchDir, { id: "late", target: "agent:late", payload: message("hi") });
+    insertOutboxMessage(orchDir, { createdAt: Date.now(), id: "late", target: "agent:late", payload: message("hi") });
     wakeOutbox();
     expect(await waiting).toBe(true);
     await drainOutbox(orchDir, depsWith(() => Promise.resolve("acked"), 0));
@@ -68,7 +68,7 @@ describe("outbox wake", () => {
 
   test("a row whose target is not attached stays, and is delivered once the target's link attaches", async () => {
     const orchDir = fixture();
-    insertOutboxMessage(orchDir, { id: "waits", target: "agent:a", payload: message("hi") });
+    insertOutboxMessage(orchDir, { createdAt: Date.now(), id: "waits", target: "agent:a", payload: message("hi") });
     await drainOutbox(orchDir, depsWith(() => Promise.resolve("failed"), 0));
     expect(outboxMessageState(orchDir, "waits")).toBe("pending");
     expect(selectNextOutboxAttempt(orchDir, 0)).toBeGreaterThan(0);

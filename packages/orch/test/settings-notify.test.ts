@@ -33,7 +33,7 @@ beforeEach(async () => {
     enabled: { adapters: ["pi"], backends: ["headless"] },
     defaults: { adapter: "pi", backend: "headless" },
   });
-  services = createServices({ machine: machineFromProcess(), orchDir: root, settings: fileSettingsManager(root) });
+  services = createServices({ machine: machineFromProcess(), orchDir: root, settings: fileSettingsManager(root, Date.now) });
   servers.push(await serveDaemon(services));
 });
 
@@ -56,7 +56,7 @@ async function captureNotify(args: string[]): Promise<string> {
 describe("orch settings notify", () => {
   test("records a sink with the field that sink declares", async () => {
     await captureNotify(["add", "webhook", "--url=https://example.test/hook"]);
-    expect(fileSettingsManager(root).current().notify).toEqual([{ id: "webhook", url: "https://example.test/hook" }]);
+    expect(fileSettingsManager(root, Date.now).current().notify).toEqual([{ id: "webhook", url: "https://example.test/hook" }]);
   });
 
   test("re-adding one sink replaces it in place and keeps the fields the call omits", async () => {
@@ -64,7 +64,7 @@ describe("orch settings notify", () => {
     await captureNotify(["add", "desktop"]);
     await captureNotify(["add", "command", "--only=blocked,error,done"]);
 
-    expect(fileSettingsManager(root).current().notify).toEqual([
+    expect(fileSettingsManager(root, Date.now).current().notify).toEqual([
       { id: "command", command: "logger -t orch", on: ["blocked", "error", "done"] },
       { id: "desktop" },
     ]);
@@ -72,7 +72,7 @@ describe("orch settings notify", () => {
 
   test("accepts asking as a first-class sink state", async () => {
     await captureNotify(["add", "command", "--command=logger -t orch", "--only=asking"]);
-    expect(fileSettingsManager(root).current().notify).toEqual([
+    expect(fileSettingsManager(root, Date.now).current().notify).toEqual([
       { id: "command", command: "logger -t orch", on: ["asking"] },
     ]);
   });
@@ -82,7 +82,7 @@ describe("orch settings notify", () => {
     await captureNotify(["add", "webhook", "--url=https://example.test/hook"]);
     await captureNotify(["remove", "desktop"]);
 
-    expect(fileSettingsManager(root).current().notify).toEqual([{ id: "webhook", url: "https://example.test/hook" }]);
+    expect(fileSettingsManager(root, Date.now).current().notify).toEqual([{ id: "webhook", url: "https://example.test/hook" }]);
   });
 
   test("list reports each sink with the states it fires on, defaults included", async () => {
@@ -111,29 +111,29 @@ describe("orch settings notify", () => {
       defaultStates: NOTIFY_DEFAULT_ON,
     });
     expect(NOTIFY_SIMPLE_IDS).toContain("sound");
-    expect(row.read(fileSettingsManager(root).current())).toEqual([{ id: "webhook", url: "https://example.test/hook", on: ["done"] }]);
+    expect(row.read(fileSettingsManager(root, Date.now).current())).toEqual([{ id: "webhook", url: "https://example.test/hook", on: ["done"] }]);
   });
 
   test("the notify row writes the picked sinks, states included, and drops the ones left off", () => {
-    writeRegisteredSetting(fileSettingsManager(root), "notify", [
+    writeRegisteredSetting(fileSettingsManager(root, Date.now), "notify", [
       { id: "webhook", url: "https://example.test/hook", on: ["done"] },
       { id: "sound", on: ["blocked", "asking"] },
       { id: "command", command: "sh -c 'X=1 notify-send orch'" },
     ]);
-    expect(fileSettingsManager(root).current().notify).toEqual([
+    expect(fileSettingsManager(root, Date.now).current().notify).toEqual([
       { id: "webhook", url: "https://example.test/hook", on: ["done"] },
       { id: "sound", on: ["blocked", "asking"] },
       // A sink naming no states fires on the default ones, so nothing is recorded for it.
       { id: "command", command: "sh -c 'X=1 notify-send orch'" },
     ]);
 
-    writeRegisteredSetting(fileSettingsManager(root), "notify", [{ id: "sound" }]);
-    expect(fileSettingsManager(root).current().notify).toEqual([{ id: "sound" }]);
+    writeRegisteredSetting(fileSettingsManager(root, Date.now), "notify", [{ id: "sound" }]);
+    expect(fileSettingsManager(root, Date.now).current().notify).toEqual([{ id: "sound" }]);
   });
 
   test("the notify row refuses an unknown sink, a carrying sink with nothing to carry, and an unknown state", () => {
-    expect(() => writeRegisteredSetting(fileSettingsManager(root), "notify", [{ id: "megaphone" }])).toThrow(/unknown notify sink "megaphone"/);
-    expect(() => writeRegisteredSetting(fileSettingsManager(root), "notify", [{ id: "webhook" }])).toThrow(/webhook sink needs a url/);
-    expect(() => writeRegisteredSetting(fileSettingsManager(root), "notify", [{ id: "sound", on: ["whenever"] }])).toThrow(/sound:/);
+    expect(() => writeRegisteredSetting(fileSettingsManager(root, Date.now), "notify", [{ id: "megaphone" }])).toThrow(/unknown notify sink "megaphone"/);
+    expect(() => writeRegisteredSetting(fileSettingsManager(root, Date.now), "notify", [{ id: "webhook" }])).toThrow(/webhook sink needs a url/);
+    expect(() => writeRegisteredSetting(fileSettingsManager(root, Date.now), "notify", [{ id: "sound", on: ["whenever"] }])).toThrow(/sound:/);
   });
 });

@@ -84,7 +84,7 @@ function whoamiText(self: CallerSelf, caller: CallerCredential): string {
 /** Print who orchd sees as the caller of this terminal. */
 export async function cmdWhoami(services: Services, args: string[]): Promise<void> {
   const { flags } = parseCommand("whoami", args);
-  const caller = callerCredential();
+  const caller = callerCredential(services.machine.getenv);
   const self = await whoAmI(services, caller);
   if (flags.has("--json")) {
     const output = { caller, self } satisfies z.infer<typeof WHOAMI_OUTPUT>;

@@ -1,3 +1,4 @@
+import { machineFromProcess } from "../src/machine.ts";
 import type { OrchDir } from "../src/types/core.ts";
 import { afterEach, describe, expect, test } from "bun:test";
 import { existsSync, writeFileSync } from "node:fs";
@@ -95,7 +96,7 @@ describe("bridge daemon client", () => {
     await listen(server, socketPath);
 
     const deliveries: BridgeDelivery[] = [];
-    const client = createDaemonLink(directory, testServices({ orchDir: directory, settings: null }).settings);
+    const client = createDaemonLink(machineFromProcess(), directory, testServices({ orchDir: directory, settings: null }).settings);
     client.attach("agent-key", (delivery) => deliveries.push(delivery));
     await until("bridge activity", () => connections.length === 1 && connections[0]!.lines.length === 1);
     await until("bridge activity", () => client.attached());
@@ -133,7 +134,7 @@ describe("bridge daemon client", () => {
 
     const deliveries: BridgeDelivery[] = [];
     const settings = testServices({ orchDir: directory, settings: { daemon: { bridge_reconnect_ms: 10 } } }).settings;
-    const client = createDaemonLink(directory, settings);
+    const client = createDaemonLink(machineFromProcess(), directory, settings);
     client.attach("agent-key", (delivery) => deliveries.push(delivery));
     await until("bridge activity", () => client.attached());
     expect(connections).toHaveLength(1);

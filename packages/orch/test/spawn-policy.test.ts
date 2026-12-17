@@ -76,7 +76,7 @@ describe("spawn policy caps", () => {
         thinking_by_harness: { pi: "medium" },
       },
     });
-    const settings = fileSettingsManager(dir).current();
+    const settings = fileSettingsManager(dir, Date.now).current();
     const bareFlags = {};
     const unpinned = { model: null, thinking: null };
     const resolved = ["spawn", "dispatch", "reset", "model"].map(() => resolveTuningOrDie(bareFlags, settings, "pi", unpinned));
@@ -101,7 +101,7 @@ describe("spawn policy caps", () => {
     writeSettingsFixture(dir, {
       defaults: { thinking: "high", models: { pi: "openai/gpt-5.6" }, thinking_by_harness: { pi: "medium" } },
     });
-    const settings = fileSettingsManager(dir).current();
+    const settings = fileSettingsManager(dir, Date.now).current();
     const pinned = { model: "openai/gpt-5.6-luna", thinking: "low" };
     const kept = resolveTuningOrDie({}, settings, "pi", pinned);
     expect(modelSpec(kept.model, kept.thinking)).toBe("openai/gpt-5.6-luna:low");
@@ -177,7 +177,7 @@ describe("spawn policy caps", () => {
     const dir = tempOrchDir("orch-spawn-policy-");
     tempDirs.push(dir);
     writeSettingsFixture(dir, { fleet: { max_agents_per_pack: 2 } });
-    const settings = fileSettingsManager(dir).current();
+    const settings = fileSettingsManager(dir, Date.now).current();
     expect(settings.fleet.max_agents_per_pack).toBe(2);
     const { views, presence } = fixtureMaps([agentViewFixture("slave", {
       spawnedBy: "root", spawnedByName: "root", rootAgentId: "root", environment: { space: "space" },
@@ -189,7 +189,7 @@ describe("spawn policy caps", () => {
     const dir = tempOrchDir("orch-spawn-policy-");
     tempDirs.push(dir);
     writeSettingsFixture(dir, { fleet: { max_agents_per_tab: 3 } });
-    const settings = fileSettingsManager(dir).current();
+    const settings = fileSettingsManager(dir, Date.now).current();
     expect(() => assertTabCapacity(settings, "api", 0, 3)).not.toThrow();
     expect(() => assertTabCapacity(settings, "api", 2, 1)).not.toThrow();
     expect(() => assertTabCapacity(settings, "api", 0, 4)).toThrow(/tab api at 4\/3 agents.*fleet\.max_agents_per_tab/);

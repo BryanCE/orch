@@ -2,8 +2,9 @@ package admission
 
 import (
 	"context"
-	"github.com/BryanCE/orch/packages/orch-go/internal/orchd"
 	"strings"
+
+	"github.com/BryanCE/orch/packages/orch-go/internal/orchd"
 
 	"github.com/BryanCE/orch/packages/orch-go/internal/adapters"
 	"github.com/BryanCE/orch/packages/orch-go/internal/control/links"
@@ -185,7 +186,7 @@ func pinnedExtension(ctx context.Context, state *server.DaemonState, settings ty
 		return shared.SpawnExtension(ctx, adapter, orchd.Maybe(value, ok), settings.Timeouts.AdapterCommandMS, refusal.NewSpawnRefusalError)
 	}
 	db := state.Store.Get()
-	target, err := links.NormalizeControlTarget(ctx, db, state.Presence, agent.Value)
+	target, err := links.NormalizeControlTarget(ctx, state.Here, db, state.Presence, agent.Value)
 	if err != nil {
 		return types.ExtensionRole{}, err
 	}

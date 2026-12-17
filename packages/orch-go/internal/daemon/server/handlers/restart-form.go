@@ -327,7 +327,7 @@ func switchForm(ctx context.Context, state *server.DaemonState, agent types.Here
 			}
 			program := held.HeldProgram{File: argv[0], Args: argv[1:]}
 			err = swapProcess(ctx, state, agent, &form, func() error {
-				_, err := held.StartHeldAgent(ctx, state.Records(), state.Held, adapter, opts, existingAgent, &program, state.Clock)
+				_, err := held.StartHeldAgent(ctx, state.Here, state.Records(), state.Held, adapter, opts, existingAgent, &program, state.Environ, state.Clock)
 				return err
 			})
 			if err != nil {

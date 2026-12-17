@@ -39,7 +39,7 @@ export async function cmdUpdate(services: Services, args: string[]): Promise<voi
   }
   const after = await waitForDaemon(services.orchDir, before.startedAt);
   writeLine(`orch ${done.installed} is installed; orchd restarted on it (pid ${after.pid}).`);
-  const doctor = await askDoctor(services, { fix: true, project: projectRoot() });
+  const doctor = await askDoctor(services, { fix: true, project: projectRoot(services.machine.getenv) });
   for (const change of doctor.changes) writeLine(`  ${change}`);
   const failed = doctor.results.filter((result) => result.status === "fail");
   if (failed.length > 0) {

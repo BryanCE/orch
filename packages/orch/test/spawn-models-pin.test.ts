@@ -34,7 +34,7 @@ async function pinServer(reached: boolean, calls: string[], sets: ParamsOf<"set-
       sets.push(params);
       return { ok: true, applied: params.model };
     },
-  }), { logger: recordingLogger().logger }));
+  }), { now: Date.now, logger: recordingLogger().logger }));
   return dir;
 }
 

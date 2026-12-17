@@ -44,7 +44,7 @@ describe("orchd RPC replay buffer", () => {
 
   test("a linked host resumes from a place in this log, and only with events about its own agents", () => {
     const dir = fixture();
-    const buffer = new ReplayBuffer(dir);
+    const buffer = new ReplayBuffer(dir, Date.now);
     const asker = hostIdFrom("asker-host");
     const key = mintAgentId();
     registerSpawnedAgent(dir, { form: "tui", key, harnessId: "pi", placed: false, cwd: "/tmp", project: null, name: "mine", model: "", spawner: null, process: { host: hostIdentity().id, pid: 1, startToken: null }, origin: { askedBy: asker, spawner: null } });
@@ -59,7 +59,7 @@ describe("orchd RPC replay buffer", () => {
 
   test("a place that does not continue in this log is refused: another log, a sequence never issued, pruned events", () => {
     const dir = fixture();
-    const buffer = new ReplayBuffer(dir);
+    const buffer = new ReplayBuffer(dir, Date.now);
     const asker = hostIdFrom("asker-host");
     const log = eventLogId(dir);
     appendEvent(dir, Date.parse("2024-01-01T00:00:00.000Z"), transitionEvent({ key: "one" }));

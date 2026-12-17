@@ -90,7 +90,7 @@ export async function cmdAttach(services: Services, args: string[]): Promise<voi
   const end = await viewScreen(services, socket, detach, {
     key,
     replace: true,
-    open: (send, size) => { send("attach-screen", { caller: callerCredential(), key, ...size }); },
+    open: (send, size) => { send("attach-screen", { caller: callerCredential(services.machine.getenv), key, ...size }); },
     opened: (result) => {
       runs.host = result.host;
       runs.linked = result.linked;

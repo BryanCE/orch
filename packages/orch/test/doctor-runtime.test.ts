@@ -78,7 +78,7 @@ describe("doctor runtime verdict table", () => {
     const orchDir = tempDir();
     writeSettingsFixture(orchDir, { runtime });
 
-    const result = checkRuntime(fileSettingsManager(orchDir).current(), observed({
+    const result = checkRuntime(fileSettingsManager(orchDir, Date.now).current(), observed({
       running: runtime,
       entrypoint: () => ({ path: "/usr/bin/orch", runtime }),
     }));
@@ -95,7 +95,7 @@ describe("doctor runtime verdict table", () => {
     const orchDir = tempDir();
     writeSettingsFixture(orchDir, { runtime: declared });
 
-    const result = checkRuntime(fileSettingsManager(orchDir).current(), observed({
+    const result = checkRuntime(fileSettingsManager(orchDir, Date.now).current(), observed({
       running,
       entrypoint: () => ({ path: "/usr/bin/orch", runtime: declared }),
     }));
@@ -109,7 +109,7 @@ describe("doctor runtime verdict table", () => {
     const orchDir = tempDir();
     writeSettingsFixture(orchDir, { runtime: "node" });
 
-    const result = checkRuntime(fileSettingsManager(orchDir).current(), observed({
+    const result = checkRuntime(fileSettingsManager(orchDir, Date.now).current(), observed({
       running: "node",
       entrypoint: () => ({ path: "/usr/local/bin/orch", runtime: "bun" }),
     }));
@@ -123,7 +123,7 @@ describe("doctor runtime verdict table", () => {
     const orchDir = tempDir();
     writeSettingsFixture(orchDir, { runtime: "deno" });
 
-    const result = checkRuntime(fileSettingsManager(orchDir).current(), observed({
+    const result = checkRuntime(fileSettingsManager(orchDir, Date.now).current(), observed({
       running: "deno",
       resolve: (bin) => (bin === "deno" ? null : `/usr/bin/${bin}`),
       entrypoint: () => ({ path: "/usr/bin/orch", runtime: "deno" }),
@@ -137,7 +137,7 @@ describe("doctor runtime verdict table", () => {
     const orchDir = tempDir();
     writeSettingsFixture(orchDir, { runtime: "node" });
 
-    const result = checkRuntime(fileSettingsManager(orchDir).current(), observed({ entrypoint: () => null }));
+    const result = checkRuntime(fileSettingsManager(orchDir, Date.now).current(), observed({ entrypoint: () => null }));
 
     expect(result).toMatchObject({ id: "runtime", status: "ok" });
   });
@@ -146,7 +146,7 @@ describe("doctor runtime verdict table", () => {
     const orchDir = tempDir();
     writeSettingsFixture(orchDir, { runtime: "node" });
 
-    const result = checkRuntime(fileSettingsManager(orchDir).current(), observed({
+    const result = checkRuntime(fileSettingsManager(orchDir, Date.now).current(), observed({
       running: "bun",
       entrypoint: () => ({ path: "/usr/local/bin/orch", runtime: "bun" }),
     }));
@@ -156,7 +156,7 @@ describe("doctor runtime verdict table", () => {
   });
 
   test("skips rather than throwing when settings cannot be read", () => {
-    const settings = fileSettingsManager(tempOrchDir("orch-doctor-runtime-absent-")).currentOrNull();
+    const settings = fileSettingsManager(tempOrchDir("orch-doctor-runtime-absent-"), Date.now).currentOrNull();
     const result = settings === null ? { id: "runtime", status: "skip" } : checkRuntime(settings, observed());
 
     expect(result).toMatchObject({ id: "runtime", status: "skip" });

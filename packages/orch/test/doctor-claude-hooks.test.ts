@@ -51,7 +51,7 @@ fs.writeFileSync(currentShim, "// test shim\n");
 const logger = createLogger({ file: path.join(orchHome, "doctor.log"), level: "trace", proc: "cli" });
 
 function check() {
-  return diagnoseClaudeHooks(packageRoot, orchHome, fileSettingsManager(orchHome).current(), logger);
+  return diagnoseClaudeHooks(packageRoot, orchHome, fileSettingsManager(orchHome, Date.now).current(), logger);
 }
 
 afterAll(() => removeTempDir(packageRoot));

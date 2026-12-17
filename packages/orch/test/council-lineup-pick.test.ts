@@ -22,7 +22,7 @@ function settingsWith(council: Record<string, string[]>): OrchSettings {
     models: { allowed: { pi: ["openai-codex/*"] } },
     council: { models: council },
   });
-  return fileSettingsManager(directory).current();
+  return fileSettingsManager(directory, Date.now).current();
 }
 
 function offer(id: AdapterId, specs: readonly string[]): HarnessOffer {
@@ -90,7 +90,7 @@ describe("picking the council's lineup", () => {
     const asked: { offered: string[]; already: string[] }[] = [];
     const lineups: Awaited<ReturnType<typeof resolveCouncilModels>>[] = [];
     await captureStdout(async () => {
-      lineups.push(await resolveCouncilModels(fileSettingsManager(directory).current(), aliases, ["claude"], {
+      lineups.push(await resolveCouncilModels(fileSettingsManager(directory, Date.now).current(), aliases, ["claude"], {
         models: (_harness, offered, already) => {
           asked.push({ offered: offered.map((model) => model.spec), already: [...already] });
           return Promise.resolve(["fable"]);

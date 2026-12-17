@@ -5,11 +5,12 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
-	orchlog "github.com/BryanCE/orch/packages/orch-go/internal/log"
 	"math"
-	"os"
 	"sort"
 	"time"
+
+	"github.com/BryanCE/orch/packages/orch-go/internal/hosts"
+	orchlog "github.com/BryanCE/orch/packages/orch-go/internal/log"
 
 	"github.com/BryanCE/orch/packages/orch-go/internal/adapters"
 	"github.com/BryanCE/orch/packages/orch-go/internal/agentstate"
@@ -21,7 +22,6 @@ import (
 	"github.com/BryanCE/orch/packages/orch-go/internal/daemon/server/launch"
 	"github.com/BryanCE/orch/packages/orch-go/internal/daemon/server/spawn"
 	"github.com/BryanCE/orch/packages/orch-go/internal/daemon/server/spawn/admission"
-	"github.com/BryanCE/orch/packages/orch-go/internal/hosts"
 	"github.com/BryanCE/orch/packages/orch-go/internal/hosts/link"
 	selfid "github.com/BryanCE/orch/packages/orch-go/internal/identity/self"
 	"github.com/BryanCE/orch/packages/orch-go/internal/orchd"
@@ -149,7 +149,7 @@ func SpawnHeadless(ctx context.Context, state *server.DaemonState, params wire.S
 		Lane:          spawnLane(params.Lane),
 	}
 	if peer.Set {
-		if err := admission.AssertHostAdmits(ctx, state.Store.Get(), state.Presence, settings, 1); err != nil {
+		if err := admission.AssertHostAdmits(ctx, state.Here, state.Store.Get(), state.Presence, settings, 1); err != nil {
 			return wire.SpawnHeadlessResult{}, err
 		}
 	}
@@ -214,7 +214,7 @@ func firstPrompt(ctx context.Context, state *server.DaemonState, params wire.Spa
 		return orchd.Optional[string]{}, err
 	}
 	header := types.WorkerHeaderContext{ReadOnly: params.ReadOnly}
-	text, err := server.WorkerText(os.Getenv, ctx, state, types.AgentId(params.Key), project, params.Prompt.Value, *params.Worker, header, &extension)
+	text, err := server.WorkerText(ctx, state, types.AgentId(params.Key), project, params.Prompt.Value, *params.Worker, header, &extension)
 	if err != nil {
 		return orchd.Optional[string]{}, err
 	}
@@ -232,7 +232,7 @@ func spawnDetached(ctx context.Context, state *server.DaemonState, adapter types
 	if err != nil {
 		return wire.SpawnHeadlessResult{}, err
 	}
-	if err := server.OpenLaunchRun(state, ctx, state.Store.Get(), key, prompt, state.Clock().UnixMilli()); err != nil {
+	if err := server.OpenLaunchRun(ctx, state, state.Store.Get(), key, prompt, state.Clock().UnixMilli()); err != nil {
 		return wire.SpawnHeadlessResult{}, err
 	}
 	running, err := headless.Process().Running(ctx, handle)
@@ -243,7 +243,7 @@ func spawnDetached(ctx context.Context, state *server.DaemonState, adapter types
 	if err != nil {
 		return wire.SpawnHeadlessResult{}, err
 	}
-	process, err := processidentity.HostedHere(running.Pid, running.StartToken)
+	process, err := processidentity.HostedHere(state.Here, running.Pid, running.StartToken)
 	if err != nil {
 		return wire.SpawnHeadlessResult{}, err
 	}
@@ -268,7 +268,7 @@ func spawnHeldLaunch(ctx context.Context, state *server.DaemonState, adapter typ
 	case types.FormStdio(form) == types.StdioKindTerminal && attach != nil:
 		launched, err = server.StartAttachedTerminal(ctx, state, adapter, attach, opts, orchd.Optional[string]{}, "new-agent")
 	default:
-		launched, err = held.StartHeldAgent(ctx, state.Records(), state.Held, adapter, opts, "new-agent", nil, state.Clock)
+		launched, err = held.StartHeldAgent(ctx, state.Here, state.Records(), state.Held, adapter, opts, "new-agent", nil, state.Environ, state.Clock)
 	}
 	if err != nil {
 		return wire.SpawnHeadlessResult{}, err
@@ -611,7 +611,7 @@ func reclaimAgent(ctx context.Context, state *server.DaemonState, key string, re
 
 // MoveHandle records that the pane moved; the agent did not become a different agent. The handle
 // is an interval on its own axis, so the old one closes and a new one opens.
-func MoveHandle(ctx context.Context, db *store.Store, params wire.SetHandleParams, now time.Time) (wire.SetHandleResult, error) {
+func MoveHandle(ctx context.Context, thisHost hosts.Here, db *store.Store, params wire.SetHandleParams, now time.Time) (wire.SetHandleResult, error) {
 	view, err := db.AgentView(ctx, types.AgentId(params.Target))
 	if err != nil {
 		return wire.SetHandleResult{}, err
@@ -620,7 +620,7 @@ func MoveHandle(ctx context.Context, db *store.Store, params wire.SetHandleParam
 		return wire.SetHandleResult{}, fmt.Errorf("agent %s does not exist", params.Target)
 	}
 	// A handle names a pane on this machine: only an agent here has one.
-	agent, err := processplace.PlaceHere(ctx, db, params.Target)
+	agent, err := processplace.PlaceHere(ctx, thisHost, db, params.Target)
 	if err != nil {
 		return wire.SetHandleResult{}, err
 	}
@@ -717,15 +717,15 @@ func AwaitAnswer(ctx context.Context, state *server.DaemonState, params wire.Awa
 }
 
 // questionVisibleTo is what an operator sees, every question; anyone else sees only the agents it holds.
-func questionVisibleTo(ctx context.Context, db *store.Store, credential orchd.Caller) (func(agentID types.AgentId) (bool, error), error) {
-	kind, err := authority.CallerKindOf(ctx, db, credential)
+func questionVisibleTo(ctx context.Context, thisHost hosts.Here, db *store.Store, credential orchd.Caller) (func(agentID types.AgentId) (bool, error), error) {
+	kind, err := authority.CallerKindOf(ctx, thisHost, db, credential)
 	if err != nil {
 		return nil, err
 	}
 	if kind == orchd.CallerKindOperator {
 		return func(types.AgentId) (bool, error) { return true, nil }, nil
 	}
-	self, err := selfid.SelfIdentityOf(ctx, db, credential)
+	self, err := selfid.SelfIdentityOf(ctx, thisHost, db, credential)
 	if err != nil {
 		return nil, err
 	}
@@ -776,7 +776,7 @@ func linkedHostsRunningAgents(ctx context.Context, state *server.DaemonState) ([
 	if err != nil {
 		return nil, err
 	}
-	identity, err := hosts.HostIdentity()
+	identity, err := state.Here.Identity()
 	if err != nil {
 		return nil, err
 	}
@@ -864,7 +864,7 @@ func linkedQuestions(ctx context.Context, state *server.DaemonState) ([]orchd.Pe
 // newest first.
 func ListPendingQuestions(ctx context.Context, state *server.DaemonState, params wire.QuestionsParams) (wire.QuestionsResult, error) {
 	db := state.Store.Get()
-	visible, err := questionVisibleTo(ctx, db, params.Caller)
+	visible, err := questionVisibleTo(ctx, state.Here, db, params.Caller)
 	if err != nil {
 		return wire.QuestionsResult{}, err
 	}

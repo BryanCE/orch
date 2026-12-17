@@ -151,7 +151,7 @@ func buildTaskHeader(ctx context.Context, state *DaemonState, view *orchd.AgentV
 			return "", err
 		}
 	}
-	return workerprompt.WorkerHeaderFor(os.Getenv, extension, headerContext), nil
+	return workerprompt.WorkerHeaderFor(state.Getenv, extension, headerContext), nil
 }
 
 // spawnerCanReply is true when the agent's spawner is still writing live presence and so can receive the reply.
@@ -318,15 +318,15 @@ func taskTimestamp(updatedAt string) string {
 }
 
 // emitTaskEvent emits the event of task's move from oldState to its state now.
-func emitTaskEvent(ctx context.Context, db *store.Store, entry orchd.PresenceEntry, task orchd.Task, oldState orchd.TaskState, lastError orchd.Optional[string], emit emitter) error {
-	event, err := taskEvent(ctx, db, entry, task, oldState, task.State, lastError)
+func emitTaskEvent(ctx context.Context, thisHost hosts.Here, db *store.Store, entry orchd.PresenceEntry, task orchd.Task, oldState orchd.TaskState, lastError orchd.Optional[string], emit emitter) error {
+	event, err := taskEvent(ctx, thisHost, db, entry, task, oldState, task.State, lastError)
 	if err != nil {
 		return err
 	}
 	return emit(event)
 }
 
-func taskEvent(ctx context.Context, db *store.Store, entry orchd.PresenceEntry, task orchd.Task, oldState, newState orchd.TaskState, lastError orchd.Optional[string]) (orchd.NotifyEvent, error) {
+func taskEvent(ctx context.Context, thisHost hosts.Here, db *store.Store, entry orchd.PresenceEntry, task orchd.Task, oldState, newState orchd.TaskState, lastError orchd.Optional[string]) (orchd.NotifyEvent, error) {
 	view, err := db.AgentView(ctx, types.AgentId(entry.Key))
 	if err != nil {
 		return orchd.NotifyEvent{}, err
@@ -352,7 +352,7 @@ func taskEvent(ctx context.Context, db *store.Store, entry orchd.PresenceEntry, 
 		return orchd.NotifyEvent{}, err
 	}
 	if host == nil {
-		own, err := hosts.HostIdentity()
+		own, err := thisHost.Identity()
 		if err != nil {
 			return orchd.NotifyEvent{}, err
 		}
@@ -423,7 +423,7 @@ func failOrphanedClaim(ctx context.Context, state *DaemonState, task orchd.Task,
 	if !held {
 		return nil
 	}
-	return emitTaskEvent(ctx, db, runner.entry, settled, task.State, attempt.Error, emit)
+	return emitTaskEvent(ctx, state.Here, db, runner.entry, settled, task.State, attempt.Error, emit)
 }
 
 // settleReportedStatus settles a task by the done or error status its agent reported.
@@ -459,13 +459,19 @@ func settleDoneTask(ctx context.Context, state *DaemonState, install types.Globa
 		}
 		result = encoded
 	}
-	settled, err := settleAndReport(ctx, state.Wake, db, install, types.TaskId(task.Id), logger, state.Clock, func() (orchd.Task, error) {
+	return settleTask(ctx, state, install, logger, agent, task, orchd.Optional[string]{}, emit, func() (orchd.Task, error) {
 		return queue.RecordTaskDone(ctx, db, state.Clock(), task.Id, result)
 	})
+}
+
+// settleTask records one settled task through record, reports it, and emits the move with its failure.
+func settleTask(ctx context.Context, state *DaemonState, install types.GlobalSettings, logger types.Logger, agent orchd.PresenceEntry, task orchd.Task, failure orchd.Optional[string], emit emitter, record func() (orchd.Task, error)) error {
+	db := storeOf(state)
+	settled, err := settleAndReport(ctx, state.Here, state.Wake, db, install, types.TaskId(task.Id), logger, state.Clock, record)
 	if err != nil {
 		return err
 	}
-	return emitTaskEvent(ctx, db, agent, settled, task.State, orchd.Optional[string]{}, emit)
+	return emitTaskEvent(ctx, state.Here, db, agent, settled, task.State, failure, emit)
 }
 
 // questionReaskState is what the loop remembers about one open question it asked again.
@@ -538,12 +544,12 @@ func reaskEvent(ctx context.Context, db *store.Store, question store.PendingQues
 	return &asked, nil
 }
 
-func settleAndReport(ctx context.Context, wake *wakeSignal, db *store.Store, install types.GlobalSettings, taskID types.TaskId, logger types.Logger, clock func() time.Time, record func() (orchd.Task, error)) (orchd.Task, error) {
+func settleAndReport(ctx context.Context, thisHost hosts.Here, wake *wakeSignal, db *store.Store, install types.GlobalSettings, taskID types.TaskId, logger types.Logger, clock func() time.Time, record func() (orchd.Task, error)) (orchd.Task, error) {
 	settled, err := record()
 	if err != nil {
 		return orchd.Task{}, err
 	}
-	if err := deliverTaskResult(ctx, wake, db, &install, taskID, clock(), logger); err != nil {
+	if err := deliverTaskResult(ctx, thisHost, wake, db, &install, taskID, clock(), logger); err != nil {
 		return orchd.Task{}, err
 	}
 	return settled, nil
@@ -551,13 +557,9 @@ func settleAndReport(ctx context.Context, wake *wakeSignal, db *store.Store, ins
 
 func settleError(ctx context.Context, state *DaemonState, install types.GlobalSettings, task orchd.Task, failure string, entry orchd.PresenceEntry, emit emitter, logger types.Logger) error {
 	db := storeOf(state)
-	settled, err := settleAndReport(ctx, state.Wake, db, install, types.TaskId(task.Id), logger, state.Clock, func() (orchd.Task, error) {
+	return settleTask(ctx, state, install, logger, entry, task, orchd.Some(failure), emit, func() (orchd.Task, error) {
 		return queue.RecordTaskFailure(ctx, db, state.Clock(), task.Id, failure)
 	})
-	if err != nil {
-		return err
-	}
-	return emitTaskEvent(ctx, db, entry, settled, task.State, orchd.Some(failure), emit)
 }
 
 // assignTask pushes a claimed task to its agent. The task stays this agent's until a status report
@@ -796,7 +798,7 @@ func claimIdleRunners(ctx context.Context, state *DaemonState, options types.Wor
 		if err != nil {
 			return nil, err
 		}
-		if err := emitTaskEvent(ctx, db, runner.entry, claimed, task.State, orchd.Optional[string]{}, emit); err != nil {
+		if err := emitTaskEvent(ctx, state.Here, db, runner.entry, claimed, task.State, orchd.Optional[string]{}, emit); err != nil {
 			return nil, err
 		}
 		claims = append(claims, runnerClaim{entry: runner.entry, claimed: claimed})

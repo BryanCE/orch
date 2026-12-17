@@ -87,7 +87,7 @@ interface TransitionStatus {
 function transition(orchDir: OrchDir, key: string, status: TransitionStatus, previous: AgentState = "working"): NotifyEvent {
   const state: TransitionState = status.asking === undefined ? status.state ?? "done" : "working";
   const task = status.asking === undefined ? status.task : `Q: ${status.asking.question}`;
-  return transitionEventFromRow(orchDir, statusRow({ agentId: key, state, task: task ?? null }), previous, state);
+  return transitionEventFromRow(orchDir, statusRow({ agentId: key, state, task: task ?? null }), previous, state, new Date());
 }
 
 function eventTask(value: NotifyEvent | undefined): string | undefined {

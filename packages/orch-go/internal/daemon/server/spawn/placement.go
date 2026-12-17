@@ -4,16 +4,17 @@ import (
 	"context"
 	"errors"
 	"fmt"
-	orchlog "github.com/BryanCE/orch/packages/orch-go/internal/log"
 	"path/filepath"
 	"time"
+
+	"github.com/BryanCE/orch/packages/orch-go/internal/hosts"
+	orchlog "github.com/BryanCE/orch/packages/orch-go/internal/log"
 
 	"github.com/BryanCE/orch/packages/orch-go/internal/backends"
 	"github.com/BryanCE/orch/packages/orch-go/internal/backends/registry"
 	"github.com/BryanCE/orch/packages/orch-go/internal/daemon/server"
 	"github.com/BryanCE/orch/packages/orch-go/internal/daemon/server/spawn/admission"
 	"github.com/BryanCE/orch/packages/orch-go/internal/daemon/server/spawn/project"
-	"github.com/BryanCE/orch/packages/orch-go/internal/hosts"
 	"github.com/BryanCE/orch/packages/orch-go/internal/orchd"
 	"github.com/BryanCE/orch/packages/orch-go/internal/policy"
 	"github.com/BryanCE/orch/packages/orch-go/internal/presence"
@@ -216,7 +217,7 @@ func launchSpawnBackend(ctx context.Context, spec types.TabSpawnSpec, opts types
 	return handle, nil
 }
 
-func registerSpawnedTabAgent(ctx context.Context, db *store.Store, agents *server.Waiters, now time.Time, spec types.TabSpawnSpec, key string, handle types.BackendHandle, thinking types.ThinkingLevel) (orchd.SpawnCreatedAgent, error) {
+func registerSpawnedTabAgent(ctx context.Context, thisHost hosts.Here, db *store.Store, agents *server.Waiters, now time.Time, spec types.TabSpawnSpec, key string, handle types.BackendHandle, thinking types.ThinkingLevel) (orchd.SpawnCreatedAgent, error) {
 	// ONE writer for one record (2.1). This states every axis the agent has: harness, plexer, handle,
 	// space, model, worktree, holder, process, because a second writer filling in the rest is how the
 	// two came to disagree about which record was authoritative.
@@ -225,7 +226,7 @@ func registerSpawnedTabAgent(ctx context.Context, db *store.Store, agents *serve
 		return orchd.SpawnCreatedAgent{}, err
 	}
 	// The pane opened on this machine, so its process runs on this host.
-	host, err := hosts.HostIdentity()
+	host, err := thisHost.Identity()
 	if err != nil {
 		return orchd.SpawnCreatedAgent{}, err
 	}
@@ -235,7 +236,7 @@ func registerSpawnedTabAgent(ctx context.Context, db *store.Store, agents *serve
 	handleText := fmt.Sprint(handle)
 	project := spec.Project
 	thinkingValue := thinking
-	_, err = registration.RegisterSpawnedAgent(ctx, db, types.SpawnRegistration{
+	_, err = registration.RegisterSpawnedAgent(ctx, thisHost, db, types.SpawnRegistration{
 		Form:      spec.Form,
 		Extension: orchd.Some(extension),
 		Key:       key, HarnessID: spec.AdapterId, BackendID: orchd.Some(backendID), Placed: spec.Backend.Roles().PlacementInventory != nil,
@@ -261,7 +262,7 @@ func registerSpawnedTabAgent(ctx context.Context, db *store.Store, agents *serve
 }
 
 // SpawnOneIntoTab launches one agent into a tab and registers it, waking the requests on agents that wait for it.
-func SpawnOneIntoTab(ctx context.Context, db *store.Store, book *presence.Book, agents *server.Waiters, services types.DaemonContext, spec types.TabSpawnSpec) (orchd.SpawnCreatedAgent, error) {
+func SpawnOneIntoTab(ctx context.Context, thisHost hosts.Here, db *store.Store, book *presence.Book, agents *server.Waiters, services types.DaemonContext, spec types.TabSpawnSpec) (orchd.SpawnCreatedAgent, error) {
 	orchDir := services.OrchDir
 	fleet, err := admission.LiveFleetOf(ctx, db, book)
 	if err != nil {
@@ -293,7 +294,7 @@ func SpawnOneIntoTab(ctx context.Context, db *store.Store, book *presence.Book, 
 		}
 		return orchd.SpawnCreatedAgent{}, err
 	}
-	created, err := registerSpawnedTabAgent(ctx, db, agents, services.Now(), spec, key, launched, thinking)
+	created, err := registerSpawnedTabAgent(ctx, thisHost, db, agents, services.Now(), spec, key, launched, thinking)
 	if err != nil {
 		return orchd.SpawnCreatedAgent{}, err
 	}
@@ -345,13 +346,13 @@ func tabLaunchEnv(env map[string]string, terminal *types.PreparedTerminal) map[s
 // tileAgentIntoGroup adds one agent to a group at the spot the planner picks for it against the
 // group's live geometry. This is the whole of `orch tile`, and growing a fleet is tiling one agent
 // at a time: the balance only holds while every agent is placed by the same planner reading the same layout.
-func tileAgentIntoGroup(ctx context.Context, db *store.Store, book *presence.Book, agents *server.Waiters, services types.DaemonContext, spec types.TabSpawnSpec, firstSplit types.TileFirstSplit, role types.GroupLayoutRole[types.BackendHandle]) (orchd.SpawnCreatedAgent, error) {
+func tileAgentIntoGroup(ctx context.Context, thisHost hosts.Here, db *store.Store, book *presence.Book, agents *server.Waiters, services types.DaemonContext, spec types.TabSpawnSpec, firstSplit types.TileFirstSplit, role types.GroupLayoutRole[types.BackendHandle]) (orchd.SpawnCreatedAgent, error) {
 	placement, err := backends.NextTilePlacement(ctx, role, types.GroupId(spec.Group), firstSplit)
 	if err != nil {
 		return orchd.SpawnCreatedAgent{}, err
 	}
 	spec.Placement = &placement
-	return SpawnOneIntoTab(ctx, db, book, agents, services, spec)
+	return SpawnOneIntoTab(ctx, thisHost, db, book, agents, services, spec)
 }
 
 // agentWorkspace is where one agent works: its own worktree when the launch asked for one.
@@ -417,7 +418,7 @@ func placeAgent(ctx context.Context, proc Process, packageRoot string, db *store
 	thinking := plan.Thinking
 	group := place.Group
 	form := plan.Form
-	created, err := tileAgentIntoGroup(ctx, db, book, agents, services, types.TabSpawnSpec{
+	created, err := tileAgentIntoGroup(ctx, book.Here(), db, book, agents, services, types.TabSpawnSpec{
 		PrepareTerminal: prepareTerminal,
 		Backend:         backend,
 		Adapter:         adapter,

@@ -15,7 +15,7 @@ export function formatHostOffline(host: string, lastSeen: number | null, now: nu
 }
 
 /** How long ago an instant was, coarsest unit first: 42s, 5m, 3h, 2d. `?` for a value that names no instant. */
-export function formatAge(ts: unknown, now = Date.now()): string {
+export function formatAge(ts: unknown, now: number): string {
   const when = typeof ts === "number"
     ? ts
     : new Date(typeof ts === "string" ? ts : JSON.stringify(ts) ?? "").getTime();

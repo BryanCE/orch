@@ -11,6 +11,7 @@ import (
 	"strings"
 	"time"
 
+	"github.com/BryanCE/orch/packages/orch-go/internal/hosts"
 	"github.com/BryanCE/orch/packages/orch-go/internal/identity/launch"
 	"github.com/BryanCE/orch/packages/orch-go/internal/orchd"
 	"github.com/BryanCE/orch/packages/orch-go/internal/processidentity"
@@ -49,7 +50,7 @@ func StoreRebuildRemedy(orchDir types.OrchDir) string {
 }
 
 // assertStoreRecreatable refuses destructive store maintenance that the caller may not perform.
-func assertStoreRecreatable(ctx context.Context, orchDir types.OrchDir, probe processidentity.InstanceProbe) error {
+func assertStoreRecreatable(ctx context.Context, thisHost hosts.Here, orchDir types.OrchDir, probe processidentity.InstanceProbe) error {
 	credential, err := launch.LaunchCredentialValue(os.Getenv)
 	if err != nil {
 		return err
@@ -58,7 +59,7 @@ func assertStoreRecreatable(ctx context.Context, orchDir types.OrchDir, probe pr
 	if credential.Set {
 		return fmt.Errorf("orch: a spawned agent never rebuilds %s. Report the skew to the user or the pack's orch, who rebuilds it, and change nothing.", file)
 	}
-	live, err := LivePresenceHolders(ctx, orchDir, probe)
+	live, err := LivePresenceHolders(ctx, thisHost, orchDir, probe)
 	if err != nil {
 		return err
 	}
@@ -202,7 +203,7 @@ type liveHolders struct {
 }
 
 // LivePresenceHolders reads the process rows from the store, treating remote and unprovable processes as live.
-func LivePresenceHolders(ctx context.Context, orchDir types.OrchDir, probe processidentity.InstanceProbe) (holders liveHolders, err error) {
+func LivePresenceHolders(ctx context.Context, thisHost hosts.Here, orchDir types.OrchDir, probe processidentity.InstanceProbe) (holders liveHolders, err error) {
 	result := liveHolders{Workers: []string{}, Registered: []string{}}
 	path := filepath.Join(string(orchDir), orchd.StoreFilesDatabase)
 	db, err := openReadOnlyStore(path)
@@ -230,7 +231,7 @@ func LivePresenceHolders(ctx context.Context, orchDir types.OrchDir, probe proce
 		return liveHolders{Workers: []string{}, Registered: []string{}}, nil
 	}
 	for _, row := range rows {
-		local, err := processidentity.LocalProcessOf(orchd.HostedProcess{Host: orchd.HostId(row.HostID), Pid: row.Pid, StartToken: connectionNullableString(row.StartToken)})
+		local, err := processidentity.LocalProcessOf(thisHost, orchd.HostedProcess{Host: orchd.HostId(row.HostID), Pid: row.Pid, StartToken: connectionNullableString(row.StartToken)})
 		if err == nil && local != nil {
 			if !processidentity.RecordedInstanceIsLive(ctx, types.LocalProcess{ProcessInstance: orchd.ProcessInstance{Pid: local.Pid, StartToken: local.StartToken}}, probe) {
 				continue

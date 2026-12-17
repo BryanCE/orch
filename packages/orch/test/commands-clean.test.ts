@@ -55,9 +55,9 @@ describe("commands/clean", () => {
       ensurePresenceAgentDir("liveagent1", root);
       seedStatus(root, "herdr~wF~p9", {});
       ensurePresenceAgentDir("herdr~wF~p9", root);
-      insertOutboxMessage(root, { id: "to-dead", target: "deadagent1", payload: { action: "dispatch", text: "x" } });
-      insertOutboxMessage(root, { id: "to-reaped", target: "reapedagent", payload: { action: "dispatch", text: "x" } });
-      insertOutboxMessage(root, { id: "to-live", target: "liveagent1", payload: { action: "dispatch", text: "x" } });
+      insertOutboxMessage(root, { createdAt: Date.now(), id: "to-dead", target: "deadagent1", payload: { action: "dispatch", text: "x" } });
+      insertOutboxMessage(root, { createdAt: Date.now(), id: "to-reaped", target: "reapedagent", payload: { action: "dispatch", text: "x" } });
+      insertOutboxMessage(root, { createdAt: Date.now(), id: "to-live", target: "liveagent1", payload: { action: "dispatch", text: "x" } });
 
       await cmdClean(await servedServices({ orchDir: root, settings: { defaults: { adapter: "pi", backend: "headless" } } }, servers), ["--json"]);
 
@@ -76,7 +76,7 @@ describe("commands/clean", () => {
     try {
       seedStatus(root, "deadagent1", {});
       ensurePresenceAgentDir("deadagent1", root);
-      insertOutboxMessage(root, { id: "to-dead", target: "deadagent1", payload: { action: "dispatch", text: "x" } });
+      insertOutboxMessage(root, { createdAt: Date.now(), id: "to-dead", target: "deadagent1", payload: { action: "dispatch", text: "x" } });
 
       await cmdClean(await servedServices({ orchDir: root, settings: { defaults: { adapter: "pi", backend: "headless" } } }, servers), ["--all", "--json"]);
 

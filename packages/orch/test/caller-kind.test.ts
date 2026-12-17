@@ -25,7 +25,7 @@ function currentOrchDir(): OrchDir {
 }
 
 function callerKind(): ReturnType<typeof callerKindOf> {
-  return callerKindOf(currentOrchDir(), callerCredential());
+  return callerKindOf(currentOrchDir(), callerCredential((name: string) => process.env[name]));
 }
 const sessionEnv = HARNESS_SESSION_ENV.pi;
 const savedSessionEnv = {

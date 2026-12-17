@@ -16,8 +16,8 @@ export function listQueued(directory: OrchDir, params: ParamsOf<"queue-list">): 
   return { tasks: params.history ? history(directory) : listTasks(directory) };
 }
 
-export function cancelQueued(directory: OrchDir, params: ParamsOf<"queue-cancel">): ResultOf<"queue-cancel"> {
-  const task = cancelTask(directory, params.target, params.by, { human: true });
+export function cancelQueued(directory: OrchDir, params: ParamsOf<"queue-cancel">, at: number): ResultOf<"queue-cancel"> {
+  const task = cancelTask(directory, params.target, params.by, at, { human: true });
   if (task.error) throw new Error(task.error);
   return { task };
 }
@@ -38,11 +38,11 @@ export function reapQueued(directory: OrchDir, params: ParamsOf<"queue-reap">): 
 }
 
 /** The pack whose consent is recorded: the caller's own, or that of an agent it names. */
-export function intakeQueued(directory: OrchDir, params: ParamsOf<"queue-intake">): ResultOf<"queue-intake"> {
+export function intakeQueued(directory: OrchDir, params: ParamsOf<"queue-intake">, at: number): ResultOf<"queue-intake"> {
   const pack = packOf(directory, params.agent ?? params.by);
   if (params.space === undefined) return { intakes: packIntakes(directory, pack) };
   const intakes = params.close
-    ? closePackIntake(directory, pack, params.space, params.by)
-    : openPackIntake(directory, pack, params.space, params.by);
+    ? closePackIntake(directory, pack, params.space, params.by, at)
+    : openPackIntake(directory, pack, params.space, params.by, at);
   return { intakes };
 }

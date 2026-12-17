@@ -19,7 +19,7 @@ export function findFreshCacheEntry(
 ): CliCacheLookup {
   const key = args.join(" ");
   const cached = cache.get(key);
-  if (cached && Date.now() - cached.at < ttlMs) return { kind: "hit", key, value: cached.value };
+  if (cached && performance.now() - cached.at < ttlMs) return { kind: "hit", key, value: cached.value };
   return { kind: "miss", key };
 }
 
@@ -28,7 +28,7 @@ export function findFreshCacheEntry(
 export function cachedRead(cache: Map<string, CliCacheEntry>, args: readonly string[], read: () => Promise<unknown>): Promise<unknown> {
   const cached = findFreshCacheEntry(cache, args, PLEXER_TIMEOUTS.listCacheMs);
   if (cached.kind === "hit") return cached.value;
-  const entry: CliCacheEntry = { at: Date.now(), value: read() };
+  const entry: CliCacheEntry = { at: performance.now(), value: read() };
   cache.set(cached.key, entry);
   forgetFailedRead(cache, cached.key, entry, entry.value);
   return entry.value;

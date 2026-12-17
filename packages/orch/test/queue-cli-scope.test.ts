@@ -65,8 +65,8 @@ describe("Cq2: all three scopes are choosable at enqueue", () => {
 describe("Cq9: reading the queue is open", () => {
   test("listing and history carry no caller and hide no other pack's work", async () => {
     const services = await fixture();
-    const mine = addTask(services.orchDir, "mine", {}, "orch-a");
-    const theirs = addTask(services.orchDir, "theirs", {}, "orch-b");
+    const mine = addTask(services.orchDir, Date.now(), "mine", {}, "orch-a");
+    const theirs = addTask(services.orchDir, Date.now(), "theirs", {}, "orch-b");
     expect(listTasks(services.orchDir).map((task) => task.id).sort()).toEqual([mine.id, theirs.id].sort());
     expect(history(services.orchDir)).toEqual([]);
   });

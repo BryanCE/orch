@@ -9,6 +9,7 @@ import (
 	"testing"
 	"time"
 
+	"github.com/BryanCE/orch/packages/orch-go/internal/hosts/hoststest"
 	"github.com/BryanCE/orch/packages/orch-go/internal/presence"
 	testprobe "github.com/BryanCE/orch/packages/orch-go/internal/processidentity/processtest"
 	"github.com/BryanCE/orch/packages/orch-go/internal/processplace"
@@ -72,7 +73,7 @@ func TestReapMalformedPresenceDirs(t *testing.T) {
 func TestReapExpiredPresenceDirs(t *testing.T) {
 	root := types.OrchDir(t.TempDir())
 	handle := storetest.Handle(t, string(root))
-	book := presence.NewBook(handle, root, processplace.NewLiveness(testprobe.Process{}, handle), func(error) {})
+	book := presence.NewBook(handle, root, processplace.NewLiveness(hoststest.Here(t), testprobe.Process{}, handle), func(error) {})
 	if err := os.MkdirAll(filepath.Join(presence.PresenceRoot(root), "junk"), 0o755); err != nil {
 		t.Fatalf("make junk dir: %v", err)
 	}

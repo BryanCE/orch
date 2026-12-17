@@ -9,6 +9,7 @@ import (
 	"time"
 
 	"github.com/BryanCE/orch/packages/orch-go/internal/orchd"
+	"github.com/BryanCE/orch/packages/orch-go/internal/output"
 	outputpkg "github.com/BryanCE/orch/packages/orch-go/internal/output"
 	"github.com/BryanCE/orch/packages/orch-go/internal/setup/smoke"
 	"github.com/BryanCE/orch/packages/orch-go/internal/types"
@@ -147,7 +148,7 @@ func TestSmokeFailsOnTimeoutAndStillCleansUp(t *testing.T) {
 }
 
 func TestSmokeFailsWhenTheStoredResultReadsEmpty(t *testing.T) {
-	steps := types.SmokeSteps{TimeoutMs: orchd.Some(int64(2_000))}
+	steps := types.SmokeSteps{TimeoutMs: orchd.Some(int64(2_000)), Now: func() time.Time { return time.UnixMilli(0) }}
 	steps.SpawnHeadless = func(string, string) (string, error) { return "key-3", nil }
 	steps.AwaitResult = func(string, int64) (bool, error) { return true, nil }
 	steps.ReadResultText = func(string) (*string, error) { return nil, nil }
@@ -237,8 +238,8 @@ func TestSmokeReturnsAnErrorWhenTheSettingsCannotBeRead(t *testing.T) {
 }
 
 func TestDefaultSmokeStepsReadTheTimeoutFromSettings(t *testing.T) {
-	services := types.Services{Settings: setupSmokeSettings(7_000)}
-	defaults, err := smoke.DefaultSmokeSteps(context.Background(), func(string) string { return "" }, services)
+	services := types.Services{Settings: setupSmokeSettings(7_000), Now: time.Now}
+	defaults, err := smoke.DefaultSmokeSteps(context.Background(), output.New(&strings.Builder{}), func(string) string { return "" }, services)
 	if err != nil {
 		t.Fatal(err)
 	}

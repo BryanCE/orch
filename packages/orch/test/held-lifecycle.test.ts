@@ -55,7 +55,7 @@ interface HeldFar {
   readonly near: DaemonState;
   readonly key: string;
   /** The agent's bridge on the far host reports a state, as it does to its own orchd. */
-  report(state: AgentState): void;
+  report(state: AgentState): Promise<{ ok: true }>;
 }
 
 /** A far orchd holding one real agent this host asked it to run, idle and reported so, and
@@ -66,8 +66,8 @@ async function heldFar(id: string): Promise<HeldFar> {
   const cwd = tempOrchDir("orch-held-cwd-");
   dirs.push(cwd);
   const { key } = await heldFarAgent(far, { name: `held-${id}`, cwd });
-  const report = (state: AgentState): void => { acceptStatusReport(far.orchDir, key, { state }, (event) => { far.emit(event); }); };
-  report("idle");
+  const report = (state: AgentState): Promise<{ ok: true }> => acceptStatusReport(far.orchDir, key, { state }, (event) => { far.emit(event); }, Date.now());
+  await report("idle");
   const near = await nearOrchd(far, key, { name: `held-${id}`, cwd, spawner: null, followEvents: true, links: { request_timeout_ms: 3_000 } });
   nears.push(near);
   return { far, pty: far.ptys, near: near.state, key, report };
@@ -83,7 +83,7 @@ async function viewer(held: HeldFar): Promise<ScreenChunk[]> {
 
 /** The agent's bridge reports again shortly after its harness comes up in a new PTY. */
 function bridgeReportsOnRelaunch(held: HeldFar): void {
-  held.pty.onSpawn = () => { setTimeout(() => { held.report("idle"); }, 30); };
+  held.pty.onSpawn = () => { setTimeout(() => { void held.report("idle"); }, 30); };
 }
 
 describe("reload and restart of an agent held on a linked host", () => {
@@ -93,7 +93,7 @@ describe("reload and restart of an agent held on a linked host", () => {
     const typedBefore = pty.written.length;
     const reloaded = applyLifecycle(held.near, { target: held.key, request: { verb: "reload" } });
     await until("the reload typed", () => pty.typed().includes("/reload\r"));
-    setTimeout(() => { held.report("idle"); }, 30);
+    setTimeout(() => { void held.report("idle"); }, 30);
     expect(await reloaded).toEqual({ ok: true, reason: null, command: null, relaunched: null, bridge: true, form: "tui" });
     // The prompt is cleared first, then the reload submitted, into the same PTY.
     expect(pty.written.slice(typedBefore)).toEqual(["\x1b", "/reload", "\r"]);
@@ -160,7 +160,7 @@ describe("reload and restart of an agent held on a linked host", () => {
     const events: NotifyEvent[] = [];
     // The far orchd's tick fires every millisecond, so it runs between the old program's exit
     // and the new one being recorded.
-    ticks.push(startLivenessTick(held.far.orchDir, () => 1, (event) => { events.push(event); held.far.emit(event); }, recordingLogger().logger, () => 0));
+    ticks.push(startLivenessTick(held.far.orchDir, () => 1, (event) => { events.push(event); held.far.emit(event); }, recordingLogger().logger, () => 0, Date.now));
     bridgeReportsOnRelaunch(held);
     const outcome = await applyLifecycle(held.near, { target: held.key, request: { verb: "restart", harness: null, model: null, thinking: null, form: null } });
     expect(outcome.ok).toBe(true);
@@ -181,8 +181,8 @@ describe("waiting on an agent held on a linked host", () => {
   test("wait --status done answers once its bridge reports done there", async () => {
     const held = await heldFar("wt-1");
     const waited = waitAnywhere(held.near, { caller: operatorCaller(held.near.directory), target: held.key, until: { kind: "state", status: "done" }, timeoutMs: 2_000 });
-    setTimeout(() => { held.report("working"); }, 30);
-    setTimeout(() => { held.report("done"); }, 80);
+    setTimeout(() => { void held.report("working"); }, 30);
+    setTimeout(() => { void held.report("done"); }, 80);
     expect(await waited).toEqual({ reached: true, state: "done" });
   });
 
@@ -193,7 +193,7 @@ describe("waiting on an agent held on a linked host", () => {
 
   test("a wait that times out answers with the state the agent is in", async () => {
     const held = await heldFar("wt-3");
-    held.report("working");
+    await held.report("working");
     expect(await waitAnywhere(held.near, { caller: operatorCaller(held.near.directory), target: held.key, until: { kind: "state", status: "done" }, timeoutMs: 100 })).toEqual({ reached: false, state: "working" });
   });
 });
@@ -238,7 +238,7 @@ describe("an agent held on a linked host that exits on its own", () => {
     const held = await heldFar("ex-1");
     const chunks = await viewer(held);
     // The far orchd's liveness tick sees the program gone and publishes the exit, as orchd does.
-    ticks.push(startLivenessTick(held.far.orchDir, () => 20, (event) => { held.far.emit(event); }, recordingLogger().logger, () => 0));
+    ticks.push(startLivenessTick(held.far.orchDir, () => 20, (event) => { held.far.emit(event); }, recordingLogger().logger, () => 0, Date.now));
     held.pty.last().finish();
     await until("the agent reads ended here", () => agentView(held.near.directory, held.key)?.endedAt !== null);
     await until("the viewer ends", () => chunks.at(-1)?.kind === "end");
@@ -248,7 +248,7 @@ describe("an agent held on a linked host that exits on its own", () => {
   test("its exit is written exited on the host it ran on at once, with no tick run", async () => {
     const held = await heldFar("ex-2");
     // The tick's interval never fires in this test: only the exit can write the agent exited.
-    const tick = startLivenessTick(held.far.orchDir, () => 3_600_000, (event) => { held.far.emit(event); }, recordingLogger().logger, () => 0);
+    const tick = startLivenessTick(held.far.orchDir, () => 3_600_000, (event) => { held.far.emit(event); }, recordingLogger().logger, () => 0, Date.now);
     ticks.push(tick);
     held.far.state.livenessTick = tick;
     held.pty.last().finish();
@@ -258,7 +258,7 @@ describe("an agent held on a linked host that exits on its own", () => {
 
   test("the old program's exit in a restart does not end the agent while the restart runs", async () => {
     const held = await heldFar("ex-3");
-    const tick = startLivenessTick(held.far.orchDir, () => 3_600_000, (event) => { held.far.emit(event); }, recordingLogger().logger, () => 0);
+    const tick = startLivenessTick(held.far.orchDir, () => 3_600_000, (event) => { held.far.emit(event); }, recordingLogger().logger, () => 0, Date.now);
     ticks.push(tick);
     held.far.state.livenessTick = tick;
     bridgeReportsOnRelaunch(held);

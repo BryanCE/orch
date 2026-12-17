@@ -11,7 +11,7 @@ function readingOf<K extends AgentRead["kind"]>(reading: AgentReading, kind: K):
 /** Ask this host's orchd to read an agent, wherever it runs: the reading, and the linked host
  *  it came from, null when the agent runs here. */
 export async function readAgentThroughOrchd<K extends AgentRead["kind"]>(services: DaemonClient, key: string, read: Extract<AgentRead, { kind: K }>): Promise<{ readonly host: string | null; readonly reading: Extract<AgentReading, { kind: K }> }> {
-  const answer = await readRpc(services, "agent-read", { caller: callerCredential(), key, read });
+  const answer = await readRpc(services, "agent-read", { caller: callerCredential(services.machine.getenv), key, read });
   const reading = answer.reading;
   if (!readingOf(reading, read.kind)) throw new Error(`orchd answered a ${read.kind} read of ${key} with a ${reading.kind}`);
   return { host: answer.host, reading };

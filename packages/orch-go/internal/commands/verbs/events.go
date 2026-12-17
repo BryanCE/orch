@@ -216,7 +216,7 @@ func streamEvents(ctx context.Context, out *output.Output, services types.Servic
 	if err != nil {
 		return err
 	}
-	items, err := eventsItems(ctx, daemon, options, fleet, self)
+	items, err := eventsItems(ctx, out, daemon, options, fleet, self)
 	if err != nil {
 		return err
 	}
@@ -462,7 +462,7 @@ func parseEventsOptions(args []string, verb orchd.StreamVerb) (eventStreamOption
 }
 
 // eventsItems is the presence keys a `--agent` narrowed stream accepts; every live scoped key when unnarrowed.
-func eventsItems(ctx context.Context, services types.DaemonClient, options eventStreamOptions, fleet commands.FleetSnapshot, self commands.CallerSelf) (map[string]struct{}, error) {
+func eventsItems(ctx context.Context, out *output.Output, services types.DaemonClient, options eventStreamOptions, fleet commands.FleetSnapshot, self commands.CallerSelf) (map[string]struct{}, error) {
 	items := map[string]struct{}{}
 	if len(options.Targets) == 0 {
 		views := make(map[string]orchd.AgentView, len(fleet.Views))

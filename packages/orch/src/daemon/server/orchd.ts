@@ -137,7 +137,7 @@ async function claimDaemonOwnership(state: DaemonState): Promise<boolean> {
     state.services.logger.warn("daemon.refused", { reason: live ? daemonStartRefusal(live) : "machine registration", pid: live?.pid ?? null, socket: live?.socket ?? null });
     return false;
   }
-  if (acquireDaemonLock(directory, () => answers)) return true;
+  if (acquireDaemonLock(directory, state.startedAt, () => answers)) return true;
   releaseDaemonRegistration();
   state.services.logger.warn("daemon.refused", { reason: "backing store lock" });
   return false;
@@ -145,7 +145,7 @@ async function claimDaemonOwnership(state: DaemonState): Promise<boolean> {
 
 /** Reject a malformed launch credential before trying to claim the daemon. */
 function validateDaemonLaunch(state: DaemonState): void {
-  const launch = readLaunchCredential();
+  const launch = readLaunchCredential(state.services.machine.getenv);
   if (launch.kind !== "malformed") return;
   state.services.logger.error("launch.invalid-key", { value: launch.value });
   throw new Error(`${LAUNCH_ENV} is set but is not an agent id: ${JSON.stringify(launch.value)}`);
@@ -155,7 +155,7 @@ export async function startDaemon(): Promise<DaemonState> {
   const client = createServices({ machine: machineFromProcess(), proc: "orchd" });
   // Settings are the base layer: composed first, held as state, and every subsystem above is
   // served from them or told of their changes.
-  const services = daemonServicesOf(client, createModelCatalogue(client.orchDir, client.logger));
+  const services = daemonServicesOf(client, createModelCatalogue(client.orchDir, client.logger, client.machine.now));
   const settingsHandler = services.settingsHandler;
   const directory = services.orchDir;
   // orchd holds a held or headless agent's process, so its exit is an event: liveness is read at once.
@@ -170,6 +170,7 @@ export async function startDaemon(): Promise<DaemonState> {
   bindHeadlessExit(processEnded);
   const state: DaemonState = {
     services,
+    startedAt: new Date(services.machine.now()),
     directory,
     workController: new AbortController(),
     wake: createWakeSignal(),
@@ -198,7 +199,7 @@ export async function startDaemon(): Promise<DaemonState> {
   }
   reportWriteFailures((error) => state.services.logger.error("store.write-failed", { error: errorMessage(error) }));
   reportHistoryFailures((error) => state.services.logger.error("history.append-failed", { error: errorMessage(error) }));
-  onRunUpserted(scoreFinishedRun);
+  onRunUpserted((directory, run) => { scoreFinishedRun(directory, run, state.services.machine.now()); });
   observeToolExec((exec) => {
     const fields = { binary: exec.binary, args: exec.args.join(" "), attempt: exec.attempt, ok: exec.ok, elapsedMs: exec.elapsedMs };
     const slowMs = state.services.settings.current().logging.slow_tool_ms;
@@ -211,9 +212,10 @@ export async function startDaemon(): Promise<DaemonState> {
 
   try {
     const settings = services.settings.current();
-    services.logger.setLevel(logLevelFor(services.settings.current()));
+    services.logger.setLevel(logLevelFor(services.machine.getenv, services.settings.current()));
     const tcpPort = settings.daemon.tcp_port;
     state.server = await startRpcServer(directory, rpcHandlers(state), {
+      now: services.machine.now,
       holdsDaemonLock: true,
       logger: services.logger,
       subscriberQueueBytes: () => services.settings.current().daemon.subscriber_queue_bytes,
@@ -253,7 +255,7 @@ export async function startDaemon(): Promise<DaemonState> {
     if (change.kind === "global") state.hosts.reconcile(services.settings.current());
   });
   settingsHandler.subscribe((change) => {
-    if (change.kind === "global") services.logger.setLevel(logLevelFor(services.settings.current()));
+    if (change.kind === "global") services.logger.setLevel(logLevelFor(services.machine.getenv, services.settings.current()));
   });
   // A model settings change reaches the next spawn, never a running agent: re-asking the
   // harnesses is what lets a newly named model be offered and admitted.
@@ -281,12 +283,13 @@ export async function startDaemon(): Promise<DaemonState> {
     publishFromOrchd(state, event);
     state.wake.wake();
   };
-  state.livenessTick = startLivenessTick(directory, () => services.settings.current().daemon.liveness_poll_ms, publishPresenceEvent, services.logger, () => services.settings.current().retention.ended_agent_rows_ms);
+  state.livenessTick = startLivenessTick(directory, () => services.settings.current().daemon.liveness_poll_ms, publishPresenceEvent, services.logger, () => services.settings.current().retention.ended_agent_rows_ms, services.machine.now);
   state.workLoopRunning = true;
   state.workLoop = runWorkLoop({
     orchDir: directory,
     wake: state.wake,
     tickMs: () => services.settings.current().daemon.work_tick_ms,
+    now: services.machine.now,
     settings: services.settings,
     settingsFor: (directory) => services.settingsFor(directory),
     deliver: (key, text, id) => deliverTaskPrompt(state, key, text, id),

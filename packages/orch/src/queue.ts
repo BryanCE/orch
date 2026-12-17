@@ -144,7 +144,7 @@ export function openPackIntake(
   packId: string,
   spaceId: string,
   byAgentId: string,
-  since = Date.now(),
+  since: number,
 ): PackIntakeRec[] {
   requirePackRight(orchDir, packId, byAgentId);
   openIntake(orchDir, packId, spaceId, since);
@@ -157,7 +157,7 @@ export function closePackIntake(
   packId: string,
   spaceId: string,
   byAgentId: string,
-  until = Date.now(),
+  until: number,
 ): PackIntakeRec[] {
   requirePackRight(orchDir, packId, byAgentId);
   const open = packIntakes(orchDir, packId).find((intake) => intake.spaceId === spaceId && intake.until === null);
@@ -169,25 +169,27 @@ export function closePackIntake(
 /** Enqueue into one typed scope. No explicit scope means the enqueuer's pack. */
 export function addTask(
   orchDir: OrchDir,
+  at: number,
   text: string,
   opts: TaskOptions = {},
   enqueuedBy: string,
   scope: TaskScopeSelection = {},
 ): TaskRec {
-  const [task] = addTasks(orchDir, [text], opts, enqueuedBy, scope);
+  const [task] = addTasks(orchDir, at, [text], opts, enqueuedBy, scope);
   return task;
 }
 
 /** Enqueue every text, in order, under one scope and one set of options. All land or none do. */
 export function addTasks(
   orchDir: OrchDir,
+  at: number,
   texts: readonly [string, ...string[]],
   opts: TaskOptions,
   enqueuedBy: string,
   scope: TaskScopeSelection = {},
 ): [TaskRec, ...TaskRec[]] {
   const selected = selectedScope(orchDir, enqueuedBy, scope);
-  const createdAt = Date.now();
+  const createdAt = at;
   // FIFO is by created_at: each task gets its own instant, so the queue takes them in the order given.
   const insert = (text: string, index: number): string => {
     const id = randomUUID();
@@ -211,6 +213,7 @@ export function cancelTask(
   orchDir: OrchDir,
   id: string,
   cancelledBy: string,
+  at: number,
   options: { human?: boolean } = {},
 ): TaskRec {
   const task = requireTask(orchDir, id);
@@ -220,7 +223,7 @@ export function cancelTask(
     || targeted.some((agentId) => holdsLease(orchDir, agentId, cancelledBy));
   if (!permitted) return { ...task, error: "Cancellation is not permitted for this caller" };
   if (task.state === "cancelled") return task;
-  insertCancellation(orchDir, id, cancelledBy);
+  insertCancellation(orchDir, id, cancelledBy, at);
   return requireTask(orchDir, id);
 }
 
@@ -270,13 +273,13 @@ function fitsAgent(orchDir: OrchDir, task: TaskRec, agentId: string): boolean {
 }
 
 /** A claim opens the task's attempt. A lost race for it answers false. */
-export function claimTask(orchDir: OrchDir, id: string, agentId: string, dispatchId: string): boolean {
+export function claimTask(orchDir: OrchDir, at: number, id: string, agentId: string, dispatchId: string): boolean {
   const task = requireTask(orchDir, id);
   if ((task.state !== "queued" && task.state !== "failed") || !agentMayClaim(task, agentId) || !fitsAgent(orchDir, task, agentId)) return false;
   const eligible = openTasksInScope(orchDir, { agentId }).some((row) => row.id === id)
     || (task.state === "failed" && scopeIncludesAgent(orchDir, task, agentId));
   if (!eligible) return false;
-  const since = Math.max(Date.now(), (task.attempts.at(-1)?.since ?? 0) + 1);
+  const since = Math.max(at, (task.attempts.at(-1)?.since ?? 0) + 1);
   return claimAttempt(orchDir, id, agentId, dispatchId, since);
 }
 
@@ -305,17 +308,17 @@ function openAttempt(task: TaskRec): TaskAttemptRec {
   return attempt;
 }
 
-function settleTaskAttempt(orchDir: OrchDir, id: string, outcome: "done" | "failed", values: { result?: unknown; error?: string }): TaskRec {
+function settleTaskAttempt(orchDir: OrchDir, at: number, id: string, outcome: "done" | "failed", values: { result?: unknown; error?: string }): TaskRec {
   const task = requireTask(orchDir, id);
   const attempt = openAttempt(task);
-  settleAttempt(orchDir, id, attempt.since, Math.max(Date.now(), attempt.since + 1), outcome, values);
+  settleAttempt(orchDir, id, attempt.since, Math.max(at, attempt.since + 1), outcome, values);
   return requireTask(orchDir, id);
 }
 
-export function recordTaskDone(orchDir: OrchDir, id: string, result?: unknown): TaskRec {
-  return settleTaskAttempt(orchDir, id, "done", { result: result === undefined ? undefined : JSON_VALUE.parse(result) });
+export function recordTaskDone(orchDir: OrchDir, at: number, id: string, result?: unknown): TaskRec {
+  return settleTaskAttempt(orchDir, at, id, "done", { result: result === undefined ? undefined : JSON_VALUE.parse(result) });
 }
 
-export function recordTaskFailure(orchDir: OrchDir, id: string, error: string): TaskRec {
-  return settleTaskAttempt(orchDir, id, "failed", { error });
+export function recordTaskFailure(orchDir: OrchDir, at: number, id: string, error: string): TaskRec {
+  return settleTaskAttempt(orchDir, at, id, "failed", { error });
 }

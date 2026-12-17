@@ -110,7 +110,7 @@ export class Watch {
     if (this.pending.length === 0 || !this.running) return;
     const lines = this.pending;
     this.pending = [];
-    const now = Date.now();
+    const now = performance.now();
     while (this.eventTimes.length > 0) {
       const oldest = this.eventTimes[0];
       if (oldest === undefined || now - oldest <= MS_PER_MINUTE) break;

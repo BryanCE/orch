@@ -154,7 +154,7 @@ async function deliverControlledWrite(state: DaemonState, agent: HereAgent, kind
   const directory = state.directory;
   const canonicalTarget = agent.id;
   try {
-    const outcome = await deliverControl(directory, agentSettings(state, agent.id), state.services.models, agent, { kind, text, id });
+    const outcome = await deliverControl(directory, state.services.machine.now(), agentSettings(state, agent.id), state.services.models, agent, { kind, text, id });
     if (outcome.outcome === "answer") {
       const agentId = canonicalTarget;
       state.services.logger.forCorrelation(id).forAgent(agentId).debug("boundary.answer", {
@@ -266,7 +266,7 @@ async function acceptTextWrite(state: DaemonState, target: string, payload: Text
   const directory = state.directory;
   withTransaction(directory, () => {
     gate(id);
-    insertOutboxMessage(directory, { id, target, payload });
+    insertOutboxMessage(directory, { id, target, payload, createdAt: state.services.machine.now() });
   });
   wakeOutbox();
   state.services.logger.forCorrelation(id).info("dispatch.accepted", { target, action: payload.action });
@@ -408,7 +408,7 @@ async function answerHere(state: DaemonState, agent: HereAgent, text: string, qu
     text = option.label;
   }
   const id = randomUUID();
-  const outcome = await deliverControl(directory, agentSettings(state, agent.id), state.services.models, agent, { kind: "answer", text, optionId, id });
+  const outcome = await deliverControl(directory, state.services.machine.now(), agentSettings(state, agent.id), state.services.models, agent, { kind: "answer", text, optionId, id });
   if (outcome.outcome === "answer") throw new Error(outcome.text);
   if (!settleQuestion(directory, { id: current.id, answer: text, answeredAt: state.services.machine.now() })) {
     throw new Error(`question ${current.id} is no longer pending`);

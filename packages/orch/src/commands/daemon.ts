@@ -52,7 +52,7 @@ export async function fetchDaemonStatus(orchDir: OrchDir, timeoutMs: number): Pr
 export async function waitForDaemon(orchDir: OrchDir, previousStartedAt?: string): Promise<DaemonStatus> {
   const timeouts = timeoutsOf(orchDir);
   const status = await requestUntilAnswered(orchDir, "daemon-status", undefined, {
-    deadline: Date.now() + timeouts.daemon_start_grace_ms,
+    deadline: performance.now() + timeouts.daemon_start_grace_ms,
     timeoutMs: timeouts.daemon_start_attempt_ms,
     pollMs: daemonConnectPollMs(orchDir),
   }, (answer) => !previousStartedAt || answer.startedAt !== previousStartedAt);
@@ -73,7 +73,7 @@ export async function callDaemon<M extends GovernedMethod>(services: DaemonClien
   const directory = services.orchDir;
   timeoutMs ??= services.settings.current().daemon.request_timeout_ms;
   const governance: Governance = {
-    caller: callerCredential(),
+    caller: callerCredential(services.machine.getenv),
     ...(gov.steal ? { steal: true } : {}),
     ...(gov.crossSpace ? { crossSpace: true } : {}),
   };
@@ -126,7 +126,7 @@ async function startDaemon(orchDir: OrchDir, logger: Services["logger"], foregro
   const livePid = liveDaemonPid(directory);
   // A live lock pid might be a daemon still binding its socket; grace-poll it
   // before judging. No live lock = nothing to wait on.
-  const probe = livePid !== undefined ? await awaitDaemonProbe(directory, Date.now() + timeouts.daemon_bind_grace_ms) : await probeDaemon(directory);
+  const probe = livePid !== undefined ? await awaitDaemonProbe(directory, performance.now() + timeouts.daemon_bind_grace_ms) : await probeDaemon(directory);
   if (probe === "answered") {
     const status = await fetchDaemonStatus(directory, statusTimeoutMs);
     if (json) {

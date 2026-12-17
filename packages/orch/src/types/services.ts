@@ -106,8 +106,8 @@ export interface DaemonServices extends Omit<Services, "settings"> {
 }
 
 /** What server code needs to reach orchd or a plexer: the root, the global settings, a logger. */
-export type DaemonContext = Pick<DaemonServices, "orchDir" | "settings" | "logger">;
+export type DaemonContext = Pick<DaemonServices, "orchDir" | "settings" | "logger" | "machine">;
 
 export type SettingsService = Pick<Services, "settings">;
 /** What a command needs to reach orchd: the root, the settings, and a logger. */
-export type DaemonClient = Pick<Services, "orchDir" | "settings" | "logger">;
+export type DaemonClient = Pick<Services, "orchDir" | "settings" | "logger" | "machine">;

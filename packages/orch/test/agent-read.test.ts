@@ -98,8 +98,8 @@ describe("reading an agent from the store that holds it", () => {
     expect(lookup.view.entries?.map((entry) => entry.text ?? entry.toolCalls?.[0]?.name)).toEqual(["bash", "final answer"]);
   });
 
-  test("a tail of an agent with no session file is missing", () => {
+  test("a tail of an agent with no session file is missing", async () => {
     const { orchDir, key } = storeWithAgent();
-    expect(readAgent({ orchDir, logger, held: () => noneHeld }, placeHere(orchDir, key), { kind: "tail", lines: 5 })).toMatchObject({ kind: "tail", lookup: { kind: "missing" } });
+    expect(await readAgent({ orchDir, logger, held: () => noneHeld }, placeHere(orchDir, key), { kind: "tail", lines: 5 })).toMatchObject({ kind: "tail", lookup: { kind: "missing" } });
   });
 });

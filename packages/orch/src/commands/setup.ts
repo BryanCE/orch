@@ -90,7 +90,7 @@ async function offerReapMalformedRecords(
     process.stdout.write("  kept - orch clean can reap them later\n");
     return null;
   }
-  const { results: after } = await askDoctor(services, { fix: true, only: [malformed.id], project: projectRoot() });
+  const { results: after } = await askDoctor(services, { fix: true, only: [malformed.id], project: projectRoot(services.machine.getenv) });
   process.stdout.write(`  reaped ${countOf(records.length, "record")}\n`);
   return after;
 }
@@ -171,7 +171,7 @@ async function installSetupComposition(services: Services, composition: SetupCom
 
 async function runDoctorPass(services: Services, interactive: boolean): Promise<void> {
   process.stdout.write("Running doctor checks...\n");
-  let { results } = await askDoctor(services, { fix: false, project: projectRoot() });
+  let { results } = await askDoctor(services, { fix: false, project: projectRoot(services.machine.getenv) });
   // Re-run after a reap so the passed/total count reflects the reaped records, not the pre-reap state.
   results = await offerReapMalformedRecords(services, results, interactive) ?? results;
   process.stdout.write(`Doctor: ${results.filter((result) => result.status === "ok" || result.status === "skip").length}/${results.length} checks passed\n`);

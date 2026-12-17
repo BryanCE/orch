@@ -2,9 +2,11 @@ package server_test
 
 import (
 	"context"
-	"github.com/BryanCE/orch/packages/orch-go/internal/daemon/server"
 	"testing"
 	"time"
+
+	"github.com/BryanCE/orch/packages/orch-go/internal/daemon/server"
+	"github.com/BryanCE/orch/packages/orch-go/internal/hosts/hoststest"
 
 	"github.com/BryanCE/orch/packages/orch-go/internal/backends/registry"
 	"github.com/BryanCE/orch/packages/orch-go/internal/store"
@@ -22,7 +24,7 @@ func TestCreatePanePainterSkipsAgentWithoutLocalPane(t *testing.T) {
 			t.Errorf("close store: %v", err)
 		}
 	}()
-	paint := server.CreatePanePainter(ctx, registry.NewRegistryOf(), db, nil)
+	paint := server.CreatePanePainter(ctx, hoststest.Here(t), registry.NewRegistryOf(), db, nil)
 	if err := paint("missing-agent", types.PaneStatusSnapshot{State: "working"}); err != nil {
 		t.Fatal(err)
 	}

@@ -4,14 +4,15 @@ import (
 	"context"
 	"errors"
 	"fmt"
-	orchlog "github.com/BryanCE/orch/packages/orch-go/internal/log"
 	"slices"
+
+	"github.com/BryanCE/orch/packages/orch-go/internal/hosts"
+	orchlog "github.com/BryanCE/orch/packages/orch-go/internal/log"
 
 	"github.com/BryanCE/orch/packages/orch-go/internal/backends"
 	"github.com/BryanCE/orch/packages/orch-go/internal/backends/registry"
 	"github.com/BryanCE/orch/packages/orch-go/internal/daemon/server/spawn/admission"
 	"github.com/BryanCE/orch/packages/orch-go/internal/daemon/server/spawn/project"
-	"github.com/BryanCE/orch/packages/orch-go/internal/hosts"
 	"github.com/BryanCE/orch/packages/orch-go/internal/orchd"
 	"github.com/BryanCE/orch/packages/orch-go/internal/store"
 	"github.com/BryanCE/orch/packages/orch-go/internal/types"
@@ -94,11 +95,11 @@ func callerViewerRoles(ctx context.Context, backends *registry.Registry, environ
 }
 
 // ViewerHost returns the host a spawn's agents run on: the linked host it names, else this one.
-func ViewerHost(settings SpawnSettings) (string, error) {
+func ViewerHost(thisHost hosts.Here, settings SpawnSettings) (string, error) {
 	if settings.Host != nil {
 		return settings.Host.Name, nil
 	}
-	host, err := hosts.HostIdentity()
+	host, err := thisHost.Identity()
 	if err != nil {
 		return "", err
 	}
@@ -119,7 +120,7 @@ func NeedsViewer(plan SpawnAgentPlan) bool {
 // PlanViewers plans the panes for this spawn, or returns nil when its agents sit in panes of their
 // own, none of them has a screen, or nothing here can show them. It refuses the spawn when the tab
 // cannot take them, by the cap the placed path enforces.
-func PlanViewers(ctx context.Context, request ViewerPlanRequest) (*viewerPlan, error) {
+func PlanViewers(ctx context.Context, thisHost hosts.Here, request ViewerPlanRequest) (*viewerPlan, error) {
 	services, settings, environment := request.Services, request.Settings, request.Environment
 	if anyAgentInOwnPane(settings.Agents) {
 		return nil, nil
@@ -156,7 +157,7 @@ func PlanViewers(ctx context.Context, request ViewerPlanRequest) (*viewerPlan, e
 	// A tab the spawn names that is already open is filled as it is. A new tab names the host its
 	// agents run on, as each pane does: the tab the spawn names, or else the first agent's name,
 	// followed by `@<host>`.
-	host, err := ViewerHost(settings)
+	host, err := ViewerHost(thisHost, settings)
 	if err != nil {
 		return nil, err
 	}

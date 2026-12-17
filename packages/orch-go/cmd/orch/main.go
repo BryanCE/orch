@@ -8,6 +8,7 @@ import (
 	"context"
 	"fmt"
 	"os"
+	"time"
 
 	"github.com/BryanCE/orch/packages/orch-go/internal/assets"
 	"github.com/BryanCE/orch/packages/orch-go/internal/commands/index"
@@ -25,7 +26,7 @@ func main() {
 	}
 	out := output.New(os.Stdout)
 	code := index.CommandLine{
-		Machine:    machine.FromOS(),
+		Machine:    machine.Facts{Getenv: os.Getenv, Environ: os.Environ, Now: time.Now, Hostname: os.Hostname},
 		Cwd:        cwd,
 		Files:      assets.Files,
 		StdinIsTTY: util.IsTerminal(os.Stdin),

@@ -2,7 +2,7 @@ import type { SettingsManager } from "../types/services.ts";
 import type { OrchDir } from "../types/core.ts";
 import type { OrchSettings } from "../types/settings.ts";
 import type { SettingsFilePath, TunedSettings } from "./schema.ts";
-import { fileSettingsStorage, inMemorySettingsStorage, projectSettingsStorage, type SettingsLockPolicy, type SettingsStorage } from "./storage.ts";
+import { fileSettingsStorage, inMemorySettingsStorage, type SettingsLockPolicy, type SettingsStorage } from "./storage.ts";
 import { absentSettingsMessage, parseSettingsText, settingsFromFile } from "./read.ts";
 import { SETTINGS_DEFAULTS, projectSettingsPath } from "./schema.ts";
 import { projectFilePath, projectSettings } from "./project.ts";
@@ -64,8 +64,8 @@ export function settingsManagerOver(storage: SettingsStorage): SettingsManager {
   };
 }
 
-export function fileSettingsManager(orchDir: OrchDir): SettingsManager {
-  return settingsManagerOver(fileSettingsStorage(orchDir));
+export function fileSettingsManager(orchDir: OrchDir, now: () => number): SettingsManager {
+  return settingsManagerOver(fileSettingsStorage(orchDir, now));
 }
 
 export function inMemorySettingsManager(text: string | null, file: SettingsFilePath): SettingsManager {
@@ -75,7 +75,7 @@ export function inMemorySettingsManager(text: string | null, file: SettingsFileP
 /** One project directory's file over its global file's. A read gives the merged settings, read now
  *  with no cache. A write lands in the project file, validated as a project file, under the
  *  global file's lock policy; the first write creates the file and its directory. */
-export function projectSettingsManager(directory: string, global: SettingsManager, storageOf: (file: SettingsFilePath) => SettingsStorage = projectSettingsStorage): SettingsManager {
+export function projectSettingsManager(directory: string, global: SettingsManager, storageOf: (file: SettingsFilePath) => SettingsStorage): SettingsManager {
   const resolved = projectFilePath(directory, global);
   if (resolved === null) throw new Error(`${directory} is the directory that holds ${global.file}, so it has no project file. Write the global file.`);
   const storage = storageOf(projectSettingsPath(resolved));

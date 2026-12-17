@@ -68,7 +68,7 @@ func installShell(facts HostFacts, cmd string) (string, []string) {
 }
 
 // runInstall installs one prerequisite. A failure names the command to run by hand.
-func runInstall(facts HostFacts, ctx context.Context, logger types.Logger, bin, cmd string, say say, runner run.Runner) {
+func runInstall(ctx context.Context, facts HostFacts, logger types.Logger, bin, cmd string, say say, runner run.Runner) {
 	shell, args := installShell(facts, cmd)
 	say(fmt.Sprintf("  Installing %s...", bin))
 	if _, err := runner(ctx, run.Command{Name: shell, Args: args}); err != nil {
@@ -239,7 +239,7 @@ func probeAdapters(facts HostFacts, selected []types.AgentAdapter, bins types.Bi
 }
 
 // probeBackends reports each selected backend and queues those that are unavailable.
-func probeBackends(facts HostFacts, ctx context.Context, backends *registry.Registry, backendIDs []orchd.BackendId, bins types.BinaryStatus, getenv func(string) string, say say, queue func(string, *types.Prerequisite)) error {
+func probeBackends(ctx context.Context, facts HostFacts, backends *registry.Registry, backendIDs []orchd.BackendId, bins types.BinaryStatus, getenv func(string) string, say say, queue func(string, *types.Prerequisite)) error {
 	for _, id := range backendIDs {
 		backend, ok := backends.GetBackend(id)
 		if !ok {
@@ -269,7 +269,7 @@ func probeBackends(facts HostFacts, ctx context.Context, backends *registry.Regi
 // Prerequisites are scoped to the selected providers only. Each selected provider id is probed under the id-is-binary
 // invariant; install-only dependencies are resolved from the provider's declared needs and are never probed as an
 // unconditional requirement.
-func probePrerequisites(facts HostFacts, ctx context.Context, backends *registry.Registry, getenv func(string) string, packageRoot string, book *presence.Book, adapterIDs []types.AdapterId, backendIDs []orchd.BackendId, say say) (prerequisiteProbe, error) {
+func probePrerequisites(ctx context.Context, facts HostFacts, backends *registry.Registry, getenv func(string) string, packageRoot string, book *presence.Book, adapterIDs []types.AdapterId, backendIDs []orchd.BackendId, say say) (prerequisiteProbe, error) {
 	ids := make([]string, 0, len(adapterIDs)+len(backendIDs))
 	for _, id := range adapterIDs {
 		ids = append(ids, string(id))
@@ -290,16 +290,16 @@ func probePrerequisites(facts HostFacts, ctx context.Context, backends *registry
 	if err := probeAdapters(facts, selected, bins, getenv, say, installs.queue); err != nil {
 		return prerequisiteProbe{}, err
 	}
-	if err := probeBackends(facts, ctx, backends, backendIDs, bins, getenv, say, installs.queue); err != nil {
+	if err := probeBackends(ctx, facts, backends, backendIDs, bins, getenv, say, installs.queue); err != nil {
 		return prerequisiteProbe{}, err
 	}
 	return prerequisiteProbe{missing: installs.missing, manual: installs.manual}, nil
 }
 
 // SetupPrerequisites answers setup-prerequisites: what is here, and what is missing with the command that installs it.
-func SetupPrerequisites(facts HostFacts, ctx context.Context, backends *registry.Registry, getenv func(string) string, packageRoot string, book *presence.Book, params wire.SetupPrerequisitesParams) (wire.SetupPrerequisitesResult, error) {
+func SetupPrerequisites(ctx context.Context, facts HostFacts, backends *registry.Registry, getenv func(string) string, packageRoot string, book *presence.Book, params wire.SetupPrerequisitesParams) (wire.SetupPrerequisitesResult, error) {
 	c := newCollector()
-	probe, err := probePrerequisites(facts, ctx, backends, getenv, packageRoot, book, params.Adapters, params.Backends, c.say)
+	probe, err := probePrerequisites(ctx, facts, backends, getenv, packageRoot, book, params.Adapters, params.Backends, c.say)
 	if err != nil {
 		return wire.SetupPrerequisitesResult{}, err
 	}
@@ -337,10 +337,10 @@ func SetupPrerequisites(facts HostFacts, ctx context.Context, backends *registry
 
 // SetupInstall answers setup-install: it installs the named missing prerequisites in the probe's order, so a provider's
 // needs (a runtime before the harness that needs it) land first.
-func SetupInstall(facts HostFacts, ctx context.Context, backends *registry.Registry, getenv func(string) string, packageRoot string, book *presence.Book, logger types.Logger, params wire.SetupInstallParams, runner run.Runner) (wire.SetupInstallResult, error) {
+func SetupInstall(ctx context.Context, facts HostFacts, backends *registry.Registry, getenv func(string) string, packageRoot string, book *presence.Book, logger types.Logger, params wire.SetupInstallParams, runner run.Runner) (wire.SetupInstallResult, error) {
 	c := newCollector()
 	// The probe's own report was the setup-prerequisites answer; only what is missing counts here.
-	probe, err := probePrerequisites(facts, ctx, backends, getenv, packageRoot, book, params.Adapters, params.Backends, discard)
+	probe, err := probePrerequisites(ctx, facts, backends, getenv, packageRoot, book, params.Adapters, params.Backends, discard)
 	if err != nil {
 		return wire.SetupInstallResult{}, err
 	}
@@ -348,7 +348,7 @@ func SetupInstall(facts HostFacts, ctx context.Context, backends *registry.Regis
 		if !slices.Contains(params.Bins, candidate.bin) {
 			continue
 		}
-		runInstall(facts, ctx, logger, candidate.bin, candidate.cmd, c.say, runner)
+		runInstall(ctx, facts, logger, candidate.bin, candidate.cmd, c.say, runner)
 		// fresh installs land in ~/.bun/bin or ~/.local/bin before the shell rc picks them up
 		home := shared.HomeDir(getenv)
 		path := strings.Join([]string{filepath.Join(home, ".bun", "bin"), filepath.Join(home, ".local", "bin"), getenv("PATH")}, string(os.PathListSeparator))
@@ -525,7 +525,7 @@ func diagnoseAdapters(ctx context.Context, orchDir types.OrchDir, settings types
 
 // smokeBlocker is why a headless smoke round-trip cannot run here, or nil when it can. The smoke launches the default
 // adapter's binary, so a missing harness is as disqualifying as a missing backend.
-func smokeBlocker(facts HostFacts, ctx context.Context, backends *registry.Registry, getenv func(string) string, settings types.OrchSettings) orchd.Optional[string] {
+func smokeBlocker(ctx context.Context, facts HostFacts, backends *registry.Registry, getenv func(string) string, settings types.OrchSettings) orchd.Optional[string] {
 	backend, found := backends.GetBackendOffering(types.StdioKindNone)
 	if !found {
 		return orchd.Some("headless backend is unavailable here")
@@ -546,7 +546,7 @@ func smokeBlocker(facts HostFacts, ctx context.Context, backends *registry.Regis
 
 // SetupIntegrate answers setup-integrate: each harness's integration, orch's bins, the entrypoint's runtime, then each
 // integration's own diagnosis. It reads settings.json as setup just recorded it. pkgRoot is the installed orch package.
-func SetupIntegrate(facts HostFacts, ctx context.Context, backends *registry.Registry, getenv func(string) string, services types.DaemonServices, book *presence.Book, params wire.SetupIntegrateParams, pkgRoot string) (wire.SetupIntegrateResult, error) {
+func SetupIntegrate(ctx context.Context, facts HostFacts, backends *registry.Registry, getenv func(string) string, services types.DaemonServices, book *presence.Book, params wire.SetupIntegrateParams, pkgRoot string) (wire.SetupIntegrateResult, error) {
 	c := newCollector()
 	record, err := services.Settings.Reload()
 	if err != nil {
@@ -570,5 +570,5 @@ func SetupIntegrate(facts HostFacts, ctx context.Context, backends *registry.Reg
 	if err := diagnoseAdapters(ctx, services.OrchDir, settings, services.Logger, pkgRoot, book, params.Adapters, c.say); err != nil {
 		return wire.SetupIntegrateResult{}, err
 	}
-	return wire.SetupIntegrateResult{Lines: c.lines, Gaps: gaps, SmokeBlocker: smokeBlocker(facts, ctx, backends, getenv, settings)}, nil
+	return wire.SetupIntegrateResult{Lines: c.lines, Gaps: gaps, SmokeBlocker: smokeBlocker(ctx, facts, backends, getenv, settings)}, nil
 }

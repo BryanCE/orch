@@ -1,8 +1,10 @@
 package doctor
 
 import (
-	"github.com/BryanCE/orch/packages/orch-go/internal/orchd"
 	"net/http"
+	"os"
+
+	"github.com/BryanCE/orch/packages/orch-go/internal/orchd"
 
 	"github.com/BryanCE/orch/packages/orch-go/internal/daemon/server"
 	"github.com/BryanCE/orch/packages/orch-go/internal/host"

@@ -39,7 +39,7 @@ async function runInteractiveDoctor(initial: readonly CheckFinding[], services: 
     const answer = await withSpinner(
       `Applying ${toApply.length} fix${toApply.length === 1 ? "" : "es"}...`,
       "fixes applied",
-      () => askDoctor(services, { fix: true, only: toApply, project: projectRoot() }),
+      () => askDoctor(services, { fix: true, only: toApply, project: projectRoot(services.machine.getenv) }),
     );
     results = answer.results;
     renderDoctorResults(results);
@@ -59,7 +59,7 @@ export async function cmdDoctor(services: DaemonClient, args: string[]) {
   const fix = !interactive && (flags.has("--fix") || yes);
   let answer: ResultOf<"doctor">;
   try {
-    answer = await askDoctor(services, { fix, project: projectRoot() });
+    answer = await askDoctor(services, { fix, project: projectRoot(services.machine.getenv) });
   } catch (error: unknown) {
     answer = { results: [unreachedOrchd(error)], changes: [] };
   }

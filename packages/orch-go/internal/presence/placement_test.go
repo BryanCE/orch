@@ -1,12 +1,13 @@
 package presence_test
 
 import (
+	"testing"
+
+	"github.com/BryanCE/orch/packages/orch-go/internal/hosts/hoststest"
 	testprobe "github.com/BryanCE/orch/packages/orch-go/internal/processidentity/processtest"
 	"github.com/BryanCE/orch/packages/orch-go/internal/processplace"
 	"github.com/BryanCE/orch/packages/orch-go/internal/store/storetest"
-	"testing"
 
-	"github.com/BryanCE/orch/packages/orch-go/internal/hosts"
 	"github.com/BryanCE/orch/packages/orch-go/internal/orchd"
 	"github.com/BryanCE/orch/packages/orch-go/internal/presence"
 	"github.com/BryanCE/orch/packages/orch-go/internal/store/registration"
@@ -20,11 +21,11 @@ func TestAReaderBetweenCommitAndPlacementGetsThePresence(t *testing.T) {
 	dir := t.TempDir()
 	handle := storetest.Handle(t, dir)
 	db := handle.Get()
-	here, err := hosts.HostIdentity()
+	here, err := hoststest.Here(t).Identity()
 	if err != nil {
 		t.Fatal(err)
 	}
-	book := presence.NewBook(handle, types.OrchDir(dir), processplace.NewLiveness(testprobe.Process{}, handle), func(error) {})
+	book := presence.NewBook(handle, types.OrchDir(dir), processplace.NewLiveness(hoststest.Here(t), testprobe.Process{}, handle), func(error) {})
 	var read *types.PresenceEntry
 	var readErr error
 	// Registered before the presence loads, this listener runs before the presence's own: inside the gap.
@@ -36,7 +37,7 @@ func TestAReaderBetweenCommitAndPlacementGetsThePresence(t *testing.T) {
 	if _, err := book.PresenceList(ctx); err != nil {
 		t.Fatal(err)
 	}
-	if _, err := registration.RegisterSpawnedAgent(ctx, db, types.SpawnRegistration{
+	if _, err := registration.RegisterSpawnedAgent(ctx, hoststest.Here(t), db, types.SpawnRegistration{
 		Form: types.FormIdOneshot, Key: "agent-one", HarnessID: "pi", Placed: false, Cwd: "/work", Name: "one", Model: "fake/model",
 		Process: orchd.HostedProcess{Host: here.Id, Pid: 999999999}, Now: orchd.Some(1.0),
 	}); err != nil {

@@ -47,12 +47,12 @@ function seedQueueTask(dir: OrchDir, text: string, state: "queued" | "claimed" |
   const db = orm(dir);
   db.run(sql`INSERT OR IGNORE INTO harnesses(id,name) VALUES ('pi','Pi')`);
   if (!agentById(dir, "queue-agent")) seedAgentRow(dir, { id: "queue-agent", cwd: "/tmp", createdAt: NOW.getTime(), kind: "session" });
-  const task = addTask(dir, text, {}, "queue-agent");
+  const task = addTask(dir, Date.now(), text, {}, "queue-agent");
   db.run(sql`UPDATE tasks SET created_at=${Date.parse(ts)} WHERE id=${task.id}`);
   if (state !== "queued") {
-    claimTask(dir, task.id, "queue-agent", `${text}-dispatch`);
+    claimTask(dir, Date.now(), task.id, "queue-agent", `${text}-dispatch`);
     if (state === "done") {
-      recordTaskDone(dir, task.id);
+      recordTaskDone(dir, Date.now(), task.id);
       const until = Date.parse(ts);
       db.run(sql`UPDATE task_attempts SET since=${until - 1}, until=${until} WHERE task_id=${task.id}`);
     }
@@ -97,7 +97,7 @@ describe("retention sweep", () => {
   test("retention windows are independently configurable", () => {
     const orchDir = fixture();
     writeSettingsFixture(orchDir, { retention: { runs_days: 3 } });
-    const retention = fileSettingsManager(orchDir).current().retention;
+    const retention = fileSettingsManager(orchDir, Date.now).current().retention;
     expect(retention.runs_days).toBe(3);
     expect(retention.ended_agents_days).toBe(90);
     expect(retention.queue_days).toBe(14);
@@ -109,7 +109,7 @@ describe("retention sweep", () => {
   test("a null ended_agents_days is the user's own choice, never the default", () => {
     const orchDir = fixture();
     writeSettingsFixture(orchDir, { retention: { ended_agents_days: null } });
-    expect(fileSettingsManager(orchDir).current().retention.ended_agents_days).toBeNull();
+    expect(fileSettingsManager(orchDir, Date.now).current().retention.ended_agents_days).toBeNull();
   });
   test("uses each table's own window and keeps queued and claimed tasks", () => {
     const orchDir = fixture();
@@ -311,6 +311,7 @@ describe("retention sweep", () => {
         update: () => { throw new Error("settings update is not supported in this mock"); },
       };
       const loop = runWorkLoop({
+    now: Date.now,
     logger: testLogger,
         orchDir,
         wake: createWakeSignal(),
@@ -318,7 +319,7 @@ describe("retention sweep", () => {
         continuous: true,
         signal: controller.signal,
         settings: settingsManager,
-        settingsFor: createSettingsHandler(settingsManager, () => undefined).forProject,
+        settingsFor: createSettingsHandler(settingsManager, () => undefined, Date.now).forProject,
         deliver: () => Promise.resolve("queued"),
       });
       await loop;

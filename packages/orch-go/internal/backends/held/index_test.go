@@ -8,6 +8,7 @@ import (
 	"time"
 
 	"github.com/BryanCE/orch/packages/orch-go/internal/backends/held"
+	"github.com/BryanCE/orch/packages/orch-go/internal/hosts/hoststest"
 	"github.com/BryanCE/orch/packages/orch-go/internal/orchd"
 	"github.com/BryanCE/orch/packages/orch-go/internal/shared"
 	"github.com/BryanCE/orch/packages/orch-go/internal/types"
@@ -217,7 +218,7 @@ func TestHeldRecordingValid(t *testing.T) {
 }
 
 func TestRecordHeldRefusesAnUnknownRecording(t *testing.T) {
-	_, err := held.RecordHeld(context.Background(), nil, held.HeldRecording("bogus"), types.AgentAdapter{}, types.BackendSpawnOpts{}, "key", 1, func() time.Time { return time.UnixMilli(0) })
+	_, err := held.RecordHeld(context.Background(), hoststest.Here(t), nil, held.HeldRecording("bogus"), types.AgentAdapter{}, types.BackendSpawnOpts{}, "key", 1, func() time.Time { return time.UnixMilli(0) })
 	if err == nil || err.Error() != "unknown held recording bogus" {
 		t.Fatalf("error = %v", err)
 	}
@@ -231,7 +232,7 @@ func TestStartHeldAgentKillsAnAgentItCannotRecord(t *testing.T) {
 	holder := &recordingHolder{pid: 4321}
 	cwd := t.TempDir()
 	program := held.HeldProgram{File: "sh", Args: []string{"-c", "true"}}
-	_, err = held.StartHeldAgent(context.Background(), nil, holder, types.AgentAdapter{Id: "claude"}, types.BackendSpawnOpts{Key: orchd.Some(id), Cwd: cwd}, held.HeldRecording("bogus"), &program, os.Environ, func() time.Time { return time.UnixMilli(0) })
+	_, err = held.StartHeldAgent(context.Background(), hoststest.Here(t), nil, holder, types.AgentAdapter{Id: "claude"}, types.BackendSpawnOpts{Key: orchd.Some(id), Cwd: cwd}, held.HeldRecording("bogus"), &program, os.Environ, func() time.Time { return time.UnixMilli(0) })
 	if err == nil || err.Error() != "unknown held recording bogus" {
 		t.Fatalf("error = %v", err)
 	}
@@ -246,7 +247,7 @@ func TestStartHeldAgentKillsAnAgentItCannotRecord(t *testing.T) {
 func TestStartHeldAgentChecksTheKeyBeforeStarting(t *testing.T) {
 	holder := &recordingHolder{}
 	program := held.HeldProgram{File: "sh"}
-	_, err := held.StartHeldAgent(context.Background(), nil, holder, types.AgentAdapter{Id: "claude"}, types.BackendSpawnOpts{}, held.HeldRecordingNewAgent, &program, os.Environ, func() time.Time { return time.UnixMilli(0) })
+	_, err := held.StartHeldAgent(context.Background(), hoststest.Here(t), nil, holder, types.AgentAdapter{Id: "claude"}, types.BackendSpawnOpts{}, held.HeldRecordingNewAgent, &program, os.Environ, func() time.Time { return time.UnixMilli(0) })
 	if err == nil || holder.started.File != "" {
 		t.Fatalf("started %+v after error %v", holder.started, err)
 	}

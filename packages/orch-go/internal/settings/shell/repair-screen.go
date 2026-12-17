@@ -134,7 +134,7 @@ func repairSettingsFile(ctx context.Context, layers SettingsLayers, terminal ter
 			status = orchd.Some(message)
 			continue
 		}
-		if err := layers.Save(ctx, func() error { return settings.ApplySettingsRepairs(layers.Registry, ctx, manager, repairs) }); err != nil {
+		if err := layers.Save(ctx, func() error { return settings.ApplySettingsRepairs(ctx, layers.Registry, manager, repairs) }); err != nil {
 			message := err.Error()
 			status = orchd.Some(message)
 			continue

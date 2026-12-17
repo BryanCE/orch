@@ -24,7 +24,7 @@ func OwnedAgents(ctx context.Context, state *server.DaemonState, params wire.Own
 	if err != nil {
 		return wire.OwnedAgentsResult{}, err
 	}
-	all, err := entities.BuildEntities(ctx, db, state.Presence, settings, state.Census)
+	all, err := entities.BuildEntities(ctx, state.Here, db, state.Presence, settings, state.Census)
 	if err != nil {
 		return wire.OwnedAgentsResult{}, err
 	}
@@ -37,7 +37,7 @@ func OwnedAgents(ctx context.Context, state *server.DaemonState, params wire.Own
 		if view := shared.ViewForKey(views, entity.Key); view != nil && view.HeldBy != nil {
 			holder = orchd.Some(view.HeldBy.OrchId)
 		}
-		owns, err := authority.CallerOwns(ctx, db, params.Caller, types.AgentId(entity.Key), holder)
+		owns, err := authority.CallerOwns(ctx, state.Here, db, params.Caller, types.AgentId(entity.Key), holder)
 		if err != nil {
 			return wire.OwnedAgentsResult{}, err
 		}

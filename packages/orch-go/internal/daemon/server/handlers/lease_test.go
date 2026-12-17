@@ -2,12 +2,13 @@ package handlers_test
 
 import (
 	"context"
-	"github.com/BryanCE/orch/packages/orch-go/internal/daemon/server/handlers"
-	"github.com/BryanCE/orch/packages/orch-go/internal/daemon/server/servertest"
 	"strings"
 	"testing"
 
-	"github.com/BryanCE/orch/packages/orch-go/internal/hosts"
+	"github.com/BryanCE/orch/packages/orch-go/internal/daemon/server/handlers"
+	"github.com/BryanCE/orch/packages/orch-go/internal/daemon/server/servertest"
+	"github.com/BryanCE/orch/packages/orch-go/internal/hosts/hoststest"
+
 	"github.com/BryanCE/orch/packages/orch-go/internal/orchd"
 	"github.com/BryanCE/orch/packages/orch-go/internal/protocol/wire"
 	"github.com/BryanCE/orch/packages/orch-go/internal/store"
@@ -15,13 +16,13 @@ import (
 )
 
 // leaseTestAgent records one agent, spawned by spawnedBy or a root when that is absent.
-func leaseTestAgent(t *testing.T, ctx context.Context, db *store.Store, id types.AgentId, spawnedBy orchd.Optional[string]) {
+func leaseTestAgent(ctx context.Context, t *testing.T, db *store.Store, id types.AgentId, spawnedBy orchd.Optional[string]) {
 	t.Helper()
 	if err := db.EnsureHarness(ctx, "pi", "pi", nil); err != nil {
 		t.Fatal(err)
 	}
 	// The agent runs on this host: one on a host orch cannot reach counts as live until it ends.
-	here, err := hosts.HostIdentity()
+	here, err := hoststest.Here(t).Identity()
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -46,7 +47,7 @@ func TestResolveTarget(t *testing.T) {
 	db := state.Store.Get()
 	_, err := handlers.XResolveTarget(ctx, db, "nobody")
 	expectError(t, err, `No agent matches "nobody".`)
-	leaseTestAgent(t, ctx, db, "agent-a", orchd.Optional[string]{})
+	leaseTestAgent(ctx, t, db, "agent-a", orchd.Optional[string]{})
 	row, err := handlers.XResolveTarget(ctx, db, "agent-a")
 	if err != nil || row.ID != "agent-a" {
 		t.Fatalf("ResolveTarget = %v, %v", row, err)
@@ -56,7 +57,7 @@ func TestResolveTarget(t *testing.T) {
 func TestDetachAgentUnleased(t *testing.T) {
 	ctx, state := servertest.IdleState(t.Context(), t, t.TempDir())
 	db := state.Store.Get()
-	leaseTestAgent(t, ctx, db, "agent-a", orchd.Optional[string]{})
+	leaseTestAgent(ctx, t, db, "agent-a", orchd.Optional[string]{})
 	got, err := handlers.XDetachAgent(ctx, state.Liveness, db, "agent-a", "orch-1", types.LeaseOptions{})
 	if err != nil || got.Released || got.Id != "agent-a" || got.Name != "agent-a" {
 		t.Fatalf("DetachAgent = %+v, %v", got, err)
@@ -66,14 +67,14 @@ func TestDetachAgentUnleased(t *testing.T) {
 func TestAdoptAgentRefusals(t *testing.T) {
 	ctx, state := servertest.IdleState(t.Context(), t, t.TempDir())
 	db := state.Store.Get()
-	leaseTestAgent(t, ctx, db, "root", orchd.Optional[string]{})
+	leaseTestAgent(ctx, t, db, "root", orchd.Optional[string]{})
 	_, err := handlers.AdoptAgent(ctx, state.Liveness, db, "root", "orch-1", types.LeaseOptions{})
 	expectError(t, err, "is a root (a terminal or a harness session); orch adopts only spawned agents.")
 	_, err = handlers.AdoptAgent(ctx, state.Liveness, db, "root", "root", types.LeaseOptions{})
 	expectError(t, err, "Cannot adopt the calling orch agent root.")
 	parent := "root"
-	leaseTestAgent(t, ctx, db, "child", orchd.Some(parent))
-	leaseTestAgent(t, ctx, db, "orch-1", orchd.Optional[string]{})
+	leaseTestAgent(ctx, t, db, "child", orchd.Some(parent))
+	leaseTestAgent(ctx, t, db, "orch-1", orchd.Optional[string]{})
 	got, err := handlers.AdoptAgent(ctx, state.Liveness, db, "child", "orch-1", types.LeaseOptions{})
 	if err != nil || !got.Adopted {
 		t.Fatalf("AdoptAgent = %+v, %v", got, err)
@@ -87,7 +88,7 @@ func TestAdoptAgentRefusals(t *testing.T) {
 func TestRenameTarget(t *testing.T) {
 	ctx, state := servertest.IdleState(t.Context(), t, t.TempDir())
 	db := state.Store.Get()
-	leaseTestAgent(t, ctx, db, "agent-a", orchd.Optional[string]{})
+	leaseTestAgent(ctx, t, db, "agent-a", orchd.Optional[string]{})
 	caller := "agent-a"
 	got, err := handlers.XRenameTarget(ctx, state.Liveness, db, state.Presence, "agent-a", types.AgentId(caller), "renamed")
 	if err != nil || got.Id != "agent-a" || got.Name != "renamed" {
@@ -98,7 +99,7 @@ func TestRenameTarget(t *testing.T) {
 func TestReapAgent(t *testing.T) {
 	ctx, state := servertest.IdleState(t.Context(), t, t.TempDir())
 	db := state.Store.Get()
-	leaseTestAgent(t, ctx, db, "agent-a", orchd.Optional[string]{})
+	leaseTestAgent(ctx, t, db, "agent-a", orchd.Optional[string]{})
 	got, err := handlers.XReapAgent(ctx, state.Liveness, db, state.Control, "agent-a")
 	if err != nil || got.Id != "agent-a" {
 		t.Fatalf("ReapAgent = %+v, %v", got, err)

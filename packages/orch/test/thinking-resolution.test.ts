@@ -11,7 +11,7 @@ describe("thinking resolution", () => {
   test("resolves every rung in priority order", () => {
     const dir: OrchDir = tempOrchDir("orch-thinking-");
     writeSettingsFixture(dir, { defaults: { thinking: "low", thinking_by_harness: { codex: "high" } } });
-    const settings = fileSettingsManager(dir).current();
+    const settings = fileSettingsManager(dir, Date.now).current();
     expect(resolveThinking({ flag: "max", modelSuffix: "minimal", harness: "codex", settings })).toBe("max");
     expect(resolveThinking({ modelSuffix: "minimal", harness: "codex", settings })).toBe("minimal");
     expect(resolveThinking({ harness: "codex", settings })).toBe("high");
@@ -22,7 +22,7 @@ describe("thinking resolution", () => {
   test("bare model with no setting yields harness default", () => {
     const dir: OrchDir = tempOrchDir("orch-thinking-");
     writeSettingsFixture(dir, { defaults: { models: { pi: "openai/model" } } });
-    const settings = fileSettingsManager(dir).current();
+    const settings = fileSettingsManager(dir, Date.now).current();
     expect(resolveThinking({ harness: "pi", settings })).toBe("medium");
     removeTempDir(dir);
   });
@@ -38,7 +38,7 @@ describe("thinking resolution", () => {
   test("per-harness override beats global default", () => {
     const dir: OrchDir = tempOrchDir("orch-thinking-");
     writeSettingsFixture(dir, { defaults: { thinking: "low", thinking_by_harness: { claude: "xhigh" } } });
-    const settings = fileSettingsManager(dir).current();
+    const settings = fileSettingsManager(dir, Date.now).current();
     expect(resolveThinking({ harness: "claude", settings })).toBe("xhigh");
     expect(resolveThinking({ harness: "codex", settings })).toBe("low");
     removeTempDir(dir);

@@ -35,8 +35,8 @@ describe("outbox store rows", () => {
 
   test("reports one message's pending state", () => {
     const orchDir = fixture();
-    insertOutboxMessage(orchDir, { id: "delivered", target: "agent-a", payload: message("a") });
-    insertOutboxMessage(orchDir, { id: "pending", target: "agent-b", payload: message("b") });
+    insertOutboxMessage(orchDir, { createdAt: Date.now(), id: "delivered", target: "agent-a", payload: message("a") });
+    insertOutboxMessage(orchDir, { createdAt: Date.now(), id: "pending", target: "agent-b", payload: message("b") });
     markOutboxDelivered(orchDir, "delivered");
 
     expect(outboxMessageUnsent(orchDir, "delivered")).toBe(false);
@@ -46,7 +46,7 @@ describe("outbox store rows", () => {
 
   test("bumps attempts and hides a message until its next attempt time", () => {
     const orchDir = fixture();
-    insertOutboxMessage(orchDir, { id: "retry", target: "agent-a", payload: message("retry") });
+    insertOutboxMessage(orchDir, { createdAt: Date.now(), id: "retry", target: "agent-a", payload: message("retry") });
 
     bumpOutboxAttempt(orchDir, "retry", 5000);
 

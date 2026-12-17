@@ -241,7 +241,7 @@ function storeRemoval(): WipeStep | null {
     describe: step.describe,
     execute: async () => {
       if (orchdAlive()) throw new Error(`refusing to remove ${ORCH_DIR} while orchd still runs; stop it and retry`);
-      assertStoreRecreatable(ORCH_DIR);
+      assertStoreRecreatable((name) => process.env[name], ORCH_DIR);
       await step.execute();
     },
   };

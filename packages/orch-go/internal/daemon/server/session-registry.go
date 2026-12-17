@@ -31,8 +31,8 @@ type verifiedProcess struct {
 
 // verifiedSessionProcess verifies a caller's process by the OS here. A CLI only dials its own
 // host's orchd, and the other OS side of a box runs its own, so the caller's host is orchd's host.
-func verifiedSessionProcess(ctx context.Context, db *store.Store, claim orchd.SessionClaim) (verifiedProcess, error) {
-	here, err := hosts.HostIdentity()
+func verifiedSessionProcess(ctx context.Context, thisHost hosts.Here, db *store.Store, claim orchd.SessionClaim) (verifiedProcess, error) {
+	here, err := thisHost.Identity()
 	if err != nil {
 		return verifiedProcess{}, err
 	}
@@ -40,13 +40,13 @@ func verifiedSessionProcess(ctx context.Context, db *store.Store, claim orchd.Se
 	if err != nil {
 		return verifiedProcess{}, err
 	}
-	place, err := processplace.PlaceProcess(orchd.HostedProcess{Host: here.Id, Pid: claim.Pid}, linkedHosts)
+	place, err := processplace.PlaceProcess(thisHost, orchd.HostedProcess{Host: here.Id, Pid: claim.Pid}, linkedHosts)
 	if err != nil {
 		return verifiedProcess{}, err
 	}
 	switch local := place.(type) {
 	case types.LocalProcessPlace:
-		startToken, ok := processidentity.OSProbe{}.StartToken(int(local.Process.Pid))
+		startToken, ok := processidentity.OSProbe{}.StartToken(ctx, int(local.Process.Pid))
 		if !ok {
 			return verifiedProcess{}, client.NewRpcError("IDENTITY_UNAVAILABLE", "session registration could not verify the caller's session process")
 		}
@@ -127,7 +127,7 @@ type callerFacts struct {
 	environment claimedEnvironment
 }
 
-func getCallerFacts(ctx context.Context, backends *registry.Registry, db *store.Store, claim orchd.SessionClaim, daemonToken string, clock func() time.Time) (callerFacts, error) {
+func getCallerFacts(ctx context.Context, thisHost hosts.Here, backends *registry.Registry, db *store.Store, claim orchd.SessionClaim, daemonToken string, clock func() time.Time) (callerFacts, error) {
 	if claim.Token != daemonToken {
 		return callerFacts{}, client.NewRpcError("IDENTITY_REQUIRED", "identity RPC requires the daemon token")
 	}
@@ -136,11 +136,11 @@ func getCallerFacts(ctx context.Context, backends *registry.Registry, db *store.
 	if harness == "" || cwd == "" {
 		return callerFacts{}, client.NewRpcError("IDENTITY_UNAVAILABLE", "session registration requires the caller's harness and cwd")
 	}
-	verified, err := verifiedSessionProcess(ctx, db, claim)
+	verified, err := verifiedSessionProcess(ctx, thisHost, db, claim)
 	if err != nil {
 		return callerFacts{}, err
 	}
-	host, err := hosts.HostIdentity()
+	host, err := thisHost.Identity()
 	if err != nil {
 		return callerFacts{}, err
 	}
@@ -166,7 +166,7 @@ func enclosingIdentity(ctx context.Context, db *store.Store, id string) (orchd.R
 // registerSession resolves a caller that registers this session with orchd.
 func registerSession(ctx context.Context, state *DaemonState, params orchd.SessionClaim, daemonToken string, logger types.Logger) (orchd.RegisteredSession, error) {
 	db := state.Store.Get()
-	facts, err := getCallerFacts(ctx, state.Backends, db, params, daemonToken, state.Clock)
+	facts, err := getCallerFacts(ctx, state.Here, state.Backends, db, params, daemonToken, state.Clock)
 	if err != nil {
 		return orchd.RegisteredSession{}, err
 	}
@@ -175,7 +175,7 @@ func registerSession(ctx context.Context, state *DaemonState, params orchd.Sessi
 	if err != nil {
 		return orchd.RegisteredSession{}, err
 	}
-	startedInside, err := startedInsideOf(ctx, db, process, alreadyRegistered == nil)
+	startedInside, err := startedInsideOf(ctx, state.Here, db, process, alreadyRegistered == nil)
 	if err != nil {
 		return orchd.RegisteredSession{}, err
 	}
@@ -197,7 +197,7 @@ func registerSession(ctx context.Context, state *DaemonState, params orchd.Sessi
 	if err != nil {
 		return orchd.RegisteredSession{}, err
 	}
-	if err := registration.PlaceSession(ctx, db, identityResult.ID, input); err != nil {
+	if err := registration.PlaceSession(ctx, state.Here, db, identityResult.ID, input); err != nil {
 		return orchd.RegisteredSession{}, err
 	}
 	if identityResult.Repointed && logger != nil {
@@ -215,11 +215,11 @@ func registerSession(ctx context.Context, state *DaemonState, params orchd.Sessi
 }
 
 // startedInsideOf returns the agent that encloses a process registered for the first time. A process already registered has no enclosing agent to look up.
-func startedInsideOf(ctx context.Context, db *store.Store, process orchd.HostedProcess, firstTime bool) (orchd.Optional[string], error) {
+func startedInsideOf(ctx context.Context, thisHost hosts.Here, db *store.Store, process orchd.HostedProcess, firstTime bool) (orchd.Optional[string], error) {
 	if !firstTime {
 		return orchd.Optional[string]{}, nil
 	}
-	return selfid.EnclosingAgent(ctx, db, process)
+	return selfid.EnclosingAgent(ctx, thisHost, db, process)
 }
 
 // unleasedOrphans lists the orphan agents a session registered for the first time leaves unleased. A session already registered leaves none.
@@ -246,7 +246,7 @@ func claimIdentity(ctx context.Context, state *DaemonState, params wire.ClaimIde
 		Cwd: params.Cwd, Harness: params.Harness, Label: params.Label, Pid: params.Pid, PlexerEnv: params.PlexerEnv,
 		SessionToken: orchd.PatchSet(sessionToken), Space: params.Space, Token: params.Token,
 	}
-	facts, err := getCallerFacts(ctx, state.Backends, db, claim, daemonToken, state.Clock)
+	facts, err := getCallerFacts(ctx, state.Here, state.Backends, db, claim, daemonToken, state.Clock)
 	if err != nil {
 		return orchd.ClaimIdentityResult{}, err
 	}

@@ -19,7 +19,7 @@ import { readNameList } from "./status/options.ts";
 import { whoAmI, refuseNonOperatorOverride } from "./self.ts";
 import { readFleet } from "./fleet.ts";
 import { resolveEntity } from "./resolve.ts";
-import type { Services } from "../types/services.ts";
+import type { DaemonClient, Services } from "../types/services.ts";
 import type { NotifyEvent } from "../protocol/notify.ts";
 import type { CallerScopeChoice, ResolvedCallerScope } from "../types/policy.ts";
 import type { PendingQuestionView } from "../protocol/shapes/fleet.ts";
@@ -306,7 +306,7 @@ function pendingQuestionEvent(question: PendingQuestionView): NotifyEvent {
  * session, so an orchestrator never has to poll `orch status` to notice a
  * worker went blocked.
  */
-export function startEventsTransport(context: EventsContext, services: Pick<Services, "orchDir" | "logger" | "settings">, verb: StreamVerb): EventsTransport {
+export function startEventsTransport(context: EventsContext, services: DaemonClient, verb: StreamVerb): EventsTransport {
   let resolveDone: (() => void) | undefined;
   const done = new Promise<void>((resolve) => {
     resolveDone = resolve;
@@ -324,7 +324,7 @@ export function startEventsTransport(context: EventsContext, services: Pick<Serv
   };
   const daemonSettings = services.settings.effective().daemon;
   const timeoutMs = daemonSettings.request_timeout_ms;
-  const pending = rpcCall(services.orchDir, "questions", { caller: callerCredential() }, timeoutMs);
+  const pending = rpcCall(services.orchDir, "questions", { caller: callerCredential(services.machine.getenv) }, timeoutMs);
   const openSubscription = (place?: EventLogPlace): void => {
     if (closed) return;
     subscription = subscribeEvents(
@@ -334,7 +334,7 @@ export function startEventsTransport(context: EventsContext, services: Pick<Serv
         logger: services.logger,
         stream: process.pid,
         verb,
-        caller: callerCredential(),
+        caller: callerCredential(services.machine.getenv),
         timeoutMs,
         reconnectBaseMs: daemonSettings.reconnect_base_ms,
         reconnectCapMs: daemonSettings.reconnect_cap_ms,

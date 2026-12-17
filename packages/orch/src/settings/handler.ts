@@ -1,3 +1,4 @@
+import { projectSettingsStorage } from "./storage.ts";
 import * as path from "node:path";
 import { errorMessage, isDirectory } from "../util.ts";
 import { absentSettingsMessage } from "./read.ts";
@@ -17,7 +18,7 @@ interface HeldProject {
  * The settings handler over `global`: see {@link SettingsHandler}. `onWarn` hears a settings
  * file that failed to load (the last good value stays) and a subscriber that threw.
  */
-export function createSettingsHandler(global: SettingsManager, onWarn: (message: string) => void): SettingsHandler {
+export function createSettingsHandler(global: SettingsManager, onWarn: (message: string) => void, now: () => number): SettingsHandler {
   const listeners = new Set<(change: SettingsChange) => void>();
   const projects = new Map<string, HeldProject>();
   let globalWatch: SettingsWatch | undefined;
@@ -76,7 +77,7 @@ export function createSettingsHandler(global: SettingsManager, onWarn: (message:
   return {
     forProject: (directory) => directory === null ? globalOnlySettings(global) : holdProject(directory),
     editGlobal: () => global,
-    editProject: (directory) => projectFilePath(directory, global) === null ? null : projectSettingsManager(directory, global),
+    editProject: (directory) => projectFilePath(directory, global) === null ? null : projectSettingsManager(directory, global, (file) => projectSettingsStorage(file, now)),
     subscribe: (listener) => {
       listeners.add(listener);
       return () => { listeners.delete(listener); };

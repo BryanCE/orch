@@ -69,7 +69,7 @@ describe("space helpers", () => {
 
   test("returns the same entities when all spaces are requested", () => {
     const entities = [fakeEntity(AGENTS.w6first.id, "pane-1")];
-    expect(scopeEntitiesToSpaceFor(orchDir, callerCredential(), entities, { all: true })).toBe(entities);
+    expect(scopeEntitiesToSpaceFor(orchDir, callerCredential((name: string) => process.env[name]), entities, { all: true })).toBe(entities);
   });
 });
 

@@ -6,6 +6,7 @@ import (
 	"fmt"
 	"strings"
 
+	"github.com/BryanCE/orch/packages/orch-go/internal/hosts"
 	"github.com/BryanCE/orch/packages/orch-go/internal/js"
 	"github.com/BryanCE/orch/packages/orch-go/internal/orchd"
 	"github.com/BryanCE/orch/packages/orch-go/internal/presence"
@@ -15,7 +16,7 @@ import (
 )
 
 // NormalizeControlTarget resolves any spelling of a target to the one canonical identity key.
-func NormalizeControlTarget(ctx context.Context, db *store.Store, book *presence.Book, target string) (string, error) {
+func NormalizeControlTarget(ctx context.Context, thisHost hosts.Here, db *store.Store, book *presence.Book, target string) (string, error) {
 	if js.Trim(target) == "" {
 		encoded, _ := json.Marshal(target)
 		return "", fmt.Errorf("control target must be a non-empty string: %s", encoded)
@@ -31,7 +32,7 @@ func NormalizeControlTarget(ctx context.Context, db *store.Store, book *presence
 	if err != nil {
 		return "", err
 	}
-	matches, err := matchingAgentViews(ctx, db, target, views)
+	matches, err := matchingAgentViews(ctx, thisHost, db, target, views)
 	if err != nil {
 		return "", err
 	}
@@ -51,7 +52,7 @@ func NormalizeControlTarget(ctx context.Context, db *store.Store, book *presence
 
 // matchingAgentViews keeps the views the target names by agent name, or by handle when the handle's agent
 // is here.
-func matchingAgentViews(ctx context.Context, db *store.Store, target string, views []orchd.AgentView) ([]orchd.AgentView, error) {
+func matchingAgentViews(ctx context.Context, thisHost hosts.Here, db *store.Store, target string, views []orchd.AgentView) ([]orchd.AgentView, error) {
 	matches := make([]orchd.AgentView, 0)
 	for _, candidate := range views {
 		handleMatches := candidate.Environment.Handle.Set && candidate.Environment.Handle.Value == target
@@ -59,7 +60,7 @@ func matchingAgentViews(ctx context.Context, db *store.Store, target string, vie
 			continue
 		}
 		if candidate.Name != target && handleMatches {
-			here, err := processplace.HereAgentIfAny(ctx, db, candidate.Id)
+			here, err := processplace.HereAgentIfAny(ctx, thisHost, db, candidate.Id)
 			if err != nil {
 				return nil, err
 			}

@@ -83,10 +83,10 @@ function stateThere(row: StatusRow | undefined): AgentState | null {
 
 /** The event a linked host would have published when an agent reached the state its row shows
  *  now, carrying what a monitor here prints for it: its task, its last text, its cost. */
-function eventFromRow(view: AgentView, host: LinkedHost, row: StatusRow | undefined, oldState: AgentState, newState: AgentState): NotifyEvent {
+function eventFromRow(view: AgentView, host: LinkedHost, row: StatusRow | undefined, oldState: AgentState, newState: AgentState, at: Date): NotifyEvent {
   const base = {
     key: view.id,
-    ts: new Date().toISOString(),
+    ts: at.toISOString(),
     agent: view.name,
     name: view.name,
     ...(view.environment.space === null ? {} : { space: view.environment.space }),
@@ -128,6 +128,6 @@ export function reconcileHostAgents(state: DaemonState, host: LinkedHost, rows: 
     const newState = stateThere(row);
     if (newState === null || newState === oldState) continue;
     state.services.logger.info("host.agent-reconciled", { host: host.name, agent: view.id, from: oldState, to: newState });
-    applyHostEvent(state, host, eventFromRow(view, host, row, oldState, newState));
+    applyHostEvent(state, host, eventFromRow(view, host, row, oldState, newState, new Date(state.services.machine.now())));
   }
 }

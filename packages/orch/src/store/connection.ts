@@ -1,3 +1,4 @@
+import type { Machine } from "../machine.ts";
 import type { OrchDir } from "../types/core.ts";
 import { existsSync, statSync } from "node:fs";
 import { DatabaseSync } from "node:sqlite";
@@ -177,19 +178,6 @@ export function livePresenceHolders(orchDir: OrchDir): LiveHolders {
 }
 
 /**
- * True when orch launched this process with a credential.
- *
- * This is the store's own guard, so it cannot ask `callerKind()`: that answers
- * from the claim row, which lives in the store this guard protects (the call
- * would recurse `orm → callerKind → agentById → orm`). Presence of the launch
- * credential is enough here — a spawned agent, claimed or not, never rebuilds
- * the store — and it is read through the one leaf that owns the env var.
- */
-function callerIsSpawnedAgent(): boolean {
-  return launchCredential() !== null;
-}
-
-/**
  * Refuse destructive store maintenance that is not the caller's to perform.
  *
  * Rebuilding the store deletes the only record of who every agent is, so it is
@@ -201,9 +189,9 @@ function callerIsSpawnedAgent(): boolean {
  * ahead, and the installed CLI silently reaped and recreated it under twelve
  * live agents.
  */
-export function assertStoreRecreatable(orchDir: OrchDir): void {
+export function assertStoreRecreatable(getenv: Machine["getenv"], orchDir: OrchDir): void {
   const file = databasePath(orchDir);
-  if (callerIsSpawnedAgent()) {
+  if (launchCredential(getenv) !== null) {
     throw new Error(`orch: a spawned agent never rebuilds ${file}. Report the skew to the user or the pack's orch, who rebuilds it, and change nothing.`);
   }
   const workers = livePresenceHolders(orchDir).workers;
@@ -280,7 +268,8 @@ function migrationFolderPredatesKit(reason: string): boolean {
  *  to report it, never how to rebuild: naming a rebuild at a process that must
  *  not run one is how the store got recreated under twelve live agents. */
 function openRemedy(orchDir: OrchDir, reason: string): string {
-  if (callerIsSpawnedAgent()) {
+  // The store opens below every root, so this one guard reads the launch credential from the process.
+  if (launchCredential((name) => process.env[name]) !== null) {
     return "A spawned agent never rebuilds the store: report this skew to the user or the pack's orch, and change nothing.";
   }
   if (migrationFolderPredatesKit(reason)) {

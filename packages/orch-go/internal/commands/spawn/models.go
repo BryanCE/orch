@@ -3,9 +3,9 @@ package spawn
 import (
 	"context"
 	"fmt"
-	"github.com/BryanCE/orch/packages/orch-go/internal/output"
-	"os"
 	"sync"
+
+	"github.com/BryanCE/orch/packages/orch-go/internal/output"
 
 	"github.com/BryanCE/orch/packages/orch-go/internal/commands"
 	"github.com/BryanCE/orch/packages/orch-go/internal/daemon/client"

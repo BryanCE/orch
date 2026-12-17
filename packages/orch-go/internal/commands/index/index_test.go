@@ -3,10 +3,11 @@ package index_test
 import (
 	"context"
 	"errors"
-	"github.com/BryanCE/orch/packages/orch-go/internal/commands/index"
 	"io/fs"
 	"testing"
 	"testing/fstest"
+
+	"github.com/BryanCE/orch/packages/orch-go/internal/commands/index"
 
 	outputpkg "github.com/BryanCE/orch/packages/orch-go/internal/output"
 	"github.com/BryanCE/orch/packages/orch-go/internal/settings"
@@ -44,11 +45,11 @@ func TestExemptFromSetupGate(t *testing.T) {
 }
 
 func TestPreflightSkew(t *testing.T) {
-	got, err := index.PreflightSkew("/orch", []string{"queue", "list", "--stale-ok"})
+	got, err := index.PreflightSkew(t.Context(), "/orch", []string{"queue", "list", "--stale-ok"})
 	if err != nil || len(got) != 2 || got[0] != "queue" || got[1] != "list" {
 		t.Fatalf("got %v %v", got, err)
 	}
-	got, err = index.PreflightSkew("/orch", []string{"status"})
+	got, err = index.PreflightSkew(t.Context(), "/orch", []string{"status"})
 	if err != nil || len(got) != 1 {
 		t.Fatalf("a read is never guarded: %v %v", got, err)
 	}

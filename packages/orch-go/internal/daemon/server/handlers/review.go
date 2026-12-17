@@ -10,6 +10,7 @@ import (
 	"strings"
 
 	"github.com/BryanCE/orch/packages/orch-go/internal/daemon/server"
+	"github.com/BryanCE/orch/packages/orch-go/internal/hosts"
 	"github.com/BryanCE/orch/packages/orch-go/internal/hosts/link"
 	orchlog "github.com/BryanCE/orch/packages/orch-go/internal/log"
 	"github.com/BryanCE/orch/packages/orch-go/internal/orchd"
@@ -194,7 +195,7 @@ func reviewOfAgent(ctx context.Context, state *server.DaemonState, db *store.Sto
 	if err != nil {
 		return nil, err
 	}
-	worktree, err := worktreeHereOf(ctx, db, view.Id)
+	worktree, err := worktreeHereOf(ctx, state.Here, db, view.Id)
 	if err != nil {
 		return nil, err
 	}
@@ -230,8 +231,8 @@ func reviewOfAgent(ctx context.Context, state *server.DaemonState, db *store.Sto
 
 // worktreeHereOf is the worktree of an agent this host runs. A worktree is read where its agent runs;
 // one on a linked host is not made yet, so it is nil.
-func worktreeHereOf(ctx context.Context, db *store.Store, id string) (*types.AgentWorktree, error) {
-	here, err := processplace.HereAgentIfAny(ctx, db, id)
+func worktreeHereOf(ctx context.Context, thisHost hosts.Here, db *store.Store, id string) (*types.AgentWorktree, error) {
+	here, err := processplace.HereAgentIfAny(ctx, thisHost, db, id)
 	if err != nil || here == nil {
 		return nil, err
 	}
@@ -293,7 +294,7 @@ func PeerWorktreeHandler(state *server.DaemonState, runner run.Runner) func(ctx 
 		if err != nil {
 			return wire.PeerWorktreeResult{}, err
 		}
-		here, err := processplace.PlaceHere(ctx, db, params.Key)
+		here, err := processplace.PlaceHere(ctx, state.Here, db, params.Key)
 		if err != nil {
 			return wire.PeerWorktreeResult{}, err
 		}

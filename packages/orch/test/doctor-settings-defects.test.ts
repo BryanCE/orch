@@ -28,7 +28,7 @@ describe("doctor settings defects", () => {
   test("accepts an absent settings file", async () => {
     const directory = tempDir();
 
-    expect(await checkSettingsFile(directory)).toEqual({
+    expect(await checkSettingsFile(directory, Date.now)).toEqual({
       id: "settings",
       label: "Settings validity",
       status: "ok",
@@ -40,7 +40,7 @@ describe("doctor settings defects", () => {
     const directory = tempDir();
     const file = writeSettingsFixture(directory);
 
-    expect(await checkSettingsFile(directory)).toEqual({
+    expect(await checkSettingsFile(directory, Date.now)).toEqual({
       id: "settings",
       label: "Settings validity",
       status: "ok",
@@ -52,7 +52,7 @@ describe("doctor settings defects", () => {
     const directory = tempDir();
     writeFileSync(join(directory, "settings.json"), "{\n");
 
-    const result = await checkSettingsFile(directory);
+    const result = await checkSettingsFile(directory, Date.now);
     expect(result.status).toBe("fail");
     expect(result.detail).toContain("(whole file) = (none)  not valid JSON:");
   });
@@ -63,7 +63,7 @@ describe("doctor settings defects", () => {
     // A directory at the settings path makes readFileSync fail after existsSync succeeds.
     mkdirSync(file);
 
-    const result = await checkSettingsFile(directory);
+    const result = await checkSettingsFile(directory, Date.now);
     expect(result.status).toBe("fail");
     expect(result.detail.length).toBeGreaterThan(0);
     rmSync(file, { recursive: true, force: true });
@@ -73,7 +73,7 @@ describe("doctor settings defects", () => {
     const directory = tempDir();
     writeSettingsFixture(directory, { fleet: { spawn_cap: 8 } });
 
-    const result = await checkSettingsFile(directory);
+    const result = await checkSettingsFile(directory, Date.now);
     expect(result.status).toBe("warn");
     expect(result.detail).toContain("this orch ignores fleet.spawn_cap: another orch build wrote them, newer or older");
   });
@@ -82,7 +82,7 @@ describe("doctor settings defects", () => {
     const directory = tempDir();
     writeSettingsFixture(directory, { fleet: { max_dpeth: 2 } });
 
-    const result = await checkSettingsFile(directory);
+    const result = await checkSettingsFile(directory, Date.now);
     expect(result.status).toBe("fail");
     expect(result.detail).toContain("1 key cannot be read; fix: orch doctor --fix, or by hand: orch settings");
     expect(result.detail).not.toContain("orch setup");
@@ -92,7 +92,7 @@ describe("doctor settings defects", () => {
     const directory = tempDir();
     writeFileSync(join(directory, "settings.json"), "{\n");
 
-    const result = await checkSettingsFile(directory);
+    const result = await checkSettingsFile(directory, Date.now);
     expect(result.fix).toBeUndefined();
     expect(result.detail).toContain("cannot be read; fix: orch settings (settings.json)");
   });
@@ -101,14 +101,14 @@ describe("doctor settings defects", () => {
     const directory = tempDir();
     const file = writeSettingsFixture(directory, { locked_commands: [], fleet: { max_dpeth: 2, max_agents_total: 7 } });
 
-    const result = await checkSettingsFile(directory);
+    const result = await checkSettingsFile(directory, Date.now);
     if (result.fix === undefined) throw new Error("expected a settings repair");
     expect(result.fix.destructive).toBeUndefined();
     expect(result.fix.description).toContain("locked_commands: drop");
     expect(result.fix.description).toContain("fleet.max_dpeth: rename");
     result.fix.apply();
 
-    expect(await checkSettingsFile(directory)).toEqual({ id: "settings", label: "Settings validity", status: "ok", detail: file });
+    expect(await checkSettingsFile(directory, Date.now)).toEqual({ id: "settings", label: "Settings validity", status: "ok", detail: file });
     const repaired: unknown = JSON.parse(readFileSync(file, "utf8"));
     expect(repaired).toMatchObject({ fleet: { max_depth: 2, max_agents_total: 7 } });
     expect(repaired).not.toHaveProperty("locked_commands");
@@ -118,7 +118,7 @@ describe("doctor settings defects", () => {
     const directory = tempDir();
     writeSettingsFixture(directory, { fleet: { max_dpeth: 2 } });
 
-    const result = await checkSettingsFile(directory);
+    const result = await checkSettingsFile(directory, Date.now);
     expect(result.detail).toContain("fleet.max_dpeth = 2  not a settings key; did you mean fleet.max_depth?");
   });
 
@@ -126,7 +126,7 @@ describe("doctor settings defects", () => {
     const directory = tempDir();
     writeSettingsFixture(directory, { schemaVersion: 4 });
 
-    const result = await checkSettingsFile(directory);
+    const result = await checkSettingsFile(directory, Date.now);
     expect(result.detail).toContain("schemaVersion = 4  expected 1");
   });
 
@@ -153,7 +153,7 @@ describe("project settings", () => {
     const orchDir = tempDir();
     const directory = tempDir();
     writeSettingsFixture(orchDir);
-    return { directory, install: fileSettingsManager(orchDir) };
+    return { directory, install: fileSettingsManager(orchDir, Date.now) };
   }
 
   test("accepts no project file", async () => {

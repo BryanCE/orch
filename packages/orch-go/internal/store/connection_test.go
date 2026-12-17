@@ -9,6 +9,7 @@ import (
 	"testing"
 	"time"
 
+	"github.com/BryanCE/orch/packages/orch-go/internal/hosts/hoststest"
 	"github.com/BryanCE/orch/packages/orch-go/internal/store"
 
 	"github.com/BryanCE/orch/packages/orch-go/internal/orchd"
@@ -121,12 +122,12 @@ func TestHandleTracksItsStoreFile(t *testing.T) {
 func TestAssertStoreRecreatable(t *testing.T) {
 	t.Setenv(orchd.LaunchEnv, "")
 	dir := types.OrchDir(t.TempDir())
-	if err := store.AssertStoreRecreatable(t.Context(), dir, testprobe.Process{}); err != nil {
+	if err := store.AssertStoreRecreatable(t.Context(), hoststest.Here(t), dir, testprobe.Process{}); err != nil {
 		t.Fatalf("AssertStoreRecreatable returned %v", err)
 	}
 	t.Setenv(orchd.LaunchEnv, "malformed")
 	want := orchd.LaunchEnv + ` is set but is not an agent id: "malformed"`
-	if err := store.AssertStoreRecreatable(t.Context(), dir, testprobe.Process{}); err == nil || err.Error() != want {
+	if err := store.AssertStoreRecreatable(t.Context(), hoststest.Here(t), dir, testprobe.Process{}); err == nil || err.Error() != want {
 		t.Fatalf("AssertStoreRecreatable error = %v, want %q", err, want)
 	}
 }

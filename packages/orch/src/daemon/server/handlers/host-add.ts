@@ -51,7 +51,7 @@ export function authorizeHostHandler(state: DaemonState): RpcHandler<"host-autho
       file: links.ssh_command,
       args: authorizeArgv(state.directory, params.host, links, publicKey, hostIdentity().id),
       cwd: homeDir(),
-      env: process.env,
+      env: state.services.machine.environ(),
     });
     const login: HeldTerminal = { kind: "login", id: key };
     attachHeld(held, context.screens, login, { cols: params.cols, rows: params.rows }, settings.attach.queue_bytes, {

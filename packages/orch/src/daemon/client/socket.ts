@@ -48,7 +48,7 @@ export async function reportUntilAccepted<M extends ReportMethod>(
   params: ParamsOf<M>,
   timing: { readonly timeoutMs: number; readonly waitMs: number; readonly pollMs: number },
 ): Promise<boolean> {
-  const deadline = Date.now() + timing.waitMs;
+  const deadline = performance.now() + timing.waitMs;
   const registered = await untilReached(
     () => requestOutcome(orchDir, "agent-wait", { caller: reporter.caller, target: reporter.key, until: { kind: "registered" }, timeoutMs: timing.waitMs }, timing.waitMs + timing.timeoutMs),
     orchdAnswered,
@@ -116,7 +116,7 @@ function orchdAnswered<M extends RpcMethod>(outcome: RequestOutcome<M>): boolean
 export async function untilReached<T>(send: () => Promise<T>, reached: (outcome: T) => boolean, deadline: number, pollMs: number): Promise<T> {
   for (;;) {
     const outcome = await send();
-    if (reached(outcome) || Date.now() >= deadline) return outcome;
+    if (reached(outcome) || performance.now() >= deadline) return outcome;
     await sleep(pollMs);
   }
 }

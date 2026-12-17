@@ -34,7 +34,7 @@ describe("broker daemon hardening", () => {
 
   test("ack is idempotent when the same id is acknowledged twice", () => {
     const dir = fixture();
-    insertOutboxMessage(dir, { id: "ack-once", target: "agent:a", payload: message("x") });
+    insertOutboxMessage(dir, { createdAt: Date.now(), id: "ack-once", target: "agent:a", payload: message("x") });
     markOutboxDelivered(dir, "ack-once");
     expect(() => markOutboxDelivered(dir, "ack-once")).not.toThrow();
     expect(selectPendingOutbox(dir, Date.now())).toEqual([]);
@@ -42,8 +42,8 @@ describe("broker daemon hardening", () => {
 
   test("a throwing delivery is retried and does not poison later messages", async () => {
     const dir = fixture();
-    insertOutboxMessage(dir, { id: "throws", target: "a", payload: message("x") });
-    insertOutboxMessage(dir, { id: "works", target: "b", payload: message("y") });
+    insertOutboxMessage(dir, { createdAt: Date.now(), id: "throws", target: "a", payload: message("x") });
+    insertOutboxMessage(dir, { createdAt: Date.now(), id: "works", target: "b", payload: message("y") });
     const delivered: string[] = [];
     const result = await drainOutbox(dir, {
       now: () => 1_000,
@@ -61,7 +61,7 @@ describe("broker daemon hardening", () => {
 
   test("concurrent drains do not redeliver one message id", async () => {
     const dir = fixture();
-    insertOutboxMessage(dir, { id: "single", target: "a", payload: message("x") });
+    insertOutboxMessage(dir, { createdAt: Date.now(), id: "single", target: "a", payload: message("x") });
     let deliveries = 0;
     let release!: () => void;
     const blocked = new Promise<void>((resolve) => { release = resolve; });

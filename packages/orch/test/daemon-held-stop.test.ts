@@ -26,7 +26,7 @@ async function daemonHoldingOne(): Promise<Services> {
   const services = testServices({ orchDir, settings: {} });
   const state = idleDaemonState(services, orchDir);
   await state.held.start("agent-a", { file: "sh", args: [], cwd: orchDir, env: {} });
-  const server = await startRpcServer(orchDir, rpcHandlers(state), { logger: services.logger });
+  const server = await startRpcServer(orchDir, rpcHandlers(state), { now: Date.now, logger: services.logger });
   state.server = server;
   servers.push(server);
   return services;

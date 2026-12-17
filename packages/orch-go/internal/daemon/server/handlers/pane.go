@@ -151,7 +151,7 @@ func destinationGroup(ctx context.Context, state *server.DaemonState, backend ty
 	if len(candidates) == 1 {
 		return candidates[0].Id, nil
 	}
-	key, err := links.NormalizeControlTarget(ctx, db, state.Presence, tab)
+	key, err := links.NormalizeControlTarget(ctx, state.Here, db, state.Presence, tab)
 	if err != nil {
 		return "", err
 	}
@@ -159,7 +159,7 @@ func destinationGroup(ctx context.Context, state *server.DaemonState, backend ty
 	if err != nil {
 		return "", err
 	}
-	place, err := processplace.PlaceAgent(ctx, db, key, linked)
+	place, err := processplace.PlaceAgent(ctx, state.Here, db, key, linked)
 	if err != nil {
 		return "", err
 	}

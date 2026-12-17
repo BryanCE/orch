@@ -5,6 +5,7 @@ import (
 	"context"
 
 	"github.com/BryanCE/orch/packages/orch-go/internal/backends/registry"
+	"github.com/BryanCE/orch/packages/orch-go/internal/hosts"
 	"github.com/BryanCE/orch/packages/orch-go/internal/orchd"
 	"github.com/BryanCE/orch/packages/orch-go/internal/presence"
 	"github.com/BryanCE/orch/packages/orch-go/internal/processplace"
@@ -229,12 +230,12 @@ func ErrorValue[T any](err error) (T, error) {
 }
 
 // LifecycleResolutionFor resolves a lifecycle target from inventory, presence and caller authority.
-func LifecycleResolutionFor(ctx context.Context, backends *registry.Registry, db *store.Store, book *presence.Book, settings types.OrchSettings, credential orchd.Caller, target string) (LifecycleResolution, error) {
+func LifecycleResolutionFor(ctx context.Context, thisHost hosts.Here, backends *registry.Registry, db *store.Store, book *presence.Book, settings types.OrchSettings, credential orchd.Caller, target string) (LifecycleResolution, error) {
 	allViews, err := presence.SpawnedRecords(ctx, db)
 	if err != nil {
 		return LifecycleResolution{}, err
 	}
-	views, err := callerViewsFor(ctx, db, credential, allViews)
+	views, err := callerViewsFor(ctx, thisHost, db, credential, allViews)
 	if err != nil {
 		return LifecycleResolution{}, err
 	}
@@ -243,15 +244,15 @@ func LifecycleResolutionFor(ctx context.Context, backends *registry.Registry, db
 		return LifecycleResolution{}, err
 	}
 	presence := shared.IndexPresenceByID(loadedEntries)
-	panes, err := processplace.HerePanes(ctx, db, mapKeys(views))
+	panes, err := processplace.HerePanes(ctx, thisHost, db, mapKeys(views))
 	if err != nil {
 		return LifecycleResolution{}, err
 	}
-	entities, err := BuildEntities(ctx, db, book, settings, NewCensus(backends), BuildEntitiesOptions{SkipBackends: true})
+	entities, err := BuildEntities(ctx, thisHost, db, book, settings, NewCensus(backends), BuildEntitiesOptions{SkipBackends: true})
 	if err != nil {
 		return LifecycleResolution{}, err
 	}
-	filtered, err := callerEntitiesFor(ctx, db, credential, entities)
+	filtered, err := callerEntitiesFor(ctx, thisHost, db, credential, entities)
 	if err != nil {
 		return LifecycleResolution{}, err
 	}
@@ -261,14 +262,14 @@ func LifecycleResolutionFor(ctx context.Context, backends *registry.Registry, db
 	}
 	entity := entityForResolution(composed, panes, presence)
 	if entity == nil {
-		return LifecycleResolution{}, RefuseForeignTarget(target)
+		return LifecycleResolution{}, refuseForeignTarget(target)
 	}
-	allowed, err := CallerMayResolveFor(ctx, db, credential, *entity)
+	allowed, err := callerMayResolveFor(ctx, thisHost, db, credential, *entity)
 	if err != nil {
 		return LifecycleResolution{}, err
 	}
 	if !allowed {
-		return LifecycleResolution{}, RefuseForeignTarget(target)
+		return LifecycleResolution{}, refuseForeignTarget(target)
 	}
 	view := viewForResolution(composed, views)
 	pane := paneForView(panes, view)
@@ -277,10 +278,10 @@ func LifecycleResolutionFor(ctx context.Context, backends *registry.Registry, db
 }
 
 // callerViewsFor keeps the views the caller may resolve.
-func callerViewsFor(ctx context.Context, db *store.Store, credential orchd.Caller, allViews map[string]orchd.AgentView) (map[string]orchd.AgentView, error) {
+func callerViewsFor(ctx context.Context, thisHost hosts.Here, db *store.Store, credential orchd.Caller, allViews map[string]orchd.AgentView) (map[string]orchd.AgentView, error) {
 	views := make(map[string]orchd.AgentView)
 	for key, view := range allViews {
-		allowed, err := CallerMayResolveFor(ctx, db, credential, orchd.Entity{Key: key})
+		allowed, err := callerMayResolveFor(ctx, thisHost, db, credential, orchd.Entity{Key: key})
 		if err != nil {
 			return nil, err
 		}
@@ -292,10 +293,10 @@ func callerViewsFor(ctx context.Context, db *store.Store, credential orchd.Calle
 }
 
 // callerEntitiesFor keeps the entities the caller may resolve.
-func callerEntitiesFor(ctx context.Context, db *store.Store, credential orchd.Caller, entities []orchd.Entity) ([]orchd.Entity, error) {
+func callerEntitiesFor(ctx context.Context, thisHost hosts.Here, db *store.Store, credential orchd.Caller, entities []orchd.Entity) ([]orchd.Entity, error) {
 	filtered := make([]orchd.Entity, 0, len(entities))
 	for _, entity := range entities {
-		allowed, err := CallerMayResolveFor(ctx, db, credential, entity)
+		allowed, err := callerMayResolveFor(ctx, thisHost, db, credential, entity)
 		if err != nil {
 			return nil, err
 		}

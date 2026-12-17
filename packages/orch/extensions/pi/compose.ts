@@ -12,11 +12,11 @@ import type { HarnessApi, HarnessIdentity } from "orch/core/types/agent.ts";
 export function composePiShaped(harness: HarnessApi, identity: HarnessIdentity, extensionHash: string): void {
   const machine = machineFromProcess();
   const orchDir = envOrchDir(machine.getenv);
-  const settings = projectViewSettingsManager(projectRoot(), fileSettingsManager(orchDir));
+  const settings = projectViewSettingsManager(projectRoot(machine.getenv), fileSettingsManager(orchDir, machine.now));
   const bridge = registerHarnessBridge(harness, identity, extensionHash, { orchDir, settings, machine });
   // The shared bridge exposes only the common harness surface; the seat (status line,
   // /orch-view dashboard, per-agent views) and the monitor tool need the pi-shaped API.
-  registerOrchSeat(harness, settings, { orchDir, ownKey: bridge.ownKey });
+  registerOrchSeat(harness, settings, { machine, orchDir, ownKey: bridge.ownKey });
   // The monitor watches other agents' work: a lead's tool.
   if (!bridge.worker) registerMonitor(harness, settings);
 }

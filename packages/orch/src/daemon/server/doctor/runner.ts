@@ -165,7 +165,7 @@ export async function runDoctor(services: DoctorContext): Promise<CheckResult[]>
     isolated("unrunnable-tasks", "Unrunnable queue tasks", () => checkUnrunnableTasks(orchDir, services.machine.now)),
     isolated("extension-staleness", "Extension staleness", () => checkExtensionStaleness(orchDir)),
     isolated("help-docs", "Help docs", checkHelpDocs),
-    isolated("settings", "Settings validity", () => checkSettingsFile(orchDir)),
+    isolated("settings", "Settings validity", () => checkSettingsFile(orchDir, services.machine.now)),
     isolated("project-settings", "Project settings", () => checkProjectSettings(projectFile)),
     isolated("runtime", "Declared runtime", () => settings
       ? checkRuntime(settings)

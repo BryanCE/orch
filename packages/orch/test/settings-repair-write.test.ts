@@ -31,9 +31,9 @@ describe("applySettingsRepairs", () => {
     const directory = tempDir();
     writeSettingsFixture(directory, { fleet: { spawn_cap: 4 } });
 
-    applySettingsRepairs(fileSettingsManager(directory), [{ kind: "rename", from: "fleet.spawn_cap", to: "fleet.max_agents_per_pack" }]);
+    applySettingsRepairs(fileSettingsManager(directory, Date.now), [{ kind: "rename", from: "fleet.spawn_cap", to: "fleet.max_agents_per_pack" }]);
 
-    expect(fileSettingsManager(directory).current().fleet.max_agents_per_pack).toBe(4);
+    expect(fileSettingsManager(directory, Date.now).current().fleet.max_agents_per_pack).toBe(4);
     expect(readSettingsRecord(directory).fleet).toEqual({ max_agents_per_pack: 4 });
   });
 
@@ -42,7 +42,7 @@ describe("applySettingsRepairs", () => {
     writeSettingsFixture(directory, { fleet: { max_depth: 2, max_agents_per_pack: 4 } });
     const before = fs.readFileSync(path.join(directory, "settings.json"), "utf8");
 
-    expect(() => applySettingsRepairs(fileSettingsManager(directory), [{ kind: "rename", from: "fleet.max_depth", to: "fleet.max_agents_per_pack" }]))
+    expect(() => applySettingsRepairs(fileSettingsManager(directory, Date.now), [{ kind: "rename", from: "fleet.max_depth", to: "fleet.max_agents_per_pack" }]))
       .toThrow(/fleet\.max_depth.*fleet\.max_agents_per_pack/);
     expect(fs.readFileSync(path.join(directory, "settings.json"), "utf8")).toBe(before);
   });
@@ -51,32 +51,32 @@ describe("applySettingsRepairs", () => {
     const directory = tempDir();
     writeSettingsFixture(directory);
 
-    applySettingsRepairs(fileSettingsManager(directory), [{ kind: "set", path: "fleet.max_depth", value: 6 }]);
+    applySettingsRepairs(fileSettingsManager(directory, Date.now), [{ kind: "set", path: "fleet.max_depth", value: 6 }]);
 
-    expect(fileSettingsManager(directory).current().fleet.max_depth).toBe(6);
+    expect(fileSettingsManager(directory, Date.now).current().fleet.max_depth).toBe(6);
   });
 
   test("drop deletes a value and the section it left empty", () => {
     const directory = tempDir();
     writeSettingsFixture(directory, { fleet: { max_depth: 2 } });
 
-    applySettingsRepairs(fileSettingsManager(directory), [{ kind: "drop", path: "fleet.max_depth" }]);
+    applySettingsRepairs(fileSettingsManager(directory, Date.now), [{ kind: "drop", path: "fleet.max_depth" }]);
 
     expect(readSettingsRecord(directory)).not.toHaveProperty("fleet");
-    expect(fileSettingsManager(directory).current().fleet.max_depth).toBe(1);
+    expect(fileSettingsManager(directory, Date.now).current().fleet.max_depth).toBe(1);
   });
 
   test("applies several repairs in one call", () => {
     const directory = tempDir();
     writeSettingsFixture(directory, { fleet: { spawn_cap: 4, max_depth: 2 }, junk: true });
 
-    applySettingsRepairs(fileSettingsManager(directory), [
+    applySettingsRepairs(fileSettingsManager(directory, Date.now), [
       { kind: "rename", from: "fleet.spawn_cap", to: "fleet.max_agents_per_pack" },
       { kind: "set", path: "fleet.max_depth", value: 3 },
       { kind: "drop", path: "junk" },
     ]);
 
-    expect(fileSettingsManager(directory).current().fleet).toMatchObject({ max_agents_per_pack: 4, max_depth: 3 });
+    expect(fileSettingsManager(directory, Date.now).current().fleet).toMatchObject({ max_agents_per_pack: 4, max_depth: 3 });
     expect(readSettingsRecord(directory).junk).toBeUndefined();
   });
 
@@ -88,12 +88,12 @@ describe("applySettingsRepairs", () => {
       fleet: { spawn_cap: 4 },
     }));
 
-    expect(() => fileSettingsManager(directory).current()).toThrow(/schemaVersion/);
-    applySettingsRepairs(fileSettingsManager(directory), [
+    expect(() => fileSettingsManager(directory, Date.now).current()).toThrow(/schemaVersion/);
+    applySettingsRepairs(fileSettingsManager(directory, Date.now), [
       { kind: "rename", from: "fleet.spawn_cap", to: "fleet.max_agents_per_pack" },
       { kind: "set", path: "schemaVersion", value: 1 },
     ]);
 
-    expect(fileSettingsManager(directory).current().fleet.max_agents_per_pack).toBe(4);
+    expect(fileSettingsManager(directory, Date.now).current().fleet.max_agents_per_pack).toBe(4);
   });
 });

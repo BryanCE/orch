@@ -106,7 +106,7 @@ async function withQuestionsServer(root: OrchDir, questions: PendingQuestionView
   const server = await startRpcServer(root, stubRpcHandlers({
     questions: () => ({ questions }),
     self: () => ({ id: null, kind: "operator", space: null, view: null, depth: 0, stored: null }),
-  }), { logger: recordingLogger().logger });
+  }), { now: Date.now, logger: recordingLogger().logger });
   try { await run(); } finally { await server.close(); }
 }
 
@@ -173,7 +173,7 @@ describe("commands/results", () => {
     const server = await startRpcServer(root, stubRpcHandlers({
       questions: () => ({ questions: pendingQuestions(root).map((row) => questionView(root, row)) }),
       self: () => ({ id: null, kind: "operator", space: null, view: null, depth: 0, stored: null }),
-    }), { logger: recordingLogger().logger });
+    }), { now: Date.now, logger: recordingLogger().logger });
     try {
       const services = testServices({ orchDir: root, settings: SETTINGS_FIXTURE });
       const json = await captureStdoutAsync(() => cmdQuestions(services, ["--json"]));
@@ -209,8 +209,8 @@ describe("commands/results", () => {
     }
   }, 15_000);
   test.serial("formats invalid and recent timestamps", () => {
-    expect(formatAge("not-a-date")).toBe("?");
-    expect(formatAge(new Date().toISOString())).toBe("0s");
+    expect(formatAge("not-a-date", Date.now())).toBe("?");
+    expect(formatAge(new Date().toISOString(), Date.now())).toBe("0s");
   });
   test.serial("routes a seeded results.jsonl through the command module", async () => {
     const root = tempOrchDir("orch-command-result-");

@@ -186,7 +186,7 @@ export interface OutboxMessageInput {
   id: string;
   target: string;
   payload: OutboxPayload;
-  createdAt?: number;
+  createdAt: number;
 }
 
 /**

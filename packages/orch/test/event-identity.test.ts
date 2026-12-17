@@ -60,6 +60,7 @@ describe("the work loop is not a second presence-transition source", () => {
     const controller = new AbortController();
     try {
       const loop = runWorkLoop({
+    now: Date.now,
     logger: testLogger,
         orchDir,
         wake: createWakeSignal(),

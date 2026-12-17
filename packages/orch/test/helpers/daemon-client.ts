@@ -1,3 +1,5 @@
+import { projectRoot } from "../../src/util.ts";
+import { callerCredential } from "../../src/identity/credential.ts";
 import type { OrchDir } from "../../src/types/core.ts";
 import { launchCredential } from "../../src/identity/launch.ts";
 import { peerView } from "../../src/daemon/server/peer-view.ts";
@@ -40,10 +42,11 @@ export function daemonClientForPeerView(view: PeerView): DaemonLink {
 
 export function stubDaemonLink(): DaemonLink {
   return {
+    caller: () => callerCredential((name: string) => process.env[name]), launchKey: () => launchCredential((name: string) => process.env[name]), project: () => projectRoot((name: string) => process.env[name]),
     isAcked: () => false,
     markAcked: () => undefined,
     ask: () => Promise.resolve(undefined),
-    identify: () => Promise.resolve(launchCredential() ?? undefined),
+    identify: () => Promise.resolve(launchCredential((name: string) => process.env[name]) ?? undefined),
     attach: () => undefined,
     detach: () => undefined,
     attached: () => false,

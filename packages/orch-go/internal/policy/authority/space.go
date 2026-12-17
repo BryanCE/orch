@@ -6,6 +6,7 @@ import (
 	"fmt"
 	"path/filepath"
 
+	"github.com/BryanCE/orch/packages/orch-go/internal/hosts"
 	"github.com/BryanCE/orch/packages/orch-go/internal/orchd"
 	"github.com/BryanCE/orch/packages/orch-go/internal/processplace"
 	"github.com/BryanCE/orch/packages/orch-go/internal/store"
@@ -53,11 +54,11 @@ func RepoRootOf(cwd *string) (orchd.Optional[string], error) {
 	return orchd.Some(absolute), nil
 }
 
-func repoRootFor(ctx context.Context, db *store.Store, key string) (orchd.Optional[string], error) {
+func repoRootFor(ctx context.Context, thisHost hosts.Here, db *store.Store, key string) (orchd.Optional[string], error) {
 	if key == "" {
 		return orchd.Optional[string]{}, nil
 	}
-	here, err := processplace.HereAgentIfAny(ctx, db, key)
+	here, err := processplace.HereAgentIfAny(ctx, thisHost, db, key)
 	if err != nil || here == nil {
 		return orchd.Optional[string]{}, err
 	}
@@ -77,7 +78,7 @@ func boundariesDiffer(left, right orchd.Optional[string]) bool {
 	return left.Set && right.Set && left.Value != right.Value
 }
 
-func SpaceWall(ctx context.Context, db *store.Store, ownKey string, targetKey string, crossSpace bool) error {
+func SpaceWall(ctx context.Context, thisHost hosts.Here, db *store.Store, ownKey string, targetKey string, crossSpace bool) error {
 	ownSpace, err := SpaceOf(ctx, db, ownKey)
 	if err != nil {
 		return err
@@ -90,7 +91,7 @@ func SpaceWall(ctx context.Context, db *store.Store, ownKey string, targetKey st
 		return nil
 	}
 	if !ownSpace.Set && !targetSpace.Set {
-		return repoWall(ctx, db, ownKey, targetKey)
+		return repoWall(ctx, thisHost, db, ownKey, targetKey)
 	}
 	if !boundariesDiffer(ownSpace, targetSpace) {
 		return nil
@@ -99,12 +100,12 @@ func SpaceWall(ctx context.Context, db *store.Store, ownKey string, targetKey st
 }
 
 // repoWall is the space wall when neither side has a space: the repo root is the boundary.
-func repoWall(ctx context.Context, db *store.Store, ownKey string, targetKey string) error {
-	ownRepo, err := repoRootFor(ctx, db, ownKey)
+func repoWall(ctx context.Context, thisHost hosts.Here, db *store.Store, ownKey string, targetKey string) error {
+	ownRepo, err := repoRootFor(ctx, thisHost, db, ownKey)
 	if err != nil {
 		return err
 	}
-	targetRepo, err := repoRootFor(ctx, db, targetKey)
+	targetRepo, err := repoRootFor(ctx, thisHost, db, targetKey)
 	if err != nil {
 		return err
 	}

@@ -6,10 +6,11 @@ package index
 import (
 	"context"
 	"fmt"
-	orchjson "github.com/BryanCE/orch/packages/orch-go/internal/json"
-	"github.com/BryanCE/orch/packages/orch-go/internal/output"
 	"os"
 	"unicode/utf16"
+
+	orchjson "github.com/BryanCE/orch/packages/orch-go/internal/json"
+	"github.com/BryanCE/orch/packages/orch-go/internal/output"
 
 	"github.com/BryanCE/orch/packages/orch-go/internal/cli"
 	"github.com/BryanCE/orch/packages/orch-go/internal/commands"
@@ -18,11 +19,6 @@ import (
 	"github.com/BryanCE/orch/packages/orch-go/internal/protocol/wire"
 	"github.com/BryanCE/orch/packages/orch-go/internal/types"
 )
-
-// daemonClientOf is the part of the services a daemon call needs.
-func daemonClientOf(services types.Services) types.DaemonClient {
-	return types.DaemonClient{OrchDir: services.OrchDir, Settings: services.Settings, Logger: services.Logger}
-}
 
 // AnswerNoEnvironmentRole says that an environment without the role a command needs cannot do it.
 // That is an ANSWER with exit 0, never an error and never a silent empty result.
@@ -52,18 +48,18 @@ func LaunchBudgetMs(settings types.OrchSettings, agents int, worktree bool) int6
 func ReportSpawned(ctx context.Context, out *output.Output, services types.Services, request spawn.SpawnRequest, spawned spawned) error {
 	writeNotes(out, spawned.Notes)
 	if spawned.Headless {
-		return reportHeadlessSpawn(ctx, out, daemonClientOf(services), request, spawned)
+		return reportHeadlessSpawn(ctx, out, commands.DaemonClientOf(services), request, spawned)
 	}
-	self, err := commands.WhoAmI(ctx, out, daemonClientOf(services))
+	self, err := commands.WhoAmI(ctx, out, commands.DaemonClientOf(services))
 	if err != nil {
 		return err
 	}
-	return reportSpawnResults(ctx, out, daemonClientOf(services), self, request, spawned)
+	return reportSpawnResults(ctx, out, commands.DaemonClientOf(services), self, request, spawned)
 }
 
 // launchResponse writes a launch call to orchd and returns its typed result.
 func launchResponse[R any](ctx context.Context, out *output.Output, services types.Services, call wire.Call[R], budget int64) (R, error) {
-	return commands.WriteRpc(ctx, out, daemonClientOf(services), call, types.WriteGovernance{}, &budget)
+	return commands.WriteRpc(ctx, out, commands.DaemonClientOf(services), call, types.WriteGovernance{}, &budget)
 }
 
 func executeSpawn(ctx context.Context, out *output.Output, services types.Services, request spawn.SpawnRequest) error {
@@ -229,7 +225,7 @@ func reportTileResult(ctx context.Context, out *output.Output, services types.Se
 	reportTiled(out, asJSON, tiled)
 	// A harness that cannot change a running session's model launched on it already.
 	if tiled.Harness.TakesModel {
-		if warnings := spawn.PinModels(ctx, out, daemonClientOf(services), services.Logger, pinTargets([]spawnedAgent{tiled.Agent}, tiled.Harness.Startup)); len(warnings) > 0 {
+		if warnings := spawn.PinModels(ctx, out, commands.DaemonClientOf(services), services.Logger, pinTargets([]spawnedAgent{tiled.Agent}, tiled.Harness.Startup)); len(warnings) > 0 {
 			return commands.ExitStatus(orchd.ExitCodeFailure)
 		}
 	}

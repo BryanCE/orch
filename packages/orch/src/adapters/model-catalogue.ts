@@ -49,7 +49,7 @@ function queryAsync(query: CatalogueQuery): Promise<{ stdout: string }> {
 
 /** Build one model catalogue for one composed process. Its in-memory answers and in-flight
  * queries are deliberately private to this instance. */
-export function createModelCatalogue(orchDir: OrchDir, logger: Logger): ModelCatalogue {
+export function createModelCatalogue(orchDir: OrchDir, logger: Logger, now: () => number): ModelCatalogue {
   let stored: Map<string, StoredCatalogue> | undefined;
   const querying = new Map<string, Promise<void>>();
 
@@ -60,11 +60,11 @@ export function createModelCatalogue(orchDir: OrchDir, logger: Logger): ModelCat
   }
 
   function isStale(entry: StoredCatalogue): boolean {
-    return Date.now() - entry.at >= (entry.stdout ? CATALOGUE_REFRESH_MS : CATALOGUE_RETRY_MS);
+    return now() - entry.at >= (entry.stdout ? CATALOGUE_REFRESH_MS : CATALOGUE_RETRY_MS);
   }
 
   function record(command: string, binary: string | null, stdout: string): void {
-    const entry = { binary, at: Date.now(), stdout };
+    const entry = { binary, at: now(), stdout };
     catalogues().set(command, entry);
     writeCatalogue(orchDir, command, entry);
   }

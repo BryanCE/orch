@@ -15,7 +15,7 @@ describe("selfIdentityOf", () => {
     process.env[LAUNCH_ENV] = id;
 
     const orchDir: OrchDir = tempOrchDir("orch-identity-self-");
-    expect(selfIdentityOf(orchDir, callerCredential())).toEqual({ id });
+    expect(selfIdentityOf(orchDir, callerCredential((name: string) => process.env[name]))).toEqual({ id });
     removeTempDir(orchDir);
   });
 });

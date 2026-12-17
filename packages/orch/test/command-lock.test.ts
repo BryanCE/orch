@@ -42,7 +42,7 @@ function lock(dir: OrchDir, params: LockRequest, events: NotifyEvent[] = []): Pr
 async function waitingAgent(dir: OrchDir): Promise<string> {
   const agent = mintAgentId();
   seedAgent(agent, { name: "waiter" }, dir);
-  acceptStatusReport(dir, agent, { state: "working" }, () => undefined);
+  await acceptStatusReport(dir, agent, { state: "working" }, () => undefined, Date.now());
   await lock(dir, request("bun test", LIVE.pid, LIVE.startToken));
   return agent;
 }
@@ -106,9 +106,9 @@ describe("command-lock", () => {
     const dir = tempDir();
     const agent = await waitingAgent(dir);
     await lock(dir, { ...request("bun test", 2), agent });
-    acceptStatusReport(dir, agent, { state: "working" }, () => undefined);
+    await acceptStatusReport(dir, agent, { state: "working" }, () => undefined, Date.now());
     expect(selectAgentStatus(dir, agent)?.state).toBe("waiting");
-    acceptStatusReport(dir, agent, { state: "aborted" }, () => undefined);
+    await acceptStatusReport(dir, agent, { state: "aborted" }, () => undefined, Date.now());
     expect(selectAgentStatus(dir, agent)?.state).toBe("aborted");
   });
 

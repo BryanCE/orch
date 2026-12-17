@@ -23,7 +23,7 @@ const hostAdd = "orch host add, which decides which machines orch may reach,"
 // ScanHost fetches the keys a host presents.
 func ScanHost(ctx context.Context, state *server.DaemonState, params wire.HostScanParams, runner run.Runner) (wire.HostScanResult, error) {
 	db := state.Store.Get()
-	if err := authority.RequireOperator(ctx, db, params.Caller, hostAdd); err != nil {
+	if err := authority.RequireOperator(ctx, state.Here, db, params.Caller, hostAdd); err != nil {
 		return wire.HostScanResult{}, err
 	}
 	settings, err := state.Services.GlobalSettings()
@@ -40,7 +40,7 @@ func ScanHost(ctx context.Context, state *server.DaemonState, params wire.HostSc
 // TrustHost trusts the keys the human confirmed.
 func TrustHost(ctx context.Context, state *server.DaemonState, params wire.HostTrustParams, runner run.Runner) (wire.HostTrustResult, error) {
 	db := state.Store.Get()
-	if err := authority.RequireOperator(ctx, db, params.Caller, hostAdd); err != nil {
+	if err := authority.RequireOperator(ctx, state.Here, db, params.Caller, hostAdd); err != nil {
 		return wire.HostTrustResult{}, err
 	}
 	settings, err := state.Services.GlobalSettings()
@@ -63,7 +63,7 @@ func HostKey(ctx context.Context, state *server.DaemonState, params wire.HostKey
 	if err != nil {
 		return wire.HostKeyResult{}, err
 	}
-	identity, err := hosts.HostIdentity()
+	identity, err := state.Here.Identity()
 	if err != nil {
 		return wire.HostKeyResult{}, err
 	}
@@ -129,7 +129,7 @@ func AuthorizeHostHandler(state *server.DaemonState) func(ctx context.Context, p
 			return wire.HostAuthorizeResult{}, errors.New("a linked host's orchd never adds a host")
 		}
 		db := state.Store.Get()
-		if err := authority.RequireOperator(ctx, db, params.Caller, hostAdd); err != nil {
+		if err := authority.RequireOperator(ctx, state.Here, db, params.Caller, hostAdd); err != nil {
 			return wire.HostAuthorizeResult{}, err
 		}
 		settings, err := state.Services.GlobalSettings()
@@ -140,7 +140,7 @@ func AuthorizeHostHandler(state *server.DaemonState) func(ctx context.Context, p
 		if err != nil {
 			return wire.HostAuthorizeResult{}, err
 		}
-		identity, err := hosts.HostIdentity()
+		identity, err := state.Here.Identity()
 		if err != nil {
 			return wire.HostAuthorizeResult{}, err
 		}

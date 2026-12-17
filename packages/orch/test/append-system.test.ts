@@ -1,3 +1,4 @@
+import { projectSettingsStorage } from "../src/settings/storage.ts";
 import { describe, test, expect, afterEach } from "bun:test";
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import * as path from "node:path";
@@ -25,13 +26,13 @@ function tempDir(prefix: string): OrchDir {
 function setup(settings: Record<string, unknown> = {}) {
   const orchDir = tempDir("orch-append-install-");
   writeSettingsFixture(orchDir, settings);
-  const install = fileSettingsManager(orchDir);
+  const install = fileSettingsManager(orchDir, Date.now);
   const project = tempDir("orch-append-project-");
   return {
     orchDir,
     install,
     project,
-    local: () => projectSettingsManager(project, install),
+    local: () => projectSettingsManager(project, install, (file) => projectSettingsStorage(file, Date.now)),
     read: () => appendedEntries(projectSettings(project, install), install.file),
   };
 }

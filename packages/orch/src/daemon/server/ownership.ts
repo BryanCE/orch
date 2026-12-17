@@ -95,14 +95,14 @@ function canReclaim(probe: SocketProbe, orchDir: OrchDir): boolean {
 }
 
 /** Acquire the one-per-host daemon lock. Returns false when another instance owns it. */
-export function acquireDaemonLock(orchDir: OrchDir, socketProbe: SocketProbe = () => false): boolean {
+export function acquireDaemonLock(orchDir: OrchDir, startedAt: Date, socketProbe: SocketProbe = () => false): boolean {
   ensurePrivateDir(orchDir);
   const file = daemonRuntimeFiles(orchDir).lock;
   const record: LockRecord = {
     pid: process.pid,
     entrypoint: boot.entrypoint,
     codeHash: boot.codeHash,
-    startedAt: boot.startedAt.toISOString(),
+    startedAt: startedAt.toISOString(),
     startToken: processStartToken(process.pid),
   };
 
@@ -122,12 +122,13 @@ export function releaseDaemonLock(orchDir: OrchDir): void {
 /** Re-run this entrypoint with unchanged argv, handing the lock to the replacement. */
 export function reexecSelf(
   orchDir: OrchDir,
+  env: Readonly<Record<string, string | undefined>>,
 ): never {
   releaseDaemonLock(orchDir);
   releaseDaemonRegistration();
   const replacement = spawn(process.execPath, process.argv.slice(1), {
     detached: true,
-    env: process.env,
+    env,
     stdio: "inherit",
   });
   replacement.unref();

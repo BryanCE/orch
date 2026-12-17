@@ -38,7 +38,7 @@ describe("a model the agent's harness does not offer", () => {
   const claudeModels = JSON.stringify({ type: "control_response", response: { subtype: "success", request_id: "models", response: { models: [{ value: "haiku" }] } } });
   const piModels = "provider model context max-out thinking images\nopenai gpt-5.6-luna 400K 128K yes yes\n";
   const catalogue: ModelCatalogue = {
-    ...createModelCatalogue(orchDir, testServices({ orchDir }).logger),
+    ...createModelCatalogue(orchDir, testServices({ orchDir }).logger, Date.now),
     read: (bin) => (bin === "claude" ? `${claudeModels}\n` : piModels),
   };
 

@@ -43,7 +43,7 @@ func atAgentHost[T any](ctx context.Context, state *server.DaemonState, key stri
 	if err != nil {
 		return zero, err
 	}
-	place, err := processplace.PlaceAgent(ctx, db, key, linked)
+	place, err := processplace.PlaceAgent(ctx, state.Here, db, key, linked)
 	if err != nil {
 		return zero, err
 	}
@@ -178,13 +178,8 @@ func AgentReaderOf(state *server.DaemonState) agent.AgentReader {
 // ReadAgentAnywhere reads an agent's result or session tail from the store that holds it: this one, or
 // its linked host's orchd over the link. The answer names that host.
 func ReadAgentAnywhere(ctx context.Context, state *server.DaemonState, params wire.AgentReadParams) (wire.AgentReadResult, error) {
-	db := state.Store.Get()
-	mayResolve, err := entities.CallerMayResolveFor(ctx, db, params.Caller, orchd.Entity{Key: params.Key})
-	if err != nil {
+	if err := entities.RequireCallerMayResolve(ctx, state.Here, state.Store.Get(), params.Caller, params.Key); err != nil {
 		return wire.AgentReadResult{}, err
-	}
-	if !mayResolve {
-		return wire.AgentReadResult{}, entities.RefuseForeignTarget(params.Key)
 	}
 	return atAgentHost(ctx, state, params.Key, agentHostActs[wire.AgentReadResult]{
 		Here: func(ctx context.Context, here types.HereAgent) (wire.AgentReadResult, error) {

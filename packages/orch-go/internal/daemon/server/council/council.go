@@ -20,6 +20,7 @@ import (
 	selfhandler "github.com/BryanCE/orch/packages/orch-go/internal/daemon/server/handlers/self"
 	"github.com/BryanCE/orch/packages/orch-go/internal/daemon/server/spawn"
 	spawnindex "github.com/BryanCE/orch/packages/orch-go/internal/daemon/server/spawn/index"
+	"github.com/BryanCE/orch/packages/orch-go/internal/hosts"
 	"github.com/BryanCE/orch/packages/orch-go/internal/js"
 	"github.com/BryanCE/orch/packages/orch-go/internal/orchd"
 	"github.com/BryanCE/orch/packages/orch-go/internal/policy/placement"
@@ -402,7 +403,7 @@ func CouncilRound(ctx context.Context, state *server.DaemonState, params wire.Co
 		return none, refusal.Die("a council's round names its convener, and this request carried no caller")
 	}
 	callerParams := selfhandler.CallerSelfParams{Caller: *params.Caller}
-	self, err := selfhandler.CallerSelf(ctx, db, state.Presence, callerParams)
+	self, err := selfhandler.CallerSelf(ctx, state.Here, db, state.Presence, callerParams)
 	if err != nil {
 		return none, err
 	}
@@ -637,8 +638,8 @@ func problemOutcome(problem string) types.ReviewOutcomeProblemValue {
 }
 
 // reviewOutcome is what a finished member's round file comes to. The file is on the host the member runs on.
-func reviewOutcome(ctx context.Context, db *store.Store, agentID types.AgentId, review types.ReviewRecord, council types.CouncilRecord) (types.ReviewOutcome, error) {
-	here, err := processplace.HereAgentIfAny(ctx, db, string(agentID))
+func reviewOutcome(ctx context.Context, thisHost hosts.Here, db *store.Store, agentID types.AgentId, review types.ReviewRecord, council types.CouncilRecord) (types.ReviewOutcome, error) {
+	here, err := processplace.HereAgentIfAny(ctx, thisHost, db, string(agentID))
 	if err != nil {
 		return nil, err
 	}
@@ -659,7 +660,7 @@ func reviewOutcome(ctx context.Context, db *store.Store, agentID types.AgentId, 
 
 // ScoreFinishedRun scores the review a finished run was asked for. A run that is no council round,
 // or one still going, is left alone. The score goes to the store and to the member's history.
-func ScoreFinishedRun(ctx context.Context, db *store.Store, book *presence.Book, run orchd.RunRecord, now time.Time) error {
+func ScoreFinishedRun(ctx context.Context, thisHost hosts.Here, db *store.Store, book *presence.Book, run orchd.RunRecord, now time.Time) error {
 	if run.State != "done" && !run.FinishedAt.Set {
 		return nil
 	}
@@ -673,7 +674,7 @@ func ScoreFinishedRun(ctx context.Context, db *store.Store, book *presence.Book,
 	review, council := waiting.Review, waiting.Council
 	var outcome types.ReviewOutcome
 	if run.State == "done" {
-		outcome, err = reviewOutcome(ctx, db, types.AgentId(run.AgentKey), review, council)
+		outcome, err = reviewOutcome(ctx, thisHost, db, types.AgentId(run.AgentKey), review, council)
 		if err != nil {
 			return err
 		}

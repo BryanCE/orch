@@ -32,48 +32,48 @@ describe("loadSettings", () => {
   test("loads per-harness default forms and rejects unknown forms", () => {
     const directory = tempDir();
     writeSettingsFixture(directory, { defaults: { forms: { pi: "acp", claude: "tui" } } });
-    expect(fileSettingsManager(directory).current().defaults.forms).toEqual({ pi: "acp", claude: "tui" });
+    expect(fileSettingsManager(directory, Date.now).current().defaults.forms).toEqual({ pi: "acp", claude: "tui" });
     writeSettingsFixture(directory, { defaults: { forms: { pi: "bogus" } } });
-    expect(() => fileSettingsManager(directory).current()).toThrow();
+    expect(() => fileSettingsManager(directory, Date.now).current()).toThrow();
   });
   test("refuses to invent settings when settings.json is missing", () => {
     const directory = tempDir();
 
-    expect(() => fileSettingsManager(directory).current()).toThrow(/does not exist/);
-    expect(() => fileSettingsManager(directory).current()).toThrow(/orch setup/);
+    expect(() => fileSettingsManager(directory, Date.now).current()).toThrow(/does not exist/);
+    expect(() => fileSettingsManager(directory, Date.now).current()).toThrow(/orch setup/);
     // The non-throwing probe is how the first-run gate tells "not set up yet" from "broken".
-    expect(fileSettingsManager(directory).currentOrNull()).toBeNull();
+    expect(fileSettingsManager(directory, Date.now).currentOrNull()).toBeNull();
   });
 
   test("requires a top-level runtime and never defaults it", () => {
     const directory = tempDir();
     fs.writeFileSync(path.join(directory, "settings.json"), JSON.stringify({ schemaVersion: SETTINGS_SCHEMA }));
 
-    expect(() => fileSettingsManager(directory).current()).toThrow(/no top-level "runtime" key/);
-    expect(() => fileSettingsManager(directory).current()).toThrow(/node, deno, bun/);
-    expect(() => fileSettingsManager(directory).current()).toThrow(/orch setup/);
+    expect(() => fileSettingsManager(directory, Date.now).current()).toThrow(/no top-level "runtime" key/);
+    expect(() => fileSettingsManager(directory, Date.now).current()).toThrow(/node, deno, bun/);
+    expect(() => fileSettingsManager(directory, Date.now).current()).toThrow(/orch setup/);
   });
 
   test("rejects an unrecognized runtime naming the accepted values", () => {
     const directory = tempDir();
     writeSettingsFixture(directory, { runtime: "quickjs" });
 
-    expect(() => fileSettingsManager(directory).current()).toThrow(/"quickjs"/);
-    expect(() => fileSettingsManager(directory).current()).toThrow(/node, deno, bun/);
+    expect(() => fileSettingsManager(directory, Date.now).current()).toThrow(/"quickjs"/);
+    expect(() => fileSettingsManager(directory, Date.now).current()).toThrow(/node, deno, bun/);
   });
 
   test("a runtime misplaced under defaults is not the declared runtime", () => {
     const directory = tempDir();
     writeSettingsFixture(directory, { runtime: "deno", defaults: { runtime: "node" } });
 
-    expect(fileSettingsManager(directory).current().runtime).toBe("deno");
+    expect(fileSettingsManager(directory, Date.now).current().runtime).toBe("deno");
   });
 
   test("reads the declared runtime", () => {
     const directory = tempDir();
     writeSettingsFixture(directory, { runtime: "deno" });
 
-    const settings = fileSettingsManager(directory).current();
+    const settings = fileSettingsManager(directory, Date.now).current();
     expect(settings.runtime).toBe("deno");
     expect(declaredRuntime(settings)).toBe("deno");
   });
@@ -105,7 +105,7 @@ describe("loadSettings", () => {
       logging: { slow_tool_ms: 250 },
     });
 
-    expect(fileSettingsManager(directory).current()).toEqual({
+    expect(fileSettingsManager(directory, Date.now).current()).toEqual({
       runtime: "node",
       enabled: { adapters: ["pi", "claude"], backends: ["headless"] },
       defaults: {
@@ -161,7 +161,7 @@ describe("loadSettings", () => {
     const directory = tempDir();
     writeSettingsFixture(directory, { questions: { renag_ms: 42, renag_limit: 3 }, retention: { sweep_interval_ms: 77 } });
 
-    expect(fileSettingsManager(directory).current()).toMatchObject({
+    expect(fileSettingsManager(directory, Date.now).current()).toMatchObject({
       questions: { renag_ms: 42, renag_limit: 3 },
       retention: { sweep_interval_ms: 77 },
     });
@@ -171,42 +171,42 @@ describe("loadSettings", () => {
     const directory = tempDir();
     fs.writeFileSync(path.join(directory, "settings.json"), JSON.stringify({ schemaVersion: 999 }));
 
-    expect(() => fileSettingsManager(directory).current()).toThrow("schemaVersion");
-    expect(() => fileSettingsManager(directory).current()).toThrow(/orch setup/);
+    expect(() => fileSettingsManager(directory, Date.now).current()).toThrow("schemaVersion");
+    expect(() => fileSettingsManager(directory, Date.now).current()).toThrow(/orch setup/);
   });
 
   test("rejects invalid JSON loudly", () => {
     const directory = tempDir();
     fs.writeFileSync(path.join(directory, "settings.json"), "{ not json");
 
-    expect(() => fileSettingsManager(directory).current()).toThrow("expected valid JSON");
+    expect(() => fileSettingsManager(directory, Date.now).current()).toThrow("expected valid JSON");
   });
 
   test("names the key path for invalid fields", () => {
     const directory = tempDir();
     writeSettingsFixture(directory, { queue: { max_retries: "once" } });
 
-    expect(() => fileSettingsManager(directory).current()).toThrow(/queue\.max_retries/);
+    expect(() => fileSettingsManager(directory, Date.now).current()).toThrow(/queue\.max_retries/);
   });
 
   test("rejects a misspelled settings key by name", () => {
     const directory = tempDir();
     writeSettingsFixture(directory, { fleet: { max_dpeth: 4 } });
 
-    expect(() => fileSettingsManager(directory).current()).toThrow("fleet.max_dpeth (did you mean fleet.max_depth?)");
+    expect(() => fileSettingsManager(directory, Date.now).current()).toThrow("fleet.max_dpeth (did you mean fleet.max_depth?)");
   });
 
   test("parses models.allowed as a per-harness pattern map", () => {
     const directory = tempDir();
     writeSettingsFixture(directory, { models: { allowed: { pi: ["openrouter/a", "openrouter/b"] } } });
 
-    expect(fileSettingsManager(directory).current().models.allowed.pi).toEqual(["openrouter/a", "openrouter/b"]);
+    expect(fileSettingsManager(directory, Date.now).current().models.allowed.pi).toEqual(["openrouter/a", "openrouter/b"]);
   });
 
   test("loads the fleet keys", () => {
     const directory = tempDir();
     writeSettingsFixture(directory, { fleet: { max_agents_per_pack: 2, max_agents_total: 4, max_agents_per_space: { main: 2 } } });
-    expect(fileSettingsManager(directory).current().fleet).toMatchObject({ max_agents_per_pack: 2, max_agents_total: 4, max_agents_per_space: { main: 2 } });
+    expect(fileSettingsManager(directory, Date.now).current().fleet).toMatchObject({ max_agents_per_pack: 2, max_agents_total: 4, max_agents_per_space: { main: 2 } });
   });
 
   test("a key far from every declared key is ignored, never read as a setting", () => {
@@ -220,7 +220,7 @@ describe("loadSettings", () => {
     ]) {
       const directory = tempDir();
       writeSettingsFixture(directory, settings);
-      expect(fileSettingsManager(directory).current().fleet.max_depth).toBe(SETTINGS_DEFAULTS.fleet.max_depth);
+      expect(fileSettingsManager(directory, Date.now).current().fleet.max_depth).toBe(SETTINGS_DEFAULTS.fleet.max_depth);
     }
   });
 
@@ -228,7 +228,7 @@ describe("loadSettings", () => {
     for (const entry of [{ type: "webhook", url: "https://example.test" }, { id: "email" }]) {
       const directory = tempDir();
       writeSettingsFixture(directory, { notify: [entry] });
-      expect(() => fileSettingsManager(directory).current()).toThrow(/notify/);
+      expect(() => fileSettingsManager(directory, Date.now).current()).toThrow(/notify/);
     }
   });
 
@@ -236,7 +236,7 @@ describe("loadSettings", () => {
     const directory = tempDir();
     writeSettingsFixture(directory);
 
-    expect(fileSettingsManager(directory).current()).toEqual({
+    expect(fileSettingsManager(directory, Date.now).current()).toEqual({
       runtime: "node",
       enabled: { adapters: [], backends: [] },
       defaults: { forms: {}, extensions: {}, models: {}, thinking: "medium", thinking_by_harness: {}, worktree: false },
@@ -296,7 +296,7 @@ describe("loadSettings", () => {
       skills: { install: false },
     });
 
-    expect(fileSettingsManager(directory).current()).toMatchObject({
+    expect(fileSettingsManager(directory, Date.now).current()).toMatchObject({
       defaults: { models: {}, worktree: true },
       fleet: { max_depth: 3, max_agents_per_pack: 10, max_agents_per_space: {}, worker_peer_tools: false, cross_space: false },
       workers: { builtin_tools: true, allow_tools: ["read"], verify_commands: [] },
@@ -314,7 +314,7 @@ describe("loadSettings", () => {
     for (const [key, value] of [["queue_days", 0], ["events_days", 1.5]] as const) {
       const directory = tempDir();
       writeSettingsFixture(directory, { retention: { [key]: value } });
-      expect(() => fileSettingsManager(directory).current()).toThrow(new RegExp(`retention\\.${key}`));
+      expect(() => fileSettingsManager(directory, Date.now).current()).toThrow(new RegExp(`retention\\.${key}`));
     }
   });
 
@@ -322,42 +322,42 @@ describe("loadSettings", () => {
     const directory = tempDir();
     writeSettingsFixture(directory, { hosts: { gpu1: { orch_dir: "/srv/orch" } } });
 
-    expect(() => fileSettingsManager(directory).current()).toThrow(/dest/);
+    expect(() => fileSettingsManager(directory, Date.now).current()).toThrow(/dest/);
   });
 
   test("rejects an unknown id in enabled.adapters", () => {
     const directory = tempDir();
     writeSettingsFixture(directory, { enabled: { adapters: ["nonexistent"], backends: [] } });
 
-    expect(() => fileSettingsManager(directory).current()).toThrow(/unknown adapter "nonexistent".*supported adapters:/i);
+    expect(() => fileSettingsManager(directory, Date.now).current()).toThrow(/unknown adapter "nonexistent".*supported adapters:/i);
   });
 
   test("rejects defaults.adapter not present in enabled.adapters", () => {
     const directory = tempDir();
     writeSettingsFixture(directory, { enabled: { adapters: ["pi"], backends: [] }, defaults: { adapter: "claude" } });
 
-    expect(() => fileSettingsManager(directory).current()).toThrow(/defaults\.adapter.*"claude".*enabled: pi/);
+    expect(() => fileSettingsManager(directory, Date.now).current()).toThrow(/defaults\.adapter.*"claude".*enabled: pi/);
   });
 
   test("reads the council's models", () => {
     const directory = tempDir();
     const models = { allowed: { pi: ["openai-codex/*"], claude: ["sonnet"] } };
     writeSettingsFixture(directory, { enabled: { adapters: ["pi", "claude"], backends: [] }, models, council: { models: { pi: ["openai-codex/gpt-6-luna:high"], claude: ["sonnet"] } } });
-    expect(fileSettingsManager(directory).current().council.models).toEqual({ pi: ["openai-codex/gpt-6-luna:high"], claude: ["sonnet"] });
+    expect(fileSettingsManager(directory, Date.now).current().council.models).toEqual({ pi: ["openai-codex/gpt-6-luna:high"], claude: ["sonnet"] });
   });
 
   test("a harness with no allowlist takes any council model", () => {
     const directory = tempDir();
     writeSettingsFixture(directory, { enabled: { adapters: ["pi", "claude"], backends: [] }, council: { models: { claude: ["opus"] } } });
-    expect(fileSettingsManager(directory).current().council.models).toEqual({ claude: ["opus"] });
+    expect(fileSettingsManager(directory, Date.now).current().council.models).toEqual({ claude: ["opus"] });
   });
 
   test("rejects when settings.json is absent but a legacy config.toml exists", () => {
     const directory = tempDir();
     fs.writeFileSync(path.join(directory, "config.toml"), "[defaults]\nadapter = \"pi\"\n");
 
-    expect(() => fileSettingsManager(directory).current()).toThrow(/settings\.json/);
-    expect(() => fileSettingsManager(directory).current()).toThrow(/orch setup/);
+    expect(() => fileSettingsManager(directory, Date.now).current()).toThrow(/settings\.json/);
+    expect(() => fileSettingsManager(directory, Date.now).current()).toThrow(/orch setup/);
   });
 });
 
@@ -367,14 +367,14 @@ describe("allowedModelPatterns", () => {
     // spawn to the one family it happened to list.
     const directory = tempDir();
     writeSettingsFixture(directory);
-    expect(allowedModelPatterns(fileSettingsManager(directory).current(), "pi")).toEqual([]);
+    expect(allowedModelPatterns(fileSettingsManager(directory, Date.now).current(), "pi")).toEqual([]);
   });
 
   test("returns the configured patterns when set", () => {
     const directory = tempDir();
     writeSettingsFixture(directory, { models: { allowed: { pi: ["openrouter/x"] } } });
 
-    const settings = fileSettingsManager(directory).current();
+    const settings = fileSettingsManager(directory, Date.now).current();
     expect(allowedModelPatterns(settings, "pi")).toEqual(["openrouter/x"]);
     expect(allowedModelPatterns(settings, "claude")).toEqual([]);
   });
@@ -383,28 +383,28 @@ describe("allowedModelPatterns", () => {
 describe("writeSettingsRuntime", () => {
   test("records the runtime as a top-level scalar with no defaults or enabled entry", () => {
     const directory = tempDir();
-    writeSettingsRuntime(fileSettingsManager(directory), "node");
+    writeSettingsRuntime(fileSettingsManager(directory, Date.now), "node");
 
     const raw = readSettingsRecord(directory);
     expect(raw.runtime).toBe("node");
     expect(isRecord(raw.defaults) ? raw.defaults.runtime : undefined).toBeUndefined();
     expect(isRecord(raw.enabled) ? raw.enabled.runtimes : undefined).toBeUndefined();
-    expect(fileSettingsManager(directory).current().runtime).toBe("node");
+    expect(fileSettingsManager(directory, Date.now).current().runtime).toBe("node");
   });
 
   test("re-recording the same runtime leaves the file unchanged", () => {
     const directory = tempDir();
-    writeSettingsRuntime(fileSettingsManager(directory), "node");
+    writeSettingsRuntime(fileSettingsManager(directory, Date.now), "node");
     const first = fs.readFileSync(path.join(directory, "settings.json"), "utf8");
-    writeSettingsRuntime(fileSettingsManager(directory), "node");
+    writeSettingsRuntime(fileSettingsManager(directory, Date.now), "node");
 
     expect(fs.readFileSync(path.join(directory, "settings.json"), "utf8")).toBe(first);
   });
 
   test("a different runtime replaces the single value in place", () => {
     const directory = tempDir();
-    writeSettingsRuntime(fileSettingsManager(directory), "node");
-    writeSettingsRuntime(fileSettingsManager(directory), "bun");
+    writeSettingsRuntime(fileSettingsManager(directory, Date.now), "node");
+    writeSettingsRuntime(fileSettingsManager(directory, Date.now), "bun");
 
     const raw = readSettingsRecord(directory);
     expect(raw.runtime).toBe("bun");
@@ -422,8 +422,8 @@ describe("reapUnreadableSettings", () => {
 
     expect(backup).toBe(`${file}.invalid`);
     expect(fs.existsSync(file)).toBe(false);
-    writeSettingsRuntime(fileSettingsManager(directory), "node");
-    expect(fileSettingsManager(directory).current().runtime).toBe("node");
+    writeSettingsRuntime(fileSettingsManager(directory, Date.now), "node");
+    expect(fileSettingsManager(directory, Date.now).current().runtime).toBe("node");
   });
 
   test("leaves a readable file alone", () => {
@@ -437,24 +437,24 @@ describe("reapUnreadableSettings", () => {
 describe("writeSettingsEnabled", () => {
   test("round-trips both provider arrays", () => {
     const directory = tempDir();
-    writeSettingsRuntime(fileSettingsManager(directory), "node");
-    writeSettingsEnabled(fileSettingsManager(directory), { adapters: ["pi", "claude"], backends: ["herdr", "headless"] });
+    writeSettingsRuntime(fileSettingsManager(directory, Date.now), "node");
+    writeSettingsEnabled(fileSettingsManager(directory, Date.now), { adapters: ["pi", "claude"], backends: ["herdr", "headless"] });
 
-    expect(fileSettingsManager(directory).current().enabled).toEqual({ adapters: ["pi", "claude"], backends: ["herdr", "headless"] });
+    expect(fileSettingsManager(directory, Date.now).current().enabled).toEqual({ adapters: ["pi", "claude"], backends: ["herdr", "headless"] });
   });
 });
 
 describe("writeSettingsDefault", () => {
   test("creates settings.json with the schemaVersion stamp and records entries", () => {
     const directory = tempDir();
-    writeSettingsRuntime(fileSettingsManager(directory), "node");
-    writeSettingsEnabled(fileSettingsManager(directory), { adapters: ["pi"], backends: ["herdr"] });
-    writeSettingsDefault(fileSettingsManager(directory), "adapter", "pi");
-    writeSettingsDefault(fileSettingsManager(directory), "backend", "herdr");
+    writeSettingsRuntime(fileSettingsManager(directory, Date.now), "node");
+    writeSettingsEnabled(fileSettingsManager(directory, Date.now), { adapters: ["pi"], backends: ["herdr"] });
+    writeSettingsDefault(fileSettingsManager(directory, Date.now), "adapter", "pi");
+    writeSettingsDefault(fileSettingsManager(directory, Date.now), "backend", "herdr");
 
     const raw = readSettingsRecord(directory);
     expect(raw.schemaVersion).toBe(SETTINGS_SCHEMA);
-    const settings = fileSettingsManager(directory).current();
+    const settings = fileSettingsManager(directory, Date.now).current();
     expect(settings.defaults.adapter).toBe("pi");
     expect(settings.defaults.backend).toBe("herdr");
   });
@@ -462,9 +462,9 @@ describe("writeSettingsDefault", () => {
   test("replaces an existing entry without disturbing other sections", () => {
     const directory = tempDir();
     writeSettingsFixture(directory, { enabled: { adapters: ["claude", "pi"], backends: [] }, defaults: { adapter: "claude", models: { claude: "sonnet" } }, queue: { max_retries: 3 } });
-    writeSettingsDefault(fileSettingsManager(directory), "adapter", "pi");
+    writeSettingsDefault(fileSettingsManager(directory, Date.now), "adapter", "pi");
 
-    const settings = fileSettingsManager(directory).current();
+    const settings = fileSettingsManager(directory, Date.now).current();
     expect(settings.defaults.adapter).toBe("pi");
     expect(settings.defaults.models.claude).toBe("sonnet");
     expect(settings.queue.max_retries).toBe(3);
@@ -472,11 +472,11 @@ describe("writeSettingsDefault", () => {
 
   test("is idempotent when rewriting the same value", () => {
     const directory = tempDir();
-    writeSettingsRuntime(fileSettingsManager(directory), "node");
-    writeSettingsEnabled(fileSettingsManager(directory), { adapters: ["pi"], backends: [] });
-    writeSettingsDefault(fileSettingsManager(directory), "adapter", "pi");
+    writeSettingsRuntime(fileSettingsManager(directory, Date.now), "node");
+    writeSettingsEnabled(fileSettingsManager(directory, Date.now), { adapters: ["pi"], backends: [] });
+    writeSettingsDefault(fileSettingsManager(directory, Date.now), "adapter", "pi");
     const first = fs.readFileSync(path.join(directory, "settings.json"), "utf8");
-    writeSettingsDefault(fileSettingsManager(directory), "adapter", "pi");
+    writeSettingsDefault(fileSettingsManager(directory, Date.now), "adapter", "pi");
     const second = fs.readFileSync(path.join(directory, "settings.json"), "utf8");
 
     expect(second).toBe(first);
@@ -486,28 +486,28 @@ describe("writeSettingsDefault", () => {
     const directory = tempDir();
     fs.writeFileSync(path.join(directory, "settings.json"), JSON.stringify({ schemaVersion: 999 }));
 
-    expect(() => writeSettingsDefault(fileSettingsManager(directory), "adapter", "pi")).toThrow("schemaVersion");
+    expect(() => writeSettingsDefault(fileSettingsManager(directory, Date.now), "adapter", "pi")).toThrow("schemaVersion");
   });
 
   test("switches defaults.adapter between two enabled ids and loads clean", () => {
     const directory = tempDir();
     writeSettingsFixture(directory, { enabled: { adapters: ["claude", "pi"], backends: [] }, defaults: { adapter: "claude" } });
-    writeSettingsDefault(fileSettingsManager(directory), "adapter", "pi");
+    writeSettingsDefault(fileSettingsManager(directory, Date.now), "adapter", "pi");
 
-    expect(fileSettingsManager(directory).current().defaults.adapter).toBe("pi");
+    expect(fileSettingsManager(directory, Date.now).current().defaults.adapter).toBe("pi");
   });
 });
 
 describe("writeSettingsFullTree", () => {
   test("round-trips defaults without inventing max_agents_total", () => {
     const directory = tempDir();
-    writeSettingsRuntime(fileSettingsManager(directory), "node");
-    writeSettingsFullTree(fileSettingsManager(directory));
+    writeSettingsRuntime(fileSettingsManager(directory, Date.now), "node");
+    writeSettingsFullTree(fileSettingsManager(directory, Date.now));
 
     const raw = readSettingsRecord(directory);
     expect(raw.fleet).toEqual({ max_agents_per_pack: 10, max_agents_per_tab: 4, max_depth: 1, max_agents_per_space: {}, min_free_memory_mb: 2048, worker_peer_tools: false, cross_space: false });
     expect(Object.hasOwn(isRecord(raw.fleet) ? raw.fleet : {}, "max_agents_total")).toBe(false);
-    expect(fileSettingsManager(directory).current().fleet.max_agents_total).toBeUndefined();
+    expect(fileSettingsManager(directory, Date.now).current().fleet.max_agents_total).toBeUndefined();
   });
 });
 
@@ -515,7 +515,7 @@ describe("settings precedence", () => {
   test("uses the fallback when settings.json omits a setting", () => {
     const directory = tempDir();
     writeSettingsFixture(directory);
-    const settings = fileSettingsManager(directory).current();
+    const settings = fileSettingsManager(directory, Date.now).current();
 
     expect(resolveSetting<number>({ global: settings.fleet.max_agents_total, fallback: 2 })).toBe(2);
   });
@@ -523,7 +523,7 @@ describe("settings precedence", () => {
   test("uses the settings.json value over the fallback", () => {
     const directory = tempDir();
     writeSettingsFixture(directory, { fleet: { max_depth: 4 } });
-    const settings = fileSettingsManager(directory).current();
+    const settings = fileSettingsManager(directory, Date.now).current();
 
     expect(resolveSetting<number>({ global: settings.fleet.max_depth, fallback: 2 })).toBe(4);
   });
@@ -555,46 +555,46 @@ describe("models.allowed", () => {
     const directory = tempDir();
     writeSettingsFixture(directory, { enabled: { adapters: ["pi", "claude"], backends: [] } });
 
-    writeSettingsAllowedModels(fileSettingsManager(directory), { claude: ["opus", "sonnet"], pi: ["openai-codex/*"] });
-    writeSettingsModels(fileSettingsManager(directory), { claude: "haiku:low", pi: "openai-codex/gpt-6-luna" });
-    const settings = fileSettingsManager(directory).current();
+    writeSettingsAllowedModels(fileSettingsManager(directory, Date.now), { claude: ["opus", "sonnet"], pi: ["openai-codex/*"] });
+    writeSettingsModels(fileSettingsManager(directory, Date.now), { claude: "haiku:low", pi: "openai-codex/gpt-6-luna" });
+    const settings = fileSettingsManager(directory, Date.now).current();
     expect(settings.models.allowed.claude).toEqual(["opus", "sonnet", "haiku"]);
     expect(settings.models.allowed.pi).toEqual(["openai-codex/*"]);
 
-    writeSettingsModels(fileSettingsManager(directory), {});
-    writeSettingsAllowedModels(fileSettingsManager(directory), {});
-    writeSettingsModels(fileSettingsManager(directory), { claude: "haiku" });
-    expect(fileSettingsManager(directory).current().models.allowed).toEqual({});
+    writeSettingsModels(fileSettingsManager(directory, Date.now), {});
+    writeSettingsAllowedModels(fileSettingsManager(directory, Date.now), {});
+    writeSettingsModels(fileSettingsManager(directory, Date.now), { claude: "haiku" });
+    expect(fileSettingsManager(directory, Date.now).current().models.allowed).toEqual({});
   });
 
   test("an empty list is recorded as no list at all, so a cleared allowlist really clears", () => {
     const directory = tempDir();
     writeSettingsFixture(directory, { enabled: { adapters: ["pi"], backends: [] } });
 
-    writeSettingsAllowedModels(fileSettingsManager(directory), { pi: ["openrouter/a"] });
-    writeSettingsAllowedModels(fileSettingsManager(directory), { pi: [] });
-    expect(fileSettingsManager(directory).current().models.allowed).toEqual({});
+    writeSettingsAllowedModels(fileSettingsManager(directory, Date.now), { pi: ["openrouter/a"] });
+    writeSettingsAllowedModels(fileSettingsManager(directory, Date.now), { pi: [] });
+    expect(fileSettingsManager(directory, Date.now).current().models.allowed).toEqual({});
   });
 
   test("the full tree seeds the map when absent and preserves it when present", () => {
     const seeded = tempDir();
     writeSettingsFixture(seeded, { enabled: { adapters: ["pi"], backends: [] } });
-    writeSettingsFullTree(fileSettingsManager(seeded));
-    expect(fileSettingsManager(seeded).current().models).toEqual({ allowed: {} });
+    writeSettingsFullTree(fileSettingsManager(seeded, Date.now));
+    expect(fileSettingsManager(seeded, Date.now).current().models).toEqual({ allowed: {} });
 
     const filled = tempDir();
     writeSettingsFixture(filled, {
       enabled: { adapters: ["pi"], backends: [] },
       models: { allowed: { pi: ["openrouter/a"] } },
     });
-    writeSettingsFullTree(fileSettingsManager(filled));
-    expect(fileSettingsManager(filled).current().models).toEqual({ allowed: { pi: ["openrouter/a"] } });
+    writeSettingsFullTree(fileSettingsManager(filled, Date.now));
+    expect(fileSettingsManager(filled, Date.now).current().models).toEqual({ allowed: { pi: ["openrouter/a"] } });
   });
 
   test("no allowed patterns gives an empty allowlist, which allows every offered model", () => {
     const directory = tempDir();
     writeSettingsFixture(directory, {});
 
-    expect(allowedModelPatterns(fileSettingsManager(directory).current(), "pi")).toEqual([]);
+    expect(allowedModelPatterns(fileSettingsManager(directory, Date.now).current(), "pi")).toEqual([]);
   });
 });

@@ -25,7 +25,7 @@ function awaitPushes(dir: OrchDir, params: ParamsOf<"await-pushes">): Promise<Re
 }
 
 async function start(dir: OrchDir, onBridgeAttached?: (key: string) => void): Promise<RpcServer> {
-  const server = await startRpcServer(dir, stubRpcHandlers(), { logger: recordingLogger().logger, onBridgeAttached });
+  const server = await startRpcServer(dir, stubRpcHandlers(), { now: Date.now, logger: recordingLogger().logger, onBridgeAttached });
   servers.push(server);
   return server;
 }

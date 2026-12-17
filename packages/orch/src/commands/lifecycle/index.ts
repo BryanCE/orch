@@ -27,7 +27,7 @@ export async function cmdWait(services: Services, args: string[]): Promise<void>
   const resolved = await resolveLifecycle(services, target);
   const name = targetName(resolved);
   // orchd waits on the state the agent reports, where it runs.
-  const waited = await readRpc(services, "agent-wait", { caller: callerCredential(), target: resolved.key, until: { kind: "state", status }, timeoutMs: timeout }, timeout + hostCallTimeoutMs(services));
+  const waited = await readRpc(services, "agent-wait", { caller: callerCredential(services.machine.getenv), target: resolved.key, until: { kind: "state", status }, timeoutMs: timeout }, timeout + hostCallTimeoutMs(services));
   if (!waited.reached) die(`wait for ${name} ${ARROW} "${status}" timed out; its last state is ${waited.state ?? "unknown"}.`);
   if (json) process.stdout.write(JSON.stringify({ target: placeLabel(resolved), status, reached: true }) + "\n");
   else process.stdout.write(`${name} reached "${status}".\n`);
@@ -38,7 +38,7 @@ export async function cmdWait(services: Services, args: string[]): Promise<void>
 export async function ownedAgentKeys(services: DaemonClient): Promise<string[]> {
   // Ownership is the OPEN lease (Rule 11). A released one is history and must
   // stop answering here, or `--all` keeps messaging agents this orch let go.
-  const { keys } = await readRpc(services, "owned-agents", { caller: callerCredential(), live: false });
+  const { keys } = await readRpc(services, "owned-agents", { caller: callerCredential(services.machine.getenv), live: false });
   return keys;
 }
 

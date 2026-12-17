@@ -1,3 +1,4 @@
+import { machineFromProcess } from "../src/machine.ts";
 import { ensureHost } from "../src/store/host-rows.ts";
 import { placeHere } from "../src/process-place.ts";
 import { afterEach, beforeEach, describe, expect, test } from "bun:test";
@@ -41,8 +42,8 @@ function claimDir(): OrchDir {
 
 /** Register this test process as a pi session, the way the pi bridge registers pi. */
 async function registerPiSession(directory: OrchDir): Promise<string> {
-  const claim = sessionClaim(directory, undefined, { harness: "pi", sessionToken: "pi-session", pid: process.pid });
-  return (await registerSession(directory, claim, DAEMON_TOKEN)).id;
+  const claim = sessionClaim(machineFromProcess(), directory, undefined, { harness: "pi", sessionToken: "pi-session", pid: process.pid });
+  return (await registerSession(directory, Date.now(), claim, DAEMON_TOKEN)).id;
 }
 
 describe("a harness session records the terminal it started in", () => {
@@ -84,8 +85,8 @@ describe("a process with no harness marker inside a live agent's tree is that ag
     const directory = claimDir();
     const worker = seedEnclosingWorker(directory);
     const before = liveAgents(directory).length;
-    const claim = sessionClaim(directory, undefined, { harness: OPERATOR_HARNESS_ID, sessionToken: undefined, pid: process.pid });
-    expect((await registerSession(directory, claim, DAEMON_TOKEN)).id).toBe(worker);
+    const claim = sessionClaim(machineFromProcess(), directory, undefined, { harness: OPERATOR_HARNESS_ID, sessionToken: undefined, pid: process.pid });
+    expect((await registerSession(directory, Date.now(), claim, DAEMON_TOKEN)).id).toBe(worker);
     expect(liveAgents(directory)).toHaveLength(before);
     expect(liveAgents(directory).some((row) => row.kind === "operator")).toBe(false);
   }, 30_000);

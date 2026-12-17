@@ -9,6 +9,7 @@ import (
 
 	"github.com/BryanCE/orch/packages/orch-go/internal/backends/headless"
 	"github.com/BryanCE/orch/packages/orch-go/internal/backends/registry"
+	"github.com/BryanCE/orch/packages/orch-go/internal/hosts/hoststest"
 	"github.com/BryanCE/orch/packages/orch-go/internal/log/logtest"
 	"github.com/BryanCE/orch/packages/orch-go/internal/orchd"
 	"github.com/BryanCE/orch/packages/orch-go/internal/types"
@@ -53,7 +54,7 @@ func ids(all []registry.Backend) []string {
 }
 
 func TestNewRegistryOwnsTheHerdrNotifier(t *testing.T) {
-	r := registry.NewRegistry(context.Background(), func(string) string { return "" }, os.Environ, time.Now, func() float64 { return 0.5 }, nil, nil, func() {}, func(types.ToolExecRecord) {}, logtest.Discard{})
+	r := registry.NewRegistry(context.Background(), hoststest.Here(t), func(string) string { return "" }, os.Environ, time.Now, func() float64 { return 0.5 }, nil, nil, func() {}, func(types.ToolExecRecord) {}, logtest.Discard{})
 	for _, notifier := range r.Notifiers() {
 		if notifier.Id() == "herdr" {
 			return
@@ -125,7 +126,7 @@ func TestResolveBackend(t *testing.T) {
 func TestResolveBackendFallsBackToHeadless(t *testing.T) {
 	r := registry.NewRegistryOf(
 		registry.WrapPlaced(fakeBackend{id: "alpha", available: false, group: true}),
-		registry.WrapHeadless(headless.NewHeadlessBackend(nil, func(error) {}, os.Environ, time.Now)),
+		registry.WrapHeadless(headless.NewHeadlessBackend(hoststest.Here(t), nil, func(error) {}, os.Environ, time.Now)),
 	)
 	chosen, err := r.ResolveBackend(context.Background(), registry.ResolveBackendOptions{})
 	if err != nil || chosen.ID() != types.BackendIdHeadless {

@@ -10,6 +10,7 @@ import (
 	"github.com/BryanCE/orch/packages/orch-go/internal/daemon/server/handlers"
 	"github.com/BryanCE/orch/packages/orch-go/internal/daemon/server/spawn"
 	"github.com/BryanCE/orch/packages/orch-go/internal/groups"
+	"github.com/BryanCE/orch/packages/orch-go/internal/hosts"
 	selfid "github.com/BryanCE/orch/packages/orch-go/internal/identity/self"
 	orchlog "github.com/BryanCE/orch/packages/orch-go/internal/log"
 	"github.com/BryanCE/orch/packages/orch-go/internal/orchd"
@@ -32,12 +33,12 @@ func credentialOf(caller *orchd.Caller) (orchd.Caller, error) {
 	return *caller, nil
 }
 
-func selfSpace(ctx context.Context, db *store.Store, caller orchd.Caller) (types.AgentId, types.CallerKind, orchd.Optional[string], error) {
-	self, err := selfid.SelfIdentityOf(ctx, db, caller)
+func selfSpace(ctx context.Context, thisHost hosts.Here, db *store.Store, caller orchd.Caller) (types.AgentId, types.CallerKind, orchd.Optional[string], error) {
+	self, err := selfid.SelfIdentityOf(ctx, thisHost, db, caller)
 	if err != nil {
 		return "", "", orchd.Optional[string]{}, err
 	}
-	kind, err := authority.CallerKindOf(ctx, db, caller)
+	kind, err := authority.CallerKindOf(ctx, thisHost, db, caller)
 	if err != nil {
 		return "", "", orchd.Optional[string]{}, err
 	}
@@ -50,7 +51,7 @@ func selfSpace(ctx context.Context, db *store.Store, caller orchd.Caller) (types
 
 // CallerCoordinate returns the plexer coordinate holding the caller's recorded place, or null for a caller in no place this plexer still lists.
 func callerCoordinate(ctx context.Context, state *server.DaemonState, backend types.Backend[types.BackendHandle], caller orchd.Caller) (orchd.Optional[string], error) {
-	id, _, _, err := selfSpace(ctx, state.Store.Get(), caller)
+	id, _, _, err := selfSpace(ctx, state.Here, state.Store.Get(), caller)
 	if err != nil || id == "" {
 		return orchd.Optional[string]{}, err
 	}
@@ -124,7 +125,7 @@ func assertTargetOnPlexer(resolved wire.ResolveLifecycleResult, backend types.Ba
 
 // findTabByPane asks the pane holding the target for its tab, and returns that tab from the home's list.
 func findTabByPane(ctx context.Context, state *server.DaemonState, key string, groupsInHome []orchd.BackendGroup, target string) (orchd.BackendGroup, error) {
-	here, err := processplace.PlaceHere(ctx, state.Store.Get(), key)
+	here, err := processplace.PlaceHere(ctx, state.Here, state.Store.Get(), key)
 	if err != nil {
 		return orchd.BackendGroup{}, err
 	}
@@ -162,7 +163,7 @@ func assertGroupAgentsOwned(ctx context.Context, state *server.DaemonState, back
 		return nil
 	}
 	db := state.Store.Get()
-	selfID, selfKind, selfSpace, err := selfSpace(ctx, db, caller)
+	selfID, selfKind, selfSpace, err := selfSpace(ctx, state.Here, db, caller)
 	if err != nil {
 		return err
 	}

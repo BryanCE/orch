@@ -2,14 +2,16 @@ package server_test
 
 import (
 	"context"
-	"github.com/BryanCE/orch/packages/orch-go/internal/daemon/server"
-	testprobe "github.com/BryanCE/orch/packages/orch-go/internal/processidentity/processtest"
-	"github.com/BryanCE/orch/packages/orch-go/internal/processplace"
-	"github.com/BryanCE/orch/packages/orch-go/internal/store/storetest"
 	"os"
 	"strings"
 	"testing"
 	"time"
+
+	"github.com/BryanCE/orch/packages/orch-go/internal/daemon/server"
+	"github.com/BryanCE/orch/packages/orch-go/internal/hosts/hoststest"
+	testprobe "github.com/BryanCE/orch/packages/orch-go/internal/processidentity/processtest"
+	"github.com/BryanCE/orch/packages/orch-go/internal/processplace"
+	"github.com/BryanCE/orch/packages/orch-go/internal/store/storetest"
 
 	"github.com/BryanCE/orch/packages/orch-go/internal/backends/registry"
 	"github.com/BryanCE/orch/packages/orch-go/internal/log"
@@ -23,7 +25,7 @@ func openRetentionStore(t *testing.T) (types.OrchDir, *store.Store, *presence.Bo
 	t.Helper()
 	dir := types.OrchDir(t.TempDir())
 	handle := storetest.Handle(t, string(dir))
-	return dir, handle.Get(), presence.NewBook(handle, dir, processplace.NewLiveness(testprobe.Process{}, handle), func(error) {})
+	return dir, handle.Get(), presence.NewBook(handle, dir, processplace.NewLiveness(hoststest.Here(t), testprobe.Process{}, handle), func(error) {})
 }
 
 func TestSweepExpiredRowsRemovesAnExpiredLog(t *testing.T) {

@@ -76,8 +76,8 @@ function operatorPair(orchDir: OrchDir, params: ParamsOf<"orch-pair">, act: stri
 }
 
 /** Pair two leading orchs, so each may list and message the other. */
-export function pairOrchs(orchDir: OrchDir, params: ParamsOf<"orch-pair">): ResultOf<"orch-pair"> {
-  insertOrchPair(orchDir, operatorPair(orchDir, params, "orch orchs pair"), Date.now());
+export function pairOrchs(orchDir: OrchDir, at: number, params: ParamsOf<"orch-pair">): ResultOf<"orch-pair"> {
+  insertOrchPair(orchDir, operatorPair(orchDir, params, "orch orchs pair"), at);
   return { ok: true };
 }
 

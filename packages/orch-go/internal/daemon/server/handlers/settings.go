@@ -7,7 +7,6 @@ import (
 	"context"
 	"errors"
 	"fmt"
-	"os"
 	"path/filepath"
 	"strings"
 
@@ -187,7 +186,7 @@ func InstallSkillsOn(ctx context.Context, state *server.DaemonState, params wire
 		answer.Host = params.Host
 		return answer, nil
 	}
-	placements, err := setup.InstallSkills(os.Getenv, setup.SkillRoots{Store: params.Store, Link: params.Link}, assets.Files)
+	placements, err := setup.InstallSkills(state.Getenv, setup.SkillRoots{Store: params.Store, Link: params.Link}, assets.Files)
 	if err != nil {
 		return wire.SkillsInstallResult{}, err
 	}
@@ -259,7 +258,7 @@ func applyPromptChange(ctx context.Context, state *server.DaemonState, target ty
 	case orchd.PromptChangeRemove:
 		return settings.RemovePromptEntry(state.Registry, target, int(v.Position))
 	case orchd.PromptChangeClear:
-		return settings.ClearPromptEntries(state.Registry, ctx, target)
+		return settings.ClearPromptEntries(ctx, state.Registry, target)
 	case orchd.PromptChangeSet:
 		return setAppendSystemPrompt(ctx, state, target, v)
 	}
@@ -273,7 +272,7 @@ func setAppendSystemPrompt(ctx context.Context, state *server.DaemonState, targe
 	if set.Base.Set {
 		base = set.Base.Value
 	}
-	if err := settings.WriteAppendSystemPromptFrom(state.Registry, ctx, target, set.Value, base, os.Getenv); err != nil {
+	if err := settings.WriteAppendSystemPromptFrom(ctx, state.Registry, target, set.Value, base, state.Getenv); err != nil {
 		return settings.PromptEntries{}, err
 	}
 	return settings.PromptEntriesFor(state.Registry, target)
@@ -315,7 +314,7 @@ func WriteSettings(ctx context.Context, state *server.DaemonState, params wire.S
 	if err := ruleOnWrite(ctx, state, governanceOfSettingsWrite(params), params.Project, request, settings.EditedKeys(state.Registry, edits)); err != nil {
 		return wire.SettingsWriteResult{}, err
 	}
-	if err := settings.ApplySettingsRepairs(state.Registry, ctx, target, edits); err != nil {
+	if err := settings.ApplySettingsRepairs(ctx, state.Registry, target, edits); err != nil {
 		return wire.SettingsWriteResult{}, err
 	}
 	written, err := SyncHarnessFiles(ctx, state)

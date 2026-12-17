@@ -34,12 +34,12 @@ import type { HereAgent } from "../../../types/agent-place.ts";
 /** End the turn of an agent orchd aborted through a channel nothing reports from. */
 async function recordAbortedTurn(state: DaemonState, key: string): Promise<void> {
   if (!isTurnState(selectAgentStatus(state.directory, key)?.state)) return;
-  await acceptStatusReport(state.directory, key, { state: "aborted", finishedAt: state.services.machine.now() }, (event) => { publishFromOrchd(state, event); });
+  await acceptStatusReport(state.directory, key, { state: "aborted", finishedAt: state.services.machine.now() }, (event) => { publishFromOrchd(state, event); }, state.services.machine.now());
 }
 
 /** Cancel the current turn of an agent this orchd runs through the control dispatcher. */
 async function abortHere(state: DaemonState, agent: HereAgent): Promise<ResultOf<"abort">> {
-  const outcome = await deliverControl(state.directory, agentSettings(state, agent.id), state.services.models, agent, { kind: "abort" });
+  const outcome = await deliverControl(state.directory, state.services.machine.now(), agentSettings(state, agent.id), state.services.models, agent, { kind: "abort" });
   if (outcome.outcome === "answer") {
     if (outcome.reason !== "no-pane" && outcome.reason !== "no-environment-role") throw new Error(outcome.text);
     return { ...outcome, reason: outcome.reason };

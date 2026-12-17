@@ -42,7 +42,7 @@ export async function checkCommandLocks(settings: OrchSettings | null, gatesComm
   return { id: "command-locks", label, status: "warn", detail: `${open.join(", ")} cannot gate commands: an agent there runs locked, gated and denied commands freely` };
 }
 
-export async function checkSettingsFile(orchDir: OrchDir): Promise<CheckResult> {
+export async function checkSettingsFile(orchDir: OrchDir, now: () => number): Promise<CheckResult> {
   await Promise.resolve();
   const file = settingsPath(orchDir);
   if (!filesystem.existsSync(file)) return { id: "settings", label: "Settings validity", status: "ok", detail: "no settings.json" };
@@ -54,7 +54,7 @@ export async function checkSettingsFile(orchDir: OrchDir): Promise<CheckResult> 
     }
     if (defects.length === 0) return { id: "settings", label: "Settings validity", status: "ok", detail: file };
     const count = defects.length;
-    const repair = automaticSettingsRepair(fileSettingsManager(orchDir));
+    const repair = automaticSettingsRepair(fileSettingsManager(orchDir, now));
     const fixHint = repair === null ? "orch settings" : "orch doctor --fix, or by hand: orch settings";
     const headline = `${count} ${count === 1 ? "key" : "keys"} cannot be read; fix: ${fixHint} (settings.json)`;
     const details = defects.map((defect) => {

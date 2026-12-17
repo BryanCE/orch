@@ -276,16 +276,16 @@ func TestReportsAboutAnAgentTheStoreDoesNotHoldAreRefused(t *testing.T) {
 	ctx, orchDir, db := statusReportStore(t)
 	state := &server.DaemonState{Wake: server.CreateWakeSignal(), Events: server.NewEvents(), StatusLog: server.NewStatusLog()}
 	publish := func(orchd.NotifyEvent) { t.Fatal("a refused report published") }
-	if _, err := server.AcceptStatusReport(state, ctx, orchDir, db, control.NewPrompts(), "ghost", types.StatusPatch{}, publish, 1); err == nil || err.Error() != "agent ghost does not exist" {
+	if _, err := server.AcceptStatusReport(ctx, state, orchDir, db, control.NewPrompts(), "ghost", types.StatusPatch{}, publish, 1); err == nil || err.Error() != "agent ghost does not exist" {
 		t.Fatalf("status: %v", err)
 	}
-	if _, err := server.AcceptResultReport(state, ctx, orchDir, db, "ghost", types.ResultReport{Text: "x", FinishedAt: 1}, 1); err == nil || err.Error() != "agent ghost does not exist" {
+	if _, err := server.AcceptResultReport(ctx, state, orchDir, db, "ghost", types.ResultReport{Text: "x", FinishedAt: 1}, 1); err == nil || err.Error() != "agent ghost does not exist" {
 		t.Fatalf("result: %v", err)
 	}
-	if _, err := server.AcceptPromptReport(state, ctx, orchDir, db, control.NewPrompts(), "ghost", "p", &server.PromptDeliveryValue{Action: "dispatch", Id: "d1"}, publish, 1); err == nil || err.Error() != "delivery d1 is not a dispatch for ghost" {
+	if _, err := server.AcceptPromptReport(ctx, state, orchDir, db, control.NewPrompts(), "ghost", "p", &server.PromptDeliveryValue{Action: "dispatch", Id: "d1"}, publish, 1); err == nil || err.Error() != "delivery d1 is not a dispatch for ghost" {
 		t.Fatalf("prompt: %v", err)
 	}
-	if err := server.OpenLaunchRun(state, ctx, db, "ghost", "p", 1); err == nil {
+	if err := server.OpenLaunchRun(ctx, state, db, "ghost", "p", 1); err == nil {
 		t.Fatal("a launch run was opened for an agent the store does not hold")
 	}
 }
@@ -293,7 +293,7 @@ func TestReportsAboutAnAgentTheStoreDoesNotHoldAreRefused(t *testing.T) {
 func TestLivenessTickStopsWhenAsked(t *testing.T) {
 	ctx, cancel := context.WithCancel(context.Background())
 	defer cancel()
-	tick := server.StartLivenessTick(&server.DaemonState{Wake: server.CreateWakeSignal(), Events: server.NewEvents(), StatusLog: server.NewStatusLog()}, ctx, "", nil, nil, control.NewPrompts(), func() int64 { return 3600000 }, func(orchd.NotifyEvent) {}, nil, func() int64 { return 0 })
+	tick := server.StartLivenessTick(ctx, &server.DaemonState{Wake: server.CreateWakeSignal(), Events: server.NewEvents(), StatusLog: server.NewStatusLog()}, "", nil, nil, control.NewPrompts(), func() int64 { return 3600000 }, func(orchd.NotifyEvent) {}, nil, func() int64 { return 0 })
 	tick.Stop()
 	tick.Stop()
 }

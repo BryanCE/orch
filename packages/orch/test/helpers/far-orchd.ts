@@ -75,7 +75,7 @@ export async function startFarOrchd(greeting: HostGreeting, options: FarOrchdOpt
     "peer-status": (_params, _emit, context) => peerStatus(state, context),
     ...heldScreenHandlers(orchDir, () => screens, () => SETTINGS_DEFAULTS.attach.queue_bytes),
   });
-  const server: RpcServer = await startRpcServer(orchDir, handlers, { logger: recordingLogger().logger, greeting: () => greeting });
+  const server: RpcServer = await startRpcServer(orchDir, handlers, { now: Date.now, logger: recordingLogger().logger, greeting: () => greeting });
   // What its agents report is published on its own server, as orchd's boot wires it.
   state.server = server;
   return {

@@ -17,7 +17,6 @@ type ScreenConnection interface {
 	Open(key string, source ScreenSource, queueBytes int64)
 	Push(key string, chunk orchd.ScreenChunk)
 	Source(key string) (ScreenSource, error)
-	Attached(key string) bool
 	Close(key string)
 	CloseAll()
 }

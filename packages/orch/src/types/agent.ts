@@ -5,6 +5,8 @@ import type { ReadOnlyGate, ToolVocabulary } from "../policy/read-only.ts";
 import type { AgentNotice, BridgeDelivery } from "../protocol/bridge.ts";
 import type { ThinkingLevel } from "./policy.ts";
 import type { JsonRecord, OrchDir, SessionUsage } from "./core.ts";
+import type { AgentId } from "./agent-place.ts";
+import type { CallerCredential } from "../protocol/shapes/caller.ts";
 import type { ResultReport, StatusPatch } from "../protocol/shapes/reports.ts";
 import type { ParamsOf, ResultOf, RpcMethod } from "../protocol/methods.ts";
 import type { DriveState } from "../protocol/shapes/fleet.ts";
@@ -260,6 +262,12 @@ export interface ControlOutcomeReport extends ControlOutcome {
 
 /** The agent's live link to orchd for requests, deliveries, and acknowledgements. */
 export interface DaemonLink {
+  /** The credential this process's environment states, sent with each call that names its caller. */
+  caller(): CallerCredential;
+  /** The agent key orch launched this process with, or null when no orch launch made it. */
+  launchKey(): AgentId | null;
+  /** The project root this process works in, which scopes the peers it sees. */
+  project(): string;
   isAcked(id: string): boolean;
   markAcked(id: string): void;
   identify(harness: string, sessionToken?: string): Promise<string | undefined>;

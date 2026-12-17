@@ -80,10 +80,10 @@ func untilBridgeUp(t *testing.T) orchd.WaitUntil {
 
 func TestWaitHereResultResolvesOnceAResultIsStored(t *testing.T) {
 	ctx, state := servertest.IdleState(t.Context(), t, t.TempDir())
-	leaseTestAgent(t, ctx, state.Store.Get(), "agent-result", orchd.Optional[string]{})
+	leaseTestAgent(ctx, t, state.Store.Get(), "agent-result", orchd.Optional[string]{})
 	waited := waitAsync(ctx, state, "agent-result", untilResult(t), 2000)
 	dispatchID := "dispatch-1"
-	if _, err := server.AcceptResultReport(state, ctx, state.Directory, state.Store.Get(), "agent-result", types.ResultReport{Text: "done", FinishedAt: 1, DispatchId: orchd.PatchSet(dispatchID)}, 1); err != nil {
+	if _, err := server.AcceptResultReport(ctx, state, state.Directory, state.Store.Get(), "agent-result", types.ResultReport{Text: "done", FinishedAt: 1, DispatchId: orchd.PatchSet(dispatchID)}, 1); err != nil {
 		t.Fatal(err)
 	}
 	if got := <-waited; got.err != nil || !got.result.Reached {
@@ -93,7 +93,7 @@ func TestWaitHereResultResolvesOnceAResultIsStored(t *testing.T) {
 
 func TestWaitHereRegisteredResolvesForAnAgentThatExistsOnly(t *testing.T) {
 	ctx, state := servertest.IdleState(t.Context(), t, t.TempDir())
-	leaseTestAgent(t, ctx, state.Store.Get(), "agent-registered", orchd.Optional[string]{})
+	leaseTestAgent(ctx, t, state.Store.Get(), "agent-registered", orchd.Optional[string]{})
 	got, err := handlers.XWaitHere(ctx, state, "agent-registered", untilRegistered(t), 2000)
 	if err != nil || !got.Reached {
 		t.Fatalf("WaitHere(registered) for an agent that exists = %+v, %v; want reached", got, err)
@@ -106,7 +106,7 @@ func TestWaitHereRegisteredResolvesForAnAgentThatExistsOnly(t *testing.T) {
 
 func TestWaitAnywhereRegisteredAnswersWithoutACallerCheck(t *testing.T) {
 	ctx, state := servertest.IdleState(t.Context(), t, t.TempDir())
-	leaseTestAgent(t, ctx, state.Store.Get(), "agent-anywhere", orchd.Optional[string]{})
+	leaseTestAgent(ctx, t, state.Store.Get(), "agent-anywhere", orchd.Optional[string]{})
 	got, err := handlers.WaitAnywhere(ctx, state, wire.AgentWaitParams{Caller: orchd.Caller{Pid: 1}, Target: "agent-anywhere", Until: untilRegistered(t), TimeoutMs: 2000})
 	if err != nil || !got.Reached {
 		t.Fatalf("WaitAnywhere(registered) = %+v, %v; want reached", got, err)
@@ -133,7 +133,7 @@ func TestWaitHereBridgeUpResolvesOnceALinkAttaches(t *testing.T) {
 	state.Services.SettingsFor = state.Services.SettingsHandler.ForProject
 	state.Services.Logger = logtest.Discard{}
 	db := state.Store.Get()
-	leaseTestAgent(t, ctx, db, "agent-bridge", orchd.Optional[string]{})
+	leaseTestAgent(ctx, t, db, "agent-bridge", orchd.Optional[string]{})
 	link := &waitTestLink{}
 	t.Cleanup(func() { state.Links.DetachLink(ctx, db, state.Presence, "agent-bridge", link) })
 	waited := waitAsync(ctx, state, "agent-bridge", untilBridgeUp(t), 2000)

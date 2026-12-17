@@ -71,7 +71,7 @@ describe("results go to the enqueuer as mail", () => {
     const directory = fixture();
     settledTask(directory);
 
-    deliverTaskResult(directory, settingsFor(directory), "t1");
+    deliverTaskResult(directory, Date.now(), settingsFor(directory), "t1");
 
     const row = mailRow(directory, "asker");
     expect(row).toBeDefined();
@@ -90,7 +90,7 @@ describe("results go to the enqueuer as mail", () => {
     const directory = fixture();
     settledTask(directory, "failed");
 
-    deliverTaskResult(directory, settingsFor(directory), "t1");
+    deliverTaskResult(directory, Date.now(), settingsFor(directory), "t1");
 
     const row = mailRow(directory, "asker");
     expect(row).toBeDefined();
@@ -108,7 +108,7 @@ describe("results go to the enqueuer as mail", () => {
     setSpace(directory, "runner", 10, "run-space");
     settledTask(directory);
 
-    deliverTaskResult(directory, settingsFor(directory), "t1");
+    deliverTaskResult(directory, Date.now(), settingsFor(directory), "t1");
 
     expect(mailRow(directory, "asker")).toBeUndefined();
     expect(mailRow(directory, "runner")).toBeUndefined();
@@ -141,7 +141,7 @@ describe("who may send a message", () => {
 describe("queueMessage", () => {
   test("queues a message naming its sender", () => {
     const directory = fixture();
-    const { id } = queueMessage(directory, settingsFor(directory).fleet, "runner", { from: "asker", sender: "asker", text: "hello" });
+    const { id } = queueMessage(directory, Date.now(), settingsFor(directory).fleet, "runner", { from: "asker", sender: "asker", text: "hello" });
     const row = selectOutboxMessage(directory, id);
 
     expect(row).toBeDefined();

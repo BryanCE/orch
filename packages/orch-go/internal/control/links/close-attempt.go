@@ -180,8 +180,8 @@ func AttemptClose(ctx context.Context, target closeTarget, timing ExitTiming) (c
 	return attempt, nil
 }
 
-func recordedHere(wire orchd.CloseTarget) (recordedWhere, error) {
-	host, err := hosts.HostIdentity()
+func recordedHere(thisHost hosts.Here, wire orchd.CloseTarget) (recordedWhere, error) {
+	host, err := thisHost.Identity()
 	if err != nil {
 		return nil, err
 	}
@@ -191,7 +191,7 @@ func recordedHere(wire orchd.CloseTarget) (recordedWhere, error) {
 	if wire.Recorded == nil {
 		return noRecordedProcess{}, nil
 	}
-	process, err := processidentity.LocalProcessOf(orchd.HostedProcess{Host: wire.Host.Id, Pid: wire.Recorded.Pid, StartToken: wire.Recorded.StartToken})
+	process, err := processidentity.LocalProcessOf(thisHost, orchd.HostedProcess{Host: wire.Host.Id, Pid: wire.Recorded.Pid, StartToken: wire.Recorded.StartToken})
 	if err != nil {
 		return nil, err
 	}
@@ -202,8 +202,8 @@ func recordedHere(wire orchd.CloseTarget) (recordedWhere, error) {
 }
 
 // CloseTargetOf resolves a close target's backend and recorded process location.
-func CloseTargetOf(backends *registry.Registry, wire orchd.CloseTarget) (closeTarget, error) {
-	recorded, err := recordedHere(wire)
+func CloseTargetOf(thisHost hosts.Here, backends *registry.Registry, wire orchd.CloseTarget) (closeTarget, error) {
+	recorded, err := recordedHere(thisHost, wire)
 	if err != nil {
 		return closeTarget{}, err
 	}

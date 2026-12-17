@@ -59,7 +59,7 @@ function writeSettings(directory: OrchDir, settings: Record<string, unknown>): v
 
 /** The settings a test wrote, read back the way the runner reads them. */
 function settingsOf(directory: OrchDir): OrchSettings | null {
-  return fileSettingsManager(directory).currentOrNull();
+  return fileSettingsManager(directory, Date.now).currentOrNull();
 }
 
 afterEach(() => {
@@ -159,7 +159,7 @@ describe("doctor notification-sink checks", () => {
     const directory = tempDir();
     writeSettings(directory, { notify: [{ id: "webhook", url: "not a url" }] });
 
-    expect(() => fileSettingsManager(directory).current()).toThrow(/notify/);
+    expect(() => fileSettingsManager(directory, Date.now).current()).toThrow(/notify/);
   });
 
   test.skipIf(hostOs() !== "linux")("uses the notify-send prerequisite install command in desktop remediation", async () => {

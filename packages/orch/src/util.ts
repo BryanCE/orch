@@ -1,3 +1,4 @@
+import type { Machine } from "./machine.ts";
 import { accessSync, chmodSync, constants, cpSync, existsSync, linkSync, mkdirSync, readFileSync, realpathSync, statSync, symlinkSync, unlinkSync, writeFileSync } from "node:fs";
 import { randomBytes } from "node:crypto";
 import { delimiter, dirname, join, posix, win32 } from "node:path";
@@ -268,8 +269,8 @@ export function readJsonFile(file: string): unknown {
  * scope (peer discovery, HUD) walls on it — one machine runs many projects,
  * and only same-project agents are one fleet.
  */
-export function projectRoot(): string {
-  return process.env.ORCH_PROJECT ?? process.cwd();
+export function projectRoot(getenv: Machine["getenv"]): string {
+  return getenv("ORCH_PROJECT") ?? process.cwd();
 }
 
 /** Fields after the command name in /proc/<pid>/stat, or undefined where there is no such file. */

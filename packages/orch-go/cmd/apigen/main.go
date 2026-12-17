@@ -1,8 +1,7 @@
 // Command apigen copies into the Go module what must equal the TypeScript side value for value: from the
 // OpenAPI document, package orchd's constants, enum values, route table and JSON schemas; from the
 // Drizzle folder, package store's migrations; from the settings file schemas, package fileschema's
-// copy of them; and from packages/orch, the help text, packaged skills and WSL toast script of
-// package assets. It writes no struct and no union: the Go types are Go's own source. Run it from
+// copy of them. It writes no struct and no union: the Go types are Go's own source. Run it from
 // packages/orch-go. With -check it writes nothing and fails when a file is not what its source says now.
 package main
 
@@ -10,12 +9,10 @@ import (
 	"bytes"
 	"flag"
 	"fmt"
-	"io/fs"
 	"maps"
 	"os"
 	"path/filepath"
 	"slices"
-	"strings"
 
 	"github.com/BryanCE/orch/packages/orch-go/internal/apigen"
 )
@@ -27,8 +24,6 @@ func main() {
 	migrations := flag.String("migrations", "../orch/drizzle", "the Drizzle migrations folder")
 	settingsSpec := flag.String("settings-spec", "../orch/protocol/settings-schema.json", "the settings file schemas to read")
 	settingsOut := flag.String("settings-out", "internal/settings/fileschema", "the directory of package fileschema")
-	orch := flag.String("orch", "../orch", "the packages/orch directory to copy the help, skills and WSL toast script from")
-	assetsOut := flag.String("assets-out", "internal/assets", "the directory of package assets")
 	check := flag.Bool("check", false, "fail when a file is out of date instead of writing it")
 	flag.Parse()
 	if err := run(*spec, *out, apigen.Files, *check); err != nil {
@@ -40,19 +35,6 @@ func main() {
 		os.Exit(1)
 	}
 	if err := run(*settingsSpec, *settingsOut, apigen.SettingsFiles, *check); err != nil {
-		fmt.Fprintln(os.Stderr, "apigen:", err)
-		os.Exit(1)
-	}
-	assets, err := apigen.AssetFiles(*orch)
-	if err != nil {
-		fmt.Fprintln(os.Stderr, "apigen:", err)
-		os.Exit(1)
-	}
-	if err := writeFiles(*orch, *assetsOut, assets, *check); err != nil {
-		fmt.Fprintln(os.Stderr, "apigen:", err)
-		os.Exit(1)
-	}
-	if err := removeStaleAssets(*assetsOut, assets, *check); err != nil {
 		fmt.Fprintln(os.Stderr, "apigen:", err)
 		os.Exit(1)
 	}
@@ -91,52 +73,6 @@ func writeFiles(specPath, outDir string, generated map[string][]byte, check bool
 			return err
 		}
 		fmt.Println("apigen: wrote", path)
-	}
-	return nil
-}
-
-// removeStaleAssets finds the files under the asset directories that generated does not name.
-// With check it fails and names them. Otherwise it deletes them.
-func removeStaleAssets(outDir string, generated map[string][]byte, check bool) error {
-	var stale []string
-	// assetDirs are the directories under internal/assets that hold copied trees.
-	assetDirs := []string{"help", "skills", "scripts"}
-	for _, dir := range assetDirs {
-		root := filepath.Join(outDir, dir)
-		if _, err := os.Stat(root); os.IsNotExist(err) {
-			continue
-		}
-		err := filepath.WalkDir(root, func(path string, d fs.DirEntry, err error) error {
-			if err != nil {
-				return err
-			}
-			if d.IsDir() {
-				return nil
-			}
-			rel, err := filepath.Rel(outDir, path)
-			if err != nil {
-				return err
-			}
-			if _, ok := generated[filepath.ToSlash(rel)]; !ok {
-				stale = append(stale, path)
-			}
-			return nil
-		})
-		if err != nil {
-			return err
-		}
-	}
-	if len(stale) == 0 {
-		return nil
-	}
-	if check {
-		return fmt.Errorf("%s not generated from packages/orch; run `bun run protocol`", strings.Join(stale, ", "))
-	}
-	for _, path := range stale {
-		if err := os.Remove(path); err != nil {
-			return err
-		}
-		fmt.Println("apigen: removed", path)
 	}
 	return nil
 }

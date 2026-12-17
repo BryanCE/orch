@@ -14,6 +14,7 @@ import (
 	"time"
 
 	"github.com/BryanCE/orch/packages/orch-go/internal/control"
+	"github.com/BryanCE/orch/packages/orch-go/internal/hosts"
 	"github.com/BryanCE/orch/packages/orch-go/internal/orchd"
 	"github.com/BryanCE/orch/packages/orch-go/internal/policy/authority"
 	"github.com/BryanCE/orch/packages/orch-go/internal/processplace"
@@ -116,18 +117,18 @@ func spawnerIDs(ctx context.Context, db *store.Store) (map[string]struct{}, erro
 }
 
 // placeAgentIfAny is where an agent runs, or nil when the store holds no such agent.
-func placeAgentIfAny(ctx context.Context, db *store.Store, agentID types.AgentId) (types.AgentPlace, error) {
+func placeAgentIfAny(ctx context.Context, thisHost hosts.Here, db *store.Store, agentID types.AgentId) (types.AgentPlace, error) {
 	linked, err := db.LinkedHosts(ctx)
 	if err != nil {
 		return nil, err
 	}
-	return processplace.PlaceAgentIfAny(ctx, db, string(agentID), linked)
+	return processplace.PlaceAgentIfAny(ctx, thisHost, db, string(agentID), linked)
 }
 
 // reapedHere is whether this orchd alone decides when an agent's rows go: only an agent that runs here. Another
 // host follows an agent that runs there (this row is its reference) and an agent it asked this host to run (its
 // run records are read from here), so those rows stay after the agent ends, until a reap.
-func reapedHere(ctx context.Context, db *store.Store, agentID types.AgentId) (bool, error) {
+func reapedHere(ctx context.Context, thisHost hosts.Here, db *store.Store, agentID types.AgentId) (bool, error) {
 	origin, err := db.OriginOf(ctx, agentID)
 	if err != nil {
 		return false, err
@@ -135,7 +136,7 @@ func reapedHere(ctx context.Context, db *store.Store, agentID types.AgentId) (bo
 	if origin != nil {
 		return false, nil
 	}
-	place, err := placeAgentIfAny(ctx, db, agentID)
+	place, err := placeAgentIfAny(ctx, thisHost, db, agentID)
 	if err != nil {
 		return false, err
 	}
@@ -254,7 +255,7 @@ func (book *Book) deadAgentsToReap(ctx context.Context, db *store.Store, keepMs,
 	_, deadPresence := partitionPresenceRows(presence)
 	dead := []string{}
 	for _, entry := range deadPresence {
-		here, err := reapedHere(ctx, db, types.AgentId(entry.Key))
+		here, err := reapedHere(ctx, book.liveness.Here(), db, types.AgentId(entry.Key))
 		if err != nil {
 			return nil, err
 		}
@@ -597,7 +598,7 @@ func statusesByAgent(rows []orchd.AgentStatusRow) map[string]orchd.AgentStatusRo
 // placeHeldAgent records where one agent is, the process it runs as when that process is here, and whether it
 // is alive, into the held presence.
 func (book *Book) placeHeldAgent(ctx context.Context, db *store.Store, current *heldPresence, agentID types.AgentId, location types.AgentLocation, linked map[orchd.HostId]store.LinkedHost, recorded map[string]store.StoredProcess) error {
-	place, err := processplace.PlaceLocation(string(agentID), location, linked)
+	place, err := processplace.PlaceLocation(book.liveness.Here(), string(agentID), location, linked)
 	if err != nil {
 		return err
 	}
@@ -811,7 +812,7 @@ func (book *Book) refreshProcess(ctx context.Context, db *store.Store, agentID t
 		return err
 	}
 	if view != nil {
-		place, err = placeAgentIfAny(ctx, db, agentID)
+		place, err = placeAgentIfAny(ctx, book.liveness.Here(), db, agentID)
 		if err != nil {
 			return err
 		}

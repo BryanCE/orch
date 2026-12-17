@@ -12,6 +12,7 @@ import (
 	"syscall"
 	"time"
 
+	"github.com/BryanCE/orch/packages/orch-go/internal/hosts"
 	orchlog "github.com/BryanCE/orch/packages/orch-go/internal/log"
 
 	"github.com/BryanCE/orch/packages/orch-go/internal/adapters"
@@ -60,15 +61,11 @@ func warnOf(logger types.Logger, event string, err error) {
 	logger.Warn(event, orchlog.Text("error", err.Error()))
 }
 
-func factsOfState(state *server.DaemonState) machine.Facts {
-	return machine.Facts{Getenv: state.Getenv, Environ: state.Environ, Now: state.Clock, Hostname: state.Hostname}
-}
-
 // releaseOwnership lets go of this store's daemon lock and the machine registration.
-func releaseOwnership(directory types.OrchDir, probe processidentity.InstanceProbe, facts machine.Facts) error {
+func releaseOwnership(ctx context.Context, directory types.OrchDir, probe processidentity.InstanceProbe, facts machine.Facts) error {
 	owner := server.NewDaemonOwner(probe, facts)
 	lockErr := server.ReleaseDaemonLock(directory)
-	registrationErr := owner.ReleaseRegistration()
+	registrationErr := owner.ReleaseRegistration(ctx)
 	return errors.Join(lockErr, registrationErr)
 }
 
@@ -135,7 +132,7 @@ func shutDown(ctx context.Context, state *server.DaemonState, reason string, exi
 	if err := state.Store.Close(ctx); err != nil {
 		warnOf(logger, "store.close-failed", err)
 	}
-	if err := releaseOwnership(directory, state.Probe, factsOfState(state)); err != nil {
+	if err := releaseOwnership(ctx, directory, state.Probe, state.Facts()); err != nil {
 		warnOf(logger, "daemon.release-failed", err)
 	}
 	logger.Info("daemon.stopped", orchlog.Int("pid", int64(os.Getpid())))
@@ -168,7 +165,7 @@ func claimDaemonOwnership(ctx context.Context, state *server.DaemonState, facts 
 	directory := state.Directory
 	answers := server.SocketAnswers(ctx, directory)
 	owner := server.NewDaemonOwner(state.Probe, facts)
-	registration, err := owner.AcquireRegistration(directory)
+	registration, err := owner.AcquireRegistration(ctx, directory)
 	if err != nil {
 		return false, err
 	}
@@ -183,14 +180,14 @@ func claimDaemonOwnership(ctx context.Context, state *server.DaemonState, facts 
 		return false, nil
 	}
 	owner.SocketProbe = func(string) bool { return answers }
-	locked, err := owner.AcquireLock(directory, state.Boot)
+	locked, err := owner.AcquireLock(ctx, directory, state.Boot)
 	if err != nil {
-		return false, errors.Join(err, owner.ReleaseRegistration())
+		return false, errors.Join(err, owner.ReleaseRegistration(ctx))
 	}
 	if locked {
 		return true, nil
 	}
-	if err := owner.ReleaseRegistration(); err != nil {
+	if err := owner.ReleaseRegistration(ctx); err != nil {
 		return false, err
 	}
 	state.Services.Logger.Warn("daemon.refused", orchlog.Text("reason", "backing store lock"))
@@ -321,11 +318,10 @@ func openDaemonRuntime(ctx context.Context, facts machine.Facts, reg *settings.R
 	// model catalogue asks is a child process, and it stops with orchd.
 	workCtx, stopWork := context.WithCancel(ctx)
 	hostOS := string(hostFacts.Os)
-	models := adapters.CreateModelCatalogue(workCtx, directory, adapters.CatalogueDependencies{
+	models := adapters.CreateModelCatalogue(workCtx, facts.Now, adapters.CatalogueDependencies{
 		Store:  db.Get(),
 		Logger: clientServices.Logger,
 		Runner: run.Exec,
-		Now:    facts.Now,
 		BinaryStamp: func(bin string) proto.Optional[string] {
 			return proto.NonEmpty(util.BinaryStamp(facts.Getenv, bin, hostOS))
 		},
@@ -372,11 +368,12 @@ func buildDaemonState(ctx context.Context, facts machine.Facts, reg *settings.Re
 	}
 	// orchd is where the backends are composed: each one reads and records its agents through these records,
 	// a held agent reaches its PTY through the held PTYs, and a headless exit wakes the liveness pass.
-	liveness := processplace.NewLiveness(probe, db)
+	thisHost := hosts.Remember(ctx, facts.Getenv, facts.Hostname, run.Exec)
+	liveness := processplace.NewLiveness(thisHost, probe, db)
 	book := presence.NewBook(db, directory, liveness, func(err error) {
 		daemonServices.Logger.Error("history.append-failed", orchlog.Text("error", err.Error()))
 	})
-	backends := registry.NewRegistry(ctx, facts.Getenv, facts.Environ, clock, mathrand.Float64, book.Records(), held, processEnded, observeToolExec, daemonServices.Logger)
+	backends := registry.NewRegistry(ctx, thisHost, facts.Getenv, facts.Environ, clock, mathrand.Float64, book.Records(), held, processEnded, observeToolExec, daemonServices.Logger)
 
 	wake := server.CreateWakeSignal()
 	state = &server.DaemonState{
@@ -387,6 +384,7 @@ func buildDaemonState(ctx context.Context, facts machine.Facts, reg *settings.Re
 		Getenv:      facts.Getenv,
 		Environ:     facts.Environ,
 		Hostname:    facts.Hostname,
+		Here:        thisHost,
 		Directory:   directory,
 		Store:       db,
 		Probe:       probe,
@@ -469,7 +467,7 @@ func linkHosts(ctx context.Context, state *server.DaemonState, clock func() time
 		current, _ := state.Services.Settings.Current()
 		return current
 	}
-	state.Hosts = link.NewHostLinks(ctx, state.Directory, state.Store.Get(), currentSettings, state.Services.Logger, clock, hostEvents, hostAgents, hostChanged)
+	state.Hosts = link.NewHostLinks(ctx, state.Here, state.Directory, state.Store.Get(), currentSettings, state.Services.Logger, clock, hostEvents, hostAgents, hostChanged)
 }
 
 // hookStoreReports tells the store where its write failures, runs and drains are reported.
@@ -478,7 +476,7 @@ func hookStoreReports(ctx context.Context, state *server.DaemonState, clock func
 		state.Services.Logger.Error("store.write-failed", orchlog.Text("error", err.Error()))
 	})
 	state.Store.Get().OnRunUpserted(func(upserted *store.Store, record proto.RunRecord) {
-		if err := servercouncil.ScoreFinishedRun(ctx, upserted, state.Presence, record, clock()); err != nil {
+		if err := servercouncil.ScoreFinishedRun(ctx, state.Here, upserted, state.Presence, record, clock()); err != nil {
 			warnOf(state.Services.Logger, "council.score-failed", err)
 		}
 	})
@@ -493,7 +491,7 @@ func claimAndServe(ctx context.Context, state *server.DaemonState, hostFacts set
 	if err := validateDaemonLaunch(state); err != nil {
 		return false, err
 	}
-	claimed, err := claimDaemonOwnership(ctx, state, factsOfState(state))
+	claimed, err := claimDaemonOwnership(ctx, state, state.Facts())
 	if err != nil {
 		return false, err
 	}
@@ -502,12 +500,12 @@ func claimAndServe(ctx context.Context, state *server.DaemonState, hostFacts set
 	}
 	current, err := state.Services.Settings.Current()
 	if err != nil {
-		return false, errors.Join(err, releaseOwnership(state.Directory, state.Probe, factsOfState(state)))
+		return false, errors.Join(err, releaseOwnership(ctx, state.Directory, state.Probe, state.Facts()))
 	}
 	state.Services.Logger.SetLevel(levelFor(state.Getenv, current.Logging.Level))
 	handlerTable, err := table.RpcHandlers(state, hostFacts)
 	if err != nil {
-		return false, errors.Join(err, releaseOwnership(state.Directory, state.Probe, factsOfState(state)))
+		return false, errors.Join(err, releaseOwnership(ctx, state.Directory, state.Probe, state.Facts()))
 	}
 	tcpPort := current.Daemon.TCPPort
 	rpcServer, err := server.StartRpcServer(ctx, state, handlerTable, types.RpcServerOptions{
@@ -535,7 +533,7 @@ func claimAndServe(ctx context.Context, state *server.DaemonState, hostFacts set
 		},
 	})
 	if err != nil {
-		return false, errors.Join(err, releaseOwnership(state.Directory, state.Probe, factsOfState(state)))
+		return false, errors.Join(err, releaseOwnership(ctx, state.Directory, state.Probe, state.Facts()))
 	}
 	state.Mu.Lock()
 	state.Server = rpcServer
@@ -570,7 +568,7 @@ func startDaemonLoops(ctx context.Context, state *server.DaemonState, logger typ
 		return err
 	}
 
-	paintByString := server.CreatePanePainter(ctx, state.Backends, state.Store.Get(), state.Presence)
+	paintByString := server.CreatePanePainter(ctx, state.Here, state.Backends, state.Store.Get(), state.Presence)
 	paintPane := func(agent types.AgentId, snapshot types.PaneStatusSnapshot) error {
 		return paintByString(agent, snapshot)
 	}
@@ -580,7 +578,7 @@ func startDaemonLoops(ctx context.Context, state *server.DaemonState, logger typ
 		state.Services.SettingsHandler.Stop()
 		return err
 	}
-	tick := server.StartLivenessTick(state, ctx, state.Directory, state.Store, state.Capacity, state.Control, func() int64 {
+	tick := server.StartLivenessTick(ctx, state, state.Directory, state.Store, state.Capacity, state.Control, func() int64 {
 		current, _ := state.Services.Settings.Current()
 		return current.Daemon.LivenessPollMS
 	}, publishPresenceEvent, state.Services.Logger, func() int64 {

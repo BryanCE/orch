@@ -53,7 +53,7 @@ describe("settings manager", () => {
   test("reloads file settings after the file changes", () => {
     const dir = tempDir();
     writeSettingsFixture(dir, { defaults: { adapter: "pi" } });
-    const manager = fileSettingsManager(dir);
+    const manager = fileSettingsManager(dir, Date.now);
 
     expect(manager.current().defaults.adapter).toBe("pi");
     writeSettingsFixture(dir, { defaults: { adapter: "claude" } });
@@ -65,7 +65,7 @@ describe("settings manager", () => {
   test("a reload that meets a malformed file throws and keeps the value held before", () => {
     const dir = tempDir();
     writeSettingsFixture(dir, { defaults: { adapter: "pi" } });
-    const manager = fileSettingsManager(dir);
+    const manager = fileSettingsManager(dir, Date.now);
 
     expect(manager.current().defaults.adapter).toBe("pi");
     writeFileSync(settingsPath(dir), "{not json");
@@ -105,7 +105,7 @@ describe("settings manager", () => {
       writeFileSync(join(project, ".orch", "settings.json"), JSON.stringify({ schemaVersion: SETTINGS_SCHEMA, fleet: { max_depth: depth } }));
     };
     writeProject(3);
-    const view = projectViewSettingsManager(project, fileSettingsManager(dir));
+    const view = projectViewSettingsManager(project, fileSettingsManager(dir, Date.now));
 
     expect(view.current().fleet.max_depth).toBe(3);
     writeProject(5);
@@ -117,7 +117,7 @@ describe("settings manager", () => {
     test("file manager lands text and current reflects it without reload", () => {
       const dir = tempDir();
       writeSettingsFixture(dir);
-      const manager = fileSettingsManager(dir);
+      const manager = fileSettingsManager(dir, Date.now);
 
       manager.update((current) => {
         if (current === null) throw new Error("settings file is absent");
@@ -141,7 +141,7 @@ describe("settings manager", () => {
     test("removes a stale lock before updating", () => {
       const dir = tempDir();
       writeSettingsFixture(dir, { lock: { stale_ms: 10_000 } });
-      const manager = fileSettingsManager(dir);
+      const manager = fileSettingsManager(dir, Date.now);
       const lockFile = `${settingsPath(dir)}.lock`;
       writeFileSync(lockFile, "stale");
       const staleAt = new Date(Date.now() - 60_000);
@@ -159,7 +159,7 @@ describe("settings manager", () => {
     test("refuses a held lock and leaves settings and lock untouched", () => {
       const dir = tempDir();
       writeSettingsFixture(dir, { lock: { retries: 2, interval_ms: 1, stale_ms: 60_000 } });
-      const manager = fileSettingsManager(dir);
+      const manager = fileSettingsManager(dir, Date.now);
       const lockFile = `${settingsPath(dir)}.lock`;
       writeFileSync(lockFile, "held");
       const before = readFileSync(settingsPath(dir), "utf8");

@@ -90,7 +90,7 @@ function enclosingIdentity(orchDir: OrchDir, id: string): RegisterSessionRespons
   return { id, label: row.label ?? row.name, kind: "session", unleased: [] };
 }
 
-export async function registerSession(orchDir: OrchDir, params: ParamsOf<"register-session">, daemonToken: string, logger?: Logger): Promise<RegisterSessionResponse> {
+export async function registerSession(orchDir: OrchDir, at: number, params: ParamsOf<"register-session">, daemonToken: string, logger?: Logger): Promise<RegisterSessionResponse> {
   const facts = await callerFacts(orchDir, params, daemonToken);
   const { process } = facts.verified;
   const alreadyRegistered = agentIdByProcess(orchDir, process) !== null;
@@ -104,7 +104,7 @@ export async function registerSession(orchDir: OrchDir, params: ParamsOf<"regist
     harnessId: facts.harness, cwd: facts.cwd, label: facts.environment.label || `${facts.harness} session ${process.pid}`,
     host: facts.environment.host,
     plexerId: facts.environment.plexerId, plexerVersion: facts.environment.plexerVersion, handle: facts.environment.handle,
-    space: facts.environment.space, spawnedBy: startedInside, now: Date.now(),
+    space: facts.environment.space, spawnedBy: startedInside, now: at,
   };
   const identity = getOrCreateSessionAgent(orchDir, input);
   placeSession(orchDir, identity.id, input);
@@ -113,13 +113,13 @@ export async function registerSession(orchDir: OrchDir, params: ParamsOf<"regist
   return { id: identity.id, label: identity.label, kind: identity.kind, ...(registrationWarning ? { registrationWarning } : {}), unleased: alreadyRegistered ? [] : orphanAgents(orchDir) };
 }
 
-export async function claimIdentity(orchDir: OrchDir, params: ParamsOf<"claim-identity">, daemonToken: string): Promise<ClaimIdentityResponse> {
+export async function claimIdentity(orchDir: OrchDir, at: number, params: ParamsOf<"claim-identity">, daemonToken: string): Promise<ClaimIdentityResponse> {
   const facts = await callerFacts(orchDir, params, daemonToken);
   const id = facts.claim.id;
   if (!id) throw new RpcError("IDENTITY_REQUIRED", "claim-identity requires an agent id");
   const token = facts.environment.sessionToken;
   if (!token) throw new RpcError("IDENTITY_REQUIRED", "claim-identity requires a session token");
-  const result = claimAgent(orchDir, id, token, Date.now());
+  const result = claimAgent(orchDir, id, token, at);
   if (result.kind === "refused") {
     if (result.reason === "unknown-agent") throw new RpcError("UNKNOWN_AGENT", `unknown agent: ${id}`);
     throw new RpcError("IDENTITY_REQUIRED", "not the agent");

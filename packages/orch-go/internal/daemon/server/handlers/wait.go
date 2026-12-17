@@ -120,12 +120,8 @@ func WaitAnywhere(ctx context.Context, state *server.DaemonState, params wire.Ag
 	if kind == orchd.WaitUntilKindRegistered {
 		return waitHere(ctx, state, key, until, timeoutMs)
 	}
-	mayResolve, err := entities.CallerMayResolveFor(ctx, state.Store.Get(), params.Caller, orchd.Entity{Key: key})
-	if err != nil {
+	if err := entities.RequireCallerMayResolve(ctx, state.Here, state.Store.Get(), params.Caller, key); err != nil {
 		return wire.AgentWaitResult{}, err
-	}
-	if !mayResolve {
-		return wire.AgentWaitResult{}, entities.RefuseForeignTarget(key)
 	}
 	return atAgentHost(ctx, state, key, agentHostActs[wire.AgentWaitResult]{
 		Here: func(ctx context.Context, _ types.HereAgent) (wire.AgentWaitResult, error) {

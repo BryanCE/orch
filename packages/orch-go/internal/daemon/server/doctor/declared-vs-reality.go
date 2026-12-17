@@ -6,6 +6,7 @@ import (
 	"os"
 
 	"github.com/BryanCE/orch/packages/orch-go/internal/backends/registry"
+	"github.com/BryanCE/orch/packages/orch-go/internal/hosts"
 	"github.com/BryanCE/orch/packages/orch-go/internal/orchd"
 	"github.com/BryanCE/orch/packages/orch-go/internal/policy"
 	"github.com/BryanCE/orch/packages/orch-go/internal/processplace"
@@ -64,12 +65,12 @@ func defaultInventory(ctx context.Context, backends *registry.Registry, plexerID
 
 // recordedProcessAlive asks through injected processAlive so a check can be run against a stated
 // reality, which is the whole point of comparing declared to real.
-func recordedProcessAlive(ctx context.Context, orchDir types.OrchDir, db *store.Store, agentID types.AgentId, dependencies types.DeclaredVsRealityDependencies) (bool, error) {
+func recordedProcessAlive(ctx context.Context, thisHost hosts.Here, orchDir types.OrchDir, db *store.Store, agentID types.AgentId, dependencies types.DeclaredVsRealityDependencies) (bool, error) {
 	linked, err := db.LinkedHosts(ctx)
 	if err != nil {
 		return false, err
 	}
-	place, err := processplace.PlaceAgentIfAny(ctx, db, string(agentID), linked)
+	place, err := processplace.PlaceAgentIfAny(ctx, thisHost, db, string(agentID), linked)
 	if err != nil {
 		return false, err
 	}
@@ -92,14 +93,14 @@ func recordedProcessAlive(ctx context.Context, orchDir types.OrchDir, db *store.
 	}
 }
 
-func leaseFindings(ctx context.Context, orchDir types.OrchDir, db *store.Store, dependencies types.DeclaredVsRealityDependencies) ([]string, error) {
+func leaseFindings(ctx context.Context, thisHost hosts.Here, orchDir types.OrchDir, db *store.Store, dependencies types.DeclaredVsRealityDependencies) ([]string, error) {
 	rows, err := db.OpenLeaseRows(ctx)
 	if err != nil {
 		return nil, err
 	}
 	findings := make([]string, 0)
 	for _, row := range rows {
-		alive, err := recordedProcessAlive(ctx, orchDir, db, row.HolderID, dependencies)
+		alive, err := recordedProcessAlive(ctx, thisHost, orchDir, db, row.HolderID, dependencies)
 		if err != nil {
 			return nil, err
 		}
@@ -135,7 +136,7 @@ func environmentFindings(ctx context.Context, db *store.Store, dependencies type
 	return findings, nil
 }
 
-func orphanFindings(ctx context.Context, orchDir types.OrchDir, db *store.Store, dependencies types.DeclaredVsRealityDependencies) ([]string, error) {
+func orphanFindings(ctx context.Context, thisHost hosts.Here, orchDir types.OrchDir, db *store.Store, dependencies types.DeclaredVsRealityDependencies) ([]string, error) {
 	rows, err := db.OpenOrphanRows(ctx)
 	if err != nil {
 		return nil, err
@@ -145,14 +146,14 @@ func orphanFindings(ctx context.Context, orchDir types.OrchDir, db *store.Store,
 		if !row.SpawnerID.Set {
 			continue
 		}
-		agentAlive, err := recordedProcessAlive(ctx, orchDir, db, row.AgentID, dependencies)
+		agentAlive, err := recordedProcessAlive(ctx, thisHost, orchDir, db, row.AgentID, dependencies)
 		if err != nil {
 			return nil, err
 		}
 		if !agentAlive {
 			continue
 		}
-		spawnerAlive, err := recordedProcessAlive(ctx, orchDir, db, types.AgentId(row.SpawnerID.Value), dependencies)
+		spawnerAlive, err := recordedProcessAlive(ctx, thisHost, orchDir, db, types.AgentId(row.SpawnerID.Value), dependencies)
 		if err != nil {
 			return nil, err
 		}
@@ -199,7 +200,7 @@ func nullableText(value orchd.Optional[string]) string {
 
 // checkDeclaredVsReality compares recorded state with the process, plexer, and harness facts that
 // can be observed now.
-func checkDeclaredVsReality(ctx context.Context, liveness *processplace.Liveness, backends *registry.Registry, orchDir types.OrchDir, db *store.Store, dependencies *types.DeclaredVsRealityDependencies) (types.CheckResult, error) {
+func checkDeclaredVsReality(ctx context.Context, thisHost hosts.Here, liveness *processplace.Liveness, backends *registry.Registry, orchDir types.OrchDir, db *store.Store, dependencies *types.DeclaredVsRealityDependencies) (types.CheckResult, error) {
 	c := check{"declared-vs-reality", "Declared vs reality"}
 	if _, err := os.Stat(store.DatabasePath(orchDir)); os.IsNotExist(err) {
 		return c.verdict(nil, "no store to compare"), nil
@@ -210,7 +211,7 @@ func checkDeclaredVsReality(ctx context.Context, liveness *processplace.Liveness
 	if dependencies != nil {
 		selected = *dependencies
 	}
-	lease, err := leaseFindings(ctx, orchDir, db, selected)
+	lease, err := leaseFindings(ctx, thisHost, orchDir, db, selected)
 	if err != nil {
 		return types.CheckResult{}, err
 	}
@@ -218,7 +219,7 @@ func checkDeclaredVsReality(ctx context.Context, liveness *processplace.Liveness
 	if err != nil {
 		return types.CheckResult{}, err
 	}
-	orphan, err := orphanFindings(ctx, orchDir, db, selected)
+	orphan, err := orphanFindings(ctx, thisHost, orchDir, db, selected)
 	if err != nil {
 		return types.CheckResult{}, err
 	}

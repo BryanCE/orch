@@ -89,7 +89,7 @@ describe("orch bridge links", () => {
     seedStatus(orchDir, key, { key, agent: "pi", state: "working" });
     const deliveries = attachMessageLink(orchDir, key);
     const id = "dispatch-1";
-    insertOutboxMessage(orchDir, { id, target: key, payload: { action: "dispatch", text: "hello" } });
+    insertOutboxMessage(orchDir, { createdAt: Date.now(), id, target: key, payload: { action: "dispatch", text: "hello" } });
 
     await deliverOutboxMessage(orchDir, id, outboxDeps(orchDir));
 
@@ -111,7 +111,7 @@ describe("orch bridge links", () => {
       label: "pi session", host: hostIdentity(), now: Date.now(),
     }).id;
     const id = "message-session-1";
-    insertOutboxMessage(orchDir, { id, target: key, payload: { action: "message", from: "wkey", sender: "w", text: "hi" } });
+    insertOutboxMessage(orchDir, { createdAt: Date.now(), id, target: key, payload: { action: "message", from: "wkey", sender: "w", text: "hi" } });
 
     await deliverOutboxMessage(orchDir, id, outboxDeps(orchDir));
 
@@ -126,7 +126,7 @@ describe("orch bridge links", () => {
     seedAgent(key, { spawnedBy: "orch1" }, orchDir);
     seedLiveProcess(orchDir, key);
     const id = "message-spawned-1";
-    insertOutboxMessage(orchDir, { id, target: key, payload: { action: "message", from: "wkey", sender: "w", text: "hi" } });
+    insertOutboxMessage(orchDir, { createdAt: Date.now(), id, target: key, payload: { action: "message", from: "wkey", sender: "w", text: "hi" } });
 
     await deliverOutboxMessage(orchDir, id, outboxDeps(orchDir));
 
@@ -148,7 +148,7 @@ describe("orch bridge links", () => {
     const orchDir = tempOrchDir();
     seedMailPack(orchDir);
     const id = "mail-up-prompt";
-    insertOutboxMessage(orchDir, { id, target: "orch1", payload: { action: "message", from: "w1", sender: "w1", text: "done" } });
+    insertOutboxMessage(orchDir, { createdAt: Date.now(), id, target: "orch1", payload: { action: "message", from: "w1", sender: "w1", text: "done" } });
 
     await deliverOutboxMessage(orchDir, id, outboxDeps(orchDir, { mail: { to_spawner: "prompt", to_worker: "events" } }));
 
@@ -159,7 +159,7 @@ describe("orch bridge links", () => {
     const orchDir = tempOrchDir();
     seedMailPack(orchDir);
     const id = "mail-up-events";
-    insertOutboxMessage(orchDir, { id, target: "orch1", payload: { action: "message", from: "w1", sender: "w1", text: "done" } });
+    insertOutboxMessage(orchDir, { createdAt: Date.now(), id, target: "orch1", payload: { action: "message", from: "w1", sender: "w1", text: "done" } });
 
     await deliverOutboxMessage(orchDir, id, outboxDeps(orchDir, { mail: { to_spawner: "events", to_worker: "prompt" } }));
 
@@ -172,7 +172,7 @@ describe("orch bridge links", () => {
     placeAgent("orch1", { backend: "headless", handle: "pane-orch1" }, orchDir);
     const backend = new FakePanedBackend({ panes: [fakePane("pane-orch1", { focused: true })] });
     const id = "mail-up-focused";
-    insertOutboxMessage(orchDir, { id, target: "orch1", payload: { action: "message", from: "w1", sender: "w1", text: "done" } });
+    insertOutboxMessage(orchDir, { createdAt: Date.now(), id, target: "orch1", payload: { action: "message", from: "w1", sender: "w1", text: "done" } });
 
     await withRegisteredBackendAsync(backend, () => deliverOutboxMessage(orchDir, id, outboxDeps(orchDir, { mail: { to_spawner: "prompt-unless-focused", to_worker: "events" } }, ["orch1"])));
 
@@ -185,7 +185,7 @@ describe("orch bridge links", () => {
     placeAgent("orch1", { backend: "headless", handle: "pane-orch1" }, orchDir);
     const backend = new FakePanedBackend({ panes: [fakePane("pane-orch1", { focused: true })] });
     const id = "mail-up-focused-unwatched";
-    insertOutboxMessage(orchDir, { id, target: "orch1", payload: { action: "message", from: "w1", sender: "w1", text: "done" } });
+    insertOutboxMessage(orchDir, { createdAt: Date.now(), id, target: "orch1", payload: { action: "message", from: "w1", sender: "w1", text: "done" } });
 
     await withRegisteredBackendAsync(backend, () => deliverOutboxMessage(orchDir, id, outboxDeps(orchDir, { mail: { to_spawner: "prompt-unless-focused", to_worker: "events" } })));
 
@@ -221,7 +221,7 @@ describe("orch bridge links", () => {
   test("peer mail typed into an orch that watches nothing says how to keep talking", async () => {
     const orchDir = tempOrchDir();
     const { web, api, deliveries } = seedPeerOrchs(orchDir);
-    insertOutboxMessage(orchDir, { id: "peer-unwatched", target: api, payload: { action: "message", from: web, sender: web, text: "hi" } });
+    insertOutboxMessage(orchDir, { createdAt: Date.now(), id: "peer-unwatched", target: api, payload: { action: "message", from: web, sender: web, text: "hi" } });
 
     await deliverOutboxMessage(orchDir, "peer-unwatched", outboxDeps(orchDir, { mail: { to_orch: "prompt" } }));
 
@@ -231,7 +231,7 @@ describe("orch bridge links", () => {
   test("peer mail typed into an orch that watches says only how to reply", async () => {
     const orchDir = tempOrchDir();
     const { web, api, deliveries } = seedPeerOrchs(orchDir);
-    insertOutboxMessage(orchDir, { id: "peer-watched", target: api, payload: { action: "message", from: web, sender: web, text: "hi" } });
+    insertOutboxMessage(orchDir, { createdAt: Date.now(), id: "peer-watched", target: api, payload: { action: "message", from: web, sender: web, text: "hi" } });
 
     await deliverOutboxMessage(orchDir, "peer-watched", outboxDeps(orchDir, { mail: { to_orch: "prompt" } }, [api]));
 
@@ -245,7 +245,7 @@ describe("orch bridge links", () => {
     placeAgent("orch1", { backend: "headless", handle: "pane-orch1" }, orchDir);
     const backend = new FakePanedBackend({ panes: [fakePane("pane-orch1", { focused: true })] });
     const id = "mail-up-focused-prompt";
-    insertOutboxMessage(orchDir, { id, target: "orch1", payload: { action: "message", from: "w1", sender: "w1", text: "done" } });
+    insertOutboxMessage(orchDir, { createdAt: Date.now(), id, target: "orch1", payload: { action: "message", from: "w1", sender: "w1", text: "done" } });
 
     await withRegisteredBackendAsync(backend, () => deliverOutboxMessage(orchDir, id, outboxDeps(orchDir, { mail: { to_spawner: "prompt", to_worker: "events" } })));
 
@@ -258,7 +258,7 @@ describe("orch bridge links", () => {
     placeAgent("orch1", { backend: "headless", handle: "pane-orch1" }, orchDir);
     const backend = new FakePanedBackend({ panes: [fakePane("pane-orch1", { focused: false })] });
     const id = "mail-up-unfocused";
-    insertOutboxMessage(orchDir, { id, target: "orch1", payload: { action: "message", from: "w1", sender: "w1", text: "done" } });
+    insertOutboxMessage(orchDir, { createdAt: Date.now(), id, target: "orch1", payload: { action: "message", from: "w1", sender: "w1", text: "done" } });
 
     await withRegisteredBackendAsync(backend, () => deliverOutboxMessage(orchDir, id, outboxDeps(orchDir, { mail: { to_spawner: "prompt-unless-focused", to_worker: "events" } })));
 
@@ -269,7 +269,7 @@ describe("orch bridge links", () => {
     const orchDir = tempOrchDir();
     seedMailPack(orchDir);
     const id = "mail-down-prompt";
-    insertOutboxMessage(orchDir, { id, target: "w1", payload: { action: "message", from: "orch1", sender: "orch1", text: "look again" } });
+    insertOutboxMessage(orchDir, { createdAt: Date.now(), id, target: "w1", payload: { action: "message", from: "orch1", sender: "orch1", text: "look again" } });
 
     await deliverOutboxMessage(orchDir, id, outboxDeps(orchDir, { mail: { to_spawner: "events", to_worker: "prompt" } }));
 
@@ -280,7 +280,7 @@ describe("orch bridge links", () => {
     const orchDir = tempOrchDir();
     seedMailPack(orchDir);
     const id = "mail-down-events";
-    insertOutboxMessage(orchDir, { id, target: "w1", payload: { action: "message", from: "orch1", sender: "orch1", text: "look again" } });
+    insertOutboxMessage(orchDir, { createdAt: Date.now(), id, target: "w1", payload: { action: "message", from: "orch1", sender: "orch1", text: "look again" } });
 
     await deliverOutboxMessage(orchDir, id, outboxDeps(orchDir, { mail: { to_spawner: "prompt", to_worker: "events" } }));
 
@@ -329,7 +329,7 @@ describe("orch bridge links", () => {
     seedAgent("orch1", {}, orchDir);
     seedAgent("w1", { spawnedBy: "orch1" }, orchDir);
     const id = "mail-up-dead";
-    insertOutboxMessage(orchDir, { id, target: "orch1", payload: { action: "message", from: "w1", sender: "w1", text: "done" } });
+    insertOutboxMessage(orchDir, { createdAt: Date.now(), id, target: "orch1", payload: { action: "message", from: "w1", sender: "w1", text: "done" } });
 
     await deliverOutboxMessage(orchDir, id, outboxDeps(orchDir, { mail: { to_spawner: "events", to_worker: "events" } }));
 
@@ -342,7 +342,7 @@ describe("orch bridge links", () => {
     writeSettingsFixture(orchDir);
     seedAgent(key, {}, orchDir);
     const id = "message-session-2";
-    insertOutboxMessage(orchDir, { id, target: key, payload: { action: "message", from: "wkey", sender: "w", text: "hi" } });
+    insertOutboxMessage(orchDir, { createdAt: Date.now(), id, target: key, payload: { action: "message", from: "wkey", sender: "w", text: "hi" } });
 
     await deliverOutboxMessage(orchDir, id, outboxDeps(orchDir));
 

@@ -4,7 +4,6 @@ import (
 	"context"
 	"sync"
 
-	"github.com/BryanCE/orch/packages/orch-go/internal/hosts"
 	"github.com/BryanCE/orch/packages/orch-go/internal/orchd"
 	"github.com/BryanCE/orch/packages/orch-go/internal/policy"
 	"github.com/BryanCE/orch/packages/orch-go/internal/presence"
@@ -54,7 +53,7 @@ func (cache *capacityCache) HeldCapacity(ctx context.Context, settings *types.Or
 	for id, entry := range entries {
 		presenceByID[id] = &entry
 	}
-	host, err := hosts.HostIdentity()
+	host, err := cache.book.Here().Identity()
 	if err != nil {
 		return policy.HeldCapacity{}, err
 	}

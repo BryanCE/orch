@@ -31,17 +31,6 @@ type rule struct {
 	seam    string
 }
 
-// testSupport are the packages that stand up a whole orchd or a child process for tests: test roots.
-var testSupport = []string{"internal/daemon/server/servertest/", "internal/processidentity/processtest/"}
-
-var rules = []rule{
-	{dirs: []string{"internal"}, refused: writeAroundOut, seam: "the out its caller passes"},
-	{dirs: []string{"internal"}, shells: append([]string{"internal/machine/"}, testSupport...), refused: machineRead, seam: "machine.Facts"},
-	{dirs: []string{"internal"}, shells: append([]string{"internal/run/", "internal/pty/"}, testSupport...), refused: processStart, seam: "the runner its root passes"},
-	{dirs: []string{"internal"}, shells: testSupport, refused: rootContext, seam: "the caller's ctx"},
-	{dirs: []string{"internal"}, refused: globalOutput, seam: "an out its caller passes"},
-}
-
 // printers are the fmt functions that write to os.Stdout without naming it.
 var printers = []string{"Print", "Printf", "Println"}
 
@@ -50,9 +39,6 @@ var writers = map[string][]string{
 	"fmt": {"Fprint", "Fprintf", "Fprintln"},
 	"io":  {"WriteString"},
 }
-
-// machineReads are the functions that read the machine; machine.Facts carries each one.
-var machineReads = map[string][]string{"os": {"Getenv", "LookupEnv", "Environ", "Hostname"}, "time": {"Now", "Since"}}
 
 func main() {
 	failures, err := check(".")
@@ -72,6 +58,16 @@ func main() {
 
 // check returns one line for each node under root that one rule refuses.
 func check(root string) ([]string, error) {
+	// testSupport are the packages that stand up a whole orchd or a child process for tests: test roots.
+	testSupport := []string{"internal/daemon/server/servertest/", "internal/processidentity/processtest/", "internal/hosts/hoststest/", "internal/machine/machinetest/"}
+	rules := []rule{
+		{dirs: []string{"internal"}, refused: writeAroundOut, seam: "the out its caller passes"},
+		{dirs: []string{"internal"}, shells: append([]string{"internal/machine/"}, testSupport...), refused: memberUse(map[string][]string{"os": {"Getenv", "LookupEnv", "Environ", "Hostname"}, "time": {"Now", "Since"}}), seam: "machine.Facts"},
+		{dirs: []string{"internal"}, shells: append([]string{"internal/run/", "internal/pty/"}, testSupport...), refused: memberUse(map[string][]string{"exec": {"Command", "CommandContext"}}), seam: "the runner its root passes"},
+		{dirs: []string{"internal"}, shells: testSupport, refused: memberUse(map[string][]string{"context": {"Background", "TODO"}}), seam: "the caller's ctx"},
+		{dirs: []string{"internal"}, refused: globalOutput, seam: "an out its caller passes"},
+		{dirs: []string{"internal", "cmd", "tools"}, refused: contextNotFirst, seam: "Go's ctx-first order"},
+	}
 	var failures []string
 	for _, each := range rules {
 		for _, dir := range each.dirs {
@@ -151,45 +147,31 @@ func writeOf(node ast.Node) string {
 	return ""
 }
 
-// machineRead names the os read of the machine a call makes, or returns "".
-func machineRead(node ast.Node) (string, ast.Node) {
-	call, isCall := node.(*ast.CallExpr)
-	if !isCall {
-		return "", node
-	}
-	for pkg, names := range machineReads {
-		for _, name := range names {
-			if isPackageMember(call.Fun, pkg, name) {
-				return pkg + "." + name, node
+// memberUse refuses each use of one of members, called or passed on as a value: pkg.name.
+func memberUse(members map[string][]string) func(node ast.Node) (string, ast.Node) {
+	return func(node ast.Node) (string, ast.Node) {
+		selector, isSelector := node.(*ast.SelectorExpr)
+		if !isSelector {
+			return "", node
+		}
+		for pkg, names := range members {
+			if slices.Contains(names, selector.Sel.Name) && isPackageMember(selector, pkg, selector.Sel.Name) {
+				return pkg + "." + selector.Sel.Name, node
 			}
 		}
-	}
-	return "", node
-}
-
-// processStart names the exec call that starts a process, or returns "".
-func processStart(node ast.Node) (string, ast.Node) {
-	call, isCall := node.(*ast.CallExpr)
-	if !isCall {
 		return "", node
 	}
-	for _, name := range []string{"Command", "CommandContext"} {
-		if isPackageMember(call.Fun, "exec", name) {
-			return "exec." + name, node
-		}
-	}
-	return "", node
 }
 
-// rootContext names a context made from nothing below main, or returns "".
-func rootContext(node ast.Node) (string, ast.Node) {
-	call, isCall := node.(*ast.CallExpr)
-	if !isCall {
+// contextNotFirst names a function that takes its context.Context after another parameter, or returns "".
+func contextNotFirst(node ast.Node) (string, ast.Node) {
+	declaration, isDeclaration := node.(*ast.FuncDecl)
+	if !isDeclaration {
 		return "", node
 	}
-	for _, name := range []string{"Background", "TODO"} {
-		if isPackageMember(call.Fun, "context", name) {
-			return "context." + name, node
+	for index, field := range declaration.Type.Params.List {
+		if index > 0 && isPackageMember(field.Type, "context", "Context") {
+			return "the context parameter of " + declaration.Name.Name + " after another parameter", field
 		}
 	}
 	return "", node
@@ -217,7 +199,11 @@ func globalOutput(node ast.Node) (string, ast.Node) {
 			continue
 		}
 		for _, spec := range general.Specs {
-			if name := outputVariable(spec.(*ast.ValueSpec)); name != "" {
+			value, isValue := spec.(*ast.ValueSpec)
+			if !isValue {
+				continue
+			}
+			if name := outputVariable(value); name != "" {
 				return "the package variable " + name + " = output.New(...)", spec
 			}
 		}

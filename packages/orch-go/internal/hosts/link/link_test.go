@@ -11,6 +11,7 @@ import (
 	"testing"
 	"time"
 
+	"github.com/BryanCE/orch/packages/orch-go/internal/hosts/hoststest"
 	"github.com/BryanCE/orch/packages/orch-go/internal/hosts/link"
 	"github.com/BryanCE/orch/packages/orch-go/internal/log/logtest"
 	"github.com/BryanCE/orch/packages/orch-go/internal/orchd"
@@ -141,7 +142,7 @@ func startFar(t *testing.T) (*link.HostLinks, *link.HostLink, *farSide) {
 	if err != nil {
 		t.Fatalf("open store: %v", err)
 	}
-	t.Cleanup(func() { _ = st.Close() })
+	t.Cleanup(func() { _ = st.Close(t.Context()) })
 	far := newFarSide()
 	far.run("h-far")
 	settings := func() types.GlobalSettings {
@@ -160,7 +161,7 @@ func startFar(t *testing.T) (*link.HostLinks, *link.HostLink, *farSide) {
 			},
 		}
 	}
-	links := link.NewHostLinks(ctx, "test-orch", st, settings, logtest.Discard{}, func() time.Time { return time.UnixMilli(0) }, func(types.LinkedHost, types.NotifyEvent) {}, func(types.LinkedHost, []orchd.StatusRow, int64) {}, func(string) {})
+	links := link.NewHostLinks(ctx, hoststest.Here(t), "test-orch", st, settings, logtest.Discard{}, func() time.Time { return time.UnixMilli(0) }, func(types.LinkedHost, types.NotifyEvent) {}, func(types.LinkedHost, []orchd.StatusRow, int64) {}, func(string) {})
 	links.SetSpawn(func(types.OrchDir, types.HostSettings, types.OrchSettingsLinks, []string) (link.LinkProcess, error) {
 		return far, nil
 	})

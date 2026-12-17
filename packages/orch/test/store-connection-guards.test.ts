@@ -169,7 +169,7 @@ describe("a slave never reaps or recreates the store", () => {
 
     // No [LAUNCH_ENV]: this is the user, and the living agent's identity is
     // still not collateral.
-    const message = refusalMessage(() => assertStoreRecreatable(dir));
+    const message = refusalMessage(() => assertStoreRecreatable((name) => process.env[name], dir));
 
     expect(message).toMatch(/live/i);
     expect(message).toContain("worker");
@@ -189,7 +189,7 @@ describe("a slave never reaps or recreates the store", () => {
     const holders = livePresenceHolders(dir);
     expect(holders.workers).toEqual([]);
     expect([...holders.registered].sort()).toEqual([operator, session].sort());
-    expect(() => assertStoreRecreatable(dir)).not.toThrow();
+    expect(() => assertStoreRecreatable((name) => process.env[name], dir)).not.toThrow();
   });
 
   test("the user may recreate once nothing is live", () => {
@@ -199,7 +199,7 @@ describe("a slave never reaps or recreates the store", () => {
     // Same unparseable id, dead pid: still not a live holder.
     seedAgent("herdr~w1~dead", { adapter: "pi" }, dir);
 
-    expect(() => assertStoreRecreatable(dir)).not.toThrow();
+    expect(() => assertStoreRecreatable((name) => process.env[name], dir)).not.toThrow();
   });
 
   test("a spawned agent is refused a recreate even with nothing live", () => {
@@ -208,6 +208,6 @@ describe("a slave never reaps or recreates the store", () => {
     closeAllStores();
     exportSpawnedIdentity();
 
-    expect(refusalMessage(() => assertStoreRecreatable(dir))).toMatch(/spawned agent/i);
+    expect(refusalMessage(() => assertStoreRecreatable((name) => process.env[name], dir))).toMatch(/spawned agent/i);
   });
 });

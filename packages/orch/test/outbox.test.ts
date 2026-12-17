@@ -42,8 +42,8 @@ describe("outbox delivery", () => {
 
   test("checks one message's pending state without scanning the outbox", () => {
     const orchDir = fixture();
-    insertOutboxMessage(orchDir, { id: "delivered", target: "agent:delivered", payload: message("x") });
-    insertOutboxMessage(orchDir, { id: "pending", target: "agent:pending", payload: message("y") });
+    insertOutboxMessage(orchDir, { createdAt: Date.now(), id: "delivered", target: "agent:delivered", payload: message("x") });
+    insertOutboxMessage(orchDir, { createdAt: Date.now(), id: "pending", target: "agent:pending", payload: message("y") });
     markOutboxDelivered(orchDir, "delivered");
 
     expect(outboxMessageUnsent(orchDir, "delivered")).toBe(false);

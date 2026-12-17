@@ -74,7 +74,7 @@ describe("skill store and harness links", () => {
     installSkills({ store, link: [] }, pkgRoot);
     mkdirSync(join(harness, "orch"), { recursive: true });
 
-    const result = checkSkillLinks(fileSettingsManager(orchDir).current(), pkgRoot);
+    const result = checkSkillLinks(fileSettingsManager(orchDir, Date.now).current(), pkgRoot);
 
     expect(result.status).toBe("warn");
     expect(result.detail).toContain("is a real directory, not a link into the store");
@@ -90,7 +90,7 @@ describe("skill store and harness links", () => {
     installSkills({ store, link: [harness] }, pkgRoot);
     writeFileSync(join(pkgRoot, "skills", "orch", "SKILL.md"), "newer build\n");
 
-    const stale = checkSkillLinks(fileSettingsManager(orchDir).current(), pkgRoot);
+    const stale = checkSkillLinks(fileSettingsManager(orchDir, Date.now).current(), pkgRoot);
     expect(stale.status).toBe("warn");
     expect(stale.detail).toContain("is stale");
     if (!stale.fix) throw new Error("a stale store must carry a fix");
@@ -99,7 +99,7 @@ describe("skill store and harness links", () => {
     stale.fix.apply();
 
     expect(readFileSync(join(harness, "orch", "SKILL.md"), "utf8")).toBe("newer build\n");
-    expect(checkSkillLinks(fileSettingsManager(orchDir).current(), pkgRoot).status).toBe("ok");
+    expect(checkSkillLinks(fileSettingsManager(orchDir, Date.now).current(), pkgRoot).status).toBe("ok");
   });
 
   test("doctor passes once every harness dir links into the store", () => {
@@ -110,13 +110,13 @@ describe("skill store and harness links", () => {
     writeSettingsFixture(orchDir, { skills: { install: true, store, link: [harness] } });
     installSkills({ store, link: [harness] }, pkgRoot);
 
-    expect(checkSkillLinks(fileSettingsManager(orchDir).current(), pkgRoot).status).toBe("ok");
+    expect(checkSkillLinks(fileSettingsManager(orchDir, Date.now).current(), pkgRoot).status).toBe("ok");
   });
 
   test("doctor skips when the user turned the skill install off", () => {
     const orchDir = makeOrchDir("orch-skill-dir-");
     writeSettingsFixture(orchDir, { skills: { install: false } });
 
-    expect(checkSkillLinks(fileSettingsManager(orchDir).current()).status).toBe("skip");
+    expect(checkSkillLinks(fileSettingsManager(orchDir, Date.now).current()).status).toBe("skip");
   });
 });

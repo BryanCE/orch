@@ -1,9 +1,11 @@
 package admission_test
 
 import (
-	"github.com/BryanCE/orch/packages/orch-go/internal/daemon/server/spawn/admission"
 	"strings"
 	"testing"
+
+	"github.com/BryanCE/orch/packages/orch-go/internal/daemon/server/spawn/admission"
+	"github.com/BryanCE/orch/packages/orch-go/internal/hosts/hoststest"
 
 	"github.com/BryanCE/orch/packages/orch-go/internal/orchd"
 	"github.com/BryanCE/orch/packages/orch-go/internal/protocol/wire"
@@ -53,7 +55,7 @@ func TestSpawnPolicyErrorDepth(t *testing.T) {
 		"child": {Id: "child", SpawnedBy: orchd.Some(parent)},
 	}
 	spawner := "child"
-	refused, err := admission.SpawnPolicyError(settings, orchd.Optional[string]{}, 1, views, nil, orchd.Some(spawner))
+	refused, err := admission.SpawnPolicyError(hoststest.Here(t), settings, orchd.Optional[string]{}, 1, views, nil, orchd.Some(spawner))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -63,7 +65,7 @@ func TestSpawnPolicyErrorDepth(t *testing.T) {
 }
 
 func TestAssertSpawnPolicyAllowsBareOperator(t *testing.T) {
-	if err := admission.AssertSpawnPolicy(settingsWithFleet(), orchd.Optional[string]{}, 1, nil, nil, orchd.Optional[string]{}); err != nil {
+	if err := admission.AssertSpawnPolicy(hoststest.Here(t), settingsWithFleet(), orchd.Optional[string]{}, 1, nil, nil, orchd.Optional[string]{}); err != nil {
 		t.Fatalf("operator spawn: %v", err)
 	}
 }
@@ -80,11 +82,11 @@ func TestClaimSpawnNames(t *testing.T) {
 
 func TestAdmitSpawnRefusesInvalidPrefix(t *testing.T) {
 	settings := types.SpawnSettings{Prefix: "Not Valid", Host: &types.SpawnHost{Name: "far"}}
-	if err := admission.AdmitSpawn(settings); err == nil {
+	if err := admission.AdmitSpawn(hoststest.Here(t), settings); err == nil {
 		t.Fatal("want a refusal")
 	}
 	settings.Prefix = "valid"
-	if err := admission.AdmitSpawn(settings); err != nil {
+	if err := admission.AdmitSpawn(hoststest.Here(t), settings); err != nil {
 		t.Fatalf("valid prefix on a linked host: %v", err)
 	}
 }

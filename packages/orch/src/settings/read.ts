@@ -1,3 +1,4 @@
+import type { Machine } from "../machine.ts";
 import * as filesystem from "node:fs";
 import { z } from "zod";
 // settings.ts is a leaf module imported during almost every module graph's init
@@ -271,8 +272,8 @@ export function matchesModelPattern(patterns: readonly string[], bareModel: stri
  * to outrank the file the user actually wrote.
  */
 /** ORCH_LOG_LEVEL outranks the file; an unrecognised env value does not. */
-export function logLevelFor(settings: Pick<TunedSettings, "logging">): LogLevel {
-  const env = process.env.ORCH_LOG_LEVEL;
+export function logLevelFor(getenv: Machine["getenv"], settings: Pick<TunedSettings, "logging">): LogLevel {
+  const env = getenv("ORCH_LOG_LEVEL");
   if (env !== undefined && isLogLevel(env)) return env;
   return settings.logging.level;
 }

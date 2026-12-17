@@ -110,9 +110,6 @@ func runtimeResolver(observations types.RuntimeObservations, getenv func(string)
 	if observations.Resolve != nil {
 		return observations.Resolve
 	}
-	if getenv == nil {
-		getenv = os.Getenv
-	}
 	return func(bin string) *string {
 		found, exists := util.BinaryPath(getenv, bin, string(host.HostOsCurrent()))
 		if !exists {

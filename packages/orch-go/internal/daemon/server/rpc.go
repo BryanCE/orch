@@ -538,7 +538,7 @@ func (s *rpcServer) detachConnectionBridge(state *connectionState) {
 
 // bridgeLink builds the link for one agent: its bridge takes what the agent's harness extension takes.
 func (s *rpcServer) bridgeLink(key string, push func(orchd.BridgeDelivery), closeFn func()) (*serverLink, error) {
-	canonical, err := links.NormalizeControlTarget(s.ctx, s.database(), s.state.Presence, key)
+	canonical, err := links.NormalizeControlTarget(s.ctx, s.state.Here, s.database(), s.state.Presence, key)
 	if err != nil {
 		return nil, err
 	}
@@ -617,7 +617,7 @@ func (s *rpcServer) attachRequest(w *socketWriter, state *connectionState, reque
 // monitorEntry is the monitor line an event renders for this watcher, or false when its scope or monitor
 // states leave it out. Scope is resolved anew for every event, including replay: a caller can register or move while watching.
 func (s *rpcServer) monitorEntry(caller orchd.Caller, buffered types.BufferedEvent) (orchd.MonitorEntry, bool) {
-	callerSelf, err := selfhandler.CallerSelf(s.ctx, s.database(), s.state.Presence, struct {
+	callerSelf, err := selfhandler.CallerSelf(s.ctx, s.state.Here, s.database(), s.state.Presence, struct {
 		Caller orchd.Caller `json:"caller"`
 	}{Caller: caller})
 	if err != nil {
@@ -998,7 +998,7 @@ func (s *rpcServer) subscribeRequest(w *socketWriter, state *connectionState, re
 	}
 	var watcher types.AgentId
 	if params.Caller != nil {
-		selfIdentity, err := selfid.SelfIdentityOf(s.ctx, s.database(), *params.Caller)
+		selfIdentity, err := selfid.SelfIdentityOf(s.ctx, s.state.Here, s.database(), *params.Caller)
 		if err != nil {
 			answer(w, state, wire.ErrorResponse(request.ID, "HANDLER_ERROR", err.Error()))
 			return false
@@ -1301,7 +1301,7 @@ func StartRpcServer(ctx context.Context, state *DaemonState, handlers types.RpcH
 			watches:       make(map[*socketWriter]*watchState),
 			connections:   make(map[*socketWriter]func()),
 			monitor:       monitorOf(state, options),
-			greeting:      greetingOf(options),
+			greeting:      greetingOf(options, state.Here),
 		},
 	}
 	s.bus = createEventBus()
@@ -1442,7 +1442,7 @@ func (s *rpcServer) Watching(agentID types.AgentId) bool {
 	}
 	s.shared.mu.Unlock()
 	for _, watch := range watches {
-		callerSelf, err := selfhandler.CallerSelf(s.ctx, s.database(), s.state.Presence, struct {
+		callerSelf, err := selfhandler.CallerSelf(s.ctx, s.state.Here, s.database(), s.state.Presence, struct {
 			Caller orchd.Caller `json:"caller"`
 		}{Caller: watch.caller})
 		if err == nil && callerSelf.Id.Set && callerSelf.Id.Value == string(agentID) {
@@ -1488,9 +1488,9 @@ func monitorOf(state *DaemonState, options types.RpcServerOptions) func() types.
 }
 
 // greetingOf reads the greeting this host answers a peer's peer-hello with: the option's, else this host's own.
-func greetingOf(options types.RpcServerOptions) func() (types.HostGreeting, error) {
+func greetingOf(options types.RpcServerOptions, thisHost hosts.Here) func() (types.HostGreeting, error) {
 	if options.Greeting == nil {
-		return hosts.HostGreeting
+		return func() (types.HostGreeting, error) { return hosts.HostGreeting(thisHost) }
 	}
 	return func() (types.HostGreeting, error) {
 		return options.Greeting(), nil

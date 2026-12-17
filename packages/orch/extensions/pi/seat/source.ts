@@ -12,7 +12,6 @@
 import { errorMessage } from "orch/core/util.ts";
 import { Context, Effect, Layer, Stream } from "effect";
 import { subscribeEvents } from "orch/core/daemon/client/rpc.ts";
-import { callerCredential } from "orch/core/identity/credential.ts";
 import { sendPeerMessage } from "orch/core/agent/peers.ts";
 import { NOTIFY_EVENT } from "orch/core/protocol/notify.ts";
 import { PackAbortError, PackSendError, transitionName } from "./domain.ts";
@@ -63,7 +62,7 @@ function makePackSource(config: PackSourceConfig): PackSourceShape {
     abort(key: string) {
       return Effect.tryPromise({
         try: async () => {
-          const outcome = await config.daemon.ask("abort", { target: key, caller: callerCredential() });
+          const outcome = await config.daemon.ask("abort", { target: key, caller: config.daemon.caller() });
           if (outcome === undefined) throw new Error(`orchd did not abort ${key}`);
           if (outcome.outcome === "answer") throw new Error(outcome.text);
         },
@@ -71,7 +70,7 @@ function makePackSource(config: PackSourceConfig): PackSourceShape {
       });
     },
     async readSession(key: string): Promise<SessionRead | undefined> {
-      const answer = await config.daemon.ask("agent-read", { caller: callerCredential(), key, read: { kind: "session" } });
+      const answer = await config.daemon.ask("agent-read", { caller: config.daemon.caller(), key, read: { kind: "session" } });
       if (answer?.reading.kind !== "session") return undefined;
       return { host: answer.host, lookup: answer.reading.lookup };
     },

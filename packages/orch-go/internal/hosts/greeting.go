@@ -7,8 +7,8 @@ import (
 )
 
 // HostGreeting reports which host and orch build answers on this side of a link.
-func HostGreeting() (orchd.HostGreeting, error) {
-	host, err := HostIdentity()
+func HostGreeting(thisHost Here) (orchd.HostGreeting, error) {
+	host, err := thisHost.Identity()
 	if err != nil {
 		return orchd.HostGreeting{}, err
 	}

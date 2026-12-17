@@ -18,22 +18,22 @@ function withLaunchEnv(value: string | undefined, body: () => void): void {
 
 test("an unset launch credential is absent", () => {
   withLaunchEnv(undefined, () => {
-    expect(readLaunchCredential()).toEqual({ kind: "absent" });
-    expect(launchCredential()).toBeNull();
+    expect(readLaunchCredential((name: string) => process.env[name])).toEqual({ kind: "absent" });
+    expect(launchCredential((name: string) => process.env[name])).toBeNull();
   });
 });
 
 test("a minted launch credential is accepted", () => {
   const id = mintAgentId();
   withLaunchEnv(id, () => {
-    expect(readLaunchCredential()).toEqual({ kind: "ok", id });
-    expect(launchCredential()).toBe(id);
+    expect(readLaunchCredential((name: string) => process.env[name])).toEqual({ kind: "ok", id });
+    expect(launchCredential((name: string) => process.env[name])).toBe(id);
   });
 });
 
 test("a malformed launch credential is refused, never exited", () => {
   withLaunchEnv("not-an-id", () => {
-    expect(readLaunchCredential()).toEqual({ kind: "malformed", value: "not-an-id" });
-    expect(() => launchCredential()).toThrow(CommandRefusal);
+    expect(readLaunchCredential((name: string) => process.env[name])).toEqual({ kind: "malformed", value: "not-an-id" });
+    expect(() => launchCredential((name: string) => process.env[name])).toThrow(CommandRefusal);
   });
 });

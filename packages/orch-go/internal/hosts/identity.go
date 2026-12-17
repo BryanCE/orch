@@ -2,18 +2,20 @@
 package hosts
 
 import (
+	"context"
 	"crypto/sha256"
 	"encoding/hex"
 	"fmt"
 	"os"
-	"os/exec"
 	"regexp"
 	"runtime"
 	"sort"
 	"strings"
+	"sync"
 
 	"github.com/BryanCE/orch/packages/orch-go/internal/js"
 	"github.com/BryanCE/orch/packages/orch-go/internal/orchd"
+	"github.com/BryanCE/orch/packages/orch-go/internal/run"
 	"github.com/BryanCE/orch/packages/orch-go/internal/types"
 )
 
@@ -32,8 +34,8 @@ func linuxMachineID(paths []string) string {
 	return ""
 }
 
-func commandMachineID(command string, args []string, pattern *regexp.Regexp) (string, error) {
-	output, err := exec.Command(command, args...).Output()
+func commandMachineID(ctx context.Context, runner run.Runner, command string, args []string, pattern *regexp.Regexp) (string, error) {
+	output, err := runner(ctx, run.Command{Name: command, Args: args})
 	if err != nil {
 		return "", err
 	}
@@ -44,8 +46,8 @@ func commandMachineID(command string, args []string, pattern *regexp.Regexp) (st
 	return match[1], nil
 }
 
-func windowsMachineID(command string) (string, error) {
-	return commandMachineID(command, []string{"query", `HKLM\SOFTWARE\Microsoft\Cryptography`, "/v", "MachineGuid"}, machineGuidPattern)
+func windowsMachineID(ctx context.Context, runner run.Runner, command string) (string, error) {
+	return commandMachineID(ctx, runner, command, []string{"query", `HKLM\SOFTWARE\Microsoft\Cryptography`, "/v", "MachineGuid"}, machineGuidPattern)
 }
 
 func publishedHostID(machine string) orchd.HostId {
@@ -53,7 +55,7 @@ func publishedHostID(machine string) orchd.HostId {
 	return orchd.HostId(hex.EncodeToString(sum[:])[:hostIDHexLength])
 }
 
-func machineID(osType types.HostOs) (string, error) {
+func machineID(ctx context.Context, runner run.Runner, osType types.HostOs) (string, error) {
 	switch osType {
 	case types.HostOsLinux:
 		paths := []string{"/etc/machine-id", "/var/lib/dbus/machine-id"}
@@ -63,13 +65,13 @@ func machineID(osType types.HostOs) (string, error) {
 		}
 		return id, nil
 	case types.HostOsWindows:
-		id, err := windowsMachineID("reg")
+		id, err := windowsMachineID(ctx, runner, "reg")
 		if err != nil || id == "" {
 			return "", fmt.Errorf("orch cannot tell which machine this is: the windows machine id is unreadable.")
 		}
 		return id, nil
 	case types.HostOsDarwin:
-		id, err := commandMachineID("ioreg", []string{"-rd1", "-c", "IOPlatformExpertDevice"}, platformUUIDPattern)
+		id, err := commandMachineID(ctx, runner, "ioreg", []string{"-rd1", "-c", "IOPlatformExpertDevice"}, platformUUIDPattern)
 		if err != nil || id == "" {
 			return "", fmt.Errorf("orch cannot tell which machine this is: the darwin machine id is unreadable.")
 		}
@@ -79,16 +81,35 @@ func machineID(osType types.HostOs) (string, error) {
 	}
 }
 
-func isWsl() bool {
-	if os.Getenv("WSL_DISTRO_NAME") != "" {
+func isWsl(getenv func(string) string) bool {
+	if getenv("WSL_DISTRO_NAME") != "" {
 		return true
 	}
 	data, err := os.ReadFile("/proc/version")
 	return err == nil && regexp.MustCompile(`(?i)microsoft|wsl`).MatchString(string(data))
 }
 
-// HostIdentity returns this process's host. Its id is hashed so the raw machine id never leaves the box.
-func HostIdentity() (orchd.HostIdentity, error) {
+// Here is this process's host and the hosts its OS answers for. A root builds it once with Remember.
+type Here struct {
+	identity func() (orchd.HostIdentity, error)
+	box      func() ([]orchd.HostId, error)
+}
+
+// Remember is the Here that reads the machine on its first call and answers that read after.
+func Remember(ctx context.Context, getenv func(string) string, hostname func() (string, error), runner run.Runner) Here {
+	identity := sync.OnceValues(func() (orchd.HostIdentity, error) { return identify(ctx, getenv, hostname, runner) })
+	box := sync.OnceValues(func() ([]orchd.HostId, error) { return boxHostIDs(ctx, identity, getenv, runner) })
+	return Here{identity: identity, box: box}
+}
+
+// Identity is this process's host.
+func (h Here) Identity() (orchd.HostIdentity, error) { return h.identity() }
+
+// BoxIDs is every host whose processes the OS here answers for.
+func (h Here) BoxIDs() ([]orchd.HostId, error) { return h.box() }
+
+// identify reads this process's host. Its id is hashed so the raw machine id never leaves the box.
+func identify(ctx context.Context, getenv func(string) string, hostname func() (string, error), runner run.Runner) (orchd.HostIdentity, error) {
 	var osType types.HostOs
 	switch runtime.GOOS {
 	case "windows":
@@ -100,29 +121,28 @@ func HostIdentity() (orchd.HostIdentity, error) {
 	default:
 		return orchd.HostIdentity{}, fmt.Errorf("unsupported host OS %s", runtime.GOOS)
 	}
-	machine, err := machineID(osType)
+	machine, err := machineID(ctx, runner, osType)
 	if err != nil {
 		return orchd.HostIdentity{}, err
 	}
-	name, err := os.Hostname()
+	name, err := hostname()
 	if err != nil {
 		return orchd.HostIdentity{}, err
 	}
-	if isWsl() {
+	if isWsl(getenv) {
 		name += "-wsl"
 	}
 	return orchd.HostIdentity{Id: publishedHostID(machine), Name: name, Os: osType}, nil
 }
 
-// BoxHostIDs returns the hosts whose processes the OS here answers for.
-func BoxHostIDs() ([]orchd.HostId, error) {
-	identity, err := HostIdentity()
+func boxHostIDs(ctx context.Context, here func() (orchd.HostIdentity, error), getenv func(string) string, runner run.Runner) ([]orchd.HostId, error) {
+	identity, err := here()
 	if err != nil {
 		return nil, err
 	}
 	ids := []orchd.HostId{identity.Id}
-	if isWsl() {
-		if windows, err := windowsMachineID("reg.exe"); err == nil && windows != "" {
+	if isWsl(getenv) {
+		if windows, err := windowsMachineID(ctx, runner, "reg.exe"); err == nil && windows != "" {
 			ids = append(ids, publishedHostID(windows))
 		}
 	}

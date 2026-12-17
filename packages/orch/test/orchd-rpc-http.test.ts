@@ -59,7 +59,7 @@ async function withServer(occupySocket: boolean, run: (dir: OrchDir, server: Rpc
   let server: RpcServer | undefined;
   try {
     if (occupySocket) writeFileSync(join(dir, "orchd.sock"), "occupied");
-    server = await startRpcServer(dir, handlers(), { logger: recordingLogger().logger, monitor });
+    server = await startRpcServer(dir, handlers(), { now: Date.now, logger: recordingLogger().logger, monitor });
     await run(dir, server);
   } finally {
     if (server) await server.close();

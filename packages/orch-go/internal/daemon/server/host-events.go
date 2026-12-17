@@ -131,7 +131,7 @@ func writeAgentActivity(ctx context.Context, state *DaemonState, db *store.Store
 	if err != nil {
 		return err
 	}
-	_, err = WriteAgentState(state, ctx, db, types.AgentId(eventKey(event)), patch, at)
+	_, err = WriteAgentState(ctx, state, db, types.AgentId(eventKey(event)), patch, at)
 	return err
 }
 

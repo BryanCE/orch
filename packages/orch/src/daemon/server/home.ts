@@ -30,7 +30,7 @@ export function homeLabel(name: string): string {
 export async function openHome(request: OpenHomeRequest): Promise<CreatedHome> {
   const { services, subject, plexerId, home, cwd, label, env, grant, actor } = request;
   const created = await home.create(subject, { cwd, label: homeLabel(label), env });
-  recordSubjectHome(services.orchDir, guardOf(services.orchDir, services.settings.current().grants), { subject, plexerId, handle: created.coordinate, grant: grant ?? null, actor });
+  recordSubjectHome(services.orchDir, guardOf(services.orchDir, services.settings.current().grants), { subject, plexerId, handle: created.coordinate, grant: grant ?? null, actor }, services.machine.now());
   return created;
 }
 
@@ -48,9 +48,9 @@ export async function listedHomeHandle(services: DaemonContext, subject: HomeSub
 /** Record a home the caller's plexer opened. A home opened on a human's approval spends that
  *  approval here, by `actor`, in the same transaction as the record, so a home that never opened
  *  costs no grant and a retry finds the approval unspent. */
-function recordSubjectHome(directory: OrchDir, guard: Guard, record: { readonly subject: HomeSubject; readonly plexerId: string; readonly handle: string; readonly grant: GrantAction | null; readonly actor: string | null }): void {
+function recordSubjectHome(directory: OrchDir, guard: Guard, record: { readonly subject: HomeSubject; readonly plexerId: string; readonly handle: string; readonly grant: GrantAction | null; readonly actor: string | null }, now: number): void {
   if (record.grant !== null && !guard.spend(record.grant, record.actor)) {
     throw new Error("the approval to open this home was already spent by another spawn; run the spawn again to ask for a new one");
   }
-  recordHome(directory, record.subject, record.plexerId, record.handle);
+  recordHome(directory, record.subject, record.plexerId, record.handle, now);
 }

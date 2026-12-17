@@ -17,7 +17,7 @@ func TestAnswerNoEnvironmentRole(t *testing.T) {
 	var buffer bytes.Buffer
 	out := output.New(&buffer)
 	index.AnswerNoEnvironmentRole(out, true, "no pane role")
-	if want := "{\"outcome\":\"answer\",\"reason\":\"no-environment-role\",\"text\":\"no pane role\"}\n"; buffer.String() != want {
+	if got, want := buffer.String(), "{\"outcome\":\"answer\",\"reason\":\"no-environment-role\",\"text\":\"no pane role\"}\n"; got != want {
 		t.Fatalf("json answer = %q, want %q", got, want)
 	}
 	buffer.Reset()
@@ -54,7 +54,7 @@ func TestReportTiled(t *testing.T) {
 	var buffer bytes.Buffer
 	out := output.New(&buffer)
 	index.ReportTiled(out, true, tiled)
-	if want := "{\"handle\":\"%3\",\"key\":\"k3\",\"name\":\"one\",\"tab\":\"work\",\"added\":true}\n"; buffer.String() != want {
+	if got, want := buffer.String(), "{\"handle\":\"%3\",\"key\":\"k3\",\"name\":\"one\",\"tab\":\"work\",\"added\":true}\n"; got != want {
 		t.Fatalf("json = %q, want %q", got, want)
 	}
 	buffer.Reset()

@@ -1,0 +1,15 @@
+9c8c4766 ok fuckgin claude sucks
+b3d8a0f3 Delete models.preferred and give one owner to list membership
+f533a107 Treat the parity deletion as intended in the review
+c3f4ce3b Add the codebase review and the consolidated bug list
+81fbf153 Fix the full check failures and turn the factory off
+49e465db Go port: testpackage done, every count at zero
+219b249c Go port: the work so far, baselines at their real counts
+70357c78 Close an ended agent's open questions in both ports
+4ac099e3 Go port: the work so far, baselines at their real counts
+40d26966 Go port: the work so far, baselines at their real counts
+29816e24 Go port: the work so far, baselines at their real counts
+95c07b30 Go port: agents finish the last exported names and test moves
+c89549ce Go port: exported guard counts real leaks, page at 98 percent
+25de4283 Go port: the work so far, baselines at their real counts
+20318d5c Go port: the work so far, baselines at their real counts

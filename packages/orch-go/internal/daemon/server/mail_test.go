@@ -2,11 +2,13 @@ package server_test
 
 import (
 	"context"
-	"github.com/BryanCE/orch/packages/orch-go/internal/daemon/server"
 	"os"
 	"strings"
 	"testing"
 	"time"
+
+	"github.com/BryanCE/orch/packages/orch-go/internal/daemon/server"
+	"github.com/BryanCE/orch/packages/orch-go/internal/hosts/hoststest"
 
 	"github.com/BryanCE/orch/packages/orch-go/internal/orchd"
 	"github.com/BryanCE/orch/packages/orch-go/internal/store"
@@ -47,7 +49,7 @@ func TestMessageEdgeValid(t *testing.T) {
 func TestQueueMessageWritesTheOutboxRow(t *testing.T) {
 	ctx := context.Background()
 	db := mailStore(t)
-	queued, err := server.QueueMessage(ctx, server.CreateWakeSignal(), db, types.OrchSettingsFleet{CrossSpace: true}, "target", server.MessageBody{From: "from", Sender: "sender", Text: "result"}, time.UnixMilli(0), nil)
+	queued, err := server.QueueMessage(ctx, hoststest.Here(t), server.CreateWakeSignal(), db, types.OrchSettingsFleet{CrossSpace: true}, "target", server.MessageBody{From: "from", Sender: "sender", Text: "result"}, time.UnixMilli(0), nil)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -68,7 +70,7 @@ func TestQueueMessageWritesTheOutboxRow(t *testing.T) {
 }
 
 func TestReadMailRefusesAnUnregisteredCaller(t *testing.T) {
-	_, err := server.ReadMail(context.Background(), mailStore(t), orchd.Caller{Pid: int64(os.Getpid())}, "abc")
+	_, err := server.ReadMail(context.Background(), hoststest.Here(t), mailStore(t), orchd.Caller{Pid: int64(os.Getpid())}, "abc")
 	if err == nil {
 		t.Fatal("ReadMail answered for a caller orchd does not know")
 	}

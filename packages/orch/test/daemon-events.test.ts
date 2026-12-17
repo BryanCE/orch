@@ -64,8 +64,8 @@ function seedAgent(orchDir: OrchDir, agentId: string, options: { harnessId?: str
   }
 }
 
-function report(orchDir: OrchDir, key: string, patch: StatusPatch, publish: (event: NotifyEvent) => void): void {
-  acceptStatusReport(orchDir, key, patch, publish);
+function report(orchDir: OrchDir, key: string, patch: StatusPatch, publish: (event: NotifyEvent) => void): Promise<{ ok: true }> {
+  return acceptStatusReport(orchDir, key, patch, publish, Date.now());
 }
 
 
@@ -95,24 +95,25 @@ afterEach(async () => {
 });
 
 describe("daemon presence events", () => {
-  test("a report for an unregistered agent throws and publishes nothing", () => {
+  test("a report for an unregistered agent throws and publishes nothing", async () => {
     const orchDir = tempOrchDir();
     const events: NotifyEvent[] = [];
-    expect(() => report(orchDir, mintAgentId(), { state: "working" }, (event) => events.push(event))).toThrow();
+    const refused = await report(orchDir, mintAgentId(), { state: "working" }, (event) => events.push(event)).then(() => null, (error: unknown) => error);
+    expect(refused).toBeInstanceOf(Error);
     expect(events).toEqual([]);
   });
 
-  test("reports publish only changed-state transitions", () => {
+  test("reports publish only changed-state transitions", async () => {
     const orchDir = tempOrchDir();
     const key = mintAgentId();
     seedAgent(orchDir, key);
     const events: NotifyEvent[] = [];
-    report(orchDir, key, { state: "working" }, (event) => events.push(event));
+    await report(orchDir, key, { state: "working" }, (event) => events.push(event));
     expect(events).toHaveLength(0);
-    report(orchDir, key, { state: "idle" }, (event) => events.push(event));
+    await report(orchDir, key, { state: "idle" }, (event) => events.push(event));
     expect(events).toHaveLength(1);
     expect(events[0]).toMatchObject({ oldState: "working", newState: "idle" });
-    report(orchDir, key, { state: "idle" }, (event) => events.push(event));
+    await report(orchDir, key, { state: "idle" }, (event) => events.push(event));
     expect(events).toHaveLength(1);
   });
 
@@ -120,28 +121,28 @@ describe("daemon presence events", () => {
     const orchDir = tempOrchDir();
     const key = mintAgentId();
     seedAgent(orchDir, key);
-    report(orchDir, key, { state: "working" }, () => { /* seed */ });
+    await report(orchDir, key, { state: "working" }, () => { /* seed */ });
     const server = await startRpcServer(orchDir, stubRpcHandlers({
       "subscribe-events": () => ({ subscribed: true, place: { seq: 0, log: eventLogId(orchDir) } }),
-    }), { logger: recordingLogger().logger });
+    }), { now: Date.now, logger: recordingLogger().logger });
     servers.push(server);
     const received: unknown[] = [];
     const subscription = subscribeEvents(orchDir, { timeoutMs: SETTINGS_DEFAULTS.daemon.request_timeout_ms, reconnectBaseMs: SETTINGS_DEFAULTS.daemon.reconnect_base_ms, reconnectCapMs: SETTINGS_DEFAULTS.daemon.reconnect_cap_ms, place: { seq: 0, log: eventLogId(orchDir) } }, (event) => received.push(event));
-    report(orchDir, key, { state: "idle" }, (event) => server.emit(event));
+    await report(orchDir, key, { state: "idle" }, (event) => server.emit(event));
     await until("the event", () => received.some((event) => eventState(event) === "idle"));
     subscription.close();
     expect(eventState(received[0])).toBe("idle");
   });
 
-  test("a dispatched transition writes the full run row", () => {
+  test("a dispatched transition writes the full run row", async () => {
     const orchDir = tempOrchDir();
     const key = "runsfull01";
     const startedAtMs = Date.parse("2026-01-01T00:00:00.000Z");
     const finishedAtMs = Date.parse("2026-01-01T00:01:00.000Z");
     seedAgent(orchDir, key, { harnessId: "pi", space: "space-full" });
     const events: NotifyEvent[] = [];
-    report(orchDir, key, { state: "working", dispatchId: "dispatch-full", startedAt: startedAtMs }, (event) => events.push(event));
-    report(orchDir, key, {
+    await report(orchDir, key, { state: "working", dispatchId: "dispatch-full", startedAt: startedAtMs }, (event) => events.push(event));
+    await report(orchDir, key, {
       state: "done",
       dispatchId: "dispatch-full",
       task: "the complete task",
@@ -181,44 +182,44 @@ describe("daemon presence events", () => {
     seedAgent(orchDir, key);
     const resultText = "x".repeat(3_000);
     const finishedAt = Date.parse("2026-01-01T00:01:00.000Z");
-    acceptResultReport(orchDir, key, { text: resultText, dispatchId: "dispatch-result", finishedAt });
+    acceptResultReport(orchDir, key, { text: resultText, dispatchId: "dispatch-result", finishedAt }, Date.now());
     expect(selectRun(orchDir, "dispatch-result")?.result).toBe(resultText);
   });
 
-  test("a prompt taken at launch settles a run its reports never name", () => {
+  test("a prompt taken at launch settles a run its reports never name", async () => {
     const orchDir = tempOrchDir();
     const key = mintAgentId();
     seedAgent(orchDir, key);
-    openLaunchRun(orchDir, key, "reply ok");
+    openLaunchRun(orchDir, key, "reply ok", Date.now());
     const dispatchId = selectAgentStatus(orchDir, key)?.dispatchId;
     expect(dispatchId).toBeString();
-    report(orchDir, key, { state: "working", task: "reply ok", startedAt: 3 }, () => { /* working */ });
-    report(orchDir, key, { state: "done", finishedAt: 4 }, () => { /* done */ });
-    acceptResultReport(orchDir, key, { text: "ok", finishedAt: 4 });
+    await report(orchDir, key, { state: "working", task: "reply ok", startedAt: 3 }, () => { /* working */ });
+    await report(orchDir, key, { state: "done", finishedAt: 4 }, () => { /* done */ });
+    acceptResultReport(orchDir, key, { text: "ok", finishedAt: 4 }, Date.now());
     expect(selectRun(orchDir, dispatchId ?? "")).toMatchObject({ agentKey: key, state: "done", task: "reply ok", result: "ok" });
   });
 
-  test("a prompt no delivery carried starts the launch run still waiting", () => {
+  test("a prompt no delivery carried starts the launch run still waiting", async () => {
     const orchDir = tempOrchDir();
     const key = mintAgentId();
     seedAgent(orchDir, key, { harnessId: "claude" });
-    openLaunchRun(orchDir, key, "reply ok");
+    openLaunchRun(orchDir, key, "reply ok", Date.now());
     const dispatchId = selectAgentStatus(orchDir, key)?.dispatchId;
     expect(dispatchId).toBeString();
-    acceptPromptReport(orchDir, key, "reply ok", null, () => { /* working */ });
+    await acceptPromptReport(orchDir, key, "reply ok", null, () => { /* working */ }, Date.now());
     expect(selectAgentStatus(orchDir, key)).toMatchObject({ state: "working", dispatchId, task: "reply ok" });
-    acceptResultReport(orchDir, key, { text: "ok", finishedAt: 5 });
+    acceptResultReport(orchDir, key, { text: "ok", finishedAt: 5 }, Date.now());
     expect(selectRun(orchDir, dispatchId ?? "")?.result).toBe("ok");
   });
 
-  test("a result that names no model or usage keeps what the working run recorded", () => {
+  test("a result that names no model or usage keeps what the working run recorded", async () => {
     const orchDir = tempOrchDir();
     const key = mintAgentId();
     seedAgent(orchDir, key, { harnessId: "claude" });
     const tokens = { input: 10, output: 20, cacheRead: 30, cacheWrite: 40 };
-    report(orchDir, key, { state: "working", dispatchId: "d-claude", startedAt: 2, task: "review", model: { provider: "anthropic", id: "claude-opus-5-5" } }, () => { /* working */ });
-    report(orchDir, key, { state: "done", finishedAt: 7, tokens, turns: 3 }, () => { /* done */ });
-    acceptResultReport(orchDir, key, { text: "answer", finishedAt: 7 });
+    await report(orchDir, key, { state: "working", dispatchId: "d-claude", startedAt: 2, task: "review", model: { provider: "anthropic", id: "claude-opus-5-5" } }, () => { /* working */ });
+    await report(orchDir, key, { state: "done", finishedAt: 7, tokens, turns: 3 }, () => { /* done */ });
+    acceptResultReport(orchDir, key, { text: "answer", finishedAt: 7 }, Date.now());
     expect(selectRun(orchDir, "d-claude")).toMatchObject({
       state: "done",
       adapter: "claude",
@@ -235,27 +236,27 @@ describe("daemon presence events", () => {
     });
   });
 
-  test("a result's own usage replaces the working run's", () => {
+  test("a result's own usage replaces the working run's", async () => {
     const orchDir = tempOrchDir();
     const key = mintAgentId();
     seedAgent(orchDir, key, { harnessId: "claude" });
-    report(orchDir, key, { state: "working", dispatchId: "d-usage", startedAt: 2, tokens: { input: 1, output: 1, cacheRead: 1, cacheWrite: 1 } }, () => { /* working */ });
-    acceptResultReport(orchDir, key, { text: "answer", finishedAt: 9, tokens: { input: 5, output: 6, cacheRead: 7, cacheWrite: 8 }, turns: 2 });
+    await report(orchDir, key, { state: "working", dispatchId: "d-usage", startedAt: 2, tokens: { input: 1, output: 1, cacheRead: 1, cacheWrite: 1 } }, () => { /* working */ });
+    acceptResultReport(orchDir, key, { text: "answer", finishedAt: 9, tokens: { input: 5, output: 6, cacheRead: 7, cacheWrite: 8 }, turns: 2 }, Date.now());
     expect(selectRun(orchDir, "d-usage")).toMatchObject({ adapter: "claude", tokensIn: 5, tokensOut: 6, cacheRead: 7, cacheWrite: 8, turns: 2 });
   });
 
-  test("a status report after the result leaves the settled run alone", () => {
+  test("a status report after the result leaves the settled run alone", async () => {
     const orchDir = tempOrchDir();
     const key = mintAgentId();
     seedAgent(orchDir, key);
-    report(orchDir, key, { state: "working", dispatchId: "d1", startedAt: 1 }, () => { /* seed */ });
+    await report(orchDir, key, { state: "working", dispatchId: "d1", startedAt: 1 }, () => { /* seed */ });
     acceptResultReport(orchDir, key, {
       text: "answer",
       dispatchId: "d1",
       finishedAt: 5,
       cost: 0.5,
-    });
-    report(orchDir, key, {
+    }, Date.now());
+    await report(orchDir, key, {
       state: "idle",
       dispatchId: "d1",
       finishedAt: null,
@@ -270,15 +271,15 @@ describe("daemon presence events", () => {
     });
   });
 
-  test.each(["unknown", "wrong target", "wrong action", "foreign run"])("a prompt report refuses a delivery with %s without changing status", (kind) => {
+  test.each(["unknown", "wrong target", "wrong action", "foreign run"])("a prompt report refuses a delivery with %s without changing status", async (kind) => {
     const orchDir = tempOrchDir();
     const key = mintAgentId();
     const other = mintAgentId();
     seedAgent(orchDir, key);
     seedAgent(orchDir, other);
-    report(orchDir, key, { state: "idle" }, () => { /* seed */ });
+    await report(orchDir, key, { state: "idle" }, () => { /* seed */ });
     if (kind !== "unknown") {
-      insertOutboxMessage(orchDir, {
+      insertOutboxMessage(orchDir, { createdAt: Date.now(),
         id: "d-invalid", target: kind === "wrong target" ? other : key,
         payload: kind === "wrong action"
           ? { action: "message", from: key, sender: key, text: "work" }
@@ -288,99 +289,99 @@ describe("daemon presence events", () => {
     if (kind === "foreign run") upsertRun(orchDir, { dispatchId: "d-invalid", agentKey: other, state: "working", startedAt: 1 });
     const before = selectAgentStatus(orchDir, key);
     const events: NotifyEvent[] = [];
-    expect(() => acceptPromptReport(orchDir, key, "work", { id: "d-invalid", action: "dispatch" }, (event) => { events.push(event); })).toThrow(`delivery d-invalid is not a dispatch for ${key}`);
+    expect(() => acceptPromptReport(orchDir, key, "work", { id: "d-invalid", action: "dispatch" }, (event) => { events.push(event); }, Date.now())).toThrow(`delivery d-invalid is not a dispatch for ${key}`);
     expect(selectAgentStatus(orchDir, key)).toEqual(before);
     expect(events).toEqual([]);
     expect(selectRun(orchDir, "d-invalid")?.agentKey).toBe(kind === "foreign run" ? other : undefined);
   });
 
-  test("a prompt report binds the run to the dispatch that carried it", () => {
+  test("a prompt report binds the run to the dispatch that carried it", async () => {
     const orchDir = tempOrchDir();
     const key = mintAgentId();
     seedAgent(orchDir, key);
-    report(orchDir, key, { state: "idle" }, () => { /* start */ });
+    await report(orchDir, key, { state: "idle" }, () => { /* start */ });
     const events: NotifyEvent[] = [];
-    insertOutboxMessage(orchDir, { id: "d-carried", target: key, payload: { action: "dispatch", text: "do   the\ntask" } });
+    insertOutboxMessage(orchDir, { createdAt: Date.now(), id: "d-carried", target: key, payload: { action: "dispatch", text: "do   the\ntask" } });
     markOutboxDelivered(orchDir, "d-carried");
-    acceptPromptReport(orchDir, key, "do   the\ntask", { id: "d-carried", action: "dispatch" }, (event) => { events.push(event); });
+    await acceptPromptReport(orchDir, key, "do   the\ntask", { id: "d-carried", action: "dispatch" }, (event) => { events.push(event); }, Date.now());
     expect(selectAgentStatus(orchDir, key)).toMatchObject({ state: "working", dispatchId: "d-carried", task: "do   the\ntask" });
     expect(events.map(eventState)).toEqual(["working"]);
   });
 
-  test("a prompt report with no delivery binds the dispatch orchd typed, by its echo, and acks it", () => {
+  test("a prompt report with no delivery binds the dispatch orchd typed, by its echo, and acks it", async () => {
     const orchDir = tempOrchDir();
     const key = mintAgentId();
     seedAgent(orchDir, key);
-    report(orchDir, key, { state: "idle" }, () => { /* start */ });
-    insertOutboxMessage(orchDir, { id: "d-typed", target: key, payload: { action: "dispatch", text: "typed task" } });
+    await report(orchDir, key, { state: "idle" }, () => { /* start */ });
+    insertOutboxMessage(orchDir, { createdAt: Date.now(), id: "d-typed", target: key, payload: { action: "dispatch", text: "typed task" } });
     markOutboxDelivered(orchDir, "d-typed");
     expectEcho(key, { id: "d-typed", kind: "run", text: "typed task" });
-    acceptPromptReport(orchDir, key, "typed task", null, () => { /* working */ });
+    await acceptPromptReport(orchDir, key, "typed task", null, () => { /* working */ }, Date.now());
     expect(selectAgentStatus(orchDir, key)).toMatchObject({ state: "working", dispatchId: "d-typed", task: "typed task" });
     expect(echoAwaited("d-typed")).toBe(false);
   });
 
-  test("a message or an answer keeps the run it lands in", () => {
+  test("a message or an answer keeps the run it lands in", async () => {
     const orchDir = tempOrchDir();
     const key = mintAgentId();
     seedAgent(orchDir, key);
-    report(orchDir, key, { state: "asking", dispatchId: "d-run", task: "work", startedAt: 1 }, () => { /* seed */ });
-    insertOutboxMessage(orchDir, { id: "d-message", target: key, payload: { action: "message", from: key, sender: key, text: "also do this" } });
-    acceptPromptReport(orchDir, key, "also do this", { id: "d-message", action: "message" }, () => { /* message */ });
+    await report(orchDir, key, { state: "asking", dispatchId: "d-run", task: "work", startedAt: 1 }, () => { /* seed */ });
+    insertOutboxMessage(orchDir, { createdAt: Date.now(), id: "d-message", target: key, payload: { action: "message", from: key, sender: key, text: "also do this" } });
+    await acceptPromptReport(orchDir, key, "also do this", { id: "d-message", action: "message" }, () => { /* message */ }, Date.now());
     expect(selectAgentStatus(orchDir, key)).toMatchObject({ state: "working", dispatchId: "d-run", task: "work" });
-    acceptPromptReport(orchDir, key, "yes", { id: "d-answer", action: "answer" }, () => { /* answer */ });
+    await acceptPromptReport(orchDir, key, "yes", { id: "d-answer", action: "answer" }, () => { /* answer */ }, Date.now());
     expect(selectAgentStatus(orchDir, key)).toMatchObject({ state: "working", dispatchId: "d-run", task: "work" });
   });
 
-  test("an answer orchd typed keeps the run it lands in, so the run still ends", () => {
+  test("an answer orchd typed keeps the run it lands in, so the run still ends", async () => {
     const orchDir = tempOrchDir();
     const key = mintAgentId();
     seedAgent(orchDir, key);
-    report(orchDir, key, { state: "asking", dispatchId: "d-round", task: "review", startedAt: 1 }, () => { /* seed */ });
+    await report(orchDir, key, { state: "asking", dispatchId: "d-round", task: "review", startedAt: 1 }, () => { /* seed */ });
     expectEcho(key, { id: "d-typed-answer", kind: "answer", text: "The user has not ruled on this." });
-    acceptPromptReport(orchDir, key, "The user has not ruled on this.", null, () => { /* answer */ });
+    await acceptPromptReport(orchDir, key, "The user has not ruled on this.", null, () => { /* answer */ }, Date.now());
     expect(echoAwaited("d-typed-answer")).toBe(false);
-    report(orchDir, key, { state: "done", finishedAt: 9 }, () => { /* done */ });
+    await report(orchDir, key, { state: "done", finishedAt: 9 }, () => { /* done */ });
     expect(selectRun(orchDir, "d-round")).toMatchObject({ state: "done", task: "review", finishedAt: 9 });
   });
 
-  test("a prompt no delivery carried into a run still open keeps that run", () => {
+  test("a prompt no delivery carried into a run still open keeps that run", async () => {
     const orchDir = tempOrchDir();
     const key = mintAgentId();
     seedAgent(orchDir, key);
-    report(orchDir, key, { state: "asking", dispatchId: "d-open", task: "review", startedAt: 1 }, () => { /* seed */ });
-    acceptPromptReport(orchDir, key, "typed by the human", null, () => { /* working */ });
+    await report(orchDir, key, { state: "asking", dispatchId: "d-open", task: "review", startedAt: 1 }, () => { /* seed */ });
+    await acceptPromptReport(orchDir, key, "typed by the human", null, () => { /* working */ }, Date.now());
     expect(selectAgentStatus(orchDir, key)).toMatchObject({ state: "working", dispatchId: "d-open", task: "review" });
   });
 
-  test("a result report with no dispatch id settles the run its status row holds", () => {
+  test("a result report with no dispatch id settles the run its status row holds", async () => {
     const orchDir = tempOrchDir();
     const key = mintAgentId();
     seedAgent(orchDir, key);
-    insertOutboxMessage(orchDir, { id: "d-bound", target: key, payload: { action: "dispatch", text: "work" } });
-    acceptPromptReport(orchDir, key, "work", { id: "d-bound", action: "dispatch" }, () => { /* start */ });
-    report(orchDir, key, { state: "done", finishedAt: 9 }, () => { /* done */ });
-    acceptResultReport(orchDir, key, { text: "the answer", finishedAt: 9 });
+    insertOutboxMessage(orchDir, { createdAt: Date.now(), id: "d-bound", target: key, payload: { action: "dispatch", text: "work" } });
+    await acceptPromptReport(orchDir, key, "work", { id: "d-bound", action: "dispatch" }, () => { /* start */ }, Date.now());
+    await report(orchDir, key, { state: "done", finishedAt: 9 }, () => { /* done */ });
+    acceptResultReport(orchDir, key, { text: "the answer", finishedAt: 9 }, Date.now());
     expect(selectRun(orchDir, "d-bound")).toMatchObject({ state: "done", result: "the answer" });
   });
 
-  test("a prompt no delivery carried opens a run that is no dispatch of orch's, once the last run started", () => {
+  test("a prompt no delivery carried opens a run that is no dispatch of orch's, once the last run started", async () => {
     const orchDir = tempOrchDir();
     const key = mintAgentId();
     seedAgent(orchDir, key);
-    report(orchDir, key, { state: "done", dispatchId: "d-old", startedAt: 1, finishedAt: 2 }, () => { /* seed */ });
-    acceptPromptReport(orchDir, key, "typed by the human", null, () => { /* start */ });
+    await report(orchDir, key, { state: "done", dispatchId: "d-old", startedAt: 1, finishedAt: 2 }, () => { /* seed */ });
+    await acceptPromptReport(orchDir, key, "typed by the human", null, () => { /* start */ }, Date.now());
     expect(selectAgentStatus(orchDir, key)).toMatchObject({ state: "working", dispatchId: null });
   });
 
-  test("repeated transitions upsert one run and only terminal states set finishedAt", () => {
+  test("repeated transitions upsert one run and only terminal states set finishedAt", async () => {
     const orchDir = tempOrchDir();
     const key = "runsrepeat";
     const startedAt = Date.parse("2026-01-02T00:00:00.000Z");
     const events: NotifyEvent[] = [];
     seedAgent(orchDir, key);
-    report(orchDir, key, { state: "working", dispatchId: "dispatch-repeat", startedAt, task: "first task" }, (event) => events.push(event));
-    report(orchDir, key, {
+    await report(orchDir, key, { state: "working", dispatchId: "dispatch-repeat", startedAt, task: "first task" }, (event) => events.push(event));
+    await report(orchDir, key, {
       state: "blocked", dispatchId: "dispatch-repeat", startedAt, task: "updated task",
       tokens: { input: 4, output: 5, cacheRead: 0, cacheWrite: 0 }, cost: 0.5, turns: 2,
     }, (event) => events.push(event));
@@ -388,30 +389,30 @@ describe("daemon presence events", () => {
     expect(blockedRun).toMatchObject({ state: "blocked", startedAt, task: "updated task", tokensIn: 4, turns: 2 });
     expect(blockedRun?.finishedAt).toBeUndefined();
 
-    report(orchDir, key, { state: "done", dispatchId: "dispatch-repeat", startedAt, finishedAt: Date.parse("2026-01-02T00:02:00.000Z") }, (event) => events.push(event));
+    await report(orchDir, key, { state: "done", dispatchId: "dispatch-repeat", startedAt, finishedAt: Date.parse("2026-01-02T00:02:00.000Z") }, (event) => events.push(event));
     const runs = selectRuns(orchDir);
     expect(runs).toHaveLength(1);
     expect(runs[0]).toMatchObject({ dispatchId: "dispatch-repeat", state: "done", startedAt, finishedAt: Date.parse("2026-01-02T00:02:00.000Z") });
   });
 
-  test("a status without a dispatch id does not write history", () => {
+  test("a status without a dispatch id does not write history", async () => {
     const orchDir = tempOrchDir();
     const key = "runshuman1";
     const events: NotifyEvent[] = [];
     seedAgent(orchDir, key);
-    report(orchDir, key, { state: "working" }, (event) => events.push(event));
-    report(orchDir, key, { state: "done", finishedAt: Date.parse("2026-01-03T00:00:00.000Z") }, (event) => events.push(event));
+    await report(orchDir, key, { state: "working" }, (event) => events.push(event));
+    await report(orchDir, key, { state: "done", finishedAt: Date.parse("2026-01-03T00:00:00.000Z") }, (event) => events.push(event));
     expect(selectRuns(orchDir)).toEqual([]);
   });
 
-  test("a throwing history write does not stop event delivery", () => {
+  test("a throwing history write does not stop event delivery", async () => {
     const orchDir = tempOrchDir();
     const key = "runsbroken";
     seedAgent(orchDir, key);
     orm(orchDir).run(sql.raw("CREATE TRIGGER fail_run_history BEFORE INSERT ON runs BEGIN SELECT RAISE(ABORT, 'history disabled'); END;"));
     const events: NotifyEvent[] = [];
-    report(orchDir, key, { state: "working", dispatchId: "dispatch-broken", startedAt: Date.parse("2026-01-04T00:00:00.000Z") }, (event) => events.push(event));
-    report(orchDir, key, { state: "done", dispatchId: "dispatch-broken", finishedAt: Date.parse("2026-01-04T00:01:00.000Z") }, (event) => events.push(event));
+    await report(orchDir, key, { state: "working", dispatchId: "dispatch-broken", startedAt: Date.parse("2026-01-04T00:00:00.000Z") }, (event) => events.push(event));
+    await report(orchDir, key, { state: "done", dispatchId: "dispatch-broken", finishedAt: Date.parse("2026-01-04T00:01:00.000Z") }, (event) => events.push(event));
     expect(events.some((event) => eventState(event) === "done")).toBe(true);
   });
 
@@ -473,7 +474,7 @@ describe("daemon presence events", () => {
     seedLiveProcess(orchDir, key);
     expect(renameAgent(orchDir, key, "After")).toBe(true);
     const row = statusRow({ agentId: key, state: "done" });
-    const event = transitionEventFromRow(orchDir, row, "working", "done");
+    const event = transitionEventFromRow(orchDir, row, "working", "done", new Date());
     expect(event.name).toBe("After");
   });
 
@@ -531,22 +532,22 @@ describe("daemon presence events", () => {
     recordQuestion(orchDir, { id: "question-event", agentId: key, question: "What should I do?", askedAt: 1, options: [], supersede: true });
     const row = statusRow({ agentId: key, state: "blocked", task: "continue work", blockedMessage: "waiting on disk" });
 
-    const blocked = transitionEventFromRow(orchDir, row, "working", "blocked");
+    const blocked = transitionEventFromRow(orchDir, row, "working", "blocked", new Date());
     expect(blocked.reason).toBe("waiting on disk");
     expect(blocked.task).not.toStartWith("Q:");
 
-    const asking = askingEventFromRow(orchDir, row, "working", 1, false);
+    const asking = askingEventFromRow(orchDir, row, "working", 1, false, new Date());
     expect(asking.task).toStartWith("Q: ");
     expect(asking.reason).toBe("What should I do?");
   });
 
-  test("an asking report publishes an asking event", () => {
+  test("an asking report publishes an asking event", async () => {
     const orchDir = tempOrchDir();
     const key = mintAgentId();
     seedAgent(orchDir, key);
     const events: NotifyEvent[] = [];
-    report(orchDir, key, { state: "working" }, (event) => events.push(event));
-    report(orchDir, key, { state: "asking", blockedMessage: "Need input" }, (event) => events.push(event));
+    await report(orchDir, key, { state: "working" }, (event) => events.push(event));
+    await report(orchDir, key, { state: "asking", blockedMessage: "Need input" }, (event) => events.push(event));
     expect(events).toHaveLength(1);
     expect(events[0]).toMatchObject({ type: "asking", newState: "asking", askCount: 1, gaveUp: false, reason: "Need input" });
     expect(events[0]?.type === "asking" ? events[0].task : undefined).toStartWith("Q: ");
@@ -564,8 +565,8 @@ describe("daemon presence events", () => {
     };
     const settings = testServices({ orchDir, settings: {} }).settings;
     const publish = (event: NotifyEvent): void => emitAndNotify(() => { /* noop */ }, [sink], event, orchDir, settings);
-    report(orchDir, key, { state: "working" }, publish);
-    report(orchDir, key, { state: "asking", blockedMessage: "Need input" }, publish);
+    await report(orchDir, key, { state: "working" }, publish);
+    await report(orchDir, key, { state: "asking", blockedMessage: "Need input" }, publish);
     await until("the event", () => stringProperty(jsonValue(output), "newState") === "asking");
     expect(stringProperty(jsonValue(output), "title")).toStartWith("ASKING");
   });
@@ -576,8 +577,8 @@ describe("daemon presence events", () => {
     registerAgent(key, { name: key }, orchDir);
     const events: NotifyEvent[] = [];
     const { logger, records } = recordingLogger();
-    report(orchDir, key, { state: "working" }, (event) => events.push(event));
-    const tick = startLivenessTick(orchDir, () => 10, (event) => events.push(event), logger, () => 0);
+    await report(orchDir, key, { state: "working" }, (event) => events.push(event));
+    const tick = startLivenessTick(orchDir, () => 10, (event) => events.push(event), logger, () => 0, Date.now);
     await until("the event", () => events.some((event) => eventState(event) === "exited"));
     tick.stop();
     expect(events.some((event) => eventState(event) === "exited")).toBe(true);
@@ -589,17 +590,17 @@ describe("daemon presence events", () => {
 });
 
 describe("status history", () => {
-  test("only a state change appends a line, holding what moved and the open question", () => {
+  test("only a state change appends a line, holding what moved and the open question", async () => {
     const orchDir = tempOrchDir();
     const key = mintAgentId();
     seedAgent(orchDir, key);
     const publish = (): void => undefined;
-    report(orchDir, key, { state: "working", task: "build it", dispatchId: "d1" }, publish);
-    report(orchDir, key, { state: "working", task: "build it", dispatchId: "d1", lastText: "halfway" }, publish);
-    report(orchDir, key, { state: "working", task: "build it", dispatchId: "d1", lastText: "halfway" }, publish);
+    await report(orchDir, key, { state: "working", task: "build it", dispatchId: "d1" }, publish);
+    await report(orchDir, key, { state: "working", task: "build it", dispatchId: "d1", lastText: "halfway" }, publish);
+    await report(orchDir, key, { state: "working", task: "build it", dispatchId: "d1", lastText: "halfway" }, publish);
     recordQuestion(orchDir, { id: "q1", agentId: key, question: "Which file?", askedAt: 2, options: [], supersede: true });
-    report(orchDir, key, { state: "asking", task: "build it", dispatchId: "d1", lastText: "halfway" }, publish);
-    report(orchDir, key, { state: "done", task: "build it", dispatchId: "d1", lastText: "finished" }, publish);
+    await report(orchDir, key, { state: "asking", task: "build it", dispatchId: "d1", lastText: "halfway" }, publish);
+    await report(orchDir, key, { state: "done", task: "build it", dispatchId: "d1", lastText: "finished" }, publish);
     flushPresenceHistory();
 
     const lines = readFileSync(join(presenceAgentDir(key, orchDir), STATUS_LOG_FILE), "utf8").trim().split("\n")

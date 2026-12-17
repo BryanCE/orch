@@ -54,13 +54,13 @@ export function runTool(
   let attempt = 0;
   const observedAttempt = async (): Promise<string> => {
     attempt += 1;
-    const startedAt = Date.now();
+    const startedAt = performance.now();
     try {
       const output = await executor(binary, args, options);
-      toolExecObserver({ binary, args, attempt, ok: true, elapsedMs: Date.now() - startedAt });
+      toolExecObserver({ binary, args, attempt, ok: true, elapsedMs: performance.now() - startedAt });
       return output;
     } catch (error: unknown) {
-      toolExecObserver({ binary, args, attempt, ok: false, elapsedMs: Date.now() - startedAt });
+      toolExecObserver({ binary, args, attempt, ok: false, elapsedMs: performance.now() - startedAt });
       throw error;
     }
   };

@@ -50,7 +50,7 @@ func TestForgetReplacedRunsGarmForAReplacedKey(t *testing.T) {
 		calls = append(calls, command.Args)
 		return []byte("ok\n"), nil
 	}
-	services := types.DaemonClient{Logger: &recordingLogger{}}
+	services := types.DaemonClient{Logger: &recordingLogger{}, Getenv: func(string) string { return "" }, Environ: func() []string { return nil }}
 	before := &types.GuardSigner{Kind: types.SignerKind("pin"), KeyName: "main"}
 	commands.ForgetReplaced(context.Background(), services, before, nil, runner)
 	if len(calls) != 1 || calls[0][0] != "forget" {

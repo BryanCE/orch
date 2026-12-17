@@ -30,11 +30,11 @@ type spawnRow struct {
 // id in input.Key and nothing else; every environment axis is stated by the caller and written to the table that owns
 // it, so an agent that moves keeps the identity it was minted with. One transaction: the daemon reaps any agent row
 // without a live process on its liveness tick, so the row and its process must land together.
-func RegisterSpawnedAgent(ctx context.Context, s *store.Store, input types.SpawnRegistration) (string, error) {
+func RegisterSpawnedAgent(ctx context.Context, thisHost hosts.Here, s *store.Store, input types.SpawnRegistration) (string, error) {
 	var key string
 	err := s.Atomically(ctx, func(ctx context.Context) error {
 		var err error
-		key, err = writeSpawnedAgent(ctx, s, input)
+		key, err = writeSpawnedAgent(ctx, thisHost, s, input)
 		return err
 	})
 	if err != nil {
@@ -77,13 +77,13 @@ func RegisterHostedAgent(ctx context.Context, s *store.Store, input types.Hosted
 }
 
 // writeSpawnedAgent writes one placed spawn's agent model in one unit of s.
-func writeSpawnedAgent(ctx context.Context, s *store.Store, input types.SpawnRegistration) (string, error) {
+func writeSpawnedAgent(ctx context.Context, thisHost hosts.Here, s *store.Store, input types.SpawnRegistration) (string, error) {
 	agentID := types.AgentId(input.Key)
 	now, err := nowOf(input.Now)
 	if err != nil {
 		return "", err
 	}
-	host, err := checkSpawnRegistration(ctx, s, input)
+	host, err := checkSpawnRegistration(ctx, thisHost, s, input)
 	if err != nil {
 		return "", err
 	}
@@ -100,7 +100,7 @@ func writeSpawnedAgent(ctx context.Context, s *store.Store, input types.SpawnReg
 	if err := s.SetForm(ctx, agentID, now, input.Form); err != nil {
 		return "", err
 	}
-	agent, err := processplace.PlaceHere(ctx, s, string(agentID))
+	agent, err := processplace.PlaceHere(ctx, thisHost, s, string(agentID))
 	if err != nil {
 		return "", err
 	}
@@ -119,14 +119,14 @@ func writeSpawnedAgent(ctx context.Context, s *store.Store, input types.SpawnReg
 
 // checkSpawnRegistration refuses a spawn that states something orch cannot record before anything is written, and
 // answers the host the spawn runs on.
-func checkSpawnRegistration(ctx context.Context, s *store.Store, input types.SpawnRegistration) (orchd.HostIdentity, error) {
+func checkSpawnRegistration(ctx context.Context, thisHost hosts.Here, s *store.Store, input types.SpawnRegistration) (orchd.HostIdentity, error) {
 	agentID := input.Key
 	if input.Placed && !input.Handle.Set {
 		return orchd.HostIdentity{}, errors.New("a placed agent requires a handle")
 	}
 	// orchd records a process only for an agent on its own host; one another host runs is that host's orchd's to
 	// record, and here it is a reference (registerHostedAgent).
-	host, err := hosts.HostIdentity()
+	host, err := thisHost.Identity()
 	if err != nil {
 		return orchd.HostIdentity{}, err
 	}

@@ -1,8 +1,10 @@
 package presence
 
 import (
-	"github.com/BryanCE/orch/packages/orch-go/internal/processplace"
 	"sync"
+
+	"github.com/BryanCE/orch/packages/orch-go/internal/hosts"
+	"github.com/BryanCE/orch/packages/orch-go/internal/processplace"
 
 	"github.com/BryanCE/orch/packages/orch-go/internal/store"
 	"github.com/BryanCE/orch/packages/orch-go/internal/types"
@@ -42,6 +44,9 @@ func NewBook(handle *store.Handle, orchDir types.OrchDir, liveness *processplace
 		swapping:      map[*store.Store]map[string]struct{}{},
 	}
 }
+
+// Here is the host whose agents this book holds.
+func (book *Book) Here() hosts.Here { return book.liveness.Here() }
 
 // db is the store the Book reads: the handle's open one.
 func (book *Book) db() *store.Store { return book.handle.Get() }

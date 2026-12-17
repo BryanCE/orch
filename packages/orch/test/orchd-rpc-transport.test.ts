@@ -23,7 +23,7 @@ describe("orchd RPC transports", () => {
     const dir = tempOrchDir();
     let server: RpcServer | undefined;
     try {
-      server = await startRpcServer(dir, handlers(), { logger: recordingLogger().logger });
+      server = await startRpcServer(dir, handlers(), { now: Date.now, logger: recordingLogger().logger });
       expect(server.transport).toBe("unix");
       expect(await rpcCall(dir, "ack", { id: "unix" }, SETTINGS_DEFAULTS.daemon.request_timeout_ms)).toEqual({ ok: true });
     } finally {
@@ -38,7 +38,7 @@ describe("orchd RPC transports", () => {
     let server: RpcServer | undefined;
     try {
       writeFileSync(socketPath, "occupied");
-      server = await startRpcServer(dir, handlers(), { logger: recordingLogger().logger });
+      server = await startRpcServer(dir, handlers(), { now: Date.now, logger: recordingLogger().logger });
       expect(server.transport).toBe("tcp");
       expect(await rpcCall(dir, "ack", { id: "tcp" }, SETTINGS_DEFAULTS.daemon.request_timeout_ms)).toEqual({ ok: true });
     } finally {

@@ -2,17 +2,19 @@ package doctor_test
 
 import (
 	"context"
+	"testing"
+
 	"github.com/BryanCE/orch/packages/orch-go/internal/daemon/server/doctor"
+	"github.com/BryanCE/orch/packages/orch-go/internal/hosts/hoststest"
 	testprobe "github.com/BryanCE/orch/packages/orch-go/internal/processidentity/processtest"
 	"github.com/BryanCE/orch/packages/orch-go/internal/processplace"
-	"testing"
 
 	"github.com/BryanCE/orch/packages/orch-go/internal/backends/registry"
 	"github.com/BryanCE/orch/packages/orch-go/internal/types"
 )
 
 func TestCheckDeclaredVsRealityWithoutStore(t *testing.T) {
-	result, err := doctor.CheckDeclaredVsReality(context.Background(), processplace.NewLiveness(testprobe.Process{}, nil), registry.NewRegistryOf(), types.OrchDir(t.TempDir()), nil, nil)
+	result, err := doctor.CheckDeclaredVsReality(context.Background(), hoststest.Here(t), processplace.NewLiveness(hoststest.Here(t), testprobe.Process{}, nil), registry.NewRegistryOf(), types.OrchDir(t.TempDir()), nil, nil)
 	if err != nil {
 		t.Fatal(err)
 	}

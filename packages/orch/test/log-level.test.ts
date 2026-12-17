@@ -49,20 +49,20 @@ describe("the configured log level reaches every logger", () => {
   test("the env var wins over settings.json", () => {
     const dir = fixture({ logging: { level: "warn" } });
     process.env.ORCH_LOG_LEVEL = "debug";
-    expect(logLevelFor(fileSettingsManager(dir).current())).toBe("debug");
+    expect(logLevelFor((name: string) => process.env[name], fileSettingsManager(dir, Date.now).current())).toBe("debug");
   });
 
   test("settings.json is used when the env var is unset", () => {
     const dir = fixture({ logging: { level: "error" } });
     delete process.env.ORCH_LOG_LEVEL;
-    expect(logLevelFor(fileSettingsManager(dir).current())).toBe("error");
+    expect(logLevelFor((name: string) => process.env[name], fileSettingsManager(dir, Date.now).current())).toBe("error");
   });
 
   // A junk env value must not silently outrank the file the user actually wrote.
   test("an unrecognised env value falls back to the configured level", () => {
     const dir = fixture({ logging: { level: "error" } });
     process.env.ORCH_LOG_LEVEL = "loud";
-    expect(logLevelFor(fileSettingsManager(dir).current())).toBe("error");
+    expect(logLevelFor((name: string) => process.env[name], fileSettingsManager(dir, Date.now).current())).toBe("error");
   });
 
   test("the CLI logger honours the configured level", () => {

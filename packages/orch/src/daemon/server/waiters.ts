@@ -42,9 +42,9 @@ export function createWaiters(): Waiters {
       for (const wake of [...(waiting.get(key) ?? [])]) wake();
     },
     async settledWithin(keys, waitMs, settled) {
-      const deadline = waitMs === undefined ? undefined : Date.now() + waitMs;
+      const deadline = waitMs === undefined ? undefined : performance.now() + waitMs;
       for (;;) {
-        const remaining = deadline === undefined ? undefined : deadline - Date.now();
+        const remaining = deadline === undefined ? undefined : deadline - performance.now();
         const wait = join(keys, remaining);
         const holds = await settled();
         if (holds || (remaining !== undefined && remaining <= 0)) {

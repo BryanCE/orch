@@ -3,9 +3,6 @@ package doctor
 import (
 	"context"
 	"fmt"
-	"github.com/BryanCE/orch/packages/orch-go/internal/js"
-	"github.com/BryanCE/orch/packages/orch-go/internal/orchd"
-	"github.com/BryanCE/orch/packages/orch-go/internal/processplace"
 	"maps"
 	"net/http"
 	"os"
@@ -14,6 +11,11 @@ import (
 	"strconv"
 	"sync"
 	"time"
+
+	"github.com/BryanCE/orch/packages/orch-go/internal/hosts"
+	"github.com/BryanCE/orch/packages/orch-go/internal/js"
+	"github.com/BryanCE/orch/packages/orch-go/internal/orchd"
+	"github.com/BryanCE/orch/packages/orch-go/internal/processplace"
 
 	"github.com/BryanCE/orch/packages/orch-go/internal/adapters"
 	"github.com/BryanCE/orch/packages/orch-go/internal/assets"
@@ -264,7 +266,7 @@ func startTasks(wait *sync.WaitGroup, tasks []func() types.CheckResult) []types.
 }
 
 // RunDoctor runs every check and returns their results in the order doctor reports them.
-func RunDoctor(ctx context.Context, liveness *processplace.Liveness, services DoctorContext) ([]types.CheckResult, error) {
+func RunDoctor(ctx context.Context, thisHost hosts.Here, liveness *processplace.Liveness, services DoctorContext) ([]types.CheckResult, error) {
 	orchDir, logger, db := services.OrchDir, services.Logger, services.Store
 	read, err := readDoctorSettings(services)
 	if err != nil {
@@ -318,7 +320,7 @@ func RunDoctor(ctx context.Context, liveness *processplace.Liveness, services Do
 	}))
 	add("backend-versions", "Backend versions", runnerPlain(func() types.CheckResult { return checkBackendVersions(ctx, services.Backends) }))
 	add("declared-vs-reality", "Declared vs reality", func() (types.CheckResult, error) {
-		return checkDeclaredVsReality(ctx, liveness, services.Backends, orchDir, db, nil)
+		return checkDeclaredVsReality(ctx, thisHost, liveness, services.Backends, orchDir, db, nil)
 	})
 	add("malformed-presence", "Malformed presence records", func() (types.CheckResult, error) { return checkMalformedPresenceRecords(orchDir) })
 	add("dead-agents", "Dead agent rows", func() (types.CheckResult, error) { return checkDeadAgents(ctx, db, services.Presence, now()) })
@@ -390,14 +392,14 @@ func RunDoctor(ctx context.Context, liveness *processplace.Liveness, services Do
 	add("notifiers", "Notifiers", func() (types.CheckResult, error) { return checkNotifiers(ctx, orchDir, current, logger) })
 	add("orchdir-location", "ORCH_DIR location", runnerPlain(func() types.CheckResult { return checkOrchDirLocation(ctx, services.Getenv, orchDir) }))
 	add("orchd-registration", "orchd registration", runnerPlain(func() types.CheckResult {
-		return checkDaemonRegistration(services.Getenv, services.HostOS, services.TempDir, services.Home, services.Alive)
+		return checkDaemonRegistration(ctx, services.Getenv, services.HostOS, services.TempDir, services.Home, services.Alive)
 	}))
-	add("orchd", "orchd presence", runnerPlain(func() types.CheckResult { return checkDaemonPresence(orchDir, services.Alive) }))
-	add("orchd-staleness", "orchd code", func() (types.CheckResult, error) { return checkDaemonStaleness(orchDir) })
-	add("orchd-lock", "orchd lock", runnerPlain(func() types.CheckResult { return checkDaemonLock(orchDir, services.Alive) }))
+	add("orchd", "orchd presence", runnerPlain(func() types.CheckResult { return checkDaemonPresence(ctx, orchDir, services.Alive) }))
+	add("orchd-staleness", "orchd code", func() (types.CheckResult, error) { return checkDaemonStaleness(ctx, orchDir) })
+	add("orchd-lock", "orchd lock", runnerPlain(func() types.CheckResult { return checkDaemonLock(ctx, orchDir, services.Alive) }))
 	add("orchd-socket", "orchd socket", runnerPlain(func() types.CheckResult { return checkDaemonSocket(services.Socket, int64(os.Getpid())) }))
 	add("os-executors", "OS-side executors", runnerPlain(func() types.CheckResult {
-		return checkOsExecutors(services.Getenv, services.HostOS, services.TempDir, services.Home, services.Alive)
+		return checkOsExecutors(ctx, services.Getenv, services.HostOS, services.TempDir, services.Home, services.Alive)
 	}))
 	addSettingsDependent(merged, "worktree-gitignore", "Worktree gitignore", func(settings *types.OrchSettings) (types.CheckResult, error) {
 		return checkWorktreeGitignore(ctx, services.Getenv, settings, services.Project, services.Runner)

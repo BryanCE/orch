@@ -6,8 +6,10 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
-	"github.com/BryanCE/orch/packages/orch-go/internal/policy/authority"
 	"time"
+
+	"github.com/BryanCE/orch/packages/orch-go/internal/hosts"
+	"github.com/BryanCE/orch/packages/orch-go/internal/policy/authority"
 
 	"github.com/BryanCE/orch/packages/orch-go/internal/orchd"
 	"github.com/BryanCE/orch/packages/orch-go/internal/store"
@@ -15,7 +17,7 @@ import (
 )
 
 // deliverTaskResult sends a settled task's result to its enqueuer, not its runner.
-func deliverTaskResult(ctx context.Context, wake *wakeSignal, db *store.Store, install *types.GlobalSettings, taskID types.TaskId, at time.Time, logger types.Logger) error {
+func deliverTaskResult(ctx context.Context, thisHost hosts.Here, wake *wakeSignal, db *store.Store, install *types.GlobalSettings, taskID types.TaskId, at time.Time, logger types.Logger) error {
 	task, err := db.TaskByID(ctx, taskID)
 	if err != nil || task == nil {
 		return err
@@ -44,7 +46,7 @@ func deliverTaskResult(ctx context.Context, wake *wakeSignal, db *store.Store, i
 		return nil
 	}
 	fleet := types.OrchSettingsFleet{CrossSpace: install.Fleet.CrossSpace}
-	_, err = queueMessage(ctx, wake, db, fleet, task.EnqueuedBy, messageBody{From: settled.AgentId, Sender: runnerName, Text: body}, at, logger)
+	_, err = queueMessage(ctx, thisHost, wake, db, fleet, task.EnqueuedBy, messageBody{From: settled.AgentId, Sender: runnerName, Text: body}, at, logger)
 	// A walled enqueuer has nowhere to receive; the settlement stands.
 	if errors.Is(err, authority.ErrWalled) {
 		return nil

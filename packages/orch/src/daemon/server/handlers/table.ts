@@ -92,8 +92,8 @@ export function rpcHandlers(state: DaemonState): RpcHandlers {
   return {
     "daemon-status": () => ({
       pid: process.pid,
-      startedAt: boot.startedAt.toISOString(),
-      uptimeSec: Math.floor((services.machine.now() - boot.startedAt.getTime()) / MS_PER_SECOND),
+      startedAt: state.startedAt.toISOString(),
+      uptimeSec: Math.floor((services.machine.now() - state.startedAt.getTime()) / MS_PER_SECOND),
       codeHash: boot.codeHash,
       socket: state.server?.transport ?? "unknown",
       tcpEndpoint: state.server?.tcpEndpoint,
@@ -129,9 +129,9 @@ export function rpcHandlers(state: DaemonState): RpcHandlers {
       activePaneHud(event.key, directory).notify(composed, display);
       return { ok: true };
     },
-    "report-status": waking(state, (params) => harnessReportIgnored(directory, params.key) ? { ok: true } : acceptStatusReport(directory, params.key, params.status, publish)),
-    "report-result": waking(state, (params) => harnessReportIgnored(directory, params.key) ? { ok: true } : acceptResultReport(directory, params.key, params.result)),
-    "report-prompt": waking(state, (params) => acceptPromptReport(directory, params.key, params.prompt, params.delivery, publish)),
+    "report-status": waking(state, (params) => harnessReportIgnored(directory, params.key) ? { ok: true } : acceptStatusReport(directory, params.key, params.status, publish, state.services.machine.now())),
+    "report-result": waking(state, (params) => harnessReportIgnored(directory, params.key) ? { ok: true } : acceptResultReport(directory, params.key, params.result, state.services.machine.now())),
+    "report-prompt": waking(state, (params) => acceptPromptReport(directory, params.key, params.prompt, params.delivery, publish, state.services.machine.now())),
     "report-harness-event": (params) => {
       if (harnessReportIgnored(directory, params.key)) return { ok: true };
       const summaryChars = services.settings.current().daemon.harness_event_chars;
@@ -230,11 +230,11 @@ export function rpcHandlers(state: DaemonState): RpcHandlers {
     "grant-test": governed(state, (params) => testSigner(directory, globalSettings(state).grants, params)),
     "grant-signer-set": governed(state, (params) => setSigner(directory, globalSettings(state).grants, params)),
     "queue-list": (params) => listQueued(directory, params),
-    "queue-cancel": governed(state, (params) => cancelQueued(directory, params)),
+    "queue-cancel": governed(state, (params) => cancelQueued(directory, params, state.services.machine.now())),
     "queue-edit": governed(state, (params) => editQueued(directory, params)),
     "queue-take-on": governed(state, (params) => takeOnQueued(directory, params)),
     "queue-reap": governed(state, (params) => reapQueued(directory, params)),
-    "queue-intake": governed(state, (params) => intakeQueued(directory, params)),
+    "queue-intake": governed(state, (params) => intakeQueued(directory, params, state.services.machine.now())),
     clean: governed(state, (params) => cleanStore(directory, globalSettings(state).worktrees, services.logger, params, services.machine.now)),
     fleet: (params) => fleetSnapshot(state, params),
     capacity: (params) => capacityOf(state, params),
@@ -249,7 +249,7 @@ export function rpcHandlers(state: DaemonState): RpcHandlers {
     "owned-agents": (params) => ownedAgents(state, params),
     orphans: () => orphans(state),
     orchs: (params) => ({ orchs: peerOrchs(directory, params.caller) }),
-    "orch-pair": (params) => pairOrchs(directory, params),
+    "orch-pair": (params) => pairOrchs(directory, services.machine.now(), params),
     "orch-unpair": (params) => unpairOrchs(directory, params),
     "mail-text": (params) => readMail(directory, params.caller, params.code),
     question: (params) => recordAgentQuestion(directory, params),
@@ -266,7 +266,7 @@ export function rpcHandlers(state: DaemonState): RpcHandlers {
         ...(params.applied === undefined ? {} : { applied: params.applied }),
         ...(params.error === undefined ? {} : { error: params.error }),
       };
-      recordControlOutcome(directory, report);
+      recordControlOutcome(directory, services.machine.now(), report);
       return { ok: true };
     },
     reload: (_params, _emit, context) => {

@@ -47,8 +47,9 @@ describe("Cq8/Cq1: the work loop claims as the registered agent, never as a plex
   test("a claim records the minted agent id, not the presence key", async () => {
     const { dir } = fleet();
     await withOrchDir(dir, async () => {
-      const task = addTask(dir, "pack work", {}, "enq");
+      const task = addTask(dir, Date.now(), "pack work", {}, "enq");
       await runWorkLoop({
+    now: Date.now,
     logger: testLogger,
         orchDir: dir,
         wake: createWakeSignal(),
@@ -75,9 +76,10 @@ describe("Cq8/Cq1: the work loop claims as the registered agent, never as a plex
     seedStatus(dir, stranger, { state: "idle", label: "Stranger" });
     orm(dir).run(sql`INSERT INTO agent_endings(agent_id,ended_at,closed_by) VALUES ('runner0000',2,NULL)`);
     await withOrchDir(dir, async () => {
-      const task = addTask(dir, "pack work", {}, "enq");
+      const task = addTask(dir, Date.now(), "pack work", {}, "enq");
       const events: NotifyEvent[] = [];
       await runWorkLoop({
+    now: Date.now,
     logger: testLogger,
         orchDir: dir, wake: createWakeSignal(), tickMs: () => 10, once: true, json: true,
         settings: testDaemonServices({ orchDir: dir, settings: {} }).settings,
@@ -95,9 +97,10 @@ describe("Cq8/Cq1: the work loop claims as the registered agent, never as a plex
     const { dir } = fleet();
     orm(dir).run(sql`INSERT INTO agent_endings(agent_id,ended_at,closed_by) VALUES ('enq',2,NULL)`);
     await withOrchDir(dir, async () => {
-      const task = addTask(dir, "survives its orch", {}, "runner0000");
+      const task = addTask(dir, Date.now(), "survives its orch", {}, "runner0000");
       expect(orm(dir).all(sql`SELECT agent_id FROM agent_leases WHERE until IS NULL`)).toEqual([]);
       await runWorkLoop({
+    now: Date.now,
     logger: testLogger,
         orchDir: dir, wake: createWakeSignal(), tickMs: () => 10, once: true, json: true,
         settings: testDaemonServices({ orchDir: dir, settings: {} }).settings,

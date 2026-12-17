@@ -37,7 +37,7 @@ afterEach(async () => {
 async function start(): Promise<{ orchDir: OrchDir; token: string }> {
   const orchDir = tempOrchDir("orch-peercred-");
   dirs.push(orchDir);
-  servers.push(await startRpcServer(orchDir, stubRpcHandlers(), { logger: recordingLogger().logger }));
+  servers.push(await startRpcServer(orchDir, stubRpcHandlers(), { now: Date.now, logger: recordingLogger().logger }));
   return { orchDir, token: readFileSync(endpointPaths(orchDir).token, "utf8").trim() };
 }
 

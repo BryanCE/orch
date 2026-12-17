@@ -5,7 +5,6 @@ import { createServices, daemonServicesOf } from "../../src/services.ts";
 import { inMemorySettingsManager } from "../../src/settings/manager.ts";
 import { settingsPath } from "../../src/settings/schema.ts";
 import type { DaemonServices, Services } from "../../src/types/services.ts";
-import { createModelCatalogue } from "../../src/adapters/model-catalogue.ts";
 import type { ModelCatalogue } from "../../src/types/adapter.ts";
 import { settingsFixtureText } from "./settings.ts";
 
@@ -27,8 +26,14 @@ export function testServices(options: TestServicesOptions): Services {
   return createServices({ machine: options.machine ?? machineFromProcess(), orchDir: options.orchDir, settings: inMemorySettingsManager(text, file), proc: options.proc });
 }
 
-/** orchd's services over {@link testServices}: the given model listing, or the real catalogue. */
+/** A model listing no harness answers, so no test runs an installed harness. */
+export const NO_MODELS: ModelCatalogue = {
+  read: () => "",
+  warm: () => Promise.resolve(),
+  forget: () => undefined,
+};
+
+/** orchd's services over {@link testServices}: the given model listing, or {@link NO_MODELS}. */
 export function testDaemonServices(options: TestServicesOptions): DaemonServices {
-  const services = testServices(options);
-  return daemonServicesOf(services, options.models ?? createModelCatalogue(services.orchDir, services.logger));
+  return daemonServicesOf(testServices(options), options.models ?? NO_MODELS);
 }

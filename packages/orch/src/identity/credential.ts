@@ -1,3 +1,4 @@
+import type { Machine } from "../machine.ts";
 import { launchCredential } from "./launch.ts";
 import { callerSession } from "../shared/session-env.ts";
 import type { CallerCredential, CallerSession } from "../protocol/shapes/caller.ts";
@@ -11,7 +12,7 @@ export function sessionProcessPid(session: CallerSession | null): number {
 
 /** Everything the caller's own environment says, read once, sent to orchd. orchd reads
  *  the process's start token and host itself: the CLI never probes a process. */
-export function callerCredential(): CallerCredential {
-  const session = callerSession();
-  return { launch: launchCredential(), session, pid: sessionProcessPid(session) };
+export function callerCredential(getenv: Machine["getenv"]): CallerCredential {
+  const session = callerSession(getenv);
+  return { launch: launchCredential(getenv), session, pid: sessionProcessPid(session) };
 }

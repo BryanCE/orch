@@ -83,9 +83,9 @@ function diffText(expected: string, actual: string, name: string): string {
 }
 
 /** Runs every command against its own daemon and keeps each sanitized stdout, or the failure line. */
-function runAll(kind: "ts" | "go", executable: readonly string[]): Map<string, string> {
+function runAll(kind: "ts" | "go", [program, ...programArgs]: readonly [string, ...string[]]): Map<string, string> {
   const outputs = new Map<string, string>();
-  const run = (args: readonly string[]) => spawnSync(executable[0], [...executable.slice(1), ...args], {
+  const run = (args: readonly string[]) => spawnSync(program, [...programArgs, ...args], {
     cwd: ROOT, env: childEnvironment, encoding: "utf8",
   });
   run(["daemon", "start"]);

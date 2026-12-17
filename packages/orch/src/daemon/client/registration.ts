@@ -1,3 +1,4 @@
+import type { Machine } from "../../machine.ts";
 import type { OrchDir } from "../../types/core.ts";
 import { readFileSync } from "node:fs";
 import { callerSession } from "../../shared/session-env.ts";
@@ -31,11 +32,11 @@ function refuseAnonymousSession(session: CallerSession): void {
  *  its raw environment markers, its cwd and the daemon token. orchd reads the process's
  *  start token and detects the plexer itself. A bridge running inside its harness passes
  *  `harnessSession`, whose pid is the harness process itself. */
-export function sessionClaim(orchDir: OrchDir, label?: string, harnessSession?: { harness: string; sessionToken: string | undefined; pid: number }): SessionClaim {
+export function sessionClaim(machine: Machine, orchDir: OrchDir, label?: string, harnessSession?: { harness: string; sessionToken: string | undefined; pid: number }): SessionClaim {
   const token = readFileSync(endpointPaths(orchDir).token, "utf8").trim();
-  const session = callerSession();
+  const session = callerSession(machine.getenv);
   if (harnessSession === undefined && session !== null) refuseAnonymousSession(session);
-  const configuredHarness = nonEmpty(process.env.ORCH_HARNESS?.trim());
+  const configuredHarness = nonEmpty(machine.getenv("ORCH_HARNESS")?.trim());
   const harness = harnessSession?.harness ?? configuredHarness ?? session?.harnessId ?? OPERATOR_HARNESS_ID;
   const sessionToken = harnessSession?.sessionToken ?? session?.sessionId ?? null;
   return {
@@ -45,7 +46,7 @@ export function sessionClaim(orchDir: OrchDir, label?: string, harnessSession?: 
     harness,
     cwd: process.cwd(),
     label,
-    space: nonEmpty(process.env.ORCH_SPACE?.trim()) ?? null,
-    plexerEnv: plexerEnvMarkers(process.env),
+    space: nonEmpty(machine.getenv("ORCH_SPACE")?.trim()) ?? null,
+    plexerEnv: plexerEnvMarkers(machine.environ()),
   };
 }

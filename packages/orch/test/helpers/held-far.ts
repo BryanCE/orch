@@ -211,7 +211,7 @@ export async function nearOrchd(far: FarOrchd, key: string, options: NearOrchdOp
     agents: (host, rows, askedAt) => { if (follow) reconcileHostAgents(state, host, rows, askedAt); },
   });
   const state: DaemonState = { ...idleDaemonState(services, orchDir), hosts };
-  if (options.serve ?? false) state.server = await startRpcServer(orchDir, rpcHandlers(state), { logger: recordingLogger().logger });
+  if (options.serve ?? false) state.server = await startRpcServer(orchDir, rpcHandlers(state), { now: Date.now, logger: recordingLogger().logger });
   const operator = options.spawner === null ? null : seedOperator(orchDir);
   registerHostedAgent(orchDir, {
     form: options.form ?? "tui",

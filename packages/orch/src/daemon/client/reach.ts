@@ -1,3 +1,4 @@
+import type { Machine } from "../../machine.ts";
 import type { OrchDir } from "../../types/core.ts";
 /**
  * Reaching orchd: probing it, starting one when nothing holds its lock, and
@@ -74,7 +75,7 @@ export async function probeDaemon(directory: OrchDir, timeoutMs = probeBudgetMs(
 }
 
 function probeBudget(directory: OrchDir, deadline: number): number {
-  return Math.max(timeoutsOf(directory).daemon_probe_floor_ms, Math.min(probeBudgetMs(directory), deadline - Date.now()));
+  return Math.max(timeoutsOf(directory).daemon_probe_floor_ms, Math.min(probeBudgetMs(directory), deadline - performance.now()));
 }
 
 /** Probe until orchd answers or the deadline passes, reporting the last verdict —
@@ -202,7 +203,7 @@ export async function ensureDaemon(directory: OrchDir, logger: Logger): Promise<
   if (livePid !== undefined) {
     // Lock taken but nothing listening: it may still be binding its socket.
     const timeouts = timeoutsOf(directory);
-    const graced = await awaitDaemonProbe(directory, Date.now() + timeouts.daemon_bind_grace_ms);
+    const graced = await awaitDaemonProbe(directory, performance.now() + timeouts.daemon_bind_grace_ms);
     if (graced === "answered") return;
     if (graced === "unreachable") throw new Error(starvedDaemonRefusal(directory, livePid, probeSilence(directory)));
     await terminateWedgedDaemon(directory, logger, livePid, timeouts.daemon_wedged_exit_ms, timeouts.exit_poll_ms);
@@ -210,7 +211,7 @@ export async function ensureDaemon(directory: OrchDir, logger: Logger): Promise<
     clearDaemonRuntime(directory);
   }
   daemonize(directory, daemonEntrypoint(), []);
-  const started = await awaitDaemonProbe(directory, Date.now() + timeoutsOf(directory).daemon_start_grace_ms);
+  const started = await awaitDaemonProbe(directory, performance.now() + timeoutsOf(directory).daemon_start_grace_ms);
   if (started === "answered") return;
   if (started === "unreachable") throw new Error(unreachableRefusal(directory, probeSilence(directory)));
   throw new DaemonAbsentError(directory, lastDaemonEvent(directory));
@@ -236,10 +237,10 @@ export function translateDaemonError(directory: OrchDir, error: unknown): unknow
 }
 
 /** Register a driving session and return the identity issued by the daemon. */
-export async function rpcRegisterSession(orchDir: OrchDir, logger: Logger, timeoutMs: number, label?: string): Promise<RegisterSessionResponse> {
+export async function rpcRegisterSession(machine: Machine, orchDir: OrchDir, logger: Logger, timeoutMs: number, label?: string): Promise<RegisterSessionResponse> {
   try {
     await ensureDaemon(orchDir, logger);
-    const identity = await rpcCall(orchDir, "register-session", sessionClaim(orchDir, label), timeoutMs);
+    const identity = await rpcCall(orchDir, "register-session", sessionClaim(machine, orchDir, label), timeoutMs);
     if (identity.registrationWarning) {
       logger.warn("daemon.registration-warning", { warning: identity.registrationWarning });
       process.stdout.write(`warning: ${identity.registrationWarning}\n`);

@@ -11,7 +11,7 @@ import (
 )
 
 // WorkerText wraps work with the caller context, stored agent context, and project rules.
-func WorkerText(getenv func(string) string, ctx context.Context, state *DaemonState, agentID types.AgentId, project types.ProjectSettings, text string, worker orchd.WorkerRequest, extra types.WorkerHeaderContext, launching *types.ExtensionRole) (string, error) {
+func WorkerText(ctx context.Context, state *DaemonState, agentID types.AgentId, project types.ProjectSettings, text string, worker orchd.WorkerRequest, extra types.WorkerHeaderContext, launching *types.ExtensionRole) (string, error) {
 	var adapter *types.AgentAdapter
 	if worker.Harness.Set {
 		foundAdapter, found := adapters.GetAdapter(worker.Harness.Value, state.PackageRoot(), state.Presence)
@@ -42,7 +42,7 @@ func WorkerText(getenv func(string) string, ctx context.Context, state *DaemonSt
 		return "", err
 	}
 	context := mergeWorkerHeaderContext(worker.Context, storedContext, extra, workerprompt.WorkerRules(projectSettings), appended)
-	return workerprompt.WorkerPrompt(getenv, text, false, extension, context), nil
+	return workerprompt.WorkerPrompt(state.Getenv, text, false, extension, context), nil
 }
 
 func mergeWorkerHeaderContext(caller orchd.WorkerCallerContext, stored, extra types.WorkerHeaderContext, rules types.WorkerRules, appended []types.PromptEntry) types.WorkerHeaderContext {

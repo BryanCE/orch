@@ -34,7 +34,7 @@ describe("settings-write RPC", () => {
   test("peer write lands", async () => {
     const { orchDir, state, base } = setup();
     await writeSettings(state, { host: null, project: null, actorIsOperator: false, base, next: nextText(base, "fleet", "max_depth", 4) }, peerContext());
-    expect(fileSettingsManager(orchDir).current().fleet.max_depth).toBe(4);
+    expect(fileSettingsManager(orchDir, Date.now).current().fleet.max_depth).toBe(4);
   });
   test("peer cannot change grant approval settings", async () => {
     const { file, state, base } = setup();
@@ -46,7 +46,7 @@ describe("settings-write RPC", () => {
     const params = (next: string) => ({ host: null, project: null, actorIsOperator: false, base, next });
     await writeSettings(state, params(nextText(base, "fleet", "max_depth", 4)), peerContext());
     await writeSettings(state, params(nextText(base, "council", "rounds", 5)), peerContext());
-    const current = fileSettingsManager(orchDir).current();
+    const current = fileSettingsManager(orchDir, Date.now).current();
     expect(current.fleet.max_depth).toBe(4);
     expect(current.council.rounds).toBe(5);
   });

@@ -28,7 +28,6 @@ type HttpExchange = httpExchange
 var MergeWorkerHeaderContext = mergeWorkerHeaderContext
 
 var CommandInstaller = commandInstaller
-var ScreenConnection = screenConnection
 var StoredHeaderContext = storedHeaderContext
 var CreateEventBus = createEventBus
 var LeasePayloadFrom = leasePayloadFrom
@@ -190,7 +189,9 @@ func NewSubjectHomeRecord(subject types.HomeSubject, plexerID types.BackendId, h
 	return subjectHomeRecord{subject: subject, plexerID: plexerID, handle: handle, grant: grant, at: at}
 }
 
-func (o daemonOwner) ReexecSelf(orchDir types.OrchDir) error { return o.reexecSelf(orchDir) }
+func (o daemonOwner) ReexecSelf(ctx context.Context, orchDir types.OrchDir) error {
+	return o.reexecSelf(ctx, orchDir)
+}
 
 func (w *socketWriter) WriteThen(data string, written func()) bool { return w.writeThen(data, written) }
 

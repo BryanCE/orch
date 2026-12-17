@@ -2,13 +2,15 @@ package handlers_test
 
 import (
 	"context"
-	"github.com/BryanCE/orch/packages/orch-go/internal/daemon/server/handlers"
-	"github.com/BryanCE/orch/packages/orch-go/internal/daemon/server/servertest"
-	"github.com/BryanCE/orch/packages/orch-go/internal/log/logtest"
 	"testing"
 	"time"
 
+	"github.com/BryanCE/orch/packages/orch-go/internal/daemon/server/handlers"
+	"github.com/BryanCE/orch/packages/orch-go/internal/daemon/server/servertest"
+	"github.com/BryanCE/orch/packages/orch-go/internal/log/logtest"
+
 	"github.com/BryanCE/orch/packages/orch-go/internal/daemon/server"
+	"github.com/BryanCE/orch/packages/orch-go/internal/hosts/hoststest"
 	"github.com/BryanCE/orch/packages/orch-go/internal/hosts/link"
 	"github.com/BryanCE/orch/packages/orch-go/internal/orchd"
 	"github.com/BryanCE/orch/packages/orch-go/internal/protocol/wire"
@@ -21,7 +23,7 @@ func hostTestState(t *testing.T) (context.Context, *server.DaemonState) {
 	ctx, state := servertest.IdleState(t.Context(), t, t.TempDir())
 	state.Services.Logger = logtest.Discard{}
 	state.Services.SettingsFor = func(orchd.Optional[string]) (types.ProjectSettings, error) { return types.ProjectSettings{}, nil }
-	state.Hosts = link.NewHostLinks(ctx, state.Directory, state.Store.Get(), func() types.GlobalSettings { return types.GlobalSettings{} }, logtest.Discard{}, func() time.Time { return time.UnixMilli(0) }, nil, nil, nil)
+	state.Hosts = link.NewHostLinks(ctx, hoststest.Here(t), state.Directory, state.Store.Get(), func() types.GlobalSettings { return types.GlobalSettings{} }, logtest.Discard{}, func() time.Time { return time.UnixMilli(0) }, nil, nil, nil)
 	t.Cleanup(state.Hosts.CloseAll)
 	return ctx, state
 }

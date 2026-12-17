@@ -6,6 +6,7 @@ import (
 	"fmt"
 	"time"
 
+	"github.com/BryanCE/orch/packages/orch-go/internal/hosts"
 	selfid "github.com/BryanCE/orch/packages/orch-go/internal/identity/self"
 	"github.com/BryanCE/orch/packages/orch-go/internal/orchd"
 	"github.com/BryanCE/orch/packages/orch-go/internal/policy"
@@ -70,8 +71,8 @@ func requirePaired(ctx context.Context, s *store.Store, from, target string) err
 	return fmt.Errorf("%s is not paired with you. The human pairs two %ss from their own terminal with: orch orchs pair <orch> <orch>", name, policy.Term("orch"))
 }
 
-func leadingCallerID(ctx context.Context, s *store.Store, credential orchd.Caller) (string, error) {
-	self, err := selfid.SelfIdentityOf(ctx, s, credential)
+func leadingCallerID(ctx context.Context, thisHost hosts.Here, s *store.Store, credential orchd.Caller) (string, error) {
+	self, err := selfid.SelfIdentityOf(ctx, thisHost, s, credential)
 	if err != nil {
 		return "", err
 	}
@@ -117,14 +118,14 @@ func peerOrchOf(ctx context.Context, s *store.Store, id string) (*orchd.PeerOrch
 }
 
 // PeerOrchs lists the live leading orchs a caller may see: every one for the operator, and the ones paired with it for a leading orch.
-func PeerOrchs(ctx context.Context, liveness *processplace.Liveness, s *store.Store, credential orchd.Caller) ([]orchd.PeerOrch, error) {
-	kind, err := authority.CallerKindOf(ctx, s, credential)
+func PeerOrchs(ctx context.Context, thisHost hosts.Here, liveness *processplace.Liveness, s *store.Store, credential orchd.Caller) ([]orchd.PeerOrch, error) {
+	kind, err := authority.CallerKindOf(ctx, thisHost, s, credential)
 	if err != nil {
 		return nil, err
 	}
 	var seen map[string]struct{}
 	if kind != orchd.CallerKindOperator {
-		seen, err = collectPairedOrchs(ctx, s, credential)
+		seen, err = collectPairedOrchs(ctx, thisHost, s, credential)
 		if err != nil {
 			return nil, err
 		}
@@ -143,8 +144,8 @@ func PeerOrchs(ctx context.Context, liveness *processplace.Liveness, s *store.St
 }
 
 // collectPairedOrchs is the set of orch ids paired with the leading orch the caller speaks for.
-func collectPairedOrchs(ctx context.Context, s *store.Store, credential orchd.Caller) (map[string]struct{}, error) {
-	id, err := leadingCallerID(ctx, s, credential)
+func collectPairedOrchs(ctx context.Context, thisHost hosts.Here, s *store.Store, credential orchd.Caller) (map[string]struct{}, error) {
+	id, err := leadingCallerID(ctx, thisHost, s, credential)
 	if err != nil {
 		return nil, err
 	}
@@ -191,8 +192,8 @@ func pairIDs(ids []string) ([2]string, error) {
 	return [2]string{ids[0], ids[1]}, nil
 }
 
-func operatorPair(ctx context.Context, s *store.Store, caller orchd.Caller, orchs []string, act string) (store.Pair, error) {
-	if err := authority.RequireOperator(ctx, s, caller, act); err != nil {
+func operatorPair(ctx context.Context, thisHost hosts.Here, s *store.Store, caller orchd.Caller, orchs []string, act string) (store.Pair, error) {
+	if err := authority.RequireOperator(ctx, thisHost, s, caller, act); err != nil {
 		return store.Pair{}, err
 	}
 	ids, err := pairIDs(orchs)
@@ -219,8 +220,8 @@ func operatorPair(ctx context.Context, s *store.Store, caller orchd.Caller, orch
 }
 
 // PairOrchs pairs two leading orchs, so each may list and message the other.
-func PairOrchs(ctx context.Context, s *store.Store, params orchd.OrchPairRequest, now func() time.Time) (orchd.Ok, error) {
-	pair, err := operatorPair(ctx, s, params.Caller, params.Orchs, "orch orchs pair")
+func PairOrchs(ctx context.Context, thisHost hosts.Here, s *store.Store, params orchd.OrchPairRequest, now func() time.Time) (orchd.Ok, error) {
+	pair, err := operatorPair(ctx, thisHost, s, params.Caller, params.Orchs, "orch orchs pair")
 	if err != nil {
 		return orchd.Ok{}, err
 	}
@@ -231,8 +232,8 @@ func PairOrchs(ctx context.Context, s *store.Store, params orchd.OrchPairRequest
 }
 
 // UnpairOrchs parts two paired leading orchs.
-func UnpairOrchs(ctx context.Context, s *store.Store, params orchd.OrchPairRequest) (orchd.Ok, error) {
-	pair, err := operatorPair(ctx, s, params.Caller, params.Orchs, "orch orchs unpair")
+func UnpairOrchs(ctx context.Context, thisHost hosts.Here, s *store.Store, params orchd.OrchPairRequest) (orchd.Ok, error) {
+	pair, err := operatorPair(ctx, thisHost, s, params.Caller, params.Orchs, "orch orchs unpair")
 	if err != nil {
 		return orchd.Ok{}, err
 	}

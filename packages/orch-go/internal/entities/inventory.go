@@ -64,12 +64,12 @@ type registryFields struct {
 	host    orchd.HostIdentity
 }
 
-func registryFieldsOf(view *orchd.AgentView, target types.BackendTarget[types.BackendHandle]) (registryFields, error) {
+func registryFieldsOf(thisHost hosts.Here, view *orchd.AgentView, target types.BackendTarget[types.BackendHandle]) (registryFields, error) {
 	subject := entitySubject{kind: entitySubjectPane}
 	if view != nil {
 		subject = entitySubject{kind: entitySubjectAgent, view: view}
 	}
-	host, err := entityHost(subject)
+	host, err := entityHost(thisHost, subject)
 	if err != nil {
 		return registryFields{}, err
 	}
@@ -113,7 +113,7 @@ func presenceFieldsOf(pres *orchd.PresenceEntry) presenceFields {
 	return fields
 }
 
-func entityFromBackendTarget(backend registry.Backend, target types.BackendTarget[types.BackendHandle], keyByHandle map[string]string, f fleet, usedPresence map[string]struct{}) (orchd.Entity, error) {
+func entityFromBackendTarget(thisHost hosts.Here, backend registry.Backend, target types.BackendTarget[types.BackendHandle], keyByHandle map[string]string, f fleet, usedPresence map[string]struct{}) (orchd.Entity, error) {
 	paneID := handleString(target.Handle)
 	key, found := keyByHandle[paneID]
 	if !found {
@@ -127,7 +127,7 @@ func entityFromBackendTarget(backend registry.Backend, target types.BackendTarge
 	if pres != nil {
 		usedPresence[pres.Key] = struct{}{}
 	}
-	owned, err := registryFieldsOf(view, target)
+	owned, err := registryFieldsOf(thisHost, view, target)
 	if err != nil {
 		return orchd.Entity{}, err
 	}
@@ -172,18 +172,18 @@ type entitySubject struct {
 
 // entityHost is where an entity runs: an agent on its recorded host. A pane is on the machine whose
 // plexer listed it, this one; a report reached this orchd's own socket, from a bridge on this host.
-func entityHost(subject entitySubject) (orchd.HostIdentity, error) {
+func entityHost(thisHost hosts.Here, subject entitySubject) (orchd.HostIdentity, error) {
 	switch subject.kind {
 	case entitySubjectAgent:
 		return subject.view.Environment.Host, nil
 	case entitySubjectPane, entitySubjectReport:
-		return hosts.HostIdentity()
+		return thisHost.Identity()
 	default:
 		return orchd.HostIdentity{}, fmt.Errorf("unknown entity subject %s", subject.kind)
 	}
 }
 
-func entitiesFromBackend(backend registry.Backend, f fleet, usedPresence map[string]struct{}) ([]orchd.Entity, error) {
+func entitiesFromBackend(thisHost hosts.Here, backend registry.Backend, f fleet, usedPresence map[string]struct{}) ([]orchd.Entity, error) {
 	listed, held := f.census[string(backend.ID())]
 	if !held {
 		return []orchd.Entity{}, nil
@@ -192,7 +192,7 @@ func entitiesFromBackend(backend registry.Backend, f fleet, usedPresence map[str
 	handles := slices.Sorted(maps.Keys(listed))
 	entities := make([]orchd.Entity, 0, len(handles))
 	for _, handle := range handles {
-		entity, err := entityFromBackendTarget(backend, listed[handle], keyByHandle, f, usedPresence)
+		entity, err := entityFromBackendTarget(thisHost, backend, listed[handle], keyByHandle, f, usedPresence)
 		if err != nil {
 			return nil, err
 		}
@@ -201,7 +201,7 @@ func entitiesFromBackend(backend registry.Backend, f fleet, usedPresence map[str
 	return entities, nil
 }
 
-func presenceOnlyEntity(entry orchd.PresenceEntry, f fleet) (orchd.Entity, error) {
+func presenceOnlyEntity(thisHost hosts.Here, entry orchd.PresenceEntry, f fleet) (orchd.Entity, error) {
 	view := shared.ViewForKey(f.views, entry.Key)
 	var agent, sessionPath orchd.Optional[string]
 	if view != nil {
@@ -220,7 +220,7 @@ func presenceOnlyEntity(entry orchd.PresenceEntry, f fleet) (orchd.Entity, error
 		space = view.Environment.Space
 		subject = entitySubject{kind: entitySubjectAgent, view: view}
 	}
-	host, err := entityHost(subject)
+	host, err := entityHost(thisHost, subject)
 	if err != nil {
 		return orchd.Entity{}, err
 	}
@@ -241,14 +241,14 @@ func presenceOnlyEntity(entry orchd.PresenceEntry, f fleet) (orchd.Entity, error
 	}, nil
 }
 
-func entitiesFromPresence(f fleet, usedPresence map[string]struct{}) ([]orchd.Entity, error) {
+func entitiesFromPresence(thisHost hosts.Here, f fleet, usedPresence map[string]struct{}) ([]orchd.Entity, error) {
 	entities := make([]orchd.Entity, 0)
 	for _, key := range f.presenceKeys {
 		entry := f.presence[key]
 		if _, used := usedPresence[entry.Key]; used {
 			continue
 		}
-		entity, err := presenceOnlyEntity(entry, f)
+		entity, err := presenceOnlyEntity(thisHost, entry, f)
 		if err != nil {
 			return nil, err
 		}
@@ -316,7 +316,7 @@ type BuildEntitiesOptions struct {
 }
 
 // BuildEntities returns the fleet as entities. The views and the presence are the store's held reads.
-func BuildEntities(ctx context.Context, db *store.Store, book *presence.Book, settings types.OrchSettings, censusOwner *Census, options ...BuildEntitiesOptions) ([]orchd.Entity, error) {
+func BuildEntities(ctx context.Context, thisHost hosts.Here, db *store.Store, book *presence.Book, settings types.OrchSettings, censusOwner *Census, options ...BuildEntitiesOptions) ([]orchd.Entity, error) {
 	skipBackends := false
 	for _, option := range options {
 		skipBackends = option.SkipBackends
@@ -342,14 +342,14 @@ func BuildEntities(ctx context.Context, db *store.Store, book *presence.Book, se
 	backendEntities := make([]orchd.Entity, 0)
 	if !skipBackends {
 		for _, backend := range censusOwner.enabledBackends(settings) {
-			fromBackend, err := entitiesFromBackend(backend, f, usedPresence)
+			fromBackend, err := entitiesFromBackend(thisHost, backend, f, usedPresence)
 			if err != nil {
 				return nil, err
 			}
 			backendEntities = append(backendEntities, fromBackend...)
 		}
 	}
-	fromPresence, err := entitiesFromPresence(f, usedPresence)
+	fromPresence, err := entitiesFromPresence(thisHost, f, usedPresence)
 	if err != nil {
 		return nil, err
 	}

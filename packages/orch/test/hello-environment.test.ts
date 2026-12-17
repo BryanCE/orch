@@ -1,3 +1,4 @@
+import { machineFromProcess } from "../src/machine.ts";
 import { afterEach, beforeEach, describe, expect, test } from "bun:test";
 import { mkdirSync, writeFileSync } from "node:fs";
 import { dirname } from "node:path";
@@ -134,7 +135,7 @@ describe("hello records the environment in full", () => {
     // The daemon cannot read the caller's environment: it runs in its own process.
     // Every fact only the caller knows travels in the claim, the plexer markers raw;
     // orchd detects the plexer from them.
-    const claim = sessionClaim(directory);
+    const claim = sessionClaim(machineFromProcess(), directory);
     for (const field of ["harness", "cwd", "space", "plexerEnv"]) {
       expect(Object.keys(claim)).toContain(field);
     }

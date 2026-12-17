@@ -43,9 +43,9 @@ function end(dir: OrchDir, agentId: string, at: number): void {
 describe("Cq10/Cq11: unrunnable is a fact, stale is a clock, and only one of them is reapable", () => {
   test("a failed task whose scope is gone is unrunnable and survives every retention sweep", () => {
     const dir = fixture();
-    const task = addTask(dir, "pack work", {}, "a1");
-    expect(claimTask(dir, task.id, "a1", "d1")).toBe(true);
-    expect(recordTaskFailure(dir, task.id, "boom").state).toBe("failed");
+    const task = addTask(dir, Date.now(), "pack work", {}, "a1");
+    expect(claimTask(dir, Date.now(), task.id, "a1", "d1")).toBe(true);
+    expect(recordTaskFailure(dir, Date.now(), task.id, "boom").state).toBe("failed");
     end(dir, "a1", 2);
     end(dir, "orch-a", 3);
     // Settled work ages out; unrunnable work is not settled, it is stranded.
@@ -59,7 +59,7 @@ describe("Cq10/Cq11: unrunnable is a fact, stale is a clock, and only one of the
 
   test("unrunnable is about who is alive now — a new pack member makes it claimable again", () => {
     const dir = fixture();
-    const task = addTask(dir, "pack work", {}, "a1");
+    const task = addTask(dir, Date.now(), "pack work", {}, "a1");
     end(dir, "a1", 2);
     end(dir, "orch-a", 3);
     expect(taskState(dir, task.id)).toBe("unrunnable");
@@ -72,7 +72,7 @@ describe("Cq10/Cq11: unrunnable is a fact, stale is a clock, and only one of the
 
   test("stale is surfaced beside its state and never deleted on age", () => {
     const dir = fixture();
-    const task = addTask(dir, "left overnight", {}, "a1");
+    const task = addTask(dir, Date.now(), "left overnight", {}, "a1");
     orm(dir).run(sql`UPDATE tasks SET created_at=${Date.now() - STALE_TASK_AGE_MS - 1} WHERE id=${task.id}`);
     expect(listTasks(dir)[0]).toMatchObject({ id: task.id, state: "queued", stale: true });
     expect(deleteSettledTasksBefore(dir, Date.now() + 1_000)).toBe(0);
@@ -83,7 +83,7 @@ describe("Cq10/Cq11: unrunnable is a fact, stale is a clock, and only one of the
 describe("Cq12: an orphaned task has take-on, leave and reap, all deliberate", () => {
   test("take-on re-scopes to the taker's own pack and the work becomes claimable there", () => {
     const dir = fixture();
-    const task = addTask(dir, "stranded", {}, "a1", { agentId: "a1" });
+    const task = addTask(dir, Date.now(), "stranded", {}, "a1", { agentId: "a1" });
     end(dir, "a1", 2);
     expect(taskState(dir, task.id)).toBe("unrunnable");
     const taken = takeOnTask(dir, task.id, "orch-b");
@@ -95,7 +95,7 @@ describe("Cq12: an orphaned task has take-on, leave and reap, all deliberate", (
 
   test("take-on refuses a taker that is not itself live", () => {
     const dir = fixture();
-    const task = addTask(dir, "stranded", {}, "a1", { agentId: "a1" });
+    const task = addTask(dir, Date.now(), "stranded", {}, "a1", { agentId: "a1" });
     end(dir, "a1", 2);
     end(dir, "orch-b", 2);
     expect(() => takeOnTask(dir, task.id, "orch-b")).toThrow(/live task taker/);

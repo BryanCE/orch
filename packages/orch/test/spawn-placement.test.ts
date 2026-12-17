@@ -155,7 +155,7 @@ describe("outside every plexer, spawn is headless unless the human chose one", (
   test("a plexer orch only probed, from a plain terminal, spawns headless", async () => {
     const { logger } = await fixture();
     withRegisteredBackend(homedBackend(new RecordingHomeRole(), false), () => {
-      expect(spawnBackend(logger, { backend: "herdr", space: null, backendChosen: false }, null, []).id).toBe("headless");
+      expect(spawnBackend(logger, { backend: "herdr", space: null, backendChosen: false }, null, [], (name) => process.env[name]).id).toBe("headless");
     });
   });
 
@@ -164,14 +164,14 @@ describe("outside every plexer, spawn is headless unless the human chose one", (
   test("a chosen plexer stays selected and its home is what the human grants", async () => {
     const { logger } = await fixture();
     withRegisteredBackend(homedBackend(new RecordingHomeRole(), false), () => {
-      expect(spawnBackend(logger, { backend: "herdr", space: null, backendChosen: true }, null, []).id).toBe("herdr");
+      expect(spawnBackend(logger, { backend: "herdr", space: null, backendChosen: true }, null, [], (name) => process.env[name]).id).toBe("herdr");
     });
   });
 
   test("a chosen plexer that cannot open a home still falls back to headless", async () => {
     const { logger } = await fixture();
     withRegisteredBackend(homedBackend(null, false), () => {
-      expect(spawnBackend(logger, { backend: "herdr", space: null, backendChosen: true }, null, []).id).toBe("headless");
+      expect(spawnBackend(logger, { backend: "herdr", space: null, backendChosen: true }, null, [], (name) => process.env[name]).id).toBe("headless");
     });
   });
 
@@ -180,14 +180,14 @@ describe("outside every plexer, spawn is headless unless the human chose one", (
   test("a caller recorded inside the plexer stays in it, chosen or not", async () => {
     const { logger } = await fixture();
     withRegisteredBackend(homedBackend(new RecordingHomeRole(), true), () => {
-      expect(spawnBackend(logger, { backend: "herdr", space: null, backendChosen: false }, "herdr", []).id).toBe("herdr");
+      expect(spawnBackend(logger, { backend: "herdr", space: null, backendChosen: false }, "herdr", [], (name) => process.env[name]).id).toBe("herdr");
     });
   });
 
   test("a named space is placement enough: no chosen backend needed", async () => {
     const { logger } = await fixture();
     withRegisteredBackend(homedBackend(new RecordingHomeRole(), false), () => {
-      expect(spawnBackend(logger, { backend: "herdr", space: "team", backendChosen: false }, null, []).id).toBe("herdr");
+      expect(spawnBackend(logger, { backend: "herdr", space: "team", backendChosen: false }, null, [], (name) => process.env[name]).id).toBe("herdr");
     });
   });
 });

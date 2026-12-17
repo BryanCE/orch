@@ -56,36 +56,36 @@ describe("the extension a launch runs", () => {
   const claudeAt = (version: string | null) => fakeAdapter({ id: "claude", extensions: claudeAdapter.extensions, version: { installed: () => version } });
 
   test("no setting runs the newest extension the installed harness is new enough for", () => {
-    expect(spawnExtension(claudeAt("2.1.339"), undefined, 5, refuse).id).toBe("mod");
-    expect(spawnExtension(claudeAt("3.0.0"), undefined, 5, refuse).id).toBe("mod");
-    expect(spawnExtension(claudeAt("2.1.338"), undefined, 5, refuse).id).toBe("hooks");
-    expect(spawnExtension(claudeAt("2.1.145"), undefined, 5, refuse).id).toBe("hooks");
-    expect(spawnExtension(piAdapter, undefined, 5, refuse).id).toBe("extension");
+    expect(spawnExtension(claudeAt("2.1.339"), undefined, 5, refuse, (name) => process.env[name]).id).toBe("mod");
+    expect(spawnExtension(claudeAt("3.0.0"), undefined, 5, refuse, (name) => process.env[name]).id).toBe("mod");
+    expect(spawnExtension(claudeAt("2.1.338"), undefined, 5, refuse, (name) => process.env[name]).id).toBe("hooks");
+    expect(spawnExtension(claudeAt("2.1.145"), undefined, 5, refuse, (name) => process.env[name]).id).toBe("hooks");
+    expect(spawnExtension(piAdapter, undefined, 5, refuse, (name) => process.env[name]).id).toBe("extension");
   });
 
   test("a harness too old for every extension is refused with the version the oldest one needs", () => {
-    expect(() => spawnExtension(claudeAt("2.1.144"), undefined, 5, refuse)).toThrow("claude 2.1.144 is too old for orch's hooks extension, which needs >=2.1.145; update claude");
+    expect(() => spawnExtension(claudeAt("2.1.144"), undefined, 5, refuse, (name) => process.env[name])).toThrow("claude 2.1.144 is too old for orch's hooks extension, which needs >=2.1.145; update claude");
   });
 
   test("a harness that does not say its version runs the first extension", () => {
-    expect(spawnExtension(claudeAt(null), undefined, 5, refuse).id).toBe("mod");
+    expect(spawnExtension(claudeAt(null), undefined, 5, refuse, (name) => process.env[name]).id).toBe("mod");
   });
 
   test("the setting picks one the harness offers", () => {
-    expect(spawnExtension(claudeAt("2.1.339"), "hooks", 5, refuse).id).toBe("hooks");
+    expect(spawnExtension(claudeAt("2.1.339"), "hooks", 5, refuse, (name) => process.env[name]).id).toBe("hooks");
   });
 
   test("a setting that names an extension the installed harness is too old for is refused", () => {
-    expect(() => spawnExtension(claudeAt("2.1.200"), "mod", 5, refuse)).toThrow("claude 2.1.200 is too old for orch's mod extension, which needs >=2.1.339; update claude");
+    expect(() => spawnExtension(claudeAt("2.1.200"), "mod", 5, refuse, (name) => process.env[name])).toThrow("claude 2.1.200 is too old for orch's mod extension, which needs >=2.1.339; update claude");
   });
 
   test("a setting the harness does not offer is refused with the ones it offers", () => {
-    expect(() => spawnExtension(claudeAt("2.1.339"), "acp", 5, refuse)).toThrow("harness claude has no acp extension; it offers mod, hooks");
+    expect(() => spawnExtension(claudeAt("2.1.339"), "acp", 5, refuse, (name) => process.env[name])).toThrow("harness claude has no acp extension; it offers mod, hooks");
   });
 
   test("the harness is asked its version with the command timeout it is given", () => {
     const asked: number[] = [];
-    spawnExtension(fakeAdapter({ id: "claude", extensions: claudeAdapter.extensions, version: { installed: (timeoutMs) => { asked.push(timeoutMs); return "2.1.339"; } } }), undefined, 77, refuse);
+    spawnExtension(fakeAdapter({ id: "claude", extensions: claudeAdapter.extensions, version: { installed: (timeoutMs) => { asked.push(timeoutMs); return "2.1.339"; } } }), undefined, 77, refuse, (name) => process.env[name]);
     expect(asked).toEqual([77]);
   });
 });

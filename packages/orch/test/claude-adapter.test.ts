@@ -299,7 +299,7 @@ describe("worker settings snapshots", () => {
     expect(fs.readdirSync(path.dirname(first)).sort()).toEqual([path.basename(first), "plugin", "settings.json"].sort());
   });
   test("an install enables the user's marketplace copy and disables the worker copy", () => {
-    const userFile = claudeUserSettingsPath();
+    const userFile = claudeUserSettingsPath((name) => process.env[name]);
     const previous = fs.existsSync(userFile) ? fs.readFileSync(userFile, "utf8") : undefined;
     try {
       fs.mkdirSync(path.dirname(userFile), { recursive: true });
@@ -308,7 +308,7 @@ describe("worker settings snapshots", () => {
       fs.mkdirSync(join(root, "dist", "extensions"), { recursive: true });
       fs.writeFileSync(join(root, "dist", "extensions", "claude-mod.js"), "// mod\n");
       const settings = settingsFromFile("settings.json", SETTINGS_FILE_SCHEMA.parse({ schemaVersion: SETTINGS_SCHEMA, runtime: "node" }));
-      const result = diagnoseClaudeShim(root, dir, settings, recordingLogger().logger);
+      const result = diagnoseClaudeShim(root, dir, settings, recordingLogger().logger, (name) => process.env[name]);
       expect(result.fix).toBeDefined();
       result.fix?.apply();
       const user: unknown = JSON.parse(fs.readFileSync(userFile, "utf8"));
@@ -323,7 +323,7 @@ describe("worker settings snapshots", () => {
   test("setup removes hooks and keeps the user's other keys", () => {
     writeGlobal({ ...install, hooks: { Stop: [] } });
     const settings = settingsFromFile("settings.json", SETTINGS_FILE_SCHEMA.parse({ schemaVersion: SETTINGS_SCHEMA, runtime: "node" }));
-    claudeAdapter.settingsFile.sync(dir, settings);
+    claudeAdapter.settingsFile.sync(dir, settings, (name) => process.env[name]);
     const data = readSnapshot(claudeSettingsPath(dir));
     expect(data.model).toBe("x");
     expect(data).not.toHaveProperty("hooks");
@@ -359,7 +359,7 @@ describe("worker settings snapshots", () => {
   test("setup writes the hooks file from the install file's keys and orch's hooks", () => {
     writeGlobal();
     const settings = settingsFromFile("settings.json", SETTINGS_FILE_SCHEMA.parse({ schemaVersion: SETTINGS_SCHEMA, runtime: "node" }));
-    claudeAdapter.settingsFile.sync(dir, settings);
+    claudeAdapter.settingsFile.sync(dir, settings, (name) => process.env[name]);
     const data = readHooksFile(claudeHooksSettingsPath(dir));
     expect(data.model).toBe("x");
     expect(Object.keys(data.hooks).sort()).toEqual([...CLAUDE_HOOK_EVENTS].sort());
@@ -367,7 +367,7 @@ describe("worker settings snapshots", () => {
   });
   test("setup creates the install file from nothing", () => {
     const settings = settingsFromFile("settings.json", SETTINGS_FILE_SCHEMA.parse({ schemaVersion: SETTINGS_SCHEMA, runtime: "node" }));
-    claudeAdapter.settingsFile.sync(dir, settings);
+    claudeAdapter.settingsFile.sync(dir, settings, (name) => process.env[name]);
     expect(fs.existsSync(claudeSettingsPath(dir))).toBe(true);
     const data = readSnapshot(claudeSettingsPath(dir));
     expect(data).not.toHaveProperty("hooks");

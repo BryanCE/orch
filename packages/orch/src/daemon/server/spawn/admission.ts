@@ -20,6 +20,7 @@ import type { Guard } from "../../../types/grants.ts";
 import { computeFleetCapacity, liveSpawnCounts, packsUsed } from "../../../policy/capacity.ts";
 import { availableMemoryMb, memoryRefusal } from "../../../policy/memory.ts";
 import type { Here } from "../../../protocol/shapes/host.ts";
+import type { Machine } from "../../../machine.ts";
 
 /** Who asked for the spawn, as orchd resolved its credential. */
 export type CallerSelf = ResultOf<"self">;
@@ -194,9 +195,9 @@ export function assertNewSpaceGranted(directory: OrchDir, actor: string | null, 
 /** Each local agent's model admitted, before the plan: a short name comes back expanded, so the
  *  plan's preview and every launch run the spec the harness receives. A linked host admits its
  *  own agents' models. */
-export function admitSpawnModels(params: ParamsOf<"spawn">, settingsFile: OrchSettings, catalogue: ModelCatalogue): ParamsOf<"spawn"> {
+export function admitSpawnModels(params: ParamsOf<"spawn">, settingsFile: OrchSettings, catalogue: ModelCatalogue, getenv: Machine["getenv"]): ParamsOf<"spawn"> {
   if (params.host !== null) return params;
-  return { ...params, agents: params.agents.map((agent) => ({ ...agent, model: admitLaunchModel(settingsFile, agent.harness, catalogue, agent.model) })) };
+  return { ...params, agents: params.agents.map((agent) => ({ ...agent, model: admitLaunchModel(settingsFile, agent.harness, catalogue, agent.model, getenv) })) };
 }
 
 /** What refuses a planned spawn before it creates anything: the host's memory and the name

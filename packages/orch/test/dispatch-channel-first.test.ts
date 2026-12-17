@@ -50,7 +50,7 @@ describe("work reaches an agent through its link", () => {
     seedStatus(directory, target, { agent: "pi", state: "idle" });
     const deliveries = fakeLink(directory, target);
 
-    const outcome = await deliverControl(TEST_HERE, directory, Date.now(), testDaemonServices({ orchDir: directory, settings: { defaults: { adapter: "pi", backend: "headless" } } }).settingsFor(null).settings, testDaemonServices({ orchDir: directory }).models, placeHere(TEST_HERE, directory, target), { kind: "run", text: "do the work", id: "dispatch-1" });
+    const outcome = await deliverControl(TEST_HERE, directory, Date.now(), testDaemonServices({ orchDir: directory, settings: { defaults: { adapter: "pi", backend: "headless" } } }).settingsFor(null).settings, testDaemonServices({ orchDir: directory }).models, placeHere(TEST_HERE, directory, target), { kind: "run", text: "do the work", id: "dispatch-1" }, (name) => process.env[name]);
 
     expect(outcome).toEqual({ outcome: "invoke", ack: "expected" });
     expect(deliveries).toEqual([{ id: "dispatch-1", message: { action: "dispatch", text: "do the work" } }]);
@@ -63,7 +63,7 @@ describe("work reaches an agent through its link", () => {
     seedLiveProcess(directory, target);
     seedStatus(directory, target, { agent: UNBRIDGED_ADAPTER, state: "idle" });
 
-    const outcome = await deliverControl(TEST_HERE, directory, Date.now(), testDaemonServices({ orchDir: directory, settings: { defaults: { adapter: "pi", backend: "headless" } } }).settingsFor(null).settings, testDaemonServices({ orchDir: directory }).models, placeHere(TEST_HERE, directory, target), { kind: "run", text: "do the work", id: "dispatch-2" });
+    const outcome = await deliverControl(TEST_HERE, directory, Date.now(), testDaemonServices({ orchDir: directory, settings: { defaults: { adapter: "pi", backend: "headless" } } }).settingsFor(null).settings, testDaemonServices({ orchDir: directory }).models, placeHere(TEST_HERE, directory, target), { kind: "run", text: "do the work", id: "dispatch-2" }, (name) => process.env[name]);
 
     expect(outcome).toEqual({
       outcome: "answer",

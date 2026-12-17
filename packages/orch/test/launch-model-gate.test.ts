@@ -46,28 +46,28 @@ describe("the model gate rules by harness membership, not by format", () => {
 
   test("accepts a listed spec, with or without a thinking suffix", () => {
     const catalogue = testDaemonServices({ orchDir: makeDir() }).models;
-    expect(() => assertModelOffered(pi, catalogue, "openrouter/openai/gpt-5.6-sol")).not.toThrow();
-    expect(() => assertModelOffered(pi, catalogue, "openrouter/openai/gpt-5.6-sol:high")).not.toThrow();
+    expect(() => assertModelOffered(pi, catalogue, "openrouter/openai/gpt-5.6-sol", (name) => process.env[name])).not.toThrow();
+    expect(() => assertModelOffered(pi, catalogue, "openrouter/openai/gpt-5.6-sol:high", (name) => process.env[name])).not.toThrow();
   });
 
   test("refuses a ladder shorthand and names what the harness does offer", () => {
     const catalogue = testDaemonServices({ orchDir: makeDir() }).models;
-    expect(() => assertModelOffered(pi, catalogue, "sol:high")).toThrow(/pi does not list model sol/);
-    expect(() => assertModelOffered(pi, catalogue, "sol:high")).toThrow(/gpt-5\.6-sol/);
+    expect(() => assertModelOffered(pi, catalogue, "sol:high", (name) => process.env[name])).toThrow(/pi does not list model sol/);
+    expect(() => assertModelOffered(pi, catalogue, "sol:high", (name) => process.env[name])).toThrow(/gpt-5\.6-sol/);
   });
 
   test("accepts each harness's own vocabulary rather than one shared grammar", () => {
     const catalogue = testDaemonServices({ orchDir: makeDir() }).models;
-    expect(() => assertModelOffered(harness("codex", ["gpt-5.6-luna"]), catalogue, "gpt-5.6-luna:medium")).not.toThrow();
-    expect(() => assertModelOffered(harness("claude", ["sonnet", "opus"]), catalogue, "sonnet")).not.toThrow();
+    expect(() => assertModelOffered(harness("codex", ["gpt-5.6-luna"]), catalogue, "gpt-5.6-luna:medium", (name) => process.env[name])).not.toThrow();
+    expect(() => assertModelOffered(harness("claude", ["sonnet", "opus"]), catalogue, "sonnet", (name) => process.env[name])).not.toThrow();
     // A pi-shaped spec is wrong FOR codex, and the refusal comes from codex's list.
-    expect(() => assertModelOffered(harness("codex", ["gpt-5.6-luna"]), catalogue, "openrouter/openai/gpt-5.6-sol"))
+    expect(() => assertModelOffered(harness("codex", ["gpt-5.6-luna"]), catalogue, "openrouter/openai/gpt-5.6-sol", (name) => process.env[name]))
       .toThrow(/codex does not list model/);
   });
 
   test("cannot check a harness that publishes no catalogue, and does not pretend to", () => {
     const catalogue = testDaemonServices({ orchDir: makeDir() }).models;
-    expect(() => assertModelOffered(silentHarness, catalogue, "anything-at-all")).not.toThrow();
+    expect(() => assertModelOffered(silentHarness, catalogue, "anything-at-all", (name) => process.env[name])).not.toThrow();
   });
 });
 
@@ -110,26 +110,26 @@ describe("the settings allowlist applies on top of harness membership", () => {
   test("an empty allowlist restricts nothing beyond the harness list", () => {
     const dir = makeDir();
     const catalogue = testDaemonServices({ orchDir: dir }).models;
-    expect(admitModel(fileSettingsManager(dir, Date.now).current(), pi, catalogue, "openrouter/upstage/solar-pro-3")).toBe("openrouter/upstage/solar-pro-3");
+    expect(admitModel(fileSettingsManager(dir, Date.now).current(), pi, catalogue, "openrouter/upstage/solar-pro-3", (name) => process.env[name])).toBe("openrouter/upstage/solar-pro-3");
   });
 
   test("a configured allowlist refuses a listed model outside its patterns", () => {
     const dir = makeDir({ models: { allowed: { pi: ["openrouter/openai/*"] } } });
     const catalogue = testDaemonServices({ orchDir: dir }).models;
-    expect(admitModel(fileSettingsManager(dir, Date.now).current(), pi, catalogue, "openrouter/openai/gpt-5.6-luna:high")).toBe("openrouter/openai/gpt-5.6-luna:high");
-    expect(() => admitModel(fileSettingsManager(dir, Date.now).current(), pi, catalogue, "openrouter/upstage/solar-pro-3")).toThrow(/models\.allowed/);
+    expect(admitModel(fileSettingsManager(dir, Date.now).current(), pi, catalogue, "openrouter/openai/gpt-5.6-luna:high", (name) => process.env[name])).toBe("openrouter/openai/gpt-5.6-luna:high");
+    expect(() => admitModel(fileSettingsManager(dir, Date.now).current(), pi, catalogue, "openrouter/upstage/solar-pro-3", (name) => process.env[name])).toThrow(/models\.allowed/);
   });
 
   test("a spec no harness lists is refused by the harness, not the allowlist", () => {
     const dir = makeDir({ models: { allowed: { pi: ["openrouter/openai/*"] } } });
     const catalogue = testDaemonServices({ orchDir: dir }).models;
-    expect(() => admitModel(fileSettingsManager(dir, Date.now).current(), pi, catalogue, "nothing-like-it:high")).toThrow(/pi does not list model/);
+    expect(() => admitModel(fileSettingsManager(dir, Date.now).current(), pi, catalogue, "nothing-like-it:high", (name) => process.env[name])).toThrow(/pi does not list model/);
   });
 
   test("the configured default is admitted though the allowlist omits it", () => {
     const dir = makeDir({ defaults: { models: { pi: "openrouter/upstage/solar-pro-3:high" } }, models: { allowed: { pi: ["openrouter/openai/*"] } } });
     const catalogue = testDaemonServices({ orchDir: dir }).models;
-    expect(admitModel(fileSettingsManager(dir, Date.now).current(), pi, catalogue, "openrouter/upstage/solar-pro-3")).toBe("openrouter/upstage/solar-pro-3");
+    expect(admitModel(fileSettingsManager(dir, Date.now).current(), pi, catalogue, "openrouter/upstage/solar-pro-3", (name) => process.env[name])).toBe("openrouter/upstage/solar-pro-3");
   });
 });
 
@@ -143,28 +143,28 @@ describe("admission expands a short name through the same gate", () => {
   test("expands a short name and keeps its thinking suffix", () => {
     const dir = makeDir();
     const catalogue = testDaemonServices({ orchDir: dir }).models;
-    expect(admitModel(fileSettingsManager(dir, Date.now).current(), pi, catalogue, "luna:high")).toBe("openrouter/openai/gpt-5.6-luna:high");
-    expect(admitModel(fileSettingsManager(dir, Date.now).current(), pi, catalogue, "luna")).toBe("openrouter/openai/gpt-5.6-luna");
+    expect(admitModel(fileSettingsManager(dir, Date.now).current(), pi, catalogue, "luna:high", (name) => process.env[name])).toBe("openrouter/openai/gpt-5.6-luna:high");
+    expect(admitModel(fileSettingsManager(dir, Date.now).current(), pi, catalogue, "luna", (name) => process.env[name])).toBe("openrouter/openai/gpt-5.6-luna");
   });
 
   test("refuses an ambiguous short name by naming every candidate", () => {
     const dir = makeDir();
     const catalogue = testDaemonServices({ orchDir: dir }).models;
     const both = harness("pi", ["openrouter/openai/gpt-5.6-luna", "openrouter/openai/gpt-5.6-luna-pro"]);
-    expect(() => admitModel(fileSettingsManager(dir, Date.now).current(), both, catalogue, "luna:high")).toThrow(/matches several pi models \(openrouter\/openai\/gpt-5\.6-luna, openrouter\/openai\/gpt-5\.6-luna-pro\)/);
+    expect(() => admitModel(fileSettingsManager(dir, Date.now).current(), both, catalogue, "luna:high", (name) => process.env[name])).toThrow(/matches several pi models \(openrouter\/openai\/gpt-5\.6-luna, openrouter\/openai\/gpt-5\.6-luna-pro\)/);
   });
 
   test("a short name whose only matches the allowlist excludes is an allowlist refusal", () => {
     const dir = makeDir({ models: { allowed: { pi: ["openrouter/upstage/*"] } } });
     const catalogue = testDaemonServices({ orchDir: dir }).models;
-    expect(() => admitModel(fileSettingsManager(dir, Date.now).current(), pi, catalogue, "luna:high")).toThrow(/matches only openrouter\/openai\/gpt-5\.6-luna, none in models\.allowed\.pi/);
+    expect(() => admitModel(fileSettingsManager(dir, Date.now).current(), pi, catalogue, "luna:high", (name) => process.env[name])).toThrow(/matches only openrouter\/openai\/gpt-5\.6-luna, none in models\.allowed\.pi/);
   });
 
   test("the allowlist narrows an otherwise ambiguous short name to one match", () => {
     const dir = makeDir({ models: { allowed: { pi: ["openrouter/openai/gpt-5.6-luna"] } } });
     const catalogue = testDaemonServices({ orchDir: dir }).models;
     const both = harness("pi", ["openrouter/openai/gpt-5.6-luna", "openrouter/openai/gpt-5.6-luna-pro"]);
-    expect(admitModel(fileSettingsManager(dir, Date.now).current(), both, catalogue, "luna:low")).toBe("openrouter/openai/gpt-5.6-luna:low");
+    expect(admitModel(fileSettingsManager(dir, Date.now).current(), both, catalogue, "luna:low", (name) => process.env[name])).toBe("openrouter/openai/gpt-5.6-luna:low");
   });
 });
 
@@ -176,13 +176,13 @@ describe("a model passes the gate under any name its harness gives it", () => {
   test("an allowlist that holds the concrete name admits the alias", () => {
     const dir = makeDir({ models: { allowed: { claude: ["claude-fable-5-2"] } } });
     const catalogue = testDaemonServices({ orchDir: dir }).models;
-    expect(admitModel(fileSettingsManager(dir, Date.now).current(), claude, catalogue, "fable:medium")).toBe("fable:medium");
-    expect(() => admitModel(fileSettingsManager(dir, Date.now).current(), claude, catalogue, "opus")).toThrow(/models\.allowed/);
+    expect(admitModel(fileSettingsManager(dir, Date.now).current(), claude, catalogue, "fable:medium", (name) => process.env[name])).toBe("fable:medium");
+    expect(() => admitModel(fileSettingsManager(dir, Date.now).current(), claude, catalogue, "opus", (name) => process.env[name])).toThrow(/models\.allowed/);
   });
 
   test("the concrete name expands to the alias the harness takes", () => {
     const dir = makeDir();
     const catalogue = testDaemonServices({ orchDir: dir }).models;
-    expect(admitModel(fileSettingsManager(dir, Date.now).current(), claude, catalogue, "claude-fable-5-2:high")).toBe("fable:high");
+    expect(admitModel(fileSettingsManager(dir, Date.now).current(), claude, catalogue, "claude-fable-5-2:high", (name) => process.env[name])).toBe("fable:high");
   });
 });

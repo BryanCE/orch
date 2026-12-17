@@ -40,6 +40,7 @@ import { inWatcherScope, onMonitor, renderEventLine } from "../../notify/monitor
 import { resolveCallerScopeOf } from "../../policy/scope.ts";
 import { callerSelf } from "./handlers/self.ts";
 import type { Here } from "../../protocol/shapes/host.ts";
+import type { Machine } from "../../machine.ts";
 
 /** Bytes of entropy in the daemon bearer token. */
 const TOKEN_BYTES = 32;
@@ -518,17 +519,17 @@ export function subscriberBehind(queuedBytes: number, limitBytes: number | undef
 export async function startRpcServer(here: Here, 
   orchDir: OrchDir,
   handlers: RpcHandlers,
-  options: RpcServerOptions,
+  options: RpcServerOptions, getenv: Machine["getenv"],
 ): Promise<RpcServer> {
   ensurePrivateDir(orchDir);
-  const paths = endpointPaths(orchDir);
+  const paths = endpointPaths(orchDir, getenv);
   const subscriptions = new Set<Socket>();
   const peers = new Map<Socket, HostId>();
   const streams = new Map<Socket, CliStream>();
   const watches = new Map<Socket, Watch>();
   const sockets = new Set<Socket>();
   const connectionCleanups = new Set<() => void>();
-  const replayBuffer = new ReplayBuffer(orchDir, options.now);
+  const replayBuffer = new ReplayBuffer(orchDir, options.now, options.codeHash);
   const logger = options.logger;
   const bus = createEventBus(logger);
   const unsubscribeBus = bus.on((event) => {

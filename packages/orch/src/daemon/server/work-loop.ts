@@ -36,6 +36,7 @@ import type { DeliveryAck } from "../../types/control.ts";
 import { orchDirAt } from "../../orch-dir.ts";
 import { recordedProcessIsLive } from "../../process-place.ts";
 import type { Here } from "../../protocol/shapes/host.ts";
+import type { Machine } from "../../machine.ts";
 export type { WorkOptions };
 
 function agentIdle(entry: PresenceEntry): boolean {
@@ -255,10 +256,10 @@ async function assignTask(here: Here, options: WorkOptions, entry: PresenceEntry
 /** Drive the task queue: claim queued work for idle agents and settle what they finish.
  *  It emits TASK events only — presence transitions belong to `startPresenceWatch`, and
  *  deriving them here too is what published every agent transition twice. */
-export async function runWorkLoop(here: Here, options: WorkOptions): Promise<void> {
+export async function runWorkLoop(here: Here, options: WorkOptions, getenv: Machine["getenv"]): Promise<void> {
   const orchDir = orchDirAt(options.orchDir);
   const emit = options.onEvent ?? ((event: NotifyEvent): void => {
-    emitAndNotify(() => { /* noop */ }, options.settings.current().notify, event, orchDir, options.settings, options.logger);
+    emitAndNotify(() => { /* noop */ }, options.settings.current().notify, event, orchDir, options.settings, options.logger, getenv);
   });
   const questionState = new Map<string, QuestionReaskState>();
   let lastSweepAt = Number.NEGATIVE_INFINITY;

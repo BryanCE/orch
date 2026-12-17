@@ -17,15 +17,19 @@ import { NO_MODELS, testServices, type TestServicesOptions } from "./services.ts
 import { createServices, daemonServicesOf } from "../../src/services.ts";
 import { machineFromProcess } from "../../src/machine.ts";
 import { TEST_HERE } from "./host.ts";
+import type { BootRecord } from "../../src/daemon/server/boot.ts";
 
 /** The real handler table on this dir's socket, in-process, so a command under
  *  test reaches orchd the way it does in use. No loop, no timers; close it after. */
 export async function serveDaemon(services: Services | DaemonServices): Promise<RpcServer> {
   const state = idleDaemonState(services, services.orchDir);
-  const server = await startRpcServer(TEST_HERE, services.orchDir, rpcHandlers(state), { now: Date.now, logger: services.logger });
+  const server = await startRpcServer(TEST_HERE, services.orchDir, rpcHandlers(state), { codeHash: TEST_BOOT.codeHash, now: Date.now, logger: services.logger }, services.machine.getenv);
   state.server = server;
   return server;
 }
+
+/** The build a test's orchd states. No test hashes a file for it. */
+export const TEST_BOOT: BootRecord = { entrypoint: "/test/orchd.js", codeHash: "test-build" };
 
 /** A client's services with the host its daemon runs on. */
 export type ServedServices = Services & Pick<DaemonServices, "here">;
@@ -53,6 +57,7 @@ export function idleDaemonState(services: Services | DaemonServices, directory: 
   const daemon: DaemonServices = "models" in services ? services : daemonServicesOf(services, NO_MODELS, TEST_HERE);
   const state: DaemonState = {
     services: daemon,
+    boot: TEST_BOOT,
     directory,
     startedAt: new Date(),
     workController: new AbortController(),

@@ -11,6 +11,7 @@ import { testServices } from "./helpers/services.ts";
 import { stubRpcHandlers } from "./helpers/rpc-handlers.ts";
 import type { OrchDir } from "../src/types/core.ts";
 import { TEST_HERE, TEST_HOST } from "./helpers/host.ts";
+import { TEST_BOOT } from "./helpers/daemon-state.ts";
 const roots: OrchDir[] = [];
 
 afterEach(() => {
@@ -24,7 +25,7 @@ describe("events pending-question snapshot", () => {
     const previous = process.env.ORCH_DIR;
     process.env.ORCH_DIR = root;
     const snapshot = Promise.withResolvers<{ questions: PendingQuestionView[] }>();
-    const server = await startRpcServer(TEST_HERE, root, stubRpcHandlers({ questions: () => snapshot.promise }), { now: Date.now, logger: recordingLogger().logger });
+    const server = await startRpcServer(TEST_HERE, root, stubRpcHandlers({ questions: () => snapshot.promise }), { codeHash: TEST_BOOT.codeHash, now: Date.now, logger: recordingLogger().logger }, (name) => process.env[name]);
     const received: NotifyEvent[] = [];
     const context: EventsContext = { options: parseEventsOptions([]), accepts: () => true, emit: (event) => { received.push(event); return true; } };
     const transport = startEventsTransport(context, testServices({ orchDir: root, settings: null }), "events");
@@ -59,7 +60,7 @@ describe("events pending-question snapshot", () => {
       question: "Approve the change?",
       askedAt: 100,
     };
-    const server = await startRpcServer(TEST_HERE, root, stubRpcHandlers({ questions: () => ({ questions: [question] }) }), { now: Date.now, logger: recordingLogger().logger });
+    const server = await startRpcServer(TEST_HERE, root, stubRpcHandlers({ questions: () => ({ questions: [question] }) }), { codeHash: TEST_BOOT.codeHash, now: Date.now, logger: recordingLogger().logger }, (name) => process.env[name]);
     const received: { event: NotifyEvent; seq: number }[] = [];
     const { promise: firstEvent, resolve: arrived } = Promise.withResolvers<void>();
     const context: EventsContext = {

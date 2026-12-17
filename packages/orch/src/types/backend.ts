@@ -248,6 +248,7 @@ export type StartedProcess = LocalProcess & { readonly startToken: string };
 import type { LocalProcess } from "./process.ts";
 import type { BackendGroup } from "../protocol/shapes/spawn.ts";
 import type { Here } from "../protocol/shapes/host.ts";
+import type { Machine } from "../machine.ts";
 export type { LocalProcess };
 
 export type ProcessState = "alive" | "dead" | "replaced";
@@ -412,7 +413,7 @@ export interface Backend<Handle = BackendHandle> {
   /** How setup installs this backend's program, and whether setup recommends it. */
   readonly install: Prerequisite;
   /** Whether the backend binary/runtime is present on this machine. */
-  isAvailable(): boolean;
+  isAvailable(getenv: Machine["getenv"]): boolean;
   /** Whether the current process is inside a live session for this backend. */
   isInsideSession(): boolean;
   spawn(adapter: AgentAdapter, opts: BackendSpawnOpts, here: Here): Promise<Handle>;

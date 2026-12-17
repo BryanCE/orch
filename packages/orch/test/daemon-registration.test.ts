@@ -26,7 +26,7 @@ function setup(): { orchDir: OrchDir; discovery: string } {
 }
 
 afterEach(() => {
-  releaseDaemonRegistration();
+  releaseDaemonRegistration((name) => process.env[name]);
   if (oldDiscovery === undefined) delete process.env.ORCH_DAEMON_DISCOVERY_DIR;
   else process.env.ORCH_DAEMON_DISCOVERY_DIR = oldDiscovery;
   while (roots.length > 0) removeTempDir(roots.pop()!);
@@ -37,8 +37,8 @@ describe("machine daemon registration", () => {
     const first = setup();
     const second = tempOrchDir("orch-registration-store-");
     roots.push(second);
-    expect(acquireDaemonRegistration(first.orchDir).acquired).toBe(true);
-    const refused = acquireDaemonRegistration(second);
+    expect(acquireDaemonRegistration(first.orchDir, (name) => process.env[name]).acquired).toBe(true);
+    const refused = acquireDaemonRegistration(second, (name) => process.env[name]);
     expect(refused.acquired).toBe(false);
     expect(refused.registration?.socket).toBe(join(first.orchDir, "orchd.sock"));
     expect(refused.registration?.token).toBe(join(first.orchDir, "orchd.token"));
@@ -48,9 +48,9 @@ describe("machine daemon registration", () => {
     const first = setup();
     const second = tempOrchDir("orch-registration-store-");
     roots.push(second);
-    expect(acquireDaemonRegistration(first.orchDir).acquired).toBe(true);
+    expect(acquireDaemonRegistration(first.orchDir, (name) => process.env[name]).acquired).toBe(true);
 
-    const refused = acquireDaemonRegistration(second);
+    const refused = acquireDaemonRegistration(second, (name) => process.env[name]);
     const live = refused.registration;
     if (!live) throw new Error("a refused start must name the live daemon");
 
@@ -67,7 +67,7 @@ describe("machine daemon registration", () => {
     const { orchDir } = setup();
     const registered = tempOrchDir("orch-registration-store-");
     roots.push(registered);
-    expect(acquireDaemonRegistration(registered).acquired).toBe(true);
+    expect(acquireDaemonRegistration(registered, (name) => process.env[name]).acquired).toBe(true);
 
     // A live process holding THIS store's lock while the machine registration
     // names another live daemon is the two-daemon state M6 forbids.
@@ -78,7 +78,7 @@ describe("machine daemon registration", () => {
     try {
       writeLock(orchDir, { pid: other.pid });
 
-      const check = await checkDaemonPresence(orchDir);
+      const check = await checkDaemonPresence(orchDir, (name) => process.env[name]);
 
       expect(check.status).toBe("fail");
       expect(check.detail).toContain(`pid ${other.pid}`);
@@ -99,16 +99,16 @@ describe("machine daemon registration", () => {
       token: join(orchDir, "orchd.token"),
       port: join(orchDir, "orchd.port"),
     }));
-    expect(acquireDaemonRegistration(orchDir).acquired).toBe(true);
-    expect(readDaemonRegistration()?.pid).toBe(process.pid);
+    expect(acquireDaemonRegistration(orchDir, (name) => process.env[name]).acquired).toBe(true);
+    expect(readDaemonRegistration((name) => process.env[name])?.pid).toBe(process.pid);
   });
 
   test("routes a different orch dir to its own runtime files", () => {
     const { orchDir } = setup();
     const otherDir = tempOrchDir("orch-registration-store-");
     roots.push(otherDir);
-    expect(acquireDaemonRegistration(orchDir).acquired).toBe(true);
-    expect(endpointPaths(otherDir)).toEqual({
+    expect(acquireDaemonRegistration(orchDir, (name) => process.env[name]).acquired).toBe(true);
+    expect(endpointPaths(otherDir, (name) => process.env[name])).toEqual({
       socket: daemonRuntimeFiles(otherDir).socket,
       port: daemonRuntimeFiles(otherDir).port,
       token: daemonRuntimeFiles(otherDir).token,
@@ -126,9 +126,9 @@ describe("machine daemon registration", () => {
       token: join(orchDir, "orchd.token"),
       port: join(orchDir, "orchd.port"),
     }));
-    expect(checkDaemonRegistration().detail).toContain("registered-but-dead");
-    expect(acquireDaemonRegistration(orchDir).acquired).toBe(true);
-    expect(checkDaemonRegistration().detail).toContain("live-and-registered");
+    expect(checkDaemonRegistration((name) => process.env[name]).detail).toContain("registered-but-dead");
+    expect(acquireDaemonRegistration(orchDir, (name) => process.env[name]).acquired).toBe(true);
+    expect(checkDaemonRegistration((name) => process.env[name]).detail).toContain("live-and-registered");
   });
 
   posixOnlyTest("the discovery directory is created with mode 0700", () => {
@@ -138,7 +138,7 @@ describe("machine daemon registration", () => {
     roots.push(parent);
     const discovery = join(parent, "nested");
     process.env.ORCH_DAEMON_DISCOVERY_DIR = discovery;
-    expect(acquireDaemonRegistration(orchDir).acquired).toBe(true);
+    expect(acquireDaemonRegistration(orchDir, (name) => process.env[name]).acquired).toBe(true);
     expect(statSync(discovery).mode & 0o777).toBe(0o700);
   });
 
@@ -149,7 +149,7 @@ describe("machine daemon registration", () => {
     process.env.ORCH_DAEMON_DISCOVERY_DIR = "";
     process.env.XDG_RUNTIME_DIR = runtime;
     try {
-      expect(daemonDiscoveryFiles().registration).toBe(join(runtime, "orchd.registration"));
+      expect(daemonDiscoveryFiles((name) => process.env[name]).registration).toBe(join(runtime, "orchd.registration"));
     } finally {
       if (previousRuntime === undefined) delete process.env.XDG_RUNTIME_DIR;
       else process.env.XDG_RUNTIME_DIR = previousRuntime;

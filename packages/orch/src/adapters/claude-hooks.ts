@@ -3,6 +3,7 @@ import { CLAUDE_TOOLS } from "../../extensions/claude/vocabulary.ts";
 import { runtimeArgv, type OrchRuntime } from "../runtime.ts";
 import { shellLine, toolDir } from "../util.ts";
 import type { OrchDir } from "../types/core.ts";
+import type { Machine } from "../machine.ts";
 
 // Claude's hook wire format lives here, in the claude adapter family (law #2:
 // one adapter module owns a foreign tool's entire wire surface). Leaf on
@@ -42,10 +43,10 @@ export function claudeHookShimPath(root: string): string {
  * and shim path are absolute and may contain spaces (Windows "Program Files",
  * macOS "Application Support").
  */
-export function claudeHookCommand(shim: string, event: string, runtime: OrchRuntime, orchDir: OrchDir): string {
+export function claudeHookCommand(shim: string, event: string, runtime: OrchRuntime, orchDir: OrchDir, getenv: Machine["getenv"]): string {
   // Claude writes transcripts under its own config dir; the shim reads the one
   // named in the hook payload to recover the last assistant message.
-  const transcriptRoot = toolDir("CLAUDE_CONFIG_DIR", ".claude");
-  const argv = runtimeArgv(runtime, shim, [event], { orchDir, readOnly: [transcriptRoot] });
+  const transcriptRoot = toolDir(getenv, "CLAUDE_CONFIG_DIR", ".claude");
+  const argv = runtimeArgv(runtime, shim, [event], { orchDir, readOnly: [transcriptRoot] }, getenv);
   return shellLine(argv);
 }

@@ -14,6 +14,7 @@ import type { PromptChange } from "../../protocol/shapes/reports.ts";
 import type { SettingsScreen } from "../view.ts";
 import { SIGNER_FIXED, withSignerRow, type SignerRow } from "./signer-row.ts";
 import type { BrowsingState, EditingState, EditorSetting, EditorState, RowSource, SettingSpec } from "../../types/settings.ts";
+import type { Machine } from "../../machine.ts";
 
 /** A settings file's raw root, read through its manager. A project file that is absent or
  *  unreadable is empty: `fileProblem` shows its error, and a write to it is refused. An absent or
@@ -189,12 +190,12 @@ function writableFocus(session: Session, readOnly: string): EditorSetting | unde
 
 /** Clear the focused setting from this editor's file: a local value gives way to the global one,
  *  a global value to the default. */
-export async function resetFocused(session: Session): Promise<void> {
+export async function resetFocused(session: Session, getenv: Machine["getenv"]): Promise<void> {
   const entry = writableFocus(session, "is read-only");
   if (entry === undefined) return;
   const target = editTarget(session);
   const cleared = target.scope.kind === "project" ? "local value cleared, the global value applies" : "global value cleared, the default applies";
-  await applyWrite(session, entry.spec.key, () => clearRegisteredSetting(target, entry.spec.key), `${entry.spec.key}: ${cleared}${shadowNote(session)}`);
+  await applyWrite(session, entry.spec.key, () => clearRegisteredSetting(target, entry.spec.key, getenv), `${entry.spec.key}: ${cleared}${shadowNote(session)}`);
 }
 
 /** What a global write to the focused row leaves in force: a local value still wins in this project. */
@@ -226,7 +227,7 @@ export async function applyPrompts(session: Session, change: PromptChange, statu
 
 /** Flip whether an agent may write the focused setting, in the file the allow list comes from,
  *  or say why that is refused. */
-export async function toggleAgentWritable(session: Session): Promise<void> {
+export async function toggleAgentWritable(session: Session, getenv: Machine["getenv"]): Promise<void> {
   const entry = writableFocus(session, "is read-only; nobody writes it");
   if (entry === undefined) return;
   const key = entry.spec.key;
@@ -238,7 +239,7 @@ export async function toggleAgentWritable(session: Session): Promise<void> {
   const holder = editTarget(session);
   const keys = entry.agentWritable ? disallowAgentSetting(holder.current(), key) : allowAgentSetting(holder.current(), key);
   const where = `(${layerLabel(holder)} ${holder.file})`;
-  await applyWrite(session, key, () => writeRegisteredSetting(holder, WRITABLE_SETTINGS_KEY, keys), entry.agentWritable ? `${key}: the human alone writes it ${where}` : `${key}: an agent may write it ${where}`);
+  await applyWrite(session, key, () => writeRegisteredSetting(holder, WRITABLE_SETTINGS_KEY, keys, getenv), entry.agentWritable ? `${key}: the human alone writes it ${where}` : `${key}: an agent may write it ${where}`);
 }
 
 /** Close the edit with the value unchanged; `status` says why, when there is a reason to show. */
@@ -248,8 +249,8 @@ export function cancelEdit(session: Session, editing: EditingState, status?: str
 }
 
 /** Write a committed edit's values to this editor's file, say which file took them, and re-read the files. */
-export async function writeCommitted(session: Session, committed: BrowsingState, key: string): Promise<void> {
+export async function writeCommitted(session: Session, committed: BrowsingState, key: string, getenv: Machine["getenv"]): Promise<void> {
   const target = editTarget(session);
-  const write = (): void => { for (const pending of committed.pendingWrites) writeRegisteredSetting(target, pending.key, pending.value); };
+  const write = (): void => { for (const pending of committed.pendingWrites) writeRegisteredSetting(target, pending.key, pending.value, getenv); };
   await applyWrite(session, key, write, `${key} saved to ${layerLabel(target)} ${target.file}${shadowNote(session)}`);
 }

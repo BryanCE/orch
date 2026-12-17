@@ -28,7 +28,7 @@ function strangerHoldsLock(): boolean {
   return true;
 }
 
-const pid = provenDaemonPid(directory);
+const pid = provenDaemonPid(directory, (name) => process.env[name]);
 if (pid !== undefined) {
   process.stdout.write(`${prefix}stop orchd (pid ${pid})\n`);
   if (!isDryRun) await terminateDaemon(pid, SETTINGS_DEFAULTS.timeouts.daemon_stop_exit_ms, SETTINGS_DEFAULTS.timeouts.exit_poll_ms);

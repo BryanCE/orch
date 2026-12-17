@@ -14,6 +14,7 @@ import { errorMessage, isRecord } from "../../util.ts";
 import { SETTINGS_DEFAULTS } from "../../settings/schema.ts";
 import { openConnection } from "./socket.ts";
 import type { NotifyEvent } from "../../protocol/notify.ts";
+import type { Machine } from "../../machine.ts";
 
 /** Request ids correlate a reply to its request on ONE socket; each connection starts its own count. */
 function requestIds(): () => number {
@@ -101,8 +102,8 @@ function stayedSilent(outcome: Socket | DialSilence): outcome is DialSilence {
  *  into a multi-second stall. A slow orchd is handled by giving the CALL a budget that
  *  matches its work. Absent only when BOTH endpoints proved nothing is listening —
  *  otherwise the daemon is merely unreachable and may be perfectly healthy. */
-export async function connectDaemon(orchDir: OrchDir, timeoutMs: number): Promise<Socket> {
-  const paths = endpointPaths(orchDir);
+export async function connectDaemon(orchDir: OrchDir, timeoutMs: number, getenv: Machine["getenv"]): Promise<Socket> {
+  const paths = endpointPaths(orchDir, getenv);
   const unix = await dialEndpoint(paths.socket, timeoutMs);
   if (!stayedSilent(unix)) return unix;
   const loopback = await dialEndpoint(readPortPath(paths.port), timeoutMs);
@@ -140,9 +141,9 @@ export async function rpcCall<M extends RpcMethod>(
   orchDir: OrchDir,
   method: M,
   params: ParamsOf<M>,
-  timeoutMs: number,
+  timeoutMs: number, getenv: Machine["getenv"],
 ): Promise<ResultOf<M>> {
-  const socket = await connectDaemon(orchDir, timeoutMs);
+  const socket = await connectDaemon(orchDir, timeoutMs, getenv);
   const nextId = requestIds();
   const id = nextId();
   try {
@@ -169,7 +170,7 @@ export function subscribeEvents(
   orchDir: OrchDir,
   opts: { place?: EventLogPlace; logger?: Logger; stream?: number; verb?: StreamVerb; caller?: CallerCredential; timeoutMs: number; reconnectBaseMs?: number; reconnectCapMs?: number },
   onEvent: (event: NotifyEvent, seq: number) => void,
-  onRefused?: (message: string) => void,
+  getenv: Machine["getenv"], onRefused?: (message: string) => void,
 ): EventSubscription {
   let place = opts.place;
   let last = opts.place?.seq ?? 0;
@@ -203,7 +204,7 @@ export function subscribeEvents(
 
   const connect = (): void => {
     if (closed) return;
-    void connectDaemon(orchDir, opts.timeoutMs)
+    void connectDaemon(orchDir, opts.timeoutMs, getenv)
       .then((connected) => {
         if (closed) {
           connected.destroy();

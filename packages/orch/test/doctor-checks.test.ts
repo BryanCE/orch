@@ -35,7 +35,7 @@ function tempDir(): OrchDir {
  *  other probe — ssh, backend detection, binary scans — to read one result, which is what
  *  made these time out on a slow machine while proving nothing extra. */
 function notifyResult(directory: OrchDir): CheckResult {
-  return checkNotifySinks(settingsOf(directory), binaryStatus(["pi"]));
+  return checkNotifySinks(settingsOf(directory), binaryStatus(["pi"], (name) => process.env[name]), (name) => process.env[name]);
 }
 
 
@@ -166,7 +166,7 @@ describe("doctor notification-sink checks", () => {
     const directory = tempDir();
     writeSettings(directory, { notify: [{ id: "desktop" }] });
 
-    const result = await withPath(path.join(directory, "empty-path"), () => checkNotifiers(directory, settingsOf(directory)));
+    const result = await withPath(path.join(directory, "empty-path"), () => checkNotifiers(directory, settingsOf(directory), (name) => process.env[name], false));
     const install = PREREQUISITES["notify-send"]!.install!.linux!;
     expect(result.status).toBe("fail");
     expect(result.detail).toContain(`fix: install notify-send (\`${install}\`)`);
@@ -200,7 +200,7 @@ describe("doctor notification-sink checks", () => {
     const directory = tempDir();
     writeSettings(directory, { notify: [{ id: "command", command: [process.execPath], on: ["blocked", "error"] }] });
 
-    const result = await checkNotifiers(directory, settingsOf(directory));
+    const result = await checkNotifiers(directory, settingsOf(directory), (name) => process.env[name], false);
     expect(result).toMatchObject({
       status: "warn",
       detail: 'command: effective "on" list omits "done"; fix: orch settings notify add command --only=blocked,error,done',
@@ -211,7 +211,7 @@ describe("doctor notification-sink checks", () => {
     const directory = tempDir();
     writeSettings(directory, { notify: [{ id: "command", on: ["done"], command: [process.execPath] }] });
 
-    expect(await checkNotifiers(directory, settingsOf(directory))).toMatchObject({ status: "ok" });
+    expect(await checkNotifiers(directory, settingsOf(directory), (name) => process.env[name], false)).toMatchObject({ status: "ok" });
   });
 
   test("names missing notifier fields in the remediation", async () => {
@@ -225,7 +225,7 @@ describe("doctor notification-sink checks", () => {
       deliver: () => Promise.resolve(true),
     };
 
-    const result = await checkNotifiers(directory, settingsOf(directory), undefined, [notifier]);
+    const result = await checkNotifiers(directory, settingsOf(directory), (name) => process.env[name], false, undefined, [notifier]);
     expect(result.status).toBe("fail");
     expect(result.detail).toContain('fix: add token = "..." to [[notify]]');
   });
@@ -235,7 +235,7 @@ describe("doctor notification-sink checks", () => {
     const missingCommand = path.join(directory, "missing-notifier-command");
     writeSettings(directory, { notify: [{ id: "command", command: [missingCommand] }] });
 
-    const result = await checkNotifiers(directory, settingsOf(directory));
+    const result = await checkNotifiers(directory, settingsOf(directory), (name) => process.env[name], false);
     expect(result.status).toBe("fail");
     expect(result.detail).toContain(`fix: install ${missingCommand}`);
   });
@@ -250,7 +250,7 @@ describe("doctor notification-sink checks", () => {
     const directory = tempDir();
     writeSettings(directory, { notify: [{ id: "herdr" }] });
 
-    const result = await checkNotifiers(directory, settingsOf(directory), undefined, [stoppedNotifier("herdr is installed and enabled, and is not running now")]);
+    const result = await checkNotifiers(directory, settingsOf(directory), (name) => process.env[name], false, undefined, [stoppedNotifier("herdr is installed and enabled, and is not running now")]);
     expect(result).toMatchObject({ status: "warn", detail: "herdr: herdr is installed and enabled, and is not running now" });
   });
 
@@ -258,7 +258,7 @@ describe("doctor notification-sink checks", () => {
     const directory = tempDir();
     writeSettings(directory, { notify: [{ id: "herdr" }] });
 
-    const result = await checkNotifiers(directory, settingsOf(directory), undefined, [stoppedNotifier(null)]);
+    const result = await checkNotifiers(directory, settingsOf(directory), (name) => process.env[name], false, undefined, [stoppedNotifier(null)]);
     expect(result.status).toBe("fail");
     expect(result.detail).toContain("herdr: host integration unavailable");
   });

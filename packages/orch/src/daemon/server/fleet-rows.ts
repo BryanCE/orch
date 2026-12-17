@@ -19,6 +19,7 @@ import type { StatusRow } from "../../protocol/shapes/fleet.ts";
 import type { FleetNames } from "../../types/daemon.ts";
 import type { HostOffline } from "../../types/host.ts";
 import type { Entity } from "../../protocol/shapes/fleet.ts";
+import type { Machine } from "../../machine.ts";
 
 interface Provenance {
   spawnedBy: string | null;
@@ -54,13 +55,13 @@ function sessionModelString(sview: SessionView | null): string | null {
 }
 
 /** What the agent reports it runs, else what its session shows, else the model orch launched it on. */
-function deriveModelString(pres: PresenceEntry | null, sview: SessionView | null, adapter: AgentAdapter | undefined, launched: AgentTuning | undefined): string {
+function deriveModelString(pres: PresenceEntry | null, sview: SessionView | null, adapter: AgentAdapter | undefined, launched: AgentTuning | undefined, getenv: Machine["getenv"]): string {
   const presenceModel = presenceModelString(pres);
   if (presenceModel) return presenceModel;
   const sessionModel = sessionModelString(sview);
   if (sessionModel) return sessionModel;
   if (launched?.model) return modelSpec(launched.model, launched.thinking);
-  const adapterDefault = adapter?.defaultModel?.defaultModelString();
+  const adapterDefault = adapter?.defaultModel?.defaultModelString(getenv);
   return adapterDefault ? `${adapterDefault} (default)` : "-";
 }
 
@@ -177,7 +178,7 @@ export function statusRowFromEntity(
   /** The host that asked this orchd to run an agent, by name; null when it was asked for here. */
   askedByOf: (agentId: string) => string | null,
   orchDir: OrchDir,
-  caller: string | null,
+  caller: string | null, getenv: Machine["getenv"],
 ): StatusRow {
   const agentView = viewForKey(views, entity.key);
   const agent = views.get(entity.key);
@@ -198,7 +199,7 @@ export function statusRowFromEntity(
     ...leasePayloadFrom(entity.key, leaseFacts),
     ...viewProvenance(agentView),
     focused: entity.focused,
-    ...liveFacts(entity, agentView, questionOf, process?.offline != null),
+    ...liveFacts(entity, agentView, questionOf, process?.offline != null, getenv),
     backendStatus: entity.backendStatus,
     backend: entity.backend,
     bridgeAttached: null,
@@ -221,14 +222,14 @@ function usageFacts(pres: PresenceEntry | null, sview: SessionView | null): Usag
 }
 
 /** What the agent's presence says now, or its session when it has reported nothing. */
-function liveFacts(entity: Entity, agentView: AgentView | undefined, questionOf: (agentId: string) => string | undefined, hostOffline: boolean): LiveFacts {
+function liveFacts(entity: Entity, agentView: AgentView | undefined, questionOf: (agentId: string) => string | undefined, hostOffline: boolean, getenv: Machine["getenv"]): LiveFacts {
   const pres = entity.presence;
   const adapter = getAdapter(agentView?.harnessId ?? entity.agent ?? "");
   const sview = pres?.status ? null : sessionViewFor(entity, adapter);
   const { state, stateFallback, exited } = deriveState(pres, entity, sview, hostOffline);
   const alive = notDead(pres);
   return {
-    model: deriveModelString(pres, sview, adapter, agentView?.tuning),
+    model: deriveModelString(pres, sview, adapter, agentView?.tuning, getenv),
     state: displayStatusState({ state, alive, exited }),
     stateFallback,
     exited,

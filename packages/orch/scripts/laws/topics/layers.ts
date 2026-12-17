@@ -29,7 +29,7 @@ function action(name: string): GrantAction {
 
 /** Set `layer` up in `dir`, as the human would, or as an agent writing the store would. */
 function setUp(dir: OrchDir, layer: Layer): void {
-  const guard = guardOf(dir, GRANTS, () => T0);
+  const guard = guardOf(dir, GRANTS, (name) => process.env[name], () => ({ ...process.env }), () => T0);
   if (layer === "orch") guard.setSigning("orch", null);
   if (layer === "garm-signer" || layer === "garm-lost") guard.setSigning("tpm", KEY);
   if (layer === "garm-signer") chooseGrantLayer(dir, "orch", T0);
@@ -49,7 +49,7 @@ function taken(attempt: () => unknown): boolean {
  *  history was tampered with refuses every call, and then nothing passes. */
 function guardAt(dir: OrchDir, now: number): Guard | null {
   try {
-    return guardOf(dir, GRANTS, () => now);
+    return guardOf(dir, GRANTS, (name) => process.env[name], () => ({ ...process.env }), () => now);
   } catch {
     return null;
   }

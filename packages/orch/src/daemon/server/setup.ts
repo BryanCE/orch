@@ -21,6 +21,7 @@ import type { BackendId } from "../../types/backend.ts";
 import type { ShimBoundaryPlan } from "../../types/command.ts";
 import type { ParamsOf, ResultOf } from "../../protocol/methods.ts";
 import type { DaemonServices } from "../../types/services.ts";
+import type { Machine } from "../../machine.ts";
 
 /** One line of setup output, for the CLI to print. */
 type Say = (line: string) => void;
@@ -78,23 +79,23 @@ function presenceLine(found: boolean, id: string, binPath: string): string {
 }
 
 /** Queue missing dependencies before the provider that needs them. */
-function queueNeeds(entry: Prerequisite | undefined, missing: MissingPrerequisite[]): void {
+function queueNeeds(entry: Prerequisite | undefined, missing: MissingPrerequisite[], getenv: Machine["getenv"]): void {
   for (const need of entry?.needs ?? []) {
-    if (binaryOnPath(need)) continue;
+    if (binaryOnPath(need, getenv)) continue;
     const needCmd = installCommand(PREREQUISITES[need], isNixOs(), hostOs());
     if (needCmd && !missing.some((candidate) => candidate.bin === need)) missing.push({ bin: need, cmd: needCmd });
   }
 }
 
 /** Collect install commands and manual instructions for missing prerequisites. */
-function createInstallQueue(): PrerequisiteProbe & { readonly queue: (id: string, entry: Prerequisite | undefined) => void } {
+function createInstallQueue(getenv: Machine["getenv"]): PrerequisiteProbe & { readonly queue: (id: string, entry: Prerequisite | undefined) => void } {
   const missing: MissingPrerequisite[] = [];
   const manual: ManualPrerequisite[] = [];
   /** Queue one missing prerequisite or record how to install it manually. */
   const queue = (id: string, entry: Prerequisite | undefined): void => {
     const cmd = installCommand(entry, isNixOs(), hostOs());
     if (cmd) {
-      queueNeeds(entry, missing);
+      queueNeeds(entry, missing, getenv);
       if (!missing.some((candidate) => candidate.bin === id)) missing.push({ bin: id, cmd });
     } else if (entry?.docsUrl) {
       manual.push({ id, url: entry.docsUrl });
@@ -108,27 +109,27 @@ function createInstallQueue(): PrerequisiteProbe & { readonly queue: (id: string
 type InstallQueue = ReturnType<typeof createInstallQueue>;
 
 /** Report selected adapters and their bindings, queuing missing binaries. */
-function probeAdapters(selected: readonly AgentAdapter[], bins: ReturnType<typeof binaryStatus>, say: Say, queue: InstallQueue["queue"]): void {
+function probeAdapters(selected: readonly AgentAdapter[], bins: ReturnType<typeof binaryStatus>, say: Say, queue: InstallQueue["queue"], getenv: Machine["getenv"]): void {
   for (const { id, install } of selected) {
-    const binPath = bins[id] ? binaryPath(id) ?? "" : "";
+    const binPath = bins[id] ? binaryPath(id, getenv) ?? "" : "";
     say(presenceLine(Boolean(binPath), id, binPath));
     if (!bins[id]) queue(id, install);
   }
-  for (const binding of checkBindingPrerequisites(selected)) {
+  for (const binding of checkBindingPrerequisites(selected, getenv)) {
     say(`  ${binding.status === "ok" ? "ok      " : "MISSING "}${binding.detail}`);
   }
   for (const { command, acp } of bindingPrerequisites(selected)) {
-    if (!binaryOnPath(command)) queue(command, acp.install);
+    if (!binaryOnPath(command, getenv)) queue(command, acp.install);
   }
 }
 
 /** Report selected backends and queue those that are unavailable. */
-function probeBackends(backends: readonly BackendId[], bins: ReturnType<typeof binaryStatus>, say: Say, queue: InstallQueue["queue"]): void {
+function probeBackends(backends: readonly BackendId[], bins: ReturnType<typeof binaryStatus>, say: Say, queue: InstallQueue["queue"], getenv: Machine["getenv"]): void {
   for (const id of backends) {
     const backend = getBackend(id);
     if (backend === undefined) throw new Error(`backend ${id} is selected but not registered`);
-    const available = backend.isAvailable();
-    const binPath = available && bins[id] ? binaryPath(id) ?? "" : "";
+    const available = backend.isAvailable(getenv);
+    const binPath = available && bins[id] ? binaryPath(id, getenv) ?? "" : "";
     say(presenceLine(available, id, binPath));
     if (!available) queue(id, backend.install);
   }
@@ -138,19 +139,19 @@ function probeBackends(backends: readonly BackendId[], bins: ReturnType<typeof b
  *  Prerequisites are scoped to the selected providers only. Each selected provider id is probed
  *  under the id-is-binary invariant; install-only dependencies are resolved from the provider's
  *  declared needs and are never probed as an unconditional requirement. */
-function probePrerequisites(adapters: readonly AdapterId[], backends: readonly BackendId[], say: Say): PrerequisiteProbe {
-  const bins = binaryStatus([...adapters, ...backends]);
+function probePrerequisites(adapters: readonly AdapterId[], backends: readonly BackendId[], say: Say, getenv: Machine["getenv"]): PrerequisiteProbe {
+  const bins = binaryStatus([...adapters, ...backends], getenv);
   const selected = adapters.map((id) => resolveAdapter(id));
-  const installs = createInstallQueue();
-  probeAdapters(selected, bins, say, installs.queue);
-  probeBackends(backends, bins, say, installs.queue);
+  const installs = createInstallQueue(getenv);
+  probeAdapters(selected, bins, say, installs.queue, getenv);
+  probeBackends(backends, bins, say, installs.queue, getenv);
   return { missing: installs.missing, manual: installs.manual };
 }
 
 /** `setup-prerequisites`: what is here, and what is missing with the command that installs it. */
-export function setupPrerequisites(params: ParamsOf<"setup-prerequisites">): ResultOf<"setup-prerequisites"> {
+export function setupPrerequisites(params: ParamsOf<"setup-prerequisites">, getenv: Machine["getenv"]): ResultOf<"setup-prerequisites"> {
   const { lines, say } = collector();
-  const { missing, manual } = probePrerequisites(params.adapters, params.backends, say);
+  const { missing, manual } = probePrerequisites(params.adapters, params.backends, say, getenv);
   for (const { id, url } of manual) say(`  install ${id} manually: ${url}`);
   const skillDirs = new Set<string>();
   for (const id of params.adapters) {
@@ -165,12 +166,12 @@ export function setupPrerequisites(params: ParamsOf<"setup-prerequisites">): Res
 export async function setupInstall(logger: Logger, params: ParamsOf<"setup-install">, getenv: (name: string) => string | undefined): Promise<ResultOf<"setup-install">> {
   const { lines, say } = collector();
   // The probe's own report was the `setup-prerequisites` answer; only what is missing counts here.
-  const { missing } = probePrerequisites(params.adapters, params.backends, collector().say);
+  const { missing } = probePrerequisites(params.adapters, params.backends, collector().say, getenv);
   for (const { bin, cmd } of missing.filter((candidate) => params.bins.includes(candidate.bin))) {
     await runInstall(logger, bin, cmd, say);
     // fresh installs land in ~/.bun/bin or ~/.local/bin before the shell rc picks them up
-    process.env.PATH = [path.join(homeDir(), ".bun", "bin"), path.join(homeDir(), ".local", "bin"), getenv("PATH")].join(path.delimiter);
-    const now = binaryPath(bin);
+    process.env.PATH = [path.join(homeDir(getenv), ".bun", "bin"), path.join(homeDir(getenv), ".local", "bin"), getenv("PATH")].join(path.delimiter);
+    const now = binaryPath(bin, getenv);
     say(now ? `  ok      ${bin}  (${now})` : `  ${bin} still not on PATH - open a new shell and re-run orch setup`);
   }
   return { lines };
@@ -188,7 +189,7 @@ export function planShimInstall(adapter: AgentAdapter): ShimBoundaryPlan {
 
 /** Install every selected adapter's integration through its own provider port (L4 Builder —
  * no identity branch). Returns the gaps: an adapter expected to install a shim but unable to. */
-async function installAdapterShims(orchDir: OrchDir, settings: OrchSettings, logger: Logger, adapters: readonly AdapterId[], copy: boolean, say: Say): Promise<string[]> {
+async function installAdapterShims(orchDir: OrchDir, settings: OrchSettings, logger: Logger, adapters: readonly AdapterId[], copy: boolean, say: Say, getenv: Machine["getenv"]): Promise<string[]> {
   // Every selected adapter, every run — installShim is idempotent and additive, and
   // an adapter skipped for being already-selected keeps whatever stale artifact the
   // last build left. An adapter with no installShim is a loud, recorded gap (D10):
@@ -199,7 +200,7 @@ async function installAdapterShims(orchDir: OrchDir, settings: OrchSettings, log
     const plan = planShimInstall(adapter);
     if (plan.outcome === "invoke") {
       try {
-        await plan.role.installShim(orchDir, settings, logger, { copy });
+        await plan.role.installShim(orchDir, settings, logger, getenv, { copy });
       } catch (error: unknown) {
         const gap = `${id}: integration install failed - ${errorMessage(error)}`;
         logger.warn("setup.shim-install-failed", { adapter: id, error: errorMessage(error) });
@@ -218,8 +219,8 @@ async function installAdapterShims(orchDir: OrchDir, settings: OrchSettings, log
 /** Point the installed entrypoint at the runtime just recorded. Without this a
  *  deno or bun install ends setup with a failing runtime check and a fix to run
  *  by hand, because the build that produced the entrypoint predates the choice. */
-function alignEntrypointToRuntime(runtime: OrchRuntime, say: Say): void {
-  const entrypoint = binaryPath("orch");
+function alignEntrypointToRuntime(runtime: OrchRuntime, say: Say, getenv: Machine["getenv"]): void {
+  const entrypoint = binaryPath("orch", getenv);
   if (!entrypoint) return;
   let target = entrypoint;
   try {
@@ -270,14 +271,14 @@ function repointBin(bin: BinOnPath, pkgRoot: string, copy: boolean, say: Say): v
 }
 
 /** Wire the `orch`/`orch-ding` bins onto PATH (repo-clone case; `bun add -g` already links bins). */
-export function wireBinaries(pkgRoot: string, copy: boolean, say: Say): void {
+export function wireBinaries(pkgRoot: string, copy: boolean, say: Say, getenv: Machine["getenv"]): void {
   say("bins:");
-  const binDir = path.join(homeDir(), ".local", "bin");
+  const binDir = path.join(homeDir(getenv), ".local", "bin");
   for (const [name, rel] of [
     ["orch", path.join("dist", "bin", "orch.js")],
     [ORCH_DING_BIN, path.join("dist", "bin", `${ORCH_DING_BIN}.js`)],
   ] as const) {
-    const resolved = binaryPath(name);
+    const resolved = binaryPath(name, getenv);
     const packageBin = path.join(pkgRoot, rel);
     if (resolved) repointBin({ name, resolved, packageBin }, pkgRoot, copy, say);
     else linkBin(packageBin, path.join(binDir, name), copy, say);
@@ -285,11 +286,11 @@ export function wireBinaries(pkgRoot: string, copy: boolean, say: Say): void {
 }
 
 /** Validate each selected (installed) adapter through its own provider port. */
-async function diagnoseAdapters(orchDir: OrchDir, settings: OrchSettings, logger: Logger, adapters: readonly AdapterId[], say: Say): Promise<void> {
+async function diagnoseAdapters(orchDir: OrchDir, settings: OrchSettings, logger: Logger, adapters: readonly AdapterId[], say: Say, getenv: Machine["getenv"]): Promise<void> {
   for (const id of adapters) {
     const adapter = resolveAdapter(id);
     if (!adapter.shim) continue;
-    const result = await adapter.shim.diagnoseShim(orchDir, settings, logger);
+    const result = await adapter.shim.diagnoseShim(orchDir, settings, logger, getenv);
     say(`  ${result.status.toUpperCase()} ${result.label}: ${result.detail}`);
   }
 }
@@ -302,27 +303,27 @@ async function diagnoseAdapters(orchDir: OrchDir, settings: OrchSettings, logger
  * and then try to spawn it anyway, turning a known-absent prerequisite into a
  * spawn failure that read like a broken install.
  */
-function smokeBlocker(settings: OrchSettings): string | null {
+function smokeBlocker(settings: OrchSettings, getenv: Machine["getenv"]): string | null {
   try {
-    if (!getBackendOffering("none")?.isAvailable()) return "headless backend is unavailable here";
+    if (!getBackendOffering("none")?.isAvailable(getenv)) return "headless backend is unavailable here";
   } catch {
     return "headless backend is unavailable here";
   }
   const adapter = settings.defaults.adapter;
   if (!adapter) return "no default harness is recorded";
-  if (!binaryOnPath(adapter)) return `${adapter} is not on PATH`;
+  if (!binaryOnPath(adapter, getenv)) return `${adapter} is not on PATH`;
   return null;
 }
 
 /** `setup-integrate`: each harness's integration, orch's bins, the entrypoint's runtime, then
  *  each integration's own diagnosis. Reads settings.json as setup just recorded it. */
-export async function setupIntegrate(services: Pick<DaemonServices, "orchDir" | "settings" | "settingsFor" | "logger">, params: ParamsOf<"setup-integrate">): Promise<ResultOf<"setup-integrate">> {
+export async function setupIntegrate(services: Pick<DaemonServices, "orchDir" | "settings" | "settingsFor" | "logger">, params: ParamsOf<"setup-integrate">, getenv: Machine["getenv"]): Promise<ResultOf<"setup-integrate">> {
   const { lines, say } = collector();
   if (services.settings.reload() === null) throw new Error(`setup recorded no settings in ${services.settings.file}`);
   const settings = services.settingsFor(null).settings;
-  const gaps = await installAdapterShims(services.orchDir, settings, services.logger, params.adapters, params.copy, say);
-  wireBinaries(packageRoot(), params.copy, say);
-  alignEntrypointToRuntime(params.runtime, say);
-  await diagnoseAdapters(services.orchDir, settings, services.logger, params.adapters, say);
-  return { lines, gaps, smokeBlocker: smokeBlocker(settings) };
+  const gaps = await installAdapterShims(services.orchDir, settings, services.logger, params.adapters, params.copy, say, getenv);
+  wireBinaries(packageRoot(), params.copy, say, getenv);
+  alignEntrypointToRuntime(params.runtime, say, getenv);
+  await diagnoseAdapters(services.orchDir, settings, services.logger, params.adapters, say, getenv);
+  return { lines, gaps, smokeBlocker: smokeBlocker(settings, getenv) };
 }

@@ -70,7 +70,7 @@ export async function spawnHeadless(state: DaemonState, params: ParamsOf<"spawn-
   // Required AND ruled on: a launch with no model runs on whatever the harness
   // defaults to, and a shorthand one gets fuzzy-matched onto whatever registry
   // entry shares a prefix. Both end with the fleet on a model nobody asked for.
-  const model = admitModel(settings, adapter, state.services.models, params.model);
+  const model = admitModel(settings, adapter, state.services.models, params.model, state.services.machine.getenv);
   const thinking = params.thinking;
   if (params.host !== undefined) {
     if (peer !== undefined) throw new Error(`cannot spawn ${key}: a host's orchd asks only for a spawn here, never on a third host`);
@@ -79,7 +79,7 @@ export async function spawnHeadless(state: DaemonState, params: ParamsOf<"spawn-
   // The host that starts the process builds the launch's policy from its own project; the asking host sends only the read-only request and the role.
   const launch = await prepareLaunch(state, { adapter, project: params.project, model, name: params.name, readOnly: params.readOnly, worker: params.role === "worker" }, (message) => new CommandRefusal(message));
   const form = spawnForm(params, settings, adapter, peer);
-  const prompt = firstPrompt(state, params, spawnExtension(adapter, launch.extension, settings.timeouts.adapter_command_ms, (message) => new CommandRefusal(message)));
+  const prompt = firstPrompt(state, params, spawnExtension(adapter, launch.extension, settings.timeouts.adapter_command_ms, (message) => new CommandRefusal(message), state.services.machine.getenv));
   const opts: BackendSpawnOpts = {
     form,
     key,
@@ -185,7 +185,7 @@ export async function setModel(state: DaemonState, params: ParamsOf<"set-model">
 
 /** Switch the model of an agent this orchd runs, ruled on already. */
 export async function applyModel(state: DaemonState, agent: HereAgent, model: string): Promise<{ ok: true; applied: string }> {
-  const outcome = await deliverControl(state.services.here, state.directory, state.services.machine.now(), agentSettings(state, agent.id), state.services.models, agent, { kind: "model", model, id: randomUUID() });
+  const outcome = await deliverControl(state.services.here, state.directory, state.services.machine.now(), agentSettings(state, agent.id), state.services.models, agent, { kind: "model", model, id: randomUUID() }, state.services.machine.getenv);
   // A boundary answer is the refusal itself: reporting the model applied would hide it.
   if (outcome.outcome === "answer") throw new Error(outcome.text);
   return { ok: true, applied: model };
@@ -280,7 +280,7 @@ export async function clearHere(state: DaemonState, agent: HereAgent): Promise<R
 
 /** Apply a lifecycle verb to an agent this orchd runs, ruled on already. */
 export async function applyVerb(state: DaemonState, agent: HereAgent, verb: LifecycleVerb): Promise<{ ok: true; verb: LifecycleVerb }> {
-  const outcome = await deliverControl(state.services.here, state.directory, state.services.machine.now(), agentSettings(state, agent.id), state.services.models, agent, { kind: "lifecycle", verb });
+  const outcome = await deliverControl(state.services.here, state.directory, state.services.machine.now(), agentSettings(state, agent.id), state.services.models, agent, { kind: "lifecycle", verb }, state.services.machine.getenv);
   // A boundary answer is the refusal itself: waiting on a verb never sent only times out.
   if (outcome.outcome === "answer") throw new Error(`cannot ${verb} ${agent.id}: ${outcome.text}`);
   return { ok: true, verb };

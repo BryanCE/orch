@@ -10,12 +10,13 @@ import type { BinaryStatus, CheckResult } from "../../../types/doctor.ts";
 import type { OrchSettings } from "../../../types/settings.ts";
 import type { NotifyEntry } from "../../../settings/schema.ts";
 import type { Notifier } from "../../../types/notify.ts";
+import type { Machine } from "../../../machine.ts";
 
-export function checkNotifications(_bins: BinaryStatus): CheckResult {
-  if (allBackends().some((backend) => backend.isAvailable() && backend.isInsideSession())) {
+export function checkNotifications(_bins: BinaryStatus, getenv: Machine["getenv"]): CheckResult {
+  if (allBackends().some((backend) => backend.isAvailable(getenv) && backend.isInsideSession())) {
     return { id: "notifications", label: "Desktop notifications", status: "ok", detail: "native backend notification tier is available" };
   }
-  const tier = desktopTier();
+  const tier = desktopTier(getenv);
   if (tier) return { id: "notifications", label: "Desktop notifications", status: "ok", detail: `${tier.name} tier is available` };
   return { id: "notifications", label: "Desktop notifications", status: "warn", detail: "no desktop notification tier is available" };
 }
@@ -23,13 +24,13 @@ export function checkNotifications(_bins: BinaryStatus): CheckResult {
 /** Validate configured notifier entries and probe each adapter in isolation. One that is set
  *  up and whose program is not running now is a warning: the same settings are right on a
  *  machine used at its desk and reached over ssh. `notifiers` replaces the built-in ones. */
-export async function checkNotifiers(orchDir: OrchDir, settings: OrchSettings | null, logger?: Logger, notifiers?: readonly Notifier[]): Promise<CheckResult> {
+export async function checkNotifiers(orchDir: OrchDir, settings: OrchSettings | null, getenv: Machine["getenv"], wsl: boolean, logger?: Logger, notifiers?: readonly Notifier[]): Promise<CheckResult> {
   const id = "notifiers";
   const label = "Notifiers";
   if (settings === null || settings.notify.length === 0) return { id, label, status: "ok", detail: "no notifiers configured" };
 
   const configured: NotifyEntry[] = settings.notify;
-  const registry = createNotifierRegistry(orchDir, settings, notifiers, { logger });
+  const registry = createNotifierRegistry(orchDir, settings, getenv, notifiers, { logger });
   const failures: string[] = [];
   const warnings: string[] = [];
   for (const [index, entry] of configured.entries()) {
@@ -53,7 +54,7 @@ export async function checkNotifiers(orchDir: OrchDir, settings: OrchSettings | 
       continue;
     }
     if (!result.available) {
-      const remediation = notifierRemediation(adapter, entry, registry.notifierFor(entry)?.remediation);
+      const remediation = notifierRemediation(adapter, wsl, entry, registry.notifierFor(entry)?.remediation);
       failures.push(`${adapter || `notifier #${number}`}: ${result.reason ?? result.error ?? "unavailable"}; ${remediation}`);
     }
   }
@@ -63,13 +64,13 @@ export async function checkNotifiers(orchDir: OrchDir, settings: OrchSettings | 
   return { id, label, status: "ok", detail: `${countOf(configured.length, "configured notifier")}, all available` };
 }
 
-export function checkNotifySinks(settings: OrchSettings | null, bins: BinaryStatus): CheckResult {
+export function checkNotifySinks(settings: OrchSettings | null, bins: BinaryStatus, getenv: Machine["getenv"]): CheckResult {
   const id = "notify-sinks";
   const label = "Notification sinks";
   const sinks = settings?.notify ?? [];
   if (!sinks.length) return { id, label, status: "ok", detail: "no notify sinks configured" };
 
-  const desktop = checkNotifications(bins);
+  const desktop = checkNotifications(bins, getenv);
   const unavailable: string[] = [];
   sinks.forEach((sink, index) => {
     const name = `${sink.id} sink #${index + 1}`;
@@ -82,9 +83,9 @@ export function checkNotifySinks(settings: OrchSettings | null, bins: BinaryStat
       }
     } else if (sink.id === "command") {
       const binary = commandArgv(sink.command)[0];
-      if (!binary || !binaryOnPath(binary)) unavailable.push(`${name} binary ${JSON.stringify(binary ?? "")} is not on PATH`);
+      if (!binary || !binaryOnPath(binary, getenv)) unavailable.push(`${name} binary ${JSON.stringify(binary ?? "")} is not on PATH`);
     } else if (sink.id === "sound") {
-      if (!soundAvailable()) unavailable.push(`${name} has no sound player: install ${soundTierBinaries().join(" or ")}`);
+      if (!soundAvailable(getenv)) unavailable.push(`${name} has no sound player: install ${soundTierBinaries().join(" or ")}`);
     } else if (desktop.status !== "ok") {
       unavailable.push(`${name} has no available desktop notification tier`);
     }

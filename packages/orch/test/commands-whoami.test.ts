@@ -11,6 +11,7 @@ import { isolateOrchEnv, restoreOrchEnv } from "./helpers/env.ts";
 import type { ResultOf } from "../src/protocol/methods.ts";
 import { testHost } from "./helpers/host.ts";
 import { TEST_HERE } from "./helpers/host.ts";
+import { TEST_BOOT } from "./helpers/daemon-state.ts";
 
 /** whoami prints everything orchd holds for this caller, beside the credential it sent. */
 
@@ -19,7 +20,7 @@ afterEach(() => { restoreOrchEnv(); });
 
 async function whoami(self: ResultOf<"self">, args: string[] = []): Promise<string> {
   const root = orchDirAt(process.env.ORCH_DIR!);
-  const server = await startRpcServer(TEST_HERE, root, stubRpcHandlers({ self: () => self }), { now: Date.now, logger: recordingLogger().logger });
+  const server = await startRpcServer(TEST_HERE, root, stubRpcHandlers({ self: () => self }), { codeHash: TEST_BOOT.codeHash, now: Date.now, logger: recordingLogger().logger }, (name) => process.env[name]);
   try {
     return await captureStdout(() => cmdWhoami(testServices({ orchDir: root, settings: {} }), args));
   } finally {

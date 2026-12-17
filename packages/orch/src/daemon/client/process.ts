@@ -13,7 +13,7 @@ import * as path from "node:path";
 import { processStartToken, recordedInstanceIsLive } from "../../process-identity.ts";
 import { observedHere } from "../../local-process.ts";
 import { retryingAsync } from "../../retry.ts";
-import { ensurePrivateDir, errnoCode, packageRoot, pidAlive } from "../../util.ts";
+import { ensurePrivateDir, errnoCode, installedRoot, pidAlive } from "../../util.ts";
 import { hostOs } from "../../host.ts";
 import { entrypointArgs, runningRuntime } from "../../runtime.ts";
 import { daemonDiscoveryFiles, daemonOwnershipFiles, daemonRuntimeFiles } from "./runtime-files.ts";
@@ -21,6 +21,7 @@ import { orchDirAt } from "../../orch-dir.ts";
 import type { DaemonCode, DaemonLock, DaemonRegistration, OsExecutor, OsSideExecution } from "../../types/daemon.ts";
 import { DAEMON_REGISTRATION, LOCK_RECORD, type LockRecord } from "../../protocol/discovery.ts";
 import type { HostOs } from "../../types/host.ts";
+import type { Machine } from "../../machine.ts";
 
 const HASH_LENGTH = 12;
 
@@ -30,7 +31,7 @@ const HASH_LENGTH = 12;
  *  names it when it is set and not empty; else it is the orchd this package installs. */
 export function daemonEntrypoint(getenv: (name: string) => string | undefined): string {
   const named = getenv("ORCHD_ENTRYPOINT");
-  return named === undefined || named === "" ? path.join(packageRoot(), "dist", "daemon", "orchd.js") : named;
+  return named === undefined || named === "" ? path.join(installedRoot(getenv), "dist", "daemon", "orchd.js") : named;
 }
 
 /** The code the live orchd runs, against the file it runs from as that file is on disk now; null when no
@@ -59,16 +60,16 @@ function parseRegistration(value: unknown): DaemonRegistration | undefined {
 
 /** Read registration without interpreting liveness; doctor needs to distinguish
  *  a declared-but-dead daemon from one that is both declared and live. */
-export function readDaemonRegistration(): DaemonRegistration | null {
+export function readDaemonRegistration(getenv: Machine["getenv"]): DaemonRegistration | null {
   try {
-    return parseRegistration(JSON.parse(readFileSync(registrationPath(), "utf8"))) ?? null;
+    return parseRegistration(JSON.parse(readFileSync(registrationPath(getenv), "utf8"))) ?? null;
   } catch {
     return null;
   }
 }
 
-export function liveDaemonRegistration(orchDir?: OrchDir): DaemonRegistration | null {
-  const registration = readDaemonRegistration();
+export function liveDaemonRegistration(getenv: Machine["getenv"], orchDir?: OrchDir): DaemonRegistration | null {
+  const registration = readDaemonRegistration(getenv);
   if (!registration || !recordedInstanceIsLive(observedHere(registration.pid, registration.startToken))) return null;
   if (orchDir !== undefined && path.resolve(orchDir) !== path.resolve(registration.orchDir)) return null;
   return registration;
@@ -104,10 +105,10 @@ function processIdentityMatches(record: LockRecord): boolean {
  * crashed daemon names a number the OS is free to hand to anything, and killing
  * it kills a stranger.
  */
-export function provenDaemonPid(orchDir: OrchDir): number | undefined {
+export function provenDaemonPid(orchDir: OrchDir, getenv: Machine["getenv"]): number | undefined {
   const record = readLock(lockPath(orchDir));
   if (record) return record.startToken && recordedInstanceIsLive(observedHere(record.pid, record.startToken)) ? record.pid : undefined;
-  const registration = liveDaemonRegistration(orchDir);
+  const registration = liveDaemonRegistration(getenv, orchDir);
   return registration?.pid;
 }
 
@@ -166,14 +167,9 @@ export async function terminateDaemon(pid: number, graceMs: number, exitPollMs: 
   ).catch(() => undefined);
 }
 
-/** The side orch itself runs on. Its three questions are the ones this process
- *  can already answer directly: spawn, signal 0, and SIGTERM. */
+/** The side orch itself runs on. Its question is one this process can already answer directly: signal 0. */
 const localExecutor: OsExecutor = {
   osSide: hostOs(),
-  start: (entrypoint, args = [], orchDir) => {
-    if (orchDir === undefined) throw new Error("daemon start requires orchDir");
-    return daemonize(orchDirAt(orchDir), entrypoint, args);
-  },
   isAlive: (pid, startToken) => startToken === undefined ? pidAlive(pid) : recordedInstanceIsLive(observedHere(pid, startToken)),
 };
 

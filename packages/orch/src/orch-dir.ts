@@ -17,5 +17,5 @@ export function orchDirAt(path: string): OrchDir {
 
 /** The ONE read of ORCH_DIR. Every other module receives the directory as a value. */
 export function envOrchDir(getenv: (name: string) => string | undefined): OrchDir {
-  return orchDirAt(getenv(ORCH_HOME.env) ?? join(homeDir(), ORCH_HOME.directory));
+  return orchDirAt(getenv(ORCH_HOME.env) ?? join(homeDir(getenv), ORCH_HOME.directory));
 }

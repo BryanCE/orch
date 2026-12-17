@@ -17,6 +17,7 @@ import { LocalProcessRole, placedShellPid } from "../process.ts";
 import type { AgentNamingRole, Backend, BackendGroupLayout, BackendId, BackendSpawnOpts, BackendSplit, CommandPlacementRole, CreateGroupRequest, CreatedGroup, CreatedHome, EnvironmentIdentityRole, GroupHomeRole, GroupLayoutRole, HomeSubject, MoveRequest, ForegroundRole, PlacementRole, PlacementInventoryRole, LabelRole, ScreenRole, ZoomRole, PlexerHome, SpaceHomeRole } from "../../types/backend.ts";
 import type { BackendGroup } from "../../protocol/shapes/spawn.ts";
 import type { AgentAdapter, Prerequisite } from "../../types/adapter.ts";
+import type { Machine } from "../../machine.ts";
 
 /** Handle owned by one tmux pane. */
 type TmuxHandle = string;
@@ -220,8 +221,8 @@ export class TmuxBackend implements Backend<TmuxHandle> {
     focus: async (coordinate): Promise<void> => { await this.homeExec(["switch-client", "-t", coordinate]); },
   };
 
-  isAvailable(): boolean {
-    return binaryOnPath("tmux");
+  isAvailable(getenv: Machine["getenv"]): boolean {
+    return binaryOnPath("tmux", getenv);
   }
 
   isInsideSession(): boolean {

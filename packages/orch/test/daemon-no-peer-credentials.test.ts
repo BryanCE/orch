@@ -14,6 +14,7 @@ import { isRecord } from "../src/util.ts";
 import type { OrchDir } from "../src/types/core.ts";
 import { stubRpcHandlers } from "../test/helpers/rpc-handlers.ts";
 import { TEST_HERE } from "./helpers/host.ts";
+import { TEST_BOOT } from "./helpers/daemon-state.ts";
 /**
  * Peer credentials rejected — node exposes neither `SO_PEERCRED` nor process
  * ancestry portably.
@@ -38,8 +39,8 @@ afterEach(async () => {
 async function start(): Promise<{ orchDir: OrchDir; token: string }> {
   const orchDir = tempOrchDir("orch-peercred-");
   dirs.push(orchDir);
-  servers.push(await startRpcServer(TEST_HERE, orchDir, stubRpcHandlers(), { now: Date.now, logger: recordingLogger().logger }));
-  return { orchDir, token: readFileSync(endpointPaths(orchDir).token, "utf8").trim() };
+  servers.push(await startRpcServer(TEST_HERE, orchDir, stubRpcHandlers(), { codeHash: TEST_BOOT.codeHash, now: Date.now, logger: recordingLogger().logger }, (name) => process.env[name]));
+  return { orchDir, token: readFileSync(endpointPaths(orchDir, (name) => process.env[name]).token, "utf8").trim() };
 }
 
 function ask(path: string, request: unknown): Promise<Record<string, unknown>> {
@@ -93,7 +94,7 @@ describe("the daemon asks for a token and nothing else", () => {
     // socket's peer nor anything the daemon spawned. Same-uid IS the boundary
     // (B2), so this must succeed — a refusal here would mean an ancestry check
     // had crept in.
-    const reply = await ask(endpointPaths(orchDir).socket, {
+    const reply = await ask(endpointPaths(orchDir, (name) => process.env[name]).socket, {
       id: 1, method: "register-session",
       params: { token, pid: stranger, harness: "pi", cwd: process.cwd(), plexerEnv: {} },
     });
@@ -105,7 +106,7 @@ describe("the daemon asks for a token and nothing else", () => {
     const { orchDir } = await start();
     const stranger = await unrelatedProcess();
 
-    const reply = await ask(endpointPaths(orchDir).socket, {
+    const reply = await ask(endpointPaths(orchDir, (name) => process.env[name]).socket, {
       id: 1, method: "register-session",
       params: { token: "", pid: stranger, harness: "pi", cwd: process.cwd(), plexerEnv: {} },
     });

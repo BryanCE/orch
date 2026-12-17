@@ -7,6 +7,7 @@ import { daemonRuntimeFiles } from "./runtime-files.ts";
 import { decodeLine, encodeLine } from "../../protocol/codec.ts";
 import { SOCKET_FRAMING, type RpcLine } from "../../protocol/lines.ts";
 import type { RpcErrorCode } from "../../protocol/enums.ts";
+import type { Machine } from "../../machine.ts";
 
 /** Nothing holds the endpoint: every dial was refused or found no endpoint at all. */
 export class DaemonAbsentError extends Error {
@@ -43,8 +44,8 @@ export class RpcError extends Error {
   }
 }
 
-export function endpointPaths(orchDir: OrchDir): EndpointPaths {
-  const registration = liveDaemonRegistration(orchDir);
+export function endpointPaths(orchDir: OrchDir, getenv: Machine["getenv"]): EndpointPaths {
+  const registration = liveDaemonRegistration(getenv, orchDir);
   if (registration) return { socket: registration.socket, port: registration.port, token: registration.token };
   const files = daemonRuntimeFiles(orchDir);
   return { socket: files.socket, port: files.port, token: files.token };

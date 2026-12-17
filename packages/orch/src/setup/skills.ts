@@ -4,6 +4,7 @@ import * as path from "node:path";
 import { ARROW, packageRoot } from "../util.ts";
 import { hostOs } from "../host.ts";
 import { expandHome, homeDir } from "../shared/home.ts";
+import type { Machine } from "../machine.ts";
 
 
 /** Windows needs a junction to link a directory without elevation; POSIX ignores the type. */
@@ -25,8 +26,8 @@ export interface SkillRoots {
 
 /** Expand a configured skill root: `~` is the home directory, and a bare relative path
  *  resolves against it, so settings.json can name a location portably. */
-export function resolveSkillRoot(root: string): string {
-  return path.resolve(homeDir(), expandHome(root));
+export function resolveSkillRoot(root: string, getenv: Machine["getenv"]): string {
+  return path.resolve(homeDir(getenv), expandHome(root, getenv));
 }
 
 /** The packaged skill directory names, in the order they appear on disk. */
@@ -68,14 +69,14 @@ export function skillLinkTarget(entry: string): string | null {
 /** Write every packaged skill into the store and link it into each harness directory, then
  *  report where each landed. The caller owns the consent gate: this writes unconditionally,
  *  so exactly one place decides whether the user's directories are written to at all. */
-export function installSkills(roots: SkillRoots, pkgRoot: string = packageRoot()): SkillPlacement[] {
-  const store = resolveSkillRoot(roots.store);
+export function installSkills(roots: SkillRoots, getenv: Machine["getenv"], pkgRoot: string = packageRoot()): SkillPlacement[] {
+  const store = resolveSkillRoot(roots.store, getenv);
   const placements: SkillPlacement[] = [];
   for (const name of packagedSkillNames(pkgRoot)) {
     const stored = writeSkillToStore(pkgRoot, name, store);
     placements.push({ path: stored, target: null });
     for (const root of roots.link) {
-      placements.push({ path: linkSkillIntoHarness(name, stored, resolveSkillRoot(root)), target: stored });
+      placements.push({ path: linkSkillIntoHarness(name, stored, resolveSkillRoot(root, getenv)), target: stored });
     }
   }
   return placements;

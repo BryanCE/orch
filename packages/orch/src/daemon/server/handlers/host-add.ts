@@ -49,7 +49,7 @@ export function authorizeHostHandler(state: DaemonState): RpcHandler<"host-autho
     await held.start(key, {
       file: links.ssh_command,
       args: authorizeArgv(state.directory, params.host, links, publicKey, state.services.here.host.id),
-      cwd: homeDir(),
+      cwd: homeDir(state.services.machine.getenv),
       env: state.services.machine.environ(),
     });
     const login: HeldTerminal = { kind: "login", id: key };

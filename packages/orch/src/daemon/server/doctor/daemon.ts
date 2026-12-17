@@ -5,14 +5,15 @@ import { daemonDiscoveryFiles, daemonRuntimeFiles } from "../../../daemon/client
 import { pidAlive } from "../../../util.ts";
 import { hostOs } from "../../../host.ts";
 import type { CheckResult } from "../../../types/doctor.ts";
+import type { Machine } from "../../../machine.ts";
 
 /** Verify the machine declaration independently from any project's ORCH_DIR. */
-export function checkDaemonRegistration(): CheckResult {
-  const registration = readDaemonRegistration();
+export function checkDaemonRegistration(getenv: Machine["getenv"]): CheckResult {
+  const registration = readDaemonRegistration(getenv);
   if (!registration) {
     return { id: "orchd-registration", label: "orchd registration", status: "ok", detail: "no daemon is registered on this machine" };
   }
-  if (liveDaemonRegistration()) {
+  if (liveDaemonRegistration(getenv)) {
     return {
       id: "orchd-registration",
       label: "orchd registration",
@@ -29,7 +30,7 @@ export function checkDaemonRegistration(): CheckResult {
       description: "Remove the dead orchd machine registration",
       destructive: true,
       apply() {
-        filesystem.rmSync(daemonDiscoveryFiles().registration, { force: true });
+        filesystem.rmSync(daemonDiscoveryFiles(getenv).registration, { force: true });
       },
     },
   };
@@ -44,11 +45,11 @@ export function checkDaemonRegistration(): CheckResult {
  * check states plainly: not a crash, and not a silently empty list that reads as
  * "there is nothing over there".
  */
-export function checkOsExecutors(): CheckResult {
+export function checkOsExecutors(getenv: Machine["getenv"]): CheckResult {
   const id = "os-executors";
   const label = "OS-side executors";
   const here = hostOs();
-  const registration = liveDaemonRegistration();
+  const registration = liveDaemonRegistration(getenv);
   if (!registration) {
     return { id, label, status: "ok", detail: `orch runs processes on the ${here} side; no daemon is registered on this machine` };
   }
@@ -77,7 +78,7 @@ function readDaemonLockState(orchDir: OrchDir): { lockFile: string; exists: bool
   return { lockFile, exists, lock: exists ? readDaemonLock(orchDir) : null };
 }
 
-export async function checkDaemonPresence(orchDir: OrchDir): Promise<CheckResult> {
+export async function checkDaemonPresence(orchDir: OrchDir, getenv: Machine["getenv"]): Promise<CheckResult> {
   await Promise.resolve();
   const { exists, lock } = readDaemonLockState(orchDir);
   if (!exists) {
@@ -92,7 +93,7 @@ export async function checkDaemonPresence(orchDir: OrchDir): Promise<CheckResult
   // Never two daemons at once: two would be two lease tables, two identity
   // spaces and two answers to who holds an agent. The machine registration is
   // what makes that impossible, so doctor checks it held.
-  const registered = liveDaemonRegistration();
+  const registered = liveDaemonRegistration(getenv);
   if (registered && registered.pid !== lock.pid) {
     return {
       id: "orchd",

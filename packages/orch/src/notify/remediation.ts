@@ -1,12 +1,13 @@
 import { installCommand, PREREQUISITES } from "../shared/prerequisites.ts";
 import { soundTierBinaries } from "./ding.ts";
-import { hostOs, isNixOs, isWsl } from "../host.ts";
+import { hostOs, isNixOs } from "../host.ts";
 
 const DEFAULT_REMEDIATION = "fix: verify the adapter installation and configuration";
 
 /** Explain the one-step fix for a notifier that cannot deliver on this host. */
 export function notifierRemediation(
   id: string,
+  wsl: boolean,
   config: Record<string, unknown> = {},
   declared?: string,
 ): string {
@@ -14,7 +15,7 @@ export function notifierRemediation(
   if (id === "desktop") {
     const notifySendInstall = installCommand(PREREQUISITES["notify-send"], isNixOs(), hostOs());
     if (!notifySendInstall) return DEFAULT_REMEDIATION;
-    return isWsl()
+    return wsl
       ? `fix: install notify-send (\`${notifySendInstall}\`) or ensure powershell.exe and wslpath are reachable`
       : `fix: install notify-send (\`${notifySendInstall}\`)`;
   }

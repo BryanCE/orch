@@ -11,6 +11,7 @@ import { idleDaemonState } from "./helpers/daemon-state.ts";
 import { testServices } from "./helpers/services.ts";
 import { removeTempDir, tempOrchDir } from "./helpers/tempdir.ts";
 import { TEST_HERE } from "./helpers/host.ts";
+import { TEST_BOOT } from "./helpers/daemon-state.ts";
 
 const dirs: OrchDir[] = [];
 const servers: RpcServer[] = [];
@@ -27,7 +28,7 @@ async function daemonHoldingOne(): Promise<Services> {
   const services = testServices({ orchDir, settings: {} });
   const state = idleDaemonState(services, orchDir);
   await state.held.start("agent-a", { file: "sh", args: [], cwd: orchDir, env: {} });
-  const server = await startRpcServer(TEST_HERE, orchDir, rpcHandlers(state), { now: Date.now, logger: services.logger });
+  const server = await startRpcServer(TEST_HERE, orchDir, rpcHandlers(state), { codeHash: TEST_BOOT.codeHash, now: Date.now, logger: services.logger }, services.machine.getenv);
   state.server = server;
   servers.push(server);
   return services;
@@ -36,7 +37,7 @@ async function daemonHoldingOne(): Promise<Services> {
 describe("stopping orchd while it holds agents", () => {
   test("daemon-status counts the held agents", async () => {
     const services = await daemonHoldingOne();
-    expect((await rpcCall(services.orchDir, "daemon-status", undefined, SETTINGS_DEFAULTS.daemon.request_timeout_ms)).held).toBe(1);
+    expect((await rpcCall(services.orchDir, "daemon-status", undefined, SETTINGS_DEFAULTS.daemon.request_timeout_ms, services.machine.getenv)).held).toBe(1);
   });
 
   test("reload names how many agents it would end and refuses without --yes", async () => {

@@ -24,6 +24,7 @@ import type { ControlAction, ControlBoundaryOutcome } from "../types/control.ts"
 import { hereIsLive } from "../process-place.ts";
 import type { AgentId, HereAgent } from "../types/agent-place.ts";
 import type { Here } from "../protocol/shapes/host.ts";
+import type { Machine } from "../machine.ts";
 
 /**
  * Control-plane dispatcher (L5 facade). Runs inside the daemon only; the CLI
@@ -169,14 +170,14 @@ async function deliverAnswer(here: Here, orchDir: OrchDir, agent: HereAgent, dri
  * through the presence control outcome, so a model the harness could not resolve
  * surfaces as an error instead of a false "accepted".
  */
-async function deliverModel(here: Here, orchDir: OrchDir, at: number, settings: OrchSettings, catalogue: ModelCatalogue, agent: HereAgent, driven: Driven, requested: string, id: string, timeoutMs: number): Promise<ControlBoundaryOutcome> {
+async function deliverModel(here: Here, orchDir: OrchDir, at: number, settings: OrchSettings, catalogue: ModelCatalogue, agent: HereAgent, driven: Driven, requested: string, id: string, timeoutMs: number, getenv: Machine["getenv"]): Promise<ControlBoundaryOutcome> {
   const { adapter, extension } = driven;
   if (!takesModel(adapter, extension) && !takesLinkAction(agent, extension, "model")) {
     return { outcome: "answer", reason: "no-environment-role", text: `cannot set the model on ${agent.id}: adapter ${adapter.id} has no running-session model control and no link that takes one` };
   }
   // The daemon admits every caller's spec itself, so a short name from any RPC
   // client expands here exactly as it does at the CLI.
-  const model = admitModel(settings, adapter, catalogue, requested);
+  const model = admitModel(settings, adapter, catalogue, requested, getenv);
   requireLiveAgent(here, orchDir, agent, adapter, "set model on");
   const command = adapter.modelControl?.setModel({ key: agent.id, model, id });
   if (command) await runAdapterCommand(command, timeoutMs);
@@ -260,7 +261,7 @@ async function deliverAbort(orchDir: OrchDir, agent: HereAgent, timeouts: OrchSe
 
 /** Apply one control action to an agent this orchd runs through its recorded adapter, failing
  *  loudly on any gap. */
-export async function deliverControl(here: Here, orchDir: OrchDir, at: number, settings: OrchSettings, catalogue: ModelCatalogue, agent: HereAgent, action: ControlAction): Promise<ControlBoundaryOutcome> {
+export async function deliverControl(here: Here, orchDir: OrchDir, at: number, settings: OrchSettings, catalogue: ModelCatalogue, agent: HereAgent, action: ControlAction, getenv: Machine["getenv"]): Promise<ControlBoundaryOutcome> {
   if (action.kind === "abort") return deliverAbort(orchDir, agent, settings.timeouts);
   const timeoutMs = settings.timeouts.adapter_command_ms;
   const adapter = resolveTargetAdapter(orchDir, agent.id);
@@ -272,5 +273,5 @@ export async function deliverControl(here: Here, orchDir: OrchDir, at: number, s
   // one thing E14 says an absence must never become.
   if (action.kind === "answer") return deliverAnswer(here, orchDir, agent, driven, action);
   if (action.kind === "lifecycle") return deliverLifecycle(orchDir, agent, adapter, action.verb);
-  return deliverModel(here, orchDir, at, settings, catalogue, agent, driven, action.model, action.id, timeoutMs);
+  return deliverModel(here, orchDir, at, settings, catalogue, agent, driven, action.model, action.id, timeoutMs, getenv);
 }

@@ -4,6 +4,7 @@ import { installSkills, packagedSkillNames, resolveSkillRoot, skillDigest, skill
 import { countOf, packageRoot } from "../../../util.ts";
 import type { CheckResult } from "../../../types/doctor.ts";
 import type { OrchSettings } from "../../../types/settings.ts";
+import type { Machine } from "../../../machine.ts";
 
 const INSTALL_HINT = "fix: orch settings skills --skills";
 
@@ -21,7 +22,7 @@ function linkDefect(entry: string, stored: string): string | null {
  * `.agents/skills` is the cross-harness standard, so a second real copy under a harness's
  * own directory is a defect: the two drift apart and each harness reads a different skill.
  */
-export function checkSkillLinks(settings: OrchSettings | null, pkgRoot: string = packageRoot()): CheckResult {
+export function checkSkillLinks(settings: OrchSettings | null, getenv: Machine["getenv"], pkgRoot: string = packageRoot()): CheckResult {
   const id = "skill-links";
   const label = "Skill links";
   // An install that was never set up has never written a skill, so there is no link to verify.
@@ -33,7 +34,7 @@ export function checkSkillLinks(settings: OrchSettings | null, pkgRoot: string =
   const names = packagedSkillNames(pkgRoot);
   if (!names.length) return { id, label, status: "skip", detail: "this build packaged no skills" };
 
-  const storeRoot = resolveSkillRoot(store);
+  const storeRoot = resolveSkillRoot(store, getenv);
   const defects: string[] = [];
   for (const name of names) {
     const stored = path.join(storeRoot, name);
@@ -45,7 +46,7 @@ export function checkSkillLinks(settings: OrchSettings | null, pkgRoot: string =
       defects.push(`${stored} is stale: the installed build packages a newer ${name}`);
     }
     for (const root of link) {
-      const defect = linkDefect(path.join(resolveSkillRoot(root), name), stored);
+      const defect = linkDefect(path.join(resolveSkillRoot(root, getenv), name), stored);
       if (defect) defects.push(defect);
     }
   }
@@ -58,7 +59,7 @@ export function checkSkillLinks(settings: OrchSettings | null, pkgRoot: string =
       detail: `${defects.join("; ")}; ${INSTALL_HINT}`,
       fix: {
         description: `Reinstall ${countOf(names.length, "packaged skill")} into ${store} and relink ${link.join(", ") || "no harness dirs"}`,
-        apply: () => { installSkills({ store, link }, pkgRoot); },
+        apply: () => { installSkills({ store, link }, getenv, pkgRoot); },
       },
     };
   }

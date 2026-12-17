@@ -97,7 +97,7 @@ export async function cmdMonitor(services: Services, args: string[]) {
 }
 
 async function streamEvents(services: Services, verb: StreamVerb, options: EventsOptions, shows: (event: NotifyEvent) => boolean) {
-  await ensureDaemon(services.orchDir, services.logger);
+  await ensureDaemon(services.orchDir, services.logger, services.machine.getenv, services.machine.environ);
   const self = await whoAmI(services);
   if (options.scope === "any") refuseNonOperatorOverride(self, "--all");
   const fleet = await readFleet(services, true);
@@ -327,7 +327,7 @@ export function startEventsTransport(context: EventsContext, services: DaemonCli
   };
   const daemonSettings = services.settings.effective().daemon;
   const timeoutMs = daemonSettings.request_timeout_ms;
-  const pending = rpcCall(services.orchDir, "questions", { caller: callerCredential(services.machine.getenv) }, timeoutMs);
+  const pending = rpcCall(services.orchDir, "questions", { caller: callerCredential(services.machine.getenv) }, timeoutMs, services.machine.getenv);
   const openSubscription = (place?: EventLogPlace): void => {
     if (closed) return;
     subscription = subscribeEvents(
@@ -348,7 +348,7 @@ export function startEventsTransport(context: EventsContext, services: DaemonCli
         if (!parsed.success || !context.accepts(parsed.data)) return;
         if (context.emit(parsed.data, streamSeq) && context.options.once) void transport.close();
       },
-      (refusal) => {
+      services.machine.getenv, (refusal) => {
         process.stdout.write(`${refusal}\n`);
         void transport.close();
       },
@@ -356,7 +356,7 @@ export function startEventsTransport(context: EventsContext, services: DaemonCli
   };
   const sinceSeq = context.options.sinceSeq;
   if (sinceSeq === undefined) openSubscription();
-  else requests.push(rpcCall(services.orchDir, "subscribe-events", {}, timeoutMs)
+  else requests.push(rpcCall(services.orchDir, "subscribe-events", {}, timeoutMs, services.machine.getenv)
     .then(({ place }) => { if (!closed) openSubscription({ ...place, seq: sinceSeq }); })
     .catch(() => { if (!closed) openSubscription(); }));
   requests.push(pending.then((value) => {

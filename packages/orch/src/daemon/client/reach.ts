@@ -37,8 +37,8 @@ import type { RegisterSessionResponse } from "../../types/daemon.ts";
 
 /** The pid in the daemon lock, once the lifecycle layer has vetted the record.
  *  A pid alone is never authority to signal — see {@link provenDaemonPid}. */
-export function daemonLockPid(directory: OrchDir): number | undefined {
-  return readDaemonLock(directory)?.pid ?? liveDaemonRegistration(directory)?.pid;
+export function daemonLockPid(directory: OrchDir, getenv: Machine["getenv"]): number | undefined {
+  return readDaemonLock(directory)?.pid ?? liveDaemonRegistration(getenv, directory)?.pid;
 }
 
 /** orchd's liveness. `not-listening` is proof nothing holds its endpoints and is the
@@ -63,9 +63,9 @@ function probeBudgetMs(directory: OrchDir): number {
   return timeoutsOf(directory).daemon_probe_ms;
 }
 
-export async function probeDaemon(directory: OrchDir, timeoutMs = probeBudgetMs(directory)): Promise<DaemonProbe> {
+export async function probeDaemon(directory: OrchDir, getenv: Machine["getenv"], timeoutMs = probeBudgetMs(directory)): Promise<DaemonProbe> {
   try {
-    await rpcCall(directory, "daemon-status", undefined, timeoutMs);
+    await rpcCall(directory, "daemon-status", undefined, timeoutMs, getenv);
     return "answered";
   } catch (error: unknown) {
     if (error instanceof RpcError) return "answered";
@@ -80,9 +80,9 @@ function probeBudget(directory: OrchDir, deadline: number): number {
 
 /** Probe until orchd answers or the deadline passes, reporting the last verdict —
  *  covers the window where it holds the lock but has not finished binding its socket. */
-export async function awaitDaemonProbe(directory: OrchDir, deadline: number): Promise<DaemonProbe> {
+export async function awaitDaemonProbe(directory: OrchDir, deadline: number, getenv: Machine["getenv"]): Promise<DaemonProbe> {
   return untilReached(
-    () => probeDaemon(directory, probeBudget(directory, deadline)),
+    () => probeDaemon(directory, getenv, probeBudget(directory, deadline)),
     (verdict) => verdict === "answered",
     deadline,
     daemonConnectPollMs(directory),
@@ -156,32 +156,32 @@ function departedDaemonRefusal(directory: OrchDir, lockPid: number | undefined):
 
 /** The lock's pid, but only while that process is running. A dial that times out
  *  with none leaves nothing that could have been starved: orchd is gone. */
-export function liveDaemonPid(directory: OrchDir): number | undefined {
-  const lockPid = daemonLockPid(directory);
+export function liveDaemonPid(directory: OrchDir, getenv: Machine["getenv"]): number | undefined {
+  const lockPid = daemonLockPid(directory, getenv);
   return lockPid !== undefined && pidAlive(lockPid) ? lockPid : undefined;
 }
 
 /** Why orchd stayed silent past its budget — a live daemon starved, or a departed one. */
-export function unreachableRefusal(directory: OrchDir, silence: DaemonSilence): string {
-  const lockPid = daemonLockPid(directory);
+export function unreachableRefusal(directory: OrchDir, silence: DaemonSilence, getenv: Machine["getenv"]): string {
+  const lockPid = daemonLockPid(directory, getenv);
   return lockPid !== undefined && pidAlive(lockPid)
     ? starvedDaemonRefusal(directory, lockPid, silence)
     : departedDaemonRefusal(directory, lockPid);
 }
 
 /** orchd's silence as text a human should read, or null when it answers. */
-export async function daemonOutage(directory: OrchDir): Promise<string | null> {
-  const probe = await probeDaemon(directory);
+export async function daemonOutage(directory: OrchDir, getenv: Machine["getenv"]): Promise<string | null> {
+  const probe = await probeDaemon(directory, getenv);
   if (probe === "answered") return null;
-  if (probe === "unreachable") return unreachableRefusal(directory, probeSilence(directory));
+  if (probe === "unreachable") return unreachableRefusal(directory, probeSilence(directory), getenv);
   return `orchd is not listening (${directory}); run 'orch daemon start'`;
 }
 
 /** Stop a daemon that holds the lock while nothing listens on its endpoints, so a fresh
  *  one can take it. Callers owe a `not-listening` verdict first — never a timeout.
  *  Announced: a daemon killed in silence is indistinguishable from one that crashed. */
-export async function terminateWedgedDaemon(directory: OrchDir, logger: Logger, lockPid: number, graceMs: number, exitPollMs: number): Promise<void> {
-  const wedged = provenDaemonPid(directory);
+export async function terminateWedgedDaemon(directory: OrchDir, logger: Logger, lockPid: number, graceMs: number, exitPollMs: number, getenv: Machine["getenv"]): Promise<void> {
+  const wedged = provenDaemonPid(directory, getenv);
   if (wedged === undefined) throw new Error(unprovenLockRefusal(directory, lockPid));
   logger.warn("daemon.wedged-stopping", { pid: wedged });
   process.stdout.write(`orchd pid ${wedged} holds the lock but did not answer; stopping it\n`);
@@ -191,10 +191,10 @@ export async function terminateWedgedDaemon(directory: OrchDir, logger: Logger, 
 /** Reach orchd, starting one when nothing holds its lock. THROWS when it cannot be
  *  reached: whether an unreachable daemon ends the command is the caller's ruling, and
  *  exiting from in here is what killed a spawn that had already placed its panes. */
-export async function ensureDaemon(directory: OrchDir, logger: Logger): Promise<void> {
-  const probe = await probeDaemon(directory);
+export async function ensureDaemon(directory: OrchDir, logger: Logger, getenv: Machine["getenv"], environ: Machine["environ"]): Promise<void> {
+  const probe = await probeDaemon(directory, getenv);
   if (probe === "answered") return;
-  const livePid = liveDaemonPid(directory);
+  const livePid = liveDaemonPid(directory, getenv);
   // A timeout only leaves liveness unknown while some process is alive to be starved.
   // With none, a stale endpoint file swallowed the dial, and orch owes a fresh daemon
   // rather than a refusal — refusing is what left every later command timing out at a
@@ -203,25 +203,25 @@ export async function ensureDaemon(directory: OrchDir, logger: Logger): Promise<
   if (livePid !== undefined) {
     // Lock taken but nothing listening: it may still be binding its socket.
     const timeouts = timeoutsOf(directory);
-    const graced = await awaitDaemonProbe(directory, performance.now() + timeouts.daemon_bind_grace_ms);
+    const graced = await awaitDaemonProbe(directory, performance.now() + timeouts.daemon_bind_grace_ms, getenv);
     if (graced === "answered") return;
     if (graced === "unreachable") throw new Error(starvedDaemonRefusal(directory, livePid, probeSilence(directory)));
-    await terminateWedgedDaemon(directory, logger, livePid, timeouts.daemon_wedged_exit_ms, timeouts.exit_poll_ms);
+    await terminateWedgedDaemon(directory, logger, livePid, timeouts.daemon_wedged_exit_ms, timeouts.exit_poll_ms, getenv);
   } else if (probe === "unreachable") {
     clearDaemonRuntime(directory);
   }
-  daemonize(directory, daemonEntrypoint(), []);
-  const started = await awaitDaemonProbe(directory, performance.now() + timeoutsOf(directory).daemon_start_grace_ms);
+  daemonize(directory, daemonEntrypoint(getenv), environ, []);
+  const started = await awaitDaemonProbe(directory, performance.now() + timeoutsOf(directory).daemon_start_grace_ms, getenv);
   if (started === "answered") return;
-  if (started === "unreachable") throw new Error(unreachableRefusal(directory, probeSilence(directory)));
+  if (started === "unreachable") throw new Error(unreachableRefusal(directory, probeSilence(directory), getenv));
   throw new DaemonAbsentError(directory, lastDaemonEvent(directory));
 }
 
 /** Reach orchd, or warn and carry on. For the commands specified to work with the
  *  daemon absent, where its silence costs its rows and never the whole command. */
-export async function ensureDaemonOrWarn(directory: OrchDir, logger: Logger): Promise<void> {
+export async function ensureDaemonOrWarn(directory: OrchDir, logger: Logger, getenv: Machine["getenv"], environ: Machine["environ"]): Promise<void> {
   try {
-    await ensureDaemon(directory, logger);
+    await ensureDaemon(directory, logger, getenv, environ);
   } catch (error: unknown) {
     const message = errorMessage(error);
     logger.warn("daemon.unavailable", { error: message });
@@ -230,23 +230,23 @@ export async function ensureDaemonOrWarn(directory: OrchDir, logger: Logger): Pr
 }
 
 /** Translate daemon liveness failures once at the command boundary. */
-export function translateDaemonError(directory: OrchDir, error: unknown): unknown {
+export function translateDaemonError(directory: OrchDir, error: unknown, getenv: Machine["getenv"]): unknown {
   if (error instanceof DaemonAbsentError) return new Error(`orch daemon unavailable; ${error.lastEvent === null ? "run 'orch daemon start'" : "orchd did not start"}: ${errorMessage(error)}`);
-  if (error instanceof DaemonUnreachableError) return new Error(unreachableRefusal(directory, error.silence));
+  if (error instanceof DaemonUnreachableError) return new Error(unreachableRefusal(directory, error.silence, getenv));
   return error;
 }
 
 /** Register a driving session and return the identity issued by the daemon. */
 export async function rpcRegisterSession(machine: Machine, orchDir: OrchDir, logger: Logger, timeoutMs: number, label?: string): Promise<RegisterSessionResponse> {
   try {
-    await ensureDaemon(orchDir, logger);
-    const identity = await rpcCall(orchDir, "register-session", sessionClaim(machine, orchDir, label), timeoutMs);
+    await ensureDaemon(orchDir, logger, machine.getenv, machine.environ);
+    const identity = await rpcCall(orchDir, "register-session", sessionClaim(machine, orchDir, label), timeoutMs, machine.getenv);
     if (identity.registrationWarning) {
       logger.warn("daemon.registration-warning", { warning: identity.registrationWarning });
       process.stdout.write(`warning: ${identity.registrationWarning}\n`);
     }
     return identity;
   } catch (error: unknown) {
-    throw translateDaemonError(orchDir, error);
+    throw translateDaemonError(orchDir, error, machine.getenv);
   }
 }

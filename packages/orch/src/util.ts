@@ -57,21 +57,31 @@ export function orchRootAbove(file: string): string | null {
   return null;
 }
 
-/** A bundle copied into a harness's extension dir (`setup --copy`) has no orch above it; the `orch` on PATH does. */
-function locateRoot(): string | null {
-  const own = orchRootAbove(realpathSync(fileURLToPath(import.meta.url)));
-  if (own !== null) return own;
-  const bin = binaryPath("orch");
-  return bin === null ? null : orchRootAbove(realpathSync(bin));
+/** The orch package this file is installed in, or null for a bundle copied out of it. Read once:
+ *  a file does not move while the process runs. */
+let ownRoot: string | null | undefined;
+function rootAboveThisFile(): string | null {
+  if (ownRoot === undefined) ownRoot = orchRootAbove(realpathSync(fileURLToPath(import.meta.url)));
+  return ownRoot;
 }
-
-let heldRoot: string | null = null;
 
 /** The installed package directory, above this file's real path. */
 export function packageRoot(): string {
-  heldRoot ??= locateRoot();
-  if (heldRoot === null) throw new Error(`packageRoot: no orch package.json above ${fileURLToPath(import.meta.url)} or the orch on PATH`);
-  return heldRoot;
+  const own = rootAboveThisFile();
+  if (own === null) throw new Error(`packageRoot: no orch package.json above ${fileURLToPath(import.meta.url)}`);
+  return own;
+}
+
+/** The orch package a client reaches: the one above this file, or for a bundle copied into a
+ *  harness's extension dir (`setup --copy`), which has no orch above it, the one the `orch` on
+ *  PATH belongs to. */
+export function installedRoot(getenv: Machine["getenv"]): string {
+  const own = rootAboveThisFile();
+  if (own !== null) return own;
+  const bin = binaryPath("orch", getenv);
+  const onPath = bin === null ? null : orchRootAbove(realpathSync(bin));
+  if (onPath === null) throw new Error(`no orch package.json above ${fileURLToPath(import.meta.url)} or the orch on PATH`);
+  return onPath;
 }
 
 /** The installed orch entrypoint; its shebang names the declared runtime. */
@@ -139,8 +149,8 @@ export function binaryPath(bin: string, getenv: Machine["getenv"]): string | nul
 
 /** The real path and modified time of `bin` on PATH, or null when absent. An update or a
  *  reinstall changes it, so it stands in for the version without running the binary. */
-export function binaryStamp(bin: string): string | null {
-  const found = binaryPath(bin);
+export function binaryStamp(bin: string, getenv: Machine["getenv"]): string | null {
+  const found = binaryPath(bin, getenv);
   if (!found) return null;
   const real = realpathSync(found);
   return `${real}@${statSync(real).mtimeMs}`;

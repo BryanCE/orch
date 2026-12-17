@@ -36,9 +36,9 @@ describe("published event identity", () => {
     const published: unknown[] = [];
     const emit = (value: unknown): void => { published.push(value); };
     const settings = testDaemonServices({ orchDir: tempOrchDir(), settings: null }).settings;
-    emitAndNotify(emit, [], transition("seqaagent1", "idle", "working"), undefined, settings);
-    emitAndNotify(emit, [], transition("seqaagent1", "working", "done"), undefined, settings);
-    emitAndNotify(emit, [], transition("seqbagent1", "idle", "working"), undefined, settings);
+    emitAndNotify(emit, [], transition("seqaagent1", "idle", "working"), undefined, settings, undefined, (name) => process.env[name]);
+    emitAndNotify(emit, [], transition("seqaagent1", "working", "done"), undefined, settings, undefined, (name) => process.env[name]);
+    emitAndNotify(emit, [], transition("seqbagent1", "idle", "working"), undefined, settings, undefined, (name) => process.env[name]);
 
     expect(published.map((event) => {
       if (typeof event !== "object" || event === null || Array.isArray(event)) return undefined;
@@ -71,7 +71,7 @@ describe("the work loop is not a second presence-transition source", () => {
         deliver: () => Promise.resolve("queued"),
         signal: controller.signal,
         onEvent: (event) => published.push(event),
-      });
+      }, (name) => process.env[name]);
       // Exactly the transition that used to be derived twice — once here and once
       // in the presence watch — for every agent in the fleet.
       seedStatus(orchDir, key, { state: "working", label: "Loop agent" });

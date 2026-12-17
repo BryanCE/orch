@@ -72,7 +72,7 @@ const PI_MODELS: ModelCatalogue = {
 function deliverControl(targetKey: string, action: Parameters<typeof daemonDeliverControl>[6]): ReturnType<typeof daemonDeliverControl> {
   const orchDir = requiredOrchDir();
   const services = testDaemonServices({ orchDir, settings: {}, models: PI_MODELS });
-  return daemonDeliverControl(TEST_HERE, orchDir, Date.now(), services.settingsFor(null).settings, services.models, placeHere(TEST_HERE, orchDir, targetKey), action);
+  return daemonDeliverControl(TEST_HERE, orchDir, Date.now(), services.settingsFor(null).settings, services.models, placeHere(TEST_HERE, orchDir, targetKey), action, services.machine.getenv);
 }
 
 /** A live agent: registered with this runner as its process, plus its status. */

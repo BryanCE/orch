@@ -14,9 +14,9 @@ const event: NotifyEvent = { host: TEST_HOST, key: "k", agent: null, tab: null, 
 
 describe("notification entries", () => {
   test("desktop entries use the canonical notifier registry", async () => {
-    const desktop = createBuiltinNotifiers().find((notifier) => notifier.id === "desktop");
+    const desktop = createBuiltinNotifiers((name) => process.env[name]).find((notifier) => notifier.id === "desktop");
     if (!desktop) throw new Error("desktop notifier missing");
-    const registry = createNotifierRegistry(orchDir(), settings(), [{ ...desktop, available: () => true, deliver: () => Promise.resolve(true) }]);
+    const registry = createNotifierRegistry(orchDir(), settings(), (name) => process.env[name], [{ ...desktop, available: () => true, deliver: () => Promise.resolve(true) }]);
     expect(await registry.deliver({ id: "desktop", on: ["done"] }, event)).toBe(true);
   });
 });

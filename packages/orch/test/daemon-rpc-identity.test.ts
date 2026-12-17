@@ -16,6 +16,7 @@ import type { SessionClaim } from "../src/protocol/shapes/caller.ts";
 import { parseRequest } from "../src/protocol/codec.ts";
 import { stubRpcHandlers } from "./helpers/rpc-handlers.ts";
 import { TEST_HERE, TEST_HOST } from "./helpers/host.ts";
+import { TEST_BOOT } from "./helpers/daemon-state.ts";
 
 const dirs: OrchDir[] = [];
 const servers: RpcServer[] = [];
@@ -40,9 +41,9 @@ describe("daemon identity RPCs", () => {
     const dir = tempDir();
     ensureHarness(dir, "pi", "pi", 1);
     insertAgent(dir, { host: TEST_HOST, id: "agent-minted", name: "worker", harnessId: "pi", cwd: dir, createdAt: 1 });
-    servers.push(await startRpcServer(TEST_HERE, dir, stubRpcHandlers(), { now: Date.now, logger: recordingLogger().logger }));
+    servers.push(await startRpcServer(TEST_HERE, dir, stubRpcHandlers(), { codeHash: TEST_BOOT.codeHash, now: Date.now, logger: recordingLogger().logger }, (name) => process.env[name]));
     const token = readFileSync(daemonRuntimeFiles(dir).token, "utf8").trim();
-    const result = await rpcCall(dir, "claim-identity", { ...params(token, "session-a"), id: "agent-minted", sessionToken: "session-a" }, SETTINGS_DEFAULTS.daemon.request_timeout_ms);
+    const result = await rpcCall(dir, "claim-identity", { ...params(token, "session-a"), id: "agent-minted", sessionToken: "session-a" }, SETTINGS_DEFAULTS.daemon.request_timeout_ms, (name) => process.env[name]);
     expect(result).toEqual({ id: "agent-minted" });
     const stored = row(orm(dir), sql`SELECT claimed_at, session_token FROM agents WHERE id = 'agent-minted'`);
     if (typeof stored !== "object" || stored === null || !("claimed_at" in stored) || !("session_token" in stored)) throw new Error("claim row missing");
@@ -52,11 +53,11 @@ describe("daemon identity RPCs", () => {
 
   test("claim-identity refuses an unknown id by naming it", async () => {
     const dir = tempDir();
-    servers.push(await startRpcServer(TEST_HERE, dir, stubRpcHandlers(), { now: Date.now, logger: recordingLogger().logger }));
+    servers.push(await startRpcServer(TEST_HERE, dir, stubRpcHandlers(), { codeHash: TEST_BOOT.codeHash, now: Date.now, logger: recordingLogger().logger }, (name) => process.env[name]));
     const token = readFileSync(daemonRuntimeFiles(dir).token, "utf8").trim();
     let failure: unknown;
     try {
-      await rpcCall(dir, "claim-identity", { ...params(token, "session-a"), id: "missing-agent", sessionToken: "session-a" }, SETTINGS_DEFAULTS.daemon.request_timeout_ms);
+      await rpcCall(dir, "claim-identity", { ...params(token, "session-a"), id: "missing-agent", sessionToken: "session-a" }, SETTINGS_DEFAULTS.daemon.request_timeout_ms, (name) => process.env[name]);
     } catch (error: unknown) {
       failure = error;
     }
@@ -66,10 +67,10 @@ describe("daemon identity RPCs", () => {
 
   test("register-session mints one id per session token", async () => {
     const dir = tempDir();
-    servers.push(await startRpcServer(TEST_HERE, dir, stubRpcHandlers(), { now: Date.now, logger: recordingLogger().logger }));
+    servers.push(await startRpcServer(TEST_HERE, dir, stubRpcHandlers(), { codeHash: TEST_BOOT.codeHash, now: Date.now, logger: recordingLogger().logger }, (name) => process.env[name]));
     const token = readFileSync(daemonRuntimeFiles(dir).token, "utf8").trim();
-    const first = await rpcCall(dir, "register-session", params(token, "session-a"), SETTINGS_DEFAULTS.daemon.request_timeout_ms);
-    const second = await rpcCall(dir, "register-session", params(token, "session-a"), SETTINGS_DEFAULTS.daemon.request_timeout_ms);
+    const first = await rpcCall(dir, "register-session", params(token, "session-a"), SETTINGS_DEFAULTS.daemon.request_timeout_ms, (name) => process.env[name]);
+    const second = await rpcCall(dir, "register-session", params(token, "session-a"), SETTINGS_DEFAULTS.daemon.request_timeout_ms, (name) => process.env[name]);
     expect(first).toMatchObject({ kind: "session" });
     expect(second).toMatchObject({ kind: "session" });
     if (typeof first !== "object" || first === null || !("id" in first) || typeof first.id !== "string") throw new Error("missing first id");

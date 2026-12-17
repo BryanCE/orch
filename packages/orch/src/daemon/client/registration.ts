@@ -33,7 +33,7 @@ function refuseAnonymousSession(session: CallerSession): void {
  *  start token and detects the plexer itself. A bridge running inside its harness passes
  *  `harnessSession`, whose pid is the harness process itself. */
 export function sessionClaim(machine: Machine, orchDir: OrchDir, label?: string, harnessSession?: { harness: string; sessionToken: string | undefined; pid: number }): SessionClaim {
-  const token = readFileSync(endpointPaths(orchDir).token, "utf8").trim();
+  const token = readFileSync(endpointPaths(orchDir, machine.getenv).token, "utf8").trim();
   const session = callerSession(machine.getenv);
   if (harnessSession === undefined && session !== null) refuseAnonymousSession(session);
   const configuredHarness = nonEmpty(machine.getenv("ORCH_HARNESS")?.trim());

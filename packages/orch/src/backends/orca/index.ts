@@ -18,6 +18,7 @@ import type { AgentInputRole } from "../../types/backend.ts";
 import type { AgentNamingRole, Backend, BackendGroupLayout, BackendId, BackendSpawnOpts, BackendTarget, CommandPlacementRole, CreatedGroup, EnvironmentIdentityRole, ForegroundRole, GroupHomeRole, GroupLayoutRole, LabelRole, MoveRequest, PlacementInventoryRole, PlacementRole, ScreenRole, ServerInfoRole, SpaceHomeRole, VersionRole } from "../../types/backend.ts";
 import type { BackendGroup } from "../../protocol/shapes/spawn.ts";
 import type { AgentAdapter, Prerequisite } from "../../types/adapter.ts";
+import type { Machine } from "../../machine.ts";
 
 /** Handle owned by one Orca terminal: the runtime-scoped `handle` string. */
 type OrcaHandle = string;
@@ -233,8 +234,8 @@ export class OrcaBackend implements Backend<OrcaHandle> {
   // Orca has no folder-workspace verb on its CLI; a space has no Orca home.
   readonly spaceHome: SpaceHomeRole<OrcaHandle> | null = null;
 
-  isAvailable(): boolean {
-    return binaryOnPath(orcaBinary(hostOs()));
+  isAvailable(getenv: Machine["getenv"]): boolean {
+    return binaryOnPath(orcaBinary(hostOs()), getenv);
   }
 
   isInsideSession(): boolean {

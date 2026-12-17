@@ -6,6 +6,7 @@ import type { AgentAdapter, AcpRole } from "../../../types/adapter.ts";
 import type { BinaryStatus, CheckResult } from "../../../types/doctor.ts";
 import type { PipesProvider } from "../../../types/pipes.ts";
 import type { SessionOpenContext } from "../../../types/held-session.ts";
+import type { Machine } from "../../../machine.ts";
 
 /** How doctor starts an ACP binding to ask who it is. */
 export interface BindingProbe {
@@ -47,14 +48,14 @@ async function answerOf(acp: AcpRole, probe: BindingProbe): Promise<BindingAnswe
 }
 
 /** Optional binding executables, each reported independently of its harness. */
-export function checkBindingPrerequisites(adapters: readonly AgentAdapter[]): CheckResult[] {
-  return bindingPrerequisites(adapters).map(({ command }) => bindingLine(command, binaryPath(command), null));
+export function checkBindingPrerequisites(adapters: readonly AgentAdapter[], getenv: Machine["getenv"]): CheckResult[] {
+  return bindingPrerequisites(adapters).map(({ command }) => bindingLine(command, binaryPath(command, getenv), null));
 }
 
 /** Each binding's line. A found binding whose adapter declares an ACP role is also asked who it is. */
-export async function checkBindingAnswers(adapters: readonly AgentAdapter[], probe: BindingProbe): Promise<CheckResult[]> {
+export async function checkBindingAnswers(adapters: readonly AgentAdapter[], probe: BindingProbe, getenv: Machine["getenv"]): Promise<CheckResult[]> {
   return Promise.all(bindingPrerequisites(adapters).map(async ({ command, acp }) => {
-    const found = binaryPath(command);
+    const found = binaryPath(command, getenv);
     if (!found) return bindingLine(command, found, null);
     return bindingLine(command, found, await answerOf(acp, probe));
   }));
@@ -74,8 +75,8 @@ export async function checkServerAnswers(adapters: readonly AgentAdapter[], cont
   }));
 }
 
-export function binaryStatus(ids: readonly string[]): BinaryStatus {
-  return Object.fromEntries(ids.map((id) => [id, binaryOnPath(id)]));
+export function binaryStatus(ids: readonly string[], getenv: Machine["getenv"]): BinaryStatus {
+  return Object.fromEntries(ids.map((id) => [id, binaryOnPath(id, getenv)]));
 }
 
 export function checkBins(bins: BinaryStatus, ids: readonly string[]): CheckResult {
@@ -99,6 +100,6 @@ export function checkSingleInstall(installs: readonly string[]): CheckResult {
 }
 
 /** The folders on PATH that hold an orch: one per install, whatever shims each holds. */
-export function orchInstalls(): string[] {
-  return [...new Set(binaryPaths("orch").map((path) => dirname(path)))];
+export function orchInstalls(getenv: Machine["getenv"]): string[] {
+  return [...new Set(binaryPaths("orch", getenv).map((path) => dirname(path)))];
 }

@@ -35,12 +35,12 @@ describe("commands/daemon", () => {
     const write = (record: unknown) => writeFileSync(lock, JSON.stringify(record));
     try {
       write(lockRecord({ pid: 321 }));
-      expect(daemonLockPid(dir)).toBe(321);
+      expect(daemonLockPid(dir, (name) => process.env[name])).toBe(321);
       write(lockRecord({ pid: 0 }));
-      expect(daemonLockPid(dir)).toBeUndefined();
+      expect(daemonLockPid(dir, (name) => process.env[name])).toBeUndefined();
       // A bare pid is not a lock orch wrote; there is exactly one record shape.
       write({ pid: 321 });
-      expect(daemonLockPid(dir)).toBeUndefined();
+      expect(daemonLockPid(dir, (name) => process.env[name])).toBeUndefined();
     } finally {
       removeTempDir(dir);
     }

@@ -12,6 +12,7 @@ import type { TileFirstSplit } from "./backend.ts";
 import type { WorktreeConfig } from "./worktree.ts";
 import type { HostSettings } from "../protocol/host-settings.ts";
 import type { NotifyEntry } from "../settings/schema.ts";
+import type { Machine } from "../machine.ts";
 
 
 /** Where mail lands: `prompt` types it into the recipient's input whoever is in the pane,
@@ -181,9 +182,9 @@ export interface SettingSpec {
   readonly scope: "project" | "global";
   readonly read: (config: OrchSettings) => unknown;
   /** Absent means read-only BY DECLARATION — never by omission. */
-  readonly write?: (settings: SettingsManager, value: unknown) => void;
+  readonly write?: (settings: SettingsManager, value: unknown, getenv: Machine["getenv"]) => void;
   /** Present exactly when `write` is: what `--clear` does. Most keys remove themselves from the file. */
-  readonly clear?: (settings: SettingsManager) => void;
+  readonly clear?: (settings: SettingsManager, getenv: Machine["getenv"]) => void;
 }
 
 /** A declared setting together with the value currently shown by the editor. */

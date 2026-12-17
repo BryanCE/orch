@@ -25,7 +25,7 @@ async function capacityLine(services: Services, orchId: string | null, settings:
 }
 
 async function resolveCaller(services: Services): Promise<{ caller: CallerScope; orchId: string | null }> {
-  await ensureDaemonOrWarn(services.orchDir, services.logger);
+  await ensureDaemonOrWarn(services.orchDir, services.logger, services.machine.getenv, services.machine.environ);
   await registerCaller(services);
   const self = await whoAmI(services);
   return { caller: callerScope(self), orchId: self.id };

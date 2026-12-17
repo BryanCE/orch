@@ -2,7 +2,6 @@
 // It lives apart from the boot so a test can serve the real daemon in-process.
 import { MS_PER_SECOND } from "../../../units.ts";
 import { globalSettings, lockRulingSettings } from "../project-settings.ts";
-import { boot } from "../boot.ts";
 import type { DaemonState } from "../state.ts";
 import { agentView } from "../../../store/agent-view.ts";
 import { FORM_SESSION_OWNER } from "../../../types/form.ts";
@@ -93,7 +92,7 @@ export function rpcHandlers(state: DaemonState): RpcHandlers {
       pid: process.pid,
       startedAt: state.startedAt.toISOString(),
       uptimeSec: Math.floor((services.machine.now() - state.startedAt.getTime()) / MS_PER_SECOND),
-      codeHash: boot.codeHash,
+      codeHash: state.boot.codeHash,
       socket: state.server?.transport ?? "unknown",
       tcpEndpoint: state.server?.tcpEndpoint,
       subsystems: {
@@ -103,7 +102,7 @@ export function rpcHandlers(state: DaemonState): RpcHandlers {
       },
       held: state.held.count(),
     }),
-    "subscribe-events": () => ({ subscribed: true, place: { seq: newestEventSeq(directory), log: eventLogId(directory, services.machine.now()) } }),
+    "subscribe-events": () => ({ subscribed: true, place: { seq: newestEventSeq(directory), log: eventLogId(directory, services.machine.now(), state.boot.codeHash) } }),
     // A bundled harness links no plexer, so the two things it used to ask its
     // pane directly it now asks orchd, the only process that talks to one.
     "environment-labels": async (params) => {

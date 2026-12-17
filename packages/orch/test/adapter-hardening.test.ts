@@ -41,7 +41,7 @@ describe("adapter and runtime hardening", () => {
     const directory = temp();
     writeSettingsFixture(directory, { notify: [{ id: "command", command: ["definitely-missing-notifier"] }] });
     const settings = testServices({ orchDir: directory, settings: { notify: [{ id: "command", command: ["definitely-missing-notifier"] }] } }).settings;
-    expect(await checkNotifiers(directory, settings.currentOrNull())).toMatchObject({ status: "fail", id: "notifiers" });
+    expect(await checkNotifiers(directory, settings.currentOrNull(), (name) => process.env[name], false)).toMatchObject({ status: "fail", id: "notifiers" });
     const agents = path.join(directory, "agents");
     fs.writeFileSync(agents, "not a directory");
     expect(await checkExtensionStaleness(TEST_HERE, directory, path.join(directory, "missing.js"))).toMatchObject({ status: "fail", id: "extension-staleness" });

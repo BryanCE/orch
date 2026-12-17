@@ -41,6 +41,7 @@ import { askingEvent, eventBase, transitionEvent } from "./helpers/events.ts";
 import { recordingLogger } from "./helpers/logger.ts";
 import { until } from "./helpers/until.ts";
 import { TEST_HERE, TEST_HOST } from "./helpers/host.ts";
+import { TEST_BOOT } from "./helpers/daemon-state.ts";
 
 const directories: OrchDir[] = [];
 const servers: RpcServer[] = [];
@@ -123,11 +124,11 @@ describe("daemon presence events", () => {
     seedAgent(orchDir, key);
     await report(orchDir, key, { state: "working" }, () => { /* seed */ });
     const server = await startRpcServer(TEST_HERE, orchDir, stubRpcHandlers({
-      "subscribe-events": () => ({ subscribed: true, place: { seq: 0, log: eventLogId(orchDir, Date.now()) } }),
-    }), { now: Date.now, logger: recordingLogger().logger });
+      "subscribe-events": () => ({ subscribed: true, place: { seq: 0, log: eventLogId(orchDir, Date.now(), TEST_BOOT.codeHash) } }),
+    }), { codeHash: TEST_BOOT.codeHash, now: Date.now, logger: recordingLogger().logger }, (name) => process.env[name]);
     servers.push(server);
     const received: unknown[] = [];
-    const subscription = subscribeEvents(orchDir, { timeoutMs: SETTINGS_DEFAULTS.daemon.request_timeout_ms, reconnectBaseMs: SETTINGS_DEFAULTS.daemon.reconnect_base_ms, reconnectCapMs: SETTINGS_DEFAULTS.daemon.reconnect_cap_ms, place: { seq: 0, log: eventLogId(orchDir, Date.now()) } }, (event) => received.push(event));
+    const subscription = subscribeEvents(orchDir, { timeoutMs: SETTINGS_DEFAULTS.daemon.request_timeout_ms, reconnectBaseMs: SETTINGS_DEFAULTS.daemon.reconnect_base_ms, reconnectCapMs: SETTINGS_DEFAULTS.daemon.reconnect_cap_ms, place: { seq: 0, log: eventLogId(orchDir, Date.now(), TEST_BOOT.codeHash) } }, (event) => received.push(event), (name) => process.env[name]);
     await report(orchDir, key, { state: "idle" }, (event) => server.emit(event));
     await until("the event", () => received.some((event) => eventState(event) === "idle"));
     subscription.close();
@@ -419,18 +420,18 @@ describe("daemon presence events", () => {
   test("a flapping status file cannot storm the stream with repeat transitions", () => {
     const flap = transitionEvent({ ...eventBase, key: "w9:flap", oldState: "aborted", newState: "done" });
     const emitted: unknown[] = [];
-    emitAndNotify((event) => emitted.push(event), [], { ...flap }, undefined, noDirSettings);
-    emitAndNotify((event) => emitted.push(event), [], { ...flap }, undefined, noDirSettings);
-    emitAndNotify((event) => emitted.push(event), [], { ...flap, oldState: "done", newState: "aborted" }, undefined, noDirSettings);
-    emitAndNotify((event) => emitted.push(event), [], { ...flap, oldState: "done", newState: "aborted" }, undefined, noDirSettings);
+    emitAndNotify((event) => emitted.push(event), [], { ...flap }, undefined, noDirSettings, undefined, (name) => process.env[name]);
+    emitAndNotify((event) => emitted.push(event), [], { ...flap }, undefined, noDirSettings, undefined, (name) => process.env[name]);
+    emitAndNotify((event) => emitted.push(event), [], { ...flap, oldState: "done", newState: "aborted" }, undefined, noDirSettings, undefined, (name) => process.env[name]);
+    emitAndNotify((event) => emitted.push(event), [], { ...flap, oldState: "done", newState: "aborted" }, undefined, noDirSettings, undefined, (name) => process.env[name]);
     expect(emitted.length).toBe(2);
   });
 
   test("a genuine repeat of the same transition for new work still publishes", () => {
     const done = transitionEvent({ ...eventBase, key: "w9:redo", oldState: "working", newState: "done" });
     const emitted: unknown[] = [];
-    emitAndNotify((event) => emitted.push(event), [], { ...done, task: "first dispatch", dispatchId: "d1" }, undefined, noDirSettings);
-    emitAndNotify((event) => emitted.push(event), [], { ...done, task: "second dispatch", dispatchId: "d2" }, undefined, noDirSettings);
+    emitAndNotify((event) => emitted.push(event), [], { ...done, task: "first dispatch", dispatchId: "d1" }, undefined, noDirSettings, undefined, (name) => process.env[name]);
+    emitAndNotify((event) => emitted.push(event), [], { ...done, task: "second dispatch", dispatchId: "d2" }, undefined, noDirSettings, undefined, (name) => process.env[name]);
     expect(emitted.length).toBe(2);
   });
 
@@ -444,9 +445,9 @@ describe("daemon presence events", () => {
   test("a second turn of one run ends on a done that is published", () => {
     const done = transitionEvent({ ...eventBase, key: "w9:second-turn", oldState: "working", newState: "done", dispatchId: "d1", task: "the task" });
     const emitted: unknown[] = [];
-    emitAndNotify((value) => emitted.push(value), [], done, undefined, noDirSettings);
-    emitAndNotify((value) => emitted.push(value), [], { ...done, oldState: "done", newState: "working" }, undefined, noDirSettings);
-    emitAndNotify((value) => emitted.push(value), [], done, undefined, noDirSettings);
+    emitAndNotify((value) => emitted.push(value), [], done, undefined, noDirSettings, undefined, (name) => process.env[name]);
+    emitAndNotify((value) => emitted.push(value), [], { ...done, oldState: "done", newState: "working" }, undefined, noDirSettings, undefined, (name) => process.env[name]);
+    emitAndNotify((value) => emitted.push(value), [], done, undefined, noDirSettings, undefined, (name) => process.env[name]);
     expect(emitted).toHaveLength(3);
   });
 
@@ -564,7 +565,7 @@ describe("daemon presence events", () => {
       command: [process.execPath, "-e", `const fs = require("node:fs"); fs.writeFileSync(${JSON.stringify(output)}, fs.readFileSync(0, "utf8"));`],
     };
     const settings = testServices({ orchDir, settings: {} }).settings;
-    const publish = (event: NotifyEvent): void => emitAndNotify(() => { /* noop */ }, [sink], event, orchDir, settings);
+    const publish = (event: NotifyEvent): void => emitAndNotify(() => { /* noop */ }, [sink], event, orchDir, settings, undefined, (name) => process.env[name]);
     await report(orchDir, key, { state: "working" }, publish);
     await report(orchDir, key, { state: "asking", blockedMessage: "Need input" }, publish);
     await until("the event", () => stringProperty(jsonValue(output), "newState") === "asking");

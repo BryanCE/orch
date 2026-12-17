@@ -108,7 +108,7 @@ function takerOptions(flags: ParsedFlags): TaskOptions {
 async function enqueueTexts(services: DaemonClient, flags: ParsedFlags, texts: [string, ...string[]]): Promise<[TaskRec, ...TaskRec[]]> {
   const enqueuedBy = await callerId(services);
   const scope = await scopeFromFlags(services, scopeFlags(flags));
-  const { tasks } = await rpcCall(services.orchDir, "enqueue", { enqueuedBy, texts, opts: takerOptions(flags), scope }, services.settings.current().daemon.request_timeout_ms);
+  const { tasks } = await rpcCall(services.orchDir, "enqueue", { enqueuedBy, texts, opts: takerOptions(flags), scope }, services.settings.current().daemon.request_timeout_ms, services.machine.getenv);
   return tasks;
 }
 

@@ -11,6 +11,7 @@ import { binaryPath } from "./util.ts";
 
 export { DEFAULT_RUNTIME, ORCH_RUNTIMES, type OrchRuntime } from "./runtimes.ts";
 import type { ShimScope } from "./types/core.ts";
+import type { Machine } from "./machine.ts";
 
 /** The runtime THIS process runs under, from its own version table: a process cannot be wrong about its interpreter. */
 export function runningRuntime(): OrchRuntime {
@@ -57,8 +58,8 @@ export function entrypointArgs(runtime: OrchRuntime, script: string, args: reado
  * rather than failing. Allowing too little costs a detail; allowing too much costs the
  * sandbox.
  */
-export function runtimeArgv(runtime: OrchRuntime, script: string, args: readonly string[], scope: ShimScope): string[] {
-  const bin = binaryPath(runtime) ?? runtime;
+export function runtimeArgv(runtime: OrchRuntime, script: string, args: readonly string[], scope: ShimScope, getenv: Machine["getenv"]): string[] {
+  const bin = binaryPath(runtime, getenv) ?? runtime;
   if (runtime !== "deno") return [bin, script, ...args];
 
   const readable = [scope.orchDir, script, ...(scope.readOnly ?? [])];

@@ -10,6 +10,7 @@ import type { RpcServer } from "../src/types/daemon.ts";
 import type { OrchDir } from "../src/types/core.ts";
 import { stubRpcHandlers } from "./helpers/rpc-handlers.ts";
 import { TEST_HERE } from "./helpers/host.ts";
+import { TEST_BOOT } from "./helpers/daemon-state.ts";
 
 function tempOrchDir(): OrchDir {
   return freshOrchDir("orch-rpc-transport-");
@@ -24,9 +25,9 @@ describe("orchd RPC transports", () => {
     const dir = tempOrchDir();
     let server: RpcServer | undefined;
     try {
-      server = await startRpcServer(TEST_HERE, dir, handlers(), { now: Date.now, logger: recordingLogger().logger });
+      server = await startRpcServer(TEST_HERE, dir, handlers(), { codeHash: TEST_BOOT.codeHash, now: Date.now, logger: recordingLogger().logger }, (name) => process.env[name]);
       expect(server.transport).toBe("unix");
-      expect(await rpcCall(dir, "ack", { id: "unix" }, SETTINGS_DEFAULTS.daemon.request_timeout_ms)).toEqual({ ok: true });
+      expect(await rpcCall(dir, "ack", { id: "unix" }, SETTINGS_DEFAULTS.daemon.request_timeout_ms, (name) => process.env[name])).toEqual({ ok: true });
     } finally {
       if (server) await server.close();
       removeTempDir(dir);
@@ -39,9 +40,9 @@ describe("orchd RPC transports", () => {
     let server: RpcServer | undefined;
     try {
       writeFileSync(socketPath, "occupied");
-      server = await startRpcServer(TEST_HERE, dir, handlers(), { now: Date.now, logger: recordingLogger().logger });
+      server = await startRpcServer(TEST_HERE, dir, handlers(), { codeHash: TEST_BOOT.codeHash, now: Date.now, logger: recordingLogger().logger }, (name) => process.env[name]);
       expect(server.transport).toBe("tcp");
-      expect(await rpcCall(dir, "ack", { id: "tcp" }, SETTINGS_DEFAULTS.daemon.request_timeout_ms)).toEqual({ ok: true });
+      expect(await rpcCall(dir, "ack", { id: "tcp" }, SETTINGS_DEFAULTS.daemon.request_timeout_ms, (name) => process.env[name])).toEqual({ ok: true });
     } finally {
       if (server) await server.close();
       removeTempDir(dir);

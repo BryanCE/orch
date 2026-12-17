@@ -322,7 +322,7 @@ describe("retention sweep", () => {
         settings: settingsManager,
         settingsFor: createSettingsHandler(settingsManager, () => undefined, Date.now).forProject,
         deliver: () => Promise.resolve("queued"),
-      });
+      }, (name) => process.env[name]);
       await loop;
     } finally {
       Date.now = originalNow;

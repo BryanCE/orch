@@ -39,7 +39,7 @@ async function recordAbortedTurn(state: DaemonState, key: string): Promise<void>
 
 /** Cancel the current turn of an agent this orchd runs through the control dispatcher. */
 async function abortHere(state: DaemonState, agent: HereAgent): Promise<ResultOf<"abort">> {
-  const outcome = await deliverControl(state.services.here, state.directory, state.services.machine.now(), agentSettings(state, agent.id), state.services.models, agent, { kind: "abort" });
+  const outcome = await deliverControl(state.services.here, state.directory, state.services.machine.now(), agentSettings(state, agent.id), state.services.models, agent, { kind: "abort" }, state.services.machine.getenv);
   if (outcome.outcome === "answer") {
     if (outcome.reason !== "no-pane" && outcome.reason !== "no-environment-role") throw new Error(outcome.text);
     return { ...outcome, reason: outcome.reason };

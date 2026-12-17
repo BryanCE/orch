@@ -156,7 +156,7 @@ async function executeHeadlessSpawn(state: DaemonState, params: ParamsOf<"spawn"
     // On another host, --dir names a directory there: nothing here is made or trusted for it.
     const { cwd, worktree } = plan.form === null
       ? { cwd: settings.cwd, worktree: undefined }
-      : prepareWorkspace(settings.cwd, settings.worktree, name, resolveAdapterOrDie(plan.adapter));
+      : prepareWorkspace(settings.cwd, settings.worktree, name, resolveAdapterOrDie(plan.adapter), services.machine.getenv);
     try {
       // ONE key per agent, minted before launch and passed as the launch credential.
       const key = mintAgentId();
@@ -208,7 +208,7 @@ async function prepareAgents(state: DaemonState, settings: SpawnSettings, names:
       const plan = localAgentPlan(planFor(settings, name));
       const adapter = resolveAdapterOrDie(plan.adapter);
       const launch = await prepareLaunch(state, { adapter, project, model: plan.model, name, readOnly: plan.readOnly, worker: settings.worker }, (message) => new SpawnRefusalError(message));
-      const { cwd, worktree } = prepareWorkspace(settings.cwd, settings.worktree, name, adapter);
+      const { cwd, worktree } = prepareWorkspace(settings.cwd, settings.worktree, name, adapter, state.services.machine.getenv);
       const key = mintAgentId();
       const env = spawnEnv(state.directory, key, adapter, plan.form, launch);
       prepared.push({ name, cwd, key, launch, env, worktree, handle: undefined });
@@ -365,11 +365,11 @@ export async function spawnAgents(state: DaemonState, params: ParamsOf<"spawn">)
   assertSpawnPolicy(state.services.here, settingsFile, params.space ?? self.space, params.agents.length, views, presence, self.id);
   const environment = callerEnvironment(self);
   const notes: SpawnNotes = [];
-  const requested = plexerRequest(params, settingsFile);
+  const requested = plexerRequest(params, settingsFile, services.machine.getenv);
   const chosen = params.host === null
-    ? spawnBackend(services.logger, { backend: requested.backend.id, space: params.space, backendChosen: requested.backendChosen }, environment.plexer, notes)
+    ? spawnBackend(services.logger, { backend: requested.backend.id, space: params.space, backendChosen: requested.backendChosen }, environment.plexer, notes, services.machine.getenv)
     : requested.backend;
-  const settings = planSpawn(admitSpawnModels(params, settingsFile, services.models), settingsFile, maySpawnBelow(self, settingsFile.fleet.max_depth), services.machine.getenv, chosen);
+  const settings = planSpawn(admitSpawnModels(params, settingsFile, services.models, services.machine.getenv), settingsFile, maySpawnBelow(self, settingsFile.fleet.max_depth), services.machine.getenv, chosen);
   admitSpawn(state.services.here, settings);
   const partitions = new Map<string, SpawnAgentPlan[]>();
   for (const agent of settings.agents) {
@@ -448,12 +448,12 @@ async function tabLayout(backend: Backend, role: GroupLayoutRole, group: string)
 export async function tileAgent(state: DaemonState, params: ParamsOf<"tile">): Promise<ResultOf<"tile">> {
   const services = state.services;
   const settingsFile = services.settingsFor(projectDirectory(state.directory, spawner(state, params.caller).id, params.cwd)).settings;
-  const backend = selectBackend(params.plexer, settingsFile);
+  const backend = selectBackend(params.plexer, settingsFile, services.machine.getenv);
   if (!backend.placementInventory) throw new SpawnRefusalError(`orch tile requires an environment that places agents; ${backend.id} places none.`);
   if (!backend.groupHome || !backend.groupLayout) return noEnvironmentRole("this environment does not provide groups");
   const { agent } = params;
   const adapter = resolveAdapterOrDie(agent.harness);
-  const model = admitLaunchModel(settingsFile, agent.harness, services.models, agent.model);
+  const model = admitLaunchModel(settingsFile, agent.harness, services.models, agent.model, services.machine.getenv);
   const self = spawner(state, params.caller);
   const { views, presence } = liveFleet(state.services.here, state.directory);
   const tab = await resolveTabFor(state, backend, backend.groupHome, params.caller, params.tab);
@@ -466,7 +466,7 @@ export async function tileAgent(state: DaemonState, params: ParamsOf<"tile">): P
   const intent = worktreeIntent(params.worktree, settingsFile, state.services.machine.getenv);
   const project = projectDirectory(state.directory, self.id, params.cwd);
   const launch = await prepareLaunch(state, { adapter, project, model, name: agent.name, readOnly: null, worker: !maySpawnBelow(self, settingsFile.fleet.max_depth) }, (message) => new SpawnRefusalError(message));
-  const { cwd, worktree } = prepareWorkspace(params.cwd, intent, agent.name, adapter);
+  const { cwd, worktree } = prepareWorkspace(params.cwd, intent, agent.name, adapter, services.machine.getenv);
   const spec: TabSpawnSpec = {
     prepareTerminal: terminalPreparer(state),
     backend, adapter, adapterId: agent.harness, name: agent.name, cwd, worktree, space,

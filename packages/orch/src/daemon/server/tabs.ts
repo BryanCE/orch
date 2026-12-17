@@ -98,7 +98,7 @@ async function newTab(state: DaemonState, backend: Backend, home: GroupHomeRole,
 
 /** `tab`: one tab verb on the caller's plexer, the one settings name. */
 export async function tabVerb(state: DaemonState, params: ParamsOf<"tab">): Promise<TabResult> {
-  const backend = selectBackend(null, globalSettings(state));
+  const backend = selectBackend(null, globalSettings(state), state.services.machine.getenv);
   const home = backend.groupHome;
   if (!home) return { kind: "answer", reason: "no-environment-role", text: "this environment does not provide groups" };
   const caller = credentialOf(params.caller);

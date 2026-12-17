@@ -19,6 +19,7 @@ import { recordingLogger } from "./helpers/logger.ts";
 import { stubRpcHandlers } from "./helpers/rpc-handlers.ts";
 import { removeTempDir, tempOrchDir } from "./helpers/tempdir.ts";
 import { TEST_HERE, TEST_HOST } from "./helpers/host.ts";
+import { TEST_BOOT } from "./helpers/daemon-state.ts";
 
 const ACCEPTED = "HTTP/1.1 200 OK\r\nContent-Type: application/x-ndjson\r\nConnection: close\r\n\r\n";
 
@@ -59,7 +60,7 @@ async function withServer(occupySocket: boolean, run: (dir: OrchDir, server: Rpc
   let server: RpcServer | undefined;
   try {
     if (occupySocket) writeFileSync(join(dir, "orchd.sock"), "occupied");
-    server = await startRpcServer(TEST_HERE, dir, handlers(), { now: Date.now, logger: recordingLogger().logger, monitor });
+    server = await startRpcServer(TEST_HERE, dir, handlers(), { codeHash: TEST_BOOT.codeHash, now: Date.now, logger: recordingLogger().logger, monitor }, (name) => process.env[name]);
     await run(dir, server);
   } finally {
     if (server) await server.close();

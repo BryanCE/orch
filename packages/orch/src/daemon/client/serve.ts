@@ -10,6 +10,7 @@ import { endpointPaths } from "./wire.ts";
 import { encodeRequest } from "../../protocol/codec.ts";
 import type { Logger, OrchDir } from "../../types/core.ts";
 import type { HostId } from "../../types/host.ts";
+import type { Machine } from "../../machine.ts";
 
 export interface ServeOptions {
   /** This host's orch directory: where its orchd runs. */
@@ -23,15 +24,15 @@ export interface ServeOptions {
   readonly dial?: () => Promise<Duplex>;
 }
 
-async function dialOrchd(options: ServeOptions): Promise<Duplex> {
-  await ensureDaemon(options.orchDir, options.logger);
-  return connectDaemon(options.orchDir, options.connectTimeoutMs);
+async function dialOrchd(options: ServeOptions, getenv: Machine["getenv"], environ: Machine["environ"]): Promise<Duplex> {
+  await ensureDaemon(options.orchDir, options.logger, getenv, environ);
+  return connectDaemon(options.orchDir, options.connectTimeoutMs, getenv);
 }
 
 /** Pipe one link to this host's orchd until either side ends. */
-export async function serveHostLink(input: Readable, output: Writable, options: ServeOptions): Promise<void> {
-  const orchd = await (options.dial ?? (() => dialOrchd(options)))();
-  const token = readFileSync(endpointPaths(options.orchDir).token, "utf8").trim();
+export async function serveHostLink(input: Readable, output: Writable, options: ServeOptions, getenv: Machine["getenv"], environ: Machine["environ"]): Promise<void> {
+  const orchd = await (options.dial ?? (() => dialOrchd(options, getenv, environ)))();
+  const token = readFileSync(endpointPaths(options.orchDir, getenv).token, "utf8").trim();
   orchd.write(encodeRequest(0, "peer-hello", { origin: options.origin, token }));
   input.pipe(orchd);
   orchd.pipe(output);

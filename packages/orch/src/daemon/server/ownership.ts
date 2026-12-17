@@ -14,9 +14,10 @@ import { orchDirAt } from "../../orch-dir.ts";
 import { PRIVATE_DIR_MODE } from "../../units.ts";
 import { daemonDiscoveryFiles, daemonRuntimeFiles } from "../client/runtime-files.ts";
 import { lockHolderIsLive, readDaemonRegistration } from "../client/process.ts";
-import { boot } from "./boot.ts";
+import type { BootRecord } from "./boot.ts";
 import type { DaemonRegistration, DaemonRegistrationResult, SocketProbe } from "../../types/daemon.ts";
 import type { LockRecord } from "../../protocol/discovery.ts";
+import type { Machine } from "../../machine.ts";
 
 /** Create `file` exclusively with `payload`, evicting a holder `mayEvict` disowns, once.
  * Created atomically: a half-written file reads as no holder, and this code would
@@ -43,7 +44,7 @@ function claimOrEvict(file: string, payload: string, mayEvict: () => boolean): {
 
 /** Atomically claim the machine rendezvous. A recycled or dead (pid,startToken)
  *  is evicted; a live owner always refuses and exposes its socket/token paths. */
-export function acquireDaemonRegistration(orchDir: OrchDir): DaemonRegistrationResult {
+export function acquireDaemonRegistration(orchDir: OrchDir, getenv: Machine["getenv"]): DaemonRegistrationResult {
   const runtime = daemonRuntimeFiles(orchDir);
   const startToken = processStartToken(process.pid);
   if (!startToken) throw new Error("cannot register orchd without a process start token");
@@ -56,11 +57,11 @@ export function acquireDaemonRegistration(orchDir: OrchDir): DaemonRegistrationR
     token: runtime.token,
     port: runtime.port,
   };
-  const file = daemonDiscoveryFiles().registration;
+  const file = daemonDiscoveryFiles(getenv).registration;
   mkdirSync(path.dirname(file), { recursive: true, mode: PRIVATE_DIR_MODE });
   let blockedRegistration: DaemonRegistration | undefined;
   const result = acquireExclusiveFile(file, `${JSON.stringify(registration)}\n`, () => {
-    const existing = readDaemonRegistration();
+    const existing = readDaemonRegistration(getenv);
     if (existing && recordedInstanceIsLive(observedHere(existing.pid, existing.startToken))) {
       blockedRegistration = existing;
       return false;
@@ -72,11 +73,11 @@ export function acquireDaemonRegistration(orchDir: OrchDir): DaemonRegistrationR
     : { acquired: false, registration: result.blocked ? blockedRegistration : undefined };
 }
 
-export function releaseDaemonRegistration(): void {
-  const existing = readDaemonRegistration();
+export function releaseDaemonRegistration(getenv: Machine["getenv"]): void {
+  const existing = readDaemonRegistration(getenv);
   if (!existing || existing.pid !== process.pid || !recordedInstanceIsLive(observedHere(existing.pid, existing.startToken))) return;
   try {
-    unlinkSync(daemonDiscoveryFiles().registration);
+    unlinkSync(daemonDiscoveryFiles(getenv).registration);
   } catch (error: unknown) {
     if (errnoCode(error) !== "ENOENT") throw error;
   }
@@ -95,7 +96,7 @@ function canReclaim(probe: SocketProbe, orchDir: OrchDir): boolean {
 }
 
 /** Acquire the one-per-host daemon lock. Returns false when another instance owns it. */
-export function acquireDaemonLock(orchDir: OrchDir, startedAt: Date, socketProbe: SocketProbe = () => false): boolean {
+export function acquireDaemonLock(orchDir: OrchDir, startedAt: Date, boot: BootRecord, socketProbe: SocketProbe = () => false): boolean {
   ensurePrivateDir(orchDir);
   const file = daemonRuntimeFiles(orchDir).lock;
   const record: LockRecord = {
@@ -122,10 +123,10 @@ export function releaseDaemonLock(orchDir: OrchDir): void {
 /** Re-run this entrypoint with unchanged argv, handing the lock to the replacement. */
 export function reexecSelf(
   orchDir: OrchDir,
-  env: Readonly<Record<string, string | undefined>>,
+  env: Readonly<Record<string, string | undefined>>, getenv: Machine["getenv"],
 ): never {
   releaseDaemonLock(orchDir);
-  releaseDaemonRegistration();
+  releaseDaemonRegistration(getenv);
   const replacement = spawn(process.execPath, process.argv.slice(1), {
     detached: true,
     env,

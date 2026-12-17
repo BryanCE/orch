@@ -1,6 +1,7 @@
 import * as path from "node:path";
 import { runtimeArgv, type OrchRuntime } from "../runtime.ts";
 import type { ShimScope } from "../types/core.ts";
+import type { Machine } from "../machine.ts";
 
 // Codex's notify wire format lives here, in the codex adapter family (law #2:
 // one adapter module owns a foreign tool's entire wire surface). Leaf on
@@ -25,8 +26,8 @@ export function codexNotifyShimPath(root: string): string {
  * live in src/runtime.ts, which is their one definition site — claude, codex, and
  * pi all build their shim argv from it so the three can never drift apart.
  */
-export function codexNotifyArgv(shim: string, runtime: OrchRuntime, scope: ShimScope): string[] {
-  return runtimeArgv(runtime, shim, [], scope);
+export function codexNotifyArgv(shim: string, runtime: OrchRuntime, scope: ShimScope, getenv: Machine["getenv"]): string[] {
+  return runtimeArgv(runtime, shim, [], scope, getenv);
 }
 
 /** Whether a raw TOML `notify` value already points at the orch shim (any runtime/path form). */

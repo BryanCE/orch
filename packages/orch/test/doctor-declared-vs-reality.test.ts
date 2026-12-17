@@ -42,7 +42,7 @@ afterEach(() => {
 
 describe("doctor declared-vs-reality", () => {
   test("describes composed and absent backend roles", async () => {
-    const result = await withRegisteredBackendAsync(new FakePanedBackend(), () => describeBackendEnvironments(["headless"]));
+    const result = await withRegisteredBackendAsync(new FakePanedBackend(), () => describeBackendEnvironments((name) => process.env[name], ["headless"]));
     const description = result.backends?.find((backend) => backend.id === "headless");
     expect(description).toBeDefined();
     expect(description?.roles).toContain("placement");

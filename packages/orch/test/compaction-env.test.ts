@@ -78,13 +78,13 @@ describe("compaction points key the concrete model", () => {
   });
 
   test("an alias launch takes the point of the model it runs now", () => {
-    const launch = withLaunchPoints(claudePoints({ "claude-haiku-5-5": 90_000 }), offeredModels(claudeCatalogue));
+    const launch = withLaunchPoints(claudePoints({ "claude-haiku-5-5": 90_000 }), offeredModels(claudeCatalogue, (name) => process.env[name]));
     expect(policyEnv(claudeAdapter, "haiku", launch)).toEqual({ CLAUDE_CODE_AUTO_COMPACT_WINDOW: "90000" });
     expect(policyEnv(claudeAdapter, "claude-haiku-4-5-20251001", launch)).toEqual({});
   });
 
   test("a point keyed by an alias does nothing: it would follow the alias to the next model", () => {
-    const launch = withLaunchPoints(claudePoints({ haiku: 200_000 }), offeredModels(claudeCatalogue));
+    const launch = withLaunchPoints(claudePoints({ haiku: 200_000 }), offeredModels(claudeCatalogue, (name) => process.env[name]));
     expect(policyEnv(claudeAdapter, "haiku", launch)).toEqual({});
   });
 });

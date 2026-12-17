@@ -1,6 +1,7 @@
 import { ADAPTER_IDS, LIFECYCLE_VERBS, type AdapterId, type AgentAdapter, type CompactionLaunch, type CompactionRole, type ExtensionRole, type LifecycleVerb, type ShimRole, type SpawnOpts } from "../types/adapter.ts";
 import { versionInRange } from "./versions.ts";
 import type { AgentState } from "../agent-state.ts";
+import type { Machine } from "../machine.ts";
 
 /** A launch that adds nothing, so the harness keeps its own compaction default. */
 export const NO_COMPACTION: CompactionLaunch = { env: {}, args: [] };
@@ -54,8 +55,8 @@ function runsOn(extension: ExtensionRole, installed: string | null): boolean {
 /** The extension a launch runs: the one `chosen` names, else the first the installed harness is new
  *  enough for. Refused: a name the harness does not offer, with the names it offers, and a harness
  *  too old for the extension, with the version that extension needs. `commandMs` bounds the command that asks the harness its version. */
-export function spawnExtension(adapter: AgentAdapter, chosen: string | undefined, commandMs: number, refuse: (message: string) => Error): ExtensionRole {
-  const installed = adapter.version?.installed(commandMs) ?? null;
+export function spawnExtension(adapter: AgentAdapter, chosen: string | undefined, commandMs: number, refuse: (message: string) => Error, getenv: Machine["getenv"]): ExtensionRole {
+  const installed = adapter.version?.installed(commandMs, getenv) ?? null;
   const tooOld = (extension: ExtensionRole): Error => refuse(`${adapter.id} ${installed ?? ""} is too old for orch's ${extension.id} extension, which needs ${extension.supported ?? ""}; update ${adapter.id}`);
   if (chosen === undefined) {
     const newest = adapter.extensions.find((extension) => runsOn(extension, installed));
@@ -71,8 +72,8 @@ export function spawnExtension(adapter: AgentAdapter, chosen: string | undefined
 /** The shim role, bound to the adapter that installs and diagnoses it. */
 export function shimRole(adapter: ShimRole): ShimRole {
   return {
-    installShim: (orchDir, settings, logger, opts) => adapter.installShim(orchDir, settings, logger, opts),
-    diagnoseShim: (orchDir, settings, logger) => adapter.diagnoseShim(orchDir, settings, logger),
+    installShim: (orchDir, settings, logger, getenv, opts) => adapter.installShim(orchDir, settings, logger, getenv, opts),
+    diagnoseShim: (orchDir, settings, logger, getenv) => adapter.diagnoseShim(orchDir, settings, logger, getenv),
   };
 }
 

@@ -72,7 +72,7 @@ async function setup(models: readonly Record<string, unknown>[] = [LUNA]) {
   servers.push(fake);
   const pipes = servingPipes(fake.url);
   const { logger, records } = recordingLogger();
-  const context = { pipes, settings: () => settings, logger };
+  const context = { pipes, settings: () => settings, logger, environ: () => ({ ...process.env }) };
   const driver = opencodeDriver(owner);
   return { owner, fake, pipes, records, context, driver };
 }
@@ -326,6 +326,6 @@ describe("opencode server form", () => {
     const driver = opencodeDriver(owner);
     const pipes: PipesProvider = { spawn: () => servingProcess("booting\n") };
     const { logger } = recordingLogger();
-    expect((await rejection(driver.connect({ project: "/fleet/project", form: "server", orchDir, cwd }, { ORCH_AGENT: "a1" }, { pipes, logger, settings: () => settings }))).message).toContain("did not say it is listening within 1000 ms");
+    expect((await rejection(driver.connect({ project: "/fleet/project", form: "server", orchDir, cwd }, { ORCH_AGENT: "a1" }, { pipes, logger, settings: () => settings, environ: () => ({ ...process.env }) }))).message).toContain("did not say it is listening within 1000 ms");
   });
 });

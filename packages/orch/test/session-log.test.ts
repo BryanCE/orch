@@ -64,6 +64,7 @@ describe("orchd session logs", () => {
       key, harnessId: "pi", placed: false, cwd: orchDir, project: null, name: "reader", model: "test", spawner: null,
       form: "acp",
       process: { host: TEST_HOST.id, pid: process.pid, startToken: `session-log-${key}` },
+      now: Date.now(),
     };
     registerSpawnedAgent(TEST_HERE, orchDir, registration);
     setForm(orchDir, key, Date.now(), registration.form);

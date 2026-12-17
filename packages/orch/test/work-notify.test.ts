@@ -63,7 +63,7 @@ describe("orch presence notifications", () => {
       expect(entries).toEqual([{ id: "command", on: ["working"], command }]);
       const settings = testServices({ orchDir, settings: { notify: [{ id: "command", on: ["working"], command }] } }).settings;
       const publish = (event: Parameters<typeof emitAndNotify>[2]): void => {
-        emitAndNotify(() => { /* no rpc server in this test */ }, entries, event, orchDir, settings);
+        emitAndNotify(() => { /* no rpc server in this test */ }, entries, event, orchDir, settings, undefined, (name) => process.env[name]);
       };
       await acceptStatusReport(TEST_HERE, orchDir, key, { state: "idle" }, publish, Date.now());
       await acceptStatusReport(TEST_HERE, orchDir, key, { state: "working" }, publish, Date.now());

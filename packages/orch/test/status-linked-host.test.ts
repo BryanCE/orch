@@ -41,7 +41,7 @@ function fleetWithFarAgent(): OrchDir {
 /** The far agent's row as orchd would send it. */
 async function farRow(orchDir: OrchDir): Promise<StatusRow | undefined> {
   const settings = testServices({ orchDir }).settings.current();
-  const status = await buildFleetStatus(TEST_HERE, settings, { directory: orchDir, caller: null });
+  const status = await buildFleetStatus(TEST_HERE, settings, { directory: orchDir, caller: null }, (name) => process.env[name]);
   const parsed = RPC_RESULTS.status.parse({ ...status, rows: status.rows.map((row) => ({ ...row, bridgeAttached: true })) });
   return parsed.rows.find((candidate) => candidate.key === FAR_AGENT);
 }

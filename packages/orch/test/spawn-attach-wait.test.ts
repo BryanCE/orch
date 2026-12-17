@@ -13,6 +13,7 @@ import { recordingLogger } from "./helpers/logger.ts";
 import { removeTempDir, tempOrchDir } from "./helpers/tempdir.ts";
 import { testServices } from "./helpers/services.ts";
 import { TEST_HERE } from "./helpers/host.ts";
+import { TEST_BOOT } from "./helpers/daemon-state.ts";
 
 const dirs: OrchDir[] = [];
 const servers: RpcServer[] = [];
@@ -48,7 +49,7 @@ describe("orch spawn waits for each agent to come up", () => {
         waits.push(params);
         return { reached: params.target === "agent-up", state: null };
       },
-    }), { now: Date.now, logger: recordingLogger().logger }));
+    }), { codeHash: TEST_BOOT.codeHash, now: Date.now, logger: recordingLogger().logger }, (name) => process.env[name]));
     const services = testServices({ orchDir: dir, settings: { enabled: { adapters: ["pi"], backends: ["headless"] }, defaults: { adapter: "pi", backend: "headless", models: { pi: "openrouter/openai/gpt-5.6-luna" } } } });
     const request = resolveSpawnSettings(parseSpawnFlags(["alpha", "beta", "--json"]), services.settings.current());
 

@@ -16,7 +16,7 @@ import { forwardTo } from "./chained.ts";
 /** Doctor's checks, run by orchd on itself and this machine; with `fix`, its fixes too. */
 export async function doctorRun(state: DaemonState, params: ParamsOf<"doctor">): Promise<ResultOf<"doctor">> {
   const { orchDir, logger, models, settingsFor, settingsHandler } = state.services;
-  const run = (): Promise<CheckResult[]> => runDoctor(state.services.here, { project: params.project, orchDir, logger, models, settingsFor, machine: state.services.machine, socket: state.server?.transport ?? null, pipes: state.pipes, fetcher: fetch });
+  const run = (): Promise<CheckResult[]> => runDoctor(state.services.here, { project: params.project, orchDir, logger, models, settingsFor, machine: state.services.machine, host: state.services.host, socket: state.server?.transport ?? null, pipes: state.pipes, fetcher: fetch });
   // A fix may have written a settings file: load every one before checking again, as an edit would.
   const rerun = (): Promise<CheckResult[]> => {
     settingsHandler.reload();
@@ -59,17 +59,17 @@ type MachineMethod = "doctor" | "setup-prerequisites" | "setup-install" | "setup
 export function machineHandlers(state: DaemonState): { readonly [M in MachineMethod]: RpcHandler<M> } {
   return {
     doctor: (params) => doctorRun(state, params),
-    "setup-prerequisites": (params) => setupPrerequisites(params),
+    "setup-prerequisites": (params) => setupPrerequisites(params, state.services.machine.getenv),
     "setup-install": (params) => setupInstall(state.services.logger, params, state.services.machine.getenv),
-    "setup-integrate": (params) => setupIntegrate(state.services, params),
+    "setup-integrate": (params) => setupIntegrate(state.services, params, state.services.machine.getenv),
     "notifier-probe": async (params, _emit, context: RpcRequestContext) => {
       if (params.host !== null) {
         return await forwardTo(state, context, params.host, "notifier-probe", { host: null });
       }
-      return { choices: await probeNotifiers(state.services.settings.currentOrNull(), state.services.machine.getenv) };
+      return { choices: await probeNotifiers(state.services.settings.currentOrNull(), state.services.machine.getenv, state.services.host.wsl) };
     },
     "plexers-available": () => ({
-      plexers: allBackends().filter((backend) => backend.isAvailable()).map((backend) => backend.id),
+      plexers: allBackends().filter((backend) => backend.isAvailable(state.services.machine.getenv)).map((backend) => backend.id),
       recommended: allBackends().filter((backend) => backend.install.recommended === true).map((backend) => backend.id),
     }),
     "notify-test": (params) => notifyTest(state, params),

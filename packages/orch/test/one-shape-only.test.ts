@@ -30,7 +30,7 @@ describe("one current shape only", () => {
   });
 
   test("doctor backend reports have one detection spelling", async () => {
-    const result = await describeBackendEnvironments([], null);
+    const result = await describeBackendEnvironments((name) => process.env[name], [], null);
     expect(result.backends?.every((backend) => !("available" in backend))).toBe(true);
   });
 });

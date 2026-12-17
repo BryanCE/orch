@@ -106,7 +106,7 @@ describe("commands/setup", () => {
     process.env.HOME = home;
     process.env.PATH = binDir;
     const lines: string[] = [];
-    wireBinaries(root, false, (line) => { lines.push(line); });
+    wireBinaries(root, false, (line) => { lines.push(line); }, (name) => process.env[name]);
     expect(lines[0]).toBe("bins:");
     // Where a symlink is refused this wires the bins by copy, which is real IO.
     expect(readdirSync(binDir).sort()).toEqual(["orch", "orch-ding"]);

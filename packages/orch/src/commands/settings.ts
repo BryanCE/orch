@@ -39,6 +39,7 @@ import type { ResultOf } from "../protocol/methods.ts";
 import type { PromptChange } from "../protocol/shapes/reports.ts";
 import { SETTINGS_NOTIFY_OUTPUT } from "../protocol/output/settings.ts";
 import type { z } from "zod";
+import type { Machine } from "../machine.ts";
 
 /** The effective settings, or a plain-language exit. A load error (invalid settings, a
  *  legacy config.toml) must never reach the user as a stack trace or a partial table. */
@@ -144,21 +145,21 @@ function allowTarget(invocation: Invocation): string {
   return key;
 }
 
-async function writeAgentWritable(session: SettingsSession, keys: readonly string[]): Promise<void> {
-  await save(session, () => writeRegisteredSetting(session.global, WRITABLE_SETTINGS_KEY, keys));
+async function writeAgentWritable(session: SettingsSession, keys: readonly string[], getenv: Machine["getenv"]): Promise<void> {
+  await save(session, () => writeRegisteredSetting(session.global, WRITABLE_SETTINGS_KEY, keys, getenv));
   process.stdout.write(`agents may write: ${keys.length ? keys.join(", ") : "(none)"}\n`);
 }
 
 /** `orch settings allow <key>`: let an agent write that setting. */
-async function settingsAllow(session: SettingsSession, invocation: Invocation): Promise<void> {
+async function settingsAllow(session: SettingsSession, invocation: Invocation, getenv: Machine["getenv"]): Promise<void> {
   const key = allowTarget(invocation);
-  await writeAgentWritable(session, allowAgentSetting(currentSettings(session), key));
+  await writeAgentWritable(session, allowAgentSetting(currentSettings(session), key), getenv);
 }
 
 /** `orch settings disallow <key>`: the human alone writes that setting again. */
-async function settingsDisallow(session: SettingsSession, invocation: Invocation): Promise<void> {
+async function settingsDisallow(session: SettingsSession, invocation: Invocation, getenv: Machine["getenv"]): Promise<void> {
   const key = allowTarget(invocation);
-  await writeAgentWritable(session, disallowAgentSetting(currentSettings(session), key));
+  await writeAgentWritable(session, disallowAgentSetting(currentSettings(session), key), getenv);
 }
 
 /** The writable key a set or a clear names, and the file it lands in, labelled. orchd rules on who may write it. */
@@ -177,7 +178,7 @@ async function setSingleSetting(services: DaemonClient, session: SettingsSession
   const { spec, target, where } = writeScope(session, key, local);
   const parsed = parseSettingValue(spec, input);
   if (!parsed.ok) die(`${key}: ${parsed.reason}.`);
-  await save(session, () => writeRegisteredSetting(target, key, parsed.value));
+  await save(session, () => writeRegisteredSetting(target, key, parsed.value, services.machine.getenv));
   process.stdout.write(`${key} = ${formatValue(parsed.value)} in ${where}\n`);
 }
 
@@ -189,14 +190,14 @@ async function clearSingleSetting(services: DaemonClient, session: SettingsSessi
     return;
   }
   const { target, where } = writeScope(session, key, local);
-  await save(session, () => clearRegisteredSetting(target, key));
+  await save(session, () => clearRegisteredSetting(target, key, services.machine.getenv));
   process.stdout.write(`${key} cleared in ${where}\n`);
 }
 
-async function switchDefault(session: SettingsSession, key: "adapter" | "backend", value: string): Promise<void> {
+async function switchDefault(session: SettingsSession, key: "adapter" | "backend", value: string, getenv: Machine["getenv"]): Promise<void> {
   await save(session, () => {
-    if (key === "adapter") writeRegisteredSetting(session.global, "defaults.adapter", validateSetupFlag(key, value, ADAPTER_IDS));
-    else writeRegisteredSetting(session.global, "defaults.backend", validateSetupFlag(key, value, BACKEND_IDS));
+    if (key === "adapter") writeRegisteredSetting(session.global, "defaults.adapter", validateSetupFlag(key, value, ADAPTER_IDS), getenv);
+    else writeRegisteredSetting(session.global, "defaults.backend", validateSetupFlag(key, value, BACKEND_IDS), getenv);
   });
   process.stdout.write(`default ${key} = ${value}\n`);
 }
@@ -257,13 +258,13 @@ function readSkillsFlags(invocation: Invocation): { readonly storeFlag: string |
   return { storeFlag, install, link };
 }
 
-async function writeSkillsSettings(session: SettingsSession, install: boolean | undefined, storeFlag: string | undefined, link: string[] | undefined): Promise<{ readonly wanted: boolean; readonly roots: Pick<OrchSettings["skills"], "store" | "link"> }> {
+async function writeSkillsSettings(session: SettingsSession, install: boolean | undefined, storeFlag: string | undefined, link: string[] | undefined, getenv: Machine["getenv"]): Promise<{ readonly wanted: boolean; readonly roots: Pick<OrchSettings["skills"], "store" | "link"> }> {
   const current = currentSettings(session).skills;
   const wanted = install ?? current.install;
   await save(session, () => {
-    writeRegisteredSetting(session.global, "skills.install", wanted);
-    if (storeFlag !== undefined) writeRegisteredSetting(session.global, "skills.store", storeFlag.trim());
-    if (link !== undefined) writeRegisteredSetting(session.global, "skills.link", link);
+    writeRegisteredSetting(session.global, "skills.install", wanted, getenv);
+    if (storeFlag !== undefined) writeRegisteredSetting(session.global, "skills.store", storeFlag.trim(), getenv);
+    if (link !== undefined) writeRegisteredSetting(session.global, "skills.link", link, getenv);
   });
   const roots = { store: storeFlag?.trim() ?? current.store, link: link ?? current.link };
   return { wanted, roots };
@@ -284,7 +285,7 @@ function printInstalledSkills(wanted: boolean, roots: Pick<OrchSettings["skills"
  */
 async function settingsSkills(services: DaemonClient, session: SettingsSession, invocation: Invocation): Promise<void> {
   const { storeFlag, install, link } = readSkillsFlags(invocation);
-  const { wanted, roots } = await writeSkillsSettings(session, install, storeFlag, link);
+  const { wanted, roots } = await writeSkillsSettings(session, install, storeFlag, link, services.machine.getenv);
   const placed = wanted ? (await writeRpc(services, "skills-install", { host: session.host, store: roots.store, link: [...roots.link] })).placed : [];
   printInstalledSkills(wanted, roots, placed);
 }
@@ -488,15 +489,15 @@ async function launchSettingsEditor(services: Services, session: SettingsSession
     prompts: async (change) => await callDaemon(services, "prompt-entries", { host: session.host, project, change: change.kind === "set" && session.host !== null ? { ...change, base: null } : change }),
   };
   try {
-    await runSettingsEditor(layers, saveMode, setupProbes(services, session.host).offers, { input: process.stdin, output: process.stdout });
+    await runSettingsEditor(layers, saveMode, setupProbes(services, session.host).offers, { input: process.stdin, output: process.stdout }, services.machine.getenv);
   } catch (error: unknown) {
     die(errorMessage(error));
   }
 }
 
-async function switchSettingsDefaults(session: SettingsSession, harness: string | undefined, plexer: string | undefined): Promise<boolean> {
-  if (harness !== undefined) await switchDefault(session, "adapter", harness);
-  if (plexer !== undefined) await switchDefault(session, "backend", plexer);
+async function switchSettingsDefaults(session: SettingsSession, harness: string | undefined, plexer: string | undefined, getenv: Machine["getenv"]): Promise<boolean> {
+  if (harness !== undefined) await switchDefault(session, "adapter", harness, getenv);
+  if (plexer !== undefined) await switchDefault(session, "backend", plexer, getenv);
   if (harness !== undefined || plexer !== undefined) return true;
   return false;
 }
@@ -602,7 +603,7 @@ async function settingsRoot(services: DaemonClient, session: SettingsSession, in
   let project: ProjectSettings;
   try { project = projectFileOf(session); } catch (error: unknown) { die(errorMessage(error)); }
   const settings = project.settings;
-  if (await switchSettingsDefaults(session, flags.value("--harness"), flags.value("--plexer"))) return;
+  if (await switchSettingsDefaults(session, flags.value("--harness"), flags.value("--plexer"), services.machine.getenv)) return;
   const provenance = collectSettingsProvenance(session, settings, project).filter((row) => !local || row.source === "project");
   if (flags.has("--json")) return printSettingsJson(settings, provenance, project);
   printSettingsRows(session, provenance, project);
@@ -629,12 +630,12 @@ async function runSettingsVerb(services: Services, args: string[]): Promise<void
   if (mode !== null) return launchSettingsEditor(services, session, mode);
   switch (invocation.path[1]) {
     case "models": return settingsModels(services, session, invocation);
-    case "thinking": return settingsThinking(session, invocation);
+    case "thinking": return settingsThinking(session, invocation, services.machine.getenv);
     case "skills": return settingsSkills(services, session, invocation);
     case "notify": return settingsNotify(services, session, invocation);
     case "prompt": return settingsPrompt(services, session, invocation);
-    case "allow": return settingsAllow(session, invocation);
-    case "disallow": return settingsDisallow(session, invocation);
+    case "allow": return settingsAllow(session, invocation, services.machine.getenv);
+    case "disallow": return settingsDisallow(session, invocation, services.machine.getenv);
     default: return settingsRoot(services, session, invocation);
   }
 }
@@ -647,17 +648,17 @@ async function runSettingsVerb(services: Services, args: string[]): Promise<void
  * A bare level sets the global default; `--harness <harness>` sets that harness's override,
  * and `--clear` with `--harness` removes it.
  */
-async function settingsThinking(session: SettingsSession, invocation: Invocation): Promise<void> {
+async function settingsThinking(session: SettingsSession, invocation: Invocation, getenv: Machine["getenv"]): Promise<void> {
   const { flags, positional } = invocation;
   const harness = thinkingHarness(flags.value("--harness"));
   const level = positional[0];
   if (positional.length > 1) throw usageError(invocation);
-  if (flags.has("--clear")) return clearThinkingOverride(session, harness);
+  if (flags.has("--clear")) return clearThinkingOverride(session, harness, getenv);
   if (level === undefined) return printThinking(session);
   if (!isThinkingLevel(level)) {
     throw new Error(`unknown thinking level ${JSON.stringify(level)}; valid levels: ${THINKING_LEVELS.join(", ")}`);
   }
-  return setThinking(session, harness, level);
+  return setThinking(session, harness, level, getenv);
 }
 
 /** The harness a thinking setting names with --harness, refused unless orch knows it. */
@@ -667,11 +668,11 @@ function thinkingHarness(flag: string | undefined): AdapterId | undefined {
 }
 
 /** Remove one harness's thinking override: the global default always has a value. */
-async function clearThinkingOverride(session: SettingsSession, harness: AdapterId | undefined): Promise<void> {
+async function clearThinkingOverride(session: SettingsSession, harness: AdapterId | undefined, getenv: Machine["getenv"]): Promise<void> {
   if (harness === undefined) throw new Error("--clear needs --harness <harness>: the global default always has a value");
   const byHarness = { ...currentSettings(session).defaults.thinking_by_harness };
   delete byHarness[harness];
-  await save(session, () => writeRegisteredSetting(session.global, "defaults.thinking_by_harness", byHarness));
+  await save(session, () => writeRegisteredSetting(session.global, "defaults.thinking_by_harness", byHarness, getenv));
   process.stdout.write(`cleared the thinking override for ${harness}\n`);
 }
 
@@ -685,13 +686,13 @@ function printThinking(session: SettingsSession): void {
 }
 
 /** Set the global thinking default, or with a harness, that harness's override. */
-async function setThinking(session: SettingsSession, harness: AdapterId | undefined, level: ThinkingLevel): Promise<void> {
+async function setThinking(session: SettingsSession, harness: AdapterId | undefined, level: ThinkingLevel, getenv: Machine["getenv"]): Promise<void> {
   if (harness === undefined) {
-    await save(session, () => writeRegisteredSetting(session.global, "defaults.thinking", level));
+    await save(session, () => writeRegisteredSetting(session.global, "defaults.thinking", level, getenv));
     process.stdout.write(`thinking  ${level}\n`);
     return;
   }
   const current = currentSettings(session).defaults.thinking_by_harness ?? {};
-  await save(session, () => writeRegisteredSetting(session.global, "defaults.thinking_by_harness", { ...current, [harness]: level }));
+  await save(session, () => writeRegisteredSetting(session.global, "defaults.thinking_by_harness", { ...current, [harness]: level }, getenv));
   process.stdout.write(`thinking (${harness})  ${level}\n`);
 }

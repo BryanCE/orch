@@ -80,7 +80,7 @@ function deletion(target: string): WipeStep | null {
 }
 
 function daemonStop(): WipeStep | null {
-  const pid = provenDaemonPid(ORCH_DIR);
+  const pid = provenDaemonPid(ORCH_DIR, (name) => process.env[name]);
   if (pid === undefined) return null;
   return {
     describe: `stop orchd (pid ${pid})`,
@@ -168,7 +168,7 @@ function recordedSkillRoots(): string[] {
   const store = isRecord(skills) && typeof skills.store === "string" ? skills.store : SETTINGS_DEFAULTS.skills.store;
   const link = isRecord(skills) ? skills.link : undefined;
   const named = Array.isArray(link) ? link.filter((root): root is string => typeof root === "string") : [];
-  return [store, ...(named.length ? named : SETTINGS_DEFAULTS.skills.link)].map(resolveSkillRoot);
+  return [store, ...(named.length ? named : SETTINGS_DEFAULTS.skills.link)].map((root) => resolveSkillRoot(root, (name) => process.env[name]));
 }
 
 /** Every packaged skill, removed from every root the install wrote it to. A build

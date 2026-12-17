@@ -88,7 +88,7 @@ describe("Cq4: results go to the enqueuer, not the runner", () => {
       settings: services.settings,
       settingsFor: services.settingsFor,
       deliver: () => Promise.resolve("queued"),
-    });
+    }, services.machine.getenv);
     const ticks = records.filter((record) => record.event === "tick.work");
     expect(ticks).toHaveLength(1);
     expect(typeof ticks[0]?.fields?.elapsedMs).toBe("number");
@@ -117,7 +117,7 @@ describe("Cq4: results go to the enqueuer, not the runner", () => {
           return Promise.resolve();
         },
         onEvent: (event) => published.push(event),
-      });
+      }, (name) => process.env[name]);
       expect(published.map((event) => event.type === "task" ? event.newState : undefined)).toEqual(["claimed", "done"]);
       // The runner ran it; the enqueuer is who hears about it.
       expect(published.map((event) => event.key)).toEqual(["enq", "enq"]);
@@ -143,7 +143,7 @@ describe("a pushed task stays with its agent", () => {
       settings: services.settings, settingsFor: services.settingsFor, deliver: () => Promise.resolve("queued"),
       // The agent has not reported yet: it still reads idle.
       dispatch: () => Promise.resolve(),
-    });
+    }, services.machine.getenv);
     await pass();
     await pass();
     const states = new Map(listTasks(dir).map((task) => [task.id, task.state]));
@@ -160,7 +160,7 @@ describe("a pushed task stays with its agent", () => {
       logger: testLogger, orchDir: dir, wake: createWakeSignal(), tickMs: () => 10, once: true, json: true,
       settings: services.settings, settingsFor: services.settingsFor,
       deliver: (key, text, id) => { delivered.push({ key, text, id }); return Promise.resolve("queued"); },
-    });
+    }, services.machine.getenv);
     const claimed = listTasks(dir).find((row) => row.id === task.id);
     expect(claimed?.state).toBe("claimed");
     expect(delivered).toHaveLength(1);

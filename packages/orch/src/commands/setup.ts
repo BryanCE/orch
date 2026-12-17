@@ -26,6 +26,7 @@ import { askDoctor } from "./doctor.ts";
 import { setupProbes, timeoutMs } from "./machine.ts";
 import type { CheckFinding } from "../protocol/shapes/machine.ts";
 import type { OrchDir } from "../types/core.ts";
+import type { Machine } from "../machine.ts";
 
 
 /** Confirm-to-record prompt, defaulting to NO — a cancelled or declined prompt records nothing. */
@@ -52,7 +53,7 @@ async function offerSkills(
   services: Pick<Services, "orchDir" | "settings">,
   forced: boolean | undefined,
   interactive: boolean,
-  ask: (roots: SkillRoots, recorded: boolean) => Promise<boolean> = askSkillsConsent,
+  getenv: Machine["getenv"], ask: (roots: SkillRoots, recorded: boolean) => Promise<boolean> = askSkillsConsent,
 ): Promise<void> {
   // A build that packaged no skills has nothing to consent to; asking would offer an
   // empty list and then write nothing.
@@ -66,7 +67,7 @@ async function offerSkills(
     process.stdout.write("  not installed - turn it back on with: orch settings skills --skills\n");
     return;
   }
-  for (const placed of installSkills(roots)) process.stdout.write(`  ${describeSkillPlacement(placed)}\n`);
+  for (const placed of installSkills(roots, getenv)) process.stdout.write(`  ${describeSkillPlacement(placed)}\n`);
 }
 
 /** Surface the reappable malformed presence records the closing doctor pass found and, on a TTY,
@@ -132,7 +133,7 @@ async function installPrerequisites(services: Services, composition: SetupCompos
   printLines(probe.lines);
   const { missing, skillDirs } = probe;
   if (!services.settings.current().skills.link.length && skillDirs.length) {
-    writeRegisteredSetting(services.settings, "skills.link", skillDirs);
+    writeRegisteredSetting(services.settings, "skills.link", skillDirs, services.machine.getenv);
   }
   let bins: string[];
   if (options.install === true) bins = missing.map(({ bin }) => bin);
@@ -163,7 +164,7 @@ async function installSetupComposition(services: Services, composition: SetupCom
   if (!(await installPrerequisites(services, composition, options))) return null;
   const integrated = await askDaemon(services, "setup-integrate", { adapters: composition.adapters, runtime: composition.runtime, copy: options.copy }, timeoutMs(services, "machine_ms"));
   printLines(integrated.lines);
-  await offerSkills(services, options.skills, options.interactive);
+  await offerSkills(services, options.skills, options.interactive, services.machine.getenv);
   // Notifier configuration is an interactive-only step; --yes / non-interactive adds nothing.
   if (options.interactive) await configureNotifiers(services);
   return { gaps: integrated.gaps, smokeBlocker: integrated.smokeBlocker };

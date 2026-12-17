@@ -4,6 +4,7 @@ import type { OrchDir } from "../types/core.ts";
 import type { OrchSettings } from "../types/settings.ts";
 import { expandHome } from "../shared/home.ts";
 import { isRecord } from "../json.ts";
+import type { Machine } from "../machine.ts";
 
 const CLAUDE_PLUGIN_NAME = "orch";
 const CLAUDE_MARKETPLACE_NAME = "orch";
@@ -39,8 +40,8 @@ export function claudeMarketplaceText(): string {
   return `${JSON.stringify({ name: CLAUDE_MARKETPLACE_NAME, owner: { name: CLAUDE_MARKETPLACE_NAME }, plugins: [{ name: CLAUDE_PLUGIN_NAME, source: "./plugin" }] }, null, 2)}\n`;
 }
 
-export function claudeUserSettingsPath(): string {
-  return expandHome("~/.claude/settings.json");
+export function claudeUserSettingsPath(getenv: Machine["getenv"]): string {
+  return expandHome("~/.claude/settings.json", getenv);
 }
 
 export function withLeadPlugin(userSettings: Record<string, unknown>, orchDir: OrchDir): Record<string, unknown> {

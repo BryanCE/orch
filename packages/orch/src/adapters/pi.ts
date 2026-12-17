@@ -21,6 +21,7 @@ import type { OrchSettings } from "../types/settings.ts";
 import type { CheckResult, FixDescriptor } from "../types/doctor.ts";
 import type { ExtensionName, Logger, OrchDir, SessionEntry, ToolCallContentBlock } from "../types/core.ts";
 import type { Here } from "../protocol/shapes/host.ts";
+import type { Machine } from "../machine.ts";
 
 /** Fewest columns a pi model row has. */
 const PI_MODEL_ROW_COLUMNS = 6;
@@ -38,12 +39,12 @@ export interface PiResultExtractionInput extends ResultExtractionInput {
 }
 
 /** pi's own config root, and the files under it orch reads or writes. */
-function piAgentDir(): string {
-  return toolDir("PI_CODING_AGENT_DIR", ".pi", "agent");
+function piAgentDir(getenv: Machine["getenv"]): string {
+  return toolDir(getenv, "PI_CODING_AGENT_DIR", ".pi", "agent");
 }
 
-function piExtensionDir(): string {
-  return path.join(piAgentDir(), "extensions");
+function piExtensionDir(getenv: Machine["getenv"]): string {
+  return path.join(piAgentDir(getenv), "extensions");
 }
 /** pi's shipped bundle, built from extensions/pi/. */
 const PI_EXTENSION: ExtensionName = "pi-bridge";
@@ -366,14 +367,14 @@ export class PiAdapter extends PiBridgeAdapter implements AgentAdapter {
   readonly sessionEnvMarker = HARNESS_SESSION_ENV.pi.marker;
   readonly sessionIdEnv = HARNESS_SESSION_ENV.pi.sessionId;
 
-  readonly workspaceTrust = { preTrustWorkspace: (cwd: string): void => this.preTrustWorkspace(cwd) };
+  readonly workspaceTrust = { preTrustWorkspace: (cwd: string, getenv: Machine["getenv"]): void => this.preTrustWorkspace(cwd, getenv) };
   readonly shim = {
-    installShim: (orchDir: OrchDir, _settings: OrchSettings, _logger: Logger, opts?: ShimInstallOpts): void => this.installShim(orchDir, opts),
-    diagnoseShim: (orchDir: OrchDir, _settings: OrchSettings, _logger: Logger): CheckResult => this.diagnoseShim
-      ? this.diagnoseShim(orchDir)
+    installShim: (orchDir: OrchDir, _settings: OrchSettings, _logger: Logger, getenv: Machine["getenv"], opts?: ShimInstallOpts): void => this.installShim(orchDir, getenv, opts),
+    diagnoseShim: (orchDir: OrchDir, _settings: OrchSettings, _logger: Logger, getenv: Machine["getenv"]): CheckResult => this.diagnoseShim
+      ? this.diagnoseShim(orchDir, getenv)
       : { id: "pi-extensions", label: "pi extensions", status: "skip", detail: "pi integration shim disabled" },
   };
-  readonly defaultModel = { defaultModelString: (): string | undefined => this.defaultModelString() };
+  readonly defaultModel = { defaultModelString: (getenv: Machine["getenv"]): string | undefined => this.defaultModelString(getenv) };
   readonly models = { listModels: (catalogue: ModelCatalogue): readonly HarnessModel[] => parsePiModelsOutput(catalogue.read("pi", PI_MODELS_ARGV)) };
   readonly modelWarm = { warmModels: (catalogue: ModelCatalogue): Promise<void> => catalogue.warm("pi", PI_MODELS_ARGV) };
   /** pi has no launch flag for it: orch's bridge reads the table each turn, for the model the
@@ -403,23 +404,23 @@ export class PiAdapter extends PiBridgeAdapter implements AgentAdapter {
   }
 
   /** Verify the extension link and bundle written by installShim. */
-  diagnoseShim(_orchDir: OrchDir): CheckResult {
-    return diagnoseExtensionLink(this.id, piExtensionDir(), PI_EXTENSION);
+  diagnoseShim(_orchDir: OrchDir, getenv: Machine["getenv"]): CheckResult {
+    return diagnoseExtensionLink(this.id, piExtensionDir(getenv), PI_EXTENSION);
   }
 
   /** Pre-trust cwd in pi's trust store, so its first launch there does not block. */
-  preTrustWorkspace(cwd: string): void {
-    writeTrustEntry(path.join(piAgentDir(), "trust.json"), cwd);
+  preTrustWorkspace(cwd: string, getenv: Machine["getenv"]): void {
+    writeTrustEntry(path.join(piAgentDir(getenv), "trust.json"), cwd);
   }
 
   /** Read pi's persisted default model from its agent folder's settings.json. */
-  defaultModelString(): string | undefined {
-    return settingsDefaultModel(piAgentDir());
+  defaultModelString(getenv: Machine["getenv"]): string | undefined {
+    return settingsDefaultModel(piAgentDir(getenv));
   }
 
   /** Link the prebuilt bridge bundle into pi's extension directory. */
-  installShim(_orchDir: OrchDir, opts?: ShimInstallOpts): void {
-    installExtensionLink(this.id, piExtensionDir(), PI_EXTENSION, opts);
+  installShim(_orchDir: OrchDir, getenv: Machine["getenv"], opts?: ShimInstallOpts): void {
+    installExtensionLink(this.id, piExtensionDir(getenv), PI_EXTENSION, opts);
   }
 }
 

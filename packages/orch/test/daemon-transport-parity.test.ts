@@ -10,6 +10,7 @@ import { isRecord } from "../src/util.ts";
 import type { OrchDir } from "../src/types/core.ts";
 import { stubRpcHandlers } from "./helpers/rpc-handlers.ts";
 import { TEST_HERE } from "./helpers/host.ts";
+import { TEST_BOOT } from "./helpers/daemon-state.ts";
 
 /**
  * ONE MECHANISM on both transports; TCP is a FALLBACK, never a client class.
@@ -34,9 +35,9 @@ async function start(): Promise<{ server: RpcServer; orchDir: OrchDir; token: st
   // A companion loopback port, which orch binds on its own only where a client
   // cannot dial the unix socket (Windows). Requesting it here is what makes the
   // two transports comparable at all — it is not what makes TCP a client class.
-  const server = await startRpcServer(TEST_HERE, orchDir, stubRpcHandlers(), { now: Date.now, tcpPort: 0, logger: recordingLogger().logger });
+  const server = await startRpcServer(TEST_HERE, orchDir, stubRpcHandlers(), { codeHash: TEST_BOOT.codeHash, now: Date.now, tcpPort: 0, logger: recordingLogger().logger }, (name) => process.env[name]);
   servers.push(server);
-  return { server, orchDir, token: readFileSync(endpointPaths(orchDir).token, "utf8").trim() };
+  return { server, orchDir, token: readFileSync(endpointPaths(orchDir, (name) => process.env[name]).token, "utf8").trim() };
 }
 
 /** One request, one line, on whichever endpoint is named. */
@@ -82,12 +83,12 @@ describe("both transports carry one mechanism", () => {
     // the same caller either way.
     expect(server.transport).toBe("unix");
     expect(tcpPort(server)).toBeGreaterThan(0);
-    expect(existsSync(endpointPaths(orchDir).socket)).toBe(true);
+    expect(existsSync(endpointPaths(orchDir, (name) => process.env[name]).socket)).toBe(true);
   });
 
   test("the credential is demanded identically on both", async () => {
     const { server, orchDir } = await start();
-    const path = endpointPaths(orchDir).socket;
+    const path = endpointPaths(orchDir, (name) => process.env[name]).socket;
 
     const overUnix = await ask({ path }, hello("wrong-token"));
     const overTcp = await ask({ port: tcpPort(server) }, hello("wrong-token"));
@@ -99,7 +100,7 @@ describe("both transports carry one mechanism", () => {
 
   test("a missing credential is refused identically on both", async () => {
     const { server, orchDir } = await start();
-    const path = endpointPaths(orchDir).socket;
+    const path = endpointPaths(orchDir, (name) => process.env[name]).socket;
 
     // An absent token is a malformed claim, refused at the wire before any
     // credential is compared. The point is still the same: one refusal, one
@@ -112,7 +113,7 @@ describe("both transports carry one mechanism", () => {
 
   test("the same token registers the same session whichever transport carried it", async () => {
     const { server, orchDir, token } = await start();
-    const path = endpointPaths(orchDir).socket;
+    const path = endpointPaths(orchDir, (name) => process.env[name]).socket;
 
     const overUnix = await ask({ path }, hello(token));
     const overTcp = await ask({ port: tcpPort(server) }, hello(token));

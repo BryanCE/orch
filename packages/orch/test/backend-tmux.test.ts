@@ -238,7 +238,7 @@ describe("TmuxBackend", () => {
 
   test("reports tmux availability", () => {
     const backend = new TmuxBackend();
-    expect(backend.isAvailable()).toBe(Bun.which("tmux") !== null);
+    expect(backend.isAvailable((name) => process.env[name])).toBe(Bun.which("tmux") !== null);
   });
 
   test("reflects the TMUX environment", () => {

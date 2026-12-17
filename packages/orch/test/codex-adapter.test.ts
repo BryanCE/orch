@@ -24,6 +24,7 @@ import { isolateOrchEnv, restoreOrchEnv } from "../test/helpers/env.ts";
 import type { OrchDir } from "../src/types/core.ts";
 import { writeSettingsFixture } from "./helpers/settings.ts";
 import { TEST_HERE } from "./helpers/host.ts";
+import { TEST_BOOT } from "./helpers/daemon-state.ts";
 
 type StatusReportParams = ParamsOf<"report-status">;
 type ResultReportParams = ParamsOf<"report-result">;
@@ -40,7 +41,7 @@ async function startReportServer(orchDir: OrchDir): Promise<ReportCapture> {
   const server = await startRpcServer(TEST_HERE, orchDir, stubRpcHandlers({
     "report-status": (params) => { statuses.push(params); return { ok: true }; },
     "report-result": (params) => { results.push(params); return { ok: true }; },
-  }), { now: Date.now, logger: recordingLogger().logger });
+  }), { codeHash: TEST_BOOT.codeHash, now: Date.now, logger: recordingLogger().logger }, (name) => process.env[name]);
   return { statuses, results, server };
 }
 

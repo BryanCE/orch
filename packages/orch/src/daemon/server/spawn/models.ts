@@ -17,11 +17,12 @@ import type { OrchDir } from "../../../types/core.ts";
 import type { OrchSettings } from "../../../types/settings.ts";
 import type { ParamsOf, ResultOf } from "../../../protocol/methods.ts";
 import type { DaemonState } from "../state.ts";
+import type { Machine } from "../../../machine.ts";
 
 /** The adapter for a harness id, or a refusal naming the supported ones. */
 /** The models each harness offers now, read from orchd's catalogue. */
-export function offeredModels(catalogue: ModelCatalogue): OfferedModels {
-  return (harness) => resolveAdapter(harness).models?.listModels(catalogue) ?? [];
+export function offeredModels(catalogue: ModelCatalogue, getenv: Machine["getenv"]): OfferedModels {
+  return (harness) => resolveAdapter(harness).models?.listModels(catalogue, getenv) ?? [];
 }
 
 export function resolveAdapterOrDie(id: string): AgentAdapter {
@@ -46,10 +47,10 @@ export function launchArgv(
 
 /** Enforce orch's model policy at the launch's side-effect gate and return the spec the launch
  *  runs on: a short name comes back expanded, a full spec comes back as is. */
-export function admitLaunchModel(settings: OrchSettings, adapterId: AdapterId, catalogue: ModelCatalogue, model: string): string {
+export function admitLaunchModel(settings: OrchSettings, adapterId: AdapterId, catalogue: ModelCatalogue, model: string, getenv: Machine["getenv"]): string {
   const adapter = resolveAdapterOrDie(adapterId);
   try {
-    return admitModel(settings, adapter, catalogue, model);
+    return admitModel(settings, adapter, catalogue, model, getenv);
   } catch (error: unknown) {
     throw new SpawnRefusalError(errorMessage(error));
   }
@@ -61,11 +62,11 @@ function modelOn(harness: AdapterId, model: string): string {
 }
 
 /** Another enabled harness that admits `model`, and the model in its own vocabulary. */
-function otherHarnessFor(settings: OrchSettings, catalogue: ModelCatalogue, current: AdapterId, model: string): { harness: AdapterId; model: string } | undefined {
+function otherHarnessFor(settings: OrchSettings, catalogue: ModelCatalogue, current: AdapterId, model: string, getenv: Machine["getenv"]): { harness: AdapterId; model: string } | undefined {
   for (const harness of settings.enabled.adapters) {
     if (harness === current) continue;
     try {
-      return { harness, model: admitModel(settings, resolveAdapterOrDie(harness), catalogue, modelOn(harness, model)) };
+      return { harness, model: admitModel(settings, resolveAdapterOrDie(harness), catalogue, modelOn(harness, model), getenv) };
     } catch {
       continue;
     }
@@ -74,11 +75,11 @@ function otherHarnessFor(settings: OrchSettings, catalogue: ModelCatalogue, curr
 }
 
 /** Admit a model for a running agent, which keeps its harness. A refusal names the harness that offers it. */
-export function admitAgentModel(settings: OrchSettings, adapterId: AdapterId, catalogue: ModelCatalogue, model: string, name: string): string {
+export function admitAgentModel(settings: OrchSettings, adapterId: AdapterId, catalogue: ModelCatalogue, model: string, name: string, getenv: Machine["getenv"]): string {
   try {
-    return admitModel(settings, resolveAdapterOrDie(adapterId), catalogue, model);
+    return admitModel(settings, resolveAdapterOrDie(adapterId), catalogue, model, getenv);
   } catch (error: unknown) {
-    const other = otherHarnessFor(settings, catalogue, adapterId, model);
+    const other = otherHarnessFor(settings, catalogue, adapterId, model, getenv);
     const hint = other === undefined
       ? ""
       : ` ${name} runs ${adapterId}, and only a restart changes its harness. Run orch restart ${name} --harness ${other.harness} --model ${other.model}, then try again.`;
@@ -93,8 +94,8 @@ export function admitModelFor(state: DaemonState, params: ParamsOf<"admit-model"
   const { models } = state.services;
   const current = params.agent === null ? globalSettings(state) : agentSettings(state, params.agent);
   const model = params.agent === null
-    ? admitLaunchModel(current, params.harness, models, params.model)
-    : admitAgentModel(current, params.harness, models, params.model, params.agent);
+    ? admitLaunchModel(current, params.harness, models, params.model, state.services.machine.getenv)
+    : admitAgentModel(current, params.harness, models, params.model, params.agent, state.services.machine.getenv);
   // A running agent driven through a link orchd holds takes a new model when its link does.
   const linked = params.agent !== null && linkTakes(state.services.here, state.directory, params.agent, "model");
   const adapter = resolveAdapterOrDie(params.harness);
@@ -103,6 +104,6 @@ export function admitModelFor(state: DaemonState, params: ParamsOf<"admit-model"
 
 /** The extension a model pin meets: the named agent's, else the one a launch on these settings runs. */
 function pinnedExtension(state: DaemonState, settings: OrchSettings, adapter: AgentAdapter, agent: string | null): ExtensionRole {
-  if (agent === null) return spawnExtension(adapter, settings.defaults.extensions[adapter.id], settings.timeouts.adapter_command_ms, (message) => new SpawnRefusalError(message));
+  if (agent === null) return spawnExtension(adapter, settings.defaults.extensions[adapter.id], settings.timeouts.adapter_command_ms, (message) => new SpawnRefusalError(message), state.services.machine.getenv);
   return agentExtension(state.directory, agentIdFromRow(normalizeControlTarget(state.services.here, state.directory, agent)), adapter);
 }

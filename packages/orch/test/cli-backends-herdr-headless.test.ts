@@ -65,12 +65,12 @@ describe("backend registry selection is backend-independent", () => {
   });
 
   test("explicit headless selection resolves the headless backend", () => {
-    const backend = resolveBackend({ explicit: "headless", configured: null });
+    const backend = resolveBackend({ explicit: "headless", configured: null }, (name) => process.env[name]);
     expect(backend.id).toBe("headless");
   });
 
   test("unknown explicit backend id throws with the supported list", () => {
-    expect(() => resolveBackend({ explicit: "aider", configured: null })).toThrow(/Unknown backend/);
+    expect(() => resolveBackend({ explicit: "aider", configured: null }, (name) => process.env[name])).toThrow(/Unknown backend/);
   });
 
   test("unknown adapter is rejected with supported adapter ids", () => {
@@ -96,8 +96,8 @@ describe("backend registry selection is backend-independent", () => {
   // drive, so isInsideSession() is not part of the answer.
   test("implicit selection follows the capability probe, never throwing", () => {
     const herdr = getBackend("herdr")!;
-    const expected = herdr.isAvailable() ? "herdr" : "headless";
-    expect(resolveBackend({ explicit: null, configured: null }).id).toBe(expected);
+    const expected = herdr.isAvailable((name) => process.env[name]) ? "herdr" : "headless";
+    expect(resolveBackend({ explicit: null, configured: null }, (name) => process.env[name]).id).toBe(expected);
   });
 
   test("implicit selection falls back to headless when no plexer answers", () => {
@@ -114,7 +114,7 @@ describe("backend registry selection is backend-independent", () => {
       HerdrBackend.prototype.isInsideSession = () => false;
       TmuxBackend.prototype.isAvailable = () => false;
       TmuxBackend.prototype.isInsideSession = () => false;
-      expect(resolveBackend({ explicit: null, configured: null }).id).toBe("headless");
+      expect(resolveBackend({ explicit: null, configured: null }, (name) => process.env[name]).id).toBe("headless");
     } finally {
       HerdrBackend.prototype.isAvailable = herdrAvailable;
       HerdrBackend.prototype.isInsideSession = herdrInside;

@@ -10,6 +10,7 @@ import type { OrchDir } from "../src/types/core.ts";
 import { stubRpcHandlers } from "./helpers/rpc-handlers.ts";
 import { posixOnlyTest } from "./helpers/posix.ts";
 import { TEST_HERE } from "./helpers/host.ts";
+import { TEST_BOOT } from "./helpers/daemon-state.ts";
 
 /**
  * Credential is the `0600` token file in `$ORCH_DIR`; same-uid is the whole
@@ -37,7 +38,7 @@ function tempDir(): OrchDir {
 }
 
 async function start(orchDir: OrchDir): Promise<RpcServer> {
-  const server = await startRpcServer(TEST_HERE, orchDir, stubRpcHandlers(), { now: Date.now, logger: recordingLogger().logger });  servers.push(server);
+  const server = await startRpcServer(TEST_HERE, orchDir, stubRpcHandlers(), { codeHash: TEST_BOOT.codeHash, now: Date.now, logger: recordingLogger().logger }, (name) => process.env[name]);  servers.push(server);
   return server;
 }
 
@@ -50,7 +51,7 @@ describe("the token file is the whole credential", () => {
   posixOnlyTest("the token is 0600", async () => {
     const orchDir = tempDir();
     await start(orchDir);
-    expect(mode(endpointPaths(orchDir).token)).toBe(0o600);
+    expect(mode(endpointPaths(orchDir, (name) => process.env[name]).token)).toBe(0o600);
   });
 
   posixOnlyTest("$ORCH_DIR is 0700, so same-uid is a boundary the filesystem enforces", async () => {
@@ -71,7 +72,7 @@ describe("the token file is the whole credential", () => {
 
   posixOnlyTest("a token left loose by an earlier run is tightened, not trusted", async () => {
     const orchDir = tempDir();
-    const token = endpointPaths(orchDir).token;
+    const token = endpointPaths(orchDir, (name) => process.env[name]).token;
     mkdirSync(join(token, ".."), { recursive: true });
     writeFileSync(token, "stale\n");
     chmodSync(token, 0o644);
@@ -84,7 +85,7 @@ describe("the token file is the whole credential", () => {
 
   posixOnlyTest("a runtime directory the daemon creates is 0700 too", async () => {
     const orchDir = tempDir();
-    const runtime = join(endpointPaths(orchDir).token, "..");
+    const runtime = join(endpointPaths(orchDir, (name) => process.env[name]).token, "..");
     mkdirSync(runtime, { recursive: true });
     chmodSync(runtime, 0o755);
     await start(orchDir);

@@ -128,7 +128,7 @@ describe("hello records the environment in full", () => {
     const directory = storeDir();
     process.env.ORCH_DIR = directory;
     process.env.ORCH_SPACE = "server";
-    const token = endpointPaths(directory).token;
+    const token = endpointPaths(directory, (name) => process.env[name]).token;
     mkdirSync(dirname(token), { recursive: true });
     writeFileSync(token, "test-token", { mode: 0o600 });
 

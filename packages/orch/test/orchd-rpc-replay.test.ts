@@ -9,6 +9,7 @@ import type { OrchDir } from "../src/types/core.ts";
 import { mintAgentId } from "../src/shared/agent-id.ts";
 import type { RpcServer } from "../src/types/daemon.ts";
 import { TEST_HERE, TEST_HOST } from "./helpers/host.ts";
+import { TEST_BOOT } from "./helpers/daemon-state.ts";
 
 type RpcEvent = Parameters<RpcServer["emit"]>[0];
 type TransitionEvent = Extract<RpcEvent, { type: "transition" }>;
@@ -44,14 +45,14 @@ describe("orchd RPC replay buffer", () => {
 
   test("a linked host resumes from a place in this log, and only with events about its own agents", () => {
     const dir = fixture();
-    const buffer = new ReplayBuffer(dir, Date.now);
+    const buffer = new ReplayBuffer(dir, Date.now, TEST_BOOT.codeHash);
     const asker = hostIdFrom("asker-host");
     const key = mintAgentId();
     registerSpawnedAgent(TEST_HERE, dir, { now: Date.now(), form: "tui", key, harnessId: "pi", placed: false, cwd: "/tmp", project: null, name: "mine", model: "", spawner: null, process: { host: TEST_HOST.id, pid: 1, startToken: null }, origin: { askedBy: asker, spawner: null } });
     const mine = transitionEvent({ key });
     buffer.push(transitionEvent({ key: "someone-else" }));
     buffer.push(mine);
-    const log = eventLogId(dir, Date.now());
+    const log = eventLogId(dir, Date.now(), TEST_BOOT.codeHash);
 
     expect(buffer.resume({ seq: 0, log }, asker)).toEqual([{ event: mine, seq: 2 }]);
     expect(buffer.resume({ seq: 2, log }, asker)).toEqual([]);
@@ -59,9 +60,9 @@ describe("orchd RPC replay buffer", () => {
 
   test("a place that does not continue in this log is refused: another log, a sequence never issued, pruned events", () => {
     const dir = fixture();
-    const buffer = new ReplayBuffer(dir, Date.now);
+    const buffer = new ReplayBuffer(dir, Date.now, TEST_BOOT.codeHash);
     const asker = hostIdFrom("asker-host");
-    const log = eventLogId(dir, Date.now());
+    const log = eventLogId(dir, Date.now(), TEST_BOOT.codeHash);
     appendEvent(dir, Date.parse("2024-01-01T00:00:00.000Z"), transitionEvent({ key: "one" }));
     appendEvent(dir, Date.parse("2024-01-02T00:00:00.000Z"), transitionEvent({ key: "two" }));
     appendEvent(dir, Date.parse("2024-01-03T00:00:00.000Z"), transitionEvent({ key: "three" }));

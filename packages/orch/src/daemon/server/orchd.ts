@@ -100,7 +100,7 @@ async function shutDown(state: DaemonState, reason: string): Promise<void> {
   flushPresenceHistory();
   closeAllStores();
   releaseDaemonLock(directory);
-  releaseDaemonRegistration();
+  releaseDaemonRegistration(state.services.machine.getenv);
   state.services.logger.info("daemon.stopped", { pid: process.pid });
   process.exit(0);
 }
@@ -132,16 +132,16 @@ function modelChoicesOf(settings: OrchSettings | null): string {
 /** Claim both the machine registration and this store's daemon lock, or report refusal. */
 async function claimDaemonOwnership(state: DaemonState): Promise<boolean> {
   const directory = state.directory;
-  const answers = await socketAnswers(directory);
-  const registration = acquireDaemonRegistration(directory);
+  const answers = await socketAnswers(directory, state.services.machine.getenv);
+  const registration = acquireDaemonRegistration(directory, state.services.machine.getenv);
   if (!registration.acquired) {
     const live = registration.registration;
     // The refused daemon exits silently, so its log line is the only record of why.
     state.services.logger.warn("daemon.refused", { reason: live ? daemonStartRefusal(live) : "machine registration", pid: live?.pid ?? null, socket: live?.socket ?? null });
     return false;
   }
-  if (acquireDaemonLock(directory, state.startedAt, () => answers)) return true;
-  releaseDaemonRegistration();
+  if (acquireDaemonLock(directory, state.startedAt, state.boot, () => answers)) return true;
+  releaseDaemonRegistration(state.services.machine.getenv);
   state.services.logger.warn("daemon.refused", { reason: "backing store lock" });
   return false;
 }
@@ -159,7 +159,7 @@ export async function startDaemon(): Promise<DaemonState> {
   const bootState = boot(client.machine.getenv);
   // Settings are the base layer: composed first, held as state, and every subsystem above is
   // served from them or told of their changes.
-  const services = daemonServicesOf(client, createModelCatalogue(client.orchDir, client.logger, client.machine.now), rememberHere(client.host, client.machine.hostname));
+  const services = daemonServicesOf(client, createModelCatalogue(client.orchDir, client.logger, client.machine.now, client.machine.getenv), rememberHere(client.host, client.machine.hostname));
   const settingsHandler = services.settingsHandler;
   const directory = services.orchDir;
   // orchd holds a held or headless agent's process, so its exit is an event: liveness is read at once.
@@ -174,6 +174,7 @@ export async function startDaemon(): Promise<DaemonState> {
   bindHeadlessExit(processEnded);
   const state: DaemonState = {
     services,
+    boot: bootState,
     startedAt: new Date(services.machine.now()),
     directory,
     workController: new AbortController(),
@@ -220,6 +221,7 @@ export async function startDaemon(): Promise<DaemonState> {
     services.logger.setLevel(logLevelFor(services.machine.getenv, services.settings.current()));
     const tcpPort = settings.daemon.tcp_port;
     state.server = await startRpcServer(services.here, directory, rpcHandlers(state), {
+      codeHash: state.boot.codeHash,
       now: services.machine.now,
       holdsDaemonLock: true,
       logger: services.logger,
@@ -233,10 +235,10 @@ export async function startDaemon(): Promise<DaemonState> {
         });
         state.wake.wake();
       },
-    });
+    }, client.machine.getenv);
   } catch (error) {
     releaseDaemonLock(directory);
-    releaseDaemonRegistration();
+    releaseDaemonRegistration(client.machine.getenv);
     throw error;
   }
 
@@ -302,7 +304,7 @@ export async function startDaemon(): Promise<DaemonState> {
     continuous: true,
     logger: services.logger,
     onEvent: (event) => { publishFromOrchd(state, event); },
-  }).finally(() => { state.workLoopRunning = false; });
+  }, client.machine.getenv).finally(() => { state.workLoopRunning = false; });
 
   // The outbox drains when something changes: a write enters it, or an agent's status or link does.
   void runOutboxLoop(state);

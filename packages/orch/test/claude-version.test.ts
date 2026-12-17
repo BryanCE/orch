@@ -15,8 +15,8 @@ describe("an installed binary's version", () => {
     const asked: { file: string; timeoutMs: number }[] = [];
     const run = (askedFile: string, timeoutMs: number): string => { asked.push({ file: askedFile, timeoutMs }); return "9.8.7 (Some Tool)\n"; };
     try {
-      expect(installedBinaryVersion(binary, 40, run)).toBe("9.8.7");
-      expect(installedBinaryVersion(binary, 40, run)).toBe("9.8.7");
+      expect(installedBinaryVersion(binary, 40, (name) => process.env[name], run)).toBe("9.8.7");
+      expect(installedBinaryVersion(binary, 40, (name) => process.env[name], run)).toBe("9.8.7");
       expect(asked).toHaveLength(1);
       expect(asked[0]?.timeoutMs).toBe(40);
     } finally {
@@ -27,11 +27,11 @@ describe("an installed binary's version", () => {
 
   test("is null for a binary that is not on PATH, which is never run", () => {
     const run = (): string => { throw new Error("must not run"); };
-    expect(installedBinaryVersion("orch-no-such-binary", 40, run)).toBeNull();
+    expect(installedBinaryVersion("orch-no-such-binary", 40, (name) => process.env[name], run)).toBeNull();
   });
 
   test("is null when the binary fails or prints no version", () => {
-    expect(installedBinaryVersion("ls", 40, () => { throw new Error("exit 1"); })).toBeNull();
-    expect(installedBinaryVersion("cat", 40, () => "no number here")).toBeNull();
+    expect(installedBinaryVersion("ls", 40, (name) => process.env[name], () => { throw new Error("exit 1"); })).toBeNull();
+    expect(installedBinaryVersion("cat", 40, (name) => process.env[name], () => "no number here")).toBeNull();
   });
 });

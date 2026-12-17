@@ -32,7 +32,7 @@ export function tempGitRepo(prefix: string): string {
 function killTempDirDaemon(dir: string): void {
   // Any temp dir a test removes MAY have been used as an orch dir; a dir that never was
   // one simply holds no lock. The mint here is that "maybe", not a claim about the path.
-  const pid = provenDaemonPid(orchDirAt(dir));
+  const pid = provenDaemonPid(orchDirAt(dir), (name) => process.env[name]);
   if (pid === undefined || pid === process.pid) return;
   try { process.kill(pid, "SIGTERM"); } catch {}
 }

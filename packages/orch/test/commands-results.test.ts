@@ -30,6 +30,7 @@ import { pendingQuestions, recordQuestion } from "../src/store/question-rows.ts"
 import { questionView } from "../src/daemon/server/handlers/lifecycle.ts";
 import type { QuestionOption } from "../src/protocol/bridge.ts";
 import { TEST_HERE, TEST_HOST } from "./helpers/host.ts";
+import { TEST_BOOT } from "./helpers/daemon-state.ts";
 
 /** Target resolution loads settings.json (host lookup) and die()s — killing the whole
  *  test process — when it is absent, so every command-invoking test seeds one. */
@@ -106,7 +107,7 @@ async function withQuestionsServer(root: OrchDir, questions: PendingQuestionView
   const server = await startRpcServer(TEST_HERE, root, stubRpcHandlers({
     questions: () => ({ questions }),
     self: () => ({ id: null, kind: "operator", space: null, view: null, depth: 0, stored: null }),
-  }), { now: Date.now, logger: recordingLogger().logger });
+  }), { codeHash: TEST_BOOT.codeHash, now: Date.now, logger: recordingLogger().logger }, (name) => process.env[name]);
   try { await run(); } finally { await server.close(); }
 }
 
@@ -173,7 +174,7 @@ describe("commands/results", () => {
     const server = await startRpcServer(TEST_HERE, root, stubRpcHandlers({
       questions: () => ({ questions: pendingQuestions(root).map((row) => questionView(root, row)) }),
       self: () => ({ id: null, kind: "operator", space: null, view: null, depth: 0, stored: null }),
-    }), { now: Date.now, logger: recordingLogger().logger });
+    }), { codeHash: TEST_BOOT.codeHash, now: Date.now, logger: recordingLogger().logger }, (name) => process.env[name]);
     try {
       const services = testServices({ orchDir: root, settings: SETTINGS_FIXTURE });
       const json = await captureStdoutAsync(() => cmdQuestions(services, ["--json"]));

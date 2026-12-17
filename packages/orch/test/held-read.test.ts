@@ -38,6 +38,7 @@ import type { StatusPatch } from "../src/protocol/shapes/reports.ts";
 import { TERMINAL_CREDENTIAL } from "./helpers/agent.ts";
 import { until } from "./helpers/until.ts";
 import { TEST_HERE, TEST_HOST } from "./helpers/host.ts";
+import { TEST_BOOT } from "./helpers/daemon-state.ts";
 
 const fars: HeldFarOrchd[] = [];
 const nears: NearOrchd[] = [];
@@ -88,7 +89,7 @@ async function farReports(held: HeldFar, patch: StatusPatch): Promise<void> {
 }
 
 async function read(held: HeldFar, reading: ParamsOf<"agent-read">["read"]): Promise<ResultOf<"agent-read">> {
-  return await rpcCall(held.near.directory, "agent-read", { caller: TERMINAL_CREDENTIAL, key: held.key, read: reading }, SETTINGS_DEFAULTS.daemon.request_timeout_ms);
+  return await rpcCall(held.near.directory, "agent-read", { caller: TERMINAL_CREDENTIAL, key: held.key, read: reading }, SETTINGS_DEFAULTS.daemon.request_timeout_ms, (name) => process.env[name]);
 }
 
 /** What the far orchd reads of its own agent: the answer a caller on that host gets. */
@@ -104,7 +105,7 @@ function statusRow(rows: readonly StatusRow[], key: string): StatusRow {
 
 /** A connection to this host's orchd, recording every line it pushes. */
 async function viewer(orchDir: OrchDir): Promise<{ lines: RpcLine[]; screens: () => ScreenChunk[]; send: <M extends RpcMethod>(method: M, params: ParamsOf<M>) => void }> {
-  const socket = await connectDaemon(orchDir, 1_000);
+  const socket = await connectDaemon(orchDir, 1_000, (name) => process.env[name]);
   sockets.push(socket);
   const lines: RpcLine[] = [];
   readRpcLines(socket, (line) => { lines.push(line); });
@@ -156,7 +157,7 @@ describe("reading an agent held on another host, from this host's orchd", () => 
   test("a question the far agent asks is listed here", async () => {
     const held = await heldFar("read-question");
     recordQuestion(held.far.orchDir, { id: "q-held", agentId: held.key, question: "which branch?", askedAt: 7, options: [], supersede: true });
-    const { questions } = await rpcCall(held.near.directory, "questions", { caller: TERMINAL_CREDENTIAL }, SETTINGS_DEFAULTS.daemon.request_timeout_ms);
+    const { questions } = await rpcCall(held.near.directory, "questions", { caller: TERMINAL_CREDENTIAL }, SETTINGS_DEFAULTS.daemon.request_timeout_ms, (name) => process.env[name]);
     expect(questions.map((question) => [question.questionId, question.key, question.question])).toEqual([["q-held", held.key, "which branch?"]]);
   });
 });
@@ -165,7 +166,7 @@ describe("following an agent held on another host, from this host's orchd", () =
   test("its transitions reach this orchd's subscribers, naming the host it runs on", async () => {
     const held = await heldFar("follow-events");
     const events: NotifyEvent[] = [];
-    subscriptions.push(subscribeEvents(held.near.directory, { timeoutMs: SETTINGS_DEFAULTS.daemon.request_timeout_ms, place: { seq: 0, log: eventLogId(held.near.directory, Date.now()) } }, (event) => { events.push(event); }));
+    subscriptions.push(subscribeEvents(held.near.directory, { timeoutMs: SETTINGS_DEFAULTS.daemon.request_timeout_ms, place: { seq: 0, log: eventLogId(held.near.directory, Date.now(), TEST_BOOT.codeHash) } }, (event) => { events.push(event); }, (name) => process.env[name]));
     await farReports(held, { state: "idle" });
     await farReports(held, { state: "working", task: "build the far thing" });
     await until("the far transition here", () => events.some((event) => event.key === held.key && event.newState === "working"));
@@ -234,7 +235,7 @@ describe("attaching to an agent held on another host, from this host's orchd", (
 describe("the status row of an agent held on another host", () => {
   /** The near orchd's status, as the CLI asks for it and draws it for this host's terminal. */
   async function nearStatus(held: HeldFar): Promise<{ row: StatusRow; table: string }> {
-    const fleet = await rpcCall(held.near.directory, "status", { caller: held.you }, SETTINGS_DEFAULTS.daemon.request_timeout_ms);
+    const fleet = await rpcCall(held.near.directory, "status", { caller: held.you }, SETTINGS_DEFAULTS.daemon.request_timeout_ms, (name) => process.env[name]);
     const row = statusRow(fleet.rows, held.key);
     const rows = scopeFleetRows(fleet.rows, { all: false, caller: { id: held.you, ceiling: null, kind: "operator" }, agentKey: undefined });
     const table = formatStatusTable({ names: fleet.names, rows }, { all: false, host: true, callerId: held.you, columns: new Set(), now: 0 });
@@ -311,7 +312,7 @@ describe("the status row of an agent held on another host", () => {
     expect(row).toMatchObject({ exited: true, state: "exited" });
     expect(row.endReason).toBe(`orchd on ${TEST_HOST.name} restarted, which ended the PTY it held`);
     // The row is history now, so the CLI shows it when asked for by name.
-    const fleet = await rpcCall(held.near.directory, "status", { caller: held.you }, SETTINGS_DEFAULTS.daemon.request_timeout_ms);
+    const fleet = await rpcCall(held.near.directory, "status", { caller: held.you }, SETTINGS_DEFAULTS.daemon.request_timeout_ms, (name) => process.env[name]);
     const named = scopeFleetRows(fleet.rows, { all: false, caller: { id: held.you, ceiling: null, kind: "operator" }, agentKey: held.key });
     const table = formatStatusTable({ names: fleet.names, rows: named }, { all: false, host: true, callerId: held.you, columns: new Set(), now: 0 });
     expect(linesOf(table, held.key).under.endsWith(`| ended: orchd on ${TEST_HOST.name} restarted, which ended the PTY it held`)).toBe(true);

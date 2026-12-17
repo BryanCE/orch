@@ -16,11 +16,12 @@ import { hashExtensionFile } from "orch/core/agent/harness-bridge.ts";
 import { composePiShaped } from "../pi/compose.ts";
 import type { HarnessApi } from "orch/core/types/agent.ts";
 import { OMP_IDENTITY } from "./vocabulary.ts";
+import { machineFromProcess } from "orch/core/machine.ts";
 
 const EXTENSION_HASH = hashExtensionFile(fileURLToPath(import.meta.url));
 
 function ompExtension(harness: HarnessApi): void {
-  composePiShaped(harness, OMP_IDENTITY, EXTENSION_HASH);
+  composePiShaped(harness, OMP_IDENTITY, EXTENSION_HASH, machineFromProcess());
 }
 
 export default ompExtension;

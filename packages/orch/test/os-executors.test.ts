@@ -26,19 +26,18 @@ function farSide(): HostOs {
 }
 
 afterEach(() => {
-  releaseDaemonRegistration();
+  releaseDaemonRegistration((name) => process.env[name]);
   if (oldDiscovery === undefined) delete process.env.ORCH_DAEMON_DISCOVERY_DIR;
   else process.env.ORCH_DAEMON_DISCOVERY_DIR = oldDiscovery;
   while (roots.length > 0) removeTempDir(roots.pop()!);
 });
 
 describe("cross-OS execution is a backend, not a peer daemon", () => {
-  test("the local side supplies start, is-alive and kill", () => {
+  test("the local side answers whether a process is alive", () => {
     const executor = executorFor(hostOs());
     if (!executor) throw new Error("the side orch is running on always has an executor");
 
     expect(executor.osSide).toBe(hostOs());
-    expect(typeof executor.start).toBe("function");
     expect(executor.isAlive(process.pid)).toBe(true);
   });
 
@@ -69,9 +68,9 @@ describe("cross-OS execution is a backend, not a peer daemon", () => {
   test("doctor passes a daemon registered on the side orch is running on", () => {
     process.env.ORCH_DAEMON_DISCOVERY_DIR = tempDir("orch-executor-discovery-");
     const store: OrchDir = tempOrchDir("orch-executor-store-");
-    expect(acquireDaemonRegistration(store).acquired).toBe(true);
+    expect(acquireDaemonRegistration(store, (name) => process.env[name]).acquired).toBe(true);
 
-    const check = checkOsExecutors();
+    const check = checkOsExecutors((name) => process.env[name]);
 
     expect(check.status).toBe("ok");
     expect(check.detail).toContain(hostOs());
@@ -93,7 +92,7 @@ describe("cross-OS execution is a backend, not a peer daemon", () => {
       port: join(store, "orchd.port"),
     }));
 
-    const check = checkOsExecutors();
+    const check = checkOsExecutors((name) => process.env[name]);
 
     // The daemon is real and live; what is missing is a way to reach across the
     // boundary to it. That is a declared missing capability, reported as such.

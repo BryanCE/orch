@@ -12,6 +12,7 @@ import type { ExtensionName, Logger, OrchDir } from "../types/core.ts";
 import type { OrchSettings } from "../types/settings.ts";
 import type { ContextSwitches } from "../types/policy.ts";
 import { contextArgv } from "../policy/workers.ts";
+import type { Machine } from "../machine.ts";
 
 // orch's omp (oh-my-pi) integration. omp is its OWN harness: its own binary, its
 // own config root, its own extension bundle (extensions/omp/), and its own settle
@@ -22,8 +23,8 @@ import { contextArgv } from "../policy/workers.ts";
 
 /** omp's own config root, and the directory under it orch links its bundle into. */
 /** omp's config root, read at call time so a redirected HOME is honoured. */
-function ompAgentDir(): string {
-  return path.join(homeDir(), ".omp", "agent");
+function ompAgentDir(getenv: Machine["getenv"]): string {
+  return path.join(homeDir(getenv), ".omp", "agent");
 }
 /** omp's shipped bundle, built from extensions/omp/. */
 const OMP_EXTENSION: ExtensionName = "omp-bridge";
@@ -79,10 +80,10 @@ class OmpAdapter extends PiBridgeAdapter implements AgentAdapter {
   readonly thinking = null;
   readonly workspaceTrust = null;
   readonly shim = {
-    installShim: (orchDir: OrchDir, _settings: OrchSettings, _logger: Logger, opts?: ShimInstallOpts): void => this.installShim(orchDir, opts),
-    diagnoseShim: (orchDir: OrchDir, _settings: OrchSettings, _logger: Logger): CheckResult => this.diagnoseShim(orchDir),
+    installShim: (orchDir: OrchDir, _settings: OrchSettings, _logger: Logger, getenv: Machine["getenv"], opts?: ShimInstallOpts): void => this.installShim(orchDir, getenv, opts),
+    diagnoseShim: (orchDir: OrchDir, _settings: OrchSettings, _logger: Logger, getenv: Machine["getenv"]): CheckResult => this.diagnoseShim(orchDir, getenv),
   };
-  readonly defaultModel = { defaultModelString: (): string | undefined => this.defaultModelString() };
+  readonly defaultModel = { defaultModelString: (getenv: Machine["getenv"]): string | undefined => this.defaultModelString(getenv) };
   readonly models = { listModels: (catalogue: ModelCatalogue): readonly HarnessModel[] => parseOmpModelsOutput(catalogue.read("omp", OMP_MODELS_ARGV)) };
   readonly modelWarm = { warmModels: (catalogue: ModelCatalogue): Promise<void> => catalogue.warm("omp", OMP_MODELS_ARGV) };
   readonly compaction = null;
@@ -108,18 +109,18 @@ class OmpAdapter extends PiBridgeAdapter implements AgentAdapter {
   }
 
   /** Verify the extension link and bundle written by installShim. */
-  diagnoseShim(_orchDir: OrchDir): CheckResult {
-    return diagnoseExtensionLink(this.id, path.join(ompAgentDir(), "extensions"), OMP_EXTENSION);
+  diagnoseShim(_orchDir: OrchDir, getenv: Machine["getenv"]): CheckResult {
+    return diagnoseExtensionLink(this.id, path.join(ompAgentDir(getenv), "extensions"), OMP_EXTENSION);
   }
 
   /** Read omp's persisted default model from ~/.omp/agent/settings.json. */
-  defaultModelString(): string | undefined {
-    return settingsDefaultModel(ompAgentDir());
+  defaultModelString(getenv: Machine["getenv"]): string | undefined {
+    return settingsDefaultModel(ompAgentDir(getenv));
   }
 
   /** Link the prebuilt omp-bridge bundle into omp's extension directory. */
-  installShim(_orchDir: OrchDir, opts?: ShimInstallOpts): void {
-    installExtensionLink(this.id, path.join(ompAgentDir(), "extensions"), OMP_EXTENSION, opts);
+  installShim(_orchDir: OrchDir, getenv: Machine["getenv"], opts?: ShimInstallOpts): void {
+    installExtensionLink(this.id, path.join(ompAgentDir(getenv), "extensions"), OMP_EXTENSION, opts);
   }
 }
 

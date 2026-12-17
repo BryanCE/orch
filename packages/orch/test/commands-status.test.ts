@@ -49,7 +49,7 @@ function composedRow(
   views: Parameters<typeof statusRowFromEntity>[1],
   questionOf: (agentId: string) => string | undefined = () => undefined,
 ): StatusRow {
-  return statusRowFromEntity(entity, views, fleetLeaseFacts(TEST_HERE, syntheticOrchDir, views), questionOf, () => undefined, () => null, syntheticOrchDir, null);
+  return statusRowFromEntity(entity, views, fleetLeaseFacts(TEST_HERE, syntheticOrchDir, views), questionOf, () => undefined, () => null, syntheticOrchDir, null, (name) => process.env[name]);
 }
 
 describe("commands/status", () => {
@@ -299,7 +299,7 @@ describe("commands/status", () => {
     const views = new Map([[seededEntity.key, agentViewFixture(seededEntity.key, { kind: "session", createdAt: 42 })]]);
     const host = testHost("bryan-swe-id", "BRYAN-SWE", "windows");
     const row = statusRowFromEntity({ ...seededEntity, host }, views, fleetLeaseFacts(TEST_HERE, syntheticOrchDir, views), () => undefined,
-      () => ({ pid: 4242, offline: null }), () => null, syntheticOrchDir, null);
+      () => ({ pid: 4242, offline: null }), () => null, syntheticOrchDir, null, (name) => process.env[name]);
     expect(row).toMatchObject({ kind: "session", createdAt: 42, pid: 4242, host });
   });
   test("capacity footer uses configured caps and shows one pack per root", () => {

@@ -27,6 +27,7 @@ import type { ModelCatalogue } from "../../src/types/adapter.ts";
 import type { ScreenHolder } from "../../src/types/screen.ts";
 import type { NotifyEvent } from "../../src/protocol/notify.ts";
 import { TEST_HERE, TEST_HOST } from "./host.ts";
+import { TEST_BOOT } from "./daemon-state.ts";
 
 /** Another host's orchd, run in-process: a real RPC server that greets as `greeting.host`,
  *  answers the peer methods as that host, and status for a ping. */
@@ -66,7 +67,7 @@ export async function startFarOrchd(greeting: HostGreeting, options: FarOrchdOpt
   const own = rpcHandlers(state);
   const handlers = stubRpcHandlers({
     "daemon-status": () => daemonStatusFixture(),
-    "subscribe-events": () => ({ subscribed: true, place: { seq: 0, log: eventLogId(orchDir, Date.now()) } }),
+    "subscribe-events": () => ({ subscribed: true, place: { seq: 0, log: eventLogId(orchDir, Date.now(), TEST_BOOT.codeHash) } }),
     ack: own.ack,
     "control-outcome": own["control-outcome"],
     "report-status": own["report-status"],
@@ -76,7 +77,7 @@ export async function startFarOrchd(greeting: HostGreeting, options: FarOrchdOpt
     "peer-status": (_params, _emit, context) => peerStatus(state, context),
     ...heldScreenHandlers(TEST_HERE, orchDir, () => screens, () => SETTINGS_DEFAULTS.attach.queue_bytes),
   });
-  const server: RpcServer = await startRpcServer(TEST_HERE, orchDir, handlers, { now: Date.now, logger: recordingLogger().logger, greeting: () => greeting });
+  const server: RpcServer = await startRpcServer(TEST_HERE, orchDir, handlers, { codeHash: TEST_BOOT.codeHash, now: Date.now, logger: recordingLogger().logger, greeting: () => greeting }, state.services.machine.getenv);
   // What its agents report is published on its own server, as orchd's boot wires it.
   state.server = server;
   return {
@@ -92,8 +93,8 @@ export async function startFarOrchd(greeting: HostGreeting, options: FarOrchdOpt
         origin,
         logger: recordingLogger().logger,
         connectTimeoutMs: 1_000,
-        dial: () => connectDaemon(orchDir, 1_000),
-      }).then(() => 0);
+        dial: () => connectDaemon(orchDir, 1_000, state.services.machine.getenv),
+      }, state.services.machine.getenv, state.services.machine.environ).then(() => 0);
       return { stdin, stdout, stderr: new PassThrough(), exited, kill: () => { stdin.end(); } };
     },
     close: async () => {

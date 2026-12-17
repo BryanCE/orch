@@ -30,6 +30,7 @@ import type { ScreenChunk } from "../src/protocol/screen.ts";
 import { operatorCaller } from "./helpers/agent.ts";
 import { until } from "./helpers/until.ts";
 import { TEST_HERE, TEST_HOST } from "./helpers/host.ts";
+import { TEST_BOOT } from "./helpers/daemon-state.ts";
 
 const dirs: OrchDir[] = [];
 const servers: RpcServer[] = [];
@@ -82,7 +83,7 @@ class SlowViewer extends Writable {
 
 /** A connection to an orchd, recording every line it pushes. */
 async function viewer(orchDir: OrchDir): Promise<{ lines: RpcLine[]; screens: () => ScreenChunk[]; send: <M extends RpcMethod>(method: M, params: ParamsOf<M>) => void; socket: Socket }> {
-  const socket = await connectDaemon(orchDir, 1_000);
+  const socket = await connectDaemon(orchDir, 1_000, (name) => process.env[name]);
   sockets.push(socket);
   const lines: RpcLine[] = [];
   readRpcLines(socket, (line) => { lines.push(line); });
@@ -96,7 +97,7 @@ async function viewer(orchDir: OrchDir): Promise<{ lines: RpcLine[]; screens: ()
 }
 
 async function serveScreens(state: DaemonState, holder: FakeScreenHolder): Promise<void> {
-  const server = await startRpcServer(state.services.here, state.directory, stubRpcHandlers(screenHandlers(state, () => holder)), { now: Date.now, logger: recordingLogger().logger });
+  const server = await startRpcServer(state.services.here, state.directory, stubRpcHandlers(screenHandlers(state, () => holder)), { codeHash: TEST_BOOT.codeHash, now: Date.now, logger: recordingLogger().logger }, state.services.machine.getenv);
   servers.push(server);
 }
 

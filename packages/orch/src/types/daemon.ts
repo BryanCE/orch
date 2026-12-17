@@ -58,6 +58,8 @@ export interface EndpointPaths {
 }
 
 export interface RpcServerOptions {
+  /** The hash of the file this orchd runs, which names its event log. */
+  readonly codeHash: string;
   readonly now: () => number;
   /** How many bytes of events may wait for one subscriber; absent and nothing bounds it. */
   readonly subscriberQueueBytes?: () => number;
@@ -137,8 +139,6 @@ export type SocketProbe = (socketPath: string) => boolean;
  */
 export interface OsExecutor {
   readonly osSide: HostOs;
-  /** Start a detached process from `entrypoint`, answering with its pid. */
-  start(entrypoint: string, args?: string[], orchDir?: OrchDir): number;
   /** Whether that process is still the instance it claims to be. */
   isAlive(pid: number, startToken?: string): boolean;
 }

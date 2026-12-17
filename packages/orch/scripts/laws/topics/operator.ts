@@ -37,12 +37,12 @@ const NEWER: Fetcher = () => Promise.resolve({ ok: true, status: 200, json: () =
 async function ask(dir: OrchDir, handler: Handler, target: string): Promise<void> {
   const grants = SETTINGS_DEFAULTS.grants;
   switch (handler) {
-    case "approve": decideGrant(dir, grants, { target, decision: "approve" }); return;
-    case "deny": decideGrant(dir, grants, { target, decision: "deny" }); return;
-    case "challenge": challengeGrant(dir, grants, { target }); return;
-    case "signed": approveSignedGrantRpc(dir, grants, { target, nonce: "00".repeat(32), signature: "00" }); return;
-    case "set-signer": setSigner(dir, grants, { to: "orch", key: null }); return;
-    case "test": testSigner(dir, grants, { test: null }); return;
+    case "approve": decideGrant(dir, grants, { target, decision: "approve" }, (name) => process.env[name], () => ({ ...process.env })); return;
+    case "deny": decideGrant(dir, grants, { target, decision: "deny" }, (name) => process.env[name], () => ({ ...process.env })); return;
+    case "challenge": challengeGrant(dir, grants, { target }, (name) => process.env[name], () => ({ ...process.env })); return;
+    case "signed": approveSignedGrantRpc(dir, grants, { target, nonce: "00".repeat(32), signature: "00" }, (name) => process.env[name], () => ({ ...process.env })); return;
+    case "set-signer": setSigner(dir, grants, { to: "orch", key: null }, (name) => process.env[name], () => ({ ...process.env })); return;
+    case "test": testSigner(dir, grants, { test: null }, (name) => process.env[name], () => ({ ...process.env })); return;
     case "update": {
       const installed: string[] = [];
       await updateOrch({ settings: SETTINGS_DEFAULTS.update, installed: { name: "@bryance/orch", version: "0.0.1" }, fetcher: NEWER, install: (spec) => { installed.push(spec); return Promise.resolve(); }, restart: () => undefined }, { version: "99.0.0" });
@@ -55,7 +55,7 @@ async function ask(dir: OrchDir, handler: Handler, target: string): Promise<void
 async function operatorRow(handler: Handler): Promise<string> {
   const dir = tempOrchDir("orch-laws-operator-");
   try {
-    const guard = guardOf(dir, SETTINGS_DEFAULTS.grants);
+    const guard = guardOf(dir, SETTINGS_DEFAULTS.grants, (name) => process.env[name], () => ({ ...process.env }));
     guard.setSigning("tpm", KEY);
     const target = guard.request(PROBE, null, false).id;
     let served = true;

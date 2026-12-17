@@ -123,7 +123,7 @@ describe("herdr and notification hardening", () => {
     expect(title).not.toContain("[space] p9:");
 
     let emitted: NotifyEvent | undefined;
-    emitAndNotify((value) => { emitted = value; }, [], event(), undefined, testServices({ orchDir: tempOrchDir("herdr-hardening-"), settings: null }).settings);
+    emitAndNotify((value) => { emitted = value; }, [], event(), undefined, testServices({ orchDir: tempOrchDir("herdr-hardening-"), settings: null }).settings, undefined, (name) => process.env[name]);
     expect(emitted?.space).toBe("space");
     expect(emitted?.agent).toBe("space/agent-p9");
     expect(emitted?.agent).not.toContain("p9:");

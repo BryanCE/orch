@@ -28,7 +28,7 @@ describe("Claude plugin files", () => {
   test("resolves marketplace and user settings paths", () => {
     expect(claudeMarketplaceDir(orchDir)).toBe(join("/tmp/orch", "claude"));
     expect(claudeMarketplaceFile(orchDir)).toBe(join("/tmp/orch", "claude", ".claude-plugin", "marketplace.json"));
-    expect(claudeUserSettingsPath()).toBe(expandHome("~/.claude/settings.json"));
+    expect(claudeUserSettingsPath((name) => process.env[name])).toBe(expandHome("~/.claude/settings.json", (name) => process.env[name]));
     expect(claudeMarketplaceText()).toBe(`${JSON.stringify({ name: "orch", owner: { name: "orch" }, plugins: [{ name: "orch", source: "./plugin" }] }, null, 2)}\n`);
   });
 

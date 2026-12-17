@@ -151,7 +151,7 @@ describe("notification and presence event formatting", () => {
     const originalFetch = globalThis.fetch;
     globalThis.fetch = fakeFetch((value) => { body = value; });
     try {
-      const delivered = await deliver(rootOrchDir, testServices({ orchDir: rootOrchDir, settings: {} }).settings.current(), { id: "webhook", on: ["done"], url: "https://example.test/hook" }, event());
+      const delivered = await deliver(rootOrchDir, testServices({ orchDir: rootOrchDir, settings: {} }).settings.current(), { id: "webhook", on: ["done"], url: "https://example.test/hook" }, event(), (name) => process.env[name]);
       expect(delivered).toBe(true);
     } finally {
       globalThis.fetch = originalFetch;

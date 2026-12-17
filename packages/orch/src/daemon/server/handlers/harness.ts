@@ -20,12 +20,12 @@ export async function harnessCatalogues(state: DaemonState, params: ParamsOf<"ha
   return {
     catalogues: await Promise.all(params.harnesses.map(async (id) => {
       const adapter = resolveAdapter(id);
-      const suggested = adapter.defaultModel?.defaultModelString() ?? null;
+      const suggested = adapter.defaultModel?.defaultModelString(state.services.machine.getenv) ?? null;
       const compaction = adapter.compaction !== null;
       const signIn = adapter.install.signIn ?? null;
       try {
         if (adapter.modelWarm) await adapter.modelWarm.warmModels(models);
-        return { id, models: [...adapter.models?.listModels(models) ?? []], suggested, compaction, signIn, error: null };
+        return { id, models: [...adapter.models?.listModels(models, state.services.machine.getenv) ?? []], suggested, compaction, signIn, error: null };
       } catch (error: unknown) {
         const message = errorMessage(error);
         logger.error("models.catalogue-failed", { adapter: id, error: message });
@@ -48,5 +48,5 @@ export async function refreshCatalogues(state: DaemonState, params: ParamsOf<"ca
  *  calls this right after it wrote the file, before orchd's watcher has seen the edit. */
 export function syncHarnessFiles(state: DaemonState): ResultOf<"harness-files-sync"> {
   state.services.settingsHandler.reload();
-  return { written: syncAdapterSettingsFiles(state.directory, globalSettings(state)) };
+  return { written: syncAdapterSettingsFiles(state.directory, globalSettings(state), state.services.machine.getenv) };
 }

@@ -23,6 +23,7 @@ import { editSigner } from "./signer.ts";
 import type { HarnessOffers } from "../../setup/composition.ts";
 import { asBrowsing, cancelEdit, editTarget, localRefusal, refocusVisible, resetFocused, stepFocus, toggleAgentWritable, type Session } from "./state.ts";
 import { commitAndFlush, commitPick } from "./save.ts";
+import type { Machine } from "../../machine.ts";
 
 type BrowseOutcome = "open" | "again" | "quit";
 
@@ -94,7 +95,7 @@ function browseKey(session: Session, char: string | undefined, info: Key): void 
 }
 
 /** One browsing prompt: navigate, search, reset — until Enter opens or Escape/ctrl+c leaves. */
-export async function browseOnce(session: Session): Promise<BrowseOutcome> {
+export async function browseOnce(session: Session, getenv: Machine["getenv"]): Promise<BrowseOutcome> {
   session.terminal.output.write(CLEAR_SCREEN);
   const prompt = new Prompt<undefined>({
     ...session.terminal,
@@ -115,7 +116,7 @@ export async function browseOnce(session: Session): Promise<BrowseOutcome> {
   if (session.queued !== null) {
     const queued = session.queued;
     session.queued = null;
-    await (queued === "reset" ? resetFocused(session) : toggleAgentWritable(session));
+    await (queued === "reset" ? resetFocused(session, getenv) : toggleAgentWritable(session, getenv));
     return "again";
   }
   if (session.filterKeySpent) {
@@ -128,18 +129,18 @@ export async function browseOnce(session: Session): Promise<BrowseOutcome> {
   return "again";
 }
 
-async function editChoice(session: Session, editing: EditingState, choices: readonly string[]): Promise<void> {
-  return commitPick(session, editing, await askChoice(session, choices, typeof editing.draft === "string" ? editing.draft : undefined));
+async function editChoice(session: Session, editing: EditingState, choices: readonly string[], getenv: Machine["getenv"]): Promise<void> {
+  return commitPick(session, editing, await askChoice(session, choices, typeof editing.draft === "string" ? editing.draft : undefined), getenv);
 }
 
-async function editMulti(session: Session, editing: EditingState, choices: readonly string[]): Promise<void> {
+async function editMulti(session: Session, editing: EditingState, choices: readonly string[], getenv: Machine["getenv"]): Promise<void> {
   const current = Array.isArray(editing.draft)
     ? editing.draft.filter((value): value is string => typeof value === "string")
     : [];
-  return commitPick(session, editing, await askMulti(session, choices, current));
+  return commitPick(session, editing, await askMulti(session, choices, current), getenv);
 }
 
-async function editText(session: Session, editing: EditingState): Promise<void> {
+async function editText(session: Session, editing: EditingState, getenv: Machine["getenv"]): Promise<void> {
   session.terminal.output.write(CLEAR_SCREEN);
   const spec = editing.focused.spec;
   const prompt = new TextPrompt({
@@ -157,7 +158,7 @@ async function editText(session: Session, editing: EditingState): Promise<void> 
   if (isCancel(answer)) return cancelEdit(session, editing);
   const parsed = parseSettingValue(spec, submittedText(prompt, answer));
   if (!parsed.ok) return cancelEdit(session, editing, `${spec.key}: ${parsed.reason}`);
-  return commitAndFlush(session, editing, parsed.value);
+  return commitAndFlush(session, editing, parsed.value, getenv);
 }
 
 /** Open the focused row on the value this editor's file gives it, or say why it does not open. */
@@ -175,16 +176,16 @@ export function openFocused(session: Session): EditingState | undefined {
 }
 
 /** Run the picker a shaped kind calls for: each one asks for its value its own way. */
-function editShaped(session: Session, offers: HarnessOffers, opened: EditingState, kind: Extract<SettingKind, { kind: "sinks" | "models" | "compaction" | "lineup" | "prompt" | "signer" }>): Promise<void> {
+function editShaped(session: Session, offers: HarnessOffers, opened: EditingState, kind: Extract<SettingKind, { kind: "sinks" | "models" | "compaction" | "lineup" | "prompt" | "signer" }>, getenv: Machine["getenv"]): Promise<void> {
   switch (kind.kind) {
     case "sinks":
-      return editSinks(session, opened, kind);
+      return editSinks(session, opened, kind, getenv);
     case "models":
       return editModels(session, offers, opened);
     case "compaction":
-      return editCompaction(session, offers, opened);
+      return editCompaction(session, offers, opened, getenv);
     case "lineup":
-      return editLineup(session, offers, opened);
+      return editLineup(session, offers, opened, getenv);
     case "prompt":
       return editPrompt(session);
     case "signer":
@@ -197,22 +198,22 @@ function editShaped(session: Session, offers: HarnessOffers, opened: EditingStat
 }
 
 /** Open the focused setting and run the edit interaction its declared kind calls for. */
-export async function editFocused(session: Session, offers: HarnessOffers): Promise<void> {
+export async function editFocused(session: Session, offers: HarnessOffers, getenv: Machine["getenv"]): Promise<void> {
   const opened = openFocused(session);
   if (opened === undefined) return;
   const kind = opened.focused.spec.type;
   switch (kind.kind) {
     case "boolean":
-      return commitAndFlush(session, opened, opened.draft !== true);
+      return commitAndFlush(session, opened, opened.draft !== true, getenv);
     case "choice":
-      return editChoice(session, opened, kind.choices);
+      return editChoice(session, opened, kind.choices, getenv);
     case "multi":
-      return editMulti(session, opened, kind.choices);
+      return editMulti(session, opened, kind.choices, getenv);
     case "number":
     case "text":
     case "list":
-      return editText(session, opened);
+      return editText(session, opened, getenv);
     default:
-      return editShaped(session, offers, opened, kind);
+      return editShaped(session, offers, opened, kind, getenv);
   }
 }

@@ -15,9 +15,9 @@ const event: NotifyEvent = { host: TEST_HOST, key: "k", agent: null, tab: null, 
 describe("notification routing", () => {
   test("an excluded state does not invoke its notifier", async () => {
     let delivered = false;
-    const webhook = createBuiltinNotifiers().find((notifier) => notifier.id === "webhook");
+    const webhook = createBuiltinNotifiers((name) => process.env[name]).find((notifier) => notifier.id === "webhook");
     if (!webhook) throw new Error("webhook notifier missing");
-    const registry = createNotifierRegistry(orchDir(), settings(), [{ ...webhook, available: () => true, deliver: () => { delivered = true; return Promise.resolve(true); } }]);
+    const registry = createNotifierRegistry(orchDir(), settings(), (name) => process.env[name], [{ ...webhook, available: () => true, deliver: () => { delivered = true; return Promise.resolve(true); } }]);
     expect(await registry.deliver({ id: "webhook", on: ["error"], url: "https://example.test" }, event)).toBe(true);
     expect(delivered).toBe(false);
   });

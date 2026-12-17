@@ -73,7 +73,7 @@ function fromOperator(near: NearOrchd, text: string): string {
 
 /** The harness reports its state to the far orchd, over that orchd's socket. */
 function report(far: HeldFar, key: string, state: AgentState): Promise<unknown> {
-  return rpcCall(far.orchDir, "report-status", { key, status: { state } }, SETTINGS_DEFAULTS.daemon.request_timeout_ms);
+  return rpcCall(far.orchDir, "report-status", { key, status: { state } }, SETTINGS_DEFAULTS.daemon.request_timeout_ms, (name) => process.env[name]);
 }
 
 /** Resolves once the PTY has been typed `text`. */

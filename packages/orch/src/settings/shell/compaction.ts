@@ -6,6 +6,7 @@ import { parseNumberSetting } from "../parse.ts";
 import { askChoice, askValue } from "./ask.ts";
 import { cancelEdit, editTarget, type Session } from "./state.ts";
 import { commitAndFlush } from "./save.ts";
+import type { Machine } from "../../machine.ts";
 
 const TOKENS = { kind: "number", whole: true, min: 1 } as const;
 const HARNESS_DEFAULT = "harness default";
@@ -57,7 +58,7 @@ async function pickModel(session: Session, models: ReadonlyMap<string, string[]>
 
 /** Pick a harness that takes a compaction point, one of its models, then the token count.
  *  An empty count drops the pair, so that model launches on the harness's own default. */
-export async function editCompaction(session: Session, offers: HarnessOffers, editing: EditingState): Promise<void> {
+export async function editCompaction(session: Session, offers: HarnessOffers, editing: EditingState, getenv: Machine["getenv"]): Promise<void> {
   const current = editTarget(session).current();
   const table = current.workers.compact_at_tokens;
   const enabled = current.enabled.adapters;
@@ -72,5 +73,5 @@ export async function editCompaction(session: Session, offers: HarnessOffers, ed
   if (model === null) return cancelEdit(session, editing);
   const typed = await askValue(session, `${id} ${model} compacts at (tokens, empty for ${HARNESS_DEFAULT})`, String(recorded[model] ?? ""), undefined, tokensRefusal);
   if (typed === null) return cancelEdit(session, editing);
-  return commitAndFlush(session, editing, withPair(table, id, model, typed.trim() ? Number(typed.trim()) : null));
+  return commitAndFlush(session, editing, withPair(table, id, model, typed.trim() ? Number(typed.trim()) : null), getenv);
 }

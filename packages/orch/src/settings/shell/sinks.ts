@@ -7,6 +7,7 @@ import { multiOverlay, SINKS_KEYBAR } from "../view.ts";
 import { askMulti, askValue, promptFrame } from "./ask.ts";
 import { cancelEdit, type Session } from "./state.ts";
 import { commitAndFlush } from "./save.ts";
+import type { Machine } from "../../machine.ts";
 
 type SinksKind = Extract<SettingKind, { kind: "sinks" }>;
 
@@ -162,7 +163,7 @@ async function fillCheckedSinks(session: Session, kind: SinksKind, pick: SinkPic
 
 /** Check the sinks to deliver through, set what each one carries, and choose when each
  *  fires. `e` edits the focused sink's value, `w` its states; nothing is written until enter. */
-export async function editSinks(session: Session, editing: EditingState, kind: SinksKind): Promise<void> {
+export async function editSinks(session: Session, editing: EditingState, kind: SinksKind, getenv: Machine["getenv"]): Promise<void> {
   const pick = initialPick(kind, editing.draft);
   for (;;) {
     const outcome = await pickSinks(session, kind, pick);
@@ -176,6 +177,6 @@ export async function editSinks(session: Session, editing: EditingState, kind: S
       continue;
     }
     if (!await fillCheckedSinks(session, kind, pick)) continue;
-    return commitAndFlush(session, editing, pickedSinks(kind, pick));
+    return commitAndFlush(session, editing, pickedSinks(kind, pick), getenv);
   }
 }

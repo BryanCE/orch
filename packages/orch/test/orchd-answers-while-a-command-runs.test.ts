@@ -9,6 +9,7 @@ import { recordingLogger } from "./helpers/logger.ts";
 import { daemonStatusFixture, stubRpcHandlers } from "./helpers/rpc-handlers.ts";
 import { removeTempDir, tempOrchDir } from "./helpers/tempdir.ts";
 import { TEST_HERE } from "./helpers/host.ts";
+import { TEST_BOOT } from "./helpers/daemon-state.ts";
 
 const servers: RpcServer[] = [];
 const dirs: OrchDir[] = [];
@@ -32,9 +33,9 @@ test("orchd answers a request while another request runs a slow command", async 
       if (calls === 1) await runTool(process.execPath, SLOW_COMMAND, ONCE);
       return daemonStatusFixture();
     },
-  }), { now: Date.now, logger: recordingLogger().logger }));
+  }), { codeHash: TEST_BOOT.codeHash, now: Date.now, logger: recordingLogger().logger }, (name) => process.env[name]));
   const ask = async (name: string): Promise<void> => {
-    await rpcCall(dir, "daemon-status", undefined, SETTINGS_DEFAULTS.daemon.request_timeout_ms);
+    await rpcCall(dir, "daemon-status", undefined, SETTINGS_DEFAULTS.daemon.request_timeout_ms, (name) => process.env[name]);
     answered.push(name);
   };
 

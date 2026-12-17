@@ -16,17 +16,18 @@ import { stubRpcHandlers } from "./helpers/rpc-handlers.ts";
 import { recordingLogger } from "./helpers/logger.ts";
 import { removeTempDir, tempOrchDir } from "./helpers/tempdir.ts";
 import { TEST_HERE } from "./helpers/host.ts";
+import { TEST_BOOT } from "./helpers/daemon-state.ts";
 
 const dirs: OrchDir[] = [];
 const servers: RpcServer[] = [];
 
 /** One await-pushes call through the client every CLI command uses. */
 function awaitPushes(dir: OrchDir, params: ParamsOf<"await-pushes">): Promise<ResultOf<"await-pushes">> {
-  return rpcCall(dir, "await-pushes", params, SETTINGS_DEFAULTS.daemon.request_timeout_ms);
+  return rpcCall(dir, "await-pushes", params, SETTINGS_DEFAULTS.daemon.request_timeout_ms, (name) => process.env[name]);
 }
 
 async function start(dir: OrchDir, onBridgeAttached?: (key: string) => void): Promise<RpcServer> {
-  const server = await startRpcServer(TEST_HERE, dir, stubRpcHandlers(), { now: Date.now, logger: recordingLogger().logger, onBridgeAttached });
+  const server = await startRpcServer(TEST_HERE, dir, stubRpcHandlers(), { codeHash: TEST_BOOT.codeHash, now: Date.now, logger: recordingLogger().logger, onBridgeAttached }, (name) => process.env[name]);
   servers.push(server);
   return server;
 }
@@ -48,7 +49,7 @@ describe("await-pushes", () => {
     await start(dir);
     const caller = { launch: mintAgentId(), session: null, pid: process.pid };
     expect(await awaitPushes(dir, { watch: { caller }, waitMs: 50 })).toEqual({
-      place: { seq: 0, log: eventLogId(dir, Date.now()) }, deliveries: [], monitor: [],
+      place: { seq: 0, log: eventLogId(dir, Date.now(), TEST_BOOT.codeHash) }, deliveries: [], monitor: [],
     });
   });
 

@@ -44,7 +44,7 @@ describe("status rendering has one row shape and one table renderer", () => {
   test("task and last text use the same spelling in the row and table cell", () => {
     const directory = tempOrchDir("orch-status-row-shape-");
     tempDirs.push(directory);
-    const statusRow = statusRowFromEntity(entityWithQuestion(), new Map(), fleetLeaseFacts(TEST_HERE, directory, new Map()), () => undefined, () => undefined, () => null, directory, null);
+    const statusRow = statusRowFromEntity(entityWithQuestion(), new Map(), fleetLeaseFacts(TEST_HERE, directory, new Map()), () => undefined, () => undefined, () => null, directory, null, (name) => process.env[name]);
     const table = renderStatusTable(fleetFixture([statusRow]), { showSpace: false, showOwner: false, showBranch: false }, { host: false, columns: new Set() }, 0);
     expect(statusRow.task).toBe("Q: approve");
     expect(table).toContain("Q: approve");
@@ -71,7 +71,7 @@ describe("status rendering has one row shape and one table renderer", () => {
       seedStatus(root, key, { agent: "pi", state: "idle" });
     }
     const settings = testServices({ orchDir: root, settings: {} }).settings.current();
-    const fleet = await buildFleetStatus(TEST_HERE, settings, { directory: root, caller: null });
+    const fleet = await buildFleetStatus(TEST_HERE, settings, { directory: root, caller: null }, (name) => process.env[name]);
     expect(fleet.rows).toHaveLength(3);
     expect(fleet.names).toEqual({
       agents: { fleet00001: "fleet00001", fleet00002: "fleet00002", fleet00003: "fleet00003" },

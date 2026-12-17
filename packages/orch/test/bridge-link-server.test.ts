@@ -20,6 +20,7 @@ import { stubRpcHandlers } from "./helpers/rpc-handlers.ts";
 import { recordingLogger } from "./helpers/logger.ts";
 import { until } from "./helpers/until.ts";
 import { TEST_HERE } from "./helpers/host.ts";
+import { TEST_BOOT } from "./helpers/daemon-state.ts";
 
 const originalOrchDir = process.env.ORCH_DIR;
 const directories: OrchDir[] = [];
@@ -68,7 +69,7 @@ async function start(onBridgeAttached?: (key: string) => void, logger: Logger = 
   const directory = directories[directories.length - 1]!;
   const server = await startRpcServer(TEST_HERE, directory, stubRpcHandlers({
     attach: () => ({ attached: true, open: 1 }),
-  }), { now: Date.now, onBridgeAttached, logger });
+  }), { codeHash: TEST_BOOT.codeHash, now: Date.now, onBridgeAttached, logger }, (name) => process.env[name]);
   servers.push(server);
   return server;
 }

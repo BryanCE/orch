@@ -26,7 +26,7 @@ export function spaceListing(directory: OrchDir, params: { readonly target: stri
 
 /** The plexer the caller works in, which settings name, and its home role when it composes one. */
 function homePlexer(state: DaemonState): { readonly id: string; readonly home: SpaceHomeRole | null } {
-  const backend = selectBackend(null, globalSettings(state));
+  const backend = selectBackend(null, globalSettings(state), state.services.machine.getenv);
   return { id: backend.id, home: backend.spaceHome };
 }
 

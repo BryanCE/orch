@@ -33,7 +33,7 @@ function setup(settings: Record<string, unknown> = {}) {
     install,
     project,
     local: () => projectSettingsManager(project, install, (file) => projectSettingsStorage(file, Date.now)),
-    read: () => appendedEntries(projectSettings(project, install), install.file),
+    read: () => appendedEntries(projectSettings(project, install), install.file, (name) => process.env[name]),
   };
 }
 
@@ -90,8 +90,8 @@ describe("appendedEntries", () => {
 describe("prompt entries", () => {
   test("add appends each entry to the global file and keeps the earlier ones", () => {
     const { orchDir, install, read } = setup();
-    addPromptEntry(install, entryOf("Never pass --model."));
-    const listed = addPromptEntry(install, entryOf("Never pass --harness."));
+    addPromptEntry(install, entryOf("Never pass --model."), (name) => process.env[name]);
+    const listed = addPromptEntry(install, entryOf("Never pass --harness."), (name) => process.env[name]);
     expect(plain(listed.entries)).toEqual(["Never pass --model.", "Never pass --harness."]);
     expect(readFileSync(path.join(orchDir, "APPEND_SYSTEM.md"), "utf8")).toBe("Never pass --model.\n\nNever pass --harness.\n");
     expect(plain(read())).toEqual(["Never pass --model.", "Never pass --harness."]);
@@ -99,27 +99,27 @@ describe("prompt entries", () => {
 
   test("an entry the level already holds is not added again", () => {
     const { install } = setup();
-    addPromptEntry(install, entryOf("Never pass --model."));
-    expect(plain(addPromptEntry(install, entryOf("  Never pass --model.  ")).entries)).toEqual(["Never pass --model."]);
+    addPromptEntry(install, entryOf("Never pass --model."), (name) => process.env[name]);
+    expect(plain(addPromptEntry(install, entryOf("  Never pass --model.  "), (name) => process.env[name]).entries)).toEqual(["Never pass --model."]);
   });
 
   test("an entry's blank lines are dropped, so it reads back as one entry", () => {
     const { install } = setup();
-    addPromptEntry(install, entryOf("Models:\n\n- use the defaults\n"));
-    expect(plain(promptEntries(install).entries)).toEqual(["Models:\n- use the defaults"]);
+    addPromptEntry(install, entryOf("Models:\n\n- use the defaults\n"), (name) => process.env[name]);
+    expect(plain(promptEntries(install, (name) => process.env[name]).entries)).toEqual(["Models:\n- use the defaults"]);
     expect(promptEntry(" \n\n ")).toBeNull();
   });
 
   test("a multi-line entry stays one entry", () => {
     const { install } = setup();
-    addPromptEntry(install, entryOf("Models:\n- use the defaults"));
-    addPromptEntry(install, entryOf("Tabs: one per area."));
-    expect(plain(promptEntries(install).entries)).toEqual(["Models:\n- use the defaults", "Tabs: one per area."]);
+    addPromptEntry(install, entryOf("Models:\n- use the defaults"), (name) => process.env[name]);
+    addPromptEntry(install, entryOf("Tabs: one per area."), (name) => process.env[name]);
+    expect(plain(promptEntries(install, (name) => process.env[name]).entries)).toEqual(["Models:\n- use the defaults", "Tabs: one per area."]);
   });
 
   test("a local add lands in the project's file and leaves the global one", () => {
     const { orchDir, project, local, read } = setup();
-    addPromptEntry(local(), entryOf("Project rule."));
+    addPromptEntry(local(), entryOf("Project rule."), (name) => process.env[name]);
     expect(readFileSync(path.join(project, ".orch", "APPEND_SYSTEM.md"), "utf8")).toBe("Project rule.\n");
     expect(existsSync(path.join(orchDir, "APPEND_SYSTEM.md"))).toBe(false);
     expect(plain(read())).toEqual(["Project rule."]);
@@ -127,29 +127,29 @@ describe("prompt entries", () => {
 
   test("remove drops the numbered entry and keeps the rest in order", () => {
     const { install } = setup();
-    for (const text of ["One.", "Two.", "Three."]) addPromptEntry(install, entryOf(text));
-    expect(plain(removePromptEntry(install, 2).entries)).toEqual(["One.", "Three."]);
+    for (const text of ["One.", "Two.", "Three."]) addPromptEntry(install, entryOf(text), (name) => process.env[name]);
+    expect(plain(removePromptEntry(install, 2, (name) => process.env[name]).entries)).toEqual(["One.", "Three."]);
   });
 
   test("remove refuses a number the list does not have", () => {
     const { install } = setup();
-    addPromptEntry(install, entryOf("One."));
-    expect(() => removePromptEntry(install, 2)).toThrow("it holds 1");
-    expect(() => removePromptEntry(install, 0)).toThrow("No prompt entry 0");
+    addPromptEntry(install, entryOf("One."), (name) => process.env[name]);
+    expect(() => removePromptEntry(install, 2, (name) => process.env[name])).toThrow("it holds 1");
+    expect(() => removePromptEntry(install, 0, (name) => process.env[name])).toThrow("No prompt entry 0");
   });
 
   test("removing the last entry deletes orch's own file", () => {
     const { orchDir, install } = setup();
-    addPromptEntry(install, entryOf("One."));
-    removePromptEntry(install, 1);
+    addPromptEntry(install, entryOf("One."), (name) => process.env[name]);
+    removePromptEntry(install, 1, (name) => process.env[name]);
     expect(existsSync(path.join(orchDir, "APPEND_SYSTEM.md"))).toBe(false);
   });
 
   test("a local clear drops the project's entries, and the global ones apply again", () => {
     const { install, project, local, read } = setup();
-    addPromptEntry(install, entryOf("Global rule."));
-    addPromptEntry(local(), entryOf("Project rule."));
-    expect(plain(clearPromptEntries(local()).entries)).toEqual([]);
+    addPromptEntry(install, entryOf("Global rule."), (name) => process.env[name]);
+    addPromptEntry(local(), entryOf("Project rule."), (name) => process.env[name]);
+    expect(plain(clearPromptEntries(local(), (name) => process.env[name]).entries)).toEqual([]);
     expect(existsSync(path.join(project, ".orch", "APPEND_SYSTEM.md"))).toBe(false);
     expect(plain(read())).toEqual(["Global rule."]);
   });
@@ -158,8 +158,8 @@ describe("prompt entries", () => {
     const { install, project, local, read } = setup();
     const own = path.join(project, "notes.md");
     writeText(own, "my notes");
-    writeRegisteredSetting(local(), APPEND_SYSTEM_KEY, own);
-    clearPromptEntries(local());
+    writeRegisteredSetting(local(), APPEND_SYSTEM_KEY, own, (name) => process.env[name]);
+    clearPromptEntries(local(), (name) => process.env[name]);
     expect(projectSettings(project, install).values?.orchs?.append_system_prompt).toBeUndefined();
     expect(readFileSync(own, "utf8")).toBe("my notes");
     expect(plain(read())).toEqual([]);
@@ -169,33 +169,33 @@ describe("prompt entries", () => {
 describe("the orchs.append_system_prompt key", () => {
   test("text is one more entry", () => {
     const { install } = setup();
-    writeRegisteredSetting(install, APPEND_SYSTEM_KEY, "Never pass --model.");
-    writeRegisteredSetting(install, APPEND_SYSTEM_KEY, "Never pass --harness.");
-    expect(plain(promptEntries(install).entries)).toEqual(["Never pass --model.", "Never pass --harness."]);
+    writeRegisteredSetting(install, APPEND_SYSTEM_KEY, "Never pass --model.", (name) => process.env[name]);
+    writeRegisteredSetting(install, APPEND_SYSTEM_KEY, "Never pass --harness.", (name) => process.env[name]);
+    expect(plain(promptEntries(install, (name) => process.env[name]).entries)).toEqual(["Never pass --model.", "Never pass --harness."]);
   });
 
   test("an existing file becomes the setting as an absolute path, and later text adds to it", () => {
     const { install, project, local, read } = setup();
     const own = path.join(project, "notes.md");
     writeText(own, "my notes");
-    writeRegisteredSetting(local(), APPEND_SYSTEM_KEY, own);
+    writeRegisteredSetting(local(), APPEND_SYSTEM_KEY, own, (name) => process.env[name]);
     expect(projectSettings(project, install).values?.orchs?.append_system_prompt).toBe(own);
-    writeRegisteredSetting(local(), APPEND_SYSTEM_KEY, "New rule text.");
+    writeRegisteredSetting(local(), APPEND_SYSTEM_KEY, "New rule text.", (name) => process.env[name]);
     expect(readFileSync(own, "utf8")).toBe("my notes\n\nNew rule text.\n");
     expect(plain(read())).toEqual(["my notes", "New rule text."]);
   });
 
   test("--clear drops every entry the level adds", () => {
     const { orchDir, install } = setup();
-    writeRegisteredSetting(install, APPEND_SYSTEM_KEY, "Never pass --model.");
-    clearRegisteredSetting(install, APPEND_SYSTEM_KEY);
+    writeRegisteredSetting(install, APPEND_SYSTEM_KEY, "Never pass --model.", (name) => process.env[name]);
+    clearRegisteredSetting(install, APPEND_SYSTEM_KEY, (name) => process.env[name]);
     expect(existsSync(path.join(orchDir, "APPEND_SYSTEM.md"))).toBe(false);
-    expect(plain(promptEntries(install).entries)).toEqual([]);
+    expect(plain(promptEntries(install, (name) => process.env[name]).entries)).toEqual([]);
   });
 
   test("one word that names no file is refused", () => {
     const { install } = setup();
-    expect(() => writeRegisteredSetting(install, APPEND_SYSTEM_KEY, "typo.md")).toThrow("names no file");
+    expect(() => writeRegisteredSetting(install, APPEND_SYSTEM_KEY, "typo.md", (name) => process.env[name])).toThrow("names no file");
   });
 });
 
@@ -204,17 +204,17 @@ describe("namePromptFile", () => {
     const { project, local, read } = setup();
     const own = path.join(project, "rules.md");
     writeText(own, "my rule");
-    namePromptFile(local(), promptPath(project, own));
-    addPromptEntry(local(), entryOf("Another rule."));
+    namePromptFile(local(), promptPath(project, own, (name) => process.env[name]));
+    addPromptEntry(local(), entryOf("Another rule."), (name) => process.env[name]);
     expect(plain(read())).toEqual(["my rule", "Another rule."]);
   });
 
   test("a missing file is made empty, becomes the level's file, and takes the next entry", () => {
     const { project, local, read } = setup();
     const own = path.join(project, "notes", "rules.md");
-    namePromptFile(local(), promptPath(project, own));
+    namePromptFile(local(), promptPath(project, own, (name) => process.env[name]));
     expect(readFileSync(own, "utf8")).toBe("");
-    addPromptEntry(local(), entryOf("First rule."));
+    addPromptEntry(local(), entryOf("First rule."), (name) => process.env[name]);
     expect(readFileSync(own, "utf8")).toBe("First rule.\n");
     expect(plain(read())).toEqual(["First rule."]);
   });

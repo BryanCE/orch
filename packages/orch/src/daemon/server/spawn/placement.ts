@@ -27,6 +27,7 @@ import type { HomeSubject } from "../../../types/backend.ts";
 import type { AgentWorktree } from "../../../types/worktree.ts";
 import { localAgentPlan, type LocalSpawnAgentPlan, type SpawnSettings } from "./plan.ts";
 import type { Here } from "../../../protocol/shapes/host.ts";
+import type { Machine } from "../../../machine.ts";
 
 /** Lines a spawn reports to whoever asked for it, in the order they happened: warnings about an
  *  agent that did not come up, and why a launch went headless. */
@@ -210,9 +211,9 @@ export interface AgentWorkspace {
 
 /** Make the agent's workspace and have its harness trust it. A worktree is a
  *  directory no harness has seen, so every launch path comes through here. */
-export function prepareWorkspace(from: string, intent: WorktreeIntent | null, name: string, adapter: AgentAdapter): AgentWorkspace {
+export function prepareWorkspace(from: string, intent: WorktreeIntent | null, name: string, adapter: AgentAdapter, getenv: Machine["getenv"]): AgentWorkspace {
   const workspace = intent === null ? { cwd: from, worktree: undefined } : createAgentWorktree(intent, from, name);
-  adapter.workspaceTrust?.preTrustWorkspace(workspace.cwd);
+  adapter.workspaceTrust?.preTrustWorkspace(workspace.cwd, getenv);
   return workspace;
 }
 
@@ -228,7 +229,7 @@ async function placeAgent(services: DaemonContext, settings: SpawnSettings, plan
   const { space, workspace, group } = place;
   const name = plan.name;
   const adapter = resolveAdapterOrDie(plan.adapter);
-  const { cwd, worktree } = prepareWorkspace(settings.cwd, settings.worktree, name, adapter);
+  const { cwd, worktree } = prepareWorkspace(settings.cwd, settings.worktree, name, adapter, services.machine.getenv);
   try {
     return await tileAgentIntoGroup(services, {
     prepareTerminal,
@@ -295,8 +296,8 @@ export async function findGroupInSpace(backend: Backend, workspace: string | und
  * what the human grants. Outside every plexer, with none chosen, the default is
  * headless: a plexer orch only probed is a window nobody asked for.
  */
-export function spawnBackend(logger: Logger, settings: Pick<SpawnSettings, "backend" | "space" | "backendChosen">, callerPlexer: string | null, notes: SpawnNotes): Backend {
-  const backend = resolveBackend({ configured: settings.backend });
+export function spawnBackend(logger: Logger, settings: Pick<SpawnSettings, "backend" | "space" | "backendChosen">, callerPlexer: string | null, notes: SpawnNotes, getenv: Machine["getenv"]): Backend {
+  const backend = resolveBackend({ configured: settings.backend }, getenv);
   if (!backend.groupHome || settings.space !== null) return backend;
   if (callerPlexer === backend.id) return backend;
   if (settings.backendChosen && backend.spaceHome) return backend;

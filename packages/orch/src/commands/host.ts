@@ -261,7 +261,7 @@ export async function cmdHost(services: Services, args: string[]): Promise<void>
       origin: pinnedOrigin(invocation),
       logger: services.logger,
       connectTimeoutMs: services.settings.current().links.request_timeout_ms,
-    });
+    }, services.machine.getenv, services.machine.environ);
     default:
       if (invocation.positional.length) throw usageError(invocation);
       return listHosts(services, json);

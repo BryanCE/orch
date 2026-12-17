@@ -18,6 +18,7 @@ import { pinModels } from "./models.ts";
 import { agentCameUp } from "./up.ts";
 import type { SpawnRequest } from "./flags.ts";
 import type { SpawnOutput } from "../../protocol/output/fleet.ts";
+import type { Machine } from "../../machine.ts";
 
 /** What orchd answered a spawn that launched. */
 export type Spawned = Extract<ResultOf<"spawn">, { outcome: "spawned" }>;
@@ -99,8 +100,8 @@ export function writeNotes(notes: readonly string[]): void {
  *  orchd are UNMANAGED: no message, model pin, or result reaches them, and printing
  *  "Spawned N agent(s)" over that silence is what sent an operator dispatching into a
  *  fleet that answered nothing. Null when orchd answers. */
-async function reportControlPlaneOutage(orchDir: OrchDir, logger: Logger, placementCount: number): Promise<string | null> {
-  const outage = await daemonOutage(orchDir);
+async function reportControlPlaneOutage(orchDir: OrchDir, logger: Logger, placementCount: number, getenv: Machine["getenv"]): Promise<string | null> {
+  const outage = await daemonOutage(orchDir, getenv);
   if (!outage) return null;
   logger.error("spawn.control-plane-unreachable", { panes: placementCount, error: outage });
   process.stdout.write(`CONTROL PLANE UNREACHABLE - ${placementCount} pane(s) are UNMANAGED: ${outage}\n`);
@@ -158,7 +159,7 @@ export async function reportSpawnResults(services: DaemonClient, self: CallerSel
   for (const group of pinnable) warnUnregisteredAgents(logger, group.agents, group.up);
   const warnings = await pinModels(services, logger, pinnable.flatMap((group) => group.up.map((agent) => ({ ...agent, startup: group.startup }))));
   const dispatches = await dispatchSpawnPrompts(services, self, request, created);
-  const outage = warnings.length ? await reportControlPlaneOutage(services.orchDir, logger, created.length) : null;
+  const outage = warnings.length ? await reportControlPlaneOutage(services.orchDir, logger, created.length, services.machine.getenv) : null;
   if (request.json) {
     const output: SpawnOutput = {
       backend: spawned.backend,

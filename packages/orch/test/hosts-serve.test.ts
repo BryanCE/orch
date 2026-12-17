@@ -98,13 +98,13 @@ describe("a far orchd's peer methods", () => {
   test("answer only a connection that said hello with this orchd's token", async () => {
     const far = await startFarOrchd(GREETING);
     fars.push(far);
-    const socket = await connectDaemon(far.orchDir, 1_000);
+    const socket = await connectDaemon(far.orchDir, 1_000, (name) => process.env[name]);
     const { answer } = collectLines(socket);
     socket.write(encodeRequest(1, "peer-alive", { processes: [] }));
     socket.write(encodeRequest(2, "peer-hello", { origin: ORIGIN, token: "not-the-token" }));
     expect(await answer(1)).toMatchObject({ kind: "error", error: { code: "IDENTITY_REQUIRED" } });
     expect(await answer(2)).toMatchObject({ kind: "error", error: { code: "IDENTITY_REQUIRED" } });
-    const token = readFileSync(endpointPaths(far.orchDir).token, "utf8").trim();
+    const token = readFileSync(endpointPaths(far.orchDir, (name) => process.env[name]).token, "utf8").trim();
     socket.write(encodeRequest(3, "peer-hello", { origin: ORIGIN, token }));
     socket.write(encodeRequest(4, "peer-alive", { processes: [] }));
     expect(await answer(3)).toEqual({ kind: "reply", id: 3, result: GREETING });

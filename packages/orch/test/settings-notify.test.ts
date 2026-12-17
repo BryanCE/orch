@@ -119,7 +119,7 @@ describe("orch settings notify", () => {
       { id: "webhook", url: "https://example.test/hook", on: ["done"] },
       { id: "sound", on: ["blocked", "asking"] },
       { id: "command", command: "sh -c 'X=1 notify-send orch'" },
-    ]);
+    ], services.machine.getenv);
     expect(fileSettingsManager(root, Date.now).current().notify).toEqual([
       { id: "webhook", url: "https://example.test/hook", on: ["done"] },
       { id: "sound", on: ["blocked", "asking"] },
@@ -127,13 +127,13 @@ describe("orch settings notify", () => {
       { id: "command", command: "sh -c 'X=1 notify-send orch'" },
     ]);
 
-    writeRegisteredSetting(fileSettingsManager(root, Date.now), "notify", [{ id: "sound" }]);
+    writeRegisteredSetting(fileSettingsManager(root, Date.now), "notify", [{ id: "sound" }], services.machine.getenv);
     expect(fileSettingsManager(root, Date.now).current().notify).toEqual([{ id: "sound" }]);
   });
 
   test("the notify row refuses an unknown sink, a carrying sink with nothing to carry, and an unknown state", () => {
-    expect(() => writeRegisteredSetting(fileSettingsManager(root, Date.now), "notify", [{ id: "megaphone" }])).toThrow(/unknown notify sink "megaphone"/);
-    expect(() => writeRegisteredSetting(fileSettingsManager(root, Date.now), "notify", [{ id: "webhook" }])).toThrow(/webhook sink needs a url/);
-    expect(() => writeRegisteredSetting(fileSettingsManager(root, Date.now), "notify", [{ id: "sound", on: ["whenever"] }])).toThrow(/sound:/);
+    expect(() => writeRegisteredSetting(fileSettingsManager(root, Date.now), "notify", [{ id: "megaphone" }], services.machine.getenv)).toThrow(/unknown notify sink "megaphone"/);
+    expect(() => writeRegisteredSetting(fileSettingsManager(root, Date.now), "notify", [{ id: "webhook" }], services.machine.getenv)).toThrow(/webhook sink needs a url/);
+    expect(() => writeRegisteredSetting(fileSettingsManager(root, Date.now), "notify", [{ id: "sound", on: ["whenever"] }], services.machine.getenv)).toThrow(/sound:/);
   });
 });

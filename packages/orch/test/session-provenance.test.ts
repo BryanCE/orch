@@ -34,7 +34,7 @@ afterEach(() => {
 function claimDir(): OrchDir {
   const directory = tempOrchDir("orch-session-provenance-");
   dirs.push(directory);
-  const token = endpointPaths(directory).token;
+  const token = endpointPaths(directory, (name) => process.env[name]).token;
   mkdirSync(dirname(token), { recursive: true });
   writeFileSync(token, DAEMON_TOKEN, { mode: 0o600 });
   return directory;

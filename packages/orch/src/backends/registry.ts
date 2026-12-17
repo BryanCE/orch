@@ -5,6 +5,7 @@ import { tmuxBackend } from "./tmux/index.ts";
 import { orcaBackend } from "./orca/index.ts";
 import type { StdioKind } from "../types/form.ts";
 import type { Backend } from "../types/backend.ts";
+import type { Machine } from "../machine.ts";
 
 /** The environment that places an agent nowhere, which a daemon-owned launch
  *  runs on. Re-exported here so core
@@ -41,9 +42,9 @@ export function allBackends(): Backend[] {
 }
 
 /** Probe every registered backend without selecting one. */
-export function detectBackends(): ReadonlyMap<string, { detected: boolean; insideSession: boolean }> {
+export function detectBackends(getenv: Machine["getenv"]): ReadonlyMap<string, { detected: boolean; insideSession: boolean }> {
   return new Map<string, { detected: boolean; insideSession: boolean }>(allBackends().map((backend): [string, { detected: boolean; insideSession: boolean }] => [backend.id, {
-    detected: backend.isAvailable(),
+    detected: backend.isAvailable(getenv),
     insideSession: backend.isInsideSession(),
   }]));
 }
@@ -59,7 +60,7 @@ function validateBackend(id: string): Backend {
 }
 
 /** Resolve an explicitly selected, configured, or capability-probed backend. */
-export function resolveBackend(opts: { explicit?: string | null; configured?: string | null }): Backend {
+export function resolveBackend(opts: { explicit?: string | null; configured?: string | null }, getenv: Machine["getenv"]): Backend {
   if (opts.explicit !== undefined && opts.explicit !== null) return validateBackend(opts.explicit);
   if (opts.configured !== undefined && opts.configured !== null) return validateBackend(opts.configured);
   // WHERE THE CALLER SITS IS ENVIRONMENT (Rule 11) and never decides what orch
@@ -67,7 +68,7 @@ export function resolveBackend(opts: { explicit?: string | null; configured?: st
   // headless whenever the terminal was not itself inside a plexer: the caller
   // asked for a fleet it could watch and got agents with no place to appear.
   // Availability is the question — can this environment take an agent at all.
-  return allBackends().find((backend) => backend.groupHome !== null && backend.isAvailable()) ?? headlessBackend;
+  return allBackends().find((backend) => backend.groupHome !== null && backend.isAvailable(getenv)) ?? headlessBackend;
 }
 
 registerBackend(herdrBackend);

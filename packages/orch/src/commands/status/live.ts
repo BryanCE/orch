@@ -92,7 +92,7 @@ export function renderLiveStatus(
 export async function cmdStatusLive(services: Services, options: StatusOptions): Promise<void> {
   if (options.json) die("--live renders a terminal table; drop --json");
   if (process.stdout.isTTY !== true || process.stdin.isTTY !== true) die("--live needs a terminal");
-  await ensureDaemon(services.orchDir, services.logger);
+  await ensureDaemon(services.orchDir, services.logger, services.machine.getenv, services.machine.environ);
   await registerCaller(services);
   const self = await whoAmI(services);
   const caller = callerScope(self);
@@ -134,7 +134,7 @@ export async function cmdStatusLive(services: Services, options: StatusOptions):
   let subscription: EventSubscription | undefined;
   try {
     process.stdout.write(ENTER_ALT_SCREEN);
-    subscription = subscribeEvents(services.orchDir, { logger: services.logger, timeoutMs: services.settings.current().daemon.request_timeout_ms, reconnectBaseMs: services.settings.current().daemon.reconnect_base_ms, reconnectCapMs: services.settings.current().daemon.reconnect_cap_ms }, () => refresh());
+    subscription = subscribeEvents(services.orchDir, { logger: services.logger, timeoutMs: services.settings.current().daemon.request_timeout_ms, reconnectBaseMs: services.settings.current().daemon.reconnect_base_ms, reconnectCapMs: services.settings.current().daemon.reconnect_cap_ms }, () => refresh(), services.machine.getenv);
     process.stdin.setRawMode(true);
     process.stdin.resume();
     process.stdin.on("data", onKey);

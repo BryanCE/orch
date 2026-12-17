@@ -16,6 +16,7 @@ import type { AgentView } from "../../protocol/shapes/fleet.ts";
 import type { OrchDir } from "../../types/core.ts";
 import type { FleetStatus } from "../../protocol/shapes/fleet.ts";
 import type { Here } from "../../protocol/shapes/host.ts";
+import type { Machine } from "../../machine.ts";
 
 interface FleetStatusOptions {
   /** Lease facts already read by the caller; read here when absent. */
@@ -44,7 +45,7 @@ function processLookup(here: Here, directory: OrchDir, views: ReadonlyMap<string
   };
 }
 
-export async function buildFleetStatus(here: Here, settings: OrchSettings, options: FleetStatusOptions): Promise<FleetStatus> {
+export async function buildFleetStatus(here: Here, settings: OrchSettings, options: FleetStatusOptions, getenv: Machine["getenv"]): Promise<FleetStatus> {
   const directory = options.directory;
   const fleet = agentViewIndex(directory);
   const views = liveViews(fleet);
@@ -54,7 +55,7 @@ export async function buildFleetStatus(here: Here, settings: OrchSettings, optio
   const entities = sortEntities(await buildEntities(here, directory, settings));
   options.onPhase?.("entities");
   const asking = askingHostNames(directory);
-  const rows = entities.map((entity) => statusRowFromEntity(entity, views, leaseFacts, (id) => pendingQuestion(directory, id)?.question, processOf, (id) => asking.get(id) ?? null, directory, options.caller));
+  const rows = entities.map((entity) => statusRowFromEntity(entity, views, leaseFacts, (id) => pendingQuestion(directory, id)?.question, processOf, (id) => asking.get(id) ?? null, directory, options.caller, getenv));
   options.onPhase?.("rows");
   // Names come off the whole index: an ended spawner or holder is still named.
   const names = fleetNames(rows, fleet, settings.spaces);

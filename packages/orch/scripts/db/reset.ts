@@ -72,7 +72,7 @@ if (!isDryRun) {
 }
 
 const present = STORE_FILES.filter((file) => existsSync(file));
-const daemonPid = provenDaemonPid(ORCH_DIR);
+const daemonPid = provenDaemonPid(ORCH_DIR, (name) => process.env[name]);
 
 if (isDryRun) {
   if (daemonPid !== undefined) process.stdout.write(`[dry-run] would stop orchd (pid ${daemonPid})\n`);

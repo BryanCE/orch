@@ -31,7 +31,7 @@ describe("tmux backend registry and capabilities", () => {
     const oldAvailable = TmuxBackend.prototype.isAvailable;
     TmuxBackend.prototype.isAvailable = () => { throw new Error("isAvailable() ran on an explicit selection"); };
     try {
-      expect(resolveBackend({ explicit: "tmux", configured: null }).id).toBe("tmux");
+      expect(resolveBackend({ explicit: "tmux", configured: null }, (name) => process.env[name]).id).toBe("tmux");
     } finally {
       TmuxBackend.prototype.isAvailable = oldAvailable;
     }
@@ -83,11 +83,11 @@ describe("tmux backend registry and capabilities", () => {
       delete process.env.TMUX;
 
       HerdrBackend.prototype.isAvailable = () => true;
-      expect(resolveBackend({ explicit: null, configured: null }).id).toBe("herdr");
+      expect(resolveBackend({ explicit: null, configured: null }, (name) => process.env[name]).id).toBe("herdr");
 
       // The only fact that moves the answer is whether the environment is there.
       HerdrBackend.prototype.isAvailable = () => false;
-      expect(resolveBackend({ explicit: null, configured: null }).id).toBe("tmux");
+      expect(resolveBackend({ explicit: null, configured: null }, (name) => process.env[name]).id).toBe("tmux");
     } finally {
       HerdrBackend.prototype.isInsideSession = oldHerdrInside;
       HerdrBackend.prototype.isAvailable = oldHerdrAvailable;
@@ -105,7 +105,7 @@ describe("tmux backend registry and capabilities", () => {
     try {
       HerdrBackend.prototype.isAvailable = () => false;
       TmuxBackend.prototype.isAvailable = () => false;
-      expect(resolveBackend({ explicit: null, configured: null }).id).toBe("headless");
+      expect(resolveBackend({ explicit: null, configured: null }, (name) => process.env[name]).id).toBe("headless");
     } finally {
       HerdrBackend.prototype.isAvailable = oldHerdrAvailable;
       TmuxBackend.prototype.isAvailable = oldTmuxAvailable;
@@ -119,7 +119,7 @@ describe("tmux backend registry and capabilities", () => {
     try {
       TmuxBackend.prototype.isAvailable = () => true;
       delete process.env.TMUX;
-      expect(resolveBackend({ explicit: "tmux", configured: null }).id).toBe("tmux");
+      expect(resolveBackend({ explicit: "tmux", configured: null }, (name) => process.env[name]).id).toBe("tmux");
       expect(() => new TmuxBackend().spawn(fakeAdapter(), { project: "/fleet/project", form: "tui", key: "k", cwd: "/tmp", orchDir: orchDirAt(process.cwd()) }))
         .toThrow(/tmux spawn requires running inside a tmux session/);
     } finally {
@@ -137,7 +137,7 @@ describe("tmux backend registry and capabilities", () => {
     try {
       HerdrBackend.prototype.isAvailable = () => true;
       HerdrBackend.prototype.isInsideSession = () => false;
-      expect(resolveBackend({ explicit: "herdr", configured: null }).id).toBe("herdr");
+      expect(resolveBackend({ explicit: "herdr", configured: null }, (name) => process.env[name]).id).toBe("herdr");
     } finally {
       HerdrBackend.prototype.isInsideSession = oldHerdrInside;
       HerdrBackend.prototype.isAvailable = oldHerdrAvailable;

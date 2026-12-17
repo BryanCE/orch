@@ -26,6 +26,7 @@ import type { AgentNamingRole, Backend, BackendGroupLayout, BackendId, BackendSp
 import type { BackendGroup } from "../../protocol/shapes/spawn.ts";
 import type { AgentAdapter, Prerequisite } from "../../types/adapter.ts";
 import { posix } from "../../shared/prerequisites.ts";
+import type { Machine } from "../../machine.ts";
 
 /** Maximum length of a herdr pane name. */
 const HERDR_PANE_NAME_MAX = 32;
@@ -249,8 +250,8 @@ export class HerdrBackend implements Backend<HerdrHandle> {
   };
 
   /** True when the herdr binary is resolvable on PATH. */
-  isAvailable(): boolean {
-    return binaryOnPath("herdr");
+  isAvailable(getenv: Machine["getenv"]): boolean {
+    return binaryOnPath("herdr", getenv);
   }
 
   /** herdr's server as the version port describes one. A server that is not

@@ -11,6 +11,7 @@ import { recordingLogger } from "./helpers/logger.ts";
 import { removeTempDir, tempOrchDir } from "./helpers/tempdir.ts";
 import { testServices } from "./helpers/services.ts";
 import { TEST_HERE } from "./helpers/host.ts";
+import { TEST_BOOT } from "./helpers/daemon-state.ts";
 
 const dirs: OrchDir[] = [];
 const servers: RpcServer[] = [];
@@ -35,7 +36,7 @@ async function pinServer(reached: boolean, calls: string[], sets: ParamsOf<"set-
       sets.push(params);
       return { ok: true, applied: params.model };
     },
-  }), { now: Date.now, logger: recordingLogger().logger }));
+  }), { codeHash: TEST_BOOT.codeHash, now: Date.now, logger: recordingLogger().logger }, (name) => process.env[name]));
   return dir;
 }
 

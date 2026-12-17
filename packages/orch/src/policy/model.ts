@@ -4,6 +4,7 @@ import { THINKING_LEVELS } from "../types/policy.ts";
 import type { AdapterId, AgentAdapter, ModelCatalogue } from "../types/adapter.ts";
 import type { HarnessModel } from "../protocol/shapes/spawn.ts";
 import type { OrchSettings } from "../types/settings.ts";
+import type { Machine } from "../machine.ts";
 
 /**
  * The allowlist gate, owned by orch and applied to every harness. A harness
@@ -83,8 +84,8 @@ function correctedSpecHint(harness: AdapterId, candidates: readonly string[]): s
  * whatever registry entry shares a prefix. A harness that enumerates nothing cannot
  * be checked, and orch does not pretend otherwise.
  */
-export function assertModelOffered(adapter: AgentAdapter, catalogue: ModelCatalogue, model: string): void {
-  assertModelListed(adapter.id, adapter.models?.listModels(catalogue) ?? [], model);
+export function assertModelOffered(adapter: AgentAdapter, catalogue: ModelCatalogue, model: string, getenv: Machine["getenv"]): void {
+  assertModelListed(adapter.id, adapter.models?.listModels(catalogue, getenv) ?? [], model);
 }
 
 /** The same rejection against a catalogue the caller already holds, so a caller that has asked
@@ -112,8 +113,8 @@ function allowlistRefusal(settings: OrchSettings, harness: AdapterId, offered: r
  * harness membership and the settings allowlist exactly as a full spec is. A
  * `:effort` suffix rides through untouched.
  */
-export function admitModel(settings: OrchSettings, adapter: AgentAdapter, catalogue: ModelCatalogue, model: string): string {
-  const offered = adapter.models?.listModels(catalogue) ?? [];
+export function admitModel(settings: OrchSettings, adapter: AgentAdapter, catalogue: ModelCatalogue, model: string, getenv: Machine["getenv"]): string {
+  const offered = adapter.models?.listModels(catalogue, getenv) ?? [];
   const { bare, thinking } = splitThinkingSuffix(model);
   const expansion = expandModelSpec(settings, adapter.id, offered, bare);
   if (expansion.kind === "ambiguous") {

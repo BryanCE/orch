@@ -36,6 +36,7 @@ import type { AdapterId } from "../../../types/adapter.ts";
 import type { OrchSettings } from "../../../types/settings.ts";
 import type { CheckResult } from "../../../types/doctor.ts";
 import type { Here } from "../../../protocol/shapes/host.ts";
+import type { Machine } from "../../../machine.ts";
 
 async function isolated(id: string, label: string, check: () => Promise<CheckResult> | CheckResult): Promise<CheckResult> {
   try {
@@ -54,7 +55,7 @@ async function settingsDependent(orchDir: OrchDir, settings: OrchSettings | null
 }
 
 /** Validate every distinct live adapter/backend composition independently. */
-async function checkLiveFleetPairs(here: Here, orchDir: OrchDir, settings: OrchSettings, logger: Logger): Promise<CheckResult[]> {
+async function checkLiveFleetPairs(here: Here, orchDir: OrchDir, settings: OrchSettings, logger: Logger, getenv: Machine["getenv"]): Promise<CheckResult[]> {
   const pairs = new Map<string, { readonly adapterId: string; readonly backendId: string }>();
   for (const entry of loadPresence(here, orchDir).values()) {
     if (entry.liveness !== "alive") continue;
@@ -71,7 +72,7 @@ async function checkLiveFleetPairs(here: Here, orchDir: OrchDir, settings: OrchS
       const adapter = resolveAdapter(adapterId);
       const backend = getBackend(backendId);
       if (!backend) return { id, label: `${adapterId} + ${backendId} live pair`, status: "fail", detail: `unknown backend ${JSON.stringify(backendId)}` };
-      const diagnosis = adapter.shim ? await adapter.shim.diagnoseShim(orchDir, settings, logger) : { id: `shim-${adapterId}`, label: `${adapterId} integration`, status: "skip" as const, detail: `${adapterId} declares no integration shim` };
+      const diagnosis = adapter.shim ? await adapter.shim.diagnoseShim(orchDir, settings, logger, getenv) : { id: `shim-${adapterId}`, label: `${adapterId} integration`, status: "skip" as const, detail: `${adapterId} declares no integration shim` };
       return { ...diagnosis, id, label: `${adapterId} + ${backendId} live pair`, detail: `${adapterId}/${backendId}: ${diagnosis.detail}` };
     } catch (error: unknown) {
       return { id, label: `${adapterId} + ${backendId} live pair`, status: "fail" as const, detail: errorMessage(error) };
@@ -80,7 +81,7 @@ async function checkLiveFleetPairs(here: Here, orchDir: OrchDir, settings: OrchS
 }
 
 /** What orchd runs doctor with: its own services, and the transport its server answers on. */
-export interface DoctorContext extends Pick<DaemonServices, "machine" | "orchDir" | "logger" | "models" | "settingsFor"> {
+export interface DoctorContext extends Pick<DaemonServices, "machine" | "orchDir" | "logger" | "models" | "settingsFor" | "host"> {
   /** The project directory doctor checks the project file of: the asking CLI's. */
   readonly project: string;
   readonly socket: string | null;
@@ -123,7 +124,7 @@ function readDoctorSettings(services: Pick<DoctorContext, "settingsFor" | "proje
 export async function runDoctor(here: Here, services: DoctorContext): Promise<CheckResult[]> {
   const { orchDir, logger } = services;
   const { settings, projectFile, enabledAdapters, enabledBackends, configuredBackend } = readDoctorSettings(services);
-  const bins = binaryStatus(enabledAdapters);
+  const bins = binaryStatus(enabledAdapters, services.machine.getenv);
   const merged = projectFile?.settings ?? settings;
   const providerChecks = enabledAdapters.map((id) => [
     isolated(`bin-${id}`, `${id} binary`, () => bins[id]
@@ -132,18 +133,18 @@ export async function runDoctor(here: Here, services: DoctorContext): Promise<Ch
     isolated(`shim-${id}`, `${id} integration`, async () => {
       const adapter = resolveAdapter(id);
       return adapter.shim && settings
-        ? await adapter.shim.diagnoseShim(orchDir, settings, logger)
+        ? await adapter.shim.diagnoseShim(orchDir, settings, logger, services.machine.getenv)
         : { id: `shim-${id}`, label: `${id} integration`, status: "skip", detail: `${id} declares no integration shim` };
     }),
-    isolated(`models-${id}`, `${id} models`, () => checkHarnessModels(settings, id, services.models)),
+    isolated(`models-${id}`, `${id} models`, () => checkHarnessModels(settings, id, services.models, services.machine.getenv)),
   ]).flat();
   const bindingChecks = settings
-    ? await checkBindingAnswers(enabledAdapters.map((id) => resolveAdapter(id)), { pipes: services.pipes, timeoutMs: settings.timeouts.acp_probe_ms, environ: services.machine.environ })
+    ? await checkBindingAnswers(enabledAdapters.map((id) => resolveAdapter(id)), { pipes: services.pipes, timeoutMs: settings.timeouts.acp_probe_ms, environ: services.machine.environ }, services.machine.getenv)
     : [];
   const serverChecks = settings ? await checkServerAnswers(enabledAdapters.map((id) => resolveAdapter(id)), { pipes: services.pipes, settings: () => settings, logger, environ: services.machine.environ }) : [];
   let livePairs: CheckResult[];
   try {
-    livePairs = settings ? await checkLiveFleetPairs(here, orchDir, settings, logger) : [];
+    livePairs = settings ? await checkLiveFleetPairs(here, orchDir, settings, logger, services.machine.getenv) : [];
   } catch {
     // Pair discovery is supplemental; a broken presence root must not prevent
     // the independent doctor checks from running and reporting their own result.
@@ -151,13 +152,13 @@ export async function runDoctor(here: Here, services: DoctorContext): Promise<Ch
   }
   return Promise.all([
     isolated("bins", "Required binaries", () => checkBins(bins, enabledAdapters)),
-    isolated("orch-install", "One orch install", () => checkSingleInstall(orchInstalls())),
+    isolated("orch-install", "One orch install", () => checkSingleInstall(orchInstalls(services.machine.getenv))),
     ...providerChecks,
     ...bindingChecks.map((check) => Promise.resolve(check)),
     ...serverChecks.map((check) => Promise.resolve(check)),
     ...livePairs.map((pair) => Promise.resolve(pair)),
-    isolated("backend-environments", "Backend environments", () => describeBackendEnvironments(enabledBackends, configuredBackend)),
-    isolated("backend-versions", "Backend versions", checkBackendVersions),
+    isolated("backend-environments", "Backend environments", () => describeBackendEnvironments(services.machine.getenv, enabledBackends, configuredBackend)),
+    isolated("backend-versions", "Backend versions", () => checkBackendVersions(services.machine.getenv)),
     isolated("declared-vs-reality", "Declared vs reality", () => checkDeclaredVsReality(here, orchDir)),
     isolated("malformed-presence", "Malformed presence records", () => checkMalformedPresenceRecords(orchDir)),
     isolated("dead-agents", "Dead agent rows", () => checkDeadAgents(here, orchDir, services.machine.now)),
@@ -169,25 +170,25 @@ export async function runDoctor(here: Here, services: DoctorContext): Promise<Ch
     isolated("settings", "Settings validity", () => checkSettingsFile(orchDir, services.machine.now)),
     isolated("project-settings", "Project settings", () => checkProjectSettings(projectFile)),
     isolated("runtime", "Declared runtime", () => settings
-      ? checkRuntime(settings)
+      ? checkRuntime(settings, services.machine.getenv)
       : { id: "runtime", label: "Declared runtime", status: "skip", detail: "settings unavailable" }),
-    settingsDependent(orchDir, settings, "skill-links", "Skill links", (current) => checkSkillLinks(current)),
+    settingsDependent(orchDir, settings, "skill-links", "Skill links", (current) => checkSkillLinks(current, services.machine.getenv)),
     settingsDependent(orchDir, settings, "spawn-limits", "Spawn limits", (current) => checkSpawnLimits(current)),
     settingsDependent(orchDir, settings, "provenance-depth", "Provenance depth", (current) => checkProvenanceDepth(orchDir, current)),
     settingsDependent(orchDir, settings, "unclaimed-agents", "Unclaimed agents", (current) => checkUnclaimedAgents(orchDir, current, services.machine.now())),
     settingsDependent(orchDir, merged, "command-locks", "Command locks", (current) => checkCommandLocks(current, (id) => resolveAdapter(id).commandGate)),
     settingsDependent(orchDir, settings, "grant-signing", "Grant signing", (current) => checkGrantSigning(orchDir, current?.grants ?? null, services.machine.getenv, services.machine.environ)),
     settingsDependent(orchDir, settings, "orch-release", "orch release", (current) => checkOrchRelease(current?.update ?? null, services.fetcher)),
-    isolated("notifications", "Desktop notifications", () => checkNotifications(bins)),
-    settingsDependent(orchDir, settings, "notify-sinks", "Notification sinks", (current) => checkNotifySinks(current, bins)),
-    isolated("notifiers", "Notifiers", () => checkNotifiers(orchDir, settings, logger)),
-    isolated("orchdir-location", "ORCH_DIR location", () => checkOrchDirLocation(orchDir)),
-    isolated("orchd-registration", "orchd registration", checkDaemonRegistration),
-    isolated("orchd", "orchd presence", () => checkDaemonPresence(orchDir)),
+    isolated("notifications", "Desktop notifications", () => checkNotifications(bins, services.machine.getenv)),
+    settingsDependent(orchDir, settings, "notify-sinks", "Notification sinks", (current) => checkNotifySinks(current, bins, services.machine.getenv)),
+    isolated("notifiers", "Notifiers", () => checkNotifiers(orchDir, settings, services.machine.getenv, services.host.wsl, logger)),
+    isolated("orchdir-location", "ORCH_DIR location", () => checkOrchDirLocation(orchDir, services.host.wsl)),
+    isolated("orchd-registration", "orchd registration", () => checkDaemonRegistration(services.machine.getenv)),
+    isolated("orchd", "orchd presence", () => checkDaemonPresence(orchDir, services.machine.getenv)),
     isolated("orchd-staleness", "orchd code", () => checkDaemonStaleness(orchDir)),
     isolated("orchd-lock", "orchd lock", () => checkDaemonLock(orchDir)),
     isolated("orchd-socket", "orchd socket", () => checkDaemonSocket(services.socket)),
-    isolated("os-executors", "OS-side executors", checkOsExecutors),
+    isolated("os-executors", "OS-side executors", () => checkOsExecutors(services.machine.getenv)),
     settingsDependent(orchDir, merged, "worktree-gitignore", "Worktree gitignore", (current) => checkWorktreeGitignore(current, services.project, services.machine.getenv)),
     settingsDependent(orchDir, settings, "worktree-provider", "Worktree provider", (current) => checkWorktreeProvider(current, services.machine.getenv)),
   ]);
@@ -223,7 +224,7 @@ export async function applyFixesUntilSettled(initial: CheckResult[], rerun: () =
  *  run it first — a freshly updated orch must never launch agents on the last
  *  version's bridge. `harnesses` is required and never widened to "every enabled
  *  adapter": reloading one harness's agent has no business rewriting another harness's hooks. */
-export async function refreshStaleShims(orchDir: OrchDir, logger: Logger, harnesses: readonly string[], settings: OrchSettings | null): Promise<string[]> {
+export async function refreshStaleShims(orchDir: OrchDir, logger: Logger, harnesses: readonly string[], settings: OrchSettings | null, getenv: Machine["getenv"]): Promise<string[]> {
   const refreshed: string[] = [];
   const enabled = settings?.enabled.adapters ?? [];
   for (const id of enabled.filter((adapter) => harnesses.includes(adapter))) {
@@ -231,7 +232,7 @@ export async function refreshStaleShims(orchDir: OrchDir, logger: Logger, harnes
       const adapter = resolveAdapter(id);
       if (!adapter.shim) continue;
       if (!settings) continue;
-      const diagnosis = await adapter.shim.diagnoseShim(orchDir, settings, logger);
+      const diagnosis = await adapter.shim.diagnoseShim(orchDir, settings, logger, getenv);
       if (diagnosis.status === "ok" || diagnosis.status === "skip") continue;
       if (!diagnosis.fix) continue;
       // An undeclared `destructive` means a safe fix; only a declared one is left for the operator.

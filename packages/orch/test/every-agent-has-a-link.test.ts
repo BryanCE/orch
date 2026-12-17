@@ -54,7 +54,7 @@ describe("every agent has an attached link", () => {
     const handleless = agent(directory);
 
     for (const target of [placed, headless, handleless]) {
-      await deliverControl(TEST_HERE, directory, Date.now(), testDaemonServices({ orchDir: directory, settings: { defaults: { adapter: "pi", backend: "headless" } } }).settingsFor(null).settings, testDaemonServices({ orchDir: directory }).models, placeHere(TEST_HERE, directory, target.key), { kind: "run", text: "go", id: `dispatch-${target.key}` });
+      await deliverControl(TEST_HERE, directory, Date.now(), testDaemonServices({ orchDir: directory, settings: { defaults: { adapter: "pi", backend: "headless" } } }).settingsFor(null).settings, testDaemonServices({ orchDir: directory }).models, placeHere(TEST_HERE, directory, target.key), { kind: "run", text: "go", id: `dispatch-${target.key}` }, (name) => process.env[name]);
       expect(target.deliveries).toEqual([{
         id: `dispatch-${target.key}`,
         message: { action: "dispatch", text: "go" },
@@ -66,7 +66,7 @@ describe("every agent has an attached link", () => {
     const directory = storeDir();
     const target = agent(directory);
 
-    expect((await deliverControl(TEST_HERE, directory, Date.now(), testDaemonServices({ orchDir: directory, settings: { defaults: { adapter: "pi", backend: "headless" } } }).settingsFor(null).settings, testDaemonServices({ orchDir: directory }).models, placeHere(TEST_HERE, directory, target.key), { kind: "message", text: "adjust", id: "message-1" }))).toEqual({
+    expect((await deliverControl(TEST_HERE, directory, Date.now(), testDaemonServices({ orchDir: directory, settings: { defaults: { adapter: "pi", backend: "headless" } } }).settingsFor(null).settings, testDaemonServices({ orchDir: directory }).models, placeHere(TEST_HERE, directory, target.key), { kind: "message", text: "adjust", id: "message-1" }, (name) => process.env[name]))).toEqual({
       outcome: "invoke",
       ack: "expected",
     });

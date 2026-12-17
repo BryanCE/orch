@@ -28,7 +28,7 @@ function context(): { orchDir: OrchDir; root: string; logger: ReturnType<typeof 
 }
 
 function check(ctx: ReturnType<typeof context>) {
-  return diagnoseClaudeShim(ctx.root, ctx.orchDir, settings, ctx.logger);
+  return diagnoseClaudeShim(ctx.root, ctx.orchDir, settings, ctx.logger, (name) => process.env[name]);
 }
 
 function installCurrent(ctx: ReturnType<typeof context>): void {
@@ -43,11 +43,11 @@ function readSettings(orchDir: OrchDir): Record<string, unknown> {
 }
 
 beforeEach(() => {
-  fs.rmSync(claudeUserSettingsPath(), { force: true });
+  fs.rmSync(claudeUserSettingsPath((name) => process.env[name]), { force: true });
 });
 
 afterEach(() => {
-  fs.rmSync(claudeUserSettingsPath(), { force: true });
+  fs.rmSync(claudeUserSettingsPath((name) => process.env[name]), { force: true });
   for (const directory of tempDirs.splice(0)) fs.rmSync(directory, { recursive: true, force: true });
 });
 
@@ -61,7 +61,7 @@ describe("doctor Claude plugin check", () => {
   test("repairs missing user plugin keys and keeps other settings", () => {
     const ctx = context();
     installCurrent(ctx);
-    const file = claudeUserSettingsPath();
+    const file = claudeUserSettingsPath((name) => process.env[name]);
     fs.writeFileSync(file, JSON.stringify({ model: "opus", enabledPlugins: { "extra@other": true } }));
     const result = check(ctx);
     expect(result.status).toBe("warn");
@@ -75,7 +75,7 @@ describe("doctor Claude plugin check", () => {
   test("fails on malformed user settings without offering a fix", () => {
     const ctx = context();
     installCurrent(ctx);
-    const file = claudeUserSettingsPath();
+    const file = claudeUserSettingsPath((name) => process.env[name]);
     fs.writeFileSync(file, "{broken");
     const result = check(ctx);
     expect(result.status).toBe("fail");
@@ -157,7 +157,7 @@ describe("doctor Claude plugin check", () => {
     expect(readSettings(ctx.orchDir).env).toEqual({ ENABLE_CLAUDEAI_MCP_SERVERS: "false" });
 
     const inherited = settingsFixtureValue({ enabled: { adapters: [], backends: [] }, workers: { inherit_mcp: true } });
-    const result = diagnoseClaudeShim(ctx.root, ctx.orchDir, inherited, ctx.logger);
+    const result = diagnoseClaudeShim(ctx.root, ctx.orchDir, inherited, ctx.logger, (name) => process.env[name]);
     expect(result.status).toBe("warn");
     result.fix?.apply();
     expect(readSettings(ctx.orchDir)).not.toHaveProperty("env.ENABLE_CLAUDEAI_MCP_SERVERS");
@@ -166,7 +166,7 @@ describe("doctor Claude plugin check", () => {
     const ctx = context();
     installCurrent(ctx);
     const asked: string[] = [];
-    const result = await diagnoseClaudePlugin(ctx.root, ctx.orchDir, settings, ctx.logger, (pluginDir) => { asked.push(pluginDir); return Promise.resolve("session.state is not an event"); });
+    const result = await diagnoseClaudePlugin(ctx.root, ctx.orchDir, settings, ctx.logger, (pluginDir) => { asked.push(pluginDir); return Promise.resolve("session.state is not an event"); }, (name) => process.env[name]);
     expect(asked).toEqual([claudePluginDir(ctx.orchDir)]);
     expect(result).toEqual({ id: "claude-plugin", label: "Claude plugin", status: "fail", detail: "the installed Claude does not load the mod of orch: session.state is not an event" });
   });
@@ -174,8 +174,8 @@ describe("doctor Claude plugin check", () => {
   test("a mod that the installed Claude takes is ok, and stale files are reported before Claude is asked", async () => {
     const ctx = context();
     const never = (): Promise<string | undefined> => { throw new Error("Claude must not be asked about stale files"); };
-    expect((await diagnoseClaudePlugin(ctx.root, ctx.orchDir, settings, ctx.logger, never)).status).toBe("warn");
+    expect((await diagnoseClaudePlugin(ctx.root, ctx.orchDir, settings, ctx.logger, never, (name) => process.env[name])).status).toBe("warn");
     installCurrent(ctx);
-    expect((await diagnoseClaudePlugin(ctx.root, ctx.orchDir, settings, ctx.logger, () => Promise.resolve(undefined))).status).toBe("ok");
+    expect((await diagnoseClaudePlugin(ctx.root, ctx.orchDir, settings, ctx.logger, () => Promise.resolve(undefined), (name) => process.env[name])).status).toBe("ok");
   });
 });

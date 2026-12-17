@@ -27,7 +27,7 @@ describe("binding prerequisites", () => {
       const executable = join(directory, command);
       writeFileSync(executable, "", { mode: 0o755 });
       process.env.PATH = directory;
-      expect(checkBindingPrerequisites([adapter])).toEqual([{
+      expect(checkBindingPrerequisites([adapter], (name) => process.env[name])).toEqual([{
         id: `binding-${command}`, label: `${command} binding`, status: "ok", detail: `${command} found at ${executable}`,
       }]);
     } finally {
@@ -47,10 +47,10 @@ describe("binding prerequisites", () => {
       process.env.PATHEXT = "";
       writeFileSync(join(directory, adapter.id), "", { mode: 0o755 });
       process.env.PATH = directory;
-      const [binding] = checkBindingPrerequisites([adapter]);
+      const [binding] = checkBindingPrerequisites([adapter], (name) => process.env[name]);
       expect(binding?.status).toBe("warn");
       expect(binding?.detail).toContain(`${command} is not on PATH`);
-      expect(checkBins(binaryStatus([adapter.id]), [adapter.id]).status).toBe("ok");
+      expect(checkBins(binaryStatus([adapter.id], (name) => process.env[name]), [adapter.id]).status).toBe("ok");
     } finally {
       if (previous === undefined) delete process.env.PATH;
       else process.env.PATH = previous;
@@ -61,7 +61,7 @@ describe("binding prerequisites", () => {
   });
 
   test("a null role adds no prerequisite", () => {
-    expect(checkBindingPrerequisites([fakeAdapter({ acp: null })])).toEqual([]);
+    expect(checkBindingPrerequisites([fakeAdapter({ acp: null })], (name) => process.env[name])).toEqual([]);
   });
 });
 
@@ -75,10 +75,10 @@ describe("one orch install", () => {
       process.env.PATHEXT = "";
       writeFileSync(join(first, "orch"), "", { mode: 0o755 });
       process.env.PATH = first;
-      expect(checkSingleInstall(orchInstalls()).status).toBe("ok");
+      expect(checkSingleInstall(orchInstalls((name) => process.env[name])).status).toBe("ok");
       writeFileSync(join(second, "orch"), "", { mode: 0o755 });
       process.env.PATH = [first, second].join(delimiter);
-      const check = checkSingleInstall(orchInstalls());
+      const check = checkSingleInstall(orchInstalls((name) => process.env[name]));
       expect(check.status).toBe("fail");
       expect(check.detail).toContain(first);
       expect(check.detail).toContain(second);
@@ -143,7 +143,7 @@ describe("binding answers", () => {
       turns: [],
     });
     await withBindingOnPath(async (executable) => {
-      expect(await checkBindingAnswers([acpAdapter], { pipes: answeringPipes(agent), timeoutMs: 5_000, environ: () => ({}) })).toEqual([{
+      expect(await checkBindingAnswers([acpAdapter], { pipes: answeringPipes(agent), timeoutMs: 5_000, environ: () => ({}) }, (name) => process.env[name])).toEqual([{
         id, label, status: "ok",
         detail: `${command} found at ${executable}; answers as fake-binding 2.0.1 on ACP protocol ${PROTOCOL_VERSION}`,
       }]);
@@ -153,7 +153,7 @@ describe("binding answers", () => {
 
   test("a binding that never answers is reported as not answering", async () => {
     await withBindingOnPath(async (executable) => {
-      expect(await checkBindingAnswers([acpAdapter], { pipes: fakePipes().provider, timeoutMs: 20, environ: () => ({}) })).toEqual([{
+      expect(await checkBindingAnswers([acpAdapter], { pipes: fakePipes().provider, timeoutMs: 20, environ: () => ({}) }, (name) => process.env[name])).toEqual([{
         id, label, status: "warn",
         detail: `${command} found at ${executable}; not answering: no ACP initialize reply within 20 ms`,
       }]);
@@ -196,7 +196,7 @@ describe("setup offers a missing binding", () => {
 
   test("a missing codex-acp is queued with its install command, after bun", () => {
     withEmptyPath(() => {
-      const { missing } = setupPrerequisites({ adapters: ["codex"], backends: [] });
+      const { missing } = setupPrerequisites({ adapters: ["codex"], backends: [] }, (name) => process.env[name]);
       expect(missing).toContainEqual({ bin: "codex-acp", cmd: "bun add -g @agentclientprotocol/codex-acp" });
       expect(missing.findIndex(({ bin }) => bin === "bun")).toBeLessThan(missing.findIndex(({ bin }) => bin === "codex-acp"));
     });
@@ -205,7 +205,7 @@ describe("setup offers a missing binding", () => {
   test("a codex-acp on PATH is not queued", () => {
     withEmptyPath((directory) => {
       writeFileSync(join(directory, "codex-acp"), "", { mode: 0o755 });
-      const { missing } = setupPrerequisites({ adapters: ["codex"], backends: [] });
+      const { missing } = setupPrerequisites({ adapters: ["codex"], backends: [] }, (name) => process.env[name]);
       expect(missing.some(({ bin }) => bin === "codex-acp")).toBe(false);
     });
   });

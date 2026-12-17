@@ -72,7 +72,7 @@ async function setup() {
   fakes.push(fake);
   const pipes = servingPipes(fake.url);
   const { logger, records } = recordingLogger();
-  const context = { pipes, settings: () => settings, logger };
+  const context = { pipes, settings: () => settings, logger, environ: () => ({ ...process.env }) };
   const driver = opencodeDriver(owner);
   return { owner, fake, pipes, records, context, driver };
 }

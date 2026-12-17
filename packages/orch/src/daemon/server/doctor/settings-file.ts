@@ -9,7 +9,6 @@ import { automaticSettingsRepair } from "../../../settings/auto-repair.ts";
 import { fileSettingsManager } from "../../../settings/manager.ts";
 import { displayValue } from "../../../settings/display.ts";
 import { commandOutput } from "./shared.ts";
-import { isWsl } from "../../../host.ts";
 import { errorMessage } from "../../../util.ts";
 import { worktreeProvider } from "../../../worktrees/registry.ts";
 import type { CheckResult } from "../../../types/doctor.ts";
@@ -80,7 +79,7 @@ export function isDrvFsPath(resolved: string): boolean {
   return resolved.toLowerCase().startsWith("/mnt/");
 }
 
-export async function checkOrchDirLocation(orchDir: OrchDir): Promise<CheckResult> {
+export async function checkOrchDirLocation(orchDir: OrchDir, wsl: boolean): Promise<CheckResult> {
   await Promise.resolve();
   const id = "orchdir-location";
   const label = "ORCH_DIR location";
@@ -90,7 +89,7 @@ export async function checkOrchDirLocation(orchDir: OrchDir): Promise<CheckResul
   } catch {
     resolved = path.resolve(orchDir);
   }
-  if (!isWsl() || !isDrvFsPath(resolved)) {
+  if (!wsl || !isDrvFsPath(resolved)) {
     return { id, label, status: "ok", detail: "ORCH_DIR is on the Linux filesystem" };
   }
   return {

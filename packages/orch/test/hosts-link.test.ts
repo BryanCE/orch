@@ -38,6 +38,7 @@ import { stampGovernance } from "../src/daemon/server/governance.ts";
 import { operatorCaller } from "./helpers/agent.ts";
 import { rejection } from "./helpers/rejection.ts";
 import { TEST_HERE, TEST_HOST } from "./helpers/host.ts";
+import { TEST_BOOT } from "./helpers/daemon-state.ts";
 
 const dirs: OrchDir[] = [];
 /** Directories that are not this machine's orch dir: far hosts', and a stand-in orchd's. */
@@ -287,7 +288,7 @@ describe("events over a link", () => {
     await settled(() => followed.reloads.length === 1);
     expect(followed.reloads).toEqual([[mine]]);
     expect(followed.events).toEqual([]);
-    expect(hostEventCursor(dirs[0]!, hostIdFrom("far-5"))).toEqual({ seq: 1, log: eventLogId(far.orchDir, Date.now()) });
+    expect(hostEventCursor(dirs[0]!, hostIdFrom("far-5"))).toEqual({ seq: 1, log: eventLogId(far.orchDir, Date.now(), TEST_BOOT.codeHash) });
 
     far.emit(transition(mine, "working", "idle"));
     far.emit(transition(another, "idle", "working"));
@@ -315,7 +316,7 @@ describe("events over a link", () => {
     await new Promise((resolve) => setTimeout(resolve, 50));
     expect(followed.events.map(({ event }) => event.newState)).toEqual(["working", "done"]);
     expect(followed.reloads).toHaveLength(1);
-    expect(hostEventCursor(dirs[0]!, hostIdFrom("far-6"))).toEqual({ seq: 2, log: eventLogId(far.orchDir, Date.now()) });
+    expect(hostEventCursor(dirs[0]!, hostIdFrom("far-6"))).toEqual({ seq: 2, log: eventLogId(far.orchDir, Date.now(), TEST_BOOT.codeHash) });
   });
 
   test("a place read from a store the far host has since replaced is dropped: the far orchd demands a reload, and the place moves back", async () => {
@@ -336,7 +337,7 @@ describe("events over a link", () => {
     expect(followed.reloads[1]).toEqual([mine]);
     // The state carries what happened while the place meant nothing; it is not replayed as well.
     expect(followed.events).toEqual([]);
-    expect(hostEventCursor(dirs[0]!, hostIdFrom("far-7"))).toEqual({ seq: 1, log: eventLogId(far.orchDir, Date.now()) });
+    expect(hostEventCursor(dirs[0]!, hostIdFrom("far-7"))).toEqual({ seq: 1, log: eventLogId(far.orchDir, Date.now(), TEST_BOOT.codeHash) });
 
     // Numbered below the place this host held before, and still taken.
     far.emit(transition(mine, "working", "done"));
@@ -358,7 +359,7 @@ describe("events over a link", () => {
     await link.connect();
     await settled(() => followed.reloads.length === 2);
     expect(followed.events).toEqual([]);
-    expect(hostEventCursor(dirs[0]!, hostIdFrom("far-8"))).toEqual({ seq: 1, log: eventLogId(far.orchDir, Date.now()) });
+    expect(hostEventCursor(dirs[0]!, hostIdFrom("far-8"))).toEqual({ seq: 1, log: eventLogId(far.orchDir, Date.now(), TEST_BOOT.codeHash) });
   });
 });
 

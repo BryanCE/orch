@@ -38,6 +38,7 @@ import { listTasks } from "../src/queue.ts";
 import { row } from "./helpers/rows.ts";
 import { rejection } from "./helpers/rejection.ts";
 import { TEST_HERE, TEST_HOST } from "./helpers/host.ts";
+import { TEST_BOOT } from "./helpers/daemon-state.ts";
 const dirs: OrchDir[] = [];
 const servers: RpcServer[] = [];
 
@@ -104,10 +105,10 @@ async function start(dir: OrchDir, handlers: RpcHandlers = stubRpcHandlers({
   ack: (_params) => ({ ok: true }),
   "subscribe-events": (_params, emit) => {
     setTimeout(() => emit(transitionEvent({ key: "pushed" })), 5);
-    return { subscribed: true, place: { seq: 0, log: eventLogId(dir, Date.now()) } };
+    return { subscribed: true, place: { seq: 0, log: eventLogId(dir, Date.now(), TEST_BOOT.codeHash) } };
   },
 })): Promise<RpcServer> {
-  const server = await startRpcServer(TEST_HERE, dir, handlers, { now: Date.now, logger: recordingLogger().logger });
+  const server = await startRpcServer(TEST_HERE, dir, handlers, { codeHash: TEST_BOOT.codeHash, now: Date.now, logger: recordingLogger().logger }, (name) => process.env[name]);
   servers.push(server);
   return server;
 }
@@ -151,7 +152,7 @@ async function startRealDaemon(dir: OrchDir, settings: Record<string, unknown>):
   writeSettingsFixture(dir, settings);
   await rpcRegisterSession(machineFromProcess(), dir, testServices({ orchDir: dir, settings }).logger, SETTINGS_DEFAULTS.daemon.request_timeout_ms);
   return async () => {
-    const pid = provenDaemonPid(dir);
+    const pid = provenDaemonPid(dir, (name) => process.env[name]);
     if (pid !== undefined && pid !== process.pid) await terminateDaemon(pid, 5_000, 50);
     if (previousDir === undefined) delete process.env.ORCH_DIR;
     else process.env.ORCH_DIR = previousDir;
@@ -222,10 +223,10 @@ describe("daemon RPC", () => {
       // This harness composes no link and no message command, and headless has no pane, so the dispatch
       // is ANSWERED — and the outbox acks it rather than leaving a phantom pending
       // row the daemon would retry forever.
-      await rpcCall(dir, "dispatch", { target, text: "cannot be reached", caller: operatorCaller(dir) }, SETTINGS_DEFAULTS.daemon.request_timeout_ms);
+      await rpcCall(dir, "dispatch", { target, text: "cannot be reached", caller: operatorCaller(dir) }, SETTINGS_DEFAULTS.daemon.request_timeout_ms, (name) => process.env[name]);
       expect(selectPendingOutbox(dir, Number.MAX_SAFE_INTEGER)).toHaveLength(0);
     } finally {
-      const pid = provenDaemonPid(dir);
+      const pid = provenDaemonPid(dir, (name) => process.env[name]);
       if (pid !== undefined && pid !== process.pid) await terminateDaemon(pid, 5_000, 50);
       if (previousDir === undefined) delete process.env.ORCH_DIR;
       else process.env.ORCH_DIR = previousDir;
@@ -239,7 +240,7 @@ describe("daemon RPC", () => {
   test("round-trips a call over the real unix socket", async () => {
     const dir = tempOrchDir();
     await start(dir);
-    expect(await rpcCall(dir, "ack", { id: "round-trip" }, SETTINGS_DEFAULTS.daemon.request_timeout_ms)).toEqual({ ok: true });
+    expect(await rpcCall(dir, "ack", { id: "round-trip" }, SETTINGS_DEFAULTS.daemon.request_timeout_ms, (name) => process.env[name])).toEqual({ ok: true });
   });
 
   test("capacity answers the scoped fleet capacity", async () => {
@@ -247,7 +248,7 @@ describe("daemon RPC", () => {
     const answer = { packs: [], spaces: [], total: { host: "laptop", used: 0, cap: null } };
     const server = await start(dir, stubRpcHandlers({ capacity: () => answer }));
     try {
-      expect(await rpcCall(dir, "capacity", {}, 1_000)).toEqual(answer);
+      expect(await rpcCall(dir, "capacity", {}, 1_000, (name) => process.env[name])).toEqual(answer);
     } finally {
       await server.close();
     }
@@ -256,10 +257,10 @@ describe("daemon RPC", () => {
   test("logs one rpc record when a request is answered", async () => {
     const dir = tempOrchDir();
     const { logger, records } = recordingLogger();
-    const server = await startRpcServer(TEST_HERE, dir, stubRpcHandlers({ "daemon-status": () => daemonStatusFixture() }), { now: Date.now, logger });
+    const server = await startRpcServer(TEST_HERE, dir, stubRpcHandlers({ "daemon-status": () => daemonStatusFixture() }), { codeHash: TEST_BOOT.codeHash, now: Date.now, logger }, (name) => process.env[name]);
     servers.push(server);
 
-    await rpcCall(dir, "daemon-status", undefined, SETTINGS_DEFAULTS.daemon.request_timeout_ms);
+    await rpcCall(dir, "daemon-status", undefined, SETTINGS_DEFAULTS.daemon.request_timeout_ms, (name) => process.env[name]);
 
     const rpcRecords = records.filter((record) => record.event === "rpc");
     expect(rpcRecords).toHaveLength(1);
@@ -284,7 +285,7 @@ describe("daemon RPC", () => {
     const stop = await startRealDaemon(dir, { defaults: { adapter: "pi" } });
     try {
       const identity = await rpcRegisterSession(machineFromProcess(), dir, testServices({ orchDir: dir }).logger, SETTINGS_DEFAULTS.daemon.request_timeout_ms);
-      const { tasks: [task, second] } = await rpcCall(dir, "enqueue", { enqueuedBy: identity.id, texts: ["queued through rpc", "second in line"], opts: {}, scope: {} }, SETTINGS_DEFAULTS.daemon.request_timeout_ms);
+      const { tasks: [task, second] } = await rpcCall(dir, "enqueue", { enqueuedBy: identity.id, texts: ["queued through rpc", "second in line"], opts: {}, scope: {} }, SETTINGS_DEFAULTS.daemon.request_timeout_ms, (name) => process.env[name]);
       expect(task.state).toBe("queued");
       expect(listTasks(dir).find((stored) => stored.id === task.id)?.state).toBe("queued");
       expect(second?.createdAt.localeCompare(task.createdAt)).toBe(1);
@@ -305,7 +306,7 @@ describe("daemon RPC", () => {
     releaseLease(dir, "closed", "holder", 3);
     acquireLease(dir, "leased", "holder", 2);
     endAgent(dir, "ended", 4, null);
-    const server = await startRpcServer(TEST_HERE, dir, stubRpcHandlers(), { now: Date.now, tcpPort: 0, logger: recordingLogger().logger });
+    const server = await startRpcServer(TEST_HERE, dir, stubRpcHandlers(), { codeHash: TEST_BOOT.codeHash, now: Date.now, tcpPort: 0, logger: recordingLogger().logger }, (name) => process.env[name]);
     servers.push(server);
     const token = readFileSync(daemonRuntimeFiles(dir).token, "utf8").trim();
     const reply = await tcpHello(server, { token, pid: process.pid, harness: "pi", cwd: process.cwd(), plexerEnv: {} });
@@ -322,7 +323,7 @@ describe("daemon RPC", () => {
 
   test("hello returns an empty unleased list when none exist", async () => {
     const dir = tempOrchDir();
-    const server = await startRpcServer(TEST_HERE, dir, stubRpcHandlers(), { now: Date.now, tcpPort: 0, logger: recordingLogger().logger });
+    const server = await startRpcServer(TEST_HERE, dir, stubRpcHandlers(), { codeHash: TEST_BOOT.codeHash, now: Date.now, tcpPort: 0, logger: recordingLogger().logger }, (name) => process.env[name]);
     servers.push(server);
     const token = readFileSync(daemonRuntimeFiles(dir).token, "utf8").trim();
     const reply = await tcpHello(server, { token, pid: process.pid, harness: "pi", cwd: process.cwd(), plexerEnv: {} });
@@ -331,7 +332,7 @@ describe("daemon RPC", () => {
 
   test("a TCP hello with the daemon token gets an identity", async () => {
     const dir = tempOrchDir();
-    const server = await startRpcServer(TEST_HERE, dir, stubRpcHandlers(), { now: Date.now, tcpPort: 0, logger: recordingLogger().logger });
+    const server = await startRpcServer(TEST_HERE, dir, stubRpcHandlers(), { codeHash: TEST_BOOT.codeHash, now: Date.now, tcpPort: 0, logger: recordingLogger().logger }, (name) => process.env[name]);
     servers.push(server);
     const token = readFileSync(daemonRuntimeFiles(dir).token, "utf8").trim();
     const reply = await tcpHello(server, { token, pid: process.pid, harness: "pi", cwd: process.cwd(), plexerEnv: {}, label: "web client" });
@@ -346,7 +347,7 @@ describe("daemon RPC", () => {
 
   test("refuses a hello that reports no session pid", async () => {
     const dir = tempOrchDir();
-    const server = await startRpcServer(TEST_HERE, dir, stubRpcHandlers(), { now: Date.now, tcpPort: 0, logger: recordingLogger().logger });
+    const server = await startRpcServer(TEST_HERE, dir, stubRpcHandlers(), { codeHash: TEST_BOOT.codeHash, now: Date.now, tcpPort: 0, logger: recordingLogger().logger }, (name) => process.env[name]);
     servers.push(server);
     const token = readFileSync(daemonRuntimeFiles(dir).token, "utf8").trim();
     expect(await tcpHello(server, { token })).toMatchObject({ kind: "error", id: 1, error: { code: "INVALID_PARAMS" } });
@@ -354,7 +355,7 @@ describe("daemon RPC", () => {
 
   test("refuses a hello without its environment", async () => {
     const dir = tempOrchDir();
-    const server = await startRpcServer(TEST_HERE, dir, stubRpcHandlers(), { now: Date.now, tcpPort: 0, logger: recordingLogger().logger });
+    const server = await startRpcServer(TEST_HERE, dir, stubRpcHandlers(), { codeHash: TEST_BOOT.codeHash, now: Date.now, tcpPort: 0, logger: recordingLogger().logger }, (name) => process.env[name]);
     servers.push(server);
     const token = readFileSync(daemonRuntimeFiles(dir).token, "utf8").trim();
     expect(await tcpHello(server, { token, pid: process.pid })).toMatchObject({ kind: "error", id: 1, error: { code: "INVALID_PARAMS" } });
@@ -362,7 +363,7 @@ describe("daemon RPC", () => {
 
   test("same session pid keeps its id and a different session pid gets another", async () => {
     const dir = tempOrchDir();
-    const server = await startRpcServer(TEST_HERE, dir, stubRpcHandlers(), { now: Date.now, tcpPort: 0, logger: recordingLogger().logger });
+    const server = await startRpcServer(TEST_HERE, dir, stubRpcHandlers(), { codeHash: TEST_BOOT.codeHash, now: Date.now, tcpPort: 0, logger: recordingLogger().logger }, (name) => process.env[name]);
     servers.push(server);
     const token = readFileSync(daemonRuntimeFiles(dir).token, "utf8").trim();
     const claim = (pid: number, label: string) => ({ token, pid, harness: "pi", cwd: process.cwd(), plexerEnv: {}, label });
@@ -376,14 +377,14 @@ describe("daemon RPC", () => {
 
   test("refuses a TCP hello without a token", async () => {
     const dir = tempOrchDir();
-    const server = await startRpcServer(TEST_HERE, dir, stubRpcHandlers(), { now: Date.now, tcpPort: 0, logger: recordingLogger().logger });
+    const server = await startRpcServer(TEST_HERE, dir, stubRpcHandlers(), { codeHash: TEST_BOOT.codeHash, now: Date.now, tcpPort: 0, logger: recordingLogger().logger }, (name) => process.env[name]);
     servers.push(server);
     expect(await tcpHello(server, { token: "", pid: process.pid, harness: "pi", cwd: process.cwd(), plexerEnv: {} })).toMatchObject({ kind: "error", id: 1, error: { code: "IDENTITY_REQUIRED" } });
   });
 
   test("refuses a TCP hello with a wrong token", async () => {
     const dir = tempOrchDir();
-    const server = await startRpcServer(TEST_HERE, dir, stubRpcHandlers(), { now: Date.now, tcpPort: 0, logger: recordingLogger().logger });
+    const server = await startRpcServer(TEST_HERE, dir, stubRpcHandlers(), { codeHash: TEST_BOOT.codeHash, now: Date.now, tcpPort: 0, logger: recordingLogger().logger }, (name) => process.env[name]);
     servers.push(server);
     // A complete claim, so the wire accepts the shape and the handler is what refuses it.
     expect(await tcpHello(server, { token: "wrong-token", pid: process.pid, harness: "pi", cwd: process.cwd(), plexerEnv: {} })).toMatchObject({ kind: "error", id: 1, error: { code: "IDENTITY_REQUIRED" } });
@@ -391,7 +392,7 @@ describe("daemon RPC", () => {
 
   test("writes the daemon token with owner-only permissions", async () => {
     const dir = tempOrchDir();
-    const server = await startRpcServer(TEST_HERE, dir, stubRpcHandlers(), { now: Date.now, tcpPort: 0, logger: recordingLogger().logger });
+    const server = await startRpcServer(TEST_HERE, dir, stubRpcHandlers(), { codeHash: TEST_BOOT.codeHash, now: Date.now, tcpPort: 0, logger: recordingLogger().logger }, (name) => process.env[name]);
     servers.push(server);
     const tokenFile = daemonRuntimeFiles(dir).token;
     expect(readFileSync(tokenFile, "utf8").trim()).toMatch(/^[0-9a-f]{64}$/);
@@ -442,7 +443,7 @@ describe("daemon RPC", () => {
     const dir = tempOrchDir();
     const server = await start(dir);
     const received: RpcEvent[] = [];
-    const subscription = subscribeEvents(dir, { timeoutMs: SETTINGS_DEFAULTS.daemon.request_timeout_ms }, (value) => received.push(value));
+    const subscription = subscribeEvents(dir, { timeoutMs: SETTINGS_DEFAULTS.daemon.request_timeout_ms }, (value) => received.push(value), (name) => process.env[name]);
     await Bun.sleep(25);
     server.emit(transitionEvent({ key: "pushed" }));
     const deadline = Date.now() + 2_000;
@@ -455,7 +456,7 @@ describe("daemon RPC", () => {
     const dir = tempOrchDir();
     const first = await start(dir);
     const received: RpcEvent[] = [];
-    const subscription = subscribeEvents(dir, { timeoutMs: SETTINGS_DEFAULTS.daemon.request_timeout_ms, place: { seq: 0, log: eventLogId(dir, Date.now()) } }, (event) => received.push(event));
+    const subscription = subscribeEvents(dir, { timeoutMs: SETTINGS_DEFAULTS.daemon.request_timeout_ms, place: { seq: 0, log: eventLogId(dir, Date.now(), TEST_BOOT.codeHash) } }, (event) => received.push(event), (name) => process.env[name]);
     const deadline = Date.now() + 2_000;
     while (first.subscriberCount() === 0 && Date.now() < deadline) await Bun.sleep(5);
     first.emit(transitionEvent({ key: "one" }));
@@ -476,7 +477,7 @@ describe("daemon RPC", () => {
     const dir = tempOrchDir();
     const server = await start(dir);
     const watcher = mintAgentId();
-    const subscription = subscribeEvents(dir, { timeoutMs: SETTINGS_DEFAULTS.daemon.request_timeout_ms, stream: process.pid, caller: { launch: watcher, session: null, pid: process.pid } }, () => undefined);
+    const subscription = subscribeEvents(dir, { timeoutMs: SETTINGS_DEFAULTS.daemon.request_timeout_ms, stream: process.pid, caller: { launch: watcher, session: null, pid: process.pid } }, () => undefined, (name) => process.env[name]);
     const deadline = Date.now() + 2_000;
     while (!server.watching(watcher) && Date.now() < deadline) await Bun.sleep(5);
     expect(server.watching(watcher)).toBe(true);
@@ -492,18 +493,18 @@ describe("daemon RPC", () => {
     const watcher = mintAgentId();
     const caller = { launch: watcher, session: null, pid: process.pid };
     const refusals: string[] = [];
-    const first = subscribeEvents(dir, { timeoutMs: SETTINGS_DEFAULTS.daemon.request_timeout_ms, stream: process.pid, verb: "monitor", caller }, () => undefined);
+    const first = subscribeEvents(dir, { timeoutMs: SETTINGS_DEFAULTS.daemon.request_timeout_ms, stream: process.pid, verb: "monitor", caller }, () => undefined, (name) => process.env[name]);
     const deadline = Date.now() + 2_000;
     while (!server.watching(watcher) && Date.now() < deadline) await Bun.sleep(5);
-    const second = subscribeEvents(dir, { timeoutMs: SETTINGS_DEFAULTS.daemon.request_timeout_ms, stream: process.pid, verb: "monitor", caller }, () => undefined, (message) => refusals.push(message));
-    const events = subscribeEvents(dir, { timeoutMs: SETTINGS_DEFAULTS.daemon.request_timeout_ms, stream: process.pid, verb: "events", caller }, () => undefined, (message) => refusals.push(`events: ${message}`));
+    const second = subscribeEvents(dir, { timeoutMs: SETTINGS_DEFAULTS.daemon.request_timeout_ms, stream: process.pid, verb: "monitor", caller }, () => undefined, (name) => process.env[name], (message) => refusals.push(message));
+    const events = subscribeEvents(dir, { timeoutMs: SETTINGS_DEFAULTS.daemon.request_timeout_ms, stream: process.pid, verb: "events", caller }, () => undefined, (name) => process.env[name], (message) => refusals.push(`events: ${message}`));
     while (refusals.length === 0 && Date.now() < deadline) await Bun.sleep(5);
     await Bun.sleep(50);
     expect(refusals).toEqual([`orch monitor: already armed for you (pid ${process.pid}); its events reach you there.`]);
     first.close();
     events.close();
     while (server.watching(watcher) && Date.now() < deadline) await Bun.sleep(5);
-    const third = subscribeEvents(dir, { timeoutMs: SETTINGS_DEFAULTS.daemon.request_timeout_ms, stream: process.pid, verb: "monitor", caller }, () => undefined, (message) => refusals.push(message));
+    const third = subscribeEvents(dir, { timeoutMs: SETTINGS_DEFAULTS.daemon.request_timeout_ms, stream: process.pid, verb: "monitor", caller }, () => undefined, (name) => process.env[name], (message) => refusals.push(message));
     while (!server.watching(watcher) && Date.now() < deadline) await Bun.sleep(5);
     expect(server.watching(watcher)).toBe(true);
     expect(refusals).toHaveLength(1);
@@ -514,24 +515,24 @@ describe("daemon RPC", () => {
   test("removes a stale unix socket when the daemon owns the lock", async () => {
     const dir = tempOrchDir();
     writeFileSync(join(dir, "orchd.sock"), "stale endpoint");
-    expect(acquireDaemonLock(dir, new Date())).toBe(true);
+    expect(acquireDaemonLock(dir, new Date(), TEST_BOOT)).toBe(true);
     const server = await start(dir);
     expect(server.transport).toBe("unix");
-    expect(await rpcCall(dir, "ack", { id: "after-reclaim" }, SETTINGS_DEFAULTS.daemon.request_timeout_ms)).toEqual({ ok: true });
+    expect(await rpcCall(dir, "ack", { id: "after-reclaim" }, SETTINGS_DEFAULTS.daemon.request_timeout_ms, (name) => process.env[name])).toEqual({ ok: true });
   });
 
   test("has a catchable absent-daemon error", async () => {
     const dir = tempOrchDir();
-    expect(await rejection(rpcCall(dir, "ack", { id: "absent" }, SETTINGS_DEFAULTS.daemon.request_timeout_ms))).toBeInstanceOf(DaemonAbsentError);
+    expect(await rejection(rpcCall(dir, "ack", { id: "absent" }, SETTINGS_DEFAULTS.daemon.request_timeout_ms, (name) => process.env[name]))).toBeInstanceOf(DaemonAbsentError);
   });
 
   // A live daemon too slow to answer must never look absent: callers SIGTERM on
   // absent, and a loaded machine would make them kill the daemon they came to use.
   test("calls a slow daemon unreachable, not absent", async () => {
     const dir = tempOrchDir();
-    const server = await startRpcServer(TEST_HERE, dir, stubRpcHandlers({ "daemon-status": neverAnswers }), { now: Date.now, logger: recordingLogger().logger });
+    const server = await startRpcServer(TEST_HERE, dir, stubRpcHandlers({ "daemon-status": neverAnswers }), { codeHash: TEST_BOOT.codeHash, now: Date.now, logger: recordingLogger().logger }, (name) => process.env[name]);
     servers.push(server);
-    const failure = await rejection(rpcCall(dir, "daemon-status", undefined, 100));
+    const failure = await rejection(rpcCall(dir, "daemon-status", undefined, 100, (name) => process.env[name]));
     expect(failure).toBeInstanceOf(DaemonUnreachableError);
     expect(failure).not.toBeInstanceOf(DaemonAbsentError);
   });
@@ -539,9 +540,9 @@ describe("daemon RPC", () => {
   // orchd took the request, so the command may have run: "did nothing" would send the caller to repeat it.
   test("says a request orchd took may have run when its answer times out", async () => {
     const dir = tempOrchDir();
-    const server = await startRpcServer(TEST_HERE, dir, stubRpcHandlers({ "daemon-status": neverAnswers }), { now: Date.now, logger: recordingLogger().logger });
+    const server = await startRpcServer(TEST_HERE, dir, stubRpcHandlers({ "daemon-status": neverAnswers }), { codeHash: TEST_BOOT.codeHash, now: Date.now, logger: recordingLogger().logger }, (name) => process.env[name]);
     servers.push(server);
-    const failure = await rejection(rpcCall(dir, "daemon-status", undefined, 100));
+    const failure = await rejection(rpcCall(dir, "daemon-status", undefined, 100, (name) => process.env[name]));
     if (!(failure instanceof DaemonUnreachableError)) throw new Error(`expected DaemonUnreachableError, got ${String(failure)}`);
     expect(failure.silence).toEqual({ stage: "response", timeoutMs: 100 });
     const refusal = starvedDaemonRefusal(dir, process.pid, failure.silence);
@@ -553,7 +554,7 @@ describe("daemon RPC", () => {
   test("calls a refused endpoint absent so a wedged daemon is still reclaimable", async () => {
     const dir = tempOrchDir();
     writeFileSync(join(dir, "orchd.sock"), "");
-    expect(await rejection(rpcCall(dir, "ack", { id: "refused" }, SETTINGS_DEFAULTS.daemon.request_timeout_ms))).toBeInstanceOf(DaemonAbsentError);
+    expect(await rejection(rpcCall(dir, "ack", { id: "refused" }, SETTINGS_DEFAULTS.daemon.request_timeout_ms, (name) => process.env[name]))).toBeInstanceOf(DaemonAbsentError);
   });
 
   test("dispatch reports queued while a live agent has no bridge", async () => {
@@ -566,7 +567,7 @@ describe("daemon RPC", () => {
     seedStatus(dir, target, { agent: "pi", state: "working" });
     const stop = await startRealDaemon(dir, { defaults: { adapter: "pi" } });
     try {
-      const result = await rpcCall(dir, "dispatch", { target, text: "queued", caller: operatorCaller(dir) }, SETTINGS_DEFAULTS.daemon.request_timeout_ms);
+      const result = await rpcCall(dir, "dispatch", { target, text: "queued", caller: operatorCaller(dir) }, SETTINGS_DEFAULTS.daemon.request_timeout_ms, (name) => process.env[name]);
       if (!isRecord(result) || typeof result.id !== "string") throw new Error("dispatch did not return an id");
       expect(result).toMatchObject({ accepted: true, ack: "queued" });
       expect(outboxMessageState(dir, result.id)).toBe("pending");
@@ -587,7 +588,7 @@ describe("daemon RPC", () => {
     seedStatus(dir, target, { agent: "pi", state: "working" });
     const stop = await startRealDaemon(dir, { defaults: { adapter: "pi" } });
     try {
-      const queued = await rpcCall(dir, "dispatch", { target, text: "before attach", caller: operatorCaller(dir) }, SETTINGS_DEFAULTS.daemon.request_timeout_ms);
+      const queued = await rpcCall(dir, "dispatch", { target, text: "before attach", caller: operatorCaller(dir) }, SETTINGS_DEFAULTS.daemon.request_timeout_ms, (name) => process.env[name]);
       if (!isRecord(queued) || typeof queued.id !== "string") throw new Error("dispatch did not return an id");
       expect(outboxMessageState(dir, queued.id)).toBe("pending");
       const bridge = await fakeBridge(dir, target);
@@ -596,7 +597,7 @@ describe("daemon RPC", () => {
         expect(attached).toMatchObject({ attached: true, open: 1 });
         const delivery = await bridge.delivery;
         expect(delivery.id).toBe(queued.id);
-        await rpcCall(dir, "ack", { id: delivery.id }, SETTINGS_DEFAULTS.daemon.request_timeout_ms);
+        await rpcCall(dir, "ack", { id: delivery.id }, SETTINGS_DEFAULTS.daemon.request_timeout_ms, (name) => process.env[name]);
         expect(selectOutboxMessage(dir, queued.id)?.state).toBe("delivered");
       } finally {
         bridge.link.close();

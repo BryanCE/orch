@@ -68,9 +68,9 @@ export interface SpawnSettings {
 }
 
 /** The plexer a launch names, else the configured one, else the first that can take an agent. */
-export function selectBackend(explicit: string | null, settings: OrchSettings): Backend {
+export function selectBackend(explicit: string | null, settings: OrchSettings, getenv: Machine["getenv"]): Backend {
   try {
-    return resolveBackend({ explicit, configured: settings.defaults.backend ?? null });
+    return resolveBackend({ explicit, configured: settings.defaults.backend ?? null }, getenv);
   } catch (error: unknown) {
     throw new SpawnRefusalError(errorMessage(error));
   }
@@ -93,9 +93,9 @@ export function selectSpawnForm(requested: FormId | null, defaults: OrchSettings
 }
 
 /** The plexer a spawn asks for, and whether the human chose it: the one reading both spawn paths share. */
-export function plexerRequest(params: Pick<ParamsOf<"spawn">, "plexer" | "host">, settings: OrchSettings): { backend: Backend; backendChosen: boolean } {
+export function plexerRequest(params: Pick<ParamsOf<"spawn">, "plexer" | "host">, settings: OrchSettings, getenv: Machine["getenv"]): { backend: Backend; backendChosen: boolean } {
   return {
-    backend: params.host === null ? selectBackend(params.plexer, settings) : heldBackend,
+    backend: params.host === null ? selectBackend(params.plexer, settings, getenv) : heldBackend,
     backendChosen: params.plexer !== null || settings.defaults.backend !== undefined,
   };
 }
@@ -114,7 +114,7 @@ export function worktreeIntent(requested: ParamsOf<"spawn">["worktree"], setting
 /** The settings a spawn runs on. On another host the agents run with no pane: the backend
  *  that places nothing. */
 export function planSpawn(params: ParamsOf<"spawn">, settings: OrchSettings, maySpawn: boolean, getenv: Machine["getenv"], chosen?: Backend): SpawnSettings {
-  const requested = plexerRequest(params, settings);
+  const requested = plexerRequest(params, settings, getenv);
   const backend = chosen ?? requested.backend;
   const agents = params.agents.map((agent): SpawnAgentPlan => {
     const common = { requestedForm: params.form, name: agent.name, adapter: agent.harness, model: agent.model, thinking: agent.thinking, prompt: agent.prompt, backend, readOnly: agent.readOnly };

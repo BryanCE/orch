@@ -16,6 +16,8 @@ import type { HostLinks } from "../../hosts/link.ts";
 import type { Receipts } from "./receipts.ts";
 import { recordedProcessIsLive } from "../../process-place.ts";
 import type { Here } from "../../protocol/shapes/host.ts";
+import type { Machine } from "../../machine.ts";
+import type { BootRecord } from "./boot.ts";
 
 /** The one spelling of "is this lease's holder still running". A start token
  *  proves the pid is the SAME process instance, not a recycled number. */
@@ -27,6 +29,8 @@ export function leaseHolderIsAlive(here: Here, directory: OrchDir, holderId: str
 
 export interface DaemonState {
   readonly services: DaemonServices;
+  /** The file this orchd runs and its hash, read once at the root. */
+  readonly boot: BootRecord;
   /** When this orchd started, read once from the root's clock. */
   readonly startedAt: Date;
   readonly directory: OrchDir;
@@ -57,14 +61,14 @@ export async function fleetStatus(state: DaemonState, caller: string | null): Pr
   const clock = phaseClock();
   const facts = fleetLeaseFacts(state.services.here, directory, agentViewIndex(directory));
   clock.lap("leases");
-  const fleet = await buildFleetStatus(state.services.here, globalSettings(state), { directory, leaseFacts: facts, caller, onPhase: (phase) => { clock.lap(phase); } });
+  const fleet = await buildFleetStatus(state.services.here, globalSettings(state), { directory, leaseFacts: facts, caller, onPhase: (phase) => { clock.lap(phase); } }, state.services.machine.getenv);
   state.services.logger.trace("status.phases", clock.phases());
   return { names: fleet.names, rows: fleet.rows.map((row) => ({ ...row, bridgeAttached: linkAttached(row.key) })) };
 }
 
-export async function socketAnswers(directory: OrchDir): Promise<boolean> {
+export async function socketAnswers(directory: OrchDir, getenv: Machine["getenv"]): Promise<boolean> {
   try {
-    await rpcCall(directory, "daemon-status", undefined, 200);
+    await rpcCall(directory, "daemon-status", undefined, 200, getenv);
     return true;
   } catch {
     return false;

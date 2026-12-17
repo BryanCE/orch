@@ -26,7 +26,7 @@ afterAll(() => {
 function hooksFor(shim: string, runtime: "node" | "deno" | "bun" = "node"): Record<string, unknown> {
   return Object.fromEntries(CLAUDE_HOOK_EVENTS.map((event) => {
     const matcher = CLAUDE_HOOK_MATCHERS[event];
-    const hooks = [{ type: "command", command: claudeHookCommand(shim, event, runtime, orchHome) }];
+    const hooks = [{ type: "command", command: claudeHookCommand(shim, event, runtime, orchHome, (name) => process.env[name]) }];
     return [event, [matcher === undefined ? { hooks } : { matcher, hooks }]];
   }));
 }
@@ -51,7 +51,7 @@ fs.writeFileSync(currentShim, "// test shim\n");
 const logger = createLogger({ file: path.join(orchHome, "doctor.log"), level: "trace", proc: "cli" });
 
 function check() {
-  return diagnoseClaudeHooks(packageRoot, orchHome, fileSettingsManager(orchHome, Date.now).current(), logger);
+  return diagnoseClaudeHooks(packageRoot, orchHome, fileSettingsManager(orchHome, Date.now).current(), logger, (name) => process.env[name]);
 }
 
 afterAll(() => removeTempDir(packageRoot));

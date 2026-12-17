@@ -31,5 +31,5 @@ export function endHeldAgents(state: DaemonState, why: string): void {
  *  it once the reply that asked for it has been written. */
 export function restartOrchd(state: DaemonState): void {
   endHeldAgents(state, "restarted");
-  void state.server?.close().then(() => reexecSelf(state.directory, state.services.machine.environ()));
+  void state.server?.close().then(() => reexecSelf(state.directory, state.services.machine.environ(), state.services.machine.getenv));
 }

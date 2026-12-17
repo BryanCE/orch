@@ -2,6 +2,7 @@ import { allBackends, detectBackends } from "../../../backends/registry.ts";
 import { versionInRange } from "../../../shared/versions.ts";
 import type { ServerInfoRole, ServerReport } from "../../../types/backend.ts";
 import type { BackendVersionObservation, CheckResult, DoctorBackendReport } from "../../../types/doctor.ts";
+import type { Machine } from "../../../machine.ts";
 
 /** The backend orch would actually pick, given the configured default. Mirrors
  *  resolveBackend's probe order without throwing: doctor reports on a broken
@@ -136,8 +137,8 @@ async function reportedServer(serverInfo: ServerInfoRole | null | undefined): Pr
  * An integration that reports no version at all declares no floor either, so it has
  * nothing for this check to compare and never appears - which is why the list comes
  * from the registry and not from a set of ids core would have to hold. */
-export async function checkBackendVersions(): Promise<CheckResult> {
-  const detected = detectBackends();
+export async function checkBackendVersions(getenv: Machine["getenv"]): Promise<CheckResult> {
+  const detected = detectBackends(getenv);
   const observations = await Promise.all(allBackends().map(async (backend) => {
     const versionInfo = backend.versionInfo;
     if (!versionInfo) return [];
@@ -149,13 +150,13 @@ export async function checkBackendVersions(): Promise<CheckResult> {
 }
 
 export async function describeBackendEnvironments(
-  enabledIds: readonly string[] = allBackends().map((backend) => backend.id),
+  getenv: Machine["getenv"], enabledIds: readonly string[] = allBackends().map((backend) => backend.id),
   configured?: string | null,
 ): Promise<CheckResult> {
   const enabled = new Set(enabledIds);
   const candidates = allBackends();
   const reports: DoctorBackendReport[] = await Promise.all(candidates.map(async (backend) => {
-    const detected = backend.isAvailable();
+    const detected = backend.isAvailable(getenv);
     const insideSession = backend.isInsideSession();
     const isEnabled = enabled.has(backend.id);
     return {

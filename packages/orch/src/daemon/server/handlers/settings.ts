@@ -88,7 +88,7 @@ export async function installSkillsOn(state: DaemonState, params: ParamsOf<"skil
   if (params.host !== null) {
     return forwardForOperator(state, context, params, params.host, "skills-install", { host: null, store: params.store, link: params.link });
   }
-  return { host: null, placed: installSkills({ store: params.store, link: params.link }).map(describeSkillPlacement) };
+  return { host: null, placed: installSkills({ store: params.store, link: params.link }, state.services.machine.getenv).map(describeSkillPlacement) };
 }
 
 export async function changePromptEntriesOn(state: DaemonState, params: ParamsOf<"prompt-entries">, context: RpcRequestContext): Promise<ResultOf<"prompt-entries">> {
@@ -100,15 +100,15 @@ export async function changePromptEntriesOn(state: DaemonState, params: ParamsOf
   if (change.kind !== "list") ruleOnWrite(state, params, context, [APPEND_SYSTEM_KEY]);
   let listed;
   switch (change.kind) {
-    case "list": listed = promptEntries(target); break;
+    case "list": listed = promptEntries(target, state.services.machine.getenv); break;
     case "add": {
       const entry = promptEntry(change.entry);
       if (entry === null) throw new Error("add needs the text of an entry");
-      listed = addPromptEntry(target, entry); break;
+      listed = addPromptEntry(target, entry, state.services.machine.getenv); break;
     }
-    case "remove": listed = removePromptEntry(target, change.position); break;
-    case "clear": listed = clearPromptEntries(target); break;
-    case "set": writeAppendSystemPromptFrom(target, change.value, change.base ?? path.dirname(target.file)); listed = promptEntries(target); break;
+    case "remove": listed = removePromptEntry(target, change.position, state.services.machine.getenv); break;
+    case "clear": listed = clearPromptEntries(target, state.services.machine.getenv); break;
+    case "set": writeAppendSystemPromptFrom(target, change.value, change.base ?? path.dirname(target.file), state.services.machine.getenv); listed = promptEntries(target, state.services.machine.getenv); break;
   }
   if (change.kind !== "list") syncHarnessFiles(state);
   return { host: null, file: { kind: listed.file.kind, path: listed.file.path }, entries: [...listed.entries] };

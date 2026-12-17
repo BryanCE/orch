@@ -67,10 +67,10 @@ export interface ScreenView {
 /** Dial this machine's orchd for one viewing connection. */
 export async function dialScreen(services: Services): Promise<Socket> {
   try {
-    await ensureDaemon(services.orchDir, services.logger);
-    return await connectDaemon(services.orchDir, services.settings.current().timeouts.daemon_probe_ms);
+    await ensureDaemon(services.orchDir, services.logger, services.machine.getenv, services.machine.environ);
+    return await connectDaemon(services.orchDir, services.settings.current().timeouts.daemon_probe_ms, services.machine.getenv);
   } catch (error: unknown) {
-    throw translateDaemonError(services.orchDir, error);
+    throw translateDaemonError(services.orchDir, error, services.machine.getenv);
   }
 }
 

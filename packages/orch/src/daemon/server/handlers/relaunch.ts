@@ -108,7 +108,7 @@ async function relaunchTarget(state: DaemonState, view: AgentView, recorded: Age
   const adapter = switched ?? recorded;
   const flags: AgentFlags = { ...(request.model === null ? {} : { modelFlag: request.model }), ...(request.thinking === null ? {} : { thinkingFlag: request.thinking }) };
   const tuning = resolveTuningOrDie(flags, settings, adapter.id, switched === null ? view.tuning : null);
-  const model = admitLaunchModel(settings, adapter.id, state.services.models, tuning.model);
+  const model = admitLaunchModel(settings, adapter.id, state.services.models, tuning.model, state.services.machine.getenv);
   const launch = await prepareRelaunch(state, view, adapter, model);
   return { adapter, launch, relaunch: { harnessId: adapter.id, extension: launch.extension, model, thinking: tuning.thinking } };
 }
@@ -131,7 +131,7 @@ async function planPlacedRelaunch(state: DaemonState, agent: HereAgent, recorded
 /** The planned harness may need its workspace trusted before it starts there. */
 function preTrust(state: DaemonState, agent: HereAgent, adapter: AgentAdapter): void {
   const cwd = agentLocation(state.directory, agent.id)?.cwd;
-  if (cwd !== undefined) adapter.workspaceTrust?.preTrustWorkspace(cwd);
+  if (cwd !== undefined) adapter.workspaceTrust?.preTrustWorkspace(cwd, state.services.machine.getenv);
 }
 
 /** Answer a restart once the relaunched harness's bridge reports, from a report newer than

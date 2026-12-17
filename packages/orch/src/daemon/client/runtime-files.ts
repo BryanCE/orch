@@ -15,7 +15,7 @@ export function daemonDiscoveryFiles(getenv: (name: string) => string | undefine
   const root = nonEmpty(getenv("ORCH_DAEMON_DISCOVERY_DIR"))
     ?? nonEmpty(getenv("XDG_RUNTIME_DIR"))
     ?? (hostOs() === "windows" ? nonEmpty(getenv("LOCALAPPDATA")) : undefined)
-    ?? join(tmpdir(), `orchd-${homeDir().replace(/[^a-zA-Z0-9_.-]/g, "_")}`);
+    ?? join(tmpdir(), `orchd-${homeDir(getenv).replace(/[^a-zA-Z0-9_.-]/g, "_")}`);
   return { registration: join(root, DAEMON_FILES.registration) };
 }
 

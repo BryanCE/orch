@@ -33,6 +33,7 @@ import { testDaemonServices } from "./helpers/services.ts";
 import { removeTempDir, tempOrchDir } from "./helpers/tempdir.ts";
 import { until } from "./helpers/until.ts";
 import { TEST_HERE, TEST_HOST } from "./helpers/host.ts";
+import { TEST_BOOT } from "./helpers/daemon-state.ts";
 
 const dirs: OrchDir[] = [];
 const states: DaemonState[] = [];
@@ -87,7 +88,7 @@ function stateOf(orchDir: OrchDir, key: string): string | undefined {
 
 /** Serves this harness's handler table on its socket, as orchd does, so a report reaches it over RPC. */
 async function serve(harness: Harness): Promise<void> {
-  const server = await startRpcServer(harness.state.services.here, harness.orchDir, rpcHandlers(harness.state), { now: Date.now, logger: harness.state.services.logger });
+  const server = await startRpcServer(harness.state.services.here, harness.orchDir, rpcHandlers(harness.state), { codeHash: TEST_BOOT.codeHash, now: Date.now, logger: harness.state.services.logger }, (name) => process.env[name]);
   servers.push(server);
   harness.state.server = server;
 }
@@ -100,8 +101,8 @@ describe("harness reports about an agent orchd holds", () => {
     await serve(harness);
     const before = selectAgentStatus(harness.orchDir, key)?.state;
 
-    await rpcCall(harness.orchDir, "report-status", { key, status: { state: "done" } }, SETTINGS_DEFAULTS.daemon.request_timeout_ms);
-    await rpcCall(harness.orchDir, "report-result", { key, result: { text: "ignored", finishedAt: Date.now() } }, SETTINGS_DEFAULTS.daemon.request_timeout_ms);
+    await rpcCall(harness.orchDir, "report-status", { key, status: { state: "done" } }, SETTINGS_DEFAULTS.daemon.request_timeout_ms, (name) => process.env[name]);
+    await rpcCall(harness.orchDir, "report-result", { key, result: { text: "ignored", finishedAt: Date.now() } }, SETTINGS_DEFAULTS.daemon.request_timeout_ms, (name) => process.env[name]);
     flushPresenceHistory();
 
     expect(before).toBe("idle");
@@ -119,8 +120,8 @@ describe("harness reports about an agent orchd holds", () => {
       process: { host: TEST_HOST.id, pid: process.pid, startToken: `acp-tui-${key}` },
     });
 
-    await rpcCall(harness.orchDir, "report-status", { key, status: { state: "done" } }, SETTINGS_DEFAULTS.daemon.request_timeout_ms);
-    await rpcCall(harness.orchDir, "report-result", { key, result: { text: "kept", finishedAt: Date.now() } }, SETTINGS_DEFAULTS.daemon.request_timeout_ms);
+    await rpcCall(harness.orchDir, "report-status", { key, status: { state: "done" } }, SETTINGS_DEFAULTS.daemon.request_timeout_ms, (name) => process.env[name]);
+    await rpcCall(harness.orchDir, "report-result", { key, result: { text: "kept", finishedAt: Date.now() } }, SETTINGS_DEFAULTS.daemon.request_timeout_ms, (name) => process.env[name]);
     flushPresenceHistory();
 
     expect(selectAgentStatus(harness.orchDir, key)?.state).toBe("done");

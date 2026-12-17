@@ -6,6 +6,7 @@ import { binaryPath, errorMessage } from "../../../util.ts";
 import type { CheckResult, RuntimeObservations } from "../../../types/doctor.ts";
 import type { OrchSettings } from "../../../types/settings.ts";
 import { EXECUTABLE_FILE_MODE } from "../../../units.ts";
+import type { Machine } from "../../../machine.ts";
 
 const id = "runtime";
 const label = "Declared runtime";
@@ -53,7 +54,7 @@ function observedEntrypoint(resolve: (bin: string) => string | null): { path: st
   return { path: target, runtime: shebangRuntime(target) };
 }
 
-export function checkRuntime(settings: OrchSettings, observations: RuntimeObservations = {}): CheckResult {
+export function checkRuntime(settings: OrchSettings, getenv: Machine["getenv"], observations: RuntimeObservations = {}): CheckResult {
   let declared: OrchRuntime;
   try {
     declared = declaredRuntime(settings);
@@ -62,7 +63,7 @@ export function checkRuntime(settings: OrchSettings, observations: RuntimeObserv
     return { id, label, status: "skip", detail: errorMessage(error) };
   }
 
-  const resolve = observations.resolve ?? binaryPath;
+  const resolve = observations.resolve ?? ((bin: string) => binaryPath(bin, getenv));
   const running = observations.running ?? runningRuntime();
   const entrypointOf = observations.entrypoint ?? (() => observedEntrypoint(resolve));
   const problems: string[] = [];

@@ -168,7 +168,7 @@ interface DaemonLaunch {
  * runtime over the source. The built file must exist; the bench never builds (Rule 1). */
 function daemonLaunch(runtime: OrchRuntime | undefined): DaemonLaunch {
   if (runtime === undefined) return { binary: process.execPath, entrypoint: SOURCE_DAEMON_ENTRYPOINT, runtime: runningRuntime() };
-  const binary = binaryPath(runtime);
+  const binary = binaryPath(runtime, (name) => process.env[name]);
   if (binary === null) throw new Error(`runtime ${runtime} is not on PATH`);
   if (!existsSync(BUILT_DAEMON_ENTRYPOINT)) throw new Error(`${BUILT_DAEMON_ENTRYPOINT} is not built; --runtime runs the built daemon, so build first`);
   return { binary, entrypoint: BUILT_DAEMON_ENTRYPOINT, runtime };
@@ -188,7 +188,7 @@ async function awaitDaemon(orchDir: OrchDir): Promise<void> {
   const deadline = Date.now() + DAEMON_BOOT_TIMEOUT_MS;
   while (Date.now() < deadline) {
     try {
-      await rpcCall(orchDir, "daemon-status", undefined, 500);
+      await rpcCall(orchDir, "daemon-status", undefined, 500, (name) => process.env[name]);
       return;
     } catch {
       await sleep(50);
@@ -393,13 +393,13 @@ function drainLine(summary: DrainSummary): string {
 
 async function phaseDaemonStatus(fleet: Fleet, options: BenchOptions): Promise<PhaseResult> {
   return runPhase("rpc daemon-status (connect per call)", options, async () => {
-    await rpcCall(fleet.orchDir, "daemon-status", undefined, RPC_TIMEOUT_MS);
+    await rpcCall(fleet.orchDir, "daemon-status", undefined, RPC_TIMEOUT_MS, (name) => process.env[name]);
   });
 }
 
 async function phaseFleetStatus(fleet: Fleet, options: BenchOptions): Promise<PhaseResult> {
   return runPhase("rpc status (fleet rows)", options, async () => {
-    await rpcCall(fleet.orchDir, "status", { caller: null }, RPC_TIMEOUT_MS);
+    await rpcCall(fleet.orchDir, "status", { caller: null }, RPC_TIMEOUT_MS, (name) => process.env[name]);
   });
 }
 
@@ -407,7 +407,7 @@ async function phasePeerView(fleet: Fleet, options: BenchOptions): Promise<Phase
   return runPhase("rpc peer-view", options, async (index) => {
     const ownKey = fleet.agentIds[index % fleet.agentIds.length];
     if (ownKey === undefined) throw new Error("no agents seeded");
-    await rpcCall(fleet.orchDir, "peer-view", { ownKey, allSpaces: true }, RPC_TIMEOUT_MS);
+    await rpcCall(fleet.orchDir, "peer-view", { ownKey, allSpaces: true }, RPC_TIMEOUT_MS, (name) => process.env[name]);
   });
 }
 
@@ -420,7 +420,7 @@ async function phaseReportStatus(fleet: Fleet, options: BenchOptions): Promise<P
     if (key === undefined) throw new Error("no agents seeded");
     const state: AgentState = states.get(key) === "working" ? "idle" : "working";
     states.set(key, state);
-    await rpcCall(fleet.orchDir, "report-status", { key, status: { state, task: String(Date.now()), dispatchId: `d-${index}` } }, RPC_TIMEOUT_MS);
+    await rpcCall(fleet.orchDir, "report-status", { key, status: { state, task: String(Date.now()), dispatchId: `d-${index}` } }, RPC_TIMEOUT_MS, (name) => process.env[name]);
   });
   await sleep(FANOUT_SETTLE_MS);
   result.fanout = fanoutSummary(subscribers, options.requests * options.subscribers);

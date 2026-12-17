@@ -8,6 +8,7 @@ import type { ModelCatalogue } from "../types/adapter.ts";
 import type { OrchDir, RetryPolicy } from "../types/core.ts";
 import type { Logger } from "../types/core.ts";
 import { BYTES_PER_KIB, KIB_PER_MIB, MS_PER_DAY } from "../units.ts";
+import type { Machine } from "../machine.ts";
 
 /** A cold registry on a slow machine takes far longer to print than a warm one, and giving up
  *  early strips every model out of setup rather than failing loudly. */
@@ -38,8 +39,8 @@ interface CatalogueQuery {
   readonly stdin: string | undefined;
 }
 
-function catalogueQuery(bin: string, argv: readonly string[], stdin: string | undefined): CatalogueQuery {
-  return { command: `${bin} ${argv.join(" ")}`, binary: binaryStamp(bin), bin, argv, stdin };
+function catalogueQuery(bin: string, argv: readonly string[], stdin: string | undefined, getenv: Machine["getenv"]): CatalogueQuery {
+  return { command: `${bin} ${argv.join(" ")}`, binary: binaryStamp(bin, getenv), bin, argv, stdin };
 }
 
 /** Run a listing command, closing its stdin after `stdin` so a request-answering harness exits. */
@@ -49,7 +50,7 @@ function queryAsync(query: CatalogueQuery): Promise<{ stdout: string }> {
 
 /** Build one model catalogue for one composed process. Its in-memory answers and in-flight
  * queries are deliberately private to this instance. */
-export function createModelCatalogue(orchDir: OrchDir, logger: Logger, now: () => number): ModelCatalogue {
+export function createModelCatalogue(orchDir: OrchDir, logger: Logger, now: () => number, getenv: Machine["getenv"]): ModelCatalogue {
   let stored: Map<string, StoredCatalogue> | undefined;
   const querying = new Map<string, Promise<void>>();
 
@@ -110,7 +111,7 @@ export function createModelCatalogue(orchDir: OrchDir, logger: Logger, now: () =
    * the background once stale, so only a harness never asked before makes the caller wait.
    * Empty string when it cannot answer, reason on stdout. */
   function read(bin: string, argv: readonly string[], stdin?: string): string {
-    const query = catalogueQuery(bin, argv, stdin);
+    const query = catalogueQuery(bin, argv, stdin, getenv);
     const answer = readCachedCatalogue(query);
     if (answer) return answer.stdout;
     try {
@@ -127,7 +128,7 @@ export function createModelCatalogue(orchDir: OrchDir, logger: Logger, now: () =
    * already there when something asks. Speculative, so a harness whose binary is absent is
    * skipped silently — orch warms every harness it knows of, selected or not. */
   function warm(bin: string, argv: readonly string[], stdin?: string): Promise<void> {
-    const query = catalogueQuery(bin, argv, stdin);
+    const query = catalogueQuery(bin, argv, stdin, getenv);
     if (query.binary === null) return Promise.resolve();
     if (readCachedCatalogue(query)) return Promise.resolve();
     return queryInBackground(query);

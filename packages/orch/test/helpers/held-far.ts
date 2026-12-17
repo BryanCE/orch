@@ -29,6 +29,7 @@ import type { FormId } from "../../src/types/form.ts";
 import type { AdapterId } from "../../src/types/adapter.ts";
 import type { DaemonState } from "../../src/daemon/server/state.ts";
 import { TEST_HERE } from "./host.ts";
+import { TEST_BOOT } from "./daemon-state.ts";
 
 /** The pi models every held far agent here may run on. */
 export const HELD_FAR_MODELS = ["openai/gpt-5.6-luna", "openai/gpt-5.6-sol"] as const;
@@ -123,11 +124,11 @@ export function attachFakeBridge(far: FarOrchd, key: string): BridgeDelivery[] {
   const report = async (delivery: BridgeDelivery): Promise<void> => {
     const { id, message } = delivery;
     if (message.action !== "model") {
-      await rpcCall(far.orchDir, "ack", { id }, SETTINGS_DEFAULTS.daemon.request_timeout_ms);
+      await rpcCall(far.orchDir, "ack", { id }, SETTINGS_DEFAULTS.daemon.request_timeout_ms, (name) => process.env[name]);
       return;
     }
     const { bare, thinking } = splitThinkingSuffix(message.model);
-    await rpcCall(far.orchDir, "control-outcome", { id, key, command: "model", requested: { model: message.model }, applied: { model: bare, ...(thinking === undefined ? {} : { thinking }) } }, SETTINGS_DEFAULTS.daemon.request_timeout_ms);
+    await rpcCall(far.orchDir, "control-outcome", { id, key, command: "model", requested: { model: message.model }, applied: { model: bare, ...(thinking === undefined ? {} : { thinking }) } }, SETTINGS_DEFAULTS.daemon.request_timeout_ms, (name) => process.env[name]);
   };
   const link: AgentLink = {
     takes: ["dispatch", "message", "answer", "model"],
@@ -211,7 +212,7 @@ export async function nearOrchd(far: FarOrchd, key: string, options: NearOrchdOp
     agents: (host, rows, askedAt) => { if (follow) reconcileHostAgents(state, host, rows, askedAt); },
   });
   const state: DaemonState = { ...idleDaemonState(services, orchDir), hosts };
-  if (options.serve ?? false) state.server = await startRpcServer(far.state.services.here, orchDir, rpcHandlers(state), { now: Date.now, logger: recordingLogger().logger });
+  if (options.serve ?? false) state.server = await startRpcServer(far.state.services.here, orchDir, rpcHandlers(state), { codeHash: TEST_BOOT.codeHash, now: Date.now, logger: recordingLogger().logger }, services.machine.getenv);
   const operator = options.spawner === null ? null : seedOperator(orchDir);
   registerHostedAgent(orchDir, {
     now: Date.now(),

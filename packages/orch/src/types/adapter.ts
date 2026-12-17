@@ -11,6 +11,7 @@ import type { ToolVocabulary } from "../policy/read-only.ts";
 import type { SessionView } from "../protocol/shapes/session.ts";
 import type { HarnessModel } from "../protocol/shapes/spawn.ts";
 import type { Here } from "../protocol/shapes/host.ts";
+import type { Machine } from "../machine.ts";
 
 /** The closed adapter-id set, importable without pulling any provider code. */
 export const ADAPTER_IDS = ["pi", "omp", "claude", "codex", "opencode"] as const;
@@ -146,22 +147,22 @@ export interface SessionViewRole {
 }
 
 export interface WorkspaceTrustRole {
-  preTrustWorkspace(cwd: string): void;
+  preTrustWorkspace(cwd: string, getenv: Machine["getenv"]): void;
 }
 
 export interface ShimRole {
-  installShim(orchDir: OrchDir, settings: OrchSettings, logger: Logger, opts?: ShimInstallOpts): void | Promise<void>;
-  diagnoseShim(orchDir: OrchDir, settings: OrchSettings, logger: Logger): CheckResult | Promise<CheckResult>;
+  installShim(orchDir: OrchDir, settings: OrchSettings, logger: Logger, getenv: Machine["getenv"], opts?: ShimInstallOpts): void | Promise<void>;
+  diagnoseShim(orchDir: OrchDir, settings: OrchSettings, logger: Logger, getenv: Machine["getenv"]): CheckResult | Promise<CheckResult>;
 }
 
 /** A harness file orch builds from its settings, kept in step as the settings change. */
 export interface SettingsFileRole {
   /** Rewrite the file when it no longer matches the settings: the path written, or null when it matched. */
-  sync(orchDir: OrchDir, settings: OrchSettings): string | null;
+  sync(orchDir: OrchDir, settings: OrchSettings, getenv: Machine["getenv"]): string | null;
 }
 
 export interface DefaultModelRole {
-  defaultModelString(): string | undefined;
+  defaultModelString(getenv: Machine["getenv"]): string | undefined;
 }
 
 /** A harness's model listing: stored on disk per orch dir, cached in memory for one process.
@@ -178,7 +179,7 @@ export interface ModelCatalogue {
 }
 
 export interface ModelCatalogueRole {
-  listModels(catalogue: ModelCatalogue): readonly HarnessModel[];
+  listModels(catalogue: ModelCatalogue, getenv: Machine["getenv"]): readonly HarnessModel[];
 }
 
 export interface ModelWarmRole {
@@ -235,7 +236,7 @@ export interface ExtensionRole {
 /** Reporting the installed version of a harness whose extensions state a floor. */
 export interface HarnessVersionRole {
   /** Null when the harness is not installed or does not say. `timeoutMs` bounds the command that asks it. */
-  installed(timeoutMs: number): string | null;
+  installed(timeoutMs: number, getenv: Machine["getenv"]): string | null;
 }
 
 /** The extensions a harness offers, newest first: a launch runs the first one the installed harness is new enough for. */

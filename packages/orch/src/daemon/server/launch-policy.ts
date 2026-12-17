@@ -23,6 +23,7 @@ import type { ReadOnly } from "../../policy/read-only.ts";
 import type { LaunchPolicy, LaunchRequest } from "../../types/policy.ts";
 import type { DaemonServices } from "../../types/services.ts";
 import type { DaemonState } from "./state.ts";
+import type { Machine } from "../../machine.ts";
 
 /** Builds the error a caller throws for a refused launch: each path keeps its own error class. */
 export type LaunchRefusal = (message: string) => Error;
@@ -37,18 +38,18 @@ export function requireReadOnlyAble(adapter: AgentAdapter, name: string, readOnl
 
 /** The launch's policy from its project's settings, writing nothing: for a preview, and inside
  *  `prepareLaunch`. It reads the project file and the model catalogue. */
-export function launchPolicy(services: Pick<DaemonServices, "settingsFor" | "models">, request: LaunchRequest, refusal: LaunchRefusal): LaunchPolicy {
+export function launchPolicy(services: Pick<DaemonServices, "settingsFor" | "models">, request: LaunchRequest, refusal: LaunchRefusal, getenv: Machine["getenv"]): LaunchPolicy {
   requireReadOnlyAble(request.adapter, request.name, request.readOnly, refusal);
   const settings = services.settingsFor(request.project).settings;
   const role = request.adapter.readOnly;
   const base = request.readOnly === null || role === null ? workerPolicyFrom(settings) : readOnlyPolicy(settings, request.readOnly, role.tools);
-  const workers = withLaunchPoints(base, offeredModels(services.models));
+  const workers = withLaunchPoints(base, offeredModels(services.models, getenv));
   return {
     workers,
     tools: policyTools(workers),
     env: { ...settings.agents.env, ...policyEnv(request.adapter, request.model, workers), ...roleEnv(!request.worker) },
     allowedModels: allowedModelPatterns(settings, request.adapter.id),
-    extension: spawnExtension(request.adapter, settings.defaults.extensions[request.adapter.id], settings.timeouts.adapter_command_ms, refusal).id,
+    extension: spawnExtension(request.adapter, settings.defaults.extensions[request.adapter.id], settings.timeouts.adapter_command_ms, refusal, getenv).id,
     worker: request.worker,
   };
 }
@@ -56,14 +57,14 @@ export function launchPolicy(services: Pick<DaemonServices, "settingsFor" | "mod
 /** Bring a harness's shim up to the global file's settings. A launch does it through `prepareLaunch`;
  *  a reload, which sends a running agent text to pick up new code, does it on its own. */
 export async function refreshShim(state: DaemonState, adapter: AgentAdapter): Promise<void> {
-  await refreshStaleShims(state.directory, state.services.logger, [adapter.id], globalSettings(state));
+  await refreshStaleShims(state.directory, state.services.logger, [adapter.id], globalSettings(state), state.services.machine.getenv);
 }
 
 /** Refresh the harness's shim, then build the launch's policy. Every launch on this host calls it
  *  once, before it opens any place for the agent. */
 export async function prepareLaunch(state: DaemonState, request: LaunchRequest, refusal: LaunchRefusal): Promise<LaunchPolicy> {
   await refreshShim(state, request.adapter);
-  return launchPolicy(state.services, request, refusal);
+  return launchPolicy(state.services, request, refusal, state.services.machine.getenv);
 }
 
 /** The project an agent that exists relaunches in: the one recorded for it, else the directory it runs in. */

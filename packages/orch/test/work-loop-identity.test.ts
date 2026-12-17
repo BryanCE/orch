@@ -65,7 +65,7 @@ describe("Cq8/Cq1: the work loop claims as the registered agent, never as a plex
           return Promise.resolve();
         },
         onEvent: () => { /* events are Cq4's business */ },
-      });
+      }, (name) => process.env[name]);
       expect(attemptsOf(dir, task.id).map((attempt) => attempt.agentId)).toEqual(["runner0000"]);
       expect(listTasks(dir)[0]?.state).toBe("done");
     });
@@ -88,7 +88,7 @@ describe("Cq8/Cq1: the work loop claims as the registered agent, never as a plex
         deliver: () => Promise.resolve("queued"),
         dispatch: () => Promise.resolve(),
         onEvent: (event) => events.push(event),
-      });
+      }, (name) => process.env[name]);
       expect(attemptsOf(dir, task.id)).toEqual([]);
       expect(events).toEqual([]);
     });
@@ -112,7 +112,7 @@ describe("Cq8/Cq1: the work loop claims as the registered agent, never as a plex
           return Promise.resolve();
         },
         onEvent: () => { /* Cq4 covers where these land */ },
-      });
+      }, (name) => process.env[name]);
       expect(attemptsOf(dir, task.id).map((attempt) => attempt.agentId)).toEqual(["runner0000"]);
       expect(listTasks(dir)[0]?.state).toBe("done");
     });

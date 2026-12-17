@@ -26,7 +26,7 @@ function makePackSource(config: PackSourceConfig): PackSourceShape {
       const parsed = NOTIFY_EVENT.safeParse(event);
       if (!parsed.success) return;
       void emit.single({ ...parsed.data, name: transitionName(parsed.data) });
-    });
+    }, (name) => process.env[name]);
     return Effect.sync(() => subscription.close());
   });
 

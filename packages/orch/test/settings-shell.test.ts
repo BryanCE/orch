@@ -75,7 +75,7 @@ describe("one editor, two files", () => {
     const session = sessionOver(layers);
     focusOn(session, "council.rounds");
 
-    await writeCommitted(session, committedEdit(session, 5), "council.rounds");
+    await writeCommitted(session, committedEdit(session, 5), "council.rounds", (name) => process.env[name]);
 
     expect(session.status).toBe(`council.rounds saved to global ${layers.global.file}`);
     expect(layers.global.current().council.rounds).toBe(5);
@@ -87,7 +87,7 @@ describe("one editor, two files", () => {
     const session = sessionOver(layers);
     focusOn(session, "council.rounds");
 
-    await writeCommitted(session, committedEdit(session, 6), "council.rounds");
+    await writeCommitted(session, committedEdit(session, 6), "council.rounds", (name) => process.env[name]);
 
     expect(layers.global.current().council.rounds).toBe(6);
     expect(session.status).toContain("The local value still applies here");
@@ -99,12 +99,12 @@ describe("one editor, two files", () => {
     const session = sessionOver(layers, { kind: "local", local: layers.project });
     focusOn(session, "council.rounds");
 
-    await writeCommitted(session, committedEdit(session, 2), "council.rounds");
+    await writeCommitted(session, committedEdit(session, 2), "council.rounds", (name) => process.env[name]);
     expect(session.status).toBe(`council.rounds saved to local ${layers.project.file}`);
     expect(layers.project.current().council.rounds).toBe(2);
     expect(layers.global.current().council.rounds).toBe(4);
 
-    await resetFocused(session);
+    await resetFocused(session, (name) => process.env[name]);
     expect(session.status).toBe("council.rounds: local value cleared, the global value applies");
     expect(session.state.settings[session.state.focusedIndex]?.source).toEqual({ kind: "global" });
     expect(layers.global.current().council.rounds).toBe(4);
@@ -117,7 +117,7 @@ describe("one editor, two files", () => {
     const row = session.state.settings[session.state.focusedIndex];
     if (row === undefined) throw new Error("no daemon.tcp_port row");
     expect(localRefusal(session, row.spec)).toContain("global only");
-    await resetFocused(session);
+    await resetFocused(session, (name) => process.env[name]);
     expect(session.status).toContain("global only");
   });
 
@@ -126,7 +126,7 @@ describe("one editor, two files", () => {
     const session = sessionOver(layers);
     focusOn(session, "council.rounds");
 
-    await resetFocused(session);
+    await resetFocused(session, (name) => process.env[name]);
 
     expect(session.status).toBe("council.rounds: global value cleared, the default applies");
     expect(session.state.settings[session.state.focusedIndex]?.source).toEqual({ kind: "default" });
@@ -146,7 +146,7 @@ describe("settings shell decisions", () => {
   test("registered writes use the registry entry", () => {
     const directory = tempDir("orch-settings-shell-");
     writeSettingsFixture(directory, { defaults: { adapter: "pi", backend: "headless" } });
-    writeRegisteredSetting(fileSettingsManager(directory, Date.now), "fleet.max_depth", 4);
+    writeRegisteredSetting(fileSettingsManager(directory, Date.now), "fleet.max_depth", 4, (name) => process.env[name]);
     expect(fileSettingsManager(directory, Date.now).current().fleet.max_depth).toBe(4);
     const text = readFileSync(join(directory, "settings.json"), "utf8");
     expect(text).toContain('"max_depth": 4');
@@ -158,7 +158,7 @@ describe("settings shell decisions", () => {
     const manager = fileSettingsManager(directory, Date.now);
     const session = sessionOver({ global: manager, project: null, signer: null, save: writeNow, prompts: (): Promise<never> => Promise.reject(new Error("prompts are orchd's")) });
     focusOn(session, "mail.to_spawner");
-    await writeCommitted(session, committedEdit(session, "prompt-unless-focused"), "mail.to_spawner");
+    await writeCommitted(session, committedEdit(session, "prompt-unless-focused"), "mail.to_spawner", (name) => process.env[name]);
 
     expect(session.status).toBe(`mail.to_spawner saved to global ${manager.file}`);
     expect(session.state.settings[session.state.focusedIndex]?.value).toBe("prompt-unless-focused");
@@ -173,21 +173,21 @@ describe("settings shell decisions", () => {
 
     focusOn(session, "fleet.max_depth");
     expect(session.state.settings[session.state.focusedIndex]?.agentWritable).toBe(false);
-    await toggleAgentWritable(session);
+    await toggleAgentWritable(session, (name) => process.env[name]);
     expect(session.status).toBe(`fleet.max_depth: an agent may write it (global ${manager.file})`);
     expect(session.state.settings[session.state.focusedIndex]?.agentWritable).toBe(true);
     expect(manager.current().agents.writable_settings).toEqual(["workers.verify_commands", "locked_commands.commands", "fleet.max_depth"]);
 
-    await toggleAgentWritable(session);
+    await toggleAgentWritable(session, (name) => process.env[name]);
     expect(session.status).toBe(`fleet.max_depth: the human alone writes it (global ${manager.file})`);
     expect(manager.current().agents.writable_settings).toEqual(["workers.verify_commands", "locked_commands.commands"]);
 
     focusOn(session, "runtime");
-    await toggleAgentWritable(session);
+    await toggleAgentWritable(session, (name) => process.env[name]);
     expect(session.status).toBe("runtime is read-only; nobody writes it");
 
     focusOn(session, "agents.writable_settings");
-    await toggleAgentWritable(session);
+    await toggleAgentWritable(session, (name) => process.env[name]);
     expect(session.status).toBe("agents.writable_settings guards what agents may do: only you write it, and no agent is ever allowed to write it.");
   });
 
@@ -225,9 +225,9 @@ describe("the grant signer row", () => {
     const signer: SignerRow = { shown: "tpm", set: () => Promise.resolve("set") };
     const session = sessionOver({ global: manager, project: null, signer, save: writeNow, prompts: (): Promise<never> => Promise.reject(new Error("prompts are orchd's")) });
     focusOn(session, GRANT_SIGNER_KEY);
-    await resetFocused(session);
+    await resetFocused(session, (name) => process.env[name]);
     expect(session.status).toBe(SIGNER_FIXED);
-    await toggleAgentWritable(session);
+    await toggleAgentWritable(session, (name) => process.env[name]);
     expect(session.status).toBe(SIGNER_FIXED);
     expect(manager.current().agents.writable_settings).not.toContain(GRANT_SIGNER_KEY);
   });

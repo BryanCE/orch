@@ -11,6 +11,7 @@ import { AGENT_STATES } from "../agent-state.ts";
 import type { OrchSettings, SettingKind, SettingSpec } from "../types/settings.ts";
 import type { NotifyEntry } from "./schema.ts";
 import type { SettingsManager } from "../types/services.ts";
+import type { Machine } from "../machine.ts";
 
 
 function choicesFor(key: string, node: JsonSchemaNode): readonly string[] {
@@ -75,7 +76,7 @@ function readAt(settings: OrchSettings, key: string): unknown {
   return current;
 }
 
-type SettingWriter = (settings: SettingsManager, value: unknown) => void;
+type SettingWriter = (settings: SettingsManager, value: unknown, getenv: Machine["getenv"]) => void;
 
 function writeDefaultAdapter(settings: SettingsManager, value: unknown): void {
   if (!isAdapterId(value)) throw new Error(`defaults.adapter must be a known adapter id`);
@@ -152,7 +153,7 @@ function readerFor(key: string): ((settings: OrchSettings) => unknown) | undefin
   return undefined;
 }
 
-type SettingClearer = (settings: SettingsManager) => void;
+type SettingClearer = (settings: SettingsManager, getenv: Machine["getenv"]) => void;
 
 function clearerFor(key: string): SettingClearer | undefined {
   if (key === APPEND_SYSTEM_KEY) return clearPromptEntries;
@@ -191,16 +192,16 @@ export function registeredSetting(key: string): SettingSpec {
 }
 
 /** Persist a value through the declaration that owns the setting. */
-export function writeRegisteredSetting(settings: SettingsManager, key: string, value: unknown): void {
+export function writeRegisteredSetting(settings: SettingsManager, key: string, value: unknown, getenv: Machine["getenv"]): void {
   const spec = registeredSetting(key);
   if (spec.write === undefined) throw new Error(`${key} is read-only`);
-  spec.write(settings, value);
+  spec.write(settings, value, getenv);
 }
 
 /** Clear a setting through its declaration: most keys leave settings.json so the next level
  *  wins. A read-only setting has no clear and is refused. */
-export function clearRegisteredSetting(settings: SettingsManager, key: string): void {
+export function clearRegisteredSetting(settings: SettingsManager, key: string, getenv: Machine["getenv"]): void {
   const spec = registeredSetting(key);
   if (spec.clear === undefined) throw new Error(`${key} is read-only`);
-  spec.clear(settings);
+  spec.clear(settings, getenv);
 }

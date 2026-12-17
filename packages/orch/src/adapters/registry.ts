@@ -7,6 +7,7 @@ import { opencodeAdapter } from "./opencode.ts";
 import type { AgentAdapter } from "../types/adapter.ts";
 import type { OrchDir } from "../types/core.ts";
 import type { OrchSettings } from "../types/settings.ts";
+import type { Machine } from "../machine.ts";
 
 const adapters: readonly AgentAdapter[] = [piAdapter, ompAdapter, codexAdapter, claudeAdapter, opencodeAdapter];
 
@@ -30,9 +31,9 @@ export async function refreshAdapterCatalogues(catalogue: ModelCatalogue): Promi
 }
 
 /** Rewrite each enabled harness's file that the settings no longer match: the paths written. */
-export function syncAdapterSettingsFiles(orchDir: OrchDir, settings: OrchSettings): string[] {
+export function syncAdapterSettingsFiles(orchDir: OrchDir, settings: OrchSettings, getenv: Machine["getenv"]): string[] {
   return settings.enabled.adapters.flatMap((id) => {
-    const written = getAdapter(id)?.settingsFile?.sync(orchDir, settings);
+    const written = getAdapter(id)?.settingsFile?.sync(orchDir, settings, getenv);
     return typeof written === "string" ? [written] : [];
   });
 }

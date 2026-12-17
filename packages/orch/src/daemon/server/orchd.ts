@@ -19,6 +19,7 @@ import { startRpcServer } from "./rpc.ts";
 import { Receipts } from "./receipts.ts";
 import { logLevelFor } from "../../settings/read.ts";
 import { createServices, daemonServicesOf } from "../../services.ts";
+import { readHere } from "../../hosts/identity.ts";
 import { machineFromProcess } from "../../machine.ts";
 import { createModelCatalogue } from "../../adapters/model-catalogue.ts";
 import { runWorkLoop } from "./work-loop.ts";
@@ -34,14 +35,14 @@ import { drainOutbox, redeliverOpenRows } from "./outbox.ts";
 import { outboxWaitSince, outboxWakeCount, wakeOutbox } from "./waiters.ts";
 import { selectNextOutboxAttempt } from "../../store/outbox-rows.ts";
 import { isAgentId } from "../../shared/agent-id.ts";
-import { LAUNCH_ENV, readLaunchCredential } from "../../identity/launch.ts";
+import { LAUNCH_ENV, launchCredential, readLaunchCredential } from "../../identity/launch.ts";
 import { refreshAdapterCatalogues, warmAdapterCatalogues } from "../../adapters/registry.ts";
 import type { NotifyEvent } from "../../protocol/notify.ts";
 import type { PaneStatusSnapshot } from "../../types/plexer.ts";
 import type { OrchSettings } from "../../types/settings.ts";
 import { createPanePainter } from "./pane-painter.ts";
 import { createWakeSignal } from "./wake.ts";
-import { closeAllStores, reportDrains, reportWriteFailures } from "../../store/connection.ts";
+import { closeAllStores, livePresenceHolders, reportDrains, reportWriteFailures, StoreSkewError, storeSkewAdvice } from "../../store/connection.ts";
 import { flushPresenceHistory, reportHistoryFailures } from "../../presence/history.ts";
 import { onRunUpserted } from "../../store/run-rows.ts";
 import { scoreFinishedRun } from "./council.ts";
@@ -74,7 +75,9 @@ async function runOutboxLoop(state: DaemonState): Promise<void> {
 
 function logFatalAndExit(state: DaemonState, kind: string, error: unknown): void {
   state.fatalLogged = true;
-  const message = errorMessage(error);
+  const message = error instanceof StoreSkewError
+    ? storeSkewAdvice(state.directory, error, { spawned: launchCredential(state.services.machine.getenv) !== null, liveWorkers: livePresenceHolders(state.services.here, state.directory).workers.length > 0 })
+    : errorMessage(error);
   state.services.logger.error("daemon.crashed", { kind, message, trace: errorTrace(error) });
   process.exit(1);
 }
@@ -156,7 +159,7 @@ export async function startDaemon(): Promise<DaemonState> {
   const bootState = boot(client.machine.getenv);
   // Settings are the base layer: composed first, held as state, and every subsystem above is
   // served from them or told of their changes.
-  const services = daemonServicesOf(client, createModelCatalogue(client.orchDir, client.logger, client.machine.now));
+  const services = daemonServicesOf(client, createModelCatalogue(client.orchDir, client.logger, client.machine.now), readHere(client.host, client.machine.hostname()));
   const settingsHandler = services.settingsHandler;
   const directory = services.orchDir;
   // orchd holds a held or headless agent's process, so its exit is an event: liveness is read at once.
@@ -182,10 +185,11 @@ export async function startDaemon(): Promise<DaemonState> {
     livenessTick: undefined,
     receipts: new Receipts(() => services.settings.current().links.receipt_ttl_ms),
     hosts: new HostLinks({
+      here: services.here,
       orchDir: directory,
       settings: () => services.settings.current(),
       logger: services.logger,
-      changed: () => { if (probeAllProcesses(directory)) forgetCapacity(directory); },
+      changed: () => { if (probeAllProcesses(services.here, directory)) forgetCapacity(directory); },
       events: (host, event) => { applyHostEvent(state, host, event); },
       agents: (host, rows, askedAt) => { reconcileHostAgents(state, host, rows, askedAt); },
     }),
@@ -200,7 +204,7 @@ export async function startDaemon(): Promise<DaemonState> {
   }
   reportWriteFailures((error) => state.services.logger.error("store.write-failed", { error: errorMessage(error) }));
   reportHistoryFailures((error) => state.services.logger.error("history.append-failed", { error: errorMessage(error) }));
-  onRunUpserted((directory, run) => { scoreFinishedRun(directory, run, state.services.machine.now()); });
+  onRunUpserted((directory, run) => { scoreFinishedRun(services.here, directory, run, state.services.machine.now()); });
   observeToolExec((exec) => {
     const fields = { binary: exec.binary, args: exec.args.join(" "), attempt: exec.attempt, ok: exec.ok, elapsedMs: exec.elapsedMs };
     const slowMs = state.services.settings.current().logging.slow_tool_ms;
@@ -215,7 +219,7 @@ export async function startDaemon(): Promise<DaemonState> {
     const settings = services.settings.current();
     services.logger.setLevel(logLevelFor(services.machine.getenv, services.settings.current()));
     const tcpPort = settings.daemon.tcp_port;
-    state.server = await startRpcServer(directory, rpcHandlers(state), {
+    state.server = await startRpcServer(services.here, directory, rpcHandlers(state), {
       now: services.machine.now,
       holdsDaemonLock: true,
       logger: services.logger,
@@ -271,7 +275,7 @@ export async function startDaemon(): Promise<DaemonState> {
     });
   });
   settingsHandler.followGlobal();
-  const paintPane = createPanePainter(directory);
+  const paintPane = createPanePainter(services.here, directory);
   const publishPresenceEvent = (event: NotifyEvent): void => {
     // The agent no longer paints its own pane: its bundle carries no plexer.
     const shown = paneShownFor(event);
@@ -284,9 +288,9 @@ export async function startDaemon(): Promise<DaemonState> {
     publishFromOrchd(state, event);
     state.wake.wake();
   };
-  state.livenessTick = startLivenessTick(directory, () => services.settings.current().daemon.liveness_poll_ms, publishPresenceEvent, services.logger, () => services.settings.current().retention.ended_agent_rows_ms, services.machine.now);
+  state.livenessTick = startLivenessTick(services.here, directory, () => services.settings.current().daemon.liveness_poll_ms, publishPresenceEvent, services.logger, () => services.settings.current().retention.ended_agent_rows_ms, services.machine.now);
   state.workLoopRunning = true;
-  state.workLoop = runWorkLoop({
+  state.workLoop = runWorkLoop(services.here, {
     orchDir: directory,
     wake: state.wake,
     tickMs: () => services.settings.current().daemon.work_tick_ms,

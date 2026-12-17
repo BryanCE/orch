@@ -18,7 +18,7 @@ import { LOG_RECORD } from "../src/protocol/shapes/log.ts";
 // Without it the daemon runs from source under the bench's own runtime.
 import { spawn, type ChildProcess } from "node:child_process";
 import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
-import { tmpdir } from "node:os";
+import { hostname, tmpdir } from "node:os";
 import { join } from "node:path";
 import { setTimeout as sleep } from "node:timers/promises";
 import { mintAgentId } from "../src/shared/agent-id.ts";
@@ -32,7 +32,6 @@ import { HARNESS_SESSION_ENV } from "../src/shared/session-env.ts";
 import { orchDirAt } from "../src/orch-dir.ts";
 import { closeAllStores } from "../src/store/connection.ts";
 import { registerSpawnedAgent } from "../src/store/spawn-registration.ts";
-import { hostIdentity } from "../src/hosts/identity.ts";
 import { binaryPath, isRecord } from "../src/util.ts";
 import { ORCH_RUNTIMES, type OrchRuntime } from "../src/runtimes.ts";
 import { runningRuntime } from "../src/runtime.ts";
@@ -40,6 +39,11 @@ import { settingsFixtureText } from "../test/helpers/settings.ts";
 import { settingsPath } from "../src/settings/schema.ts";
 import type { OrchDir } from "../src/types/core.ts";
 import type { AgentState } from "../src/agent-state.ts";
+import { readHere } from "../src/hosts/identity.ts";
+import { detectHost } from "../src/host.ts";
+
+/** This machine, read once: this script is its own root. */
+const HERE = readHere(detectHost((name) => process.env[name]), hostname());
 
 interface BenchOptions {
   agents: number;
@@ -132,10 +136,10 @@ function seedFleet(agents: number, trace: boolean): Fleet {
   for (let index = 0; index < agents; index += 1) {
     const id = mintAgentId();
     // The bench's own pid is the agent's process, so orchd reads every agent as alive.
-    registerSpawnedAgent(orchDir, {
+    registerSpawnedAgent(HERE, orchDir, {
       now: Date.now(),
       form: "tui", key: id, harnessId: "pi", placed: false, cwd: orchDir, project: null, name: `bench-${index}`, model: "", spawner: null,
-      process: { host: hostIdentity().id, pid: process.pid, startToken: null },
+      process: { host: HERE.host.id, pid: process.pid, startToken: null },
     });
     agentIds.push(id);
   }

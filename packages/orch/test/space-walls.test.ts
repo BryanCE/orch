@@ -1,4 +1,3 @@
-import { hostIdentity } from "../src/hosts/identity.ts";
 import { registerHostedAgent } from "../src/store/spawn-registration.ts";
 import { mintAgentId } from "../src/shared/agent-id.ts";
 import { testHost } from "./helpers/host.ts";
@@ -12,6 +11,7 @@ import type { OrchDir } from "../src/types/core.ts";
 import type { Entity } from "../src/protocol/shapes/fleet.ts";
 import { placeAgent, seedAgent } from "./helpers/agent.ts";
 import { callerCredential } from "../src/identity/credential.ts";
+import { TEST_HERE, TEST_HOST } from "./helpers/host.ts";
 
 const orchDir: OrchDir = tempOrchDir("orch-space-walls-");
 process.env.ORCH_DIR = orchDir;
@@ -43,7 +43,7 @@ for (const agent of Object.values(AGENTS)) {
 afterAll(() => removeTempDir(orchDir));
 
 function fakeEntity(key: string, paneId: string | null): Entity {
-  return { key, paneId, managed: true, space: null, name: null, tabLabel: null, agent: null, focused: false, backendStatus: null, backend: null, presence: null, sessionPath: null, presenceOnly: true, ended: false, host: hostIdentity() };
+  return { key, paneId, managed: true, space: null, name: null, tabLabel: null, agent: null, focused: false, backendStatus: null, backend: null, presence: null, sessionPath: null, presenceOnly: true, ended: false, host: TEST_HOST };
 }
 
 describe("space helpers", () => {
@@ -69,17 +69,17 @@ describe("space helpers", () => {
 
   test("returns the same entities when all spaces are requested", () => {
     const entities = [fakeEntity(AGENTS.w6first.id, "pane-1")];
-    expect(scopeEntitiesToSpaceFor(orchDir, callerCredential((name: string) => process.env[name]), entities, { all: true })).toBe(entities);
+    expect(scopeEntitiesToSpaceFor(TEST_HERE, orchDir, callerCredential((name: string) => process.env[name]), entities, { all: true })).toBe(entities);
   });
 });
 
 describe("space wall writes", () => {
   test("allows a write within the same space", () => {
-    expect(checkWall(orchDir, AGENTS.w1herdr.id, AGENTS.w1herdrB.id, { crossSpace: false })).toEqual({ allowed: true });
+    expect(checkWall(TEST_HERE, orchDir, AGENTS.w1herdr.id, AGENTS.w1herdrB.id, { crossSpace: false })).toEqual({ allowed: true });
   });
 
   test("denies a cross-space write with both spaces in the reason", () => {
-    const decision = checkWall(orchDir, AGENTS.w1herdr.id, AGENTS.w2herdr.id, { crossSpace: false });
+    const decision = checkWall(TEST_HERE, orchDir, AGENTS.w1herdr.id, AGENTS.w2herdr.id, { crossSpace: false });
     expect(decision.allowed ? "open" : decision.reason).toMatch(/w1[\s\S]*w2/);
   });
 
@@ -91,17 +91,17 @@ describe("space wall writes", () => {
     ] as const;
 
     for (const [actor, target] of pairs) {
-      expect(checkWall(orchDir, actor.id, target.id, { crossSpace: false })).toMatchObject({ allowed: false });
-      expect(checkWall(orchDir, actor.id, target.id, { crossSpace: true })).toEqual({ allowed: true });
+      expect(checkWall(TEST_HERE, orchDir, actor.id, target.id, { crossSpace: false })).toMatchObject({ allowed: false });
+      expect(checkWall(TEST_HERE, orchDir, actor.id, target.id, { crossSpace: true })).toEqual({ allowed: true });
     }
   });
 
   test("allows a cross-space write with an explicit override", () => {
-    expect(checkWall(orchDir, AGENTS.w1herdr.id, AGENTS.w2herdr.id, { crossSpace: true })).toEqual({ allowed: true });
+    expect(checkWall(TEST_HERE, orchDir, AGENTS.w1herdr.id, AGENTS.w2herdr.id, { crossSpace: true })).toEqual({ allowed: true });
   });
 
   test("allows unplaced targets", () => {
-    expect(checkWall(orchDir, AGENTS.w1herdr.id, "legacy-target", { crossSpace: false })).toEqual({ allowed: true });
+    expect(checkWall(TEST_HERE, orchDir, AGENTS.w1herdr.id, "legacy-target", { crossSpace: false })).toEqual({ allowed: true });
   });
 });
 
@@ -112,7 +112,7 @@ describe("the repo-root wall and other hosts", () => {
     seedOrch(orchDir, caller);
     const far = mintAgentId();
     registerHostedAgent(orchDir, { now: Date.now(), form: "tui", key: far, harnessId: "pi", cwd: "/mnt/c/dev/elsewhere", project: null, name: "far", model: "m", spawner: caller, host: testHost("far-host-id", "far-machine") });
-    expect(checkWall(orchDir, caller, far, { crossSpace: false })).toEqual({ allowed: true });
+    expect(checkWall(TEST_HERE, orchDir, caller, far, { crossSpace: false })).toEqual({ allowed: true });
     removeTempDir(orchDir);
   });
 });

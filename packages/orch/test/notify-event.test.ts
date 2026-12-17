@@ -1,8 +1,8 @@
-import { hostIdentity } from "../src/hosts/identity.ts";
 import { describe, expect, test } from "bun:test";
 import { eventState } from "../src/notify/event.ts";
 import { NOTIFY_EVENT } from "../src/protocol/notify.ts";
 import type { NotifyEvent } from "../src/protocol/notify.ts";
+import { TEST_HOST } from "./helpers/host.ts";
 
 const identity = {
   key: "agent-1",
@@ -12,7 +12,7 @@ const identity = {
   model: null,
 };
 
-const transition: NotifyEvent = { host: hostIdentity(),
+const transition: NotifyEvent = { host: TEST_HOST,
   ...identity,
   type: "transition",
   oldState: "working",
@@ -20,7 +20,7 @@ const transition: NotifyEvent = { host: hostIdentity(),
   task: "finish the work",
 };
 
-const asking: NotifyEvent = { host: hostIdentity(),
+const asking: NotifyEvent = { host: TEST_HOST,
   ...identity,
   type: "asking",
   oldState: "working",
@@ -29,7 +29,7 @@ const asking: NotifyEvent = { host: hostIdentity(),
   gaveUp: false,
 };
 
-const message: NotifyEvent = { host: hostIdentity(),
+const message: NotifyEvent = { host: TEST_HOST,
   ...identity,
   type: "message",
   newState: "message",
@@ -37,14 +37,14 @@ const message: NotifyEvent = { host: hostIdentity(),
   mail: { id: "mail-1", from: "worker", text: "hello" },
 };
 
-const closed: NotifyEvent = { host: hostIdentity(),
+const closed: NotifyEvent = { host: TEST_HOST,
   ...identity,
   type: "closed",
   oldState: "done",
   newState: "closed",
 };
 
-const task: NotifyEvent = { host: hostIdentity(),
+const task: NotifyEvent = { host: TEST_HOST,
   ...identity,
   type: "task",
   oldState: "queued",

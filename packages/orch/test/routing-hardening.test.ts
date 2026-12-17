@@ -9,8 +9,8 @@ import { sql } from "drizzle-orm";
 import { row } from "../test/helpers/rows.ts";
 import { seedOrch } from "../test/helpers/agent.ts";
 import { insertAgent } from "../src/store/agent-rows.ts";
-import { hostIdentity } from "../src/hosts/identity.ts";
 import type { OrchDir } from "../src/types/core.ts";
+import { TEST_HOST } from "./helpers/host.ts";
 const tempDirs: OrchDir[] = [];
 
 function tempDir(prefix: string): OrchDir {
@@ -25,7 +25,7 @@ afterEach(() => {
 
 function seedPack(dir: OrchDir): void {
   seedOrch(dir, "orch", "pi", 1);
-  insertAgent(dir, { host: hostIdentity(), id: "worker", spawnedBy: "orch", harnessId: "pi", cwd: "/tmp", name: "worker", createdAt: 1 });
+  insertAgent(dir, { host: TEST_HOST, id: "worker", spawnedBy: "orch", harnessId: "pi", cwd: "/tmp", name: "worker", createdAt: 1 });
 }
 
 describe("store hardening", () => {

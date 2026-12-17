@@ -1,4 +1,3 @@
-import { hostIdentity } from "../src/hosts/identity.ts";
 import { tempOrchDir as makeTempOrchDir } from "./helpers/tempdir.ts";
 import type { OrchDir } from "../src/types/core.ts";
 import { afterEach, beforeEach, describe, expect, test } from "bun:test";
@@ -14,6 +13,7 @@ import { askFrom, daemonClientForPeers } from "./helpers/daemon-client.ts";
 import { peerView } from "../src/daemon/server/peer-view.ts";
 import type { ParamsOf, ResultOf } from "../src/protocol/methods.ts";
 import { testHost } from "./helpers/host.ts";
+import { TEST_HERE, TEST_HOST } from "./helpers/host.ts";
 
 const IDENTITY_ENV = [
   "ORCH_DIR",
@@ -28,13 +28,13 @@ function noPeersDaemon(directory: OrchDir) {
 function daemonWithSpawner(directory: OrchDir, key: string, name: string) {
   const daemon = noPeersDaemon(directory);
   daemon.ask = askFrom({
-    "peer-view": (params) => peerView(directory, params.ownKey, params.keys ?? [], params.allSpaces === true, params.projectRoot),
+    "peer-view": (params) => peerView(TEST_HERE, directory, params.ownKey, params.keys ?? [], params.allSpaces === true, params.projectRoot),
     self: () => ({
       id: "worker0001", kind: "agent", space: null, depth: 1, stored: null,
       view: {
         id: "worker0001", name: "worker", label: "worker", harnessId: "pi", createdAt: 1, kind: "agent",
         spawnedBy: key, spawnedByName: name, rootAgentId: key, heldBy: null,
-        environment: { plexer: null, handle: null, space: null, worktree: null, branch: null, worktreeBase: null, worktreeProvider: null, host: hostIdentity(), cwd: "/w" },
+        environment: { plexer: null, handle: null, space: null, worktree: null, branch: null, worktreeBase: null, worktreeProvider: null, host: TEST_HOST, cwd: "/w" },
         tuning: { model: null, thinking: null }, endedAt: null, form: null,
       },
     }),
@@ -48,7 +48,7 @@ function recordingDaemon(directory: OrchDir, keys: string[], messageResponse: Re
   const calls: { method: string; params: ParamsOf<"message"> | ParamsOf<"peer-view"> }[] = [];
   const peerHandler = (params: ParamsOf<"peer-view">): ResultOf<"peer-view"> => {
     calls.push({ method: "peer-view", params });
-    return peerView(directory, params.ownKey, (params.keys ?? []).length ? params.keys ?? [] : keys, params.allSpaces === true, params.projectRoot);
+    return peerView(TEST_HERE, directory, params.ownKey, (params.keys ?? []).length ? params.keys ?? [] : keys, params.allSpaces === true, params.projectRoot);
   };
   if (messageResponse === undefined) {
     daemon.ask = askFrom({ "peer-view": peerHandler });
@@ -244,13 +244,13 @@ describe("peer identity in messaging", () => {
     seedStatus(orchDir, "session777", { agent: "pi", pid: process.pid, state: "idle" });
     const { daemon } = recordingDaemon(orchDir, ["session777"], { accepted: true, id: "mail-3", ack: "queued", answered: false });
     daemon.ask = askFrom({
-      "peer-view": (params) => peerView(orchDir, params.ownKey, params.keys?.length ? params.keys : ["session777"], params.allSpaces === true, params.projectRoot),
+      "peer-view": (params) => peerView(TEST_HERE, orchDir, params.ownKey, params.keys?.length ? params.keys : ["session777"], params.allSpaces === true, params.projectRoot),
       self: () => ({
         id: ownKey, kind: "agent", space: null, depth: 1, stored: null,
         view: {
           id: ownKey, name: "worker", label: null, harnessId: "pi", createdAt: 1, kind: "agent",
           spawnedBy: "session777", spawnedByName: "pi session", rootAgentId: "session777", heldBy: null,
-          environment: { plexer: null, handle: null, space: null, worktree: null, branch: null, worktreeBase: null, worktreeProvider: null, host: hostIdentity(), cwd: "/w" },
+          environment: { plexer: null, handle: null, space: null, worktree: null, branch: null, worktreeBase: null, worktreeProvider: null, host: TEST_HOST, cwd: "/w" },
           tuning: { model: null, thinking: null }, endedAt: null, form: null,
         },
       }),

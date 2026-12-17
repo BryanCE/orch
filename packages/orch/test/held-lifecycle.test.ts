@@ -29,6 +29,7 @@ import { agentExtension } from "../src/store/extension-rows.ts";
 import { resolveAdapterOrDie } from "../src/daemon/server/spawn/models.ts";
 import { rejection } from "./helpers/rejection.ts";
 import { until } from "./helpers/until.ts";
+import { TEST_HERE } from "./helpers/host.ts";
 
 const dirs: OrchDir[] = [];
 const nears: NearOrchd[] = [];
@@ -66,7 +67,7 @@ async function heldFar(id: string): Promise<HeldFar> {
   const cwd = tempOrchDir("orch-held-cwd-");
   dirs.push(cwd);
   const { key } = await heldFarAgent(far, { name: `held-${id}`, cwd });
-  const report = (state: AgentState): Promise<{ ok: true }> => acceptStatusReport(far.orchDir, key, { state }, (event) => { far.emit(event); }, Date.now());
+  const report = (state: AgentState): Promise<{ ok: true }> => acceptStatusReport(TEST_HERE, far.orchDir, key, { state }, (event) => { far.emit(event); }, Date.now());
   await report("idle");
   const near = await nearOrchd(far, key, { name: `held-${id}`, cwd, spawner: null, followEvents: true, links: { request_timeout_ms: 3_000 } });
   nears.push(near);
@@ -117,7 +118,7 @@ describe("reload and restart of an agent held on a linked host", () => {
     const view = agentView(held.far.orchDir, held.key);
     expect(view?.environment.handle).toBe(String(fresh.pid));
     expect(view?.endedAt).toBeNull();
-    expect(held.far.state.held.has({ kind: "agent", agent: placeHere(held.far.orchDir, held.key) })).toBe(true);
+    expect(held.far.state.held.has({ kind: "agent", agent: placeHere(TEST_HERE, held.far.orchDir, held.key) })).toBe(true);
     expect(agentView(held.near.directory, held.key)?.endedAt).toBeNull();
     // The viewer here never saw the old program's exit, and follows the new one.
     fresh.emit("pi is back");
@@ -160,7 +161,7 @@ describe("reload and restart of an agent held on a linked host", () => {
     const events: NotifyEvent[] = [];
     // The far orchd's tick fires every millisecond, so it runs between the old program's exit
     // and the new one being recorded.
-    ticks.push(startLivenessTick(held.far.orchDir, () => 1, (event) => { events.push(event); held.far.emit(event); }, recordingLogger().logger, () => 0, Date.now));
+    ticks.push(startLivenessTick(TEST_HERE, held.far.orchDir, () => 1, (event) => { events.push(event); held.far.emit(event); }, recordingLogger().logger, () => 0, Date.now));
     bridgeReportsOnRelaunch(held);
     const outcome = await applyLifecycle(held.near, { target: held.key, request: { verb: "restart", harness: null, model: null, thinking: null, form: null } });
     expect(outcome.ok).toBe(true);
@@ -215,7 +216,7 @@ describe("rename, close and reap of an agent held on a linked host", () => {
     expect(agentView(held.far.orchDir, held.key)?.endedAt).not.toBeNull();
     expect(agentView(held.near.directory, held.key)?.endedAt).not.toBeNull();
     await until("the viewer ends", () => chunks.at(-1)?.kind === "end");
-    await until("the far orchd lets the PTY go", () => !held.far.state.held.has({ kind: "agent", agent: placeHere(held.far.orchDir, held.key) }));
+    await until("the far orchd lets the PTY go", () => !held.far.state.held.has({ kind: "agent", agent: placeHere(TEST_HERE, held.far.orchDir, held.key) }));
   });
 
   test("reap refuses a far agent still running, naming its host", async () => {
@@ -238,7 +239,7 @@ describe("an agent held on a linked host that exits on its own", () => {
     const held = await heldFar("ex-1");
     const chunks = await viewer(held);
     // The far orchd's liveness tick sees the program gone and publishes the exit, as orchd does.
-    ticks.push(startLivenessTick(held.far.orchDir, () => 20, (event) => { held.far.emit(event); }, recordingLogger().logger, () => 0, Date.now));
+    ticks.push(startLivenessTick(TEST_HERE, held.far.orchDir, () => 20, (event) => { held.far.emit(event); }, recordingLogger().logger, () => 0, Date.now));
     held.pty.last().finish();
     await until("the agent reads ended here", () => agentView(held.near.directory, held.key)?.endedAt !== null);
     await until("the viewer ends", () => chunks.at(-1)?.kind === "end");
@@ -248,7 +249,7 @@ describe("an agent held on a linked host that exits on its own", () => {
   test("its exit is written exited on the host it ran on at once, with no tick run", async () => {
     const held = await heldFar("ex-2");
     // The tick's interval never fires in this test: only the exit can write the agent exited.
-    const tick = startLivenessTick(held.far.orchDir, () => 3_600_000, (event) => { held.far.emit(event); }, recordingLogger().logger, () => 0, Date.now);
+    const tick = startLivenessTick(TEST_HERE, held.far.orchDir, () => 3_600_000, (event) => { held.far.emit(event); }, recordingLogger().logger, () => 0, Date.now);
     ticks.push(tick);
     held.far.state.livenessTick = tick;
     held.pty.last().finish();
@@ -258,7 +259,7 @@ describe("an agent held on a linked host that exits on its own", () => {
 
   test("the old program's exit in a restart does not end the agent while the restart runs", async () => {
     const held = await heldFar("ex-3");
-    const tick = startLivenessTick(held.far.orchDir, () => 3_600_000, (event) => { held.far.emit(event); }, recordingLogger().logger, () => 0, Date.now);
+    const tick = startLivenessTick(TEST_HERE, held.far.orchDir, () => 3_600_000, (event) => { held.far.emit(event); }, recordingLogger().logger, () => 0, Date.now);
     ticks.push(tick);
     held.far.state.livenessTick = tick;
     bridgeReportsOnRelaunch(held);

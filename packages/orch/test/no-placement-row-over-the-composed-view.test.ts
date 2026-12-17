@@ -8,6 +8,7 @@ import { placeAgent, seedAgent } from "./helpers/agent.ts";
 import { seedSpace } from "./helpers/space.ts";
 import { removeTempDir, tempOrchDir as freshOrchDir } from "./helpers/tempdir.ts";
 import type { OrchDir } from "../src/types/core.ts";
+import { TEST_HERE } from "./helpers/host.ts";
 
 /**
  * Delete … `agent/registry.ts`.
@@ -55,12 +56,12 @@ describe("no Placement row is reassembled over the composed view (2.1)", () => {
     const target = mintAgentId();
     seedAgent(actor, { space: "spaceOne" }, dir);
     seedAgent(target, { space: "spaceOne" }, dir);
-    expect(checkWall(dir, actor, target, { crossSpace: false }).allowed).toBe(true);
+    expect(checkWall(TEST_HERE, dir, actor, target, { crossSpace: false }).allowed).toBe(true);
 
     // A MOVE is a new interval on the axis that owns it, never a re-registration.
     placeAgent(target, { space: "spaceTwo" }, dir);
     expect(spaceOf(dir, target)).toBe("spaceTwo");
-    expect(checkWall(dir, actor, target, { crossSpace: false }).allowed).toBe(false);
+    expect(checkWall(TEST_HERE, dir, actor, target, { crossSpace: false }).allowed).toBe(false);
   });
 
   test("a string that names no registered agent is in no space rather than an error", () => {

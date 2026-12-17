@@ -23,6 +23,7 @@ import type { Logger, OrchDir } from "../types/core.ts";
 import type { PresenceEntry } from "../protocol/shapes/fleet.ts";
 import type { HeldTerminal, PtyHolder } from "../types/pty.ts";
 import type { HereAgent } from "../types/agent-place.ts";
+import type { Here } from "../protocol/shapes/host.ts";
 
 /** What the reader reads with: this orch dir, its logger, and the PTYs this orchd holds. */
 export interface AgentReader {
@@ -38,6 +39,7 @@ export function agentLogger(logger: Logger, key: string): Logger {
 
 /** What the reader knows about one agent before it reads anything. */
 interface ReadSubject {
+  readonly here: Here;
   readonly orchDir: OrchDir;
   readonly key: string;
   /** The name a person reads in a refusal: the agent's, else its id. */
@@ -49,11 +51,12 @@ interface ReadSubject {
   readonly logger: Logger;
 }
 
-function subjectOf(orchDir: OrchDir, agent: HereAgent, logger: Logger): ReadSubject {
+function subjectOf(here: Here, orchDir: OrchDir, agent: HereAgent, logger: Logger): ReadSubject {
   const key = agent.id;
   const view = agentView(orchDir, key);
-  const presence = presenceEntry(orchDir, key) ?? null;
+  const presence = presenceEntry(here, orchDir, key) ?? null;
   return {
+    here,
     orchDir,
     key,
     label: view?.name ?? key,
@@ -85,7 +88,7 @@ function sessionResult(subject: ReadSubject): ResultLookup | undefined {
   let view = subject.transcript === "orchd" ? readSession(subject) : undefined;
   const text = subject.transcript === "orchd"
     ? view?.lastText
-    : subject.adapter?.extractResult({ sessionPath: subject.sessionPath ?? undefined }, subject.orchDir);
+    : subject.adapter?.extractResult({ sessionPath: subject.sessionPath ?? undefined }, subject.here, subject.orchDir);
   if (!text) return undefined;
   view ??= readSession(subject);
   subject.logger.info("result.adapter-fallback");
@@ -131,8 +134,8 @@ function dispatchResult(subject: ReadSubject, dispatchId: string): ResultLookup 
 
 /** The agent's result: its current dispatch's, else its reported one, else its newest run's,
  *  else what its session last said. */
-export function readAgentResult(orchDir: OrchDir, agent: HereAgent, logger: Logger): ResultLookup {
-  const subject = subjectOf(orchDir, agent, logger);
+export function readAgentResult(here: Here, orchDir: OrchDir, agent: HereAgent, logger: Logger): ResultLookup {
+  const subject = subjectOf(here, orchDir, agent, logger);
   const dispatchId = subject.presence?.status?.dispatchId;
   if (dispatchId) return dispatchResult(subject, dispatchId);
   if (subject.presence?.result) return { kind: "found", source: "presence", payload: JSON_VALUE.parse(subject.presence.result) };
@@ -148,8 +151,8 @@ export function readAgentResult(orchDir: OrchDir, agent: HereAgent, logger: Logg
 }
 
 /** The agent's transcript with only its last `lines` entries. */
-export function readAgentTail(orchDir: OrchDir, agent: HereAgent, lines: number, logger: Logger): TailLookup {
-  const subject = subjectOf(orchDir, agent, logger);
+export function readAgentTail(here: Here, orchDir: OrchDir, agent: HereAgent, lines: number, logger: Logger): TailLookup {
+  const subject = subjectOf(here, orchDir, agent, logger);
   const adapter = subject.adapter;
   if (subject.transcript === "harness" && !adapter?.sessionView) {
     return { kind: "missing", reason: `Target "${subject.label}" (${adapter?.id ?? "unknown adapter"}) exposes no session tail; a session is read only through an adapter that declares one.` };
@@ -160,8 +163,8 @@ export function readAgentTail(orchDir: OrchDir, agent: HereAgent, lines: number,
 }
 
 /** The agent's recorded transcript path and parsed session. */
-function readAgentSession(orchDir: OrchDir, agent: HereAgent, logger: Logger): SessionLookup {
-  const subject = subjectOf(orchDir, agent, logger);
+function readAgentSession(here: Here, orchDir: OrchDir, agent: HereAgent, logger: Logger): SessionLookup {
+  const subject = subjectOf(here, orchDir, agent, logger);
   if (subject.sessionPath === null) return { kind: "missing", reason: `No session path known for "${subject.label}".` };
   const adapter = subject.adapter;
   if (subject.transcript === "harness" && !adapter?.sessionView) {
@@ -186,15 +189,15 @@ async function readAgentScreen(reader: AgentReader, agent: HereAgent, lines: num
 }
 
 /** Answer one read of an agent this orchd runs. */
-export async function readAgent(reader: AgentReader, agent: HereAgent, read: AgentRead): Promise<AgentReading> {
+export async function readAgent(here: Here, reader: AgentReader, agent: HereAgent, read: AgentRead): Promise<AgentReading> {
   const { orchDir, logger } = reader;
   switch (read.kind) {
     case "result":
-      return { kind: "result", lookup: readAgentResult(orchDir, agent, logger) };
+      return { kind: "result", lookup: readAgentResult(here, orchDir, agent, logger) };
     case "tail":
-      return { kind: "tail", lookup: readAgentTail(orchDir, agent, read.lines, logger) };
+      return { kind: "tail", lookup: readAgentTail(here, orchDir, agent, read.lines, logger) };
     case "session":
-      return { kind: "session", lookup: readAgentSession(orchDir, agent, logger) };
+      return { kind: "session", lookup: readAgentSession(here, orchDir, agent, logger) };
     case "screen":
       return { kind: "screen", lookup: await readAgentScreen(reader, agent, read.lines) };
     case "log": {

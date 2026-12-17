@@ -1,4 +1,3 @@
-import { hostIdentity } from "../src/hosts/identity.ts";
 import type { OrchDir } from "../src/types/core.ts";
 import { afterEach, beforeEach, describe, expect, test } from "bun:test";
 import { openHome, ORCH_HOME_LABEL } from "../src/daemon/server/home.ts";
@@ -6,11 +5,12 @@ import { clearHome, homeHandle } from "../src/store/home-rows.ts";
 import { insertAgent, ensureHarness } from "../src/store/agent-rows.ts";
 import { removeTempDir, tempOrchDir } from "./helpers/tempdir.ts";
 import { seedSpace } from "./helpers/space.ts";
-import { servedServices } from "./helpers/daemon-state.ts";
+import { servedServices, type ServedServices } from "./helpers/daemon-state.ts";
 import { isolateOrchEnv, restoreOrchEnv } from "./helpers/env.ts";
 import type { CreateHomeRequest, CreatedHome, HomeSubject, PlexerHome, SpaceHomeRole } from "../src/types/backend.ts";
 import type { RpcServer } from "../src/types/daemon.ts";
 import type { Services } from "../src/types/services.ts";
+import { TEST_HOST } from "./helpers/host.ts";
 
 /**
  *
@@ -58,7 +58,7 @@ class RecordingHomeRole implements SpaceHomeRole<string> {
 }
 
 /** A fresh store with the real orchd handler table served on its socket. */
-async function fixture(): Promise<Services> {
+async function fixture(): Promise<ServedServices> {
   const dir = tempOrchDir("orch-pack-home-");
   dirs.push(dir);
   process.env.ORCH_DIR = dir;
@@ -69,7 +69,7 @@ async function fixture(): Promise<Services> {
  *  references `agents.id`), so a pack fixture is that one agent row. */
 function seedOrch(dir: OrchDir, id: string): string {
   ensureHarness(dir, "pi", "pi", 1);
-  insertAgent(dir, { host: hostIdentity(), id, harnessId: "pi", cwd: "/work", name: id, createdAt: 1 });
+  insertAgent(dir, { host: TEST_HOST, id, harnessId: "pi", cwd: "/work", name: id, createdAt: 1 });
   return id;
 }
 

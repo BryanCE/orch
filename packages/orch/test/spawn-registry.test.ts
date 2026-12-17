@@ -7,10 +7,10 @@ import { registerSpawnedAgent } from "../src/store/spawn-registration.ts";
 import { removeTempDir, tempOrchDir } from "./helpers/tempdir.ts";
 import { sql } from "drizzle-orm";
 import { runnerProcess } from "./helpers/agent.ts";
-import { hostIdentity } from "../src/hosts/identity.ts";
 
 import { row } from "./helpers/rows.ts";
 import type { OrchDir } from "../src/types/core.ts";
+import { TEST_HERE, TEST_HOST } from "./helpers/host.ts";
 const dirs: OrchDir[] = [];
 afterEach(() => { closeAllStores(); while (dirs.length) removeTempDir(dirs.pop()!); });
 
@@ -18,15 +18,15 @@ function fixture(): OrchDir {
   const dir = tempOrchDir("orch-spawn-registry-");
   dirs.push(dir);
   ensureHarness(dir, "pi", "pi", 1);
-  insertAgent(dir, { host: hostIdentity(), id: "orch-agent", harnessId: "pi", cwd: "/repo", name: "orch", createdAt: 1 });
+  insertAgent(dir, { host: TEST_HOST, id: "orch-agent", harnessId: "pi", cwd: "/repo", name: "orch", createdAt: 1 });
   return dir;
 }
 
-function register(dir: OrchDir, overrides: Partial<Parameters<typeof registerSpawnedAgent>[1]> = {}): string {
+function register(dir: OrchDir, overrides: Partial<Parameters<typeof registerSpawnedAgent>[2]> = {}): string {
   // A1: the key IS the minted id. The plexer and the space are environment,
   // written to their own satellites below — never welded into the identity.
   const key = "worker0001";
-  registerSpawnedAgent(dir, {
+  registerSpawnedAgent(TEST_HERE, dir, {
     form: "tui",
     key,
     harnessId: "pi",
@@ -38,7 +38,7 @@ function register(dir: OrchDir, overrides: Partial<Parameters<typeof registerSpa
     model: "openai/gpt-5",
     thinking: "high",
     spawner: "orch-agent",
-    process: { ...runnerProcess(), host: hostIdentity().id },
+    process: { ...runnerProcess(), host: TEST_HOST.id },
     now: 10,
     ...overrides,
   });
@@ -56,7 +56,7 @@ describe("spawn agent registration", () => {
     register(dir);
     expect(row(orm(dir), sql`SELECT id, spawned_by, root_agent_id, harness_id, name FROM agents WHERE id = ${"worker0001"}`))
       .toEqual({ id: "worker0001", spawned_by: "orch-agent", root_agent_id: "orch-agent", harness_id: "pi", name: "worker-1" });
-    expect(agentLocation(dir, "worker0001")).toMatchObject({ host: hostIdentity().id, cwd: "/repo", since: 10 });
+    expect(agentLocation(dir, "worker0001")).toMatchObject({ host: TEST_HOST.id, cwd: "/repo", since: 10 });
     expect(row(orm(dir), sql`SELECT plexer_id FROM agent_plexers WHERE agent_id = ${"worker0001"}`)).toEqual({ plexer_id: "herdr" });
     expect(currentHandle(dir, "worker0001")).toMatchObject({ handle: "%42", since: 10, until: null });
     expect(currentTuning(dir, "worker0001")).toMatchObject({ model: "openai/gpt-5", thinking: "high", since: 10, until: null });

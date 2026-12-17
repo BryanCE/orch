@@ -12,6 +12,7 @@ import { stubRpcHandlers } from "./helpers/rpc-handlers.ts";
 import { recordingLogger } from "./helpers/logger.ts";
 import { removeTempDir, tempOrchDir } from "./helpers/tempdir.ts";
 import { testServices } from "./helpers/services.ts";
+import { TEST_HERE } from "./helpers/host.ts";
 
 const dirs: OrchDir[] = [];
 const servers: RpcServer[] = [];
@@ -42,7 +43,7 @@ describe("orch spawn waits for each agent to come up", () => {
     const dir = tempOrchDir("orch-spawn-attach-");
     dirs.push(dir);
     const waits: ParamsOf<"agent-wait">[] = [];
-    servers.push(await startRpcServer(dir, stubRpcHandlers({
+    servers.push(await startRpcServer(TEST_HERE, dir, stubRpcHandlers({
       "agent-wait": (params) => {
         waits.push(params);
         return { reached: params.target === "agent-up", state: null };

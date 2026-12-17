@@ -1,5 +1,6 @@
 import type { PaneHud } from "../types/plexer.ts";
 import type { OrchDir } from "../types/core.ts";
+import type { Here } from "../protocol/shapes/host.ts";
 /**
  * The plexer-neutral pane-HUD port.
  *
@@ -27,23 +28,23 @@ const NO_HUD: PaneHud = {
 
 interface PaneHudProvider {
   /** True when this process is inside a live session of this provider's plexer. */
-  isActive: (id: string | null, orchDir: OrchDir) => boolean;
-  hud: (id: string | null, orchDir: OrchDir) => PaneHud;
+  isActive: (here: Here, id: string | null, orchDir: OrchDir) => boolean;
+  hud: (here: Here, id: string | null, orchDir: OrchDir) => PaneHud;
 }
 
 const PROVIDERS: readonly PaneHudProvider[] = [
   {
     isActive: herdrHud.hudActive,
-    hud: (id, orchDir) => ({
-      statusReporter: (paneId) => herdrHud.createPaneStatusReporter(id, paneId, orchDir),
+    hud: (here, id, orchDir) => ({
+      statusReporter: (paneId) => herdrHud.createPaneStatusReporter(here, id, paneId, orchDir),
       notify: herdrHud.notify,
-      readLabels: (apply) => herdrHud.readPaneLabels(id, apply, orchDir),
+      readLabels: (apply) => herdrHud.readPaneLabels(here, id, apply, orchDir),
     }),
   },
   {
     isActive: orcaHud.hudActive,
-    hud: (id, orchDir) => ({
-      statusReporter: (paneId) => orcaHud.createPaneStatusReporter(id, paneId, orchDir),
+    hud: (here, id, orchDir) => ({
+      statusReporter: (paneId) => orcaHud.createPaneStatusReporter(here, id, paneId, orchDir),
       notify: orcaHud.notify,
       readLabels: orcaHud.readLabels,
     }),
@@ -51,6 +52,6 @@ const PROVIDERS: readonly PaneHudProvider[] = [
 ];
 
 /** The HUD for the plexer this process is running under, or an inert one. */
-export function activePaneHud(id: string | null, orchDir: OrchDir): PaneHud {
-  return PROVIDERS.find((provider) => provider.isActive(id, orchDir))?.hud(id, orchDir) ?? NO_HUD;
+export function activePaneHud(here: Here, id: string | null, orchDir: OrchDir): PaneHud {
+  return PROVIDERS.find((provider) => provider.isActive(here, id, orchDir))?.hud(here, id, orchDir) ?? NO_HUD;
 }

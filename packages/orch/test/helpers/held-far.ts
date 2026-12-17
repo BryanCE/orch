@@ -12,7 +12,6 @@ import { spawnHeadless } from "../../src/daemon/server/handlers/lifecycle.ts";
 import { registerHostedAgent } from "../../src/store/spawn-registration.ts";
 import { probeAllProcesses } from "../../src/presence/store.ts";
 import { HostLinks, type LinkProcess, type LinkSpawner } from "../../src/hosts/link.ts";
-import { hostIdentity } from "../../src/hosts/identity.ts";
 import { mintAgentId } from "../../src/shared/agent-id.ts";
 import { rpcCall } from "../../src/daemon/client/rpc.ts";
 import { splitThinkingSuffix } from "../../src/policy/thinking.ts";
@@ -29,6 +28,7 @@ import type { ThinkingLevel } from "../../src/types/policy.ts";
 import type { FormId } from "../../src/types/form.ts";
 import type { AdapterId } from "../../src/types/adapter.ts";
 import type { DaemonState } from "../../src/daemon/server/state.ts";
+import { TEST_HERE } from "./host.ts";
 
 /** The pi models every held far agent here may run on. */
 export const HELD_FAR_MODELS = ["openai/gpt-5.6-luna", "openai/gpt-5.6-sol"] as const;
@@ -105,7 +105,7 @@ export async function heldFarAgent<T extends PtyProcess>(far: HeldFar<HeldPtys<T
     thinking: opts.thinking ?? "medium",
     prompt: opts.prompt ?? null,
     cwd: opts.cwd ?? far.orchDir,
-  }, hostIdentity().id);
+  }, far.state.services.here.host.id);
   return { key, pty: far.ptys.last() };
 }
 
@@ -141,7 +141,7 @@ export function attachFakeBridge(far: FarOrchd, key: string): BridgeDelivery[] {
     },
     close: () => undefined,
   };
-  attachLink(far.orchDir, key, link);
+  attachLink(far.state.services.here, far.orchDir, key, link);
   bridges.push({ orchDir: far.orchDir, key, link });
   return deliveries;
 }
@@ -151,7 +151,7 @@ export function attachFakeBridge(far: FarOrchd, key: string): BridgeDelivery[] {
  *  orchd only after the acks its writes caused have landed. */
 export async function detachFakeBridges(): Promise<void> {
   while (reporting.size > 0) await Promise.allSettled([...reporting]);
-  for (const { orchDir, key, link } of bridges.splice(0)) detachLink(orchDir, key, link);
+  for (const { orchDir, key, link } of bridges.splice(0)) detachLink(TEST_HERE, orchDir, key, link);
 }
 
 export interface NearOrchdOptions {
@@ -205,13 +205,13 @@ export async function nearOrchd(far: FarOrchd, key: string, options: NearOrchdOp
   };
   const follow = options.followEvents ?? false;
   const hosts = new HostLinks({
-    orchDir, settings: () => services.settings.current(), logger: services.logger, spawn,
-    changed: () => { probeAllProcesses(orchDir); },
+    here: TEST_HERE, orchDir, settings: () => services.settings.current(), logger: services.logger, spawn,
+    changed: () => { probeAllProcesses(TEST_HERE, orchDir); },
     events: (host, event) => { if (follow) applyHostEvent(state, host, event); },
     agents: (host, rows, askedAt) => { if (follow) reconcileHostAgents(state, host, rows, askedAt); },
   });
   const state: DaemonState = { ...idleDaemonState(services, orchDir), hosts };
-  if (options.serve ?? false) state.server = await startRpcServer(orchDir, rpcHandlers(state), { now: Date.now, logger: recordingLogger().logger });
+  if (options.serve ?? false) state.server = await startRpcServer(far.state.services.here, orchDir, rpcHandlers(state), { now: Date.now, logger: recordingLogger().logger });
   const operator = options.spawner === null ? null : seedOperator(orchDir);
   registerHostedAgent(orchDir, {
     now: Date.now(),

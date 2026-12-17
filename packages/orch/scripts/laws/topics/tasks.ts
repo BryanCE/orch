@@ -1,6 +1,5 @@
 /** Facts about `task_states`: one task per input the view can meet, built in a fresh store with
  *  orch's own row writers, and the state the view reads back for each. */
-import { hostIdentity } from "../../../src/hosts/identity.ts";
 import { endAgent, ensureHarness, insertAgent } from "../../../src/store/agent-rows.ts";
 import { insertSpace } from "../../../src/store/space-rows.ts";
 import { enqueueTask, insertAttempt, insertCancellation, openIntake, settleAttempt, taskState } from "../../../src/store/task-rows.ts";
@@ -8,6 +7,7 @@ import type { OrchDir } from "../../../src/types/core.ts";
 import type { TaskScope, TaskState } from "../../../src/types/queue.ts";
 import { removeTempDir, tempOrchDir } from "../../../test/helpers/tempdir.ts";
 import { bendBool, bendDef, bendList, type FactsFile } from "../bend.ts";
+import { TEST_HOST } from "../../../test/helpers/host.ts";
 
 const SCOPES = ["agent", "pack", "space"] as const;
 type Scope = (typeof SCOPES)[number];
@@ -30,7 +30,7 @@ const HARNESS = "pi";
 function seed(dir: OrchDir): void {
   ensureHarness(dir, HARNESS, HARNESS, 1);
   for (const id of [LIVE, GONE]) {
-    insertAgent(dir, { id, harnessId: HARNESS, host: hostIdentity(), cwd: dir, name: id, createdAt: 1 });
+    insertAgent(dir, { id, harnessId: HARNESS, host: TEST_HOST, cwd: dir, name: id, createdAt: 1 });
     insertSpace(dir, `space-${id}`, `space-${id}`, undefined, 1);
     openIntake(dir, id, `space-${id}`, 1);
   }

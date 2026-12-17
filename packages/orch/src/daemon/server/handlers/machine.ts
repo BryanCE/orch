@@ -5,7 +5,6 @@ import { probeNotifiers } from "../notifier-probe.ts";
 import { setupInstall, setupIntegrate, setupPrerequisites } from "../setup.ts";
 import { deliver } from "../../../notify/router.ts";
 import { notifySinkLabel } from "../../../notify/format.ts";
-import { hostIdentity } from "../../../hosts/identity.ts";
 import { allBackends } from "../../../backends/registry.ts";
 import type { CheckResult } from "../../../types/doctor.ts";
 import type { NotifyEvent } from "../../../protocol/notify.ts";
@@ -17,7 +16,7 @@ import { forwardTo } from "./chained.ts";
 /** Doctor's checks, run by orchd on itself and this machine; with `fix`, its fixes too. */
 export async function doctorRun(state: DaemonState, params: ParamsOf<"doctor">): Promise<ResultOf<"doctor">> {
   const { orchDir, logger, models, settingsFor, settingsHandler } = state.services;
-  const run = (): Promise<CheckResult[]> => runDoctor({ project: params.project, orchDir, logger, models, settingsFor, machine: state.services.machine, socket: state.server?.transport ?? null, pipes: state.pipes, fetcher: fetch });
+  const run = (): Promise<CheckResult[]> => runDoctor(state.services.here, { project: params.project, orchDir, logger, models, settingsFor, machine: state.services.machine, socket: state.server?.transport ?? null, pipes: state.pipes, fetcher: fetch });
   // A fix may have written a settings file: load every one before checking again, as an edit would.
   const rerun = (): Promise<CheckResult[]> => {
     settingsHandler.reload();
@@ -42,7 +41,7 @@ export async function notifyTest(state: DaemonState, params: ParamsOf<"notify-te
     type: "transition",
     key: "test:notify",
     // A test event about no agent, sent from this machine.
-    host: hostIdentity(),
+    host: state.services.here.host,
     agent: "notify-test",
     tab: "notify",
     model: "test:medium",

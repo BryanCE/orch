@@ -13,6 +13,7 @@ import type { NotifyEvent } from "../src/protocol/notify.ts";
 import type { Role } from "../src/types/policy.ts";
 import type { ResultOf } from "../src/protocol/methods.ts";
 import { hosted } from "./helpers/host.ts";
+import { TEST_HERE } from "./helpers/host.ts";
 
 const dirs: OrchDir[] = [];
 const DENIED: Role[] = ["slave"];
@@ -35,14 +36,14 @@ function request(command: string, pid: number, startToken: string | null = "call
 }
 
 function lock(dir: OrchDir, params: LockRequest, events: NotifyEvent[] = []): Promise<ResultOf<"command-lock">> {
-  return lockCommand(dir, SETTINGS, params, (event) => events.push(event));
+  return lockCommand(TEST_HERE, dir, SETTINGS, params, (event) => events.push(event));
 }
 
 /** A working agent whose next locked command waits on the live runner's lock. */
 async function waitingAgent(dir: OrchDir): Promise<string> {
   const agent = mintAgentId();
   seedAgent(agent, { name: "waiter" }, dir);
-  await acceptStatusReport(dir, agent, { state: "working" }, () => undefined, Date.now());
+  await acceptStatusReport(TEST_HERE, dir, agent, { state: "working" }, () => undefined, Date.now());
   await lock(dir, request("bun test", LIVE.pid, LIVE.startToken));
   return agent;
 }
@@ -87,8 +88,8 @@ describe("command-lock", () => {
     seedOrch(dir, orchestrator);
     const workersOnly = { ...SETTINGS, locked_commands: { commands: ["bun test"], applies_to: DENIED } };
     await lock(dir, request("bun test", LIVE.pid, LIVE.startToken));
-    expect(await lockCommand(dir, workersOnly, { ...request("bun test", 2), agent: orchestrator }, () => undefined)).toEqual({ verdict: "run", patterns: [] });
-    expect(await lockCommand(dir, workersOnly, request("bun test", 2), () => undefined)).toMatchObject({ verdict: "wait", pattern: "bun test" });
+    expect(await lockCommand(TEST_HERE, dir, workersOnly, { ...request("bun test", 2), agent: orchestrator }, () => undefined)).toEqual({ verdict: "run", patterns: [] });
+    expect(await lockCommand(TEST_HERE, dir, workersOnly, request("bun test", 2), () => undefined)).toMatchObject({ verdict: "wait", pattern: "bun test" });
   });
 
   test("a waiting agent is marked waiting once, with the holder named", async () => {
@@ -106,9 +107,9 @@ describe("command-lock", () => {
     const dir = tempDir();
     const agent = await waitingAgent(dir);
     await lock(dir, { ...request("bun test", 2), agent });
-    await acceptStatusReport(dir, agent, { state: "working" }, () => undefined, Date.now());
+    await acceptStatusReport(TEST_HERE, dir, agent, { state: "working" }, () => undefined, Date.now());
     expect(selectAgentStatus(dir, agent)?.state).toBe("waiting");
-    await acceptStatusReport(dir, agent, { state: "aborted" }, () => undefined, Date.now());
+    await acceptStatusReport(TEST_HERE, dir, agent, { state: "aborted" }, () => undefined, Date.now());
     expect(selectAgentStatus(dir, agent)?.state).toBe("aborted");
   });
 
@@ -140,7 +141,7 @@ describe("command-lock", () => {
   test("a held request runs when the holder unlocks", async () => {
     const dir = tempDir();
     await lock(dir, request("bun test", LIVE.pid, LIVE.startToken));
-    const held = lockCommand(dir, SETTINGS, { ...request("bun test", 2), hold: true }, () => undefined);
+    const held = lockCommand(TEST_HERE, dir, SETTINGS, { ...request("bun test", 2), hold: true }, () => undefined);
     unlockCommand(dir, LIVE);
     expect(await held).toEqual({ verdict: "run", patterns: ["bun test"] });
   });
@@ -149,9 +150,9 @@ describe("command-lock", () => {
     const dir = tempDir();
     const both = { ...SETTINGS, locked_commands: { commands: ["bun test", "bun lint"], applies_to: EVERY_AGENT } };
     const parent = request("bun lint", process.ppid, processStartToken(process.ppid) ?? null);
-    await lockCommand(dir, both, parent, () => undefined);
-    await lockCommand(dir, both, request("bun test", LIVE.pid, LIVE.startToken), () => undefined);
-    const held = lockCommand(dir, both, { ...request("bun test && bun lint", 2), hold: true }, () => undefined);
+    await lockCommand(TEST_HERE, dir, both, parent, () => undefined);
+    await lockCommand(TEST_HERE, dir, both, request("bun test", LIVE.pid, LIVE.startToken), () => undefined);
+    const held = lockCommand(TEST_HERE, dir, both, { ...request("bun test && bun lint", 2), hold: true }, () => undefined);
     unlockCommand(dir, parent.process);
     unlockCommand(dir, LIVE);
     expect(await held).toEqual({ verdict: "run", patterns: ["bun test", "bun lint"] });
@@ -161,7 +162,7 @@ describe("command-lock", () => {
     const dir = tempDir();
     await lock(dir, request("bun test", LIVE.pid, LIVE.startToken));
     const shortLimit = { ...SETTINGS, timeouts: { lock_wait_ms: 20 } };
-    const verdict = await lockCommand(dir, shortLimit, { ...request("bun test", 2), hold: true }, () => undefined);
+    const verdict = await lockCommand(TEST_HERE, dir, shortLimit, { ...request("bun test", 2), hold: true }, () => undefined);
     expect(verdict).toMatchObject({ verdict: "gave-up", pattern: "bun test", holder: `pid ${LIVE.pid}` });
     expect(selectCommandLocks(dir, ["bun test"])[0]?.pid).toBe(LIVE.pid);
   });
@@ -169,12 +170,12 @@ describe("command-lock", () => {
   test("a holder that dies without unlocking wakes the held request", async () => {
     const dir = tempDir();
     await lock(dir, request("bun test", LIVE.pid, LIVE.startToken));
-    const held = lockCommand(dir, SETTINGS, { ...request("bun test", 2), hold: true }, () => undefined);
-    releaseDeadHolders(dir);
+    const held = lockCommand(TEST_HERE, dir, SETTINGS, { ...request("bun test", 2), hold: true }, () => undefined);
+    releaseDeadHolders(TEST_HERE, dir);
     expect(selectCommandLocks(dir, ["bun test"])[0]?.pid).toBe(LIVE.pid);
     // The holder dies with its row still held: its row now names a process that is gone.
     takeCommandLocks(dir, [{ pattern: "bun test", hostId: LIVE.host, pid: 999_999, startToken: "gone", agentId: null, command: "bun test", acquiredAt: 1 }], ["bun test"]);
-    releaseDeadHolders(dir);
+    releaseDeadHolders(TEST_HERE, dir);
     expect(await held).toEqual({ verdict: "run", patterns: ["bun test"] });
   });
 });

@@ -6,15 +6,16 @@ import { processStartToken } from "../process-identity.ts";
 import type { OrchDir, SelfIdentity } from "../types/core.ts";
 import type { CallerCredential } from "../protocol/shapes/caller.ts";
 import type { HostedProcess } from "../protocol/shapes/caller.ts";
+import type { Here } from "../protocol/shapes/host.ts";
 
 /** The caller's process as this host's OS sees it. A caller only ever dials its own host's
  *  orchd, so its pid is this host's and orchd reads the start token itself. */
-function processOfCaller(credential: CallerCredential): HostedProcess {
-  return hostedHere(credential.pid, processStartToken(credential.pid) ?? null);
+function processOfCaller(here: Here, credential: CallerCredential): HostedProcess {
+  return hostedHere(here, credential.pid, processStartToken(credential.pid) ?? null);
 }
 
 /** The agent a credential names, resolved against the store. orchd's half of identity. */
-export function selfIdentityOf(orchDir: OrchDir, credential: CallerCredential): SelfIdentity | null {
+export function selfIdentityOf(here: Here, orchDir: OrchDir, credential: CallerCredential): SelfIdentity | null {
   // A spawned agent was handed its own id at launch; that IS orch's record of it.
   // The key is the whole id, so there is nothing to parse out of it — and a key
   // that is not a minted id names no agent orch ever registered.
@@ -29,10 +30,10 @@ export function selfIdentityOf(orchDir: OrchDir, credential: CallerCredential): 
   // No token: the session IS a process — the harness's own, or the shell that
   // ran this command. Registration filed it under that process, so this
   // resolves the same way, and a plain terminal inside a plexer has an id.
-  const process = processOfCaller(credential);
+  const process = processOfCaller(here, credential);
   const id = agentIdByProcess(orchDir, process)
     // No harness marker and no row: a process started inside a live agent's tree is that agent.
-    ?? (credential.session === null ? enclosingAgent(orchDir, process) : null);
+    ?? (credential.session === null ? enclosingAgent(here, orchDir, process) : null);
   return id === null ? null : { id };
 }
 
@@ -44,7 +45,7 @@ export function spaceOfAgent(orchDir: OrchDir, id: string): string | null {
 }
 
 /** The space the credential's agent is composed into; null for an unregistered caller. */
-export function callerSpaceOf(orchDir: OrchDir, credential: CallerCredential): string | null {
-  const id = selfIdentityOf(orchDir, credential)?.id;
+export function callerSpaceOf(here: Here, orchDir: OrchDir, credential: CallerCredential): string | null {
+  const id = selfIdentityOf(here, orchDir, credential)?.id;
   return id === undefined ? null : spaceOfAgent(orchDir, id);
 }

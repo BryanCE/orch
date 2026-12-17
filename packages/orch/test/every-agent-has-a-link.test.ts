@@ -11,6 +11,7 @@ import { seedStatus } from "./helpers/presence.ts";
 import { removeTempDir, tempOrchDir } from "./helpers/tempdir.ts";
 import { testDaemonServices } from "./helpers/services.ts";
 import type { OrchDir } from "../src/types/core.ts";
+import { TEST_HERE } from "./helpers/host.ts";
 
 const dirs: OrchDir[] = [];
 const links: { readonly key: string; readonly link: AgentLink }[] = [];
@@ -31,13 +32,13 @@ function agent(directory: OrchDir, facts: Parameters<typeof seedAgent>[1] = {}):
   seedStatus(directory, key, { key, agent: "pi", pid: process.pid, state: "idle" });
   const deliveries: BridgeDelivery[] = [];
   const link: AgentLink = { takes: ["dispatch", "message", "answer", "model"], abort: null, reset: null, push: (delivery) => deliveries.push(delivery), close: () => undefined };
-  attachLink(directory, key, link);
+  attachLink(TEST_HERE, directory, key, link);
   links.push({ key, link });
   return { key, deliveries };
 }
 
 afterEach(() => {
-  for (const { key, link } of links.splice(0)) detachLink(dirs[0]!, key, link);
+  for (const { key, link } of links.splice(0)) detachLink(TEST_HERE, dirs[0]!, key, link);
   closeAllStores();
   if (saved === undefined) delete process.env.ORCH_DIR;
   else process.env.ORCH_DIR = saved;
@@ -53,7 +54,7 @@ describe("every agent has an attached link", () => {
     const handleless = agent(directory);
 
     for (const target of [placed, headless, handleless]) {
-      await deliverControl(directory, Date.now(), testDaemonServices({ orchDir: directory, settings: { defaults: { adapter: "pi", backend: "headless" } } }).settingsFor(null).settings, testDaemonServices({ orchDir: directory }).models, placeHere(directory, target.key), { kind: "run", text: "go", id: `dispatch-${target.key}` });
+      await deliverControl(TEST_HERE, directory, Date.now(), testDaemonServices({ orchDir: directory, settings: { defaults: { adapter: "pi", backend: "headless" } } }).settingsFor(null).settings, testDaemonServices({ orchDir: directory }).models, placeHere(TEST_HERE, directory, target.key), { kind: "run", text: "go", id: `dispatch-${target.key}` });
       expect(target.deliveries).toEqual([{
         id: `dispatch-${target.key}`,
         message: { action: "dispatch", text: "go" },
@@ -65,7 +66,7 @@ describe("every agent has an attached link", () => {
     const directory = storeDir();
     const target = agent(directory);
 
-    expect((await deliverControl(directory, Date.now(), testDaemonServices({ orchDir: directory, settings: { defaults: { adapter: "pi", backend: "headless" } } }).settingsFor(null).settings, testDaemonServices({ orchDir: directory }).models, placeHere(directory, target.key), { kind: "message", text: "adjust", id: "message-1" }))).toEqual({
+    expect((await deliverControl(TEST_HERE, directory, Date.now(), testDaemonServices({ orchDir: directory, settings: { defaults: { adapter: "pi", backend: "headless" } } }).settingsFor(null).settings, testDaemonServices({ orchDir: directory }).models, placeHere(TEST_HERE, directory, target.key), { kind: "message", text: "adjust", id: "message-1" }))).toEqual({
       outcome: "invoke",
       ack: "expected",
     });

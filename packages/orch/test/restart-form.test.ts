@@ -11,7 +11,6 @@ import { restartPipes, switchForm } from "../src/daemon/server/handlers/restart-
 import { endSessionAgents, holdsSession } from "../src/daemon/server/session-agents.ts";
 import type { DaemonState } from "../src/daemon/server/state.ts";
 import { acceptStatusReport } from "../src/daemon/server/status-report.ts";
-import { hostIdentity } from "../src/hosts/identity.ts";
 import { placeHere } from "../src/process-place.ts";
 import { mintAgentId } from "../src/shared/agent-id.ts";
 import { agentView, agentViews, holderOf } from "../src/store/agent-view.ts";
@@ -30,6 +29,7 @@ import { testDaemonServices } from "./helpers/services.ts";
 import { removeTempDir, tempOrchDir } from "./helpers/tempdir.ts";
 import { rejection } from "./helpers/rejection.ts";
 import { until } from "./helpers/until.ts";
+import { TEST_HERE, TEST_HOST } from "./helpers/host.ts";
 
 const dirs: OrchDir[] = [];
 const states: DaemonState[] = [];
@@ -37,8 +37,8 @@ const attached: { readonly directory: OrchDir; readonly key: string }[] = [];
 
 afterEach(async () => {
   for (const { directory, key } of attached.splice(0)) {
-    const link = attachedLink(placeHere(directory, key));
-    if (link !== null) detachLink(directory, key, link);
+    const link = attachedLink(placeHere(TEST_HERE, directory, key));
+    if (link !== null) detachLink(TEST_HERE, directory, key, link);
   }
   for (const state of states.splice(0)) state.held.killAll();
   await endSessionAgents();
@@ -96,7 +96,7 @@ async function launch(harness: Harness, form: FormId, sessionId: string | null, 
     form, key, name: "switcher", spawner, orchDir: harness.orchDir, cwd: harness.orchDir,
     model: "next", thinking: "medium", firstPrompt: null,
   });
-  if (sessionId !== null) await acceptStatusReport(harness.orchDir, key, { sessionId }, () => undefined, Date.now());
+  if (sessionId !== null) await acceptStatusReport(harness.state.services.here, harness.orchDir, key, { sessionId }, () => undefined, Date.now());
   return key;
 }
 
@@ -114,7 +114,7 @@ describe("restart in another form", () => {
     const holderBefore = holderOf(harness.orchDir, key);
     expect(holderBefore).not.toBeNull();
 
-    await switchForm(harness.state, placeHere(harness.orchDir, key), ADAPTER, "tui");
+    await switchForm(harness.state, placeHere(TEST_HERE, harness.orchDir, key), ADAPTER, "tui");
 
     await until("the restart", () => methodsOf(first!).includes(methods.agent.session.close));
     expect(holdsSession(key)).toBe(false);
@@ -130,12 +130,12 @@ describe("restart in another form", () => {
   test("that agent restarted back to acp ends the PTY, loads the session and replays the whole log", async () => {
     const harness = setup({ replay: [chunk("one"), chunk("two")] });
     const key = await launch(harness, "acp", null);
-    await switchForm(harness.state, placeHere(harness.orchDir, key), ADAPTER, "tui");
+    await switchForm(harness.state, placeHere(TEST_HERE, harness.orchDir, key), ADAPTER, "tui");
     const pty = harness.ptys.last();
     const logPath = logPathOf(harness.orchDir, key);
     appendSessionEntries(logPath, [{ role: "user", text: "stale" }]);
 
-    await switchForm(harness.state, placeHere(harness.orchDir, key), ADAPTER, "acp");
+    await switchForm(harness.state, placeHere(TEST_HERE, harness.orchDir, key), ADAPTER, "acp");
 
     expect(pty.killed).toBe(true);
     const reopened = harness.agents.at(-1)!;
@@ -149,7 +149,7 @@ describe("restart in another form", () => {
     const harness = setup(RESUME_ONLY);
     const key = await launch(harness, "tui", "test-session");
 
-    await switchForm(harness.state, placeHere(harness.orchDir, key), ADAPTER, "acp");
+    await switchForm(harness.state, placeHere(TEST_HERE, harness.orchDir, key), ADAPTER, "acp");
 
     const methodsSeen = methodsOf(harness.agents.at(-1)!);
     expect(methodsSeen).toContain(methods.agent.session.resume);
@@ -160,7 +160,7 @@ describe("restart in another form", () => {
     const harness = setup();
     const key = await launch(harness, "acp", null);
 
-    await restartPipes(harness.state, placeHere(harness.orchDir, key), ADAPTER);
+    await restartPipes(harness.state, placeHere(TEST_HERE, harness.orchDir, key), ADAPTER);
 
     expect(harness.spawned).toHaveLength(3);
     expect(harness.spawned[1]?.killed).toBe(true);
@@ -174,7 +174,7 @@ describe("restart in another form is refused before anything is ended", () => {
     const harness = setup();
     const key = await launch(harness, "acp", null);
 
-    const reason = (await rejection(switchForm(harness.state, placeHere(harness.orchDir, key), adapterOf({ resume: null }), "tui"))).message;
+    const reason = (await rejection(switchForm(harness.state, placeHere(TEST_HERE, harness.orchDir, key), adapterOf({ resume: null }), "tui"))).message;
 
     expect(reason).toBe("harness pi has no tui form");
     expect(holdsSession(key)).toBe(true);
@@ -184,13 +184,13 @@ describe("restart in another form is refused before anything is ended", () => {
   test("a backend that does not offer the stdio the form needs", async () => {
     const harness = setup();
     const key = mintAgentId();
-    registerSpawnedAgent(harness.orchDir, {
+    registerSpawnedAgent(TEST_HERE, harness.orchDir, {
       now: Date.now(),
       form: "tui", key, harnessId: "pi", backendId: "headless", placed: false, cwd: harness.orchDir, project: null, name: "switcher", model: "test", spawner: null,
-      process: { host: hostIdentity().id, pid: process.pid, startToken: `restart-form-${key}` },
+      process: { host: TEST_HOST.id, pid: process.pid, startToken: `restart-form-${key}` },
     });
 
-    const reason = (await rejection(switchForm(harness.state, placeHere(harness.orchDir, key), ADAPTER, "acp"))).message;
+    const reason = (await rejection(switchForm(harness.state, placeHere(TEST_HERE, harness.orchDir, key), ADAPTER, "acp"))).message;
 
     expect(reason).toBe("cannot switch switcher to acp: its backend headless does not run that form");
     expect(harness.ptys.spawned).toHaveLength(0);
@@ -203,7 +203,7 @@ describe("restart in another form is refused before anything is ended", () => {
     const harness = setup();
     const key = await launch(harness, "tui", null);
 
-    const reason = (await rejection(switchForm(harness.state, placeHere(harness.orchDir, key), ADAPTER, "acp"))).message;
+    const reason = (await rejection(switchForm(harness.state, placeHere(TEST_HERE, harness.orchDir, key), ADAPTER, "acp"))).message;
 
     expect(reason).toBe("cannot switch switcher to acp: no session id is recorded");
     expect(harness.ptys.last().killed).toBe(false);
@@ -215,7 +215,7 @@ describe("restart in another form is refused before anything is ended", () => {
     const key = await launch(harness, "tui", "test-session");
     const unshared = adapterOf({ acp: { argv: () => ["fake-acp"], env: () => ({}), sharesSessions: false, install: {} } });
 
-    const reason = (await rejection(switchForm(harness.state, placeHere(harness.orchDir, key), unshared, "acp"))).message;
+    const reason = (await rejection(switchForm(harness.state, placeHere(TEST_HERE, harness.orchDir, key), unshared, "acp"))).message;
 
     expect(reason).toBe("cannot switch switcher to acp: the pi binding does not share sessions with its TUI");
     expect(harness.ptys.last().killed).toBe(false);
@@ -226,7 +226,7 @@ describe("restart in another form is refused before anything is ended", () => {
     const harness = setup(NO_REOPEN);
     const key = await launch(harness, "tui", "test-session");
 
-    const reason = (await rejection(switchForm(harness.state, placeHere(harness.orchDir, key), ADAPTER, "acp"))).message;
+    const reason = (await rejection(switchForm(harness.state, placeHere(TEST_HERE, harness.orchDir, key), ADAPTER, "acp"))).message;
 
     expect(reason).toBe("cannot switch switcher to acp: the pi binding does not offer session load");
     expect(harness.ptys.last().killed).toBe(false);
@@ -241,7 +241,7 @@ describe("restart in another form is refused before anything is ended", () => {
     const key = await launch(harness, "acp", null);
     expect(harness.spawned).toHaveLength(1);
 
-    const reason = (await rejection(restartPipes(harness.state, placeHere(harness.orchDir, key), ADAPTER))).message;
+    const reason = (await rejection(restartPipes(harness.state, placeHere(TEST_HERE, harness.orchDir, key), ADAPTER))).message;
 
     expect(reason).toBe("cannot switch switcher to acp: the pi binding does not offer session load");
     expect(harness.spawned).toHaveLength(2);
@@ -258,7 +258,7 @@ describe("a restart that fails after the old form is ended", () => {
     const key = await launch(harness, "acp", null);
     harness.ptys.spawn = () => Promise.reject(new Error("pty start failed"));
 
-    const reason = (await rejection(switchForm(harness.state, placeHere(harness.orchDir, key), ADAPTER, "tui"))).message;
+    const reason = (await rejection(switchForm(harness.state, placeHere(TEST_HERE, harness.orchDir, key), ADAPTER, "tui"))).message;
 
     expect(reason).toBe("pty start failed");
     expect(formOf(harness, key)).toBe("acp");
@@ -270,7 +270,7 @@ describe("a restart that fails after the old form is ended", () => {
     const logPath = logPathOf(harness.orchDir, key);
     appendSessionEntries(logPath, [{ role: "user", text: "kept" }]);
 
-    const reason = (await rejection(restartPipes(harness.state, placeHere(harness.orchDir, key), ADAPTER))).message;
+    const reason = (await rejection(restartPipes(harness.state, placeHere(TEST_HERE, harness.orchDir, key), ADAPTER))).message;
 
     expect(reason).not.toBeNull();
     expect(parseSessionLog(readFileSync(logPath, "utf8"))).toEqual([{ role: "user", text: "kept" }]);
@@ -284,10 +284,10 @@ describe("restart through the lifecycle handler", () => {
     const withAcp = allAdapters().find((candidate) => candidate.acp !== null);
     if (withAcp === undefined) throw new Error("no registered adapter has an acp role");
     const key = mintAgentId();
-    registerSpawnedAgent(harness.orchDir, {
+    registerSpawnedAgent(TEST_HERE, harness.orchDir, {
       now: Date.now(),
       form: "tui", key, harnessId: withAcp.id, backendId: "headless", placed: false, cwd: harness.orchDir, project: null, name: "switcher", model: "test", spawner: null,
-      process: { host: hostIdentity().id, pid: process.pid, startToken: `restart-handler-${key}` },
+      process: { host: TEST_HOST.id, pid: process.pid, startToken: `restart-handler-${key}` },
     });
 
     const reason = (await rejection(applyLifecycle(harness.state, { target: key, request: { verb: "restart", harness: null, model: null, thinking: null, form: "acp" } }))).message;

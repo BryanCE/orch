@@ -1,4 +1,3 @@
-import { hostIdentity } from "../src/hosts/identity.ts";
 import { afterEach, beforeEach, describe, expect, test } from "bun:test";
 import { resolvePeer } from "../src/agent/peers.ts";
 import { askFrom, stubDaemonLink } from "./helpers/daemon-client.ts";
@@ -7,6 +6,7 @@ import { removeTempDir } from "./helpers/tempdir.ts";
 import { isolateOrchEnv, restoreOrchEnv } from "./helpers/env.ts";
 import { tempOrchDir } from "./helpers/tempdir.ts";
 import type { OrchDir } from "../src/types/core.ts";
+import { TEST_HOST } from "./helpers/host.ts";
 
 /**
  * A slave with no reachable spawner relays through a sibling and burns its turn.
@@ -82,7 +82,7 @@ describe("a worker with no reachable spawner does not relay (L6)", () => {
         view: {
           id: "worker0001", name: "worker", label: null, harnessId: "pi", createdAt: 1, kind: "agent",
           spawnedBy: "deadorch01", spawnedByName: "claude session", rootAgentId: "deadorch01", heldBy: null,
-          environment: { plexer: null, handle: null, space: null, worktree: null, branch: null, worktreeBase: null, worktreeProvider: null, host: hostIdentity(), cwd: "/w" },
+          environment: { plexer: null, handle: null, space: null, worktree: null, branch: null, worktreeBase: null, worktreeProvider: null, host: TEST_HOST, cwd: "/w" },
           tuning: { model: null, thinking: null }, endedAt: null, form: null,
         },
       }),

@@ -10,6 +10,7 @@ import { peerSummaries, resolvePeer } from "../src/agent/peers.ts";
 import { daemonClientForPeerView, daemonClientForPeers } from "./helpers/daemon-client.ts";
 import { peerView } from "../src/daemon/server/peer-view.ts";
 import { seedAgent, seedLiveProcess } from "./helpers/agent.ts";
+import { TEST_HERE } from "./helpers/host.ts";
 
 const originalOrchDir = process.env.ORCH_DIR;
 const originalAgentKey = process.env[LAUNCH_ENV];
@@ -94,7 +95,7 @@ describe("peer discovery walls on the project", () => {
     seedAgent(ownKey, { spawnedBy: rootKey }, directory);
 
     process.env[LAUNCH_ENV] = ownKey;
-    const view = peerView(directory, ownKey, ["foreigner1"], true);
+    const view = peerView(TEST_HERE, directory, ownKey, ["foreigner1"], true);
     expect(view.visible).toEqual([]);
     expect("error" in await resolvePeer(daemonClientForPeerView(view), "foreigner", ownKey, true)).toBe(true);
   });
@@ -107,7 +108,7 @@ describe("peer discovery walls on the project", () => {
     seedAgent(ownKey, { spawnedBy: orchestratorKey }, directory);
     seedLiveProcess(directory, ownKey);
 
-    const view = peerView(directory, ownKey, [orchestratorKey], false);
+    const view = peerView(TEST_HERE, directory, ownKey, [orchestratorKey], false);
     expect(view.visible).toEqual([orchestratorKey]);
     expect(view.peers?.map((peer) => peer.key)).toEqual([orchestratorKey]);
   });

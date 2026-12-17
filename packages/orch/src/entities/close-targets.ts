@@ -7,7 +7,6 @@ import { selfIdentityOf } from "../identity/self.ts";
 import { agentView, liveAgentViews, paneOf } from "../store/agent-view.ts";
 import { currentProcess } from "../store/interval-rows.ts";
 import { hostById } from "../store/agent-rows.ts";
-import { hostIdentity } from "../hosts/identity.ts";
 import { hostOfPlace, placeAgentIfAny } from "../process-place.ts";
 import { loadPresence } from "../presence/store.ts";
 import type { Backend, BackendHandle } from "../types/backend.ts";
@@ -16,6 +15,7 @@ import type { CallerCredential } from "../protocol/shapes/caller.ts";
 import type { OrchSettings } from "../types/settings.ts";
 import type { HereAgent } from "../types/agent-place.ts";
 import type { CloseTargetWire } from "../protocol/shapes/fleet.ts";
+import type { Here } from "../protocol/shapes/host.ts";
 
 
 /** Where a close target runs, read through the agent placed there. */
@@ -24,19 +24,19 @@ type TargetPlace = Pick<CloseTargetWire, "backendId" | "handle" | "recorded" | "
 /** The machine-specific half of an agent this orchd runs, read through its `HereAgent`: its
  *  pane, and the launch identity from its process interval. Presence status carries liveness
  *  only and can never authorize a signal. */
-function hereTarget(orchDir: OrchDir, agent: HereAgent): TargetPlace {
+function hereTarget(here: Here, orchDir: OrchDir, agent: HereAgent): TargetPlace {
   const pane = paneOf(orchDir, agent);
   const row = currentProcess(orchDir, agent);
-  return { backendId: pane.plexer, handle: pane.handle, host: hostIdentity(), recorded: row === undefined ? null : { pid: row.pid, startToken: row.startToken } };
+  return { backendId: pane.plexer, handle: pane.handle, host: here.host, recorded: row === undefined ? null : { pid: row.pid, startToken: row.startToken } };
 }
 
 /** Where a close target runs. An agent here carries its pane and recorded process; one on
  *  another host carries only that host, whose orchd ends it over its link. A target with no
  *  agent row is a pane this machine's plexer listed (`listed`), so it is on this host. */
-function targetPlace(orchDir: OrchDir, key: string, listed: Pick<CloseTargetWire, "backendId" | "handle">): TargetPlace {
-  const place = placeAgentIfAny(orchDir, key);
-  if (place === null) return { ...listed, host: hostIdentity(), recorded: null };
-  if (place.kind === "here") return hereTarget(orchDir, place.agent);
+function targetPlace(here: Here, orchDir: OrchDir, key: string, listed: Pick<CloseTargetWire, "backendId" | "handle">): TargetPlace {
+  const place = placeAgentIfAny(here, orchDir, key);
+  if (place === null) return { ...listed, host: here.host, recorded: null };
+  if (place.kind === "here") return hereTarget(here, orchDir, place.agent);
   // `agent_hosts.host_id` references `hosts`, so the row is there.
   const host = hostById(orchDir, hostOfPlace(place));
   if (host === null) throw new Error(`${key} runs on host ${hostOfPlace(place)}, which the store does not hold`);
@@ -63,20 +63,20 @@ async function plexerStillHasPane(backend: Backend | null, handle: BackendHandle
 }
 
 /** Every live store record, before close authority filters it. */
-function sweptCloseTargets(orchDir: OrchDir, warn: CloseWarn): Promise<CloseTargetWire[]> {
-  const presence = indexPresenceById(loadPresence(orchDir).values());
+function sweptCloseTargets(here: Here, orchDir: OrchDir, warn: CloseWarn): Promise<CloseTargetWire[]> {
+  const presence = indexPresenceById(loadPresence(here, orchDir).values());
   return Promise.all(liveAgentViews(orchDir).map((view) => {
     const address = addressOf(view, presence);
-    return closeTargetAt(view.name ?? address, address, targetPlace(orchDir, view.id, { backendId: null, handle: null }), warn);
+    return closeTargetAt(here, view.name ?? address, address, targetPlace(here, orchDir, view.id, { backendId: null, handle: null }), warn);
   }));
 }
 
 /** One live agent as a close target, from where it runs alone: no caller, no authority. An
  *  agent on another host has no pane here to check, and its close goes over the link. */
-async function closeTargetAt(name: string, address: string, place: TargetPlace, warn: CloseWarn): Promise<CloseTargetWire> {
-  const here = place.host.id === hostIdentity().id;
+async function closeTargetAt(here: Here, name: string, address: string, place: TargetPlace, warn: CloseWarn): Promise<CloseTargetWire> {
+  const onThisHost = place.host.id === here.host.id;
   const backend = place.backendId === null ? null : getBackend(place.backendId) ?? null;
-  if (here && backend === null) warn(address, place.backendId);
+  if (onThisHost && backend === null) warn(address, place.backendId);
   const paneState = place.handle === null ? false : await plexerStillHasPane(backend, place.handle);
   return {
     ...place,
@@ -90,22 +90,22 @@ async function closeTargetAt(name: string, address: string, place: TargetPlace, 
 
 /** An agent this host runs, as a close target, for a close a linked host's orchd ruled on;
  *  null when it has no row or has already ended. */
-export async function closeTargetOfAgent(orchDir: OrchDir, agent: HereAgent, warn: CloseWarn): Promise<CloseTargetWire | null> {
+export async function closeTargetOfAgent(here: Here, orchDir: OrchDir, agent: HereAgent, warn: CloseWarn): Promise<CloseTargetWire | null> {
   const view = agentView(orchDir, agent.id);
   if (view?.endedAt !== null) return null;
-  return await closeTargetAt(view.name ?? agent.id, agent.id, hereTarget(orchDir, agent), warn);
+  return await closeTargetAt(here, view.name ?? agent.id, agent.id, hereTarget(here, orchDir, agent), warn);
 }
 
 /** Resolve targets named on the command line through the daemon's lifecycle seam. */
-function namedCloseTargets(
+function namedCloseTargets(here: Here, 
   orchDir: OrchDir,
   settings: OrchSettings,
   credential: CallerCredential,
   positional: readonly string[],
 ): Promise<CloseTargetWire[]> {
   return Promise.all(positional.map(async (target) => {
-    const resolved = await lifecycleResolutionFor(orchDir, settings, credential, target);
-    const place = targetPlace(orchDir, resolved.key, { backendId: resolved.entity.backend, handle: resolved.entity.paneId });
+    const resolved = await lifecycleResolutionFor(here, orchDir, settings, credential, target);
+    const place = targetPlace(here, orchDir, resolved.key, { backendId: resolved.entity.backend, handle: resolved.entity.paneId });
     const backend = place.backendId === null ? null : getBackend(place.backendId) ?? null;
     return {
       ...place,
@@ -119,7 +119,7 @@ function namedCloseTargets(
   }));
 }
 
-export async function closeTargetsFor(
+export async function closeTargetsFor(here: Here, 
   orchDir: OrchDir,
   settings: OrchSettings,
   credential: CallerCredential,
@@ -127,17 +127,17 @@ export async function closeTargetsFor(
   all: boolean,
   warn: CloseWarn,
 ): Promise<{ targets: CloseTargetWire[]; refusal: string | null }> {
-  const self = selfIdentityOf(orchDir, credential);
-  const authority = callerAuthority(callerKindOf(orchDir, credential), self);
+  const self = selfIdentityOf(here, orchDir, credential);
+  const authority = callerAuthority(callerKindOf(here, orchDir, credential), self);
   if (authority === null) return { targets: [], refusal: "cannot close: this caller is not the human and has no orch row. Run orch whoami to register it, then retry." };
-  const named = await namedCloseTargets(orchDir, settings, credential, positional);
+  const named = await namedCloseTargets(here, orchDir, settings, credential, positional);
   const refusal = named
     .map((target) => refuseClose(orchDir, authority, target.key))
     .find((reason) => reason !== null) ?? null;
   if (refusal !== null) return { targets: [], refusal };
   // A sweep takes only the caller's own tree, the human's too; a named target is refused when not the caller's.
   const swept = all && self !== null
-    ? (await sweptCloseTargets(orchDir, warn)).filter((target) => sweeps(orchDir, self.id, target.key))
+    ? (await sweptCloseTargets(here, orchDir, warn)).filter((target) => sweeps(orchDir, self.id, target.key))
     : [];
   return { targets: [...swept, ...named], refusal: null };
 }

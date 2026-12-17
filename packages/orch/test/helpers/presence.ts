@@ -9,6 +9,7 @@ import { isRecord } from "../../src/util.ts";
 import { seedAgent } from "./agent.ts";
 import type { PresenceEntry } from "../../src/protocol/shapes/fleet.ts";
 import type { StatusPatch } from "../../src/protocol/shapes/reports.ts";
+import { TEST_HERE } from "./host.ts";
 
 function stringField(status: Record<string, unknown>, name: string): string | null | undefined {
   const value = status[name];
@@ -98,7 +99,7 @@ export function seedStatus(root: OrchDir, key: string, status: Record<string, un
     const adapter = isAdapterId(status.agent) ? status.agent : undefined;
     seedAgent(key, adapter === undefined ? {} : { adapter }, root);
   }
-  recordAgentStatus(root, placeHere(root, key), statusPatch(status), Date.now());
+  recordAgentStatus(TEST_HERE, root, placeHere(TEST_HERE, root, key), statusPatch(status), Date.now());
   return key;
 }
 

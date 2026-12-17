@@ -27,6 +27,7 @@ import type { HostGreeting } from "../src/protocol/shapes/host.ts";
 import type { AgentState } from "../src/agent-state.ts";
 import { operatorCaller, TERMINAL_CREDENTIAL } from "./helpers/agent.ts";
 import { until } from "./helpers/until.ts";
+import { TEST_HERE } from "./helpers/host.ts";
 
 const fars: HeldFar[] = [];
 const nears: NearOrchd[] = [];
@@ -64,7 +65,7 @@ function asOperator<P extends Governance, R>(near: NearOrchd, verb: (state: Daem
  *  orchd writes it for a message that is not an answer. The held agent is a worker and the operator
  *  is not its lead, so the header names the sender alone. */
 function fromOperator(near: NearOrchd, text: string): string {
-  const self = selfIdentityOf(near.orchDir, TERMINAL_CREDENTIAL);
+  const self = selfIdentityOf(near.state.services.here, near.orchDir, TERMINAL_CREDENTIAL);
   if (self === null) throw new Error("the operator is not seeded in this store");
   const sender = agentView(near.orchDir, self.id)?.name ?? self.id;
   return `[from ${sender}] ${text}`;
@@ -191,7 +192,7 @@ describe("a held agent on a linked host, driven from here", () => {
     expect(await deliverTaskPrompt(far.state, key, "the queued work", id)).toBe("queued");
     await until("the far bridge's ack", () => outboxMessageState(far.orchDir, id) === "delivered");
     expect(deliveries.map((delivery) => delivery.id)).toEqual([id]);
-    await acceptPromptReport(far.orchDir, key, "the queued work", { id, action: "dispatch" }, () => undefined, Date.now());
+    await acceptPromptReport(TEST_HERE, far.orchDir, key, "the queued work", { id, action: "dispatch" }, () => undefined, Date.now());
     expect(selectAgentStatus(far.orchDir, key)?.dispatchId).toBe(id);
   });
 });

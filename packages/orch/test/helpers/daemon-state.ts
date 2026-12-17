@@ -16,22 +16,27 @@ import type { DaemonServices, Services } from "../../src/types/services.ts";
 import { NO_MODELS, testServices, type TestServicesOptions } from "./services.ts";
 import { createServices, daemonServicesOf } from "../../src/services.ts";
 import { machineFromProcess } from "../../src/machine.ts";
+import { TEST_HERE } from "./host.ts";
 
 /** The real handler table on this dir's socket, in-process, so a command under
  *  test reaches orchd the way it does in use. No loop, no timers; close it after. */
 export async function serveDaemon(services: Services | DaemonServices): Promise<RpcServer> {
   const state = idleDaemonState(services, services.orchDir);
-  const server = await startRpcServer(services.orchDir, rpcHandlers(state), { now: Date.now, logger: services.logger });
+  const server = await startRpcServer(TEST_HERE, services.orchDir, rpcHandlers(state), { now: Date.now, logger: services.logger });
   state.server = server;
   return server;
 }
 
-/** Services whose writes reach {@link serveDaemon} on this dir. The server lands
- *  in `servers` for the test's afterEach to close. */
-export async function servedServices(options: TestServicesOptions, servers: RpcServer[]): Promise<Services> {
-  const services = testServices(options);
+/** A client's services with the host its daemon runs on. */
+export type ServedServices = Services & Pick<DaemonServices, "here">;
+
+/** Services whose writes reach {@link serveDaemon} on this dir, with the host that daemon runs
+ *  on, so a test can also hand them to server code. The server lands in `servers` for the
+ *  test's afterEach to close. */
+export async function servedServices(options: TestServicesOptions, servers: RpcServer[]): Promise<ServedServices> {
+  const services = { ...testServices(options), here: TEST_HERE };
   // orchd answers from the model listing a test hands in; the CLI holds none.
-  servers.push(await serveDaemon(options.models === undefined ? services : daemonServicesOf(services, options.models)));
+  servers.push(await serveDaemon(options.models === undefined ? services : daemonServicesOf(services, options.models, TEST_HERE)));
   return services;
 }
 
@@ -45,7 +50,7 @@ export async function serveFileDaemon(orchDir: OrchDir, servers: RpcServer[]): P
  *  from `pty`, a fake unless the test hands in its own. */
 export function idleDaemonState(services: Services | DaemonServices, directory: OrchDir, pty: PtyProvider = new FakePtyProvider(), pipes: PipesProvider = fakePipes().provider): DaemonState {
   // A client's services gain an empty model listing; a test's own listing stays.
-  const daemon: DaemonServices = "models" in services ? services : daemonServicesOf(services, NO_MODELS);
+  const daemon: DaemonServices = "models" in services ? services : daemonServicesOf(services, NO_MODELS, TEST_HERE);
   const state: DaemonState = {
     services: daemon,
     directory,
@@ -58,6 +63,7 @@ export function idleDaemonState(services: Services | DaemonServices, directory: 
     outboxController: new AbortController(),
     receipts: new Receipts(() => services.settings.current().links.receipt_ttl_ms),
     hosts: new HostLinks({
+      here: daemon.here,
       orchDir: directory,
       settings: () => services.settings.current(),
       logger: services.logger,

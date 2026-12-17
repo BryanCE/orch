@@ -1,4 +1,3 @@
-import { hostIdentity } from "../src/hosts/identity.ts";
 import { recordingLogger } from "./helpers/logger.ts";
 import { describe, expect, test } from "bun:test";
 import { SETTINGS_DEFAULTS } from "../src/settings/schema.ts";
@@ -13,13 +12,14 @@ import type { EventSubscription, RpcServer } from "../src/types/daemon.ts";
 import type { OrchDir } from "../src/types/core.ts";
 import { mintAgentId } from "../src/shared/agent-id.ts";
 import { stubRpcHandlers } from "./helpers/rpc-handlers.ts";
+import { TEST_HERE, TEST_HOST } from "./helpers/host.ts";
 
 type RpcEvent = Parameters<RpcServer["emit"]>[0];
 type TransitionEvent = Extract<RpcEvent, { type: "transition" }>;
 const fixtureAgent = mintAgentId();
 
 function transitionEvent(overrides: Partial<TransitionEvent> = {}): TransitionEvent {
-  return { host: hostIdentity(),
+  return { host: TEST_HOST,
     type: "transition",
     key: "event",
     ts: new Date(0).toISOString(),
@@ -98,7 +98,7 @@ describe("subscribeEvents reconnect", () => {
     let subscription: EventSubscription | undefined;
     const received: RpcEvent[] = [];
     try {
-      server = await startRpcServer(orchDir, subscriptionHandlers(orchDir), { now: Date.now, logger: recordingLogger().logger });
+      server = await startRpcServer(TEST_HERE, orchDir, subscriptionHandlers(orchDir), { now: Date.now, logger: recordingLogger().logger });
       subscription = subscribeEvents(orchDir, { timeoutMs: SETTINGS_DEFAULTS.daemon.request_timeout_ms, place: { seq: 0, log: eventLogId(orchDir, Date.now()) }, reconnectBaseMs: SETTINGS_DEFAULTS.daemon.reconnect_base_ms, reconnectCapMs: SETTINGS_DEFAULTS.daemon.reconnect_cap_ms }, (event) => received.push(event));
       server.emit(transitionEvent({ key: "before-restart" }));
       await waitFor(() => received, 1);
@@ -106,7 +106,7 @@ describe("subscribeEvents reconnect", () => {
 
       // The daemon goes away with its socket, then returns on the same ORCH_DIR.
       await server.close();
-      server = await startRpcServer(orchDir, subscriptionHandlers(orchDir), { now: Date.now, logger: recordingLogger().logger });
+      server = await startRpcServer(TEST_HERE, orchDir, subscriptionHandlers(orchDir), { now: Date.now, logger: recordingLogger().logger });
       // Emitted while the subscription is still redialling: it lands in the new
       // daemon's replay buffer and must be delivered once the socket is back.
       server.emit(transitionEvent({ key: "after-restart" }));
@@ -130,7 +130,7 @@ describe("subscribeEvents reconnect", () => {
     let server: RpcServer | undefined;
     const received: RpcEvent[] = [];
     try {
-      server = await startRpcServer(orchDir, subscriptionHandlers(orchDir), { now: Date.now, logger: recordingLogger().logger });
+      server = await startRpcServer(TEST_HERE, orchDir, subscriptionHandlers(orchDir), { now: Date.now, logger: recordingLogger().logger });
       const subscription = subscribeEvents(orchDir, { timeoutMs: SETTINGS_DEFAULTS.daemon.request_timeout_ms, place: { seq: 0, log: eventLogId(orchDir, Date.now()) }, reconnectBaseMs: SETTINGS_DEFAULTS.daemon.reconnect_base_ms, reconnectCapMs: SETTINGS_DEFAULTS.daemon.reconnect_cap_ms }, (event) => received.push(event));
       server.emit(transitionEvent({ key: "one" }));
       await waitFor(() => received, 1);
@@ -139,7 +139,7 @@ describe("subscribeEvents reconnect", () => {
       subscription.close(); // clears the pending retry timer
 
       // A fresh daemon the closed subscription must never latch onto.
-      server = await startRpcServer(orchDir, subscriptionHandlers(orchDir), { now: Date.now, logger: recordingLogger().logger });
+      server = await startRpcServer(TEST_HERE, orchDir, subscriptionHandlers(orchDir), { now: Date.now, logger: recordingLogger().logger });
       server.emit(transitionEvent({ key: "two" }));
       await delay(1_000);
       expect(received.map((event) => event.key)).toEqual(["one"]);

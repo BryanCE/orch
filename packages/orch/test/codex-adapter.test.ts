@@ -26,6 +26,7 @@ import { removeTempDir, tempOrchDir } from "../test/helpers/tempdir.ts";
 import { isolateOrchEnv, restoreOrchEnv } from "../test/helpers/env.ts";
 import type { OrchDir } from "../src/types/core.ts";
 import { writeSettingsFixture } from "./helpers/settings.ts";
+import { TEST_HERE } from "./helpers/host.ts";
 
 type StatusReportParams = ParamsOf<"report-status">;
 type ResultReportParams = ParamsOf<"report-result">;
@@ -39,7 +40,7 @@ interface ReportCapture {
 async function startReportServer(orchDir: OrchDir): Promise<ReportCapture> {
   const statuses: StatusReportParams[] = [];
   const results: ResultReportParams[] = [];
-  const server = await startRpcServer(orchDir, stubRpcHandlers({
+  const server = await startRpcServer(TEST_HERE, orchDir, stubRpcHandlers({
     "report-status": (params) => { statuses.push(params); return { ok: true }; },
     "report-result": (params) => { results.push(params); return { ok: true }; },
   }), { now: Date.now, logger: recordingLogger().logger });

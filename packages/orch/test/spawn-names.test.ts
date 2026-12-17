@@ -1,7 +1,6 @@
 import { placeHere } from "../src/process-place.ts";
 import { afterEach, beforeEach, describe, expect, test } from "bun:test";
 import { mintAgentId } from "../src/shared/agent-id.ts";
-import { hostIdentity } from "../src/hosts/identity.ts";
 import { registerSpawnedAgent } from "../src/store/spawn-registration.ts";
 import { assertNameFree, assertValidAgentName } from "../src/policy/name.ts";
 import { seedStatus } from "./helpers/presence.ts";
@@ -13,6 +12,7 @@ import { loadPresence, spawnedRecords } from "../src/presence/store.ts";
 import { indexPresenceById } from "../src/shared/lookup.ts";
 
 import type { OrchDir } from "../src/types/core.ts";
+import { TEST_HERE, TEST_HOST } from "./helpers/host.ts";
 const directories: OrchDir[] = [];
 let previousOrchDir: string | undefined;
 
@@ -29,7 +29,7 @@ function makeTempOrchDir(): OrchDir {
 function seedAgent(orchDir: OrchDir, name: string, space: string): string {
   const key = mintAgentId();
   seedSpace(orchDir, space);
-  registerSpawnedAgent(orchDir, { now: Date.now(), form: "tui", key, harnessId: "pi", backendId: "herdr", placed: true, handle: `%${key}`, cwd: orchDir, project: null, name, model: "test", space, spawner: null, process: { ...runnerProcess(), host: hostIdentity().id }});
+  registerSpawnedAgent(TEST_HERE, orchDir, { now: Date.now(), form: "tui", key, harnessId: "pi", backendId: "herdr", placed: true, handle: `%${key}`, cwd: orchDir, project: null, name, model: "test", space, spawner: null, process: { ...runnerProcess(), host: TEST_HOST.id }});
   return key;
 }
 
@@ -72,7 +72,7 @@ describe("a live name is claimed and a dead one is released", () => {
     const orchDir = makeTempOrchDir();
     seedLiveAgent(orchDir, "recon", "w1");
     const views = spawnedRecords(orchDir);
-    const presence = indexPresenceById(loadPresence(orchDir).values());
+    const presence = indexPresenceById(loadPresence(TEST_HERE, orchDir).values());
 
     expect(() => assertNameFree(views, presence, "recon", "w1")).toThrow(/already live/);
     expect(() => assertNameFree(views, presence, "recon-two", "w1")).not.toThrow();
@@ -82,9 +82,9 @@ describe("a live name is claimed and a dead one is released", () => {
     const orchDir = makeTempOrchDir();
     const key = seedAgent(orchDir, "recon", "w1");
     seedStatus(orchDir, key, { agent: "pi", state: "idle" });
-    endProcess(orchDir, placeHere(orchDir, key), Date.now()); // the recorded process is gone
+    endProcess(orchDir, placeHere(TEST_HERE, orchDir, key), Date.now()); // the recorded process is gone
     const views = spawnedRecords(orchDir);
-    const presence = indexPresenceById(loadPresence(orchDir).values());
+    const presence = indexPresenceById(loadPresence(TEST_HERE, orchDir).values());
 
     expect(() => assertNameFree(views, presence, "recon", "w1")).not.toThrow();
   });
@@ -93,7 +93,7 @@ describe("a live name is claimed and a dead one is released", () => {
     const orchDir = makeTempOrchDir();
     seedLiveAgent(orchDir, "recon", "w2");
     const views = spawnedRecords(orchDir);
-    const presence = indexPresenceById(loadPresence(orchDir).values());
+    const presence = indexPresenceById(loadPresence(TEST_HERE, orchDir).values());
 
     expect(() => assertNameFree(views, presence, "recon", "w1")).not.toThrow();
   });
@@ -108,7 +108,7 @@ describe("name scope follows the agent's current space, not its birthplace", () 
     const orchDir = makeTempOrchDir();
     const key = seedLiveAgent(orchDir, "recon", "w1");
     let views = spawnedRecords(orchDir);
-    let presence = indexPresenceById(loadPresence(orchDir).values());
+    let presence = indexPresenceById(loadPresence(TEST_HERE, orchDir).values());
 
     expect(() => assertNameFree(views, presence, "recon", "w1")).toThrow(/already live/);
     expect(() => assertNameFree(views, presence, "recon", "w2")).not.toThrow();
@@ -118,7 +118,7 @@ describe("name scope follows the agent's current space, not its birthplace", () 
     // A move is a new interval on the space axis, not a re-registration.
     setSpace(orchDir, key, Date.now(), "w2");
     views = spawnedRecords(orchDir);
-    presence = indexPresenceById(loadPresence(orchDir).values());
+    presence = indexPresenceById(loadPresence(TEST_HERE, orchDir).values());
 
     expect(() => assertNameFree(views, presence, "recon", "w1")).not.toThrow();
     expect(() => assertNameFree(views, presence, "recon", "w2")).toThrow(/already live/);
@@ -128,7 +128,7 @@ describe("name scope follows the agent's current space, not its birthplace", () 
     const orchDir = makeTempOrchDir();
     const key = seedLiveAgent(orchDir, "recon", "w1");
     const views = spawnedRecords(orchDir);
-    const presence = indexPresenceById(loadPresence(orchDir).values());
+    const presence = indexPresenceById(loadPresence(TEST_HERE, orchDir).values());
 
     expect(() => assertNameFree(views, presence, "recon", "w1")).toThrow(new RegExp(`already live as ${key}`));
   });

@@ -10,6 +10,7 @@ import { writeSettingsFixture } from "./helpers/settings.ts";
 import { removeTempDir, tempOrchDir } from "./helpers/tempdir.ts";
 import { testDaemonServices } from "./helpers/services.ts";
 import type { OrchDir } from "../src/types/core.ts";
+import { TEST_HERE } from "./helpers/host.ts";
 
 const dirs: OrchDir[] = [];
 const links: { readonly key: string; readonly link: AgentLink }[] = [];
@@ -26,13 +27,13 @@ function tempDir(): OrchDir {
 function fakeLink(directory: OrchDir, key: string): BridgeDelivery[] {
   const deliveries: BridgeDelivery[] = [];
   const link: AgentLink = { takes: ["dispatch", "message", "answer", "model"], abort: null, reset: null, push: (delivery) => deliveries.push(delivery), close: () => undefined };
-  attachLink(directory, key, link);
+  attachLink(TEST_HERE, directory, key, link);
   links.push({ key, link });
   return deliveries;
 }
 
 afterEach(() => {
-  for (const { key, link } of links.splice(0)) detachLink(dirs[0]!, key, link);
+  for (const { key, link } of links.splice(0)) detachLink(TEST_HERE, dirs[0]!, key, link);
   while (dirs.length) removeTempDir(dirs.pop()!);
   if (previousDir === undefined) delete process.env.ORCH_DIR;
   else process.env.ORCH_DIR = previousDir;
@@ -49,7 +50,7 @@ describe("work reaches an agent through its link", () => {
     seedStatus(directory, target, { agent: "pi", state: "idle" });
     const deliveries = fakeLink(directory, target);
 
-    const outcome = await deliverControl(directory, Date.now(), testDaemonServices({ orchDir: directory, settings: { defaults: { adapter: "pi", backend: "headless" } } }).settingsFor(null).settings, testDaemonServices({ orchDir: directory }).models, placeHere(directory, target), { kind: "run", text: "do the work", id: "dispatch-1" });
+    const outcome = await deliverControl(TEST_HERE, directory, Date.now(), testDaemonServices({ orchDir: directory, settings: { defaults: { adapter: "pi", backend: "headless" } } }).settingsFor(null).settings, testDaemonServices({ orchDir: directory }).models, placeHere(TEST_HERE, directory, target), { kind: "run", text: "do the work", id: "dispatch-1" });
 
     expect(outcome).toEqual({ outcome: "invoke", ack: "expected" });
     expect(deliveries).toEqual([{ id: "dispatch-1", message: { action: "dispatch", text: "do the work" } }]);
@@ -62,7 +63,7 @@ describe("work reaches an agent through its link", () => {
     seedLiveProcess(directory, target);
     seedStatus(directory, target, { agent: UNBRIDGED_ADAPTER, state: "idle" });
 
-    const outcome = await deliverControl(directory, Date.now(), testDaemonServices({ orchDir: directory, settings: { defaults: { adapter: "pi", backend: "headless" } } }).settingsFor(null).settings, testDaemonServices({ orchDir: directory }).models, placeHere(directory, target), { kind: "run", text: "do the work", id: "dispatch-2" });
+    const outcome = await deliverControl(TEST_HERE, directory, Date.now(), testDaemonServices({ orchDir: directory, settings: { defaults: { adapter: "pi", backend: "headless" } } }).settingsFor(null).settings, testDaemonServices({ orchDir: directory }).models, placeHere(TEST_HERE, directory, target), { kind: "run", text: "do the work", id: "dispatch-2" });
 
     expect(outcome).toEqual({
       outcome: "answer",

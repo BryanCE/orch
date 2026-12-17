@@ -12,7 +12,6 @@ import { recordProcess } from "../src/store/interval-rows.ts";
 import { callerKindOf } from "../src/policy/caller.ts";
 import { selfIdentityOf } from "../src/identity/self.ts";
 import { OPERATOR_HARNESS_ID } from "../src/identity/operator.ts";
-import { hostIdentity } from "../src/hosts/identity.ts";
 import { processStartToken } from "../src/process-identity.ts";
 import { currentLease } from "../src/store/lease-rows.ts";
 import { closeAllStores } from "../src/store/connection.ts";
@@ -20,6 +19,7 @@ import { TERMINAL_CREDENTIAL, seedAgent, seedOperator } from "./helpers/agent.ts
 import { isolateOrchEnv, restoreOrchEnv } from "./helpers/env.ts";
 import { removeTempDir, tempOrchDir } from "./helpers/tempdir.ts";
 import type { OrchDir } from "../src/types/core.ts";
+import { TEST_HERE, TEST_HOST } from "./helpers/host.ts";
 
 const DAEMON_TOKEN = "test-token";
 const dirs: OrchDir[] = [];
@@ -43,7 +43,7 @@ function claimDir(): OrchDir {
 /** Register this test process as a pi session, the way the pi bridge registers pi. */
 async function registerPiSession(directory: OrchDir): Promise<string> {
   const claim = sessionClaim(machineFromProcess(), directory, undefined, { harness: "pi", sessionToken: "pi-session", pid: process.pid });
-  return (await registerSession(directory, Date.now(), claim, DAEMON_TOKEN)).id;
+  return (await registerSession(TEST_HERE, directory, Date.now(), claim, DAEMON_TOKEN)).id;
 }
 
 describe("a harness session records the terminal it started in", () => {
@@ -73,10 +73,10 @@ function runnerParent(): { pid: number; startToken: string } {
 
 /** A spawned worker whose live process is the runner's parent, so the runner descends from it. */
 function seedEnclosingWorker(directory: OrchDir): string {
-  const host = hostIdentity();
+  const host = TEST_HOST;
   seedAgent("worker01", {}, directory);
   ensureHost(directory, host, Date.now());
-  recordProcess(directory, placeHere(directory, "worker01"), Date.now(), {  ...runnerParent() });
+  recordProcess(directory, placeHere(TEST_HERE, directory, "worker01"), Date.now(), {  ...runnerParent() });
   return "worker01";
 }
 
@@ -86,7 +86,7 @@ describe("a process with no harness marker inside a live agent's tree is that ag
     const worker = seedEnclosingWorker(directory);
     const before = liveAgents(directory).length;
     const claim = sessionClaim(machineFromProcess(), directory, undefined, { harness: OPERATOR_HARNESS_ID, sessionToken: undefined, pid: process.pid });
-    expect((await registerSession(directory, Date.now(), claim, DAEMON_TOKEN)).id).toBe(worker);
+    expect((await registerSession(TEST_HERE, directory, Date.now(), claim, DAEMON_TOKEN)).id).toBe(worker);
     expect(liveAgents(directory)).toHaveLength(before);
     expect(liveAgents(directory).some((row) => row.kind === "operator")).toBe(false);
   }, 30_000);
@@ -94,14 +94,14 @@ describe("a process with no harness marker inside a live agent's tree is that ag
   test("its identity and kind are the enclosing agent's, never the operator's", () => {
     const directory = claimDir();
     const worker = seedEnclosingWorker(directory);
-    expect(selfIdentityOf(directory, TERMINAL_CREDENTIAL)?.id).toBe(worker);
-    expect(callerKindOf(directory, TERMINAL_CREDENTIAL)).toBe("agent");
+    expect(selfIdentityOf(TEST_HERE, directory, TERMINAL_CREDENTIAL)?.id).toBe(worker);
+    expect(callerKindOf(TEST_HERE, directory, TERMINAL_CREDENTIAL)).toBe("agent");
   });
 
   test("a plain terminal no row names is a session, never the operator by default", () => {
     const directory = claimDir();
-    expect(selfIdentityOf(directory, TERMINAL_CREDENTIAL)).toBeNull();
-    expect(callerKindOf(directory, TERMINAL_CREDENTIAL)).toBe("session");
+    expect(selfIdentityOf(TEST_HERE, directory, TERMINAL_CREDENTIAL)).toBeNull();
+    expect(callerKindOf(TEST_HERE, directory, TERMINAL_CREDENTIAL)).toBe("session");
   });
 
   test("the store refuses an operator row with a spawner", () => {
@@ -109,7 +109,7 @@ describe("a process with no harness marker inside a live agent's tree is that ag
     const worker = seedEnclosingWorker(directory);
     expect(() => getOrCreateSessionAgent(directory, {
       pid: process.pid, startToken: "start-x", harnessId: OPERATOR_HARNESS_ID, cwd: "/repo", label: "shell",
-      host: hostIdentity(), spawnedBy: worker, now: Date.now(),
+      host: TEST_HOST, spawnedBy: worker, now: Date.now(),
     })).toThrow(/never filed as the operator/);
   });
 });

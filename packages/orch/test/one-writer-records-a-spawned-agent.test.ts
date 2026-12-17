@@ -4,7 +4,6 @@ import { lane } from "./helpers/lane.ts";
 import { afterEach, beforeEach, describe, expect, test } from "bun:test";
 import { spawnOneIntoTab } from "../src/daemon/server/spawn/placement.ts";
 import { mintAgentId } from "../src/shared/agent-id.ts";
-import { hostIdentity } from "../src/hosts/identity.ts";
 import { registerSpawnedAgent } from "../src/store/spawn-registration.ts";
 import { agentView } from "../src/store/agent-view.ts";
 import { closeAllStores } from "../src/store/connection.ts";
@@ -14,10 +13,11 @@ import { FakePanedBackend } from "./helpers/backend.ts";
 import { isolateOrchEnv, restoreOrchEnv } from "./helpers/env.ts";
 import { seedSpace } from "./helpers/space.ts";
 import { removeTempDir, tempOrchDir as freshOrchDir } from "./helpers/tempdir.ts";
-import { servedServices } from "./helpers/daemon-state.ts";
+import { servedServices, type ServedServices } from "./helpers/daemon-state.ts";
 import type { OrchDir } from "../src/types/core.ts";
 import type { RpcServer } from "../src/types/daemon.ts";
 import type { Services } from "../src/types/services.ts";
+import { TEST_HERE, TEST_HOST } from "./helpers/host.ts";
 
 /**
  * `registerSpawnedAgent` is the only write.
@@ -44,7 +44,7 @@ function tempOrchDir(): OrchDir {
 }
 
 /** The spawn reads the fleet and writes through orchd: serve the real handler table on this dir. */
-function spawningServices(dir: OrchDir): Promise<Services> {
+function spawningServices(dir: OrchDir): Promise<ServedServices> {
   return servedServices({ orchDir: dir, settings: {} }, servers);
 }
 
@@ -63,11 +63,11 @@ describe("one writer records a spawned agent (2.1)", () => {
     const owner = mintAgentId();
     seedOrch(dir, owner);
 
-    registerSpawnedAgent(dir, {
+    registerSpawnedAgent(TEST_HERE, dir, {
       now: Date.now(),
       form: "tui", key, harnessId: "pi", backendId: "herdr", placed: true, handle: "%3",
       cwd: "/tmp", project: null, name: "solo-1", model: "openai/gpt-5.6", space: "wsOne",
-      spawner: null, owner, process: { host: hostIdentity().id, pid: process.pid, startToken: "one-writer-spawned-agent-fixture" },
+      spawner: null, owner, process: { host: TEST_HOST.id, pid: process.pid, startToken: "one-writer-spawned-agent-fixture" },
     });
 
     const view = agentView(dir, key);

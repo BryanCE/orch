@@ -9,6 +9,7 @@ import { acceptStatusReport } from "../src/daemon/server/status-report.ts";
 import { seedAgent, seedLiveProcess } from "./helpers/agent.ts";
 import { testServices } from "./helpers/services.ts";
 import type { OrchDir } from "../src/types/core.ts";
+import { TEST_HERE } from "./helpers/host.ts";
 const tempDirs: OrchDir[] = [];
 
 function nodeCommand(script: string): [string, string, string] {
@@ -64,8 +65,8 @@ describe("orch presence notifications", () => {
       const publish = (event: Parameters<typeof emitAndNotify>[2]): void => {
         emitAndNotify(() => { /* no rpc server in this test */ }, entries, event, orchDir, settings);
       };
-      await acceptStatusReport(orchDir, key, { state: "idle" }, publish, Date.now());
-      await acceptStatusReport(orchDir, key, { state: "working" }, publish, Date.now());
+      await acceptStatusReport(TEST_HERE, orchDir, key, { state: "idle" }, publish, Date.now());
+      await acceptStatusReport(TEST_HERE, orchDir, key, { state: "working" }, publish, Date.now());
       const payload: Record<string, unknown> = await waitForFile(output);
       expect(payload).toMatchObject({ space: "space", newState: "working" });
       expect(payload.title).toEqual(expect.stringContaining("WORKING [space] Test agent"));

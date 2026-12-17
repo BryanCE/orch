@@ -2,13 +2,13 @@ import { afterEach, beforeEach, describe, expect, test } from "bun:test";
 import { LAUNCH_ENV } from "../src/identity/launch.ts";
 
 import { mintAgentId } from "../src/shared/agent-id.ts";
-import { hostIdentity } from "../src/hosts/identity.ts";
 import { registerSpawnedAgent } from "../src/store/spawn-registration.ts";
 import { herdrHud } from "../src/backends/herdr/hud.ts";
 import { removeTempDir, tempOrchDir as makeTempOrchDir } from "./helpers/tempdir.ts";
 import { placeAgent } from "./helpers/agent.ts";
 import { isolateOrchEnv, restoreOrchEnv } from "./helpers/env.ts";
 import type { OrchDir } from "../src/types/core.ts";
+import { TEST_HERE, TEST_HOST } from "./helpers/host.ts";
 
 // A1 / CLAUDE.md Rule 11: the pane HUD's two questions — "am I in a herdr pane"
 // and "which pane am I" — are ENVIRONMENT, composed from `agent_plexers` and
@@ -31,7 +31,7 @@ describe("the herdr HUD reads its pane from the composer, never from the key", (
 
   function seedPaneAgent(root: OrchDir, plexer: string, handle: string): string {
     const key = mintAgentId();
-    registerSpawnedAgent(root, { now: Date.now(), form: "tui", key, harnessId: "pi", backendId: plexer, placed: true, handle, cwd: root, project: null, name: "recon", model: "test", spawner: null, process: { host: hostIdentity().id, pid: process.pid, startToken: "herdr-hud-environment-fixture" }});
+    registerSpawnedAgent(TEST_HERE, root, { now: Date.now(), form: "tui", key, harnessId: "pi", backendId: plexer, placed: true, handle, cwd: root, project: null, name: "recon", model: "test", spawner: null, process: { host: TEST_HOST.id, pid: process.pid, startToken: "herdr-hud-environment-fixture" }});
     return key;
   }
 

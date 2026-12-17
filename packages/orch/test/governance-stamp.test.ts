@@ -1,6 +1,5 @@
 import { afterEach, beforeEach, describe, expect, test } from "bun:test";
 import { governedParams, stampGovernance } from "../src/daemon/server/governance.ts";
-import { hostIdentity } from "../src/hosts/identity.ts";
 import { orchDirAt } from "../src/orch-dir.ts";
 import type { OrchDir } from "../src/types/core.ts";
 import type { CallerCredential } from "../src/protocol/shapes/caller.ts";
@@ -9,6 +8,7 @@ import { isolateOrchEnv, restoreOrchEnv } from "./helpers/env.ts";
 import { seedOrch } from "./helpers/agent.ts";
 import { idleDaemonState } from "./helpers/daemon-state.ts";
 import { testServices } from "./helpers/services.ts";
+import { TEST_HOST } from "./helpers/host.ts";
 
 function fixture(): { root: OrchDir; state: ReturnType<typeof idleDaemonState> } {
   const value = process.env.ORCH_DIR;
@@ -70,7 +70,7 @@ describe("governedParams", () => {
   test("a write a linked host's orchd asks for needs no credential and names no actor here", () => {
     const { state } = fixture();
     const params: Governance = { actor: "forged", actorSpace: "w1", actorIsOperator: true };
-    expect(governedParams(state, params, hostIdentity().id)).toEqual({});
+    expect(governedParams(state, params, TEST_HOST.id)).toEqual({});
   });
 
   test("a local write with no credential is still refused", () => {

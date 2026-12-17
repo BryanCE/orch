@@ -1,4 +1,3 @@
-import { hostIdentity } from "../src/hosts/identity.ts";
 import { afterEach, describe, expect, test } from "bun:test";
 import { SETTINGS_DEFAULTS } from "../src/settings/schema.ts";
 import { testServices } from "./helpers/services.ts";
@@ -17,6 +16,7 @@ import type { AgentState } from "../src/shared/harness.ts";
 import type { NotifyEvent } from "../src/protocol/notify.ts";
 import type { OrchDir } from "../src/types/core.ts";
 import { sql } from "drizzle-orm";
+import { TEST_HOST } from "./helpers/host.ts";
 
 const orchDirs: OrchDir[] = [];
 const rootOrchDir = orchDirAt(".");
@@ -62,7 +62,7 @@ function fakeFetch(captureBody: (body: string) => void): FetchFunction {
 type TransitionEvent = Extract<NotifyEvent, { type: "transition" }>;
 
 function event(overrides: Partial<TransitionEvent> = {}): NotifyEvent {
-  const base: TransitionEvent = { host: hostIdentity(),
+  const base: TransitionEvent = { host: TEST_HOST,
     key: EVENT_KEY,
     space: "w6",
     agent: "w-2",
@@ -131,7 +131,7 @@ describe("notification and presence event formatting", () => {
   });
 
   test("message notification titles contain delivered mail text", () => {
-    const title = notificationText({ host: hostIdentity(),
+    const title = notificationText({ host: TEST_HOST,
       key: EVENT_KEY,
       space: "w6",
       agent: "w-2",
@@ -162,7 +162,7 @@ describe("notification and presence event formatting", () => {
       space: "w6",
       spaceColor: spaceColor("w6"),
       // Every event names the host its agent runs on.
-      host: hostIdentity().name,
+      host: TEST_HOST.name,
       key: EVENT_KEY,
       agent: "w-2",
       name: null,
@@ -200,7 +200,7 @@ describe("notification and presence event formatting", () => {
     const orchDir = tempOrchDir();
     const registeredKey = "spacedagn1";
     ensureHarness(orchDir, "pi", "pi");
-    insertAgent(orchDir, { host: hostIdentity(), id: registeredKey, spawnedBy: null, harnessId: "pi", cwd: orchDir, name: "spaced", createdAt: 1 });
+    insertAgent(orchDir, { host: TEST_HOST, id: registeredKey, spawnedBy: null, harnessId: "pi", cwd: orchDir, name: "spaced", createdAt: 1 });
     orm(orchDir).run(sql`INSERT OR IGNORE INTO spaces (id, name, created_at) VALUES (${"registry-space"}, ${"registry-space"}, ${1})`);
     setSpace(orchDir, registeredKey, 1, "registry-space");
     const withSpace = transition(orchDir, registeredKey, { state: "done" });

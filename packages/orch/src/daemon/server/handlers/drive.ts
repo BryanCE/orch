@@ -34,12 +34,12 @@ import type { HereAgent } from "../../../types/agent-place.ts";
 /** End the turn of an agent orchd aborted through a channel nothing reports from. */
 async function recordAbortedTurn(state: DaemonState, key: string): Promise<void> {
   if (!isTurnState(selectAgentStatus(state.directory, key)?.state)) return;
-  await acceptStatusReport(state.directory, key, { state: "aborted", finishedAt: state.services.machine.now() }, (event) => { publishFromOrchd(state, event); }, state.services.machine.now());
+  await acceptStatusReport(state.services.here, state.directory, key, { state: "aborted", finishedAt: state.services.machine.now() }, (event) => { publishFromOrchd(state, event); }, state.services.machine.now());
 }
 
 /** Cancel the current turn of an agent this orchd runs through the control dispatcher. */
 async function abortHere(state: DaemonState, agent: HereAgent): Promise<ResultOf<"abort">> {
-  const outcome = await deliverControl(state.directory, state.services.machine.now(), agentSettings(state, agent.id), state.services.models, agent, { kind: "abort" });
+  const outcome = await deliverControl(state.services.here, state.directory, state.services.machine.now(), agentSettings(state, agent.id), state.services.models, agent, { kind: "abort" });
   if (outcome.outcome === "answer") {
     if (outcome.reason !== "no-pane" && outcome.reason !== "no-environment-role") throw new Error(outcome.text);
     return { ...outcome, reason: outcome.reason };
@@ -70,7 +70,7 @@ function releaseWorktree(state: DaemonState, agent: HereAgent): void {
 /** End an agent this orchd runs: signal its process and close its pane, then record the
  *  ending here. One already ended is a no-op, as a close is. */
 async function closeHere(state: DaemonState, agent: HereAgent, actor: string | null): Promise<SignalOutcome> {
-  const wire = await closeTargetOfAgent(state.directory, agent, (address, backendId) => state.services.logger.warn("close.unknown-backend", { backend: backendId, handle: address }));
+  const wire = await closeTargetOfAgent(state.services.here, state.directory, agent, (address, backendId) => state.services.logger.warn("close.unknown-backend", { backend: backendId, handle: address }));
   if (wire === null) return "gone";
   const record = { key: agent.id, ...(actor === null ? {} : { actor }) };
   const endSession = (): void => {
@@ -85,7 +85,7 @@ async function closeHere(state: DaemonState, agent: HereAgent, actor: string | n
     return "signalled";
   }
   const timeouts = state.services.settings.current().timeouts;
-  const attempt = await attemptClose(closeTargetOf(wire), { exitPollMs: timeouts.exit_poll_ms, closeExitMs: timeouts.close_exit_ms });
+  const attempt = await attemptClose(closeTargetOf(state.services.here, wire), { exitPollMs: timeouts.exit_poll_ms, closeExitMs: timeouts.close_exit_ms });
   if (attempt.failure !== null) throw new Error(attempt.failure);
   endSession();
   closeAgent(state, record);
@@ -113,8 +113,8 @@ export async function peerDrive(state: DaemonState, params: ParamsOf<"peer-drive
   const peer = requireOriginPeer(state.directory, context, params.key);
   const { key, actor } = params;
   state.services.logger.info("peer.drive", { peer, action: params.action, actor }, { agentId: key });
-  if (params.action === "reap") return { action: "reap", reaped: reapForPeer(state.directory, key) };
-  const agent = placeHere(state.directory, key);
+  if (params.action === "reap") return { action: "reap", reaped: reapForPeer(state.services.here, state.directory, key) };
+  const agent = placeHere(state.services.here, state.directory, key);
   switch (params.action) {
     case "dispatch": {
       const text = params.worker === undefined ? params.text : workerText(state, key, agentProjectSettings(state, key), params.text, params.worker);

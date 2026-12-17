@@ -1,4 +1,3 @@
-import { hostIdentity } from "../src/hosts/identity.ts";
 import { afterEach, beforeEach, describe, expect, test } from "bun:test";
 import { LAUNCH_ENV } from "../src/identity/launch.ts";
 import { HARNESS_SESSION_ENV } from "../src/shared/session-env.ts";
@@ -13,6 +12,7 @@ import { seedAgent, seedLiveProcess, seedOperator } from "./helpers/agent.ts";
 
 import type { OrchDir } from "../src/types/core.ts";
 import { testHost } from "./helpers/host.ts";
+import { TEST_HERE, TEST_HOST } from "./helpers/host.ts";
 const dirs: OrchDir[] = [];
 const originalOrchDir = process.env.ORCH_DIR;
 const originalAgentKey = process.env[LAUNCH_ENV];
@@ -163,13 +163,13 @@ describe("a slave never reaps or recreates the store", () => {
     closeAllStores();
     // Deliberately not a minted id: the refusal names whatever id it found.
     ensureHarness(dir, "pi", "pi", 1);
-    insertAgent(dir, { host: hostIdentity(), id: "herdr~spawner~p0", harnessId: "pi", cwd: process.cwd(), name: "herdr~spawner~p0", createdAt: 1 });
-    insertAgent(dir, { host: hostIdentity(), id: "worker0001", harnessId: "pi", cwd: process.cwd(), name: "worker0001", createdAt: 1, spawnedBy: "herdr~spawner~p0" });
+    insertAgent(dir, { host: TEST_HOST, id: "herdr~spawner~p0", harnessId: "pi", cwd: process.cwd(), name: "herdr~spawner~p0", createdAt: 1 });
+    insertAgent(dir, { host: TEST_HOST, id: "worker0001", harnessId: "pi", cwd: process.cwd(), name: "worker0001", createdAt: 1, spawnedBy: "herdr~spawner~p0" });
     seedLiveProcess(dir, "worker0001");
 
     // No [LAUNCH_ENV]: this is the user, and the living agent's identity is
     // still not collateral.
-    const message = refusalMessage(() => assertStoreRecreatable((name) => process.env[name], dir));
+    const message = refusalMessage(() => assertStoreRecreatable(TEST_HERE, (name) => process.env[name], dir));
 
     expect(message).toMatch(/live/i);
     expect(message).toContain("worker");
@@ -186,10 +186,10 @@ describe("a slave never reaps or recreates the store", () => {
       label: "pi session", host: testHost("test-host", "test-host", "linux"), now: 1,
     }).id;
 
-    const holders = livePresenceHolders(dir);
+    const holders = livePresenceHolders(TEST_HERE, dir);
     expect(holders.workers).toEqual([]);
     expect([...holders.registered].sort()).toEqual([operator, session].sort());
-    expect(() => assertStoreRecreatable((name) => process.env[name], dir)).not.toThrow();
+    expect(() => assertStoreRecreatable(TEST_HERE, (name) => process.env[name], dir)).not.toThrow();
   });
 
   test("the user may recreate once nothing is live", () => {
@@ -199,7 +199,7 @@ describe("a slave never reaps or recreates the store", () => {
     // Same unparseable id, dead pid: still not a live holder.
     seedAgent("herdr~w1~dead", { adapter: "pi" }, dir);
 
-    expect(() => assertStoreRecreatable((name) => process.env[name], dir)).not.toThrow();
+    expect(() => assertStoreRecreatable(TEST_HERE, (name) => process.env[name], dir)).not.toThrow();
   });
 
   test("a spawned agent is refused a recreate even with nothing live", () => {
@@ -208,6 +208,6 @@ describe("a slave never reaps or recreates the store", () => {
     closeAllStores();
     exportSpawnedIdentity();
 
-    expect(refusalMessage(() => assertStoreRecreatable((name) => process.env[name], dir))).toMatch(/spawned agent/i);
+    expect(refusalMessage(() => assertStoreRecreatable(TEST_HERE, (name) => process.env[name], dir))).toMatch(/spawned agent/i);
   });
 });

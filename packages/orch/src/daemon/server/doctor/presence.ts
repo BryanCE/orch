@@ -11,6 +11,7 @@ import { agentView } from "../../../store/agent-view.ts";
 export { checkUnrunnableTasks } from "./unrunnable-tasks.ts";
 import type { PresenceEntry } from "../../../protocol/shapes/fleet.ts";
 import type { CheckResult, IgnoredPresenceRecord } from "../../../types/doctor.ts";
+import type { Here } from "../../../protocol/shapes/host.ts";
 
 function humanAge(ms: number): string {
   if (!Number.isFinite(ms) || ms < 0) return "unknown";
@@ -103,9 +104,9 @@ function describeDeadAgent(orchDir: OrchDir, entry: PresenceEntry, now: () => nu
 
 /** Dead agents whose rows are still in the store. orchd reaps them on its
  *  liveness tick; a row that stays is held by a task or grant still in flight. */
-export async function checkDeadAgents(orchDir: OrchDir, now: () => number): Promise<CheckResult> {
+export async function checkDeadAgents(here: Here, orchDir: OrchDir, now: () => number): Promise<CheckResult> {
   await Promise.resolve();
-  const dead = [...loadPresence(orchDir).values()].filter((entry) => entry.liveness === "dead");
+  const dead = [...loadPresence(here, orchDir).values()].filter((entry) => entry.liveness === "dead");
   if (!dead.length) return { id: "dead-agents", label: "Dead agent rows", status: "ok", detail: "no dead agents in the store" };
   return {
     id: "dead-agents",

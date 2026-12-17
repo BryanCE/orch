@@ -5,7 +5,6 @@ import type { OrchDir } from "../../src/types/core.ts";
 import type { CallerCredential } from "../../src/protocol/shapes/caller.ts";
 import { registerSpawnedAgent } from "../../src/store/spawn-registration.ts";
 import { agentById, ensureHarness, ensurePlexer, getOrCreateSessionAgent, insertAgent } from "../../src/store/agent-rows.ts";
-import { hostIdentity } from "../../src/hosts/identity.ts";
 import { OPERATOR_HARNESS_ID } from "../../src/identity/operator.ts";
 import { sessionProcessPid } from "../../src/identity/credential.ts";
 import { processStartToken } from "../../src/process-identity.ts";
@@ -21,6 +20,7 @@ import { agents } from "../../src/db/schema.ts";
 import { refreshAgent } from "../../src/store/agent-view.ts";
 import { eq } from "drizzle-orm";
 import { tempOrchDir } from "./tempdir.ts";
+import { TEST_HERE, TEST_HOST } from "./host.ts";
 
 /** The test runner: the one pid a fixture can count on being alive. */
 export function runnerProcess(): LocalProcess {
@@ -35,7 +35,7 @@ export const DEAD_PID = 2147483646;
 export function seedOrch(directory: OrchDir, id: string, harnessId = "pi", now = Date.now()): void {
   if (agentById(directory, id)) return;
   ensureHarness(directory, harnessId, harnessId, now);
-  insertAgent(directory, { host: hostIdentity(), id, harnessId, cwd: process.cwd(), name: id, createdAt: now });
+  insertAgent(directory, { host: TEST_HOST, id, harnessId, cwd: process.cwd(), name: id, createdAt: now });
 }
 
 /** One agent row with the fixture's own id, kind and spawner, written by `insertAgent` on
@@ -59,7 +59,7 @@ export function seedAgentRow(directory: OrchDir, fixture: AgentRowFixture): void
   const createdAt = fixture.createdAt ?? Date.now();
   ensureHarness(directory, harnessId, harnessId, createdAt);
   insertAgent(directory, {
-    host: hostIdentity(), id: fixture.id, spawnedBy: fixture.spawnedBy ?? null, harnessId,
+    host: TEST_HOST, id: fixture.id, spawnedBy: fixture.spawnedBy ?? null, harnessId,
     cwd: fixture.cwd ?? process.cwd(), name: fixture.name ?? fixture.id, createdAt,
   });
   if (fixture.kind === undefined || fixture.kind === "agent") return;
@@ -87,10 +87,10 @@ export function seedOperator(directory: OrchDir, now = Date.now()): string {
   if (startToken === undefined) throw new Error(`no start token for the runner's parent pid ${pid}`);
   const input = {
     pid, startToken, sessionToken: null, harnessId: OPERATOR_HARNESS_ID, cwd: process.cwd(),
-    label: `${OPERATOR_HARNESS_ID} session ${pid}`, host: hostIdentity(), now,
+    label: `${OPERATOR_HARNESS_ID} session ${pid}`, host: TEST_HOST, now,
   };
   const identity = getOrCreateSessionAgent(directory, input);
-  placeSession(directory, identity.id, input);
+  placeSession(TEST_HERE, directory, identity.id, input);
   return identity.id;
 }
 
@@ -107,7 +107,7 @@ export const TERMINAL_CREDENTIAL: CallerCredential = { launch: null, session: nu
 /** Seed one agent through the same writer production uses. It has no live process; seedLiveProcess states one. */
 export function seedAgent(key: string, facts: AgentFacts = {}, directory: OrchDir): void {
   if (facts.owner !== undefined && facts.owner !== key) seedOrch(directory, facts.owner, facts.adapter ?? "pi");
-  registerSpawnedAgent(directory, {
+  registerSpawnedAgent(TEST_HERE, directory, {
     now: Date.now(),
     form: "tui",
     key,
@@ -124,7 +124,7 @@ export function seedAgent(key: string, facts: AgentFacts = {}, directory: OrchDi
     ...(facts.worktree !== undefined && facts.branch !== undefined
       ? { worktree: { path: facts.worktree, branch: facts.branch, base: "main", provider: "git" } }
       : {}),
-    process: { host: hostIdentity().id, pid: DEAD_PID, startToken: null },
+    process: { host: TEST_HOST.id, pid: DEAD_PID, startToken: null },
   });
 }
 
@@ -135,15 +135,15 @@ export function seedAgent(key: string, facts: AgentFacts = {}, directory: OrchDi
  */
 export function seedLiveProcess(directory: OrchDir, agentId: string, now = Date.now()): void {
   // The runner runs on this machine, so its process is recorded on this machine's host.
-  const host = hostIdentity();
+  const host = TEST_HOST;
   ensureHost(directory, host, now);
-  recordProcess(directory, placeHere(directory, agentId), now, {  ...runnerProcess() });
+  recordProcess(directory, placeHere(TEST_HERE, directory, agentId), now, {  ...runnerProcess() });
 }
 
 /** Record a process instance for an ALREADY-REGISTERED agent on this host. By default it is
  *  this test process, start token included, so the record provably names a live instance. */
 export function seedProcessInstance(directory: OrchDir, agentId: string, since: number, instance: ProcessInstance = runnerInstance()): void {
-  recordProcess(directory, placeHere(directory, agentId), since, instance);
+  recordProcess(directory, placeHere(TEST_HERE, directory, agentId), since, instance);
 }
 
 /** This test process as a process instance. A given `startToken` names another instance of
@@ -171,10 +171,10 @@ export function placeAgent(key: string, facts: AgentFacts = {}, directory: OrchD
   const now = Date.now();
   if (facts.backend !== undefined) {
     ensurePlexer(directory, facts.backend, facts.backend, now);
-    setAgentPlexer(directory, placeHere(directory, key), facts.backend);
+    setAgentPlexer(directory, placeHere(TEST_HERE, directory, key), facts.backend);
   }
   if (facts.space !== undefined) setSpace(directory, key, now, facts.space);
-  if (facts.handle !== undefined) setHandle(directory, placeHere(directory, key), now, facts.handle);
+  if (facts.handle !== undefined) setHandle(directory, placeHere(TEST_HERE, directory, key), now, facts.handle);
   if (facts.owner !== undefined && facts.owner !== key && currentLease(directory, key)?.orchId !== facts.owner) {
     seedOrch(directory, facts.owner, facts.adapter ?? "pi", now);
     adoptLease(directory, key, facts.owner, now);

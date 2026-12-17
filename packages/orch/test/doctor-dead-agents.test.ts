@@ -11,6 +11,7 @@ import { closeAllStores } from "../src/store/connection.ts";
 import type { CheckResult } from "../src/types/doctor.ts";
 
 import type { OrchDir } from "../src/types/core.ts";
+import { TEST_HERE } from "./helpers/host.ts";
 const directories: OrchDir[] = [];
 
 function tempDir(): OrchDir {
@@ -21,7 +22,7 @@ function tempDir(): OrchDir {
 
 function seedDeadAgent(orchDir: OrchDir, key: string, facts: { name: string; cwd: string; updatedAt?: number }): void {
   seedAgent(key, { adapter: "pi", cwd: facts.cwd, name: facts.name }, orchDir);
-  recordAgentStatus(orchDir, placeHere(orchDir, key), { state: "done", project: basename(facts.cwd) }, facts.updatedAt ?? Date.now());
+  recordAgentStatus(TEST_HERE, orchDir, placeHere(TEST_HERE, orchDir, key), { state: "done", project: basename(facts.cwd) }, facts.updatedAt ?? Date.now());
 }
 
 function deadResult(results: CheckResult[]): CheckResult {

@@ -1,5 +1,4 @@
 import { ensureHost } from "../src/store/host-rows.ts";
-import { hostIdentity } from "../src/hosts/identity.ts";
 import { placeHere } from "../src/process-place.ts";
 import { afterEach, describe, expect, test } from "bun:test";
 import { asc, eq, sql } from "drizzle-orm";
@@ -10,6 +9,7 @@ import { agentView } from "../src/store/agent-view.ts";
 import { removeTempDir, tempOrchDir } from "./helpers/tempdir.ts";
 
 import type { OrchDir } from "../src/types/core.ts";
+import { TEST_HERE, TEST_HOST } from "./helpers/host.ts";
 const dirs: OrchDir[] = [];
 afterEach(() => { closeAllStores(); while (dirs.length) removeTempDir(dirs.pop()!); });
 
@@ -19,10 +19,10 @@ function fixture(): OrchDir {
   const db = orm(dir);
   db.insert(harnesses).values({ id: "pi", name: "pi", enabledAt: null }).run();
   db.insert(plexers).values({ id: "herdr", name: "herdr", enabledAt: null }).run();
-  ensureHost(dir, hostIdentity(), 0);
+  ensureHost(dir, TEST_HOST, 0);
   db.insert(spaces).values({ id: "s", name: "space", createdBy: null, createdAt: 0 }).run();
   db.insert(agents).values({ id: "a", spawnedBy: null, rootAgentId: "a", harnessId: "pi", name: "a", label: null, kind: "session", createdAt: 0 }).run();
-  db.insert(agentHosts).values({ agentId: "a", since: 0, until: null, hostId: hostIdentity().id, cwd: "/" }).run();
+  db.insert(agentHosts).values({ agentId: "a", since: 0, until: null, hostId: TEST_HOST.id, cwd: "/" }).run();
   return dir;
 }
 
@@ -40,8 +40,8 @@ describe("interval satellites", () => {
 
   test("half-open adjacency is legal", () => {
     const dir = fixture();
-    setHandle(dir, placeHere(dir, "a"), 10, "one");
-    setHandle(dir, placeHere(dir, "a"), 20, "two");
+    setHandle(dir, placeHere(TEST_HERE, dir, "a"), 10, "one");
+    setHandle(dir, placeHere(TEST_HERE, dir, "a"), 20, "two");
     expect(currentHandle(dir, "a")?.handle).toBe("two");
   });
 
@@ -55,8 +55,8 @@ describe("interval satellites", () => {
 
   test("agent plexer is immutable one-shot", () => {
     const dir = fixture();
-    setAgentPlexer(dir, placeHere(dir, "a"), "herdr");
-    expect(() => setAgentPlexer(dir, placeHere(dir, "a"), "herdr")).toThrow();
+    setAgentPlexer(dir, placeHere(TEST_HERE, dir, "a"), "herdr");
+    expect(() => setAgentPlexer(dir, placeHere(TEST_HERE, dir, "a"), "herdr")).toThrow();
   });
 
   test("form changes keep interval history and agents without forms have none", () => {
@@ -73,8 +73,8 @@ describe("interval satellites", () => {
 
   test("process restart history closes at the successor since", () => {
     const dir = fixture();
-    recordProcess(dir, placeHere(dir, "a"), 10, {  pid: 7, startToken: "first" });
-    recordProcess(dir, placeHere(dir, "a"), 25, {  pid: 8, startToken: "second" });
+    recordProcess(dir, placeHere(TEST_HERE, dir, "a"), 10, {  pid: 7, startToken: "first" });
+    recordProcess(dir, placeHere(TEST_HERE, dir, "a"), 25, {  pid: 8, startToken: "second" });
     expect(orm(dir).select().from(agentProcesses).orderBy(asc(agentProcesses.since)).all()).toEqual([
       { agentId: "a", since: 10, until: 25, pid: 7, startToken: "first" },
       { agentId: "a", since: 25, until: null, pid: 8, startToken: "second" },
@@ -83,16 +83,16 @@ describe("interval satellites", () => {
 
   test("process rows carry host and process identity", () => {
     const dir = fixture();
-    recordProcess(dir, placeHere(dir, "a"), 10, {  pid: 7, startToken: "tok" });
-    expect(currentProcess(dir, placeHere(dir, "a"))).toMatchObject({ host: hostIdentity().id, pid: 7, startToken: "tok" });
-    endProcess(dir, placeHere(dir, "a"), 20);
-    expect(currentProcess(dir, placeHere(dir, "a"))).toBeUndefined();
+    recordProcess(dir, placeHere(TEST_HERE, dir, "a"), 10, {  pid: 7, startToken: "tok" });
+    expect(currentProcess(dir, placeHere(TEST_HERE, dir, "a"))).toMatchObject({ host: TEST_HOST.id, pid: 7, startToken: "tok" });
+    endProcess(dir, placeHere(TEST_HERE, dir, "a"), 20);
+    expect(currentProcess(dir, placeHere(TEST_HERE, dir, "a"))).toBeUndefined();
   });
 
   test("process start_token round-trips", () => {
     const dir = fixture();
-    recordProcess(dir, placeHere(dir, "a"), 10, {  pid: 7, startToken: "round-trip" });
-    expect(currentProcess(dir, placeHere(dir, "a"))?.startToken).toBe("round-trip");
+    recordProcess(dir, placeHere(TEST_HERE, dir, "a"), 10, {  pid: 7, startToken: "round-trip" });
+    expect(currentProcess(dir, placeHere(TEST_HERE, dir, "a"))?.startToken).toBe("round-trip");
   });
 
   test("space move history closes at the successor since", () => {
@@ -118,8 +118,8 @@ describe("interval satellites", () => {
 
   test("handle history preserves each renumbered handle", () => {
     const dir = fixture();
-    setHandle(dir, placeHere(dir, "a"), 10, "pane-1");
-    setHandle(dir, placeHere(dir, "a"), 20, "pane-2");
+    setHandle(dir, placeHere(TEST_HERE, dir, "a"), 10, "pane-1");
+    setHandle(dir, placeHere(TEST_HERE, dir, "a"), 20, "pane-2");
     expect(orm(dir).select().from(agentHandles).orderBy(asc(agentHandles.since)).all()).toEqual([
       { agentId: "a", since: 10, until: 20, handle: "pane-1" },
       { agentId: "a", since: 20, until: null, handle: "pane-2" },
@@ -128,10 +128,10 @@ describe("interval satellites", () => {
 
   test("interval instants are stored as INTEGER values", () => {
     const dir = fixture();
-    recordProcess(dir, placeHere(dir, "a"), 1, {  pid: 1, startToken: "first-instance" });
-    recordProcess(dir, placeHere(dir, "a"), 2, {  pid: 2, startToken: "relaunch" });
-    setHandle(dir, placeHere(dir, "a"), 3, "one");
-    setHandle(dir, placeHere(dir, "a"), 4, "two");
+    recordProcess(dir, placeHere(TEST_HERE, dir, "a"), 1, {  pid: 1, startToken: "first-instance" });
+    recordProcess(dir, placeHere(TEST_HERE, dir, "a"), 2, {  pid: 2, startToken: "relaunch" });
+    setHandle(dir, placeHere(TEST_HERE, dir, "a"), 3, "one");
+    setHandle(dir, placeHere(TEST_HERE, dir, "a"), 4, "two");
     setSpace(dir, "a", 5, "s");
     setSpace(dir, "a", 6, "s");
     setTuning(dir, "a", 7, { model: "m1" });
@@ -146,9 +146,9 @@ describe("interval satellites", () => {
 
   test("process wrapper rolls back predecessor close when successor fails", () => {
     const dir = fixture();
-    recordProcess(dir, placeHere(dir, "a"), 10, {  pid: 7, startToken: "tok" });
+    recordProcess(dir, placeHere(TEST_HERE, dir, "a"), 10, {  pid: 7, startToken: "tok" });
     orm(dir).run(sql.raw("CREATE TRIGGER refuse_pid_8 BEFORE INSERT ON agent_processes WHEN NEW.pid = 8 BEGIN SELECT RAISE(ABORT, 'refused'); END"));
-    expect(() => recordProcess(dir, placeHere(dir, "a"), 20, {  pid: 8, startToken: "new" })).toThrow();
+    expect(() => recordProcess(dir, placeHere(TEST_HERE, dir, "a"), 20, {  pid: 8, startToken: "new" })).toThrow();
     expect(orm(dir).select({ since: agentProcesses.since, until: agentProcesses.until, pid: agentProcesses.pid })
       .from(agentProcesses).where(eq(agentProcesses.agentId, "a")).all()).toEqual([{ since: 10, until: null, pid: 7 }]);
   });

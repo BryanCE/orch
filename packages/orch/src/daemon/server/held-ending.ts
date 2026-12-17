@@ -1,6 +1,5 @@
 // What orchd records as it lets go of the PTYs it holds: a stop or a reload ends each one,
 // and each agent in them ends saying why, so the host that asked for it reads the reason.
-import { hostIdentity } from "../../hosts/identity.ts";
 import { isAgentState } from "../../agent-state.ts";
 import { writeAgentStatus } from "./status-report.ts";
 import { agentView } from "../../store/agent-view.ts";
@@ -15,12 +14,12 @@ import type { DaemonState } from "./state.ts";
  *  and publish its ending. Called before the PTYs go, so the events name live agents. */
 export function endHeldAgents(state: DaemonState, why: string): void {
   const directory = state.directory;
-  const reason = `orchd on ${hostIdentity().name} ${why}, which ended the PTY it held`;
+  const reason = `orchd on ${state.services.here.host.name} ${why}, which ended the PTY it held`;
   for (const id of state.held.ids()) {
     // A login terminal is held too, and is no agent.
     if (agentView(directory, id)?.endedAt !== null) continue;
     const now = state.services.machine.now();
-    const { previous, current } = writeAgentStatus(directory, placeHere(directory, id), { state: "exited", lastError: reason }, now);
+    const { previous, current } = writeAgentStatus(state.services.here, directory, placeHere(state.services.here, directory, id), { state: "exited", lastError: reason }, now);
     const was = previous !== undefined && isAgentState(previous.state) ? previous.state : "unknown";
     publishFromOrchd(state, transitionEventFromRow(directory, current, was, "exited", new Date(state.services.machine.now())));
     endAgent(directory, id, now, null);

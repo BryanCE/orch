@@ -1,6 +1,5 @@
 import type { OrchDir } from "../src/types/core.ts";
 import { orchDirAt } from "../src/orch-dir.ts";
-import { hostIdentity } from "../src/hosts/identity.ts";
 import { afterEach, describe, expect, test } from "bun:test";
 import { mintAgentId } from "../src/shared/agent-id.ts";
 import { LAUNCH_ENV } from "../src/identity/launch.ts";
@@ -14,6 +13,7 @@ import { seedAgent } from "./helpers/agent.ts";
 import { removeTempDir, tempOrchDir } from "./helpers/tempdir.ts";
 import { servedServices } from "./helpers/daemon-state.ts";
 import type { RpcServer } from "../src/types/daemon.ts";
+import { TEST_HERE, TEST_HOST } from "./helpers/host.ts";
 
 const directories: OrchDir[] = [];
 const servers: RpcServer[] = [];
@@ -25,7 +25,7 @@ function currentOrchDir(): OrchDir {
 }
 
 function callerKind(): ReturnType<typeof callerKindOf> {
-  return callerKindOf(currentOrchDir(), callerCredential((name: string) => process.env[name]));
+  return callerKindOf(TEST_HERE, currentOrchDir(), callerCredential((name: string) => process.env[name]));
 }
 const sessionEnv = HARNESS_SESSION_ENV.pi;
 const savedSessionEnv = {
@@ -135,7 +135,7 @@ describe("caller kind", () => {
     await registerCaller(services);
     const self = await whoAmI(services);
     expect(self.stored).toMatchObject({
-      process: { pid: process.ppid, host: hostIdentity(), liveness: "alive" },
+      process: { pid: process.ppid, host: TEST_HOST, liveness: "alive" },
       sessionToken: "stored-session",
       claimedAt: null,
     });

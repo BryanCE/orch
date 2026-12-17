@@ -31,6 +31,7 @@ type DispatchPayload = Extract<OutboxPayload, { action: "dispatch" }>;
 const message = (text: string): DispatchPayload => ({ action: "dispatch", text });
 
 import { row } from "./helpers/rows.ts";
+import { TEST_HERE } from "./helpers/host.ts";
 const directories: OrchDir[] = [];
 
 function fixture(): OrchDir {
@@ -125,7 +126,7 @@ describe("retention sweep", () => {
     appendEvent(orchDir, Date.parse("2026-01-30T00:00:00.000Z"), { id: "event-new" });
     upsertRun(orchDir, run("run-old", "2025-12-20T00:00:00.000Z"));
     upsertRun(orchDir, run("run-new", "2026-01-20T00:00:00.000Z"));
-    expect(sweepExpiredRows(orchDir, retentionSettings({ queue_days: 14, events_days: 3, runs_days: 30, outbox_days: 7 }), NOW, testLogger)).toEqual({
+    expect(sweepExpiredRows(TEST_HERE, orchDir, retentionSettings({ queue_days: 14, events_days: 3, runs_days: 30, outbox_days: 7 }), NOW, testLogger)).toEqual({
       queue: 1, outbox: 1, control_outcomes: 0, events: 1, runs: 1, ended_agents: 0, logs: 0,
     });
     expect(orm(orchDir).all(sql`SELECT id FROM tasks ORDER BY id`)).toHaveLength(3);
@@ -137,7 +138,7 @@ describe("retention sweep", () => {
   test("returns zero counts when every row is inside its window", () => {
     const orchDir = fixture();
     seedQueueTask(orchDir, "queue", "done", "2026-01-31T00:00:00.000Z");
-    expect(sweepExpiredRows(orchDir, retentionSettings(), NOW, testLogger)).toEqual({ queue: 0, outbox: 0, control_outcomes: 0, events: 0, runs: 0, ended_agents: 0, logs: 0 });
+    expect(sweepExpiredRows(TEST_HERE, orchDir, retentionSettings(), NOW, testLogger)).toEqual({ queue: 0, outbox: 0, control_outcomes: 0, events: 0, runs: 0, ended_agents: 0, logs: 0 });
   });
 
   test("continues sweeping when one table delete fails", () => {
@@ -146,7 +147,7 @@ describe("retention sweep", () => {
     upsertRun(orchDir, run("old-run", "2020-01-01T00:00:00.000Z"));
     orm(orchDir).run(sql.raw("DROP TABLE tasks"));
 
-    const counts = sweepExpiredRows(orchDir, retentionSettings({ events_days: 1, runs_days: 1 }), NOW, testLogger);
+    const counts = sweepExpiredRows(TEST_HERE, orchDir, retentionSettings({ events_days: 1, runs_days: 1 }), NOW, testLogger);
     expect(counts.queue).toBe(0);
     expect(counts.events).toBe(1);
     expect(counts.runs).toBe(1);
@@ -171,7 +172,7 @@ describe("retention sweep", () => {
     db.run(sql`INSERT INTO agent_plexers(agent_id,plexer_id) VALUES (${agentId},${"headless"})`);
     acquireLease(orchDir, agentId, holder, Date.parse(old));
 
-    expect(reapDeadAgentRecords(orchDir, 0, Date.now())).toEqual([agentId]);
+    expect(reapDeadAgentRecords(TEST_HERE, orchDir, 0, Date.now())).toEqual([agentId]);
     expect(row(db, sql`SELECT id FROM agents WHERE id=${agentId}`)).toBeUndefined();
     expect(row(db, sql`SELECT agent_id FROM agent_worktrees WHERE agent_id=${agentId}`)).toBeUndefined();
     expect(row(db, sql`SELECT agent_id FROM agent_plexers WHERE agent_id=${agentId}`)).toBeUndefined();
@@ -187,7 +188,7 @@ describe("retention sweep", () => {
     const orchDir = fixture();
     seedAgent("deadparent", {}, orchDir);
     seedAgent("deadchild1", { spawnedBy: "deadparent" }, orchDir);
-    expect(reapDeadAgentRecords(orchDir, 0, Date.now()).sort()).toEqual(["deadchild1", "deadparent"]);
+    expect(reapDeadAgentRecords(TEST_HERE, orchDir, 0, Date.now()).sort()).toEqual(["deadchild1", "deadparent"]);
     expect(row(orm(orchDir), sql`SELECT id FROM agents WHERE id='deadparent'`)).toBeUndefined();
   });
 
@@ -196,14 +197,14 @@ describe("retention sweep", () => {
     seedAgent("deadparent", {}, orchDir);
     seedAgent("livechild1", { spawnedBy: "deadparent" }, orchDir);
     seedLiveProcess(orchDir, "livechild1");
-    expect(reapDeadAgentRecords(orchDir, 0, Date.now())).toEqual([]);
+    expect(reapDeadAgentRecords(TEST_HERE, orchDir, 0, Date.now())).toEqual([]);
     expect(row(orm(orchDir), sql`SELECT id FROM agents WHERE id='deadparent'`)).not.toBeUndefined();
   });
 
   test("a dead agent a task still points at stays for a later reap", () => {
     const orchDir = fixture();
     seedQueueTask(orchDir, "queued", "queued", "2026-01-31T00:00:00.000Z");
-    expect(reapDeadAgentRecords(orchDir, 0, Date.now())).toEqual([]);
+    expect(reapDeadAgentRecords(TEST_HERE, orchDir, 0, Date.now())).toEqual([]);
     expect(row(orm(orchDir), sql`SELECT id FROM agents WHERE id='queue-agent'`)).not.toBeUndefined();
   });
 
@@ -213,7 +214,7 @@ describe("retention sweep", () => {
     const dir = presenceDir(orchDir, key);
     seedStatus(orchDir, key, {});
     touchHistory(dir, NOW);
-    expect(sweepExpiredRows(orchDir, retentionSettings({ ended_agents_days: 7 }), NOW, testLogger).ended_agents).toBe(0);
+    expect(sweepExpiredRows(TEST_HERE, orchDir, retentionSettings({ ended_agents_days: 7 }), NOW, testLogger).ended_agents).toBe(0);
     expect(row(orm(orchDir), sql`SELECT id FROM agents WHERE id=${key}`)).not.toBeUndefined();
     expect(existsSync(dir)).toBe(true);
   });
@@ -223,9 +224,9 @@ describe("retention sweep", () => {
     const key = "deadagentm";
     const dir = presenceDir(orchDir, key);
     seedAgent(key, {}, orchDir);
-    reapDeadAgentRecords(orchDir, 0, Date.now());
+    reapDeadAgentRecords(TEST_HERE, orchDir, 0, Date.now());
     touchHistory(dir, new Date(OLD));
-    expect(sweepExpiredRows(orchDir, retentionSettings({ ended_agents_days: 7 }), NOW, testLogger).ended_agents).toBe(1);
+    expect(sweepExpiredRows(TEST_HERE, orchDir, retentionSettings({ ended_agents_days: 7 }), NOW, testLogger).ended_agents).toBe(1);
     expect(existsSync(dir)).toBe(false);
   });
 
@@ -237,7 +238,7 @@ describe("retention sweep", () => {
     touchHistory(dir, new Date(OLD));
     writeFileSync(join(dir, "results.jsonl"), "{}\n");
     utimesSync(join(dir, "results.jsonl"), new Date(RECENT), new Date(RECENT));
-    expect(sweepExpiredRows(orchDir, retentionSettings({ ended_agents_days: 7 }), NOW, testLogger).ended_agents).toBe(0);
+    expect(sweepExpiredRows(TEST_HERE, orchDir, retentionSettings({ ended_agents_days: 7 }), NOW, testLogger).ended_agents).toBe(0);
     expect(existsSync(dir)).toBe(true);
   });
 
@@ -247,7 +248,7 @@ describe("retention sweep", () => {
     const dir = presenceDir(orchDir, key);
     seedAgent(key, {}, orchDir);
     touchHistory(dir, new Date("2020-01-01T00:00:00.000Z"));
-    expect(sweepExpiredRows(orchDir, retentionSettings({ ended_agents_days: null }), NOW, testLogger).ended_agents).toBe(0);
+    expect(sweepExpiredRows(TEST_HERE, orchDir, retentionSettings({ ended_agents_days: null }), NOW, testLogger).ended_agents).toBe(0);
     expect(existsSync(dir)).toBe(true);
   });
 
@@ -260,8 +261,8 @@ describe("retention sweep", () => {
     seedStatus(orchDir, key, {});
     ageAgent(orchDir, key, OLD);
     touchHistory(dir, new Date(OLD));
-    expect(reapDeadAgentRecords(orchDir, 0, Date.now())).toEqual([]);
-    expect(sweepExpiredRows(orchDir, retentionSettings({ ended_agents_days: 1 }), NOW, testLogger).ended_agents).toBe(0);
+    expect(reapDeadAgentRecords(TEST_HERE, orchDir, 0, Date.now())).toEqual([]);
+    expect(sweepExpiredRows(TEST_HERE, orchDir, retentionSettings({ ended_agents_days: 1 }), NOW, testLogger).ended_agents).toBe(0);
     expect(existsSync(dir)).toBe(true);
     expect(row(orm(orchDir), sql`SELECT id FROM agents WHERE id=${key}`)).not.toBeUndefined();
   });
@@ -280,7 +281,7 @@ describe("retention sweep", () => {
     const old = new Date(NOW.getTime() - 8 * 24 * 60 * 60 * 1000);
     utimesSync(deadLog, old, old);
     utimesSync(liveLog, old, old);
-    expect(sweepExpiredRows(orchDir, retentionSettings({ logs_days: 7 }), NOW, testLogger).logs).toBe(1);
+    expect(sweepExpiredRows(TEST_HERE, orchDir, retentionSettings({ logs_days: 7 }), NOW, testLogger).logs).toBe(1);
     expect(existsSync(deadLog)).toBe(false);
     expect(existsSync(liveLog)).toBe(true);
   });
@@ -310,7 +311,7 @@ describe("retention sweep", () => {
         reload: () => settings,
         update: () => { throw new Error("settings update is not supported in this mock"); },
       };
-      const loop = runWorkLoop({
+      const loop = runWorkLoop(TEST_HERE, {
     now: Date.now,
     logger: testLogger,
         orchDir,
@@ -336,7 +337,7 @@ describe("retention sweep", () => {
     const old = new Date(NOW.getTime() - 8 * 24 * 60 * 60 * 1000);
     utimesSync(daemonLog, old, old);
 
-    expect(sweepExpiredRows(orchDir, retentionSettings({ logs_days: 7 }), NOW, testLogger).logs).toBe(1);
+    expect(sweepExpiredRows(TEST_HERE, orchDir, retentionSettings({ logs_days: 7 }), NOW, testLogger).logs).toBe(1);
     expect(existsSync(daemonLog)).toBe(false);
   });
 
@@ -348,7 +349,7 @@ describe("retention sweep", () => {
     writeFileSync(daemonLog, "x".repeat(ORCH_LOG_MAX_BYTES + 1));
     utimesSync(daemonLog, NOW, NOW);
 
-    expect(sweepExpiredRows(orchDir, retentionSettings({ logs_days: 7 }), NOW, testLogger).logs).toBe(1);
+    expect(sweepExpiredRows(TEST_HERE, orchDir, retentionSettings({ logs_days: 7 }), NOW, testLogger).logs).toBe(1);
     expect(existsSync(daemonLog)).toBe(false);
   });
 });

@@ -29,7 +29,6 @@ import { agentView } from "../../../store/agent-view.ts";
 import { setExtension } from "../../../store/extension-rows.ts";
 import { agentById, endAgent, hostsRunningLiveAgents, reclaimAgent, setHarness } from "../../../store/agent-rows.ts";
 import { linkedHosts } from "../../../store/host-rows.ts";
-import { hostIdentity } from "../../../hosts/identity.ts";
 import { selectAgentStatus } from "../../../store/status-rows.ts";
 import { setHandle, setTuning } from "../../../store/interval-rows.ts";
 import { registerHostedAgent } from "../../../store/spawn-registration.ts";
@@ -51,6 +50,7 @@ import type { HereAgent } from "../../../types/agent-place.ts";
 import type { PendingQuestionView } from "../../../protocol/shapes/fleet.ts";
 import type { LinkedHost } from "../../../types/process.ts";
 import { addTasks } from "../../../queue.ts";
+import type { Here } from "../../../protocol/shapes/host.ts";
 
 export function enqueue(state: DaemonState, params: ParamsOf<"enqueue">): ResultOf<"enqueue"> {
   const tasks = addTasks(state.directory, state.services.machine.now(), params.texts, params.opts, params.enqueuedBy, params.scope);
@@ -99,13 +99,13 @@ export async function spawnHeadless(state: DaemonState, params: ParamsOf<"spawn-
     worker: launch.worker,
     ...(params.lane === null ? {} : { lane: params.lane }),
   };
-  if (peer !== undefined) assertHostAdmits(directory, settings, 1);
+  if (peer !== undefined) assertHostAdmits(state.services.here, directory, settings, 1);
   // A form that needs a process orchd holds runs in a held launch; a headless form runs detached.
   if (FORM_STDIO[form] !== "none") {
     return spawnHeldLaunch(state, adapter, { ...opts, key, firstPrompt: prompt, spawner: peer === undefined ? params.spawner : null, ...(peer === undefined ? {} : { origin: { askedBy: peer, spawner: params.spawner } }) });
   }
   if (prompt === null) throw new Error(`cannot spawn ${key}: a headless agent needs its prompt at launch`);
-  return spawnDetached(directory, adapter, { ...opts, key, spawner: params.spawner }, prompt, state.services.machine.now());
+  return spawnDetached(state.services.here, directory, adapter, { ...opts, key, spawner: params.spawner }, prompt, state.services.machine.now());
 }
 
 /** The form an agent launches in. A local spawn's plan resolved it already; only a linked host's
@@ -124,11 +124,11 @@ function firstPrompt(state: DaemonState, params: ParamsOf<"spawn-headless">, ext
 
 /** Launch a headless agent, detached. It takes its prompt at launch, not as a dispatch: its run
  *  opens here, before its first report. */
-async function spawnDetached(directory: OrchDir, adapter: AgentAdapter, opts: BackendSpawnOpts & { readonly key: string }, prompt: string, now: number): Promise<ResultOf<"spawn-headless">> {
-  const handle = await headlessBackend.spawn(adapter, opts);
-  openLaunchRun(directory, opts.key, prompt, now);
+async function spawnDetached(here: Here, directory: OrchDir, adapter: AgentAdapter, opts: BackendSpawnOpts & { readonly key: string }, prompt: string, now: number): Promise<ResultOf<"spawn-headless">> {
+  const handle = await headlessBackend.spawn(adapter, opts, here);
+  openLaunchRun(here, directory, opts.key, prompt, now);
   const running = await headlessBackend.process.running(handle);
-  return { form: opts.form, key: opts.key, backend: headlessBackend.id, handle: JSON.stringify(handle), process: hostedHere(running.pid, running.startToken) };
+  return { form: opts.form, key: opts.key, backend: headlessBackend.id, handle: JSON.stringify(handle), process: hostedHere(here, running.pid, running.startToken) };
 }
 
 /** Start an agent in a form orchd holds: the form's session driver on pipes for one whose session
@@ -141,7 +141,7 @@ export async function spawnHeldLaunch(state: DaemonState, adapter: AgentAdapter,
     ? await startSessionAgent(state, adapter, opts, null, "new-agent")
     : FORM_STDIO[form] === "terminal" && attach !== null
       ? await startAttachedTerminal(state, adapter, attach, opts, null, "new-agent")
-      : await startHeldAgent(state.held, adapter, opts, "new-agent");
+      : await startHeldAgent(state.services.here, state.held, adapter, opts, "new-agent");
   // A spawn with no work idles until its first dispatch.
   if (opts.firstPrompt !== null) {
     insertOutboxMessage(state.directory, { createdAt: state.services.machine.now(), id: randomUUID(), target: opts.key, payload: { action: "dispatch", text: opts.firstPrompt } });
@@ -185,7 +185,7 @@ export async function setModel(state: DaemonState, params: ParamsOf<"set-model">
 
 /** Switch the model of an agent this orchd runs, ruled on already. */
 export async function applyModel(state: DaemonState, agent: HereAgent, model: string): Promise<{ ok: true; applied: string }> {
-  const outcome = await deliverControl(state.directory, state.services.machine.now(), agentSettings(state, agent.id), state.services.models, agent, { kind: "model", model, id: randomUUID() });
+  const outcome = await deliverControl(state.services.here, state.directory, state.services.machine.now(), agentSettings(state, agent.id), state.services.models, agent, { kind: "model", model, id: randomUUID() });
   // A boundary answer is the refusal itself: reporting the model applied would hide it.
   if (outcome.outcome === "answer") throw new Error(outcome.text);
   return { ok: true, applied: model };
@@ -208,7 +208,7 @@ export function closeAgent(state: DaemonState, params: ParamsOf<"agent-closed">)
   if (view?.endedAt !== null) return { ok: true };
   // The status row is the boundary: a state it does not carry, or one orch
   // does not know, means the agent had already left.
-  const reported = presenceEntry(directory, key)?.status?.state;
+  const reported = presenceEntry(state.services.here, directory, key)?.status?.state;
   const oldState = isAgentState(reported) ? reported : "exited";
   const closedBy = params.actor !== undefined && agentView(directory, params.actor) !== null ? params.actor : null;
   endAgent(directory, key, state.services.machine.now(), closedBy);
@@ -280,7 +280,7 @@ export async function clearHere(state: DaemonState, agent: HereAgent): Promise<R
 
 /** Apply a lifecycle verb to an agent this orchd runs, ruled on already. */
 export async function applyVerb(state: DaemonState, agent: HereAgent, verb: LifecycleVerb): Promise<{ ok: true; verb: LifecycleVerb }> {
-  const outcome = await deliverControl(state.directory, state.services.machine.now(), agentSettings(state, agent.id), state.services.models, agent, { kind: "lifecycle", verb });
+  const outcome = await deliverControl(state.services.here, state.directory, state.services.machine.now(), agentSettings(state, agent.id), state.services.models, agent, { kind: "lifecycle", verb });
   // A boundary answer is the refusal itself: waiting on a verb never sent only times out.
   if (outcome.outcome === "answer") throw new Error(`cannot ${verb} ${agent.id}: ${outcome.text}`);
   return { ok: true, verb };
@@ -301,10 +301,10 @@ export function reclaim(directory: OrchDir, params: ParamsOf<"reclaim">, now: ()
 
 /** The pane moved; the agent did not become a different agent. The handle is an
  *  interval on its own axis, so the old one closes and a new one opens. */
-export function moveHandle(directory: OrchDir, params: ParamsOf<"set-handle">, now: () => number): { ok: true } {
+export function moveHandle(here: Here, directory: OrchDir, params: ParamsOf<"set-handle">, now: () => number): { ok: true } {
   if (agentView(directory, params.target) === null) throw new Error(`agent ${params.target} does not exist`);
   // A handle names a pane on this machine: only an agent here has one.
-  setHandle(directory, placeHere(directory, params.target), now(), params.handle);
+  setHandle(directory, placeHere(here, directory, params.target), now(), params.handle);
   return { ok: true };
 }
 
@@ -344,9 +344,9 @@ export async function awaitAnswer(directory: OrchDir, params: ParamsOf<"await-an
 }
 
 /** An operator sees every question; anyone else sees only the agents it holds. */
-function questionVisibleTo(directory: OrchDir, credential: CallerCredential): (row: { agentId: string }) => boolean {
-  if (callerKindOf(directory, credential) === "operator") return () => true;
-  const caller = selfIdentityOf(directory, credential)?.id;
+function questionVisibleTo(here: Here, directory: OrchDir, credential: CallerCredential): (row: { agentId: string }) => boolean {
+  if (callerKindOf(here, directory, credential) === "operator") return () => true;
+  const caller = selfIdentityOf(here, directory, credential)?.id;
   if (caller === undefined) return () => false;
   return (row) => holdsLease(directory, row.agentId, caller);
 }
@@ -370,7 +370,7 @@ export function questionView(directory: OrchDir, row: ReturnType<typeof pendingQ
 /** The linked hosts that run an agent this host holds a live row for: where its agents' questions and grant requests wait. */
 function linkedHostsRunningAgents(state: DaemonState): LinkedHost[] {
   const names = linkedHosts(state.directory);
-  return [...hostsRunningLiveAgents(state.directory, hostIdentity().id)].flatMap((id) => {
+  return [...hostsRunningLiveAgents(state.directory, state.services.here.host.id)].flatMap((id) => {
     const host = names.get(id);
     return host === undefined ? [] : [host];
   });
@@ -405,7 +405,7 @@ async function linkedQuestions(state: DaemonState): Promise<PendingQuestionView[
 
 export async function listPendingQuestions(state: DaemonState, params: ParamsOf<"questions">): Promise<{ questions: PendingQuestionView[] }> {
   const directory = state.directory;
-  const visible = questionVisibleTo(directory, params.caller);
+  const visible = questionVisibleTo(state.services.here, directory, params.caller);
   const here = pendingQuestions(directory).filter(visible).map((row) => questionView(directory, row));
   const there = (await linkedQuestions(state)).filter(visible);
   return { questions: [...here, ...there].sort((left, right) => right.askedAt - left.askedAt) };

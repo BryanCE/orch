@@ -5,6 +5,7 @@ import type { Host } from "./host.ts";
 import type { SettingsFilePath, TunedSettings } from "../settings/schema.ts";
 import type { ModelCatalogue } from "./adapter.ts";
 import type { Machine } from "../machine.ts";
+import type { Here } from "../protocol/shapes/host.ts";
 
 /** Which file a manager writes: the global file; one project directory's file over its global file's; or, for a view, the global file under a project's merged reads. */
 export type SettingsScope =
@@ -103,10 +104,12 @@ export interface DaemonServices extends Omit<Services, "settings"> {
    *  held. Null: the global file alone. */
   readonly settingsFor: (directory: string | null) => ProjectSettings;
   readonly models: ModelCatalogue;
+  /** This orchd's own host, read once at its root. */
+  readonly here: Here;
 }
 
 /** What server code needs to reach orchd or a plexer: the root, the global settings, a logger. */
-export type DaemonContext = Pick<DaemonServices, "orchDir" | "settings" | "logger" | "machine">;
+export type DaemonContext = Pick<DaemonServices, "orchDir" | "settings" | "logger" | "machine" | "here">;
 
 export type SettingsService = Pick<Services, "settings">;
 /** What a command needs to reach orchd: the root, the settings, and a logger. */

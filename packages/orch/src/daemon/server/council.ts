@@ -28,6 +28,7 @@ import type { DaemonState } from "./state.ts";
 import type { OrchDir } from "../../types/core.ts";
 import type { CouncilMember, CouncilRecord, CouncilStop, ReviewOutcome, ReviewRecord } from "../../types/council.ts";
 import type { AgentView, RunRecord } from "../../protocol/shapes/fleet.ts";
+import type { Here } from "../../protocol/shapes/host.ts";
 
 /** The governed fields of a council request: who asks, as orchd stamped it. */
 type Asker = Pick<ParamsOf<"council-round">, "caller" | "actor" | "actorSpace" | "actorIsOperator" | "steal" | "crossSpace">;
@@ -188,7 +189,7 @@ export async function councilRound(state: DaemonState, params: ParamsOf<"council
   if (sitting.length === 0) throw new CommandRefusal(`council ${council.name} has no member still running`);
   const round = last + 1;
   if (params.caller === undefined) throw new CommandRefusal("a council's round names its convener, and this request carried no caller");
-  const self = callerSelf(directory, { caller: params.caller });
+  const self = callerSelf(state.services.here, directory, { caller: params.caller });
   const { deliveries, refused } = await sendToEach(sitting, async ({ member, view }) => {
     if (context === "fresh" && round > 1) await clearSession(state, { ...asker(params), target: member.agentId });
     const text = memberPrompt({
@@ -249,8 +250,8 @@ export async function closeCouncilNamed(state: DaemonState, params: ParamsOf<"co
 }
 
 /** What a finished member's round file comes to. The file is on the host the member runs on. */
-function reviewOutcome(directory: OrchDir, agentId: string, review: ReviewRecord, council: CouncilRecord): ReviewOutcome {
-  if (hereAgentIfAny(directory, agentId) === null) return { problem: "the member does not run on this host, so its round file cannot be read here" };
+function reviewOutcome(here: Here, directory: OrchDir, agentId: string, review: ReviewRecord, council: CouncilRecord): ReviewOutcome {
+  if (hereAgentIfAny(here, directory, agentId) === null) return { problem: "the member does not run on this host, so its round file cannot be read here" };
   const file = roundFilePath(council.directory, review.member, review.round);
   let text: string;
   try {
@@ -264,12 +265,12 @@ function reviewOutcome(directory: OrchDir, agentId: string, review: ReviewRecord
 
 /** Score the review a finished run was asked for. A run that is no council round, or one still
  *  going, is left alone. The score goes to the store and to the member's history. */
-export function scoreFinishedRun(directory: OrchDir, run: RunRecord, now: number): void {
+export function scoreFinishedRun(here: Here, directory: OrchDir, run: RunRecord, now: number): void {
   if (run.state !== "done" && run.finishedAt === undefined) return;
   const waiting = waitingReview(directory, run.dispatchId);
   if (waiting === undefined) return;
   const { review, council } = waiting;
-  const outcome = run.state === "done" ? reviewOutcome(directory, run.agentKey, review, council) : { problem: `the member's run ended ${run.state}` };
+  const outcome = run.state === "done" ? reviewOutcome(here, directory, run.agentKey, review, council) : { problem: `the member's run ended ${run.state}` };
   scoreReview(directory, run.dispatchId, now, outcome);
   appendScore(run.agentKey, directory, { ts: now, key: run.agentKey, dispatchId: run.dispatchId, council: council.name, round: review.round, member: review.member, ...outcome });
 }

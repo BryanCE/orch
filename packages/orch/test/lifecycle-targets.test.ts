@@ -1,9 +1,9 @@
-import { hostIdentity } from "../src/hosts/identity.ts";
 import { describe, expect, test } from "bun:test";
 import { agentTargetMatches, resolveAgentView } from "../src/entities/lifecycle.ts";
 import type { AgentView } from "../src/protocol/shapes/fleet.ts";
 import type { AgentPane } from "../src/store/agent-view.ts";
 import type { PresenceEntry } from "../src/protocol/shapes/fleet.ts";
+import { TEST_HOST } from "./helpers/host.ts";
 
 /**
  * Identity is the minted id and nothing else. A target string is a LOOKUP (id,
@@ -25,7 +25,7 @@ function view(id: string, name: string): AgentView {
     spawnedBy: null, spawnedByName: null,
     rootAgentId: id,
     heldBy: null,
-    environment: { plexer: null, handle: null, space: null, worktree: null, branch: null, worktreeBase: null, worktreeProvider: null, host: hostIdentity(), cwd: "/repo" },
+    environment: { plexer: null, handle: null, space: null, worktree: null, branch: null, worktreeBase: null, worktreeProvider: null, host: TEST_HOST, cwd: "/repo" },
     tuning: { model: null, thinking: null },
     endedAt: null,
     form: null,

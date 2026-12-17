@@ -9,6 +9,7 @@ import { ensurePresenceAgentDir } from "../src/presence/history.ts";
 import { removeTempDir, tempOrchDir } from "./helpers/tempdir.ts";
 import { seedAgent, seedLiveProcess } from "./helpers/agent.ts";
 import { seedStatus } from "./helpers/presence.ts";
+import { TEST_HERE } from "./helpers/host.ts";
 
 /**
  * Presence directory names change; existing dirs are REAPED, not migrated.
@@ -55,7 +56,7 @@ describe("a presence dir in the old shape is reaped, never migrated (J4)", () =>
     seedDir(root, "headless~local~worker");
     seedLiveDir(root, "liveagent1");
 
-    const presence = loadPresence(root);
+    const presence = loadPresence(TEST_HERE, root);
 
     // The live minted agent is presence. The composite-named one is not - it
     // names no agent, so there is nothing for it to be the presence OF.
@@ -67,7 +68,7 @@ describe("a presence dir in the old shape is reaped, never migrated (J4)", () =>
     const stale = seedDir(root, "headless~local~worker");
     const live = seedLiveDir(root, "liveagent1");
 
-    reapExpiredPresenceDirs(root, new Date());
+    reapExpiredPresenceDirs(TEST_HERE, root, new Date());
 
     expect(existsSync(stale)).toBe(false);
     // A live agent in the current shape is untouched: the sweep reaps what is
@@ -79,12 +80,12 @@ describe("a presence dir in the old shape is reaped, never migrated (J4)", () =>
     const root = fixture();
     seedDir(root, "herdr~wF~p9");
 
-    reapExpiredPresenceDirs(root, new Date());
+    reapExpiredPresenceDirs(TEST_HERE, root, new Date());
 
     // Reaped, not migrated: no directory of any name is left behind carrying
     // what it held, and its contents are not re-filed under a minted id.
     expect(existsSync(join(root, "agents", "herdr~wF~p9"))).toBe(false);
-    expect([...loadPresence(root).keys()]).toEqual([]);
+    expect([...loadPresence(TEST_HERE, root).keys()]).toEqual([]);
   });
 
   test("a dead dir in the CURRENT shape is still reaped the ordinary way", () => {
@@ -94,7 +95,7 @@ describe("a presence dir in the old shape is reaped, never migrated (J4)", () =>
     if (dead === undefined) throw new Error("no history dir");
 
     // The dir was written this millisecond; "older than" needs the next one.
-    const removed = reapExpiredPresenceDirs(root, new Date(Date.now() + 1));
+    const removed = reapExpiredPresenceDirs(TEST_HERE, root, new Date(Date.now() + 1));
 
     expect(existsSync(dead)).toBe(false);
     expect(removed).toEqual(["deadagent1"]);

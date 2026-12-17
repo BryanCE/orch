@@ -1,5 +1,4 @@
 import { placeHere } from "../src/process-place.ts";
-import { hostIdentity } from "../src/hosts/identity.ts";
 import { afterEach, describe, expect, test } from "bun:test";
 import { orchDirAt } from "../src/orch-dir.ts";
 import { removeTempDir, tempOrchDir } from "./helpers/tempdir.ts";
@@ -15,6 +14,7 @@ import type { OrchDir } from "../src/types/core.ts";
 import type { Entity } from "../src/protocol/shapes/fleet.ts";
 import { sql } from "drizzle-orm";
 import { testServices } from "./helpers/services.ts";
+import { TEST_HERE, TEST_HOST } from "./helpers/host.ts";
 
 /**
  * Commands read the space from the environment satellite
@@ -38,11 +38,11 @@ function writeAgent(orchDir: OrchDir, agent: string, space: string, handle: stri
   ensureHarness(orchDir, agent, agent, 1);
   ensurePlexer(orchDir, "headless", "headless", 1);
   orm(orchDir).run(sql`INSERT OR IGNORE INTO spaces (id, name, created_at) VALUES (${space}, ${space}, 1)`);
-  insertAgent(orchDir, { host: hostIdentity(), id, spawnedBy: null, harnessId: agent, cwd: orchDir, name: id, createdAt: 1 });
-  setAgentPlexer(orchDir, placeHere(orchDir, id), "headless");
+  insertAgent(orchDir, { host: TEST_HOST, id, spawnedBy: null, harnessId: agent, cwd: orchDir, name: id, createdAt: 1 });
+  setAgentPlexer(orchDir, placeHere(TEST_HERE, orchDir, id), "headless");
   setSpace(orchDir, id, 1, space);
-  setHandle(orchDir, placeHere(orchDir, id), 1, handle);
-  recordAgentStatus(orchDir, placeHere(orchDir, id), { state: "idle" }, Date.now());
+  setHandle(orchDir, placeHere(TEST_HERE, orchDir, id), 1, handle);
+  recordAgentStatus(TEST_HERE, orchDir, placeHere(TEST_HERE, orchDir, id), { state: "idle" }, Date.now());
   return id;
 }
 
@@ -57,7 +57,7 @@ describe("command space fields", () => {
     const { orchDir, key } = presenceFixture();
     process.env.ORCH_DIR = orchDir;
 
-    const current = (await buildEntities(orchDir, testServices({ orchDir, settings: { defaults: { adapter: "pi", backend: "headless" } } }).settings.current())).find((candidate) => candidate.key === key)!;
+    const current = (await buildEntities(TEST_HERE, orchDir, testServices({ orchDir, settings: { defaults: { adapter: "pi", backend: "headless" } } }).settings.current())).find((candidate) => candidate.key === key)!;
     expect(current).toMatchObject({ key, paneId: "999999", agent: "pi", space: "reported-space" });
     expect(entitySpace(orchDir, current)).toBe("reported-space");
     expect(key).not.toContain("reported-space");
@@ -68,7 +68,7 @@ describe("command space fields", () => {
     const { orchDir, key } = presenceFixture();
     process.env.ORCH_DIR = orchDir;
 
-    const entities = await buildEntities(orchDir, testServices({ orchDir, settings: { defaults: { adapter: "pi", backend: "headless" } } }).settings.current(), { skipBackends: true });
+    const entities = await buildEntities(TEST_HERE, orchDir, testServices({ orchDir, settings: { defaults: { adapter: "pi", backend: "headless" } } }).settings.current(), { skipBackends: true });
     expect(entities).toHaveLength(1);
     const entity = entities[0];
     expect(entity?.key).toBe(key);
@@ -83,7 +83,7 @@ describe("command space fields", () => {
     const claudeKey = writeAgent(orchDir, "claude", "reported-claude", "1000000");
     process.env.ORCH_DIR = orchDir;
 
-    const entities: Entity[] = await buildEntities(orchDir, testServices({ orchDir, settings: { defaults: { adapter: "pi", backend: "headless" } } }).settings.current());
+    const entities: Entity[] = await buildEntities(TEST_HERE, orchDir, testServices({ orchDir, settings: { defaults: { adapter: "pi", backend: "headless" } } }).settings.current());
     const piEntity = entities.find((entity) => entity.key === key);
     const claudeEntity = entities.find((entity) => entity.key === claudeKey);
     expect(piEntity?.key).toBe(key);

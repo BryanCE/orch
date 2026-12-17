@@ -13,6 +13,7 @@ import { isRecord } from "../src/util.ts";
 
 import type { OrchDir } from "../src/types/core.ts";
 import { stubRpcHandlers } from "../test/helpers/rpc-handlers.ts";
+import { TEST_HERE } from "./helpers/host.ts";
 /**
  * Peer credentials rejected — node exposes neither `SO_PEERCRED` nor process
  * ancestry portably.
@@ -37,7 +38,7 @@ afterEach(async () => {
 async function start(): Promise<{ orchDir: OrchDir; token: string }> {
   const orchDir = tempOrchDir("orch-peercred-");
   dirs.push(orchDir);
-  servers.push(await startRpcServer(orchDir, stubRpcHandlers(), { now: Date.now, logger: recordingLogger().logger }));
+  servers.push(await startRpcServer(TEST_HERE, orchDir, stubRpcHandlers(), { now: Date.now, logger: recordingLogger().logger }));
   return { orchDir, token: readFileSync(endpointPaths(orchDir).token, "utf8").trim() };
 }
 

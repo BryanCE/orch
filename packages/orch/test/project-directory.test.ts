@@ -7,6 +7,7 @@ import { closeAllStores } from "../src/store/connection.ts";
 import { seedAgent } from "./helpers/agent.ts";
 import { removeTempDir, tempOrchDir } from "./helpers/tempdir.ts";
 import type { OrchDir } from "../src/types/core.ts";
+import { TEST_HERE } from "./helpers/host.ts";
 
 const directories: OrchDir[] = [];
 
@@ -19,7 +20,7 @@ function orchDirWith(project: string | null): OrchDir {
   const directory = tempOrchDir("orch-project-directory-");
   directories.push(directory);
   seedAgent("lead", { adapter: "pi", cwd: "/repo/main", name: "lead" }, directory);
-  recordAgentStatus(directory, placeHere(directory, "lead"), { state: "working", project }, 1);
+  recordAgentStatus(TEST_HERE, directory, placeHere(TEST_HERE, directory, "lead"), { state: "working", project }, 1);
   return directory;
 }
 

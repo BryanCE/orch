@@ -35,7 +35,7 @@ import type { WorkOptions } from "../../types/daemon.ts";
 import type { DeliveryAck } from "../../types/control.ts";
 import { orchDirAt } from "../../orch-dir.ts";
 import { recordedProcessIsLive } from "../../process-place.ts";
-import { hostIdentity } from "../../hosts/identity.ts";
+import type { Here } from "../../protocol/shapes/host.ts";
 export type { WorkOptions };
 
 function agentIdle(entry: PresenceEntry): boolean {
@@ -85,12 +85,12 @@ export function statusSpeaksForTask(status: { dispatchId?: string | null; update
   return status.dispatchId === null || status.dispatchId === undefined || status.dispatchId === attempt?.dispatchId;
 }
 
-function buildTaskHeader(orchDir: OrchDir, view: ReturnType<typeof agentView>, options: WorkOptions, runnerId: string | undefined): string {
+function buildTaskHeader(here: Here, orchDir: OrchDir, view: ReturnType<typeof agentView>, options: WorkOptions, runnerId: string | undefined): string {
   // The daemon is not this agent's spawner; provenance names it. Only a spawner
   // still writing live presence can receive the reply the clause instructs, and
   // a presence key is that spawner's minted id.
   const spawnerKey = view?.spawnedBy;
-  const spawnerRepliable = typeof spawnerKey === "string" && recordedProcessIsLive(orchDir, spawnerKey);
+  const spawnerRepliable = typeof spawnerKey === "string" && recordedProcessIsLive(here, orchDir, spawnerKey);
   const adapterId = view?.harnessId;
   const rules = workerRules(validProjectSettings(options.settingsFor(runnerId === undefined ? null : agentProjectDirectory(orchDir, runnerId))));
   const adapter = adapterId ? getAdapter(adapterId) : undefined;
@@ -98,12 +98,12 @@ function buildTaskHeader(orchDir: OrchDir, view: ReturnType<typeof agentView>, o
   return workerHeaderFor(extension, { spawnerRepliable, ...workerPlaceContext(view ?? undefined), ...rules, ...(runnerId === undefined ? {} : storedHeaderContext(orchDir, runnerId)) });
 }
 
-function prepareTaskDispatch(options: WorkOptions, entry: PresenceEntry, task: TaskRec, orchDir: OrchDir) {
+function prepareTaskDispatch(here: Here, options: WorkOptions, entry: PresenceEntry, task: TaskRec, orchDir: OrchDir) {
   // The key is the identity; everything else about the agent is COMPOSED from
   // the tables that own each fact, never decoded out of the address.
   const runnerId = currentAttempt(task)?.agentId ?? (isAgentId(entry.key) ? entry.key : undefined);
   const view = runnerId === undefined ? null : agentView(orchDir, runnerId);
-  const header = buildTaskHeader(orchDir, view, options, runnerId);
+  const header = buildTaskHeader(here, orchDir, view, options, runnerId);
   const prompt = `${header}\n\n${task.text}`;
   // The claim's dispatch id rides every attempt: the bridge acks per id, so a
   // retry of the same id can never deliver the prompt twice, and the agent's
@@ -126,14 +126,14 @@ function reportTaskDelivery(options: WorkOptions, entry: PresenceEntry, task: Ta
 }
 
 /** Send a task's prompt to its agent once, through its outbox. A delivery that fails throws to the caller, which settles the task. */
-async function dispatchTask(options: WorkOptions, entry: PresenceEntry, task: TaskRec): Promise<void> {
+async function dispatchTask(here: Here, options: WorkOptions, entry: PresenceEntry, task: TaskRec): Promise<void> {
   const orchDir = orchDirAt(options.orchDir);
-  const { prompt, dispatchId, log } = prepareTaskDispatch(options, entry, task, orchDir);
+  const { prompt, dispatchId, log } = prepareTaskDispatch(here, options, entry, task, orchDir);
   log.info("dispatch.delivering", { target: entry.key, handle: entry.key });
   reportTaskDelivery(options, entry, task, orchDir, await options.deliver(entry.key, prompt, dispatchId));
 }
 
-function taskEvent(orchDir: OrchDir, entry: PresenceEntry, task: TaskRec, oldState: TaskState, newState: TaskState, lastError?: string): NotifyEvent {
+function taskEvent(here: Here, orchDir: OrchDir, entry: PresenceEntry, task: TaskRec, oldState: TaskState, newState: TaskState, lastError?: string): NotifyEvent {
   const view = agentView(orchDir, entry.key);
   const space = task.scopeSpaceId ?? undefined;
   const name = view?.name ?? null;
@@ -143,7 +143,7 @@ function taskEvent(orchDir: OrchDir, entry: PresenceEntry, task: TaskRec, oldSta
     key: task.enqueuedBy,
     // A task is held by this orchd: its event names the enqueuer's host while the store holds
     // the enqueuer, and this orchd's own host once it does not.
-    host: eventHost(orchDir, task.enqueuedBy) ?? hostIdentity(),
+    host: eventHost(orchDir, task.enqueuedBy) ?? here.host,
     space,
     agent: name ?? abstractAgentLabel(space ?? "space", entry.key),
     name,
@@ -157,8 +157,8 @@ function taskEvent(orchDir: OrchDir, entry: PresenceEntry, task: TaskRec, oldSta
   };
 }
 
-function settleClaimedTasks(orchDir: OrchDir, at: number, settings: ReturnType<WorkOptions["settings"]["current"]>, emit: (event: NotifyEvent) => void, logger: import("../../types/core.ts").Logger): void {
-  const runners = runnersByAgent(orchDir, loadPresence(orchDir));
+function settleClaimedTasks(here: Here, orchDir: OrchDir, at: number, settings: ReturnType<WorkOptions["settings"]["current"]>, emit: (event: NotifyEvent) => void, logger: import("../../types/core.ts").Logger): void {
+  const runners = runnersByAgent(orchDir, loadPresence(here, orchDir));
   for (const task of listTasks(orchDir)) {
     if (task.state !== "claimed") continue;
     const attempt = currentAttempt(task);
@@ -168,17 +168,17 @@ function settleClaimedTasks(orchDir: OrchDir, at: number, settings: ReturnType<W
     // a retry may land; pack work therefore survives one member disappearing.
     if (!agent || agent.liveness === "dead") {
       const settled = recordTaskFailure(orchDir, at, task.id, `claiming agent ${attempt.agentId} is gone`);
-      if (agent) emit(taskEvent(orchDir, agent, settled, task.state, settled.state, attempt.error ?? undefined));
+      if (agent) emit(taskEvent(here, orchDir, agent, settled, task.state, settled.state, attempt.error ?? undefined));
       continue;
     }
     const status = agent.status;
     if (!statusSpeaksForTask(status, task)) continue;
     if (status?.state === "done") {
       const settled = recordTaskDone(orchDir, at, task.id, agent.result);
-      deliverTaskResult(orchDir, at, settings, task.id, logger);
-      emit(taskEvent(orchDir, agent, settled, task.state, settled.state));
+      deliverTaskResult(here, orchDir, at, settings, task.id, logger);
+      emit(taskEvent(here, orchDir, agent, settled, task.state, settled.state));
     }
-    if (status?.state === "error") settleError(orchDir, at, settings, task, status.lastError ?? "agent reported error", agent, emit, logger);
+    if (status?.state === "error") settleError(here, orchDir, at, settings, task, status.lastError ?? "agent reported error", agent, emit, logger);
   }
 }
 
@@ -230,32 +230,32 @@ function reaskEvent(orchDir: OrchDir, question: QuestionRow, nowMs: number, askC
   return { ...event, task: `Q: ${question.question}` };
 }
 
-function settleError(orchDir: OrchDir, at: number, settings: ReturnType<WorkOptions["settings"]["current"]>, task: TaskRec, error: string, entry: PresenceEntry, emit: (event: NotifyEvent) => void, logger: import("../../types/core.ts").Logger): void {
+function settleError(here: Here, orchDir: OrchDir, at: number, settings: ReturnType<WorkOptions["settings"]["current"]>, task: TaskRec, error: string, entry: PresenceEntry, emit: (event: NotifyEvent) => void, logger: import("../../types/core.ts").Logger): void {
   // A failed attempt remains derived as failed until the next attempt INSERT.
   // Selection policy below enforces max_retries + 1 total attempts.
   const settled = recordTaskFailure(orchDir, at, task.id, error);
   // Cq4: a failure reports back too — silence is the worst outcome for the
   // orch that asked, and it may be in another pack with nothing else to read.
-  deliverTaskResult(orchDir, at, settings, task.id, logger);
-  emit(taskEvent(orchDir, entry, settled, task.state, settled.state, error));
+  deliverTaskResult(here, orchDir, at, settings, task.id, logger);
+  emit(taskEvent(here, orchDir, entry, settled, task.state, settled.state, error));
 }
 
 /** Push a claimed task to its agent. The task stays this agent's until a status report
  *  settles it (done or error) or the agent dies: no timer decides it. */
-async function assignTask(options: WorkOptions, entry: PresenceEntry, task: TaskRec, emit: (event: NotifyEvent) => void): Promise<void> {
+async function assignTask(here: Here, options: WorkOptions, entry: PresenceEntry, task: TaskRec, emit: (event: NotifyEvent) => void): Promise<void> {
   const orchDir = orchDirAt(options.orchDir);
   try {
-    await (options.dispatch ?? ((entry, task) => dispatchTask(options, entry, task)))(entry, task);
+    await (options.dispatch ?? ((entry, task) => dispatchTask(here, options, entry, task)))(entry, task);
   } catch (error) {
     const current = requireTask(orchDir, task.id);
-    settleError(orchDir, options.now(), options.settings.current(), current, String(error), entry, emit, options.logger);
+    settleError(here, orchDir, options.now(), options.settings.current(), current, String(error), entry, emit, options.logger);
   }
 }
 
 /** Drive the task queue: claim queued work for idle agents and settle what they finish.
  *  It emits TASK events only — presence transitions belong to `startPresenceWatch`, and
  *  deriving them here too is what published every agent transition twice. */
-export async function runWorkLoop(options: WorkOptions): Promise<void> {
+export async function runWorkLoop(here: Here, options: WorkOptions): Promise<void> {
   const orchDir = orchDirAt(options.orchDir);
   const emit = options.onEvent ?? ((event: NotifyEvent): void => {
     emitAndNotify(() => { /* noop */ }, options.settings.current().notify, event, orchDir, options.settings, options.logger);
@@ -270,7 +270,7 @@ export async function runWorkLoop(options: WorkOptions): Promise<void> {
       const sweepIntervalMs = settings.retention.sweep_interval_ms;
       if (sweepIntervalMs !== undefined && nowMs - lastSweepAt >= sweepIntervalMs) {
         lastSweepAt = nowMs;
-        const counts = sweepExpiredRows(orchDir, settings, new Date(nowMs), options.logger);
+        const counts = sweepExpiredRows(here, orchDir, settings, new Date(nowMs), options.logger);
         if (Object.values(counts).some((count) => count > 0)) {
           options.logger.info("retention.swept", { ...counts });
         }
@@ -289,8 +289,8 @@ export async function runWorkLoop(options: WorkOptions): Promise<void> {
       });
     }
     const maxRetries = settings.queue.max_retries;
-    const presence = loadPresence(orchDir);
-    settleClaimedTasks(orchDir, nowMs, settings, emit, options.logger);
+    const presence = loadPresence(here, orchDir);
+    settleClaimedTasks(here, orchDir, nowMs, settings, emit, options.logger);
     const tasks = listTasks(orchDir);
     // An agent holding a claimed task has it, even before its first report: it takes no other.
     const holding = new Set(tasks.filter((task) => task.state === "claimed").map((task) => currentAttempt(task)?.agentId));
@@ -305,14 +305,14 @@ export async function runWorkLoop(options: WorkOptions): Promise<void> {
       const dispatchId = randomUUID();
       if (!task || !claimTask(orchDir, nowMs, task.id, agentId, dispatchId)) continue;
       const claimed = requireTask(orchDir, task.id);
-      emit(taskEvent(orchDir, entry, claimed, task.state, claimed.state));
+      emit(taskEvent(here, orchDir, entry, claimed, task.state, claimed.state));
       claims.push({ entry, claimed });
       if (options.once || options.signal?.aborted) break;
     }
-    await mapWithLimit(claims, options.settings.current().queue.dispatch_concurrency, ({ entry, claimed }) => assignTask(options, entry, claimed, emit));
+    await mapWithLimit(claims, options.settings.current().queue.dispatch_concurrency, ({ entry, claimed }) => assignTask(here, options, entry, claimed, emit));
     const assigned = claims.length;
     if (options.once) {
-      settleClaimedTasks(orchDir, nowMs, settings, emit, options.logger);
+      settleClaimedTasks(here, orchDir, nowMs, settings, emit, options.logger);
       return;
     }
     const claimed = tasks.some((task) => task.state === "claimed");

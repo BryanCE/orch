@@ -20,6 +20,7 @@ import { PI_TOOLS } from "../../extensions/pi/vocabulary.ts";
 import type { OrchSettings } from "../types/settings.ts";
 import type { CheckResult, FixDescriptor } from "../types/doctor.ts";
 import type { ExtensionName, Logger, OrchDir, SessionEntry, ToolCallContentBlock } from "../types/core.ts";
+import type { Here } from "../protocol/shapes/host.ts";
 
 /** Fewest columns a pi model row has. */
 const PI_MODEL_ROW_COLUMNS = 6;
@@ -244,8 +245,8 @@ export function installExtensionLink(
 }
 
 /** results.jsonl first, then the last assistant entry of the session file. */
-function resultFromPresenceOrSession(input: PiResultExtractionInput, orchDir: OrchDir): string | undefined {
-  const result = presenceEntry(orchDir, input.key)?.result;
+function resultFromPresenceOrSession(here: Here, input: PiResultExtractionInput, orchDir: OrchDir): string | undefined {
+  const result = presenceEntry(here, orchDir, input.key)?.result;
   if (typeof result === "string" && result.trim()) return result.trim();
   if (!input.sessionPath) return undefined;
   try {
@@ -314,8 +315,8 @@ export abstract class PiBridgeAdapter {
   abstract readonly readOnly: ReadOnlyRole;
 
   /** The presence state the bridge last wrote for this agent. */
-  detectState(input: PiStateDetectionInput, orchDir: OrchDir): AgentState {
-    return agentStateFrom(presenceEntry(orchDir, input.key)?.status?.state);
+  detectState(input: PiStateDetectionInput, here: Here, orchDir: OrchDir): AgentState {
+    return agentStateFrom(presenceEntry(here, orchDir, input.key)?.status?.state);
   }
 
   /** The bridge takes messages; nothing to run. */
@@ -334,8 +335,8 @@ export abstract class PiBridgeAdapter {
   }
 
   /** Read results.jsonl first, then fall back to the last assistant session entry. */
-  extractResult(input: PiResultExtractionInput, orchDir: OrchDir): string | undefined {
-    return resultFromPresenceOrSession(input, orchDir);
+  extractResult(input: PiResultExtractionInput, here: Here, orchDir: OrchDir): string | undefined {
+    return resultFromPresenceOrSession(here, input, orchDir);
   }
 
   /** Read the session tail and map it to the shared session-view shape. */

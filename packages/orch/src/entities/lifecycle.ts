@@ -14,6 +14,7 @@ import type { AgentPane } from "../store/agent-view.ts";
 import { notDead } from "../types/presence.ts";
 import type { PresenceEntry } from "../protocol/shapes/fleet.ts";
 import type { OrchSettings } from "../types/settings.ts";
+import type { Here } from "../protocol/shapes/host.ts";
 
 /** The pane of every agent that runs here, by id (`herePanes`). An agent on another host has
  *  no pane here, so no handle addresses it. */
@@ -143,12 +144,12 @@ export interface LifecycleResolution {
   readonly handle: string;
 }
 
-export async function lifecycleResolutionFor(orchDir: OrchDir, settings: OrchSettings, credential: CallerCredential, target: string): Promise<LifecycleResolution> {
+export async function lifecycleResolutionFor(here: Here, orchDir: OrchDir, settings: OrchSettings, credential: CallerCredential, target: string): Promise<LifecycleResolution> {
   const allViews = spawnedRecords(orchDir);
-  const views = new Map([...allViews].filter(([key]) => callerMayResolveFor(orchDir, credential, { key })));
-  const presence = indexPresenceById(loadPresence(orchDir).values());
-  const panes = herePanes(orchDir, views.keys());
-  const entities = (await buildEntities(orchDir, settings, { skipBackends: true })).filter((entity) => callerMayResolveFor(orchDir, credential, entity));
+  const views = new Map([...allViews].filter(([key]) => callerMayResolveFor(here, orchDir, credential, { key })));
+  const presence = indexPresenceById(loadPresence(here, orchDir).values());
+  const panes = herePanes(here, orchDir, views.keys());
+  const entities = (await buildEntities(here, orchDir, settings, { skipBackends: true })).filter((entity) => callerMayResolveFor(here, orchDir, credential, entity));
   const inventory = resolveFromInventory(entities, views, panes, target);
   const composed = inventory.ent ? inventory : resolveFromViews(entities, views, panes, presence, target);
   const view = composed.view ?? (composed.ent ? viewForKey(views, composed.ent.key) : undefined);
@@ -158,7 +159,7 @@ export async function lifecycleResolutionFor(orchDir: OrchDir, settings: OrchSet
   // Lifecycle resolution must obey the same open-lease wall as ordinary target
   // resolution. The operator remains unscoped so the human can still close a
   // foreign agent; a driving session gets the ordinary unknown-target refusal.
-  if (!callerMayResolveFor(orchDir, credential, ent)) refuseForeignTarget(target);
+  if (!callerMayResolveFor(here, orchDir, credential, ent)) refuseForeignTarget(target);
   const pane = view === undefined ? undefined : panes.get(view.id);
   return {
     entity: ent,

@@ -1,4 +1,3 @@
-import { hostIdentity } from "../src/hosts/identity.ts";
 import { recordingLogger } from "./helpers/logger.ts";
 import { describe, expect, test } from "bun:test";
 import { SETTINGS_DEFAULTS } from "../src/settings/schema.ts";
@@ -10,9 +9,10 @@ import type { EventSubscription, RpcServer } from "../src/types/daemon.ts";
 import type { OrchDir } from "../src/types/core.ts";
 import type { NotifyEvent } from "../src/protocol/notify.ts";
 import { stubRpcHandlers } from "./helpers/rpc-handlers.ts";
+import { TEST_HERE, TEST_HOST } from "./helpers/host.ts";
 
 function event(name: string): NotifyEvent {
-  return { host: hostIdentity(),
+  return { host: TEST_HOST,
     type: "transition",
     key: name,
     ts: "2025-01-01T00:00:00.000Z",
@@ -49,7 +49,7 @@ describe("orchd event subscription", () => {
     let first: EventSubscription | undefined;
     let second: EventSubscription | undefined;
     try {
-      server = await startRpcServer(orchDir, stubRpcHandlers(), { now: Date.now, logger: recordingLogger().logger });
+      server = await startRpcServer(TEST_HERE, orchDir, stubRpcHandlers(), { now: Date.now, logger: recordingLogger().logger });
       server.emit(event("one"));
       server.emit(event("two"));
       server.emit(event("three"));

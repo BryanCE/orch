@@ -21,6 +21,7 @@ import { endProcess } from "../src/store/interval-rows.ts";
 import { servedServices } from "./helpers/daemon-state.ts";
 import { captureCommand } from "./helpers/stdout.ts";
 import type { RpcServer } from "../src/types/daemon.ts";
+import { TEST_HERE } from "./helpers/host.ts";
 
 /**
  * `orch close --all` left rows it had just failed to
@@ -82,7 +83,7 @@ async function closeAll(dir: OrchDir, backend: FakePanedBackend): Promise<Record
 /** An agent whose process already ended, so close has only its pane and row to settle. */
 function seedAgentWithStatus(dir: OrchDir, key: string, handle: string): void {
   seedAgent(key, { adapter: "pi", backend: "headless", space: "space00001", handle, owner: operator }, dir);
-  endProcess(dir, placeHere(dir, key), Date.now());
+  endProcess(dir, placeHere(TEST_HERE, dir, key), Date.now());
   const agentDir = join(dir, "agents", key);
   mkdirSync(agentDir, { recursive: true });
   writeFileSync(join(agentDir, "status.json"), JSON.stringify({

@@ -38,6 +38,7 @@ import type { OrchSettings } from "../../../types/settings.ts";
 import type { DaemonState } from "../state.ts";
 import { guardOf } from "../../../grants/registry.ts";
 import { globalSettings } from "../project-settings.ts";
+import type { Here } from "../../../protocol/shapes/host.ts";
 
 type SpawnResult = ResultOf<"spawn">;
 /** A launch that placed its agents. */
@@ -52,7 +53,7 @@ function noEnvironmentRole(text: string): { outcome: "answer"; reason: "no-envir
 /** Who asked, from the credential the CLI sent. A launch from no caller is refused. */
 function spawner(state: DaemonState, caller: CallerCredential | undefined): CallerSelf {
   if (caller === undefined) throw new SpawnRefusalError("a spawn names its caller; this request carried no credential");
-  return callerSelf(state.directory, { caller });
+  return callerSelf(state.services.here, state.directory, { caller });
 }
 
 /** The caller's recorded place: every spawn starts from where the caller is. */
@@ -127,9 +128,9 @@ function firstWork(plan: SpawnAgentPlan, context: NonNullable<ParamsOf<"spawn-he
 }
 
 /** A host's total is its own: agents bound for a linked host are counted and ruled on there. */
-function assertHeadlessCapacity(settingsFile: OrchSettings, settings: SpawnSettings, space: string | null, fleet: ReturnType<typeof liveFleet>): void {
+function assertHeadlessCapacity(here: Here, settingsFile: OrchSettings, settings: SpawnSettings, space: string | null, fleet: ReturnType<typeof liveFleet>): void {
   const count = settings.agents.length;
-  if (settings.host === null) assertSpawnCapacity(settingsFile, space, count, fleet.views, fleet.presence);
+  if (settings.host === null) assertSpawnCapacity(here, settingsFile, space, count, fleet.views, fleet.presence);
   else assertSpaceCapacity(settingsFile, space, count, fleet.views, fleet.presence);
 }
 
@@ -142,9 +143,9 @@ async function executeHeadlessSpawn(state: DaemonState, params: ParamsOf<"spawn"
   // Headless agents have no placement environment; without an explicit space, use NULL
   // rather than inventing a space that the caller's environment does not belong to.
   const space = settings.space ?? null;
-  const { views, presence } = liveFleet(state.directory);
-  assertSpawnPolicy(settingsFile, space, settings.agents.length, views, presence, self.id);
-  assertHeadlessCapacity(settingsFile, settings, space, { views, presence });
+  const { views, presence } = liveFleet(state.services.here, state.directory);
+  assertSpawnPolicy(state.services.here, settingsFile, space, settings.agents.length, views, presence, self.id);
+  assertHeadlessCapacity(state.services.here, settingsFile, settings, space, { views, presence });
   const maySpawn = maySpawnBelow(self, settingsFile.fleet.max_depth);
   const viewers = await planViewers({ services, settings, environment, actor: self.id });
   const created: CreatedAgent[] = [];
@@ -192,7 +193,7 @@ async function executeHeadlessSpawn(state: DaemonState, params: ParamsOf<"spawn"
   }
   const panes = viewers === null
     ? new Map<string, string>()
-    : await openViewers(viewers, { orchDir: state.directory, logger: services.logger, cwd: environment.cwd, notes }, viewerHost(settings), created.filter((agent) => needsViewer(planFor(settings, agent.name))));
+    : await openViewers(viewers, { orchDir: state.directory, logger: services.logger, cwd: environment.cwd, notes }, viewerHost(state.services.here, settings), created.filter((agent) => needsViewer(planFor(settings, agent.name))));
   return spawnedResult(state.directory, settings, created, { headless: true, tab: null, panes, notes });
 }
 
@@ -307,9 +308,9 @@ async function placeSpawn(state: DaemonState, settings: SpawnSettings, backend: 
     callerHandle: environment.handle,
     grantNewHome: () => assertNewSpaceGranted(state.directory, self.id, settings, backend, guardOf(state.directory, globalSettings(state).grants, state.services.machine.getenv, state.services.machine.environ)),
   });
-  const { views, presence } = liveFleet(state.directory);
+  const { views, presence } = liveFleet(state.services.here, state.directory);
   // No space is NULL, never "": a sentinel string is a space name nobody created.
-  assertSpawnCapacity(settingsFile, placement.space, settings.agents.length, views, presence);
+  assertSpawnCapacity(state.services.here, settingsFile, placement.space, settings.agents.length, views, presence);
   return placement;
 }
 
@@ -360,8 +361,8 @@ export async function spawnAgents(state: DaemonState, params: ParamsOf<"spawn">)
   const settingsFile = params.agents.some((agent) => agent.prompt?.trim()) ? validProjectSettings(project) : project.settings;
   // Provenance depth and pack size refuse first: before a model is admitted, a backend is
   // resolved or any space is allocated.
-  const { views, presence } = liveFleet(state.directory);
-  assertSpawnPolicy(settingsFile, params.space ?? self.space, params.agents.length, views, presence, self.id);
+  const { views, presence } = liveFleet(state.services.here, state.directory);
+  assertSpawnPolicy(state.services.here, settingsFile, params.space ?? self.space, params.agents.length, views, presence, self.id);
   const environment = callerEnvironment(self);
   const notes: SpawnNotes = [];
   const requested = plexerRequest(params, settingsFile);
@@ -369,7 +370,7 @@ export async function spawnAgents(state: DaemonState, params: ParamsOf<"spawn">)
     ? spawnBackend(services.logger, { backend: requested.backend.id, space: params.space, backendChosen: requested.backendChosen }, environment.plexer, notes)
     : requested.backend;
   const settings = planSpawn(admitSpawnModels(params, settingsFile, services.models), settingsFile, maySpawnBelow(self, settingsFile.fleet.max_depth), services.machine.getenv, chosen);
-  admitSpawn(settings);
+  admitSpawn(state.services.here, settings);
   const partitions = new Map<string, SpawnAgentPlan[]>();
   for (const agent of settings.agents) {
     const partition = partitions.get(agent.backend.id);
@@ -411,7 +412,7 @@ async function spawnPartition(state: DaemonState, params: ParamsOf<"spawn">, sel
   if (!groupLayout) return noEnvironmentRole("this environment does not provide group layout");
   const placement = await placeSpawn(state, settings, backend, self, environment);
   const { space } = placement;
-  const { views, presence } = liveFleet(state.directory);
+  const { views, presence } = liveFleet(state.services.here, state.directory);
   const names = claimSpawnNames(views, presence, settings.agents.map((agent) => agent.name), space);
   // `--tab <existing>` fills that tab, balancing as it fills. A home not yet open holds no tab
   // to fill. With no --tab the fleet opens a tab under a rolled label.
@@ -454,13 +455,13 @@ export async function tileAgent(state: DaemonState, params: ParamsOf<"tile">): P
   const adapter = resolveAdapterOrDie(agent.harness);
   const model = admitLaunchModel(settingsFile, agent.harness, services.models, agent.model);
   const self = spawner(state, params.caller);
-  const { views, presence } = liveFleet(state.directory);
+  const { views, presence } = liveFleet(state.services.here, state.directory);
   const tab = await resolveTabFor(state, backend, backend.groupHome, params.caller, params.tab);
   const layout = await readGroupLayout(backend.groupLayout, tab.id);
   // `tab.workspace` is the plexer's coordinate; orch's space is the caller's own, and the two
   // are never interchanged.
   const space = self.space;
-  assertSpawnCapacity(settingsFile, space, 1, views, presence);
+  assertSpawnCapacity(state.services.here, settingsFile, space, 1, views, presence);
   assertTabCapacity(settingsFile, tab.label ?? tab.id, layout.placements.length, 1);
   const intent = worktreeIntent(params.worktree, settingsFile, state.services.machine.getenv);
   const project = projectDirectory(state.directory, self.id, params.cwd);

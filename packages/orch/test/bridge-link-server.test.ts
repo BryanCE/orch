@@ -19,6 +19,7 @@ import { removeTempDir, tempOrchDir } from "./helpers/tempdir.ts";
 import { stubRpcHandlers } from "./helpers/rpc-handlers.ts";
 import { recordingLogger } from "./helpers/logger.ts";
 import { until } from "./helpers/until.ts";
+import { TEST_HERE } from "./helpers/host.ts";
 
 const originalOrchDir = process.env.ORCH_DIR;
 const directories: OrchDir[] = [];
@@ -65,7 +66,7 @@ function liveKey(directory: OrchDir): string {
 
 async function start(onBridgeAttached?: (key: string) => void, logger: Logger = recordingLogger().logger): Promise<RpcServer> {
   const directory = directories[directories.length - 1]!;
-  const server = await startRpcServer(directory, stubRpcHandlers({
+  const server = await startRpcServer(TEST_HERE, directory, stubRpcHandlers({
     attach: () => ({ attached: true, open: 1 }),
   }), { now: Date.now, onBridgeAttached, logger });
   servers.push(server);
@@ -84,8 +85,8 @@ afterEach(async () => {
     const link: AgentLink = { takes: [], abort: null, reset: null, push: () => undefined, close: () => undefined };
     const directory = directories[0];
     if (directory !== undefined) {
-      attachLink(directory, key, link);
-      detachLink(directory, key, link);
+      attachLink(TEST_HERE, directory, key, link);
+      detachLink(TEST_HERE, directory, key, link);
     }
   }
   if (originalOrchDir === undefined) delete process.env.ORCH_DIR;
@@ -100,7 +101,7 @@ describe("daemon bridge links", () => {
     const delivery: BridgeDelivery = { id: "row-1", message: { action: "message", text: "hello" } };
     const server = await start((attached) => {
       notifications.push(attached);
-      pushToLink(placeHere(directories[0]!, attached), delivery);
+      pushToLink(placeHere(TEST_HERE, directories[0]!, attached), delivery);
     });
     const socket = await connected(server);
     const lines = observe(socket);
@@ -142,7 +143,7 @@ describe("daemon bridge links", () => {
     second.write(`${JSON.stringify({ id: 2, method: "attach", params: { key } })}\n`);
     await lineAt(secondLines, 0);
 
-    pushToLink(placeHere(directories[0]!, key), { id: "row-2", message: { action: "dispatch", text: "new" } });
+    pushToLink(placeHere(TEST_HERE, directories[0]!, key), { id: "row-2", message: { action: "dispatch", text: "new" } });
     const pushed = await lineAt(secondLines, 1);
     expect(firstLines).toHaveLength(1);
     expect(pushed).toEqual({ kind: "delivery", delivery: { id: "row-2", message: { action: "dispatch", text: "new" } } });

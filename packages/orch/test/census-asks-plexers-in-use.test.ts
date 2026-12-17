@@ -1,5 +1,4 @@
 import { placeHere } from "../src/process-place.ts";
-import { hostIdentity } from "../src/hosts/identity.ts";
 import { afterEach, describe, expect, test } from "bun:test";
 import { sql } from "drizzle-orm";
 import { buildEntities } from "../src/entities/inventory.ts";
@@ -14,6 +13,7 @@ import { FakePanedBackend, withRegisteredBackendAsync } from "./helpers/backend.
 import { testServices } from "./helpers/services.ts";
 import { writeSettingsFixture } from "./helpers/settings.ts";
 import { removeTempDir, tempOrchDir } from "./helpers/tempdir.ts";
+import { TEST_HERE, TEST_HOST } from "./helpers/host.ts";
 
 /**
  * An enabled plexer that is not the default and holds no live agent has nothing
@@ -57,15 +57,15 @@ function fixture(): { dir: OrchDir; settings: OrchSettings } {
 function seedAgentInTmux(dir: OrchDir, id: string): void {
   ensureHarness(dir, "pi", "pi", 1);
   ensurePlexer(dir, "tmux", "tmux");
-  insertAgent(dir, { host: hostIdentity(), id, harnessId: "pi", cwd: "/work", name: id, createdAt: 1 });
+  insertAgent(dir, { host: TEST_HOST, id, harnessId: "pi", cwd: "/work", name: id, createdAt: 1 });
   orm(dir).run(sql`INSERT INTO agent_plexers (agent_id, plexer_id) VALUES (${id}, ${"tmux"})`);
-  setHandle(dir, placeHere(dir, id), 10, "%1");
+  setHandle(dir, placeHere(TEST_HERE, dir, id), 10, "%1");
 }
 
 async function askedOnRead(dir: OrchDir, settings: OrchSettings): Promise<number> {
   const tmux = new CountedPlexer({ id: "tmux" });
   await withRegisteredBackendAsync(new FakePanedBackend({ id: "headless" }), () =>
-    withRegisteredBackendAsync(tmux, () => buildEntities(dir, settings)));
+    withRegisteredBackendAsync(tmux, () => buildEntities(TEST_HERE, dir, settings)));
   return tmux.asked;
 }
 

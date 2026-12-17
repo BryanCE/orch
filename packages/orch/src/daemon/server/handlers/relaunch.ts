@@ -51,7 +51,7 @@ function readySeconds(state: DaemonState): number {
 function bridgeLive(state: DaemonState, agent: HereAgent, wasUpdatedAt: number | undefined): boolean {
   const status = selectAgentStatus(state.directory, agent.id);
   return status !== undefined
-    && hereIsLive(state.directory, agent)
+    && hereIsLive(state.services.here, state.directory, agent)
     && (wasUpdatedAt === undefined || status.updatedAt > wasUpdatedAt);
 }
 

@@ -10,6 +10,7 @@ import type { OrchSettings } from "../types/settings.ts";
 import { buildEntities } from "./inventory.ts";
 import { scopeEntitiesToSpaceFor } from "./space.ts";
 import { notDead } from "../types/presence.ts";
+import type { Here } from "../protocol/shapes/host.ts";
 
 function dedupeEntities(entities: Entity[]): Entity[] {
   const seen = new Set<string>();
@@ -33,9 +34,9 @@ function stillRunning(entity: Entity): boolean {
 
 /** A session or spawned agent may resolve only an agent it currently holds.
  *  Ownership is the open lease, never the immutable spawner or a display label. */
-export function callerMayResolveFor(root: OrchDir, credential: CallerCredential, entity: Pick<Entity, "key">): boolean {
-  if (callerKindOf(root, credential) === "operator") return true;
-  const caller = selfIdentityOf(root, credential)?.id;
+export function callerMayResolveFor(here: Here, root: OrchDir, credential: CallerCredential, entity: Pick<Entity, "key">): boolean {
+  if (callerKindOf(here, root, credential) === "operator") return true;
+  const caller = selfIdentityOf(here, root, credential)?.id;
   if (caller === undefined) return false;
   try {
     return holdsLease(root, entity.key, caller);
@@ -87,35 +88,35 @@ function matchInPool(entities: Entity[], target: string): Entity | null {
 // Every control/read target resolves within the caller's own space by
 // default — crossing the wall is never an accident of typing a foreign key.
 // An --all target opts out; headless runs (no current space) are unscoped.
-export async function resolveTargetFor(
+export async function resolveTargetFor(here: Here, 
   root: OrchDir,
   settings: OrchSettings,
   credential: CallerCredential,
   target: string,
   opts?: { all?: boolean; crossSpace?: boolean },
 ): Promise<Entity> {
-  const everything = await buildEntities(root, settings);
+  const everything = await buildEntities(here, root, settings);
   const crossSpace = opts?.crossSpace === true;
   const crossWall = opts?.all === true || crossSpace;
-  const pool = scopeEntitiesToSpaceFor(root, credential, everything, { all: crossWall });
+  const pool = scopeEntitiesToSpaceFor(here, root, credential, everything, { all: crossWall });
 
   const match = matchInPool(pool, target);
   if (match) {
-    if (callerMayResolveFor(root, credential, match)) return match;
+    if (callerMayResolveFor(here, root, credential, match)) return match;
     refuseForeignTarget(target);
   }
 
-  if (!crossWall) refuseBehindWall(root, credential, everything, target);
+  if (!crossWall) refuseBehindWall(here, root, credential, everything, target);
   refuseForeignTarget(target);
 }
 
 /** A target outside the caller's space: an operator learns why the wall refused it, anyone else that nothing matched. */
-function refuseBehindWall(root: OrchDir, credential: CallerCredential, everything: Entity[], target: string): never {
-  if (callerKindOf(root, credential) !== "operator") refuseForeignTarget(target);
+function refuseBehindWall(here: Here, root: OrchDir, credential: CallerCredential, everything: Entity[], target: string): never {
+  if (callerKindOf(here, root, credential) !== "operator") refuseForeignTarget(target);
   const foreign = matchInPool(everything, target);
   if (foreign) {
     // The wall decision lives in policy/space.ts alone; this only relays it.
-    const decision = checkWall(root, selfIdentityOf(root, credential)?.id ?? null, foreign.key, { crossSpace: false });
+    const decision = checkWall(here, root, selfIdentityOf(here, root, credential)?.id ?? null, foreign.key, { crossSpace: false });
     if (!decision.allowed) die(decision.reason);
   }
   refuseForeignTarget(target);

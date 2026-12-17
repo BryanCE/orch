@@ -49,7 +49,7 @@ async function destinationGroup(state: DaemonState, backend: Backend, home: Grou
   if (candidates.length > 1) throw ambiguousTargetRefusal(tab, candidates.map((group) => ({ key: group.id, name: group.label ?? group.id, detail: null })));
   const named = candidates[0];
   if (named !== undefined) return named.id;
-  const namedAgent = hereOrNull(placeAgent(state.directory, normalizeControlTarget(state.directory, tab)));
+  const namedAgent = hereOrNull(placeAgent(state.services.here, state.directory, normalizeControlTarget(state.services.here, state.directory, tab)));
   const handle = namedAgent === null ? null : paneOf(state.directory, namedAgent).handle;
   const group = handle === null ? null : await groupOf(backend, handle);
   if (group === null) throw new Error(`No group found for target "${tab}".`);

@@ -3,6 +3,7 @@ import type { AgentStatusRow } from "../protocol/shapes/fleet.ts";
 import type { ServerReport } from "./backend.ts";
 import type { OrchDir } from "./core.ts";
 import type { HostedProcess } from "../protocol/shapes/caller.ts";
+import type { Here } from "../protocol/shapes/host.ts";
 
 /** Shared result shape returned by doctor checks and adapter diagnostics. */
 export interface FixDescriptor {
@@ -66,7 +67,7 @@ export interface PlexerInventoryEntry {
 
 export interface DeclaredVsRealityDependencies {
   /** Whether a recorded process is alive, wherever it runs; unknown counts as alive. */
-  readonly processAlive: (orchDir: OrchDir, process: HostedProcess) => boolean;
+  readonly processAlive: (here: Here, orchDir: OrchDir, process: HostedProcess) => boolean;
   readonly plexerInventory: (plexerId: string) => Promise<readonly PlexerInventoryEntry[] | null>;
   readonly agentStatus: (orchDir: OrchDir, id: string) => AgentStatusRow | undefined;
 }

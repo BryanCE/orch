@@ -10,6 +10,7 @@ import type { FormId } from "./form.ts";
 import type { ToolVocabulary } from "../policy/read-only.ts";
 import type { SessionView } from "../protocol/shapes/session.ts";
 import type { HarnessModel } from "../protocol/shapes/spawn.ts";
+import type { Here } from "../protocol/shapes/host.ts";
 
 /** The closed adapter-id set, importable without pulling any provider code. */
 export const ADAPTER_IDS = ["pi", "omp", "claude", "codex", "opencode"] as const;
@@ -327,11 +328,11 @@ export interface AgentAdapter {
   /** Build argv for a detached backend, including the initial prompt. */
   headlessCmd(prompt: string, opts: SpawnOpts): string[];
   /** Translate native process/session signals into a presence-protocol state. */
-  detectState(input: StateDetectionInput, orchDir: OrchDir): AgentState;
+  detectState(input: StateDetectionInput, here: Here, orchDir: OrchDir): AgentState;
   /** Build the command that puts text in front of a running agent, or undefined when its bridge or typed input carries it. */
   message(request: MessageRequest): AdapterCommand | undefined;
   /** Extract the final assistant text that should be written to `results.jsonl`. */
-  extractResult(input: ResultExtractionInput, orchDir: OrchDir): string | undefined;
+  extractResult(input: ResultExtractionInput, here: Here, orchDir: OrchDir): string | undefined;
 }
 
 /** One install command per host OS. Windows commands are PowerShell; the others are sh. */

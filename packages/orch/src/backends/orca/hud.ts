@@ -6,6 +6,7 @@ import type { BridgeNotifyEvent, PaneStatusSnapshot } from "../../types/plexer.t
 import type { PaneLabels } from "../../protocol/shapes/fleet.ts";
 import { hudPaneRoles, resolveHudPane, type PaneHudProvider } from "../shared-hud.ts";
 import { orcaBackend } from "./index.ts";
+import type { Here } from "../../protocol/shapes/host.ts";
 
 const OSC_AGENT_STATUS_PREFIX = "\x1b]9999;";
 const OSC_TERMINATOR = "\x07";
@@ -29,7 +30,7 @@ function frameFor(snapshot: PaneStatusSnapshot): string | null {
   return `${OSC_AGENT_STATUS_PREFIX}${JSON.stringify({ state, prompt: snapshot.task ?? "" })}${OSC_TERMINATOR}`;
 }
 
-function createPaneStatusReporterInternal(
+function createPaneStatusReporterInternal(here: Here, 
   deps: OrcaHudDeps,
   id: string | null,
   paneId: string | null,
@@ -40,7 +41,7 @@ function createPaneStatusReporterInternal(
   let written: Promise<void> = Promise.resolve();
 
   function reportablePane(): string | null {
-    return paneId !== null && paneId === resolveHudPane(id, orchDir, "orca") ? paneId : null;
+    return paneId !== null && paneId === resolveHudPane(here, id, orchDir, "orca") ? paneId : null;
   }
 
   async function resolveTty(pane: string): Promise<string | null> {
@@ -91,7 +92,7 @@ export interface OrcaHudDeps {
 export function createOrcaHud(deps: OrcaHudDeps): OrcaHud {
   return {
     ...hudPaneRoles("orca"),
-    createPaneStatusReporter: (id, paneId, orchDir) => createPaneStatusReporterInternal(deps, id, paneId, orchDir),
+    createPaneStatusReporter: (here, id, paneId, orchDir) => createPaneStatusReporterInternal(here, deps, id, paneId, orchDir),
     notify: () => { /* Orca has no notification verb. */ },
     readLabels: () => Promise.resolve(false),
   };

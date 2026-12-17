@@ -12,6 +12,7 @@ import type { ProvenanceLookup } from "../../types/policy.ts";
 import type { AgentView } from "../../protocol/shapes/fleet.ts";
 import { notDead } from "../../types/presence.ts";
 import type { PresenceEntry } from "../../protocol/shapes/fleet.ts";
+import type { Here } from "../../protocol/shapes/host.ts";
 
 /** The fleet, read once per view: every agent composed, and its presence. */
 interface Fleet {
@@ -21,9 +22,9 @@ interface Fleet {
   readonly spaceOf: SpaceLookup;
 }
 
-function readFleet(orchDir: OrchDir): Fleet {
+function readFleet(here: Here, orchDir: OrchDir): Fleet {
   const views = agentViewIndex(orchDir);
-  return { views, presence: loadPresence(orchDir), lookup: (id) => views.get(id), spaceOf: spaceOfIn(views) };
+  return { views, presence: loadPresence(here, orchDir), lookup: (id) => views.get(id), spaceOf: spaceOfIn(views) };
 }
 
 /** Only a root agent or an unregistered caller may lift the fleet wall. */
@@ -59,8 +60,8 @@ function visibleKeys(fleet: Fleet, ownKey: string, keys: string[], allSpaces: bo
   });
 }
 
-export function peerView(orchDir: OrchDir, ownKey: string, keys: string[], allSpaces: boolean, callerProject?: string): PeerView {
-  const fleet = readFleet(orchDir);
+export function peerView(here: Here, orchDir: OrchDir, ownKey: string, keys: string[], allSpaces: boolean, callerProject?: string): PeerView {
+  const fleet = readFleet(here, orchDir);
   const views = [...fleet.views.values()]
     .filter((view) => view.id !== ownKey && notDead(fleet.presence.get(view.id)))
     .filter((view) => keys.length === 0 || keys.includes(view.id));
@@ -82,7 +83,7 @@ export function peerView(orchDir: OrchDir, ownKey: string, keys: string[], allSp
       result: fleet.presence.get(key)?.result ?? null,
     }];
   });
-  const driveState = fleetDriveStates(orchDir, fleet.views, ownKey);
+  const driveState = fleetDriveStates(here, orchDir, fleet.views, ownKey);
   const spaces: Record<string, string | null> = {};
   const drive: Record<string, DriveState> = {};
   for (const key of visible) {

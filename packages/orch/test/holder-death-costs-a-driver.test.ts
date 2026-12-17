@@ -1,4 +1,3 @@
-import { hostIdentity } from "../src/hosts/identity.ts";
 import { afterEach, describe, expect, test } from "bun:test";
 import { closeAllStores, orm } from "../src/store/connection.ts";
 import { insertAgent } from "../src/store/agent-rows.ts";
@@ -9,6 +8,7 @@ import { insertAttempt, enqueueTask, settleAttempt, taskState } from "../src/sto
 import { removeTempDir, tempOrchDir } from "./helpers/tempdir.ts";
 import { sql } from "drizzle-orm";
 import type { OrchDir } from "../src/types/core.ts";
+import { TEST_HERE, TEST_HOST } from "./helpers/host.ts";
 
 /**
  * Holder death costs a **driver**, not a life: finish the task, receive no new
@@ -30,8 +30,8 @@ function fixture(): OrchDir {
   const db = orm(d);
   db.run(sql`INSERT INTO harnesses(id,name) VALUES (${"pi"},${"Pi"})`);
   db.run(sql`INSERT INTO hosts(id,name,os,created_at) VALUES (${"h"},${"h"},${"linux"},${1})`);
-  insertAgent(d, { host: hostIdentity(), id: "orch", spawnedBy: null, harnessId: "pi", cwd: "/repo", name: "orch", createdAt: 1 });
-  insertAgent(d, { host: hostIdentity(), id: "worker", spawnedBy: "orch", harnessId: "pi", cwd: "/repo", name: "worker", createdAt: 2 });
+  insertAgent(d, { host: TEST_HOST, id: "orch", spawnedBy: null, harnessId: "pi", cwd: "/repo", name: "orch", createdAt: 1 });
+  insertAgent(d, { host: TEST_HOST, id: "worker", spawnedBy: "orch", harnessId: "pi", cwd: "/repo", name: "worker", createdAt: 2 });
   return d;
 }
 
@@ -62,7 +62,7 @@ describe("holder death costs a driver, not a life (D2)", () => {
 
     // Clause 3. `detachAgent` by a different orch is the path that clears a dead
     // holder's lease; a dead holder is not a collision, so it is never refused.
-    detachAgent(d, "worker", "adopter", { now: () => 40 });
+    detachAgent(TEST_HERE, d, "worker", "adopter", { now: () => 40 });
 
     expect(currentLease(d, "worker")).toBeNull();
     const closed = leaseHistory(d, "worker").at(-1);
@@ -74,7 +74,7 @@ describe("holder death costs a driver, not a life (D2)", () => {
     const d = fixture();
     acquireLease(d, "worker", "orch", 5);
     killHolder(d);
-    detachAgent(d, "worker", "adopter", { now: () => 40 });
+    detachAgent(TEST_HERE, d, "worker", "adopter", { now: () => 40 });
 
     // Clauses 4 and 5. Losing a driver is not an ending, and no sweep may make
     // it one: the agent is still live, still listed, and now unheld.
@@ -86,10 +86,10 @@ describe("holder death costs a driver, not a life (D2)", () => {
 
   test("it receives no new work: the death hands the agent to nobody", () => {
     const d = fixture();
-    insertAgent(d, { host: hostIdentity(), id: "grandparent", spawnedBy: null, harnessId: "pi", cwd: "/repo", name: "grandparent", createdAt: 0 });
+    insertAgent(d, { host: TEST_HOST, id: "grandparent", spawnedBy: null, harnessId: "pi", cwd: "/repo", name: "grandparent", createdAt: 0 });
     acquireLease(d, "worker", "orch", 5);
     killHolder(d);
-    detachAgent(d, "worker", "adopter", { now: () => 40 });
+    detachAgent(TEST_HERE, d, "worker", "adopter", { now: () => 40 });
 
     // Clause 2. Work reaches an agent through a driver, and there is now no
     // driver: no lease is minted for anyone, least of all the spawner's own
@@ -104,7 +104,7 @@ describe("holder death costs a driver, not a life (D2)", () => {
     const d = fixture();
     acquireLease(d, "worker", "orch", 5);
     killHolder(d);
-    detachAgent(d, "worker", "adopter", { now: () => 40 });
+    detachAgent(TEST_HERE, d, "worker", "adopter", { now: () => 40 });
 
     // History is the record of ownership over time. Expiring a lease closes the
     // row; it never deletes it, or the fleet loses who was driving and when.
@@ -118,10 +118,10 @@ describe("holder death costs a driver, not a life (D2)", () => {
     acquireLease(d, "worker", "orch", 5);
     killHolder(d);
 
-    expect(detachAgent(d, "worker", "adopter", { now: () => 40 }).released).toBe(true);
+    expect(detachAgent(TEST_HERE, d, "worker", "adopter", { now: () => 40 }).released).toBe(true);
     // Already unleased: a friendly no-op, never an error. An agent must never be
     // strandable by asking twice.
-    expect(detachAgent(d, "worker", "adopter", { now: () => 41 }).released).toBe(false);
+    expect(detachAgent(TEST_HERE, d, "worker", "adopter", { now: () => 41 }).released).toBe(false);
     expect(leaseHistory(d, "worker")).toHaveLength(1);
   });
 });

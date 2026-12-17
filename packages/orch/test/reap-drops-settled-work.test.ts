@@ -9,6 +9,7 @@ import type { GrantAction } from "../src/types/store.ts";
 import { seedLiveProcess, seedOrch } from "./helpers/agent.ts";
 import { removeTempDir, tempOrchDir } from "./helpers/tempdir.ts";
 import { chooseOrchGrants, testGuard } from "./helpers/signing.ts";
+import { TEST_HERE } from "./helpers/host.ts";
 
 /** The store holds running state only. A dead agent's settled work is history,
  *  so it never pins the agent's row; work still in flight does. */
@@ -38,7 +39,7 @@ describe("reap drops a dead agent's settled work", () => {
     enqueueTask(d, { createdAt: Date.now(), id: "dropped", text: "t", opts: {}, enqueuedBy: "worker", scopePackId: "boss" });
     insertCancellation(d, "dropped", "worker", Date.now());
 
-    expect(reapDeadAgentRecords(d, 0, Date.now())).toEqual(["worker"]);
+    expect(reapDeadAgentRecords(TEST_HERE, d, 0, Date.now())).toEqual(["worker"]);
     expect(agentView(d, "worker")).toBeNull();
     expect(listTasks(d).map((task) => task.id)).toEqual([]);
   });
@@ -48,7 +49,7 @@ describe("reap drops a dead agent's settled work", () => {
     seedLiveProcess(d, "boss");
     enqueueTask(d, { createdAt: Date.now(), id: "waiting", text: "t", opts: {}, enqueuedBy: "worker", scopePackId: "boss" });
 
-    expect(reapDeadAgentRecords(d, 0, Date.now())).toEqual([]);
+    expect(reapDeadAgentRecords(TEST_HERE, d, 0, Date.now())).toEqual([]);
     expect(agentView(d, "worker")).not.toBeNull();
     expect(listTasks(d).map((task) => task.id)).toEqual(["waiting"]);
   });
@@ -59,7 +60,7 @@ describe("reap drops a dead agent's settled work", () => {
     chooseOrchGrants(d);
     const request = testGuard(d).request(action("open"), "worker", false);
     testGuard(d).approve(request.id);
-    expect(reapDeadAgentRecords(d, 0, Date.now())).toEqual(["worker"]);
+    expect(reapDeadAgentRecords(TEST_HERE, d, 0, Date.now())).toEqual(["worker"]);
     expect(testGuard(d).gate(action("open"), null).granted).toBe(true);
   });
 });

@@ -9,10 +9,10 @@ import { closeAllStores, drainWrites } from "../src/store/connection.ts";
 import { recordAgentStatus } from "../src/presence/store.ts";
 import { ensurePresenceAgentDir } from "../src/presence/history.ts";
 import { mintAgentId } from "../src/shared/agent-id.ts";
-import { hostIdentity } from "../src/hosts/identity.ts";
 import { recordingLogger } from "./helpers/logger.ts";
 import { removeTempDir, tempOrchDir } from "./helpers/tempdir.ts";
 import type { OrchDir } from "../src/types/core.ts";
+import { TEST_HERE, TEST_HOST } from "./helpers/host.ts";
 
 const dirs: OrchDir[] = [];
 afterEach(() => {
@@ -30,10 +30,10 @@ function storeWithAgent(): { orchDir: OrchDir; key: string } {
   const orchDir = tempOrchDir("orch-agent-read-");
   dirs.push(orchDir);
   const key = mintAgentId();
-  registerSpawnedAgent(orchDir, {
+  registerSpawnedAgent(TEST_HERE, orchDir, {
     now: Date.now(),
     form: "tui", key, harnessId: "pi", placed: false, cwd: orchDir, project: null, name: "reader", model: "test", spawner: null,
-    process: { host: hostIdentity().id, pid: process.pid, startToken: `agent-read-${key}` }, 
+    process: { host: TEST_HOST.id, pid: process.pid, startToken: `agent-read-${key}` }, 
   });
   return { orchDir, key };
 }
@@ -55,18 +55,18 @@ function piSession(orchDir: OrchDir, key: string): string {
 describe("reading an agent from the store that holds it", () => {
   test("answers the settled result of the dispatch the agent's status names", () => {
     const { orchDir, key } = storeWithAgent();
-    recordAgentStatus(orchDir, placeHere(orchDir, key), { state: "done", dispatchId: "read-dispatch-1" }, Date.now());
+    recordAgentStatus(TEST_HERE, orchDir, placeHere(TEST_HERE, orchDir, key), { state: "done", dispatchId: "read-dispatch-1" }, Date.now());
     upsertRun(orchDir, { dispatchId: "read-dispatch-1", agentKey: key, state: "done", startedAt: Date.now(), result: "settled text" });
     drainWrites(orchDir);
-    expect(readAgentResult(orchDir, placeHere(orchDir, key), logger)).toEqual({ kind: "found", source: "dispatch", payload: "settled text" });
+    expect(readAgentResult(TEST_HERE, orchDir, placeHere(TEST_HERE, orchDir, key), logger)).toEqual({ kind: "found", source: "dispatch", payload: "settled text" });
   });
 
   test("says a running dispatch has not settled, naming the agent", () => {
     const { orchDir, key } = storeWithAgent();
-    recordAgentStatus(orchDir, placeHere(orchDir, key), { state: "working", dispatchId: "read-dispatch-2" }, Date.now());
+    recordAgentStatus(TEST_HERE, orchDir, placeHere(TEST_HERE, orchDir, key), { state: "working", dispatchId: "read-dispatch-2" }, Date.now());
     upsertRun(orchDir, { dispatchId: "read-dispatch-2", agentKey: key, state: "working", startedAt: Date.now() });
     drainWrites(orchDir);
-    const lookup = readAgentResult(orchDir, placeHere(orchDir, key), logger);
+    const lookup = readAgentResult(TEST_HERE, orchDir, placeHere(TEST_HERE, orchDir, key), logger);
     expect(lookup.kind).toBe("missing");
     if (lookup.kind === "missing") expect(lookup.reason).toContain("has not settled (working)");
     if (lookup.kind === "missing") expect(lookup.reason).toContain("orch runs reader");
@@ -76,24 +76,24 @@ describe("reading an agent from the store that holds it", () => {
     const history = storeWithAgent();
     upsertRun(history.orchDir, { dispatchId: "read-history-1", agentKey: history.key, state: "done", startedAt: Date.now(), result: "from history" });
     drainWrites(history.orchDir);
-    expect(readAgentResult(history.orchDir, placeHere(history.orchDir, history.key), logger)).toEqual({ kind: "found", source: "presence", payload: "from history" });
+    expect(readAgentResult(TEST_HERE, history.orchDir, placeHere(TEST_HERE, history.orchDir, history.key), logger)).toEqual({ kind: "found", source: "presence", payload: "from history" });
 
     const session = storeWithAgent();
-    recordAgentStatus(session.orchDir, placeHere(session.orchDir, session.key), { state: "done", sessionPath: piSession(session.orchDir, session.key) }, Date.now());
-    const lookup = readAgentResult(session.orchDir, placeHere(session.orchDir, session.key), logger);
+    recordAgentStatus(TEST_HERE, session.orchDir, placeHere(TEST_HERE, session.orchDir, session.key), { state: "done", sessionPath: piSession(session.orchDir, session.key) }, Date.now());
+    const lookup = readAgentResult(TEST_HERE, session.orchDir, placeHere(TEST_HERE, session.orchDir, session.key), logger);
     expect(lookup).toMatchObject({ kind: "found", source: "session", payload: { text: "final answer" } });
   });
 
   test("an agent with nothing to report is missing, never empty", () => {
     const { orchDir, key } = storeWithAgent();
-    expect(readAgentResult(orchDir, placeHere(orchDir, key), logger)).toMatchObject({ kind: "missing" });
+    expect(readAgentResult(TEST_HERE, orchDir, placeHere(TEST_HERE, orchDir, key), logger)).toMatchObject({ kind: "missing" });
   });
 
   test("a tail keeps the last entries asked for and the session path", () => {
     const { orchDir, key } = storeWithAgent();
     const sessionPath = piSession(orchDir, key);
-    recordAgentStatus(orchDir, placeHere(orchDir, key), { state: "done", sessionPath }, Date.now());
-    const lookup = readAgentTail(orchDir, placeHere(orchDir, key), 2, logger);
+    recordAgentStatus(TEST_HERE, orchDir, placeHere(TEST_HERE, orchDir, key), { state: "done", sessionPath }, Date.now());
+    const lookup = readAgentTail(TEST_HERE, orchDir, placeHere(TEST_HERE, orchDir, key), 2, logger);
     if (lookup.kind !== "found") throw new Error(`expected a session, got: ${lookup.reason}`);
     expect(lookup.sessionPath).toBe(sessionPath);
     expect(lookup.view.entries?.map((entry) => entry.text ?? entry.toolCalls?.[0]?.name)).toEqual(["bash", "final answer"]);
@@ -101,6 +101,6 @@ describe("reading an agent from the store that holds it", () => {
 
   test("a tail of an agent with no session file is missing", async () => {
     const { orchDir, key } = storeWithAgent();
-    expect(await readAgent({ orchDir, logger, held: () => noneHeld }, placeHere(orchDir, key), { kind: "tail", lines: 5 })).toMatchObject({ kind: "tail", lookup: { kind: "missing" } });
+    expect(await readAgent(TEST_HERE, { orchDir, logger, held: () => noneHeld }, placeHere(TEST_HERE, orchDir, key), { kind: "tail", lines: 5 })).toMatchObject({ kind: "tail", lookup: { kind: "missing" } });
   });
 });

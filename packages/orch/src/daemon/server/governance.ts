@@ -28,11 +28,11 @@ export function stampGovernance<P extends Governance>(state: DaemonState, params
   const credential = params.caller;
   if (credential === undefined) throw new Error("a governed write must carry the caller's credential: orchd stamps who it comes from, and a client never says it.");
   const directory = state.directory;
-  const kind = callerKindOf(directory, credential);
+  const kind = callerKindOf(state.services.here, directory, credential);
   if (params.steal === true && kind !== "operator") throw operatorOnly("--steal");
   if (params.crossSpace === true && kind !== "operator") throw operatorOnly("--space");
   const stamped = withoutActor(params);
-  const actor = selfIdentityOf(directory, credential)?.id ?? null;
+  const actor = selfIdentityOf(state.services.here, directory, credential)?.id ?? null;
   if (actor === null) return stamped;
   stamped.actor = actor;
   const space = spaceOfAgent(directory, actor);

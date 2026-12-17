@@ -84,12 +84,12 @@ function reviewTarget(key: string, branch: string, prefix: string): string {
 /** Every finished agent's branch that is ahead of its base. A worktree that cannot be read, or
  *  is on a host orch cannot reach now, is not reviewable. */
 export async function reviewsOf(state: DaemonState): Promise<ResultOf<"reviews">> {
-  const presence = indexPresenceById(loadPresence(state.directory).values());
+  const presence = indexPresenceById(loadPresence(state.services.here, state.directory).values());
   const reviews: ReviewItem[] = [];
   for (const view of agentViews(state.directory)) {
     const prefix = agentSettings(state, view.id).worktrees.branch_prefix;
     // A worktree is read where its agent runs; one on a linked host is not made yet.
-    const here = hereAgentIfAny(state.directory, view.id);
+    const here = hereAgentIfAny(state.services.here, state.directory, view.id);
     const worktree = here === null ? null : worktreeOf(state.directory, here);
     const entry = presence.get(view.id);
     // Closing a finished agent is the normal end of its turn; its branch still waits for review.
@@ -136,6 +136,6 @@ export async function agentWorktree(state: DaemonState, params: ParamsOf<"agent-
 export function peerWorktreeHandler(state: DaemonState): RpcHandler<"peer-worktree"> {
   return (params, _emit, context) => {
     requireOriginPeer(state.directory, context, params.key);
-    return actOnWorktreeHere(state.directory, agentSettings(state, params.key).worktrees, placeHere(state.directory, params.key), params.action, state.services.machine.getenv);
+    return actOnWorktreeHere(state.directory, agentSettings(state, params.key).worktrees, placeHere(state.services.here, state.directory, params.key), params.action, state.services.machine.getenv);
   };
 }

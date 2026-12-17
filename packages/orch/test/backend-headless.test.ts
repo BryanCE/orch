@@ -16,6 +16,7 @@ import { processStartToken } from "../src/process-identity.ts";
 import { observedHere } from "../src/local-process.ts";
 import { until } from "./helpers/until.ts";
 import { rejection } from "./helpers/rejection.ts";
+import { TEST_HERE } from "./helpers/host.ts";
 
 const originalOrchDir = process.env.ORCH_DIR;
 const originalAgentKey = process.env[LAUNCH_ENV];
@@ -89,7 +90,7 @@ describe("HeadlessBackend", () => {
       expect((await rejection(backend.spawn(fakeAdapter, { project: "/fleet/project", form: "oneshot", key: "fake-promptless", prompt, orchDir: testOrchDir }))).message)
         .toMatch(/no prompt/);
     }
-    expect(hereAgentIfAny(testOrchDir, "fake-promptless")).toBeNull();
+    expect(hereAgentIfAny(TEST_HERE, testOrchDir, "fake-promptless")).toBeNull();
   });
 
   test("spawns a detached process and records its handle", async () => {
@@ -110,7 +111,7 @@ describe("HeadlessBackend", () => {
     expect(JSON.parse(view?.environment.handle ?? "null")).toEqual({ pid: handle.pid, key });
     expect(fs.existsSync(path.join(testOrchDir, "logs"))).toBe(true);
     expect(fs.existsSync(path.join(testOrchDir, "logs", `${key}.log`))).toBe(true);
-    expect(backend.handleLookup.handleFor(placeHere(testOrchDir, key), testOrchDir)).toEqual({ pid: handle.pid, key, alive: true });
+    expect(backend.handleLookup.handleFor(placeHere(TEST_HERE, testOrchDir, key), testOrchDir)).toEqual({ pid: handle.pid, key, alive: true });
     expect((JSON.parse(fs.readFileSync(path.join(testOrchDir, "agents", key, "status.json"), "utf8")) as { key: string }).key).toBe(key);
   }, 30000);
 

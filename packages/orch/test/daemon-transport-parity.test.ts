@@ -9,6 +9,7 @@ import type { RpcServer } from "../src/types/daemon.ts";
 import { isRecord } from "../src/util.ts";
 import type { OrchDir } from "../src/types/core.ts";
 import { stubRpcHandlers } from "./helpers/rpc-handlers.ts";
+import { TEST_HERE } from "./helpers/host.ts";
 
 /**
  * ONE MECHANISM on both transports; TCP is a FALLBACK, never a client class.
@@ -33,7 +34,7 @@ async function start(): Promise<{ server: RpcServer; orchDir: OrchDir; token: st
   // A companion loopback port, which orch binds on its own only where a client
   // cannot dial the unix socket (Windows). Requesting it here is what makes the
   // two transports comparable at all — it is not what makes TCP a client class.
-  const server = await startRpcServer(orchDir, stubRpcHandlers(), { now: Date.now, tcpPort: 0, logger: recordingLogger().logger });
+  const server = await startRpcServer(TEST_HERE, orchDir, stubRpcHandlers(), { now: Date.now, tcpPort: 0, logger: recordingLogger().logger });
   servers.push(server);
   return { server, orchDir, token: readFileSync(endpointPaths(orchDir).token, "utf8").trim() };
 }

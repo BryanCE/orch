@@ -1,6 +1,5 @@
 import { afterEach, describe, expect, test } from "bun:test";
 import { sql } from "drizzle-orm";
-import { hostIdentity } from "../src/hosts/identity.ts";
 import { orchDirAt } from "../src/orch-dir.ts";
 import { ancestorPids, processStartToken } from "../src/process-identity.ts";
 import { readMail, messageLanding } from "../src/daemon/server/mail.ts";
@@ -23,6 +22,7 @@ import { testServices } from "./helpers/services.ts";
 import type { PeerOrch } from "../src/protocol/shapes/machine.ts";
 import type { OrchDir } from "../src/types/core.ts";
 import type { CallerCredential } from "../src/protocol/shapes/caller.ts";
+import { TEST_HERE, TEST_HOST } from "./helpers/host.ts";
 
 const dirs: OrchDir[] = [];
 const savedOrchDir: OrchDir | undefined = process.env.ORCH_DIR === undefined ? undefined : orchDirAt(process.env.ORCH_DIR);
@@ -54,7 +54,7 @@ function send(directory: OrchDir, actor: string, target: string, text: string) {
 
 /** Pair two leads the way `orch orchs pair` does: as the human. */
 function pair(directory: OrchDir, one: string, other: string): void {
-  pairOrchs(directory, Date.now(), { caller: operatorCaller(directory), orchs: [one, other] });
+  pairOrchs(TEST_HERE, directory, Date.now(), { caller: operatorCaller(directory), orchs: [one, other] });
 }
 
 /** A live process above the runner's parent: a lead runs there, so the runner and its parent,
@@ -70,7 +70,7 @@ function seedSession(directory: OrchDir, harnessId: string, sessionToken: string
   const pid = options.pid ?? leadPid();
   return getOrCreateSessionAgent(directory, {
     pid, startToken: (pid === DEAD_PID ? undefined : processStartToken(pid)) ?? "dead", sessionToken, harnessId,
-    cwd: options.cwd ?? process.cwd(), label: `${harnessId} session`, host: hostIdentity(), now: Date.now(),
+    cwd: options.cwd ?? process.cwd(), label: `${harnessId} session`, host: TEST_HOST, now: Date.now(),
     ...(options.spawnedBy === undefined ? {} : { spawnedBy: options.spawnedBy }),
   }).id;
 }
@@ -157,14 +157,14 @@ describe("where messages between two leading orchs land", () => {
     const directory = fixture();
     const { web, api } = orchInPane(directory, false);
 
-    expect(await messageLanding(directory, mail("events"), web, placeHere(directory, api), true)).toBe("events");
+    expect(await messageLanding(directory, mail("events"), web, placeHere(TEST_HERE, directory, api), true)).toBe("events");
   });
 
   test("goes to the monitor while the human is in the other orch's pane and it watches", async () => {
     const directory = fixture();
     const { web, api, backend } = orchInPane(directory, true);
 
-    const landing = await withRegisteredBackendAsync(backend, () => messageLanding(directory, mail("prompt-unless-focused"), web, placeHere(directory, api), true));
+    const landing = await withRegisteredBackendAsync(backend, () => messageLanding(directory, mail("prompt-unless-focused"), web, placeHere(TEST_HERE, directory, api), true));
 
     expect(landing).toBe("events");
   });
@@ -173,7 +173,7 @@ describe("where messages between two leading orchs land", () => {
     const directory = fixture();
     const { web, api, backend } = orchInPane(directory, true);
 
-    const landing = await withRegisteredBackendAsync(backend, () => messageLanding(directory, mail("prompt-unless-focused"), web, placeHere(directory, api), false));
+    const landing = await withRegisteredBackendAsync(backend, () => messageLanding(directory, mail("prompt-unless-focused"), web, placeHere(TEST_HERE, directory, api), false));
 
     expect(landing).toBe("prompt");
   });
@@ -182,7 +182,7 @@ describe("where messages between two leading orchs land", () => {
     const directory = fixture();
     const { web, api, backend } = orchInPane(directory, false);
 
-    const landing = await withRegisteredBackendAsync(backend, () => messageLanding(directory, mail("prompt-unless-focused"), web, placeHere(directory, api), true));
+    const landing = await withRegisteredBackendAsync(backend, () => messageLanding(directory, mail("prompt-unless-focused"), web, placeHere(TEST_HERE, directory, api), true));
 
     expect(landing).toBe("prompt");
   });
@@ -199,9 +199,9 @@ describe("readMail", () => {
     const { id } = await send(directory, web, api, text);
     const code = id.split("-")[0] ?? id;
 
-    expect(readMail(directory, credentialOf("codex", "tok-api"), code)).toEqual({ id, text });
-    expect(readMail(directory, credentialOf("claude", "tok-web"), code).text).toBe(text);
-    expect(() => readMail(directory, credentialOf("pi", "tok-other"), code)).toThrow(`no message ${code} to or from you`);
+    expect(readMail(TEST_HERE, directory, credentialOf("codex", "tok-api"), code)).toEqual({ id, text });
+    expect(readMail(TEST_HERE, directory, credentialOf("claude", "tok-web"), code).text).toBe(text);
+    expect(() => readMail(TEST_HERE, directory, credentialOf("pi", "tok-other"), code)).toThrow(`no message ${code} to or from you`);
   });
 });
 
@@ -216,10 +216,10 @@ describe("peerOrchs", () => {
     pair(directory, caller, peer);
     pair(directory, caller, dead);
 
-    const orchs = peerOrchs(directory, credentialOf("claude", "tok-caller"));
+    const orchs = peerOrchs(TEST_HERE, directory, credentialOf("claude", "tok-caller"));
 
     expect(orchs.map((orch) => orch.id)).toEqual([peer]);
-    expect(orchs[0]).toMatchObject({ harness: "codex", cwd: "/work/billing", host: hostIdentity().name });
+    expect(orchs[0]).toMatchObject({ harness: "codex", cwd: "/work/billing", host: TEST_HOST.name });
   });
 
   test("lists every live leading orch for the human", () => {
@@ -227,7 +227,7 @@ describe("peerOrchs", () => {
     const web = seedSession(directory, "claude", "tok-web");
     const api = seedSession(directory, "codex", "tok-api");
 
-    expect(peerOrchs(directory, operatorCaller(directory)).map((orch) => orch.id).sort()).toEqual([web, api].sort());
+    expect(peerOrchs(TEST_HERE, directory, operatorCaller(directory)).map((orch) => orch.id).sort()).toEqual([web, api].sort());
   });
 
   test("refuses a caller that is not a leading orch", () => {
@@ -236,7 +236,7 @@ describe("peerOrchs", () => {
     const nested = seedSession(directory, "codex", "tok-nested", { spawnedBy: orch });
 
     expect(rowOf(directory, nested).kind).toBe("session");
-    expect(() => peerOrchs(directory, credentialOf("codex", "tok-nested")))
+    expect(() => peerOrchs(TEST_HERE, directory, credentialOf("codex", "tok-nested")))
       .toThrow("only a leading orch, a harness session a human started, may reach other orchs");
   });
 });
@@ -247,7 +247,7 @@ describe("pairing leading orchs", () => {
     const web = seedSession(directory, "claude", "tok-web");
     const api = seedSession(directory, "codex", "tok-api");
 
-    expect(() => pairOrchs(directory, Date.now(), { caller: credentialOf("claude", "tok-web"), orchs: [web, api] }))
+    expect(() => pairOrchs(TEST_HERE, directory, Date.now(), { caller: credentialOf("claude", "tok-web"), orchs: [web, api] }))
       .toThrow("orch orchs pair is the human's to run, from their own terminal.");
   });
 
@@ -266,10 +266,10 @@ describe("pairing leading orchs", () => {
     const api = seedSession(directory, "codex", "tok-api");
     pair(directory, web, api);
 
-    unpairOrchs(directory, { caller: operatorCaller(directory), orchs: [api, web] });
+    unpairOrchs(TEST_HERE, directory, { caller: operatorCaller(directory), orchs: [api, web] });
 
     expect((await rejection(send(directory, web, api, "hello"))).message).toContain("is not paired with you");
-    expect(() => unpairOrchs(directory, { caller: operatorCaller(directory), orchs: [web, api] })).toThrow("are not paired");
+    expect(() => unpairOrchs(TEST_HERE, directory, { caller: operatorCaller(directory), orchs: [web, api] })).toThrow("are not paired");
   });
 });
 

@@ -6,7 +6,6 @@ import { homeDir } from "../../../shared/home.ts";
 import { requireOperator } from "../../../policy/caller.ts";
 import { orchPublicKey, scanHostKeys, trustHostKeys } from "../../../hosts/keys.ts";
 import { announcesWindows, authorizeArgv, authorizeStep } from "../../../hosts/authorize.ts";
-import { hostIdentity } from "../../../hosts/identity.ts";
 import { attachHeld } from "./screen.ts";
 import type { RpcHandler } from "../../../types/daemon.ts";
 import type { HeldTerminal, PtyExit } from "../../../types/pty.ts";
@@ -17,20 +16,20 @@ import type { DaemonState } from "../state.ts";
 const HOST_ADD = "orch host add, which decides which machines orch may reach,";
 
 export async function scanHost(state: DaemonState, params: ParamsOf<"host-scan">): Promise<ResultOf<"host-scan">> {
-  requireOperator(state.directory, params.caller, HOST_ADD);
+  requireOperator(state.services.here, state.directory, params.caller, HOST_ADD);
   const scan = await scanHostKeys(params.host, state.services.settings.current().links);
   return { keys: [...scan.keys], windows: announcesWindows(scan.banner) };
 }
 
 export async function trustHost(state: DaemonState, params: ParamsOf<"host-trust">): Promise<ResultOf<"host-trust">> {
-  requireOperator(state.directory, params.caller, HOST_ADD);
+  requireOperator(state.services.here, state.directory, params.caller, HOST_ADD);
   await trustHostKeys(state.directory, params.host, state.services.settings.current().links, params.keys);
   return { ok: true };
 }
 
 export async function hostKey(state: DaemonState, params: ParamsOf<"host-key">): Promise<ResultOf<"host-key">> {
-  const publicKey = await orchPublicKey(state.directory, state.services.settings.current().links);
-  return { publicKey, ...authorizeStep(params.host, publicKey, hostIdentity().id) };
+  const publicKey = await orchPublicKey(state.services.here, state.directory, state.services.settings.current().links);
+  return { publicKey, ...authorizeStep(params.host, publicKey, state.services.here.host.id) };
 }
 
 function loginEnded(exit: PtyExit): string {
@@ -41,15 +40,15 @@ function loginEnded(exit: PtyExit): string {
 export function authorizeHostHandler(state: DaemonState): RpcHandler<"host-authorize"> {
   return async (params, _emit, context) => {
     if (context.peer !== undefined) throw new Error("a linked host's orchd never adds a host");
-    requireOperator(state.directory, params.caller, HOST_ADD);
+    requireOperator(state.services.here, state.directory, params.caller, HOST_ADD);
     const settings = state.services.settings.current();
     const links = settings.links;
-    const publicKey = await orchPublicKey(state.directory, links);
+    const publicKey = await orchPublicKey(state.services.here, state.directory, links);
     const held = state.held;
     const key = params.key;
     await held.start(key, {
       file: links.ssh_command,
-      args: authorizeArgv(state.directory, params.host, links, publicKey, hostIdentity().id),
+      args: authorizeArgv(state.directory, params.host, links, publicKey, state.services.here.host.id),
       cwd: homeDir(),
       env: state.services.machine.environ(),
     });

@@ -15,6 +15,7 @@ import { seedStatus } from "./helpers/presence.ts";
 import { stubRpcHandlers } from "./helpers/rpc-handlers.ts";
 import { recordingLogger } from "./helpers/logger.ts";
 import { removeTempDir, tempOrchDir } from "./helpers/tempdir.ts";
+import { TEST_HERE } from "./helpers/host.ts";
 
 const dirs: OrchDir[] = [];
 const servers: RpcServer[] = [];
@@ -25,7 +26,7 @@ function awaitPushes(dir: OrchDir, params: ParamsOf<"await-pushes">): Promise<Re
 }
 
 async function start(dir: OrchDir, onBridgeAttached?: (key: string) => void): Promise<RpcServer> {
-  const server = await startRpcServer(dir, stubRpcHandlers(), { now: Date.now, logger: recordingLogger().logger, onBridgeAttached });
+  const server = await startRpcServer(TEST_HERE, dir, stubRpcHandlers(), { now: Date.now, logger: recordingLogger().logger, onBridgeAttached });
   servers.push(server);
   return server;
 }
@@ -56,7 +57,7 @@ describe("await-pushes", () => {
     const key = mintAgentId();
     seedStatus(dir, key, { agent: "claude", pid: process.pid, state: "working" });
     const delivery: BridgeDelivery = { id: "open-delivery", message: { action: "dispatch", text: "hello" } };
-    await start(dir, (attached) => pushToLink(placeHere(dir, attached), delivery));
+    await start(dir, (attached) => pushToLink(placeHere(TEST_HERE, dir, attached), delivery));
     expect(await awaitPushes(dir, { attach: { key }, waitMs: 1_000 })).toEqual({ place: null, deliveries: [delivery], monitor: [] });
   });
 

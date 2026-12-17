@@ -1,6 +1,6 @@
 import { execFileSync } from "node:child_process";
 import { lstatSync, readdirSync, readFileSync, readlinkSync, rmSync, writeFileSync } from "node:fs";
-import { homedir } from "node:os";
+import { homedir, hostname } from "node:os";
 import { dirname, join, sep, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 import { envOrchDir } from "../src/orch-dir.ts";
@@ -10,6 +10,11 @@ import { provenDaemonPid, terminateDaemon } from "../src/daemon/client/process.t
 import { assertStoreRecreatable } from "../src/store/connection.ts";
 import { pidAlive } from "../src/util.ts";
 import { packagedSkillNames, resolveSkillRoot } from "../src/setup/skills.ts";
+import { readHere } from "../src/hosts/identity.ts";
+import { detectHost } from "../src/host.ts";
+
+/** This machine, read once: this script is its own root. */
+const HERE = readHere(detectHost((name) => process.env[name]), hostname());
 
 // `bun reset` erases every artifact an orch install writes, so the next
 // build + install runs the first-time-user flow instead of half-adopting a
@@ -241,7 +246,7 @@ function storeRemoval(): WipeStep | null {
     describe: step.describe,
     execute: async () => {
       if (orchdAlive()) throw new Error(`refusing to remove ${ORCH_DIR} while orchd still runs; stop it and retry`);
-      assertStoreRecreatable((name) => process.env[name], ORCH_DIR);
+      assertStoreRecreatable(HERE, (name) => process.env[name], ORCH_DIR);
       await step.execute();
     },
   };

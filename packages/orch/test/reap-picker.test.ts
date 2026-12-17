@@ -1,4 +1,3 @@
-import { hostIdentity } from "../src/hosts/identity.ts";
 import type { OrchDir } from "../src/types/core.ts";
 import { afterEach, describe, expect, test } from "bun:test";
 
@@ -18,6 +17,7 @@ import { errorMessage } from "../src/util.ts";
 import { testServices } from "./helpers/services.ts";
 import { captureStdout } from "./helpers/stdout.ts";
 import { operatorDir } from "./helpers/agent.ts";
+import { TEST_HOST } from "./helpers/host.ts";
 
 const directories: OrchDir[] = [];
 const servers: RpcServer[] = [];
@@ -90,7 +90,7 @@ describe("cmdReap", () => {
     directories.push(directory);
     ensureHarness(directory, "pi", "pi", 1);
     const dead = mintAgentId();
-    insertAgent(directory, { host: hostIdentity(), id: dead, name: "dead", spawnedBy: null, harnessId: "pi", cwd: directory, createdAt: 2 });
+    insertAgent(directory, { host: TEST_HOST, id: dead, name: "dead", spawnedBy: null, harnessId: "pi", cwd: directory, createdAt: 2 });
     process.env.ORCH_DIR = directory;
     delete process.env[LAUNCH_ENV];
     const services = await servedServices({ orchDir: directory, settings: { enabled: { adapters: ["pi"], backends: ["headless"] }, defaults: { adapter: "pi", backend: "headless" } } }, servers);

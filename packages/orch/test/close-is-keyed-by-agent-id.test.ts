@@ -20,6 +20,7 @@ import { endProcess } from "../src/store/interval-rows.ts";
 import { servedServices } from "./helpers/daemon-state.ts";
 import { captureCommand } from "./helpers/stdout.ts";
 import type { RpcServer } from "../src/types/daemon.ts";
+import { TEST_HERE } from "./helpers/host.ts";
 
 /**
  * `orch close --all`, run from a plain shell,
@@ -87,7 +88,7 @@ function seedLiveAgent(dir: OrchDir, key: string, handle?: string, name = key): 
     adapter: "pi", backend: "headless", space: "space00001", name, owner: operator,
     ...(handle === undefined ? {} : { handle }),
   }, dir);
-  endProcess(dir, placeHere(dir, key), Date.now());
+  endProcess(dir, placeHere(TEST_HERE, dir, key), Date.now());
   const agentDir = join(dir, "agents", key);
   mkdirSync(agentDir, { recursive: true });
   writeFileSync(join(agentDir, "status.json"), JSON.stringify({

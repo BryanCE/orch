@@ -8,12 +8,13 @@ import type { CheckResult } from "../../src/types/doctor.ts";
 import type { PipesProvider } from "../../src/types/pipes.ts";
 import { fakePipes } from "./fake-pipes.ts";
 import { offline } from "./registry.ts";
+import { TEST_HERE } from "./host.ts";
 
 /** runDoctor with no socket bound, on the settings files the test wrote under `orchDir`: doctor
  *  tests exercise the runner, never the logger or a live orchd. Bindings start on fake pipes
  *  unless a test supplies its own. */
 export function runTestDoctor(orchDir: OrchDir, pipes: PipesProvider = fakePipes().provider, project: string = dirname(orchDir)): Promise<CheckResult[]> {
   const services = createServices({ machine: machineFromProcess(), orchDir });
-  const daemon = daemonServicesOf(services, NO_MODELS);
-  return runDoctor({ ...daemon, socket: null, pipes, project, fetcher: offline });
+  const daemon = daemonServicesOf(services, NO_MODELS, TEST_HERE);
+  return runDoctor(TEST_HERE, { ...daemon, socket: null, pipes, project, fetcher: offline });
 }

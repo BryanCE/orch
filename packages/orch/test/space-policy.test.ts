@@ -1,5 +1,4 @@
 import { placeHere } from "../src/process-place.ts";
-import { hostIdentity } from "../src/hosts/identity.ts";
 import { afterEach, describe, expect, test } from "bun:test";
 import { PRESENCE_SCHEMA } from "../src/presence/schema.ts";
 import { mkdirSync, writeFileSync } from "node:fs";
@@ -21,6 +20,7 @@ import { testServices } from "./helpers/services.ts";
 import { orchDirAt } from "../src/orch-dir.ts";
 
 import type { OrchDir } from "../src/types/core.ts";
+import { TEST_HERE, TEST_HOST } from "./helpers/host.ts";
 /**
  * The space an agent is in is ENVIRONMENT, composed onto its own timeline. It is
  * never a segment of an identity key, and an agent that
@@ -56,23 +56,23 @@ function placeAgent(
   options: { plexer?: string; space?: string; handle?: string } = {},
 ): string {
   const id = mintAgentId();
-  insertAgent(directory, { host: hostIdentity(), id, spawnedBy: null, harnessId: "pi", cwd: directory, name: id, createdAt: 1 });
+  insertAgent(directory, { host: TEST_HOST, id, spawnedBy: null, harnessId: "pi", cwd: directory, name: id, createdAt: 1 });
   if (options.plexer !== undefined) {
     ensurePlexer(directory, options.plexer, options.plexer, 1);
-    setAgentPlexer(directory, placeHere(directory, id), options.plexer);
+    setAgentPlexer(directory, placeHere(TEST_HERE, directory, id), options.plexer);
   }
   if (options.space !== undefined) {
     ensureSpaceRow(directory, options.space);
     setSpace(directory, id, 1, options.space);
   }
-  if (options.handle !== undefined) setHandle(directory, placeHere(directory, id), 1, options.handle);
+  if (options.handle !== undefined) setHandle(directory, placeHere(TEST_HERE, directory, id), 1, options.handle);
   return id;
 }
 
 /** An agent whose cwd is a specific repo root, optionally in a space. */
 function placeAgentIn(directory: OrchDir, cwd: string, space?: string): string {
   const id = mintAgentId();
-  insertAgent(directory, { host: hostIdentity(), id, spawnedBy: null, harnessId: "pi", cwd, name: id, createdAt: 1 });
+  insertAgent(directory, { host: TEST_HOST, id, spawnedBy: null, harnessId: "pi", cwd, name: id, createdAt: 1 });
   if (space !== undefined) {
     ensureSpaceRow(directory, space);
     setSpace(directory, id, 1, space);
@@ -106,7 +106,7 @@ describe("a space is user-created, and absence falls back to the repo root", () 
   test("placing an agent in a space nobody created is refused, not minted", () => {
     const dir = storeDir("orch-space-a7-mint-");
     const id = mintAgentId();
-    insertAgent(dir, { host: hostIdentity(), id, spawnedBy: null, harnessId: "pi", cwd: dir, name: id, createdAt: 1 });
+    insertAgent(dir, { host: TEST_HOST, id, spawnedBy: null, harnessId: "pi", cwd: dir, name: id, createdAt: 1 });
     // Creating a space is a statement the user makes ("these belong together").
     // An INSERT OR IGNORE behind a spawn makes every typo a new space and every
     // plexer coordinate a space name — which is how `wF` got shown as one.
@@ -121,7 +121,7 @@ describe("a space is user-created, and absence falls back to the repo root", () 
     const one = placeAgentIn(dir, repo);
     const two = placeAgentIn(dir, repo);
     expect(spaceOf(dir, one)).toBeNull();
-    expect(checkWall(dir, one, two, { crossSpace: false })).toEqual({ allowed: true });
+    expect(checkWall(TEST_HERE, dir, one, two, { crossSpace: false })).toEqual({ allowed: true });
   });
 
   test("two unspaced agents in DIFFERENT repo roots cannot", () => {
@@ -133,10 +133,10 @@ describe("a space is user-created, and absence falls back to the repo root", () 
     const theirs = placeAgentIn(dir, there);
     // With no space set the boundary is the repo root: unspaced is NOT a
     // wildcard that reaches every agent on the machine.
-    expect(checkWall(dir, mine, theirs, { crossSpace: false }).allowed).toBe(false);
+    expect(checkWall(TEST_HERE, dir, mine, theirs, { crossSpace: false }).allowed).toBe(false);
     // Creating a space is what widens the wall past a single repo, so the
     // deliberate override still works.
-    expect(checkWall(dir, mine, theirs, { crossSpace: true })).toEqual({ allowed: true });
+    expect(checkWall(TEST_HERE, dir, mine, theirs, { crossSpace: true })).toEqual({ allowed: true });
   });
 
   test("an agent placed in no space reports none, even inside a plexer workspace", async () => {
@@ -152,7 +152,7 @@ describe("a space is user-created, and absence falls back to the repo root", () 
     }));
     process.env.ORCH_DIR = orchDir;
 
-    const entity = (await buildEntities(orchDir, testServices({ orchDir, settings: {} }).settings.current())).find((candidate) => candidate.key === id)!;
+    const entity = (await buildEntities(TEST_HERE, orchDir, testServices({ orchDir, settings: {} }).settings.current())).find((candidate) => candidate.key === id)!;
     expect(entitySpace(orchDir, entity)).toBeNull();
     expect(JSON.stringify(entity)).not.toContain("\"space\":\"wF");
   });
@@ -181,7 +181,7 @@ describe("a space is user-created, and absence falls back to the repo root", () 
     const server = placeAgentIn(dir, repo, "server");
     const client = placeAgentIn(dir, repo, "client");
     // Same repo, different spaces: the space is the boundary the user drew.
-    expect(checkWall(dir, server, client, { crossSpace: false }).allowed).toBe(false);
+    expect(checkWall(TEST_HERE, dir, server, client, { crossSpace: false }).allowed).toBe(false);
   });
 });
 
@@ -232,11 +232,11 @@ describe("space policy", () => {
     const headless = placeAgent(dir, { plexer: "headless", space: "shared", handle: "1" });
     const tmux = placeAgent(dir, { plexer: "tmux", space: "shared", handle: "%5" });
 
-    expect(checkWall(dir, wdFirst, wdSecond, { crossSpace: false }).allowed).toBe(true);
-    expect(checkWall(dir, w1, w2, { crossSpace: false }).allowed).toBe(false);
-    expect(checkWall(dir, w1, w2, { crossSpace: true }).allowed).toBe(true);
-    expect(checkWall(dir, null, w2, { crossSpace: false }).allowed).toBe(true);
-    expect(checkWall(dir, headless, tmux, { crossSpace: false }).allowed).toBe(true);
+    expect(checkWall(TEST_HERE, dir, wdFirst, wdSecond, { crossSpace: false }).allowed).toBe(true);
+    expect(checkWall(TEST_HERE, dir, w1, w2, { crossSpace: false }).allowed).toBe(false);
+    expect(checkWall(TEST_HERE, dir, w1, w2, { crossSpace: true }).allowed).toBe(true);
+    expect(checkWall(TEST_HERE, dir, null, w2, { crossSpace: false }).allowed).toBe(true);
+    expect(checkWall(TEST_HERE, dir, headless, tmux, { crossSpace: false }).allowed).toBe(true);
   });
 
   test("scopes agents to the current space", () => {
@@ -260,7 +260,7 @@ describe("space policy", () => {
     const rawOrchDir = process.env.ORCH_DIR;
     if (rawOrchDir === undefined) throw new Error("ORCH_DIR missing");
     const orchDir = orchDirAt(rawOrchDir);
-    const entity = (await buildEntities(orchDir, testServices({ orchDir, settings: {} }).settings.current())).find((candidate) => candidate.key === actorKey)!;
+    const entity = (await buildEntities(TEST_HERE, orchDir, testServices({ orchDir, settings: {} }).settings.current())).find((candidate) => candidate.key === actorKey)!;
 
     expect(entitySpace(orchDir, entity)).toBe("reported-space");
     expect(actorKey).not.toContain("reported-space");
@@ -271,7 +271,7 @@ describe("space policy", () => {
     const rawOrchDir = process.env.ORCH_DIR;
     if (rawOrchDir === undefined) throw new Error("ORCH_DIR missing");
     const root = orchDirAt(rawOrchDir);
-    const entities = await buildEntities(root, testServices({ orchDir: root, settings: {} }).settings.current());
+    const entities = await buildEntities(TEST_HERE, root, testServices({ orchDir: root, settings: {} }).settings.current());
     const actor = entities.find((entity) => entity.key === actorKey)!;
     const target = entities.find((entity) => entity.key === targetKey)!;
     const actorSpace = entitySpace(root, actor);
@@ -283,6 +283,6 @@ describe("space policy", () => {
     expect(actorKey).not.toContain(actorSpace!);
     expect(targetKey).not.toContain(targetSpace!);
     expect(sameSpace(actorSpace, targetSpace)).toBe(true);
-    expect(checkWall(root, actorKey, targetKey, { crossSpace: false }).allowed).toBe(true);
+    expect(checkWall(TEST_HERE, root, actorKey, targetKey, { crossSpace: false }).allowed).toBe(true);
   });
 });

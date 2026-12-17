@@ -5,13 +5,13 @@ import { callerMayResolveFor, refuseForeignTarget } from "../../../entities/reso
 import { atAgentHost } from "./host.ts";
 import { requireOriginPeer } from "./peer.ts";
 import { placeHere } from "../../../process-place.ts";
-import { hostIdentity } from "../../../hosts/identity.ts";
 import type { DaemonState } from "../state.ts";
 import type { OrchDir } from "../../../types/core.ts";
 import type { RpcHandler } from "../../../types/daemon.ts";
 import { heldId, type HeldTerminal, type PtyExit } from "../../../types/pty.ts";
 import type { HereAgent } from "../../../types/agent-place.ts";
 import type { ScreenConnection, ScreenHolder, ScreenSource } from "../../../types/screen.ts";
+import type { Here } from "../../../protocol/shapes/host.ts";
 
 type ScreenMethod = "attach-screen" | "peer-attach-screen" | "screen-input" | "screen-resize" | "screen-detach";
 
@@ -55,11 +55,11 @@ export function attachHeld(holder: ScreenHolder, screens: ScreenConnection, term
 
 /** The methods that work a screen this connection is attached to, and the one a linked host's
  *  orchd attaches with: they need only the holder, never another host. */
-export function heldScreenHandlers(directory: OrchDir, holder: () => ScreenHolder, queueBytes: () => number): { readonly [M in Exclude<ScreenMethod, "attach-screen">]: RpcHandler<M> } {
+export function heldScreenHandlers(here: Here, directory: OrchDir, holder: () => ScreenHolder, queueBytes: () => number): { readonly [M in Exclude<ScreenMethod, "attach-screen">]: RpcHandler<M> } {
   return {
     "peer-attach-screen": (params, _emit, context) => {
       requireOriginPeer(directory, context, params.key);
-      attachHeld(holder(), context.screens, { kind: "agent", agent: placeHere(directory, params.key) }, { cols: params.cols, rows: params.rows }, queueBytes());
+      attachHeld(holder(), context.screens, { kind: "agent", agent: placeHere(here, directory, params.key) }, { cols: params.cols, rows: params.rows }, queueBytes());
       return { ok: true };
     },
     "screen-input": async (params, _emit, context) => {
@@ -84,11 +84,11 @@ export function screenHandlers(state: DaemonState, holder: () => ScreenHolder): 
   return {
     "attach-screen": async (params, _emit, context) => {
       if (context.peer !== undefined) throw new Error("a linked host's orchd attaches with peer-attach-screen");
-      if (!callerMayResolveFor(state.directory, params.caller, { key: params.key })) refuseForeignTarget(params.key);
+      if (!callerMayResolveFor(state.services.here, state.directory, params.caller, { key: params.key })) refuseForeignTarget(params.key);
       const size = { cols: params.cols, rows: params.rows };
       const here = (agent: HereAgent): { host: string; linked: boolean } => {
         attachHeld(holder(), context.screens, { kind: "agent", agent }, size, queueBytes());
-        return { host: hostIdentity().name, linked: false };
+        return { host: state.services.here.host.name, linked: false };
       };
       return await atAgentHost(state, params.key, {
         here,
@@ -105,6 +105,6 @@ export function screenHandlers(state: DaemonState, holder: () => ScreenHolder): 
         },
       });
     },
-    ...heldScreenHandlers(state.directory, holder, queueBytes),
+    ...heldScreenHandlers(state.services.here, state.directory, holder, queueBytes),
   };
 }

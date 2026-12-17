@@ -4,6 +4,7 @@ import { EXTENSION_NAMES, extensionBundlePath } from "../../../bridge-bundles/me
 import { loadPresence, presenceRootFault } from "../../../presence/store.ts";
 import { packageRoot, reinstallCommand } from "../../../util.ts";
 import type { CheckResult } from "../../../types/doctor.ts";
+import type { Here } from "../../../protocol/shapes/host.ts";
 
 /**
  * Hashes of the bridge bundles currently on disk — one per harness, since each
@@ -19,13 +20,13 @@ function shippedBundleHashes(bundlePath?: string): ReadonlySet<string> {
 }
 
 /** Verify each harness's orch hooks are installed and target this checkout's shim. */
-export async function checkExtensionStaleness(orchDir: OrchDir, bundlePath?: string): Promise<CheckResult> {
+export async function checkExtensionStaleness(here: Here, orchDir: OrchDir, bundlePath?: string): Promise<CheckResult> {
   await Promise.resolve();
   const id = "extension-staleness";
   const label = "Extension staleness";
   const fault = presenceRootFault(orchDir);
   if (fault) return { id, label, status: "fail", detail: `${fault}; remove it so orch can create the agents directory` };
-  const entries = loadPresence(orchDir);
+  const entries = loadPresence(here, orchDir);
   if (!entries.size) return { id, label, status: "ok", detail: "no live agents with extension hashes" };
 
   const diskHashes = shippedBundleHashes(bundlePath);

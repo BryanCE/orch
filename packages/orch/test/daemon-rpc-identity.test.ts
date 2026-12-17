@@ -3,7 +3,6 @@ import { afterEach, describe, expect, test } from "bun:test";
 import { SETTINGS_DEFAULTS } from "../src/settings/schema.ts";
 import { readFileSync } from "node:fs";
 import { ensureHarness, insertAgent } from "../src/store/agent-rows.ts";
-import { hostIdentity } from "../src/hosts/identity.ts";
 import { daemonRuntimeFiles } from "../src/daemon/client/runtime-files.ts";
 import { startRpcServer } from "../src/daemon/server/rpc.ts";
 import { rpcCall } from "../src/daemon/client/rpc.ts";
@@ -16,6 +15,7 @@ import type { OrchDir } from "../src/types/core.ts";
 import type { SessionClaim } from "../src/protocol/shapes/caller.ts";
 import { parseRequest } from "../src/protocol/codec.ts";
 import { stubRpcHandlers } from "./helpers/rpc-handlers.ts";
+import { TEST_HERE, TEST_HOST } from "./helpers/host.ts";
 
 const dirs: OrchDir[] = [];
 const servers: RpcServer[] = [];
@@ -39,8 +39,8 @@ describe("daemon identity RPCs", () => {
   test("claim-identity stamps a minted id", async () => {
     const dir = tempDir();
     ensureHarness(dir, "pi", "pi", 1);
-    insertAgent(dir, { host: hostIdentity(), id: "agent-minted", name: "worker", harnessId: "pi", cwd: dir, createdAt: 1 });
-    servers.push(await startRpcServer(dir, stubRpcHandlers(), { now: Date.now, logger: recordingLogger().logger }));
+    insertAgent(dir, { host: TEST_HOST, id: "agent-minted", name: "worker", harnessId: "pi", cwd: dir, createdAt: 1 });
+    servers.push(await startRpcServer(TEST_HERE, dir, stubRpcHandlers(), { now: Date.now, logger: recordingLogger().logger }));
     const token = readFileSync(daemonRuntimeFiles(dir).token, "utf8").trim();
     const result = await rpcCall(dir, "claim-identity", { ...params(token, "session-a"), id: "agent-minted", sessionToken: "session-a" }, SETTINGS_DEFAULTS.daemon.request_timeout_ms);
     expect(result).toEqual({ id: "agent-minted" });
@@ -52,7 +52,7 @@ describe("daemon identity RPCs", () => {
 
   test("claim-identity refuses an unknown id by naming it", async () => {
     const dir = tempDir();
-    servers.push(await startRpcServer(dir, stubRpcHandlers(), { now: Date.now, logger: recordingLogger().logger }));
+    servers.push(await startRpcServer(TEST_HERE, dir, stubRpcHandlers(), { now: Date.now, logger: recordingLogger().logger }));
     const token = readFileSync(daemonRuntimeFiles(dir).token, "utf8").trim();
     let failure: unknown;
     try {
@@ -66,7 +66,7 @@ describe("daemon identity RPCs", () => {
 
   test("register-session mints one id per session token", async () => {
     const dir = tempDir();
-    servers.push(await startRpcServer(dir, stubRpcHandlers(), { now: Date.now, logger: recordingLogger().logger }));
+    servers.push(await startRpcServer(TEST_HERE, dir, stubRpcHandlers(), { now: Date.now, logger: recordingLogger().logger }));
     const token = readFileSync(daemonRuntimeFiles(dir).token, "utf8").trim();
     const first = await rpcCall(dir, "register-session", params(token, "session-a"), SETTINGS_DEFAULTS.daemon.request_timeout_ms);
     const second = await rpcCall(dir, "register-session", params(token, "session-a"), SETTINGS_DEFAULTS.daemon.request_timeout_ms);

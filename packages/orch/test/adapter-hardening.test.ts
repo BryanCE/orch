@@ -15,6 +15,7 @@ import { fakeAdapter } from "./helpers/adapter.ts";
 import { writeSettingsFixture } from "./helpers/settings.ts";
 import { removeTempDir, tempOrchDir } from "./helpers/tempdir.ts";
 import type { AgentAdapter } from "../src/types/adapter.ts";
+import { TEST_HERE } from "./helpers/host.ts";
 
 const temp = (): OrchDir => tempOrchDir("orch-hardening-");
 
@@ -22,10 +23,10 @@ describe("adapter and runtime hardening", () => {
   test("malformed or empty adapter output never throws and yields no result", () => {
     const codex = new CodexAdapter();
     const directory = temp();
-    expect(() => piAdapter.extractResult({ key: "missing", sessionPath: "/missing/session.jsonl" }, directory)).not.toThrow();
-    expect(piAdapter.extractResult({ key: "missing", sessionPath: "/missing/session.jsonl" }, directory)).toBeUndefined();
+    expect(() => piAdapter.extractResult({ key: "missing", sessionPath: "/missing/session.jsonl" }, TEST_HERE, directory)).not.toThrow();
+    expect(piAdapter.extractResult({ key: "missing", sessionPath: "/missing/session.jsonl" }, TEST_HERE, directory)).toBeUndefined();
     expect(codex.extractResult({ output: "{broken\n" })).toBeUndefined();
-    expect(claudeAdapter.extractResult({ key: "missing", output: "   " }, directory)).toBeUndefined();
+    expect(claudeAdapter.extractResult({ key: "missing", output: "   " }, TEST_HERE, directory)).toBeUndefined();
     removeTempDir(directory);
   });
 
@@ -43,7 +44,7 @@ describe("adapter and runtime hardening", () => {
     expect(await checkNotifiers(directory, settings.currentOrNull())).toMatchObject({ status: "fail", id: "notifiers" });
     const agents = path.join(directory, "agents");
     fs.writeFileSync(agents, "not a directory");
-    expect(await checkExtensionStaleness(directory, path.join(directory, "missing.js"))).toMatchObject({ status: "fail", id: "extension-staleness" });
+    expect(await checkExtensionStaleness(TEST_HERE, directory, path.join(directory, "missing.js"))).toMatchObject({ status: "fail", id: "extension-staleness" });
     removeTempDir(directory);
   });
 
@@ -60,7 +61,7 @@ describe("adapter and runtime hardening", () => {
       // The caller mints the identity BEFORE launch (one key per agent); the
       // backend never generates a fallback key of its own.
       expect(() => backend.spawn(adapter, { project: "/fleet/project", form: "oneshot", orchDir: directory })).toThrow(/caller-minted presence key/);
-      expect(hereAgentIfAny(directory, "any-key")).toBeNull();
+      expect(hereAgentIfAny(TEST_HERE, directory, "any-key")).toBeNull();
     } finally {
       if (previous === undefined) delete process.env.ORCH_DIR;
       else process.env.ORCH_DIR = previous;

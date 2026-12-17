@@ -1,5 +1,4 @@
 import { PI_IDENTITY } from "../extensions/pi/vocabulary.ts";
-import { hostIdentity } from "../src/hosts/identity.ts";
 import { orchDirAt } from "../src/orch-dir.ts";
 import type { OrchDir } from "../src/types/core.ts";
 import { afterEach, describe, expect, test } from "bun:test";
@@ -23,6 +22,7 @@ import { seedStatus } from "./helpers/presence.ts";
 import { removeTempDir, tempOrchDir as mintTempOrchDir } from "./helpers/tempdir.ts";
 import { DEAD_PID, seedAgent, seedProcessInstance } from "./helpers/agent.ts";
 import type { HarnessApi, HarnessEventHandler } from "../src/types/agent.ts";
+import { TEST_HERE, TEST_HOST } from "./helpers/host.ts";
 
 /**
  * A1 ripple — the agent-side readers of an identity key.
@@ -162,7 +162,7 @@ describe("this process's own identity is the id and nothing else", () => {
     tempOrchDir();
     const id = mintAgentId();
     process.env[LAUNCH_ENV] = id;
-    expect(selfIdentityOf(orchDirAt(process.env.ORCH_DIR!), callerCredential((name: string) => process.env[name]))).toEqual({ id });
+    expect(selfIdentityOf(TEST_HERE, orchDirAt(process.env.ORCH_DIR!), callerCredential((name: string) => process.env[name]))).toEqual({ id });
   });
 
 });
@@ -194,7 +194,7 @@ describe("the fleet wall is lifted by the absence of a launch, not by a key's sh
     process.env[LAUNCH_ENV] = ownKey;
     process.env[HARNESS_SESSION_ENV.pi.marker] = "1";
     process.env[HARNESS_SESSION_ENV.pi.sessionId] = sessionToken;
-    expect(peerView(directory, ownKey, [foreignKey], true).visible).toEqual([]);
+    expect(peerView(TEST_HERE, directory, ownKey, [foreignKey], true).visible).toEqual([]);
   });
 
 });
@@ -207,7 +207,7 @@ describe("who drives an agent is looked up by its id", () => {
     const directory = tempOrchDir();
     ensureHarness(directory, "pi", "Pi", 1);
     for (const id of [HOLDER, HELD]) {
-      insertAgent(directory, { host: hostIdentity(), id, harnessId: "pi", cwd: "/tmp", name: id, createdAt: 1 });
+      insertAgent(directory, { host: TEST_HOST, id, harnessId: "pi", cwd: "/tmp", name: id, createdAt: 1 });
     }
     seedProcessInstance(directory, HOLDER, 1);
     acquireLease(directory, HELD, HOLDER, 2);
@@ -216,7 +216,7 @@ describe("who drives an agent is looked up by its id", () => {
 
   test("the key IS the agent id — no segment is split out of it", () => {
     const directory = leased();
-    expect(deriveDriveState(HELD, { directory, currentOrchId: HOLDER }))
+    expect(deriveDriveState(TEST_HERE, HELD, { directory, currentOrchId: HOLDER }))
       .toEqual({ kind: "leased", owner: HOLDER, mine: true });
   });
 
@@ -224,7 +224,7 @@ describe("who drives an agent is looked up by its id", () => {
     const directory = leased();
     // The old reader split `<plexer>~<grouping>~<id>` and answered for the id
     // segment, so a caller could drive an agent by naming where it used to sit.
-    expect(deriveDriveState(`herdr~wF~${HELD}`, { directory, currentOrchId: HOLDER }))
+    expect(deriveDriveState(TEST_HERE, `herdr~wF~${HELD}`, { directory, currentOrchId: HOLDER }))
       .toEqual({ kind: "unleased", owner: "no orch driving it", mine: false });
   });
 });

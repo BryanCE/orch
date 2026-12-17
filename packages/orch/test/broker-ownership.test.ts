@@ -1,4 +1,3 @@
-import { hostIdentity } from "../src/hosts/identity.ts";
 import type { OrchDir } from "../src/types/core.ts";
 import { afterEach, describe, expect, test } from "bun:test";
 import { removeTempDir, tempOrchDir } from "./helpers/tempdir.ts";
@@ -9,6 +8,7 @@ import { setSpace } from "../src/store/interval-rows.ts";
 import { adoptLease, acquireLease, currentLease, leaseHistory } from "../src/store/lease-rows.ts";
 import { agentView } from "../src/store/agent-view.ts";
 import { sql } from "drizzle-orm";
+import { TEST_HERE, TEST_HOST } from "./helpers/host.ts";
 
 const tempDirs: OrchDir[] = [];
 
@@ -20,7 +20,7 @@ function makeOrchDir(): OrchDir {
 }
 
 function agent(dir: OrchDir, id: string): void {
-  insertAgent(dir, { host: hostIdentity(), id, name: id, spawnedBy: null, harnessId: "pi", cwd: dir, createdAt: 1 });
+  insertAgent(dir, { host: TEST_HOST, id, name: id, spawnedBy: null, harnessId: "pi", cwd: dir, createdAt: 1 });
 }
 
 function placeIn(dir: OrchDir, id: string, space: string): void {
@@ -64,13 +64,13 @@ describe("broker ownership and space governance", () => {
     placeIn(orchDir, "spaceaone1", "w1");
     placeIn(orchDir, "spaceathr1", "w1");
     placeIn(orchDir, "spacebtwo1", "w2");
-    expect(checkWall(orchDir, "spaceaone1", "spaceathr1", { crossSpace: false })).toEqual({ allowed: true });
+    expect(checkWall(TEST_HERE, orchDir, "spaceaone1", "spaceathr1", { crossSpace: false })).toEqual({ allowed: true });
 
-    const refused = checkWall(orchDir, "spaceaone1", "spacebtwo1", { crossSpace: false });
+    const refused = checkWall(TEST_HERE, orchDir, "spaceaone1", "spacebtwo1", { crossSpace: false });
     expect(refused.allowed ? "open" : refused.reason).toMatch(/w1[\s\S]*w2/);
 
-    expect(checkWall(orchDir, "spaceaone1", "spacebtwo1", { crossSpace: true })).toEqual({ allowed: true });
-    expect(checkWall(orchDir, "spaceaone1", "unplacedd1", { crossSpace: false })).toEqual({ allowed: true });
+    expect(checkWall(TEST_HERE, orchDir, "spaceaone1", "spacebtwo1", { crossSpace: true })).toEqual({ allowed: true });
+    expect(checkWall(TEST_HERE, orchDir, "spaceaone1", "unplacedd1", { crossSpace: false })).toEqual({ allowed: true });
   });
 
   // Environment is mutable and identity is not: moving an agent to another space
@@ -81,10 +81,10 @@ describe("broker ownership and space governance", () => {
     agent(orchDir, "moveraaaa1");
     placeIn(orchDir, "spaceaone1", "w1");
     placeIn(orchDir, "moveraaaa1", "w2");
-    expect(checkWall(orchDir, "spaceaone1", "moveraaaa1", { crossSpace: false }).allowed).toBe(false);
+    expect(checkWall(TEST_HERE, orchDir, "spaceaone1", "moveraaaa1", { crossSpace: false }).allowed).toBe(false);
 
     setSpace(orchDir, "moveraaaa1", 5, "w1");
-    expect(checkWall(orchDir, "spaceaone1", "moveraaaa1", { crossSpace: false })).toEqual({ allowed: true });
+    expect(checkWall(TEST_HERE, orchDir, "spaceaone1", "moveraaaa1", { crossSpace: false })).toEqual({ allowed: true });
     expect(agentView(orchDir, "moveraaaa1")?.id).toBe("moveraaaa1");
     expect(agentView(orchDir, "moveraaaa1")?.environment.space).toBe("w1");
   });

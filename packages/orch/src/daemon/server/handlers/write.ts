@@ -29,20 +29,20 @@ import type { OutboxDelivery, OutboxDeps } from "../../../types/daemon.ts";
 import { pendingQuestion, questionOptionsOf, settleQuestion } from "../../../store/question-rows.ts";
 import { questionWaiters, wakeOutbox } from "../waiters.ts";
 import { hereIsLive, hostOfPlace, placeAgentIfAny } from "../../../process-place.ts";
-import { hostIdentity } from "../../../hosts/identity.ts";
 import type { HereAgent } from "../../../types/agent-place.ts";
 import { atAgentHost, driveOnHost } from "./host.ts";
 import { workerText } from "../worker-header.ts";
+import type { Here } from "../../../protocol/shapes/host.ts";
 
 /** Build the event carrying mail for a live session with no bridge route. */
-function sessionMessageEvent(directory: OrchDir, agent: HereAgent, id: string, mail: SessionMail, now: () => number): NotifyEvent {
+function sessionMessageEvent(here: Here, directory: OrchDir, agent: HereAgent, id: string, mail: SessionMail, now: () => number): NotifyEvent {
   const key = agent.id;
   const view = agentView(directory, key);
   const holder = currentLease(directory, key)?.orchId;
   return {
     type: "message",
     key,
-    host: hostIdentity(),
+    host: here.host,
     space: view?.environment.space ?? undefined,
     agent: view?.name ?? null,
     name: view?.name ?? null,
@@ -62,11 +62,11 @@ type SessionMail = Omit<NotifyMail, "id">;
  *  never touched; a dead target has no stream, so the write is gone. */
 function deliverToSessionStream(state: DaemonState, agent: HereAgent, action: string, id: string, mail: SessionMail, log: Logger): OutboxDelivery {
   const directory = state.directory;
-  if (!hereIsLive(directory, agent)) {
+  if (!hereIsLive(state.services.here, directory, agent)) {
     log.warn("dispatch.gone", { target: agent.id, reason: "no delivery route" });
     return "gone";
   }
-  const event = sessionMessageEvent(directory, agent, id, mail, state.services.machine.now);
+  const event = sessionMessageEvent(state.services.here, directory, agent, id, mail, state.services.machine.now);
   publishFromOrchd(state, event);
   log.info("dispatch.delivered", { target: agent.id, action, reason: "session-stream" });
   return "acked";
@@ -77,9 +77,9 @@ function deliverToSessionStream(state: DaemonState, agent: HereAgent, action: st
  *  orchd's to deliver (writes to it go over its link), so it is gone from here. */
 async function deliverOutboxWrite(state: DaemonState, target: string, payload: unknown, id: string): Promise<OutboxDelivery> {
   const directory = state.directory;
-  const canonicalTarget = normalizeControlTarget(directory, target);
+  const canonicalTarget = normalizeControlTarget(state.services.here, directory, target);
   const log = state.services.logger.forCorrelation(id);
-  const place = placeAgentIfAny(directory, canonicalTarget);
+  const place = placeAgentIfAny(state.services.here, directory, canonicalTarget);
   if (place === null) {
     log.warn("dispatch.gone", { target: canonicalTarget, reason: "no agent row" });
     return "gone";
@@ -154,7 +154,7 @@ async function deliverControlledWrite(state: DaemonState, agent: HereAgent, kind
   const directory = state.directory;
   const canonicalTarget = agent.id;
   try {
-    const outcome = await deliverControl(directory, state.services.machine.now(), agentSettings(state, agent.id), state.services.models, agent, { kind, text, id });
+    const outcome = await deliverControl(state.services.here, directory, state.services.machine.now(), agentSettings(state, agent.id), state.services.models, agent, { kind, text, id });
     if (outcome.outcome === "answer") {
       const agentId = canonicalTarget;
       state.services.logger.forCorrelation(id).forAgent(agentId).debug("boundary.answer", {
@@ -204,9 +204,9 @@ export function outboxDeps(state: DaemonState): OutboxDeps {
 export function governWrite(state: DaemonState, target: string, params: Governance, context: LogContext = {}): void {
   const directory = state.directory;
   const actor = params.actor && params.actor.length > 0 ? params.actor : null;
-  passWall(directory, actor, target, { crossSpace: crossesSpaces(state, params) });
+  passWall(state.services.here, directory, actor, target, { crossSpace: crossesSpaces(state, params) });
   const lease = currentLease(directory, target);
-  const holderAlive = lease !== null && leaseHolderIsAlive(directory, lease.orchId);
+  const holderAlive = lease !== null && leaseHolderIsAlive(state.services.here, directory, lease.orchId);
   const log = { ...context, agentId: target };
   if (lease !== null && holderAlive && lease.orchId !== actor) refuseLiveHolder(state, target, params, actor, lease.orchId, log);
   // Every allowed lease is part of the decision trail, not just the interesting ones: a
@@ -296,9 +296,9 @@ async function confirmWrite(id: string, send: () => Promise<WriteAck>): Promise<
 
 /** The agent a write names, for placing it. A target that names no agent stays as written,
  *  and this host's delivery answers for it as it always has. */
-function placedKey(directory: OrchDir, target: string): string {
+function placedKey(here: Here, directory: OrchDir, target: string): string {
   try {
-    return normalizeControlTarget(directory, target);
+    return normalizeControlTarget(here, directory, target);
   } catch {
     return target;
   }
@@ -309,7 +309,7 @@ function placedKey(directory: OrchDir, target: string): string {
  *  A worker header uses its project's rules on the host where it runs. */
 export async function dispatch(state: DaemonState, params: ParamsOf<"dispatch">): Promise<Accepted> {
   const { target, text, worker } = params;
-  const key = placedKey(state.directory, target);
+  const key = placedKey(state.services.here, state.directory, target);
   const here = (agent: HereAgent): Promise<Accepted> => confirmTextWrite(state, agent, { action: "dispatch", text: worker === undefined ? text : workerText(state, agent.id, agentProjectSettings(state, agent.id), text, worker) }, (id) => { governWrite(state, target, params, { correlationId: id }); });
   return atAgentHost(state, key, {
     here,
@@ -354,7 +354,7 @@ function replyHint(directory: OrchDir, row: MessageRow, target: string, watched:
 /** The edge a message takes from its sender to its target, ruled on: across two paired leading
  *  orchs, up to the sender's lead, or down, where the drive gate rules as it does on dispatch. */
 function messageEdge(state: DaemonState, from: string, target: string, params: Governance): MessageEdge {
-  const edge = peerEdge(state.directory, state.services.settings.effective().fleet, from, target);
+  const edge = peerEdge(state.services.here, state.directory, state.services.settings.effective().fleet, from, target);
   if (edge !== null) return edge;
   governWrite(state, target, params);
   return "down";
@@ -365,7 +365,7 @@ function messageEdge(state: DaemonState, from: string, target: string, params: G
 export async function message(state: DaemonState, params: ParamsOf<"message">): Promise<MessageSent> {
   const from = params.actor;
   if (from === undefined || from.length === 0) throw new Error("a message goes out as its caller, and orchd knows no caller for this one: register first");
-  const key = placedKey(state.directory, params.target);
+  const key = placedKey(state.services.here, state.directory, params.target);
   const down = messageEdge(state, from, key, params) === "down";
   const sender = senderName(state.directory, from);
   const { text } = params;
@@ -408,7 +408,7 @@ async function answerHere(state: DaemonState, agent: HereAgent, text: string, qu
     text = option.label;
   }
   const id = randomUUID();
-  const outcome = await deliverControl(directory, state.services.machine.now(), agentSettings(state, agent.id), state.services.models, agent, { kind: "answer", text, optionId, id });
+  const outcome = await deliverControl(state.services.here, directory, state.services.machine.now(), agentSettings(state, agent.id), state.services.models, agent, { kind: "answer", text, optionId, id });
   if (outcome.outcome === "answer") throw new Error(outcome.text);
   if (!settleQuestion(directory, { id: current.id, answer: text, answeredAt: state.services.machine.now() })) {
     throw new Error(`question ${current.id} is no longer pending`);

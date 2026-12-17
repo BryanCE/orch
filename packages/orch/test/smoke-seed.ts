@@ -11,11 +11,11 @@ import { placeHere } from "../src/process-place.ts";
  * usage: bun test/smoke-seed.ts <agent-id> <live-pid>   (ORCH_DIR set)
  */
 import { envOrchDir } from "../src/orch-dir.ts";
-import { hostIdentity } from "../src/hosts/identity.ts";
 import { registerSpawnedAgent } from "../src/store/spawn-registration.ts";
 import { recordAgentStatus } from "../src/presence/store.ts";
 import { upsertRun } from "../src/store/run-rows.ts";
 import { isAgentId } from "../src/shared/agent-id.ts";
+import { TEST_HERE, TEST_HOST } from "./helpers/host.ts";
 
 const [key, pidText] = process.argv.slice(2);
 if (!isAgentId(key) || pidText === undefined || !/^[1-9][0-9]*$/.test(pidText)) {
@@ -30,7 +30,7 @@ const dispatchId = "smoke-fixture";
 const text = "Fixture result";
 const cwd = "/tmp/smoke";
 
-registerSpawnedAgent(root, {
+registerSpawnedAgent(TEST_HERE, root, {
   now: Date.now(),
   form: "oneshot",
   key,
@@ -41,10 +41,10 @@ registerSpawnedAgent(root, {
   model: "gpt-5",
   thinking: "medium",
   spawner: null,
-  process: { host: hostIdentity().id, pid: Number(pidText), startToken: null },
+  process: { host: TEST_HOST.id, pid: Number(pidText), startToken: null },
 });
 
-recordAgentStatus(root, placeHere(root, key), {
+recordAgentStatus(TEST_HERE, root, placeHere(TEST_HERE, root, key), {
   state: "asking",
   dispatchId,
   model: { provider: "openai-codex", id: "gpt-5" },

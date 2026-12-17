@@ -1,11 +1,11 @@
-import { hostIdentity } from "../src/hosts/identity.ts";
 import { describe, expect, test } from "bun:test";
 import { createEventBus } from "../src/daemon/server/event-bus.ts";
 import type { Logger } from "../src/types/core.ts";
 import type { NotifyEvent } from "../src/protocol/notify.ts";
+import { TEST_HOST } from "./helpers/host.ts";
 
 function event(): NotifyEvent {
-  return { host: hostIdentity(),
+  return { host: TEST_HOST,
     type: "closed",
     key: "agent",
     ts: "2025-01-01T00:00:00.000Z",

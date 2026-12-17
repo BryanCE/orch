@@ -32,6 +32,7 @@ import { selectAgentStatus } from "../src/store/status-rows.ts";
 import type { AgentState } from "../src/agent-state.ts";
 import { rejection } from "./helpers/rejection.ts";
 import { answering } from "./helpers/answering.ts";
+import { TEST_HERE } from "./helpers/host.ts";
 
 const originalOrchDir: OrchDir | undefined = process.env.ORCH_DIR === undefined ? undefined : orchDirAt(process.env.ORCH_DIR);
 const tempDirs: OrchDir[] = [];
@@ -54,11 +55,11 @@ function requiredOrchDir(): OrchDir {
 }
 
 function attachLink(key: string, link: AgentLink): void {
-  daemonAttachBridge(requiredOrchDir(), key, link);
+  daemonAttachBridge(TEST_HERE, requiredOrchDir(), key, link);
 }
 
 function detachLink(key: string, link: AgentLink): void {
-  daemonDetachBridge(requiredOrchDir(), key, link);
+  daemonDetachBridge(TEST_HERE, requiredOrchDir(), key, link);
 }
 
 /** pi's model listing, so no test here runs the installed pi. */
@@ -68,10 +69,10 @@ const PI_MODELS: ModelCatalogue = {
   forget: () => undefined,
 };
 
-function deliverControl(targetKey: string, action: Parameters<typeof daemonDeliverControl>[5]): ReturnType<typeof daemonDeliverControl> {
+function deliverControl(targetKey: string, action: Parameters<typeof daemonDeliverControl>[6]): ReturnType<typeof daemonDeliverControl> {
   const orchDir = requiredOrchDir();
   const services = testDaemonServices({ orchDir, settings: {}, models: PI_MODELS });
-  return daemonDeliverControl(orchDir, Date.now(), services.settingsFor(null).settings, services.models, placeHere(orchDir, targetKey), action);
+  return daemonDeliverControl(TEST_HERE, orchDir, Date.now(), services.settingsFor(null).settings, services.models, placeHere(TEST_HERE, orchDir, targetKey), action);
 }
 
 /** A live agent: registered with this runner as its process, plus its status. */
@@ -84,7 +85,7 @@ function presence(directory: OrchDir, key: string, agent: AdapterId, extra: Reco
 function captureBridge(key: string, onPush?: (delivery: BridgeDelivery) => void): BridgeDelivery[] {
   const deliveries: BridgeDelivery[] = [];
   const link: AgentLink = {
-    takes: resolveTargetAdapter(requiredOrchDir(), placeHere(requiredOrchDir(), key).id)?.extensions[0].bridge?.takes ?? [],
+    takes: resolveTargetAdapter(requiredOrchDir(), placeHere(TEST_HERE, requiredOrchDir(), key).id)?.extensions[0].bridge?.takes ?? [],
     abort: null, reset: null,
     push(delivery): void {
       deliveries.push(delivery);
@@ -250,7 +251,7 @@ describe("deliverControl bridge dispatch", () => {
     process.env.ORCH_DIR = directory;
     const key = target();
     presence(directory, key, "pi");
-    endProcess(directory, placeHere(directory, key), Date.now());
+    endProcess(directory, placeHere(TEST_HERE, directory, key), Date.now());
     const deliveries = captureBridge(key);
 
     expect(await rejection(deliverControl(key, { kind: "message", text: "lost", id: "message-1" })))

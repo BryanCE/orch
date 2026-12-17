@@ -1,6 +1,5 @@
 import { getBackend } from "../../../backends/registry.ts";
 import { nextTilePlacement, readGroupLayout } from "../../../backends/tiling.ts";
-import { hostIdentity } from "../../../hosts/identity.ts";
 import { errorMessage, orchEntrypoint } from "../../../util.ts";
 import { assertNewSpaceGranted, assertTabCapacity, liveFleet } from "./admission.ts";
 import { findGroupInSpace, resolveSpawnPlacement, type SpawnNotes } from "./placement.ts";
@@ -14,6 +13,7 @@ import type { AgentEnvironment } from "../../../protocol/shapes/fleet.ts";
 import { FORM_STDIO } from "../../../types/form.ts";
 import type { SpawnAgentPlan, SpawnSettings } from "./plan.ts";
 import { guardOf } from "../../../grants/registry.ts";
+import type { Here } from "../../../protocol/shapes/host.ts";
 
 /**
  * Where the panes showing a spawn's agents open in the caller's plexer.
@@ -61,8 +61,8 @@ function viewerRoles(environment: AgentEnvironment): ViewerRoles | null {
 }
 
 /** The host a spawn's agents run on: the linked host it names, else this one. */
-export function viewerHost(settings: Pick<SpawnSettings, "host">): string {
-  return settings.host?.name ?? hostIdentity().name;
+export function viewerHost(here: Here, settings: Pick<SpawnSettings, "host">): string {
+  return settings.host?.name ?? here.host.name;
 }
 
 /** Whether an agent gets a pane: only a form that runs on a terminal has a screen to show. An
@@ -95,12 +95,12 @@ export async function planViewers(request: ViewerPlanRequest): Promise<ViewerPla
   // name, followed by `@<host>`.
   const first = shown[0]?.name;
   const base = settings.tab ?? first ?? null;
-  const tabLabel = base === null ? null : viewerLabel(base, viewerHost(settings));
+  const tabLabel = base === null ? null : viewerLabel(base, viewerHost(request.services.here, settings));
   const named = settings.tab === null || settings.tab === undefined ? undefined : await findGroupInSpace(backend, placement.workspace, settings.tab);
   const existing = named ?? (tabLabel === null ? undefined : await findGroupInSpace(backend, placement.workspace, tabLabel));
   let tab: ViewerPlan["tab"];
   if (existing === undefined) {
-    const { views, presence } = liveFleet(services.orchDir);
+    const { views, presence } = liveFleet(request.services.here, services.orchDir);
     const label = tabLabel ?? freeTabLabel(await liveTabLabels(backend, views, presence));
     assertTabCapacity(settings, label, 0, requested);
     tab = { label };

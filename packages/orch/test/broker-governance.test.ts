@@ -13,14 +13,14 @@ import { runnerInstance, seedProcessInstance } from "./helpers/agent.ts";
 import { sql } from "drizzle-orm";
 import { testServices } from "./helpers/services.ts";
 import { idleDaemonState } from "./helpers/daemon-state.ts";
-import { hostIdentity } from "../src/hosts/identity.ts";
+import { TEST_HOST } from "./helpers/host.ts";
 
 const dirs: OrchDir[] = [];
 function freshDir(): OrchDir {
   const dir = tempOrchDir("orch-gov-");
   dirs.push(dir);
   ensureHarness(dir, "pi", "pi", 1);
-  ensureHost(dir, hostIdentity(), 1);
+  ensureHost(dir, TEST_HOST, 1);
   return dir;
 }
 
@@ -33,7 +33,7 @@ function governWrite(directory: OrchDir, target: string, params: TestGovernance)
 
 /** Identity and nothing else: a minted id, with no environment welded into it. */
 function agent(dir: OrchDir, id: string): void {
-  insertAgent(dir, { host: hostIdentity(), id, name: id, spawnedBy: null, harnessId: "pi", cwd: dir, createdAt: 1 });
+  insertAgent(dir, { host: TEST_HOST, id, name: id, spawnedBy: null, harnessId: "pi", cwd: dir, createdAt: 1 });
 }
 
 /** An orch whose recorded process instance is this test process: provably alive. */

@@ -25,6 +25,7 @@ import { agentStatusChanged } from "./waiters.ts";
 import { releaseDeadHolders } from "./command-lock-holders.ts";
 import type { HereAgent } from "../../types/agent-place.ts";
 import type { PlaceFreeStatusPatch } from "../../types/presence.ts";
+import type { Here } from "../../protocol/shapes/host.ts";
 
 /** Row fields a history line never repeats: the line's `ts` and its directory already say them. */
 const UNLOGGED_FIELDS = new Set(["agentId", "updatedAt"]);
@@ -90,27 +91,27 @@ function lockWaitKept(orchDir: OrchDir, key: string, patch: StatusPatch): Status
 }
 
 /** Records an agent's status here, the one way orchd writes it. Wakes whoever waits on that agent. */
-export function writeAgentStatus(root: OrchDir, agent: HereAgent, patch: StatusPatch, now: number): ReturnType<typeof recordAgentStatus> {
-  const result = recordAgentStatus(root, agent, patch, now);
+export function writeAgentStatus(here: Here, root: OrchDir, agent: HereAgent, patch: StatusPatch, now: number): ReturnType<typeof recordAgentStatus> {
+  const result = recordAgentStatus(here, root, agent, patch, now);
   agentStatusChanged(agent.id);
   return result;
 }
 
 /** Records an agent's status that names no machine, the one way orchd writes it. Wakes whoever waits on that agent. */
-export function writeAgentState(root: OrchDir, agentId: string, patch: PlaceFreeStatusPatch, now: number): ReturnType<typeof recordAgentState> {
-  const result = recordAgentState(root, agentId, patch, now);
+export function writeAgentState(here: Here, root: OrchDir, agentId: string, patch: PlaceFreeStatusPatch, now: number): ReturnType<typeof recordAgentState> {
+  const result = recordAgentState(here, root, agentId, patch, now);
   agentStatusChanged(agentId);
   return result;
 }
 
 /** Whether a report for this agent was sent by a process that has since ended: its row says exited
  *  and its process is dead. A relaunched agent has a live process, so its reports are taken. */
-function reportIsLate(orchDir: OrchDir, key: string): boolean {
-  const entry = loadPresence(orchDir).get(key);
+function reportIsLate(here: Here, orchDir: OrchDir, key: string): boolean {
+  const entry = loadPresence(here, orchDir).get(key);
   return entry?.status?.state === "exited" && entry.liveness === "dead";
 }
 
-export async function acceptStatusReport(
+export async function acceptStatusReport(here: Here, 
   orchDir: OrchDir,
   key: string,
   patch: StatusPatch,
@@ -119,13 +120,13 @@ export async function acceptStatusReport(
 ): Promise<{ ok: true }> {
   if (agentView(orchDir, key) === null) throw new Error(`agent ${key} does not exist`);
   // Writing a late report would bring an ended agent back as done; the monitor would then see it exit twice.
-  if (reportIsLate(orchDir, key)) return { ok: true };
+  if (reportIsLate(here, orchDir, key)) return { ok: true };
   // An agent reports to the orchd on its own host; a report about one elsewhere is refused.
-  const { previous, current } = writeAgentStatus(orchDir, placeHere(orchDir, key), lockWaitKept(orchDir, key, patch), now);
+  const { previous, current } = writeAgentStatus(here, orchDir, placeHere(here, orchDir, key), lockWaitKept(orchDir, key, patch), now);
   logStateChange(orchDir, current, now);
   try {
     const run = runFromRow(orchDir, current, now);
-    if (run !== undefined && !runIsSettled(orchDir, run.dispatchId)) upsertRun(orchDir, run);
+    if (run !== undefined && !runIsSettled(here, orchDir, run.dispatchId)) upsertRun(orchDir, run);
   } catch {
     // History is a bystander: a failed run write cannot reject a report.
   }
@@ -137,7 +138,7 @@ export async function acceptStatusReport(
   }
   // A harness's first report says it is ready for input: a prompt typed before then is typed again.
   // The report is recorded first, so no later report of this agent comes between its parts.
-  if (previous === undefined) await retypeOnReady(orchDir, placeHere(orchDir, key));
+  if (previous === undefined) await retypeOnReady(orchDir, placeHere(here, orchDir, key));
   return { ok: true };
 }
 
@@ -175,8 +176,8 @@ function promptStatus(orchDir: OrchDir, key: string, prompt: string, delivery: P
 /** Open the run of the prompt an agent takes at launch, which no dispatch carries: its status row
  *  holds the run's id, which a harness's status and result reports keep, and the row has no start
  *  until the agent takes the prompt. The run then outlives the agent. */
-export function openLaunchRun(orchDir: OrchDir, key: string, prompt: string, now: number): void {
-  writeAgentStatus(orchDir, placeHere(orchDir, key), { dispatchId: randomUUID(), task: prepareWorkerTask(prompt), startedAt: null, finishedAt: null }, now);
+export function openLaunchRun(here: Here, orchDir: OrchDir, key: string, prompt: string, now: number): void {
+  writeAgentStatus(here, orchDir, placeHere(here, orchDir, key), { dispatchId: randomUUID(), task: prepareWorkerTask(prompt), startedAt: null, finishedAt: null }, now);
 }
 
 /** The delivery a prompt orchd typed was, once the session reports taking it: that report acks it. */
@@ -199,10 +200,10 @@ function requireOwnDispatch(orchDir: OrchDir, key: string, delivery: NonNullable
 
 /** A prompt the agent took. A bridge names the delivery that carried it; a prompt orchd typed is
  *  matched to its delivery by its echo. */
-export function acceptPromptReport(orchDir: OrchDir, key: string, prompt: string, reported: PromptDelivery, publish: (event: NotifyEvent) => void, now: number): Promise<{ ok: true }> {
+export function acceptPromptReport(here: Here, orchDir: OrchDir, key: string, prompt: string, reported: PromptDelivery, publish: (event: NotifyEvent) => void, now: number): Promise<{ ok: true }> {
   const delivery = reported ?? echoedDelivery(key, prompt);
   if (delivery !== null) requireOwnDispatch(orchDir, key, delivery);
-  return acceptStatusReport(orchDir, key, promptStatus(orchDir, key, prompt, delivery, now), publish, now);
+  return acceptStatusReport(here, orchDir, key, promptStatus(orchDir, key, prompt, delivery, now), publish, now);
 }
 
 export function acceptResultReport(
@@ -246,7 +247,7 @@ function runFromResult(orchDir: OrchDir, dispatchId: string, key: string, result
   return run;
 }
 
-export function startLivenessTick(
+export function startLivenessTick(here: Here, 
   orchDir: OrchDir,
   intervalMs: () => number,
   publish: (event: NotifyEvent) => void,
@@ -263,22 +264,22 @@ export function startLivenessTick(
   const pass = (): void => {
     const startedAt = performance.now();
     if (storeReplaced(orchDir)) reopenReplacedStore(orchDir, logger);
-    if (probeAllProcesses(orchDir)) forgetCapacity(orchDir);
+    if (probeAllProcesses(here, orchDir)) forgetCapacity(orchDir);
     let exited = 0;
-    for (const entry of loadPresence(orchDir).values()) {
+    for (const entry of loadPresence(here, orchDir).values()) {
       const row = entry.status;
       if (row === null || row.state === "exited" || !isAgentState(row.state)) continue;
       if (entry.liveness !== "dead") continue;
       const exitedAt = now();
-      const { current: updated } = writeAgentState(orchDir, row.agentId, { state: "exited", finishedAt: exitedAt }, exitedAt);
+      const { current: updated } = writeAgentState(here, orchDir, row.agentId, { state: "exited", finishedAt: exitedAt }, exitedAt);
       logStateChange(orchDir, updated, exitedAt);
       exited += 1;
       publish(transitionEventFromRow(orchDir, updated, row.state, "exited", new Date(exitedAt)));
     }
-    releaseDeadHolders(orchDir);
-    const ended = endDeadAgents(orchDir, now());
+    releaseDeadHolders(here, orchDir);
+    const ended = endDeadAgents(here, orchDir, now());
     if (ended.length > 0) logger.info("agents.ended", { agents: ended.join(",") });
-    const reaped = reapDeadAgentRecords(orchDir, endedRowsMs(), now());
+    const reaped = reapDeadAgentRecords(here, orchDir, endedRowsMs(), now());
     if (reaped.length > 0) logger.info("agents.reaped", { agents: reaped.join(",") });
     logger.trace("tick.liveness", { exited, ended: ended.length, reaped: reaped.length, elapsedMs: performance.now() - startedAt });
   };

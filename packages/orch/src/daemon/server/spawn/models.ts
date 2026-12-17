@@ -96,7 +96,7 @@ export function admitModelFor(state: DaemonState, params: ParamsOf<"admit-model"
     ? admitLaunchModel(current, params.harness, models, params.model)
     : admitAgentModel(current, params.harness, models, params.model, params.agent);
   // A running agent driven through a link orchd holds takes a new model when its link does.
-  const linked = params.agent !== null && linkTakes(state.directory, params.agent, "model");
+  const linked = params.agent !== null && linkTakes(state.services.here, state.directory, params.agent, "model");
   const adapter = resolveAdapterOrDie(params.harness);
   return { model, takesModel: takesModel(adapter, pinnedExtension(state, current, adapter, params.agent)) || linked };
 }
@@ -104,5 +104,5 @@ export function admitModelFor(state: DaemonState, params: ParamsOf<"admit-model"
 /** The extension a model pin meets: the named agent's, else the one a launch on these settings runs. */
 function pinnedExtension(state: DaemonState, settings: OrchSettings, adapter: AgentAdapter, agent: string | null): ExtensionRole {
   if (agent === null) return spawnExtension(adapter, settings.defaults.extensions[adapter.id], settings.timeouts.adapter_command_ms, (message) => new SpawnRefusalError(message));
-  return agentExtension(state.directory, agentIdFromRow(normalizeControlTarget(state.directory, agent)), adapter);
+  return agentExtension(state.directory, agentIdFromRow(normalizeControlTarget(state.services.here, state.directory, agent)), adapter);
 }

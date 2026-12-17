@@ -1,4 +1,3 @@
-import { hostIdentity } from "../src/hosts/identity.ts";
 import { testHost } from "./helpers/host.ts";
 import { afterEach, describe, expect, test } from "bun:test";
 import { removeTempDir, tempOrchDir } from "./helpers/tempdir.ts";
@@ -12,6 +11,7 @@ import type { StatusRow } from "../src/protocol/shapes/fleet.ts";
 import type { OrchDir } from "../src/types/core.ts";
 import type { Entity } from "../src/protocol/shapes/fleet.ts";
 import { testServices } from "./helpers/services.ts";
+import { TEST_HERE, TEST_HOST } from "./helpers/host.ts";
 function row(overrides: Partial<StatusRow> = {}): StatusRow {
   return statusRowFixture({
     key: "agent00001", agentId: "agent00001", paneId: "pane-1", name: "worker", tab: "tab", agent: "pi",
@@ -32,7 +32,7 @@ function entityWithQuestion(): Entity {
   return {
     key: "agent00001", paneId: null, managed: true, name: "worker", tabLabel: null,
     agent: "pi", focused: false, backendStatus: null, backend: null, sessionPath: null,
-    presenceOnly: true, ended: false, space: null, host: hostIdentity(),
+    presenceOnly: true, ended: false, space: null, host: TEST_HOST,
     presence: {
       key: "agent00001", liveness: "alive", result: " finished  ",
       status: presenceStatusRow({ agentId: "agent00001", state: "asking", task: "Q: approve" }),
@@ -44,7 +44,7 @@ describe("status rendering has one row shape and one table renderer", () => {
   test("task and last text use the same spelling in the row and table cell", () => {
     const directory = tempOrchDir("orch-status-row-shape-");
     tempDirs.push(directory);
-    const statusRow = statusRowFromEntity(entityWithQuestion(), new Map(), fleetLeaseFacts(directory, new Map()), () => undefined, () => undefined, () => null, directory, null);
+    const statusRow = statusRowFromEntity(entityWithQuestion(), new Map(), fleetLeaseFacts(TEST_HERE, directory, new Map()), () => undefined, () => undefined, () => null, directory, null);
     const table = renderStatusTable(fleetFixture([statusRow]), { showSpace: false, showOwner: false, showBranch: false }, { host: false, columns: new Set() }, 0);
     expect(statusRow.task).toBe("Q: approve");
     expect(table).toContain("Q: approve");
@@ -71,7 +71,7 @@ describe("status rendering has one row shape and one table renderer", () => {
       seedStatus(root, key, { agent: "pi", state: "idle" });
     }
     const settings = testServices({ orchDir: root, settings: {} }).settings.current();
-    const fleet = await buildFleetStatus(settings, { directory: root, caller: null });
+    const fleet = await buildFleetStatus(TEST_HERE, settings, { directory: root, caller: null });
     expect(fleet.rows).toHaveLength(3);
     expect(fleet.names).toEqual({
       agents: { fleet00001: "fleet00001", fleet00002: "fleet00002", fleet00003: "fleet00003" },

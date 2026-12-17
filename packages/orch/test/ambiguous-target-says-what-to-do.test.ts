@@ -1,9 +1,9 @@
-import { hostIdentity } from "../src/hosts/identity.ts";
 import { describe, expect, test } from "bun:test";
 import { ambiguousTargetRefusal, CommandRefusal } from "../src/refusal.ts";
 import { resolveAgentView } from "../src/entities/lifecycle.ts";
 import type { AgentView } from "../src/protocol/shapes/fleet.ts";
 import type { PresenceEntry } from "../src/protocol/shapes/fleet.ts";
+import { TEST_HOST } from "./helpers/host.ts";
 
 /**
  * An ambiguous dispatch target printed a bare unlabelled list:
@@ -29,7 +29,7 @@ function view(id: string, name: string): AgentView {
   return {
     id, name, label: null, harnessId: "pi", createdAt: 1, kind: "agent",
     spawnedBy: null, spawnedByName: null, rootAgentId: id, heldBy: null,
-    environment: { plexer: null, handle: null, space: null, worktree: null, branch: null, worktreeBase: null, worktreeProvider: null, host: hostIdentity(), cwd: "/repo" },
+    environment: { plexer: null, handle: null, space: null, worktree: null, branch: null, worktreeBase: null, worktreeProvider: null, host: TEST_HOST, cwd: "/repo" },
     tuning: { model: null, thinking: null },
     endedAt: null,
     form: null,

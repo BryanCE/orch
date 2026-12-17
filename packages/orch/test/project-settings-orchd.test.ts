@@ -24,7 +24,7 @@ function state(global: Record<string, unknown>) {
 async function agentIn(s: ReturnType<typeof state>, project: string): Promise<string> {
   const id = mintAgentId();
   seedAgent(id, { name: id }, s.directory);
-  await acceptStatusReport(s.directory, id, { project }, () => undefined, Date.now());
+  await acceptStatusReport(s.services.here, s.directory, id, { project }, () => undefined, Date.now());
   return id;
 }
 

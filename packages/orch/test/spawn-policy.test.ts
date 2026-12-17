@@ -28,6 +28,7 @@ import type { RpcServer } from "../src/types/daemon.ts";
 import { numberField, row } from "./helpers/rows.ts";
 import type { OrchDir } from "../src/types/core.ts";
 import type { ResultOf } from "../src/protocol/methods.ts";
+import { TEST_HERE } from "./helpers/host.ts";
 const tempDirs: OrchDir[] = [];
 const servers: RpcServer[] = [];
 const oldOrchDir = process.env.ORCH_DIR;
@@ -59,7 +60,7 @@ function fixtureMaps(agents: AgentView[]): { views: Map<string, AgentView>; pres
 
 function policy(max_agents_per_pack: number, agents: AgentView[], spawnerId = "root", requested = 1): string | null {
   const { views, presence } = fixtureMaps(agents);
-  return spawnPolicyError({ fleet: fleet(max_agents_per_pack) }, "space", requested, views, presence, spawnerId);
+  return spawnPolicyError(TEST_HERE, { fleet: fleet(max_agents_per_pack) }, "space", requested, views, presence, spawnerId);
 }
 
 describe("spawn policy caps", () => {
@@ -167,8 +168,8 @@ describe("spawn policy caps", () => {
     ];
     const { views, presence } = fixtureMaps(tree);
     const settings = { fleet: { ...fleet(10), max_depth: 2 } };
-    expect(spawnPolicyError(settings, "space", 1, views, presence, "child")).toBeNull();
-    const error = spawnPolicyError(settings, "space", 1, views, presence, "grandchild");
+    expect(spawnPolicyError(TEST_HERE, settings, "space", 1, views, presence, "child")).toBeNull();
+    const error = spawnPolicyError(TEST_HERE, settings, "space", 1, views, presence, "grandchild");
     expect(error).toContain("maximum spawn depth is 2");
     expect(error).toContain("depth 2");
   });
@@ -182,7 +183,7 @@ describe("spawn policy caps", () => {
     const { views, presence } = fixtureMaps([agentViewFixture("slave", {
       spawnedBy: "root", spawnedByName: "root", rootAgentId: "root", environment: { space: "space" },
     })]);
-    expect(spawnPolicyError(settings, "space", 1, views, presence, "root")).toContain("pack cap 2");
+    expect(spawnPolicyError(TEST_HERE, settings, "space", 1, views, presence, "root")).toContain("pack cap 2");
   });
 
   test("a tab holds at most fleet.max_agents_per_tab agents, counting what it already holds", () => {

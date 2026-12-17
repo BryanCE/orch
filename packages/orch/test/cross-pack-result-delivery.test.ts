@@ -1,4 +1,3 @@
-import { hostIdentity } from "../src/hosts/identity.ts";
 import type { OrchDir } from "../src/types/core.ts";
 import { orchDirAt } from "../src/orch-dir.ts";
 import { afterEach, describe, expect, test } from "bun:test";
@@ -18,6 +17,7 @@ import { idleDaemonState } from "./helpers/daemon-state.ts";
 import { sql } from "drizzle-orm";
 import { closeAllStores, orm } from "../src/store/connection.ts";
 import { testServices } from "./helpers/services.ts";
+import { TEST_HERE, TEST_HOST } from "./helpers/host.ts";
 
 function settingsFor(directory: OrchDir) {
   return testServices({ orchDir: directory, settings: { fleet: { cross_space: false } } }).settings.current();
@@ -49,9 +49,9 @@ function fixture(): OrchDir {
   writeSettingsFixture(directory, { fleet: { cross_space: false } });
   orm(directory).run(sql`INSERT INTO harnesses(id,name) VALUES (${"pi"},${"Pi"})`);
   orm(directory).run(sql`INSERT INTO spaces(id,name,created_at) VALUES (${"ask-space"},${"Ask space"},1),(${"run-space"},${"Run space"},1)`);
-  insertAgent(directory, { host: hostIdentity(), id: "asker", spawnedBy: null, harnessId: "pi", cwd: "/repo", name: "asker", createdAt: 1 });
-  insertAgent(directory, { host: hostIdentity(), id: "otherorch", spawnedBy: null, harnessId: "pi", cwd: "/repo", name: "otherorch", createdAt: 2 });
-  insertAgent(directory, { host: hostIdentity(), id: "runner", spawnedBy: "otherorch", harnessId: "pi", cwd: "/repo", name: "runner", createdAt: 3 });
+  insertAgent(directory, { host: TEST_HOST, id: "asker", spawnedBy: null, harnessId: "pi", cwd: "/repo", name: "asker", createdAt: 1 });
+  insertAgent(directory, { host: TEST_HOST, id: "otherorch", spawnedBy: null, harnessId: "pi", cwd: "/repo", name: "otherorch", createdAt: 2 });
+  insertAgent(directory, { host: TEST_HOST, id: "runner", spawnedBy: "otherorch", harnessId: "pi", cwd: "/repo", name: "runner", createdAt: 3 });
   return directory;
 }
 
@@ -71,7 +71,7 @@ describe("results go to the enqueuer as mail", () => {
     const directory = fixture();
     settledTask(directory);
 
-    deliverTaskResult(directory, Date.now(), settingsFor(directory), "t1");
+    deliverTaskResult(TEST_HERE, directory, Date.now(), settingsFor(directory), "t1");
 
     const row = mailRow(directory, "asker");
     expect(row).toBeDefined();
@@ -90,7 +90,7 @@ describe("results go to the enqueuer as mail", () => {
     const directory = fixture();
     settledTask(directory, "failed");
 
-    deliverTaskResult(directory, Date.now(), settingsFor(directory), "t1");
+    deliverTaskResult(TEST_HERE, directory, Date.now(), settingsFor(directory), "t1");
 
     const row = mailRow(directory, "asker");
     expect(row).toBeDefined();
@@ -108,7 +108,7 @@ describe("results go to the enqueuer as mail", () => {
     setSpace(directory, "runner", 10, "run-space");
     settledTask(directory);
 
-    deliverTaskResult(directory, Date.now(), settingsFor(directory), "t1");
+    deliverTaskResult(TEST_HERE, directory, Date.now(), settingsFor(directory), "t1");
 
     expect(mailRow(directory, "asker")).toBeUndefined();
     expect(mailRow(directory, "runner")).toBeUndefined();
@@ -141,7 +141,7 @@ describe("who may send a message", () => {
 describe("queueMessage", () => {
   test("queues a message naming its sender", () => {
     const directory = fixture();
-    const { id } = queueMessage(directory, Date.now(), settingsFor(directory).fleet, "runner", { from: "asker", sender: "asker", text: "hello" });
+    const { id } = queueMessage(TEST_HERE, directory, Date.now(), settingsFor(directory).fleet, "runner", { from: "asker", sender: "asker", text: "hello" });
     const row = selectOutboxMessage(directory, id);
 
     expect(row).toBeDefined();

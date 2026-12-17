@@ -1,5 +1,4 @@
 import { placeHere } from "../src/process-place.ts";
-import { hostIdentity } from "../src/hosts/identity.ts";
 import { orchDirAt } from "../src/orch-dir.ts";
 import type { OrchDir } from "../src/types/core.ts";
 import { afterEach, describe, expect, test } from "bun:test";
@@ -16,6 +15,7 @@ import { testServices } from "./helpers/services.ts";
 import { removeTempDir, tempOrchDir } from "./helpers/tempdir.ts";
 import { seedLiveProcess } from "./helpers/agent.ts";
 import { sql } from "drizzle-orm";
+import { TEST_HERE, TEST_HOST } from "./helpers/host.ts";
 
 /**
  * Orch confidently vouched for panes the plexer no longer had.
@@ -61,9 +61,9 @@ function fixture(): OrchDir {
 function seedAgentInPane(dir: OrchDir, id: string, handle: string): void {
   ensureHarness(dir, "pi", "pi", 1);
   ensurePlexer(dir, "headless", "headless");
-  insertAgent(dir, { host: hostIdentity(), id, harnessId: "pi", cwd: "/work", name: id, createdAt: 1 });
+  insertAgent(dir, { host: TEST_HOST, id, harnessId: "pi", cwd: "/work", name: id, createdAt: 1 });
   orm(dir).run(sql`INSERT INTO agent_plexers (agent_id, plexer_id) VALUES (${id}, ${"headless"})`);
-  setHandle(dir, placeHere(dir, id), 10, handle);
+  setHandle(dir, placeHere(TEST_HERE, dir, id), 10, handle);
 }
 
 /** A live agent: its recorded process is this runner, so the failure cannot be blamed on a dead process. */
@@ -78,7 +78,7 @@ function seedLivePresence(dir: OrchDir, id: string): void {
 
 async function entityFor(id: string, panes: readonly ReturnType<typeof fakePane>[]) {
   const backend = new FakePanedBackend({ id: "headless", panes });
-  const entities = await withRegisteredBackendAsync(backend, () => buildEntities(orchDirAt(process.env.ORCH_DIR!), testServices({ orchDir: orchDirAt(process.env.ORCH_DIR!), settings: { enabled: { adapters: ["pi"], backends: ["headless"] }, defaults: { adapter: "pi", backend: "headless" } } }).settings.current()));
+  const entities = await withRegisteredBackendAsync(backend, () => buildEntities(TEST_HERE, orchDirAt(process.env.ORCH_DIR!), testServices({ orchDir: orchDirAt(process.env.ORCH_DIR!), settings: { enabled: { adapters: ["pi"], backends: ["headless"] }, defaults: { adapter: "pi", backend: "headless" } } }).settings.current()));
   return entities.find((entity) => entity.key === id);
 }
 

@@ -19,6 +19,7 @@ import { servedServices } from "../test/helpers/daemon-state.ts";
 
 import type { OrchDir } from "../src/types/core.ts";
 import type { RpcServer } from "../src/types/daemon.ts";
+import { TEST_HERE } from "./helpers/host.ts";
 /**
  * Identity is a minted id and NOTHING else, so
  * every fixture below addresses its agent by a minted-shaped id. The plexer,
@@ -56,7 +57,7 @@ async function closeInProcess(dir: OrchDir, args: string[], backend?: FakePanedB
 /** A working agent as orchd records one: the status row, plus the history
  *  directory orchd opens on the first report. Close ends the row and leaves the history. */
 function writeStatus(dir: OrchDir, key: string): void {
-  recordAgentStatus(dir, placeHere(dir, key), { state: "working" }, Date.now());
+  recordAgentStatus(TEST_HERE, dir, placeHere(TEST_HERE, dir, key), { state: "working" }, Date.now());
   mkdirSync(join(dir, "agents", key), { recursive: true });
 }
 
@@ -264,7 +265,7 @@ describe("close always works", () => {
     seedAgent(key, { adapter: "pi", backend: "headless", space: "foreign-space", handle, owner: "caller" }, dir);
     const agentDir = join(dir, "agents", key);
     mkdirSync(agentDir, { recursive: true });
-    recordAgentStatus(dir, placeHere(dir, key), { state: "done" }, Date.now());
+    recordAgentStatus(TEST_HERE, dir, placeHere(TEST_HERE, dir, key), { state: "done" }, Date.now());
 
     const oldExitCode = process.exitCode;
     await withExitCodeAsync(async () => {
@@ -283,7 +284,7 @@ describe("close always works", () => {
     seedSpace(dir, "space-b");
     seedAgent(operator, { adapter: "pi", backend: "headless", space: "space-a", handle: "operator" }, dir);
     seedAgent(foreign, { adapter: "pi", backend: "headless", space: "space-b", handle: "pane" }, dir);
-    const decision = checkWall(dir, operator, foreign, { crossSpace: false });
+    const decision = checkWall(TEST_HERE, dir, operator, foreign, { crossSpace: false });
     expect(decision.allowed ? "open" : decision.reason).toContain("space wall");
   });
 });

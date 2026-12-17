@@ -26,6 +26,7 @@ import type { AgentAdapter, Prerequisite } from "../../types/adapter.ts";
 import type { AgentInputRole, Backend, BackendId, BackendSpawnOpts, ProcessRole, RelaunchRole } from "../../types/backend.ts";
 import type { StdioKind } from "../../types/form.ts";
 import type { HeldPtysByPid, HeldStartRequest, PtyHolder } from "../../types/pty.ts";
+import type { Here } from "../../protocol/shapes/host.ts";
 
 const HELD_BACKEND: BackendId = "held";
 
@@ -178,24 +179,24 @@ export function heldAgentEnv(opts: BackendSpawnOpts): Record<string, string> {
   return agentLaunchEnv(opts, HELD_ENVIRONMENT_STAMP);
 }
 
-async function launchedHere(pid: number): Promise<LaunchedAgent> {
+async function launchedHere(here: Here, pid: number): Promise<LaunchedAgent> {
   const handle = String(pid);
   const running = await heldBackend.process.running(handle);
-  return { handle, process: hostedHere(running.pid, running.startToken) };
+  return { handle, process: hostedHere(here, running.pid, running.startToken) };
 }
 
 /** Record a process orchd started for a new held agent, with its pid as the handle. A key the
  *  store already holds fails on the registration conflict. */
-export async function recordHeldAgent(adapter: AgentAdapter, opts: BackendSpawnOpts, key: string, pid: number): Promise<LaunchedAgent> {
-  const launched = await launchedHere(pid);
-  registerSpawnedAgent(opts.orchDir, unplacedRegistration(heldBackend, adapter.id, key, opts, launched));
+export async function recordHeldAgent(here: Here, adapter: AgentAdapter, opts: BackendSpawnOpts, key: string, pid: number): Promise<LaunchedAgent> {
+  const launched = await launchedHere(here, pid);
+  registerSpawnedAgent(here, opts.orchDir, unplacedRegistration(heldBackend, adapter.id, key, opts, launched));
   return launched;
 }
 
 /** Record a new process and handle for a held agent the store already holds. */
-export async function recordHeldProcess(opts: BackendSpawnOpts, key: string, pid: number): Promise<LaunchedAgent> {
-  const launched = await launchedHere(pid);
-  const agent = placeHere(opts.orchDir, key);
+export async function recordHeldProcess(here: Here, opts: BackendSpawnOpts, key: string, pid: number): Promise<LaunchedAgent> {
+  const launched = await launchedHere(here, pid);
+  const agent = placeHere(here, opts.orchDir, key);
   const now = Date.now();
   recordProcess(opts.orchDir, agent, now, launched.process);
   setHandle(opts.orchDir, agent, now, launched.handle);
@@ -206,12 +207,12 @@ export async function recordHeldProcess(opts: BackendSpawnOpts, key: string, pid
 export type HeldRecording = "new-agent" | "existing-agent";
 
 /** Record a held process the way `recording` says. */
-export function recordHeld(recording: HeldRecording, adapter: AgentAdapter, opts: BackendSpawnOpts, key: string, pid: number): Promise<LaunchedAgent> {
+export function recordHeld(here: Here, recording: HeldRecording, adapter: AgentAdapter, opts: BackendSpawnOpts, key: string, pid: number): Promise<LaunchedAgent> {
   switch (recording) {
     case "new-agent":
-      return recordHeldAgent(adapter, opts, key, pid);
+      return recordHeldAgent(here, adapter, opts, key, pid);
     case "existing-agent":
-      return recordHeldProcess(opts, key, pid);
+      return recordHeldProcess(here, opts, key, pid);
     default: {
       const exhaustive: never = recording;
       throw new Error(`unknown held recording ${String(exhaustive)}`);
@@ -224,7 +225,7 @@ export function recordHeld(recording: HeldRecording, adapter: AgentAdapter, opts
  * orch dir's store with the PTY program as its process. By default the command runs through
  * this host's shell, as a pane would run it; `program` runs another instead.
  */
-export async function startHeldAgent(holder: PtyHolder, adapter: AgentAdapter, opts: BackendSpawnOpts, recording: HeldRecording, program: HeldProgram = shellRun(launchProgram(adapter, opts))): Promise<LaunchedAgent> {
+export async function startHeldAgent(here: Here, holder: PtyHolder, adapter: AgentAdapter, opts: BackendSpawnOpts, recording: HeldRecording, program: HeldProgram = shellRun(launchProgram(adapter, opts))): Promise<LaunchedAgent> {
   const key = heldKeyOf(adapter, opts);
   const { pid } = await holder.start(key, {
     ...program,
@@ -232,7 +233,7 @@ export async function startHeldAgent(holder: PtyHolder, adapter: AgentAdapter, o
     env: heldLaunchEnv(opts),
   });
   try {
-    return await recordHeld(recording, adapter, opts, key, pid);
+    return await recordHeld(here, recording, adapter, opts, key, pid);
   } catch (error: unknown) {
     // An agent orch cannot record is one nothing could reach or close.
     holder.kill(key);

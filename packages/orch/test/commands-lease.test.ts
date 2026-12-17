@@ -1,4 +1,3 @@
-import { hostIdentity } from "../src/hosts/identity.ts";
 import type { OrchDir } from "../src/types/core.ts";
 import { afterEach, beforeEach, describe, expect, test } from "bun:test";
 import { mkdirSync, writeFileSync } from "node:fs";
@@ -27,6 +26,7 @@ import { testServices } from "./helpers/services.ts";
 import { idleDaemonState, servedServices } from "./helpers/daemon-state.ts";
 import { isolateOrchEnv, restoreOrchEnv } from "./helpers/env.ts";
 import type { RpcServer } from "../src/types/daemon.ts";
+import { TEST_HERE, TEST_HOST } from "./helpers/host.ts";
 const dirs: OrchDir[] = [];
 const servers: RpcServer[] = [];
 const SETTINGS = { defaults: { adapter: "pi", backend: "headless" } };
@@ -52,7 +52,7 @@ function fixture(): OrchDir {
   return dir;
 }
 function agent(dir: OrchDir, id: string, name = id, spawnedBy: string | null = null): void {
-  insertAgent(dir, { host: hostIdentity(), id, name, spawnedBy, harnessId: "pi", cwd: dir, createdAt: 1 });
+  insertAgent(dir, { host: TEST_HOST, id, name, spawnedBy, harnessId: "pi", cwd: dir, createdAt: 1 });
 }
 
 function liveHolder(dir: OrchDir, id = "foreign-orch"): void {
@@ -66,15 +66,15 @@ describe("lease commands", () => {
     const dir = fixture();
     agent(dir, "orch"); agent(dir, "new-orch"); agent(dir, "worker", "worker", "orch");
     acquireLease(dir, "worker", "orch", 2);
-    expect(detachAgent(dir, "worker", "orch", { now: () => 3 })).toMatchObject({ released: true, name: "worker" });
+    expect(detachAgent(TEST_HERE, dir, "worker", "orch", { now: () => 3 })).toMatchObject({ released: true, name: "worker" });
     expect(currentLease(dir, "worker")).toBeNull();
-    expect(adoptAgent(dir, "worker", "new-orch", { now: () => 4 })).toMatchObject({ adopted: true, name: "worker" });
+    expect(adoptAgent(TEST_HERE, dir, "worker", "new-orch", { now: () => 4 })).toMatchObject({ adopted: true, name: "worker" });
     expect(currentLease(dir, "worker")?.orchId).toBe("new-orch");
     // Rule 11: a lease excludes only while its holder is ALIVE. "new-orch" has no
     // process, so its lease is a stale row and detach clears it. Refusing here is
     // what stranded a fleet: every driving verb is gated on the lease, so detach
     // is the only way out and must never be blocked by the thing it exists to clear.
-    expect(detachAgent(dir, "worker", "orch", { now: () => 5 })).toMatchObject({ released: true });
+    expect(detachAgent(TEST_HERE, dir, "worker", "orch", { now: () => 5 })).toMatchObject({ released: true });
     expect(currentLease(dir, "worker")).toBeNull();
   });
 
@@ -83,7 +83,7 @@ describe("lease commands", () => {
     agent(dir, "orch"); agent(dir, "worker", "worker");
     liveHolder(dir, "live-orch");
     acquireLease(dir, "worker", "live-orch", 2);
-    expect(() => detachAgent(dir, "worker", "orch", { now: () => 3 })).toThrow(/leased by live orch/);
+    expect(() => detachAgent(TEST_HERE, dir, "worker", "orch", { now: () => 3 })).toThrow(/leased by live orch/);
     expect(currentLease(dir, "worker")?.orchId).toBe("live-orch");
   });
 
@@ -91,7 +91,7 @@ describe("lease commands", () => {
     const dir = fixture();
     agent(dir, "new-orch"); agent(dir, "old-orch"); agent(dir, "worker", "worker", "old-orch");
     acquireLease(dir, "worker", "old-orch", 2);
-    expect(adoptAgent(dir, "worker", "new-orch", { now: () => 3 })).toMatchObject({ adopted: true, name: "worker" });
+    expect(adoptAgent(TEST_HERE, dir, "worker", "new-orch", { now: () => 3 })).toMatchObject({ adopted: true, name: "worker" });
     expect(currentLease(dir, "worker")?.orchId).toBe("new-orch");
     expect(row(orm(dir), sql`SELECT release_reason FROM agent_leases WHERE orch_id = ${"old-orch"}`))
       .toMatchObject({ release_reason: "adopted" });
@@ -100,7 +100,7 @@ describe("lease commands", () => {
   test("adopt refuses a root: a terminal or a harness session", () => {
     const dir = fixture();
     agent(dir, "new-orch"); agent(dir, "terminal", "cli-terminal");
-    expect(() => adoptAgent(dir, "terminal", "new-orch", { now: () => 3 })).toThrow("cli-terminal is a root");
+    expect(() => adoptAgent(TEST_HERE, dir, "terminal", "new-orch", { now: () => 3 })).toThrow("cli-terminal is a root");
     expect(currentLease(dir, "terminal")).toBeNull();
   });
 
@@ -121,21 +121,21 @@ describe("lease commands", () => {
     agent(dir, "new-orch"); agent(dir, "old-orch"); agent(dir, "worker", "worker", "old-orch");
     seedProcessInstance(dir, "old-orch", 1);
     acquireLease(dir, "worker", "old-orch", 2);
-    expect(() => adoptAgent(dir, "worker", "new-orch", { now: () => 3 })).toThrow("worker is leased by live orch old-orch.");
+    expect(() => adoptAgent(TEST_HERE, dir, "worker", "new-orch", { now: () => 3 })).toThrow("worker is leased by live orch old-orch.");
   });
 
   test("reap refuses when a live descendant exists, regardless of lease", () => {
     const dir = fixture();
     agent(dir, "root"); agent(dir, "root-holder"); agent(dir, "child", "live-child", "root");
     acquireLease(dir, "root", "root-holder", 2);
-    expect(() => reapAgent(dir, "root")).toThrow(/live-child/);
+    expect(() => reapAgent(TEST_HERE, dir, "root")).toThrow(/live-child/);
   });
 
   test("reap refuses while the recorded process is alive", () => {
     const dir = fixture();
     agent(dir, "worker", "worker");
     seedProcessInstance(dir, "worker", 2);
-    expect(() => reapAgent(dir, "worker")).toThrow(/close first/);
+    expect(() => reapAgent(TEST_HERE, dir, "worker")).toThrow(/close first/);
   });
 
   test("reap is never lease-gated and removes the record and presence", () => {
@@ -145,7 +145,7 @@ describe("lease commands", () => {
     const dirPath = presenceAgentDir("worker", dir);
     mkdirSync(dirPath, { recursive: true });
     writeFileSync(join(dirPath, "status.json"), "{}\n");
-    expect(reapAgent(dir, "worker")).toMatchObject({ name: "worker" });
+    expect(reapAgent(TEST_HERE, dir, "worker")).toMatchObject({ name: "worker" });
     expect(row(orm(dir), sql`SELECT id FROM agents WHERE id = ${"worker"}`)).toBeUndefined();
   });
 

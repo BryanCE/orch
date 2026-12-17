@@ -14,11 +14,11 @@ import type { CallerCredential } from "../src/protocol/shapes/caller.ts";
 import type { NotifyEvent } from "../src/protocol/notify.ts";
 import type { RpcServer, RpcServerOptions } from "../src/types/daemon.ts";
 import { SETTINGS_DEFAULTS } from "../src/settings/schema.ts";
-import { hostIdentity } from "../src/hosts/identity.ts";
 import { encodeLine, encodeRequest, parseRpcLine, parseRequest } from "../src/protocol/codec.ts";
 import { recordingLogger } from "./helpers/logger.ts";
 import { stubRpcHandlers } from "./helpers/rpc-handlers.ts";
 import { removeTempDir, tempOrchDir } from "./helpers/tempdir.ts";
+import { TEST_HERE, TEST_HOST } from "./helpers/host.ts";
 
 const ACCEPTED = "HTTP/1.1 200 OK\r\nContent-Type: application/x-ndjson\r\nConnection: close\r\n\r\n";
 
@@ -59,7 +59,7 @@ async function withServer(occupySocket: boolean, run: (dir: OrchDir, server: Rpc
   let server: RpcServer | undefined;
   try {
     if (occupySocket) writeFileSync(join(dir, "orchd.sock"), "occupied");
-    server = await startRpcServer(dir, handlers(), { now: Date.now, logger: recordingLogger().logger, monitor });
+    server = await startRpcServer(TEST_HERE, dir, handlers(), { now: Date.now, logger: recordingLogger().logger, monitor });
     await run(dir, server);
   } finally {
     if (server) await server.close();
@@ -77,7 +77,7 @@ function watchedEvent(caller: CallerCredential): NotifyEvent {
   if (caller.launch === null) throw new Error("watcher has no launch id");
   return {
     type: "transition", key: mintAgentId(), ts: new Date().toISOString(),
-    agent: "claude", tab: null, model: null, host: hostIdentity(),
+    agent: "claude", tab: null, model: null, host: TEST_HOST,
     spawnedBy: caller.launch, oldState: "idle", newState: "done",
   };
 }

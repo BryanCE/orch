@@ -1,4 +1,3 @@
-import { hostIdentity } from "../src/hosts/identity.ts";
 import { recordingLogger } from "./helpers/logger.ts";
 import { afterEach, describe, expect, test } from "bun:test";
 
@@ -11,6 +10,7 @@ import type { NotifyEvent } from "../src/protocol/notify.ts";
 import { testDaemonServices } from "./helpers/services.ts";
 import { writeSettingsFixture } from "./helpers/settings.ts";
 import type { OrchDir } from "../src/types/core.ts";
+import { TEST_HERE, TEST_HOST } from "./helpers/host.ts";
 
 const directories: OrchDir[] = [];
 
@@ -24,7 +24,7 @@ type TransitionOldState = Extract<NotifyEvent, { type: "transition" }>["oldState
 type TransitionNewState = Extract<NotifyEvent, { type: "transition" }>["newState"];
 
 function transition(key: string, oldState: TransitionOldState, newState: TransitionNewState): NotifyEvent {
-  return { host: hostIdentity(), type: "transition", key, agent: "worker", tab: null, model: null, oldState, newState, ts: new Date().toISOString() };
+  return { host: TEST_HOST, type: "transition", key, agent: "worker", tab: null, model: null, oldState, newState, ts: new Date().toISOString() };
 }
 
 afterEach(() => {
@@ -59,7 +59,7 @@ describe("the work loop is not a second presence-transition source", () => {
     const published: NotifyEvent[] = [];
     const controller = new AbortController();
     try {
-      const loop = runWorkLoop({
+      const loop = runWorkLoop(TEST_HERE, {
     now: Date.now,
     logger: testLogger,
         orchDir,

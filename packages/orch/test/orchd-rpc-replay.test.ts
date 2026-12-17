@@ -1,4 +1,3 @@
-import { hostIdentity } from "../src/hosts/identity.ts";
 import { afterEach, describe, expect, test } from "bun:test";
 import { appendEvent, deleteEventsBefore } from "../src/store/event-rows.ts";
 import { ReplayBuffer, eventLogId } from "../src/daemon/server/replay.ts";
@@ -9,13 +8,14 @@ import { removeTempDir, tempOrchDir } from "./helpers/tempdir.ts";
 import type { OrchDir } from "../src/types/core.ts";
 import { mintAgentId } from "../src/shared/agent-id.ts";
 import type { RpcServer } from "../src/types/daemon.ts";
+import { TEST_HERE, TEST_HOST } from "./helpers/host.ts";
 
 type RpcEvent = Parameters<RpcServer["emit"]>[0];
 type TransitionEvent = Extract<RpcEvent, { type: "transition" }>;
 const fixtureAgent = mintAgentId();
 
 function transitionEvent(overrides: Partial<TransitionEvent> = {}): TransitionEvent {
-  return { host: hostIdentity(),
+  return { host: TEST_HOST,
     type: "transition",
     key: "event",
     ts: new Date(0).toISOString(),
@@ -47,7 +47,7 @@ describe("orchd RPC replay buffer", () => {
     const buffer = new ReplayBuffer(dir, Date.now);
     const asker = hostIdFrom("asker-host");
     const key = mintAgentId();
-    registerSpawnedAgent(dir, { now: Date.now(), form: "tui", key, harnessId: "pi", placed: false, cwd: "/tmp", project: null, name: "mine", model: "", spawner: null, process: { host: hostIdentity().id, pid: 1, startToken: null }, origin: { askedBy: asker, spawner: null } });
+    registerSpawnedAgent(TEST_HERE, dir, { now: Date.now(), form: "tui", key, harnessId: "pi", placed: false, cwd: "/tmp", project: null, name: "mine", model: "", spawner: null, process: { host: TEST_HOST.id, pid: 1, startToken: null }, origin: { askedBy: asker, spawner: null } });
     const mine = transitionEvent({ key });
     buffer.push(transitionEvent({ key: "someone-else" }));
     buffer.push(mine);

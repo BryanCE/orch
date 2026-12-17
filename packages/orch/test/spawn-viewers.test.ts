@@ -2,7 +2,6 @@ import { afterEach, describe, expect, test } from "bun:test";
 import { attachCommand, openViewers, planViewers, viewerHost } from "../src/daemon/server/spawn/viewers.ts";
 import { parseSpawnFlags, resolveSpawnSettings } from "../src/commands/spawn/flags.ts";
 import { heldBackend } from "../src/backends/registry.ts";
-import { hostIdentity } from "../src/hosts/identity.ts";
 import { errorMessage, orchEntrypoint } from "../src/util.ts";
 import { answering } from "./helpers/answering.ts";
 import { FakePanedBackend, fakePane, withRegisteredBackendAsync } from "./helpers/backend.ts";
@@ -13,8 +12,9 @@ import type { Backend, BackendGroupLayout, BackendHandle, CommandPlacementReques
 import type { BackendGroup } from "../src/protocol/shapes/spawn.ts";
 import type { CreatedAgent } from "../src/types/command.ts";
 import type { OrchDir } from "../src/types/core.ts";
-import type { Services } from "../src/types/services.ts";
+import type { DaemonServices, Services } from "../src/types/services.ts";
 import { planSpawn } from "../src/daemon/server/spawn/plan.ts";
+import { TEST_HERE, TEST_HOST } from "./helpers/host.ts";
 
 const dirs: OrchDir[] = [];
 
@@ -87,13 +87,13 @@ function group(id: string, places: number): BackendGroup {
   return { id, label: id, workspace: "s1", focused: false, number: null, placementCount: places, status: null };
 }
 
-function services(fleet: Record<string, unknown> = {}): Services {
+function services(fleet: Record<string, unknown> = {}): Services & Pick<DaemonServices, "here"> {
   const dir = tempOrchDir("orch-viewers-");
   dirs.push(dir);
-  return testServices({
+  return { ...testServices({
     orchDir: dir,
     settings: { enabled: { adapters: ["pi"], backends: ["headless", "tmux"] }, defaults: { adapter: "pi", backend: "headless", models: { pi: "openrouter/openai/gpt-5.6-luna" } }, fleet },
-  });
+  }), here: TEST_HERE };
 }
 
 /** `orch spawn <names> --host far --dir /far --prompt go`, plus any extra flags. */
@@ -210,9 +210,9 @@ describe("an agent held here shows in a pane of the caller's plexer", () => {
     await withRegisteredBackendAsync(backend, async () => {
       const plan = await planViewers({ services: svc, settings: localSpawn(svc, ["one"], heldBackend), environment: IN_PLEXER, actor: null });
       expect(plan).not.toBeNull();
-      const panes = await openViewers(plan!, { orchDir: svc.orchDir, logger: svc.logger, cwd: "/here", notes: [] }, viewerHost(localSpawn(svc, ["one"], heldBackend)), [started("agent00001", "one")]);
+      const panes = await openViewers(plan!, { orchDir: svc.orchDir, logger: svc.logger, cwd: "/here", notes: [] }, viewerHost(TEST_HERE, localSpawn(svc, ["one"], heldBackend)), [started("agent00001", "one")]);
       expect(backend.ran.map((request) => request.command)).toEqual([attachCommand("agent00001")]);
-      expect(backend.labels).toEqual([{ handle: "%1", label: `one@${hostIdentity().name}` }]);
+      expect(backend.labels).toEqual([{ handle: "%1", label: `one@${TEST_HOST.name}` }]);
       expect([...panes]).toEqual([["agent00001", "%1"]]);
     });
   });

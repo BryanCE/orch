@@ -1,4 +1,3 @@
-import { hostIdentity } from "../src/hosts/identity.ts";
 import { describe, expect, test } from "bun:test";
 import { createBuiltinNotifiers } from "../src/notify/sinks.ts";
 import { testServices } from "./helpers/services.ts";
@@ -6,11 +5,12 @@ import { createNotifierRegistry } from "../src/notify/router.ts";
 import type { NotifyEvent } from "../src/protocol/notify.ts";
 import { orchDirAt } from "../src/orch-dir.ts";
 import type { OrchDir } from "../src/types/core.ts";
+import { TEST_HOST } from "./helpers/host.ts";
 
 const orchDir = (): OrchDir => orchDirAt(".");
 const settings = () => testServices({ orchDir: orchDir(), settings: {} }).settings.current();
 
-const event: NotifyEvent = { host: hostIdentity(),
+const event: NotifyEvent = { host: TEST_HOST,
   key: "demo:worker", space: "demo", agent: "worker", tab: "tab-1", model: "model-1",
   type: "transition", oldState: "working", newState: "blocked", task: "Q: approve deployment", ts: "2026-01-01T00:00:00.000Z",
 };

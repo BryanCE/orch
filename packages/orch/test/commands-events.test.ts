@@ -1,4 +1,3 @@
-import { hostIdentity } from "../src/hosts/identity.ts";
 import { describe, expect, test } from "bun:test";
 import { SETTINGS_DEFAULTS } from "../src/settings/schema.ts";
 import { orchDirAt } from "../src/orch-dir.ts";
@@ -16,9 +15,10 @@ import { subscribeEvents } from "../src/daemon/client/rpc.ts";
 import { withinSpaceCeiling } from "../src/shared/space.ts";
 import type { NotifyEvent } from "../src/protocol/notify.ts";
 import type { AgentState } from "../src/agent-state.ts";
+import { TEST_HOST } from "./helpers/host.ts";
 
 function transition(oldState: AgentState, newState: Exclude<AgentState, "asking">): NotifyEvent {
-  return { host: hostIdentity(), type: "transition", key: "agent", agent: "pi", tab: null, model: null, oldState, newState, ts: "now" };
+  return { host: TEST_HOST, type: "transition", key: "agent", agent: "pi", tab: null, model: null, oldState, newState, ts: "now" };
 }
 
 const SUMMARY_CHARS = SETTINGS_DEFAULTS.monitor.summary_chars;
@@ -69,15 +69,15 @@ describe("commands/events", () => {
     expect(shows(transition("working", "error"))).toBe(true);
     expect(shows(transition("working", "blocked"))).toBe(true);
     expect(shows(transition("done", "exited"))).toBe(true);
-    expect(shows({ host: hostIdentity(), type: "asking", key: "agent", agent: "pi", tab: null, model: null, oldState: "working", newState: "asking", askCount: 1, gaveUp: false, ts: "now" })).toBe(true);
-    expect(shows({ host: hostIdentity(), type: "message", key: "agent", agent: "pi", tab: null, model: null, newState: "message", dispatchId: "d", ts: "now", mail: { id: "m", from: "w", text: "report" } })).toBe(true);
+    expect(shows({ host: TEST_HOST, type: "asking", key: "agent", agent: "pi", tab: null, model: null, oldState: "working", newState: "asking", askCount: 1, gaveUp: false, ts: "now" })).toBe(true);
+    expect(shows({ host: TEST_HOST, type: "message", key: "agent", agent: "pi", tab: null, model: null, newState: "message", dispatchId: "d", ts: "now", mail: { id: "m", from: "w", text: "report" } })).toBe(true);
     expect(shows(transition("idle", "working"))).toBe(false);
     expect(shows(transition("working", "idle"))).toBe(false);
     expect(shows(transition("blocked", "working"))).toBe(false);
     expect(shows(transition("working", "waiting"))).toBe(true);
     expect(shows(transition("waiting", "working"))).toBe(true);
-    expect(shows({ host: hostIdentity(), type: "closed", key: "agent", agent: "pi", tab: null, model: null, oldState: "done", newState: "closed", ts: "now" })).toBe(false);
-    expect(shows({ host: hostIdentity(), type: "task", key: "agent", agent: "pi", tab: null, model: null, oldState: "queued", newState: "claimed", task: "t", ts: "now" })).toBe(false);
+    expect(shows({ host: TEST_HOST, type: "closed", key: "agent", agent: "pi", tab: null, model: null, oldState: "done", newState: "closed", ts: "now" })).toBe(false);
+    expect(shows({ host: TEST_HOST, type: "task", key: "agent", agent: "pi", tab: null, model: null, oldState: "queued", newState: "claimed", task: "t", ts: "now" })).toBe(false);
   });
   test("the monitor's states come from settings, not from the code", () => {
     const shows = onMonitor(["done"]);
@@ -132,7 +132,7 @@ describe("commands/events", () => {
     subscription.close();
   });
   test("renders opaque plexer coordinates without relabeling them as spaces", () => {
-    const event: NotifyEvent = { host: hostIdentity(), type: "transition", key: "agent", space: "wF", agent: "pi", tab: null, model: null, oldState: "working", newState: "done", lastText: "finished", ts: "now" };
+    const event: NotifyEvent = { host: TEST_HOST, type: "transition", key: "agent", space: "wF", agent: "pi", tab: null, model: null, oldState: "working", newState: "done", lastText: "finished", ts: "now" };
     const json = renderEvent(event, true, 4, SUMMARY_CHARS);
     const parsed: unknown = JSON.parse(json);
     expect(parsed).toMatchObject({ space: "wF", streamSeq: 4 });
@@ -153,18 +153,18 @@ describe("commands/events", () => {
   // transition read like a status row and buried what the line exists to say.
   test("a message line is its code, its sender, then the text, and nothing else", () => {
     const mail = "hello orchestrator, this report runs well past the sixty characters a notification title keeps";
-    const line = renderEvent({ host: hostIdentity(), type: "message", key: "agent", space: "wF", agent: "pi", tab: null, model: null, newState: "message", dispatchId: "dispatch-message", ts: "now", mail: { id: "mail-1", from: "worker", text: mail } }, false, 4, SUMMARY_CHARS);
+    const line = renderEvent({ host: TEST_HOST, type: "message", key: "agent", space: "wF", agent: "pi", tab: null, model: null, newState: "message", dispatchId: "dispatch-message", ts: "now", mail: { id: "mail-1", from: "worker", text: mail } }, false, 4, SUMMARY_CHARS);
     expect(line).toBe(`MESSAGE mail from worker: ${mail}`);
   });
 
   test("a message with no sender drops the from", () => {
-    const line = renderEvent({ host: hostIdentity(), type: "message", key: "agent", agent: "pi", tab: null, model: null, newState: "message", dispatchId: "d", ts: "now", mail: { id: "42447aaf-13cb", from: null, text: "go" } }, false, 4, SUMMARY_CHARS);
+    const line = renderEvent({ host: TEST_HOST, type: "message", key: "agent", agent: "pi", tab: null, model: null, newState: "message", dispatchId: "d", ts: "now", mail: { id: "42447aaf-13cb", from: null, text: "go" } }, false, 4, SUMMARY_CHARS);
     expect(line).toBe("MESSAGE 42447aaf: go");
   });
 
   test("a message past monitor.summary_chars keeps its start in view and ends cut", () => {
     const mail = "long status ".repeat(SUMMARY_CHARS);
-    const line = renderEvent({ host: hostIdentity(), type: "message", key: "agent", agent: "pi", tab: null, model: null, newState: "message", dispatchId: "d", ts: "now", mail: { id: "42447aaf-13cb-4b69-becc-0cbbad272bc8", from: "claude-h16tjo02", text: mail } }, false, 4, SUMMARY_CHARS);
+    const line = renderEvent({ host: TEST_HOST, type: "message", key: "agent", agent: "pi", tab: null, model: null, newState: "message", dispatchId: "d", ts: "now", mail: { id: "42447aaf-13cb-4b69-becc-0cbbad272bc8", from: "claude-h16tjo02", text: mail } }, false, 4, SUMMARY_CHARS);
     expect(line).toStartWith("MESSAGE 42447aaf from claude-h16tjo02: long status");
     expect(line).toEndWith("...");
     expect(line.length).toBe("MESSAGE 42447aaf from claude-h16tjo02: ".length + SUMMARY_CHARS);
@@ -174,7 +174,7 @@ describe("commands/events", () => {
   // read "0 passed, 7 failed beca" and sent the orchestrator to the diff to learn why.
   test("a done line keeps the report up to monitor.summary_chars, then marks the cut", () => {
     const report = `pending: src/a.ts, src/b.ts. 0 passed, 7 failed because src/c.ts from another task does not compile yet. ${"x".repeat(SUMMARY_CHARS)}`;
-    const event: NotifyEvent = { host: hostIdentity(), type: "transition", key: "agent", space: "wF", agent: "pi", tab: null, model: null, oldState: "working", newState: "done", lastText: report, ts: "now" };
+    const event: NotifyEvent = { host: TEST_HOST, type: "transition", key: "agent", space: "wF", agent: "pi", tab: null, model: null, oldState: "working", newState: "done", lastText: report, ts: "now" };
     const line = renderEvent(event, false, 4, SUMMARY_CHARS);
     expect(line).toContain("7 failed because src/c.ts from another task does not compile yet.");
     expect(line).toContain(`${report.slice(0, SUMMARY_CHARS - 3)}...`);
@@ -182,13 +182,13 @@ describe("commands/events", () => {
   });
 
   test("an agent in no space gets no empty bracket on its line", () => {
-    const event: NotifyEvent = { host: hostIdentity(), type: "transition", key: "agent", agent: "pi", tab: null, model: null, oldState: "working", newState: "done", ts: "now" };
+    const event: NotifyEvent = { host: TEST_HOST, type: "transition", key: "agent", agent: "pi", tab: null, model: null, oldState: "working", newState: "done", ts: "now" };
     expect(renderEvent(event, false, 4, SUMMARY_CHARS)).not.toContain("[]");
     expect(renderEvent({ ...event, space: "" }, false, 4, SUMMARY_CHARS)).not.toContain("[]");
   });
 
   test("an event line says what happened, never the fleet's books", () => {
-    const event: NotifyEvent = { host: hostIdentity(), type: "transition", key: "agent", space: "wF", agent: "pi", tab: null, model: null, oldState: "working", newState: "done", ts: "now" };
+    const event: NotifyEvent = { host: TEST_HOST, type: "transition", key: "agent", space: "wF", agent: "pi", tab: null, model: null, oldState: "working", newState: "done", ts: "now" };
     const line = renderEvent(event, false, 4, SUMMARY_CHARS);
     expect(line).toEndWith("working→done");
     expect(line).not.toContain("pack");
@@ -196,7 +196,7 @@ describe("commands/events", () => {
   });
 
   test("rejects malformed event and labels sinks", () => {
-    expect(NOTIFY_EVENT.safeParse({ host: hostIdentity(), type: "transition", key: "k", agent: null, tab: null, model: null, oldState: "idle", newState: "done", ts: "now" }).success).toBe(true);
+    expect(NOTIFY_EVENT.safeParse({ host: TEST_HOST, type: "transition", key: "k", agent: null, tab: null, model: null, oldState: "idle", newState: "done", ts: "now" }).success).toBe(true);
     // Every event names the host its agent runs on; one without a host is malformed.
     expect(NOTIFY_EVENT.safeParse({ type: "transition", key: "k", agent: null, tab: null, model: null, oldState: "idle", newState: "done", ts: "now" }).success).toBe(false);
     expect(NOTIFY_EVENT.safeParse({ key: "k" }).success).toBe(false);
@@ -216,7 +216,7 @@ describe("commands/events space ceiling", () => {
     const worker = mintAgentId();
     const accepts = eventAcceptor({ ...parseEventsOptions([]), targets: ["recon"] }, new Set([worker]), { mine: true, address: me }, "w1");
     expect(accepts({ ...transition("working", "done"), key: worker, space: "w1", spawnedBy: me })).toBe(true);
-    expect(accepts({ host: hostIdentity(), type: "message", key: me, agent: "orchestrator", tab: null, model: null, newState: "message", dispatchId: "d", ts: "now", mail: { id: "m", from: "w", text: "report" } })).toBe(true);
+    expect(accepts({ host: TEST_HOST, type: "message", key: me, agent: "orchestrator", tab: null, model: null, newState: "message", dispatchId: "d", ts: "now", mail: { id: "m", from: "w", text: "report" } })).toBe(true);
     expect(accepts({ ...transition("working", "done"), key: me, space: "w1", spawnedBy: me })).toBe(false);
     expect(accepts({ ...transition("working", "done"), key: me, space: "w1", spawnedBy: me })).toBe(false);
   });

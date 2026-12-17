@@ -5,6 +5,7 @@ import { agentLocation } from "../store/interval-rows.ts";
 import { hereAgentIfAny } from "../process-place.ts";
 import { sameSpace } from "../shared/space.ts";
 import type { OrchDir } from "../types/core.ts";
+import type { Here } from "../protocol/shapes/host.ts";
 
 /** The space an agent is composed into, read from the store. */
 export function spaceOf(orchDir: OrchDir, id: string | null | undefined): string | null {
@@ -40,11 +41,11 @@ export function repoRootOf(cwd: string | null | undefined): string | null {
 /** The repository an agent works in, read on this machine's disk. An agent on another host
  *  works in a directory on that host's disk, which this one cannot read or compare, so it
  *  has no repo root here and the repo-root wall does not divide it from anyone. */
-function repoRootFor(orchDir: OrchDir, key: string | null | undefined): string | null {
+function repoRootFor(here: Here, orchDir: OrchDir, key: string | null | undefined): string | null {
   if (key === null || key === undefined) return null;
-  const here = hereAgentIfAny(orchDir, key);
-  if (here === null) return null;
-  return repoRootOf(agentLocation(orchDir, here.id)?.cwd);
+  const agent = hereAgentIfAny(here, orchDir, key);
+  if (agent === null) return null;
+  return repoRootOf(agentLocation(orchDir, agent.id)?.cwd);
 }
 
 /** The space wall's verdict: open, or walled with the reason. */
@@ -54,18 +55,18 @@ export type WallDecision = { allowed: true } | { allowed: false; reason: string 
 export class WallRefusal extends Error {}
 
 /** Returns when the wall lets the crossing through, and throws the wall's refusal when it does not. */
-export function passWall(
+export function passWall(here: Here, 
   orchDir: OrchDir,
   ownKey: string | null | undefined,
   targetKey: string,
   opts: { crossSpace: boolean },
 ): void {
-  const wall = checkWall(orchDir, ownKey, targetKey, opts);
+  const wall = checkWall(here, orchDir, ownKey, targetKey, opts);
   if (!wall.allowed) throw new WallRefusal(wall.reason);
 }
 
 /** Decide whether a caller may cross the space wall. */
-export function checkWall(
+export function checkWall(here: Here, 
   orchDir: OrchDir,
   ownKey: string | null | undefined,
   targetKey: string,
@@ -81,8 +82,8 @@ export function checkWall(
   // A space, once created, OUTRANKS it — creating one is the statement "these
   // belong together", and it is what widens the wall past a single repo.
   if (ownSpace === null && targetSpace === null) {
-    const ownRepo = repoRootFor(orchDir, ownKey);
-    const targetRepo = repoRootFor(orchDir, targetKey);
+    const ownRepo = repoRootFor(here, orchDir, ownKey);
+    const targetRepo = repoRootFor(here, orchDir, targetKey);
     if (ownRepo === null || targetRepo === null || ownRepo === targetRepo) return { allowed: true };
     return {
       allowed: false,

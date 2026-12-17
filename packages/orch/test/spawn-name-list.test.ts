@@ -10,6 +10,7 @@ import { parseCommand } from "../src/commands/registry.ts";
 import { UsageError } from "../src/cli/spec.ts";
 
 import type { OrchDir } from "../src/types/core.ts";
+import { TEST_HERE } from "./helpers/host.ts";
 const dirs: OrchDir[] = [];
 const SPAWN = parseCommand("spawn", []);
 const oldDir = process.env.ORCH_DIR;
@@ -67,7 +68,7 @@ describe("spawn names every agent positionally, at creation", () => {
   test("claimSpawnNames takes the resolved names and asserts each is free", () => {
     const dir = makeDir();
     const views = spawnedRecords(dir);
-    const presence = indexPresenceById(loadPresence(dir).values());
+    const presence = indexPresenceById(loadPresence(TEST_HERE, dir).values());
     expect(claimSpawnNames(views, presence, ["api", "worker"], "")).toEqual(["api", "worker"]);
   });
 });

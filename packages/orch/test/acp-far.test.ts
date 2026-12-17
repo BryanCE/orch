@@ -9,7 +9,6 @@ import { spawnHeadless } from "../src/daemon/server/handlers/lifecycle.ts";
 import { dispatch, message } from "../src/daemon/server/handlers/write.ts";
 import { endSessionAgents } from "../src/daemon/server/session-agents.ts";
 import type { DaemonState } from "../src/daemon/server/state.ts";
-import { hostIdentity } from "../src/hosts/identity.ts";
 import { mintAgentId } from "../src/shared/agent-id.ts";
 import { agentView } from "../src/store/agent-view.ts";
 import { closeAllStores } from "../src/store/connection.ts";
@@ -23,6 +22,7 @@ import { testHost } from "./helpers/host.ts";
 import { startFarOrchd, type FarOrchd } from "./helpers/far-orchd.ts";
 import { operatorCaller, TERMINAL_CREDENTIAL } from "./helpers/agent.ts";
 import { until } from "./helpers/until.ts";
+import { TEST_HOST } from "./helpers/host.ts";
 
 const fars: FarOrchd[] = [];
 const nears: NearOrchd[] = [];
@@ -47,7 +47,7 @@ async function acpThere(id: string, turns: FakeAcpScript["turns"]) {
   await spawnHeadless(far.state, { project: "/fleet/project",
       readOnly: null, role: "worker", lane: null,
     form: "acp", key, name: "acp-far", spawner: null, adapter: "codex", model: "gpt-5.6-luna", thinking: "medium", prompt: null, cwd: far.orchDir,
-  }, hostIdentity().id);
+  }, TEST_HOST.id);
   const near = await nearOrchd(far, key, {
     name: "acp-far", form: "acp", harness: "codex", model: "gpt-5.6-luna", followEvents: true, serve: true,
   });

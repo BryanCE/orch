@@ -2,7 +2,6 @@ import { testLaunch } from "./helpers/launch.ts";
 import { afterEach, beforeEach, describe, expect, test } from "bun:test";
 import { spawnOneIntoTab } from "../src/daemon/server/spawn/placement.ts";
 import { mintAgentId, isAgentId } from "../src/shared/agent-id.ts";
-import { hostIdentity } from "../src/hosts/identity.ts";
 import { normalizeControlTarget } from "../src/control/normalize-target.ts";
 import { spawnedRecords } from "../src/presence/store.ts";
 import { agentById, endAgent, ensureHarness } from "../src/store/agent-rows.ts";
@@ -21,11 +20,12 @@ import type { BackendHandle, BackendSpawnOpts } from "../src/types/backend.ts";
 import type { AgentAdapter } from "../src/types/adapter.ts";
 import { sql } from "drizzle-orm";
 import { isolateOrchEnv, restoreOrchEnv } from "./helpers/env.ts";
-import { servedServices } from "./helpers/daemon-state.ts";
+import { servedServices, type ServedServices } from "./helpers/daemon-state.ts";
 
 import type { OrchDir } from "../src/types/core.ts";
 import type { RpcServer } from "../src/types/daemon.ts";
 import type { Services } from "../src/types/services.ts";
+import { TEST_HERE, TEST_HOST } from "./helpers/host.ts";
 const dirs: OrchDir[] = [];
 const servers: RpcServer[] = [];
 
@@ -43,7 +43,7 @@ function makeTempOrchDir(): OrchDir {
 }
 
 /** The spawn reads the fleet and writes through orchd: serve the real handler table on this dir. */
-function spawningServices(dir: OrchDir): Promise<Services> {
+function spawningServices(dir: OrchDir): Promise<ServedServices> {
   return servedServices({ orchDir: dir, settings: {} }, servers);
 }
 
@@ -187,8 +187,8 @@ describe("one key per pane spawn (12.1)", () => {
 
     // Both spellings (the pane id and the key itself) resolve to the one key.
     // A second re-minted identity would make these ambiguous and throw.
-    expect(normalizeControlTarget(dir, "%7")).toBe(agent.key);
-    expect(normalizeControlTarget(dir, agent.key)).toBe(agent.key);
+    expect(normalizeControlTarget(TEST_HERE, dir, "%7")).toBe(agent.key);
+    expect(normalizeControlTarget(TEST_HERE, dir, agent.key)).toBe(agent.key);
   });
 });
 
@@ -214,9 +214,9 @@ describe("A1: spawn registration records the space as an environment axis", () =
     const dir = registryFixture("wsA");
     const key = mintAgentId();
 
-    registerSpawnedAgent(dir, {
+    registerSpawnedAgent(TEST_HERE, dir, {
       form: "tui", key, harnessId: "pi", backendId: "herdr", placed: true, handle: "%42",
-      cwd: "/repo", project: null, name: "worker-1", space: "wsA", model: "openai/gpt-5", spawner: null, process: { ...runnerProcess(), host: hostIdentity().id },  now: 10,
+      cwd: "/repo", project: null, name: "worker-1", space: "wsA", model: "openai/gpt-5", spawner: null, process: { ...runnerProcess(), host: TEST_HOST.id },  now: 10,
     });
 
     // The space is its own open interval, not a column beside the plexer.
@@ -224,7 +224,7 @@ describe("A1: spawn registration records the space as an environment axis", () =
     // And it comes back through the ONE composed read, beside the plexer it is
     // independent of. Nothing parses either of them out of `key`.
     expect(agentView(dir, key)?.environment).toEqual({
-      plexer: "herdr", handle: "%42", space: "wsA", worktree: null, branch: null, worktreeBase: null, worktreeProvider: null, host: hostIdentity(), cwd: "/repo",
+      plexer: "herdr", handle: "%42", space: "wsA", worktree: null, branch: null, worktreeBase: null, worktreeProvider: null, host: TEST_HOST, cwd: "/repo",
     });
   });
 
@@ -232,17 +232,17 @@ describe("A1: spawn registration records the space as an environment axis", () =
     const dir = registryFixture();
     const key = mintAgentId();
 
-    registerSpawnedAgent(dir, {
+    registerSpawnedAgent(TEST_HERE, dir, {
       // States no plexer and no space: a capless agent is in no plexer, and that
       // is an ANSWER, not a gap for a second writer to close.
       form: "oneshot", key, harnessId: "pi", placed: false,
-      cwd: "/repo", project: null, name: "detached-1", model: "openai/gpt-5", spawner: null, process: { ...runnerProcess(), host: hostIdentity().id },  now: 10,
+      cwd: "/repo", project: null, name: "detached-1", model: "openai/gpt-5", spawner: null, process: { ...runnerProcess(), host: TEST_HOST.id },  now: 10,
     });
 
     // Not a NULL column, not the invented place called "local": no row at all.
     expect(spaceRows(dir, key)).toEqual([]);
     expect(agentView(dir, key)?.environment).toEqual({
-      plexer: null, handle: null, space: null, worktree: null, branch: null, worktreeBase: null, worktreeProvider: null, host: hostIdentity(), cwd: "/repo",
+      plexer: null, handle: null, space: null, worktree: null, branch: null, worktreeBase: null, worktreeProvider: null, host: TEST_HOST, cwd: "/repo",
     });
   });
 
@@ -251,9 +251,9 @@ describe("A1: spawn registration records the space as an environment axis", () =
     orm(dir).run(sql`INSERT INTO spaces (id, name, created_by, created_at) VALUES ('wsB', 'wsB', NULL, 1)`);
     const key = mintAgentId();
 
-    registerSpawnedAgent(dir, {
+    registerSpawnedAgent(TEST_HERE, dir, {
       form: "tui", key, harnessId: "pi", backendId: "herdr", placed: true, handle: "%42",
-      cwd: "/repo", project: null, name: "worker-1", space: "wsA", model: "openai/gpt-5", spawner: null, process: { ...runnerProcess(), host: hostIdentity().id },  now: 10,
+      cwd: "/repo", project: null, name: "worker-1", space: "wsA", model: "openai/gpt-5", spawner: null, process: { ...runnerProcess(), host: TEST_HOST.id },  now: 10,
     });
     setSpace(dir, key, 20, "wsB");
 

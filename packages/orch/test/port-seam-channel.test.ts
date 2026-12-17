@@ -17,10 +17,10 @@ import { FakePanedBackend, fakePane, withRegisteredBackendAsync } from "./helper
 import { writeSettingsFixture } from "./helpers/settings.ts";
 import { getOrCreateSessionAgent } from "../src/store/agent-rows.ts";
 import { processStartToken } from "../src/process-identity.ts";
-import { hostIdentity } from "../src/hosts/identity.ts";
 import { testServices } from "./helpers/services.ts";
 import { idleDaemonState } from "./helpers/daemon-state.ts";
 import { setWorker } from "../src/store/worker-rows.ts";
+import { TEST_HERE, TEST_HOST } from "./helpers/host.ts";
 
 const dirs: OrchDir[] = [];
 const links: { readonly key: string; readonly link: AgentLink }[] = [];
@@ -51,7 +51,7 @@ function daemonState(orchDir: OrchDir, settings: Record<string, unknown> = {}, w
 function outboxDeps(orchDir: OrchDir, settings: Record<string, unknown> = {}, watchers: readonly string[] = []): OutboxDeps {
   const state = daemonState(orchDir, settings, watchers);
   return {
-    deliver: (target, payload, id) => deliverWrite(state, placeHere(orchDir, target), payload, id),
+    deliver: (target, payload, id) => deliverWrite(state, placeHere(TEST_HERE, orchDir, target), payload, id),
     maxAttempts: 3,
     now: () => 0,
   };
@@ -61,7 +61,7 @@ function outboxDeps(orchDir: OrchDir, settings: Record<string, unknown> = {}, wa
 function attachMessageLink(orchDir: OrchDir, key: string): BridgeDelivery[] {
   const deliveries: BridgeDelivery[] = [];
   const link: AgentLink = { takes: ["dispatch", "message", "answer", "model"], abort: null, reset: null, push: (delivery) => deliveries.push(delivery), close: () => undefined };
-  attachLink(orchDir, key, link);
+  attachLink(TEST_HERE, orchDir, key, link);
   links.push({ key, link });
   return deliveries;
 }
@@ -74,7 +74,7 @@ function tempOrchDir(): OrchDir {
 }
 
 afterEach(() => {
-  for (const { key, link } of links.splice(0)) detachLink(orchDirAt(process.env.ORCH_DIR ?? "."), key, link);
+  for (const { key, link } of links.splice(0)) detachLink(TEST_HERE, orchDirAt(process.env.ORCH_DIR ?? "."), key, link);
   for (const dir of dirs.splice(0)) removeTempDir(dir);
   if (saved === undefined) delete process.env.ORCH_DIR;
   else process.env.ORCH_DIR = saved;
@@ -108,7 +108,7 @@ describe("orch bridge links", () => {
     if (startToken === undefined) throw new Error("no start token for the runner");
     const key = getOrCreateSessionAgent(orchDir, {
       pid: process.pid, startToken, sessionToken: "sessionagt1", harnessId: "pi", cwd: process.cwd(),
-      label: "pi session", host: hostIdentity(), now: Date.now(),
+      label: "pi session", host: TEST_HOST, now: Date.now(),
     }).id;
     const id = "message-session-1";
     insertOutboxMessage(orchDir, { createdAt: Date.now(), id, target: key, payload: { action: "message", from: "wkey", sender: "w", text: "hi" } });
@@ -211,7 +211,7 @@ describe("orch bridge links", () => {
     if (startToken === undefined) throw new Error("no start token for the runner");
     const session = (sessionToken: string): string => getOrCreateSessionAgent(orchDir, {
       pid: process.pid, startToken, sessionToken, harnessId: "pi", cwd: process.cwd(),
-      label: "pi session", host: hostIdentity(), now: Date.now(),
+      label: "pi session", host: TEST_HOST, now: Date.now(),
     }).id;
     const web = session("tok-web");
     const api = session("tok-api");

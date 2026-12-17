@@ -15,6 +15,8 @@ import type { HostedProcess } from "../src/protocol/shapes/caller.ts";
 import type { OrchDir } from "../src/types/core.ts";
 import type { DeclaredVsRealityDependencies } from "../src/types/doctor.ts";
 import { seedAgentRow, seedProcessInstance } from "./helpers/agent.ts";
+import { TEST_HERE } from "./helpers/host.ts";
+import type { Here } from "../src/protocol/shapes/host.ts";
 const directories: OrchDir[] = [];
 function fixture(): OrchDir {
   const dir = tempOrchDir("orch-doctor-reality-");
@@ -28,7 +30,7 @@ function agent(dir: OrchDir, id: string, spawnedBy: string | null = null): void 
 }
 
 const testDependencies: DeclaredVsRealityDependencies = {
-  processAlive: (_orchDir: OrchDir, recorded: HostedProcess) => recorded.pid === process.pid,
+  processAlive: (_here: Here, _orchDir: OrchDir, recorded: HostedProcess) => recorded.pid === process.pid,
   plexerInventory: answering(() => []),
   agentStatus: () => undefined,
 };
@@ -54,7 +56,7 @@ describe("doctor declared-vs-reality", () => {
     seedProcessInstance(dir, "holder", 1, { pid: 99999999, startToken: "dead-start" });
     acquireLease(dir, "worker", "holder", 2);
 
-    const result = await checkDeclaredVsReality(dir, testDependencies);
+    const result = await checkDeclaredVsReality(TEST_HERE, dir, testDependencies);
     expect(result.status).toBe("warn");
     expect(result.detail).toContain("worker");
     expect(result.detail).toContain("holder");
@@ -69,7 +71,7 @@ describe("doctor declared-vs-reality", () => {
     orm(dir).run(sql`INSERT INTO agent_plexers(agent_id,plexer_id) VALUES ('worker','fake')`);
     orm(dir).run(sql`INSERT INTO agent_handles(agent_id,since,handle) VALUES ('worker',1,'gone')`);
 
-    const result = await checkDeclaredVsReality(dir, {
+    const result = await checkDeclaredVsReality(TEST_HERE, dir, {
       ...testDependencies,
       plexerInventory: answering(() => [{ handle: "still-here" }]),
     });
@@ -88,7 +90,7 @@ describe("doctor declared-vs-reality", () => {
     seedProcessInstance(dir, "spawner", 1, { pid: 99999999, startToken: "dead-start" });
     seedProcessInstance(dir, "worker", 1, { pid: process.pid, startToken: null });
 
-    const result = await checkDeclaredVsReality(dir, testDependencies);
+    const result = await checkDeclaredVsReality(TEST_HERE, dir, testDependencies);
     expect(result.status).toBe("warn");
     expect(result.detail).toContain("worker");
     expect(result.detail).toContain("spawner");

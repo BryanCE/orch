@@ -23,6 +23,7 @@ import type { BridgeAction } from "../protocol/bridge.ts";
 import type { ControlAction, ControlBoundaryOutcome } from "../types/control.ts";
 import { hereIsLive } from "../process-place.ts";
 import type { AgentId, HereAgent } from "../types/agent-place.ts";
+import type { Here } from "../protocol/shapes/host.ts";
 
 /**
  * Control-plane dispatcher (L5 facade). Runs inside the daemon only; the CLI
@@ -78,16 +79,16 @@ async function runAdapterCommand(command: AdapterCommand, timeoutMs: number): Pr
  * this ruling for every harness; the adapter is named in the message, never branched on.
  */
 /** The store decides liveness; a live agent whose bridge is not yet attached queues, it is not gone. */
-function requireLiveAgent(orchDir: OrchDir, agent: HereAgent, adapter: AgentAdapter, action: string): void {
-  if (!hereIsLive(orchDir, agent)) throw new AgentGoneError(agent.id, `${adapter.id} process is gone; ${action} needs a respawn`);
+function requireLiveAgent(here: Here, orchDir: OrchDir, agent: HereAgent, adapter: AgentAdapter, action: string): void {
+  if (!hereIsLive(here, orchDir, agent)) throw new AgentGoneError(agent.id, `${adapter.id} process is gone; ${action} needs a respawn`);
 }
 
 /**
  * A message queued before the agent started asking is not delivered into the blocked turn.
  */
-function refuseMessageWhileAsking(orchDir: OrchDir, target: AgentId, action: PromptAction): void {
+function refuseMessageWhileAsking(here: Here, orchDir: OrchDir, target: AgentId, action: PromptAction): void {
   if (action.kind !== "message") return;
-  if (presenceEntry(orchDir, target)?.status?.state !== "asking") return;
+  if (presenceEntry(here, orchDir, target)?.status?.state !== "asking") return;
   throw new Error(`cannot deliver a message to ${target} now: it is asking a question. A message sent down to it answers it: orch message ${target} "<answer>"`);
 }
 
@@ -107,12 +108,12 @@ interface Driven {
   readonly extension: ExtensionRole;
 }
 
-async function deliverPrompt(orchDir: OrchDir, agent: HereAgent, driven: Driven, action: PromptAction, timeouts: OrchSettings["timeouts"]): Promise<ControlBoundaryOutcome> {
+async function deliverPrompt(here: Here, orchDir: OrchDir, agent: HereAgent, driven: Driven, action: PromptAction, timeouts: OrchSettings["timeouts"]): Promise<ControlBoundaryOutcome> {
   const { adapter, extension } = driven;
-  refuseMessageWhileAsking(orchDir, agent.id, action);
+  refuseMessageWhileAsking(here, orchDir, agent.id, action);
   const bridgeAction = action.kind === "run" ? "dispatch" : "message";
   if (takesLinkAction(agent, extension, bridgeAction)) {
-    requireLiveAgent(orchDir, agent, adapter, action.kind);
+    requireLiveAgent(here, orchDir, agent, adapter, action.kind);
     pushToLink(agent, { id: action.id, message: { action: bridgeAction, text: action.text } });
     return { outcome: "invoke", ack: "expected" };
   }
@@ -148,13 +149,13 @@ export async function retypeOnReady(orchDir: OrchDir, agent: HereAgent): Promise
 }
 
 /** A link applies the answer to the blocked tool call. A session whose question ends its turn takes it as its next prompt. */
-async function deliverAnswer(orchDir: OrchDir, agent: HereAgent, driven: Driven, action: Extract<ControlAction, { kind: "answer" }>): Promise<ControlBoundaryOutcome> {
+async function deliverAnswer(here: Here, orchDir: OrchDir, agent: HereAgent, driven: Driven, action: Extract<ControlAction, { kind: "answer" }>): Promise<ControlBoundaryOutcome> {
   const { adapter, extension } = driven;
   const bridged = takesLinkAction(agent, extension, "answer");
   if (!bridged && !echoesPrompts(extension)) {
     return { outcome: "answer", reason: "no-environment-role", text: `cannot answer ${agent.id}: adapter ${adapter.id} takes no answers` };
   }
-  requireLiveAgent(orchDir, agent, adapter, "answer");
+  requireLiveAgent(here, orchDir, agent, adapter, "answer");
   const questionId = pendingQuestion(orchDir, agent.id)?.id;
   if (questionId === undefined) return { outcome: "answer", reason: "not-asking", text: `${agent.id} is not asking a question` };
   if (!bridged) return await typePrompt(orchDir, agent, extension, { id: action.id, kind: "answer", text: action.text });
@@ -168,7 +169,7 @@ async function deliverAnswer(orchDir: OrchDir, agent: HereAgent, driven: Driven,
  * through the presence control outcome, so a model the harness could not resolve
  * surfaces as an error instead of a false "accepted".
  */
-async function deliverModel(orchDir: OrchDir, at: number, settings: OrchSettings, catalogue: ModelCatalogue, agent: HereAgent, driven: Driven, requested: string, id: string, timeoutMs: number): Promise<ControlBoundaryOutcome> {
+async function deliverModel(here: Here, orchDir: OrchDir, at: number, settings: OrchSettings, catalogue: ModelCatalogue, agent: HereAgent, driven: Driven, requested: string, id: string, timeoutMs: number): Promise<ControlBoundaryOutcome> {
   const { adapter, extension } = driven;
   if (!takesModel(adapter, extension) && !takesLinkAction(agent, extension, "model")) {
     return { outcome: "answer", reason: "no-environment-role", text: `cannot set the model on ${agent.id}: adapter ${adapter.id} has no running-session model control and no link that takes one` };
@@ -176,7 +177,7 @@ async function deliverModel(orchDir: OrchDir, at: number, settings: OrchSettings
   // The daemon admits every caller's spec itself, so a short name from any RPC
   // client expands here exactly as it does at the CLI.
   const model = admitModel(settings, adapter, catalogue, requested);
-  requireLiveAgent(orchDir, agent, adapter, "set model on");
+  requireLiveAgent(here, orchDir, agent, adapter, "set model on");
   const command = adapter.modelControl?.setModel({ key: agent.id, model, id });
   if (command) await runAdapterCommand(command, timeoutMs);
   if (takesLinkAction(agent, extension, "model")) {
@@ -259,17 +260,17 @@ async function deliverAbort(orchDir: OrchDir, agent: HereAgent, timeouts: OrchSe
 
 /** Apply one control action to an agent this orchd runs through its recorded adapter, failing
  *  loudly on any gap. */
-export async function deliverControl(orchDir: OrchDir, at: number, settings: OrchSettings, catalogue: ModelCatalogue, agent: HereAgent, action: ControlAction): Promise<ControlBoundaryOutcome> {
+export async function deliverControl(here: Here, orchDir: OrchDir, at: number, settings: OrchSettings, catalogue: ModelCatalogue, agent: HereAgent, action: ControlAction): Promise<ControlBoundaryOutcome> {
   if (action.kind === "abort") return deliverAbort(orchDir, agent, settings.timeouts);
   const timeoutMs = settings.timeouts.adapter_command_ms;
   const adapter = resolveTargetAdapter(orchDir, agent.id);
   if (!adapter) throw new Error(`target ${agent.id} has no recorded adapter (presence or spawn registry)`);
   const driven: Driven = { adapter, extension: drivenExtension(orchDir, agent, adapter) };
-  if (isPromptAction(action)) return deliverPrompt(orchDir, agent, driven, action, settings.timeouts);
+  if (isPromptAction(action)) return deliverPrompt(here, orchDir, agent, driven, action, settings.timeouts);
   // Return what deliverAnswer decided. Discarding it and reporting "invoke"
   // regardless turned every boundary answer into a silent success, which is the
   // one thing E14 says an absence must never become.
-  if (action.kind === "answer") return deliverAnswer(orchDir, agent, driven, action);
+  if (action.kind === "answer") return deliverAnswer(here, orchDir, agent, driven, action);
   if (action.kind === "lifecycle") return deliverLifecycle(orchDir, agent, adapter, action.verb);
-  return deliverModel(orchDir, at, settings, catalogue, agent, driven, action.model, action.id, timeoutMs);
+  return deliverModel(here, orchDir, at, settings, catalogue, agent, driven, action.model, action.id, timeoutMs);
 }

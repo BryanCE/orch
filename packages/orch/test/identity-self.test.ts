@@ -8,6 +8,7 @@ import { callerCredential } from "../src/identity/credential.ts";
 import { isolateOrchEnv, restoreOrchEnv } from "./helpers/env.ts";
 import { removeTempDir, tempOrchDir } from "./helpers/tempdir.ts";
 import type { OrchDir } from "../src/types/core.ts";
+import { TEST_HERE } from "./helpers/host.ts";
 beforeEach(() => isolateOrchEnv());
 afterEach(() => restoreOrchEnv());
 
@@ -21,7 +22,7 @@ describe("selfIdentityOf", () => {
 
     const orchDir: OrchDir = tempOrchDir("orch-identity-self-");
     directories.push(orchDir);
-    expect(selfIdentityOf(orchDir, callerCredential((name: string) => process.env[name]))).toEqual({ id });
+    expect(selfIdentityOf(TEST_HERE, orchDir, callerCredential((name: string) => process.env[name]))).toEqual({ id });
   });
 });
 

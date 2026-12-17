@@ -1,5 +1,4 @@
 import { placeHere } from "../src/process-place.ts";
-import { hostIdentity } from "../src/hosts/identity.ts";
 import { afterEach, describe, expect, test } from "bun:test";
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
@@ -15,6 +14,7 @@ import type { OrchDir } from "../src/types/core.ts";
 import type { LogRecord } from "../src/protocol/shapes/log.ts";
 import { testServices } from "./helpers/services.ts";
 import { idleDaemonState } from "./helpers/daemon-state.ts";
+import { TEST_HERE, TEST_HOST } from "./helpers/host.ts";
 
 const dirs: OrchDir[] = [];
 const previousLogLevel = process.env.ORCH_LOG_LEVEL;
@@ -38,7 +38,7 @@ function fixture(): OrchDir {
 }
 
 function agent(directory: OrchDir, id: string): void {
-  insertAgent(directory, { host: hostIdentity(), id, spawnedBy: null, harnessId: "pi", cwd: "/repo", name: id, createdAt: 1 });
+  insertAgent(directory, { host: TEST_HOST, id, spawnedBy: null, harnessId: "pi", cwd: "/repo", name: id, createdAt: 1 });
 }
 
 function daemonState(directory: OrchDir) {
@@ -120,7 +120,7 @@ describe("daemon decision trail", () => {
     // A boundary answer is terminal: it is a reply to a human, and no bridge
     // will ever append a marker for it, so it settles on the write (L7).
     writeSettingsFixture(directory);
-    expect(await deliverWrite(daemonState(directory), placeHere(directory, target), { action: "message", from: "orch1", sender: "orch1", text: "hello" }, "dispatch-1")).toBe("acked");
+    expect(await deliverWrite(daemonState(directory), placeHere(TEST_HERE, directory, target), { action: "message", from: "orch1", sender: "orch1", text: "hello" }, "dispatch-1")).toBe("acked");
 
     const trail = records(directory);
     const record = trail.find((candidate) => candidate.event === "boundary.answer");

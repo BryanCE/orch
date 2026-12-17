@@ -1,4 +1,3 @@
-import { hostIdentity } from "../src/hosts/identity.ts";
 import type { OrchDir } from "../src/types/core.ts";
 import { afterEach, describe, expect, test } from "bun:test";
 import { LAUNCH_ENV } from "../src/identity/launch.ts";
@@ -13,6 +12,7 @@ import { acquireLease } from "../src/store/lease-rows.ts";
 import { seedStatus } from "./helpers/presence.ts";
 import { removeTempDir, tempOrchDir } from "./helpers/tempdir.ts";
 import { seedLiveProcess, seedProcessInstance } from "./helpers/agent.ts";
+import { TEST_HERE, TEST_HOST } from "./helpers/host.ts";
 
 const originalOrchDir = process.env.ORCH_DIR;
 const originalAgentKey = process.env[LAUNCH_ENV];
@@ -47,7 +47,7 @@ function fixture(): OrchDir {
   ensureHarness(directory, "pi", "Pi", 1);
   for (const id of [CALLER, HELD, LOOSE, ORPHAN, DEAD_ORCH]) {
     const name = id === HELD ? "held-1" : id === LOOSE ? "loose-1" : id === ORPHAN ? "orphan-1" : id;
-    insertAgent(directory, { host: hostIdentity(), id, harnessId: "pi", cwd: "/tmp", name, createdAt: 1 });
+    insertAgent(directory, { host: TEST_HOST, id, harnessId: "pi", cwd: "/tmp", name, createdAt: 1 });
   }
   seedProcessInstance(directory, CALLER, 1);
   seedLiveProcess(directory, HELD);
@@ -63,7 +63,7 @@ function fixture(): OrchDir {
 }
 
 async function summaries(directory: OrchDir) {
-  const view = peerView(directory, CALLER, [HELD, LOOSE, ORPHAN], false);
+  const view = peerView(TEST_HERE, directory, CALLER, [HELD, LOOSE, ORPHAN], false);
   return peerSummaries(daemonClientForPeerView(view), CALLER);
 }
 
@@ -72,17 +72,17 @@ async function summaries(directory: OrchDir) {
 describe("peer summaries carry ownership as a lease", () => {
   test("a peer the caller holds reports the caller as the live holder", () => {
     const directory = fixture();
-    expect(peerView(directory, CALLER, [HELD], false).drive[HELD]).toEqual({ kind: "leased", owner: CALLER, mine: true });
+    expect(peerView(TEST_HERE, directory, CALLER, [HELD], false).drive[HELD]).toEqual({ kind: "leased", owner: CALLER, mine: true });
   });
 
   test("a peer nobody ever took reports no orch driving it", () => {
     const directory = fixture();
-    expect(peerView(directory, CALLER, [LOOSE], false).drive[LOOSE]).toEqual({ kind: "unleased", owner: "no orch driving it", mine: false });
+    expect(peerView(TEST_HERE, directory, CALLER, [LOOSE], false).drive[LOOSE]).toEqual({ kind: "unleased", owner: "no orch driving it", mine: false });
   });
 
   test("a dead holder is not a live one", () => {
     const directory = fixture();
-    expect(peerView(directory, CALLER, [ORPHAN], false).drive[ORPHAN]).toEqual({ kind: "unleased", owner: "no orch driving it (holder gone)", mine: false });
+    expect(peerView(TEST_HERE, directory, CALLER, [ORPHAN], false).drive[ORPHAN]).toEqual({ kind: "unleased", owner: "no orch driving it (holder gone)", mine: false });
   });
 });
 

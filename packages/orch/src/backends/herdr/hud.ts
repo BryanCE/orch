@@ -24,6 +24,7 @@ import type { NotificationSettings } from "../../types/settings.ts";
 /** Base-36 radix for random HUD identifiers. */
 const BASE36_RADIX = 36;
 import { herdrReply, paneListReplySchema, tabListReplySchema, type HerdrPane, type HerdrTab } from "./wire.ts";
+import type { Here } from "../../protocol/shapes/host.ts";
 
 const HERDR_METADATA_SOURCE = "orch:bridge";
 const CUSTOM_STATUS_MAX = 32;
@@ -70,13 +71,13 @@ async function sendHerdrMetadata(state: HudState, cli: HerdrCli, paneId: string,
  * emits when this process owns the herdr pane it would report against and the
  * derived status line actually changed.
  */
-function createPaneStatusReporterInternal(state: HudState, cli: HerdrCli, id: string | null, paneId: string | null, orchDir: OrchDir): (snapshot: PaneStatusSnapshot) => void {
+function createPaneStatusReporterInternal(here: Here, state: HudState, cli: HerdrCli, id: string | null, paneId: string | null, orchDir: OrchDir): (snapshot: PaneStatusSnapshot) => void {
   let lastCustomStatus: string | undefined;
 
   // Report only against the pane this process actually occupies right now: a
   // stale handle would paint someone else's pane with this agent's status.
   function reportablePane(): string | null {
-    return paneId !== null && paneId === resolveHudPane(id, orchDir, "herdr") ? paneId : null;
+    return paneId !== null && paneId === resolveHudPane(here, id, orchDir, "herdr") ? paneId : null;
   }
 
   function currentCustomStatus(snapshot: PaneStatusSnapshot): string | undefined {
@@ -132,8 +133,8 @@ function findPaneTab(tabs: readonly HerdrTab[], pane: HerdrPane | undefined): He
  * status write entirely; a lookup that fails leaves the previous labels in
  * place but still reports true.
  */
-async function readPaneLabelsInternal(id: string | null, apply: (labels: PaneLabels) => void, orchDir: OrchDir): Promise<boolean> {
-  const handle = resolveHudPane(id, orchDir, "herdr");
+async function readPaneLabelsInternal(here: Here, id: string | null, apply: (labels: PaneLabels) => void, orchDir: OrchDir): Promise<boolean> {
+  const handle = resolveHudPane(here, id, orchDir, "herdr");
   if (handle === null) return false;
   try {
     const [paneOutput, tabOutput] = await Promise.all([
@@ -168,7 +169,7 @@ function notifyInternal(event: BridgeNotifyEvent, { position, title_chars: title
 }
 
 interface HerdrHud extends PaneHudProvider {
-  readPaneLabels: (id: string | null, apply: (labels: PaneLabels) => void, orchDir: OrchDir) => Promise<boolean>;
+  readPaneLabels: (here: Here, id: string | null, apply: (labels: PaneLabels) => void, orchDir: OrchDir) => Promise<boolean>;
   notify: (event: BridgeNotifyEvent, display: NotificationSettings) => void;
 }
 
@@ -176,8 +177,8 @@ function createHerdrHud(cli: HerdrCli): HerdrHud {
   const state: HudState = { reportedSocket: undefined, metadataSeq: Date.now() * 1000 };
   return {
     ...hudPaneRoles("herdr"),
-    createPaneStatusReporter: (id, paneId, orchDir) => createPaneStatusReporterInternal(state, cli, id, paneId, orchDir),
-    readPaneLabels: (id, apply, orchDir) => readPaneLabelsInternal(id, apply, orchDir),
+    createPaneStatusReporter: (here, id, paneId, orchDir) => createPaneStatusReporterInternal(here, state, cli, id, paneId, orchDir),
+    readPaneLabels: (here, id, apply, orchDir) => readPaneLabelsInternal(here, id, apply, orchDir),
     notify: notifyInternal,
   };
 }

@@ -8,7 +8,8 @@ import { removeTempDir, tempOrchDir as makeTempOrchDir } from "./helpers/tempdir
 import type { RpcServer } from "../src/types/daemon.ts";
 import type { OrchDir } from "../src/types/core.ts";
 import { stubRpcHandlers } from "./helpers/rpc-handlers.ts";
-import { posixOnlyTest } from "./helpers/host.ts";
+import { posixOnlyTest } from "./helpers/posix.ts";
+import { TEST_HERE } from "./helpers/host.ts";
 
 /**
  * Credential is the `0600` token file in `$ORCH_DIR`; same-uid is the whole
@@ -36,7 +37,7 @@ function tempDir(): OrchDir {
 }
 
 async function start(orchDir: OrchDir): Promise<RpcServer> {
-  const server = await startRpcServer(orchDir, stubRpcHandlers(), { now: Date.now, logger: recordingLogger().logger });  servers.push(server);
+  const server = await startRpcServer(TEST_HERE, orchDir, stubRpcHandlers(), { now: Date.now, logger: recordingLogger().logger });  servers.push(server);
   return server;
 }
 

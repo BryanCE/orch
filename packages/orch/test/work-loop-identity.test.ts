@@ -13,6 +13,7 @@ import type { NotifyEvent } from "../src/protocol/notify.ts";
 import { sql } from "drizzle-orm";
 import { testDaemonServices } from "./helpers/services.ts";
 import type { OrchDir } from "../src/types/core.ts";
+import { TEST_HERE } from "./helpers/host.ts";
 const directories: OrchDir[] = [];
 afterEach(() => { closeAllStores(); while (directories.length) removeTempDir(directories.pop()!); });
 
@@ -48,7 +49,7 @@ describe("Cq8/Cq1: the work loop claims as the registered agent, never as a plex
     const { dir } = fleet();
     await withOrchDir(dir, async () => {
       const task = addTask(dir, Date.now(), "pack work", {}, "enq");
-      await runWorkLoop({
+      await runWorkLoop(TEST_HERE, {
     now: Date.now,
     logger: testLogger,
         orchDir: dir,
@@ -78,7 +79,7 @@ describe("Cq8/Cq1: the work loop claims as the registered agent, never as a plex
     await withOrchDir(dir, async () => {
       const task = addTask(dir, Date.now(), "pack work", {}, "enq");
       const events: NotifyEvent[] = [];
-      await runWorkLoop({
+      await runWorkLoop(TEST_HERE, {
     now: Date.now,
     logger: testLogger,
         orchDir: dir, wake: createWakeSignal(), tickMs: () => 10, once: true, json: true,
@@ -99,7 +100,7 @@ describe("Cq8/Cq1: the work loop claims as the registered agent, never as a plex
     await withOrchDir(dir, async () => {
       const task = addTask(dir, Date.now(), "survives its orch", {}, "runner0000");
       expect(orm(dir).all(sql`SELECT agent_id FROM agent_leases WHERE until IS NULL`)).toEqual([]);
-      await runWorkLoop({
+      await runWorkLoop(TEST_HERE, {
     now: Date.now,
     logger: testLogger,
         orchDir: dir, wake: createWakeSignal(), tickMs: () => 10, once: true, json: true,

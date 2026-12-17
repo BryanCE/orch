@@ -1,7 +1,6 @@
 /** Facts about src/policy/close-authority.ts: one fixture of agents written by the real writers,
  *  and what refuseClose and sweeps answer for every caller and every agent in it. The fixture's
  *  spawn tree and its open leases are facts too: Close.bend works out ownership from them. */
-import { hostIdentity } from "../../../src/hosts/identity.ts";
 import { callerAuthority, refuseClose, sweeps } from "../../../src/policy/close-authority.ts";
 import { ensureHarness, insertAgent } from "../../../src/store/agent-rows.ts";
 import { acquireLease, releaseLease } from "../../../src/store/lease-rows.ts";
@@ -9,6 +8,7 @@ import type { OrchDir } from "../../../src/types/core.ts";
 import type { CloseAuthority } from "../../../src/types/policy.ts";
 import { removeTempDir, tempOrchDir } from "../../../test/helpers/tempdir.ts";
 import { bendBool, bendDef, bendList, bendNat, type FactsFile } from "../bend.ts";
+import { TEST_HOST } from "../../../test/helpers/host.ts";
 
 const HARNESS = "pi";
 
@@ -36,7 +36,7 @@ function seed(dir: OrchDir): void {
   ensureHarness(dir, HARNESS, HARNESS, 1);
   SPAWNED_BY.forEach((spawner, agent) => {
     insertAgent(dir, {
-      host: hostIdentity(), id: idOf(agent), spawnedBy: spawner === null ? null : idOf(spawner),
+      host: TEST_HOST, id: idOf(agent), spawnedBy: spawner === null ? null : idOf(spawner),
       harnessId: HARNESS, cwd: process.cwd(), name: idOf(agent), createdAt: agent + 1,
     });
   });

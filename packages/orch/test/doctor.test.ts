@@ -18,6 +18,7 @@ import { removeTempDir, tempOrchDir } from "./helpers/tempdir.ts";
 import { lockRecord, writeLock } from "./helpers/lock.ts";
 
 import type { OrchDir } from "../src/types/core.ts";
+import { TEST_HERE } from "./helpers/host.ts";
 const directories: OrchDir[] = [];
 
 // The machine registration is a per-machine rendezvous outside any orchDir. Left
@@ -178,7 +179,7 @@ describe("runDoctor", () => {
       extensionHash: computeCodeHash(path.join(import.meta.dir, "../extensions/pi/index.ts")),
     });
 
-    const result = await checkExtensionStaleness(directory, path.join(directory, "missing-bundle.js"));
+    const result = await checkExtensionStaleness(TEST_HERE, directory, path.join(directory, "missing-bundle.js"));
     expect(result).toMatchObject({
       status: "warn",
       detail: "extension bundles are missing from the install; fix: npm install -g @bryance/orch",
@@ -189,7 +190,7 @@ describe("runDoctor", () => {
     const directory = tempDir();
     seedStatus(directory, "paneagent2", { pid: process.pid, extensionHash: "old" });
 
-    const result = await checkExtensionStaleness(directory, path.join(directory, "missing-bundle.js"));
+    const result = await checkExtensionStaleness(TEST_HERE, directory, path.join(directory, "missing-bundle.js"));
     expect(result).toMatchObject({
       status: "warn",
       detail: "extension bundles are missing from the install; fix: npm install -g @bryance/orch",
@@ -203,7 +204,7 @@ describe("runDoctor", () => {
     fs.mkdirSync(broken, { recursive: true });
     fs.writeFileSync(path.join(broken, "status.json"), "not json");
 
-    const result = await checkExtensionStaleness(directory, path.join(directory, "missing-bundle.js"));
+    const result = await checkExtensionStaleness(TEST_HERE, directory, path.join(directory, "missing-bundle.js"));
     expect(result).toMatchObject({
       status: "warn",
       detail: "extension bundles are missing from the install; fix: npm install -g @bryance/orch",

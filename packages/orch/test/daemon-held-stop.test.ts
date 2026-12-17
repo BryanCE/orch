@@ -10,6 +10,7 @@ import type { Services } from "../src/types/services.ts";
 import { idleDaemonState } from "./helpers/daemon-state.ts";
 import { testServices } from "./helpers/services.ts";
 import { removeTempDir, tempOrchDir } from "./helpers/tempdir.ts";
+import { TEST_HERE } from "./helpers/host.ts";
 
 const dirs: OrchDir[] = [];
 const servers: RpcServer[] = [];
@@ -26,7 +27,7 @@ async function daemonHoldingOne(): Promise<Services> {
   const services = testServices({ orchDir, settings: {} });
   const state = idleDaemonState(services, orchDir);
   await state.held.start("agent-a", { file: "sh", args: [], cwd: orchDir, env: {} });
-  const server = await startRpcServer(orchDir, rpcHandlers(state), { now: Date.now, logger: services.logger });
+  const server = await startRpcServer(TEST_HERE, orchDir, rpcHandlers(state), { now: Date.now, logger: services.logger });
   state.server = server;
   servers.push(server);
   return services;

@@ -14,7 +14,7 @@ export async function adoptAgent(state: DaemonState, params: ParamsOf<"adopt-age
   if (backend === undefined) throw new Error(`cannot adopt ${params.name}: it sits in no pane orch can read, so orch cannot watch it. Spawn it with orch instead.`);
   const { key, harnessId, backendId, handle, cwd, name, space, model, thinking, spawner, owner, worktree } = params;
   const running = await backend.process.running(handle);
-  registerSpawnedAgent(state.directory, {
+  registerSpawnedAgent(state.services.here, state.directory, {
     form: params.form, key, harnessId, backendId, handle, cwd, name, model, spawner,
     // orch did not launch it, so it reports its own project.
     project: null,
@@ -26,7 +26,7 @@ export async function adoptAgent(state: DaemonState, params: ParamsOf<"adopt-age
     // environment already had.
     placed: false,
     // The pane is on this machine, so its process runs on this host.
-    process: hostedHere(running.pid, running.startToken),
+    process: hostedHere(state.services.here, running.pid, running.startToken),
     now: state.services.machine.now(),
   });
   agentWaiters.changed(key);

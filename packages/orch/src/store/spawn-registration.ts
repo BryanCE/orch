@@ -2,7 +2,6 @@ import type { OrchDir } from "../types/core.ts";
 import { eq } from "drizzle-orm";
 import { agentById, ensureHarness, ensurePlexer, insertAgent, originOf, setOrigin, setProject, setWorktree } from "./agent-rows.ts";
 import { recordProcess, setAgentPlexer, setForm, setHandle, setSpace, setTuning } from "./interval-rows.ts";
-import { hostIdentity } from "../hosts/identity.ts";
 import { placeHere } from "../process-place.ts";
 import { spaces } from "../db/schema.ts";
 import { acquireLease } from "./lease-rows.ts";
@@ -15,6 +14,7 @@ import type { HostedSpawnRegistration } from "../types/store.ts";
 import type { SpawnRegistration } from "../protocol/shapes/spawn.ts";
 import type { HostIdentity } from "../protocol/shapes/host.ts";
 import type { HereAgent } from "../types/agent-place.ts";
+import type { Here } from "../protocol/shapes/host.ts";
 
 /**
  * Write the normalized agent model for one successfully spawned process.
@@ -23,10 +23,10 @@ import type { HereAgent } from "../types/agent-place.ts";
  * axis below is STATED by the caller and written to the table that owns it, so
  * an agent that moves keeps the identity it was minted with.
  */
-export function registerSpawnedAgent(directory: OrchDir, input: SpawnRegistration): string {
+export function registerSpawnedAgent(here: Here, directory: OrchDir, input: SpawnRegistration): string {
   // One transaction: the daemon reaps any agent row without a live process on
   // its liveness tick, so the row and its process must land together.
-  return withTransaction(directory, () => writeSpawnedAgent(directory, input));
+  return withTransaction(directory, () => writeSpawnedAgent(here, directory, input));
 }
 
 /**
@@ -45,13 +45,13 @@ export function registerHostedAgent(directory: OrchDir, input: HostedSpawnRegist
   });
 }
 
-function writeSpawnedAgent(directory: OrchDir, input: SpawnRegistration): string {
+function writeSpawnedAgent(here: Here, directory: OrchDir, input: SpawnRegistration): string {
   const agentId = input.key;
   const now = input.now;
   if (input.placed && input.handle === undefined) throw new Error("a placed agent requires a handle");
   // orchd records a process only for an agent on its own host; one another host runs is
   // that host's orchd's to record, and here it is a reference (`registerHostedAgent`).
-  const host = hostIdentity();
+  const host = here.host;
   if (input.process.host !== host.id) throw new Error(`orch: ${agentId} runs on host ${input.process.host}, not on this one; only that host's orchd records its process`);
 
   // A space is USER-CREATED (A7): a spawn naming one that does not exist is a
@@ -70,7 +70,7 @@ function writeSpawnedAgent(directory: OrchDir, input: SpawnRegistration): string
   const origin = input.origin ?? (spawnerId === null ? null : originOf(directory, spawnerId));
   if (origin !== null) setOrigin(directory, agentId, origin);
   setForm(directory, agentId, now, input.form);
-  writeEnvironment(directory, placeHere(directory, agentId), now, input);
+  writeEnvironment(directory, placeHere(here, directory, agentId), now, input);
   holdSpawned(directory, agentId, input.owner ?? spawnerId, now);
   return agentId;
 }

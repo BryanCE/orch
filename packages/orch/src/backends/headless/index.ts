@@ -19,6 +19,7 @@ import type { AgentAdapter, Prerequisite, SpawnOpts } from "../../types/adapter.
 import type { Logger, OrchDir } from "../../types/core.ts";
 import type { HeadlessHandle } from "../../types/plexer.ts";
 import type { HereAgent } from "../../types/agent-place.ts";
+import type { Here } from "../../protocol/shapes/host.ts";
 
 /**
  * Detached process backend. Dead entries stay observable in the agent store,
@@ -162,9 +163,9 @@ export class HeadlessBackend implements Backend<HeadlessHandle> {
   }
 
   /** Start the agent and record it in this orch dir's store. */
-  async spawn(adapter: AgentAdapter, opts: BackendSpawnOpts): Promise<HeadlessHandle> {
+  async spawn(adapter: AgentAdapter, opts: BackendSpawnOpts, here: Here): Promise<HeadlessHandle> {
     const launched = await this.launch(adapter, opts);
-    registerSpawnedAgent(orchDirectory(opts.orchDir), unplacedRegistration(headlessBackend, adapter.id, launched.handle.key, opts, { handle: JSON.stringify(launched.handle), process: hostedHere(launched.process.pid, launched.process.startToken) }));
+    registerSpawnedAgent(here, orchDirectory(opts.orchDir), unplacedRegistration(headlessBackend, adapter.id, launched.handle.key, opts, { handle: JSON.stringify(launched.handle), process: hostedHere(here, launched.process.pid, launched.process.startToken) }));
     return launched.handle;
   }
 

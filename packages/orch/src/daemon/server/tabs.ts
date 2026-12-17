@@ -30,7 +30,7 @@ function credentialOf(caller: CallerCredential | undefined): CallerCredential {
 /** The plexer coordinate holding the caller's recorded place, or null for a caller in no place
  *  this plexer still lists. */
 async function callerCoordinate(state: DaemonState, backend: Backend, caller: CallerCredential): Promise<string | null> {
-  const environment = callerSelf(state.directory, { caller }).view?.environment;
+  const environment = callerSelf(state.services.here, state.directory, { caller }).view?.environment;
   if (environment === undefined || environment.plexer !== backend.id || environment.handle === null) return null;
   return (await backend.placementInventory?.coordinateOf(environment.handle)) ?? null;
 }
@@ -51,7 +51,7 @@ export async function resolveTabFor(state: DaemonState, backend: Backend, home: 
   const plexer = resolved.view?.environment.plexer ?? resolved.entity.backend;
   if (plexer !== null && plexer !== backend.id) throw new Error(`Target "${target}" belongs to backend ${plexer}.`);
   if (resolved.place.kind === "host") throw new Error(`${target} runs on host ${resolved.place.host}, so no tab on this machine holds it`);
-  const outcome = await paneHere(state, placeHere(state.directory, resolved.key), { kind: "group" });
+  const outcome = await paneHere(state, placeHere(state.services.here, state.directory, resolved.key), { kind: "group" });
   const found = outcome.kind === "done" ? groups.find((group) => group.id === outcome.group) : undefined;
   if (!found) throw new Error(`No group found for target "${target}".`);
   return found;
@@ -60,7 +60,7 @@ export async function resolveTabFor(state: DaemonState, backend: Backend, home: 
 /** Refuse a group-wide mutation while any pane in the group belongs to another holder. */
 async function assertGroupAgentsOwned(state: DaemonState, backend: Backend, caller: CallerCredential, group: string, steal: boolean): Promise<void> {
   if (steal) return;
-  const self = callerSelf(state.directory, { caller });
+  const self = callerSelf(state.services.here, state.directory, { caller });
   const handles = new Set(((await backend.placementInventory?.list()) ?? []).filter((pane) => pane.group === group).map((pane) => String(pane.handle)));
   for (const view of agentViews(state.directory)) {
     if (view.endedAt !== null) continue;

@@ -7,6 +7,7 @@ import { settingsPath } from "../../src/settings/schema.ts";
 import type { DaemonServices, Services } from "../../src/types/services.ts";
 import type { ModelCatalogue } from "../../src/types/adapter.ts";
 import { settingsFixtureText } from "./settings.ts";
+import { TEST_HERE } from "./host.ts";
 
 export interface TestServicesOptions {
   orchDir: OrchDir;
@@ -35,5 +36,5 @@ export const NO_MODELS: ModelCatalogue = {
 
 /** orchd's services over {@link testServices}: the given model listing, or {@link NO_MODELS}. */
 export function testDaemonServices(options: TestServicesOptions): DaemonServices {
-  return daemonServicesOf(testServices(options), options.models ?? NO_MODELS);
+  return daemonServicesOf(testServices(options), options.models ?? NO_MODELS, TEST_HERE);
 }

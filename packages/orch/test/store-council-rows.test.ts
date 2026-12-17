@@ -1,12 +1,12 @@
 import { ensureHost } from "../src/store/host-rows.ts";
 import { afterEach, describe, expect, test } from "bun:test";
-import { hostIdentity } from "../src/hosts/identity.ts";
 import { agentHosts, agents, harnesses } from "../src/db/schema.ts";
 import { closeAllStores, orm } from "../src/store/connection.ts";
 import { askReview, closeCouncil, councilAt, councilMembersOf, councilReviewsOf, insertCouncil, lastRound, scoreReview, waitingReview } from "../src/store/council-rows.ts";
 import { removeTempDir, tempOrchDir } from "./helpers/tempdir.ts";
 import type { OrchDir } from "../src/types/core.ts";
 import type { CouncilRecord } from "../src/types/council.ts";
+import { TEST_HOST } from "./helpers/host.ts";
 
 const dirs: OrchDir[] = [];
 afterEach(() => { closeAllStores(); while (dirs.length) removeTempDir(dirs.pop()!); });
@@ -16,7 +16,7 @@ function fixture(): OrchDir {
   dirs.push(dir);
   const db = orm(dir);
   db.insert(harnesses).values({ id: "pi", name: "pi", enabledAt: null }).run();
-  const host = hostIdentity();
+  const host = TEST_HOST;
   ensureHost(dir, host, 0);
   for (const id of ["lead", "ada", "bea"]) {
     db.insert(agents).values({ id, spawnedBy: null, rootAgentId: id, harnessId: "pi", name: id, label: null, kind: "session", createdAt: 0 }).run();

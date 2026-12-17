@@ -41,7 +41,7 @@ export async function clearPrompt(state: DaemonState, pane: InputPane): Promise<
 /** Have the place's environment end its program and run `argv` in a fresh place for the same
  *  agent, and record the new process and handle. The fresh place starts with the env `opts` builds. */
 export async function relaunchPlace(state: DaemonState, agent: HereAgent, place: { readonly role: RelaunchRole; readonly handle: BackendHandle }, argv: readonly string[], opts: BackendSpawnOpts): Promise<void> {
-  await whileSwappingProcess(state.directory, agent.id, async () => {
+  await whileSwappingProcess(state.services.here, state.directory, agent.id, async () => {
     const launched = await place.role.relaunch(place.handle, argv, opts);
     const now = state.services.machine.now();
     recordProcess(state.directory, agent, now, launched.process);

@@ -43,7 +43,7 @@ export function applyHostEvent(state: DaemonState, host: LinkedHost, event: Noti
   // Only the host an agent runs on speaks for it.
   if (agentLocation(directory, event.key)?.host === host.id) {
     const now = state.services.machine.now();
-    if (event.type === "transition" || event.type === "asking") writeAgentState(directory, event.key, activityPatch(event), now);
+    if (event.type === "transition" || event.type === "asking") writeAgentState(state.services.here, directory, event.key, activityPatch(event), now);
     if (endsAgent(event)) {
       if (agentView(directory, event.key)?.endedAt === null) endAgent(directory, event.key, now, null);
       // Its panes here stop showing it: each viewer's `orch attach` exits, and the pane with it.
@@ -123,7 +123,7 @@ export function reconcileHostAgents(state: DaemonState, host: LinkedHost, rows: 
   for (const view of agentViews(directory)) {
     if (view.endedAt !== null || view.environment.host.id !== host.id || view.createdAt >= askedAt) continue;
     const row = there.get(view.id);
-    const known = presenceEntry(directory, view.id)?.status?.state;
+    const known = presenceEntry(state.services.here, directory, view.id)?.status?.state;
     const oldState: AgentState = isAgentState(known) ? known : "unknown";
     const newState = stateThere(row);
     if (newState === null || newState === oldState) continue;

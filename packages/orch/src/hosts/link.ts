@@ -14,14 +14,13 @@ import { framedLineReader, responseError } from "../daemon/client/wire.ts";
 import { daemonResult, RPC_RESULTS, type ParamsOf, type ResultOf, type RpcMethod } from "../protocol/methods.ts";
 import { HOST_GREETING, HOST_LINK } from "../protocol/shapes/host.ts";
 import { hostsRunningLiveAgents } from "../store/agent-rows.ts";
-import { hostIdentity } from "./identity.ts";
 import { formatAge } from "../format.ts";
 import { errorMessage } from "../util.ts";
 import { bindHostName, closeHostLink, forgetHostEventCursor, hostEventCursor, hostIdOfName, latestHostLink, openHostLink, setHostEventCursor, touchHostLink } from "../store/host-rows.ts";
 import type { EventLogPlace } from "../protocol/event-log-place.ts";
 import { spawnRemoteOrch } from "./ssh.ts";
 import type { Logger, OrchDir } from "../types/core.ts";
-import type { HostGreeting, HostLinkView } from "../protocol/shapes/host.ts";
+import type { Here, HostGreeting, HostLinkView } from "../protocol/shapes/host.ts";
 import type { GlobalSettings } from "../types/settings.ts";
 import type { HostSettings } from "../protocol/host-settings.ts";
 import type { HostId, HostLinkStateKind } from "../types/host.ts";
@@ -94,6 +93,8 @@ export type HostEventSink = (host: LinkedHost, event: NotifyEvent) => void;
 export type HostAgentsSink = (host: LinkedHost, rows: readonly StatusRow[], askedAt: number) => void;
 
 export interface HostLinkDeps {
+  /** This orchd's own host. */
+  readonly here: Here;
   readonly orchDir: OrchDir;
   readonly settings: () => GlobalSettings;
   readonly logger: Logger;
@@ -697,7 +698,7 @@ export class HostLinks {
   /** Bring up the link to every configured host that runs an agent this orchd holds a row for
    *  and has not seen end, so its events reach this orchd from the moment it starts. */
   follow(): void {
-    const hosts = hostsRunningLiveAgents(this.deps.orchDir, hostIdentity().id);
+    const hosts = hostsRunningLiveAgents(this.deps.orchDir, this.deps.here.host.id);
     for (const name of Object.keys(this.deps.settings().hosts)) {
       const hostId = hostIdOfName(this.deps.orchDir, name);
       if (hostId === null || !hosts.has(hostId)) continue;

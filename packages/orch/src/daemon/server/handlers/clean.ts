@@ -14,16 +14,17 @@ import type { WorktreeConfig, WorktreeProvider } from "../../../types/worktree.t
 import type { ParamsOf, ResultOf } from "../../../protocol/methods.ts";
 import type { Machine } from "../../../machine.ts";
 import { notDead } from "../../../types/presence.ts";
+import type { Here } from "../../../protocol/shapes/host.ts";
 
 type WorktreesCleaned = NonNullable<ResultOf<"clean">["worktrees"]>;
 type WorktreeCleaned = Extract<WorktreesCleaned, { cleaned: unknown }>["cleaned"][number];
 
 /** The resolved worktree paths of every agent here still alive: the ones a clean leaves in
  *  place. A worktree is a directory on this machine, so only an agent placed here has one. */
-function liveWorktreePaths(directory: OrchDir): string[] {
-  const presence = loadPresence(directory);
+function liveWorktreePaths(here: Here, directory: OrchDir): string[] {
+  const presence = loadPresence(here, directory);
   const live = [...spawnedRecords(directory).values()].filter((view) => notDead(presence.get(view.id))).map((view) => view.id);
-  return hereAgents(directory, live).flatMap((agent) => {
+  return hereAgents(here, directory, live).flatMap((agent) => {
     const worktree = worktreeOf(directory, agent);
     return worktree === null ? [] : [path.resolve(worktree.path)];
   });
@@ -56,7 +57,7 @@ function cleanOneWorktree(provider: WorktreeProvider, root: string, baseBranch: 
 
 /** The orphan worktrees of the repository `from` sits in. An orphan has no record to name its
  *  tool, so the one configured now removes it. */
-function cleanWorktrees(directory: OrchDir, config: WorktreeConfig, from: string, all: boolean, logger: Logger, getenv: Machine["getenv"]): WorktreesCleaned {
+function cleanWorktrees(here: Here, directory: OrchDir, config: WorktreeConfig, from: string, all: boolean, logger: Logger, getenv: Machine["getenv"]): WorktreesCleaned {
   let root: string;
   try {
     root = repositoryCommonRoot(from);
@@ -66,7 +67,7 @@ function cleanWorktrees(directory: OrchDir, config: WorktreeConfig, from: string
   const baseBranch = checkedOutBranch(root);
   const worktrees = listAgentWorktrees(root, config.branch_prefix);
   const provider = worktreeProvider(config.provider, config, getenv);
-  const live = liveWorktreePaths(directory);
+  const live = liveWorktreePaths(here, directory);
   const cleaned = worktrees
     .filter((worktree) => !liveWorktreeOwner(worktree, live))
     .map((worktree) => cleanOneWorktree(provider, root, baseBranch, worktree, all, logger));
@@ -75,12 +76,12 @@ function cleanWorktrees(directory: OrchDir, config: WorktreeConfig, from: string
 
 /** Bare clean removes what names no agent and closes writes nobody will read.
  *  `all` is the operator's "now": every dead agent's rows and history go at once. */
-export function cleanStore(directory: OrchDir, config: WorktreeConfig, logger: Logger, params: ParamsOf<"clean">, now: () => number, getenv: Machine["getenv"]): ResultOf<"clean"> {
+export function cleanStore(here: Here, directory: OrchDir, config: WorktreeConfig, logger: Logger, params: ParamsOf<"clean">, now: () => number, getenv: Machine["getenv"]): ResultOf<"clean"> {
   const malformed = reapMalformedPresenceDirs(directory);
-  const closed = closeOutboxForDeadTargets(directory);
-  const reaped = params.all ? reapDeadAgentRecords(directory, 0, now()) : [];
-  const removed = params.all ? reapExpiredPresenceDirs(directory, new Date(now())) : [];
-  const live = livePresenceHolders(directory);
-  const worktrees = params.worktreesIn === null ? null : cleanWorktrees(directory, config, params.worktreesIn, params.all, logger, getenv);
+  const closed = closeOutboxForDeadTargets(here, directory);
+  const reaped = params.all ? reapDeadAgentRecords(here, directory, 0, now()) : [];
+  const removed = params.all ? reapExpiredPresenceDirs(here, directory, new Date(now())) : [];
+  const live = livePresenceHolders(here, directory);
+  const worktrees = params.worktreesIn === null ? null : cleanWorktrees(here, directory, config, params.worktreesIn, params.all, logger, getenv);
   return { malformed, closed, reaped, removed, liveHolders: [...live.workers, ...live.registered], worktrees };
 }

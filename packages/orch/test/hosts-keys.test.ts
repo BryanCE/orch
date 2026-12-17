@@ -6,6 +6,7 @@ import { SETTINGS_DEFAULTS } from "../src/settings/schema.ts";
 import { hostOs } from "../src/host.ts";
 import { removeTempDir, tempOrchDir } from "./helpers/tempdir.ts";
 import type { OrchDir } from "../src/types/core.ts";
+import { TEST_HERE } from "./helpers/host.ts";
 
 const dirs: OrchDir[] = [];
 afterEach(() => { while (dirs.length) removeTempDir(dirs.pop()!); });
@@ -22,7 +23,7 @@ let made = 0;
 async function hostKeyLine(dir: OrchDir, host: string): Promise<string> {
   made += 1;
   const key = join(dir, `host-${host}-${made}`);
-  await orchPublicKey(dir, SETTINGS_DEFAULTS.links);
+  await orchPublicKey(TEST_HERE, dir, SETTINGS_DEFAULTS.links);
   const keygen = Bun.spawnSync([SETTINGS_DEFAULTS.links.ssh_keygen_command, "-q", "-t", "ed25519", "-N", "", "-f", key]);
   if (keygen.exitCode !== 0) throw new Error("ssh-keygen failed");
   return `${host} ${readFileSync(`${key}.pub`, "utf8").trim().split(" ").slice(0, 2).join(" ")}`;
@@ -39,9 +40,9 @@ function fakeKeyscan(dir: OrchDir, line: string): string {
 describe.skipIf(hostOs() === "windows")("orch's own ssh identity", () => {
   test("is made once, in orch's own ssh dir, with no passphrase and private permissions", async () => {
     const dir = orchDir();
-    const first = await orchPublicKey(dir, SETTINGS_DEFAULTS.links);
+    const first = await orchPublicKey(TEST_HERE, dir, SETTINGS_DEFAULTS.links);
     expect(first).toMatch(/^ssh-ed25519 \S+ orch@/);
-    expect(await orchPublicKey(dir, SETTINGS_DEFAULTS.links)).toBe(first);
+    expect(await orchPublicKey(TEST_HERE, dir, SETTINGS_DEFAULTS.links)).toBe(first);
     expect(statSync(orchSshFiles(dir).dir).mode & 0o777).toBe(0o700);
   });
 

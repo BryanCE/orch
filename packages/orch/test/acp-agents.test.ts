@@ -18,7 +18,6 @@ import { flushPresenceHistory, presenceAgentDir } from "../src/presence/history.
 import { RESULTS_FILE } from "../src/presence/schema.ts";
 import { reapAgentRecord } from "../src/presence/store.ts";
 import { placeHere } from "../src/process-place.ts";
-import { hostIdentity } from "../src/hosts/identity.ts";
 import { mintAgentId } from "../src/shared/agent-id.ts";
 import { registerSpawnedAgent } from "../src/store/spawn-registration.ts";
 import { pendingQuestions } from "../src/store/question-rows.ts";
@@ -33,6 +32,7 @@ import { acpProgram, chunk, defaultFakeScript, fakeAcpAgent, permission, turn, t
 import { testDaemonServices } from "./helpers/services.ts";
 import { removeTempDir, tempOrchDir } from "./helpers/tempdir.ts";
 import { until } from "./helpers/until.ts";
+import { TEST_HERE, TEST_HOST } from "./helpers/host.ts";
 
 const dirs: OrchDir[] = [];
 const states: DaemonState[] = [];
@@ -41,8 +41,8 @@ const servers: RpcServer[] = [];
 
 afterEach(async () => {
   for (const { directory, key } of attached.splice(0)) {
-    const link = attachedLink(placeHere(directory, key));
-    if (link !== null) detachLink(directory, key, link);
+    const link = attachedLink(placeHere(TEST_HERE, directory, key));
+    if (link !== null) detachLink(TEST_HERE, directory, key, link);
   }
   for (const state of states.splice(0)) state.held.killAll();
   await endSessionAgents();
@@ -87,7 +87,7 @@ function stateOf(orchDir: OrchDir, key: string): string | undefined {
 
 /** Serves this harness's handler table on its socket, as orchd does, so a report reaches it over RPC. */
 async function serve(harness: Harness): Promise<void> {
-  const server = await startRpcServer(harness.orchDir, rpcHandlers(harness.state), { now: Date.now, logger: harness.state.services.logger });
+  const server = await startRpcServer(harness.state.services.here, harness.orchDir, rpcHandlers(harness.state), { now: Date.now, logger: harness.state.services.logger });
   servers.push(server);
   harness.state.server = server;
 }
@@ -113,10 +113,10 @@ describe("harness reports about an agent orchd holds", () => {
     const key = mintAgentId();
     const harness = setup();
     await serve(harness);
-    registerSpawnedAgent(harness.orchDir, {
+    registerSpawnedAgent(TEST_HERE, harness.orchDir, {
       now: Date.now(),
       form: "tui", key, harnessId: "pi", placed: false, cwd: harness.orchDir, project: null, name: "tui-worker", model: "test", spawner: null,
-      process: { host: hostIdentity().id, pid: process.pid, startToken: `acp-tui-${key}` },
+      process: { host: TEST_HOST.id, pid: process.pid, startToken: `acp-tui-${key}` },
     });
 
     await rpcCall(harness.orchDir, "report-status", { key, status: { state: "done" } }, SETTINGS_DEFAULTS.daemon.request_timeout_ms);
@@ -189,7 +189,7 @@ describe("an agent orchd holds in the acp form", () => {
     const question = pendingQuestions(harness.orchDir)[0];
     if (question === undefined) throw new Error("the permission question was not recorded");
     const operator = seedOperator(harness.orchDir);
-    const result = await messageHere(harness.state, placeHere(harness.orchDir, key), {
+    const result = await messageHere(harness.state, placeHere(TEST_HERE, harness.orchDir, key), {
       from: operator, sender: "operator", text: "1",
     }, true, question.id);
     expect(result.answered).toBe(true);
@@ -200,7 +200,7 @@ describe("an agent orchd holds in the acp form", () => {
     });
     expect(pendingQuestions(harness.orchDir)).toEqual([]);
     await until("the agent state", () => stateOf(harness.orchDir, key) === "working");
-    attachedLink(placeHere(harness.orchDir, key))?.abort?.();
+    attachedLink(placeHere(TEST_HERE, harness.orchDir, key))?.abort?.();
     await until("the agent state", () => stateOf(harness.orchDir, key) === "aborted");
   });
 
@@ -212,7 +212,7 @@ describe("an agent orchd holds in the acp form", () => {
     await deliverQueued(harness);
     await until("the agent state", () => started);
 
-    attachedLink(placeHere(harness.orchDir, key))?.abort?.();
+    attachedLink(placeHere(TEST_HERE, harness.orchDir, key))?.abort?.();
     await until("the agent state", () => stateOf(harness.orchDir, key) === "aborted");
     expect(harness.agent.received.map((entry) => entry.method)).toContain(methods.agent.session.cancel);
   });
@@ -221,13 +221,13 @@ describe("an agent orchd holds in the acp form", () => {
     const key = mintAgentId();
     const harness = setup();
     await launch(harness, key, null);
-    expect(attachedLink(placeHere(harness.orchDir, key))).not.toBeNull();
+    expect(attachedLink(placeHere(TEST_HERE, harness.orchDir, key))).not.toBeNull();
     expect(holdsSession(key)).toBe(true);
 
     const far = harness.spawned[0];
     if (far === undefined) throw new Error("the agent process was never spawned");
     far.exit(0);
-    await until("the agent state", () => attachedLink(placeHere(harness.orchDir, key)) === null);
+    await until("the agent state", () => attachedLink(placeHere(TEST_HERE, harness.orchDir, key)) === null);
     expect(holdsSession(key)).toBe(false);
   });
 
@@ -259,7 +259,7 @@ describe("an agent orchd holds in the acp form", () => {
     await launch(harness, key, "say hello");
     await deliverQueued(harness);
     await until("the agent state", () => stateOf(harness.orchDir, key) === "done");
-    const screen = () => harness.state.held.snapshot({ kind: "agent", agent: placeHere(harness.orchDir, key) });
+    const screen = () => harness.state.held.snapshot({ kind: "agent", agent: placeHere(TEST_HERE, harness.orchDir, key) });
     await until("the agent state", () => screen().includes("hello from acp"));
     expect(screen()).toContain("assistant | hello from acp");
   });

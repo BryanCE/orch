@@ -17,6 +17,7 @@ import { mintAgentId } from "../src/shared/agent-id.ts";
 import { seedAgent } from "./helpers/agent.ts";
 import { seedStatus } from "./helpers/presence.ts";
 import { removeTempDir, tempOrchDir } from "./helpers/tempdir.ts";
+import { TEST_HERE } from "./helpers/host.ts";
 
 const originalOrchDir = process.env.ORCH_DIR;
 let directory!: OrchDir;
@@ -45,11 +46,11 @@ function liveAgent(name: string): string {
 const delivery: BridgeDelivery = { id: "row-1", message: { action: "message", text: "hello" } };
 
 function attachLink(key: string, link: AgentLink): void {
-  daemonAttachBridge(directory, key, link);
+  daemonAttachBridge(TEST_HERE, directory, key, link);
 }
 
 function detachLink(key: string, link: AgentLink): void {
-  daemonDetachBridge(directory, key, link);
+  daemonDetachBridge(TEST_HERE, directory, key, link);
 }
 
 function linkAttached(key: string): boolean {
@@ -57,7 +58,7 @@ function linkAttached(key: string): boolean {
 }
 
 function pushToLink(key: string, value: BridgeDelivery): void {
-  daemonPushToBridge(placeHere(directory, key), value);
+  daemonPushToBridge(placeHere(TEST_HERE, directory, key), value);
 }
 
 beforeEach(() => {

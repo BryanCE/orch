@@ -9,7 +9,7 @@ import { PiAdapter, piAdapter } from "../src/adapters/pi.ts";
 import { seedSpace } from "./helpers/space.ts";
 import { removeTempDir, tempOrchDir } from "./helpers/tempdir.ts";
 import { FakePanedBackend } from "./helpers/backend.ts";
-import { servedServices } from "./helpers/daemon-state.ts";
+import { servedServices, type ServedServices } from "./helpers/daemon-state.ts";
 import type { Backend, BackendSpawnOpts } from "../src/types/backend.ts";
 import type { AgentAdapter, SpawnOpts } from "../src/types/adapter.ts";
 import type { ThinkingLevel } from "../src/types/policy.ts";
@@ -31,7 +31,7 @@ function makeTempOrchDir(): OrchDir {
 }
 
 /** The spawn reads the fleet and writes through orchd: serve the real handler table on this dir. */
-function spawningServices(dir: OrchDir): Promise<Services> {
+function spawningServices(dir: OrchDir): Promise<ServedServices> {
   return servedServices({ orchDir: dir, settings: {} }, servers);
 }
 

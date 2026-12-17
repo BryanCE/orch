@@ -1,7 +1,6 @@
 
 import { isAgentId } from "../src/shared/agent-id.ts";
 import type { AgentId } from "../src/types/agent-place.ts";
-import { hostIdentity } from "../src/hosts/identity.ts";
 import { afterEach, beforeEach, describe, expect, test } from "bun:test";
 import { openFleetHome, resolveSpawnPlacement, spawnBackend } from "../src/daemon/server/spawn/placement.ts";
 import { openHome } from "../src/daemon/server/home.ts";
@@ -13,7 +12,7 @@ import { FakePanedBackend, fakePane, withRegisteredBackend } from "./helpers/bac
 import { answering } from "./helpers/answering.ts";
 import { seedSpace } from "./helpers/space.ts";
 import { removeTempDir, tempOrchDir } from "./helpers/tempdir.ts";
-import { servedServices } from "./helpers/daemon-state.ts";
+import { servedServices, type ServedServices } from "./helpers/daemon-state.ts";
 import type { Backend, CreateHomeRequest, CreatedHome, EnvironmentIdentityRole, GroupHomeRole, HomeSubject, PlexerHome, SpaceHomeRole } from "../src/types/backend.ts";
 import type { RpcServer } from "../src/types/daemon.ts";
 import type { Services } from "../src/types/services.ts";
@@ -22,6 +21,7 @@ import { isolateOrchEnv, restoreOrchEnv } from "./helpers/env.ts";
 
 import type { OrchDir } from "../src/types/core.ts";
 import { chooseOrchGrants, testGuard } from "./helpers/signing.ts";
+import { TEST_HOST } from "./helpers/host.ts";
 /**
  * The spawn half.
  *
@@ -53,7 +53,7 @@ afterEach(async () => {
 });
 
 /** A fresh store with the real orchd handler table served on its socket. */
-async function fixture(): Promise<Services> {
+async function fixture(): Promise<ServedServices> {
   const dir = tempOrchDir("orch-placement-");
   dirs.push(dir);
   process.env.ORCH_DIR = dir;
@@ -62,7 +62,7 @@ async function fixture(): Promise<Services> {
 
 function seedOrch(dir: OrchDir, id: string): string {
   ensureHarness(dir, "pi", "pi", 1);
-  insertAgent(dir, { host: hostIdentity(), id, harnessId: "pi", cwd: "/work", name: id, createdAt: 1 });
+  insertAgent(dir, { host: TEST_HOST, id, harnessId: "pi", cwd: "/work", name: id, createdAt: 1 });
   return id;
 }
 

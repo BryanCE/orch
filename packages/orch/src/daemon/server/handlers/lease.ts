@@ -22,6 +22,7 @@ import type { DaemonState } from "../state.ts";
 import type { HereAgent } from "../../../types/agent-place.ts";
 import { recordedProcessIsLive } from "../../../process-place.ts";
 import { atAgentHost, driveOnHost } from "./host.ts";
+import type { Here } from "../../../protocol/shapes/host.ts";
 
 /** The orch a lease verb acts as. A caller with no registered identity holds nothing. */
 function actorOrDie(params: Governance): string {
@@ -69,10 +70,10 @@ function allDescendants(directory: OrchDir, parentId: string, result: AgentRow[]
 /** C3 - the one place that answers "may this orch drive that agent?". Mutual
  *  exclusion, never authorization: only a LIVE foreign holder excludes, and only
  *  a deliberate --steal takes an agent from one. */
-function assertNotHeldByLiveForeignOrch(directory: OrchDir, agent: AgentRow, holderId: string, orchId: string | undefined, opts: Pick<LeaseOptions, "steal"> = {}): void {
+function assertNotHeldByLiveForeignOrch(here: Here, directory: OrchDir, agent: AgentRow, holderId: string, orchId: string | undefined, opts: Pick<LeaseOptions, "steal"> = {}): void {
   if (holderId === orchId) return;
   if (opts.steal) return;
-  if (!recordedProcessIsLive(directory, holderId)) return;
+  if (!recordedProcessIsLive(here, directory, holderId)) return;
   throw new Error(`${displayName(agent)} is leased by live orch ${holderId}.`);
 }
 
@@ -84,13 +85,13 @@ function assertNotHeldByLiveForeignOrch(directory: OrchDir, agent: AgentRow, hol
  *  agent permanently - every driving verb is gated on that same lease, so detach
  *  is the only way out and must never be blocked by the thing it exists to clear.
  *  C4: taking it from a LIVE orch is deliberate, and that is what --steal is. */
-export function detachAgent(directory: OrchDir, target: string, orchId: string, opts: LeaseOptions = {}): ResultOf<"detach"> {
+export function detachAgent(here: Here, directory: OrchDir, target: string, orchId: string, opts: LeaseOptions = {}): ResultOf<"detach"> {
   const now = opts.now?.() ?? 0;
   const agent = resolveTarget(directory, target);
   const lease = currentLease(directory, agent.id);
   if (!lease) return { id: agent.id, name: displayName(agent), released: false };
   if (lease.orchId !== orchId) {
-    assertNotHeldByLiveForeignOrch(directory, agent, lease.orchId, orchId, opts);
+    assertNotHeldByLiveForeignOrch(here, directory, agent, lease.orchId, orchId, opts);
     // Closed as "expired", not "released": no caller held it to release.
     expireLease(directory, agent.id, now);
     return { id: agent.id, name: displayName(agent), released: true };
@@ -102,7 +103,7 @@ export function detachAgent(directory: OrchDir, target: string, orchId: string, 
 /** Adopt an unleased agent, one whose holder is no longer alive, or - with
  *  --steal - one a live orch still holds. C5: this writes lease rows and nothing
  *  else, so the agent is not reset, not re-attached, and loses no context. */
-export function adoptAgent(directory: OrchDir, target: string, orchId: string, opts: LeaseOptions = {}): ResultOf<"adopt">["results"][number] {
+export function adoptAgent(here: Here, directory: OrchDir, target: string, orchId: string, opts: LeaseOptions = {}): ResultOf<"adopt">["results"][number] {
   const now = opts.now?.() ?? 0;
   const agent = resolveTarget(directory, target);
   if (agent.ending) throw new Error(`${displayName(agent)} has ended and cannot be adopted.`);
@@ -110,7 +111,7 @@ export function adoptAgent(directory: OrchDir, target: string, orchId: string, o
   if (agent.spawnedBy === null) throw new Error(`${displayName(agent)} is a root (a terminal or a harness session); orch adopts only spawned agents.`);
   const lease = currentLease(directory, agent.id);
   if (lease?.orchId === orchId) return { id: agent.id, name: displayName(agent), adopted: false };
-  if (lease) assertNotHeldByLiveForeignOrch(directory, agent, lease.orchId, orchId, opts);
+  if (lease) assertNotHeldByLiveForeignOrch(here, directory, agent, lease.orchId, orchId, opts);
   adoptLease(directory, agent.id, orchId, now);
   return { id: agent.id, name: displayName(agent), adopted: true };
 }
@@ -118,13 +119,13 @@ export function adoptAgent(directory: OrchDir, target: string, orchId: string, o
 /** C4f - an agent may rename ITSELF with no lease in force, because acting on
  *  itself is not driving. Renaming ANOTHER agent is driving, so it meets the
  *  same live-foreign-holder gate as dispatch/message/model/reset. */
-export function renameTarget(directory: OrchDir, target: string, callerId: string | undefined, name: string): Omit<ResultOf<"rename">, keyof ChromeOutcome> {
+export function renameTarget(here: Here, directory: OrchDir, target: string, callerId: string | undefined, name: string): Omit<ResultOf<"rename">, keyof ChromeOutcome> {
   const agent = resolveTarget(directory, target);
   const lease = agent.id === callerId ? undefined : currentLease(directory, agent.id);
-  if (lease) assertNotHeldByLiveForeignOrch(directory, agent, lease.orchId, callerId);
+  if (lease) assertNotHeldByLiveForeignOrch(here, directory, agent, lease.orchId, callerId);
   // A name is free when no live agent in the same space holds it.
   const open = new Map(agentViews(directory).filter((view) => view.endedAt === null).map((view) => [view.id, view]));
-  assertNameFree(open, loadPresence(directory), name, agentView(directory, agent.id)?.environment.space ?? null);
+  assertNameFree(open, loadPresence(here, directory), name, agentView(directory, agent.id)?.environment.space ?? null);
   if (!renameAgent(directory, agent.id, name)) throw new Error(`No agent matches "${target}".`);
   return { id: agent.id, name };
 }
@@ -132,9 +133,9 @@ export function renameTarget(directory: OrchDir, target: string, callerId: strin
 type Reaped = ResultOf<"reap">["reaped"][number];
 
 /** Delete an agent subtree after proving no live descendant or process remains. */
-export function reapAgent(directory: OrchDir, target: string): Reaped {
+export function reapAgent(here: Here, directory: OrchDir, target: string): Reaped {
   const agent = resolveTarget(directory, target);
-  return reapResolved(directory, agent, !recordedProcessIsLive(directory, agent.id));
+  return reapResolved(directory, agent, !recordedProcessIsLive(here, directory, agent.id));
 }
 
 /** Delete a resolved agent's subtree. `processEnded` is whether its own process is proven
@@ -176,8 +177,8 @@ export function reapCandidates(rows: readonly ReapCandidateInput[]): ReapCandida
   });
 }
 
-function reapOwnership(directory: OrchDir, agentId: string, callerId: string): ReapOwnership {
-  const drive = deriveDriveState(agentId, { directory, currentOrchId: callerId });
+function reapOwnership(here: Here, directory: OrchDir, agentId: string, callerId: string): ReapOwnership {
+  const drive = deriveDriveState(here, agentId, { directory, currentOrchId: callerId });
   switch (drive.kind) {
     case "leased":
       return { kind: "leased", holder: drive.owner };
@@ -190,7 +191,7 @@ function reapOwnership(directory: OrchDir, agentId: string, callerId: string): R
   }
 }
 
-function classifiedReapCandidates(directory: OrchDir, callerId: string): ReapCandidate[] {
+function classifiedReapCandidates(here: Here, directory: OrchDir, callerId: string): ReapCandidate[] {
   const inputs = liveAgents(directory)
     .filter((agent) => agent.id !== callerId && agent.sessionToken === null)
     .map((agent): ReapCandidateInput => ({
@@ -198,14 +199,14 @@ function classifiedReapCandidates(directory: OrchDir, callerId: string): ReapCan
       name: displayName(agent),
       harnessId: agent.harnessId,
       createdAt: agent.createdAt,
-      ownership: reapOwnership(directory, agent.id, callerId),
-      processLive: recordedProcessIsLive(directory, agent.id),
+      ownership: reapOwnership(here, directory, agent.id, callerId),
+      processLive: recordedProcessIsLive(here, directory, agent.id),
     }));
   return reapCandidates(inputs);
 }
 
 export function detach(state: DaemonState, params: ParamsOf<"detach">): ResultOf<"detach"> {
-  return detachAgent(state.directory, params.target, actorOrDie(params), { steal: params.steal, now: state.services.machine.now });
+  return detachAgent(state.services.here, state.directory, params.target, actorOrDie(params), { steal: params.steal, now: state.services.machine.now });
 }
 
 /** `--all` adopts every orphan. A live holder's agent and a root (a terminal, a harness
@@ -215,25 +216,25 @@ export function adopt(state: DaemonState, params: ParamsOf<"adopt">): ResultOf<"
   const orchId = actorOrDie(params);
   if (params.all !== true) {
     if (!params.targets?.length) throw new Error("adopt names its targets or asks for --all");
-    return { results: params.targets.map((target) => adoptAgent(directory, target, orchId, { steal: params.steal, now: state.services.machine.now })) };
+    return { results: params.targets.map((target) => adoptAgent(state.services.here, directory, target, orchId, { steal: params.steal, now: state.services.machine.now })) };
   }
   const results: ResultOf<"adopt">["results"] = [];
   for (const agent of liveAgents(directory)) {
-    if (agent.id !== orchId && isOrphan(directory, agent)) results.push(adoptAgent(directory, agent.id, orchId, { now: state.services.machine.now }));
+    if (agent.id !== orchId && isOrphan(state.services.here, directory, agent)) results.push(adoptAgent(state.services.here, directory, agent.id, orchId, { now: state.services.machine.now }));
   }
   return { results };
 }
 
 /** What `orch adopt` lists before the caller names any: every live orphan. */
 export function orphans(state: DaemonState): ResultOf<"orphans"> {
-  return { agents: orphanAgents(state.directory) };
+  return { agents: orphanAgents(state.services.here, state.directory) };
 }
 
 /** `rename`: orch's name is written here first and alone, then the agent's pane shows it where
  *  the agent runs; one on a linked host is renamed by that host's orchd in its own store and
  *  pane. A border that could not follow is reported, and never undoes the rename. */
 export async function rename(state: DaemonState, params: ParamsOf<"rename">): Promise<ResultOf<"rename">> {
-  const renamed = renameTarget(state.directory, params.target, params.actor, params.name);
+  const renamed = renameTarget(state.services.here, state.directory, params.target, params.actor, params.name);
   const chrome = await atAgentHost(state, renamed.id, {
     here: (agent) => showName(state, agent, renamed.name),
     there: async (link) => {
@@ -270,7 +271,7 @@ async function showName(state: DaemonState, agent: HereAgent, name: string): Pro
 }
 
 export function reapCandidateList(state: DaemonState, params: ParamsOf<"reap-candidates">): ResultOf<"reap-candidates"> {
-  return { candidates: classifiedReapCandidates(state.directory, actorOrDie(params)) };
+  return { candidates: classifiedReapCandidates(state.services.here, state.directory, actorOrDie(params)) };
 }
 
 /** Reap an agent where it runs. One on a linked host is reaped by that host's orchd first,
@@ -279,7 +280,7 @@ export function reapCandidateList(state: DaemonState, params: ParamsOf<"reap-can
 async function reapAnywhere(state: DaemonState, target: string, actor: string | null): Promise<Reaped> {
   const directory = state.directory;
   const agent = resolveTarget(directory, target);
-  const here = (): Reaped => reapAgent(directory, agent.id);
+  const here = (): Reaped => reapAgent(state.services.here, directory, agent.id);
   return atAgentHost(state, agent.id, {
     here,
     there: async (link) => {
@@ -291,14 +292,14 @@ async function reapAnywhere(state: DaemonState, target: string, actor: string | 
 
 /** Reap an agent this host runs, for a linked host's orchd that asked for it. One already gone
  *  from this store is nothing to reap. */
-export function reapForPeer(directory: OrchDir, key: string): Reaped[] {
-  return agentById(directory, key) === null ? [] : [reapAgent(directory, key)];
+export function reapForPeer(here: Here, directory: OrchDir, key: string): Reaped[] {
+  return agentById(directory, key) === null ? [] : [reapAgent(here, directory, key)];
 }
 
 export async function reap(state: DaemonState, params: ParamsOf<"reap">): Promise<ResultOf<"reap">> {
   const actor = params.actor ?? null;
   if (params.dead === true) {
-    const dead = classifiedReapCandidates(state.directory, actorOrDie(params)).filter((candidate) => candidate.classification === "dead");
+    const dead = classifiedReapCandidates(state.services.here, state.directory, actorOrDie(params)).filter((candidate) => candidate.classification === "dead");
     const reaped: Reaped[] = [];
     for (const candidate of dead) reaped.push(await reapAnywhere(state, candidate.id, actor));
     return { reaped };

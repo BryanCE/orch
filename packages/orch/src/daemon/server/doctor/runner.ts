@@ -35,6 +35,7 @@ import type { DaemonServices } from "../../../types/services.ts";
 import type { AdapterId } from "../../../types/adapter.ts";
 import type { OrchSettings } from "../../../types/settings.ts";
 import type { CheckResult } from "../../../types/doctor.ts";
+import type { Here } from "../../../protocol/shapes/host.ts";
 
 async function isolated(id: string, label: string, check: () => Promise<CheckResult> | CheckResult): Promise<CheckResult> {
   try {
@@ -53,9 +54,9 @@ async function settingsDependent(orchDir: OrchDir, settings: OrchSettings | null
 }
 
 /** Validate every distinct live adapter/backend composition independently. */
-async function checkLiveFleetPairs(orchDir: OrchDir, settings: OrchSettings, logger: Logger): Promise<CheckResult[]> {
+async function checkLiveFleetPairs(here: Here, orchDir: OrchDir, settings: OrchSettings, logger: Logger): Promise<CheckResult[]> {
   const pairs = new Map<string, { readonly adapterId: string; readonly backendId: string }>();
-  for (const entry of loadPresence(orchDir).values()) {
+  for (const entry of loadPresence(here, orchDir).values()) {
     if (entry.liveness !== "alive") continue;
     const view = agentView(orchDir, entry.key);
     const adapter = view?.harnessId;
@@ -119,7 +120,7 @@ function readDoctorSettings(services: Pick<DoctorContext, "settingsFor" | "proje
   };
 }
 
-export async function runDoctor(services: DoctorContext): Promise<CheckResult[]> {
+export async function runDoctor(here: Here, services: DoctorContext): Promise<CheckResult[]> {
   const { orchDir, logger } = services;
   const { settings, projectFile, enabledAdapters, enabledBackends, configuredBackend } = readDoctorSettings(services);
   const bins = binaryStatus(enabledAdapters);
@@ -142,7 +143,7 @@ export async function runDoctor(services: DoctorContext): Promise<CheckResult[]>
   const serverChecks = settings ? await checkServerAnswers(enabledAdapters.map((id) => resolveAdapter(id)), { pipes: services.pipes, settings: () => settings, logger, environ: services.machine.environ }) : [];
   let livePairs: CheckResult[];
   try {
-    livePairs = settings ? await checkLiveFleetPairs(orchDir, settings, logger) : [];
+    livePairs = settings ? await checkLiveFleetPairs(here, orchDir, settings, logger) : [];
   } catch {
     // Pair discovery is supplemental; a broken presence root must not prevent
     // the independent doctor checks from running and reporting their own result.
@@ -157,13 +158,13 @@ export async function runDoctor(services: DoctorContext): Promise<CheckResult[]>
     ...livePairs.map((pair) => Promise.resolve(pair)),
     isolated("backend-environments", "Backend environments", () => describeBackendEnvironments(enabledBackends, configuredBackend)),
     isolated("backend-versions", "Backend versions", checkBackendVersions),
-    isolated("declared-vs-reality", "Declared vs reality", () => checkDeclaredVsReality(orchDir)),
+    isolated("declared-vs-reality", "Declared vs reality", () => checkDeclaredVsReality(here, orchDir)),
     isolated("malformed-presence", "Malformed presence records", () => checkMalformedPresenceRecords(orchDir)),
-    isolated("dead-agents", "Dead agent rows", () => checkDeadAgents(orchDir, services.machine.now)),
+    isolated("dead-agents", "Dead agent rows", () => checkDeadAgents(here, orchDir, services.machine.now)),
     isolated("store", "Store", () => checkStore(orchDir)),
     isolated("unscoped-tasks", "Unscoped queue tasks", () => checkUnscopedTasks(orchDir, services.machine.now)),
     isolated("unrunnable-tasks", "Unrunnable queue tasks", () => checkUnrunnableTasks(orchDir, services.machine.now)),
-    isolated("extension-staleness", "Extension staleness", () => checkExtensionStaleness(orchDir)),
+    isolated("extension-staleness", "Extension staleness", () => checkExtensionStaleness(here, orchDir)),
     isolated("help-docs", "Help docs", checkHelpDocs),
     isolated("settings", "Settings validity", () => checkSettingsFile(orchDir, services.machine.now)),
     isolated("project-settings", "Project settings", () => checkProjectSettings(projectFile)),

@@ -247,6 +247,7 @@ export type StartedProcess = LocalProcess & { readonly startToken: string };
  *  answers for. A recorded process reaches a role only after `placeProcess` says it is local. */
 import type { LocalProcess } from "./process.ts";
 import type { BackendGroup } from "../protocol/shapes/spawn.ts";
+import type { Here } from "../protocol/shapes/host.ts";
 export type { LocalProcess };
 
 export type ProcessState = "alive" | "dead" | "replaced";
@@ -414,7 +415,7 @@ export interface Backend<Handle = BackendHandle> {
   isAvailable(): boolean;
   /** Whether the current process is inside a live session for this backend. */
   isInsideSession(): boolean;
-  spawn(adapter: AgentAdapter, opts: BackendSpawnOpts): Promise<Handle>;
+  spawn(adapter: AgentAdapter, opts: BackendSpawnOpts, here: Here): Promise<Handle>;
   /** Process control, always composed: every environment runs processes. */
   readonly process: ProcessRole<Handle>;
   /** Identity of the calling process's own target, when inside a session. */

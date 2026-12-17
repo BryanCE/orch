@@ -1,6 +1,5 @@
 import { afterEach, describe, expect, test } from "bun:test";
 import * as path from "node:path";
-import { hostIdentity } from "../src/hosts/identity.ts";
 import { closeAllStores } from "../src/store/connection.ts";
 import { ensureHarness, insertAgent } from "../src/store/agent-rows.ts";
 import { askReview, closeCouncil, councilAt, insertCouncil, scoreReview } from "../src/store/council-rows.ts";
@@ -14,6 +13,7 @@ import { writeProjectSettingsFixture } from "./helpers/settings.ts";
 import type { OrchDir } from "../src/types/core.ts";
 import type { DaemonState } from "../src/daemon/server/state.ts";
 import { rejection } from "./helpers/rejection.ts";
+import { TEST_HOST } from "./helpers/host.ts";
 
 const dirs: OrchDir[] = [];
 afterEach(() => {
@@ -29,7 +29,7 @@ function seeded(members: string[]): { dir: OrchDir; state: DaemonState; director
   dirs.push(dir);
   ensureHarness(dir, "pi", "pi", 1);
   for (const name of ["lead", ...members]) {
-    insertAgent(dir, { host: hostIdentity(), id: name, name, spawnedBy: null, harnessId: "pi", cwd: dir, createdAt: 1 });
+    insertAgent(dir, { host: TEST_HOST, id: name, name, spawnedBy: null, harnessId: "pi", cwd: dir, createdAt: 1 });
   }
   const directory = path.join(dir, ".orch", "councils", "plan");
   insertCouncil(dir, { id: "c1", name: "plan", directory, convenedBy: "lead", scale: 10, convenedAt: 1, closedAt: null }, members.map((name) => ({ agentId: name, name })));

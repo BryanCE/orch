@@ -8,8 +8,8 @@ import type { AgentView } from "../protocol/shapes/fleet.ts";
 import type { PresenceEntry } from "../protocol/shapes/fleet.ts";
 import type { OrchSettings } from "../types/settings.ts";
 import { viewForKey, addressOf, indexPresenceById } from "../shared/lookup.ts";
-import { hostIdentity } from "../hosts/identity.ts";
 import type { HostIdentity } from "../protocol/shapes/host.ts";
+import type { Here } from "../protocol/shapes/host.ts";
 
 /** The fleet as one read: every agent by id, the presence that names it, and
  *  what each reachable plexer says it still holds. */
@@ -30,7 +30,7 @@ function handlesByKey(fleet: Fleet, backend: Backend): Map<string, string> {
 }
 
 /** The fields orch's own registry owns for a listed pane. */
-function registryFields(view: AgentView | undefined, target: BackendTarget): Pick<Entity, "managed" | "ended" | "name" | "space" | "host"> {
+function registryFields(here: Here, view: AgentView | undefined, target: BackendTarget): Pick<Entity, "managed" | "ended" | "name" | "space" | "host"> {
   return {
     managed: view !== undefined,
     ended: view?.endedAt != null,
@@ -42,7 +42,7 @@ function registryFields(view: AgentView | undefined, target: BackendTarget): Pic
     // here is exactly how a plexer id got shown as a name the user had chosen. orch's
     // space is read from orch's own record or it is absent.
     space: view?.environment.space ?? null,
-    host: entityHost(view === undefined ? { kind: "pane" } : { kind: "agent", view }),
+    host: entityHost(here, view === undefined ? { kind: "pane" } : { kind: "agent", view }),
   };
 }
 
@@ -60,7 +60,7 @@ function presenceFields(pres: PresenceEntry | null): Pick<Entity, "backendStatus
   };
 }
 
-function entityFromBackendTarget(
+function entityFromBackendTarget(here: Here, 
   backend: Backend,
   target: BackendTarget,
   keyByHandle: Map<string, string>,
@@ -75,7 +75,7 @@ function entityFromBackendTarget(
   return {
     key,
     paneId,
-    ...registryFields(view, target),
+    ...registryFields(here, view, target),
     tabLabel: target.groupLabel,
     agent: target.agent,
     focused: target.focused,
@@ -95,13 +95,13 @@ type EntitySubject =
 
 /** Where an entity runs: an agent on its recorded host. A pane is on the machine whose plexer
  *  listed it, this one; a report reached this orchd's own socket, from a bridge on this host. */
-function entityHost(subject: EntitySubject): HostIdentity {
+function entityHost(here: Here, subject: EntitySubject): HostIdentity {
   switch (subject.kind) {
     case "agent":
       return subject.view.environment.host;
     case "pane":
     case "report":
-      return hostIdentity();
+      return here.host;
     default: {
       const exhaustive: never = subject;
       throw new Error(`unknown entity subject ${String(exhaustive)}`);
@@ -109,12 +109,12 @@ function entityHost(subject: EntitySubject): HostIdentity {
   }
 }
 
-function entitiesFromBackend(backend: Backend, fleet: Fleet, usedPresence: Set<string>): Entity[] {
+function entitiesFromBackend(here: Here, backend: Backend, fleet: Fleet, usedPresence: Set<string>): Entity[] {
   const listed = fleet.census.get(backend.id);
   if (listed === undefined) return [];
   const keyByHandle = handlesByKey(fleet, backend);
   return [...listed.values()]
-    .map((target) => entityFromBackendTarget(backend, target, keyByHandle, fleet, usedPresence));
+    .map((target) => entityFromBackendTarget(here, backend, target, keyByHandle, fleet, usedPresence));
 }
 
 function presenceStatusFields(entry: PresenceEntry, view: AgentView | undefined): Pick<Entity, "agent" | "sessionPath"> {
@@ -125,7 +125,7 @@ function presenceStatusFields(entry: PresenceEntry, view: AgentView | undefined)
   };
 }
 
-function presenceOnlyEntity(entry: PresenceEntry, fleet: Fleet): Entity {
+function presenceOnlyEntity(here: Here, entry: PresenceEntry, fleet: Fleet): Entity {
   const view = viewForKey(fleet.views, entry.key);
   const statusFields = presenceStatusFields(entry, view);
   // U1: a pane is environment, so orch's own record answers for it. The agent's
@@ -145,14 +145,14 @@ function presenceOnlyEntity(entry: PresenceEntry, fleet: Fleet): Entity {
     presence: entry,
     presenceOnly: true,
     space: view?.environment.space ?? null,
-    host: entityHost(view === undefined ? { kind: "report" } : { kind: "agent", view }),
+    host: entityHost(here, view === undefined ? { kind: "report" } : { kind: "agent", view }),
   };
 }
 
-function entitiesFromPresence(fleet: Fleet, usedPresence: Set<string>): Entity[] {
+function entitiesFromPresence(here: Here, fleet: Fleet, usedPresence: Set<string>): Entity[] {
   return [...fleet.presence.values()]
     .filter((entry) => !usedPresence.has(entry.key))
-    .map((entry) => presenceOnlyEntity(entry, fleet));
+    .map((entry) => presenceOnlyEntity(here, entry, fleet));
 }
 
 /** The handle the environment confirms it still has, else null. Only an
@@ -196,15 +196,15 @@ function entitiesFromStore(fleet: Fleet, entities: Entity[]): Entity[] {
 }
 
 /** The fleet as entities. The views and the presence are the store's held reads. */
-export async function buildEntities(root: OrchDir, settings: OrchSettings, options: { skipBackends?: boolean } = {}): Promise<Entity[]> {
+export async function buildEntities(here: Here, root: OrchDir, settings: OrchSettings, options: { skipBackends?: boolean } = {}): Promise<Entity[]> {
   const views = agentViewIndex(root);
-  const presence = loadPresence(root);
+  const presence = loadPresence(here, root);
   const fleet: Fleet = { views, presence, presenceById: indexPresenceById(presence.values()), census: await heldCensus(settings, views) };
   const usedPresence = new Set<string>();
   const backendEntities = options.skipBackends
     ? []
-    : enabledBackends(settings).flatMap((backend) => entitiesFromBackend(backend, fleet, usedPresence));
-  const entities = [...backendEntities, ...entitiesFromPresence(fleet, usedPresence)];
+    : enabledBackends(settings).flatMap((backend) => entitiesFromBackend(here, backend, fleet, usedPresence));
+  const entities = [...backendEntities, ...entitiesFromPresence(here, fleet, usedPresence)];
   return [...entities, ...entitiesFromStore(fleet, entities)];
 }
 

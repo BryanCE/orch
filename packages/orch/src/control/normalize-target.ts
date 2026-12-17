@@ -3,6 +3,7 @@ import { loadPresence } from "../presence/store.ts";
 import { agentView, agentViews } from "../store/agent-view.ts";
 import { notDead } from "../types/presence.ts";
 import { hereAgentIfAny } from "../process-place.ts";
+import type { Here } from "../protocol/shapes/host.ts";
 
 /**
  * Resolve any spelling of a target to the one canonical identity key.
@@ -21,7 +22,7 @@ import { hereAgentIfAny } from "../process-place.ts";
  * `presence/store.ts`, which imports `identity.ts` straight back — an
  * initialization cycle around the one module everything else parses ids with.
  */
-export function normalizeControlTarget(orchDir: OrchDir, target: string): string {
+export function normalizeControlTarget(here: Here, orchDir: OrchDir, target: string): string {
   if (typeof target !== "string" || target.trim().length === 0) {
     throw new Error(`control target must be a non-empty string: ${JSON.stringify(target)}`);
   }
@@ -32,9 +33,9 @@ export function normalizeControlTarget(orchDir: OrchDir, target: string): string
   // A pane handle addresses only an agent here: a handle names a pane in a plexer on this
   // machine, and an agent on another host has none here.
   const matches = agentViews(orchDir).filter((view) =>
-    view.name === target || (view.environment.handle === target && hereAgentIfAny(orchDir, view.id) !== null));
+    view.name === target || (view.environment.handle === target && hereAgentIfAny(here, orchDir, view.id) !== null));
 
-  const presence = loadPresence(orchDir);
+  const presence = loadPresence(here, orchDir);
   const live = matches.filter((view) => notDead(presence.get(view.id)));
   const resolved = live.length > 0 ? live : matches;
   const keys = new Set(resolved.map((view) => view.id));

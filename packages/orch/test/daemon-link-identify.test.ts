@@ -14,6 +14,7 @@ import { recordingLogger } from "./helpers/logger.ts";
 import { stubRpcHandlers } from "./helpers/rpc-handlers.ts";
 import { testServices } from "./helpers/services.ts";
 import { until } from "./helpers/until.ts";
+import { TEST_HERE } from "./helpers/host.ts";
 
 const envNames = [
   LAUNCH_ENV,
@@ -70,7 +71,7 @@ describe("daemon link identity", () => {
     process.env[LAUNCH_ENV] = credential;
     delete process.env.PI_SESSION_ID;
     const capture = recordingLogger();
-    servers.push(await startRpcServer(directory, stubRpcHandlers(), { now: Date.now, logger: capture.logger }));
+    servers.push(await startRpcServer(TEST_HERE, directory, stubRpcHandlers(), { now: Date.now, logger: capture.logger }));
 
     const identity = await linkFor(directory).identify("pi");
 
@@ -82,7 +83,7 @@ describe("daemon link identity", () => {
     const directory = tempDir();
     delete process.env[LAUNCH_ENV];
     const capture = recordingLogger();
-    servers.push(await startRpcServer(directory, stubRpcHandlers(), { now: Date.now, logger: capture.logger }));
+    servers.push(await startRpcServer(TEST_HERE, directory, stubRpcHandlers(), { now: Date.now, logger: capture.logger }));
 
     const identity = await linkFor(directory).identify("pi", "session-register");
 
@@ -95,7 +96,7 @@ describe("daemon link identity", () => {
     const credential = mintAgentId();
     process.env[LAUNCH_ENV] = credential;
     const capture = recordingLogger();
-    servers.push(await startRpcServer(directory, stubRpcHandlers(), { now: Date.now, logger: capture.logger }));
+    servers.push(await startRpcServer(TEST_HERE, directory, stubRpcHandlers(), { now: Date.now, logger: capture.logger }));
 
     const identity = await linkFor(directory).identify("pi", "session-claim");
 
@@ -107,7 +108,7 @@ describe("daemon link identity", () => {
     const directory = tempDir();
     const credential = mintAgentId();
     process.env[LAUNCH_ENV] = credential;
-    servers.push(await startRpcServer(directory, attachingHandlers(), { now: Date.now, logger: recordingLogger().logger }));
+    servers.push(await startRpcServer(TEST_HERE, directory, attachingHandlers(), { now: Date.now, logger: recordingLogger().logger }));
     const link = linkFor(directory);
 
     expect(await link.identify("pi", "session-late")).toBe(credential);
@@ -127,7 +128,7 @@ describe("daemon link identity", () => {
     claimAgent(directory, credential, "session-other", Date.now());
     process.env[LAUNCH_ENV] = credential;
     const capture = recordingLogger();
-    servers.push(await startRpcServer(directory, attachingHandlers(), { now: Date.now, logger: capture.logger }));
+    servers.push(await startRpcServer(TEST_HERE, directory, attachingHandlers(), { now: Date.now, logger: capture.logger }));
     const link = linkFor(directory);
 
     expect(await link.identify("pi", "session-mine")).toBe(credential);

@@ -1,4 +1,3 @@
-import { hostIdentity } from "../src/hosts/identity.ts";
 import type { OrchDir } from "../src/types/core.ts";
 import { afterEach, describe, expect, test } from "bun:test";
 import { closeAllStores, orm } from "../src/store/connection.ts";
@@ -8,6 +7,7 @@ import { reapDeadAgentRecords } from "../src/presence/store.ts";
 import { seedLiveProcess } from "./helpers/agent.ts";
 import { removeTempDir, tempOrchDir } from "./helpers/tempdir.ts";
 import { sql } from "drizzle-orm";
+import { TEST_HERE, TEST_HOST } from "./helpers/host.ts";
 
 /**
  * Reap must walk the provenance tree, refusing to delete an agent with
@@ -27,9 +27,9 @@ function fixture(): OrchDir {
   const d = tempOrchDir("orch-reap-provenance-");
   dirs.push(d);
   orm(d).run(sql`INSERT INTO harnesses(id,name) VALUES (${"pi"},${"Pi"})`);
-  insertAgent(d, { host: hostIdentity(), id: "orch", spawnedBy: null, harnessId: "pi", cwd: "/repo", name: "orch", createdAt: 1 });
-  insertAgent(d, { host: hostIdentity(), id: "child", spawnedBy: "orch", harnessId: "pi", cwd: "/repo", name: "child", createdAt: 2 });
-  insertAgent(d, { host: hostIdentity(), id: "grand", spawnedBy: "child", harnessId: "pi", cwd: "/repo", name: "grand", createdAt: 3 });
+  insertAgent(d, { host: TEST_HOST, id: "orch", spawnedBy: null, harnessId: "pi", cwd: "/repo", name: "orch", createdAt: 1 });
+  insertAgent(d, { host: TEST_HOST, id: "child", spawnedBy: "orch", harnessId: "pi", cwd: "/repo", name: "child", createdAt: 2 });
+  insertAgent(d, { host: TEST_HOST, id: "grand", spawnedBy: "child", harnessId: "pi", cwd: "/repo", name: "grand", createdAt: 3 });
   return d;
 }
 
@@ -39,7 +39,7 @@ describe("reap walks the provenance tree (H3)", () => {
     // Only the middle of the chain runs. Its parent is dead, and so is its child.
     seedLiveProcess(d, "child");
 
-    expect(reapDeadAgentRecords(d, 0, Date.now())).toEqual(["grand"]);
+    expect(reapDeadAgentRecords(TEST_HERE, d, 0, Date.now())).toEqual(["grand"]);
 
     // Reaping the root would orphan the live child, so the sweep leaves it alone.
     expect(agentView(d, "orch")).not.toBeNull();
@@ -51,7 +51,7 @@ describe("reap walks the provenance tree (H3)", () => {
 
     // Nothing runs. The leaf has no descendants, so it goes first, then its
     // parent has none either, and the root goes last.
-    expect(reapDeadAgentRecords(d, 0, Date.now())).toEqual(["grand", "child", "orch"]);
+    expect(reapDeadAgentRecords(TEST_HERE, d, 0, Date.now())).toEqual(["grand", "child", "orch"]);
     expect(agentView(d, "grand")).toBeNull();
     expect(agentView(d, "child")).toBeNull();
     expect(agentView(d, "orch")).toBeNull();
@@ -62,8 +62,8 @@ describe("reap walks the provenance tree (H3)", () => {
     // `grand` is still working; its parent and grandparent are gone.
     seedLiveProcess(d, "grand");
 
-    expect(reapDeadAgentRecords(d, 0, Date.now())).toEqual([]);
-    expect(reapDeadAgentRecords(d, 0, Date.now())).toEqual([]);
+    expect(reapDeadAgentRecords(TEST_HERE, d, 0, Date.now())).toEqual([]);
+    expect(reapDeadAgentRecords(TEST_HERE, d, 0, Date.now())).toEqual([]);
 
     // Nothing in the chain may go while the leaf is alive: deleting `child`
     // would erase the grandchild's provenance while the grandchild still runs.

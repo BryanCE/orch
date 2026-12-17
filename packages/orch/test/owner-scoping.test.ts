@@ -27,12 +27,13 @@ import { peerView } from "../src/daemon/server/peer-view.ts";
 import { isolateOrchEnv, restoreOrchEnv } from "../test/helpers/env.ts";
 import { withExitCodeAsync } from "../test/helpers/exit-code.ts";
 import { captureStdout } from "../test/helpers/stdout.ts";
-import { servedServices } from "../test/helpers/daemon-state.ts";
+import { servedServices, type ServedServices } from "../test/helpers/daemon-state.ts";
 import { testServices } from "../test/helpers/services.ts";
 
 import type { OrchDir } from "../src/types/core.ts";
 import type { RpcServer } from "../src/types/daemon.ts";
 import type { Services } from "../src/types/services.ts";
+import { TEST_HERE } from "./helpers/host.ts";
 const fixtureSettings = {
   enabled: { adapters: ["pi"], backends: ["headless"] },
   defaults: { adapter: "pi", backend: "headless" },
@@ -78,7 +79,7 @@ function makeDir(): OrchDir {
 }
 
 /** An in-process command writes through orchd: serve the real handler table on this dir. */
-function commandServices(dir: OrchDir): Promise<Services> {
+function commandServices(dir: OrchDir): Promise<ServedServices> {
   return servedServices({ orchDir: dir, settings: fixtureSettings }, servers);
 }
 
@@ -173,18 +174,18 @@ describe("fleet ownership scoping", () => {
 
     // A root may cross fleets. A non-root sees its descendants and its ancestors
     // (the reply path to its spawner), never a foreign fleet.
-    expect(peerView(dir, root, [child, grandchild, foreignRoot], true).visible).toEqual([child, grandchild, foreignRoot]);
-    expect(peerView(dir, child, [root, grandchild, foreignRoot], true).visible).toEqual([root, grandchild]);
-    expect(peerView(dir, grandchild, [root, child, foreignRoot], true).visible).toEqual([root, child]);
+    expect(peerView(TEST_HERE, dir, root, [child, grandchild, foreignRoot], true).visible).toEqual([child, grandchild, foreignRoot]);
+    expect(peerView(TEST_HERE, dir, child, [root, grandchild, foreignRoot], true).visible).toEqual([root, grandchild]);
+    expect(peerView(TEST_HERE, dir, grandchild, [root, child, foreignRoot], true).visible).toEqual([root, child]);
   });
 
   test("owner token is this process's own registered id, and nothing before it registers", () => {
     const dir = makeDir();
-    expect(selfIdentityOf(dir, callerCredential((name: string) => process.env[name]))?.id).toBeUndefined();
+    expect(selfIdentityOf(TEST_HERE, dir, callerCredential((name: string) => process.env[name]))?.id).toBeUndefined();
     // The stamped owner must equal the daemon write actor, or an orchestrator
     // cannot control the agents it spawned. It is never the raw backend pane id.
     const orchId = seedOperator(dir);
-    expect(selfIdentityOf(dir, callerCredential((name: string) => process.env[name]))?.id).toBe(orchId);
+    expect(selfIdentityOf(TEST_HERE, dir, callerCredential((name: string) => process.env[name]))?.id).toBe(orchId);
   });
 
   test("spawn stamps the caller's registered id as the holder on its record", async () => {
@@ -288,7 +289,7 @@ describe("fleet ownership scoping", () => {
     const key = "kfrgnresu1";
     seedSpace(dir, "local");
     seedAgent(key, { backend: "headless", adapter: "pi", space: "local", handle: key, owner: "other-orchestrator" }, dir);
-    recordAgentStatus(dir, placeHere(dir, key), { state: "done" }, Date.now());
+    recordAgentStatus(TEST_HERE, dir, placeHere(TEST_HERE, dir, key), { state: "done" }, Date.now());
     upsertRun(dir, { dispatchId: "d-foreign", agentKey: key, state: "done", startedAt: Date.now(), result: "other session's answer" });
 
     const refused = await runVerb(dir, ["result", key]);
@@ -385,7 +386,7 @@ describe("a spawned agent touches only what it spawned", () => {
     const dir = makeDir();
     process.env[LAUNCH_ENV] = agentKey;
     try {
-      expect(selfIdentityOf(dir, callerCredential((name: string) => process.env[name]))?.id).toBe(agentKey);
+      expect(selfIdentityOf(TEST_HERE, dir, callerCredential((name: string) => process.env[name]))?.id).toBe(agentKey);
     } finally {
       delete process.env[LAUNCH_ENV];
     }

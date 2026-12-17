@@ -1,4 +1,3 @@
-import { hostIdentity } from "../src/hosts/identity.ts";
 import { describe, expect, test } from "bun:test";
 import { orchDirAt } from "../src/orch-dir.ts";
 import type { OrchDir } from "../src/types/core.ts";
@@ -23,12 +22,13 @@ import { agentViewFixture } from "./helpers/views.ts";
 import { fleetFixture, statusRowFixture } from "./helpers/status-row.ts";
 import { servedServices } from "./helpers/daemon-state.ts";
 import type { RpcServer } from "../src/types/daemon.ts";
+import { TEST_HERE, TEST_HOST } from "./helpers/host.ts";
 
 /** A complete Entity, so a fixture never has to lie to the compiler. */
 function entityFixture(overrides: Partial<Entity> = {}): Entity {
   return {
     key: "appagent01", paneId: "app:p1", managed: true, name: "worker", tabLabel: "app", agent: "pi",
-    focused: true, backendStatus: null, backend: "herdr", sessionPath: null, presenceOnly: false, ended: false, space: "local", host: hostIdentity(),
+    focused: true, backendStatus: null, backend: "herdr", sessionPath: null, presenceOnly: false, ended: false, space: "local", host: TEST_HOST,
     presence: presenceEntryFixture({
       key: "appagent01",
       status: statusRow({
@@ -49,7 +49,7 @@ function composedRow(
   views: Parameters<typeof statusRowFromEntity>[1],
   questionOf: (agentId: string) => string | undefined = () => undefined,
 ): StatusRow {
-  return statusRowFromEntity(entity, views, fleetLeaseFacts(syntheticOrchDir, views), questionOf, () => undefined, () => null, syntheticOrchDir, null);
+  return statusRowFromEntity(entity, views, fleetLeaseFacts(TEST_HERE, syntheticOrchDir, views), questionOf, () => undefined, () => null, syntheticOrchDir, null);
 }
 
 describe("commands/status", () => {
@@ -126,7 +126,7 @@ describe("commands/status", () => {
     const servers: RpcServer[] = [];
     try {
       ensureHarness(directory, "pi", "Pi", 1);
-      insertAgent(directory, { host: hostIdentity(), id: "agentbee01", harnessId: "pi", cwd: "/repo", name: "bee", createdAt: 1 });
+      insertAgent(directory, { host: TEST_HOST, id: "agentbee01", harnessId: "pi", cwd: "/repo", name: "bee", createdAt: 1 });
       const services = await servedServices({ orchDir: directory, settings: { defaults: { adapter: "pi", backend: "headless" } } }, servers);
       expect(await resolveStatusAgent(services, parseStatusOptions(["--agent=bee"]))).toBe("agentbee01");
       expect(await resolveStatusAgent(services, parseStatusOptions([]))).toBeUndefined();
@@ -214,7 +214,7 @@ describe("commands/status", () => {
     });
     expect(modelShort(row.model)).toBe("gpt-5.6:medium");
     expect(modelShort("anthropic/claude-opus-5-5:high")).toBe("claude-opus-5-5:high");
-    expect(row.host).toEqual(hostIdentity());
+    expect(row.host).toEqual(TEST_HOST);
   });
 
   // The status OWNER column answers the current driving lease and never falls
@@ -234,17 +234,17 @@ describe("commands/status", () => {
     const dir = tempOrchDir("orch-status-");
     try {
       ensureHarness(dir, "pi", "pi", 1);
-      insertAgent(dir, { host: hostIdentity(), id: "me", harnessId: "pi", cwd: "/tmp", name: "Orchestrator", createdAt: 1 });
-      insertAgent(dir, { host: hostIdentity(), id: "worker0001", harnessId: "pi", cwd: "/tmp", name: "worker", createdAt: 1 });
-      insertAgent(dir, { host: hostIdentity(), id: "other", harnessId: "pi", cwd: "/tmp", name: "other", createdAt: 1 });
+      insertAgent(dir, { host: TEST_HOST, id: "me", harnessId: "pi", cwd: "/tmp", name: "Orchestrator", createdAt: 1 });
+      insertAgent(dir, { host: TEST_HOST, id: "worker0001", harnessId: "pi", cwd: "/tmp", name: "worker", createdAt: 1 });
+      insertAgent(dir, { host: TEST_HOST, id: "other", harnessId: "pi", cwd: "/tmp", name: "other", createdAt: 1 });
       const key = "worker0001";
       seedLiveProcess(dir, "me", 1);
       acquireLease(dir, "worker0001", "me", 2);
-      expect(deriveDriveState(key, { directory: dir, currentOrchId: "me" })).toMatchObject({ kind: "leased", owner: "Orchestrator", mine: true });
+      expect(deriveDriveState(TEST_HERE, key, { directory: dir, currentOrchId: "me" })).toMatchObject({ kind: "leased", owner: "Orchestrator", mine: true });
       releaseLease(dir, "worker0001", "me", 3);
-      expect(deriveDriveState(key, { directory: dir, currentOrchId: "me" })).toMatchObject({ kind: "unleased", owner: "no orch driving it", mine: false });
+      expect(deriveDriveState(TEST_HERE, key, { directory: dir, currentOrchId: "me" })).toMatchObject({ kind: "unleased", owner: "no orch driving it", mine: false });
       acquireLease(dir, "worker0001", "other", 4);
-      expect(deriveDriveState(key, { directory: dir, currentOrchId: "me" })).toMatchObject({ kind: "unleased", owner: "no orch driving it (holder gone)", mine: false });
+      expect(deriveDriveState(TEST_HERE, key, { directory: dir, currentOrchId: "me" })).toMatchObject({ kind: "unleased", owner: "no orch driving it (holder gone)", mine: false });
     } finally {
       removeTempDir(dir);
     }
@@ -298,7 +298,7 @@ describe("commands/status", () => {
   test("a row carries its kind, creation instant, and the stored process and host", () => {
     const views = new Map([[seededEntity.key, agentViewFixture(seededEntity.key, { kind: "session", createdAt: 42 })]]);
     const host = testHost("bryan-swe-id", "BRYAN-SWE", "windows");
-    const row = statusRowFromEntity({ ...seededEntity, host }, views, fleetLeaseFacts(syntheticOrchDir, views), () => undefined,
+    const row = statusRowFromEntity({ ...seededEntity, host }, views, fleetLeaseFacts(TEST_HERE, syntheticOrchDir, views), () => undefined,
       () => ({ pid: 4242, offline: null }), () => null, syntheticOrchDir, null);
     expect(row).toMatchObject({ kind: "session", createdAt: 42, pid: 4242, host });
   });

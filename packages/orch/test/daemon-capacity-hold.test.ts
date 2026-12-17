@@ -5,6 +5,7 @@ import { closeAllStores } from "../src/store/connection.ts";
 import { seedAgent, seedLiveProcess, seedOrch } from "./helpers/agent.ts";
 import { testServices } from "./helpers/services.ts";
 import { tempOrchDir } from "./helpers/tempdir.ts";
+import { TEST_HERE } from "./helpers/host.ts";
 
 afterAll(() => closeAllStores());
 
@@ -14,12 +15,12 @@ describe("orchd holds the fleet capacity", () => {
     const settings = testServices({ orchDir, settings: {} }).settings.current();
     const root = mintAgentId();
     seedOrch(orchDir, root);
-    const first = heldCapacity(orchDir, settings);
-    expect(heldCapacity(orchDir, settings)).toBe(first);
+    const first = heldCapacity(TEST_HERE, orchDir, settings);
+    expect(heldCapacity(TEST_HERE, orchDir, settings)).toBe(first);
     const worker = mintAgentId();
     seedAgent(worker, { spawnedBy: root }, orchDir);
     seedLiveProcess(orchDir, worker);
-    const second = heldCapacity(orchDir, settings);
+    const second = heldCapacity(TEST_HERE, orchDir, settings);
     expect(second).not.toBe(first);
     expect(second.total.used).toBe(first.total.used + 1);
   });
@@ -27,8 +28,8 @@ describe("orchd holds the fleet capacity", () => {
   test("forgetCapacity drops the held value", () => {
     const orchDir = tempOrchDir("orch-capacity-forget-");
     const settings = testServices({ orchDir, settings: {} }).settings.current();
-    const first = heldCapacity(orchDir, settings);
+    const first = heldCapacity(TEST_HERE, orchDir, settings);
     forgetCapacity(orchDir);
-    expect(heldCapacity(orchDir, settings)).not.toBe(first);
+    expect(heldCapacity(TEST_HERE, orchDir, settings)).not.toBe(first);
   });
 });

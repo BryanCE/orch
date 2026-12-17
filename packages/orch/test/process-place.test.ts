@@ -12,6 +12,7 @@ import { closeAllStores } from "../src/store/connection.ts";
 import { removeTempDir, tempOrchDir } from "./helpers/tempdir.ts";
 import { hosted, testHost } from "./helpers/host.ts";
 import type { OrchDir } from "../src/types/core.ts";
+import { TEST_HERE } from "./helpers/host.ts";
 
 const FAR = testHost("far-host-id", "far");
 const STRANGER = testHost("stranger-host-id", "stranger");
@@ -34,9 +35,9 @@ describe("a process on this machine", () => {
   test("is placed here and asked of the OS here", () => {
     const orchDir = linkedDir();
     const startToken = processStartToken(process.pid) ?? null;
-    expect(placeProcess(orchDir, hosted(process.pid, startToken)).kind).toBe("local");
-    expect(processLiveness(orchDir, hosted(process.pid, startToken))).toBe("alive");
-    expect(processLiveness(orchDir, hosted(process.pid, "not-this-process"))).toBe("dead");
+    expect(placeProcess(TEST_HERE, orchDir, hosted(process.pid, startToken)).kind).toBe("local");
+    expect(processLiveness(TEST_HERE, orchDir, hosted(process.pid, startToken))).toBe("alive");
+    expect(processLiveness(TEST_HERE, orchDir, hosted(process.pid, "not-this-process"))).toBe("dead");
   });
 });
 
@@ -44,9 +45,9 @@ describe("a process on a linked host", () => {
   test("is placed on that host, never here, even when its pid is alive here", () => {
     const orchDir = linkedDir();
     const far = hosted(process.pid, processStartToken(process.pid) ?? null, FAR.id);
-    expect(localProcessOf(far)).toBeNull();
-    expect(placeProcess(orchDir, far)).toEqual({ kind: "linked", host: { id: FAR.id, name: "far" }, process: far });
-    expect(processLiveness(orchDir, far)).toBe("unknown");
+    expect(localProcessOf(TEST_HERE, far)).toBeNull();
+    expect(placeProcess(TEST_HERE, orchDir, far)).toEqual({ kind: "linked", host: { id: FAR.id, name: "far" }, process: far });
+    expect(processLiveness(TEST_HERE, orchDir, far)).toBe("unknown");
   });
 
 });
@@ -62,30 +63,30 @@ describe("an agent this orchd asked a linked host to run", () => {
   test("leaves a reference here and no process row", () => {
     const orchDir = withFarAgent();
     expect(agentHost(orchDir, KEY).host).toBe(FAR.id);
-    expect(placeAgent(orchDir, KEY)).toEqual({ kind: "linked", agent: agentIdFromRow(KEY), host: { id: FAR.id, name: "far" } });
+    expect(placeAgent(TEST_HERE, orchDir, KEY)).toEqual({ kind: "linked", agent: agentIdFromRow(KEY), host: { id: FAR.id, name: "far" } });
     expect(currentProcesses(orchDir).has(KEY)).toBe(false);
   });
 
   test("reads unknown while its link is down, never dead", () => {
     const orchDir = withFarAgent();
-    expect(agentLiveness(orchDir, placeAgent(orchDir, KEY))).toBe("unknown");
-    expect(presenceEntry(orchDir, KEY)?.liveness).toBe("unknown");
-    expect(recordedProcessIsLive(orchDir, KEY)).toBe(true);
+    expect(agentLiveness(TEST_HERE, orchDir, placeAgent(TEST_HERE, orchDir, KEY))).toBe("unknown");
+    expect(presenceEntry(TEST_HERE, orchDir, KEY)?.liveness).toBe("unknown");
+    expect(recordedProcessIsLive(TEST_HERE, orchDir, KEY)).toBe(true);
   });
 
   test("reads alive while its link is up, and unknown once it drops", () => {
     const orchDir = withFarAgent();
     openHostLink(orchDir, FAR.id, Date.now());
-    expect(agentLiveness(orchDir, placeAgent(orchDir, KEY))).toBe("alive");
+    expect(agentLiveness(TEST_HERE, orchDir, placeAgent(TEST_HERE, orchDir, KEY))).toBe("alive");
     closeHostLink(orchDir, FAR.id, Date.now());
-    expect(agentLiveness(orchDir, placeAgent(orchDir, KEY))).toBe("unknown");
+    expect(agentLiveness(TEST_HERE, orchDir, placeAgent(TEST_HERE, orchDir, KEY))).toBe("unknown");
   });
 
   test("is dead only once its ending is recorded", () => {
     const orchDir = withFarAgent();
     endAgent(orchDir, KEY, Date.now(), null);
-    expect(recordedProcessIsLive(orchDir, KEY)).toBe(false);
-    expect(presenceEntry(orchDir, KEY)?.liveness).toBe("dead");
+    expect(recordedProcessIsLive(TEST_HERE, orchDir, KEY)).toBe(false);
+    expect(presenceEntry(TEST_HERE, orchDir, KEY)?.liveness).toBe("dead");
   });
 });
 
@@ -93,7 +94,7 @@ describe("a process on a host orch has no link to", () => {
   test("is unreachable and unknown, never asked of the OS here", () => {
     const orchDir = linkedDir();
     const stranger = hosted(process.pid, processStartToken(process.pid) ?? null, STRANGER.id);
-    expect(placeProcess(orchDir, stranger).kind).toBe("unreachable");
-    expect(processLiveness(orchDir, stranger)).toBe("unknown");
+    expect(placeProcess(TEST_HERE, orchDir, stranger).kind).toBe("unreachable");
+    expect(processLiveness(TEST_HERE, orchDir, stranger)).toBe("unknown");
   });
 });

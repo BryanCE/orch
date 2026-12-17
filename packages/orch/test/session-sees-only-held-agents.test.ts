@@ -1,4 +1,3 @@
-import { hostIdentity } from "../src/hosts/identity.ts";
 import type { OrchDir } from "../src/types/core.ts";
 import { describe, expect, test } from "bun:test";
 
@@ -26,6 +25,7 @@ import { rejection } from "./helpers/rejection.ts";
 import { errorMessage } from "../src/util.ts";
 import { callerCredential } from "../src/identity/credential.ts";
 import type { RpcServer } from "../src/types/daemon.ts";
+import { TEST_HERE, TEST_HOST } from "./helpers/host.ts";
 
 const servers: RpcServer[] = [];
 
@@ -67,9 +67,9 @@ describe("session agent visibility", () => {
     process.env.PI_SESSION_ID = "session-token";
     writeSettingsFixture(root, { enabled: { adapters: ["pi"], backends: ["headless"] }, defaults: { adapter: "pi", backend: "headless" } });
     ensureHarness(root, "pi", "pi", 1);
-    insertAgent(root, { host: hostIdentity(), id: "sessionaaa", name: "session", spawnedBy: null, harnessId: "pi", cwd: root, createdAt: 1 });
-    insertAgent(root, { host: hostIdentity(), id: "foreignaaa", name: "foreign", spawnedBy: null, harnessId: "pi", cwd: root, createdAt: 2 });
-    insertAgent(root, { host: hostIdentity(), id: "holderaaa", name: "holder", spawnedBy: null, harnessId: "pi", cwd: root, createdAt: 3 });
+    insertAgent(root, { host: TEST_HOST, id: "sessionaaa", name: "session", spawnedBy: null, harnessId: "pi", cwd: root, createdAt: 1 });
+    insertAgent(root, { host: TEST_HOST, id: "foreignaaa", name: "foreign", spawnedBy: null, harnessId: "pi", cwd: root, createdAt: 2 });
+    insertAgent(root, { host: TEST_HOST, id: "holderaaa", name: "holder", spawnedBy: null, harnessId: "pi", cwd: root, createdAt: 3 });
     orm(root).update(agents).set({ sessionToken: "session-token" }).where(eq(agents.id, "sessionaaa")).run();
     acquireLease(root, "foreignaaa", "holderaaa", 4);
     const served = await servedServices({ orchDir: root, settings: SETTINGS }, servers);
@@ -96,9 +96,9 @@ describe("session agent visibility", () => {
     process.env.PI_SESSION_ID = "session-token";
     writeSettingsFixture(root, { enabled: { adapters: ["pi"], backends: ["headless"] }, defaults: { adapter: "pi", backend: "headless" } });
     ensureHarness(root, "pi", "pi", 1);
-    insertAgent(root, { host: hostIdentity(), id: "sessionaaa", name: "session", spawnedBy: null, harnessId: "pi", cwd: root, createdAt: 1 });
-    insertAgent(root, { host: hostIdentity(), id: "foreignaaa", name: "foreign", spawnedBy: null, harnessId: "pi", cwd: root, createdAt: 2 });
-    insertAgent(root, { host: hostIdentity(), id: "holderaaa", name: "holder", spawnedBy: null, harnessId: "pi", cwd: root, createdAt: 3 });
+    insertAgent(root, { host: TEST_HOST, id: "sessionaaa", name: "session", spawnedBy: null, harnessId: "pi", cwd: root, createdAt: 1 });
+    insertAgent(root, { host: TEST_HOST, id: "foreignaaa", name: "foreign", spawnedBy: null, harnessId: "pi", cwd: root, createdAt: 2 });
+    insertAgent(root, { host: TEST_HOST, id: "holderaaa", name: "holder", spawnedBy: null, harnessId: "pi", cwd: root, createdAt: 3 });
     orm(root).update(agents).set({ sessionToken: "session-token" }).where(eq(agents.id, "sessionaaa")).run();
     acquireLease(root, "foreignaaa", "holderaaa", 4);
     upsertRun(root, { dispatchId: "foreign-run", agentKey: "foreignaaa", state: "done", startedAt: 5 });
@@ -154,17 +154,17 @@ describe("session agent visibility", () => {
     process.env.PI_SESSION_ID = "session-token";
     writeSettingsFixture(root, { enabled: { adapters: ["pi"], backends: ["headless"] }, defaults: { adapter: "pi", backend: "headless" } });
     ensureHarness(root, "pi", "pi", 1);
-    insertAgent(root, { host: hostIdentity(), id: "sesshold1a", name: "session", spawnedBy: null, harnessId: "pi", cwd: root, createdAt: 1 });
-    insertAgent(root, { host: hostIdentity(), id: "heldagent1", name: "held-one", spawnedBy: "sesshold1a", harnessId: "pi", cwd: root, createdAt: 2 });
-    insertAgent(root, { host: hostIdentity(), id: "foreigntag1", name: "foreign", spawnedBy: "sesshold1a", harnessId: "pi", cwd: root, createdAt: 3 });
-    insertAgent(root, { host: hostIdentity(), id: "otherhold1a", name: "other", spawnedBy: null, harnessId: "pi", cwd: root, createdAt: 4 });
+    insertAgent(root, { host: TEST_HOST, id: "sesshold1a", name: "session", spawnedBy: null, harnessId: "pi", cwd: root, createdAt: 1 });
+    insertAgent(root, { host: TEST_HOST, id: "heldagent1", name: "held-one", spawnedBy: "sesshold1a", harnessId: "pi", cwd: root, createdAt: 2 });
+    insertAgent(root, { host: TEST_HOST, id: "foreigntag1", name: "foreign", spawnedBy: "sesshold1a", harnessId: "pi", cwd: root, createdAt: 3 });
+    insertAgent(root, { host: TEST_HOST, id: "otherhold1a", name: "other", spawnedBy: null, harnessId: "pi", cwd: root, createdAt: 4 });
     orm(root).update(agents).set({ sessionToken: "session-token" }).where(eq(agents.id, "sesshold1a")).run();
     acquireLease(root, "heldagent1", "sesshold1a", 4);
     acquireLease(root, "foreigntag1", "otherhold1a", 5);
     try {
       const credential = callerCredential((name: string) => process.env[name]);
-      expect((await resolveTargetFor(root, services(root).settings.current(), credential, "held-one")).key).toBe("heldagent1");
-      expect((await rejection(resolveTargetFor(root, services(root).settings.current(), credential, "foreign"))).message).toContain("No target matches \"foreign\". Run 'orch status' to list agents.");
+      expect((await resolveTargetFor(TEST_HERE, root, services(root).settings.current(), credential, "held-one")).key).toBe("heldagent1");
+      expect((await rejection(resolveTargetFor(TEST_HERE, root, services(root).settings.current(), credential, "foreign"))).message).toContain("No target matches \"foreign\". Run 'orch status' to list agents.");
     } finally {
       if (oldDir === undefined) delete process.env.ORCH_DIR; else process.env.ORCH_DIR = oldDir;
       if (oldMarker === undefined) delete process.env.PI_CODING_AGENT; else process.env.PI_CODING_AGENT = oldMarker;

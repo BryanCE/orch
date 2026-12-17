@@ -12,7 +12,6 @@ import { heldScreenHandlers } from "../../src/daemon/server/handlers/screen.ts";
 import { SETTINGS_DEFAULTS } from "../../src/settings/schema.ts";
 import { bindHeldPtys } from "../../src/backends/held/index.ts";
 import { serveHostLink } from "../../src/daemon/client/serve.ts";
-import { hostIdentity } from "../../src/hosts/identity.ts";
 import { daemonStatusFixture, stubRpcHandlers } from "./rpc-handlers.ts";
 import { recordingLogger } from "./logger.ts";
 import { removeTempDir, tempOrchDir } from "./tempdir.ts";
@@ -27,6 +26,7 @@ import type { PipesProvider } from "../../src/types/pipes.ts";
 import type { ModelCatalogue } from "../../src/types/adapter.ts";
 import type { ScreenHolder } from "../../src/types/screen.ts";
 import type { NotifyEvent } from "../../src/protocol/notify.ts";
+import { TEST_HERE, TEST_HOST } from "./host.ts";
 
 /** Another host's orchd, run in-process: a real RPC server that greets as `greeting.host`,
  *  answers the peer methods as that host, and status for a ping. */
@@ -70,12 +70,12 @@ export async function startFarOrchd(greeting: HostGreeting, options: FarOrchdOpt
     ack: own.ack,
     "control-outcome": own["control-outcome"],
     "report-status": own["report-status"],
-    ...peerHandlers(() => greeting.host, { orchDir, logger: recordingLogger().logger, held: () => state.held }),
+    ...peerHandlers({ host: greeting.host, box: TEST_HERE.box }, { orchDir, logger: recordingLogger().logger, held: () => state.held }),
     "peer-drive": (params, _emit, context) => peerDrive(state, params, context),
     "peer-status": (_params, _emit, context) => peerStatus(state, context),
-    ...heldScreenHandlers(orchDir, () => screens, () => SETTINGS_DEFAULTS.attach.queue_bytes),
+    ...heldScreenHandlers(TEST_HERE, orchDir, () => screens, () => SETTINGS_DEFAULTS.attach.queue_bytes),
   });
-  const server: RpcServer = await startRpcServer(orchDir, handlers, { now: Date.now, logger: recordingLogger().logger, greeting: () => greeting });
+  const server: RpcServer = await startRpcServer(TEST_HERE, orchDir, handlers, { now: Date.now, logger: recordingLogger().logger, greeting: () => greeting });
   // What its agents report is published on its own server, as orchd's boot wires it.
   state.server = server;
   return {
@@ -83,7 +83,7 @@ export async function startFarOrchd(greeting: HostGreeting, options: FarOrchdOpt
     greeting,
     state,
     emit: (event) => { server.emit(event); },
-    spawner: (origin = hostIdentity().id) => () => {
+    spawner: (origin = TEST_HOST.id) => () => {
       const stdin = new PassThrough();
       const stdout = new PassThrough();
       const exited = serveHostLink(stdin, stdout, {

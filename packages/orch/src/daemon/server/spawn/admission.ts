@@ -19,7 +19,7 @@ import { admitLaunchModel } from "./models.ts";
 import type { Guard } from "../../../types/grants.ts";
 import { computeFleetCapacity, liveSpawnCounts, packsUsed } from "../../../policy/capacity.ts";
 import { availableMemoryMb, memoryRefusal } from "../../../policy/memory.ts";
-import { hostIdentity } from "../../../hosts/identity.ts";
+import type { Here } from "../../../protocol/shapes/host.ts";
 
 /** Who asked for the spawn, as orchd resolved its credential. */
 export type CallerSelf = ResultOf<"self">;
@@ -30,11 +30,11 @@ export interface LiveFleet {
   readonly presence: ReadonlyMap<string, PresenceEntry>;
 }
 
-export function liveFleet(directory: OrchDir): LiveFleet {
+export function liveFleet(here: Here, directory: OrchDir): LiveFleet {
   const views = new Map<string, AgentView>(agentViews(directory)
     .filter((view) => view.endedAt === null)
     .map((view): [string, AgentView] => [view.id, view]));
-  return { views, presence: indexPresenceById(loadPresence(directory).values()) };
+  return { views, presence: indexPresenceById(loadPresence(here, directory).values()) };
 }
 
 // A8: the role noun is never spelled here; the one map spells it, so renaming
@@ -45,7 +45,7 @@ const SPAWN_POLICY_OFFERS = `bind the task to a live ${term("slave")} (orch disp
 /** Live members of the spawner's pack, the spawner itself included. A bare
  *  operator session has no pack: its scope is the space it spawns into, and
  *  with no space named it fills nothing but the fleet it asks for. */
-function livePackMembers(
+function livePackMembers(here: Here, 
   settings: Pick<OrchSettings, "fleet">,
   space: string | null,
   views: ReadonlyMap<string, AgentView>,
@@ -53,7 +53,7 @@ function livePackMembers(
   packRoot: string | null,
 ): number {
   if (packRoot === null && space === null) return 1;
-  const capacity = computeFleetCapacity(views, presence, { fleet: settings.fleet }, hostIdentity(), {
+  const capacity = computeFleetCapacity(views, presence, { fleet: settings.fleet }, here.host, {
     packRootId: packRoot,
     packSpace: packRoot === null ? space : undefined,
   });
@@ -63,7 +63,7 @@ function livePackMembers(
 }
 
 /** Return a spawn policy refusal without allocating a handle, worktree, or queue entry. */
-export function spawnPolicyError(
+export function spawnPolicyError(here: Here, 
   settings: Pick<OrchSettings, "fleet">,
   space: string | null,
   requested: number,
@@ -81,7 +81,7 @@ export function spawnPolicyError(
     return `maximum spawn depth is ${maxDepth} (this spawner is at depth ${depth}; fleet.max_depth). ${SPAWN_POLICY_OFFERS} Raise it with \`orch settings\`.`;
   }
   const packRoot = spawnerId === null ? null : views.get(spawnerId)?.rootAgentId ?? spawnerId;
-  const live = livePackMembers(settings, space, views, presence, packRoot);
+  const live = livePackMembers(here, settings, space, views, presence, packRoot);
   const cap = settings.fleet.max_agents_per_pack;
   if (live + requested > cap) {
     return `pack cap ${cap} exceeded (${countOf(live, "live member")} + ${requested} requested; fleet.max_agents_per_pack). ${SPAWN_POLICY_OFFERS}`;
@@ -89,7 +89,7 @@ export function spawnPolicyError(
   return null;
 }
 
-export function assertSpawnPolicy(
+export function assertSpawnPolicy(here: Here, 
   settings: Pick<OrchSettings, "fleet">,
   space: string | null,
   requested: number,
@@ -97,7 +97,7 @@ export function assertSpawnPolicy(
   presence: ReadonlyMap<string, PresenceEntry>,
   spawnerId: string | null,
 ): void {
-  const refusal = spawnPolicyError(settings, space, requested, views, presence, spawnerId);
+  const refusal = spawnPolicyError(here, settings, space, requested, views, presence, spawnerId);
   if (refusal) throw new SpawnRefusalError(`spawn refused: ${refusal}`);
 }
 
@@ -129,13 +129,13 @@ export function assertSpaceCapacity(
 
 /** Refuse a spawn that would put this host past `fleet.max_agents_total`. The limit is this
  *  host's own: it counts the agents that run here, and only this host's orchd rules on it. */
-export function assertHostCapacity(
+export function assertHostCapacity(here: Here, 
   settings: Pick<OrchSettings, "fleet">,
   requested: number,
   views: ReadonlyMap<string, AgentView>,
   presence: ReadonlyMap<string, PresenceEntry>,
 ): void {
-  const { host, used, cap } = computeFleetCapacity(views, presence, settings, hostIdentity()).total;
+  const { host, used, cap } = computeFleetCapacity(views, presence, settings, here.host).total;
   if (cap !== null && used + requested > cap) {
     throw new SpawnRefusalError(`spawn refused: would put host ${host} at ${used + requested}/${cap} agents (${used} live + ${requested} requested; fleet.max_agents_total)`);
   }
@@ -143,13 +143,13 @@ export function assertHostCapacity(
 
 /** Refuse a spawn while this host is under `fleet.min_free_memory_mb`. The memory is this
  *  host's, so the refusal names it: the asker may be another host's orchd. */
-function assertHostMemory(settings: Pick<OrchSettings, "fleet">): void {
+function assertHostMemory(here: Here, settings: Pick<OrchSettings, "fleet">): void {
   const lowMemory = memoryRefusal(settings, availableMemoryMb());
-  if (lowMemory) throw new SpawnRefusalError(`spawn refused on host ${hostIdentity().name}: ${lowMemory}`);
+  if (lowMemory) throw new SpawnRefusalError(`spawn refused on host ${here.host.name}: ${lowMemory}`);
 }
 
 /** The space cap and this host's total, for agents that will run here. */
-export function assertSpawnCapacity(
+export function assertSpawnCapacity(here: Here, 
   settings: Pick<OrchSettings, "fleet">,
   space: string | null,
   requested: number,
@@ -157,16 +157,16 @@ export function assertSpawnCapacity(
   presence: ReadonlyMap<string, PresenceEntry>,
 ): void {
   assertSpaceCapacity(settings, space, requested, views, presence);
-  assertHostCapacity(settings, requested, views, presence);
+  assertHostCapacity(here, settings, requested, views, presence);
 }
 
 /** This host's own limits, for agents another host's orchd asked it to run: its memory floor
  *  and its agent total. The asking orchd ruled on depth, pack and space; it cannot rule on
  *  these, because they are this host's settings and this host's agents. */
-export function assertHostAdmits(directory: OrchDir, settings: Pick<OrchSettings, "fleet">, requested: number): void {
-  assertHostMemory(settings);
-  const { views, presence } = liveFleet(directory);
-  assertHostCapacity(settings, requested, views, presence);
+export function assertHostAdmits(here: Here, directory: OrchDir, settings: Pick<OrchSettings, "fleet">, requested: number): void {
+  assertHostMemory(here, settings);
+  const { views, presence } = liveFleet(here, directory);
+  assertHostCapacity(here, settings, requested, views, presence);
 }
 
 /** Exactly what opening a space for this fleet would do. Every field the
@@ -202,9 +202,9 @@ export function admitSpawnModels(params: ParamsOf<"spawn">, settingsFile: OrchSe
 /** What refuses a planned spawn before it creates anything: the host's memory and the name
  *  prefix. A refused spawn leaves no handle, no worktree and no queue entry. Depth and pack size
  *  refused before the plan (`assertSpawnPolicy`). */
-export function admitSpawn(settings: SpawnSettings): void {
+export function admitSpawn(here: Here, settings: SpawnSettings): void {
   // Memory is the limit of the host the agents run on; a linked host's orchd checks its own.
-  if (settings.host === null) assertHostMemory(settings);
+  if (settings.host === null) assertHostMemory(here, settings);
   // A plexer may reject an invalid prefix, so no placement side effect may precede it.
   try {
     assertValidAgentName(settings.prefix);

@@ -10,22 +10,23 @@ import { openAgentProcessRows } from "../../../store/process-rows.ts";
 import { modelSpec } from "../../../policy/thinking.ts";
 import { selectAgentStatus } from "../../../store/status-rows.ts";
 import type { CheckResult, DeclaredVsRealityDependencies, PlexerInventoryEntry } from "../../../types/doctor.ts";
+import type { Here } from "../../../protocol/shapes/host.ts";
 
 const DEFAULT_DEPENDENCIES: DeclaredVsRealityDependencies = {
-  processAlive: (orchDir, process) => processLiveness(orchDir, process) !== "dead",
+  processAlive: (here, orchDir, process) => processLiveness(here, orchDir, process) !== "dead",
   plexerInventory: defaultInventory,
   agentStatus: selectAgentStatus,
 };
 
 /** The doctor asks through injected `processAlive` so a check can be run against
  *  a stated reality, which is the whole point of comparing declared to real. */
-function recordedProcessAlive(orchDir: OrchDir, agentId: string, dependencies: DeclaredVsRealityDependencies): boolean {
-  const place = placeAgentIfAny(orchDir, agentId);
+function recordedProcessAlive(here: Here, orchDir: OrchDir, agentId: string, dependencies: DeclaredVsRealityDependencies): boolean {
+  const place = placeAgentIfAny(here, orchDir, agentId);
   if (place === null) return false;
   switch (place.kind) {
     case "here": {
       const row = currentProcess(orchDir, place.agent);
-      return row !== undefined && dependencies.processAlive(orchDir, row);
+      return row !== undefined && dependencies.processAlive(here, orchDir, row);
     }
     // Another host's orchd answers for its own agents' processes; from here that is unknown,
     // which is never dead.
@@ -49,8 +50,8 @@ async function defaultInventory(plexerId: string): Promise<readonly PlexerInvent
   }
 }
 
-function leaseFindings(orchDir: OrchDir, dependencies: DeclaredVsRealityDependencies): string[] {
-  return openLeases(orchDir).flatMap(({ agentId, orchId: holderId }) => recordedProcessAlive(orchDir, holderId, dependencies) ? [] : [
+function leaseFindings(here: Here, orchDir: OrchDir, dependencies: DeclaredVsRealityDependencies): string[] {
+  return openLeases(orchDir).flatMap(({ agentId, orchId: holderId }) => recordedProcessAlive(here, orchDir, holderId, dependencies) ? [] : [
     `lease row agent=${agentId} holder=${holderId}: recorded holder process is not alive; real process is absent or dead. Fix: release or adopt the lease deliberately, then renew it with a live holder`,
   ]);
 }
@@ -66,15 +67,15 @@ async function environmentFindings(orchDir: OrchDir, dependencies: DeclaredVsRea
   return findings.flat();
 }
 
-function orphanFindings(orchDir: OrchDir, dependencies: DeclaredVsRealityDependencies): string[] {
+function orphanFindings(here: Here, orchDir: OrchDir, dependencies: DeclaredVsRealityDependencies): string[] {
   const leased = new Set(openLeases(orchDir).map((lease) => lease.agentId));
   const rows = openAgentProcessRows(orchDir)
     .filter((row) => row.endingAgentId === null && row.spawnerId !== null && !leased.has(row.agentId))
     .sort((left, right) => left.agentId < right.agentId ? -1 : left.agentId > right.agentId ? 1 : 0);
   return rows.flatMap(({ agentId, spawnerId }) => {
     if (spawnerId === null) return [];
-    if (!recordedProcessAlive(orchDir, agentId, dependencies)) return [];
-    if (recordedProcessAlive(orchDir, spawnerId, dependencies)) return [];
+    if (!recordedProcessAlive(here, orchDir, agentId, dependencies)) return [];
+    if (recordedProcessAlive(here, orchDir, spawnerId, dependencies)) return [];
     return [`orphan row agent=${agentId} spawner=${spawnerId}: recorded agent is live with no lease, but the real spawner process is not alive. Fix: adopt the agent deliberately or close it; do not wait for an automatic reap`];
   });
 }
@@ -92,11 +93,11 @@ function tuningFindings(orchDir: OrchDir, dependencies: DeclaredVsRealityDepende
   });
 }
 
-export async function checkDeclaredVsReality(orchDir: OrchDir, dependencies: DeclaredVsRealityDependencies = DEFAULT_DEPENDENCIES): Promise<CheckResult> {
+export async function checkDeclaredVsReality(here: Here, orchDir: OrchDir, dependencies: DeclaredVsRealityDependencies = DEFAULT_DEPENDENCIES): Promise<CheckResult> {
   if (!existsSync(databasePath(orchDir))) {
     return { id: "declared-vs-reality", label: "Declared vs reality", status: "ok", detail: "no store to compare" };
   }
-  const findings = [...leaseFindings(orchDir, dependencies), ...await environmentFindings(orchDir, dependencies), ...orphanFindings(orchDir, dependencies), ...tuningFindings(orchDir, dependencies)];
+  const findings = [...leaseFindings(here, orchDir, dependencies), ...await environmentFindings(orchDir, dependencies), ...orphanFindings(here, orchDir, dependencies), ...tuningFindings(orchDir, dependencies)];
   if (!findings.length) return { id: "declared-vs-reality", label: "Declared vs reality", status: "ok", detail: "no declared-vs-reality mismatches" };
   return { id: "declared-vs-reality", label: "Declared vs reality", status: "warn", detail: findings.join("\n    ") };
 }

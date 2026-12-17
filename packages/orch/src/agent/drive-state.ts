@@ -13,6 +13,7 @@ import type { DriveStateOptions } from "../types/agent.ts";
 import type { DriveState } from "../protocol/shapes/fleet.ts";
 import type { AgentView } from "../protocol/shapes/fleet.ts";
 import { DEAD_HOLDER_DRIVER, NO_ORCH_DRIVER, type LeaseFacts } from "../shared/drive-state.ts";
+import type { Here } from "../protocol/shapes/host.ts";
 
 type DriveStateInput = Omit<DriveStateOptions, "directory"> & { directory: OrchDir };
 
@@ -44,16 +45,16 @@ function driveStateFrom(agentId: string, facts: DriveFacts): DriveState {
 }
 
 /** Lease facts for one agent, read from the store on demand. */
-export function storeLeaseFacts(directory: OrchDir): LeaseFacts {
+export function storeLeaseFacts(here: Here, directory: OrchDir): LeaseFacts {
   return {
     viewOf: (id) => agentView(directory, id),
-    holderAlive: (holderId) => recordedProcessIsLive(directory, holderId),
+    holderAlive: (holderId) => recordedProcessIsLive(here, directory, holderId),
   };
 }
 
 /** Lease facts for the whole fleet from one read: the views passed in, the
  *  open processes read once, and each holder's liveness asked once. */
-export function fleetLeaseFacts(directory: OrchDir, views: ReadonlyMap<string, AgentView>): LeaseFacts {
+export function fleetLeaseFacts(here: Here, directory: OrchDir, views: ReadonlyMap<string, AgentView>): LeaseFacts {
   // Read on the first holder asked about: a fleet with no lease opens no store.
   let processes: ReadonlyMap<string, StoredProcess> | undefined;
   const holderLiveness = new Map<string, boolean>();
@@ -63,7 +64,7 @@ export function fleetLeaseFacts(directory: OrchDir, views: ReadonlyMap<string, A
     processes ??= currentProcesses(directory);
     const recorded = processes.get(holderId);
     // A holder orch cannot ask about right now still holds: unknown is never dead.
-    const alive = recorded !== undefined && processLiveness(directory, recorded) !== "dead";
+    const alive = recorded !== undefined && processLiveness(here, directory, recorded) !== "dead";
     holderLiveness.set(holderId, alive);
     return alive;
   };
@@ -73,9 +74,9 @@ export function fleetLeaseFacts(directory: OrchDir, views: ReadonlyMap<string, A
 /** One agent's drive state, read from the store on demand.
  *  Never throws: an unreadable store means orch cannot name a driver, and
  *  "no orch driving it" is the honest answer — not a crash in a status listing. */
-export function deriveDriveState(agentId: string, options: DriveStateInput): DriveState {
+export function deriveDriveState(here: Here, agentId: string, options: DriveStateInput): DriveState {
   try {
-    return driveStateFrom(agentId, { ...storeLeaseFacts(options.directory), currentOrchId: options.currentOrchId });
+    return driveStateFrom(agentId, { ...storeLeaseFacts(here, options.directory), currentOrchId: options.currentOrchId });
   } catch {
     return UNLEASED;
   }
@@ -88,6 +89,6 @@ function driveStatesFrom(leaseFacts: LeaseFacts, currentOrchId: string | null | 
 }
 
 /** The whole fleet's drive states off {@link fleetLeaseFacts}. */
-export function fleetDriveStates(directory: OrchDir, views: ReadonlyMap<string, AgentView>, currentOrchId: string | null | undefined): (agentId: string) => DriveState {
-  return driveStatesFrom(fleetLeaseFacts(directory, views), currentOrchId);
+export function fleetDriveStates(here: Here, directory: OrchDir, views: ReadonlyMap<string, AgentView>, currentOrchId: string | null | undefined): (agentId: string) => DriveState {
+  return driveStatesFrom(fleetLeaseFacts(here, directory, views), currentOrchId);
 }

@@ -13,6 +13,7 @@ import { wakeOutbox } from "./waiters.ts";
 import type { MailDelivery, OrchSettings } from "../../types/settings.ts";
 import type { HereAgent } from "../../types/agent-place.ts";
 import type { MessageRow } from "../../protocol/bridge.ts";
+import type { Here } from "../../protocol/shapes/host.ts";
 
 /** An agent's lead: the holder of its lease, else the agent that spawned it. */
 export function leadOf(directory: OrchDir, id: string): string | null {
@@ -26,13 +27,13 @@ export type MessageEdge = "across" | "up" | "down";
 /** The edge a message travels when it is `across` or `up`, ruled on here: two leading orchs
  *  pass only when the human paired them, and a message up passes the space wall. Null for a
  *  message down, which the drive gate rules on. */
-export function peerEdge(directory: OrchDir, fleet: Pick<OrchSettings["fleet"], "cross_space">, from: string, target: string): Exclude<MessageEdge, "down"> | null {
+export function peerEdge(here: Here, directory: OrchDir, fleet: Pick<OrchSettings["fleet"], "cross_space">, from: string, target: string): Exclude<MessageEdge, "down"> | null {
   if (joinsLeadingOrchs(directory, from, target)) {
     requirePaired(directory, from, target);
     return "across";
   }
   if (leadOf(directory, from) !== target) return null;
-  passWall(directory, from, target, { crossSpace: fleet.cross_space });
+  passWall(here, directory, from, target, { crossSpace: fleet.cross_space });
   return "up";
 }
 
@@ -62,8 +63,8 @@ async function targetPaneFocused(directory: OrchDir, target: HereAgent): Promise
 }
 
 /** The full text of one message the caller sent or received, named by its id or the start of it. */
-export function readMail(directory: OrchDir, credential: CallerCredential, code: string): { id: string; text: string } {
-  const caller = selfIdentityOf(directory, credential)?.id;
+export function readMail(here: Here, directory: OrchDir, credential: CallerCredential, code: string): { id: string; text: string } {
+  const caller = selfIdentityOf(here, directory, credential)?.id;
   if (caller === undefined) throw new Error("only a registered caller has messages");
   const mine = selectOutboxByIdPrefix(directory, code).flatMap((row) =>
     row.payload.action === "message" && (row.target === caller || row.payload.from === caller) ? [{ id: row.id, text: row.payload.text }] : []);
@@ -76,8 +77,8 @@ export function readMail(directory: OrchDir, credential: CallerCredential, code:
 /** Queue a message orchd sends on an agent's behalf: a settled task's result to its enqueuer.
  *  The task was ruled on when it was queued, so only the space wall rules here. The outbox drain
  *  delivers the row, and `messageLanding` picks its route then. */
-export function queueMessage(directory: OrchDir, at: number, fleet: Pick<OrchSettings["fleet"], "cross_space">, target: string, row: Omit<MessageRow, "action">, logger?: Logger): { id: string } {
-  passWall(directory, row.from, target, { crossSpace: fleet.cross_space });
+export function queueMessage(here: Here, directory: OrchDir, at: number, fleet: Pick<OrchSettings["fleet"], "cross_space">, target: string, row: Omit<MessageRow, "action">, logger?: Logger): { id: string } {
+  passWall(here, directory, row.from, target, { crossSpace: fleet.cross_space });
   const id = randomUUID();
   insertOutboxMessage(directory, { id, target, payload: { action: "message", ...row }, createdAt: at });
   wakeOutbox();

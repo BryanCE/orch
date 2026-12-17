@@ -1,12 +1,12 @@
 import { afterEach, beforeEach, describe, expect, test } from "bun:test";
 import { mintAgentId } from "../src/shared/agent-id.ts";
-import { hostIdentity } from "../src/hosts/identity.ts";
 import { createOrcaHud } from "../src/backends/orca/hud.ts";
 import { registerSpawnedAgent } from "../src/store/spawn-registration.ts";
 import { removeTempDir, tempOrchDir as makeTempOrchDir } from "./helpers/tempdir.ts";
 import { isolateOrchEnv, restoreOrchEnv } from "./helpers/env.ts";
 import { answering } from "./helpers/answering.ts";
 import type { OrchDir } from "../src/types/core.ts";
+import { TEST_HERE, TEST_HOST } from "./helpers/host.ts";
 
 interface WrittenFrame {
   readonly tty: string;
@@ -31,7 +31,7 @@ describe("the orca OSC pane HUD", () => {
 
   function seedPaneAgent(root: OrchDir, plexer: string, handle: string): string {
     const key = mintAgentId();
-    registerSpawnedAgent(root, {
+    registerSpawnedAgent(TEST_HERE, root, {
       now: Date.now(),
       form: "tui",
       key,
@@ -43,7 +43,7 @@ describe("the orca OSC pane HUD", () => {
       project: null, name: "recon",
       model: "test",
       spawner: null,
-      process: { host: hostIdentity().id, pid: process.pid, startToken: "orca-hud-fixture" },
+      process: { host: TEST_HOST.id, pid: process.pid, startToken: "orca-hud-fixture" },
     });
     return key;
   }

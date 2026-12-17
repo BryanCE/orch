@@ -27,7 +27,7 @@ async function upHolds(state: DaemonState, key: string, startup: StartupSignal):
 
 /** Whether a result of the agent is stored: the run `acceptResultReport` writes and then wakes this wait on. */
 function resultStored(state: DaemonState, key: string): boolean {
-  return (presenceEntry(state.directory, key)?.result ?? null) !== null;
+  return (presenceEntry(state.services.here, state.directory, key)?.result ?? null) !== null;
 }
 
 /** Whether `until` holds for the agent now. */
@@ -62,7 +62,7 @@ export async function waitAnywhere(state: DaemonState, params: ParamsOf<"agent-w
   // A report for a key is accepted with no caller, and its refusal already says whether the agent exists, so this wait tells a caller nothing more.
   // A registered agent may not exist yet, so no host is found for it: this orchd answers.
   if (until.kind === "registered") return await waitHere(state, key, until, timeoutMs);
-  if (!callerMayResolveFor(state.directory, params.caller, { key })) refuseForeignTarget(key);
+  if (!callerMayResolveFor(state.services.here, state.directory, params.caller, { key })) refuseForeignTarget(key);
   return await atAgentHost(state, key, {
     here: () => waitHere(state, key, until, timeoutMs),
     there: async (link) => {

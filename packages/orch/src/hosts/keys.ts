@@ -5,11 +5,11 @@
 import { appendFileSync, chmodSync, existsSync, mkdirSync, readFileSync } from "node:fs";
 import { runCommand } from "../command.ts";
 import { join } from "node:path";
-import { hostIdentity } from "./identity.ts";
 import type { OrchDir } from "../types/core.ts";
 import type { OrchSettings } from "../types/settings.ts";
 import type { HostSettings } from "../protocol/host-settings.ts";
 import { PRIVATE_FILE_MODE, PRIVATE_DIR_MODE } from "../units.ts";
+import type { Here } from "../protocol/shapes/host.ts";
 
 export interface OrchSshFiles {
   readonly dir: string;
@@ -31,11 +31,11 @@ function ensureSshDir(files: OrchSshFiles): void {
 /** orch's public key, made the first time it is asked for. It has no passphrase: orchd
  *  dials hosts with no one at a prompt, which is why a host's authorized_keys pins it
  *  to `orch host serve` and nothing else. */
-export async function orchPublicKey(orchDir: OrchDir, links: OrchSettings["links"]): Promise<string> {
+export async function orchPublicKey(here: Here, orchDir: OrchDir, links: OrchSettings["links"]): Promise<string> {
   const files = orchSshFiles(orchDir);
   if (!existsSync(files.key)) {
     ensureSshDir(files);
-    await runCommand(links.ssh_keygen_command, ["-q", "-t", "ed25519", "-N", "", "-C", `orch@${hostIdentity().name}`, "-f", files.key]);
+    await runCommand(links.ssh_keygen_command, ["-q", "-t", "ed25519", "-N", "", "-C", `orch@${here.host.name}`, "-f", files.key]);
   }
   return readFileSync(files.publicKey, "utf8").trim();
 }

@@ -6,6 +6,7 @@ import { checkWall } from "../src/policy/space.ts";
 import { linkedWorktrees, repositoryCommonRoot, repositoryRootOf } from "../src/worktrees/repository.ts";
 import { seedAgent } from "./helpers/agent.ts";
 import { removeTempDir, tempOrchDir } from "./helpers/tempdir.ts";
+import { TEST_HERE } from "./helpers/host.ts";
 
 const directories: string[] = [];
 
@@ -65,8 +66,8 @@ describe("the unspaced wall", () => {
     directories.push(orchDir);
     seedAgent("spawner001", { cwd: repo }, orchDir);
     seedAgent("worker0001", { cwd: worktree, worktree, branch: "orch/alpha" }, orchDir);
-    expect(checkWall(orchDir, "worker0001", "spawner001", { crossSpace: false }).allowed).toBe(true);
-    expect(checkWall(orchDir, "spawner001", "worker0001", { crossSpace: false }).allowed).toBe(true);
+    expect(checkWall(TEST_HERE, orchDir, "worker0001", "spawner001", { crossSpace: false }).allowed).toBe(true);
+    expect(checkWall(TEST_HERE, orchDir, "spawner001", "worker0001", { crossSpace: false }).allowed).toBe(true);
   });
 
   test("another repository stays walled off", () => {
@@ -74,7 +75,7 @@ describe("the unspaced wall", () => {
     directories.push(orchDir);
     seedAgent("spawner001", { cwd: linkedLayout(tempDirectory()).repo }, orchDir);
     seedAgent("stranger01", { cwd: linkedLayout(tempDirectory()).worktree }, orchDir);
-    expect(checkWall(orchDir, "stranger01", "spawner001", { crossSpace: false }).allowed).toBe(false);
+    expect(checkWall(TEST_HERE, orchDir, "stranger01", "spawner001", { crossSpace: false }).allowed).toBe(false);
   });
 });
 

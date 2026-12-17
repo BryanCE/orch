@@ -9,6 +9,7 @@ import type { OrchDir } from "../src/types/core.ts";
 import { seedAgent } from "./helpers/agent.ts";
 import { answering } from "./helpers/answering.ts";
 import { removeTempDir, tempOrchDir } from "./helpers/tempdir.ts";
+import { TEST_HERE } from "./helpers/host.ts";
 
 const directories: OrchDir[] = [];
 
@@ -68,7 +69,7 @@ describe("doctor declared tuning versus reality", () => {
   test("matching model and effort produces no finding", async () => {
     const { directory, dependencies } = fixture(status("openai", "model-a", "high"));
 
-    const result = await checkDeclaredVsReality(directory, dependencies);
+    const result = await checkDeclaredVsReality(TEST_HERE, directory, dependencies);
 
     expect(result.status).toBe("ok");
     expect(result.detail).not.toContain("agent agent-1");
@@ -77,7 +78,7 @@ describe("doctor declared tuning versus reality", () => {
   test("different effort reports both ladder specs", async () => {
     const { directory, dependencies } = fixture(status("openai", "model-a", "medium"));
 
-    const result = await checkDeclaredVsReality(directory, dependencies);
+    const result = await checkDeclaredVsReality(TEST_HERE, directory, dependencies);
 
     expect(result.status).toBe("warn");
     expect(result.detail).toContain("agent worker: declared openai/model-a:high, running openai/model-a:medium");
@@ -86,7 +87,7 @@ describe("doctor declared tuning versus reality", () => {
   test("different model reports both ladder specs", async () => {
     const { directory, dependencies } = fixture(status("anthropic", "model-b", "high"));
 
-    const result = await checkDeclaredVsReality(directory, dependencies);
+    const result = await checkDeclaredVsReality(TEST_HERE, directory, dependencies);
 
     expect(result.status).toBe("warn");
     expect(result.detail).toContain("agent worker: declared openai/model-a:high, running anthropic/model-b:high");
@@ -95,7 +96,7 @@ describe("doctor declared tuning versus reality", () => {
   test("missing status produces no tuning finding", async () => {
     const { directory, dependencies } = fixture(null);
 
-    const result = await checkDeclaredVsReality(directory, dependencies);
+    const result = await checkDeclaredVsReality(TEST_HERE, directory, dependencies);
 
     expect(result.status).toBe("ok");
     expect(result.detail).not.toContain("agent agent-1");

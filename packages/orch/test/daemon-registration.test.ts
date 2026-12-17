@@ -11,7 +11,7 @@ import { daemonDiscoveryFiles, daemonRuntimeFiles } from "../src/daemon/client/r
 import { hostOs } from "../src/host.ts";
 import { removeTempDir, tempOrchDir } from "../test/helpers/tempdir.ts";
 import { writeLock } from "./helpers/lock.ts";
-import { posixOnlyTest } from "./helpers/host.ts";
+import { posixOnlyTest } from "./helpers/posix.ts";
 
 import type { OrchDir } from "../src/types/core.ts";
 const oldDiscovery = process.env.ORCH_DAEMON_DISCOVERY_DIR;

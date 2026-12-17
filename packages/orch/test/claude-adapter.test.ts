@@ -28,6 +28,7 @@ import { testLaunch } from "./helpers/launch.ts";
 import { settingsFromFile } from "../src/settings/read.ts";
 import { SETTINGS_FILE_SCHEMA, SETTINGS_SCHEMA } from "../src/settings/schema.ts";
 import { recordingLogger } from "./helpers/logger.ts";
+import { TEST_HERE } from "./helpers/host.ts";
 
 const orchDir: OrchDir = tempOrchDir("orch-claude-adapter-");
 writeSettingsFixture(orchDir, { daemon: { report_timeout_ms: 2000 } });
@@ -165,21 +166,21 @@ describe("Claude adapter", () => {
   test("detects state from a live presence status", () => {
     const key = "claudestt1";
     seedAgent(key, { adapter: "claude" }, orchDir);
-    recordAgentStatus(orchDir, placeHere(orchDir, key), { state: "working" }, Date.now());
-    expect(claudeAdapter.detectState({ key }, orchDir)).toBe("working");
+    recordAgentStatus(TEST_HERE, orchDir, placeHere(TEST_HERE, orchDir, key), { state: "working" }, Date.now());
+    expect(claudeAdapter.detectState({ key }, TEST_HERE, orchDir)).toBe("working");
   });
 
   test("extracts results before transcript and native output", () => {
     const key = "claudersl1";
     seedAgent(key, { adapter: "claude" }, orchDir);
-    recordAgentStatus(orchDir, placeHere(orchDir, key), { state: "working" }, Date.now());
+    recordAgentStatus(TEST_HERE, orchDir, placeHere(TEST_HERE, orchDir, key), { state: "working" }, Date.now());
     upsertRun(orchDir, { dispatchId: "claude-result", agentKey: key, state: "done", startedAt: Date.now(), result: "result text" });
     const transcript = join(agentDir(key), "transcript.jsonl");
     writeFileSync(transcript, `${JSON.stringify({ role: "assistant", content: [{ type: "text", text: "transcript text" }] })}\n`);
 
-    expect(claudeAdapter.extractResult({ key, sessionPath: transcript, output: "native text" }, orchDir)).toBe("result text");
+    expect(claudeAdapter.extractResult({ key, sessionPath: transcript, output: "native text" }, TEST_HERE, orchDir)).toBe("result text");
     upsertRun(orchDir, { dispatchId: "claude-result", agentKey: key, state: "done", startedAt: Date.now(), result: null });
-    expect(claudeAdapter.extractResult({ key, sessionPath: transcript, output: "native text" }, orchDir)).toBe("transcript text");
+    expect(claudeAdapter.extractResult({ key, sessionPath: transcript, output: "native text" }, TEST_HERE, orchDir)).toBe("transcript text");
   });
 
   test("reads the final assistant text from a Stop-hook transcript", () => {
@@ -191,7 +192,7 @@ describe("Claude adapter", () => {
       JSON.stringify({ type: "assistant", message: { role: "assistant", content: [{ type: "text", text: "Final answer" }] } }),
     ].join("\n") + "\n");
 
-    expect(claudeAdapter.extractResult({ key, sessionPath: transcript }, orchDir)).toBe("Final answer");
+    expect(claudeAdapter.extractResult({ key, sessionPath: transcript }, TEST_HERE, orchDir)).toBe("Final answer");
     expect(claudeAdapter.readSessionView?.({ sessionPath: transcript })).toEqual({ lastText: "Final answer" });
   });
 

@@ -19,6 +19,7 @@ import { recordingLogger } from "./helpers/logger.ts";
 import type { OrchDir } from "../src/types/core.ts";
 import type { NotifyEvent } from "../src/protocol/notify.ts";
 import type { StatusRow } from "../src/protocol/shapes/fleet.ts";
+import { TEST_HERE } from "./helpers/host.ts";
 
 const FAR = testHost("far-host-id", "far");
 const FAR_AGENT = "farag00001";
@@ -40,7 +41,7 @@ function fleetWithFarAgent(): OrchDir {
 /** The far agent's row as orchd would send it. */
 async function farRow(orchDir: OrchDir): Promise<StatusRow | undefined> {
   const settings = testServices({ orchDir }).settings.current();
-  const status = await buildFleetStatus(settings, { directory: orchDir, caller: null });
+  const status = await buildFleetStatus(TEST_HERE, settings, { directory: orchDir, caller: null });
   const parsed = RPC_RESULTS.status.parse({ ...status, rows: status.rows.map((row) => ({ ...row, bridgeAttached: true })) });
   return parsed.rows.find((candidate) => candidate.key === FAR_AGENT);
 }
@@ -126,7 +127,7 @@ test("the liveness tick never marks a far agent on a downed link exited, nor rea
   const events: NotifyEvent[] = [];
   farReportsWorking(orchDir);
   const { logger, records } = recordingLogger();
-  const tick = startLivenessTick(orchDir, () => 1, (event) => events.push(event), logger, () => 0, Date.now);
+  const tick = startLivenessTick(TEST_HERE, orchDir, () => 1, (event) => events.push(event), logger, () => 0, Date.now);
   const deadline = Date.now() + 2_000;
   while (records.filter((record) => record.event === "tick.liveness").length < 3 && Date.now() < deadline) {
     await new Promise((resolve) => setTimeout(resolve, 5));

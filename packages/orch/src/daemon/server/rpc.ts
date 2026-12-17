@@ -39,6 +39,7 @@ import { PRIVATE_FILE_MODE } from "../../units.ts";
 import { inWatcherScope, onMonitor, renderEventLine } from "../../notify/monitor.ts";
 import { resolveCallerScopeOf } from "../../policy/scope.ts";
 import { callerSelf } from "./handlers/self.ts";
+import type { Here } from "../../protocol/shapes/host.ts";
 
 /** Bytes of entropy in the daemon bearer token. */
 const TOKEN_BYTES = 32;
@@ -119,9 +120,9 @@ function peerHello(socket: Socket, request: Extract<RpcRequest, { method: "peer-
   answer(socket, state, { kind: "reply", id: request.id, result: shared.greeting() });
 }
 
-function detachConnectionBridge(orchDir: OrchDir, state: ConnectionState): void {
+function detachConnectionBridge(here: Here, orchDir: OrchDir, state: ConnectionState): void {
   if (state.bridge === undefined) return;
-  const released = detachLink(orchDir, state.bridge.key, state.bridge.link);
+  const released = detachLink(here, orchDir, state.bridge.key, state.bridge.link);
   if (released !== null) agentStatusChanged(released);
   state.bridge = undefined;
 }
@@ -144,7 +145,7 @@ type AttachOutcome =
   | { readonly kind: "refused" }
   | { readonly kind: "attached"; readonly notify: () => void };
 
-function attachRequest(
+function attachRequest(here: Here, 
   orchDir: OrchDir,
   socket: Socket,
   request: Extract<RpcRequest, { method: "attach" }>,
@@ -156,7 +157,7 @@ function attachRequest(
   if (request.method !== "attach") return { kind: "not-attach" };
   const startedAt = performance.now();
   const key = request.params.key;
-  detachConnectionBridge(orchDir, state);
+  detachConnectionBridge(here, orchDir, state);
   let link: AgentLink;
   // A bridge for an agent this store does not know is refused on its own socket; it never ends the daemon.
   try {
@@ -164,8 +165,8 @@ function attachRequest(
       if (socket.destroyed || socket.writableEnded) throw new LinkDetachedError(key);
       lineResponse(socket, { kind: "delivery", delivery });
     };
-    link = bridgeLink(orchDir, key, push, () => socket.destroy());
-    agentStatusChanged(attachLink(orchDir, key, link));
+    link = bridgeLink(here, orchDir, key, push, () => socket.destroy());
+    agentStatusChanged(attachLink(here, orchDir, key, link));
   } catch (error: unknown) {
     answer(socket, state, errorResponse(request.id, "UNKNOWN_AGENT", errorMessage(error)));
     logRpc(logger, request, transport, startedAt, error);
@@ -221,8 +222,8 @@ function dispatchRequest(
 
 /** The monitor line an event renders for this watcher, or null when its scope or monitor states leave it out.
  *  Scope is resolved anew for every event, including replay: a caller can register or move while watching. */
-function monitorEntry(orchDir: OrchDir, caller: ParamsOf<"watch">["caller"], monitor: () => OrchSettings["monitor"], buffered: BufferedEvent): MonitorEntry | null {
-  const self = callerSelf(orchDir, { caller });
+function monitorEntry(here: Here, orchDir: OrchDir, caller: ParamsOf<"watch">["caller"], monitor: () => OrchSettings["monitor"], buffered: BufferedEvent): MonitorEntry | null {
+  const self = callerSelf(here, orchDir, { caller });
   if (self.id === null || self.view === null) return null;
   const { event, seq } = buffered;
   const settings = monitor();
@@ -232,15 +233,15 @@ function monitorEntry(orchDir: OrchDir, caller: ParamsOf<"watch">["caller"], mon
 }
 
 /** Resolve scope anew for every event, including replay: a caller can register or move while watching. */
-function pushMonitor(socket: Socket, orchDir: OrchDir, caller: ParamsOf<"watch">["caller"], monitor: () => OrchSettings["monitor"], buffered: BufferedEvent): void {
+function pushMonitor(here: Here, socket: Socket, orchDir: OrchDir, caller: ParamsOf<"watch">["caller"], monitor: () => OrchSettings["monitor"], buffered: BufferedEvent): void {
   if (socket.writableEnded) return;
-  const entry = monitorEntry(orchDir, caller, monitor, buffered);
+  const entry = monitorEntry(here, orchDir, caller, monitor, buffered);
   if (entry === null) return;
   lineResponse(socket, { kind: "monitor", ...entry });
 }
 
-function bridgeLink(orchDir: OrchDir, key: string, push: (delivery: BridgeDelivery) => void, close: () => void): AgentLink {
-  const canonical = normalizeControlTarget(orchDir, key);
+function bridgeLink(here: Here, orchDir: OrchDir, key: string, push: (delivery: BridgeDelivery) => void, close: () => void): AgentLink {
+  const canonical = normalizeControlTarget(here, orchDir, key);
   const agentId = agentIdFromRow(canonical);
   const adapter = resolveTargetAdapter(orchDir, agentId);
   const takes = adapter === undefined ? [] : agentExtension(orchDir, agentId, adapter).bridge?.takes ?? [];
@@ -253,11 +254,11 @@ function bridgeLink(orchDir: OrchDir, key: string, push: (delivery: BridgeDelive
   };
 }
 
-function watchRequest(socket: Socket, request: Extract<RpcRequest, { method: "watch" }>, state: ConnectionState, shared: ServerShared, orchDir: OrchDir): void {
+function watchRequest(here: Here, socket: Socket, request: Extract<RpcRequest, { method: "watch" }>, state: ConnectionState, shared: ServerShared, orchDir: OrchDir): void {
   const place = shared.replayBuffer.place();
   const watch: Watch = {
     caller: request.params.caller,
-    push: (buffered) => pushMonitor(socket, orchDir, request.params.caller, shared.monitor, buffered),
+    push: (buffered) => pushMonitor(here, socket, orchDir, request.params.caller, shared.monitor, buffered),
   };
   state.watch = watch;
   shared.watches.set(socket, watch);
@@ -268,7 +269,7 @@ function watchRequest(socket: Socket, request: Extract<RpcRequest, { method: "wa
   else for (const buffered of replay) watch.push(buffered);
 }
 
-function awaitPushesRequest(
+function awaitPushesRequest(here: Here, 
   socket: Socket,
   request: Extract<RpcRequest, { method: "await-pushes" }>,
   state: ConnectionState,
@@ -304,7 +305,7 @@ function awaitPushesRequest(
       caller: watch.caller,
       push: (buffered) => {
         if (settled) return;
-        const entry = monitorEntry(orchDir, watch.caller, shared.monitor, buffered);
+        const entry = monitorEntry(here, orchDir, watch.caller, shared.monitor, buffered);
         if (entry === null) return;
         monitor.push(entry);
         queueSettle();
@@ -330,12 +331,12 @@ function awaitPushesRequest(
         deliveries.push(delivery);
         queueSettle();
       };
-      link = bridgeLink(orchDir, attach.key, push, () => socket.destroy());
+      link = bridgeLink(here, orchDir, attach.key, push, () => socket.destroy());
       cleanups.push(() => {
-        const released = detachLink(orchDir, attach.key, link);
+        const released = detachLink(here, orchDir, attach.key, link);
         if (released !== null) agentStatusChanged(released);
       });
-      agentStatusChanged(attachLink(orchDir, attach.key, link));
+      agentStatusChanged(attachLink(here, orchDir, attach.key, link));
       onBridgeAttached?.(attach.key);
     } catch (error: unknown) {
       cleanup();
@@ -366,9 +367,9 @@ function armedMonitor(streams: ReadonlyMap<Socket, CliStream>, watcher: string):
 }
 
 /** Subscribe a connection to events. A caller holds one `orch monitor`: a second one is refused. */
-function subscribeRequest(socket: Socket, request: Extract<RpcRequest, { method: "subscribe-events" }>, state: ConnectionState, shared: ServerShared, orchDir: OrchDir): boolean {
+function subscribeRequest(here: Here, socket: Socket, request: Extract<RpcRequest, { method: "subscribe-events" }>, state: ConnectionState, shared: ServerShared, orchDir: OrchDir): boolean {
   const { stream, verb, caller } = request.params;
-  const watcher = caller === undefined ? null : selfIdentityOf(orchDir, caller)?.id ?? null;
+  const watcher = caller === undefined ? null : selfIdentityOf(here, orchDir, caller)?.id ?? null;
   const armed = verb === "monitor" && watcher !== null ? armedMonitor(shared.streams, watcher) : undefined;
   if (armed !== undefined) {
     answer(socket, state, errorResponse(request.id, "MONITOR_ARMED", `orch monitor: already armed for you (pid ${armed.pid}); its events reach you there.`));
@@ -380,7 +381,7 @@ function subscribeRequest(socket: Socket, request: Extract<RpcRequest, { method:
   return true;
 }
 
-function handleLine(
+function handleLine(here: Here, 
   socket: Socket,
   line: string,
   handlers: RpcHandlers,
@@ -405,8 +406,8 @@ function handleLine(
     const startedAt = performance.now();
     Promise.resolve()
       .then(() => request.method === "register-session"
-        ? registerSession(orchDir, shared.now(), request.params, daemonToken, logger)
-        : claimIdentity(orchDir, shared.now(), request.params, daemonToken))
+        ? registerSession(here, orchDir, shared.now(), request.params, daemonToken, logger)
+        : claimIdentity(here, orchDir, shared.now(), request.params, daemonToken))
       .then((identity) => {
         const parsedIdentity = RPC_RESULTS["register-session"].safeParse(identity);
         if (parsedIdentity.success) state.identity = parsedIdentity.data;
@@ -419,16 +420,16 @@ function handleLine(
     return;
   }
   if (request.method === "watch") {
-    watchRequest(socket, request, state, shared, orchDir);
+    watchRequest(here, socket, request, state, shared, orchDir);
     return;
   }
   if (request.method === "await-pushes") {
-    awaitPushesRequest(socket, request, state, shared, orchDir, onBridgeAttached, logger);
+    awaitPushesRequest(here, socket, request, state, shared, orchDir, onBridgeAttached, logger);
     return;
   }
-  if (request.method === "subscribe-events" && !subscribeRequest(socket, request, state, shared, orchDir)) return;
+  if (request.method === "subscribe-events" && !subscribeRequest(here, socket, request, state, shared, orchDir)) return;
   const attach: AttachOutcome = request.method === "attach"
-    ? attachRequest(orchDir, socket, request, state, transport, onBridgeAttached, logger)
+    ? attachRequest(here, orchDir, socket, request, state, transport, onBridgeAttached, logger)
     : { kind: "not-attach" };
   if (attach.kind === "refused") return;
   const emit: RpcEventEmitter = (event) => lineResponse(socket, { kind: "event", event });
@@ -436,7 +437,7 @@ function handleLine(
 }
 
 
-function attachConnection(
+function attachConnection(here: Here, 
   socket: Socket,
   handlers: RpcHandlers,
   shared: ServerShared,
@@ -452,13 +453,13 @@ function attachConnection(
     shared.streams.delete(socket);
     shared.watches.delete(socket);
     shared.peers.delete(socket);
-    detachConnectionBridge(orchDir, state);
+    detachConnectionBridge(here, orchDir, state);
     state.screens.closeAll();
   };
   socket.on("data", envelopeReader(socket, {
     token: transport === "tcp" ? daemonToken : null,
     onExchange: (exchange) => { state.exchange = exchange; },
-    onLine: (line) => handleLine(socket, line.replace(/\r$/, ""), handlers, shared, orchDir, transport, state, daemonToken, onBridgeAttached, logger),
+    onLine: (line) => handleLine(here, socket, line.replace(/\r$/, ""), handlers, shared, orchDir, transport, state, daemonToken, onBridgeAttached, logger),
   }));
   socket.on("close", detach);
   socket.on("error", detach);
@@ -514,7 +515,7 @@ export function subscriberBehind(queuedBytes: number, limitBytes: number | undef
 }
 
 /** Start the local RPC endpoint, preferring a unix socket and falling back to loopback TCP. */
-export async function startRpcServer(
+export async function startRpcServer(here: Here, 
   orchDir: OrchDir,
   handlers: RpcHandlers,
   options: RpcServerOptions,
@@ -554,10 +555,10 @@ export async function startRpcServer(
     }
   });
   const daemonToken = writeDaemonToken(paths.token);
-  const shared: ServerShared = { subscriptions, replayBuffer, peers, streams, watches, monitor: options.monitor ?? (() => SETTINGS_DEFAULTS.monitor), greeting: options.greeting ?? hostGreeting, now: options.now };
+  const shared: ServerShared = { subscriptions, replayBuffer, peers, streams, watches, monitor: options.monitor ?? (() => SETTINGS_DEFAULTS.monitor), greeting: options.greeting ?? (() => hostGreeting(here.host)), now: options.now };
   const attachFor = (transport: "unix" | "tcp") => (socket: Socket): void => {
     sockets.add(socket);
-    const cleanup = attachConnection(socket, handlers, shared, orchDir, transport, daemonToken, options.onBridgeAttached, logger);
+    const cleanup = attachConnection(here, socket, handlers, shared, orchDir, transport, daemonToken, options.onBridgeAttached, logger);
     connectionCleanups.add(cleanup);
     socket.once("close", () => {
       sockets.delete(socket);
@@ -569,14 +570,14 @@ export async function startRpcServer(
   const server = createServer(attachUnix);
   if (await bindUnix(server, paths, reclaimableSocket(orchDir, options))) {
     const tcpServer = await startTcpServer(attachTcp, options, paths);
-    return makeRpcServer(server, tcpServer, sockets, connectionCleanups, subscriptions, peers, streams, watches, orchDir, bus, unsubscribeBus, paths, "unix", tcpEndpointOf(tcpServer));
+    return makeRpcServer(here, server, tcpServer, sockets, connectionCleanups, subscriptions, peers, streams, watches, orchDir, bus, unsubscribeBus, paths, "unix", tcpEndpointOf(tcpServer));
   }
   try { server.close(); } catch {}
   const tcpServer = createServer(attachTcp);
   await listen(tcpServer, { host: LOOPBACK_HOST, port: options.tcpPort ?? 0 });
   const boundPort = boundTcpPort(tcpServer);
   writePortFile(paths.port, boundPort);
-  return makeRpcServer(tcpServer, undefined, sockets, connectionCleanups, subscriptions, peers, streams, watches, orchDir, bus, unsubscribeBus, paths, "tcp", tcpEndpoint(boundPort));
+  return makeRpcServer(here, tcpServer, undefined, sockets, connectionCleanups, subscriptions, peers, streams, watches, orchDir, bus, unsubscribeBus, paths, "tcp", tcpEndpoint(boundPort));
 }
 
 /**
@@ -669,7 +670,7 @@ function tcpEndpointOf(tcpServer: Server | undefined): string | undefined {
   return address !== null && typeof address === "object" ? tcpEndpoint(address.port) : undefined;
 }
 
-function makeRpcServer(
+function makeRpcServer(here: Here, 
   server: Server,
   tcpServer: Server | undefined,
   sockets: Set<Socket>,
@@ -707,7 +708,7 @@ function makeRpcServer(
     subscriberCount: () => subscriptions.size,
     streamPids: () => [...new Set([...streams.values()].map((stream) => stream.pid))],
     watching: (agentId) => [...streams.values()].some((stream) => stream.watcher === agentId)
-      || [...watches.values()].some((watch) => callerSelf(orchDir, { caller: watch.caller }).id === agentId),
+      || [...watches.values()].some((watch) => callerSelf(here, orchDir, { caller: watch.caller }).id === agentId),
     attachedBridgeCount: () => attachedBridgeKeys().length,
     transport,
     socketPath: paths.socket,

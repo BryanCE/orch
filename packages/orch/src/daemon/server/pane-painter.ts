@@ -14,6 +14,7 @@ import { activePaneHud } from "../../backends/hud.ts";
 import { paneOf } from "../../store/agent-view.ts";
 import { hereAgentIfAny } from "../../process-place.ts";
 import type { PaneStatusSnapshot } from "../../types/plexer.ts";
+import type { Here } from "../../protocol/shapes/host.ts";
 
 type PaneSink = (snapshot: PaneStatusSnapshot) => void;
 
@@ -23,13 +24,13 @@ type PaneSink = (snapshot: PaneStatusSnapshot) => void;
  * a sink rebuilt per event would forget what it last painted and report every
  * time. They are keyed by pane as well as by agent: an agent that MOVED needs a
  * sink aimed at the pane it is in now, not the one it was born in. */
-export function createPanePainter(orchDir: OrchDir): (agentId: string, snapshot: PaneStatusSnapshot) => void {
+export function createPanePainter(here: Here, orchDir: OrchDir): (agentId: string, snapshot: PaneStatusSnapshot) => void {
   const sinks = new Map<string, PaneSink>();
 
   /** The pane the agent sits in on this machine; one on another host has none here to paint. */
   function paneHere(agentId: string): string | null {
     try {
-      const agent = hereAgentIfAny(orchDir, agentId);
+      const agent = hereAgentIfAny(here, orchDir, agentId);
       return agent === null ? null : paneOf(orchDir, agent).handle;
     } catch {
       return null;
@@ -42,7 +43,7 @@ export function createPanePainter(orchDir: OrchDir): (agentId: string, snapshot:
     const sinkKey = `${agentId} ${pane}`;
     let sink = sinks.get(sinkKey);
     if (!sink) {
-      sink = activePaneHud(agentId, orchDir).statusReporter(pane);
+      sink = activePaneHud(here, agentId, orchDir).statusReporter(pane);
       sinks.set(sinkKey, sink);
     }
     sink(snapshot);

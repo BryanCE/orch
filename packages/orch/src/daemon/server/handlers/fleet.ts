@@ -16,6 +16,7 @@ import type { DaemonState } from "../state.ts";
 import { heldCapacity } from "../capacity.ts";
 import { phaseClock } from "../phase-clock.ts";
 import { recordedProcessIsLive } from "../../../process-place.ts";
+import type { Here } from "../../../protocol/shapes/host.ts";
 
 export async function fleetSnapshot(state: DaemonState, params: ParamsOf<"fleet">): Promise<ResultOf<"fleet">> {
   const directory = state.directory;
@@ -23,31 +24,31 @@ export async function fleetSnapshot(state: DaemonState, params: ParamsOf<"fleet"
   const clock = phaseClock();
   const views = agentViews(directory);
   clock.lap("views");
-  const presence = [...loadPresence(directory).values()];
+  const presence = [...loadPresence(state.services.here, directory).values()];
   clock.lap("presence");
-  const entities = sortEntities(await buildEntities(directory, settings, { skipBackends: params?.skipBackends === true }));
+  const entities = sortEntities(await buildEntities(state.services.here, directory, settings, { skipBackends: params?.skipBackends === true }));
   clock.lap("entities");
   state.services.logger.trace("fleet.phases", clock.phases());
   return { views, presence, entities };
 }
 
 /** A reaped agent has no presence, only history; an operator may still read it by exact key. */
-function reapedExactKey(directory: OrchDir, credential: CallerCredential, target: string): boolean {
-  return callerKindOf(directory, credential) === "operator"
-    && presenceEntry(directory, target) === undefined
+function reapedExactKey(here: Here, directory: OrchDir, credential: CallerCredential, target: string): boolean {
+  return callerKindOf(here, directory, credential) === "operator"
+    && presenceEntry(here, directory, target) === undefined
     && selectRuns(directory, { agentKey: target, limit: 1 }).length > 0;
 }
 
 export function capacityOf(state: DaemonState, params: ParamsOf<"capacity">): ResultOf<"capacity"> {
-  return scopeCapacity(heldCapacity(state.directory, globalSettings(state)), params);
+  return scopeCapacity(heldCapacity(state.services.here, state.directory, globalSettings(state)), params);
 }
 
 export async function runsOf(state: DaemonState, params: ParamsOf<"runs">): Promise<ResultOf<"runs">> {
   const directory = state.directory;
   const target = params.target;
   const agentKey = target === undefined ? undefined
-    : reapedExactKey(directory, params.caller, target) ? target
-    : (await resolveTargetFor(directory, globalSettings(state), params.caller, target)).key;
+    : reapedExactKey(state.services.here, directory, params.caller, target) ? target
+    : (await resolveTargetFor(state.services.here, directory, globalSettings(state), params.caller, target)).key;
   return { runs: selectRuns(directory, { ...(agentKey === undefined ? {} : { agentKey }), ...(params.limit === undefined ? {} : { limit: params.limit }) }) };
 }
 
@@ -59,6 +60,6 @@ export function agentStatusOf(directory: OrchDir, params: ParamsOf<"agent-status
   return { status: selectAgentStatus(directory, params.target) ?? null };
 }
 
-export function processLive(directory: OrchDir, params: ParamsOf<"process-live">): ResultOf<"process-live"> {
-  return { live: recordedProcessIsLive(directory, params.target) };
+export function processLive(here: Here, directory: OrchDir, params: ParamsOf<"process-live">): ResultOf<"process-live"> {
+  return { live: recordedProcessIsLive(here, directory, params.target) };
 }

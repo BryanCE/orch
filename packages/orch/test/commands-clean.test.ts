@@ -19,6 +19,7 @@ import { seedAgent, seedLiveProcess } from "./helpers/agent.ts";
 import { isolateHarnessSession } from "./helpers/env.ts";
 import { servedServices } from "./helpers/daemon-state.ts";
 import type { RpcServer } from "../src/types/daemon.ts";
+import { TEST_HERE } from "./helpers/host.ts";
 
 const servers: RpcServer[] = [];
 
@@ -38,8 +39,8 @@ describe("commands/clean", () => {
       await cmdClean(await servedServices({ orchDir: root, settings: { defaults: { adapter: "pi", backend: "headless" } } }, servers), ["--all", "--json"]);
       expect(existsSync(join(root, "agents", "deadagent1"))).toBe(false);
       expect(existsSync(join(root, "agents", "liveagent1"))).toBe(true);
-      expect(loadPresence(root).has("deadagent1")).toBe(false);
-      expect(loadPresence(root).has("liveagent1")).toBe(true);
+      expect(loadPresence(TEST_HERE, root).has("deadagent1")).toBe(false);
+      expect(loadPresence(TEST_HERE, root).has("liveagent1")).toBe(true);
     } finally { while (servers.length) await servers.pop()!.close(); closeAllStores(); if (old === undefined) delete process.env.ORCH_DIR; else process.env.ORCH_DIR = old; removeTempDir(root); }
   });
 

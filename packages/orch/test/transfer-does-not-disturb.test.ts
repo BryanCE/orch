@@ -18,7 +18,7 @@ import { outbox } from "../src/db/schema.ts";
 
 import { orchDirAt } from "../src/orch-dir.ts";
 import type { OrchDir } from "../src/types/core.ts";
-import { hostIdentity } from "../src/hosts/identity.ts";
+import { TEST_HERE, TEST_HOST } from "./helpers/host.ts";
 /**
  * A transfer must not disturb the agent or its attached link. Ownership is a
  * lease and nothing else (A1), so handing one over writes `agent_leases` and
@@ -30,7 +30,7 @@ const links: { readonly key: string; readonly link: AgentLink }[] = [];
 const saved = process.env.ORCH_DIR;
 
 afterEach(() => {
-  for (const { key, link } of links.splice(0)) detachLink(orchDirAt(process.env.ORCH_DIR ?? "."), key, link);
+  for (const { key, link } of links.splice(0)) detachLink(TEST_HERE, orchDirAt(process.env.ORCH_DIR ?? "."), key, link);
   closeAllStores();
   if (saved === undefined) delete process.env.ORCH_DIR;
   else process.env.ORCH_DIR = saved;
@@ -45,15 +45,15 @@ function workingAgent(): { directory: OrchDir; worker: string; before: ReturnTyp
   orm(directory);
   ensureHarness(directory, "pi", "pi", 1);
   ensurePlexer(directory, "herdr", "herdr", 1);
-  ensureHost(directory, hostIdentity(), 1);
+  ensureHost(directory, TEST_HOST, 1);
   seedSpace(directory, "server");
 
   for (const id of ["orch-a", "orch-b"]) {
-    insertAgent(directory, { host: hostIdentity(), id, spawnedBy: null, harnessId: "pi", cwd: "/repo", name: id, createdAt: 1 });
+    insertAgent(directory, { host: TEST_HOST, id, spawnedBy: null, harnessId: "pi", cwd: "/repo", name: id, createdAt: 1 });
   }
-  insertAgent(directory, { host: hostIdentity(), id: "worker", spawnedBy: "orch-a", harnessId: "pi", cwd: "/repo", name: "worker", createdAt: 2 });
-  setAgentPlexer(directory, placeHere(directory, "worker"), "herdr");
-  setHandle(directory, placeHere(directory, "worker"), 10, "wF:p3");
+  insertAgent(directory, { host: TEST_HOST, id: "worker", spawnedBy: "orch-a", harnessId: "pi", cwd: "/repo", name: "worker", createdAt: 2 });
+  setAgentPlexer(directory, placeHere(TEST_HERE, directory, "worker"), "herdr");
+  setHandle(directory, placeHere(TEST_HERE, directory, "worker"), 10, "wF:p3");
   setSpace(directory, "worker", 10, "server");
   setTuning(directory, "worker", 10, { model: "openai-codex/gpt-5.6-luna", thinking: "high" });
   seedProcessInstance(directory, "worker", 10, runnerInstance("tok"));
@@ -105,7 +105,7 @@ describe("a transfer touches the lease and nothing else", () => {
     const statusBefore = statusBytes(directory);
     const deliveries: BridgeDelivery[] = [];
     const link: AgentLink = { takes: ["dispatch", "message", "answer", "model"], abort: null, reset: null, push: (delivery) => deliveries.push(delivery), close: () => undefined };
-    attachLink(directory, worker, link);
+    attachLink(TEST_HERE, directory, worker, link);
     links.push({ key: worker, link });
 
     handoffLease(directory, worker, "orch-a", "orch-b", 30);

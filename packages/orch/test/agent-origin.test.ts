@@ -1,6 +1,5 @@
 import { afterEach, describe, expect, test } from "bun:test";
 import { mintAgentId } from "../src/shared/agent-id.ts";
-import { hostIdentity } from "../src/hosts/identity.ts";
 import { registerSpawnedAgent } from "../src/store/spawn-registration.ts";
 import { agentById, originOf } from "../src/store/agent-rows.ts";
 import { closeAllStores } from "../src/store/connection.ts";
@@ -9,6 +8,7 @@ import { removeTempDir, tempOrchDir } from "./helpers/tempdir.ts";
 import type { OrchDir } from "../src/types/core.ts";
 import type { AgentOrigin } from "../src/types/host.ts";
 import type { SpawnRegistration } from "../src/protocol/shapes/spawn.ts";
+import { TEST_HERE, TEST_HOST } from "./helpers/host.ts";
 
 const dirs: OrchDir[] = [];
 
@@ -26,7 +26,7 @@ function freshDir(): OrchDir {
 function spawned(key: string, spawner: string | null, origin?: AgentOrigin): SpawnRegistration {
   return {
     form: "tui", key, harnessId: "pi", placed: false, cwd: "/tmp", project: null, name: key, model: "openai/gpt-5.6",
-    spawner, process: { host: hostIdentity().id, pid: process.pid, startToken: `origin-${key}` }, now: Date.now(),
+    spawner, process: { host: TEST_HOST.id, pid: process.pid, startToken: `origin-${key}` }, now: Date.now(),
     ...(origin === undefined ? {} : { origin }),
   };
 }
@@ -37,7 +37,7 @@ describe("agent origin", () => {
     const origin: AgentOrigin = { askedBy: testHost("origin-host").id, spawner: mintAgentId() };
     const key = mintAgentId();
 
-    registerSpawnedAgent(dir, spawned(key, null, origin));
+    registerSpawnedAgent(TEST_HERE, dir, spawned(key, null, origin));
 
     expect(originOf(dir, key)).toEqual(origin);
     expect(agentById(dir, key)?.spawnedBy ?? null).toBeNull();
@@ -50,9 +50,9 @@ describe("agent origin", () => {
     const child = mintAgentId();
     const grandchild = mintAgentId();
 
-    registerSpawnedAgent(dir, spawned(parent, null, origin));
-    registerSpawnedAgent(dir, spawned(child, parent));
-    registerSpawnedAgent(dir, spawned(grandchild, child));
+    registerSpawnedAgent(TEST_HERE, dir, spawned(parent, null, origin));
+    registerSpawnedAgent(TEST_HERE, dir, spawned(child, parent));
+    registerSpawnedAgent(TEST_HERE, dir, spawned(grandchild, child));
 
     expect(originOf(dir, child)).toEqual(origin);
     expect(originOf(dir, grandchild)).toEqual(origin);
@@ -63,8 +63,8 @@ describe("agent origin", () => {
     const parent = mintAgentId();
     const child = mintAgentId();
 
-    registerSpawnedAgent(dir, spawned(parent, null));
-    registerSpawnedAgent(dir, spawned(child, parent));
+    registerSpawnedAgent(TEST_HERE, dir, spawned(parent, null));
+    registerSpawnedAgent(TEST_HERE, dir, spawned(child, parent));
 
     expect(originOf(dir, parent)).toBeNull();
     expect(originOf(dir, child)).toBeNull();

@@ -1,4 +1,3 @@
-import { hostIdentity } from "../src/hosts/identity.ts";
 import { afterEach, describe, expect, test } from "bun:test";
 import { readFileSync } from "node:fs";
 import type { Readable } from "node:stream";
@@ -117,10 +116,10 @@ describe("a far orchd's peer methods", () => {
 /** An agent the far orchd runs, asked for by `origin`, whose one run settled with `result`. */
 function farAgentWithResult(far: FarOrchd, origin: AgentOrigin, result: string): string {
   const key = mintAgentId();
-  registerSpawnedAgent(far.orchDir, {
+  registerSpawnedAgent(far.state.services.here, far.orchDir, {
     now: Date.now(),
     form: "tui", key, harnessId: "pi", placed: false, cwd: far.orchDir, project: null, name: key, model: "test", spawner: null,
-    process: { host: hostIdentity().id, pid: process.pid, startToken: `far-${key}` },  origin,
+    process: { host: far.state.services.here.host.id, pid: process.pid, startToken: `far-${key}` },  origin,
   });
   upsertRun(far.orchDir, { dispatchId: `run-${key}`, agentKey: key, state: "done", startedAt: Date.now(), result });
   drainWrites(far.orchDir);

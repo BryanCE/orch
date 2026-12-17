@@ -6,6 +6,12 @@ import { errorMessage } from "../../src/util.ts";
 import { provenDaemonPid, terminateDaemon } from "../../src/daemon/client/process.ts";
 import { buildStore, reportStore } from "./build.ts";
 import { targetStoreDir } from "./store.ts";
+import { readHere } from "../../src/hosts/identity.ts";
+import { detectHost } from "../../src/host.ts";
+import { hostname } from "node:os";
+
+/** This machine, read once: this script is its own root. */
+const HERE = readHere(detectHost((name) => process.env[name]), hostname());
 
 // Total reset: keep a copy of the store, remove it, and rebuild it empty at the
 // current migration. This is the answer to a breaking schema change, and it
@@ -55,10 +61,10 @@ function restoreStore(copies: readonly StoreCopy[]): void {
 
 // One guard for every rebuild of this store, wherever it is asked from: a slave
 // never rebuilds it at all, and nobody rebuilds it under a live worker.
-const holders = livePresenceHolders(ORCH_DIR);
+const holders = livePresenceHolders(HERE, ORCH_DIR);
 if (!isDryRun) {
   try {
-    assertStoreRecreatable((name) => process.env[name], ORCH_DIR);
+    assertStoreRecreatable(HERE, (name) => process.env[name], ORCH_DIR);
   } catch (error: unknown) {
     process.stderr.write(`${errorMessage(error)}\n`);
     process.exit(1);

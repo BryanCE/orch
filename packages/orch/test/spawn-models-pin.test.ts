@@ -10,6 +10,7 @@ import { stubRpcHandlers } from "./helpers/rpc-handlers.ts";
 import { recordingLogger } from "./helpers/logger.ts";
 import { removeTempDir, tempOrchDir } from "./helpers/tempdir.ts";
 import { testServices } from "./helpers/services.ts";
+import { TEST_HERE } from "./helpers/host.ts";
 
 const dirs: OrchDir[] = [];
 const servers: RpcServer[] = [];
@@ -23,7 +24,7 @@ afterEach(async () => {
 async function pinServer(reached: boolean, calls: string[], sets: ParamsOf<"set-model">[], waits: ParamsOf<"agent-wait">[]): Promise<OrchDir> {
   const dir = tempOrchDir("orch-spawn-pin-");
   dirs.push(dir);
-  servers.push(await startRpcServer(dir, stubRpcHandlers({
+  servers.push(await startRpcServer(TEST_HERE, dir, stubRpcHandlers({
     "agent-wait": (params) => {
       calls.push("agent-wait");
       waits.push(params);

@@ -18,6 +18,7 @@ import type { LocalProcess } from "../../../types/process.ts";
 import type { HostedProcess } from "../../../protocol/shapes/caller.ts";
 import type { RpcRequestContext } from "../../../types/daemon.ts";
 import type { ParamsOf, ResultOf } from "../../../protocol/methods.ts";
+import type { Here } from "../../../protocol/shapes/host.ts";
 
 export function requirePeer(context: RpcRequestContext): HostId {
   if (context.peer === undefined) throw new RpcError("IDENTITY_REQUIRED", "only a linked host's orchd may ask this");
@@ -33,23 +34,23 @@ export function requireOriginPeer(directory: OrchDir, context: RpcRequestContext
 
 /** A process a peer asked about, as the OS here sees it: one on the host this orchd greets
  *  peers as, or on another side of this same box. */
-function processHere(process: HostedProcess, here: HostIdentity): LocalProcess {
-  if (process.host === here.id) return observedHere(process.pid, process.startToken);
-  const local = localProcessOf(process);
-  if (local === null) throw new Error(`process ${process.pid} is recorded on host ${process.host}, not on ${here.name}`);
+function processHere(here: Here, process: HostedProcess): LocalProcess {
+  if (process.host === here.host.id) return observedHere(process.pid, process.startToken);
+  const local = localProcessOf(here, process);
+  if (local === null) throw new Error(`process ${process.pid} is recorded on host ${process.host}, not on ${here.host.name}`);
   return local;
 }
 
 /** The peer methods, answering as `here`: the host this orchd greets its peers as. */
-export function peerHandlers(here: () => HostIdentity, reader: AgentReader): { readonly "peer-alive": RpcHandler<"peer-alive">; readonly "peer-read": RpcHandler<"peer-read">; readonly "peer-questions": RpcHandler<"peer-questions"> } {
+export function peerHandlers(here: Here, reader: AgentReader): { readonly "peer-alive": RpcHandler<"peer-alive">; readonly "peer-read": RpcHandler<"peer-read">; readonly "peer-questions": RpcHandler<"peer-questions"> } {
   return {
     "peer-alive": (params: ParamsOf<"peer-alive">, _emit, context): ResultOf<"peer-alive"> => {
       requirePeer(context);
-      return { alive: params.processes.map((process) => recordedInstanceIsLive(processHere(process, here()))) };
+      return { alive: params.processes.map((process) => recordedInstanceIsLive(processHere(here, process))) };
     },
     "peer-read": (params: ParamsOf<"peer-read">, _emit, context): Promise<ResultOf<"peer-read">> => {
       requireOriginPeer(reader.orchDir, context, params.key);
-      return readAgent(reader, placeHere(reader.orchDir, params.key), params.read);
+      return readAgent(here, reader, placeHere(here, reader.orchDir, params.key), params.read);
     },
     "peer-questions": (_params: ParamsOf<"peer-questions">, _emit, context): ResultOf<"peer-questions"> => {
       const peer = requirePeer(context);

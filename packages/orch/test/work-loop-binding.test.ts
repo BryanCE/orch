@@ -12,6 +12,7 @@ import type { NotifyEvent } from "../src/protocol/notify.ts";
 import { sql } from "drizzle-orm";
 import { testDaemonServices } from "./helpers/services.ts";
 import type { OrchDir } from "../src/types/core.ts";
+import { TEST_HERE } from "./helpers/host.ts";
 function claimedTask(): TaskRec {
   return {
     id: "t1", text: "x", opts: {}, enqueuedBy: "orch", scopeAgentId: null,
@@ -75,7 +76,7 @@ describe("Cq4: results go to the enqueuer, not the runner", () => {
     };
     const { logger, records } = recordingLogger();
     const services = testDaemonServices({ orchDir: dir, settings: {} });
-    await runWorkLoop({
+    await runWorkLoop(TEST_HERE, {
       now: Date.now,
       logger,
       orchDir: dir,
@@ -100,7 +101,7 @@ describe("Cq4: results go to the enqueuer, not the runner", () => {
     const published: NotifyEvent[] = [];
     try {
       const task = addTask(dir, Date.now(), "cross-pack result", {}, "enq");
-      await runWorkLoop({
+      await runWorkLoop(TEST_HERE, {
     now: Date.now,
     logger: testLogger,
         orchDir: dir,
@@ -136,7 +137,7 @@ describe("a pushed task stays with its agent", () => {
     const services = testDaemonServices({ orchDir: dir, settings: {} });
     const first = addTask(dir, Date.now(), "first", {}, "enq");
     const second = addTask(dir, Date.now(), "second", {}, "enq");
-    const pass = () => runWorkLoop({
+    const pass = () => runWorkLoop(TEST_HERE, {
       now: Date.now,
       logger: testLogger, orchDir: dir, wake: createWakeSignal(), tickMs: () => 10, once: true, json: true,
       settings: services.settings, settingsFor: services.settingsFor, deliver: () => Promise.resolve("queued"),
@@ -154,7 +155,7 @@ describe("a pushed task stays with its agent", () => {
     const services = testDaemonServices({ orchDir: dir, settings: {} });
     const task = addTask(dir, Date.now(), "the work", {}, "enq");
     const delivered: { key: string; text: string; id: string }[] = [];
-    await runWorkLoop({
+    await runWorkLoop(TEST_HERE, {
       now: Date.now,
       logger: testLogger, orchDir: dir, wake: createWakeSignal(), tickMs: () => 10, once: true, json: true,
       settings: services.settings, settingsFor: services.settingsFor,

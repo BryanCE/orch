@@ -6,6 +6,7 @@ import { peerView } from "../../src/daemon/server/peer-view.ts";
 import type { PeerView } from "../../src/protocol/shapes/fleet.ts";
 import type { DaemonLink } from "../../src/types/agent.ts";
 import type { ParamsOf, ResultOf, RpcMethod } from "../../src/protocol/methods.ts";
+import { TEST_HERE } from "./host.ts";
 
 type AskHandlers = Partial<{ [M in RpcMethod]: (params: ParamsOf<M>) => ResultOf<M> }>;
 
@@ -22,7 +23,7 @@ export function daemonClientForPeers(directory: OrchDir, keys: string[]): Daemon
   return {
     ...stubDaemonLink(),
     ask: askFrom({
-      "peer-view": (params) => peerView(
+      "peer-view": (params) => peerView(TEST_HERE, 
         directory,
         params.ownKey,
         (params.keys ?? []).length ? params.keys ?? [] : keys,

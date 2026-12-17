@@ -21,7 +21,6 @@ import type { LinkedHost } from "../src/types/process.ts";
 import type { OrchDir } from "../src/types/core.ts";
 import { testHost, hosted } from "./helpers/host.ts";
 import { hostIdFrom } from "../src/host.ts";
-import { hostIdentity } from "../src/hosts/identity.ts";
 import { upsertRun } from "../src/store/run-rows.ts";
 import { drainWrites } from "../src/store/connection.ts";
 import { readAgentAnywhere } from "../src/daemon/server/handlers/host.ts";
@@ -38,6 +37,7 @@ import { acquireLease, currentLease } from "../src/store/lease-rows.ts";
 import { stampGovernance } from "../src/daemon/server/governance.ts";
 import { operatorCaller } from "./helpers/agent.ts";
 import { rejection } from "./helpers/rejection.ts";
+import { TEST_HERE, TEST_HOST } from "./helpers/host.ts";
 
 const dirs: OrchDir[] = [];
 /** Directories that are not this machine's orch dir: far hosts', and a stand-in orchd's. */
@@ -96,7 +96,7 @@ function hostLinks(spawn: LinkSpawner, events: HostEventSink = () => undefined, 
   const orchDir = tempOrchDir("orch-host-link-");
   dirs.push(orchDir);
   const services = testServices({ orchDir, settings: { hosts: { box: { dest: "box" } }, links: { request_timeout_ms: 500, ...linkSettings } } });
-  const made = new HostLinks({ orchDir, settings: () => services.settings.current(), logger: services.logger, spawn, events, agents, changed });
+  const made = new HostLinks({ here: TEST_HERE, orchDir, settings: () => services.settings.current(), logger: services.logger, spawn, events, agents, changed });
   links.push(made);
   return made;
 }
@@ -166,10 +166,10 @@ describe("a link to another host", () => {
 function farAgent(far: FarOrchd, origin: AgentOrigin | null, live = false): string {
   const key = mintAgentId();
   const startToken = live ? processStartToken(process.pid) ?? null : `far-${key}`;
-  registerSpawnedAgent(far.orchDir, {
+  registerSpawnedAgent(far.state.services.here, far.orchDir, {
     now: Date.now(),
     form: "tui", key, harnessId: "pi", placed: false, cwd: "/tmp", project: null, name: key, model: "openai/gpt-5.6", spawner: null,
-    process: { host: hostIdentity().id, pid: process.pid, startToken },
+    process: { host: far.state.services.here.host.id, pid: process.pid, startToken },
     ...(origin === null ? {} : { origin }),
   });
   return key;
@@ -178,7 +178,7 @@ function farAgent(far: FarOrchd, origin: AgentOrigin | null, live = false): stri
 type Transition = Extract<NotifyEvent, { type: "transition" }>;
 
 function transition(key: string, oldState: Transition["oldState"], newState: Transition["newState"]): Transition {
-  return { host: hostIdentity(), type: "transition", key, ts: new Date().toISOString(), agent: key, tab: null, model: null, oldState, newState };
+  return { host: TEST_HOST, type: "transition", key, ts: new Date().toISOString(), agent: key, tab: null, model: null, oldState, newState };
 }
 
 /** Resolves once `count` events have arrived. */
@@ -276,7 +276,7 @@ describe("events over a link", () => {
   test("a first link reloads the state of this host's agents there, then follows their events, and only theirs", async () => {
     const far = await startFarOrchd(greeting("far-5"));
     fars.push(far);
-    const mine = farAgent(far, { askedBy: hostIdentity().id, spawner: null });
+    const mine = farAgent(far, { askedBy: TEST_HOST.id, spawner: null });
     const another = farAgent(far, { askedBy: hostIdFrom("another-origin"), spawner: null });
     const theirs = farAgent(far, null);
     const { followed, link } = follow(far);
@@ -300,7 +300,7 @@ describe("events over a link", () => {
   test("a dropped link resumes right after the last event taken: what it missed comes once, and nothing is reloaded", async () => {
     const far = await startFarOrchd(greeting("far-6"));
     fars.push(far);
-    const mine = farAgent(far, { askedBy: hostIdentity().id, spawner: null });
+    const mine = farAgent(far, { askedBy: TEST_HOST.id, spawner: null });
     const { followed, link } = follow(far);
     await link.connect();
     await settled(() => followed.reloads.length === 1);
@@ -321,7 +321,7 @@ describe("events over a link", () => {
   test("a place read from a store the far host has since replaced is dropped: the far orchd demands a reload, and the place moves back", async () => {
     const far = await startFarOrchd(greeting("far-7"));
     fars.push(far);
-    const mine = farAgent(far, { askedBy: hostIdentity().id, spawner: null });
+    const mine = farAgent(far, { askedBy: TEST_HOST.id, spawner: null });
     const { followed, link } = follow(far);
     await link.connect();
     await settled(() => followed.reloads.length === 1);
@@ -347,7 +347,7 @@ describe("events over a link", () => {
   test("a place older than links.resume_max_age_ms is not resumed from: the state is reloaded", async () => {
     const far = await startFarOrchd(greeting("far-8"));
     fars.push(far);
-    const mine = farAgent(far, { askedBy: hostIdentity().id, spawner: null });
+    const mine = farAgent(far, { askedBy: TEST_HOST.id, spawner: null });
     const { followed, link } = follow(far, { resume_max_age_ms: 1 });
     await link.connect();
     await settled(() => followed.reloads.length === 1);
@@ -504,7 +504,7 @@ describe("reading an agent wherever it runs", () => {
   test("an agent on a linked host is read from that host's store, and the answer names the host", async () => {
     const far = await startFarOrchd(greeting("far-7"));
     fars.push(far);
-    const key = farAgent(far, { askedBy: hostIdentity().id, spawner: null });
+    const key = farAgent(far, { askedBy: TEST_HOST.id, spawner: null });
     upsertRun(far.orchDir, { dispatchId: `run-${key}`, agentKey: key, state: "done", startedAt: Date.now(), result: "read over the link" });
     drainWrites(far.orchDir);
     const near = await nearDriving(far, key);
@@ -525,7 +525,7 @@ describe("driving an agent wherever it runs", () => {
   test("a dispatch to an agent on a linked host is delivered by that host's orchd, and nothing is queued here", async () => {
     const far = await startFarOrchd(greeting("far-8"));
     fars.push(far);
-    const key = farAgent(far, { askedBy: hostIdentity().id, spawner: null }, true);
+    const key = farAgent(far, { askedBy: TEST_HOST.id, spawner: null }, true);
     const near = await nearDriving(far, key);
     const answer = await dispatch(near.state, { target: key, text: "do the far thing" });
     expect(answer.accepted).toBe(true);
@@ -540,11 +540,11 @@ describe("driving an agent wherever it runs", () => {
     otherDirs.push(cwd);
     writeProjectSettingsFixture(cwd, { workers: { verify_commands: ["far-check"] } });
     const key = mintAgentId();
-    registerSpawnedAgent(far.orchDir, {
+    registerSpawnedAgent(TEST_HERE, far.orchDir, {
       now: Date.now(),
       form: "tui", key, harnessId: "pi", placed: false, cwd, project: null, name: key, model: "openai/gpt-5.6", spawner: null,
-      process: { host: hostIdentity().id, pid: process.pid, startToken: processStartToken(process.pid) ?? null },
-      origin: { askedBy: hostIdentity().id, spawner: null },
+      process: { host: TEST_HOST.id, pid: process.pid, startToken: processStartToken(process.pid) ?? null },
+      origin: { askedBy: TEST_HOST.id, spawner: null },
     });
     const near = await nearDriving(far, key);
     const answer = await dispatch(near.state, { target: key, text: "do the far thing", worker: { harness: "pi", context: { maySpawn: false } } });
@@ -558,7 +558,7 @@ describe("driving an agent wherever it runs", () => {
   test("closing an agent on a linked host closes it there, then records the ending here", async () => {
     const far = await startFarOrchd(greeting("far-9"));
     fars.push(far);
-    const key = farAgent(far, { askedBy: hostIdentity().id, spawner: null });
+    const key = farAgent(far, { askedBy: TEST_HOST.id, spawner: null });
     const near = await nearDriving(far, key);
     // The recorded start token is not this process's, so nothing is signalled: the agent is gone.
     expect(await closeAnywhere(near.state, { key })).toEqual({ outcome: "gone" });
@@ -569,12 +569,12 @@ describe("driving an agent wherever it runs", () => {
   test("abort reaches an agent on a linked host past a live foreign lease: kill verbs are never gated", async () => {
     const far = await startFarOrchd(greeting("far-10"));
     fars.push(far);
-    const key = farAgent(far, { askedBy: hostIdentity().id, spawner: null });
+    const key = farAgent(far, { askedBy: TEST_HOST.id, spawner: null });
     const near = await nearDriving(far, key);
-    registerSpawnedAgent(near.orchDir, {
+    registerSpawnedAgent(TEST_HERE, near.orchDir, {
       now: Date.now(),
       form: "tui", key: "foreign-orch", harnessId: "pi", placed: false, cwd: "/tmp", project: null, name: "foreign-orch", model: "openai/gpt-5.6", spawner: null,
-      process: { host: hostIdentity().id, pid: process.pid, startToken: processStartToken(process.pid) ?? null }, 
+      process: { host: TEST_HOST.id, pid: process.pid, startToken: processStartToken(process.pid) ?? null }, 
     });
     acquireLease(near.orchDir, key, "foreign-orch", Date.now());
     const aborted = await abortAnywhere(near.state, { target: key, actor: "someone-else" });
@@ -586,7 +586,7 @@ describe("driving an agent wherever it runs", () => {
   test("a lifecycle target on a linked host resolves to that host by name, never to a pane here", async () => {
     const far = await startFarOrchd(greeting("far-12"));
     fars.push(far);
-    const key = farAgent(far, { askedBy: hostIdentity().id, spawner: null });
+    const key = farAgent(far, { askedBy: TEST_HOST.id, spawner: null });
     const near = await nearDriving(far, key);
     expect((await resolveLifecycleEntity(near.state, { caller: operatorCaller(near.orchDir), target: key })).place).toEqual({ kind: "host", host: "box" });
   });
@@ -594,7 +594,7 @@ describe("driving an agent wherever it runs", () => {
   test("renaming an agent on a linked host renames it in both stores, and its host answers for the border", async () => {
     const far = await startFarOrchd(greeting("far-13"));
     fars.push(far);
-    const key = farAgent(far, { askedBy: hostIdentity().id, spawner: null });
+    const key = farAgent(far, { askedBy: TEST_HOST.id, spawner: null });
     const near = await nearDriving(far, key);
     expect(await rename(near.state, { target: key, name: "far-renamed" })).toEqual({ id: key, name: "far-renamed", chrome: "none", chromeError: null });
     expect(agentView(far.orchDir, key)?.name).toBe("far-renamed");
@@ -604,7 +604,7 @@ describe("driving an agent wherever it runs", () => {
   test("clearing the session of an agent on a linked host is that host's orchd's clear, with its own refusal", async () => {
     const far = await startFarOrchd(greeting("far-14"));
     fars.push(far);
-    const key = farAgent(far, { askedBy: hostIdentity().id, spawner: null });
+    const key = farAgent(far, { askedBy: TEST_HOST.id, spawner: null });
     const near = await nearDriving(far, key);
     // The far agent sits in no pane, so the far orchd's own lifecycle code refuses the reset,
     // and the refusal names the host that gave it.
@@ -614,7 +614,7 @@ describe("driving an agent wherever it runs", () => {
   test("an agent on a host orch has no link to refuses a drive by name, and nothing is queued here", async () => {
     const far = await startFarOrchd(greeting("far-11"));
     fars.push(far);
-    const near = await nearDriving(far, farAgent(far, { askedBy: hostIdentity().id, spawner: null }));
+    const near = await nearDriving(far, farAgent(far, { askedBy: TEST_HOST.id, spawner: null }));
     const key = mintAgentId();
     registerHostedAgent(near.orchDir, {
       now: Date.now(),
@@ -627,7 +627,7 @@ describe("driving an agent wherever it runs", () => {
   test("a question an agent on a linked host asks is listed here, read from that host's store", async () => {
     const far = await startFarOrchd(greeting("far-12"));
     fars.push(far);
-    const key = farAgent(far, { askedBy: hostIdentity().id, spawner: null });
+    const key = farAgent(far, { askedBy: TEST_HOST.id, spawner: null });
     const near = await nearDriving(far, key);
     recordQuestion(far.orchDir, { id: "q-far", agentId: key, question: "which branch?", askedAt: 5, options: [], supersede: true });
     const { questions } = await listPendingQuestions(near.state, { caller: operatorCaller(near.orchDir) });
@@ -641,7 +641,7 @@ describe("driving an agent wherever it runs", () => {
   test("a message naming a question on an agent on a linked host is that host's orchd's refusal, with its own text", async () => {
     const far = await startFarOrchd(greeting("far-13"));
     fars.push(far);
-    const key = farAgent(far, { askedBy: hostIdentity().id, spawner: null });
+    const key = farAgent(far, { askedBy: TEST_HOST.id, spawner: null });
     const near = await nearDriving(far, key);
     // Nothing is pending in the far store, so the far orchd refuses the question id, and the refusal names the host.
     const sent = { target: key, text: "main", questionId: "q-none", caller: operatorCaller(near.orchDir) };

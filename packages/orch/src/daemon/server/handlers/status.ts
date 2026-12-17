@@ -3,7 +3,6 @@
 // the agent's environment, its reports and its run, so its row's live facts are the ones a
 // caller here reads; this store's reference row keeps who asked for it and who holds it.
 import { fleetStatus, type DaemonState } from "../state.ts";
-import { hostIdentity } from "../../../hosts/identity.ts";
 import { originOf } from "../../../store/agent-rows.ts";
 import { linkedHosts } from "../../../store/host-rows.ts";
 import { requirePeer } from "./peer.ts";
@@ -35,7 +34,7 @@ function hostFacts(row: StatusRow): HostFacts {
 /** The rows of the agents a linked host runs for this one, by agent, from each host whose
  *  link is up. A host that cannot answer now leaves its rows as this store has them. */
 async function hostRows(state: DaemonState, rows: readonly StatusRow[]): Promise<ReadonlyMap<string, StatusRow>> {
-  const here = hostIdentity().id;
+  const here = state.services.here.host.id;
   const linked = linkedHosts(state.directory);
   const asked = new Set<HostId>(rows.filter((row) => row.host.id !== here && row.hostOffline === undefined).map((row) => row.host.id));
   const answers = await Promise.all([...asked].map(async (hostId) => {

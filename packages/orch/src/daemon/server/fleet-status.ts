@@ -15,6 +15,7 @@ import type { OrchSettings } from "../../types/settings.ts";
 import type { AgentView } from "../../protocol/shapes/fleet.ts";
 import type { OrchDir } from "../../types/core.ts";
 import type { FleetStatus } from "../../protocol/shapes/fleet.ts";
+import type { Here } from "../../protocol/shapes/host.ts";
 
 interface FleetStatusOptions {
   /** Lease facts already read by the caller; read here when absent. */
@@ -29,13 +30,13 @@ interface FleetStatusOptions {
 /** Each agent row's open process, read once on the first row that has one, so a fleet with no rows opens no store.
  *  Only an agent here has a process here; one on another host is placed by that host, and
  *  carries whether that host's link is down. */
-function processLookup(directory: OrchDir, views: ReadonlyMap<string, AgentView>): (agentId: string) => RowProcess | undefined {
+function processLookup(here: Here, directory: OrchDir, views: ReadonlyMap<string, AgentView>): (agentId: string) => RowProcess | undefined {
   let processes: ReadonlyMap<string, StoredProcess> | undefined;
   let linked: ReadonlyMap<HostId, LinkedHost> | undefined;
   return (agentId) => {
     if (!views.has(agentId)) return undefined;
     linked ??= linkedHosts(directory);
-    const place = placeAgentIfAny(directory, agentId, linked);
+    const place = placeAgentIfAny(here, directory, agentId, linked);
     if (place === null) return undefined;
     if (place.kind !== "here") return { pid: null, offline: hostOffline(directory, hostOfPlace(place)) };
     processes ??= currentProcesses(directory);
@@ -43,14 +44,14 @@ function processLookup(directory: OrchDir, views: ReadonlyMap<string, AgentView>
   };
 }
 
-export async function buildFleetStatus(settings: OrchSettings, options: FleetStatusOptions): Promise<FleetStatus> {
+export async function buildFleetStatus(here: Here, settings: OrchSettings, options: FleetStatusOptions): Promise<FleetStatus> {
   const directory = options.directory;
   const fleet = agentViewIndex(directory);
   const views = liveViews(fleet);
-  const leaseFacts = options.leaseFacts ?? fleetLeaseFacts(directory, fleet);
-  const processOf = processLookup(directory, views);
+  const leaseFacts = options.leaseFacts ?? fleetLeaseFacts(here, directory, fleet);
+  const processOf = processLookup(here, directory, views);
   options.onPhase?.("index");
-  const entities = sortEntities(await buildEntities(directory, settings));
+  const entities = sortEntities(await buildEntities(here, directory, settings));
   options.onPhase?.("entities");
   const asking = askingHostNames(directory);
   const rows = entities.map((entity) => statusRowFromEntity(entity, views, leaseFacts, (id) => pendingQuestion(directory, id)?.question, processOf, (id) => asking.get(id) ?? null, directory, options.caller));

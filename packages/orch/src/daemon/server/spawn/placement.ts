@@ -5,7 +5,6 @@ import { headlessBackend, resolveBackend } from "../../../backends/registry.ts";
 import { nextTilePlacement } from "../../../backends/tiling.ts";
 import { createAgentWorktree, discardFreshWorktree, type WorktreeIntent } from "../../../worktrees/agent.ts";
 import { errorMessage } from "../../../util.ts";
-import { hostIdentity } from "../../../hosts/identity.ts";
 import { SpawnRefusalError } from "../../../refusal.ts";
 import { LAUNCH_ENV } from "../../../identity/launch.ts";
 import { registerSpawnedAgent } from "../../../store/spawn-registration.ts";
@@ -27,6 +26,7 @@ import { resolveAdapterOrDie } from "./models.ts";
 import type { HomeSubject } from "../../../types/backend.ts";
 import type { AgentWorktree } from "../../../types/worktree.ts";
 import { localAgentPlan, type LocalSpawnAgentPlan, type SpawnSettings } from "./plan.ts";
+import type { Here } from "../../../protocol/shapes/host.ts";
 
 /** Lines a spawn reports to whoever asked for it, in the order they happened: warnings about an
  *  agent that did not come up, and why a launch went headless. */
@@ -133,9 +133,9 @@ function spawnOptsOf(orchDir: OrchDir, spec: TabSpawnSpec, key: string, env: Rea
   };
 }
 
-async function launchSpawnBackend(spec: TabSpawnSpec, opts: BackendSpawnOpts, place: BackendHandle | undefined): Promise<BackendHandle> {
+async function launchSpawnBackend(here: Here, spec: TabSpawnSpec, opts: BackendSpawnOpts, place: BackendHandle | undefined): Promise<BackendHandle> {
   try {
-    return await spec.backend.spawn(spec.adapter, { ...opts, intoHandle: place });
+    return await spec.backend.spawn(spec.adapter, { ...opts, intoHandle: place }, here);
   } catch (error: unknown) {
     if ((spec.placement !== undefined || spec.intoHandle !== undefined) && spec.backend.placement) {
       if (place !== undefined) {
@@ -148,12 +148,12 @@ async function launchSpawnBackend(spec: TabSpawnSpec, opts: BackendSpawnOpts, pl
 
 async function registerSpawnedTabAgent(services: DaemonContext, spec: TabSpawnSpec, key: string, handle: BackendHandle, thinking: NonNullable<TabSpawnSpec["thinking"]>): Promise<CreatedAgent> {
   // The pane opened on this machine, so its process runs on this host.
-  const process = { ...await spec.backend.process.running(handle), host: hostIdentity().id };
+  const process = { ...await spec.backend.process.running(handle), host: services.here.host.id };
   // ONE writer for one record (2.1). This states every axis the agent has —
   // harness, plexer, handle, space, model, worktree, holder, process — because a
   // second writer filling in the rest is how the two came to disagree about
   // which record was authoritative.
-  registerSpawnedAgent(services.orchDir, {
+  registerSpawnedAgent(services.here, services.orchDir, {
     form: spec.form,
     extension: spec.launch.extension,
     key, harnessId: spec.adapterId, backendId: spec.backend.id, placed: spec.backend.placementInventory !== null,
@@ -173,7 +173,7 @@ async function registerSpawnedTabAgent(services: DaemonContext, spec: TabSpawnSp
 
 export async function spawnOneIntoTab(services: DaemonContext, spec: TabSpawnSpec): Promise<CreatedAgent> {
   const orchDir = services.orchDir;
-  const { views, presence } = liveFleet(orchDir);
+  const { views, presence } = liveFleet(services.here, orchDir);
   assertNameFree(views, presence, spec.name, spec.space);
   const key = spec.key ?? mintAgentId();
   const env = spec.env ?? spawnEnv(orchDir, key, spec.adapter, spec.form, spec.launch);
@@ -184,7 +184,7 @@ export async function spawnOneIntoTab(services: DaemonContext, spec: TabSpawnSpe
   try {
     const launchEnv = terminal === null ? env : { ...env, ...terminal.env };
     const place = await resolveSpawnPlace(spec, launchEnv);
-    handle = await launchSpawnBackend(spec, { ...spawnOptsOf(orchDir, spec, key, launchEnv, thinking), ...(terminal === null ? {} : { program: terminal.program }) }, place);
+    handle = await launchSpawnBackend(services.here, spec, { ...spawnOptsOf(orchDir, spec, key, launchEnv, thinking), ...(terminal === null ? {} : { program: terminal.program }) }, place);
   } catch (error: unknown) {
     terminal?.abandon();
     throw error;

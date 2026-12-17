@@ -3,7 +3,6 @@ import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import { readAgent } from "../src/agent/read.ts";
 import { appendSessionEntries, parseSessionLog } from "../src/agent/session-log.ts";
-import { hostIdentity } from "../src/hosts/identity.ts";
 import { recordAgentStatus } from "../src/presence/store.ts";
 import { placeHere } from "../src/process-place.ts";
 import { mintAgentId } from "../src/shared/agent-id.ts";
@@ -16,6 +15,7 @@ import type { FormId } from "../src/types/form.ts";
 import type { SpawnRegistration } from "../src/protocol/shapes/spawn.ts";
 import { recordingLogger } from "./helpers/logger.ts";
 import { removeTempDir, tempOrchDir } from "./helpers/tempdir.ts";
+import { TEST_HERE, TEST_HOST } from "./helpers/host.ts";
 
 const dirs: OrchDir[] = [];
 afterEach(() => {
@@ -63,26 +63,26 @@ describe("orchd session logs", () => {
     const registration: SpawnRegistration & { readonly form: FormId } = {
       key, harnessId: "pi", placed: false, cwd: orchDir, project: null, name: "reader", model: "test", spawner: null,
       form: "acp",
-      process: { host: hostIdentity().id, pid: process.pid, startToken: `session-log-${key}` },
+      process: { host: TEST_HOST.id, pid: process.pid, startToken: `session-log-${key}` },
     };
-    registerSpawnedAgent(orchDir, registration);
+    registerSpawnedAgent(TEST_HERE, orchDir, registration);
     setForm(orchDir, key, Date.now(), registration.form);
-    const agent = placeHere(orchDir, key);
+    const agent = placeHere(TEST_HERE, orchDir, key);
     const path = join(orchDir, "transcript", "session.jsonl");
     appendSessionEntries(path, entries);
-    recordAgentStatus(orchDir, agent, { state: "done", sessionPath: path }, Date.now());
+    recordAgentStatus(TEST_HERE, orchDir, agent, { state: "done", sessionPath: path }, Date.now());
     const reader = { orchDir, logger: recordingLogger().logger, held: () => ({ has: () => false, text: () => "" }) };
 
-    expect(readAgent(reader, agent, { kind: "session" })).toMatchObject({
+    expect(readAgent(TEST_HERE, reader, agent, { kind: "session" })).toMatchObject({
       kind: "session", lookup: { kind: "found", sessionPath: path, view: { entries } },
     });
-    expect(readAgent(reader, agent, { kind: "tail", lines: entries.length })).toMatchObject({
+    expect(readAgent(TEST_HERE, reader, agent, { kind: "tail", lines: entries.length })).toMatchObject({
       kind: "tail", lookup: { kind: "found", sessionPath: path, view: { entries } },
     });
-    expect(readAgent(reader, agent, { kind: "tail", lines: 1 })).toMatchObject({
+    expect(readAgent(TEST_HERE, reader, agent, { kind: "tail", lines: 1 })).toMatchObject({
       kind: "tail", lookup: { kind: "found", view: { entries: entries.slice(-1) } },
     });
-    expect(readAgent(reader, agent, { kind: "result" })).toMatchObject({
+    expect(readAgent(TEST_HERE, reader, agent, { kind: "result" })).toMatchObject({
       kind: "result", lookup: { kind: "found", source: "session", payload: { text: "files inspected", task: "inspect the files" } },
     });
   });

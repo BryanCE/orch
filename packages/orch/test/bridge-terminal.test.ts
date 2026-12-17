@@ -12,6 +12,7 @@ import { stubDaemonLink } from "./helpers/daemon-client.ts";
 import { seedAgent } from "./helpers/agent.ts";
 import type { DaemonLink, HarnessApi, HarnessContext, HarnessEventHandler } from "../src/types/agent.ts";
 import { testServices } from "./helpers/services.ts";
+import { TEST_HERE } from "./helpers/host.ts";
 
 interface FakeHarness extends HarnessApi {
   fire(name: string, event?: unknown, context?: HarnessContext): void;
@@ -62,7 +63,7 @@ function fakeDaemonLink(orchDir: OrchDir): DaemonLink {
   return {
     ...client,
     reportStatus: (agentKey, patch) => {
-      recordAgentStatus(orchDir, placeHere(orchDir, agentKey), patch, Date.now());
+      recordAgentStatus(TEST_HERE, orchDir, placeHere(TEST_HERE, orchDir, agentKey), patch, Date.now());
       return Promise.resolve(true);
     },
     reportResult: (agentKey, result) => {

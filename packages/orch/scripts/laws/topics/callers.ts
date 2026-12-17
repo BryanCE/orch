@@ -1,7 +1,6 @@
 /** Facts about src/policy/caller.ts: callerKindOf over every credential shape. For each row the
  *  store can hold for the caller's process there is one fresh store, written by the real writers;
  *  in it, every launch id and session token the credential can carry. */
-import { hostIdentity } from "../../../src/hosts/identity.ts";
 import { OPERATOR_HARNESS_ID } from "../../../src/identity/operator.ts";
 import { callerKindOf, type CallerKind } from "../../../src/policy/caller.ts";
 import { processStartToken } from "../../../src/process-identity.ts";
@@ -13,6 +12,7 @@ import type { OrchDir } from "../../../src/types/core.ts";
 import type { CallerCredential } from "../../../src/protocol/shapes/caller.ts";
 import { removeTempDir, tempOrchDir } from "../../../test/helpers/tempdir.ts";
 import { bendDef, bendList, type FactsFile } from "../bend.ts";
+import { TEST_HERE, TEST_HOST } from "../../../test/helpers/host.ts";
 
 const LAUNCHES = ["none", "claimed", "unclaimed", "unknown"] as const;
 type Launch = (typeof LAUNCHES)[number];
@@ -52,13 +52,13 @@ function startToken(): string {
 /** Give the caller's process the row `shape` names, through the writer that files that row. */
 function fileProcess(dir: OrchDir, shape: ProcessRow): void {
   const now = Date.now();
-  const caller = { pid: process.pid, startToken: startToken(), cwd: process.cwd(), host: hostIdentity(), now };
+  const caller = { pid: process.pid, startToken: startToken(), cwd: process.cwd(), host: TEST_HOST, now };
   if (shape === "operator") getOrCreateSessionAgent(dir, { ...caller, sessionToken: null, harnessId: OPERATOR_HARNESS_ID, label: "operator" });
   if (shape === "session") getOrCreateSessionAgent(dir, { ...caller, sessionToken: PROCESS_TOKEN, harnessId: HARNESS, label: "session" });
   if (shape === "agent") {
     const id = mintAgentId();
-    insertAgent(dir, { host: hostIdentity(), id, harnessId: HARNESS, cwd: process.cwd(), name: "agent", createdAt: now });
-    const here = hereAgentIfAny(dir, id);
+    insertAgent(dir, { host: TEST_HOST, id, harnessId: HARNESS, cwd: process.cwd(), name: "agent", createdAt: now });
+    const here = hereAgentIfAny(TEST_HERE, dir, id);
     if (here === null) throw new Error(`agent ${id} does not run here`);
     recordProcess(dir, here, now, { pid: process.pid, startToken: startToken() });
   }
@@ -70,8 +70,8 @@ function seed(shape: ProcessRow): Seeded {
   ensureHarness(dir, HARNESS, HARNESS, now);
   const claimed = mintAgentId();
   const unclaimed = mintAgentId();
-  insertAgent(dir, { host: hostIdentity(), id: claimed, harnessId: HARNESS, cwd: process.cwd(), name: "claimed", createdAt: now });
-  insertAgent(dir, { host: hostIdentity(), id: unclaimed, harnessId: HARNESS, cwd: process.cwd(), name: "unclaimed", createdAt: now });
+  insertAgent(dir, { host: TEST_HOST, id: claimed, harnessId: HARNESS, cwd: process.cwd(), name: "claimed", createdAt: now });
+  insertAgent(dir, { host: TEST_HOST, id: unclaimed, harnessId: HARNESS, cwd: process.cwd(), name: "unclaimed", createdAt: now });
   if (claimAgent(dir, claimed, OWN_TOKEN, now).kind !== "stamped") throw new Error("the claim was refused");
   fileProcess(dir, shape);
   return { dir, claimed, unclaimed };
@@ -92,7 +92,7 @@ function rowsFrom(shape: ProcessRow): string[] {
   const seeded = seed(shape);
   try {
     return LAUNCHES.flatMap((launch) => SESSIONS.map((session) => {
-      const kind = callerKindOf(seeded.dir, credential(seeded, launch, session));
+      const kind = callerKindOf(TEST_HERE, seeded.dir, credential(seeded, launch, session));
       return `Callers.CallerRow{${[LAUNCH_TERMS[launch], SESSION_TERMS[session], PROCESS_TERMS[shape], KIND_TERMS[kind]].join(", ")}}`;
     }));
   } finally {
@@ -109,7 +109,7 @@ const PRIOR_TERMS: Record<Prior, string> = { none: "Callers.PriorNone{}", live: 
 function registration(prior: Prior): string {
   const dir = tempOrchDir("orch-laws-register-");
   try {
-    const caller = { pid: process.pid, startToken: startToken(), cwd: process.cwd(), host: hostIdentity(), sessionToken: PROCESS_TOKEN, harnessId: HARNESS, label: "session" };
+    const caller = { pid: process.pid, startToken: startToken(), cwd: process.cwd(), host: TEST_HOST, sessionToken: PROCESS_TOKEN, harnessId: HARNESS, label: "session" };
     const register = () => getOrCreateSessionAgent(dir, { ...caller, now: Date.now() }).id;
     const before = prior === "none" ? null : register();
     if (prior === "ended" && before !== null) endAgent(dir, before, Date.now(), null);

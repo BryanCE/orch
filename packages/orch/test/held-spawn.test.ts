@@ -5,7 +5,6 @@ import { spawnHeadless } from "../src/daemon/server/handlers/lifecycle.ts";
 import { mintAgentId } from "../src/shared/agent-id.ts";
 import { heldBackend } from "../src/backends/registry.ts";
 import { hostIdFrom, hostShell } from "../src/host.ts";
-import { hostIdentity } from "../src/hosts/identity.ts";
 import { agentView } from "../src/store/agent-view.ts";
 import { selectOpenOutboxForTarget } from "../src/store/outbox-rows.ts";
 import { attachLink, detachLink, type AgentLink } from "../src/control/agent-links.ts";
@@ -19,12 +18,13 @@ import { idleDaemonState } from "./helpers/daemon-state.ts";
 import { FakePtyProvider } from "./helpers/fake-pty.ts";
 import { testDaemonServices } from "./helpers/services.ts";
 import { removeTempDir, tempOrchDir } from "./helpers/tempdir.ts";
+import { TEST_HERE, TEST_HOST } from "./helpers/host.ts";
 
 const dirs: OrchDir[] = [];
 const links: { readonly directory: OrchDir; readonly key: string; readonly link: AgentLink }[] = [];
 
 afterEach(() => {
-  for (const { directory, key, link } of links.splice(0)) detachLink(directory, key, link);
+  for (const { directory, key, link } of links.splice(0)) detachLink(TEST_HERE, directory, key, link);
   while (dirs.length) removeTempDir(dirs.pop()!);
 });
 
@@ -32,7 +32,7 @@ afterEach(() => {
 function attachFakeBridge(directory: OrchDir, key: string): BridgeDelivery[] {
   const deliveries: BridgeDelivery[] = [];
   const link: AgentLink = { takes: ["dispatch", "message", "answer", "model"], abort: null, reset: null, push: (delivery): void => { deliveries.push(delivery); }, close: () => undefined };
-  attachLink(directory, key, link);
+  attachLink(TEST_HERE, directory, key, link);
   links.push({ directory, key, link });
   return deliveries;
 }
@@ -83,7 +83,7 @@ describe("a spawn another host asks for", () => {
     }, hostIdFrom("the-other-host"));
 
     const pty = provider.last();
-    expect(state.held.has({ kind: "agent", agent: placeHere(orchDir, key) })).toBe(true);
+    expect(state.held.has({ kind: "agent", agent: placeHere(TEST_HERE, orchDir, key) })).toBe(true);
     expect(pty.request.file).toBe(hostShell()[0]);
     expect(pty.request.args.slice(0, -1)).toEqual(hostShell().slice(1));
     expect(pty.request.cwd).toBe(orchDir);
@@ -109,7 +109,7 @@ describe("a spawn another host asks for", () => {
       form: null, key, name: "far-idle", spawner: "spawner-on-the-other-host", adapter: "pi",
       model: "openai/gpt-5.6-luna", thinking: "medium", prompt: null, cwd: orchDir,
     }, hostIdFrom("the-other-host"));
-    expect(state.held.has({ kind: "agent", agent: placeHere(orchDir, key) })).toBe(true);
+    expect(state.held.has({ kind: "agent", agent: placeHere(TEST_HERE, orchDir, key) })).toBe(true);
     expect(selectOpenOutboxForTarget(orchDir, key)).toEqual([]);
   });
 
@@ -126,7 +126,7 @@ describe("a spawn another host asks for", () => {
     }, hostIdFrom("the-other-host")).then(() => null, (error: unknown) => errorMessage(error));
 
     expect(await ask("far-first")).toBeNull();
-    expect(await ask("far-second")).toBe(`spawn refused: would put host ${hostIdentity().name} at 2/1 agents (1 live + 1 requested; fleet.max_agents_total)`);
+    expect(await ask("far-second")).toBe(`spawn refused: would put host ${TEST_HOST.name} at 2/1 agents (1 live + 1 requested; fleet.max_agents_total)`);
     expect(provider.spawned).toHaveLength(1);
   });
 

@@ -75,7 +75,7 @@ async function endHeldProcess(state: DaemonState, agent: HereAgent): Promise<voi
  *  relaunched harness claims the row afresh; a switch opens the next form row before it starts. */
 async function swapProcess(state: DaemonState, agent: HereAgent, form: FormId | null, start: () => Promise<unknown>): Promise<void> {
   const key = agent.id;
-  await whileSwappingProcess(state.directory, key, async () => {
+  await whileSwappingProcess(state.services.here, state.directory, key, async () => {
     await endHeldProcess(state, agent);
     reclaim(state.directory, { target: key }, state.services.machine.now);
     await start();
@@ -144,7 +144,7 @@ export async function switchForm(state: DaemonState, agent: HereAgent, adapter: 
       const [file, ...args] = target.role.argv(opts, sessionId);
       if (file === undefined) throw new Error(`harness ${adapter.id} gave an empty resume command`);
       const program: HeldProgram = { file, args };
-      await swapProcess(state, agent, form, () => startHeldAgent(state.held, adapter, opts, "existing-agent", program));
+      await swapProcess(state, agent, form, () => startHeldAgent(state.services.here, state.held, adapter, opts, "existing-agent", program));
       const extension = agentExtension(state.directory, agent.id, adapter);
       return { awaitBridge: extension.bridge !== null || extension.hooks !== null };
     }

@@ -22,9 +22,9 @@ import type { OrchDir } from "../src/types/core.ts";
 
 import { row } from "./helpers/rows.ts";
 import { setAgentKind } from "./helpers/agent.ts";
-import { hostIdentity } from "../src/hosts/identity.ts";
 import { recordProcess } from "../src/store/interval-rows.ts";
 import { placeHere } from "../src/process-place.ts";
+import { TEST_HERE, TEST_HOST } from "./helpers/host.ts";
 const dirs: OrchDir[] = [];
 const oldOrchDir = process.env.ORCH_DIR;
 afterEach(() => {
@@ -36,12 +36,12 @@ function fixture(): OrchDir {
   const dir = tempOrchDir("orch-lease-authority-");
   dirs.push(dir);
   ensureHarness(dir, "pi", "pi", 1);
-  ensureHost(dir, hostIdentity(), 1);
+  ensureHost(dir, TEST_HOST, 1);
   return dir;
 }
 
 function agent(dir: OrchDir, id: string, name = id, spawnedBy: string | null = null): void {
-  insertAgent(dir, { host: hostIdentity(), id, name, spawnedBy, harnessId: "pi", cwd: dir, createdAt: 1 });
+  insertAgent(dir, { host: TEST_HOST, id, name, spawnedBy, harnessId: "pi", cwd: dir, createdAt: 1 });
 }
 
 /** An agent whose recorded process instance is this test process: provably alive. */
@@ -49,7 +49,7 @@ function live(dir: OrchDir, id: string, name = id): void {
   agent(dir, id, name);
   const token = processStartToken(process.pid);
   if (!token) throw new Error("test process has no start token");
-  recordProcess(dir, placeHere(dir, id), 1, { pid: process.pid, startToken: token });
+  recordProcess(dir, placeHere(TEST_HERE, dir, id), 1, { pid: process.pid, startToken: token });
 }
 
 /** An agent with a recorded process that is provably NOT this process instance. */
@@ -59,7 +59,7 @@ function daemonState(directory: OrchDir) {
 
 function dead(dir: OrchDir, id: string, name = id): void {
   agent(dir, id, name);
-  recordProcess(dir, placeHere(dir, id), 1, { pid: process.pid, startToken: "not-this-process-instance" });
+  recordProcess(dir, placeHere(TEST_HERE, dir, id), 1, { pid: process.pid, startToken: "not-this-process-instance" });
 }
 
 // C3 - An orch can never touch another orch's agents: not their panes, not their
@@ -87,9 +87,9 @@ describe("C3 foreign agents are untouchable", () => {
     const up = await message(idleDaemonState(testServices({ orchDir: dir }), dir), { target: "orch-a", text: "hello back", actor: "worker" });
     expect(up).toMatchObject({ accepted: true, answered: false });
     // The lease commands answer with the same rule, without a daemon.
-    expect(() => detachAgent(dir, "worker", "caller-orch")).toThrow(/leased by live orch orch-a/);
-    expect(() => adoptAgent(dir, "worker", "caller-orch")).toThrow(/leased by live orch orch-a/);
-    expect(() => renameTarget(dir, "worker", "caller-orch", "hijacked")).toThrow(/leased by live orch orch-a/);
+    expect(() => detachAgent(TEST_HERE, dir, "worker", "caller-orch")).toThrow(/leased by live orch orch-a/);
+    expect(() => adoptAgent(TEST_HERE, dir, "worker", "caller-orch")).toThrow(/leased by live orch orch-a/);
+    expect(() => renameTarget(TEST_HERE, dir, "worker", "caller-orch", "hijacked")).toThrow(/leased by live orch orch-a/);
     expect(resolveTarget(dir, "worker").name).toBe("worker");
   });
 
@@ -100,7 +100,7 @@ describe("C3 foreign agents are untouchable", () => {
     agent(dir, "worker", "worker", "zombie-orch");
     acquireLease(dir, "worker", "zombie-orch", 2);
     expect(() => governWrite(daemonState(dir), "worker", { actor: "caller-orch" })).not.toThrow();
-    expect(adoptAgent(dir, "worker", "caller-orch", { now: () => Date.now() })).toMatchObject({ adopted: true });
+    expect(adoptAgent(TEST_HERE, dir, "worker", "caller-orch", { now: () => Date.now() })).toMatchObject({ adopted: true });
   });
 
   // A1: the lease is the ONLY ownership mechanism. There is no second id space
@@ -131,8 +131,8 @@ describe("C4 steal", () => {
     agent(dir, "new-orch");
     agent(dir, "worker", "worker", "live-orch");
     acquireLease(dir, "worker", "live-orch", 2);
-    expect(() => adoptAgent(dir, "worker", "new-orch")).toThrow(/leased by live orch/);
-    expect(adoptAgent(dir, "worker", "new-orch", { steal: true, now: () => 3 })).toMatchObject({ adopted: true });
+    expect(() => adoptAgent(TEST_HERE, dir, "worker", "new-orch")).toThrow(/leased by live orch/);
+    expect(adoptAgent(TEST_HERE, dir, "worker", "new-orch", { steal: true, now: () => 3 })).toMatchObject({ adopted: true });
     expect(currentLease(dir, "worker")?.orchId).toBe("new-orch");
     const prior = row(orm(dir), sql`SELECT release_reason AS reason FROM agent_leases WHERE orch_id = ${"live-orch"}`);
     expect(prior).toMatchObject({ reason: "adopted" });
@@ -144,8 +144,8 @@ describe("C4 steal", () => {
     agent(dir, "caller-orch");
     agent(dir, "worker", "worker");
     acquireLease(dir, "worker", "live-orch", 2);
-    expect(() => detachAgent(dir, "worker", "caller-orch")).toThrow(/leased by live orch/);
-    expect(detachAgent(dir, "worker", "caller-orch", { steal: true, now: () => 3 })).toMatchObject({ released: true });
+    expect(() => detachAgent(TEST_HERE, dir, "worker", "caller-orch")).toThrow(/leased by live orch/);
+    expect(detachAgent(TEST_HERE, dir, "worker", "caller-orch", { steal: true, now: () => 3 })).toMatchObject({ released: true });
     expect(currentLease(dir, "worker")).toBeNull();
   });
 });
@@ -192,7 +192,7 @@ describe("C4b reads are never gated", () => {
     live(dir, "live-orch");
     agent(dir, "worker", "worker");
     acquireLease(dir, "worker", "live-orch", 2);
-    expect(leasePayloadFrom("worker", storeLeaseFacts(dir))).toEqual({
+    expect(leasePayloadFrom("worker", storeLeaseFacts(TEST_HERE, dir))).toEqual({
       lease: { holderId: "live-orch", holderAlive: true },
       leaseKnown: true,
     });
@@ -234,7 +234,7 @@ describe("C4e naming at creation", () => {
     const dir = fixture();
     const identity = getOrCreateSessionAgent(dir, {
       pid: process.pid, startToken: "token-a", sessionToken: "session-a", harnessId: "pi",
-      cwd: dir, label: "pi session", host: hostIdentity(), now: 5,
+      cwd: dir, label: "pi session", host: TEST_HOST, now: 5,
     });
     const row = resolveTarget(dir, identity.id);
     expect(row.name).toBe(`pi-${identity.id.slice(0, 8)}`);
@@ -247,9 +247,9 @@ describe("C4f self-rename", () => {
     const dir = fixture();
     live(dir, "live-orch");
     agent(dir, "self", "before");
-    expect(renameTarget(dir, "self", "self", "after")).toMatchObject({ id: "self", name: "after" });
+    expect(renameTarget(TEST_HERE, dir, "self", "self", "after")).toMatchObject({ id: "self", name: "after" });
     acquireLease(dir, "self", "live-orch", 2);
-    expect(renameTarget(dir, "self", "self", "after-two")).toMatchObject({ name: "after-two" });
+    expect(renameTarget(TEST_HERE, dir, "self", "self", "after-two")).toMatchObject({ name: "after-two" });
     expect(resolveTarget(dir, "self").name).toBe("after-two");
   });
 
@@ -259,14 +259,14 @@ describe("C4f self-rename", () => {
     agent(dir, "holder-orch");
     agent(dir, "worker", "worker");
     acquireLease(dir, "worker", "live-orch", 2);
-    expect(() => renameTarget(dir, "worker", "holder-orch", "taken")).toThrow(/leased by live orch/);
-    expect(renameTarget(dir, "worker", "live-orch", "taken")).toMatchObject({ name: "taken" });
+    expect(() => renameTarget(TEST_HERE, dir, "worker", "holder-orch", "taken")).toThrow(/leased by live orch/);
+    expect(renameTarget(TEST_HERE, dir, "worker", "live-orch", "taken")).toMatchObject({ name: "taken" });
   });
 
   test("an invalid name is refused", () => {
     const dir = fixture();
     agent(dir, "self", "before");
-    expect(() => renameTarget(dir, "self", "self", "Not A Name")).toThrow(/invalid agent name/);
+    expect(() => renameTarget(TEST_HERE, dir, "self", "self", "Not A Name")).toThrow(/invalid agent name/);
   });
 });
 
@@ -278,7 +278,7 @@ describe("C5 a transfer does not disturb the agent", () => {
     dead(dir, "old-orch");
     agent(dir, "new-orch");
     agent(dir, "worker", "worker", "old-orch");
-    recordProcess(dir, placeHere(dir, "worker"), 1, { pid: 424242, startToken: "worker-token" });
+    recordProcess(dir, placeHere(TEST_HERE, dir, "worker"), 1, { pid: 424242, startToken: "worker-token" });
     const statusPath = join(presenceAgentDir("worker", dir), "status.json");
     mkdirSync(presenceAgentDir("worker", dir), { recursive: true });
     writeFileSync(statusPath, JSON.stringify({ state: "working", task: "keep me" }));
@@ -289,7 +289,7 @@ describe("C5 a transfer does not disturb the agent", () => {
       process: row(orm(dir), sql`SELECT * FROM agent_processes WHERE agent_id = ${"worker"}`),
       status: readFileSync(statusPath, "utf8"),
     };
-    expect(adoptAgent(dir, "worker", "new-orch", { now: () => 3 })).toMatchObject({ adopted: true });
+    expect(adoptAgent(TEST_HERE, dir, "worker", "new-orch", { now: () => 3 })).toMatchObject({ adopted: true });
     expect({
       agent: row(orm(dir), sql`SELECT * FROM agents WHERE id = ${"worker"}`),
       process: row(orm(dir), sql`SELECT * FROM agent_processes WHERE agent_id = ${"worker"}`),
@@ -310,7 +310,7 @@ describe("C7 live by lease, history by provenance", () => {
     expect(leasesByOrch(dir, "born-orch").map((lease) => lease.agentId)).toEqual(["worker"]);
     expect(leasesByOrch(dir, "adopter-orch")).toEqual([]);
 
-    adoptAgent(dir, "worker", "adopter-orch", { now: () => 3 });
+    adoptAgent(TEST_HERE, dir, "worker", "adopter-orch", { now: () => 3 });
 
     // Live view followed the lease...
     expect(leasesByOrch(dir, "adopter-orch").map((lease) => lease.agentId)).toEqual(["worker"]);

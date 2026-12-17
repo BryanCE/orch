@@ -27,6 +27,7 @@ import type { ContextSwitches, ThinkingLevel, WorkerPolicy } from "../types/poli
 import { CLAUDE_EFFORT_LEVELS, CLAUDE_HOOKS_SUPPORTED, CLAUDE_MOD_SUPPORTED, CLAUDE_TOOLS } from "../../extensions/claude/vocabulary.ts";
 import { installedBinaryVersion } from "./claude-version.ts";
 import { readOnlyTools } from "../policy/read-only.ts";
+import type { Here } from "../protocol/shapes/host.ts";
 
 /** The executable of Claude Code. */
 const CLAUDE_BIN = "claude";
@@ -517,8 +518,8 @@ class ClaudeAdapter implements AgentAdapter {
   }
 
   /** Read the status reported by Claude's mod or hook shim. */
-  detectState(input: ClaudeStateDetectionInput, orchDir: OrchDir): AgentState {
-    const presence = presenceEntry(orchDir, input.key);
+  detectState(input: ClaudeStateDetectionInput, here: Here, orchDir: OrchDir): AgentState {
+    const presence = presenceEntry(here, orchDir, input.key);
     if (presence) {
       const state = presence.status?.state;
       if (state !== undefined) return agentStateFrom(state);
@@ -532,8 +533,8 @@ class ClaudeAdapter implements AgentAdapter {
   }
 
   /** Prefer the daemon-reported result, then Claude transcript JSONL, then native output. */
-  extractResult(input: ClaudeResultExtractionInput, orchDir: OrchDir): string | undefined {
-    const presence = presenceEntry(orchDir, input.key);
+  extractResult(input: ClaudeResultExtractionInput, here: Here, orchDir: OrchDir): string | undefined {
+    const presence = presenceEntry(here, orchDir, input.key);
     const resultText = textValue(presence?.result);
     if (resultText !== undefined) return resultText;
 

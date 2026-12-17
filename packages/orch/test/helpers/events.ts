@@ -1,7 +1,7 @@
-import { hostIdentity } from "../../src/hosts/identity.ts";
 import type { EventIdentity, NotifyEvent } from "../../src/protocol/notify.ts";
+import { TEST_HOST } from "./host.ts";
 
-export const eventBase: EventIdentity = { host: hostIdentity(),
+export const eventBase: EventIdentity = { host: TEST_HOST,
   key: "agent-1",
   ts: "2026-01-01T00:00:00.000Z",
   agent: "pi",

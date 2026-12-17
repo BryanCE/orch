@@ -100,8 +100,8 @@ function sessionEvents(state: DaemonState, key: string, screen: { write(text: st
       dropped(what, error);
     }
   };
-  const report = (patch: Parameters<typeof acceptStatusReport>[2]): void => {
-    acceptStatusReport(directory, key, patch, publish, state.services.machine.now()).catch((error: unknown) => { dropped("status", error); });
+  const report = (patch: Parameters<typeof acceptStatusReport>[3]): void => {
+    acceptStatusReport(state.services.here, directory, key, patch, publish, state.services.machine.now()).catch((error: unknown) => { dropped("status", error); });
   };
   let dispatchId: string | null = null;
   return {
@@ -160,9 +160,9 @@ function sessionEvents(state: DaemonState, key: string, screen: { write(text: st
 async function reportAttached(state: DaemonState, key: string, link: AgentLink, sessionId: string): Promise<void> {
   const directory = state.directory;
   const logPath = logPathOf(directory, key);
-  agentStatusChanged(attachLink(directory, key, link));
+  agentStatusChanged(attachLink(state.services.here, directory, key, link));
   openSessionLog(logPath);
-  await acceptStatusReport(directory, key, { state: "idle", sessionId, sessionPath: logPath }, (event) => { publishFromOrchd(state, event); }, state.services.machine.now());
+  await acceptStatusReport(state.services.here, directory, key, { state: "idle", sessionId, sessionPath: logPath }, (event) => { publishFromOrchd(state, event); }, state.services.machine.now());
 }
 
 function openContext(state: DaemonState, key: string): SessionOpenContext {
@@ -191,7 +191,7 @@ export async function startSessionAgent(state: DaemonState, adapter: AgentAdapte
   let launched: LaunchedAgent;
   let screen: ReturnType<DaemonState["held"]["openScreen"]>;
   try {
-    launched = await recordHeld(recording, adapter, opts, key, process.pid);
+    launched = await recordHeld(state.services.here, recording, adapter, opts, key, process.pid);
     screen = state.held.openScreen(key, { cols, rows });
   } catch (error: unknown) {
     process.release();
@@ -214,7 +214,7 @@ export async function startSessionAgent(state: DaemonState, adapter: AgentAdapte
     if (finished) return;
     finished = true;
     if (held.get(key) === entry) held.delete(key);
-    step("detach", () => { if (link !== null) { const released = detachLink(directory, key, link); if (released !== null) agentStatusChanged(released); } });
+    step("detach", () => { if (link !== null) { const released = detachLink(state.services.here, directory, key, link); if (released !== null) agentStatusChanged(released); } });
     step("screen", () => { screen.close(); });
   };
   const entry: HeldEntry = {
@@ -263,7 +263,7 @@ async function adoptTerminal(state: DaemonState, adapter: AgentAdapter, key: str
   const terminal: TerminalControl = {
     relaunch: async (argv) => {
       if (quit === undefined) throw new Error(`harness ${adapter.id} declares no text that quits its terminal program`);
-      await relaunchTerminal(state, placeHere(directory, key), quit, argv, opts);
+      await relaunchTerminal(state, placeHere(state.services.here, directory, key), quit, argv, opts);
     },
   };
   let opened: HeldSession;
@@ -281,7 +281,7 @@ async function adoptTerminal(state: DaemonState, adapter: AgentAdapter, key: str
     async end() {
       if (ended) return;
       ended = true;
-      const released = detachLink(directory, key, link);
+      const released = detachLink(state.services.here, directory, key, link);
       if (released !== null) agentStatusChanged(released);
       held.delete(key);
       await opened.close();
@@ -316,7 +316,7 @@ export async function startAttachedTerminal(state: DaemonState, adapter: AgentAd
   let launched: LaunchedAgent;
   try {
     if (file === undefined) throw new Error(`harness ${adapter.id} gave an empty terminal program`);
-    launched = await startHeldAgent(state.held, adapter, prepared.opts, recording, { file, args });
+    launched = await startHeldAgent(state.services.here, state.held, adapter, prepared.opts, recording, { file, args });
   } catch (error: unknown) {
     prepared.abandon();
     throw error;

@@ -15,13 +15,14 @@ import { phaseClock } from "./phase-clock.ts";
 import type { HostLinks } from "../../hosts/link.ts";
 import type { Receipts } from "./receipts.ts";
 import { recordedProcessIsLive } from "../../process-place.ts";
+import type { Here } from "../../protocol/shapes/host.ts";
 
 /** The one spelling of "is this lease's holder still running". A start token
  *  proves the pid is the SAME process instance, not a recycled number. */
 /** Whether the orchestrator holding a lease is still alive. Rule 11: a dead
  *  holder is not a collision, so its lease must never gate a driving verb. */
-export function leaseHolderIsAlive(directory: OrchDir, holderId: string): boolean {
-  return recordedProcessIsLive(directory, holderId);
+export function leaseHolderIsAlive(here: Here, directory: OrchDir, holderId: string): boolean {
+  return recordedProcessIsLive(here, directory, holderId);
 }
 
 export interface DaemonState {
@@ -54,9 +55,9 @@ export interface DaemonState {
 export async function fleetStatus(state: DaemonState, caller: string | null): Promise<FleetStatus> {
   const directory = state.directory;
   const clock = phaseClock();
-  const facts = fleetLeaseFacts(directory, agentViewIndex(directory));
+  const facts = fleetLeaseFacts(state.services.here, directory, agentViewIndex(directory));
   clock.lap("leases");
-  const fleet = await buildFleetStatus(globalSettings(state), { directory, leaseFacts: facts, caller, onPhase: (phase) => { clock.lap(phase); } });
+  const fleet = await buildFleetStatus(state.services.here, globalSettings(state), { directory, leaseFacts: facts, caller, onPhase: (phase) => { clock.lap(phase); } });
   state.services.logger.trace("status.phases", clock.phases());
   return { names: fleet.names, rows: fleet.rows.map((row) => ({ ...row, bridgeAttached: linkAttached(row.key) })) };
 }

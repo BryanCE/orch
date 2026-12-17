@@ -33,7 +33,7 @@ type HostLink = ReturnType<HostLinks["link"]>;
 /** Act on an agent where it runs: here, or over its host's link once that link is up. An
  *  offline host refuses with when it was last seen; a host orch has no link to refuses by name. */
 export async function atAgentHost<T>(state: DaemonState, key: string, act: AtAgentHost<T>): Promise<T> {
-  const place = placeAgent(state.directory, key);
+  const place = placeAgent(state.services.here, state.directory, key);
   switch (place.kind) {
     case "here":
       return act.here(place.agent);
@@ -100,8 +100,8 @@ export function agentReaderOf(state: DaemonState): AgentReader {
 /** Read an agent's result or session tail from the store that holds it: this one, or its
  *  linked host's orchd over the link. The answer names that host. */
 export async function readAgentAnywhere(state: DaemonState, params: ParamsOf<"agent-read">): Promise<ResultOf<"agent-read">> {
-  if (!callerMayResolveFor(state.directory, params.caller, { key: params.key })) refuseForeignTarget(params.key);
-  const local = async (agent: HereAgent): Promise<ResultOf<"agent-read">> => ({ host: null, reading: await readAgent(agentReaderOf(state), agent, params.read) });
+  if (!callerMayResolveFor(state.services.here, state.directory, params.caller, { key: params.key })) refuseForeignTarget(params.key);
+  const local = async (agent: HereAgent): Promise<ResultOf<"agent-read">> => ({ host: null, reading: await readAgent(state.services.here, agentReaderOf(state), agent, params.read) });
   return await atAgentHost(state, params.key, {
     here: local,
     there: async (link, host) => ({ host: host.name, reading: await link.call("peer-read", { key: params.key, read: params.read }) }),

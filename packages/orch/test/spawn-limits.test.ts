@@ -10,11 +10,11 @@ import { seedStatus, statusRow } from "./helpers/presence.ts";
 import { removeTempDir, tempOrchDir } from "./helpers/tempdir.ts";
 import { agentViewFixture } from "./helpers/views.ts";
 import { testHost } from "./helpers/host.ts";
-import { hostIdentity } from "../src/hosts/identity.ts";
 import type { AgentView } from "../src/protocol/shapes/fleet.ts";
 import type { PresenceEntry } from "../src/protocol/shapes/fleet.ts";
 
 import type { OrchDir } from "../src/types/core.ts";
+import { TEST_HERE, TEST_HOST } from "./helpers/host.ts";
 const dirs: OrchDir[] = [];
 const oldOrchDir = process.env.ORCH_DIR;
 let storeUnderTest: OrchDir | undefined;
@@ -64,7 +64,7 @@ afterEach(() => {
 });
 
 function capacityRefusal(
-  settings: Parameters<typeof assertSpawnCapacity>[0],
+  settings: Parameters<typeof assertSpawnCapacity>[1],
   workspace: string,
   requested: number,
   data: { views: Map<string, AgentView>; presence: Map<string, PresenceEntry> },
@@ -73,7 +73,7 @@ function capacityRefusal(
   // never inside a function another command calls (bug 1.11). The message the
   // caller would print is the error's own.
   try {
-    assertSpawnCapacity(settings, workspace, requested, data.views, data.presence);
+    assertSpawnCapacity(TEST_HERE, settings, workspace, requested, data.views, data.presence);
   } catch (error: unknown) {
     if (error instanceof SpawnRefusalError) return error.message;
     throw error;
@@ -108,7 +108,7 @@ describe("spawn limits", () => {
     writeSettingsFixture(dir, { fleet: { max_agents_total: 6 } });
     const settings = fileSettingsManager(dir, Date.now).current();
     expect(settings.fleet.max_agents_total).toBe(6);
-    expect(capacityRefusal(settings, "wA", 2, data)).toBe(`spawn refused: would put host ${hostIdentity().name} at 7/6 agents (5 live + 2 requested; fleet.max_agents_total)`);
+    expect(capacityRefusal(settings, "wA", 2, data)).toBe(`spawn refused: would put host ${TEST_HOST.name} at 7/6 agents (5 live + 2 requested; fleet.max_agents_total)`);
   });
 
   test("one workspace may use the full global allotment", () => {
@@ -117,7 +117,7 @@ describe("spawn limits", () => {
     const settings = fileSettingsManager(dir, Date.now).current();
     const data = records([["a", "wD"], ["b", "wD"], ["c", "wD"]]);
     expect(liveSpawnCounts(data.views, data.presence).get("wD")).toBe(3);
-    expect(() => assertSpawnCapacity(settings, "wD", 3, data.views, data.presence)).not.toThrow();
+    expect(() => assertSpawnCapacity(TEST_HERE, settings, "wD", 3, data.views, data.presence)).not.toThrow();
   });
 
   test("workspace cap is independent of global headroom", () => {
@@ -133,8 +133,8 @@ describe("spawn limits", () => {
     writeSettingsFixture(dir, { fleet: { max_agents_total: 6 } });
     const settings = fileSettingsManager(dir, Date.now).current();
     const data = records([["a", "wD"], ["b", "wX"]]);
-    expect(() => assertSpawnCapacity(settings, "wX", 4, data.views, data.presence)).not.toThrow();
-    expect(capacityRefusal(settings, "wX", 5, data)).toBe(`spawn refused: would put host ${hostIdentity().name} at 7/6 agents (2 live + 5 requested; fleet.max_agents_total)`);
+    expect(() => assertSpawnCapacity(TEST_HERE, settings, "wX", 4, data.views, data.presence)).not.toThrow();
+    expect(capacityRefusal(settings, "wX", 5, data)).toBe(`spawn refused: would put host ${TEST_HOST.name} at 7/6 agents (2 live + 5 requested; fleet.max_agents_total)`);
   });
 
   test("the total is this host's: agents the fleet runs on another host leave its headroom whole", () => {
@@ -144,8 +144,8 @@ describe("spawn limits", () => {
     const data = records([["a", "wD"], ["b", "wD"], ["far-1", "wD"], ["far-2", "wD"]]);
     const far = testHost("far-id", "far");
     for (const id of ["far-1", "far-2"]) data.views.set(id, agentViewFixture(id, { environment: { space: "wD", host: far } }));
-    expect(() => assertHostCapacity(settings, 1, data.views, data.presence)).not.toThrow();
-    expect(capacityRefusal(settings, "wD", 2, data)).toBe(`spawn refused: would put host ${hostIdentity().name} at 4/3 agents (2 live + 2 requested; fleet.max_agents_total)`);
+    expect(() => assertHostCapacity(TEST_HERE, settings, 1, data.views, data.presence)).not.toThrow();
+    expect(capacityRefusal(settings, "wD", 2, data)).toBe(`spawn refused: would put host ${TEST_HOST.name} at 4/3 agents (2 live + 2 requested; fleet.max_agents_total)`);
   });
 
   test("a space cap counts the space's agents on every host", () => {
@@ -165,7 +165,7 @@ describe("spawn limits", () => {
       ["root-child-7", "wD", "root"], ["root-child-8", "wD", "root"],
       ["foreign-1", "wD", "other-root"], ["foreign-2", "wD", "other-root"],
     ]);
-    expect(spawnPolicyError({ fleet: { max_agents_per_pack: 10, max_agents_per_tab: 4, max_depth: 1, max_agents_per_space: {}, min_free_memory_mb: 2048, worker_peer_tools: false, cross_space: false } }, "wD", 1, data.views, data.presence, "root")).toBeNull();
+    expect(spawnPolicyError(TEST_HERE, { fleet: { max_agents_per_pack: 10, max_agents_per_tab: 4, max_depth: 1, max_agents_per_space: {}, min_free_memory_mb: 2048, worker_peer_tools: false, cross_space: false } }, "wD", 1, data.views, data.presence, "root")).toBeNull();
   });
 
   test("an agent whose recorded process is gone frees capacity", () => {

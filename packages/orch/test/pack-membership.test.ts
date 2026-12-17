@@ -1,4 +1,3 @@
-import { hostIdentity } from "../src/hosts/identity.ts";
 import type { OrchDir } from "../src/types/core.ts";
 import { describe, expect, test } from "bun:test";
 
@@ -14,6 +13,7 @@ import { removeTempDir, tempOrchDir } from "./helpers/tempdir.ts";
 import { seedSpace } from "./helpers/space.ts";
 import { sql } from "drizzle-orm";
 import { testHost } from "./helpers/host.ts";
+import { TEST_HOST } from "./helpers/host.ts";
 
 /**
  * A pack starts at ONE member, a registered session is an orch of a pack of one.
@@ -36,7 +36,7 @@ function withStore(body: (directory: OrchDir) => void): void {
 
 /** `id` spawned by `spawnedBy`; the root is never passed in, only derived. */
 function spawn(directory: OrchDir, id: string, spawnedBy: string | null, at: number): void {
-  insertAgent(directory, { host: hostIdentity(), id, spawnedBy, harnessId: "pi", cwd: "/repo", name: id, createdAt: at });
+  insertAgent(directory, { host: TEST_HOST, id, spawnedBy, harnessId: "pi", cwd: "/repo", name: id, createdAt: at });
 }
 
 describe("a pack is the provenance root", () => {

@@ -1,4 +1,3 @@
-import { hostIdentity } from "../src/hosts/identity.ts";
 import { afterAll, describe, expect, test } from "bun:test";
 import { SETTINGS_DEFAULTS } from "../src/settings/schema.ts";
 import { fakeAdapter as makeFakeAdapter } from "./helpers/adapter.ts";
@@ -54,6 +53,7 @@ const callerPane = process.env.HERDR_PANE_ID;
 delete process.env.HERDR_PANE_ID;
 
 import { HerdrBackend } from "../src/backends/herdr/index.ts";
+import { TEST_HOST } from "./helpers/host.ts";
 const { emitAndNotify } = await import("../src/daemon/server/events.ts");
 const { notificationText } = await import("../src/notify/format.ts");
 
@@ -67,7 +67,7 @@ const adapter = makeFakeAdapter({
 type TransitionEvent = Extract<NotifyEvent, { type: "transition" }>;
 
 function event(overrides: Partial<TransitionEvent> = {}): NotifyEvent {
-  const base: TransitionEvent = { host: hostIdentity(),
+  const base: TransitionEvent = { host: TEST_HOST,
     key: "p9",
     agent: null,
     tab: null,

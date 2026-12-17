@@ -21,7 +21,6 @@ import { fleetStatus } from "../src/daemon/server/state.ts";
 import { agentView } from "../src/store/agent-view.ts";
 import { formatStatusTable } from "../src/commands/status/table.ts";
 import { scopeFleetRows } from "../src/commands/status/options.ts";
-import { hostIdentity } from "../src/hosts/identity.ts";
 import type { Socket } from "node:net";
 import type { ParamsOf, ResultOf, RpcMethod } from "../src/protocol/methods.ts";
 import { agentReaderOf } from "../src/daemon/server/handlers/host.ts";
@@ -38,6 +37,7 @@ import type { ScreenChunk } from "../src/protocol/screen.ts";
 import type { StatusPatch } from "../src/protocol/shapes/reports.ts";
 import { TERMINAL_CREDENTIAL } from "./helpers/agent.ts";
 import { until } from "./helpers/until.ts";
+import { TEST_HERE, TEST_HOST } from "./helpers/host.ts";
 
 const fars: HeldFarOrchd[] = [];
 const nears: NearOrchd[] = [];
@@ -84,7 +84,7 @@ async function heldFar(id: string, hostName?: string): Promise<HeldFar> {
 
 /** What the far agent's bridge reports to its own orchd, as it would over that host's socket. */
 async function farReports(held: HeldFar, patch: StatusPatch): Promise<void> {
-  await acceptStatusReport(held.far.orchDir, held.key, patch, (event) => { publishFromOrchd(held.far.state, event); }, Date.now());
+  await acceptStatusReport(TEST_HERE, held.far.orchDir, held.key, patch, (event) => { publishFromOrchd(held.far.state, event); }, Date.now());
 }
 
 async function read(held: HeldFar, reading: ParamsOf<"agent-read">["read"]): Promise<ResultOf<"agent-read">> {
@@ -93,7 +93,7 @@ async function read(held: HeldFar, reading: ParamsOf<"agent-read">["read"]): Pro
 
 /** What the far orchd reads of its own agent: the answer a caller on that host gets. */
 function readThere(held: HeldFar, reading: ParamsOf<"agent-read">["read"]): Promise<AgentReading> {
-  return readAgent(agentReaderOf(held.far.state), placeHere(held.far.orchDir, held.key), reading);
+  return readAgent(TEST_HERE, agentReaderOf(held.far.state), placeHere(TEST_HERE, held.far.orchDir, held.key), reading);
 }
 
 function statusRow(rows: readonly StatusRow[], key: string): StatusRow {
@@ -120,7 +120,7 @@ describe("reading an agent held on another host, from this host's orchd", () => 
   test("peek reads the far PTY's screen, and names the host", async () => {
     const held = await heldFar("read-peek");
     held.pty.emit("pi> ready for work\r\n");
-    await until("the far terminal", () => held.far.state.held.text({ kind: "agent", agent: placeHere(held.far.orchDir, held.key) }, 50).includes("ready for work"));
+    await until("the far terminal", () => held.far.state.held.text({ kind: "agent", agent: placeHere(TEST_HERE, held.far.orchDir, held.key) }, 50).includes("ready for work"));
     const answer = await read(held, { kind: "screen", lines: 50 });
     expect(answer.host).toBe("box");
     expect(answer.reading).toEqual(await readThere(held, { kind: "screen", lines: 50 }));
@@ -277,12 +277,12 @@ describe("the status row of an agent held on another host", () => {
     // The far agent: spawned by this terminal, on the far host, in its directory there.
     expect(linesOf(table, held.key).under).toBe(`  spawned agent | spawned by you | BryansLaptop-far:${held.far.orchDir} | created 0s ago`);
     // This terminal: a root, started here, on this host.
-    expect(linesOf(table, held.you).under).toBe(`  operator terminal | started here, this is you | ${hostIdentity().name}:${process.cwd()} | created 0s ago`);
+    expect(linesOf(table, held.you).under).toBe(`  operator terminal | started here, this is you | ${TEST_HOST.name}:${process.cwd()} | created 0s ago`);
     // On the far orchd, the same agent names the host that asked for it.
     const there = await fleetStatus(held.far.state, null);
-    expect(statusRow(there.rows, held.key).askedBy).toBe(hostIdentity().name);
+    expect(statusRow(there.rows, held.key).askedBy).toBe(TEST_HOST.name);
     const farTable = formatStatusTable(there, { all: true, host: false, callerId: null, columns: new Set(), now: 0 });
-    expect(linesOf(farTable, held.key).under).toBe(`  spawned agent | asked for by host ${hostIdentity().name}, no spawner recorded | ${hostIdentity().name}:${held.far.orchDir} | created 0s ago`);
+    expect(linesOf(farTable, held.key).under).toBe(`  spawned agent | asked for by host ${TEST_HOST.name}, no spawner recorded | ${TEST_HOST.name}:${held.far.orchDir} | created 0s ago`);
   });
 
   test("keeps the state its host last reported while the link is down, and says the host is offline and since when", async () => {
@@ -309,11 +309,11 @@ describe("the status row of an agent held on another host", () => {
     await until("the ending here", () => agentView(held.near.directory, held.key)?.endedAt != null);
     const { row } = await nearStatus(held);
     expect(row).toMatchObject({ exited: true, state: "exited" });
-    expect(row.endReason).toBe(`orchd on ${hostIdentity().name} restarted, which ended the PTY it held`);
+    expect(row.endReason).toBe(`orchd on ${TEST_HOST.name} restarted, which ended the PTY it held`);
     // The row is history now, so the CLI shows it when asked for by name.
     const fleet = await rpcCall(held.near.directory, "status", { caller: held.you }, SETTINGS_DEFAULTS.daemon.request_timeout_ms);
     const named = scopeFleetRows(fleet.rows, { all: false, caller: { id: held.you, ceiling: null, kind: "operator" }, agentKey: held.key });
     const table = formatStatusTable({ names: fleet.names, rows: named }, { all: false, host: true, callerId: held.you, columns: new Set(), now: 0 });
-    expect(linesOf(table, held.key).under.endsWith(`| ended: orchd on ${hostIdentity().name} restarted, which ended the PTY it held`)).toBe(true);
+    expect(linesOf(table, held.key).under.endsWith(`| ended: orchd on ${TEST_HOST.name} restarted, which ended the PTY it held`)).toBe(true);
   });
 });

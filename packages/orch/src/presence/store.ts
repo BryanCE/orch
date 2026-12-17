@@ -28,6 +28,7 @@ import type { AgentPlace, HereAgent } from "../types/agent-place.ts";
 import type { Liveness, PlaceFreeStatusPatch } from "../types/presence.ts";
 import type { PresenceEntry } from "../protocol/shapes/fleet.ts";
 import type { StatusPatch } from "../protocol/shapes/reports.ts";
+import type { Here } from "../protocol/shapes/host.ts";
 
 /** What is wrong with the presence root, or null when it is usable. A file
  *  where the agents directory belongs holds no presence and can never receive
@@ -88,9 +89,9 @@ export function reapAgentRecord(agentId: string, root: OrchDir): void {
  *  Another host follows an agent that runs there (this row is its reference) and an agent it
  *  asked this host to run (its run records are read from here), so those rows stay after the
  *  agent ends, until a reap. */
-function reapedHere(root: OrchDir, agentId: string): boolean {
+function reapedHere(here: Here, root: OrchDir, agentId: string): boolean {
   if (originOf(root, agentId) !== null) return false;
-  return placeAgentIfAny(root, agentId)?.kind === "here";
+  return placeAgentIfAny(here, root, agentId)?.kind === "here";
 }
 
 /** End every agent whose process is gone and that owns no agent still running: nothing it
@@ -98,8 +99,8 @@ function reapedHere(root: OrchDir, agentId: string): boolean {
  *  rows can outlast it for as long as another row points at them. One that still owns a
  *  running agent stays open, so the same session coming back finds its fleet. Only an agent
  *  here is ever dead without an ending. Answers with the ids ended. */
-export function endDeadAgents(root: OrchDir, now: number): string[] {
-  const presence = [...loadPresence(root).values()];
+export function endDeadAgents(here: Here, root: OrchDir, now: number): string[] {
+  const presence = [...loadPresence(here, root).values()];
   const running = presence.filter((entry) => entry.liveness !== "dead").map((entry) => entry.key);
   const ended: string[] = [];
   for (const entry of presence) {
@@ -121,9 +122,9 @@ function keptAfterEnding(root: OrchDir, agentId: string, keepMs: number, now: nu
 /** Delete the rows of every agent whose process is gone and that ended at least `keepMs`
  *  before `now`, children before parents. An agent a remaining row still points at stays for a
  *  later sweep; that is a reference holding, never a failure. Answers with the ids removed. */
-export function reapDeadAgentRecords(root: OrchDir, keepMs: number, now: number): string[] {
+export function reapDeadAgentRecords(here: Here, root: OrchDir, keepMs: number, now: number): string[] {
   const removed: string[] = [];
-  let dead = [...loadPresence(root).values()].filter((entry) => entry.liveness === "dead" && reapedHere(root, entry.key) && !keptAfterEnding(root, entry.key, keepMs, now)).map((entry) => entry.key);
+  let dead = [...loadPresence(here, root).values()].filter((entry) => entry.liveness === "dead" && reapedHere(here, root, entry.key) && !keptAfterEnding(root, entry.key, keepMs, now)).map((entry) => entry.key);
   while (dead.length > 0) {
     const referenced = spawnerIds(root);
     const leaves = dead.filter((id) => !referenced.has(id));
@@ -145,8 +146,8 @@ export function reapDeadAgentRecords(root: OrchDir, keepMs: number, now: number)
  *  closed. The daemon retries an open write on every drain tick; a target that is dead,
  *  or whose directory is already gone, never acks one. A target orch cannot ask about
  *  right now keeps its writes until it can. */
-export function closeOutboxForDeadTargets(root: OrchDir): number {
-  const presence = loadPresence(root);
+export function closeOutboxForDeadTargets(here: Here, root: OrchDir): number {
+  const presence = loadPresence(here, root);
   let closed = 0;
   for (const target of selectOpenOutboxTargets(root)) {
     const liveness = presence.get(target)?.liveness ?? "dead";
@@ -211,9 +212,9 @@ function lastWriteMs(dir: string): number {
 /** Remove the JSONL history of every agent that is not live, once its last
  *  write is older than the cutoff. A live agent's directory is never touched.
  *  A directory that names no agent is not history and goes at any age. */
-export function reapExpiredPresenceDirs(root: OrchDir, olderThan: Date): string[] {
+export function reapExpiredPresenceDirs(here: Here, root: OrchDir, olderThan: Date): string[] {
   const removed = reapMalformedPresenceDirs(root);
-  const live = new Set([...loadPresence(root).values()].filter((entry) => entry.liveness !== "dead").map((entry) => entry.key));
+  const live = new Set([...loadPresence(here, root).values()].filter((entry) => entry.liveness !== "dead").map((entry) => entry.key));
   for (const name of presenceDirectoryNames(root)) {
     if (live.has(name)) continue;
     const dir = join(presenceRoot(root), name);
@@ -225,6 +226,8 @@ export function reapExpiredPresenceDirs(root: OrchDir, olderThan: Date): string[
 }
 
 interface HeldPresence {
+  /** The host every place below was placed from. */
+  readonly here: Here;
   readonly statuses: Map<string, AgentStatusRow>;
   readonly results: Map<string, string>;
   readonly settled: Set<string>;
@@ -242,42 +245,43 @@ registerMemoReset(() => held.clear());
  *  gone by design and the new one is not recorded yet, so nothing may read the agent as dead. */
 const swapping = new Map<OrchDir, Set<string>>();
 
-function livenessOf(root: OrchDir, agentId: string, place: AgentPlace, process: StoredProcess | undefined, linked?: ReadonlyMap<HostId, LinkedHost>): Liveness {
+function livenessOf(here: Here, root: OrchDir, agentId: string, place: AgentPlace, process: StoredProcess | undefined, linked?: ReadonlyMap<HostId, LinkedHost>): Liveness {
   if (swapping.get(root)?.has(agentId) === true) return "unknown";
-  return placedLiveness(root, place, process, linked);
+  return placedLiveness(here, root, place, process, linked);
 }
 
 /** Swap an agent's program: `swap` ends the old process and records the new one. Until it
  *  settles the agent's liveness is unknown, which is never dead, so no liveness tick ends it,
  *  reaps it or closes its writes in the gap. */
-export async function whileSwappingProcess<T>(root: OrchDir, agentId: string, swap: () => Promise<T>): Promise<T> {
+export async function whileSwappingProcess<T>(here: Here, root: OrchDir, agentId: string, swap: () => Promise<T>): Promise<T> {
   const ids = swapping.get(root) ?? new Set<string>();
   swapping.set(root, ids);
   ids.add(agentId);
-  refreshProcess(root, agentId);
+  refreshProcess(here, root, agentId);
   try {
     return await swap();
   } finally {
     ids.delete(agentId);
     if (ids.size === 0) swapping.delete(root);
-    refreshProcess(root, agentId);
+    refreshProcess(here, root, agentId);
   }
 }
 
-function heldPresence(root: OrchDir): HeldPresence {
+function heldPresence(here: Here, root: OrchDir): HeldPresence {
   const existing = held.get(root);
   if (existing) return existing;
   const linked = linkedHosts(root);
-  const places = new Map([...agentLocations(root)].map(([agentId, location]) => [agentId, placeLocation(agentId, location, linked)]));
+  const places = new Map([...agentLocations(root)].map(([agentId, location]) => [agentId, placeLocation(here, agentId, location, linked)]));
   const recorded = currentProcesses(root);
   const processes = new Map<string, StoredProcess>();
   const liveness = new Map<string, Liveness>();
   for (const [agentId, place] of places) {
     const process = place.kind === "here" ? recorded.get(agentId) : undefined;
     if (process !== undefined) processes.set(agentId, process);
-    liveness.set(agentId, livenessOf(root, agentId, place, process, linked));
+    liveness.set(agentId, livenessOf(here, root, agentId, place, process, linked));
   }
   const presence: HeldPresence = {
+    here,
     statuses: new Map(selectAgentStatuses(root).map((row) => [row.agentId, row])),
     results: latestResultTexts(root),
     settled: settledDispatchIds(root),
@@ -302,42 +306,42 @@ function entryFor(view: AgentView, current: HeldPresence): PresenceEntry {
   };
 }
 
-export function loadPresence(root: OrchDir): ReadonlyMap<string, PresenceEntry> {
-  const current = heldPresence(root);
+export function loadPresence(here: Here, root: OrchDir): ReadonlyMap<string, PresenceEntry> {
+  const current = heldPresence(here, root);
   const presence = new Map<string, PresenceEntry>();
   for (const view of agentViews(root)) presence.set(view.id, entryFor(view, current));
   return presence;
 }
 
 /** One agent's presence, or undefined for an id the fleet does not hold. */
-export function presenceEntry(root: OrchDir, agentId: string): PresenceEntry | undefined {
+export function presenceEntry(here: Here, root: OrchDir, agentId: string): PresenceEntry | undefined {
   const view = agentView(root, agentId);
   if (view === null) return undefined;
-  return entryFor(view, heldPresence(root));
+  return entryFor(view, heldPresence(here, root));
 }
 
 /** Record a status an agent here reported about itself, machine fields included. */
-export function recordAgentStatus(
+export function recordAgentStatus(here: Here, 
   root: OrchDir,
   agent: HereAgent,
   patch: StatusPatch,
   now: number,
 ): { previous: AgentStatusRow | undefined; current: AgentStatusRow } {
-  return writeStatus(root, agent.id, patch, now);
+  return writeStatus(here, root, agent.id, patch, now);
 }
 
 /** Record a status that names no machine, for an agent wherever it runs. */
-export function recordAgentState(
+export function recordAgentState(here: Here, 
   root: OrchDir,
   agentId: string,
   patch: PlaceFreeStatusPatch,
   now: number,
 ): { previous: AgentStatusRow | undefined; current: AgentStatusRow } {
-  return writeStatus(root, agentId, patch, now);
+  return writeStatus(here, root, agentId, patch, now);
 }
 
-function writeStatus(root: OrchDir, agentId: string, patch: StatusPatch, now: number): { previous: AgentStatusRow | undefined; current: AgentStatusRow } {
-  const previous = heldPresence(root).statuses.get(agentId);
+function writeStatus(here: Here, root: OrchDir, agentId: string, patch: StatusPatch, now: number): { previous: AgentStatusRow | undefined; current: AgentStatusRow } {
+  const previous = heldPresence(here, root).statuses.get(agentId);
   const current = mergeAgentStatus(root, agentId, previous, patch, now);
   patchStatus(root, current);
   return { previous, current };
@@ -347,14 +351,14 @@ export function patchStatus(root: OrchDir, row: AgentStatusRow): void {
   held.get(root)?.statuses.set(row.agentId, row);
 }
 
-export function runIsSettled(root: OrchDir, dispatchId: string): boolean {
-  return heldPresence(root).settled.has(dispatchId);
+export function runIsSettled(here: Here, root: OrchDir, dispatchId: string): boolean {
+  return heldPresence(here, root).settled.has(dispatchId);
 }
 
-export function refreshProcess(root: OrchDir, agentId: string): void {
+export function refreshProcess(here: Here, root: OrchDir, agentId: string): void {
   const current = held.get(root);
   if (!current) return;
-  const place = agentView(root, agentId) === null ? null : placeAgentIfAny(root, agentId);
+  const place = agentView(root, agentId) === null ? null : placeAgentIfAny(here, root, agentId);
   if (place === null) {
     current.statuses.delete(agentId);
     current.results.delete(agentId);
@@ -367,12 +371,12 @@ export function refreshProcess(root: OrchDir, agentId: string): void {
   current.places.set(agentId, place);
   if (process === undefined) current.processes.delete(agentId);
   else current.processes.set(agentId, process);
-  current.liveness.set(agentId, livenessOf(root, agentId, place, process));
+  current.liveness.set(agentId, livenessOf(here, root, agentId, place, process));
 }
 
 /** Re-ask about every held agent: one here from its process, one on another host from that
  *  host's link. True when any agent's liveness changed. */
-export function probeAllProcesses(root: OrchDir): boolean {
+export function probeAllProcesses(here: Here, root: OrchDir): boolean {
   const current = held.get(root);
   if (!current) return false;
   const linked = linkedHosts(root);
@@ -381,11 +385,14 @@ export function probeAllProcesses(root: OrchDir): boolean {
     if (current.liveness.get(agentId) !== liveness) changed = true;
     current.liveness.set(agentId, liveness);
   };
-  for (const [agentId, place] of current.places) settle(agentId, livenessOf(root, agentId, place, current.processes.get(agentId), linked));
+  for (const [agentId, place] of current.places) settle(agentId, livenessOf(here, root, agentId, place, current.processes.get(agentId), linked));
   return changed;
 }
 
-onAgentRefreshed((root, agentId) => refreshProcess(root, agentId));
+onAgentRefreshed((root, agentId) => {
+  const current = held.get(root);
+  if (current) refreshProcess(current.here, root, agentId);
+});
 
 /** A run with a text result is the newest for its agent. A run that lost its
  *  result may leave an older text result as the newest, so that case re-reads

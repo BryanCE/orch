@@ -62,7 +62,6 @@ import type { PaneLabels } from "../../../protocol/shapes/fleet.ts";
 import { peerHandlers } from "./peer.ts";
 import { screenHandlers } from "./screen.ts";
 import { machineHandlers } from "./machine.ts";
-import { hostIdentity } from "../../../hosts/identity.ts";
 import { hostedPid } from "../../../local-process.ts";
 
 /** One handler that wakes the work loop once it has run. */
@@ -110,28 +109,28 @@ export function rpcHandlers(state: DaemonState): RpcHandlers {
     "environment-labels": async (params) => {
       const id = params.id;
       let reported: PaneLabels | null = null;
-      await activePaneHud(id, directory).readLabels((labels) => { reported = labels; });
+      await activePaneHud(state.services.here, id, directory).readLabels((labels) => { reported = labels; });
       return reported;
     },
     "peer-view": (params) => {
       const keys = params.keys ?? [];
-      return peerView(directory, params.ownKey, keys, params.allSpaces === true, params.projectRoot);
+      return peerView(state.services.here, directory, params.ownKey, keys, params.allSpaces === true, params.projectRoot);
     },
     notify: (event: ParamsOf<"notify">) => {
       const { newState } = event;
       const display = services.settings.current().notification;
       if (newState === "asking") {
         const composed: NotifyEvent = { ...event, host: heldAgentHost(directory, event.key), type: "asking", newState: "asking", askCount: 1, gaveUp: false };
-        activePaneHud(event.key, directory).notify(composed, display);
+        activePaneHud(state.services.here, event.key, directory).notify(composed, display);
         return { ok: true };
       }
       const composed: NotifyEvent = { ...event, host: heldAgentHost(directory, event.key), type: "transition", newState };
-      activePaneHud(event.key, directory).notify(composed, display);
+      activePaneHud(state.services.here, event.key, directory).notify(composed, display);
       return { ok: true };
     },
-    "report-status": waking(state, (params) => harnessReportIgnored(directory, params.key) ? { ok: true } : acceptStatusReport(directory, params.key, params.status, publish, state.services.machine.now())),
+    "report-status": waking(state, (params) => harnessReportIgnored(directory, params.key) ? { ok: true } : acceptStatusReport(state.services.here, directory, params.key, params.status, publish, state.services.machine.now())),
     "report-result": waking(state, (params) => harnessReportIgnored(directory, params.key) ? { ok: true } : acceptResultReport(directory, params.key, params.result, state.services.machine.now())),
-    "report-prompt": waking(state, (params) => acceptPromptReport(directory, params.key, params.prompt, params.delivery, publish, state.services.machine.now())),
+    "report-prompt": waking(state, (params) => acceptPromptReport(state.services.here, directory, params.key, params.prompt, params.delivery, publish, state.services.machine.now())),
     "report-harness-event": (params) => {
       if (harnessReportIgnored(directory, params.key)) return { ok: true };
       const summaryChars = services.settings.current().daemon.harness_event_chars;
@@ -139,8 +138,8 @@ export function rpcHandlers(state: DaemonState): RpcHandlers {
       return { ok: true };
     },
     "tool-gate": (params) => gateToolCall(directory, lockRulingSettings(state, params.key, params.cwd), params, services.machine.getenv, services.machine.environ),
-    "command-lock": ({ pid, ...params }) => lockCommand(directory, lockRulingSettings(state, params.agent, params.cwd), { ...params, process: hostedPid(pid), now: services.machine.now }, publish),
-    "command-unlock": (params) => unlockCommand(directory, hostedPid(params.pid)),
+    "command-lock": ({ pid, ...params }) => lockCommand(state.services.here, directory, lockRulingSettings(state, params.agent, params.cwd), { ...params, process: hostedPid(state.services.here, pid), now: services.machine.now }, publish),
+    "command-unlock": (params) => unlockCommand(directory, hostedPid(state.services.here, params.pid)),
     status: (params) => statusAnywhere(state, params),
     "peer-status": (_params, _emit, context) => peerStatus(state, context),
     attach: (params) => {
@@ -175,7 +174,7 @@ export function rpcHandlers(state: DaemonState): RpcHandlers {
     reap: governed(state, (params) => reap(state, params)),
     "reap-candidates": governed(state, (params) => reapCandidateList(state, params)),
     reclaim: governed(state, (params) => reclaim(directory, params, services.machine.now)),
-    "set-handle": governed(state, (params) => moveHandle(directory, params, services.machine.now)),
+    "set-handle": governed(state, (params) => moveHandle(state.services.here, directory, params, services.machine.now)),
     spaces: () => spaceListings(state),
     "space-focus": (params) => focusSpace(state, params),
     "space-create": governed(state, (params) => createSpace(state, params)),
@@ -216,7 +215,7 @@ export function rpcHandlers(state: DaemonState): RpcHandlers {
     "harness-files-sync": () => syncHarnessFiles(state),
     ...machineHandlers(state),
     ...screenHandlers(state, () => state.held),
-    ...peerHandlers(hostIdentity, agentReaderOf(state)),
+    ...peerHandlers(state.services.here, agentReaderOf(state)),
     "peer-grants": (_params, _emit, context) => peerGrants(directory, context),
     "peer-grant": (params, _emit, context) => peerGrant(directory, params, context, services.machine.now),
     "peer-drive": async (params, _emit, context) => {
@@ -235,23 +234,23 @@ export function rpcHandlers(state: DaemonState): RpcHandlers {
     "queue-take-on": governed(state, (params) => takeOnQueued(directory, params)),
     "queue-reap": governed(state, (params) => reapQueued(directory, params)),
     "queue-intake": governed(state, (params) => intakeQueued(directory, params, state.services.machine.now())),
-    clean: governed(state, (params) => cleanStore(directory, globalSettings(state).worktrees, services.logger, params, services.machine.now, services.machine.getenv)),
+    clean: governed(state, (params) => cleanStore(state.services.here, directory, globalSettings(state).worktrees, services.logger, params, services.machine.now, services.machine.getenv)),
     fleet: (params) => fleetSnapshot(state, params),
     capacity: (params) => capacityOf(state, params),
     runs: (params) => runsOf(state, params),
     run: (params) => runOf(directory, params),
     "agent-status": (params) => agentStatusOf(directory, params),
-    "process-live": (params) => processLive(directory, params),
+    "process-live": (params) => processLive(state.services.here, directory, params),
     "resolve-target": (params) => resolveTargetEntity(state, params),
-    self: (params) => callerSelf(directory, params),
+    self: (params) => callerSelf(state.services.here, directory, params),
     "resolve-lifecycle": (params) => resolveLifecycleEntity(state, params),
     "close-targets": (params) => closeTargets(state, params),
     "owned-agents": (params) => ownedAgents(state, params),
     orphans: () => orphans(state),
-    orchs: (params) => ({ orchs: peerOrchs(directory, params.caller) }),
-    "orch-pair": (params) => pairOrchs(directory, services.machine.now(), params),
-    "orch-unpair": (params) => unpairOrchs(directory, params),
-    "mail-text": (params) => readMail(directory, params.caller, params.code),
+    orchs: (params) => ({ orchs: peerOrchs(state.services.here, directory, params.caller) }),
+    "orch-pair": (params) => pairOrchs(state.services.here, directory, services.machine.now(), params),
+    "orch-unpair": (params) => unpairOrchs(state.services.here, directory, params),
+    "mail-text": (params) => readMail(state.services.here, directory, params.caller, params.code),
     question: (params) => recordAgentQuestion(directory, params),
     "await-answer": (params) => awaitAnswer(directory, params),
     "drop-question": (params) => dropAgentQuestion(directory, params, services.machine.now),

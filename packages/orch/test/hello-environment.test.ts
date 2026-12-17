@@ -15,7 +15,7 @@ import { sql } from "drizzle-orm";
 import { row } from "./helpers/rows.ts";
 import { isolateOrchEnv, restoreOrchEnv } from "./helpers/env.ts";
 import type { OrchDir } from "../src/types/core.ts";
-import { hostIdentity } from "../src/hosts/identity.ts";
+import { TEST_HERE, TEST_HOST } from "./helpers/host.ts";
 /**
  * `hello` is also where the ENVIRONMENT is recorded in full — harness, plexer,
  * directory, space, OS side. It is NOT filled in later or inferred at use,
@@ -50,12 +50,12 @@ function register(directory: OrchDir, extra: { space?: string | null; plexerId?:
   const input = {
     pid: 4242, startToken: "tok", sessionToken: "sess-1", harnessId: "claude",
     // A session on this host: only a session placed here gets a plexer and a handle here.
-    cwd: "/w", label: "claude session", host: hostIdentity(),
+    cwd: "/w", label: "claude session", host: TEST_HOST,
     plexerId: extra.plexerId ?? null, plexerVersion: extra.plexerId ? "1.0" : null,
     handle: extra.handle ?? null, space: extra.space ?? null, now: extra.now ?? 1,
   };
   const identity = getOrCreateSessionAgent(directory, input);
-  placeSession(directory, identity.id, input);
+  placeSession(TEST_HERE, directory, identity.id, input);
   return identity;
 }
 

@@ -5,6 +5,7 @@ import { afterAll, afterEach, beforeEach, describe, expect, test } from "bun:tes
 import { upsertRun } from "../src/store/run-rows.ts";
 import { seedStatus } from "./helpers/presence.ts";
 import { removeTempDir, tempOrchDir } from "./helpers/tempdir.ts";
+import { TEST_HERE } from "./helpers/host.ts";
 
 const originalOrchDir = process.env.ORCH_DIR;
 const orchDir: OrchDir = tempOrchDir("orch-adapter-pi-");
@@ -77,8 +78,8 @@ describe("PiAdapter", () => {
   test("reads state from the presence status through store helpers", () => {
     writeStatus("pistate001", "working");
 
-    expect(adapter.detectState({ key: "pistate001" }, orchDir)).toBe("working");
-    expect(adapter.detectState({ key: "missingag1" }, orchDir)).toBe("unknown");
+    expect(adapter.detectState({ key: "pistate001" }, TEST_HERE, orchDir)).toBe("working");
+    expect(adapter.detectState({ key: "missingag1" }, TEST_HERE, orchDir)).toBe("unknown");
   });
 
   test("reads the reported result and falls back to the last assistant session text", () => {
@@ -91,14 +92,14 @@ describe("PiAdapter", () => {
       startedAt: Date.now(),
       result: "from result",
     });
-    expect(adapter.extractResult({ key }, orchDir)).toBe("from result");
+    expect(adapter.extractResult({ key }, TEST_HERE, orchDir)).toBe("from result");
 
     const sessionPath = path.join(orchDir, "session.jsonl");
     fs.writeFileSync(sessionPath, JSON.stringify({
       type: "message",
       message: { role: "assistant", content: [{ type: "text", text: "from session" }] },
     }) + "\n");
-    expect(adapter.extractResult({ key: "missingag1", sessionPath }, orchDir)).toBe("from session");
+    expect(adapter.extractResult({ key: "missingag1", sessionPath }, TEST_HERE, orchDir)).toBe("from session");
   });
   test("parses pi's supported model table without importing harness internals", () => {
     const output = [

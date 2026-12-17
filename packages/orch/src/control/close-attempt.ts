@@ -6,9 +6,9 @@ import { errorMessage } from "../util.ts";
 import { getBackend } from "../backends/registry.ts";
 import { describeHandle } from "../shared/plexer.ts";
 import { localProcessOf } from "../local-process.ts";
-import { hostIdentity } from "../hosts/identity.ts";
 import type { CloseTargetWire } from "../protocol/shapes/fleet.ts";
 import type { Backend, BackendHandle, PlacementRole, ProcessRole, LocalProcess } from "../types/backend.ts";
+import type { Here } from "../protocol/shapes/host.ts";
 
 /** How a close waits for a process to be gone: how often it looks again, and for how long. */
 export interface ExitTiming {
@@ -143,20 +143,20 @@ export async function attemptClose(target: CloseTarget, timing: ExitTiming): Pro
 
 /** Where the target's process is, from the host orchd stated for it: a target on another
  *  host is that host's orchd's to end, whatever this box could reach. */
-function recordedHere(wire: CloseTargetWire): RecordedHere {
-  if (wire.host.id !== hostIdentity().id) return { kind: "elsewhere", hostName: wire.host.name };
+function recordedHere(here: Here, wire: CloseTargetWire): RecordedHere {
+  if (wire.host.id !== here.host.id) return { kind: "elsewhere", hostName: wire.host.name };
   if (wire.recorded === null) return { kind: "none" };
-  const local = localProcessOf({ ...wire.recorded, host: wire.host.id });
+  const local = localProcessOf(here, { ...wire.recorded, host: wire.host.id });
   return local === null ? { kind: "none" } : { kind: "here", process: local };
 }
 
-export function closeTargetOf(wire: CloseTargetWire): CloseTarget {
+export function closeTargetOf(here: Here, wire: CloseTargetWire): CloseTarget {
   return {
     key: wire.key,
     name: wire.name,
     placeKnown: wire.placeKnown,
     backend: wire.backendId === null ? null : getBackend(wire.backendId) ?? null,
     handle: wire.handle,
-    recorded: recordedHere(wire),
+    recorded: recordedHere(here, wire),
   };
 }

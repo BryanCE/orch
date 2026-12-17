@@ -17,6 +17,7 @@ import { localProcessOf } from "../local-process.ts";
 import { hostIdFrom } from "../host.ts";
 import { STORE_FILE } from "../protocol/discovery.ts";
 import type { StoreInspection } from "../types/store.ts";
+import type { Here } from "../protocol/shapes/host.ts";
 
 /** One open file: the drizzle handle every caller queries through, beside the
  *  driver it was built on. The driver is reached for exactly two things drizzle
@@ -151,7 +152,7 @@ function migrationsFolder(): string {
 }
 
 /** Store process rows are the liveness source; read raw because the store may be refused. */
-export function livePresenceHolders(orchDir: OrchDir): LiveHolders {
+export function livePresenceHolders(here: Here, orchDir: OrchDir): LiveHolders {
   let opened: OpenDatabase | undefined;
   try {
     opened = createDatabase(databasePath(orchDir), true);
@@ -165,7 +166,7 @@ export function livePresenceHolders(orchDir: OrchDir): LiveHolders {
       if (!isLiveProcessRow(row)) continue;
       // A process on another host is not the OS here's to answer for: it counts as live,
       // because unknown is never dead.
-      const local = localProcessOf({ host: hostIdFrom(row.host_id), pid: row.pid, startToken: row.start_token });
+      const local = localProcessOf(here, { host: hostIdFrom(row.host_id), pid: row.pid, startToken: row.start_token });
       if (local !== null && !recordedInstanceIsLive(local)) continue;
       (row.kind === "agent" ? workers : registered).push(row.agent_id);
     }
@@ -189,12 +190,12 @@ export function livePresenceHolders(orchDir: OrchDir): LiveHolders {
  * ahead, and the installed CLI silently reaped and recreated it under twelve
  * live agents.
  */
-export function assertStoreRecreatable(getenv: Machine["getenv"], orchDir: OrchDir): void {
+export function assertStoreRecreatable(here: Here, getenv: Machine["getenv"], orchDir: OrchDir): void {
   const file = databasePath(orchDir);
   if (launchCredential(getenv) !== null) {
     throw new Error(`orch: a spawned agent never rebuilds ${file}. Report the skew to the user or the pack's orch, who rebuilds it, and change nothing.`);
   }
-  const workers = livePresenceHolders(orchDir).workers;
+  const workers = livePresenceHolders(here, orchDir).workers;
   if (workers.length > 0) {
     throw new Error(`orch: refusing to rebuild ${file} while ${describeHolders("worker", workers)}. `
       + `Their identity exists only in this store; close them first ('orch close --all'), then retry.`);
@@ -264,29 +265,39 @@ function migrationFolderPredatesKit(reason: string): boolean {
   return reason.includes("drizzle-kit up");
 }
 
-/** What the caller who hit this skew may actually do about it. A slave is told
- *  to report it, never how to rebuild: naming a rebuild at a process that must
- *  not run one is how the store got recreated under twelve live agents. */
-function openRemedy(orchDir: OrchDir, reason: string): string {
-  // The store opens below every root, so this one guard reads the launch credential from the process.
-  if (launchCredential((name) => process.env[name]) !== null) {
-    return "A spawned agent never rebuilds the store: report this skew to the user or the pack's orch, and change nothing.";
+/** A store file that does not match orch's migrations. The open path throws it with the facts
+ *  alone; a root that knows who runs it adds the advice with {@link storeSkewAdvice}. */
+export class StoreSkewError extends Error {
+  constructor(readonly path: string, readonly reason: string) {
+    super(`orch: ${path} does not match orch's migrations (${reason}).`);
+    this.name = "StoreSkewError";
   }
+}
+
+/** The skew with what the one who hit it may do about it. A slave is told to report it, never
+ *  how to rebuild: naming a rebuild at a process that must not run one is how the store got
+ *  recreated under twelve live agents. `spawned`: the process runs as a spawned agent.
+ *  `liveWorkers`: {@link livePresenceHolders} found a worker alive. */
+export function storeSkewAdvice(orchDir: OrchDir, skew: StoreSkewError, facts: { readonly spawned: boolean; readonly liveWorkers: boolean }): string {
+  const live = facts.liveWorkers ? " Live workers hold this store; close them first." : "";
+  return `${skew.message}${live} ${skewRemedy(orchDir, skew.reason, facts.spawned)}`;
+}
+
+function skewRemedy(orchDir: OrchDir, reason: string, spawned: boolean): string {
+  if (spawned) return "A spawned agent never rebuilds the store: report this skew to the user or the pack's orch, and change nothing.";
   if (migrationFolderPredatesKit(reason)) {
     return `This orch shipped a migration folder older than its own drizzle; rebuilding the store will not help. Update orch: ${reinstallCommand()}`;
   }
   return storeRebuildRemedy(orchDir);
 }
 
-function applyMigrations(opened: OpenDatabase, path: string, orchDir: OrchDir): void {
+function applyMigrations(opened: OpenDatabase, path: string): void {
   try {
     if (predatesMigrations(opened.orm)) throw new Error("it has orch's tables but no record of the migrations that create them");
     migrate(opened.orm, { migrationsFolder: migrationsFolder() });
   } catch (error) {
     opened.client.close();
-    const reason = errorMessage(error);
-    const live = livePresenceHolders(orchDir).workers.length > 0 ? " Live workers hold this store; close them first." : "";
-    throw new Error(`orch: ${path} does not match orch's migrations (${reason}).${live} ${openRemedy(orchDir, reason)}`);
+    throw new StoreSkewError(path, errorMessage(error));
   }
 }
 
@@ -396,7 +407,7 @@ function openDatabase(orchDir: OrchDir): OpenDatabase {
   // Both pragmas above are connection state and write nothing. Journal mode is
   // written into the file, so it comes after the guard: an open orch refuses
   // must leave the store byte-identical.
-  applyMigrations(opened, path, orchDir);
+  applyMigrations(opened, path);
   db.exec("PRAGMA journal_mode = WAL;");
   // Under WAL, NORMAL syncs the log at checkpoint instead of at every commit. A
   // crash of orch loses nothing; only power loss can drop the last commits. FULL

@@ -13,7 +13,6 @@ import { HostLinks } from "../src/hosts/link.ts";
 import { registerSpawnedAgent } from "../src/store/spawn-registration.ts";
 import { closeAllStores } from "../src/store/connection.ts";
 import { mintAgentId } from "../src/shared/agent-id.ts";
-import { hostIdentity } from "../src/hosts/identity.ts";
 import { placeHere } from "../src/process-place.ts";
 import { idleDaemonState } from "./helpers/daemon-state.ts";
 import { stubRpcHandlers } from "./helpers/rpc-handlers.ts";
@@ -30,6 +29,7 @@ import type { RpcServer } from "../src/types/daemon.ts";
 import type { ScreenChunk } from "../src/protocol/screen.ts";
 import { operatorCaller } from "./helpers/agent.ts";
 import { until } from "./helpers/until.ts";
+import { TEST_HERE, TEST_HOST } from "./helpers/host.ts";
 
 const dirs: OrchDir[] = [];
 const servers: RpcServer[] = [];
@@ -96,7 +96,7 @@ async function viewer(orchDir: OrchDir): Promise<{ lines: RpcLine[]; screens: ()
 }
 
 async function serveScreens(state: DaemonState, holder: FakeScreenHolder): Promise<void> {
-  const server = await startRpcServer(state.directory, stubRpcHandlers(screenHandlers(state, () => holder)), { now: Date.now, logger: recordingLogger().logger });
+  const server = await startRpcServer(state.services.here, state.directory, stubRpcHandlers(screenHandlers(state, () => holder)), { now: Date.now, logger: recordingLogger().logger });
   servers.push(server);
 }
 
@@ -104,10 +104,10 @@ async function serveScreens(state: DaemonState, holder: FakeScreenHolder): Promi
  *  process's, so nothing ever signals the runner. */
 function hereAgent(orchDir: OrchDir): string {
   const key = mintAgentId();
-  registerSpawnedAgent(orchDir, {
+  registerSpawnedAgent(TEST_HERE, orchDir, {
     now: Date.now(),
     form: "tui", key, harnessId: "pi", placed: false, cwd: "/tmp", project: null, name: key, model: "openai/gpt-5.6", spawner: null,
-    process: { host: hostIdentity().id, pid: process.pid, startToken: `here-${key}` },
+    process: { host: TEST_HOST.id, pid: process.pid, startToken: `here-${key}` },
   });
   return key;
 }
@@ -132,7 +132,7 @@ describe("a slow viewer", () => {
   test("loses its backlog for a fresh snapshot and never holds the agent up", async () => {
     const holder = new FakeScreenHolder();
     const orchDir = nearDir();
-    const agent = placeHere(orchDir, hereAgent(orchDir));
+    const agent = placeHere(TEST_HERE, orchDir, hereAgent(orchDir));
     const key = agent.id;
     holder.hold(key, "A");
     const out = new SlowViewer();
@@ -154,7 +154,7 @@ describe("a slow viewer", () => {
   test("keeps output that fits the queue, in order", async () => {
     const holder = new FakeScreenHolder();
     const orchDir = nearDir();
-    const agent = placeHere(orchDir, hereAgent(orchDir));
+    const agent = placeHere(TEST_HERE, orchDir, hereAgent(orchDir));
     const key = agent.id;
     holder.hold(key, "A");
     const out = new SlowViewer();
@@ -176,7 +176,7 @@ describe("attaching to a screen held here", () => {
     const view = await viewer(orchDir);
     view.send("attach-screen", { caller: operatorCaller(orchDir), key, cols: 100, rows: 30 });
     await until("the attach reply", () => view.lines.some((line) => line.kind === "reply"));
-    expect(view.lines.find((line) => line.kind === "reply")).toEqual({ kind: "reply", id: 1, result: { host: hostIdentity().name, linked: false } });
+    expect(view.lines.find((line) => line.kind === "reply")).toEqual({ kind: "reply", id: 1, result: { host: TEST_HOST.name, linked: false } });
     holder.print(key, "after");
     await until("the output", () => view.screens().length === 2);
     expect(view.screens()).toEqual([{ kind: "snapshot", data: "before\r\n" }, { kind: "data", data: "after" }]);
@@ -204,7 +204,7 @@ describe("attaching to a screen held here", () => {
     expect(holder.subscriberCount(key)).toBe(1);
     view.socket.destroy();
     await until("the release", () => holder.subscriberCount(key) === 0);
-    expect(holder.has({ kind: "agent", agent: placeHere(orchDir, key) })).toBe(true);
+    expect(holder.has({ kind: "agent", agent: placeHere(TEST_HERE, orchDir, key) })).toBe(true);
   });
 
   test("refuses input for a screen the connection is not attached to", async () => {
@@ -227,13 +227,13 @@ describe("attaching to a screen on a linked host", () => {
     fars.push(far);
     const orchDir = nearDir();
     const services = testServices({ orchDir, settings: { hosts: { box: { dest: "box" } }, links: { request_timeout_ms: 1_000 } } });
-    const hosts = new HostLinks({ orchDir, settings: () => services.settings.current(), logger: services.logger, spawn: far.spawner(), events: () => undefined, agents: () => undefined, changed: () => undefined });
+    const hosts = new HostLinks({ here: TEST_HERE, orchDir, settings: () => services.settings.current(), logger: services.logger, spawn: far.spawner(), events: () => undefined, agents: () => undefined, changed: () => undefined });
     links.push(hosts);
     await hosts.link("box").connect();
     const key = mintAgentId();
-    const agent: Parameters<typeof registerSpawnedAgent>[1] = { form: "tui", key, placed: false, process: { host: hostIdentity().id, pid: process.pid, startToken: `far-${key}` }, harnessId: "pi", cwd: "/tmp", project: null, name: key, model: "openai/gpt-5.6", spawner: null, now: Date.now() };
+    const agent: Parameters<typeof registerSpawnedAgent>[2] = { form: "tui", key, placed: false, process: { host: TEST_HOST.id, pid: process.pid, startToken: `far-${key}` }, harnessId: "pi", cwd: "/tmp", project: null, name: key, model: "openai/gpt-5.6", spawner: null, now: Date.now() };
     // The far orchd runs in this process, so on its own store the agent is here.
-    registerSpawnedAgent(far.orchDir, { ...agent, placed: false, process: { host: hostIdentity().id, pid: process.pid, startToken: `far-${key}` }, origin: { askedBy: hostIdentity().id, spawner: null } });
+    registerSpawnedAgent(TEST_HERE, far.orchDir, { ...agent, placed: false, process: { host: TEST_HOST.id, pid: process.pid, startToken: `far-${key}` }, origin: { askedBy: TEST_HOST.id, spawner: null } });
     registerHostedAgent(orchDir, { ...agent, host: far.greeting.host });
     farHolder.hold(key, "far screen");
     await serveScreens({ ...idleDaemonState(services, orchDir), hosts }, new FakeScreenHolder());
@@ -264,12 +264,12 @@ describe("attaching to a screen on a linked host", () => {
     fars.push(far);
     const orchDir = nearDir();
     const services = testServices({ orchDir, settings: { hosts: { box: { dest: "box" } }, links: { request_timeout_ms: 1_000 } } });
-    const hosts = new HostLinks({ orchDir, settings: () => services.settings.current(), logger: services.logger, spawn: far.spawner(), events: () => undefined, agents: () => undefined, changed: () => undefined });
+    const hosts = new HostLinks({ here: TEST_HERE, orchDir, settings: () => services.settings.current(), logger: services.logger, spawn: far.spawner(), events: () => undefined, agents: () => undefined, changed: () => undefined });
     links.push(hosts);
     const link = hosts.link("box");
     await link.connect();
     const key = mintAgentId();
-    registerSpawnedAgent(far.orchDir, { now: Date.now(), form: "tui", key, harnessId: "pi", placed: false, cwd: "/tmp", project: null, name: key, model: "m", spawner: null, process: { host: hostIdentity().id, pid: process.pid, startToken: `far-${key}` }});
+    registerSpawnedAgent(TEST_HERE, far.orchDir, { now: Date.now(), form: "tui", key, harnessId: "pi", placed: false, cwd: "/tmp", project: null, name: key, model: "m", spawner: null, process: { host: TEST_HOST.id, pid: process.pid, startToken: `far-${key}` }});
     farHolder.hold(key);
     const { started } = link.attachScreen(key, { cols: 80, rows: 24 }, () => undefined);
     let refusal = "";

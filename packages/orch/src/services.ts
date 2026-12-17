@@ -9,6 +9,7 @@ import type { Host } from "./types/host.ts";
 import { createSettingsHandler } from "./settings/handler.ts";
 import type { ModelCatalogue } from "./types/adapter.ts";
 import type { DaemonServices, Services, SettingsManager } from "./types/services.ts";
+import type { Here } from "./protocol/shapes/host.ts";
 
 export interface ServicesOptions {
   machine: Machine;
@@ -30,9 +31,9 @@ export function createServices(options: ServicesOptions): Services {
 }
 
 /** orchd's services over a client's: the settings handler composed first, as the base layer every
- *  setting is served from, and the model catalogue orchd's root builds. Nothing below a root calls
+ *  setting is served from, the model catalogue orchd's root builds, and the host it read. Nothing below a root calls
  *  this. */
-export function daemonServicesOf(client: Services, models: ModelCatalogue): DaemonServices {
+export function daemonServicesOf(client: Services, models: ModelCatalogue, here: Here): DaemonServices {
   const settingsHandler = createSettingsHandler(client.settings, (message) => client.logger.warn("config.warning", { message }), client.machine.now);
-  return { ...client, settingsHandler, settingsFor: settingsHandler.forProject, models };
+  return { ...client, settingsHandler, settingsFor: settingsHandler.forProject, models, here };
 }

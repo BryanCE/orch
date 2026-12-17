@@ -1,12 +1,12 @@
 import { ensureHost } from "../src/store/host-rows.ts";
 import { afterEach, describe, expect, test } from "bun:test";
-import { hostIdentity } from "../src/hosts/identity.ts";
 import { agentHosts, agents, harnesses } from "../src/db/schema.ts";
 import { closeAllStores, orm } from "../src/store/connection.ts";
 import { laneOf, setLane } from "../src/store/lane-rows.ts";
 import { lane } from "./helpers/lane.ts";
 import { removeTempDir, tempOrchDir } from "./helpers/tempdir.ts";
 import type { OrchDir } from "../src/types/core.ts";
+import { TEST_HOST } from "./helpers/host.ts";
 
 const dirs: OrchDir[] = [];
 afterEach(() => { closeAllStores(); while (dirs.length) removeTempDir(dirs.pop()!); });
@@ -16,9 +16,9 @@ function fixture(): OrchDir {
   dirs.push(dir);
   const db = orm(dir);
   db.insert(harnesses).values({ id: "pi", name: "pi", enabledAt: null }).run();
-  ensureHost(dir, hostIdentity(), 0);
+  ensureHost(dir, TEST_HOST, 0);
   db.insert(agents).values({ id: "a", spawnedBy: null, rootAgentId: "a", harnessId: "pi", name: "a", label: null, kind: "session", createdAt: 0 }).run();
-  db.insert(agentHosts).values({ agentId: "a", since: 0, until: null, hostId: hostIdentity().id, cwd: "/" }).run();
+  db.insert(agentHosts).values({ agentId: "a", since: 0, until: null, hostId: TEST_HOST.id, cwd: "/" }).run();
   return dir;
 }
 

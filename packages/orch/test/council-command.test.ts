@@ -1,7 +1,6 @@
 import { afterEach, beforeEach, describe, expect, test } from "bun:test";
 import { join } from "node:path";
 import { cmdCouncil } from "../src/commands/council.ts";
-import { hostIdentity } from "../src/hosts/identity.ts";
 import { orchDirAt } from "../src/orch-dir.ts";
 import { closeAllStores } from "../src/store/connection.ts";
 import { ensureHarness, insertAgent } from "../src/store/agent-rows.ts";
@@ -15,6 +14,7 @@ import { servedServices } from "./helpers/daemon-state.ts";
 import { captureStdout } from "./helpers/stdout.ts";
 import { isolateHarnessSession } from "./helpers/env.ts";
 import { rejection } from "./helpers/rejection.ts";
+import { TEST_HOST } from "./helpers/host.ts";
 
 const servers: RpcServer[] = [];
 const dirs: OrchDir[] = [];
@@ -53,7 +53,7 @@ async function setup(members: string[]): Promise<{ root: OrchDir; directory: str
   process.env.ORCH_DIR = root;
   writeSettingsFixture(root, settings);
   ensureHarness(root, "pi", "pi", 1);
-  for (const id of ["lead", "ada", "bea"]) insertAgent(root, { host: hostIdentity(), id, name: id, spawnedBy: null, harnessId: "pi", cwd: root, createdAt: 1 });
+  for (const id of ["lead", "ada", "bea"]) insertAgent(root, { host: TEST_HOST, id, name: id, spawnedBy: null, harnessId: "pi", cwd: root, createdAt: 1 });
   const directory = join(root, ".orch", "councils", "plan");
   insertCouncil(root, { id: "c1", name: "plan", directory, convenedBy: "lead", scale: 10, convenedAt: 1, closedAt: null }, members.map((name) => ({ agentId: name, name })));
   const services = await servedServices({ orchDir: root, settings }, servers);

@@ -11,6 +11,7 @@ import { seedAgent } from "./helpers/agent.ts";
 import { idleDaemonState } from "./helpers/daemon-state.ts";
 import { testServices } from "./helpers/services.ts";
 import { removeTempDir, tempOrchDir as mintTempOrchDir } from "./helpers/tempdir.ts";
+import { TEST_HERE } from "./helpers/host.ts";
 
 const directories: OrchDir[] = [];
 const links: { key: string; link: AgentLink; directory: OrchDir }[] = [];
@@ -26,7 +27,7 @@ function recordingLink(): AgentLink {
 }
 
 afterEach(() => {
-  for (const { directory, key, link } of links.splice(0)) detachLink(directory, key, link);
+  for (const { directory, key, link } of links.splice(0)) detachLink(TEST_HERE, directory, key, link);
   while (directories.length) removeTempDir(directories.pop()!);
 });
 
@@ -66,7 +67,7 @@ describe("waitHere until an agent's kind of wait holds", () => {
     seedAgent(key, { adapter: "pi" }, directory);
     const link = recordingLink();
     const waited = waitHere(state, key, { kind: "up", startup: "bridge" }, 2_000);
-    attachLink(directory, key, link);
+    attachLink(TEST_HERE, directory, key, link);
     links.push({ directory, key, link });
     agentStatusChanged(key);
     expect((await waited).reached).toBe(true);

@@ -12,6 +12,7 @@ import { logFile } from "../../log.ts";
 import type { OrchSettings } from "../../types/settings.ts";
 import type { SweepCounts } from "../../types/daemon.ts";
 import { BYTES_PER_KIB, KIB_PER_MIB, MS_PER_DAY } from "../../units.ts";
+import type { Here } from "../../protocol/shapes/host.ts";
 export type { SweepCounts };
 /** Maximum size for each orch-owned JSONL log before the next retention sweep. */
 export const ORCH_LOG_MAX_BYTES = 10 * BYTES_PER_KIB * KIB_PER_MIB;
@@ -22,7 +23,7 @@ interface SweepEntry {
 }
 
 /** Ask each backend that owns logs to prune its stale artifacts. */
-function removeExpiredLogs(orchDir: OrchDir, cutoff: Date, logger?: Logger): number {
+function removeExpiredLogs(here: Here, orchDir: OrchDir, cutoff: Date, logger?: Logger): number {
   let removed = 0;
   for (const file of [logFile(orchDir)]) {
     try {
@@ -35,7 +36,7 @@ function removeExpiredLogs(orchDir: OrchDir, cutoff: Date, logger?: Logger): num
       if (error instanceof Error && "code" in error && error.code === "ENOENT") continue;
     }
   }
-  const liveKeys = [...loadPresence(orchDir).values()]
+  const liveKeys = [...loadPresence(here, orchDir).values()]
     .filter((entry) => entry.liveness !== "dead")
     .map((entry) => entry.key);
   let backendRemoved = 0;
@@ -61,7 +62,7 @@ function removeExpiredLogs(orchDir: OrchDir, cutoff: Date, logger?: Logger): num
  * opinion about, and the shortcut for that was `{...} as OrchSettings`, which Rule 13
  * forbids. Rule 13's own remedy for a cast is "a wrong signature gets its signature
  * fixed", and this was the wrong signature. */
-export function sweepExpiredRows(orchDir: OrchDir, settings: Pick<OrchSettings, "retention">, now: Date, logger?: Logger): SweepCounts {
+export function sweepExpiredRows(here: Here, orchDir: OrchDir, settings: Pick<OrchSettings, "retention">, now: Date, logger?: Logger): SweepCounts {
   const counts: SweepCounts = { queue: 0, outbox: 0, control_outcomes: 0, events: 0, runs: 0, ended_agents: 0, logs: 0 };
   const cutoff = (days: number): Date => new Date(now.getTime() - days * MS_PER_DAY);
   const { retention } = settings;
@@ -73,8 +74,8 @@ export function sweepExpiredRows(orchDir: OrchDir, settings: Pick<OrchSettings, 
     { name: "runs", remove: () => deleteRunsBefore(orchDir, cutoff(retention.runs_days).getTime()) },
     // A gone agent's rows leave on the daemon's liveness tick, not here. Only its
     // JSONL history ages, and a null window keeps that history forever.
-    { name: "ended_agents", remove: () => retention.ended_agents_days === null ? 0 : reapExpiredPresenceDirs(orchDir, cutoff(retention.ended_agents_days)).length },
-    { name: "logs", remove: () => removeExpiredLogs(orchDir, cutoff(retention.logs_days), logger) },
+    { name: "ended_agents", remove: () => retention.ended_agents_days === null ? 0 : reapExpiredPresenceDirs(here, orchDir, cutoff(retention.ended_agents_days)).length },
+    { name: "logs", remove: () => removeExpiredLogs(here, orchDir, cutoff(retention.logs_days), logger) },
   ];
   for (const entry of entries) {
     try {

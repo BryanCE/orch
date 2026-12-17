@@ -1,5 +1,5 @@
-import { hostIdentity } from "../../src/hosts/identity.ts";
 import type { AgentView, AgentEnvironment, AgentTuning } from "../../src/protocol/shapes/fleet.ts";
+import { TEST_HOST } from "./host.ts";
 
 export interface AgentViewFixtureOverrides extends Omit<Partial<AgentView>, "id" | "environment" | "tuning"> {
   readonly environment?: Partial<AgentEnvironment>;
@@ -11,7 +11,7 @@ export function agentViewFixture(id: string, overrides: AgentViewFixtureOverride
   const { environment: environmentOverrides, tuning: tuningOverrides, ...baseOverrides } = overrides;
   const environment: AgentEnvironment = {
     plexer: "headless", handle: null, space: null, worktree: null, branch: null, worktreeBase: null, worktreeProvider: null,
-    host: hostIdentity(), cwd: "/repo",
+    host: TEST_HOST, cwd: "/repo",
     ...environmentOverrides,
   };
   const tuning: AgentTuning = { model: null, thinking: null, ...tuningOverrides };

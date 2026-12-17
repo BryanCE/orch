@@ -25,7 +25,7 @@ func removeStoreFiles(t *testing.T, orchDir string) {
 func TestHandleReopenFollowsTheReplacedFile(t *testing.T) {
 	ctx := context.Background()
 	orchDir := t.TempDir()
-	handle, err := store.OpenHandle(ctx, orchDir, time.Second)
+	handle, err := store.OpenHandle(ctx, orchDir, time.Second, func() time.Time { return time.Unix(0, 0) })
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -68,7 +68,7 @@ func TestHandleReopenFollowsTheReplacedFile(t *testing.T) {
 func TestHandleReopenKeepsTheConnectionWhenTheNewFileDoesNotOpen(t *testing.T) {
 	ctx := context.Background()
 	orchDir := t.TempDir()
-	handle, err := store.OpenHandle(ctx, orchDir, time.Second)
+	handle, err := store.OpenHandle(ctx, orchDir, time.Second, func() time.Time { return time.Unix(0, 0) })
 	if err != nil {
 		t.Fatal(err)
 	}

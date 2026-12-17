@@ -8,6 +8,7 @@ import type { Notifier } from "../types/notify.ts";
 import type { NotifyEntry } from "../settings/schema.ts";
 import type { GlobalSettings } from "../types/settings.ts";
 import { eventState } from "./event.ts";
+import type { Machine } from "../machine.ts";
 
 function warning(logger: Logger, message: string): void { logger.warn("notify.failed", { message }); }
 
@@ -33,9 +34,11 @@ class NotifierRegistry {
   /** The settings every availability probe is judged against. What a sink reads
    *  from them is the sink's business; the router only carries them through the port. */
   private readonly settings: GlobalSettings;
+  private readonly getenv: Machine["getenv"];
 
-  constructor(orchDir: OrchDir, settings: GlobalSettings, notifiers: readonly Notifier[] = createBuiltinNotifiers(), options: { warn?: (message: string) => void; logger?: Logger } = {}) {
+  constructor(orchDir: OrchDir, settings: GlobalSettings, getenv: Machine["getenv"], notifiers: readonly Notifier[] = createBuiltinNotifiers(getenv), options: { warn?: (message: string) => void; logger?: Logger } = {}) {
     this.settings = settings;
+    this.getenv = getenv;
     const logger = options.logger;
     this.emitWarning = options.warn ?? (logger === undefined ? () => undefined : (message) => warning(logger, message));
     this.notifiers = new Map();
@@ -57,7 +60,7 @@ class NotifierRegistry {
     if (errors.length) { this.emitWarning(errors.join("; ")); return false; }
     // Send throws real errors. A delivery failure reaches the caller unchanged;
     // it is never converted to `false`.
-    if (entry.id === "command" && !commandAvailable(config)) return false;
+    if (entry.id === "command" && !commandAvailable(config, this.getenv)) return false;
     if (!(await notifier.available(this.settings))) return false;
     return await notifier.deliver(event, config, this.settings);
   }
@@ -80,7 +83,7 @@ class NotifierRegistry {
     if (!notifier) return { available: false, reason: "unknown notifier" };
     const config = configFor(entry);
     try {
-      if (entry.id === "command" && !commandAvailable(config)) return { available: false, reason: "configured command is not on PATH" };
+      if (entry.id === "command" && !commandAvailable(config, this.getenv)) return { available: false, reason: "configured command is not on PATH" };
       if (await notifier.available(this.settings)) return { available: true };
       const dormant = (await notifier.dormant?.(this.settings)) ?? null;
       return dormant === null ? { available: false, reason: "host integration unavailable" } : { available: false, dormant };
@@ -100,14 +103,14 @@ class NotifierRegistry {
   }
 }
 
-export function createNotifierRegistry(orchDir: OrchDir, settings: GlobalSettings, notifiers: readonly Notifier[] = createBuiltinNotifiers(), options: { warn?: (message: string) => void; logger?: Logger } = {}): NotifierRegistry {
-  return new NotifierRegistry(orchDir, settings, notifiers, options);
+export function createNotifierRegistry(orchDir: OrchDir, settings: GlobalSettings, getenv: Machine["getenv"], notifiers: readonly Notifier[] = createBuiltinNotifiers(getenv), options: { warn?: (message: string) => void; logger?: Logger } = {}): NotifierRegistry {
+  return new NotifierRegistry(orchDir, settings, getenv, notifiers, options);
 }
 
-export async function deliver(orchDir: OrchDir, settings: GlobalSettings, entry: NotifyEntry, event: NotifyEvent, logger?: Logger): Promise<boolean> {
-  return createNotifierRegistry(orchDir, settings, undefined, { logger }).deliver(entry, event);
+export async function deliver(orchDir: OrchDir, settings: GlobalSettings, entry: NotifyEntry, event: NotifyEvent, getenv: Machine["getenv"], logger?: Logger): Promise<boolean> {
+  return createNotifierRegistry(orchDir, settings, getenv, undefined, { logger }).deliver(entry, event);
 }
 
-export function notify(orchDir: OrchDir, settings: GlobalSettings, entries: readonly NotifyEntry[], event: NotifyEvent, logger?: Logger): void {
-  createNotifierRegistry(orchDir, settings, undefined, { logger }).notify(entries, event);
+export function notify(orchDir: OrchDir, settings: GlobalSettings, entries: readonly NotifyEntry[], event: NotifyEvent, getenv: Machine["getenv"], logger?: Logger): void {
+  createNotifierRegistry(orchDir, settings, getenv, undefined, { logger }).notify(entries, event);
 }

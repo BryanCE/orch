@@ -4,6 +4,7 @@
 // that only the operator chooses.
 import { randomBytes } from "node:crypto";
 import type { OrchDir } from "../../../types/core.ts";
+import type { Machine } from "../../../machine.ts";
 import type { GrantSettings } from "../../../types/settings.ts";
 import type { GrantAction, GrantSigning } from "../../../types/store.ts";
 import type { ParamsOf, ResultOf } from "../../../protocol/methods.ts";
@@ -14,16 +15,16 @@ function viewOf(signing: GrantSigning): SigningView {
   return signing.kind === "orch" ? { kind: "orch" } : { kind: signing.kind, keyName: signing.keyName };
 }
 
-export function readSigner(directory: OrchDir, settings: GrantSettings): ResultOf<"grant-signer"> {
-  const signing = guardOf(directory, settings).signing();
+export function readSigner(directory: OrchDir, settings: GrantSettings, getenv: Machine["getenv"], environ: Machine["environ"]): ResultOf<"grant-signer"> {
+  const signing = guardOf(directory, settings, getenv, environ).signing();
   return { signing: signing === null ? null : viewOf(signing) };
 }
 
 /** One step of making `to` how grants are approved: the request a set signer must sign first, the
  *  key name a new signer enrolls under, or the choice made. */
-export function setSigner(directory: OrchDir, settings: GrantSettings, params: ParamsOf<"grant-signer-set">): ResultOf<"grant-signer-set"> {
+export function setSigner(directory: OrchDir, settings: GrantSettings, params: ParamsOf<"grant-signer-set">, getenv: Machine["getenv"], environ: Machine["environ"]): ResultOf<"grant-signer-set"> {
   if (params.actorIsOperator !== true) throw new Error("only the human sets the signer: run orch settings in your own terminal, never from an agent.");
-  const step = guardOf(directory, settings).setSigning(params.to, params.key);
+  const step = guardOf(directory, settings, getenv, environ).setSigning(params.to, params.key);
   return step.state === "set" ? { state: "set", signing: viewOf(step.signing) } : step;
 }
 
@@ -37,9 +38,9 @@ function testAction(test: string): GrantAction {
  * approves nothing, for the human to sign as `orch grant` signs a real one. Then use its approval
  * once, as a real grant is used, and say whether it was accepted.
  */
-export function testSigner(directory: OrchDir, settings: GrantSettings, params: ParamsOf<"grant-test">): ResultOf<"grant-test"> {
+export function testSigner(directory: OrchDir, settings: GrantSettings, params: ParamsOf<"grant-test">, getenv: Machine["getenv"], environ: Machine["environ"]): ResultOf<"grant-test"> {
   if (params.actorIsOperator !== true) throw new Error("only the human tests the signer: run orch grant test in your own terminal.");
-  const guard = guardOf(directory, settings);
+  const guard = guardOf(directory, settings, getenv, environ);
   const signing = guard.signing();
   if (signing === null) throw new Error("no signer is chosen, so there is nothing to test: choose one in orch settings, on the grants.signer row.");
   if (signing.kind === "orch") throw new Error("orch's own grants take no signature, so there is nothing to test: set a garm signer in orch settings, on the grants.signer row.");

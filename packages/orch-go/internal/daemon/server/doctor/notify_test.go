@@ -13,14 +13,14 @@ import (
 )
 
 func TestCheckNotifiersWithNothingConfigured(t *testing.T) {
-	got, err := doctor.CheckNotifiers(context.Background(), types.OrchDir(t.TempDir()), nil, nil)
+	got, err := doctor.CheckNotifiers(context.Background(), doctor.DoctorContext{OrchDir: types.OrchDir(t.TempDir()), Getenv: func(string) string { return "" }}, nil, nil)
 	if err != nil {
 		t.Fatal(err)
 	}
 	if got.Id != "notifiers" || got.Status != types.CheckStatusOk || got.Detail != "no notifiers configured" {
 		t.Fatalf("unconfigured notifiers = %+v", got)
 	}
-	got, err = doctor.CheckNotifiers(context.Background(), types.OrchDir(t.TempDir()), &types.OrchSettings{}, nil)
+	got, err = doctor.CheckNotifiers(context.Background(), doctor.DoctorContext{OrchDir: types.OrchDir(t.TempDir()), Getenv: func(string) string { return "" }}, &types.OrchSettings{}, nil)
 	if err != nil || got.Detail != "no notifiers configured" {
 		t.Fatalf("empty notify list = %+v, %v", got, err)
 	}
@@ -28,20 +28,20 @@ func TestCheckNotifiersWithNothingConfigured(t *testing.T) {
 
 func TestCheckNotifiersFailsAnEntryMissingItsField(t *testing.T) {
 	current := &types.OrchSettings{Notify: []types.NotifyEntry{{ID: "webhook"}}}
-	got, err := doctor.CheckNotifiers(context.Background(), types.OrchDir(t.TempDir()), current, nil)
+	got, err := doctor.CheckNotifiers(context.Background(), doctor.DoctorContext{OrchDir: types.OrchDir(t.TempDir()), Getenv: func(string) string { return "" }}, current, nil)
 	if err != nil {
 		t.Fatal(err)
 	}
 	if got.Status != types.CheckStatusFail {
 		t.Fatalf("a webhook with no url = %+v", got)
 	}
-	if !strings.Contains(got.Detail, "webhook: webhook requires url; fix: add the required field = \"...\" to [[notify]]") {
+	if !strings.Contains(got.Detail, `webhook: webhook requires url; fix: add url = "..." to [[notify]]`) {
 		t.Fatalf("detail = %q", got.Detail)
 	}
 }
 
 func TestCheckNotifySinks(t *testing.T) {
-	if got := doctor.CheckNotifySinks(t.Context(), registry.NewRegistryOf(), nil, types.BinaryStatus{}); got.Status != types.CheckStatusOk || got.Detail != "no notify sinks configured" {
+	if got := doctor.CheckNotifySinks(t.Context(), doctor.DoctorContext{Backends: registry.NewRegistryOf(), Getenv: func(string) string { return "" }}, nil, types.BinaryStatus{}); got.Status != types.CheckStatusOk || got.Detail != "no notify sinks configured" {
 		t.Fatalf("no sinks = %+v", got)
 	}
 	bad := "not a url"
@@ -52,7 +52,7 @@ func TestCheckNotifySinks(t *testing.T) {
 		{ID: "webhook"},
 		{ID: "command"},
 	}}
-	got := doctor.CheckNotifySinks(t.Context(), registry.NewRegistryOf(), current, types.BinaryStatus{})
+	got := doctor.CheckNotifySinks(t.Context(), doctor.DoctorContext{Backends: registry.NewRegistryOf(), Getenv: func(string) string { return "" }}, current, types.BinaryStatus{})
 	if got.Status != types.CheckStatusWarn || got.Id != "notify-sinks" {
 		t.Fatalf("undeliverable sinks = %+v", got)
 	}
@@ -67,14 +67,14 @@ func TestCheckNotifySinks(t *testing.T) {
 		}
 	}
 	good := "https://example.com/hook"
-	ok := doctor.CheckNotifySinks(t.Context(), registry.NewRegistryOf(), &types.OrchSettings{Notify: []types.NotifyEntry{{ID: "webhook", URL: orchd.Some(good)}}}, types.BinaryStatus{})
+	ok := doctor.CheckNotifySinks(t.Context(), doctor.DoctorContext{Backends: registry.NewRegistryOf(), Getenv: func(string) string { return "" }}, &types.OrchSettings{Notify: []types.NotifyEntry{{ID: "webhook", URL: orchd.Some(good)}}}, types.BinaryStatus{})
 	if ok.Status != types.CheckStatusOk || ok.Detail != "1 configured sink, all deliverable" {
 		t.Fatalf("one good sink = %+v", ok)
 	}
 }
 
 func TestCheckNotificationsNamesItsCheck(t *testing.T) {
-	got := doctor.CheckNotifications(t.Context(), registry.NewRegistryOf(), types.BinaryStatus{})
+	got := doctor.CheckNotifications(t.Context(), doctor.DoctorContext{Backends: registry.NewRegistryOf(), Getenv: func(string) string { return "" }}, types.BinaryStatus{})
 	if got.Id != "notifications" || got.Label != "Desktop notifications" {
 		t.Fatalf("notifications = %+v", got)
 	}

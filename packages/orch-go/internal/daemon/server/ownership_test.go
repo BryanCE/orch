@@ -37,7 +37,8 @@ func TestAcquireExclusiveFile(t *testing.T) {
 }
 
 func TestNewDaemonOwnerIsThisMachinesOwn(t *testing.T) {
-	owner := server.NewDaemonOwner(testprobe.Process{}, machinetest.OS(t))
+	facts := machinetest.OS(t)
+	owner := server.NewDaemonOwner(t.Context(), testprobe.Process{}, facts, facts.Start)
 	if owner.Pid != int64(os.Getpid()) || owner.Executable == "" || owner.HostOS == "" {
 		t.Fatalf("owner = %+v", owner)
 	}

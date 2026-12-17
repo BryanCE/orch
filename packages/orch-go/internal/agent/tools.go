@@ -175,7 +175,7 @@ func registerAgentTools(harness types.HarnessApi, presence *agentPresence, optio
 		registerPeers = current.Fleet.WorkerPeerTools
 	}
 	if registerPeers {
-		if err := registerPeerTools(harness, presence, options.Daemon); err != nil {
+		if err := registerPeerTools(harness, presence, options.Daemon, options.Getenv); err != nil {
 			return err
 		}
 	}

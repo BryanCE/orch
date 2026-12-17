@@ -12,7 +12,7 @@ import type { PackRuntime, PackSourceConfig } from "./types.ts";
 
 export function createPackRuntime(config: PackSourceConfig): PackRuntime {
   const runtime = ManagedRuntime.make(
-    PackManagerLive.pipe(Layer.provide(packSourceLayer(config))),
+    PackManagerLive(config.now).pipe(Layer.provide(packSourceLayer(config))),
   );
   const manager = runtime.runSync(PackManager);
   return {

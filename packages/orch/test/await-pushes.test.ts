@@ -47,7 +47,7 @@ describe("await-pushes", () => {
     await start(dir);
     const caller = { launch: mintAgentId(), session: null, pid: process.pid };
     expect(await awaitPushes(dir, { watch: { caller }, waitMs: 50 })).toEqual({
-      place: { seq: 0, log: eventLogId(dir) }, deliveries: [], monitor: [],
+      place: { seq: 0, log: eventLogId(dir, Date.now()) }, deliveries: [], monitor: [],
     });
   });
 

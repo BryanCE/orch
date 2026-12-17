@@ -248,8 +248,7 @@ func registerSpawnedTabAgent(ctx context.Context, thisHost hosts.Here, db *store
 		Worker:   spec.Launch.Worker,
 		Lane:     spec.Lane,
 		Process:  orchd.HostedProcess{Host: host.Id, Pid: process.Pid, StartToken: process.StartToken},
-		Now:      orchd.Some(types.Millis(now)),
-	})
+	}, now)
 	if err != nil {
 		return orchd.SpawnCreatedAgent{}, err
 	}

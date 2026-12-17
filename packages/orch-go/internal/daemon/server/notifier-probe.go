@@ -10,7 +10,7 @@ import (
 )
 
 // ProbeNotifiers probes each built-in integration; rejected probes are reported as unavailable.
-func ProbeNotifiers(ctx context.Context, settings *types.GlobalSettings, notifiers []types.Notifier) ([]orchd.NotifierChoice, error) {
+func ProbeNotifiers(ctx context.Context, getenv func(string) string, settings *types.GlobalSettings, notifiers []types.Notifier) ([]orchd.NotifierChoice, error) {
 	choices := make([]orchd.NotifierChoice, len(notifiers))
 	var wait sync.WaitGroup
 	for index, notifier := range notifiers {
@@ -26,7 +26,7 @@ func ProbeNotifiers(ctx context.Context, settings *types.GlobalSettings, notifie
 			for fieldIndex, field := range metadata.RequiredConfig {
 				fields[fieldIndex] = orchd.NotifierField{Description: field.Description, Label: field.Label, Name: field.Name, Secret: field.Secret}
 			}
-			remediation := sinks.NotifierRemediation(notifier.Id(), nil, notifier.Remediation())
+			remediation := sinks.NotifierRemediation(notifier.Id(), nil, notifier.Remediation(), getenv)
 			choices[index] = orchd.NotifierChoice{
 				Id:             notifier.Id(),
 				Label:          notifier.Label(),

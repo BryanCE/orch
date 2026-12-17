@@ -33,10 +33,10 @@ export interface FormRestart {
   readonly awaitBridge: boolean;
 }
 
-function formRole(adapter: AgentAdapter, form: FormId): FormRole | null {
+function formRole(state: DaemonState, adapter: AgentAdapter, form: FormId): FormRole | null {
   switch (FORM_STDIO[form]) {
     case "pipes": {
-      const driver = sessionDriver(adapter, form);
+      const driver = sessionDriver(adapter, form, state.services.machine.environ);
       return driver === null ? null : { stdio: "pipes", driver };
     }
     case "terminal": {
@@ -97,7 +97,7 @@ export async function restartPipes(state: DaemonState, agent: HereAgent, adapter
   const launch = await prepareRelaunch(state, view, adapter, view.tuning.model);
   const opts = restartOpts(state, agent, view, launch, view.tuning, view.form);
   if (sessionId !== null) {
-    const role = formRole(adapter, view.form);
+    const role = formRole(state, adapter, view.form);
     if (role?.stdio === "pipes") await requireReopen(state, view, adapter, view.form, role.driver);
   }
   await swapProcess(state, agent, null, () => startSessionAgent(state, adapter, opts, sessionId, "existing-agent"));
@@ -107,7 +107,7 @@ export async function restartPipes(state: DaemonState, agent: HereAgent, adapter
 /** The session and role a switch to `form` rests on, or the first refusal. Nothing of the
  *  running agent is ended here. */
 async function planSwitch(state: DaemonState, view: AgentView, adapter: AgentAdapter, form: FormId): Promise<{ readonly target: FormRole; readonly sessionId: string }> {
-  const target = formRole(adapter, form);
+  const target = formRole(state, adapter, form);
   if (target === null) throw new Error(`harness ${adapter.id} has no ${form} form`);
   const backendId = view.environment.plexer;
   const offers = backendId === null ? undefined : getBackend(backendId)?.offers;
@@ -117,7 +117,7 @@ async function planSwitch(state: DaemonState, view: AgentView, adapter: AgentAda
   const sessionId = selectAgentStatus(state.directory, view.id)?.sessionId ?? null;
   if (sessionId === null) throw new Error(`cannot switch ${view.name} to ${form}: no session id is recorded`);
   // The orchd-held side of the switch says whether the harness's terminal program reads its sessions.
-  const held = target.stdio === "pipes" ? target.driver : view.form === null ? null : sessionDriver(adapter, view.form);
+  const held = target.stdio === "pipes" ? target.driver : view.form === null ? null : sessionDriver(adapter, view.form, state.services.machine.environ);
   if (held?.sharesSessions !== true) throw new Error(`cannot switch ${view.name} to ${form}: the ${adapter.id} binding does not share sessions with its TUI`);
   if (target.stdio === "pipes") {
     await requireReopen(state, view, adapter, form, target.driver);

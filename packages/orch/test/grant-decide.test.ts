@@ -1,11 +1,13 @@
 import { afterEach, describe, expect, test } from "bun:test";
-import { decideGrant } from "../src/daemon/server/handlers/grant.ts";
+import { decideGrant as decideGrantWithEnvironment } from "../src/daemon/server/handlers/grant.ts";
 import { SETTINGS_DEFAULTS } from "../src/settings/schema.ts";
 import { closeAllStores } from "../src/store/connection.ts";
 import type { OrchDir } from "../src/types/core.ts";
 import type { GrantAction } from "../src/types/store.ts";
 import { chooseSigning, humanKey, chooseOrchGrants, testGuard } from "./helpers/signing.ts";
 import { removeTempDir, tempOrchDir } from "./helpers/tempdir.ts";
+
+const decideGrant = (dir: OrchDir, settings: typeof SETTINGS_DEFAULTS.grants, params: Parameters<typeof decideGrantWithEnvironment>[2]) => decideGrantWithEnvironment(dir, settings, params, () => process.env.ORCH_GARM_BINARY, () => ({ ...process.env }));
 
 const dirs: OrchDir[] = [];
 afterEach(() => {

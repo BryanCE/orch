@@ -11,6 +11,7 @@ import type { SessionOpenContext } from "../../../types/held-session.ts";
 export interface BindingProbe {
   readonly pipes: PipesProvider;
   readonly timeoutMs: number;
+  readonly environ: () => Readonly<Record<string, string | undefined>>;
 }
 
 /** What a found binding said about itself, or why it said nothing. */
@@ -35,7 +36,7 @@ function bindingLine(command: string, found: string | null, answer: BindingAnswe
 /** Asks the binding who it is. Never rejects. */
 async function answerOf(acp: AcpRole, probe: BindingProbe): Promise<BindingAnswer> {
   try {
-    const answer = await probeBinding(probe.pipes, acp, probe.timeoutMs);
+    const answer = await probeBinding(probe.pipes, acp, probe.timeoutMs, probe.environ);
     return {
       answering: true,
       text: `answers as ${answer.name ?? "an unnamed agent"} ${answer.version ?? "with no version"} on ACP protocol ${answer.protocolVersion}`,

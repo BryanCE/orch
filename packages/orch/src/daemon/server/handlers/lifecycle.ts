@@ -163,7 +163,7 @@ async function spawnOnHost(state: DaemonState, hostName: string, params: ParamsO
   const { key, name, spawner, adapter, model, thinking, prompt, worker, cwd, readOnly, role, lane, form } = params;
   // The agent's project is on that host's disk: the directory there it runs in.
   const launched = await link.call("spawn-headless", { key, name, spawner, adapter, model, thinking, prompt, ...(worker === undefined ? {} : { worker }), cwd, project: params.cwd, readOnly, role, lane, form });
-  registerHostedAgent(state.directory, { form: launched.form, key, harnessId: adapter, cwd: params.cwd, project: params.cwd, name, model, thinking, spawner, host: greeting.host });
+  registerHostedAgent(state.directory, { form: launched.form, key, harnessId: adapter, cwd: params.cwd, project: params.cwd, name, model, thinking, spawner, host: greeting.host, now: state.services.machine.now() });
   agentWaiters.changed(key);
   return launched;
 }

@@ -4,7 +4,6 @@ import (
 	"context"
 	"encoding/json"
 	"fmt"
-	"os"
 	"strings"
 
 	"github.com/BryanCE/orch/packages/orch-go/internal/identity/launch"
@@ -50,16 +49,16 @@ func peerToolEnabled(flag bool) bool {
 }
 
 // registerPeerTools registers the commands and tools through which this agent reaches its peers.
-func registerPeerTools(harness types.HarnessApi, presence peerToolsPresence, daemon types.DaemonAsker) error {
-	registerPeersCommand(harness, presence, daemon)
-	registerTellCommand(harness, presence, daemon)
+func registerPeerTools(harness types.HarnessApi, presence peerToolsPresence, daemon types.DaemonAsker, getenv func(string) string) error {
+	registerPeersCommand(harness, presence, daemon, getenv)
+	registerTellCommand(harness, presence, daemon, getenv)
 	orch := policy.Term("orch")
 	addPeerTool(harness, "orch_agents", orch+" Agents", fmt.Sprintf("List live peer agents managed by the %s.", orch), fmt.Sprintf("Discover live %s peer agents and their compact status", orch), []string{"Use orch_agents to discover live peer agents before sending or reading peer messages."}, json.RawMessage(`{"type":"object","properties":{"all_spaces":{"type":"boolean","description":"Include agents in every space"}}}`), func(ctx context.Context, options peerToolOptions, invocation types.HarnessContext) (string, error) {
 		ownKey, err := presence.OwnPresenceKey(ctx, invocation)
 		if err != nil {
 			return "", err
 		}
-		peers, err := peerSummaries(ctx, daemon, ownKey, peerToolEnabled(options.AllSpaces), os.Getenv)
+		peers, err := peerSummaries(ctx, daemon, ownKey, peerToolEnabled(options.AllSpaces), getenv)
 		if err != nil {
 			return "", err
 		}
@@ -67,7 +66,7 @@ func registerPeerTools(harness types.HarnessApi, presence peerToolsPresence, dae
 		return string(data), err
 	})
 
-	launchValue, err := launch.LaunchCredentialValue(os.Getenv)
+	launchValue, err := launch.LaunchCredentialValue(getenv)
 	if err != nil {
 		return err
 	}
@@ -78,17 +77,17 @@ func registerPeerTools(harness types.HarnessApi, presence peerToolsPresence, dae
 			if err != nil {
 				return "", err
 			}
-			return sendPeerMessage(ctx, daemon, options.Target, options.Text, ownKey, crossSpace, os.Getenv)
+			return sendPeerMessage(ctx, daemon, options.Target, options.Text, ownKey, crossSpace, getenv)
 		})
 	}
 	addPeerTool(harness, "orch_read", "Read "+orch+" Agent", "Read a live peer agent's latest result or status text.", "Read a live "+orch+" peer agent's latest result or status", []string{"Use orch_read to inspect a peer agent's latest result or status text."}, json.RawMessage(`{"type":"object","properties":{"target":{"type":"string","description":"Peer name, key, unique key suffix, or \\\"spawner\\\""},"cross_spaces":{"type":"boolean","description":"Allow reading across spaces"}},"required":["target"]}`), func(ctx context.Context, options peerToolOptions, invocation types.HarnessContext) (string, error) {
-		return readPeerAgent(ctx, presence, daemon, options, invocation)
+		return readPeerAgent(ctx, presence, daemon, options, invocation, getenv)
 	})
 	return nil
 }
 
 // registerPeersCommand registers the /peers command, which lists the live peer agents.
-func registerPeersCommand(harness types.HarnessApi, presence peerToolsPresence, daemon types.DaemonAsker) {
+func registerPeersCommand(harness types.HarnessApi, presence peerToolsPresence, daemon types.DaemonAsker, getenv func(string) string) {
 	harness.RegisterCommand("peers", types.HarnessCommandOptions{
 		Description: orchd.Some("List live orch peer agents"),
 		Handler: func(ctx context.Context, _ *string, invocation types.HarnessContext) error {
@@ -100,7 +99,7 @@ func registerPeersCommand(harness types.HarnessApi, presence peerToolsPresence, 
 					invocation.Notify("no live peers", types.HarnessNoticeLevelInfo)
 					return
 				}
-				peers, err := peerSummaries(requestCtx, daemon, ownKey, false, os.Getenv)
+				peers, err := peerSummaries(requestCtx, daemon, ownKey, false, getenv)
 				if err != nil || len(peers) == 0 {
 					invocation.Notify("no live peers", types.HarnessNoticeLevelInfo)
 					return
@@ -113,7 +112,7 @@ func registerPeersCommand(harness types.HarnessApi, presence peerToolsPresence, 
 }
 
 // registerTellCommand registers the /tell command, which sends a message to one peer agent.
-func registerTellCommand(harness types.HarnessApi, presence peerToolsPresence, daemon types.DaemonAsker) {
+func registerTellCommand(harness types.HarnessApi, presence peerToolsPresence, daemon types.DaemonAsker, getenv func(string) string) {
 	harness.RegisterCommand("tell", types.HarnessCommandOptions{
 		Description: orchd.Some("Send a message to a peer agent: /tell <target> <message>"),
 		Handler: func(ctx context.Context, args *string, invocation types.HarnessContext) error {
@@ -134,7 +133,7 @@ func registerTellCommand(harness types.HarnessApi, presence peerToolsPresence, d
 					invocation.Notify("error: unable to send peer message", types.HarnessNoticeLevelError)
 					return
 				}
-				result, err := sendPeerMessage(requestCtx, daemon, parts[0], strings.Join(parts[1:], " "), ownKey, false, os.Getenv)
+				result, err := sendPeerMessage(requestCtx, daemon, parts[0], strings.Join(parts[1:], " "), ownKey, false, getenv)
 				if err != nil {
 					invocation.Notify("error: unable to send peer message", types.HarnessNoticeLevelError)
 					return
@@ -166,12 +165,12 @@ func addPeerTool(harness types.HarnessApi, name, label, description, snippet str
 }
 
 // readPeerAgent returns the latest result or status text of the targeted live peer as JSON.
-func readPeerAgent(ctx context.Context, presence peerToolsPresence, daemon types.DaemonAsker, options peerToolOptions, invocation types.HarnessContext) (string, error) {
+func readPeerAgent(ctx context.Context, presence peerToolsPresence, daemon types.DaemonAsker, options peerToolOptions, invocation types.HarnessContext, getenv func(string) string) (string, error) {
 	ownKey, err := presence.OwnPresenceKey(ctx, invocation)
 	if err != nil {
 		return "", err
 	}
-	peer, failure, err := resolveLivePeer(ctx, daemon, options.Target, ownKey, peerToolEnabled(options.CrossSpaces), os.Getenv)
+	peer, failure, err := resolveLivePeer(ctx, daemon, options.Target, ownKey, peerToolEnabled(options.CrossSpaces), getenv)
 	if err != nil {
 		return "", err
 	}

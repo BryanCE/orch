@@ -235,7 +235,7 @@ func TestProbeBindingReportsAFailedManifest(t *testing.T) {
 }
 
 func TestProbeBindingUsesTheProcessHooks(t *testing.T) {
-	hooks := server.NewAcpDriver(acpFakeRole{argv: []string{"agent"}}).Hooks()
+	hooks := server.NewAcpDriver(acpFakeRole{argv: []string{"agent"}}, func() []string { return []string{} }).Hooks()
 	if !hooks.Complete() {
 		t.Fatalf("hooks = %+v, want every hook set", hooks)
 	}
@@ -244,7 +244,7 @@ func TestProbeBindingUsesTheProcessHooks(t *testing.T) {
 	}
 	pipes, agent := newAcpFakePipes("")
 	_ = agent
-	if _, err := server.ProbeBinding(t.Context(), pipes, acpFakeRole{argv: []string{"agent"}}, 20); err == nil {
+	if _, err := server.ProbeBinding(t.Context(), pipes, acpFakeRole{argv: []string{"agent"}}, 20, func() []string { return []string{} }); err == nil {
 		t.Error("ProbeBinding of a silent agent succeeded")
 	}
 }

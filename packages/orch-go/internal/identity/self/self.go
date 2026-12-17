@@ -76,7 +76,7 @@ func processIdentityOf(ctx context.Context, thisHost hosts.Here, s *store.Store,
 func SpaceOfAgent(ctx context.Context, s *store.Store, id string) (orchd.Optional[string], error) {
 	environment, err := s.EnvironmentOf(ctx, types.AgentId(id))
 	if err != nil {
-		return orchd.Optional[string]{}, nil
+		return orchd.Optional[string]{}, err
 	}
 	return environment.Space, nil
 }

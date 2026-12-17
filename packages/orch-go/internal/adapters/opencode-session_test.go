@@ -23,7 +23,7 @@ func TestOpenSessionOnCreatesAndConfiguresSession(t *testing.T) {
 	model := "vendor/model"
 	got, err := adapters.XopenSessionOn(context.Background(), adapters.XlendServer(server), types.SessionOpenNew{Cwd: "/work"}, adapters.XsessionLaunch{
 		Model: orchd.Some(model), Thinking: orchd.Some(level), Env: map[string]string{"TOKEN": "secret"},
-	}, types.SessionOpenContext{Settings: func() types.GlobalSettings { return types.GlobalSettings{} }})
+	}, types.SessionOpenContext{Settings: func() types.GlobalSettings { return types.GlobalSettings{} }, Now: func() time.Time { return time.Unix(0, 0) }, Environ: func() []string { return nil }})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -54,7 +54,7 @@ func TestOpenSessionOnExistingAppliesModelAndEnvironment(t *testing.T) {
 	model := "vendor/model"
 	got, err := adapters.XopenSessionOn(context.Background(), adapters.XlendServer(server), types.SessionOpenExisting{SessionId: "abc/def"}, adapters.XsessionLaunch{
 		Model: orchd.Some(model), Env: map[string]string{},
-	}, types.SessionOpenContext{Settings: func() types.GlobalSettings { return types.GlobalSettings{} }})
+	}, types.SessionOpenContext{Settings: func() types.GlobalSettings { return types.GlobalSettings{} }, Now: func() time.Time { return time.Unix(0, 0) }, Environ: func() []string { return nil }})
 	if err != nil {
 		t.Fatal(err)
 	}

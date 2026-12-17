@@ -11,8 +11,8 @@ import {
   reapTask,
   recordTaskFailure,
   takeOnTask,
-  STALE_TASK_AGE_MS,
 } from "../src/queue.ts";
+import { STALE_TASK_AGE_MS, taskIsStale } from "../src/protocol/shapes/queue.ts";
 import { closeAllStores, orm } from "../src/store/connection.ts";
 import { deleteSettledTasksBefore, taskState } from "../src/store/task-rows.ts";
 import { removeTempDir, tempOrchDir } from "./helpers/tempdir.ts";
@@ -74,7 +74,10 @@ describe("Cq10/Cq11: unrunnable is a fact, stale is a clock, and only one of the
     const dir = fixture();
     const task = addTask(dir, Date.now(), "left overnight", {}, "a1");
     orm(dir).run(sql`UPDATE tasks SET created_at=${Date.now() - STALE_TASK_AGE_MS - 1} WHERE id=${task.id}`);
-    expect(listTasks(dir)[0]).toMatchObject({ id: task.id, state: "queued", stale: true });
+    const listed = listTasks(dir)[0]!;
+    expect(listed).toMatchObject({ id: task.id, state: "queued" });
+    expect(taskIsStale(listed, Date.now())).toBe(true);
+    expect(taskIsStale(listed, Date.parse(listed.createdAt) + STALE_TASK_AGE_MS - 1)).toBe(false);
     expect(deleteSettledTasksBefore(dir, Date.now() + 1_000)).toBe(0);
     expect(nextQueuedTask(dir, "a1", 1)?.id).toBe(task.id);
   });

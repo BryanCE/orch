@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, test } from "bun:test";
-import { gateToolCall } from "../src/daemon/server/handlers/tool-gate.ts";
+import { gateToolCall as gateToolCallWithEnvironment } from "../src/daemon/server/handlers/tool-gate.ts";
 import { mintAgentId } from "../src/shared/agent-id.ts";
 import type { OrchDir } from "../src/types/core.ts";
 import type { OrchSettings } from "../src/types/settings.ts";
@@ -8,6 +8,8 @@ import { chooseOrchGrants, testGuard } from "./helpers/signing.ts";
 import { seedAgent, seedOrch } from "./helpers/agent.ts";
 import { seedStatus } from "./helpers/presence.ts";
 import { removeTempDir, tempOrchDir } from "./helpers/tempdir.ts";
+
+const gateToolCall = (directory: OrchDir, settings: OrchSettings, request: Parameters<typeof gateToolCallWithEnvironment>[2]) => gateToolCallWithEnvironment(directory, settings, request, () => process.env.ORCH_GARM_BINARY, () => ({ ...process.env }));
 
 const directories: OrchDir[] = [];
 afterEach(() => {

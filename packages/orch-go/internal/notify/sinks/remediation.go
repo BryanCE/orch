@@ -11,7 +11,7 @@ import (
 )
 
 // NotifierRemediation explains the one-step fix for a notifier that cannot deliver on this host.
-func NotifierRemediation(id string, command []string, declared *string) string {
+func NotifierRemediation(id string, command []string, declared *string, getenv func(string) string) string {
 	const defaultRemediation = "fix: verify the adapter installation and configuration"
 	if declared != nil && *declared != "" {
 		return *declared
@@ -26,7 +26,7 @@ func NotifierRemediation(id string, command []string, declared *string) string {
 		if install == nil {
 			return defaultRemediation
 		}
-		if osName == types.HostOsLinux && (os.Getenv("WSL_DISTRO_NAME") != "" || strings.Contains(strings.ToLower(osInfoRelease()), "microsoft") || strings.Contains(strings.ToLower(osInfoRelease()), "wsl")) {
+		if osName == types.HostOsLinux && (getenv("WSL_DISTRO_NAME") != "" || strings.Contains(strings.ToLower(osInfoRelease()), "microsoft") || strings.Contains(strings.ToLower(osInfoRelease()), "wsl")) {
 			return "fix: install notify-send (`" + *install + "`) or ensure powershell.exe and wslpath are reachable"
 		}
 		return "fix: install notify-send (`" + *install + "`)"

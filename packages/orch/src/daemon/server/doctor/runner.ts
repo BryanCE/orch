@@ -137,9 +137,9 @@ export async function runDoctor(services: DoctorContext): Promise<CheckResult[]>
     isolated(`models-${id}`, `${id} models`, () => checkHarnessModels(settings, id, services.models)),
   ]).flat();
   const bindingChecks = settings
-    ? await checkBindingAnswers(enabledAdapters.map((id) => resolveAdapter(id)), { pipes: services.pipes, timeoutMs: settings.timeouts.acp_probe_ms })
+    ? await checkBindingAnswers(enabledAdapters.map((id) => resolveAdapter(id)), { pipes: services.pipes, timeoutMs: settings.timeouts.acp_probe_ms, environ: services.machine.environ })
     : [];
-  const serverChecks = settings ? await checkServerAnswers(enabledAdapters.map((id) => resolveAdapter(id)), { pipes: services.pipes, settings: () => settings, logger }) : [];
+  const serverChecks = settings ? await checkServerAnswers(enabledAdapters.map((id) => resolveAdapter(id)), { pipes: services.pipes, settings: () => settings, logger, environ: services.machine.environ }) : [];
   let livePairs: CheckResult[];
   try {
     livePairs = settings ? await checkLiveFleetPairs(orchDir, settings, logger) : [];
@@ -175,7 +175,7 @@ export async function runDoctor(services: DoctorContext): Promise<CheckResult[]>
     settingsDependent(orchDir, settings, "provenance-depth", "Provenance depth", (current) => checkProvenanceDepth(orchDir, current)),
     settingsDependent(orchDir, settings, "unclaimed-agents", "Unclaimed agents", (current) => checkUnclaimedAgents(orchDir, current, services.machine.now())),
     settingsDependent(orchDir, merged, "command-locks", "Command locks", (current) => checkCommandLocks(current, (id) => resolveAdapter(id).commandGate)),
-    settingsDependent(orchDir, settings, "grant-signing", "Grant signing", (current) => checkGrantSigning(orchDir, current?.grants ?? null)),
+    settingsDependent(orchDir, settings, "grant-signing", "Grant signing", (current) => checkGrantSigning(orchDir, current?.grants ?? null, services.machine.getenv, services.machine.environ)),
     settingsDependent(orchDir, settings, "orch-release", "orch release", (current) => checkOrchRelease(current?.update ?? null, services.fetcher)),
     isolated("notifications", "Desktop notifications", () => checkNotifications(bins)),
     settingsDependent(orchDir, settings, "notify-sinks", "Notification sinks", (current) => checkNotifySinks(current, bins)),
@@ -187,8 +187,8 @@ export async function runDoctor(services: DoctorContext): Promise<CheckResult[]>
     isolated("orchd-lock", "orchd lock", () => checkDaemonLock(orchDir)),
     isolated("orchd-socket", "orchd socket", () => checkDaemonSocket(services.socket)),
     isolated("os-executors", "OS-side executors", checkOsExecutors),
-    settingsDependent(orchDir, merged, "worktree-gitignore", "Worktree gitignore", (current) => checkWorktreeGitignore(current, services.project)),
-    settingsDependent(orchDir, settings, "worktree-provider", "Worktree provider", checkWorktreeProvider),
+    settingsDependent(orchDir, merged, "worktree-gitignore", "Worktree gitignore", (current) => checkWorktreeGitignore(current, services.project, services.machine.getenv)),
+    settingsDependent(orchDir, settings, "worktree-provider", "Worktree provider", (current) => checkWorktreeProvider(current, services.machine.getenv)),
   ]);
 }
 

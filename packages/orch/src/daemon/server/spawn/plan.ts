@@ -13,6 +13,8 @@ import type { ThinkingLevel } from "../../../types/policy.ts";
 import type { Lane } from "../../../protocol/lane.ts";
 import type { OrchSettings } from "../../../types/settings.ts";
 import type { WorktreeIntent } from "../../../worktrees/agent.ts";
+import { worktreeProvider } from "../../../worktrees/registry.ts";
+import type { Machine } from "../../../machine.ts";
 import type { ParamsOf } from "../../../protocol/methods.ts";
 
 interface SpawnAgentCommon {
@@ -104,14 +106,14 @@ export function localAgentPlan(plan: SpawnAgentPlan): LocalSpawnAgentPlan {
   return plan;
 }
 
-/** A worktree the launch asked for, with orchd's worktree settings. */
-export function worktreeIntent(requested: ParamsOf<"spawn">["worktree"], settings: OrchSettings): WorktreeIntent | null {
-  return requested === null ? null : { provider: requested.provider, config: settings.worktrees };
+/** A worktree the launch asked for: the tool that makes it, with orchd's worktree settings. */
+export function worktreeIntent(requested: ParamsOf<"spawn">["worktree"], settings: OrchSettings, getenv: Machine["getenv"]): WorktreeIntent | null {
+  return requested === null ? null : { provider: worktreeProvider(requested.provider, settings.worktrees, getenv), config: settings.worktrees };
 }
 
 /** The settings a spawn runs on. On another host the agents run with no pane: the backend
  *  that places nothing. */
-export function planSpawn(params: ParamsOf<"spawn">, settings: OrchSettings, maySpawn: boolean, chosen?: Backend): SpawnSettings {
+export function planSpawn(params: ParamsOf<"spawn">, settings: OrchSettings, maySpawn: boolean, getenv: Machine["getenv"], chosen?: Backend): SpawnSettings {
   const requested = plexerRequest(params, settings);
   const backend = chosen ?? requested.backend;
   const agents = params.agents.map((agent): SpawnAgentPlan => {
@@ -134,7 +136,7 @@ export function planSpawn(params: ParamsOf<"spawn">, settings: OrchSettings, may
     host: params.host === null ? null : { name: params.host },
     prefix: first.name,
     agents,
-    worktree: params.host === null ? worktreeIntent(params.worktree, settings) : null,
+    worktree: params.host === null ? worktreeIntent(params.worktree, settings, getenv) : null,
     lane: params.lane,
     worker: !maySpawn,
     fleet: settings.fleet,

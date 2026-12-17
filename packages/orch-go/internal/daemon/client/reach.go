@@ -17,6 +17,7 @@ import (
 	"fmt"
 	"io"
 	"os"
+	"os/exec"
 	"runtime"
 	"strings"
 	"time"
@@ -307,7 +308,7 @@ func TerminateWedgedDaemon(ctx context.Context, getenv func(string) string, dire
 	}
 	logger.Warn("daemon.wedged-stopping", orchlog.Int("pid", *wedged))
 	_, announceErr := fmt.Fprintf(stdout, "orchd pid %d holds the lock but did not answer; stopping it\n", *wedged)
-	terminateErr := TerminateDaemon(int(*wedged), graceMs, exitPollMs)
+	terminateErr := TerminateDaemon(ctx, int(*wedged), graceMs, exitPollMs)
 	if announceErr != nil {
 		announceErr = fmt.Errorf("announce wedged daemon: %w", announceErr)
 	}
@@ -324,9 +325,9 @@ func daemonConnectPollMs(source TimeoutsSource) (int64, error) {
 }
 
 // reachDaemonEnvironment is the environment orchd starts with: this process's, without the package runner's node_modules/.bin folders on PATH.
-func reachDaemonEnvironment() []string {
+func reachDaemonEnvironment(environ func() []string) []string {
 	source := map[string]*string{}
-	for _, entry := range os.Environ() {
+	for _, entry := range environ() {
 		name, value, ok := strings.Cut(entry, "=")
 		if ok {
 			held := value
@@ -345,7 +346,7 @@ func reachDaemonEnvironment() []string {
 // EnsureDaemon reaches orchd, starting one when nothing holds its lock. It RETURNS an error when it cannot be
 // reached: whether an unreachable daemon ends the command is the caller's ruling, and
 // exiting from in here is what killed a spawn that had already placed its panes.
-func EnsureDaemon(ctx context.Context, now func() time.Time, source TimeoutsSource, getenv func(string) string, directory types.OrchDir, logger types.Logger, stdout io.Writer) error {
+func EnsureDaemon(ctx context.Context, now func() time.Time, source TimeoutsSource, getenv func(string) string, environ func() []string, start func(context.Context, string, ...string) *exec.Cmd, directory types.OrchDir, logger types.Logger, stdout io.Writer) error {
 	probe, err := ProbeDaemon(ctx, source, getenv, directory, nil)
 	if err != nil {
 		return err
@@ -371,7 +372,7 @@ func EnsureDaemon(ctx context.Context, now func() time.Time, source TimeoutsSour
 			return err
 		}
 	}
-	return startDaemon(ctx, now, source, getenv, directory)
+	return startDaemon(ctx, now, source, getenv, environ, start, directory)
 }
 
 // settleLiveDaemon gives a daemon that holds its lock but is not listening yet its bind grace. It reports done
@@ -395,12 +396,12 @@ func settleLiveDaemon(ctx context.Context, now func() time.Time, source Timeouts
 }
 
 // startDaemon starts a daemon and waits for it to answer.
-func startDaemon(ctx context.Context, now func() time.Time, source TimeoutsSource, getenv func(string) string, directory types.OrchDir) error {
+func startDaemon(ctx context.Context, now func() time.Time, source TimeoutsSource, getenv func(string) string, environ func() []string, start func(context.Context, string, ...string) *exec.Cmd, directory types.OrchDir) error {
 	entrypoint, err := DaemonEntrypoint(getenv)
 	if err != nil {
 		return err
 	}
-	if _, err := Daemonize(directory, entrypoint, []string{}, reachDaemonEnvironment()); err != nil {
+	if _, err := Daemonize(ctx, start, directory, entrypoint, []string{}, reachDaemonEnvironment(environ)); err != nil {
 		return err
 	}
 	timeouts, err := source.Timeouts()
@@ -440,8 +441,8 @@ func unreachableError(ctx context.Context, source TimeoutsSource, getenv func(st
 
 // EnsureDaemonOrWarn reaches orchd, or warns and carries on. For the commands specified to work with the
 // daemon absent, where its silence costs its rows and never the whole command. The error is the warning's write.
-func EnsureDaemonOrWarn(ctx context.Context, now func() time.Time, source TimeoutsSource, getenv func(string) string, directory types.OrchDir, logger types.Logger, stdout io.Writer) error {
-	err := EnsureDaemon(ctx, now, source, getenv, directory, logger, stdout)
+func EnsureDaemonOrWarn(ctx context.Context, now func() time.Time, source TimeoutsSource, getenv func(string) string, environ func() []string, start func(context.Context, string, ...string) *exec.Cmd, directory types.OrchDir, logger types.Logger, stdout io.Writer) error {
+	err := EnsureDaemon(ctx, now, source, getenv, environ, start, directory, logger, stdout)
 	if err == nil {
 		return nil
 	}
@@ -471,11 +472,11 @@ func TranslateDaemonError(ctx context.Context, source TimeoutsSource, getenv fun
 }
 
 // RpcRegisterSession registers a driving session and returns the identity issued by the daemon.
-func RpcRegisterSession(ctx context.Context, now func() time.Time, source TimeoutsSource, getenv func(string) string, orchDir types.OrchDir, logger types.Logger, timeoutMs int64, label string, stdout io.Writer) (orchd.RegisteredSession, error) {
-	if err := EnsureDaemon(ctx, now, source, getenv, orchDir, logger, stdout); err != nil {
+func RpcRegisterSession(ctx context.Context, now func() time.Time, source TimeoutsSource, getenv func(string) string, environ func() []string, start func(context.Context, string, ...string) *exec.Cmd, orchDir types.OrchDir, logger types.Logger, timeoutMs int64, label string, stdout io.Writer) (orchd.RegisteredSession, error) {
+	if err := EnsureDaemon(ctx, now, source, getenv, environ, start, orchDir, logger, stdout); err != nil {
 		return orchd.RegisteredSession{}, TranslateDaemonError(ctx, source, getenv, orchDir, err)
 	}
-	claim, err := SessionClaim(ctx, getenv, orchDir, label, nil)
+	claim, err := SessionClaim(ctx, getenv, environ, orchDir, label, nil)
 	if err != nil {
 		return orchd.RegisteredSession{}, TranslateDaemonError(ctx, source, getenv, orchDir, err)
 	}

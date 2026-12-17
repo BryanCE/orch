@@ -285,8 +285,13 @@ export function startLivenessTick(
   let timer: ReturnType<typeof setTimeout>;
   const arm = (): void => {
     timer = setTimeout(() => {
-      pass();
-      arm();
+      try {
+        pass();
+      } catch (error: unknown) {
+        logger.error("tick.liveness.failed", { error: error instanceof Error ? error.message : String(error) });
+      } finally {
+        arm();
+      }
     }, intervalMs());
     timer.unref?.();
   };

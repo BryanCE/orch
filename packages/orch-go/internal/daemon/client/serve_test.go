@@ -54,7 +54,7 @@ func TestServeHostLinkHandshakeAndPipe(t *testing.T) {
 		}
 		serverErr <- remote.Close()
 	}()
-	options := client.ServeOptions{OrchDir: orchDir, Origin: orchd.HostId("host-origin")}
+	options := client.ServeOptions{OrchDir: orchDir, Origin: orchd.HostId("host-origin"), Getenv: func(string) string { return "" }}
 	client.SetDial(&options, func(context.Context) (net.Conn, error) { return local, nil })
 	if err := client.ServeHostLink(context.Background(), reader, &output, options); err != nil {
 		t.Fatal(err)
@@ -79,7 +79,7 @@ func TestServeHostLinkReadFailure(t *testing.T) {
 	orchDir := types.OrchDir(t.TempDir())
 	local, remote := net.Pipe()
 	t.Cleanup(func() { _ = remote.Close() })
-	options := client.ServeOptions{OrchDir: orchDir}
+	options := client.ServeOptions{OrchDir: orchDir, Getenv: func(string) string { return "" }}
 	client.SetDial(&options, func(context.Context) (net.Conn, error) { return local, nil })
 	if err := client.ServeHostLink(context.Background(), strings.NewReader(""), io.Discard, options); err == nil {
 		t.Fatal("expected missing token error")

@@ -206,7 +206,7 @@ func ClearDaemonRuntime(orchDir types.OrchDir) ([]string, error) {
 }
 
 // TerminateDaemon sends SIGTERM and waits up to graceMs for the process to exit, looking again every exitPollMs.
-func TerminateDaemon(pid int, graceMs int64, exitPollMs int64) error {
+func TerminateDaemon(ctx context.Context, pid int, graceMs int64, exitPollMs int64) error {
 	process, err := os.FindProcess(pid)
 	if err != nil {
 		return fmt.Errorf("find daemon %d: %w", pid, err)
@@ -219,12 +219,12 @@ func TerminateDaemon(pid int, graceMs int64, exitPollMs int64) error {
 	}
 	attempts := max(int64(1), (graceMs+exitPollMs-1)/exitPollMs)
 	policy := types.RetryPolicy{Attempts: attempts, DelayMs: exitPollMs, Backoff: 1, Retryable: retry.EachError}
-	_, err = retry.RetryingSync(fmt.Sprintf("wait for daemon %d to exit", pid), func() (struct{}, error) {
+	_, err = retry.RetryingSync(ctx, fmt.Sprintf("wait for daemon %d to exit", pid), func() (struct{}, error) {
 		if !util.PIDAlive(pid) {
 			return struct{}{}, nil
 		}
 		return struct{}{}, errors.New("daemon is still alive")
-	}, policy, retry.Options[struct{}]{})
+	}, retry.NewPolicy(policy), retry.Options[struct{}]{})
 	return err
 }
 
@@ -260,7 +260,7 @@ func daemonEnv(env map[string]*string) map[string]*string {
 }
 
 // Daemonize starts orchd detached and returns its process id.
-func Daemonize(orchDir types.OrchDir, entrypoint string, args []string, env []string) (pid int, err error) {
+func Daemonize(ctx context.Context, starter func(context.Context, string, ...string) *exec.Cmd, orchDir types.OrchDir, entrypoint string, args []string, env []string) (pid int, err error) {
 	if err := os.MkdirAll(string(orchDir), 0700); err != nil {
 		return 0, err
 	}
@@ -272,7 +272,7 @@ func Daemonize(orchDir types.OrchDir, entrypoint string, args []string, env []st
 		return 0, err
 	}
 	defer func() { err = errors.Join(err, log.Close()) }()
-	cmd := exec.Command(entrypoint, args...)
+	cmd := starter(context.WithoutCancel(ctx), entrypoint, args...)
 	cmd.Env = env
 	cmd.Stdin = nil
 	cmd.Stdout = nil
@@ -292,8 +292,8 @@ func Daemonize(orchDir types.OrchDir, entrypoint string, args []string, env []st
 }
 
 // RunForeground starts orchd attached to the current terminal and returns its exit code.
-func RunForeground(entrypoint string, args, env []string) int {
-	cmd := exec.Command(entrypoint, args...)
+func RunForeground(ctx context.Context, starter func(context.Context, string, ...string) *exec.Cmd, entrypoint string, args, env []string) int {
+	cmd := starter(ctx, entrypoint, args...)
 	cmd.Env = env
 	cmd.Stdin = os.Stdin
 	cmd.Stdout = os.Stdout

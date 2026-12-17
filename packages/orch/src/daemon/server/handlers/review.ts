@@ -19,18 +19,19 @@ import type { RpcHandler } from "../../../types/daemon.ts";
 import type { ParamsOf, ResultOf } from "../../../protocol/methods.ts";
 import type { WorktreeAction, WorktreeActed } from "../../../protocol/shapes/worktree.ts";
 import type { DaemonState } from "../state.ts";
+import type { Machine } from "../../../machine.ts";
 
 type ReviewItem = ResultOf<"reviews">["reviews"][number];
 
 /** Review, land or remove the worktree of an agent that runs on this host. Landing refuses a
  *  worktree with uncommitted changes; removing discards, because a landed branch holds nothing
  *  to lose and `git branch -d` judges it against the root's HEAD, not its base. */
-export function actOnWorktreeHere(directory: OrchDir, config: WorktreeConfig, agent: HereAgent, action: WorktreeAction): WorktreeActed {
+export function actOnWorktreeHere(directory: OrchDir, config: WorktreeConfig, agent: HereAgent, action: WorktreeAction, getenv: Machine["getenv"]): WorktreeActed {
   const view = agentView(directory, agent.id);
   const worktree = worktreeOf(directory, agent);
   if (view === null || worktree === null) throw new Error(`${agent.id} has no worktree on this host`);
   const root = repositoryCommonRoot(worktree.path);
-  const provider = worktreeProvider(worktree.provider, config);
+  const provider = worktreeProvider(worktree.provider, config, getenv);
   const request = { root, worktree: worktree.path, branch: worktree.branch };
   switch (action) {
     case "review":
@@ -53,11 +54,11 @@ export function actOnWorktreeHere(directory: OrchDir, config: WorktreeConfig, ag
 /** A closed agent's worktree goes with it when it holds no work; one that holds work stays for
  *  review. Discards on removal, because nothing is held and `git branch -d` would judge the
  *  branch against the root's HEAD, not its base. */
-export function removeEmptyWorktreeHere(directory: OrchDir, config: WorktreeConfig, agent: HereAgent): "removed" | "kept" | "none" {
+export function removeEmptyWorktreeHere(directory: OrchDir, config: WorktreeConfig, agent: HereAgent, getenv: Machine["getenv"]): "removed" | "kept" | "none" {
   const worktree = worktreeOf(directory, agent);
   if (worktree === null) return "none";
   if (worktreeHeldWork(worktree.path, worktree.base) !== "") return "kept";
-  worktreeProvider(worktree.provider, config).remove({ root: repositoryCommonRoot(worktree.path), worktree: worktree.path, branch: worktree.branch, discard: true });
+  worktreeProvider(worktree.provider, config, getenv).remove({ root: repositoryCommonRoot(worktree.path), worktree: worktree.path, branch: worktree.branch, discard: true });
   return "removed";
 }
 
@@ -70,7 +71,7 @@ interface WorktreeActedOn {
 async function actOnWorktree(state: DaemonState, key: string, action: WorktreeAction): Promise<WorktreeActedOn> {
   const config = agentSettings(state, key).worktrees;
   return await atAgentHost<WorktreeActedOn>(state, key, {
-    here: (agent) => ({ host: null, acted: actOnWorktreeHere(state.directory, config, agent, action) }),
+    here: (agent) => ({ host: null, acted: actOnWorktreeHere(state.directory, config, agent, action, state.services.machine.getenv) }),
     there: async (link, host) => ({ host: host.name, acted: await link.deliver("peer-worktree", { key, action }, config.timeout_ms) }),
   });
 }
@@ -135,6 +136,6 @@ export async function agentWorktree(state: DaemonState, params: ParamsOf<"agent-
 export function peerWorktreeHandler(state: DaemonState): RpcHandler<"peer-worktree"> {
   return (params, _emit, context) => {
     requireOriginPeer(state.directory, context, params.key);
-    return actOnWorktreeHere(state.directory, agentSettings(state, params.key).worktrees, placeHere(state.directory, params.key), params.action);
+    return actOnWorktreeHere(state.directory, agentSettings(state, params.key).worktrees, placeHere(state.directory, params.key), params.action, state.services.machine.getenv);
   };
 }

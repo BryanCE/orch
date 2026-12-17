@@ -88,9 +88,14 @@ type eventFields struct {
 }
 
 func eventFieldsOf(event orchd.NotifyEvent) eventFields {
+	fields, _ := decodeEventFields(event)
+	return fields
+}
+
+func decodeEventFields(event orchd.NotifyEvent) (eventFields, error) {
 	kind, err := event.Kind()
 	if err != nil {
-		return eventFields{}
+		return eventFields{}, err
 	}
 	switch kind {
 	case orchd.NotifyEventKindTransition:
@@ -118,17 +123,17 @@ func eventFieldsOf(event orchd.NotifyEvent) eventFields {
 			return eventFields{key: value.Key, kind: kind, newState: string(value.NewState), oldState: string(value.OldState), space: value.Space, holder: value.Holder, spawnedBy: value.SpawnedBy}
 		})
 	default:
-		return eventFields{}
+		return eventFields{}, fmt.Errorf("unknown notify event kind %q", kind)
 	}
 }
 
-// decodedFields is the fields build reads from the event's variant T, or none when the event holds another.
-func decodedFields[T orchd.NotifyEventVariant](event orchd.NotifyEvent, build func(T) eventFields) eventFields {
+// decodedFields reads one event's variant and reports malformed wire data.
+func decodedFields[T orchd.NotifyEventVariant](event orchd.NotifyEvent, build func(T) eventFields) (eventFields, error) {
 	arm, err := orchd.ExpectNotifyEvent[T](event)
 	if err != nil {
-		return eventFields{}
+		return eventFields{}, err
 	}
-	return build(arm)
+	return build(arm), nil
 }
 
 func inWatcherScope(event orchd.NotifyEvent, scope policy.ResolvedCallerScope, callerSpace orchd.Optional[string]) bool {
@@ -208,7 +213,7 @@ func CmdMonitor(ctx context.Context, out *output.Output, services types.Services
 }
 
 func streamEvents(ctx context.Context, out *output.Output, services types.Services, verb orchd.StreamVerb, options eventStreamOptions, shows func(orchd.NotifyEvent) bool) error {
-	if err := client.EnsureDaemon(ctx, services.Now, services.Settings, services.Getenv, services.OrchDir, services.Logger, out); err != nil {
+	if err := client.EnsureDaemon(ctx, services.Now, services.Settings, services.Getenv, services.Environ, services.Start, services.OrchDir, services.Logger, out); err != nil {
 		return err
 	}
 	daemon := commands.DaemonClientOf(services)
@@ -592,7 +597,7 @@ func eventWriter(out *output.Output, options eventStreamOptions, shows func(orch
 }
 
 // pendingQuestionEvent is the durable question row rendered as the same asking event shape as a live transition.
-func pendingQuestionEvent(question orchd.PendingQuestion) orchd.NotifyEvent {
+func pendingQuestionEvent(question orchd.PendingQuestion) (orchd.NotifyEvent, error) {
 	task := "Q: " + question.Question
 	asking := orchd.NotifyEventAsking{
 		Key:      question.AgentId,
@@ -610,9 +615,9 @@ func pendingQuestionEvent(question orchd.PendingQuestion) orchd.NotifyEvent {
 	}
 	event, err := orchd.NewNotifyEventAsking(asking)
 	if err != nil {
-		return orchd.NotifyEvent{}
+		return orchd.NotifyEvent{}, err
 	}
-	return event
+	return event, nil
 }
 
 type eventsTransport struct {
@@ -681,6 +686,10 @@ func startEventsTransport(ctx context.Context, out *output.Output, eventsContext
 			ReconnectCapMs:  reconnectCapMs,
 		}, func(value types.NotifyEvent, streamSeq int64) {
 			event := value
+			if _, err := decodeEventFields(event); err != nil {
+				out.Print(fmt.Sprintf("orch events: could not decode event: %s\n", err))
+				return
+			}
 			delivery.Lock()
 			defer delivery.Unlock()
 			if !eventsContext.accepts(event) {
@@ -716,7 +725,11 @@ func startEventsTransport(ctx context.Context, out *output.Output, eventsContext
 			return
 		}
 		for _, question := range result.answer.Questions {
-			event := pendingQuestionEvent(question)
+			event, err := pendingQuestionEvent(question)
+			if err != nil {
+				out.Print(fmt.Sprintf("orch events: could not build pending question event: %s\n", err))
+				continue
+			}
 			delivery.Lock()
 			accepted := eventsContext.accepts(event)
 			emitted := accepted && eventsContext.Emit(event, 0)

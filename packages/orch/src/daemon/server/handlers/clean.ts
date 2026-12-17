@@ -12,6 +12,7 @@ import { errorMessage } from "../../../util.ts";
 import type { Logger, OrchDir } from "../../../types/core.ts";
 import type { WorktreeConfig, WorktreeProvider } from "../../../types/worktree.ts";
 import type { ParamsOf, ResultOf } from "../../../protocol/methods.ts";
+import type { Machine } from "../../../machine.ts";
 import { notDead } from "../../../types/presence.ts";
 
 type WorktreesCleaned = NonNullable<ResultOf<"clean">["worktrees"]>;
@@ -55,7 +56,7 @@ function cleanOneWorktree(provider: WorktreeProvider, root: string, baseBranch: 
 
 /** The orphan worktrees of the repository `from` sits in. An orphan has no record to name its
  *  tool, so the one configured now removes it. */
-function cleanWorktrees(directory: OrchDir, config: WorktreeConfig, from: string, all: boolean, logger: Logger): WorktreesCleaned {
+function cleanWorktrees(directory: OrchDir, config: WorktreeConfig, from: string, all: boolean, logger: Logger, getenv: Machine["getenv"]): WorktreesCleaned {
   let root: string;
   try {
     root = repositoryCommonRoot(from);
@@ -64,7 +65,7 @@ function cleanWorktrees(directory: OrchDir, config: WorktreeConfig, from: string
   }
   const baseBranch = checkedOutBranch(root);
   const worktrees = listAgentWorktrees(root, config.branch_prefix);
-  const provider = worktreeProvider(config.provider, config);
+  const provider = worktreeProvider(config.provider, config, getenv);
   const live = liveWorktreePaths(directory);
   const cleaned = worktrees
     .filter((worktree) => !liveWorktreeOwner(worktree, live))
@@ -74,12 +75,12 @@ function cleanWorktrees(directory: OrchDir, config: WorktreeConfig, from: string
 
 /** Bare clean removes what names no agent and closes writes nobody will read.
  *  `all` is the operator's "now": every dead agent's rows and history go at once. */
-export function cleanStore(directory: OrchDir, config: WorktreeConfig, logger: Logger, params: ParamsOf<"clean">, now: () => number): ResultOf<"clean"> {
+export function cleanStore(directory: OrchDir, config: WorktreeConfig, logger: Logger, params: ParamsOf<"clean">, now: () => number, getenv: Machine["getenv"]): ResultOf<"clean"> {
   const malformed = reapMalformedPresenceDirs(directory);
   const closed = closeOutboxForDeadTargets(directory);
   const reaped = params.all ? reapDeadAgentRecords(directory, 0, now()) : [];
   const removed = params.all ? reapExpiredPresenceDirs(directory, new Date(now())) : [];
   const live = livePresenceHolders(directory);
-  const worktrees = params.worktreesIn === null ? null : cleanWorktrees(directory, config, params.worktreesIn, params.all, logger);
+  const worktrees = params.worktreesIn === null ? null : cleanWorktrees(directory, config, params.worktreesIn, params.all, logger, getenv);
   return { malformed, closed, reaped, removed, liveHolders: [...live.workers, ...live.registered], worktrees };
 }

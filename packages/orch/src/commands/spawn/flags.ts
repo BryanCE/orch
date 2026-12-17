@@ -173,12 +173,16 @@ function readTasksFile(source: string, n: number): string[] {
 }
 
 /** Each agent's `--with` references: every bare path, then every `<name>=<path>` bound to that name. */
-function referencesByAgent(withPaths: readonly string[], names: readonly string[]): ContextReference[][] {
+function referencesByAgent(at: CommandAt, withPaths: readonly string[], names: readonly string[]): ContextReference[][] {
   const shared: ContextReference[] = [];
   const bound = new Map<string, ContextReference[]>(names.map((name) => [name, []]));
   for (const value of withPaths) {
     const separator = value.indexOf("=");
-    const target = separator === -1 ? undefined : bound.get(value.slice(0, separator));
+    const name = separator === -1 ? undefined : value.slice(0, separator);
+    const target = name === undefined ? undefined : bound.get(name);
+    if (name !== undefined && target === undefined) {
+      throw usageError(at, `--with ${value}: ${name} is not an agent of this spawn (${names.join(", ")})`);
+    }
     if (target === undefined) shared.push(contextReference(value));
     else target.push(contextReference(value.slice(separator + 1)));
   }
@@ -222,7 +226,7 @@ export function resolveSpawnSettings(flags: SpawnFlags, settings: OrchSettings):
   const worktree = flags.host === null ? resolveWorktreeIntent(flags.at, flags.worktree, settings) : null;
   const names = resolveSpawnNames(flags.at, flags.positional);
   const n = names.length;
-  const references = referencesByAgent(flags.withPaths, names);
+  const references = referencesByAgent(flags.at, flags.withPaths, names);
   const prompts = resolveSpawnPrompts(flags, n).map((prompt, index) => prompt === null ? null : taskWithReferences(prompt, references[index] ?? []));
   const adapters = resolveSpawnAdapters(flags, settings, n);
   const models = perAgent(flags.at, "--model", flags.modelFlags, n);

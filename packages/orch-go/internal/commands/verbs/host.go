@@ -531,7 +531,7 @@ func serveHost(ctx context.Context, services types.Services, invocation cli.Invo
 	if err != nil {
 		return err
 	}
-	return client.ServeHostLink(ctx, os.Stdin, os.Stdout, client.ServeOptions{Timeouts: services.Settings, OrchDir: services.OrchDir, Origin: origin, Logger: services.Logger, ConnectTimeoutMs: current.Links.RequestTimeoutMS, Now: services.Now})
+	return client.ServeHostLink(ctx, os.Stdin, os.Stdout, client.ServeOptions{Timeouts: services.Settings, OrchDir: services.OrchDir, Origin: origin, Logger: services.Logger, ConnectTimeoutMs: current.Links.RequestTimeoutMS, Now: services.Now, Getenv: services.Getenv, Environ: services.Environ, Start: services.Start})
 }
 
 // CmdHost is `orch host`.

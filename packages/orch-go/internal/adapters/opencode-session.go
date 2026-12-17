@@ -220,7 +220,7 @@ func launchModel(ctx context.Context, server opencodeServer, spec string, thinki
 	settings := openContext.Settings()
 	wait := time.Duration(settings.Timeouts.ServerReadyMS) * time.Millisecond
 	poll := time.Duration(settings.Timeouts.SpawnAttachPollMS) * time.Millisecond
-	deadline := time.Now().Add(wait)
+	deadline := openContext.Now().Add(wait)
 	for {
 		response, callErr := server.Call(ctx, "GET", "/api/model", nil)
 		if callErr != nil {
@@ -231,7 +231,7 @@ func launchModel(ctx context.Context, server opencodeServer, spec string, thinki
 		if index >= 0 {
 			return withThinking(ref, models[index], spec, thinking, openContext.Logger), nil
 		}
-		if !time.Now().Before(deadline) {
+		if !openContext.Now().Before(deadline) {
 			offered := make([]string, 0, len(models))
 			for _, model := range models {
 				offered = append(offered, string(model.ProviderID)+"/"+string(model.ID))

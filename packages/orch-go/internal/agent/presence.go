@@ -3,6 +3,7 @@ package agent
 import (
 	"context"
 	"encoding/json"
+	"fmt"
 	"strings"
 	"sync"
 	"time"
@@ -217,7 +218,7 @@ func createAgentPresence(ctx context.Context, options presenceOptions) *agentPre
 	presence := &agentPresence{options: options, State: state}
 	// Model-control callbacks may run after presence creation returns.
 	callbackCtx := context.WithoutCancel(ctx)
-	presence.modelControl = createModelControl(options.findModel, func(model resolvedModel) error {
+	presence.modelControl = createModelControl(callbackCtx, options.findModel, func(model resolvedModel) error {
 		if options.setModel == nil {
 			return nil
 		}
@@ -568,7 +569,7 @@ func (p *agentPresence) routeDelivery(ctx context.Context, delivery types.Bridge
 	if err != nil {
 		return err
 	}
-	if message.Action == "abort" {
+	if message.Action == deliveryAbort {
 		return nil
 	}
 	if p.options.daemon.IsAcked(delivery.Id) {
@@ -576,13 +577,13 @@ func (p *agentPresence) routeDelivery(ctx context.Context, delivery types.Bridge
 		return err
 	}
 	switch message.Action {
-	case "dispatch", "message":
+	case deliveryDispatch, deliveryMessage:
 		p.deliverUserMessage(types.DeliveryId(delivery.Id), message.Text)
-	case "model":
+	case deliveryModel:
 		if err := p.modelControl.ApplyControlCommand(message.Model, delivery.Id); err != nil {
 			return err
 		}
-	case "answer":
+	case deliveryAnswer:
 		if !p.settleAnswer(types.DeliveryId(delivery.Id), message.QuestionID, message.Text) {
 			return nil
 		}
@@ -597,9 +598,35 @@ func (p *agentPresence) routeDelivery(ctx context.Context, delivery types.Bridge
 	return p.writeStatus(ctx)
 }
 
+// deliveryAction is an action carried by one bridge message.
+type deliveryAction string
+
+const (
+	deliveryAbort    deliveryAction = "abort"
+	deliveryDispatch deliveryAction = "dispatch"
+	deliveryMessage  deliveryAction = "message"
+	deliveryModel    deliveryAction = "model"
+	deliveryAnswer   deliveryAction = "answer"
+)
+
+// UnmarshalJSON rejects actions the agent does not know how to handle.
+func (a *deliveryAction) UnmarshalJSON(data []byte) error {
+	var value string
+	if err := json.Unmarshal(data, &value); err != nil {
+		return err
+	}
+	switch action := deliveryAction(value); action {
+	case deliveryAbort, deliveryDispatch, deliveryMessage, deliveryModel, deliveryAnswer:
+		*a = action
+		return nil
+	default:
+		return fmt.Errorf("unknown delivery action %q", value)
+	}
+}
+
 // deliveryPayload is the action carried by one bridge message.
 type deliveryPayload struct {
-	Action     string           `json:"action"`
+	Action     deliveryAction   `json:"action"`
 	Text       string           `json:"text"`
 	Model      string           `json:"model"`
 	QuestionID types.QuestionId `json:"questionId"`

@@ -14,7 +14,7 @@ import (
 func openDoctorStore(t *testing.T) (*store.Store, string) {
 	t.Helper()
 	dir := t.TempDir()
-	s, err := store.Open(t.Context(), dir, time.Second)
+	s, err := store.Open(t.Context(), dir, time.Second, func() time.Time { return time.Unix(0, 0) })
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -69,7 +69,7 @@ func TestDoctorRows(t *testing.T) {
 
 func TestStoreHandleDetectsReplacement(t *testing.T) {
 	dir := t.TempDir()
-	handle, err := store.OpenHandle(t.Context(), dir, time.Second)
+	handle, err := store.OpenHandle(t.Context(), dir, time.Second, func() time.Time { return time.Unix(0, 0) })
 	if err != nil {
 		t.Fatal(err)
 	}

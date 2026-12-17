@@ -1,6 +1,7 @@
 package backends_test
 
 import (
+	"context"
 	"errors"
 	"testing"
 	"time"
@@ -28,7 +29,7 @@ func TestRunToolRetriesAndObserves(t *testing.T) {
 	observed := []types.ToolExecRecord{}
 	base := time.Unix(10, 0)
 	clockCalls := 0
-	got, err := backends.RunTool("tool", []string{"arg"}, types.RetryPolicy{Attempts: 2, DelayMs: 1, Backoff: 2, Retryable: retry.EachError}, nil,
+	got, err := backends.RunTool(context.Background(), "tool", []string{"arg"}, types.RetryPolicy{Attempts: 2, DelayMs: 1, Backoff: 2, Retryable: retry.EachError}, nil,
 		func(string, []string, types.ExecFileSyncOptionsWithStringEncoding) (string, error) {
 			attempts++
 			if attempts == 1 {
@@ -36,7 +37,7 @@ func TestRunToolRetriesAndObserves(t *testing.T) {
 			}
 			return "ok", nil
 		}, func(record types.ToolExecRecord) { observed = append(observed, record) },
-		func() time.Time { clockCalls++; return base.Add(time.Duration(clockCalls) * time.Millisecond) }, func(float64) {})
+		func() time.Time { clockCalls++; return base.Add(time.Duration(clockCalls) * time.Millisecond) })
 	if err != nil || got != "ok" || attempts != 2 || len(observed) != 2 || !observed[1].OK {
 		t.Fatalf("got=%q err=%v attempts=%d observed=%#v", got, err, attempts, observed)
 	}

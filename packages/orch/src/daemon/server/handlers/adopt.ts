@@ -27,6 +27,7 @@ export async function adoptAgent(state: DaemonState, params: ParamsOf<"adopt-age
     placed: false,
     // The pane is on this machine, so its process runs on this host.
     process: hostedHere(running.pid, running.startToken),
+    now: state.services.machine.now(),
   });
   agentWaiters.changed(key);
   return { ok: true };

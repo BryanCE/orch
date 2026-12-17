@@ -4,6 +4,7 @@ import { TARGET_REQUEST } from "./caller.ts";
 import { nonBlank } from "./text.ts";
 import { z } from "zod";
 import { JSON_VALUE } from "./json.ts";
+import { MS_PER_DAY } from "../../units.ts";
 
 export const TASK_OPTIONS = z.strictObject({
   agent: z.string().optional().describe("The agent assigned to the task, when specified."),
@@ -36,11 +37,19 @@ export const TASK_REC = z.strictObject({
   createdAt: z.string().describe("When the task was created, as an ISO timestamp."),
   updatedAt: z.string().describe("When the task was last updated, as an ISO timestamp."),
   state: TASK_STATE,
-  stale: z.boolean().describe("Whether the task has gone stale."),
   attempts: z.array(TASK_ATTEMPT_REC).describe("The task's recorded attempts, in order."),
   error: z.string().optional().describe("The task-level error message, when present."),
 }).meta({ id: "Task", description: "A queued task and its current state." });
 export type TaskRec = z.infer<typeof TASK_REC>;
+
+/** How long a task stays queued before it reads as stale. */
+export const STALE_TASK_AGE_MS = MS_PER_DAY;
+
+/** Whether a task is still queued a day after it was made, as of `at`. Age alone never deletes
+ *  a task: a stale task is still claimable. */
+export function taskIsStale(task: Pick<TaskRec, "state" | "createdAt">, at: number): boolean {
+  return task.state === "queued" && at - Date.parse(task.createdAt) >= STALE_TASK_AGE_MS;
+}
 
 export const PACK_INTAKE_REC = z.strictObject({
   packId: z.string().describe("The ID of the pack that accepted the task."),

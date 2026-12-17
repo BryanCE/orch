@@ -5,7 +5,6 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
-	"github.com/BryanCE/orch/packages/orch-go/internal/util"
 	"os/exec"
 	"strconv"
 	"strings"
@@ -79,7 +78,7 @@ func ToolErrorRecordFromError(err error) toolErrorRecord {
 // RunTool runs an external tool command, retrying admitted failures.
 type toolExecFunc func(binary string, args []string, options types.ExecFileSyncOptionsWithStringEncoding) (string, error)
 
-func RunTool(binary string, args []string, policy types.RetryPolicy, options types.ExecFileSyncOptionsWithStringEncoding, executor toolExecFunc, observe func(types.ToolExecRecord), now func() time.Time, sleep func(float64)) (string, error) {
+func RunTool(ctx context.Context, binary string, args []string, policy types.RetryPolicy, options types.ExecFileSyncOptionsWithStringEncoding, executor toolExecFunc, observe func(types.ToolExecRecord), now func() time.Time) (string, error) {
 	if policy.Attempts == 0 {
 		policy = RetryPolicyFor(retry.EachError)
 	}
@@ -95,12 +94,12 @@ func RunTool(binary string, args []string, policy types.RetryPolicy, options typ
 		observe(record)
 		return result, err
 	}
-	return retry.RetryingSync(fmt.Sprintf("%s %s", binary, strings.Join(args, " ")), operation, policy, retry.Options[string]{Sleep: sleep})
+	return retry.RetryingSync(ctx, fmt.Sprintf("%s %s", binary, strings.Join(args, " ")), operation, retry.NewPolicy(policy), retry.Options[string]{})
 }
 
 // runToolBestEffort answers nil instead of an execution error.
-func runToolBestEffort(binary string, args []string, policy types.RetryPolicy, options types.ExecFileSyncOptionsWithStringEncoding, executor toolExecFunc, observe func(types.ToolExecRecord), now func() time.Time, sleep func(float64)) *string {
-	result, err := RunTool(binary, args, policy, options, executor, observe, now, sleep)
+func runToolBestEffort(ctx context.Context, binary string, args []string, policy types.RetryPolicy, options types.ExecFileSyncOptionsWithStringEncoding, executor toolExecFunc, observe func(types.ToolExecRecord), now func() time.Time) *string {
+	result, err := RunTool(ctx, binary, args, policy, options, executor, observe, now)
 	if err != nil {
 		return nil
 	}
@@ -141,6 +140,6 @@ func RunnerPlexerExecutor(runner run.Runner, now func() time.Time, observe func(
 		if policy.Attempts == 0 {
 			policy = RetryPolicyFor(retry.EachError)
 		}
-		return RunTool(command, args, policy, options, RunnerExec(ctx, runner), observe, now, util.Sleep)
+		return RunTool(ctx, command, args, policy, options, RunnerExec(ctx, runner), observe, now)
 	}
 }

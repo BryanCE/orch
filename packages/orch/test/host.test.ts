@@ -27,7 +27,7 @@ describe("host", () => {
   });
 
   test("detects the current host", () => {
-    const host = detectHost();
+    const host = detectHost(() => undefined);
     expect(isHostOs(host.os)).toBe(true);
     expect(typeof host.wsl).toBe("boolean");
   });

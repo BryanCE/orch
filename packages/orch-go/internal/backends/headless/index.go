@@ -126,6 +126,7 @@ type headlessBackend struct {
 	environ      func() []string
 	now          func() time.Time
 	onExit       func(error)
+	starter      func(context.Context, string, ...string) *exec.Cmd
 	process      types.ProcessRole[types.HeadlessHandle]
 	handleLookup types.HandleLookupRole[types.HeadlessHandle]
 	logPruning   types.LogPruningRole
@@ -135,9 +136,9 @@ var _ types.Backend[types.HeadlessHandle] = (*headlessBackend)(nil)
 
 // NewHeadlessBackend composes the headless backend on this operating system: records holds its
 // agents, and onExit is told of every child exit.
-func NewHeadlessBackend(thisHost hosts.Here, records *types.AgentRecords, onExit func(error), environ func() []string, now func() time.Time) *headlessBackend {
-	b := &headlessBackend{thisHost: thisHost, records: records, environ: environ, now: now, onExit: onExit}
-	b.process = backends.NewLocalProcessRole[types.HeadlessHandle](headlessPid, backends.SystemOS{Environ: environ})
+func NewHeadlessBackend(thisHost hosts.Here, records *types.AgentRecords, onExit func(error), environ func() []string, now func() time.Time, starter func(context.Context, string, ...string) *exec.Cmd) *headlessBackend {
+	b := &headlessBackend{thisHost: thisHost, records: records, environ: environ, now: now, onExit: onExit, starter: starter}
+	b.process = backends.NewLocalProcessRole[types.HeadlessHandle](headlessPid, backends.SystemOS{Environ: environ, Starter: starter})
 	b.handleLookup = headlessHandleLookup{backend: b}
 	b.logPruning = b.pruneLogFiles
 	return b
@@ -247,12 +248,11 @@ func (b *headlessBackend) Spawn(ctx context.Context, adapter types.AgentAdapter,
 	if err != nil {
 		return types.HeadlessHandle{}, err
 	}
-	now := float64(b.now().UnixMilli())
-	input := backends.UnplacedRegistration(cwd, now, headlessBackendID, adapter.Id, launched.handle.Key, opts, backends.LaunchedAgent{Handle: recorded, Process: hosted})
+	input := backends.UnplacedRegistration(cwd, headlessBackendID, adapter.Id, launched.handle.Key, opts, backends.LaunchedAgent{Handle: recorded, Process: hosted})
 	if b.records == nil {
 		return types.HeadlessHandle{}, errors.New("headless spawn requires the agent records of orchd")
 	}
-	if err := b.records.RegisterSpawned(ctx, input); err != nil {
+	if err := b.records.RegisterSpawned(ctx, input, b.now()); err != nil {
 		return types.HeadlessHandle{}, err
 	}
 	return launched.handle, nil
@@ -327,7 +327,7 @@ func (b *headlessBackend) launch(ctx context.Context, adapter types.AgentAdapter
 		}
 	}()
 
-	cmd, err := b.startDetachedHeadless(argv, opts, buildHeadlessLaunchEnv(b.environ, opts, key, logPath), logFile)
+	cmd, err := b.startDetachedHeadless(context.WithoutCancel(ctx), argv, opts, buildHeadlessLaunchEnv(b.environ, opts, key, logPath), logFile)
 	if err != nil {
 		return launchedHeadless{}, err
 	}
@@ -393,8 +393,11 @@ func buildHeadlessLaunchEnv(environ func() []string, opts types.BackendSpawnOpts
 // startDetachedHeadless starts argv as a detached child with its output on logFile and env as its
 // environment. The child is not waited on for its result. Reaping it keeps it from lingering as a zombie,
 // and its exit wakes the exit listener, which is the liveness pass in orchd.
-func (b *headlessBackend) startDetachedHeadless(argv []string, opts types.BackendSpawnOpts, env []string, logFile *os.File) (*exec.Cmd, error) {
-	cmd := exec.Command(argv[0], argv[1:]...)
+func (b *headlessBackend) startDetachedHeadless(ctx context.Context, argv []string, opts types.BackendSpawnOpts, env []string, logFile *os.File) (*exec.Cmd, error) {
+	if b.starter == nil {
+		return nil, fmt.Errorf("process starter is required")
+	}
+	cmd := b.starter(ctx, argv[0], argv[1:]...)
 	if opts.Cwd != "" {
 		cmd.Dir = opts.Cwd
 	}

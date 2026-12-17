@@ -8,6 +8,7 @@ import { isGrantKind } from "../../policy/grant-sentence.ts";
 import { GUARD_REFUSAL_CODE, SIGNER_KIND } from "../../protocol/enums.ts";
 import { ENROLLED_KEY } from "../../protocol/shapes/grants.ts";
 import type { OrchDir } from "../../types/core.ts";
+import type { Machine } from "../../machine.ts";
 import type { GrantLayerGuard } from "../../types/grants.ts";
 import type { GrantSettings } from "../../types/settings.ts";
 import { type GrantAction, type GrantSigner, type SignerKind } from "../../types/store.ts";
@@ -43,9 +44,9 @@ const SET_SIGNING = z.discriminatedUnion("state", [
 
 /** One call to garm, its answer parsed by `shape`. Throws a GuardRefusal when it refuses, and
  *  an Error when it cannot answer. */
-function call<T>(runner: GarmRunner, orchDir: OrchDir, body: Readonly<Record<string, unknown>>, shape: z.ZodType<T>): T {
-  const binary = garmBinary();
-  const run = runner({ binary, args: ["call"], input: JSON.stringify(body), env: garmEnv(orchDir) });
+function call<T>(runner: GarmRunner, orchDir: OrchDir, body: Readonly<Record<string, unknown>>, shape: z.ZodType<T>, getenv: Machine["getenv"], environ: Machine["environ"]): T {
+  const binary = garmBinary(getenv);
+  const run = runner({ binary, args: ["call"], input: JSON.stringify(body), env: garmEnv(orchDir, environ) });
   if (run.kind === "unstarted") throw new Error(`orchd cannot run garm at ${binary}: ${run.message}`);
   if (run.status !== 0) throw new Error(`garm failed: ${run.stderr.trim()}`);
   const answer = ANSWER.parse(JSON.parse(run.stdout));
@@ -81,8 +82,8 @@ function startCall(timeoutMs: number): GarmRunner {
   };
 }
 
-export function garmOf(orchDir: OrchDir, settings: GrantSettings, run: GarmRunner = startCall(settings.call_timeout_ms)): Garm {
-  const ask = <T>(body: Readonly<Record<string, unknown>>, shape: z.ZodType<T>): T => call(run, orchDir, body, shape);
+export function garmOf(orchDir: OrchDir, settings: GrantSettings, getenv: Machine["getenv"], environ: Machine["environ"], run: GarmRunner = startCall(settings.call_timeout_ms)): Garm {
+  const ask = <T>(body: Readonly<Record<string, unknown>>, shape: z.ZodType<T>): T => call(run, orchDir, body, shape, getenv, environ);
   const request = (action: GrantAction, by: string | null, reuse: boolean): GrantRequest => {
     const asked = ask({ op: "request", action, by, reuse }, ASKED).request;
     return { id: asked.id, kind: action.kind, params: asked.action.params, requestedBy: asked.by, requestedAt: asked.at };
@@ -116,8 +117,8 @@ export function garmOf(orchDir: OrchDir, settings: GrantSettings, run: GarmRunne
 
 /** The signer garm holds, or null when it holds none. When the human chose orch's own grants and
  *  no garm is installed, there is nothing to ask; when they chose garm, an unreachable garm throws. */
-export function heldSigner(garm: Garm, chosenGarm: boolean): GrantSigner | null {
-  if (!chosenGarm && !existsSync(garmBinary())) return null;
+export function heldSigner(garm: Garm, chosenGarm: boolean, getenv: Machine["getenv"]): GrantSigner | null {
+  if (!chosenGarm && !existsSync(garmBinary(getenv))) return null;
   const signing = garm.signing();
   return signing === null || signing.kind === "off" ? null : signing;
 }

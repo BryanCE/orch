@@ -32,6 +32,7 @@ describe("the orca OSC pane HUD", () => {
   function seedPaneAgent(root: OrchDir, plexer: string, handle: string): string {
     const key = mintAgentId();
     registerSpawnedAgent(root, {
+      now: Date.now(),
       form: "tui",
       key,
       harnessId: "pi",

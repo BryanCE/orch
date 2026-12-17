@@ -14,6 +14,7 @@ import (
 
 	orchlog "github.com/BryanCE/orch/packages/orch-go/internal/log"
 	"github.com/BryanCE/orch/packages/orch-go/internal/orchd"
+	"github.com/BryanCE/orch/packages/orch-go/internal/run"
 	"github.com/BryanCE/orch/packages/orch-go/internal/settings"
 	"github.com/BryanCE/orch/packages/orch-go/internal/types"
 )
@@ -195,7 +196,7 @@ func TestEnsureDaemonReportsAnEntrypointThatCannotStart(t *testing.T) {
 	}
 	source := settings.FileSettingsManager(reg, directory)
 	var out bytes.Buffer
-	err = client.EnsureDaemon(context.Background(), advancingClock(), source, getenv, directory, logtest.NewRecorder(), &out)
+	err = client.EnsureDaemon(context.Background(), advancingClock(), source, getenv, os.Environ, run.Start, directory, logtest.NewRecorder(), &out)
 	if err == nil {
 		t.Fatal("EnsureDaemon reached a daemon that was never started")
 	}
@@ -210,7 +211,7 @@ func TestEnsureDaemonOrWarnWarnsInsteadOfFailing(t *testing.T) {
 	source := settings.FileSettingsManager(reg, directory)
 	var out bytes.Buffer
 	logger := logtest.NewRecorder()
-	if err := client.EnsureDaemonOrWarn(context.Background(), advancingClock(), source, getenv, directory, logger, &out); err != nil {
+	if err := client.EnsureDaemonOrWarn(context.Background(), advancingClock(), source, getenv, os.Environ, run.Start, directory, logger, &out); err != nil {
 		t.Fatal(err)
 	}
 	if !strings.HasPrefix(out.String(), "warning: ") || !strings.HasSuffix(out.String(), "\n") {
@@ -260,7 +261,7 @@ func TestRpcRegisterSessionReportsAnEntrypointThatCannotStart(t *testing.T) {
 	}
 	source := settings.FileSettingsManager(reg, directory)
 	var out bytes.Buffer
-	_, err = client.RpcRegisterSession(context.Background(), advancingClock(), source, getenv, directory, logtest.NewRecorder(), 100, "", &out)
+	_, err = client.RpcRegisterSession(context.Background(), advancingClock(), source, getenv, os.Environ, run.Start, directory, logtest.NewRecorder(), 100, "", &out)
 	if err == nil {
 		t.Fatal("RpcRegisterSession registered with no daemon")
 	}

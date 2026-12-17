@@ -6,13 +6,11 @@ import (
 	"github.com/BryanCE/orch/packages/orch-go/internal/js"
 	"github.com/BryanCE/orch/packages/orch-go/internal/orchd"
 	"net/url"
-	"os"
 	"regexp"
 	"slices"
 	"strconv"
 	"strings"
 
-	"github.com/BryanCE/orch/packages/orch-go/internal/backends/registry"
 	"github.com/BryanCE/orch/packages/orch-go/internal/daemon/server"
 	"github.com/BryanCE/orch/packages/orch-go/internal/host"
 	"github.com/BryanCE/orch/packages/orch-go/internal/notify/sinks"
@@ -22,12 +20,12 @@ import (
 	"github.com/BryanCE/orch/packages/orch-go/internal/util"
 )
 
-// notifyRequiredField reads the field a validation error says is missing. The pattern is the one orch has always
-// used: it wants a literal backslash before the word, so it never matches and the fix names "the required field".
-var notifyRequiredField = regexp.MustCompile(`requires (\\w+)$`)
+// notifyRequiredField reads the field a validation error says is missing.
+var notifyRequiredField = regexp.MustCompile(`requires (\w+)$`)
 
 // checkNotifications reports whether this host has a way to show a desktop notification.
-func checkNotifications(ctx context.Context, backends *registry.Registry, _ types.BinaryStatus) types.CheckResult {
+func checkNotifications(ctx context.Context, services DoctorContext, _ types.BinaryStatus) types.CheckResult {
+	backends := services.Backends
 	const id, label = "notifications", "Desktop notifications"
 	for _, backend := range backends.AllBackends() {
 		available, err := backend.IsAvailable(ctx)
@@ -35,7 +33,7 @@ func checkNotifications(ctx context.Context, backends *registry.Registry, _ type
 			return types.CheckResult{CheckFinding: orchd.CheckFinding{Id: id, Label: label, Status: types.CheckStatusOk, Detail: "native backend notification tier is available"}}
 		}
 	}
-	if tier := sinks.FirstDesktopTier(os.Getenv, sinks.ExistingSoundFile, run.Exec); tier != nil {
+	if tier := sinks.FirstDesktopTier(services.Getenv, sinks.ExistingSoundFile, run.Exec); tier != nil {
 		return types.CheckResult{CheckFinding: orchd.CheckFinding{Id: id, Label: label, Status: types.CheckStatusOk, Detail: tier.Name + " tier is available"}}
 	}
 	return types.CheckResult{CheckFinding: orchd.CheckFinding{Id: id, Label: label, Status: types.CheckStatusWarn, Detail: "no desktop notification tier is available"}}
@@ -44,7 +42,8 @@ func checkNotifications(ctx context.Context, backends *registry.Registry, _ type
 // checkNotifiers validates configured notifier entries and probes each adapter in isolation. One that is set
 // up and whose program is not running now is a warning: the same settings are right on a machine used at its
 // desk and reached over ssh. notifiers replaces the built-in ones.
-func checkNotifiers(ctx context.Context, orchDir types.OrchDir, current *types.OrchSettings, logger types.Logger, notifiers ...types.Notifier) (types.CheckResult, error) {
+func checkNotifiers(ctx context.Context, services DoctorContext, current *types.OrchSettings, notifiers ...types.Notifier) (types.CheckResult, error) {
+	orchDir, logger := services.OrchDir, services.Logger
 	const id, label = "notifiers", "Notifiers"
 	if current == nil || len(current.Notify) == 0 {
 		return types.CheckResult{CheckFinding: orchd.CheckFinding{Id: id, Label: label, Status: types.CheckStatusOk, Detail: "no notifiers configured"}}, nil
@@ -55,10 +54,10 @@ func checkNotifiers(ctx context.Context, orchDir types.OrchDir, current *types.O
 	if len(notifiers) > 0 {
 		replacement = notifiers
 	}
-	notifierRegistry := sinks.CreateNotifierRegistry(orchDir, settings.GlobalSettingsOf(*current), replacement, server.NotifierOptions(logger))
+	notifierRegistry := sinks.CreateNotifierRegistry(orchDir, settings.GlobalSettingsOf(*current), replacement, server.NotifierOptions(logger, services.Getenv))
 	findings := notifierFindings{failures: []string{}, warnings: []string{}}
 	for index, entry := range configured {
-		if err := findings.check(ctx, notifierRegistry, entry, index+1); err != nil {
+		if err := findings.check(ctx, notifierRegistry, entry, index+1, services.Getenv); err != nil {
 			return types.CheckResult{}, err
 		}
 	}
@@ -80,7 +79,7 @@ type notifierFindings struct {
 }
 
 // check validates one notifier entry, the number-th, and probes whether it can deliver.
-func (f *notifierFindings) check(ctx context.Context, notifierRegistry *sinks.NotifierRegistry, entry types.NotifyEntry, number int) error {
+func (f *notifierFindings) check(ctx context.Context, notifierRegistry *sinks.NotifierRegistry, entry types.NotifyEntry, number int, getenv func(string) string) error {
 	adapter := entry.ID
 	if !notifiesOnDone(entry) {
 		f.warnings = append(f.warnings, fmt.Sprintf("%s: effective \"on\" list omits \"done\"; fix: orch settings notify add %s --only=blocked,error,done", adapter, adapter))
@@ -93,7 +92,7 @@ func (f *notifierFindings) check(ctx context.Context, notifierRegistry *sinks.No
 		f.failures = append(f.failures, string(name)+": "+strings.Join(errs, ", ")+"; fix: add "+strings.Join(missingFields(errs), ", ")+" to [[notify]]")
 		return nil
 	}
-	result, err := notifierRegistry.Reachable(ctx, entry, os.Getenv)
+	result, err := notifierRegistry.Reachable(ctx, entry, getenv)
 	if err != nil {
 		return err
 	}
@@ -102,9 +101,9 @@ func (f *notifierFindings) check(ctx context.Context, notifierRegistry *sinks.No
 	case sinks.Dormant:
 		f.warnings = append(f.warnings, string(adapter)+": "+outcome.Reason)
 	case sinks.Unreachable:
-		f.failures = append(f.failures, string(name)+": "+outcome.Reason+"; "+notifierRemediation(notifierRegistry, entry))
+		f.failures = append(f.failures, string(name)+": "+outcome.Reason+"; "+notifierRemediation(notifierRegistry, entry, getenv))
 	case sinks.ProbeFailed:
-		f.failures = append(f.failures, string(name)+": "+outcome.Message+"; "+notifierRemediation(notifierRegistry, entry))
+		f.failures = append(f.failures, string(name)+": "+outcome.Message+"; "+notifierRemediation(notifierRegistry, entry, getenv))
 	default:
 		return fmt.Errorf("unhandled reachability %T", result)
 	}
@@ -134,17 +133,17 @@ func missingFields(errs []string) []string {
 }
 
 // notifierRemediation is the fix a notifier entry that cannot deliver gets.
-func notifierRemediation(notifierRegistry *sinks.NotifierRegistry, entry types.NotifyEntry) string {
+func notifierRemediation(notifierRegistry *sinks.NotifierRegistry, entry types.NotifyEntry, getenv func(string) string) string {
 	declared := notifierRegistry.RemediationFor(entry)
 	var command []string
 	if entry.Command != nil {
 		command = entry.Command.Argv
 	}
-	return sinks.NotifierRemediation(string(entry.ID), command, declared)
+	return sinks.NotifierRemediation(string(entry.ID), command, declared, getenv)
 }
 
 // checkNotifySinks reports each configured sink that cannot deliver on this host.
-func checkNotifySinks(ctx context.Context, backends *registry.Registry, current *types.OrchSettings, bins types.BinaryStatus) types.CheckResult {
+func checkNotifySinks(ctx context.Context, services DoctorContext, current *types.OrchSettings, bins types.BinaryStatus) types.CheckResult {
 	const id, label = "notify-sinks", "Notification sinks"
 	var entries []types.NotifyEntry
 	if current != nil {
@@ -154,10 +153,10 @@ func checkNotifySinks(ctx context.Context, backends *registry.Registry, current 
 		return types.CheckResult{CheckFinding: orchd.CheckFinding{Id: id, Label: label, Status: types.CheckStatusOk, Detail: "no notify sinks configured"}}
 	}
 
-	desktop := checkNotifications(ctx, backends, bins)
+	desktop := checkNotifications(ctx, services, bins)
 	unavailable := []string{}
 	for index, sink := range entries {
-		if problem := sinkProblem(sink, desktop); problem != "" {
+		if problem := sinkProblem(services.Getenv, sink, desktop); problem != "" {
 			unavailable = append(unavailable, string(sink.ID)+" sink #"+strconv.Itoa(index+1)+problem)
 		}
 	}
@@ -169,7 +168,7 @@ func checkNotifySinks(ctx context.Context, backends *registry.Registry, current 
 }
 
 // sinkProblem is why a sink cannot deliver on this host, as the tail after its name, or empty when it can.
-func sinkProblem(sink types.NotifyEntry, desktop types.CheckResult) string {
+func sinkProblem(getenv func(string) string, sink types.NotifyEntry, desktop types.CheckResult) string {
 	switch sink.ID {
 	case "webhook":
 		return webhookProblem(sink)
@@ -178,11 +177,11 @@ func sinkProblem(sink types.NotifyEntry, desktop types.CheckResult) string {
 		if argv := sinks.CommandArgv(sink.Command); len(argv) > 0 {
 			binary = argv[0]
 		}
-		if binary == "" || !util.BinaryOnPath(os.Getenv, binary, string(host.HostOsCurrent())) {
+		if binary == "" || !util.BinaryOnPath(getenv, binary, string(host.HostOsCurrent())) {
 			return " binary " + js.Quote(binary) + " is not on PATH"
 		}
 	case "sound":
-		if !sinks.SoundAvailable(os.Getenv) {
+		if !sinks.SoundAvailable(getenv) {
 			return " has no sound player: install " + strings.Join(sinks.SoundTierBinaries(), " or ")
 		}
 	default:

@@ -138,7 +138,7 @@ func (f *farSide) fail(id int64, message string) {
 func startFar(t *testing.T) (*link.HostLinks, *link.HostLink, *farSide) {
 	t.Helper()
 	ctx := t.Context()
-	st, err := store.Open(ctx, t.TempDir(), 5*time.Second)
+	st, err := store.Open(ctx, t.TempDir(), 5*time.Second, func() time.Time { return time.Unix(0, 0) })
 	if err != nil {
 		t.Fatalf("open store: %v", err)
 	}

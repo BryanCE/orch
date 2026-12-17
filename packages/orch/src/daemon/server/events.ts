@@ -5,6 +5,7 @@ import type { NotifyEvent } from "../../protocol/notify.ts";
 import type { NotifyEntry } from "../../settings/schema.ts";
 import type { GlobalSettingsManager } from "../../types/services.ts";
 import type { DaemonState } from "./state.ts";
+import type { Machine } from "../../machine.ts";
 
 /** How many events this daemon has published for each agent. The publish point is the
  * one place every event passes through, so the ordinal it stamps is unique per agent. */
@@ -62,10 +63,11 @@ export function emitAndNotify(
   event: NotifyEvent,
   orchDir: OrchDir | undefined,
   settings: GlobalSettingsManager,
-  logger?: Logger,
+  logger: Logger | undefined,
+  getenv: Machine["getenv"],
 ): void {
   if (isRepeatTransition(event)) return;
-  deliverEvent(emit, sinks, event, orchDir, settings, logger);
+  deliverEvent(emit, sinks, event, orchDir, settings, logger, getenv);
 }
 
 /** Stamp one event with this orchd's per-agent ordinal and hand it to the stream and the sinks. */
@@ -75,7 +77,8 @@ function deliverEvent(
   event: NotifyEvent,
   orchDir: OrchDir | undefined,
   settings: GlobalSettingsManager,
-  logger?: Logger,
+  logger: Logger | undefined,
+  getenv: Machine["getenv"],
 ): void {
   const space = event.space ?? spaceLabelForKey(event.key);
   const seq = (published.get(event.key) ?? 0) + 1;
@@ -83,18 +86,18 @@ function deliverEvent(
   const named = event.agent?.trim() ? event : { ...event, agent: abstractAgentLabel(space, event.key), space };
   const canonical: NotifyEvent = { ...named, seq };
   emit(canonical);
-  if (orchDir !== undefined) notify(orchDir, settings.current(), sinks, canonical, logger);
+  if (orchDir !== undefined) notify(orchDir, settings.current(), sinks, canonical, getenv, logger);
 }
 
 /** Publish one event as orchd: to every subscriber on its socket and every configured sink. */
 export function publishFromOrchd(state: DaemonState, event: NotifyEvent): void {
   const settings = state.services.settings;
-  emitAndNotify((value) => state.server?.emit(value), settings.current().notify, event, state.directory, settings, state.services.logger);
+  emitAndNotify((value) => state.server?.emit(value), settings.current().notify, event, state.directory, settings, state.services.logger, state.services.machine.getenv);
 }
 
 /** Publish, as orchd, an event a linked host's orchd published about its own agent. That orchd
  *  already held back a repeat, so every event it sends is published here. */
 export function publishRelayed(state: DaemonState, event: NotifyEvent): void {
   const settings = state.services.settings;
-  deliverEvent((value) => state.server?.emit(value), settings.current().notify, event, state.directory, settings, state.services.logger);
+  deliverEvent((value) => state.server?.emit(value), settings.current().notify, event, state.directory, settings, state.services.logger, state.services.machine.getenv);
 }

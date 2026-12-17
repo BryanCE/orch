@@ -38,14 +38,14 @@ func acpOpenContext(pipes types.PipesProvider, probeMs int64) types.SessionOpenC
 }
 
 func TestAcpDriverReportsItsRole(t *testing.T) {
-	driver := server.NewAcpDriver(acpFakeRole{shares: true})
+	driver := server.NewAcpDriver(acpFakeRole{shares: true}, func() []string { return []string{} })
 	if !driver.SharesSessions() {
 		t.Error("SharesSessions = false, want the role's answer")
 	}
 	if driver.Terminal() != nil {
 		t.Error("an ACP driver has a terminal")
 	}
-	if server.NewAcpDriver(acpFakeRole{}).SharesSessions() {
+	if server.NewAcpDriver(acpFakeRole{}, func() []string { return []string{} }).SharesSessions() {
 		t.Error("SharesSessions = true, want the role's answer")
 	}
 }
@@ -166,6 +166,12 @@ func TestAcpDriverReopens(t *testing.T) {
 		var settings types.OrchSettings
 		settings.Timeouts.ACPProbeMS = 100
 		got, err := acpTestDriver(acpFakeRole{argv: []string{"agent"}}).Reopens(t.Context(), pipes, settings)
+		if c.silent {
+			if err == nil {
+				t.Errorf("%s: Reopens = %v, %v, want a probe error", c.name, got, err)
+			}
+			continue
+		}
 		if err != nil || got != c.want {
 			t.Errorf("%s: Reopens = %v, %v, want %v", c.name, got, err, c.want)
 		}

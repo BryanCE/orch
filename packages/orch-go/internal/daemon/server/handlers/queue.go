@@ -12,13 +12,13 @@ import (
 )
 
 // ListQueued returns queued tasks, or includes completed tasks when history is requested.
-func ListQueued(ctx context.Context, s *store.Store, params orchd.QueueListParams, now time.Time) (orchd.QueueListResult, error) {
+func ListQueued(ctx context.Context, s *store.Store, params orchd.QueueListParams) (orchd.QueueListResult, error) {
 	var tasks []orchd.Task
 	var err error
 	if params.History {
-		tasks, err = queue.History(ctx, s, now)
+		tasks, err = queue.History(ctx, s)
 	} else {
-		tasks, err = queue.ListTasks(ctx, s, now)
+		tasks, err = queue.ListTasks(ctx, s)
 	}
 	return orchd.QueueListResult{Tasks: tasks}, err
 }
@@ -65,15 +65,15 @@ func CancelQueued(ctx context.Context, s *store.Store, params CancelQueuedParams
 }
 
 // EditQueued replaces a queued task's text.
-func EditQueued(ctx context.Context, s *store.Store, params EditQueuedParams, now time.Time) (orchd.TaskEnvelope, error) {
+func EditQueued(ctx context.Context, s *store.Store, params EditQueuedParams) (orchd.TaskEnvelope, error) {
 	return queuedTask(func() (orchd.Task, error) {
-		return queue.EditTask(ctx, s, now, params.Target, params.By, store.TaskChanges{Text: orchd.Some(params.Text)})
+		return queue.EditTask(ctx, s, params.Target, params.By, store.TaskChanges{Text: orchd.Some(params.Text)})
 	})
 }
 
 // TakeOnQueued assigns an unrunnable task to the taker's existing pack.
-func TakeOnQueued(ctx context.Context, s *store.Store, params TakeOnQueuedParams, now time.Time) (orchd.TaskEnvelope, error) {
-	task, err := queue.TakeOnTask(ctx, s, now, params.Target, params.Taker)
+func TakeOnQueued(ctx context.Context, s *store.Store, params TakeOnQueuedParams) (orchd.TaskEnvelope, error) {
+	task, err := queue.TakeOnTask(ctx, s, params.Target, params.Taker)
 	if err != nil {
 		return orchd.TaskEnvelope{}, err
 	}

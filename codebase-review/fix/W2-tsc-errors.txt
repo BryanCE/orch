@@ -1,0 +1,86 @@
+extensions/omp/index.ts(23,3): error TS2554: Expected 4 arguments, but got 3.
+extensions/pi/monitor/ui.ts(200,80): error TS2554: Expected 2 arguments, but got 1.
+extensions/pi/monitor/ui.ts(222,34): error TS2554: Expected 2 arguments, but got 1.
+extensions/pi/seat/manager.ts(43,44): error TS2304: Cannot find name 'now'.
+extensions/pi/seat/manager.ts(71,61): error TS2304: Cannot find name 'now'.
+extensions/pi/seat/ui/takeover.ts(254,27): error TS2554: Expected 2 arguments, but got 1.
+extensions/pi/seat/ui/takeover.ts(423,51): error TS2554: Expected 2 arguments, but got 1.
+scripts/bench-daemon.ts(166,18): error TS2554: Expected 2 arguments, but got 1.
+src/adapters/claude-hooks.ts(48,34): error TS2345: Argument of type 'string' is not assignable to parameter of type '(name: string) => string | undefined'.
+src/adapters/claude-plugin.ts(43,10): error TS2554: Expected 2 arguments, but got 1.
+src/adapters/claude-version.ts(17,17): error TS2554: Expected 2 arguments, but got 1.
+src/adapters/codex.ts(29,18): error TS2345: Argument of type 'string' is not assignable to parameter of type '(name: string) => string | undefined'.
+src/adapters/omp.ts(26,20): error TS2554: Expected 1 arguments, but got 0.
+src/adapters/pi.ts(41,18): error TS2345: Argument of type 'string' is not assignable to parameter of type '(name: string) => string | undefined'.
+src/commands/daemon.ts(145,22): error TS2554: Expected 1 arguments, but got 0.
+src/commands/daemon.ts(147,30): error TS2554: Expected 2-3 arguments, but got 1.
+src/commands/daemon.ts(150,36): error TS2345: Argument of type 'never[]' is not assignable to parameter of type '() => Readonly<Record<string, string | undefined>>'.
+  Type 'never[]' provides no match for the signature '(): Readonly<Record<string, string | undefined>>'.
+src/daemon/client/process.ts(64,54): error TS2554: Expected 1 arguments, but got 0.
+src/daemon/client/process.ts(175,54): error TS2345: Argument of type 'string[]' is not assignable to parameter of type '() => Readonly<Record<string, string | undefined>>'.
+  Type 'string[]' provides no match for the signature '(): Readonly<Record<string, string | undefined>>'.
+src/daemon/client/reach.ts(213,24): error TS2554: Expected 1 arguments, but got 0.
+src/daemon/client/reach.ts(213,44): error TS2345: Argument of type 'never[]' is not assignable to parameter of type '() => Readonly<Record<string, string | undefined>>'.
+  Type 'never[]' provides no match for the signature '(): Readonly<Record<string, string | undefined>>'.
+src/daemon/client/runtime-files.ts(18,32): error TS2554: Expected 1 arguments, but got 0.
+src/daemon/server/boot.ts(4,20): error TS2554: Expected 1 arguments, but got 0.
+src/daemon/server/doctor/bins.ts(51,83): error TS2554: Expected 2 arguments, but got 1.
+src/daemon/server/doctor/bins.ts(57,19): error TS2554: Expected 2 arguments, but got 1.
+src/daemon/server/doctor/bins.ts(103,22): error TS2554: Expected 2 arguments, but got 1.
+src/daemon/server/doctor/daemon.ts(32,27): error TS2554: Expected 1 arguments, but got 0.
+src/daemon/server/doctor/notify.ts(18,16): error TS2554: Expected 1 arguments, but got 0.
+src/daemon/server/doctor/runner.ts(142,168): error TS2353: Object literal may only specify known properties, and 'environ' does not exist in type 'SessionOpenContext'.
+src/daemon/server/doctor/runtime.ts(67,77): error TS2345: Argument of type '(bin: string, getenv: (name: string) => string | undefined) => string | null' is not assignable to parameter of type '(bin: string) => string | null'.
+  Target signature provides too few arguments. Expected 2 or more, but got 1.
+src/daemon/server/doctor/runtime.ts(70,20): error TS2554: Expected 2 arguments, but got 1.
+src/daemon/server/handlers/host-add.ts(53,12): error TS2554: Expected 1 arguments, but got 0.
+src/daemon/server/notifier-probe.ts(13,22): error TS2554: Expected 1 arguments, but got 0.
+src/daemon/server/ownership.ts(59,16): error TS2554: Expected 1 arguments, but got 0.
+src/daemon/server/ownership.ts(79,16): error TS2554: Expected 1 arguments, but got 0.
+src/daemon/server/setup.ts(113,32): error TS2554: Expected 2 arguments, but got 1.
+src/daemon/server/setup.ts(131,45): error TS2554: Expected 2 arguments, but got 1.
+src/daemon/server/setup.ts(172,35): error TS2554: Expected 1 arguments, but got 0.
+src/daemon/server/setup.ts(172,72): error TS2554: Expected 1 arguments, but got 0.
+src/daemon/server/setup.ts(173,17): error TS2554: Expected 2 arguments, but got 1.
+src/daemon/server/setup.ts(222,22): error TS2554: Expected 2 arguments, but got 1.
+src/daemon/server/setup.ts(275,28): error TS2554: Expected 1 arguments, but got 0.
+src/daemon/server/setup.ts(280,22): error TS2554: Expected 2 arguments, but got 1.
+src/notify/router.ts(37,92): error TS2554: Expected 1 arguments, but got 0.
+src/notify/router.ts(60,36): error TS2554: Expected 2 arguments, but got 1.
+src/notify/router.ts(83,38): error TS2554: Expected 2 arguments, but got 1.
+src/notify/router.ts(103,117): error TS2554: Expected 1 arguments, but got 0.
+src/notify/sinks.ts(148,39): error TS2554: Expected 0 arguments, but got 1.
+src/notify/sinks.ts(149,46): error TS2554: Expected 0 arguments, but got 1.
+src/orch-dir.ts(20,50): error TS2554: Expected 1 arguments, but got 0.
+src/runtime.ts(61,15): error TS2554: Expected 2 arguments, but got 1.
+src/settings/append-system.ts(36,39): error TS2554: Expected 2 arguments, but got 1.
+src/setup/skills.ts(29,23): error TS2554: Expected 1 arguments, but got 0.
+src/setup/skills.ts(29,34): error TS2554: Expected 2 arguments, but got 1.
+src/util.ts(64,15): error TS2554: Expected 2 arguments, but got 1.
+src/util.ts(143,17): error TS2554: Expected 2 arguments, but got 1.
+src/util.ts(151,10): error TS2554: Expected 2 arguments, but got 1.
+src/worktrees/registry.ts(8,3): error TS2322: Type '(config: WorktreeConfig, exec: WorktreeExec, getenv: (name: string) => string | undefined) => WorktreeProvider' is not assignable to type '(config: WorktreeConfig, exec: WorktreeExec) => WorktreeProvider'.
+  Target signature provides too few arguments. Expected 3 or more, but got 2.
+src/worktrees/worktrunk.ts(22,17): error TS2554: Expected 2 arguments, but got 1.
+test/claude-plugin.test.ts(32,43): error TS2554: Expected 2 arguments, but got 1.
+test/daemon-lifecycle.test.ts(107,64): error TS2345: Argument of type 'string[]' is not assignable to parameter of type '() => Readonly<Record<string, string | undefined>>'.
+  Type 'string[]' provides no match for the signature '(): Readonly<Record<string, string | undefined>>'.
+test/daemon-lifecycle.test.ts(111,52): error TS2345: Argument of type 'string[]' is not assignable to parameter of type '() => Readonly<Record<string, string | undefined>>'.
+  Type 'string[]' provides no match for the signature '(): Readonly<Record<string, string | undefined>>'.
+test/daemon-lifecycle.test.ts(112,52): error TS2345: Argument of type 'string[]' is not assignable to parameter of type '() => Readonly<Record<string, string | undefined>>'.
+  Type 'string[]' provides no match for the signature '(): Readonly<Record<string, string | undefined>>'.
+test/daemon-lifecycle.test.ts(113,20): error TS2554: Expected 2-3 arguments, but got 1.
+test/daemon-registration.test.ts(152,14): error TS2554: Expected 1 arguments, but got 0.
+test/host.test.ts(30,18): error TS2554: Expected 1 arguments, but got 0.
+test/notifier-adapters.test.ts(20,68): error TS2554: Expected 1 arguments, but got 0.
+test/notifier-adapters.test.ts(35,70): error TS2554: Expected 1 arguments, but got 0.
+test/notifier-adapters.test.ts(48,21): error TS2554: Expected 1 arguments, but got 0.
+test/notify-ding.test.ts(11,19): error TS2554: Expected 1 arguments, but got 0.
+test/notify-sinks.test.ts(17,21): error TS2554: Expected 1 arguments, but got 0.
+test/notify.test.ts(18,21): error TS2554: Expected 1 arguments, but got 0.
+test/pi-monitor-watch.test.ts(28,17): error TS2554: Expected 2 arguments, but got 1.
+test/prerequisites.test.ts(146,54): error TS2741: Property 'environ' is missing in type '{ pipes: PipesProvider; timeoutMs: number; }' but required in type 'BindingProbe'.
+test/prerequisites.test.ts(156,54): error TS2741: Property 'environ' is missing in type '{ pipes: PipesProvider; timeoutMs: number; }' but required in type 'BindingProbe'.
+test/tool-dir.test.ts(13,20): error TS2345: Argument of type 'string' is not assignable to parameter of type '(name: string) => string | undefined'.
+test/tool-dir.test.ts(17,20): error TS2345: Argument of type 'string' is not assignable to parameter of type '(name: string) => string | undefined'.
+test/tool-dir.test.ts(22,20): error TS2345: Argument of type 'string' is not assignable to parameter of type '(name: string) => string | undefined'.

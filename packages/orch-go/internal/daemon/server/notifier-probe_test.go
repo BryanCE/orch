@@ -34,7 +34,7 @@ func (notifier probeNotifier) Deliver(context.Context, types.NotifyEvent, types.
 func TestProbeNotifiers(t *testing.T) {
 	description := "A URL"
 	secret := true
-	choices, err := server.ProbeNotifiers(context.Background(), nil, []types.Notifier{
+	choices, err := server.ProbeNotifiers(context.Background(), func(string) string { return "" }, nil, []types.Notifier{
 		probeNotifier{id: "ready", available: true, fields: []orchd.NotifierField{{Name: "url", Label: "Webhook URL", Description: description, Secret: orchd.Some(secret)}}},
 		probeNotifier{id: "failed", available: true, failure: errors.New("probe failed")},
 	})

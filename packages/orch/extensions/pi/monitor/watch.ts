@@ -41,7 +41,7 @@ export class Watch {
   readonly id: string;
   readonly description: string;
   readonly command: string;
-  readonly startedAt = Date.now();
+  readonly startedAt: number;
   events = 0;
   end: WatchEnd | null = null;
   readonly tail: string[] = [];
@@ -55,10 +55,11 @@ export class Watch {
   private timeoutTimer: ReturnType<typeof setTimeout> | undefined;
   private partial = "";
 
-  constructor(spec: WatchSpec, limits: WatchLimits, ports: WatchPorts, run: BashOperations["exec"]) {
+  constructor(spec: WatchSpec, limits: WatchLimits, ports: WatchPorts, run: BashOperations["exec"], now: () => number) {
     this.id = spec.id;
     this.description = spec.description;
     this.command = spec.command;
+    this.startedAt = now();
     this.limits = limits;
     this.ports = ports;
     run(spec.command, spec.cwd, { onData: (data) => this.read(data.toString("utf8")), signal: this.abort.signal })

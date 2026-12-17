@@ -96,7 +96,7 @@ export function registerOrchSeat(pi: SeatRegistrationApi, settings: SettingsMana
   const lastStates = new Map<string, string>();
 
   const ensureRuntime = (): PackRuntime => {
-    runtime ??= createPackRuntime({ orchDir: options.orchDir, requestTimeoutMs: settings.current().daemon.request_timeout_ms, ownKey: options.ownKey, daemon: createDaemonLink(options.machine, options.orchDir, settings) });
+    runtime ??= createPackRuntime({ now: options.machine.now, orchDir: options.orchDir, requestTimeoutMs: settings.current().daemon.request_timeout_ms, ownKey: options.ownKey, daemon: createDaemonLink(options.machine, options.orchDir, settings) });
     return runtime;
   };
 
@@ -137,7 +137,7 @@ export function registerOrchSeat(pi: SeatRegistrationApi, settings: SettingsMana
   pi.registerCommand("orch-view", {
     description: "View and message the orch agents this session spawned",
     handler: async (_args: string | undefined, ctx: HarnessContext) => {
-      if (isDashboardContext(ctx)) await openPackDashboard(ctx, ensureRuntime().manager.view);
+      if (isDashboardContext(ctx)) await openPackDashboard(ctx, ensureRuntime().manager.view, options.machine.now);
     },
   });
 }

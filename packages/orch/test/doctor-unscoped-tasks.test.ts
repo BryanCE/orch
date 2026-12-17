@@ -31,6 +31,15 @@ describe("doctor task scopes", () => {
     expect(checkUnscopedTasks(dir, () => Date.now()).status).toBe("ok");
   });
 
+  test("reports a failed queue read instead of treating it as an empty queue", () => {
+    const dir = tempOrchDir("orch-task-read-doctor-"); directories.push(dir);
+    orm(dir).run(sql`DROP TABLE tasks`);
+
+    const result = checkUnrunnableTasks(dir, () => Date.now());
+    expect(result).toMatchObject({ id: "unrunnable-tasks", status: "fail" });
+    expect(result.detail).toContain("Failed query: select");
+  });
+
   test("doctor lists unrunnable tasks and deliberate resolutions without deleting", () => {
     const dir = fixture();
     addTask(dir, Date.now(), "orphan", {}, "a", { agentId: "a" });

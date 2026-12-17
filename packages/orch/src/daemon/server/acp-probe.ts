@@ -5,8 +5,8 @@ import type { PipesProvider } from "../../types/pipes.ts";
 
 /** Starts an ACP binding on pipes, asks it to initialize and returns what it offers. Rejects when
  *  it does not answer within `timeoutMs`. The process is ended and its pipes released on every path. */
-export async function probeBinding(pipes: PipesProvider, acp: AcpRole, timeoutMs: number): Promise<AcpAgentProbe> {
-  const child = pipes.spawn({ argv: acp.argv({}), cwd: process.cwd(), env: definedEnv({ ...process.env, ...acp.env({}) }) });
+export async function probeBinding(pipes: PipesProvider, acp: AcpRole, timeoutMs: number, environ: () => Readonly<Record<string, string | undefined>>): Promise<AcpAgentProbe> {
+  const child = pipes.spawn({ argv: acp.argv({}), cwd: process.cwd(), env: definedEnv({ ...environ(), ...acp.env({}) }) });
   let timer: ReturnType<typeof setTimeout> | undefined;
   try {
     const timedOut = new Promise<never>((_resolve, reject) => {

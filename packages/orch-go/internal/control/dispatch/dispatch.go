@@ -23,7 +23,6 @@ import (
 	"github.com/BryanCE/orch/packages/orch-go/internal/shared"
 	"github.com/BryanCE/orch/packages/orch-go/internal/store"
 	"github.com/BryanCE/orch/packages/orch-go/internal/types"
-	"github.com/BryanCE/orch/packages/orch-go/internal/util"
 )
 
 // promptAction is prompt text bound for a live agent: new work to submit, or a mid-run interjection.
@@ -519,7 +518,9 @@ func deliverAbort(ctx context.Context, held *links.Held, backends *registry.Regi
 	if err := role.input.SendKeys(ctx, role.handle, []string{"Escape"}); err != nil {
 		return nil, err
 	}
-	util.Sleep(float64(timeouts.AbortGapMS))
+	if err := shared.SleepWithin(ctx, int64(timeouts.AbortGapMS)); err != nil {
+		return nil, err
+	}
 	if err := role.input.SendKeys(ctx, role.handle, []string{"Escape"}); err != nil {
 		return nil, err
 	}

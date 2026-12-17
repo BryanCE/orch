@@ -51,7 +51,7 @@ export async function notifyTest(state: DaemonState, params: ParamsOf<"notify-te
     task: "orch notify test",
     ts: new Date(state.services.machine.now()).toISOString(),
   };
-  const results = await Promise.all(settings.notify.map(async (sink) => ({ sink: notifySinkLabel(sink), ok: await deliver(orchDir, settings, sink, event, logger) })));
+  const results = await Promise.all(settings.notify.map(async (sink) => ({ sink: notifySinkLabel(sink), ok: await deliver(orchDir, settings, sink, event, state.services.machine.getenv, logger) })));
   return { results };
 }
 
@@ -61,13 +61,13 @@ export function machineHandlers(state: DaemonState): { readonly [M in MachineMet
   return {
     doctor: (params) => doctorRun(state, params),
     "setup-prerequisites": (params) => setupPrerequisites(params),
-    "setup-install": (params) => setupInstall(state.services.logger, params),
+    "setup-install": (params) => setupInstall(state.services.logger, params, state.services.machine.getenv),
     "setup-integrate": (params) => setupIntegrate(state.services, params),
     "notifier-probe": async (params, _emit, context: RpcRequestContext) => {
       if (params.host !== null) {
         return await forwardTo(state, context, params.host, "notifier-probe", { host: null });
       }
-      return { choices: await probeNotifiers(state.services.settings.currentOrNull()) };
+      return { choices: await probeNotifiers(state.services.settings.currentOrNull(), state.services.machine.getenv) };
     },
     "plexers-available": () => ({
       plexers: allBackends().filter((backend) => backend.isAvailable()).map((backend) => backend.id),

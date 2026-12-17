@@ -51,18 +51,19 @@ func identityOfProbe(probe acp.AcpAgentProbe) bindingIdentity {
 
 // pipesBindingProbe starts a binding on pipes and asks it to initialize.
 type pipesBindingProbe struct {
-	pipes types.PipesProvider
+	pipes   types.PipesProvider
+	environ func() []string
 }
 
 // newPipesBindingProbe is how doctor starts an ACP binding on these pipes to ask who it is.
-func newPipesBindingProbe(pipes types.PipesProvider) pipesBindingProbe {
-	return pipesBindingProbe{pipes: pipes}
+func newPipesBindingProbe(pipes types.PipesProvider, environ func() []string) pipesBindingProbe {
+	return pipesBindingProbe{pipes: pipes, environ: environ}
 }
 
 // Probe starts the binding's ACP agent, asks it to initialize and kills it. It fails when no reply
 // comes within timeoutMs. The binding is the adapter's ACP role.
 func (p pipesBindingProbe) Probe(ctx context.Context, role types.AcpRole, timeoutMs int64) (bindingIdentity, error) {
-	probe, err := server.ProbeBinding(ctx, p.pipes, role, timeoutMs)
+	probe, err := server.ProbeBinding(ctx, p.pipes, role, timeoutMs, p.environ)
 	if err != nil {
 		return bindingIdentity{}, err
 	}

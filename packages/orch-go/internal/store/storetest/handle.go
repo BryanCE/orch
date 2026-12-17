@@ -11,7 +11,7 @@ import (
 // when the test ends.
 func Handle(t *testing.T, dir string) *store.Handle {
 	t.Helper()
-	handle, err := store.OpenHandle(t.Context(), dir, time.Second)
+	handle, err := store.OpenHandle(t.Context(), dir, time.Second, func() time.Time { return time.Unix(0, 0) })
 	if err != nil {
 		t.Fatalf("open store handle: %v", err)
 	}

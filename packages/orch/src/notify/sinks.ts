@@ -11,6 +11,7 @@ import { notificationText, payload } from "./format.ts";
 import { playDing, soundAvailable } from "./ding.ts";
 import type { NotifyEvent } from "../protocol/notify.ts";
 import type { Notifier } from "../types/notify.ts";
+import type { Machine } from "../machine.ts";
 
 const registeredNotifiers = new Map<string, Notifier>();
 
@@ -20,8 +21,8 @@ export function stringArray(value: unknown): string[] | null {
   return value;
 }
 
-function commandOnPath(command: string): boolean {
-  for (const dir of (process.env.PATH ?? "").split(path.delimiter)) {
+function commandOnPath(command: string, getenv: Machine["getenv"]): boolean {
+  for (const dir of (getenv("PATH") ?? "").split(path.delimiter)) {
     if (dir && filesystem.existsSync(path.join(dir, command))) return true;
   }
   return false;
@@ -77,33 +78,35 @@ export interface DesktopTier {
 const APPLESCRIPT_NOTIFY = ["-e", "on run argv", "-e", "display notification (item 2 of argv) with title (item 1 of argv)", "-e", "end run"];
 
 /** Tried in order; delivery falls through to the next tier when one fails. */
-const DESKTOP_TIERS: readonly DesktopTier[] = [
-  { name: "notify-send", available: () => commandOnPath("notify-send"), deliver: (title, body) => run(["notify-send", title, body]) },
-  { name: "wsl-notify-send", available: () => commandOnPath("wsl-notify-send"), deliver: (title, body) => run(["wsl-notify-send", title, body]) },
-  { name: "osascript", available: () => commandOnPath("osascript"), deliver: (title, body) => run(["osascript", ...APPLESCRIPT_NOTIFY, title, body]) },
-  {
-    name: "powershell.exe toast",
-    available: () => commandOnPath("powershell.exe") && commandOnPath("wslpath") && filesystem.existsSync(toastScript()),
-    deliver: windowsToast,
-  },
-];
-
-/** The first desktop tier this host can use, or undefined when it has none. */
-export function desktopTier(): DesktopTier | undefined {
-  return DESKTOP_TIERS.find((tier) => tier.available());
+function desktopTiers(getenv: Machine["getenv"]): readonly DesktopTier[] {
+  return [
+    { name: "notify-send", available: () => commandOnPath("notify-send", getenv), deliver: (title, body) => run(["notify-send", title, body]) },
+    { name: "wsl-notify-send", available: () => commandOnPath("wsl-notify-send", getenv), deliver: (title, body) => run(["wsl-notify-send", title, body]) },
+    { name: "osascript", available: () => commandOnPath("osascript", getenv), deliver: (title, body) => run(["osascript", ...APPLESCRIPT_NOTIFY, title, body]) },
+    {
+      name: "powershell.exe toast",
+      available: () => commandOnPath("powershell.exe", getenv) && commandOnPath("wslpath", getenv) && filesystem.existsSync(toastScript()),
+      deliver: windowsToast,
+    },
+  ];
 }
 
-async function deliverDesktop(event: NotifyEvent, titleChars: number): Promise<boolean> {
+/** The first desktop tier this host can use, or undefined when it has none. */
+export function desktopTier(getenv: Machine["getenv"]): DesktopTier | undefined {
+  return desktopTiers(getenv).find((tier) => tier.available());
+}
+
+async function deliverDesktop(event: NotifyEvent, titleChars: number, getenv: Machine["getenv"]): Promise<boolean> {
   const { title, body } = notificationText(event, { summaryChars: titleChars });
-  for (const tier of DESKTOP_TIERS) {
+  for (const tier of desktopTiers(getenv)) {
     if (tier.available() && await tier.deliver(title, body)) return true;
   }
   return false;
 }
 
-export function commandAvailable(config: Record<string, unknown>): boolean {
+export function commandAvailable(config: Record<string, unknown>, getenv: Machine["getenv"]): boolean {
   const command = stringArray(config.command);
-  return !!command?.[0] && (command[0].includes(path.sep) ? filesystem.existsSync(command[0]) : commandOnPath(command[0]));
+  return !!command?.[0] && (command[0].includes(path.sep) ? filesystem.existsSync(command[0]) : commandOnPath(command[0], getenv));
 }
 
 /** A configured command as argv. Delivery and doctor both normalize here. */
@@ -113,15 +116,15 @@ export function commandArgv(command: string | readonly string[]): string[] {
 
 /** Built-in host integrations, after one sink for each plexer that shows its own notifications.
  *  Delivery always uses the canonical formatter above. */
-export function createBuiltinNotifiers(): Notifier[] {
+export function createBuiltinNotifiers(getenv: Machine["getenv"]): Notifier[] {
   return [
     ...registeredNotifiers.values(),
     {
       id: "desktop",
       label: "Desktop",
       metadata: { description: "Desktop notifications on Linux, macOS and WSL", requiredConfig: [] },
-      available: () => desktopTier() !== undefined,
-      deliver: (event, _config, settings) => deliverDesktop(event, settings.notification.title_chars),
+      available: () => desktopTier(getenv) !== undefined,
+      deliver: (event, _config, settings) => deliverDesktop(event, settings.notification.title_chars, getenv),
     },
     {
       id: "webhook",
@@ -143,14 +146,14 @@ export function createBuiltinNotifiers(): Notifier[] {
       id: "sound",
       label: "Sound",
       metadata: { description: "Play a notification sound on this machine", requiredConfig: [] },
-      available: () => soundAvailable(),
-      deliver: (_event, _config) => playDing(),
+      available: () => soundAvailable(getenv),
+      deliver: (_event, _config) => playDing(getenv),
     },
     {
       id: "command",
       label: "Command",
       metadata: { description: "Run a command with canonical JSON on stdin", requiredConfig: [{ name: "command", label: "Command" }] },
-      available: (_settings) => commandOnPath(hostShell()[0]),
+      available: (_settings) => commandOnPath(hostShell()[0], getenv),
       deliver: (event, config, settings) => {
         const command = stringArray(config.command);
         return command?.length ? run(command, payload(event, settings.notification.title_chars)) : Promise.resolve(false);

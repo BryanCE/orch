@@ -11,10 +11,10 @@ import { nonEmpty } from "../../text.ts";
 /** Machine-wide discovery is deliberately independent of `$ORCH_DIR`. Tests and
  *  installations may override the native runtime root, but clients never derive
  *  an address from their private store. */
-export function daemonDiscoveryFiles(): DaemonDiscoveryFiles {
-  const root = nonEmpty(process.env.ORCH_DAEMON_DISCOVERY_DIR)
-    ?? nonEmpty(process.env.XDG_RUNTIME_DIR)
-    ?? (hostOs() === "windows" ? nonEmpty(process.env.LOCALAPPDATA) : undefined)
+export function daemonDiscoveryFiles(getenv: (name: string) => string | undefined): DaemonDiscoveryFiles {
+  const root = nonEmpty(getenv("ORCH_DAEMON_DISCOVERY_DIR"))
+    ?? nonEmpty(getenv("XDG_RUNTIME_DIR"))
+    ?? (hostOs() === "windows" ? nonEmpty(getenv("LOCALAPPDATA")) : undefined)
     ?? join(tmpdir(), `orchd-${homeDir().replace(/[^a-zA-Z0-9_.-]/g, "_")}`);
   return { registration: join(root, DAEMON_FILES.registration) };
 }

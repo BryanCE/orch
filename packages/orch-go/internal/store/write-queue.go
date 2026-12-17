@@ -130,8 +130,8 @@ func (d direct) QueryRow(ctx context.Context, query statement) scanRow {
 
 // newStore wraps an open database as a Store. writable says whether the store was opened for
 // writing: only a writable store leaves WAL mode when it closes.
-func newStore(db *sql.DB, writable bool, busyTimeout time.Duration) *Store {
-	s := &Store{writable: writable, busyTimeout: busyTimeout}
+func newStore(db *sql.DB, writable bool, busyTimeout time.Duration, now func() time.Time) *Store {
+	s := &Store{writable: writable, busyTimeout: busyTimeout, now: now}
 	s.db = &connection{raw: db, store: s}
 	return s
 }
@@ -217,7 +217,7 @@ func (s *Store) DrainWrites(ctx context.Context) {
 	if len(queued) == 0 {
 		return
 	}
-	startedAt := time.Now()
+	startedAt := s.now()
 	report := failureReporter(failure)
 	batched, rollbackErr := s.drainAsBatch(ctx, queued)
 	if rollbackErr != nil {
@@ -227,7 +227,7 @@ func (s *Store) DrainWrites(ctx context.Context) {
 		s.drainOneByOne(ctx, queued, report)
 	}
 	if drained != nil {
-		drained(DrainRecord{Rows: len(queued), Batched: batched, ElapsedMs: float64(time.Since(startedAt).Microseconds()) / 1000})
+		drained(DrainRecord{Rows: len(queued), Batched: batched, ElapsedMs: float64(s.now().Sub(startedAt).Microseconds()) / 1000})
 	}
 }
 

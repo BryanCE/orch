@@ -305,7 +305,7 @@ async function placeSpawn(state: DaemonState, settings: SpawnSettings, backend: 
     packRootId: self.view?.rootAgentId ?? null,
     callerPlexer: environment.plexer,
     callerHandle: environment.handle,
-    grantNewHome: () => assertNewSpaceGranted(state.directory, self.id, settings, backend, guardOf(state.directory, globalSettings(state).grants)),
+    grantNewHome: () => assertNewSpaceGranted(state.directory, self.id, settings, backend, guardOf(state.directory, globalSettings(state).grants, state.services.machine.getenv, state.services.machine.environ)),
   });
   const { views, presence } = liveFleet(state.directory);
   // No space is NULL, never "": a sentinel string is a space name nobody created.
@@ -368,7 +368,7 @@ export async function spawnAgents(state: DaemonState, params: ParamsOf<"spawn">)
   const chosen = params.host === null
     ? spawnBackend(services.logger, { backend: requested.backend.id, space: params.space, backendChosen: requested.backendChosen }, environment.plexer, notes)
     : requested.backend;
-  const settings = planSpawn(admitSpawnModels(params, settingsFile, services.models), settingsFile, maySpawnBelow(self, settingsFile.fleet.max_depth), chosen);
+  const settings = planSpawn(admitSpawnModels(params, settingsFile, services.models), settingsFile, maySpawnBelow(self, settingsFile.fleet.max_depth), services.machine.getenv, chosen);
   admitSpawn(settings);
   const partitions = new Map<string, SpawnAgentPlan[]>();
   for (const agent of settings.agents) {
@@ -462,7 +462,7 @@ export async function tileAgent(state: DaemonState, params: ParamsOf<"tile">): P
   const space = self.space;
   assertSpawnCapacity(settingsFile, space, 1, views, presence);
   assertTabCapacity(settingsFile, tab.label ?? tab.id, layout.placements.length, 1);
-  const intent = worktreeIntent(params.worktree, settingsFile);
+  const intent = worktreeIntent(params.worktree, settingsFile, state.services.machine.getenv);
   const project = projectDirectory(state.directory, self.id, params.cwd);
   const launch = await prepareLaunch(state, { adapter, project, model, name: agent.name, readOnly: null, worker: !maySpawnBelow(self, settingsFile.fleet.max_depth) }, (message) => new SpawnRefusalError(message));
   const { cwd, worktree } = prepareWorkspace(params.cwd, intent, agent.name, adapter);

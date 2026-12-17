@@ -60,7 +60,7 @@ func CreateServices(reg *settings.Registry, facts machine.Facts, options ...Serv
 		value := types.Host{Os: detected.Os, Wsl: detected.Wsl}
 		resolvedHost = &value
 	}
-	return types.Services{OrchDir: orchDir, Settings: manager, Logger: logger, Host: *resolvedHost, Now: now, Getenv: facts.Getenv, Environ: facts.Environ}, nil
+	return types.Services{Start: facts.Start, OrchDir: orchDir, Settings: manager, Logger: logger, Host: *resolvedHost, Now: now, Getenv: facts.Getenv, Environ: facts.Environ}, nil
 }
 
 // DaemonServicesOf is orchd's services over a client's: the settings handler composed first, as the

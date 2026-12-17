@@ -57,7 +57,7 @@ export const SPAWN_REGISTRATION = z.strictObject({
     spawner: z.string().nullable().describe("Name of the agent on the asking host that requested the spawn, or null for none."),
   }).optional().describe("Where a spawn requested from a linked host came from, when it came from one."),
   process: HOSTED_PROCESS,
-  now: z.number().optional().describe("Epoch milliseconds the registration is stamped with, when the caller supplies one."),
+  now: z.number().describe("Epoch milliseconds the registration is stamped with."),
 }).meta({ description: "The one record a placed spawn states, over the wire: the same shape as {@link SpawnRegistration}, checked field by field at the daemon." });
 export type SpawnRegistration = z.infer<typeof SPAWN_REGISTRATION>;
 

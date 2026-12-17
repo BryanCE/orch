@@ -34,7 +34,6 @@ import type { PackIntakeRec, TaskAttemptRec, TaskOptions, TaskRec } from "./prot
 import { TASK_OPTIONS } from "./protocol/shapes/queue.ts";
 import { JSON_VALUE, isJsonValue } from "./protocol/shapes/json.ts";
 export type { PackIntakeRec, TaskOptions, TaskRec, TaskScopeSelection };
-export const STALE_TASK_AGE_MS = 24 * 60 * 60 * 1000;
 
 function mapAttempt(row: AttemptRow): TaskAttemptRec {
   return {
@@ -66,8 +65,6 @@ function mapTask(orchDir: OrchDir, row: TaskRow, knownState?: TaskState): TaskRe
     createdAt: new Date(row.createdAt).toISOString(),
     updatedAt: new Date(updatedAt).toISOString(),
     state,
-    stale: state === "queued"
-      && Date.now() - row.createdAt >= STALE_TASK_AGE_MS,
     attempts,
   };
 }

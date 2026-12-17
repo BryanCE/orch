@@ -28,7 +28,7 @@ func stateWithResetTimeouts(readyMs, pollMs int64) *server.DaemonState {
 func TestPollReadyStopsWhenTheProbeHolds(t *testing.T) {
 	state := stateWithResetTimeouts(10, 1)
 	calls := 0
-	held, err := server.PollReady(state, "probe", func() (bool, error) {
+	held, err := server.PollReady(context.Background(), state, "probe", func() (bool, error) {
 		calls++
 		return calls == 3, nil
 	})
@@ -40,7 +40,7 @@ func TestPollReadyStopsWhenTheProbeHolds(t *testing.T) {
 func TestPollReadyGivesUpAfterTheReadyWait(t *testing.T) {
 	state := stateWithResetTimeouts(5, 1)
 	calls := 0
-	held, err := server.PollReady(state, "probe", func() (bool, error) {
+	held, err := server.PollReady(context.Background(), state, "probe", func() (bool, error) {
 		calls++
 		return false, nil
 	})

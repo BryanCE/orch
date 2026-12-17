@@ -5,6 +5,7 @@ import (
 	"fmt"
 	"strconv"
 	"strings"
+	"time"
 
 	orchjson "github.com/BryanCE/orch/packages/orch-go/internal/json"
 	"github.com/BryanCE/orch/packages/orch-go/internal/refusal"
@@ -21,7 +22,7 @@ import (
 )
 
 // renderQueueTasks prints the queue as a table, or says it is empty.
-func renderQueueTasks(out *output.Output, tasks []types.TaskRec) {
+func renderQueueTasks(out *output.Output, tasks []types.TaskRec, now time.Time) {
 	if len(tasks) == 0 {
 		out.Print("No queue tasks.\n")
 		return
@@ -31,7 +32,7 @@ func renderQueueTasks(out *output.Output, tasks []types.TaskRec) {
 	rows := make([][]string, len(tasks))
 	for i, task := range tasks {
 		state := string(task.State)
-		if task.Stale {
+		if types.TaskIsStale(task, now) {
 			state += " (stale)"
 		}
 		lane := "-"
@@ -53,14 +54,14 @@ func renderQueueTasks(out *output.Output, tasks []types.TaskRec) {
 	out.Print(text.RenderTable(headers, rows, caps) + "\n")
 }
 
-func writeQueueTasks(out *output.Output, tasks []types.TaskRec, jsonOut bool) {
+func writeQueueTasks(out *output.Output, tasks []types.TaskRec, jsonOut bool, now time.Time) {
 	if jsonOut {
 		if tasks == nil {
 			tasks = []types.TaskRec{}
 		}
 		out.Print(orchjson.Text(tasks, true) + "\n")
 	} else {
-		renderQueueTasks(out, tasks)
+		renderQueueTasks(out, tasks, now)
 	}
 }
 
@@ -220,7 +221,7 @@ func queueLoad(ctx context.Context, out *output.Output, services types.DaemonCli
 	if err != nil {
 		return err
 	}
-	writeQueueTasks(out, tasks, invocation.Flags.Has("--json"))
+	writeQueueTasks(out, tasks, invocation.Flags.Has("--json"), services.Now())
 	return nil
 }
 
@@ -232,7 +233,7 @@ func queueCollection(ctx context.Context, out *output.Output, services types.Dae
 	if err != nil {
 		return err
 	}
-	writeQueueTasks(out, listed.Tasks, invocation.Flags.Has("--json"))
+	writeQueueTasks(out, listed.Tasks, invocation.Flags.Has("--json"), services.Now())
 	return nil
 }
 

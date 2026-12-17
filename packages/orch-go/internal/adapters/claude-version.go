@@ -3,13 +3,13 @@ package adapters
 
 import (
 	"context"
-	"os/exec"
 	"path/filepath"
 	"sync"
 	"time"
 
 	"github.com/BryanCE/orch/packages/orch-go/internal/js"
 	"github.com/BryanCE/orch/packages/orch-go/internal/orchd"
+	"github.com/BryanCE/orch/packages/orch-go/internal/run"
 	"github.com/BryanCE/orch/packages/orch-go/internal/shared"
 	"github.com/BryanCE/orch/packages/orch-go/internal/util"
 )
@@ -26,7 +26,7 @@ var versionCache struct {
 func runClaudeVersion(ctx context.Context, file string, timeoutMs int64) (string, error) {
 	ctx, cancel := contextWithTimeout(ctx, timeoutMs)
 	defer cancel()
-	out, err := exec.CommandContext(ctx, file, "--version").Output()
+	out, err := run.Exec(ctx, run.Command{Name: file, Args: []string{"--version"}})
 	return string(out), err
 }
 

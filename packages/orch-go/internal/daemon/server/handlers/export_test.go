@@ -67,14 +67,13 @@ type XSessionMail = sessionMail
 var XSignerTestAction = signerTestAction
 var XSigningViewOf = signingViewOf
 
-type XTextPayload = textPayload
-
-var XTextWriteOf = textWriteOf
 var XUsesSessionStream = usesSessionStream
 var XWaitHere = waitHere
 
 var XWithHostFacts = withHostFacts
 var XWriteForms = writeForms
+
+type XTextWrite = textWrite
 
 type XWriteGate = writeGate
 

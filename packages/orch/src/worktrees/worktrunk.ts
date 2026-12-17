@@ -2,6 +2,7 @@ import { z } from "zod";
 import { existsSync } from "node:fs";
 import { isAbsolute } from "node:path";
 import { binaryPath, errorMessage } from "../util.ts";
+import type { Machine } from "../machine.ts";
 import type { WorktreeConfig, WorktreeCreateRequest, WorktreeExec, WorktreeLandRequest, WorktreeLanding, WorktreeProvider, WorktreeProvisionRequest, WorktreeRemoveRequest } from "../types/worktree.ts";
 
 const switchReplySchema = z.object({ path: z.string().min(1) });
@@ -15,21 +16,21 @@ function commandWords(entry: string): readonly string[] {
   return existsSync(entry) ? [entry] : entry.trim().split(/\s+/);
 }
 
-function runnable(argv: readonly string[]): boolean {
+function runnable(argv: readonly string[], getenv: Machine["getenv"]): boolean {
   const [binary] = argv;
   if (binary === undefined) return false;
   if (isAbsolute(binary)) return existsSync(binary);
-  const found = binaryPath(binary);
+  const found = binaryPath(binary, getenv);
   return found !== null && !WINDOWS_TERMINAL.test(found);
 }
 
 /** How to run worktrunk: its own override, else the first configured entry that resolves.
  *  Looked up rather than typed into a shell, because an alias or a shell function
  *  exists only in the shell that defined it. Null asks the user to say. */
-function installedCommand(config: WorktreeConfig): readonly string[] | null {
-  const override = process.env.WORKTRUNK_BIN;
+function installedCommand(config: WorktreeConfig, getenv: Machine["getenv"]): readonly string[] | null {
+  const override = getenv("WORKTRUNK_BIN");
   if (override) return [override];
-  return config.worktrunk_commands.map(commandWords).find(runnable) ?? null;
+  return config.worktrunk_commands.map(commandWords).find((argv) => runnable(argv, getenv)) ?? null;
 }
 
 function missingReason(config: WorktreeConfig): string {
@@ -44,9 +45,9 @@ function missingReason(config: WorktreeConfig): string {
  * Merges keep the agent's commits: without an LLM configured for it, worktrunk
  * squashes them under a message that says nothing.
  */
-export function worktrunkWorktrees(config: WorktreeConfig, exec: WorktreeExec): WorktreeProvider {
+export function worktrunkWorktrees(config: WorktreeConfig, exec: WorktreeExec, getenv: Machine["getenv"]): WorktreeProvider {
   const worktrunk = (directory: string, args: readonly string[]): string => {
-    const command = installedCommand(config);
+    const command = installedCommand(config, getenv);
     if (command === null) throw new Error(missingReason(config));
     const [binary, ...leading] = command;
     if (binary === undefined) throw new Error(missingReason(config));
@@ -56,7 +57,7 @@ export function worktrunkWorktrees(config: WorktreeConfig, exec: WorktreeExec): 
   return {
     id: "worktrunk",
     repositoryDirectory: null,
-    unavailable: () => installedCommand(config) === null ? missingReason(config) : null,
+    unavailable: () => installedCommand(config, getenv) === null ? missingReason(config) : null,
     create: ({ from, branch, base }: WorktreeCreateRequest): string =>
       switchReplySchema.parse(JSON.parse(worktrunk(from, ["switch", "--create", branch, "--base", base, "--no-cd"]))).path,
     // `--require-include` keeps a repository with no `.worktreeinclude` from copying

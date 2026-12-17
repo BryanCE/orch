@@ -75,7 +75,7 @@ func assertStoreRecreatable(ctx context.Context, thisHost hosts.Here, orchDir ty
 }
 
 // Open opens the store of an orch dir for reading and writing, applying every migration first.
-func Open(ctx context.Context, orchDir string, busyTimeout time.Duration) (*Store, error) {
+func Open(ctx context.Context, orchDir string, busyTimeout time.Duration, now func() time.Time) (*Store, error) {
 	path := filepath.Join(orchDir, orchd.StoreFilesDatabase)
 	extra := url.Values{}
 	// Every transaction takes the write lock when it begins, as the TypeScript BEGIN IMMEDIATE does.
@@ -88,7 +88,7 @@ func Open(ctx context.Context, orchDir string, busyTimeout time.Duration) (*Stor
 	if err := rejectPredatingMigrations(ctx, db); err != nil {
 		return nil, errors.Join(fmt.Errorf("open store %s: %w", path, err), db.Close())
 	}
-	if err := migrate(ctx, db, Migrations); err != nil {
+	if err := migrate(ctx, db, Migrations, now); err != nil {
 		return nil, errors.Join(fmt.Errorf("migrate store %s: %w", path, err), db.Close())
 	}
 	if _, err := db.ExecContext(ctx, "PRAGMA journal_mode = WAL"); err != nil {
@@ -97,7 +97,7 @@ func Open(ctx context.Context, orchDir string, busyTimeout time.Duration) (*Stor
 	if _, err := db.ExecContext(ctx, "PRAGMA synchronous = NORMAL"); err != nil {
 		return nil, errors.Join(fmt.Errorf("set store synchronous mode: %w", err), db.Close())
 	}
-	s := newStore(db, true, busyTimeout)
+	s := newStore(db, true, busyTimeout, now)
 	return s, nil
 }
 
@@ -152,7 +152,7 @@ func rejectPredatingMigrations(ctx context.Context, db *sql.DB) error {
 	return err
 }
 
-func migrate(ctx context.Context, db *sql.DB, migrations []Migration) (err error) {
+func migrate(ctx context.Context, db *sql.DB, migrations []Migration, now func() time.Time) (err error) {
 	tx, err := db.BeginTx(ctx, nil)
 	if err != nil {
 		return err
@@ -188,7 +188,7 @@ func migrate(ctx context.Context, db *sql.DB, migrations []Migration) (err error
 				return fmt.Errorf("migration %s: %w", migration.Name, err)
 			}
 		}
-		appliedAt := time.Now().UTC().Format("2006-01-02T15:04:05.000Z")
+		appliedAt := now().UTC().Format("2006-01-02T15:04:05.000Z")
 		if _, err := tx.ExecContext(ctx, "INSERT INTO `__drizzle_migrations` (hash, created_at, name, applied_at) VALUES (?, ?, ?, ?)", migration.Hash, migration.FolderMillis, migration.Name, appliedAt); err != nil {
 			return err
 		}

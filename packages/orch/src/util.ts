@@ -31,10 +31,10 @@ export function linkOrCopy(src: string, dest: string): "link" | "copy" {
 }
 
 /** A tool's config folder: the tool's own env override, else its default under the home folder. */
-export function toolDir(envVar: string, ...underHome: string[]): string {
-  const override = process.env[envVar];
+export function toolDir(getenv: Machine["getenv"], envVar: string, ...underHome: string[]): string {
+  const override = getenv(envVar);
   if (override) return override;
-  return join(homeDir(), ...underHome);
+  return join(homeDir(getenv), ...underHome);
 }
 
 /** A directory whose manifest declares the `orch` bin: orch's own package, not a harness's. */
@@ -118,9 +118,9 @@ export function shellLine(argv: readonly string[]): string {
 }
 
 /** Every executable named `bin` on PATH, in the order a shell tries them. */
-export function binaryPaths(bin: string): string[] {
-  const dirs = (process.env.PATH ?? "").split(delimiter).filter(Boolean);
-  const exts = hostOs() === "windows" ? (process.env.PATHEXT ?? ".EXE;.CMD;.BAT").split(";") : [""];
+export function binaryPaths(bin: string, getenv: Machine["getenv"]): string[] {
+  const dirs = (getenv("PATH") ?? "").split(delimiter).filter(Boolean);
+  const exts = hostOs() === "windows" ? (getenv("PATHEXT") ?? ".EXE;.CMD;.BAT").split(";") : [""];
   return dirs.flatMap((dir) => exts.flatMap((ext) => {
     const candidate = join(dir, bin + ext);
     try {
@@ -133,8 +133,8 @@ export function binaryPaths(bin: string): string[] {
 }
 
 /** The executable named `bin` a shell runs, or null when PATH holds none. */
-export function binaryPath(bin: string): string | null {
-  return binaryPaths(bin)[0] ?? null;
+export function binaryPath(bin: string, getenv: Machine["getenv"]): string | null {
+  return binaryPaths(bin, getenv)[0] ?? null;
 }
 
 /** The real path and modified time of `bin` on PATH, or null when absent. An update or a
@@ -147,8 +147,8 @@ export function binaryStamp(bin: string): string | null {
 }
 
 /** True when an executable named `bin` is found on PATH (node-compatible). */
-export function binaryOnPath(bin: string): boolean {
-  return binaryPath(bin) !== null;
+export function binaryOnPath(bin: string, getenv: Machine["getenv"]): boolean {
+  return binaryPath(bin, getenv) !== null;
 }
 
 export function errorMessage(error: unknown): string {

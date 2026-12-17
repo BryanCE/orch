@@ -167,6 +167,7 @@ function farAgent(far: FarOrchd, origin: AgentOrigin | null, live = false): stri
   const key = mintAgentId();
   const startToken = live ? processStartToken(process.pid) ?? null : `far-${key}`;
   registerSpawnedAgent(far.orchDir, {
+    now: Date.now(),
     form: "tui", key, harnessId: "pi", placed: false, cwd: "/tmp", project: null, name: key, model: "openai/gpt-5.6", spawner: null,
     process: { host: hostIdentity().id, pid: process.pid, startToken },
     ...(origin === null ? {} : { origin }),
@@ -286,7 +287,7 @@ describe("events over a link", () => {
     await settled(() => followed.reloads.length === 1);
     expect(followed.reloads).toEqual([[mine]]);
     expect(followed.events).toEqual([]);
-    expect(hostEventCursor(dirs[0]!, hostIdFrom("far-5"))).toEqual({ seq: 1, log: eventLogId(far.orchDir) });
+    expect(hostEventCursor(dirs[0]!, hostIdFrom("far-5"))).toEqual({ seq: 1, log: eventLogId(far.orchDir, Date.now()) });
 
     far.emit(transition(mine, "working", "idle"));
     far.emit(transition(another, "idle", "working"));
@@ -314,7 +315,7 @@ describe("events over a link", () => {
     await new Promise((resolve) => setTimeout(resolve, 50));
     expect(followed.events.map(({ event }) => event.newState)).toEqual(["working", "done"]);
     expect(followed.reloads).toHaveLength(1);
-    expect(hostEventCursor(dirs[0]!, hostIdFrom("far-6"))).toEqual({ seq: 2, log: eventLogId(far.orchDir) });
+    expect(hostEventCursor(dirs[0]!, hostIdFrom("far-6"))).toEqual({ seq: 2, log: eventLogId(far.orchDir, Date.now()) });
   });
 
   test("a place read from a store the far host has since replaced is dropped: the far orchd demands a reload, and the place moves back", async () => {
@@ -335,7 +336,7 @@ describe("events over a link", () => {
     expect(followed.reloads[1]).toEqual([mine]);
     // The state carries what happened while the place meant nothing; it is not replayed as well.
     expect(followed.events).toEqual([]);
-    expect(hostEventCursor(dirs[0]!, hostIdFrom("far-7"))).toEqual({ seq: 1, log: eventLogId(far.orchDir) });
+    expect(hostEventCursor(dirs[0]!, hostIdFrom("far-7"))).toEqual({ seq: 1, log: eventLogId(far.orchDir, Date.now()) });
 
     // Numbered below the place this host held before, and still taken.
     far.emit(transition(mine, "working", "done"));
@@ -357,7 +358,7 @@ describe("events over a link", () => {
     await link.connect();
     await settled(() => followed.reloads.length === 2);
     expect(followed.events).toEqual([]);
-    expect(hostEventCursor(dirs[0]!, hostIdFrom("far-8"))).toEqual({ seq: 1, log: eventLogId(far.orchDir) });
+    expect(hostEventCursor(dirs[0]!, hostIdFrom("far-8"))).toEqual({ seq: 1, log: eventLogId(far.orchDir, Date.now()) });
   });
 });
 
@@ -540,6 +541,7 @@ describe("driving an agent wherever it runs", () => {
     writeProjectSettingsFixture(cwd, { workers: { verify_commands: ["far-check"] } });
     const key = mintAgentId();
     registerSpawnedAgent(far.orchDir, {
+      now: Date.now(),
       form: "tui", key, harnessId: "pi", placed: false, cwd, project: null, name: key, model: "openai/gpt-5.6", spawner: null,
       process: { host: hostIdentity().id, pid: process.pid, startToken: processStartToken(process.pid) ?? null },
       origin: { askedBy: hostIdentity().id, spawner: null },
@@ -570,6 +572,7 @@ describe("driving an agent wherever it runs", () => {
     const key = farAgent(far, { askedBy: hostIdentity().id, spawner: null });
     const near = await nearDriving(far, key);
     registerSpawnedAgent(near.orchDir, {
+      now: Date.now(),
       form: "tui", key: "foreign-orch", harnessId: "pi", placed: false, cwd: "/tmp", project: null, name: "foreign-orch", model: "openai/gpt-5.6", spawner: null,
       process: { host: hostIdentity().id, pid: process.pid, startToken: processStartToken(process.pid) ?? null }, 
     });
@@ -614,6 +617,7 @@ describe("driving an agent wherever it runs", () => {
     const near = await nearDriving(far, farAgent(far, { askedBy: hostIdentity().id, spawner: null }));
     const key = mintAgentId();
     registerHostedAgent(near.orchDir, {
+      now: Date.now(),
       form: "tui", key, harnessId: "pi", cwd: "/tmp", project: null, name: key, model: "openai/gpt-5.6", spawner: null, host: testHost("far-unlinked", "machine-unlinked"),
     });
     expect((await rejection(dispatch(near.state, { target: key, text: "anyone there" }))).message).toBe(`${key} runs on host machine-unlinked, which orch has no link to`);

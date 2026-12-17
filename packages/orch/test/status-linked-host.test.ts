@@ -33,7 +33,7 @@ function fleetWithFarAgent(): OrchDir {
   const orchDir = tempOrchDir("orch-status-linked-");
   dirs.push(orchDir);
   bindHostName(orchDir, "far", FAR, Date.now());
-  registerHostedAgent(orchDir, { form: "tui", key: FAR_AGENT, harnessId: "pi", cwd: "/home/far", project: null, name: "far-test", model: "m", spawner: null, host: FAR });
+  registerHostedAgent(orchDir, { now: Date.now(), form: "tui", key: FAR_AGENT, harnessId: "pi", cwd: "/home/far", project: null, name: "far-test", model: "m", spawner: null, host: FAR });
   return orchDir;
 }
 
@@ -144,7 +144,7 @@ test("a far agent's event is published here naming the session here that spawned
   dirs.push(orchDir);
   bindHostName(orchDir, "far", FAR, Date.now());
   seedOrch(orchDir, "lead000001");
-  registerHostedAgent(orchDir, { form: "tui", key: FAR_AGENT, harnessId: "pi", cwd: "/home/far", project: null, name: "far-test", model: "m", spawner: "lead000001", host: FAR });
+  registerHostedAgent(orchDir, { now: Date.now(), form: "tui", key: FAR_AGENT, harnessId: "pi", cwd: "/home/far", project: null, name: "far-test", model: "m", spawner: "lead000001", host: FAR });
   // The far orchd ran it for this host: it names no spawner, and any holder it names is its own.
   const relayed = relayedEvent(orchDir, {
     host: FAR, type: "transition", key: FAR_AGENT, ts: new Date().toISOString(), agent: "far-test", tab: null, model: null, oldState: "working", newState: "done", holder: "farholder1",

@@ -6,6 +6,7 @@ import { closeSync, existsSync, openSync, writeSync } from "node:fs";
 import { binaryOnPath } from "../util.ts";
 import { hostOs } from "../host.ts";
 import type { HostOs } from "../types/host.ts";
+import type { Machine } from "../machine.ts";
 
 /** One way to make a sound: a binary plus the arguments that play `sound` through it. */
 interface SoundTier {
@@ -69,8 +70,8 @@ function host(): Host {
 }
 
 /** The sound file to play: the operator's override, else the host's own, and only if it exists. */
-function soundFile(): string {
-  const configured = process.env.ORCH_DING_SOUND ?? host().sound;
+function soundFile(getenv: Machine["getenv"]): string {
+  const configured = getenv("ORCH_DING_SOUND") ?? host().sound;
   return configured && existsSync(configured) ? configured : "";
 }
 
@@ -105,18 +106,18 @@ export function soundTierBinaries(): readonly string[] {
 /** True when this host has a real sound player. The terminal bell still backs every
  *  delivery up, but a bell into a detached daemon's discarded stdout is not a promise
  *  orch should make on a doctor line. */
-export function soundAvailable(): boolean {
-  return host().tiers.some((tier) => binaryOnPath(tier.bin));
+export function soundAvailable(getenv: Machine["getenv"]): boolean {
+  return host().tiers.some((tier) => binaryOnPath(tier.bin, getenv));
 }
 
 /** Make one notification sound. Resolves true when a tier played it, false when the
  *  delivery fell through to the bell. */
-export async function playDing(): Promise<boolean> {
+export async function playDing(getenv: Machine["getenv"]): Promise<boolean> {
   const current = host();
-  const sound = soundFile();
+  const sound = soundFile(getenv);
   for (const tier of current.tiers) {
     if (tier.needsSoundFile && !sound) continue;
-    if (!binaryOnPath(tier.bin)) continue;
+    if (!binaryOnPath(tier.bin, getenv)) continue;
     if (await run(tier.bin, tier.args(sound))) return true;
   }
   bell(current.ttyDevice);

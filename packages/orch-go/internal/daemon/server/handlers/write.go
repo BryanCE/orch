@@ -45,15 +45,14 @@ type accepted = orchd.Accepted
 // messageSent is what `message` answers.
 type messageSent = orchd.MessageSent
 
-// textPayload is an outbox write that carries text: a task or a message.
-type textPayload struct {
-	Action string `json:"action"`
-	Text   string `json:"text"`
-	From   string `json:"from,omitempty"`
-	Sender string `json:"sender,omitempty"`
+// textWrite is a decoded dispatch or message payload used to form its delivery.
+type textWrite struct {
+	Action string
+	Text   string
+	From   string
+	Sender string
 }
 
-// messageBody is a message row without its action.
 type messageBody struct {
 	from   string
 	sender string
@@ -160,18 +159,6 @@ func deliverOutboxWrite(ctx context.Context, state *server.DaemonState, target s
 	}
 }
 
-// textWriteOf reads one outbox write that carries text: a task or a message.
-func textWriteOf(payload json.RawMessage) *textPayload {
-	var parsed textPayload
-	if err := json.Unmarshal(payload, &parsed); err != nil {
-		return nil
-	}
-	if parsed.Action != "dispatch" && parsed.Action != "message" {
-		return nil
-	}
-	return &parsed
-}
-
 // deliverWrite sends one outbox write into the text channel of an agent this orchd runs. A task and
 // a message differ only in the action kind; both go through the one control dispatcher. A message
 // lands as its edge's `mail` setting says: in the prompt, or as a stream event.
@@ -179,26 +166,38 @@ func deliverWrite(ctx context.Context, state *server.DaemonState, agent types.He
 	db := dbOf(state)
 	canonicalTarget := string(agent.ID)
 	log := state.Services.Logger.ForCorrelation(types.CorrelationId(id))
-	write := textWriteOf(payload)
-	if write == nil {
-		log.Warn("dispatch.malformed", orchlog.Text("target", canonicalTarget))
+	decoded, err := types.DecodeOutboxPayload(payload)
+	if err != nil {
+		log.Warn("dispatch.malformed", orchlog.Text("target", canonicalTarget), orchlog.Text("error", err.Error()))
 		return types.OutboxDeliveryGone, nil
 	}
+	var writeAction string
+	var writeText, from, sender string
+	switch write := decoded.(type) {
+	case types.DispatchPayload:
+		writeAction, writeText = write.OutboxAction(), write.Text
+	case types.MessagePayload:
+		writeAction, writeText, from, sender = write.OutboxAction(), write.Text, write.From, write.Sender
+	default:
+		log.Warn("dispatch.malformed", orchlog.Text("target", canonicalTarget), orchlog.Text("reason", "not a text write"))
+		return types.OutboxDeliveryGone, nil
+	}
+	text := textWrite{Action: writeAction, Text: writeText, From: from, Sender: sender}
 	watched := isWatched(state, agent.ID)
 	peerTools := state.Services.Settings.Effective().Fleet.WorkerPeerTools
-	stream, text, err := writeForms(ctx, db, *write, canonicalTarget, watched, peerTools)
+	stream, prompt, err := writeForms(ctx, db, text, canonicalTarget, watched, peerTools)
 	if err != nil {
 		return "", err
 	}
-	inStream, err := mailLandsInStream(ctx, state, *write, agent, watched)
+	inStream, err := mailLandsInStream(ctx, state, text, agent, watched)
 	if err != nil {
 		return "", err
 	}
 	if inStream {
-		return deliverToSessionStream(ctx, state, agent, write.Action, string(id), stream, log)
+		return deliverToSessionStream(ctx, state, agent, text.Action, string(id), stream, log)
 	}
 	kind := "message"
-	if write.Action == "dispatch" {
+	if text.Action == "dispatch" {
 		kind = "run"
 	}
 	route, err := dispatch.ResolveTargetRoute(ctx, state.Backends, db, agent)
@@ -213,16 +212,16 @@ func deliverWrite(ctx context.Context, state *server.DaemonState, agent types.He
 		return "", err
 	}
 	if usesSessionStream(&state.Links, caller, canonicalTarget, route) {
-		return deliverToSessionStream(ctx, state, agent, write.Action, string(id), stream, log)
+		return deliverToSessionStream(ctx, state, agent, text.Action, string(id), stream, log)
 	}
 	adapter, err := dispatch.ResolveTargetAdapter(ctx, db, state.Presence, state.PackageRoot(), types.AgentId(canonicalTarget))
 	if err != nil {
 		return "", err
 	}
 	if adapter == nil {
-		return submitToRoute(ctx, route, canonicalTarget, text, log)
+		return submitToRoute(ctx, route, canonicalTarget, prompt, log)
 	}
-	return deliverControlledWrite(ctx, state, agent, kind, text, id, log)
+	return deliverControlledWrite(ctx, state, agent, kind, prompt, id, log)
 }
 
 // isWatched reports whether a client watches the agent's session.
@@ -234,7 +233,7 @@ func isWatched(state *server.DaemonState, key types.AgentId) bool {
 
 // mailLandsInStream reports whether a message lands as a stream event, as its edge's `mail` setting
 // says. A dispatch never does.
-func mailLandsInStream(ctx context.Context, state *server.DaemonState, write textPayload, agent types.HereAgent, watched bool) (bool, error) {
+func mailLandsInStream(ctx context.Context, state *server.DaemonState, write textWrite, agent types.HereAgent, watched bool) (bool, error) {
 	if write.Action != "message" {
 		return false, nil
 	}
@@ -501,12 +500,15 @@ func confirmWrite(id string, send func() (types.WriteAck, error)) (accepted, err
 
 // placedKey is the agent a write names, for placing it. A target that names no agent stays as
 // written, and this host's delivery answers for it as it always has.
-func placedKey(ctx context.Context, state *server.DaemonState, target string) string {
+func placedKey(ctx context.Context, state *server.DaemonState, target string) (string, error) {
 	key, err := links.NormalizeControlTarget(ctx, state.Here, dbOf(state), state.Presence, target)
-	if err != nil {
-		return target
+	if errors.Is(err, links.ErrTargetNotFound) {
+		return target, nil
 	}
-	return key
+	if err != nil {
+		return "", err
+	}
+	return key, nil
 }
 
 // writeGovernance is the governance a write request carries.
@@ -527,7 +529,10 @@ func governanceOfMessage(params wire.MessageParams) orchd.Governance {
 // ack. A worker header uses its project's rules on the host where it runs.
 func Dispatch(ctx context.Context, state *server.DaemonState, params wire.DispatchParams) (accepted, error) {
 	target, text := params.Target, params.Text
-	key := placedKey(ctx, state, target)
+	key, err := placedKey(ctx, state, target)
+	if err != nil {
+		return accepted{}, err
+	}
 	governance := governanceOfDispatch(params)
 	return atAgentHost(ctx, state, key, agentHostActs[accepted]{
 		Here: func(_ context.Context, agent types.HereAgent) (accepted, error) {
@@ -572,7 +577,7 @@ func senderName(ctx context.Context, state *server.DaemonState, from string) (st
 
 // writeForms is a write as a stream shows it, sender apart, and as a prompt types it, sender in
 // front.
-func writeForms(ctx context.Context, db *store.Store, payload textPayload, target string, watched bool, peerTools bool) (sessionMail, string, error) {
+func writeForms(ctx context.Context, db *store.Store, payload textWrite, target string, watched bool, peerTools bool) (sessionMail, string, error) {
 	if payload.Action != "message" {
 		return sessionMail{Text: payload.Text}, payload.Text, nil
 	}
@@ -588,7 +593,7 @@ func writeForms(ctx context.Context, db *store.Store, payload textPayload, targe
 // worker runs no orch verb, so it is told the way it has: `orch_send` when
 // `fleet.worker_peer_tools` gives it the peer tools, else its final reply when the sender is its
 // lead, else nothing.
-func messageHeader(ctx context.Context, db *store.Store, row textPayload, target string, watched bool, peerTools bool) (string, error) {
+func messageHeader(ctx context.Context, db *store.Store, row textWrite, target string, watched bool, peerTools bool) (string, error) {
 	hint, err := replyHint(ctx, db, row, target, watched, peerTools)
 	if err != nil {
 		return "", err
@@ -596,7 +601,7 @@ func messageHeader(ctx context.Context, db *store.Store, row textPayload, target
 	return "[from " + row.Sender + hint + "] ", nil
 }
 
-func replyHint(ctx context.Context, db *store.Store, row textPayload, target string, watched bool, peerTools bool) (string, error) {
+func replyHint(ctx context.Context, db *store.Store, row textWrite, target string, watched bool, peerTools bool) (string, error) {
 	worker, err := db.IsWorkerAgent(ctx, types.AgentId(target))
 	if err != nil {
 		return "", err
@@ -659,7 +664,10 @@ func Message(ctx context.Context, state *server.DaemonState, params wire.Message
 		return messageSent{}, errors.New("a message goes out as its caller, and orchd knows no caller for this one: register first")
 	}
 	from := params.Actor
-	key := placedKey(ctx, state, params.Target)
+	key, err := placedKey(ctx, state, params.Target)
+	if err != nil {
+		return messageSent{}, err
+	}
 	edge, err := messageEdge(ctx, state, from, key, governanceOfMessage(params))
 	if err != nil {
 		return messageSent{}, err

@@ -890,7 +890,7 @@ func (l *HostLink) acceptFarLine(d *dial, greetingTimer *time.Timer, raw string)
 // after the process ends goes to logger.
 func sshSpawner(logger types.Logger) linkSpawner {
 	return func(orchDir types.OrchDir, host types.HostSettings, links types.OrchSettingsLinks, args []string) (linkProcess, error) {
-		remote, err := hosts.SpawnRemoteOrch(orchDir, host, sshLinksOf(links), args)
+		remote, err := hosts.SpawnRemoteOrch(exec.CommandContext, orchDir, host, sshLinksOf(links), args)
 		if err != nil {
 			return nil, err
 		}

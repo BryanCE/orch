@@ -14,6 +14,7 @@ import { errorMessage } from "../../../util.ts";
 import { worktreeProvider } from "../../../worktrees/registry.ts";
 import type { CheckResult } from "../../../types/doctor.ts";
 import type { OrchSettings } from "../../../types/settings.ts";
+import type { Machine } from "../../../machine.ts";
 
 export async function checkSpawnLimits(settings: OrchSettings | null): Promise<CheckResult> {
   await Promise.resolve();
@@ -101,20 +102,20 @@ export async function checkOrchDirLocation(orchDir: OrchDir): Promise<CheckResul
 }
 
 /** The configured worktree tool, declared against what is on this machine. */
-export async function checkWorktreeProvider(settings: OrchSettings | null): Promise<CheckResult> {
+export async function checkWorktreeProvider(settings: OrchSettings | null, getenv: Machine["getenv"]): Promise<CheckResult> {
   await Promise.resolve();
   const label = "Worktree provider";
   if (settings === null) return { id: "worktree-provider", label, status: "skip", detail: "no settings.json" };
   const { provider: id } = settings.worktrees;
-  const reason = worktreeProvider(id, settings.worktrees).unavailable();
+  const reason = worktreeProvider(id, settings.worktrees, getenv).unavailable();
   return reason === null
     ? { id: "worktree-provider", label, status: "ok", detail: `${id} is available` }
     : { id: "worktree-provider", label, status: "fail", detail: reason };
 }
 
-export async function checkWorktreeGitignore(settings: OrchSettings | null, project: string): Promise<CheckResult> {
+export async function checkWorktreeGitignore(settings: OrchSettings | null, project: string, getenv: Machine["getenv"]): Promise<CheckResult> {
   if (settings === null) return { id: "worktree-gitignore", label: "Worktree gitignore", status: "skip", detail: "no settings.json" };
-  const directory = worktreeProvider(settings.worktrees.provider, settings.worktrees).repositoryDirectory;
+  const directory = worktreeProvider(settings.worktrees.provider, settings.worktrees, getenv).repositoryDirectory;
   if (directory === null) return { id: "worktree-gitignore", label: "Worktree gitignore", status: "skip", detail: `${settings.worktrees.provider} keeps worktrees outside the repository` };
   const worktrees = path.join(project, directory);
   if (!filesystem.existsSync(worktrees)) return { id: "worktree-gitignore", label: "Worktree gitignore", status: "skip", detail: `${directory} does not exist` };

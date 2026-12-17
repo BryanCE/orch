@@ -42,7 +42,7 @@ export async function checkNotifiers(orchDir: OrchDir, settings: OrchSettings | 
     const errors = registry.validate(entry);
     if (errors.length) {
       failures.push(`${adapter || `notifier #${number}`}: ${errors.join(", ")}; fix: add ${errors.map((error) => {
-        const field = /requires (\\w+)$/.exec(error)?.[1] ?? "the required field";
+        const field = /requires (\w+)$/.exec(error)?.[1] ?? "the required field";
         return `${field} = \"...\"`;
       }).join(", ")} to [[notify]]`);
       continue;

@@ -55,7 +55,7 @@ describe("orchd event subscription", () => {
       server.emit(event("three"));
 
       const received: { event: NotifyEvent; seq: number }[] = [];
-      first = subscribeEvents(orchDir, { timeoutMs: SETTINGS_DEFAULTS.daemon.request_timeout_ms, place: { seq: 0, log: eventLogId(orchDir) } }, (event, seq) => received.push({ event, seq }));
+      first = subscribeEvents(orchDir, { timeoutMs: SETTINGS_DEFAULTS.daemon.request_timeout_ms, place: { seq: 0, log: eventLogId(orchDir, Date.now()) } }, (event, seq) => received.push({ event, seq }));
       await waitFor(() => received, 3);
       expect(received.map((entry) => entry.event.name)).toEqual(["one", "two", "three"]);
       expect(received.map((entry) => entry.seq)).toEqual([1, 2, 3]);
@@ -66,7 +66,7 @@ describe("orchd event subscription", () => {
       server.emit(event("five"));
 
       const replayed: { event: NotifyEvent; seq: number }[] = [];
-      second = subscribeEvents(orchDir, { timeoutMs: SETTINGS_DEFAULTS.daemon.request_timeout_ms, place: { seq: first.lastSeq(), log: eventLogId(orchDir) } }, (event, seq) => replayed.push({ event, seq }));
+      second = subscribeEvents(orchDir, { timeoutMs: SETTINGS_DEFAULTS.daemon.request_timeout_ms, place: { seq: first.lastSeq(), log: eventLogId(orchDir, Date.now()) } }, (event, seq) => replayed.push({ event, seq }));
       await waitFor(() => replayed, 2);
       expect(replayed.map((entry) => entry.event.name)).toEqual(["four", "five"]);
       expect(replayed.map((entry) => entry.seq)).toEqual([4, 5]);

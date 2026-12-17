@@ -33,9 +33,9 @@ function header(watch: Watch): string {
 }
 
 /** Register the monitor tool, its stop tool, and its views on a harness that can carry them. */
-export function registerMonitor(harness: HarnessApi, settings: SettingsManager): void {
+export function registerMonitor(harness: HarnessApi, settings: SettingsManager, now: () => number): void {
   if (!hasMonitorApi(harness)) return;
-  const watches = new Watches(createLocalBashOperations().exec);
+  const watches = new Watches(createLocalBashOperations().exec, now);
   let closing = false;
 
   const limits = (): WatchLimits => {

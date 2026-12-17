@@ -2,6 +2,7 @@ package server
 
 import (
 	"context"
+	"os/exec"
 	"sync"
 	"time"
 
@@ -26,6 +27,7 @@ import (
 // goroutine reads the state. The fields below it change while orchd runs and are read and written
 // with Mu held.
 type DaemonState struct {
+	Start     func(context.Context, string, ...string) *exec.Cmd
 	Boot      Boot
 	Services  types.DaemonServices
 	Directory types.OrchDir
@@ -117,5 +119,5 @@ func (state *DaemonState) Records() *types.AgentRecords {
 
 // Facts is this orchd's machine: its environment, clock and host name.
 func (state *DaemonState) Facts() machine.Facts {
-	return machine.Facts{Getenv: state.Getenv, Environ: state.Environ, Now: state.Clock, Hostname: state.Hostname}
+	return machine.Facts{Start: state.Start, Getenv: state.Getenv, Environ: state.Environ, Now: state.Clock, Hostname: state.Hostname}
 }

@@ -1,0 +1,138 @@
+extensions/omp/index.ts(23,3): error TS2554: Expected 4 arguments, but got 3.
+scripts/bench-daemon.ts(167,18): error TS2554: Expected 2 arguments, but got 1.
+scripts/laws/topics/layers.ts(32,17): error TS2554: Expected 4-5 arguments, but got 3.
+scripts/laws/topics/layers.ts(52,12): error TS2554: Expected 4-5 arguments, but got 3.
+scripts/laws/topics/operator.ts(40,21): error TS2554: Expected 5 arguments, but got 3.
+scripts/laws/topics/operator.ts(41,18): error TS2554: Expected 5 arguments, but got 3.
+scripts/laws/topics/operator.ts(42,23): error TS2554: Expected 5 arguments, but got 3.
+scripts/laws/topics/operator.ts(43,20): error TS2554: Expected 5 arguments, but got 3.
+scripts/laws/topics/operator.ts(44,24): error TS2554: Expected 5 arguments, but got 3.
+scripts/laws/topics/operator.ts(45,18): error TS2554: Expected 5 arguments, but got 3.
+scripts/laws/topics/operator.ts(58,19): error TS2554: Expected 4-5 arguments, but got 2.
+src/adapters/claude-hooks.ts(48,34): error TS2345: Argument of type 'string' is not assignable to parameter of type '(name: string) => string | undefined'.
+src/adapters/claude-plugin.ts(43,10): error TS2554: Expected 2 arguments, but got 1.
+src/adapters/claude-version.ts(17,17): error TS2554: Expected 2 arguments, but got 1.
+src/adapters/codex.ts(29,18): error TS2345: Argument of type 'string' is not assignable to parameter of type '(name: string) => string | undefined'.
+src/adapters/omp.ts(26,20): error TS2554: Expected 1 arguments, but got 0.
+src/adapters/pi.ts(41,18): error TS2345: Argument of type 'string' is not assignable to parameter of type '(name: string) => string | undefined'.
+src/backends/herdr/index.ts(253,12): error TS2554: Expected 2 arguments, but got 1.
+src/backends/orca/index.ts(237,12): error TS2554: Expected 2 arguments, but got 1.
+src/backends/tmux/index.ts(224,12): error TS2554: Expected 2 arguments, but got 1.
+src/commands/daemon.ts(145,22): error TS2554: Expected 1 arguments, but got 0.
+src/commands/daemon.ts(147,30): error TS2554: Expected 2-3 arguments, but got 1.
+src/commands/daemon.ts(150,36): error TS2345: Argument of type 'never[]' is not assignable to parameter of type '() => Readonly<Record<string, string | undefined>>'.
+  Type 'never[]' provides no match for the signature '(): Readonly<Record<string, string | undefined>>'.
+src/daemon/client/process.ts(64,54): error TS2554: Expected 1 arguments, but got 0.
+src/daemon/client/process.ts(175,54): error TS2345: Argument of type 'string[]' is not assignable to parameter of type '() => Readonly<Record<string, string | undefined>>'.
+  Type 'string[]' provides no match for the signature '(): Readonly<Record<string, string | undefined>>'.
+src/daemon/client/reach.ts(213,24): error TS2554: Expected 1 arguments, but got 0.
+src/daemon/client/reach.ts(213,44): error TS2345: Argument of type 'never[]' is not assignable to parameter of type '() => Readonly<Record<string, string | undefined>>'.
+  Type 'never[]' provides no match for the signature '(): Readonly<Record<string, string | undefined>>'.
+src/daemon/client/runtime-files.ts(18,32): error TS2554: Expected 1 arguments, but got 0.
+src/daemon/server/doctor/bins.ts(51,83): error TS2554: Expected 2 arguments, but got 1.
+src/daemon/server/doctor/bins.ts(57,19): error TS2554: Expected 2 arguments, but got 1.
+src/daemon/server/doctor/bins.ts(78,50): error TS2554: Expected 2 arguments, but got 1.
+src/daemon/server/doctor/bins.ts(103,22): error TS2554: Expected 2 arguments, but got 1.
+src/daemon/server/doctor/daemon.ts(32,27): error TS2554: Expected 1 arguments, but got 0.
+src/daemon/server/doctor/notify.ts(18,16): error TS2554: Expected 1 arguments, but got 0.
+src/daemon/server/doctor/notify.ts(32,62): error TS2345: Argument of type 'readonly Notifier[] | undefined' is not assignable to parameter of type '(name: string) => string | undefined'.
+  Type 'undefined' is not assignable to type '(name: string) => string | undefined'.
+src/daemon/server/doctor/notify.ts(85,23): error TS2554: Expected 2 arguments, but got 1.
+src/daemon/server/doctor/notify.ts(87,12): error TS2554: Expected 1 arguments, but got 0.
+src/daemon/server/doctor/runtime.ts(67,77): error TS2345: Argument of type '(bin: string, getenv: (name: string) => string | undefined) => string | null' is not assignable to parameter of type '(bin: string) => string | null'.
+  Target signature provides too few arguments. Expected 2 or more, but got 1.
+src/daemon/server/doctor/runtime.ts(70,20): error TS2554: Expected 2 arguments, but got 1.
+src/daemon/server/doctor/settings-file.ts(93,8): error TS2554: Expected 1 arguments, but got 0.
+src/daemon/server/handlers/host-add.ts(53,12): error TS2554: Expected 1 arguments, but got 0.
+src/daemon/server/handlers/machine.ts(70,87): error TS2554: Expected 1 arguments, but got 2.
+src/daemon/server/handlers/table.ts(97,22): error TS2339: Property 'codeHash' does not exist on type '(getenv: (name: string) => string | undefined) => Pick<{ pid: number; codeHash: string; entrypoint: string; startedAt: string; startToken?: string | undefined; }, "codeHash" | "entrypoint">'.
+src/daemon/server/notifier-probe.ts(13,22): error TS2554: Expected 1 arguments, but got 0.
+src/daemon/server/ownership.ts(59,16): error TS2554: Expected 1 arguments, but got 0.
+src/daemon/server/ownership.ts(79,16): error TS2554: Expected 1 arguments, but got 0.
+src/daemon/server/ownership.ts(103,22): error TS2339: Property 'entrypoint' does not exist on type '(getenv: (name: string) => string | undefined) => Pick<{ pid: number; codeHash: string; entrypoint: string; startedAt: string; startToken?: string | undefined; }, "codeHash" | "entrypoint">'.
+src/daemon/server/ownership.ts(104,20): error TS2339: Property 'codeHash' does not exist on type '(getenv: (name: string) => string | undefined) => Pick<{ pid: number; codeHash: string; entrypoint: string; startedAt: string; startToken?: string | undefined; }, "codeHash" | "entrypoint">'.
+src/daemon/server/replay.ts(16,42): error TS2339: Property 'codeHash' does not exist on type '(getenv: (name: string) => string | undefined) => Pick<{ pid: number; codeHash: string; entrypoint: string; startedAt: string; startToken?: string | undefined; }, "codeHash" | "entrypoint">'.
+src/daemon/server/setup.ts(83,9): error TS2554: Expected 2 arguments, but got 1.
+src/daemon/server/setup.ts(113,32): error TS2554: Expected 2 arguments, but got 1.
+src/daemon/server/setup.ts(121,10): error TS2554: Expected 2 arguments, but got 1.
+src/daemon/server/setup.ts(131,45): error TS2554: Expected 2 arguments, but got 1.
+src/daemon/server/setup.ts(172,35): error TS2554: Expected 1 arguments, but got 0.
+src/daemon/server/setup.ts(172,72): error TS2554: Expected 1 arguments, but got 0.
+src/daemon/server/setup.ts(173,17): error TS2554: Expected 2 arguments, but got 1.
+src/daemon/server/setup.ts(222,22): error TS2554: Expected 2 arguments, but got 1.
+src/daemon/server/setup.ts(275,28): error TS2554: Expected 1 arguments, but got 0.
+src/daemon/server/setup.ts(280,22): error TS2554: Expected 2 arguments, but got 1.
+src/daemon/server/setup.ts(313,8): error TS2554: Expected 2 arguments, but got 1.
+src/daemon/server/work-loop.ts(261,5): error TS2554: Expected 7 arguments, but got 6.
+src/hosts/identity.ts(61,26): error TS2554: Expected 1 arguments, but got 0.
+src/hosts/identity.ts(73,7): error TS2554: Expected 1 arguments, but got 0.
+src/notify/remediation.ts(17,12): error TS2554: Expected 1 arguments, but got 0.
+src/orch-dir.ts(20,50): error TS2554: Expected 1 arguments, but got 0.
+src/runtime.ts(61,15): error TS2554: Expected 2 arguments, but got 1.
+src/settings/append-system.ts(36,39): error TS2554: Expected 2 arguments, but got 1.
+src/setup/skills.ts(29,23): error TS2554: Expected 1 arguments, but got 0.
+src/setup/skills.ts(29,34): error TS2554: Expected 2 arguments, but got 1.
+src/util.ts(64,15): error TS2554: Expected 2 arguments, but got 1.
+src/util.ts(143,17): error TS2554: Expected 2 arguments, but got 1.
+test/claude-plugin.test.ts(32,43): error TS2554: Expected 2 arguments, but got 1.
+test/daemon-events.test.ts(422,5): error TS2554: Expected 7 arguments, but got 5.
+test/daemon-events.test.ts(423,5): error TS2554: Expected 7 arguments, but got 5.
+test/daemon-events.test.ts(424,5): error TS2554: Expected 7 arguments, but got 5.
+test/daemon-events.test.ts(425,5): error TS2554: Expected 7 arguments, but got 5.
+test/daemon-events.test.ts(432,5): error TS2554: Expected 7 arguments, but got 5.
+test/daemon-events.test.ts(433,5): error TS2554: Expected 7 arguments, but got 5.
+test/daemon-events.test.ts(447,5): error TS2554: Expected 7 arguments, but got 5.
+test/daemon-events.test.ts(448,5): error TS2554: Expected 7 arguments, but got 5.
+test/daemon-events.test.ts(449,5): error TS2554: Expected 7 arguments, but got 5.
+test/daemon-events.test.ts(567,51): error TS2554: Expected 7 arguments, but got 5.
+test/daemon-lifecycle.test.ts(107,64): error TS2345: Argument of type 'string[]' is not assignable to parameter of type '() => Readonly<Record<string, string | undefined>>'.
+  Type 'string[]' provides no match for the signature '(): Readonly<Record<string, string | undefined>>'.
+test/daemon-lifecycle.test.ts(111,52): error TS2345: Argument of type 'string[]' is not assignable to parameter of type '() => Readonly<Record<string, string | undefined>>'.
+  Type 'string[]' provides no match for the signature '(): Readonly<Record<string, string | undefined>>'.
+test/daemon-lifecycle.test.ts(112,52): error TS2345: Argument of type 'string[]' is not assignable to parameter of type '() => Readonly<Record<string, string | undefined>>'.
+  Type 'string[]' provides no match for the signature '(): Readonly<Record<string, string | undefined>>'.
+test/daemon-lifecycle.test.ts(113,20): error TS2554: Expected 2-3 arguments, but got 1.
+test/daemon-registration.test.ts(152,14): error TS2554: Expected 1 arguments, but got 0.
+test/event-identity.test.ts(39,5): error TS2554: Expected 7 arguments, but got 5.
+test/event-identity.test.ts(40,5): error TS2554: Expected 7 arguments, but got 5.
+test/event-identity.test.ts(41,5): error TS2554: Expected 7 arguments, but got 5.
+test/herdr-notify-hardening.test.ts(126,5): error TS2554: Expected 7 arguments, but got 5.
+test/notifier-adapters.test.ts(20,68): error TS2554: Expected 1 arguments, but got 0.
+test/notifier-adapters.test.ts(20,68): error TS2345: Argument of type 'Notifier[]' is not assignable to parameter of type '(name: string) => string | undefined'.
+  Type 'Notifier[]' provides no match for the signature '(name: string): string | undefined'.
+test/notifier-adapters.test.ts(35,70): error TS2554: Expected 1 arguments, but got 0.
+test/notifier-adapters.test.ts(35,70): error TS2345: Argument of type 'Notifier[]' is not assignable to parameter of type '(name: string) => string | undefined'.
+  Type 'Notifier[]' provides no match for the signature '(name: string): string | undefined'.
+test/notifier-adapters.test.ts(48,21): error TS2554: Expected 1 arguments, but got 0.
+test/notifier-adapters.test.ts(50,68): error TS2345: Argument of type '{ id: string; label: string; remediation?: string | undefined; metadata: NotifierMetadata; dormant?(settings: GlobalSettings | null): Promise<string | null>; available: () => boolean; deliver: () => Promise<...>; }[]' is not assignable to parameter of type '(name: string) => string | undefined'.
+  Type '{ id: string; label: string; remediation?: string | undefined; metadata: NotifierMetadata; dormant?(settings: GlobalSettings | null): Promise<string | null>; available: () => boolean; deliver: () => Promise<...>; }[]' provides no match for the signature '(name: string): string | undefined'.
+test/notify-ding.test.ts(11,19): error TS2554: Expected 1 arguments, but got 0.
+test/notify-events-format.test.ts(154,31): error TS2554: Expected 5-6 arguments, but got 4.
+test/notify-router.test.ts(29,68): error TS2345: Argument of type 'Notifier[]' is not assignable to parameter of type '(name: string) => string | undefined'.
+  Type 'Notifier[]' provides no match for the signature '(name: string): string | undefined'.
+test/notify-router.test.ts(39,68): error TS2345: Argument of type 'Notifier[]' is not assignable to parameter of type '(name: string) => string | undefined'.
+  Type 'Notifier[]' provides no match for the signature '(name: string): string | undefined'.
+test/notify-router.test.ts(53,68): error TS2345: Argument of type '{ id: string; label: string; remediation?: string | undefined; metadata: NotifierMetadata; available(settings: GlobalSettings | null): boolean | Promise<...>; dormant?(settings: GlobalSettings | null): Promise<...>; deliver: () => Promise<...>; }[]' is not assignable to parameter of type '(name: string) => string | undefined'.
+  Type '{ id: string; label: string; remediation?: string | undefined; metadata: NotifierMetadata; available(settings: GlobalSettings | null): boolean | Promise<...>; dormant?(settings: GlobalSettings | null): Promise<...>; deliver: () => Promise<...>; }[]' provides no match for the signature '(name: string): string | undefined'.
+test/notify-sinks.test.ts(17,21): error TS2554: Expected 1 arguments, but got 0.
+test/notify-sinks.test.ts(19,68): error TS2345: Argument of type '{ id: string; label: string; remediation?: string | undefined; metadata: NotifierMetadata; dormant?(settings: GlobalSettings | null): Promise<string | null>; available: () => boolean; deliver: () => Promise<...>; }[]' is not assignable to parameter of type '(name: string) => string | undefined'.
+  Type '{ id: string; label: string; remediation?: string | undefined; metadata: NotifierMetadata; dormant?(settings: GlobalSettings | null): Promise<string | null>; available: () => boolean; deliver: () => Promise<...>; }[]' provides no match for the signature '(name: string): string | undefined'.
+test/notify.test.ts(18,21): error TS2554: Expected 1 arguments, but got 0.
+test/notify.test.ts(20,68): error TS2345: Argument of type '{ id: string; label: string; remediation?: string | undefined; metadata: NotifierMetadata; dormant?(settings: GlobalSettings | null): Promise<string | null>; available: () => boolean; deliver: () => Promise<...>; }[]' is not assignable to parameter of type '(name: string) => string | undefined'.
+  Type '{ id: string; label: string; remediation?: string | undefined; metadata: NotifierMetadata; dormant?(settings: GlobalSettings | null): Promise<string | null>; available: () => boolean; deliver: () => Promise<...>; }[]' provides no match for the signature '(name: string): string | undefined'.
+test/opencode-server.test.ts(83,135): error TS2741: Property 'environ' is missing in type '{ pipes: ServingPipes; settings: () => OrchSettings; logger: Logger; }' but required in type 'SessionOpenContext'.
+test/opencode-server.test.ts(95,109): error TS2741: Property 'environ' is missing in type '{ pipes: ServingPipes; settings: () => OrchSettings; logger: Logger; }' but required in type 'SessionOpenContext'.
+test/opencode-server.test.ts(104,123): error TS2741: Property 'environ' is missing in type '{ pipes: ServingPipes; settings: () => OrchSettings; logger: Logger; }' but required in type 'SessionOpenContext'.
+test/opencode-server.test.ts(105,124): error TS2741: Property 'environ' is missing in type '{ pipes: ServingPipes; settings: () => OrchSettings; logger: Logger; }' but required in type 'SessionOpenContext'.
+test/opencode-server.test.ts(114,105): error TS2741: Property 'environ' is missing in type '{ pipes: ServingPipes; settings: () => OrchSettings; logger: Logger; }' but required in type 'SessionOpenContext'.
+test/opencode-server.test.ts(115,106): error TS2741: Property 'environ' is missing in type '{ pipes: ServingPipes; settings: () => OrchSettings; logger: Logger; }' but required in type 'SessionOpenContext'.
+test/opencode-server.test.ts(120,91): error TS2741: Property 'environ' is missing in type '{ pipes: ServingPipes; settings: () => OrchSettings; logger: Logger; }' but required in type 'SessionOpenContext'.
+test/opencode-server.test.ts(126,105): error TS2741: Property 'environ' is missing in type '{ pipes: ServingPipes; settings: () => OrchSettings; logger: Logger; }' but required in type 'SessionOpenContext'.
+test/opencode-server.test.ts(128,91): error TS2741: Property 'environ' is missing in type '{ pipes: ServingPipes; settings: () => OrchSettings; logger: Logger; }' but required in type 'SessionOpenContext'.
+test/opencode-server.test.ts(266,154): error TS2741: Property 'environ' is missing in type '{ pipes: ServingPipes; settings: () => OrchSettings; logger: Logger; }' but required in type 'SessionOpenContext'.
+test/opencode-server.test.ts(329,127): error TS2741: Property 'environ' is missing in type '{ pipes: PipesProvider; logger: Logger; settings: () => OrchSettings; }' but required in type 'SessionOpenContext'.
+test/opencode-terminal.test.ts(88,5): error TS2741: Property 'environ' is missing in type '{ pipes: ServingPipes; settings: () => OrchSettings; logger: Logger; }' but required in type 'SessionOpenContext'.
+test/opencode-terminal.test.ts(181,31): error TS2741: Property 'environ' is missing in type '{ pipes: ServingPipes; settings: () => OrchSettings; logger: Logger; }' but required in type 'SessionOpenContext'.
+test/session-log.test.ts(63,11): error TS2322: Type '{ key: AgentId; harnessId: string; placed: false; cwd: OrchDir; project: null; name: string; model: string; spawner: null; form: "acp"; process: { host: HostId; pid: number; startToken: string; }; }' is not assignable to type '{ form: "acp" | "oneshot" | "server" | "tui"; extension?: string | undefined; key: string; harnessId: string; backendId?: string | undefined; placed: boolean; handle?: string | undefined; ... 14 more ...; now: number; } & { ...; }'.
+  Property 'now' is missing in type '{ key: AgentId; harnessId: string; placed: false; cwd: OrchDir; project: null; name: string; model: string; spawner: null; form: "acp"; process: { host: HostId; pid: number; startToken: string; }; }' but required in type '{ form: "acp" | "oneshot" | "server" | "tui"; extension?: string | undefined; key: string; harnessId: string; backendId?: string | undefined; placed: boolean; handle?: string | undefined; ... 14 more ...; now: number; }'.
+test/work-notify.test.ts(65,9): error TS2554: Expected 7 arguments, but got 5.

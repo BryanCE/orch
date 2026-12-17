@@ -24,13 +24,14 @@ type openedStore struct {
 type Handle struct {
 	orchDir     string
 	busyTimeout time.Duration
+	now         func() time.Time
 	current     atomic.Pointer[openedStore]
 	// reopening keeps two Reopen calls from opening the file at once.
 	reopening sync.Mutex
 }
 
-func openStore(ctx context.Context, orchDir string, busyTimeout time.Duration) (*openedStore, error) {
-	opened, err := Open(ctx, orchDir, busyTimeout)
+func openStore(ctx context.Context, orchDir string, busyTimeout time.Duration, now func() time.Time) (*openedStore, error) {
+	opened, err := Open(ctx, orchDir, busyTimeout, now)
 	if err != nil {
 		return nil, err
 	}
@@ -42,12 +43,12 @@ func openStore(ctx context.Context, orchDir string, busyTimeout time.Duration) (
 }
 
 // OpenHandle opens the store of an orch dir, as Open does, and returns the handle that holds it.
-func OpenHandle(ctx context.Context, orchDir string, busyTimeout time.Duration) (*Handle, error) {
-	opened, err := openStore(ctx, orchDir, busyTimeout)
+func OpenHandle(ctx context.Context, orchDir string, busyTimeout time.Duration, now func() time.Time) (*Handle, error) {
+	opened, err := openStore(ctx, orchDir, busyTimeout, now)
 	if err != nil {
 		return nil, err
 	}
-	handle := &Handle{orchDir: orchDir, busyTimeout: busyTimeout}
+	handle := &Handle{orchDir: orchDir, busyTimeout: busyTimeout, now: now}
 	handle.current.Store(opened)
 	return handle, nil
 }
@@ -67,7 +68,7 @@ func (h *Handle) StoreReplaced() bool {
 func (h *Handle) Reopen(ctx context.Context) error {
 	h.reopening.Lock()
 	defer h.reopening.Unlock()
-	opened, err := openStore(ctx, h.orchDir, h.busyTimeout)
+	opened, err := openStore(ctx, h.orchDir, h.busyTimeout, h.now)
 	if err != nil {
 		return err
 	}

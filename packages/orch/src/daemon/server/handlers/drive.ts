@@ -60,7 +60,7 @@ export function abortAnywhere(state: DaemonState, params: ParamsOf<"abort">): Pr
 /** Remove a closed agent's worktree when it holds no work. A failure keeps the worktree and is logged: the close itself stands. */
 function releaseWorktree(state: DaemonState, agent: HereAgent): void {
   try {
-    const outcome = removeEmptyWorktreeHere(state.directory, agentSettings(state, agent.id).worktrees, agent);
+    const outcome = removeEmptyWorktreeHere(state.directory, agentSettings(state, agent.id).worktrees, agent, state.services.machine.getenv);
     if (outcome !== "none") state.services.logger.info("close.worktree", { outcome }, { agentId: agent.id });
   } catch (error: unknown) {
     state.services.logger.warn("close.worktree-failed", { message: errorMessage(error) }, { agentId: agent.id });

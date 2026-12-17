@@ -197,7 +197,7 @@ class MonitorPanel implements Component {
     const rows = this.watches.list().map((watch, row) => {
       const pointer = row === this.index ? theme.fg("accent", "› ") : "  ";
       const glyph = watch.running ? theme.fg("accent", RUNNING) : theme.fg("dim", ENDED);
-      const state = watch.end === null ? `${plural(watch.events, "event")} · ${formatElapsed(watch.startedAt)}` : endText(watch.end);
+      const state = watch.end === null ? `${plural(watch.events, "event")} · ${formatElapsed(watch.startedAt, this.watches.currentTime())}` : endText(watch.end);
       return `${pointer}${glyph} ${watch.description} ${theme.fg("dim", `· ${state}`)}`;
     });
     return [
@@ -219,7 +219,7 @@ class MonitorPanel implements Component {
       theme.fg("dim", "monitor"),
       "",
       ...fact(theme, "Status:", watch.end === null ? "running" : endText(watch.end), width),
-      ...fact(theme, "Runtime:", formatElapsed(watch.startedAt), width),
+      ...fact(theme, "Runtime:", formatElapsed(watch.startedAt, this.watches.currentTime()), width),
       ...fact(theme, "Script:", watch.command, width),
       "",
       theme.bold("Output"),

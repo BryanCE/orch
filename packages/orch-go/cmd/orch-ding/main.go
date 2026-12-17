@@ -18,12 +18,12 @@ import (
 	"fmt"
 	"io"
 	"os"
-	"os/exec"
 	"time"
 
 	"github.com/BryanCE/orch/packages/orch-go/internal/js"
 	"github.com/BryanCE/orch/packages/orch-go/internal/notify/sinks"
 	"github.com/BryanCE/orch/packages/orch-go/internal/orchd"
+	"github.com/BryanCE/orch/packages/orch-go/internal/run"
 	"github.com/BryanCE/orch/packages/orch-go/internal/util"
 )
 
@@ -92,14 +92,11 @@ func main() {
 		fmt.Printf("ding: %s\n", title)
 	}
 	exists := func(path string) bool { _, err := os.Stat(path); return err == nil }
-	run := func(ctx context.Context, name string, args ...string) ([]byte, error) {
-		return exec.CommandContext(ctx, name, args...).CombinedOutput()
-	}
 	ringStderr := func(bell string) error {
 		_, err := fmt.Fprint(os.Stderr, bell)
 		return err
 	}
-	if _, err := sinks.PlayDing(context.Background(), os.Getenv, exists, run, ringStderr); err != nil {
+	if _, err := sinks.PlayDing(context.Background(), os.Getenv, exists, run.Exec, ringStderr); err != nil {
 		fmt.Fprintln(os.Stderr, err)
 		os.Exit(orchd.ExitCodeFailure)
 	}

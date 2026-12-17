@@ -42,10 +42,10 @@ type formRestart struct {
 	AwaitBridge bool
 }
 
-func formRoleOf(adapter types.AgentAdapter, form types.FormId) (*formRole, error) {
+func formRoleOf(adapter types.AgentAdapter, form types.FormId, environ func() []string) (*formRole, error) {
 	switch types.FormStdio(form) {
 	case types.StdioKindPipes:
-		driver := server.SessionDriver(adapter, form)
+		driver := server.SessionDriver(adapter, form, environ)
 		if driver == nil {
 			return nil, nil
 		}
@@ -181,7 +181,7 @@ func restartPipes(ctx context.Context, state *server.DaemonState, agent types.He
 	}
 	if sessionID.Set {
 		viewForm := types.FormId(view.Form.Value)
-		role, err := formRoleOf(adapter, viewForm)
+		role, err := formRoleOf(adapter, viewForm, state.Environ)
 		if err != nil {
 			return formRestart{}, err
 		}
@@ -210,7 +210,7 @@ type switchPlan struct {
 // planSwitch is the session and role a switch to `form` rests on, or the first refusal. Nothing of
 // the running agent is ended here.
 func planSwitch(ctx context.Context, state *server.DaemonState, view orchd.AgentView, adapter types.AgentAdapter, form types.FormId) (switchPlan, error) {
-	target, err := formRoleOf(adapter, form)
+	target, err := formRoleOf(adapter, form, state.Environ)
 	if err != nil {
 		return switchPlan{}, err
 	}
@@ -227,7 +227,7 @@ func planSwitch(ctx context.Context, state *server.DaemonState, view orchd.Agent
 	if !sessionID.Set {
 		return switchPlan{}, fmt.Errorf("cannot switch %s to %s: no session id is recorded", view.Name, form)
 	}
-	if err := requireSharedSessions(view, adapter, form, *target); err != nil {
+	if err := requireSharedSessions(view, adapter, form, *target, state.Environ); err != nil {
 		return switchPlan{}, err
 	}
 	if target.Stdio == formStdioPipes {
@@ -262,12 +262,12 @@ func requireBackendForm(state *server.DaemonState, view orchd.AgentView, form ty
 
 // requireSharedSessions refuses a switch whose orchd-held side does not share sessions with the
 // harness's terminal program.
-func requireSharedSessions(view orchd.AgentView, adapter types.AgentAdapter, form types.FormId, target formRole) error {
+func requireSharedSessions(view orchd.AgentView, adapter types.AgentAdapter, form types.FormId, target formRole, environ func() []string) error {
 	var held types.HeldSessionDriver
 	if target.Stdio == formStdioPipes {
 		held = target.Driver
 	} else if view.Form.Set {
-		held = server.SessionDriver(adapter, types.FormId(view.Form.Value))
+		held = server.SessionDriver(adapter, types.FormId(view.Form.Value), environ)
 	}
 	if held == nil || !held.SharesSessions() {
 		return fmt.Errorf("cannot switch %s to %s: the %s binding does not share sessions with its TUI", view.Name, form, adapter.Id)

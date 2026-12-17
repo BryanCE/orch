@@ -7,6 +7,7 @@ import { readOnlyGate, readOnlyRefusal } from "../../../policy/read-only.ts";
 import { guardFor } from "../../../grants/registry.ts";
 import { agentView } from "../../../store/agent-view.ts";
 import type { OrchDir } from "../../../types/core.ts";
+import type { Machine } from "../../../machine.ts";
 import type { OrchSettings } from "../../../types/settings.ts";
 import type { GrantAction } from "../../../types/store.ts";
 import type { ParamsOf, ResultOf } from "../../../protocol/methods.ts";
@@ -40,9 +41,9 @@ function deniedRuling(directory: OrchDir, settings: OrchSettings, call: ShellCal
 }
 
 /** `gated_commands`: a command that runs once per grant the human approved for exactly it, here. */
-function gatedRuling(directory: OrchDir, settings: OrchSettings, call: ShellCall): Ruling | undefined {
+function gatedRuling(directory: OrchDir, settings: OrchSettings, call: ShellCall, getenv: Machine["getenv"], environ: Machine["environ"]): Ruling | undefined {
   if (matchedPatterns(call.command, settings.gated_commands).length === 0) return undefined;
-  const guard = guardFor(directory, settings.grants, call.request.key);
+  const guard = guardFor(directory, settings.grants, call.request.key, getenv, environ);
   const action: GrantAction = { kind: "command.run", params: { command: call.command, cwd: call.request.cwd } };
   if (guard.spend(action, call.request.key)) return undefined;
   const asked = guard.request(action, call.request.key, true);
@@ -56,11 +57,11 @@ function lockedRuling(settings: OrchSettings, call: ShellCall): Ruling | undefin
 }
 
 /** Refuse the call, run it under `orch lock`, or let it run as it is. `settings` are the agent's project's. */
-export function gateToolCall(directory: OrchDir, settings: OrchSettings, request: GateRequest): Ruling {
+export function gateToolCall(directory: OrchDir, settings: OrchSettings, request: GateRequest, getenv: Machine["getenv"], environ: Machine["environ"]): Ruling {
   if (agentView(directory, request.key) === null) return { ruling: "refuse", reason: `agent ${request.key} does not exist` };
   const reason = readOnlyReason(directory, request);
   if (reason !== undefined) return { ruling: "refuse", reason };
   if (request.command === null || matchedPatterns(request.command, gatedPatterns(settings)).length === 0) return { ruling: "run" };
   const call: ShellCall = { command: request.command, request };
-  return deniedRuling(directory, settings, call) ?? gatedRuling(directory, settings, call) ?? lockedRuling(settings, call) ?? { ruling: "run" };
+  return deniedRuling(directory, settings, call) ?? gatedRuling(directory, settings, call, getenv, environ) ?? lockedRuling(settings, call) ?? { ruling: "run" };
 }

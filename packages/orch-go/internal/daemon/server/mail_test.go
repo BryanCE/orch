@@ -17,7 +17,7 @@ import (
 
 func mailStore(t *testing.T) *store.Store {
 	t.Helper()
-	db, err := store.Open(context.Background(), t.TempDir(), time.Second)
+	db, err := store.Open(context.Background(), t.TempDir(), time.Second, func() time.Time { return time.Unix(0, 0) })
 	if err != nil {
 		t.Fatalf("open store: %v", err)
 	}

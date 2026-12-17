@@ -20,8 +20,8 @@ type acpDriver struct {
 }
 
 // newAcpDriver is the ACP driver of role. Its hooks read the facts of the running process.
-func newAcpDriver(role types.AcpRole) acpDriver {
-	return acpDriver{role: role, hooks: acpProbeHooks{environ: os.Environ, getwd: os.Getwd, manifest: util.PackageManifestAt}}
+func newAcpDriver(role types.AcpRole, environ func() []string) acpDriver {
+	return acpDriver{role: role, hooks: acpProbeHooks{environ: environ, getwd: os.Getwd, manifest: util.PackageManifestAt}}
 }
 
 // SharesSessions is whether one process serves every agent's session.
@@ -154,12 +154,11 @@ func (c *acpConnection) selectSpawnChoices(ctx context.Context, link acp.AcpLink
 	return nil
 }
 
-// Reopens is whether the agent can reopen a recorded session: it offers load or resume. An agent
-// that cannot be probed does not.
+// Reopens is whether the agent can reopen a recorded session: it offers load or resume.
 func (d acpDriver) Reopens(ctx context.Context, pipes types.PipesProvider, settings types.OrchSettings) (bool, error) {
 	offered, err := probeBinding(ctx, pipes, d.role, settings.Timeouts.ACPProbeMS, d.hooks)
 	if err != nil {
-		return false, nil
+		return false, err
 	}
 	return offered.Load || offered.Resume, nil
 }

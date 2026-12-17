@@ -133,6 +133,7 @@ function seedFleet(agents: number, trace: boolean): Fleet {
     const id = mintAgentId();
     // The bench's own pid is the agent's process, so orchd reads every agent as alive.
     registerSpawnedAgent(orchDir, {
+      now: Date.now(),
       form: "tui", key: id, harnessId: "pi", placed: false, cwd: orchDir, project: null, name: `bench-${index}`, model: "", spawner: null,
       process: { host: hostIdentity().id, pid: process.pid, startToken: null },
     });

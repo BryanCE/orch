@@ -22,22 +22,22 @@ import type { HeldSession, HeldSessionDriver, PreparedTerminal, SessionLinkEvent
 import type { NotifyEvent } from "../../protocol/notify.ts";
 
 /** The driver each form whose session orchd holds runs on, from the role the harness declares. */
-const DRIVERS: Readonly<Record<FormId, (adapter: AgentAdapter) => HeldSessionDriver | null>> = {
+const DRIVERS: Readonly<Record<FormId, (adapter: AgentAdapter, environ: () => Readonly<Record<string, string | undefined>>) => HeldSessionDriver | null>> = {
   tui: () => null,
   oneshot: () => null,
-  acp: (adapter) => adapter.acp === null ? null : acpDriver(adapter.acp),
+  acp: (adapter, environ) => adapter.acp === null ? null : acpDriver(adapter.acp, environ),
   server: (adapter) => adapter.server,
 };
 
 /** The driver a harness runs on in `form`, or null when the form's session is not orchd's or the
  *  harness declares no role for it. */
-export function sessionDriver(adapter: AgentAdapter, form: FormId): HeldSessionDriver | null {
-  return FORM_SESSION_OWNER[form] === "orchd" ? DRIVERS[form](adapter) : null;
+export function sessionDriver(adapter: AgentAdapter, form: FormId, environ: () => Readonly<Record<string, string | undefined>>): HeldSessionDriver | null {
+  return FORM_SESSION_OWNER[form] === "orchd" ? DRIVERS[form](adapter, environ) : null;
 }
 
 /** The driver a harness runs on in `form`; throws when it has none. */
-export function requireSessionDriver(adapter: AgentAdapter, form: FormId): HeldSessionDriver {
-  const driver = sessionDriver(adapter, form);
+export function requireSessionDriver(adapter: AgentAdapter, form: FormId, environ: () => Readonly<Record<string, string | undefined>>): HeldSessionDriver {
+  const driver = sessionDriver(adapter, form, environ);
   if (driver === null) throw new Error(`harness ${String(adapter.id)} has no ${form} form`);
   return driver;
 }
@@ -166,7 +166,7 @@ async function reportAttached(state: DaemonState, key: string, link: AgentLink, 
 }
 
 function openContext(state: DaemonState, key: string): SessionOpenContext {
-  return { logger: state.services.logger.forAgent(key), settings: () => state.services.settings.current(), pipes: state.pipes };
+  return { logger: state.services.logger.forAgent(key), settings: () => state.services.settings.current(), pipes: state.pipes, environ: state.services.machine.environ };
 }
 
 function sessionOpen(cwd: string, sessionId: string | null): SessionOpen {
@@ -179,7 +179,7 @@ function sessionOpen(cwd: string, sessionId: string | null): SessionOpen {
  *  aside and writes it anew; a load that fails puts it back. `recording` says whether the agent
  *  is new or exists. */
 export async function startSessionAgent(state: DaemonState, adapter: AgentAdapter, opts: BackendSpawnOpts, sessionId: string | null, recording: HeldRecording): Promise<LaunchedAgent> {
-  const driver = requireSessionDriver(adapter, opts.form);
+  const driver = requireSessionDriver(adapter, opts.form, state.services.machine.environ);
   const key = heldKeyOf(adapter, opts);
   if (held.has(key)) throw new Error(`a session is already held for ${key}`);
   const directory = state.directory;

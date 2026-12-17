@@ -1,5 +1,5 @@
 import type { TaskOptions, TaskScopeSelection } from "../queue.ts";
-import type { TaskRec } from "../protocol/shapes/queue.ts";
+import { taskIsStale, type TaskRec } from "../protocol/shapes/queue.ts";
 import { LANE } from "../protocol/lane.ts";
 import { rpcCall } from "../daemon/client/rpc.ts";
 import { renderTable } from "../table.ts";
@@ -21,7 +21,7 @@ import type { Services } from "../types/services.ts";
 import type { AgentView } from "../protocol/shapes/fleet.ts";
 import { type QueueHistoryOutput, type QueueListOutput, type QueueLoadOutput, type QueueReapOutput } from "../protocol/output/fleet.ts";
 
-export function renderQueueTasks(tasks: TaskRec[]): void {
+export function renderQueueTasks(tasks: TaskRec[], at: number): void {
   if (tasks.length === 0) {
     process.stdout.write("No queue tasks.\n");
     return;
@@ -30,14 +30,14 @@ export function renderQueueTasks(tasks: TaskRec[]): void {
   const caps = [36, 10, 16, 8, 16, 60, 40];
   const rows = tasks.map((task) => {
     const attempt = task.attempts.at(-1);
-    return [task.id, task.stale ? `${task.state} (stale)` : task.state, task.opts.lane ?? "-", String(task.attempts.length), attempt?.agentId ?? "-", task.text, attempt?.error ?? ""];
+    return [task.id, taskIsStale(task, at) ? `${task.state} (stale)` : task.state, task.opts.lane ?? "-", String(task.attempts.length), attempt?.agentId ?? "-", task.text, attempt?.error ?? ""];
   });
   process.stdout.write(renderTable(headers, rows, caps) + "\n");
 }
 
-function writeQueueTasks(tasks: TaskRec[], json: boolean): void {
+function writeQueueTasks(tasks: TaskRec[], json: boolean, at: number): void {
   if (json) process.stdout.write(JSON.stringify(tasks, null, 2) + "\n");
-  else renderQueueTasks(tasks);
+  else renderQueueTasks(tasks, at);
 }
 
 function writeQueueTask(task: TaskRec, json: boolean, plainText: string): void {
@@ -127,7 +127,7 @@ async function queueLoad(services: DaemonClient, invocation: Invocation): Promis
   const [first, ...rest] = planSections(readPromptFile(file));
   if (first === undefined) die(`${file} has no '## ' section; each task starts at a '## ' heading.`);
   const output: QueueLoadOutput = await enqueueTexts(services, flags, [first, ...rest]);
-  writeQueueTasks(output, flags.has("--json"));
+  writeQueueTasks(output, flags.has("--json"), services.machine.now());
 }
 
 async function queueCollection(services: DaemonClient, invocation: Invocation): Promise<void> {
@@ -136,10 +136,10 @@ async function queueCollection(services: DaemonClient, invocation: Invocation): 
   const { tasks } = await askDaemon(services, "queue-list", { history: command.name === "history" });
   if (command.name === "history") {
     const output: QueueHistoryOutput = tasks;
-    writeQueueTasks(output, flags.has("--json"));
+    writeQueueTasks(output, flags.has("--json"), services.machine.now());
   } else {
     const output: QueueListOutput = tasks;
-    writeQueueTasks(output, flags.has("--json"));
+    writeQueueTasks(output, flags.has("--json"), services.machine.now());
   }
 }
 

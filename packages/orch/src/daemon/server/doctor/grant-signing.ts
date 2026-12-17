@@ -1,6 +1,7 @@
 // How this host approves grants, for the human to see in orch doctor. Not chosen is a warning:
 // no grant is approved until the human chooses. orch's own grants say garm is the stronger layer.
 import type { OrchDir } from "../../../types/core.ts";
+import type { Machine } from "../../../machine.ts";
 import type { CheckResult } from "../../../types/doctor.ts";
 import { guardOf } from "../../../grants/registry.ts";
 import { errorMessage } from "../../../util.ts";
@@ -9,11 +10,11 @@ import type { GrantSettings } from "../../../types/settings.ts";
 const ID = "grant-signing";
 const LABEL = "Grants";
 
-export function checkGrantSigning(orchDir: OrchDir, grants: GrantSettings | null): CheckResult {
+export function checkGrantSigning(orchDir: OrchDir, grants: GrantSettings | null, getenv: Machine["getenv"], environ: Machine["environ"]): CheckResult {
   if (grants === null) return { id: ID, label: LABEL, status: "skip", detail: "settings.json is unreadable, so orch cannot ask garm" };
   let signing;
   try {
-    signing = guardOf(orchDir, grants).signing();
+    signing = guardOf(orchDir, grants, getenv, environ).signing();
   } catch (error: unknown) {
     return { id: ID, label: LABEL, status: "fail", detail: `no grant can be approved: ${errorMessage(error)}` };
   }

@@ -12,8 +12,8 @@ import type { HostId } from "../../types/host.ts";
 /** The identity of the event log this orchd writes: the store it is in, and the build writing
  *  it. A place held in a log continues only in that same log: a rebuilt store numbers its
  *  events from the start again, and another build may not write what the old one did. */
-export function eventLogId(orchDir: OrchDir): string {
-  return `${storeId(orchDir)}@${boot.codeHash}`;
+export function eventLogId(orchDir: OrchDir, at: number): string {
+  return `${storeId(orchDir, at)}@${boot.codeHash}`;
 }
 
 /** Stored rows as the events a subscriber is sent; a row this build cannot read is left out. */
@@ -38,7 +38,7 @@ export class ReplayBuffer {
 
   /** This log's current position. */
   place(): EventLogPlace {
-    return { seq: newestEventSeq(this.orchDir), log: eventLogId(this.orchDir) };
+    return { seq: newestEventSeq(this.orchDir), log: eventLogId(this.orchDir, this.now()) };
   }
 
   /** What a linked host's orchd missed since the place it holds: the events about the agents it
@@ -46,7 +46,7 @@ export class ReplayBuffer {
    *  another log, this log never issued it, events after it were pruned, or more wait than one
    *  replay carries. That host then reloads the state of its agents here instead. */
   resume(place: EventLogPlace, origin: HostId | null): BufferedEvent[] | null {
-    if (place.log !== eventLogId(this.orchDir) || place.seq > newestEventSeq(this.orchDir)) return null;
+    if (place.log !== eventLogId(this.orchDir, this.now()) || place.seq > newestEventSeq(this.orchDir)) return null;
     const oldestSeq = oldestEventSeq(this.orchDir);
     if (oldestSeq !== undefined && place.seq < oldestSeq - 1) return null;
     const missed = selectEventsSince(this.orchDir, place.seq, REPLAY_WINDOW + 1, origin);

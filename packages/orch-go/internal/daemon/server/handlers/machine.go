@@ -22,7 +22,7 @@ type notifyTestOutcome = orchd.NotifySinkOutcome
 
 // playSound plays the notification sound on this machine.
 func playSound(ctx context.Context) (bool, error) {
-	return sinks.PlayDing(ctx, os.Getenv, sinks.ExistingSoundFile, sinks.ExecSoundRunner, server.RingBell)
+	return sinks.PlayDing(ctx, os.Getenv, sinks.ExistingSoundFile, run.Exec, server.RingBell)
 }
 
 // checkFindings is what doctor's results read as over the socket: each fix described, never carried.
@@ -190,7 +190,7 @@ func MachineHandlers(state *server.DaemonState, facts launch.HostFacts) machineH
 			if err != nil {
 				return wire.NotifierProbeResult{}, err
 			}
-			choices, err := server.ProbeNotifiers(ctx, current, state.Notifiers.CreateBuiltinNotifiers(state.Getenv, sinks.ExistingSoundFile, run.Exec, func() bool { return sinks.SoundAvailable(state.Getenv) }, playSound, notify.PostWebhook))
+			choices, err := server.ProbeNotifiers(ctx, state.Getenv, current, state.Notifiers.CreateBuiltinNotifiers(state.Getenv, sinks.ExistingSoundFile, run.Exec, func() bool { return sinks.SoundAvailable(state.Getenv) }, playSound, notify.PostWebhook))
 			if err != nil {
 				return wire.NotifierProbeResult{}, err
 			}

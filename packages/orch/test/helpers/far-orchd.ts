@@ -66,7 +66,7 @@ export async function startFarOrchd(greeting: HostGreeting, options: FarOrchdOpt
   const own = rpcHandlers(state);
   const handlers = stubRpcHandlers({
     "daemon-status": () => daemonStatusFixture(),
-    "subscribe-events": () => ({ subscribed: true, place: { seq: 0, log: eventLogId(orchDir) } }),
+    "subscribe-events": () => ({ subscribed: true, place: { seq: 0, log: eventLogId(orchDir, Date.now()) } }),
     ack: own.ack,
     "control-outcome": own["control-outcome"],
     "report-status": own["report-status"],

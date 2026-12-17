@@ -16,7 +16,7 @@ func openRegistryTestStore(t *testing.T) (context.Context, types.OrchDir, *store
 	t.Helper()
 	ctx := context.Background()
 	orchDir := types.OrchDir(t.TempDir())
-	db, err := store.Open(ctx, string(orchDir), time.Second)
+	db, err := store.Open(ctx, string(orchDir), time.Second, func() time.Time { return time.Unix(0, 0) })
 	if err != nil {
 		t.Fatal(err)
 	}

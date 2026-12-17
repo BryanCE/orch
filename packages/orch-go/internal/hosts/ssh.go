@@ -1,6 +1,7 @@
 package hosts
 
 import (
+	"context"
 	"errors"
 	"fmt"
 	"os"
@@ -100,12 +101,12 @@ type RemoteOrch struct {
 }
 
 // SpawnRemoteOrch starts `orch <args>` on a host with stdin, stdout and stderr piped back here.
-func SpawnRemoteOrch(orchDir types.OrchDir, host orchd.Host, links LinkSshSettings, args []string) (*RemoteOrch, error) {
+func SpawnRemoteOrch(starter func(context.Context, string, ...string) *exec.Cmd, orchDir types.OrchDir, host orchd.Host, links LinkSshSettings, args []string) (*RemoteOrch, error) {
 	argv, err := sshArgv(orchDir, host, links, args)
 	if err != nil {
 		return nil, err
 	}
-	command := exec.Command(links.SshCommand, argv...)
+	command := starter(context.Background(), links.SshCommand, argv...)
 	stdinRead, stdinWrite, err := os.Pipe()
 	if err != nil {
 		return nil, err

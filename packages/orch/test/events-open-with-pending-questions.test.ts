@@ -18,6 +18,33 @@ afterEach(() => {
 });
 
 describe("events pending-question snapshot", () => {
+  test("close waits for the snapshot RPC and prevents its late emissions", async () => {
+    const root = tempOrchDir("orch-events-close-");
+    roots.push(root);
+    const previous = process.env.ORCH_DIR;
+    process.env.ORCH_DIR = root;
+    const snapshot = Promise.withResolvers<{ questions: PendingQuestionView[] }>();
+    const server = await startRpcServer(root, stubRpcHandlers({ questions: () => snapshot.promise }), { now: Date.now, logger: recordingLogger().logger });
+    const received: NotifyEvent[] = [];
+    const context: EventsContext = { options: parseEventsOptions([]), accepts: () => true, emit: (event) => { received.push(event); return true; } };
+    const transport = startEventsTransport(context, testServices({ orchDir: root, settings: null }), "events");
+    try {
+      const closing = transport.close();
+      let finished = false;
+      void transport.done.then(() => { finished = true; });
+      await new Promise((resolve) => setTimeout(resolve, 20));
+      expect(finished).toBe(false);
+      snapshot.resolve({ questions: [] });
+      await closing;
+      await transport.done;
+      expect(received).toEqual([]);
+    } finally {
+      snapshot.resolve({ questions: [] });
+      await server.close();
+      if (previous === undefined) delete process.env.ORCH_DIR;
+      else process.env.ORCH_DIR = previous;
+    }
+  });
   test("a late watcher receives every open question through the event writer", async () => {
     const root = tempOrchDir("orch-events-open-");
     roots.push(root);
@@ -59,7 +86,7 @@ describe("events pending-question snapshot", () => {
       expect(first.event.askCount).toBe(1);
       expect(first?.seq).toBe(0);
     } finally {
-      transport.close();
+      await transport.close();
       await server.close();
       if (previous === undefined) delete process.env.ORCH_DIR;
       else process.env.ORCH_DIR = previous;

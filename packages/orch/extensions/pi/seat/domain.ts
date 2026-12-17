@@ -24,8 +24,8 @@ export const ALERT_STATES: ReadonlySet<string> = new Set(["blocked", "asking", "
 export const SETTLED_STATES: ReadonlySet<string> = new Set(["done", "idle", "error", "aborted", "exited"]);
 
 /** The time since an instant in epoch millis, as `4m05s` or `12s`. */
-export function formatElapsed(since: number): string {
-  const totalSeconds = Math.max(0, Math.round((Date.now() - since) / MS_PER_SECOND));
+export function formatElapsed(since: number, now: number): string {
+  const totalSeconds = Math.max(0, Math.round((now - since) / MS_PER_SECOND));
   const minutes = Math.floor(totalSeconds / SECONDS_PER_MINUTE);
   const seconds = totalSeconds % SECONDS_PER_MINUTE;
   return minutes > 0 ? `${minutes}m${seconds.toString().padStart(2, "0")}s` : `${seconds}s`;

@@ -8,15 +8,19 @@ export class Watches {
   private next = 1;
 
   /** `run` is the harness's own shell runner, which streams the command's output. */
-  constructor(private readonly run: BashOperations["exec"]) {}
+  constructor(private readonly run: BashOperations["exec"], private readonly now: () => number) {}
 
   start(spec: Omit<WatchSpec, "id">, limits: WatchLimits, ports: Omit<WatchPorts, "onChange">): Watch {
     const id = `m${this.next}`;
     this.next += 1;
-    const watch = new Watch({ ...spec, id }, limits, { ...ports, onChange: () => this.changed() }, this.run);
+    const watch = new Watch({ ...spec, id }, limits, { ...ports, onChange: () => this.changed() }, this.run, this.now);
     this.all.set(id, watch);
     this.changed();
     return watch;
+  }
+
+  currentTime(): number {
+    return this.now();
   }
 
   get(id: string): Watch | undefined {

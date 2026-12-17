@@ -34,13 +34,13 @@ const ENRICH_TTL_MS = 1_000;
 
 // --- Read model ----------------------------------------------------------------
 
-function transitionInstant(transition: NotifyEvent): number {
-  return Date.parse(transition.ts) || Date.now();
+function transitionInstant(transition: NotifyEvent, now: () => number): number {
+  return Date.parse(transition.ts) || now();
 }
 
 /** A new row for an agent the board first sees on this transition. */
-function snapshotFrom(transition: NotifyEvent): MutableSnapshot {
-  const at = transitionInstant(transition);
+function snapshotFrom(transition: NotifyEvent, now: () => number): MutableSnapshot {
+  const at = transitionInstant(transition, now);
   return {
     key: transition.key,
     name: transitionName(transition),
@@ -58,7 +58,7 @@ function snapshotFrom(transition: NotifyEvent): MutableSnapshot {
 }
 
 /** Fold one transition into a known row; a fact the event omits keeps its last value. */
-function applyTransition(snapshot: MutableSnapshot, transition: NotifyEvent): void {
+function applyTransition(snapshot: MutableSnapshot, transition: NotifyEvent, now: () => number): void {
   const task = "task" in transition ? transition.task : undefined;
   const lastError = "lastError" in transition ? transition.lastError : undefined;
   snapshot.name = transitionName(transition);
@@ -68,7 +68,7 @@ function applyTransition(snapshot: MutableSnapshot, transition: NotifyEvent): vo
   snapshot.lastError = lastError ?? (transition.newState === "error" ? snapshot.lastError : undefined);
   snapshot.cost = ("cost" in transition ? transition.cost : undefined) ?? snapshot.cost;
   snapshot.dispatchId = ("dispatchId" in transition ? transition.dispatchId : undefined) ?? snapshot.dispatchId;
-  snapshot.lastTransitionAt = transitionInstant(transition);
+  snapshot.lastTransitionAt = transitionInstant(transition, now);
   snapshot.lastEvent = transition;
 }
 
@@ -78,7 +78,7 @@ export class PackManager extends Context.Tag("orch/seat/PackManager")<PackManage
 
 // --- Implementation --------------------------------------------------------------
 
-const makeManager = Effect.gen(function* () {
+const makeManager = (now: () => number) => Effect.gen(function* () {
   const source: PackSourceShape = yield* PackSource;
   const runtime = yield* Effect.runtime<never>();
   const runDetached = Runtime.runFork(runtime);
@@ -146,10 +146,10 @@ const makeManager = Effect.gen(function* () {
     }
     const existing = entries.get(transition.key);
     if (existing) {
-      applyTransition(existing.snapshot, transition);
+      applyTransition(existing.snapshot, transition, now);
       enrich(existing);
     } else {
-      const entry: Entry = { snapshot: snapshotFrom(transition), enrichedAt: Number.NEGATIVE_INFINITY, enrichRequest: 0 };
+      const entry: Entry = { snapshot: snapshotFrom(transition, now), enrichedAt: Number.NEGATIVE_INFINITY, enrichRequest: 0 };
       entries.set(transition.key, entry);
       enrich(entry);
     }
@@ -228,5 +228,5 @@ const makeManager = Effect.gen(function* () {
   } satisfies PackManagerShape;
 });
 
-export const PackManagerLive: Layer.Layer<PackManager, never, PackSource> =
-  Layer.scoped(PackManager, makeManager);
+export const PackManagerLive = (now: () => number): Layer.Layer<PackManager, never, PackSource> =>
+  Layer.scoped(PackManager, makeManager(now));

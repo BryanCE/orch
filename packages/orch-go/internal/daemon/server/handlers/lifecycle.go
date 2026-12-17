@@ -323,8 +323,7 @@ func spawnOnHost(ctx context.Context, state *server.DaemonState, hostName string
 	_, err = registration.RegisterHostedAgent(ctx, state.Store.Get(), types.HostedSpawnRegistration{
 		Form: types.FormId(launched.Form), Key: params.Key, HarnessID: types.AdapterId(params.Adapter), Cwd: params.Cwd, Project: params.Cwd,
 		Name: params.Name, Model: params.Model, Thinking: orchd.Some(thinking), Spawner: params.Spawner, Host: greeting.Host,
-		Now: orchd.Some(types.Millis(state.Clock())),
-	})
+	}, state.Clock())
 	if err != nil {
 		return wire.SpawnHeadlessResult{}, err
 	}

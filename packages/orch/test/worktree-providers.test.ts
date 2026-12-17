@@ -16,6 +16,13 @@ const CONFIG: WorktreeConfig = { ...SETTINGS_DEFAULTS.worktrees, worktrunk_comma
 
 interface Call { readonly file: string; readonly args: readonly string[]; readonly timeoutMs: number | undefined }
 
+/** The environment a provider under test reads: this file's own map, never the process's. */
+let environment: Record<string, string | undefined> = {};
+const getenv = (name: string): string | undefined => environment[name];
+function clearEnvironment(): void {
+  environment = {};
+}
+
 /** A provider whose every command is recorded and answered by `answer`, so no git runs here. */
 function recorded(id: WorktreeProviderId, answer: (args: readonly string[]) => string = () => "") {
   const calls: Call[] = [];
@@ -23,7 +30,7 @@ function recorded(id: WorktreeProviderId, answer: (args: readonly string[]) => s
     calls.push({ file, args, timeoutMs });
     return answer(args);
   };
-  return { provider: worktreeProvider(id, CONFIG, exec), calls };
+  return { provider: worktreeProvider(id, CONFIG, getenv, exec), calls };
 }
 
 const REQUEST = { from: "/repo/packages/orch", root: "/repo", name: "alpha", branch: "orch/alpha", base: "feature" };
@@ -74,14 +81,7 @@ describe("git provider", () => {
   });
 });
 
-const ENVIRONMENT = { path: process.env.PATH, bin: process.env.WORKTRUNK_BIN };
 const directories: string[] = [];
-
-function restoreEnvironment(): void {
-  process.env.PATH = ENVIRONMENT.path;
-  if (ENVIRONMENT.bin === undefined) delete process.env.WORKTRUNK_BIN;
-  else process.env.WORKTRUNK_BIN = ENVIRONMENT.bin;
-}
 
 /** A PATH holding exactly these executables, with no WORKTRUNK_BIN. */
 function pathOf(...binaries: string[]): void {
@@ -93,8 +93,7 @@ function pathOf(...binaries: string[]): void {
     writeFileSync(file, process.platform === "win32" ? "@echo off\r\n" : "#!/bin/sh\n");
     chmodSync(file, 0o755);
   }
-  process.env.PATH = binaries.map((binary) => dirname(join(directory, binary))).join(delimiter);
-  delete process.env.WORKTRUNK_BIN;
+  environment = { PATH: binaries.map((binary) => dirname(join(directory, binary))).join(delimiter) };
 }
 
 function ranBinary(): string | undefined {
@@ -105,7 +104,7 @@ function ranBinary(): string | undefined {
 
 describe("finding the worktrunk binary", () => {
   afterEach(() => {
-    restoreEnvironment();
+    clearEnvironment();
     while (directories.length) removeTempDir(directories.pop()!);
   });
 
@@ -118,7 +117,7 @@ describe("finding the worktrunk binary", () => {
 
   test("WORKTRUNK_BIN beats the list", () => {
     pathOf("wkt");
-    process.env.WORKTRUNK_BIN = "/opt/worktrunk/wt";
+    environment.WORKTRUNK_BIN = "/opt/worktrunk/wt";
     expect(ranBinary()).toBe("/opt/worktrunk/wt");
   });
 
@@ -134,7 +133,7 @@ describe("finding the worktrunk binary", () => {
   function ranWith(entries: string[]): Call | undefined {
     const calls: Call[] = [];
     const exec: WorktreeExec = (file, args, timeoutMs) => { calls.push({ file, args, timeoutMs }); return JSON.stringify({ path: "/p" }); };
-    worktreeProvider("worktrunk", { ...CONFIG, worktrunk_commands: entries }, exec).create(REQUEST);
+    worktreeProvider("worktrunk", { ...CONFIG, worktrunk_commands: entries }, getenv, exec).create(REQUEST);
     return calls[0];
   }
 
@@ -210,8 +209,8 @@ describe("provisioning a git worktree", () => {
 });
 
 describe("worktrunk provider", () => {
-  beforeEach(() => { process.env.WORKTRUNK_BIN = "wkt"; });
-  afterEach(restoreEnvironment);
+  beforeEach(() => { environment = { WORKTRUNK_BIN: "wkt" }; });
+  afterEach(clearEnvironment);
 
   test("takes the path worktrunk chose and never prompts or moves a shell", () => {
     const { provider, calls } = recorded("worktrunk", () => JSON.stringify({ action: "created", branch: "orch/alpha", path: "/elsewhere/repo.orch-alpha" }));

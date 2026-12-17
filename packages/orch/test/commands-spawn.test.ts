@@ -11,7 +11,7 @@ import type { OrchSettings } from "../src/types/settings.ts";
 
 /** What orchd plans from what `orch spawn` asks it for. */
 function planned(flags: SpawnFlags, settings: OrchSettings): SpawnSettings {
-  return planSpawn(resolveSpawnSettings(flags, settings).params, settings, false);
+  return planSpawn(resolveSpawnSettings(flags, settings).params, settings, false, () => undefined);
 }
 import { workerPrompt } from "../src/worker-prompt.ts";
 import { headlessBackend } from "../src/backends/headless/index.ts";
@@ -292,12 +292,12 @@ describe("commands/spawn", () => {
     expect(second).toContain(own);
   });
 
-  test("--with treats a prefix that names no agent as part of the path", () => {
+  test("--with refuses a prefix that names no agent", () => {
     const dir = tempOrchDir("orch-spawn-with-typo-");
     tempDirs.push(dir);
     const own = join(dir, "own.md");
     writeFileSync(own, "o");
-    expect(() => planned(parseSpawnFlags(["a", "b", "--prompt", "go", "--with", `c=${own}`]), settingsFor(dir))).toThrow(/--with c=/);
+    expect(() => planned(parseSpawnFlags(["a", "b", "--prompt", "go", "--with", `c=${own}`]), settingsFor(dir))).toThrow("--with c=" + own + ": c is not an agent of this spawn (a, b)");
   });
 
   test("refuses an incorrect number of prompt files", () => {

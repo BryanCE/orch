@@ -4302,9 +4302,6 @@ type AdoptAgentBody struct {
 		Spawner Optional[string] `json:"spawner"`
 	} `json:"origin,omitempty"`
 
-	// Now Epoch milliseconds the registration is stamped with, when the caller supplies one.
-	Now Optional[float64] `json:"now,omitzero"`
-
 	// Steal Whether the write takes over an agent another actor holds. Only the operator may steal.
 	Steal Optional[bool] `json:"steal,omitzero"`
 
@@ -4373,9 +4370,6 @@ type AdoptAgentRequest struct {
 		// Spawner Name of the agent on the asking host that requested the spawn, or null for none.
 		Spawner Optional[string] `json:"spawner"`
 	} `json:"origin,omitempty"`
-
-	// Now Epoch milliseconds the registration is stamped with, when the caller supplies one.
-	Now Optional[float64] `json:"now,omitzero"`
 
 	// Caller What a calling process says about itself: the id it was launched with, the harness session it sits in, and its process id.
 	Caller *Caller `json:"caller,omitempty"`
@@ -12888,9 +12882,6 @@ type Task struct {
 
 	// State The state of a queued task: queued, claimed, done, failed, cancelled, or unrunnable.
 	State TaskState `json:"state"`
-
-	// Stale Whether the task has gone stale.
-	Stale bool `json:"stale"`
 
 	// Attempts The task's recorded attempts, in order.
 	Attempts []TaskAttempt `json:"attempts"`

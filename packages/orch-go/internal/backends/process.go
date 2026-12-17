@@ -69,6 +69,7 @@ func NewLocalProcessRole[Handle comparable](pidOf func(Handle) orchd.Optional[in
 // SystemOS is the operating system this process runs on.
 type SystemOS struct {
 	Environ func() []string
+	Starter func(context.Context, string, ...string) *exec.Cmd
 }
 
 // IsAlive reports whether the process is running.
@@ -97,7 +98,14 @@ func (system SystemOS) Spawn(ctx context.Context, request types.StartRequest) (t
 	if len(request.Argv) == 0 || request.Argv[0] == "" {
 		return types.StartedProcess{}, fmt.Errorf("process start requires a non-empty argv")
 	}
-	cmd := exec.Command(request.Argv[0], request.Argv[1:]...)
+	if system.Starter == nil {
+		return types.StartedProcess{}, fmt.Errorf("process starter is required")
+	}
+	startCtx := ctx
+	if !request.Detached.Set || request.Detached.Value {
+		startCtx = context.WithoutCancel(ctx)
+	}
+	cmd := system.Starter(startCtx, request.Argv[0], request.Argv[1:]...)
 	if request.Cwd.Set {
 		cmd.Dir = request.Cwd.Value
 	}

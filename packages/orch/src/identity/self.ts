@@ -40,11 +40,7 @@ export function selfIdentityOf(orchDir: OrchDir, credential: CallerCredential): 
  *  agent in no space is unscoped, and inventing a place for it is exactly what
  *  produced the fictional "local" (Rule 11, A7). */
 export function spaceOfAgent(orchDir: OrchDir, id: string): string | null {
-  try {
-    return environmentOf(orchDir, id).space;
-  } catch {
-    return null;
-  }
+  return environmentOf(orchDir, id).space;
 }
 
 /** The space the credential's agent is composed into; null for an unregistered caller. */

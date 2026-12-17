@@ -28,8 +28,8 @@ const HASH_LENGTH = 12;
 /** The orchd entrypoint every caller starts, re-execs, or verifies. */
 /** The orchd file: the one a CLI starts and the one a running orchd states in its lock. ORCHD_ENTRYPOINT
  *  names it when it is set and not empty; else it is the orchd this package installs. */
-export function daemonEntrypoint(): string {
-  const named = process.env.ORCHD_ENTRYPOINT;
+export function daemonEntrypoint(getenv: (name: string) => string | undefined): string {
+  const named = getenv("ORCHD_ENTRYPOINT");
   return named === undefined || named === "" ? path.join(packageRoot(), "dist", "daemon", "orchd.js") : named;
 }
 
@@ -48,8 +48,8 @@ function lockPath(orchDir: OrchDir): string {
   return daemonRuntimeFiles(orchDir).lock;
 }
 
-function registrationPath(): string {
-  return daemonDiscoveryFiles().registration;
+function registrationPath(getenv: (name: string) => string | undefined): string {
+  return daemonDiscoveryFiles(getenv).registration;
 }
 
 function parseRegistration(value: unknown): DaemonRegistration | undefined {
@@ -232,6 +232,7 @@ export function daemonEnv(env: Readonly<Record<string, string | undefined>>): Re
 export function daemonize(
   orchDir: OrchDir,
   entrypoint: string,
+  environ: () => Readonly<Record<string, string | undefined>>,
   args: string[] = [],
 ): number {
   ensurePrivateDir(orchDir);
@@ -241,7 +242,7 @@ export function daemonize(
     const child = spawn(command, commandArgs, {
       detached: true,
       stdio: ["ignore", "ignore", "ignore"],
-      env: daemonEnv(process.env),
+      env: daemonEnv(environ()),
     });
     child.unref();
     if (child.pid === undefined) throw new Error("daemon process did not provide a pid");
@@ -256,12 +257,12 @@ export function daemonize(
  * The caller must await it: returning while the child still owns the terminal is
  * what made `--fg` indistinguishable from a detached start.
  */
-export function runForeground(entrypoint: string, args: string[] = []): Promise<number> {
+export function runForeground(entrypoint: string, environ: () => Readonly<Record<string, string | undefined>>, args: string[] = []): Promise<number> {
   const [command, commandArgs] = commandFor(entrypoint, args);
   const child = spawn(command, commandArgs, {
     detached: false,
     stdio: "inherit",
-    env: daemonEnv(process.env),
+    env: daemonEnv(environ()),
   });
   if (child.pid === undefined) throw new Error("foreground process did not provide a pid");
   return new Promise((resolve, reject) => {

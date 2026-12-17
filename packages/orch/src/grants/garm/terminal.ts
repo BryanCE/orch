@@ -6,6 +6,7 @@ import { spawnSync } from "node:child_process";
 import { garmBinary, garmEnv } from "./binary.ts";
 import type { GarmCommand, GarmExit, GarmRunner } from "./binary.ts";
 import type { OrchDir } from "../../types/core.ts";
+import type { Machine } from "../../machine.ts";
 import type { SignerKind } from "../../types/store.ts";
 
 /** garm's exit when the human did not sign: CANCELLED_EXIT in packages/garm/src/lib.rs. */
@@ -26,9 +27,9 @@ const startOnTerminal: GarmRunner = (command: GarmCommand): GarmExit => {
   return { kind: "exited", status: run.status, stdout: run.stdout, stderr: "" };
 };
 
-export function runGuard(orchDir: OrchDir, verb: "enroll" | "sign" | "forget", signer: GuardSigner, input = "", run: GarmRunner = startOnTerminal): string {
-  const binary = garmBinary();
-  const result = run({ binary, args: [verb, "--signer", signer.kind, "--key-name", signer.keyName], input, env: garmEnv(orchDir) });
+export function runGuard(orchDir: OrchDir, verb: "enroll" | "sign" | "forget", signer: GuardSigner, getenv: Machine["getenv"], environ: Machine["environ"], input = "", run: GarmRunner = startOnTerminal): string {
+  const binary = garmBinary(getenv);
+  const result = run({ binary, args: [verb, "--signer", signer.kind, "--key-name", signer.keyName], input, env: garmEnv(orchDir, environ) });
   if (result.kind === "unstarted") throw new Error(`orch cannot run its garm at ${binary}: ${result.message}`);
   if (result.status === GUARD_CANCELLED) throw new Error("not approved: you did not sign.");
   if (result.status !== 0) throw new Error("garm refused: its reason is above.");

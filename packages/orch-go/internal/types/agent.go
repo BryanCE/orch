@@ -198,12 +198,13 @@ type DriveStateOptions struct {
 
 // AgentToolsOptions configures the tools made available to an agent.
 type AgentToolsOptions struct {
-	Daemon        AgentToolsDaemon `json:"-"`
-	Identity      HarnessIdentity  `json:"identity"`
-	Notify        BridgeNotifier   `json:"-"`
-	RefreshLabels func() error     `json:"-"`
-	ReadOnly      *readOnlyGate    `json:"readOnly"`
-	Worker        bool             `json:"worker"`
+	Daemon        AgentToolsDaemon    `json:"-"`
+	Getenv        func(string) string `json:"-"`
+	Identity      HarnessIdentity     `json:"identity"`
+	Notify        BridgeNotifier      `json:"-"`
+	RefreshLabels func() error        `json:"-"`
+	ReadOnly      *readOnlyGate       `json:"readOnly"`
+	Worker        bool                `json:"worker"`
 }
 
 // ControlOutcomeReport carries the key of the agent that produced the outcome.

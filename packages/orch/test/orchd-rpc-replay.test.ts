@@ -47,11 +47,11 @@ describe("orchd RPC replay buffer", () => {
     const buffer = new ReplayBuffer(dir, Date.now);
     const asker = hostIdFrom("asker-host");
     const key = mintAgentId();
-    registerSpawnedAgent(dir, { form: "tui", key, harnessId: "pi", placed: false, cwd: "/tmp", project: null, name: "mine", model: "", spawner: null, process: { host: hostIdentity().id, pid: 1, startToken: null }, origin: { askedBy: asker, spawner: null } });
+    registerSpawnedAgent(dir, { now: Date.now(), form: "tui", key, harnessId: "pi", placed: false, cwd: "/tmp", project: null, name: "mine", model: "", spawner: null, process: { host: hostIdentity().id, pid: 1, startToken: null }, origin: { askedBy: asker, spawner: null } });
     const mine = transitionEvent({ key });
     buffer.push(transitionEvent({ key: "someone-else" }));
     buffer.push(mine);
-    const log = eventLogId(dir);
+    const log = eventLogId(dir, Date.now());
 
     expect(buffer.resume({ seq: 0, log }, asker)).toEqual([{ event: mine, seq: 2 }]);
     expect(buffer.resume({ seq: 2, log }, asker)).toEqual([]);
@@ -61,7 +61,7 @@ describe("orchd RPC replay buffer", () => {
     const dir = fixture();
     const buffer = new ReplayBuffer(dir, Date.now);
     const asker = hostIdFrom("asker-host");
-    const log = eventLogId(dir);
+    const log = eventLogId(dir, Date.now());
     appendEvent(dir, Date.parse("2024-01-01T00:00:00.000Z"), transitionEvent({ key: "one" }));
     appendEvent(dir, Date.parse("2024-01-02T00:00:00.000Z"), transitionEvent({ key: "two" }));
     appendEvent(dir, Date.parse("2024-01-03T00:00:00.000Z"), transitionEvent({ key: "three" }));

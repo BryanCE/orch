@@ -13,7 +13,7 @@ const sent: Delivery = {
 const queued: Delivery = { ...sent, ack: "queued" };
 describe("delivery report", () => {
   test("formats queued delivery", () => {
-    expect(deliveryLine(queued)).toBe("Queued for api-types (dispatch dispatch-id): api-types takes it from its outbox; orch monitor shows it start");
+    expect(deliveryLine(queued)).toBe("Delivered to api-types (dispatch dispatch-id): api-types took it from its outbox; orch monitor shows it start");
   });
 
   test("formats a write no reader confirms", () => {

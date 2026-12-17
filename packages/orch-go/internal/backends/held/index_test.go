@@ -10,6 +10,7 @@ import (
 	"github.com/BryanCE/orch/packages/orch-go/internal/backends/held"
 	"github.com/BryanCE/orch/packages/orch-go/internal/hosts/hoststest"
 	"github.com/BryanCE/orch/packages/orch-go/internal/orchd"
+	"github.com/BryanCE/orch/packages/orch-go/internal/run"
 	"github.com/BryanCE/orch/packages/orch-go/internal/shared"
 	"github.com/BryanCE/orch/packages/orch-go/internal/types"
 )
@@ -89,7 +90,7 @@ func TestHeldPidReadsOnlyPositivePids(t *testing.T) {
 }
 
 func TestBackendOffersAndRefusesToSpawn(t *testing.T) {
-	backend := held.NewHeldBackend(nil, os.Environ)
+	backend := held.NewHeldBackend(nil, os.Environ, run.Start)
 	checkHeldBackendOffers(t, backend)
 	checkHeldBackendRefusesSpawn(t, backend)
 	checkHeldBackendRoles(t, backend)
@@ -131,7 +132,7 @@ func checkHeldBackendRoles(t *testing.T, backend *held.HeldBackend) {
 
 func TestInputTypesIntoTheBoundPty(t *testing.T) {
 	ptys := &recordingPtys{known: 99}
-	input := *held.NewHeldBackend(ptys, os.Environ).Roles().AgentInput
+	input := *held.NewHeldBackend(ptys, os.Environ, run.Start).Roles().AgentInput
 	ctx := context.Background()
 	if err := input.Submit(ctx, "99", "hello"); err != nil {
 		t.Fatal(err)
@@ -155,14 +156,14 @@ func TestInputTypesIntoTheBoundPty(t *testing.T) {
 }
 
 func TestInputWithoutBoundPtysSaysOnlyOrchdHoldsThem(t *testing.T) {
-	err := (*held.NewHeldBackend(nil, os.Environ).Roles().AgentInput).Submit(context.Background(), "5", "x")
+	err := (*held.NewHeldBackend(nil, os.Environ, run.Start).Roles().AgentInput).Submit(context.Background(), "5", "x")
 	if err == nil || err.Error() != "only orchd holds PTYs, so only orchd can reach one" {
 		t.Fatalf("error = %v", err)
 	}
 }
 
 func TestRelaunchOfAnUnheldPidFails(t *testing.T) {
-	_, err := (*held.NewHeldBackend(&recordingPtys{known: 1}, os.Environ).Roles().Relaunching).Relaunch(context.Background(), "2", []string{"claude"}, types.BackendSpawnOpts{})
+	_, err := (*held.NewHeldBackend(&recordingPtys{known: 1}, os.Environ, run.Start).Roles().Relaunching).Relaunch(context.Background(), "2", []string{"claude"}, types.BackendSpawnOpts{})
 	if err == nil || err.Error() != "no PTY held here runs pid 2" {
 		t.Fatalf("error = %v", err)
 	}

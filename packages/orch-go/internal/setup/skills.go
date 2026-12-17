@@ -11,6 +11,7 @@ import (
 	"strings"
 
 	"github.com/BryanCE/orch/packages/orch-go/internal/js"
+	"github.com/BryanCE/orch/packages/orch-go/internal/run"
 	"github.com/BryanCE/orch/packages/orch-go/internal/shared"
 	"github.com/BryanCE/orch/packages/orch-go/internal/util"
 )
@@ -137,7 +138,7 @@ func InstallSkills(getenv func(string) string, roots SkillRoots, files fs.FS) ([
 			if err := os.RemoveAll(destination); err != nil {
 				return nil, err
 			}
-			if err := util.LinkDir(stored, destination); err != nil {
+			if err := util.LinkDir(run.Exec, stored, destination); err != nil {
 				return nil, err
 			}
 			placements = append(placements, skillPlacement{Path: destination, Target: stored})

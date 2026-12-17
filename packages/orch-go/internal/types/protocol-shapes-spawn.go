@@ -26,5 +26,4 @@ type SpawnRegistration struct {
 	Lane      orchd.Optional[Lane]                `json:"lane,omitzero"`
 	Origin    *AgentOrigin                        `json:"origin,omitempty"`
 	Process   orchd.HostedProcess                 `json:"process"`
-	Now       orchd.Optional[float64]             `json:"now,omitzero"`
 }

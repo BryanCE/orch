@@ -306,11 +306,11 @@ func fakePi(args []string) int {
 // the session, attaches, reports the run working, and when the model answers reports the result and done.
 func fakePiRun(reg *settings.Registry, prompt string) error {
 	ctx := context.Background()
-	composed, err := services.CreateServices(reg, machine.Facts{Getenv: os.Getenv, Environ: os.Environ, Now: time.Now, Hostname: os.Hostname})
+	composed, err := services.CreateServices(reg, machine.FromOS())
 	if err != nil {
 		return err
 	}
-	link := agent.CreateDaemonLink(composed.OrchDir, composed.Settings, logtest.Discard{})
+	link := agent.CreateDaemonLink(composed.OrchDir, composed.Settings, logtest.Discard{}, composed.Getenv, composed.Environ)
 	session := fmt.Sprintf("fake-session-%d", os.Getpid())
 	key, err := link.Identify(ctx, "pi", proto.Some(session))
 	if err != nil {

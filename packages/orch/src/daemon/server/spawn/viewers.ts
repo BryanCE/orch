@@ -87,7 +87,7 @@ export async function planViewers(request: ViewerPlanRequest): Promise<ViewerPla
   const placement = await resolveSpawnPlacement({
     services, backend, space: settings.space, packRootId: null,
     callerPlexer: backend.id, callerHandle: environment.handle,
-    grantNewHome: () => assertNewSpaceGranted(services.orchDir, actor, settings, backend, guardOf(services.orchDir, services.settings.current().grants)),
+    grantNewHome: () => assertNewSpaceGranted(services.orchDir, actor, settings, backend, guardOf(services.orchDir, services.settings.current().grants, services.machine.getenv, services.machine.environ)),
   });
   const requested = shown.length;
   // A tab the spawn names that is already open is filled as it is. A new tab names the host

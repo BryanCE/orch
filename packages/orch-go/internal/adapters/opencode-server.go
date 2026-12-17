@@ -354,9 +354,9 @@ func (o *opencodeServerOwner) Borrow(ctx context.Context, open types.SessionOpen
 
 // serverEnv is this process's environment for the server, with the server password in place of the
 // legacy one.
-func serverEnv(password string) map[string]string {
+func serverEnv(password string, environ []string) map[string]string {
 	env := make(map[string]string)
-	for _, pair := range os.Environ() {
+	for _, pair := range environ {
 		key, value, found := strings.Cut(pair, "=")
 		if found && key != legacyPasswordEnv {
 			env[key] = value
@@ -404,7 +404,7 @@ func (o *opencodeServerOwner) start(ctx context.Context, open types.SessionOpenC
 	if password == "" {
 		return nil, errors.New("opencode server password is empty")
 	}
-	env := serverEnv(password)
+	env := serverEnv(password, open.Environ())
 	cwd, err := os.Getwd()
 	if err != nil {
 		return nil, err

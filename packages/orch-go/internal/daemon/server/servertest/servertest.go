@@ -41,7 +41,7 @@ func IdleState(ctx context.Context, t *testing.T, dir string) (context.Context, 
 	thisHost := hosts.Remember(ctx, os.Getenv, os.Hostname, run.Exec)
 	liveness := processplace.NewLiveness(thisHost, processidentity.OSProbe{}, handle)
 	book := presence.NewBook(handle, orchDir, liveness, func(error) {})
-	backends := registry.NewRegistry(ctx, thisHost, os.Getenv, os.Environ, time.Now, func() float64 { return 0.5 }, book.Records(), nil, func() {}, func(types.ToolExecRecord) {}, logtest.Discard{})
+	backends := registry.NewRegistry(ctx, thisHost, os.Getenv, os.Environ, run.Start, time.Now, func() float64 { return 0.5 }, book.Records(), nil, func() {}, func(types.ToolExecRecord) {}, logtest.Discard{})
 	// The text testServices in test/helpers/services.ts gives for `settings: {}`: every default.
 	global := clienttest.DefaultSettings(t, dir)
 	reg, err := settings.LoadRegistry()
@@ -54,7 +54,7 @@ func IdleState(ctx context.Context, t *testing.T, dir string) (context.Context, 
 	}
 	daemon := services.DaemonServicesOf(reg, client, nil)
 	census := entities.NewCensus(backends)
-	state := &server.DaemonState{Services: daemon, Registry: reg, Clock: time.Now, Getenv: os.Getenv, Environ: os.Environ, Hostname: os.Hostname, Here: thisHost, Work: ctx, Directory: orchDir, Store: handle, Wake: server.CreateWakeSignal(), Events: server.NewEvents(), StatusLog: server.NewStatusLog(), StatusCache: server.NewStatusCache(), Capacity: server.NewCapacityCache(orchDir, handle.Get(), book), Presence: book, Probe: processidentity.OSProbe{}, Liveness: liveness, Backends: backends, Census: census, Control: control.NewPrompts(), Held: server.NewPtyHold(pty.NodePtyProvider{Logger: daemon.Logger}, pty.HeldScreens, func() types.HeldPtySettings { return types.HeldPtySettings{} }, func(string, types.PtyExit, string) {}, func() {}, daemon.Logger)}
+	state := &server.DaemonState{Start: run.Start, Services: daemon, Registry: reg, Clock: time.Now, Getenv: os.Getenv, Environ: os.Environ, Hostname: os.Hostname, Here: thisHost, Work: ctx, Directory: orchDir, Store: handle, Wake: server.CreateWakeSignal(), Events: server.NewEvents(), StatusLog: server.NewStatusLog(), StatusCache: server.NewStatusCache(), Capacity: server.NewCapacityCache(orchDir, handle.Get(), book), Presence: book, Probe: processidentity.OSProbe{}, Liveness: liveness, Backends: backends, Census: census, Control: control.NewPrompts(), Held: server.NewPtyHold(pty.NodePtyProvider{Logger: daemon.Logger}, pty.HeldScreens, func() types.HeldPtySettings { return types.HeldPtySettings{} }, func(string, types.PtyExit, string) {}, func() {}, daemon.Logger)}
 	state.Fleet = server.NewFleet(&state.Links, handle, book, liveness, census, daemon.GlobalSettings, "", daemon.Logger, time.Now)
 	return ctx, state
 }

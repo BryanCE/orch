@@ -184,7 +184,7 @@ export const RPC_PARAMS = {
   "agent-closed": GOVERNANCE.extend({ key: nonBlank.describe("The key of the agent that closed.") }),
   /** Record an agent orch did not spawn, found in a pane on this machine, as the caller's: orchd
    *  reads the process that pane runs. Every other axis is the registration's. */
-  "adopt-agent": SPAWN_REGISTRATION.omit({ process: true, placed: true, project: true }).extend({ backendId: nonBlank.describe("The id of the plexer backend that holds the agent."), handle: nonBlank.describe("The plexer handle of the agent's pane.") }).extend(GOVERNANCE.shape),
+  "adopt-agent": SPAWN_REGISTRATION.omit({ process: true, placed: true, project: true, now: true }).extend({ backendId: nonBlank.describe("The id of the plexer backend that holds the agent."), handle: nonBlank.describe("The plexer handle of the agent's pane.") }).extend(GOVERNANCE.shape),
   detach: TARGET_REQUEST,
   adopt: GOVERNANCE.extend({ targets: z.array(nonBlank).optional().describe("The agents to adopt, by target, when some are named."), all: z.boolean().optional().describe("Whether to adopt every agent found on this machine, rather than the named targets.") }),
   rename: RENAME_REQUEST,

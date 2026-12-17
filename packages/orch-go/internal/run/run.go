@@ -30,6 +30,11 @@ type Command struct {
 // or exits non-zero is an error; an *exec.ExitError carries what the process wrote to standard error.
 type Runner func(ctx context.Context, command Command) ([]byte, error)
 
+// Start starts a process the caller supervises.
+func Start(ctx context.Context, name string, args ...string) *exec.Cmd {
+	return exec.CommandContext(ctx, name, args...)
+}
+
 // Exec is the Runner that starts the real process.
 func Exec(ctx context.Context, command Command) ([]byte, error) {
 	cmd := exec.CommandContext(ctx, command.Name, command.Args...)

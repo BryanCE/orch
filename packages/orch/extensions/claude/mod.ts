@@ -43,6 +43,7 @@ const LAST_EVENTS: ReadonlySet<string> = new Set(["turn.complete", "session.end"
 /** One Claude session that is an orch agent. */
 interface AgentSession {
   readonly key: string;
+  readonly now: () => number;
   readonly isInteractive: boolean;
   readonly asks: Map<string, string>;
   readonly daemon: DaemonOptions;
@@ -107,7 +108,7 @@ function sendEvents($: Engine, session: AgentSession): void {
 
 /** Keep one event of the session for the next report. The first one that waits starts the delay the rest gather in. */
 function reportEvent($: Engine, session: AgentSession, name: string, event: unknown): void {
-  session.events.push({ event: name, at: Date.now(), summary: eventSummary(event, session.daemon.eventChars) });
+  session.events.push({ event: name, at: session.now(), summary: eventSummary(event, session.daemon.eventChars) });
   if (LAST_EVENTS.has(name)) {
     sendEvents($, session);
     $.session.waitUntil(session.reports, { label: "orch events" });
@@ -142,9 +143,9 @@ function submitDelivery($: Engine, message: PromptDelivery): Promise<PromptSubmi
 }
 
 /** What orchd reads when Claude did not take a delivery. Only a dispatch that never started ends its run. */
-function droppedStatus(message: PromptDelivery, reason: string): Status {
+function droppedStatus(message: PromptDelivery, reason: string, now: () => number): Status {
   const lastError = `Claude did not take the ${message.action}: ${reason}`;
-  return message.action === "dispatch" ? { state: "error", lastError, finishedAt: Date.now() } : { lastError };
+  return message.action === "dispatch" ? { state: "error", lastError, finishedAt: now() } : { lastError };
 }
 
 /** Give Claude a delivery's text, then tell orchd the prompt it became, or that Claude did not take it. */
@@ -152,7 +153,7 @@ async function applyDelivery($: Engine, session: AgentSession, id: string, messa
   const entered = await submitDelivery($, message);
   sendAfter($, session, async () => entered.drop === undefined
     ? [{ method: "report-prompt", params: { key: session.key, prompt: message.text, delivery: { id, action: message.action } } }]
-    : [await statusReport($, session, droppedStatus(message, entered.drop))]);
+    : [await statusReport($, session, droppedStatus(message, entered.drop, session.now))]);
 }
 
 /** Pin the main loop's next steps and confirm the exact model and thinking level to orchd. */
@@ -237,7 +238,7 @@ function settleToolAsks($: Engine, session: AgentSession, tool: string): void {
 async function askOrch($: Engine, session: AgentSession, tool: string, question: string, options: readonly QuestionOption[], stopped: () => boolean, questionId = crypto.randomUUID()): Promise<Answer | undefined> {
   session.asks.set(questionId, tool);
   sendAfter($, session, async () => [
-    { method: "question", params: { notice: "question", agentId: session.key, questionId, question, options, askedAt: Date.now() } },
+    { method: "question", params: { notice: "question", agentId: session.key, questionId, question, options, askedAt: session.now() } },
     await statusReport($, session, { state: "asking", blockedMessage: question }),
   ]);
   try {
@@ -263,14 +264,14 @@ function answerTool($: Engine, session: AgentSession, ask: Ask, event: ToolCallI
 }
 
 /** The agent orchd rules a call for: its id, the daemon that rules, and the read-only env of its launch. */
-type GatedAgent = Pick<AgentSession, "key" | "daemon" | "launchEnv">;
+type GatedAgent = Pick<AgentSession, "key" | "daemon" | "launchEnv" | "now">;
 
 /** orchd's ruling on one gated call. With no ruling the call is refused: a gate that cannot rule lets nothing through. */
 async function ruledByOrch($: Engine, agent: GatedAgent, call: ToolCallInput): Promise<RuledCall> {
-  const deadline = Date.now() + agent.daemon.requestTimeoutMs;
+  const deadline = performance.now() + agent.daemon.requestTimeoutMs;
   try {
     const params = gateRequest(agent.key, await $.session.cwd(), agent.launchEnv, call);
-    const answer = await untilReached($, agent.daemon, () => toolRuling($, agent.daemon, params), (outcome) => outcome.kind === "unreached" && Date.now() < deadline);
+    const answer = await untilReached($, agent.daemon, () => toolRuling($, agent.daemon, params), (outcome) => outcome.kind === "unreached" && performance.now() < deadline);
     switch (answer.kind) {
       case "ruled": return ruledCall(call, answer.ruling);
       case "refused":
@@ -285,6 +286,7 @@ async function ruledByOrch($: Engine, agent: GatedAgent, call: ToolCallInput): P
 /** A session orch did not launch, as its gate sees it: how orchd knows the caller, and the id once orchd has one. */
 interface CallerGate {
   readonly daemon: DaemonOptions;
+  readonly now: () => number;
   caller: WatchCaller | undefined;
   key: string | undefined;
 }
@@ -292,7 +294,7 @@ interface CallerGate {
 /** The agent orchd registered this session as, looked up until it has one: a session joins orch with its first orch command. */
 async function registeredAgent($: Engine, gate: CallerGate): Promise<GatedAgent | undefined> {
   if (gate.key === undefined && gate.caller !== undefined) gate.key = await callerAgent($, gate.daemon, gate.caller).catch(() => null) ?? undefined;
-  return gate.key === undefined ? undefined : { key: gate.key, daemon: gate.daemon, launchEnv: {} };
+  return gate.key === undefined ? undefined : { key: gate.key, daemon: gate.daemon, launchEnv: {}, now: gate.now };
 }
 
 /** Rule a call of a session orch did not launch: one orchd knows asks the gate; one it never registered runs as it is. */
@@ -324,7 +326,7 @@ function failureOf(turn: TurnCompleteInput): string {
 /** A turn that ends on a question waits for its answer as the next prompt. A turn with work in flight waits for that work
  *  to wake it. Every other answer settles the run, with its text as the result. */
 async function answerReports($: Engine, session: AgentSession, text: string | undefined, usage: Pick<Status, "tokens" | "turns">, wakesLater: boolean): Promise<Request[]> {
-  const finishedAt = Date.now();
+  const finishedAt = session.now();
   const lastText = text === undefined ? null : truncate(text, session.daemon.reportTextChars);
   const question = text === undefined ? undefined : trailingQuestion(text);
   if (question !== undefined) {
@@ -346,9 +348,9 @@ async function turnEndReports($: Engine, session: AgentSession, turn: TurnComple
   const lastText = text === undefined ? null : truncate(text, session.daemon.reportTextChars);
   switch (turn.reason) {
     case "answer": return answerReports($, session, text, usage, wakesLater);
-    case "aborted": return [await statusReport($, session, { state: "aborted", finishedAt: Date.now(), lastText, ...usage })];
+    case "aborted": return [await statusReport($, session, { state: "aborted", finishedAt: session.now(), lastText, ...usage })];
     case "refusal":
-    case "error": return [await statusReport($, session, { state: "error", lastError: failureOf(turn), finishedAt: Date.now(), lastText, ...usage })];
+    case "error": return [await statusReport($, session, { state: "error", lastError: failureOf(turn), finishedAt: session.now(), lastText, ...usage })];
     default: return turn.reason satisfies never;
   }
 }
@@ -359,16 +361,17 @@ function enteredFromOutside(prompt: PromptSubmitInput, entered: PromptSubmitResu
 }
 
 export function register(on: On, options: PluginOptions): void {
+  const now = (): number => Date.now();
   const daemon = daemonOptions(options);
   /** Agent-only state; every session also starts its own monitor watch. */
   let session: AgentSession | undefined;
-  const callerGate: CallerGate = { daemon, caller: undefined, key: undefined };
+  const callerGate: CallerGate = { daemon, now, caller: undefined, key: undefined };
 
   on("session.start", async ($, event, next) => {
     const started = await next(event);
     const key = await $.env.get("ORCH_AGENT_ID");
     if (key !== undefined && key !== "") {
-      const agent: AgentSession = { key, daemon, isInteractive: event.isInteractive, asks: new Map(), launchEnv: await readOnlyLaunchEnv($), taken: new Set(), reports: Promise.resolve(), events: [], tokens: undefined, turns: 0, turnId: undefined, wakesLater: false };
+      const agent: AgentSession = { key, now, daemon, isInteractive: event.isInteractive, asks: new Map(), launchEnv: await readOnlyLaunchEnv($), taken: new Set(), reports: Promise.resolve(), events: [], tokens: undefined, turns: 0, turnId: undefined, wakesLater: false };
       agent.reports = reportStart($, agent);
       session = agent;
     }

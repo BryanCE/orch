@@ -8,6 +8,7 @@ import (
 	"slices"
 	"strconv"
 
+	"github.com/BryanCE/orch/packages/orch-go/internal/run"
 	"github.com/BryanCE/orch/packages/orch-go/internal/util"
 )
 
@@ -20,7 +21,7 @@ func parentPid(ctx context.Context, pid int) (int, bool) {
 			raw, ok = fields[1], true
 		}
 	} else {
-		raw, ok = util.PsField(ctx, pid, "ppid")
+		raw, ok = util.PsField(ctx, run.Exec, pid, "ppid")
 	}
 	parent, err := strconv.Atoi(raw)
 	return parent, ok && err == nil && parent > 0

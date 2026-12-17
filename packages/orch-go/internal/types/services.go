@@ -2,6 +2,7 @@ package types
 
 import (
 	"context"
+	"os/exec"
 	"time"
 
 	"github.com/BryanCE/orch/packages/orch-go/internal/orchd"
@@ -64,10 +65,11 @@ type SettingsManager interface {
 
 // Services is everything a process is composed from.
 type Services struct {
-	OrchDir  OrchDir         `json:"orchDir"`
-	Settings SettingsManager `json:"-"`
-	Logger   Logger          `json:"-"`
-	Host     Host            `json:"host"`
+	Start    func(context.Context, string, ...string) *exec.Cmd `json:"-"`
+	OrchDir  OrchDir                                            `json:"orchDir"`
+	Settings SettingsManager                                    `json:"-"`
+	Logger   Logger                                             `json:"-"`
+	Host     Host                                               `json:"host"`
 	// Now is the one clock of the process: CreateServices sets it at the root.
 	Now func() time.Time `json:"-"`
 	// Getenv and Environ are the process's environment, as the root's machine.Facts read it.
@@ -161,10 +163,11 @@ type DaemonContext struct {
 
 // DaemonClient is what a command needs to reach orchd.
 type DaemonClient struct {
-	OrchDir  OrchDir             `json:"orchDir"`
-	Settings SettingsManager     `json:"-"`
-	Logger   Logger              `json:"-"`
-	Now      func() time.Time    `json:"-"`
-	Getenv   func(string) string `json:"-"`
-	Environ  func() []string     `json:"-"`
+	Start    func(context.Context, string, ...string) *exec.Cmd `json:"-"`
+	OrchDir  OrchDir                                            `json:"orchDir"`
+	Settings SettingsManager                                    `json:"-"`
+	Logger   Logger                                             `json:"-"`
+	Now      func() time.Time                                   `json:"-"`
+	Getenv   func(string) string                                `json:"-"`
+	Environ  func() []string                                    `json:"-"`
 }

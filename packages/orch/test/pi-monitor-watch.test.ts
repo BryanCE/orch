@@ -25,7 +25,7 @@ function fakeShell(): { run: BashOperations["exec"]; write: (text: string) => vo
 function watchWith(shell: ReturnType<typeof fakeShell>, timeoutMs: number | null = null): { watch: Watch; events: string[][]; ends: WatchEnd[] } {
   const events: string[][] = [];
   const ends: WatchEnd[] = [];
-  const watch = new Watches(shell.run).start(
+  const watch = new Watches(shell.run, () => 1_700_000_000_000).start(
     { description: "test", command: "tail -f log", cwd: ".", timeoutMs },
     LIMITS,
     { onEvent: (_watch, lines) => events.push([...lines]), onEnd: (_watch, end) => ends.push(end) },

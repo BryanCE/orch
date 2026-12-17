@@ -3,6 +3,7 @@ package links
 import (
 	"context"
 	"encoding/json"
+	"errors"
 	"fmt"
 	"strings"
 
@@ -14,6 +15,9 @@ import (
 	"github.com/BryanCE/orch/packages/orch-go/internal/store"
 	"github.com/BryanCE/orch/packages/orch-go/internal/types"
 )
+
+// ErrTargetNotFound means a well-formed target names no agent.
+var ErrTargetNotFound = errors.New("control target does not resolve to a presence identity")
 
 // NormalizeControlTarget resolves any spelling of a target to the one canonical identity key.
 func NormalizeControlTarget(ctx context.Context, thisHost hosts.Here, db *store.Store, book *presence.Book, target string) (string, error) {
@@ -47,7 +51,7 @@ func NormalizeControlTarget(ctx context.Context, thisHost hosts.Here, db *store.
 	if len(keys) > 1 {
 		return "", fmt.Errorf("control target %s is ambiguous: %s", target, strings.Join(keys, ", "))
 	}
-	return "", fmt.Errorf("control target %s does not resolve to a presence identity", target)
+	return "", fmt.Errorf("control target %s does not resolve to a presence identity: %w", target, ErrTargetNotFound)
 }
 
 // matchingAgentViews keeps the views the target names by agent name, or by handle when the handle's agent

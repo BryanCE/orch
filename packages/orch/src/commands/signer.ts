@@ -22,7 +22,7 @@ function keyed(signing: SigningView | null): GuardSigner | null {
 function forgetReplaced(services: DaemonClient, before: GuardSigner | null, after: GuardSigner | null): void {
   if (before !== null && (after === null || after.kind !== before.kind || after.keyName !== before.keyName)) {
     try {
-      runGuard(services.orchDir, "forget", before);
+      runGuard(services.orchDir, "forget", before, services.machine.getenv, services.machine.environ);
     } catch (error: unknown) {
       services.logger.warn("signer.old-key-retained", { kind: before.kind, keyName: before.keyName, error: errorMessage(error) });
     }
@@ -32,7 +32,7 @@ function forgetReplaced(services: DaemonClient, before: GuardSigner | null, afte
 /** Approve grant `id` with the signer's signature over orchd's challenge. Returns when it expires. */
 export async function signGrant(services: DaemonClient, id: string): Promise<number> {
   const challenge = await callDaemon(services, "grant-challenge", { target: id });
-  const signature = runGuard(services.orchDir, "sign", challenge.signer, JSON.stringify({ nonce: challenge.nonce, action: challenge.action }));
+  const signature = runGuard(services.orchDir, "sign", challenge.signer, services.machine.getenv, services.machine.environ, JSON.stringify({ nonce: challenge.nonce, action: challenge.action }));
   return (await callDaemon(services, "grant-signed", { target: id, nonce: challenge.nonce, signature })).expiresAt;
 }
 
@@ -52,7 +52,7 @@ export async function setSigner(services: DaemonClient, to: SigningChoice): Prom
   }
   if (step.state === "ready" && to !== "orch") {
     process.stdout.write(`\nSetting up the ${to} signer.\n`);
-    const key = ENROLLED_KEY.parse(JSON.parse(runGuard(services.orchDir, "enroll", { kind: to, keyName: step.keyName })));
+    const key = ENROLLED_KEY.parse(JSON.parse(runGuard(services.orchDir, "enroll", { kind: to, keyName: step.keyName }, services.machine.getenv, services.machine.environ)));
     step = await callDaemon(services, "grant-signer-set", { to, key });
   }
   if (step.state !== "set") throw new Error("orchd did not set the signer: run it again.");

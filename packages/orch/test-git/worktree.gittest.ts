@@ -17,7 +17,7 @@ import { createAgentWorktree, discardFreshWorktree, listAgentWorktrees } from ".
 import { checkedOutBranch } from "../src/worktrees/repository.ts";
 import { worktreeProvider } from "../src/worktrees/registry.ts";
 import { SETTINGS_DEFAULTS } from "../src/settings/schema.ts";
-import type { WorktreeConfig, WorktreeProviderId } from "../src/types/worktree.ts";
+import type { WorktreeConfig, WorktreeProvider, WorktreeProviderId } from "../src/types/worktree.ts";
 import type { OrchDir } from "../src/types/core.ts";
 import type { RpcServer } from "../src/types/daemon.ts";
 import { seedAgent, seedOperator } from "../test/helpers/agent.ts";
@@ -74,8 +74,11 @@ function worktrunkConfigured(repo: string): void {
 }
 
 describe.each<WorktreeProviderId>(["git", "worktrunk"])("agent worktrees through %s, inside a throwaway repository", (provider) => {
+  /** The tool under test, found through this machine's own environment. */
+  const tool = (): WorktreeProvider => worktreeProvider(provider, CONFIG, (name) => process.env[name]);
+
   function worktreeOf(repo: string) {
-    return createAgentWorktree({ provider, config: CONFIG }, repo, "alpha").worktree;
+    return createAgentWorktree({ provider: tool(), config: CONFIG }, repo, "alpha").worktree;
   }
 
   function fixture(prefix: string): string {
@@ -102,7 +105,7 @@ describe.each<WorktreeProviderId>(["git", "worktrunk"])("agent worktrees through
     expect(checkedOutBranch(worktree.path)).toBe("orch/alpha");
     expect(branches(repo)).toContain("orch/alpha");
 
-    discardFreshWorktree(worktree, CONFIG, (message) => { throw new Error(message); });
+    discardFreshWorktree(worktree, tool(), (message) => { throw new Error(message); });
     expect(listAgentWorktrees(repo, CONFIG.branch_prefix)).toEqual([]);
     expect(holds(worktree)).toBe(false);
     expect(branches(repo)).toEqual(["main"]);
@@ -112,7 +115,7 @@ describe.each<WorktreeProviderId>(["git", "worktrunk"])("agent worktrees through
     const repo = fixture("orch-worktree-subdir-");
     mkdirSync(join(repo, "pkg"));
     commitFile(repo, "pkg/file.txt", "tracked\n", "pkg");
-    const { cwd, worktree } = createAgentWorktree({ provider, config: CONFIG }, join(repo, "pkg"), "alpha");
+    const { cwd, worktree } = createAgentWorktree({ provider: tool(), config: CONFIG }, join(repo, "pkg"), "alpha");
     expect(cwd).toBe(join(worktree.path, "pkg"));
     expect(existsSync(join(cwd, "file.txt"))).toBe(true);
   });
@@ -136,7 +139,7 @@ describe.each<WorktreeProviderId>(["git", "worktrunk"])("agent worktrees through
   test("a leftover branch is refused with what to do about it", () => {
     const repo = fixture("orch-worktree-leftover-");
     worktreeOf(repo);
-    expect(() => createAgentWorktree({ provider, config: CONFIG }, repo, "alpha")).toThrow("orch clean --worktrees");
+    expect(() => createAgentWorktree({ provider: tool(), config: CONFIG }, repo, "alpha")).toThrow("orch clean --worktrees");
   });
 
   test("a landing reaches the base it forked from, whatever the root has checked out", () => {
@@ -146,9 +149,9 @@ describe.each<WorktreeProviderId>(["git", "worktrunk"])("agent worktrees through
     commitFile(worktree.path, "work.txt", "done\n", "work");
     git(repo, "checkout", "-q", "main");
 
-    const tool = worktreeProvider(provider, CONFIG);
-    tool.land({ root: repo, worktree: worktree.path, branch: worktree.branch, base: worktree.base });
-    tool.remove({ root: repo, worktree: worktree.path, branch: worktree.branch, discard: true });
+    const landing = tool();
+    landing.land({ root: repo, worktree: worktree.path, branch: worktree.branch, base: worktree.base });
+    landing.remove({ root: repo, worktree: worktree.path, branch: worktree.branch, discard: true });
 
     expect(git(repo, "log", "-1", "--format=%s", "feature")).toBe("work");
     expect(holds(worktree)).toBe(false);
@@ -164,7 +167,7 @@ describe.each<WorktreeProviderId>(["git", "worktrunk"])("agent worktrees through
     const agentHead = git(worktree.path, "rev-parse", "HEAD");
     const baseHead = git(repo, "rev-parse", "main");
 
-    expect(() => worktreeProvider(provider, CONFIG).land({ root: repo, worktree: worktree.path, branch: worktree.branch, base: worktree.base })).toThrow("left untouched");
+    expect(() => tool().land({ root: repo, worktree: worktree.path, branch: worktree.branch, base: worktree.base })).toThrow("left untouched");
     expect(git(worktree.path, "rev-parse", "HEAD")).toBe(agentHead);
     expect(git(repo, "rev-parse", "main")).toBe(baseHead);
     expect(git(worktree.path, "status", "--porcelain")).toBe("");

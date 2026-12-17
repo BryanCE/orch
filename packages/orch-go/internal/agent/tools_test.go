@@ -74,6 +74,7 @@ func TestRegisterAgentToolsOrchAsk(t *testing.T) {
 	var notified []orchd.NotifyRequest
 	if err := agent.RegisterAgentTools(harness, presence, types.AgentToolsOptions{
 		Daemon:   daemon,
+		Getenv:   func(string) string { return "" },
 		Identity: identity,
 		Notify:   func(notification orchd.NotifyRequest) { notified = append(notified, notification) },
 	}, nil); err != nil {
@@ -109,7 +110,7 @@ func TestToolExecutionStartRecordsWrites(t *testing.T) {
 	harness := newAgentToolsHarness()
 	identity := types.HarnessIdentity{AgentID: "agent"}
 	presence := agent.CreateAgentPresence(context.Background(), agent.NewPresenceOptions(identity, &agentToolsDaemonFake{}, logtest.Discard{}))
-	if err := agent.RegisterAgentTools(harness, presence, types.AgentToolsOptions{Daemon: &agentToolsDaemonFake{}, Identity: identity}, nil); err != nil {
+	if err := agent.RegisterAgentTools(harness, presence, types.AgentToolsOptions{Daemon: &agentToolsDaemonFake{}, Getenv: func(string) string { return "" }, Identity: identity}, nil); err != nil {
 		t.Fatal(err)
 	}
 	handler, ok := harness.handlers["tool_execution_start"]

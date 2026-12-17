@@ -6,12 +6,12 @@ import type { AcpRole } from "../../types/adapter.ts";
 import type { HeldSessionDriver } from "../../types/held-session.ts";
 
 /** Drive a harness through its ACP binding. */
-export function acpDriver(acp: AcpRole): HeldSessionDriver {
+export function acpDriver(acp: AcpRole, environ: () => Readonly<Record<string, string | undefined>>): HeldSessionDriver {
   return {
     sharesSessions: acp.sharesSessions,
     terminal: null,
     connect(opts, env, context) {
-      const child = context.pipes.spawn({ argv: acp.argv(opts), cwd: opts.cwd ?? process.cwd(), env: definedEnv({ ...process.env, ...env, ...acp.env(opts) }) });
+      const child = context.pipes.spawn({ argv: acp.argv(opts), cwd: opts.cwd ?? process.cwd(), env: definedEnv({ ...environ(), ...env, ...acp.env(opts) }) });
       let released = false;
       return Promise.resolve({
         process: {
@@ -51,11 +51,11 @@ export function acpDriver(acp: AcpRole): HeldSessionDriver {
       });
     },
     async reopens(pipes, settings) {
-      const offered = await probeBinding(pipes, acp, settings.timeouts.acp_probe_ms).catch(() => null);
+      const offered = await probeBinding(pipes, acp, settings.timeouts.acp_probe_ms, environ).catch(() => null);
       return offered !== null && (offered.load || offered.resume);
     },
     async probe(context) {
-      const answer = await probeBinding(context.pipes, acp, context.settings().timeouts.acp_probe_ms);
+      const answer = await probeBinding(context.pipes, acp, context.settings().timeouts.acp_probe_ms, environ);
       return { name: answer.name ?? acp.argv({}).join(" "), version: answer.version ?? `ACP protocol ${String(answer.protocolVersion)}` };
     },
   };

@@ -13,7 +13,6 @@ import (
 	"runtime/debug"
 	"strings"
 	"sync"
-	"time"
 
 	"github.com/BryanCE/orch/packages/orch-go/internal/buildstamp"
 	"github.com/BryanCE/orch/packages/orch-go/internal/js"
@@ -239,13 +238,6 @@ func ErrorTrace(err error) string {
 
 // Collapse replaces whitespace runs with one space and trims the result.
 func Collapse(value string) string { return strings.Join(js.Fields(value), " ") }
-
-// Sleep waits for ms milliseconds.
-func Sleep(ms float64) {
-	if ms > 0 {
-		time.Sleep(time.Duration(ms * float64(time.Millisecond)))
-	}
-}
 
 // MapWithLimit runs work over every item with at most limit in flight; results keep item order.
 func MapWithLimit[T any, R any](ctxDone <-chan struct{}, items []T, limit int, work func(T) (R, error)) ([]R, error) {

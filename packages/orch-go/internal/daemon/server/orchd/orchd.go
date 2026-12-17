@@ -63,7 +63,7 @@ func warnOf(logger types.Logger, event string, err error) {
 
 // releaseOwnership lets go of this store's daemon lock and the machine registration.
 func releaseOwnership(ctx context.Context, directory types.OrchDir, probe processidentity.InstanceProbe, facts machine.Facts) error {
-	owner := server.NewDaemonOwner(probe, facts)
+	owner := server.NewDaemonOwner(ctx, probe, facts, facts.Start)
 	lockErr := server.ReleaseDaemonLock(directory)
 	registrationErr := owner.ReleaseRegistration(ctx)
 	return errors.Join(lockErr, registrationErr)
@@ -164,7 +164,7 @@ func modelChoicesOf(current *types.OrchSettings) (string, error) {
 func claimDaemonOwnership(ctx context.Context, state *server.DaemonState, facts machine.Facts) (bool, error) {
 	directory := state.Directory
 	answers := server.SocketAnswers(ctx, directory)
-	owner := server.NewDaemonOwner(state.Probe, facts)
+	owner := server.NewDaemonOwner(ctx, state.Probe, facts, facts.Start)
 	registration, err := owner.AcquireRegistration(ctx, directory)
 	if err != nil {
 		return false, err
@@ -302,7 +302,7 @@ func openDaemonRuntime(ctx context.Context, facts machine.Facts, reg *settings.R
 		return daemonRuntime{}, err
 	}
 	var probe processidentity.InstanceProbe = processidentity.OSProbe{}
-	db, err := store.OpenHandle(ctx, string(directory), storeBusyTimeout)
+	db, err := store.OpenHandle(ctx, string(directory), storeBusyTimeout, clock)
 	if err != nil {
 		return daemonRuntime{}, err
 	}
@@ -373,11 +373,12 @@ func buildDaemonState(ctx context.Context, facts machine.Facts, reg *settings.Re
 	book := presence.NewBook(db, directory, liveness, func(err error) {
 		daemonServices.Logger.Error("history.append-failed", orchlog.Text("error", err.Error()))
 	})
-	backends := registry.NewRegistry(ctx, thisHost, facts.Getenv, facts.Environ, clock, mathrand.Float64, book.Records(), held, processEnded, observeToolExec, daemonServices.Logger)
+	backends := registry.NewRegistry(ctx, thisHost, facts.Getenv, facts.Environ, facts.Start, clock, mathrand.Float64, book.Records(), held, processEnded, observeToolExec, daemonServices.Logger)
 
 	wake := server.CreateWakeSignal()
 	state = &server.DaemonState{
 		Boot:        rt.boot,
+		Start:       facts.Start,
 		Services:    daemonServices,
 		Registry:    reg,
 		Clock:       clock,

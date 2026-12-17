@@ -25,7 +25,7 @@ export function createServices(options: ServicesOptions): Services {
   const orchDir = options.orchDir ?? envOrchDir(options.machine.getenv);
   const settings = options.settings ?? fileSettingsManager(orchDir, options.machine.now);
   const logger = options.logger ?? createLogger({ file: logFile(orchDir), level: logLevelFor(options.machine.getenv, settings.effective()), proc: options.proc ?? "cli" });
-  const host = options.host ?? detectHost();
+  const host = options.host ?? detectHost(options.machine.getenv);
   return { machine: options.machine, orchDir, settings, logger, host };
 }
 

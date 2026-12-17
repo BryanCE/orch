@@ -99,7 +99,7 @@ describe("subscribeEvents reconnect", () => {
     const received: RpcEvent[] = [];
     try {
       server = await startRpcServer(orchDir, subscriptionHandlers(orchDir), { now: Date.now, logger: recordingLogger().logger });
-      subscription = subscribeEvents(orchDir, { timeoutMs: SETTINGS_DEFAULTS.daemon.request_timeout_ms, place: { seq: 0, log: eventLogId(orchDir) }, reconnectBaseMs: SETTINGS_DEFAULTS.daemon.reconnect_base_ms, reconnectCapMs: SETTINGS_DEFAULTS.daemon.reconnect_cap_ms }, (event) => received.push(event));
+      subscription = subscribeEvents(orchDir, { timeoutMs: SETTINGS_DEFAULTS.daemon.request_timeout_ms, place: { seq: 0, log: eventLogId(orchDir, Date.now()) }, reconnectBaseMs: SETTINGS_DEFAULTS.daemon.reconnect_base_ms, reconnectCapMs: SETTINGS_DEFAULTS.daemon.reconnect_cap_ms }, (event) => received.push(event));
       server.emit(transitionEvent({ key: "before-restart" }));
       await waitFor(() => received, 1);
       expect(received.map((event) => event.key)).toEqual(["before-restart"]);
@@ -131,7 +131,7 @@ describe("subscribeEvents reconnect", () => {
     const received: RpcEvent[] = [];
     try {
       server = await startRpcServer(orchDir, subscriptionHandlers(orchDir), { now: Date.now, logger: recordingLogger().logger });
-      const subscription = subscribeEvents(orchDir, { timeoutMs: SETTINGS_DEFAULTS.daemon.request_timeout_ms, place: { seq: 0, log: eventLogId(orchDir) }, reconnectBaseMs: SETTINGS_DEFAULTS.daemon.reconnect_base_ms, reconnectCapMs: SETTINGS_DEFAULTS.daemon.reconnect_cap_ms }, (event) => received.push(event));
+      const subscription = subscribeEvents(orchDir, { timeoutMs: SETTINGS_DEFAULTS.daemon.request_timeout_ms, place: { seq: 0, log: eventLogId(orchDir, Date.now()) }, reconnectBaseMs: SETTINGS_DEFAULTS.daemon.reconnect_base_ms, reconnectCapMs: SETTINGS_DEFAULTS.daemon.reconnect_cap_ms }, (event) => received.push(event));
       server.emit(transitionEvent({ key: "one" }));
       await waitFor(() => received, 1);
 

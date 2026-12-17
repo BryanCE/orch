@@ -28,15 +28,21 @@ func TestDeliveryAck(t *testing.T) {
 	}
 }
 
-func TestTextWriteOf(t *testing.T) {
-	if write := handlers.XTextWriteOf(json.RawMessage(`{"action":"dispatch","text":"go"}`)); write == nil || write.Text != "go" {
-		t.Fatalf("a dispatch is a text write, got %v", write)
+func TestTextWriteDecodeRequiresText(t *testing.T) {
+	payload, err := types.DecodeOutboxPayload([]byte(`{"action":"dispatch"}`))
+	if err == nil || payload != nil {
+		t.Fatalf("dispatch without text must be rejected, got %v, %v", payload, err)
 	}
-	if write := handlers.XTextWriteOf(json.RawMessage(`{"action":"abort"}`)); write != nil {
-		t.Fatalf("an abort carries no text, got %v", write)
+}
+
+func TestTextWriteDecodeUsesTypedPayload(t *testing.T) {
+	payload, err := types.DecodeOutboxPayload([]byte(`{"action":"dispatch","text":"go"}`))
+	if err != nil {
+		t.Fatal(err)
 	}
-	if write := handlers.XTextWriteOf(json.RawMessage(`not json`)); write != nil {
-		t.Fatalf("malformed payload must be refused, got %v", write)
+	write, ok := payload.(types.DispatchPayload)
+	if !ok || write.Text != "go" {
+		t.Fatalf("dispatch payload: %#v", payload)
 	}
 }
 
@@ -52,7 +58,7 @@ func TestUsesSessionStream(t *testing.T) {
 }
 
 func TestMessageHeaderWorkerPeerToolsWording(t *testing.T) {
-	row := handlers.XTextPayload{Action: "message", Sender: "lead", From: "id-1", Text: "hi"}
+	row := handlers.XTextWrite{Action: "message", Sender: "lead", From: "id-1", Text: "hi"}
 	stream, text, err := writeFormsPlain(row)
 	if err != nil || stream.Text != "hi" || text != "hi" {
 		t.Fatalf("a non-message write has no header, got %v %q %v", stream, text, err)
@@ -60,7 +66,7 @@ func TestMessageHeaderWorkerPeerToolsWording(t *testing.T) {
 }
 
 // writeFormsPlain is writeForms for a write that needs no store: a task.
-func writeFormsPlain(row handlers.XTextPayload) (handlers.XSessionMail, string, error) {
+func writeFormsPlain(row handlers.XTextWrite) (handlers.XSessionMail, string, error) {
 	row.Action = "dispatch"
 	return handlers.XWriteForms(context.Background(), nil, row, "target", false, false)
 }

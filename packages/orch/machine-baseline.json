@@ -1,24 +1,6 @@
 {
-  "packages/orch/extensions/claude/hooks.ts": {
-    "Date.now": 5
-  },
   "packages/orch/extensions/claude/mod.ts": {
-    "Date.now": 8
-  },
-  "packages/orch/extensions/codex/index.ts": {
     "Date.now": 1
-  },
-  "packages/orch/extensions/pi/monitor/watch.ts": {
-    "Date.now": 1
-  },
-  "packages/orch/extensions/pi/seat/domain.ts": {
-    "Date.now": 1
-  },
-  "packages/orch/extensions/pi/seat/manager.ts": {
-    "Date.now": 1
-  },
-  "packages/orch/src/adapters/opencode-server.ts": {
-    "process.env": 1
   },
   "packages/orch/src/backends/headless/index.ts": {
     "process.env": 1
@@ -46,55 +28,13 @@
   "packages/orch/src/backends/tmux/detect.ts": {
     "process.env": 2
   },
-  "packages/orch/src/daemon/client/process.ts": {
-    "process.env": 3
-  },
-  "packages/orch/src/daemon/client/runtime-files.ts": {
-    "process.env": 3
-  },
-  "packages/orch/src/daemon/server/acp-driver.ts": {
-    "process.env": 1
-  },
-  "packages/orch/src/daemon/server/acp-probe.ts": {
-    "process.env": 1
-  },
   "packages/orch/src/daemon/server/setup.ts": {
-    "process.env": 2
-  },
-  "packages/orch/src/grants/garm/binary.ts": {
-    "process.env": 2
-  },
-  "packages/orch/src/host.ts": {
     "process.env": 1
   },
   "packages/orch/src/hosts/identity.ts": {
     "hostname()": 2
   },
-  "packages/orch/src/notify/ding.ts": {
-    "process.env": 1
-  },
-  "packages/orch/src/notify/sinks.ts": {
-    "process.env": 1
-  },
-  "packages/orch/src/queue.ts": {
-    "Date.now": 1
-  },
-  "packages/orch/src/shared/home.ts": {
-    "process.env": 1
-  },
   "packages/orch/src/store/connection.ts": {
-    "process.env": 1
-  },
-  "packages/orch/src/store/spawn-registration.ts": {
-    "Date.now": 2
-  },
-  "packages/orch/src/store/store-identity.ts": {
-    "Date.now": 1
-  },
-  "packages/orch/src/util.ts": {
-    "process.env": 3
-  },
-  "packages/orch/src/worktrees/worktrunk.ts": {
     "process.env": 1
   }
 }

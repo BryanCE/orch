@@ -3,12 +3,12 @@ package sinks
 import (
 	"context"
 	"os"
-	"os/exec"
 	"slices"
 	"strings"
 
 	"github.com/BryanCE/orch/packages/orch-go/internal/host"
 	"github.com/BryanCE/orch/packages/orch-go/internal/orchd"
+	"github.com/BryanCE/orch/packages/orch-go/internal/run"
 	"github.com/BryanCE/orch/packages/orch-go/internal/util"
 )
 
@@ -60,7 +60,7 @@ func SoundAvailable(getenv func(string) string) bool {
 
 // PlayDing makes one notification sound, using the first available tier and falling back to the terminal bell.
 // The error is the bell's, when no tier played and the bell could not ring.
-func PlayDing(ctx context.Context, getenv func(string) string, exists func(string) bool, run func(context.Context, string, ...string) ([]byte, error), bell func(string) error) (bool, error) {
+func PlayDing(ctx context.Context, getenv func(string) string, exists func(string) bool, runner run.Runner, bell func(string) error) (bool, error) {
 	current := tiersFor(host.HostOsCurrent())
 	sound := getenv("ORCH_DING_SOUND")
 	if sound == "" {
@@ -76,19 +76,11 @@ func PlayDing(ctx context.Context, getenv func(string) string, exists func(strin
 		if !util.BinaryOnPath(getenv, tier.bin, string(host.HostOsCurrent())) {
 			continue
 		}
-		if _, err := run(ctx, tier.bin, tier.args(sound)...); err == nil {
+		if _, err := runner(ctx, run.Command{Name: tier.bin, Args: tier.args(sound)}); err == nil {
 			return true, nil
 		}
 	}
 	return false, bell(current.ttyDevice)
-}
-
-// ExecSoundRunner runs a sound player without forwarding its output.
-func ExecSoundRunner(ctx context.Context, name string, args ...string) ([]byte, error) {
-	command := exec.CommandContext(ctx, name, args...)
-	command.Stdout = nil
-	command.Stderr = nil
-	return command.Output()
 }
 
 // ExistingSoundFile reports whether the named sound file exists.

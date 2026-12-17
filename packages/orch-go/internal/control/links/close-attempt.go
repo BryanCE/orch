@@ -65,13 +65,13 @@ type ExitTiming struct {
 func processRemains(ctx context.Context, role types.ProcessRole[types.BackendHandle], recorded types.LocalProcess, timing ExitTiming) (bool, error) {
 	attempts := max(int64(1), (timing.CloseExitMs+timing.ExitPollMs-1)/timing.ExitPollMs)
 	policy := types.RetryPolicy{Attempts: attempts, DelayMs: timing.ExitPollMs, Backoff: 1, Retryable: retry.EachError}
-	result, err := retry.RetryingSync("await closed process", func() (bool, error) {
+	result, err := retry.RetryingSync(ctx, "await closed process", func() (bool, error) {
 		state, err := role.State(ctx, recorded)
 		if err != nil {
 			return false, err
 		}
 		return state != types.ProcessStateAlive, nil
-	}, policy, retry.Options[bool]{RetryOnResult: func(exited bool) bool { return !exited }})
+	}, retry.NewPolicy(policy), retry.Options[bool]{RetryOnResult: func(exited bool) bool { return !exited }})
 	return !result, err
 }
 

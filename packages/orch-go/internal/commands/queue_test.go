@@ -3,6 +3,7 @@ package commands_test
 import (
 	"strings"
 	"testing"
+	"time"
 
 	"github.com/BryanCE/orch/packages/orch-go/internal/commands"
 
@@ -13,12 +14,12 @@ import (
 
 func TestRenderQueueTasks(t *testing.T) {
 	out, writer := captureStdout(t)
-	commands.RenderQueueTasks(writer, nil)
+	commands.RenderQueueTasks(writer, nil, time.Time{})
 	if out.String() != "No queue tasks.\n" {
 		t.Fatalf("got %q", out.String())
 	}
 	out.Reset()
-	commands.RenderQueueTasks(writer, []types.TaskRec{{Id: "t1", Text: "do it"}})
+	commands.RenderQueueTasks(writer, []types.TaskRec{{Id: "t1", Text: "do it"}}, time.Time{})
 	lines := strings.Split(strings.TrimSuffix(out.String(), "\n"), "\n")
 	if len(lines) != 3 || !strings.HasPrefix(lines[0], "ID") || !strings.Contains(lines[2], "t1") || !strings.Contains(lines[2], "do it") {
 		t.Fatalf("got %q", out.String())

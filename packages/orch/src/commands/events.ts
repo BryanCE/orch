@@ -29,7 +29,7 @@ import { isAgentState } from "../agent-state.ts";
 export interface EventsTransport {
   /** Settles when the stream is finished: `--once` matched, or close() was called. */
   readonly done: Promise<void>;
-  close(): void;
+  close(): void | Promise<void>;
 }
 
 function looksLikePaneKey(key: string): boolean {
@@ -114,8 +114,8 @@ async function streamEvents(services: Services, verb: StreamVerb, options: Event
     startTransport: () => startEventsTransport(context, services, verb),
     ownedAgents: () => ownedAgentCount(scope, fleet.views),
   });
-  process.on("SIGINT", () => { transport.close(); });
-  process.on("SIGTERM", () => { transport.close(); });
+  process.on("SIGINT", () => { void transport.close(); });
+  process.on("SIGTERM", () => { void transport.close(); });
   await transport.done;
 }
 
@@ -313,13 +313,16 @@ export function startEventsTransport(context: EventsContext, services: DaemonCli
   });
   let closed = false;
   let subscription: ReturnType<typeof subscribeEvents> | undefined;
+  const requests: Promise<unknown>[] = [];
+  let closing: Promise<void> | undefined;
   const transport: EventsTransport = {
     done,
     close: () => {
-      if (closed) return;
+      if (closing !== undefined) return closing;
       closed = true;
       subscription?.close();
-      resolveDone?.();
+      closing = Promise.allSettled(requests).then(() => { resolveDone?.(); });
+      return closing;
     },
   };
   const daemonSettings = services.settings.effective().daemon;
@@ -340,32 +343,35 @@ export function startEventsTransport(context: EventsContext, services: DaemonCli
         reconnectCapMs: daemonSettings.reconnect_cap_ms,
       },
       (value, streamSeq) => {
+        if (closed) return;
         const parsed = NOTIFY_EVENT.safeParse(value);
         if (!parsed.success || !context.accepts(parsed.data)) return;
-        if (context.emit(parsed.data, streamSeq) && context.options.once) transport.close();
+        if (context.emit(parsed.data, streamSeq) && context.options.once) void transport.close();
       },
       (refusal) => {
         process.stdout.write(`${refusal}\n`);
-        transport.close();
+        void transport.close();
       },
     );
   };
   const sinceSeq = context.options.sinceSeq;
   if (sinceSeq === undefined) openSubscription();
-  else void rpcCall(services.orchDir, "subscribe-events", {}, timeoutMs)
-    .then(({ place }) => openSubscription({ ...place, seq: sinceSeq }))
-    .catch(() => openSubscription());
-  void pending.then((value) => {
+  else requests.push(rpcCall(services.orchDir, "subscribe-events", {}, timeoutMs)
+    .then(({ place }) => { if (!closed) openSubscription({ ...place, seq: sinceSeq }); })
+    .catch(() => { if (!closed) openSubscription(); }));
+  requests.push(pending.then((value) => {
+    if (closed) return;
     for (const question of value.questions) {
+      if (closed) break;
       const event = pendingQuestionEvent(question);
       if (!context.accepts(event)) continue;
       if (context.emit(event, 0) && context.options.once) {
-        transport.close();
+        void transport.close();
         break;
       }
     }
   }).catch(() => {
     // The live subscription remains authoritative if the snapshot RPC is unavailable.
-  });
+  }));
   return transport;
 }

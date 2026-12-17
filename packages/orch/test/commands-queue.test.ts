@@ -48,5 +48,5 @@ describe("commands/queue", () => {
       expect(() => cancelTask(dir, "missing", "orch", Date.now())).toThrow("Unknown queue task");
     } finally { closeAllStores(); removeTempDir(dir); }
   });
-  test("renders empty queues without throwing", () => renderQueueTasks([]));
+  test("renders empty queues without throwing", () => renderQueueTasks([], 0));
 });

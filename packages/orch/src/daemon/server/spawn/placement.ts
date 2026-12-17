@@ -165,6 +165,7 @@ async function registerSpawnedTabAgent(services: DaemonContext, spec: TabSpawnSp
     worker: spec.launch.worker,
     lane: spec.lane ?? undefined,
     process,
+    now: services.machine.now(),
   });
   agentWaiters.changed(key);
   return { key, handle: String(handle), name: spec.name, cwd: spec.cwd, branch: spec.worktree?.branch ?? null };
@@ -218,7 +219,7 @@ export function prepareWorkspace(from: string, intent: WorktreeIntent | null, na
 /** Take back a worktree whose agent never came up, so a retry can use the name. */
 export function discardUnusedWorkspace(logger: Logger, intent: WorktreeIntent | null, worktree: AgentWorktree | undefined): void {
   if (intent === null || worktree === undefined) return;
-  discardFreshWorktree(worktree, intent.config, (message) => { logger.warn("spawn.worktree-discard-failed", { message }); });
+  discardFreshWorktree(worktree, intent.provider, (message) => { logger.warn("spawn.worktree-discard-failed", { message }); });
 }
 
 /** Tile one of this launch's named agents, in its own worktree when asked, on the policy its

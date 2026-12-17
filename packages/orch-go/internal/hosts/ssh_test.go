@@ -1,9 +1,11 @@
 package hosts_test
 
 import (
+	"context"
 	"encoding/json"
 	"io"
 	"os"
+	"os/exec"
 	"slices"
 	"testing"
 
@@ -34,7 +36,7 @@ func TestSpawnRemoteOrchStartsTheSshCommandWithItsPipesHeld(t *testing.T) {
 	t.Setenv(fakeSshEnv, "1")
 	orchDir, host := types.OrchDir("/tmp/orch"), orchd.Host{Dest: "agent@example.test"}
 	links := hosts.LinkSshSettings{SshCommand: os.Args[0], ConnectTimeoutS: 10, KeepaliveIntervalS: 15, KeepaliveCount: 3}
-	remote, err := hosts.SpawnRemoteOrch(orchDir, host, links, []string{"host", "serve"})
+	remote, err := hosts.SpawnRemoteOrch(exec.CommandContext, orchDir, host, links, []string{"host", "serve"})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -73,7 +75,9 @@ func TestSpawnRemoteOrchStartsTheSshCommandWithItsPipesHeld(t *testing.T) {
 
 func TestSpawnRemoteOrchRefusesAFarCommandThatIsNotPlainWords(t *testing.T) {
 	links := hosts.LinkSshSettings{SshCommand: os.Args[0]}
-	if _, err := hosts.SpawnRemoteOrch(types.OrchDir("/tmp/orch"), orchd.Host{Dest: "agent@example.test"}, links, []string{"host; rm"}); err == nil {
+	if _, err := hosts.SpawnRemoteOrch(func(ctx context.Context, name string, args ...string) *exec.Cmd {
+		return exec.CommandContext(ctx, name, args...)
+	}, types.OrchDir("/tmp/orch"), orchd.Host{Dest: "agent@example.test"}, links, []string{"host; rm"}); err == nil {
 		t.Fatal("a far command with shell syntax started ssh")
 	}
 }

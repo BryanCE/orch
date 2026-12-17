@@ -33,7 +33,7 @@ func ContextOf(state *server.DaemonState, project string, socket orchd.Optional[
 		Project:          project,
 		Socket:           socket,
 		Pipes:            state.Pipes,
-		Binding:          newPipesBindingProbe(state.Pipes),
+		Binding:          newPipesBindingProbe(state.Pipes, state.Environ),
 		Client:           http.DefaultClient,
 		Store:            db,
 		Presence:         state.Presence,

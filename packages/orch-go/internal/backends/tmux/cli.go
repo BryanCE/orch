@@ -11,7 +11,6 @@ import (
 	"github.com/BryanCE/orch/packages/orch-go/internal/orchd"
 	"github.com/BryanCE/orch/packages/orch-go/internal/run"
 	"github.com/BryanCE/orch/packages/orch-go/internal/types"
-	"github.com/BryanCE/orch/packages/orch-go/internal/util"
 )
 
 // windowID is a tmux window id.
@@ -57,7 +56,7 @@ func noServerDetail(detail string) bool {
 // execTmux runs tmux and lets a failure return as an error.
 func execTmux(ctx context.Context, runner run.Runner, observe func(types.ToolExecRecord), now func() time.Time, args []string) (string, error) {
 	policy := backends.RetryPolicyFor(func(err error) bool { return !noTmuxServer(err) })
-	stdout, err := backends.RunTool("tmux", args, policy, backends.PlexerExecOptions(backends.PlexerCommandMs), backends.RunnerExec(ctx, runner), observe, now, util.Sleep)
+	stdout, err := backends.RunTool(ctx, "tmux", args, policy, backends.PlexerExecOptions(backends.PlexerCommandMs), backends.RunnerExec(ctx, runner), observe, now)
 	if err != nil {
 		return "", err
 	}

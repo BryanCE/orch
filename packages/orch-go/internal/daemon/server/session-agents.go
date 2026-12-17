@@ -24,7 +24,7 @@ import (
 
 // SessionDriver is the driver a harness runs on in form, or nil when the form's session is not orchd's or
 // the harness declares no role for it.
-func SessionDriver(adapter types.AgentAdapter, form types.FormId) types.HeldSessionDriver {
+func SessionDriver(adapter types.AgentAdapter, form types.FormId, environ func() []string) types.HeldSessionDriver {
 	if types.FormSessionOwner(form) != "orchd" {
 		return nil
 	}
@@ -33,7 +33,7 @@ func SessionDriver(adapter types.AgentAdapter, form types.FormId) types.HeldSess
 	case types.FormIdTui, types.FormIdOneshot:
 	case types.FormIdAcp:
 		if adapter.Acp != nil {
-			driver = newAcpDriver(adapter.Acp)
+			driver = newAcpDriver(adapter.Acp, environ)
 		}
 	case types.FormIdServer:
 		driver = adapter.Server
@@ -42,8 +42,8 @@ func SessionDriver(adapter types.AgentAdapter, form types.FormId) types.HeldSess
 }
 
 // requireSessionDriver is the driver a harness runs on in form; it fails when the harness has none.
-func requireSessionDriver(adapter types.AgentAdapter, form types.FormId) (types.HeldSessionDriver, error) {
-	driver := SessionDriver(adapter, form)
+func requireSessionDriver(adapter types.AgentAdapter, form types.FormId, environ func() []string) (types.HeldSessionDriver, error) {
+	driver := SessionDriver(adapter, form, environ)
 	if driver == nil {
 		return nil, fmt.Errorf("harness %s has no %s form", adapter.Id, form)
 	}
@@ -156,7 +156,9 @@ func sessionContext(state *DaemonState, key string) (types.SessionOpenContext, e
 			current, _ := state.Services.Settings.Current()
 			return current
 		},
-		Pipes: state.Pipes,
+		Pipes:   state.Pipes,
+		Environ: state.Environ,
+		Now:     state.Clock,
 	}, nil
 }
 
@@ -373,7 +375,7 @@ func reportAttached(ctx context.Context, state *DaemonState, key string, link ty
 // it opens that one. A load that replays the whole conversation sets the session log aside and writes it
 // anew; a load that fails puts it back. recording says whether the agent is new or exists.
 func StartSessionAgent(ctx context.Context, state *DaemonState, adapter types.AgentAdapter, opts types.BackendSpawnOpts, sessionID orchd.Optional[string], recording held.HeldRecording) (backends.LaunchedAgent, error) {
-	driver, err := requireSessionDriver(adapter, opts.Form)
+	driver, err := requireSessionDriver(adapter, opts.Form, state.Environ)
 	if err != nil {
 		return backends.LaunchedAgent{}, err
 	}

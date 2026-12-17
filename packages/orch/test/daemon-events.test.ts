@@ -123,11 +123,11 @@ describe("daemon presence events", () => {
     seedAgent(orchDir, key);
     await report(orchDir, key, { state: "working" }, () => { /* seed */ });
     const server = await startRpcServer(orchDir, stubRpcHandlers({
-      "subscribe-events": () => ({ subscribed: true, place: { seq: 0, log: eventLogId(orchDir) } }),
+      "subscribe-events": () => ({ subscribed: true, place: { seq: 0, log: eventLogId(orchDir, Date.now()) } }),
     }), { now: Date.now, logger: recordingLogger().logger });
     servers.push(server);
     const received: unknown[] = [];
-    const subscription = subscribeEvents(orchDir, { timeoutMs: SETTINGS_DEFAULTS.daemon.request_timeout_ms, reconnectBaseMs: SETTINGS_DEFAULTS.daemon.reconnect_base_ms, reconnectCapMs: SETTINGS_DEFAULTS.daemon.reconnect_cap_ms, place: { seq: 0, log: eventLogId(orchDir) } }, (event) => received.push(event));
+    const subscription = subscribeEvents(orchDir, { timeoutMs: SETTINGS_DEFAULTS.daemon.request_timeout_ms, reconnectBaseMs: SETTINGS_DEFAULTS.daemon.reconnect_base_ms, reconnectCapMs: SETTINGS_DEFAULTS.daemon.reconnect_cap_ms, place: { seq: 0, log: eventLogId(orchDir, Date.now()) } }, (event) => received.push(event));
     await report(orchDir, key, { state: "idle" }, (event) => server.emit(event));
     await until("the event", () => received.some((event) => eventState(event) === "idle"));
     subscription.close();
@@ -569,6 +569,20 @@ describe("daemon presence events", () => {
     await report(orchDir, key, { state: "asking", blockedMessage: "Need input" }, publish);
     await until("the event", () => stringProperty(jsonValue(output), "newState") === "asking");
     expect(stringProperty(jsonValue(output), "title")).toStartWith("ASKING");
+  });
+
+  test("liveness re-arms after a failed pass and logs the failure", async () => {
+    const { logger, records } = recordingLogger();
+    let attempts = 0;
+    const tick = startLivenessTick(tempOrchDir(), () => 2, () => undefined, logger, () => {
+      attempts += 1;
+      if (attempts === 1) throw new Error("reap failed");
+      return 0;
+    }, Date.now);
+    await until("the next liveness pass", () => records.some((record) => record.event === "tick.liveness"));
+    tick.stop();
+    expect(attempts).toBeGreaterThanOrEqual(2);
+    expect(records.some((record) => record.event === "tick.liveness.failed" && record.fields?.error === "reap failed")).toBe(true);
   });
 
   test("liveness announces a dead process as exited, then reaps its rows", async () => {

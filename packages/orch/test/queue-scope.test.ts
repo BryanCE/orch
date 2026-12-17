@@ -14,6 +14,7 @@ import {
   reapTask,
   takeOnTask,
 } from "../src/queue.ts";
+import { taskIsStale } from "../src/protocol/shapes/queue.ts";
 import { closeAllStores, orm } from "../src/store/connection.ts";
 import { attemptsOf, enqueueTask } from "../src/store/task-rows.ts";
 import { removeTempDir, tempOrchDir } from "./helpers/tempdir.ts";
@@ -108,7 +109,8 @@ describe("queue scope invariants", () => {
     const task = addTask(dir, Date.now(), "old but claimable", {}, "x");
     orm(dir).run(sql`UPDATE tasks SET created_at=${Date.now() - 3 * 24 * 60 * 60 * 1000} WHERE id=${task.id}`);
     const listed = listTasks(dir);
-    expect(listed[0]).toMatchObject({ id: task.id, state: "queued", stale: true });
+    expect(listed[0]).toMatchObject({ id: task.id, state: "queued" });
+    expect(taskIsStale(listed[0]!, Date.now())).toBe(true);
     expect(() => reapTask(dir, task.id, "x")).toThrow(/unrunnable/);
     expect(row(orm(dir), sql`SELECT id FROM tasks WHERE id=${task.id}`)).not.toBeUndefined();
   });

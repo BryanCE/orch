@@ -29,6 +29,8 @@ type pendingBridgeRequest struct {
 // daemonLink is the running agent's connection to orchd. It knows no plexer and no store.
 type daemonLink struct {
 	mu           sync.Mutex
+	getenv       func(string) string
+	environ      func() []string
 	orchDir      types.OrchDir
 	settings     types.SettingsManager
 	acked        map[string]struct{}
@@ -54,9 +56,11 @@ type daemonLink struct {
 }
 
 // CreateDaemonLink creates the agent's link to orchd.
-func CreateDaemonLink(orchDir types.OrchDir, settings types.SettingsManager, logger types.Logger) *daemonLink {
+func CreateDaemonLink(orchDir types.OrchDir, settings types.SettingsManager, logger types.Logger, getenv func(string) string, environ func() []string) *daemonLink {
 	return &daemonLink{
 		orchDir:  orchDir,
+		getenv:   getenv,
+		environ:  environ,
 		settings: settings,
 		logger:   logger,
 		acked:    make(map[string]struct{}),
@@ -98,7 +102,7 @@ func (d *daemonLink) Ask(ctx context.Context, method types.RpcMethod, params jso
 // Identify identifies the harness session to orchd.
 func (d *daemonLink) Identify(ctx context.Context, harness string, sessionToken orchd.Optional[string]) (orchd.Optional[string], error) {
 	token := orchd.NonEmpty(sessionToken.Value)
-	credential, err := launch.LaunchCredentialValue(os.Getenv)
+	credential, err := launch.LaunchCredentialValue(d.getenv)
 	if err != nil {
 		return orchd.Optional[string]{}, err
 	}
@@ -116,7 +120,7 @@ func (d *daemonLink) Identify(ctx context.Context, harness string, sessionToken 
 
 // registerHarnessSession asks orchd to register the session and returns the id it assigns.
 func (d *daemonLink) registerHarnessSession(ctx context.Context, session *client.HarnessSession) (orchd.Optional[string], error) {
-	claim, err := client.SessionClaim(ctx, os.Getenv, d.orchDir, "", session)
+	claim, err := client.SessionClaim(ctx, d.getenv, d.environ, d.orchDir, "", session)
 	if err != nil {
 		return orchd.Optional[string]{}, err
 	}
@@ -139,7 +143,7 @@ func (d *daemonLink) registerHarnessSession(ctx context.Context, session *client
 
 // stageLaunchClaim keeps the session claim, carrying the launch credential and session token, for attach.
 func (d *daemonLink) stageLaunchClaim(ctx context.Context, session *client.HarnessSession, credential orchd.Optional[string], token orchd.Optional[string]) error {
-	claim, err := client.SessionClaim(ctx, os.Getenv, d.orchDir, "", session)
+	claim, err := client.SessionClaim(ctx, d.getenv, d.environ, d.orchDir, "", session)
 	if err != nil {
 		return err
 	}

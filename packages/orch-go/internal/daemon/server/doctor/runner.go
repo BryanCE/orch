@@ -267,7 +267,7 @@ func startTasks(wait *sync.WaitGroup, tasks []func() types.CheckResult) []types.
 
 // RunDoctor runs every check and returns their results in the order doctor reports them.
 func RunDoctor(ctx context.Context, thisHost hosts.Here, liveness *processplace.Liveness, services DoctorContext) ([]types.CheckResult, error) {
-	orchDir, logger, db := services.OrchDir, services.Logger, services.Store
+	orchDir, db := services.OrchDir, services.Store
 	read, err := readDoctorSettings(services)
 	if err != nil {
 		return nil, err
@@ -385,11 +385,11 @@ func RunDoctor(ctx context.Context, thisHost hosts.Here, liveness *processplace.
 		}
 		return checkOrchRelease(ctx, update, services.Installed, services.Client), nil
 	})
-	add("notifications", "Desktop notifications", runnerPlain(func() types.CheckResult { return checkNotifications(ctx, services.Backends, bins) }))
+	add("notifications", "Desktop notifications", runnerPlain(func() types.CheckResult { return checkNotifications(ctx, services, bins) }))
 	addSettingsDependent(current, "notify-sinks", "Notification sinks", func(settings *types.OrchSettings) (types.CheckResult, error) {
-		return checkNotifySinks(ctx, services.Backends, settings, bins), nil
+		return checkNotifySinks(ctx, services, settings, bins), nil
 	})
-	add("notifiers", "Notifiers", func() (types.CheckResult, error) { return checkNotifiers(ctx, orchDir, current, logger) })
+	add("notifiers", "Notifiers", func() (types.CheckResult, error) { return checkNotifiers(ctx, services, current) })
 	add("orchdir-location", "ORCH_DIR location", runnerPlain(func() types.CheckResult { return checkOrchDirLocation(ctx, services.Getenv, orchDir) }))
 	add("orchd-registration", "orchd registration", runnerPlain(func() types.CheckResult {
 		return checkDaemonRegistration(ctx, services.Getenv, services.HostOS, services.TempDir, services.Home, services.Alive)

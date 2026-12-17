@@ -18,7 +18,7 @@ export function deliveryLine(delivery: Delivery, suffix = ""): string {
     case "sent":
       return `Sent to ${name} ${write}: ${name} sends no receipt, so orch cannot confirm it read it${suffix}`;
     case "queued":
-      return `Queued for ${name} ${write}: ${name} takes it from its outbox; orch monitor shows it start${suffix}`;
+      return `Delivered to ${name} ${write}: ${name} took it from its outbox; orch monitor shows it start${suffix}`;
     default: {
       const exhaustive: never = delivery.ack;
       return exhaustive;

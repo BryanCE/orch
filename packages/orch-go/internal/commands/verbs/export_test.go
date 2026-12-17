@@ -76,6 +76,8 @@ var WriteSessionText = writeSessionText
 
 var BuildSections = buildSections
 var EventAcceptor = eventAcceptor
+var XDecodeEventFields = decodeEventFields
+var XPendingQuestionEvent = pendingQuestionEvent
 var FormatHostsTable = formatHostsTable
 var ParseEventsOptions = parseEventsOptions
 var PassesStates = passesStates

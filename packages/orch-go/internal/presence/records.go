@@ -29,8 +29,8 @@ func (book *Book) Records() *types.AgentRecords {
 	}
 }
 
-func (r storeRecords) registerSpawned(ctx context.Context, input types.SpawnRegistration) error {
-	_, err := registration.RegisterSpawnedAgent(ctx, r.thisHost, r.db(), input)
+func (r storeRecords) registerSpawned(ctx context.Context, input types.SpawnRegistration, at time.Time) error {
+	_, err := registration.RegisterSpawnedAgent(ctx, r.thisHost, r.db(), input, at)
 	return err
 }
 

@@ -6,6 +6,7 @@
 // appearing in src/agent/**, is the pair code CLAUDE.md Rule 9 forbids.
 import { fileURLToPath } from "node:url";
 import { hashExtensionFile } from "orch/core/agent/harness-bridge.ts";
+import { machineFromProcess } from "orch/core/machine.ts";
 import { composePiShaped } from "./compose.ts";
 import type { HarnessApi } from "orch/core/types/agent.ts";
 import { PI_IDENTITY } from "./vocabulary.ts";
@@ -13,7 +14,8 @@ import { PI_IDENTITY } from "./vocabulary.ts";
 const EXTENSION_HASH = hashExtensionFile(fileURLToPath(import.meta.url));
 
 function piExtension(harness: HarnessApi): void {
-  composePiShaped(harness, PI_IDENTITY, EXTENSION_HASH);
+  const machine = machineFromProcess();
+  composePiShaped(harness, PI_IDENTITY, EXTENSION_HASH, machine);
 }
 
 export default piExtension;

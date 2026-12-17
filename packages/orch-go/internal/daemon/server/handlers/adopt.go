@@ -60,8 +60,7 @@ func AdoptPaneAgent(ctx context.Context, state *server.DaemonState, params wire.
 		input.Thinking = orchd.Some(thinking)
 	}
 	input.Worktree = params.Worktree
-	input.Now = orchd.Some(types.Millis(state.Clock()))
-	if _, err := registration.RegisterSpawnedAgent(ctx, state.Here, state.Store.Get(), input); err != nil {
+	if _, err := registration.RegisterSpawnedAgent(ctx, state.Here, state.Store.Get(), input, state.Clock()); err != nil {
 		return wire.AdoptAgentResult{}, err
 	}
 	state.Waits.Agent.Changed(params.Key)

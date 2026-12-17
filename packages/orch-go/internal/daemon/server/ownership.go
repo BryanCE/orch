@@ -45,7 +45,7 @@ type daemonOwner struct {
 
 // NewDaemonOwner is the owner for this process, over the machine's own values: its environment, this process's
 // id, start token and executable, and the effects that start a replacement and end this process.
-func NewDaemonOwner(probe processidentity.InstanceProbe, facts machine.Facts) daemonOwner {
+func NewDaemonOwner(ctx context.Context, probe processidentity.InstanceProbe, facts machine.Facts, starter func(context.Context, string, ...string) *exec.Cmd) daemonOwner {
 	executable, err := util.Executable()
 	if err != nil {
 		executable = os.Args[0]
@@ -62,7 +62,7 @@ func NewDaemonOwner(probe processidentity.InstanceProbe, facts machine.Facts) da
 		Executable:  executable,
 		Environment: facts.Environ(),
 		Start: func(executable string, args []string, env []string) error {
-			replacement := exec.Command(executable, args...)
+			replacement := starter(context.WithoutCancel(ctx), executable, args...)
 			replacement.Env = env
 			replacement.Stdin, replacement.Stdout, replacement.Stderr = os.Stdin, os.Stdout, os.Stderr
 			// The replacement outlives this orchd: it starts in its own session, as the TypeScript spawn's `detached`.

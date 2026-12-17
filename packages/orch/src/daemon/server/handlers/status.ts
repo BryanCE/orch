@@ -76,7 +76,7 @@ export async function statusAnywhere(state: DaemonState, params: ParamsOf<"statu
  *  event the rows do not hold comes after that place. */
 export async function peerStatus(state: DaemonState, context: RpcRequestContext): Promise<PeerFleetStatus> {
   const peer = requirePeer(context);
-  const place = { seq: newestEventSeq(state.directory), log: eventLogId(state.directory) };
+  const place = { seq: newestEventSeq(state.directory), log: eventLogId(state.directory, state.services.machine.now()) };
   const fleet = await fleetStatus(state, null);
   return {
     names: fleet.names,

@@ -104,7 +104,7 @@ async function start(dir: OrchDir, handlers: RpcHandlers = stubRpcHandlers({
   ack: (_params) => ({ ok: true }),
   "subscribe-events": (_params, emit) => {
     setTimeout(() => emit(transitionEvent({ key: "pushed" })), 5);
-    return { subscribed: true, place: { seq: 0, log: eventLogId(dir) } };
+    return { subscribed: true, place: { seq: 0, log: eventLogId(dir, Date.now()) } };
   },
 })): Promise<RpcServer> {
   const server = await startRpcServer(dir, handlers, { now: Date.now, logger: recordingLogger().logger });
@@ -455,7 +455,7 @@ describe("daemon RPC", () => {
     const dir = tempOrchDir();
     const first = await start(dir);
     const received: RpcEvent[] = [];
-    const subscription = subscribeEvents(dir, { timeoutMs: SETTINGS_DEFAULTS.daemon.request_timeout_ms, place: { seq: 0, log: eventLogId(dir) } }, (event) => received.push(event));
+    const subscription = subscribeEvents(dir, { timeoutMs: SETTINGS_DEFAULTS.daemon.request_timeout_ms, place: { seq: 0, log: eventLogId(dir, Date.now()) } }, (event) => received.push(event));
     const deadline = Date.now() + 2_000;
     while (first.subscriberCount() === 0 && Date.now() < deadline) await Bun.sleep(5);
     first.emit(transitionEvent({ key: "one" }));

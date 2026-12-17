@@ -153,6 +153,7 @@ function validateDaemonLaunch(state: DaemonState): void {
 
 export async function startDaemon(): Promise<DaemonState> {
   const client = createServices({ machine: machineFromProcess(), proc: "orchd" });
+  const bootState = boot(client.machine.getenv);
   // Settings are the base layer: composed first, held as state, and every subsystem above is
   // served from them or told of their changes.
   const services = daemonServicesOf(client, createModelCatalogue(client.orchDir, client.logger, client.machine.now));
@@ -305,7 +306,7 @@ export async function startDaemon(): Promise<DaemonState> {
   process.once("SIGTERM", () => void shutDown(state, "SIGTERM"));
   process.once("SIGINT", () => void shutDown(state, "SIGINT"));
   const tcp = state.server?.tcpEndpoint;
-  state.services.logger.info("daemon.started", { pid: process.pid, hash: boot.codeHash, transport: state.server?.transport ?? "unknown", tcp: tcp ?? null });
+  state.services.logger.info("daemon.started", { pid: process.pid, hash: bootState.codeHash, transport: state.server?.transport ?? "unknown", tcp: tcp ?? null });
   return state;
 }
 

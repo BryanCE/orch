@@ -10,7 +10,7 @@ import type { EnrolledKey } from "../../src/protocol/shapes/grants.ts";
 
 /** The grant system for a test's orch dir, with the default settings. */
 export function testGuard(dir: OrchDir): Guard {
-  return guardOf(dir, SETTINGS_DEFAULTS.grants);
+  return guardOf(dir, SETTINGS_DEFAULTS.grants, (name) => process.env[name], () => ({ ...process.env }));
 }
 
 /** Make `to` how grants are approved in `dir`, from not chosen or orch's own grants, where no

@@ -49,7 +49,7 @@ func expectListedHandle(ctx context.Context, t *testing.T, db *store.Store, subj
 
 func TestListedHomeHandle(t *testing.T) {
 	ctx := context.Background()
-	db, err := store.Open(ctx, t.TempDir(), time.Second)
+	db, err := store.Open(ctx, t.TempDir(), time.Second, func() time.Time { return time.Unix(0, 0) })
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -83,7 +83,7 @@ func (refusingGuard) Spend(context.Context, types.GrantAction, orchd.Optional[st
 
 func TestRecordSubjectHomeRefusesASpentApproval(t *testing.T) {
 	ctx := context.Background()
-	db, err := store.Open(ctx, t.TempDir(), time.Second)
+	db, err := store.Open(ctx, t.TempDir(), time.Second, func() time.Time { return time.Unix(0, 0) })
 	if err != nil {
 		t.Fatal(err)
 	}

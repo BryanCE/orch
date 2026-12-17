@@ -1,6 +1,6 @@
 import { afterEach, describe, expect, test } from "bun:test";
-import { readSigner, setSigner, testSigner } from "../src/daemon/server/handlers/grant-signer.ts";
-import { approveSignedGrantRpc, challengeGrant } from "../src/daemon/server/handlers/grant.ts";
+import { readSigner as readSignerWithEnvironment, setSigner as setSignerWithEnvironment, testSigner as testSignerWithEnvironment } from "../src/daemon/server/handlers/grant-signer.ts";
+import { approveSignedGrantRpc as approveSignedGrantRpcWithEnvironment, challengeGrant as challengeGrantWithEnvironment } from "../src/daemon/server/handlers/grant.ts";
 import { rmSync } from "node:fs";
 import { garmDir } from "../src/grants/garm/binary.ts";
 import { SETTINGS_DEFAULTS } from "../src/settings/schema.ts";
@@ -9,6 +9,14 @@ import { chooseGrantLayer } from "../src/store/grant-rows.ts";
 import type { OrchDir } from "../src/types/core.ts";
 import { chooseSigning, humanKey, signChallenge, chooseOrchGrants, testGuard } from "./helpers/signing.ts";
 import { removeTempDir, tempOrchDir } from "./helpers/tempdir.ts";
+
+const getenv = (name: string): string | undefined => process.env[name];
+const environ = (): Readonly<Record<string, string | undefined>> => ({ ...process.env });
+const readSigner = (dir: OrchDir, settings: typeof SETTINGS_DEFAULTS.grants) => readSignerWithEnvironment(dir, settings, getenv, environ);
+const setSigner = (dir: OrchDir, settings: typeof SETTINGS_DEFAULTS.grants, params: Parameters<typeof setSignerWithEnvironment>[2]) => setSignerWithEnvironment(dir, settings, params, getenv, environ);
+const testSigner = (dir: OrchDir, settings: typeof SETTINGS_DEFAULTS.grants, params: Parameters<typeof testSignerWithEnvironment>[2]) => testSignerWithEnvironment(dir, settings, params, getenv, environ);
+const challengeGrant = (dir: OrchDir, settings: typeof SETTINGS_DEFAULTS.grants, params: Parameters<typeof challengeGrantWithEnvironment>[2]) => challengeGrantWithEnvironment(dir, settings, params, getenv, environ);
+const approveSignedGrantRpc = (dir: OrchDir, settings: typeof SETTINGS_DEFAULTS.grants, params: Parameters<typeof approveSignedGrantRpcWithEnvironment>[2]) => approveSignedGrantRpcWithEnvironment(dir, settings, params, getenv, environ);
 
 const dirs: OrchDir[] = [];
 afterEach(() => {

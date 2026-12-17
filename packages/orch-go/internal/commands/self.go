@@ -17,7 +17,7 @@ import (
 
 // DaemonClientOf is the part of the services a command needs to reach orchd.
 func DaemonClientOf(services types.Services) types.DaemonClient {
-	return types.DaemonClient{OrchDir: services.OrchDir, Settings: services.Settings, Logger: services.Logger, Now: services.Now, Getenv: services.Getenv, Environ: services.Environ}
+	return types.DaemonClient{Start: services.Start, OrchDir: services.OrchDir, Settings: services.Settings, Logger: services.Logger, Now: services.Now, Getenv: services.Getenv, Environ: services.Environ}
 }
 
 // CallerSelf is the caller as orchd sees it.
@@ -57,7 +57,7 @@ func RegisterCaller(ctx context.Context, out *output.Output, services types.Daem
 	if err != nil {
 		return err
 	}
-	registered, err := client.RpcRegisterSession(ctx, services.Now, services.Settings, services.Getenv, services.OrchDir, services.Logger, settings.Daemon.RequestTimeoutMS, "", out)
+	registered, err := client.RpcRegisterSession(ctx, services.Now, services.Settings, services.Getenv, services.Environ, services.Start, services.OrchDir, services.Logger, settings.Daemon.RequestTimeoutMS, "", out)
 	if err != nil {
 		return err
 	}

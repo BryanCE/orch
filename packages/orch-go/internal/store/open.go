@@ -33,6 +33,7 @@ type Store struct {
 	runListeners  []func(*Store, orchd.RunRecord)
 	closeOnce     sync.Once
 	closeErr      error
+	now           func() time.Time
 }
 
 // openReadOnly opens the store file at path for reading. It never creates or changes the file.
@@ -43,7 +44,7 @@ func openReadOnly(ctx context.Context, path string) (*Store, error) {
 	if err != nil {
 		return nil, err
 	}
-	s := newStore(db, false, 0)
+	s := newStore(db, false, 0, nil)
 	return s, nil
 }
 

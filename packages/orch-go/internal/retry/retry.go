@@ -2,16 +2,29 @@
 package retry
 
 import (
+	"context"
 	"fmt"
-	"time"
 
+	"github.com/BryanCE/orch/packages/orch-go/internal/shared"
 	"github.com/BryanCE/orch/packages/orch-go/internal/types"
 )
 
 // Options configures retry behavior.
 type Options[T any] struct {
-	Sleep         func(float64)
 	RetryOnResult func(T) bool
+}
+
+// Policy configures retries. Its attempt count is always at least one.
+type Policy struct {
+	config types.RetryPolicy
+}
+
+// NewPolicy creates a retry policy. An attempt count below one means one attempt.
+func NewPolicy(config types.RetryPolicy) Policy {
+	if config.Attempts < 1 {
+		config.Attempts = 1
+	}
+	return Policy{config: config}
 }
 
 // EachError says every error is retryable.
@@ -34,17 +47,10 @@ func exhausted(label string, policy types.RetryPolicy, last error) error {
 }
 
 // RetryingSync reattempts a synchronous operation until it succeeds or the policy runs out, then returns an error.
-func RetryingSync[T any](label string, operation func() (T, error), policy types.RetryPolicy, options Options[T]) (T, error) {
+func RetryingSync[T any](ctx context.Context, label string, operation func() (T, error), configured Policy, options Options[T]) (T, error) {
 	var zero T
 	var last error
-	sleep := options.Sleep
-	if sleep == nil {
-		sleep = func(ms float64) {
-			if ms > 0 {
-				time.Sleep(time.Duration(ms * float64(time.Millisecond)))
-			}
-		}
-	}
+	policy := NewPolicy(configured.config).config
 	for attempt := int64(0); attempt < policy.Attempts; attempt++ {
 		value, err := operation()
 		if err == nil {
@@ -57,12 +63,20 @@ func RetryingSync[T any](label string, operation func() (T, error), policy types
 				return zero, err
 			}
 			if attempt < policy.Attempts-1 {
-				sleep(waitMs(policy, attempt))
+				if ms := waitMs(policy, attempt); ms > 0 {
+					if err := shared.SleepWithin(ctx, int64(ms)); err != nil {
+						return zero, err
+					}
+				}
 				continue
 			}
 		}
 		if err == nil && attempt < policy.Attempts-1 {
-			sleep(waitMs(policy, attempt))
+			if ms := waitMs(policy, attempt); ms > 0 {
+				if err := shared.SleepWithin(ctx, int64(ms)); err != nil {
+					return zero, err
+				}
+			}
 		}
 	}
 	return zero, exhausted(label, policy, last)

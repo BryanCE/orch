@@ -36,7 +36,7 @@ export function registerSpawnedAgent(directory: OrchDir, input: SpawnRegistratio
  */
 export function registerHostedAgent(directory: OrchDir, input: HostedSpawnRegistration): string {
   return withTransaction(directory, () => {
-    const now = input.now ?? Date.now();
+    const now = input.now;
     const spawnerId = insertSpawnedRow(directory, input, input.host, now);
     setForm(directory, input.key, now, input.form);
     setTuning(directory, input.key, now, { model: input.model, thinking: input.thinking });
@@ -47,7 +47,7 @@ export function registerHostedAgent(directory: OrchDir, input: HostedSpawnRegist
 
 function writeSpawnedAgent(directory: OrchDir, input: SpawnRegistration): string {
   const agentId = input.key;
-  const now = input.now ?? Date.now();
+  const now = input.now;
   if (input.placed && input.handle === undefined) throw new Error("a placed agent requires a handle");
   // orchd records a process only for an agent on its own host; one another host runs is
   // that host's orchd's to record, and here it is a reference (`registerHostedAgent`).

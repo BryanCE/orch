@@ -4,22 +4,22 @@ package util
 
 import (
 	"context"
-	"os/exec"
 	"runtime"
 	"strconv"
 	"time"
 
 	"github.com/BryanCE/orch/packages/orch-go/internal/js"
+	"github.com/BryanCE/orch/packages/orch-go/internal/run"
 )
 
 // psFieldTimeout bounds one ps read on a system with no /proc.
 const psFieldTimeout = 5 * time.Second
 
 // PsField reads one ps column of a process, absent when ps fails or prints nothing.
-func PsField(ctx context.Context, pid int, field string) (string, bool) {
+func PsField(ctx context.Context, runner run.Runner, pid int, field string) (string, bool) {
 	ctx, cancel := context.WithTimeout(ctx, psFieldTimeout)
 	defer cancel()
-	output, err := exec.CommandContext(ctx, "ps", "-o", field+"=", "-p", strconv.Itoa(pid)).Output()
+	output, err := runner(ctx, run.Command{Name: "ps", Args: []string{"-o", field + "=", "-p", strconv.Itoa(pid)}})
 	if err != nil {
 		return "", false
 	}
@@ -37,5 +37,5 @@ func StartToken(ctx context.Context, pid int) (string, bool) {
 		}
 		return fields[19], true
 	}
-	return PsField(ctx, pid, "lstart")
+	return PsField(ctx, run.Exec, pid, "lstart")
 }

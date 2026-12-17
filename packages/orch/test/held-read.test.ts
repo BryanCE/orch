@@ -165,7 +165,7 @@ describe("following an agent held on another host, from this host's orchd", () =
   test("its transitions reach this orchd's subscribers, naming the host it runs on", async () => {
     const held = await heldFar("follow-events");
     const events: NotifyEvent[] = [];
-    subscriptions.push(subscribeEvents(held.near.directory, { timeoutMs: SETTINGS_DEFAULTS.daemon.request_timeout_ms, place: { seq: 0, log: eventLogId(held.near.directory) } }, (event) => { events.push(event); }));
+    subscriptions.push(subscribeEvents(held.near.directory, { timeoutMs: SETTINGS_DEFAULTS.daemon.request_timeout_ms, place: { seq: 0, log: eventLogId(held.near.directory, Date.now()) } }, (event) => { events.push(event); }));
     await farReports(held, { state: "idle" });
     await farReports(held, { state: "working", task: "build the far thing" });
     await until("the far transition here", () => events.some((event) => event.key === held.key && event.newState === "working"));

@@ -19,6 +19,12 @@ func eventAt(key string, state orchd.AgentState, space ...string) (orchd.NotifyE
 	return orchd.NewNotifyEventTransition(body)
 }
 
+func TestMalformedEventDecodeReturnsError(t *testing.T) {
+	if _, err := verbs.XDecodeEventFields(orchd.NotifyEvent{}); err == nil {
+		t.Fatal("malformed wire event must not become an empty event")
+	}
+}
+
 func TestPassesStates(t *testing.T) {
 	only := map[string]struct{}{"done": {}}
 	hide := map[string]struct{}{"error": {}}

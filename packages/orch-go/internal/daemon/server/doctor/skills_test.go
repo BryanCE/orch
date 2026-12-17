@@ -7,6 +7,7 @@ import (
 	"strings"
 	"testing"
 
+	"github.com/BryanCE/orch/packages/orch-go/internal/run"
 	"github.com/BryanCE/orch/packages/orch-go/internal/setup"
 	"github.com/BryanCE/orch/packages/orch-go/internal/types"
 	"github.com/BryanCE/orch/packages/orch-go/internal/util"
@@ -79,7 +80,7 @@ func TestCheckSkillLinksNamesWhyAHarnessEntryIsNotALinkIntoTheStore(t *testing.T
 	}{
 		{"missing", func() error { return nil }, entry + " is missing"},
 		{"real directory", func() error { return os.Mkdir(entry, 0o755) }, entry + " is a real directory, not a link into the store"},
-		{"other target", func() error { return util.LinkDir(elsewhere, entry) }, entry + " points at " + elsewhere + ", not " + stored},
+		{"other target", func() error { return util.LinkDir(run.Exec, elsewhere, entry) }, entry + " points at " + elsewhere + ", not " + stored},
 	}
 	for _, defect := range defects {
 		t.Run(defect.name, func(t *testing.T) {

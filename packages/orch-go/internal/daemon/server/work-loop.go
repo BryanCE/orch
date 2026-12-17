@@ -380,7 +380,7 @@ func settleClaimedTasks(ctx context.Context, state *DaemonState, install types.G
 	if err != nil {
 		return err
 	}
-	tasks, err := queue.ListTasks(ctx, db, state.Clock())
+	tasks, err := queue.ListTasks(ctx, db)
 	if err != nil {
 		return err
 	}
@@ -575,7 +575,7 @@ func assignTask(ctx context.Context, state *DaemonState, options types.WorkOptio
 		return nil
 	}
 	db := storeOf(state)
-	current, err := queue.RequireTask(ctx, db, state.Clock(), task.Id)
+	current, err := queue.RequireTask(ctx, db, task.Id)
 	if err != nil {
 		return err
 	}
@@ -727,7 +727,7 @@ func runOnePass(ctx context.Context, state *DaemonState, options types.WorkOptio
 	if err := settleClaimedTasks(ctx, state, install, emit, options.Logger); err != nil {
 		return workPass{}, err
 	}
-	tasks, err := queue.ListTasks(ctx, db, state.Clock())
+	tasks, err := queue.ListTasks(ctx, db)
 	if err != nil {
 		return workPass{}, err
 	}
@@ -779,7 +779,7 @@ func claimIdleRunners(ctx context.Context, state *DaemonState, options types.Wor
 	for _, runner := range idle {
 		// The facade resolves agent/pack/space eligibility from the registered
 		// agent id and open pack intake. A foreign pack never sees this task.
-		task, err := queue.NextQueuedTask(ctx, db, state.Clock(), runner.agentID, int(install.Queue.MaxRetries), tasks)
+		task, err := queue.NextQueuedTask(ctx, db, runner.agentID, int(install.Queue.MaxRetries), tasks)
 		if err != nil {
 			return nil, err
 		}
@@ -794,7 +794,7 @@ func claimIdleRunners(ctx context.Context, state *DaemonState, options types.Wor
 		if !taken {
 			continue
 		}
-		claimed, err := queue.RequireTask(ctx, db, state.Clock(), task.Id)
+		claimed, err := queue.RequireTask(ctx, db, task.Id)
 		if err != nil {
 			return nil, err
 		}

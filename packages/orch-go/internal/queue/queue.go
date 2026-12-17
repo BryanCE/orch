@@ -14,11 +14,8 @@ import (
 	"github.com/BryanCE/orch/packages/orch-go/internal/util"
 )
 
-// stale_task_age_ms is the age at which a queued task is considered stale.
-const stale_task_age_ms int64 = 24 * 60 * 60 * 1000
-
 // RequireTask returns the task with this id, or an error when it is unknown.
-func RequireTask(ctx context.Context, s *store.Store, now time.Time, id string) (orchd.Task, error) {
+func RequireTask(ctx context.Context, s *store.Store, id string) (orchd.Task, error) {
 	row, err := s.TaskByID(ctx, types.TaskId(id))
 	if err != nil {
 		return orchd.Task{}, err
@@ -26,10 +23,10 @@ func RequireTask(ctx context.Context, s *store.Store, now time.Time, id string) 
 	if row == nil {
 		return orchd.Task{}, fmt.Errorf("Unknown queue task: %s", id)
 	}
-	return mapTask(ctx, s, now, *row, nil)
+	return mapTask(ctx, s, *row, nil)
 }
 
-func mapTask(ctx context.Context, s *store.Store, now time.Time, row types.TaskRow, knownState *types.TaskState) (orchd.Task, error) {
+func mapTask(ctx context.Context, s *store.Store, row types.TaskRow, knownState *types.TaskState) (orchd.Task, error) {
 	var object map[string]json.RawMessage
 	if err := json.Unmarshal(row.Opts, &object); err != nil || object == nil {
 		return orchd.Task{}, fmt.Errorf("Malformed task options for task %s", row.Id)
@@ -69,8 +66,8 @@ func mapTask(ctx context.Context, s *store.Store, now time.Time, row types.TaskR
 		ScopeAgentId: row.ScopeAgentId, ScopePackId: row.ScopePackId, ScopeSpaceId: row.ScopeSpaceId,
 		CreatedAt: time.UnixMilli(row.CreatedAt).UTC().Format("2006-01-02T15:04:05.000Z"),
 		UpdatedAt: time.UnixMilli(updatedAt).UTC().Format("2006-01-02T15:04:05.000Z"),
-		State:     orchd.TaskState(state), Stale: state == types.TaskStateQueued && now.UnixMilli()-row.CreatedAt >= stale_task_age_ms,
-		Attempts: protocolAttempts,
+		State:     orchd.TaskState(state),
+		Attempts:  protocolAttempts,
 	}, nil
 }
 
@@ -277,12 +274,12 @@ func AddTasks(ctx context.Context, s *store.Store, now time.Time, texts []string
 		return nil, err
 	}
 	return util.MapErr(ids, func(id string) (orchd.Task, error) {
-		return RequireTask(ctx, s, now, id)
+		return RequireTask(ctx, s, id)
 	})
 }
 
 // ListTasks returns all tasks in queue order.
-func ListTasks(ctx context.Context, s *store.Store, now time.Time) ([]orchd.Task, error) {
+func ListTasks(ctx context.Context, s *store.Store) ([]orchd.Task, error) {
 	rows, err := s.AllTasks(ctx)
 	if err != nil {
 		return nil, err
@@ -290,7 +287,7 @@ func ListTasks(ctx context.Context, s *store.Store, now time.Time) ([]orchd.Task
 	result := make([]orchd.Task, 0, len(rows))
 	for _, row := range rows {
 		state := row.State
-		task, err := mapTask(ctx, s, now, row.TaskRow, &state)
+		task, err := mapTask(ctx, s, row.TaskRow, &state)
 		if err != nil {
 			return nil, err
 		}
@@ -300,8 +297,8 @@ func ListTasks(ctx context.Context, s *store.Store, now time.Time) ([]orchd.Task
 }
 
 // History returns tasks that are done, failed, or cancelled.
-func History(ctx context.Context, s *store.Store, now time.Time) ([]orchd.Task, error) {
-	tasks, err := ListTasks(ctx, s, now)
+func History(ctx context.Context, s *store.Store) ([]orchd.Task, error) {
+	tasks, err := ListTasks(ctx, s)
 	if err != nil {
 		return nil, err
 	}

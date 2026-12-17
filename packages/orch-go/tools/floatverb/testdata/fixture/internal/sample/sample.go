@@ -1,6 +1,9 @@
 package sample
 
-import "fmt"
+import (
+	"fmt"
+	"io"
+)
 
 type Status struct {
 	Pid    float64
@@ -14,6 +17,26 @@ func Running(status Status) string {
 
 func Printed() string {
 	return fmt.Sprint(1.5)
+}
+
+func PrintedLine() string {
+	return fmt.Sprintln(1.5)
+}
+
+func PrintedToWriter() {
+	fmt.Fprint(io.Discard, 1.5)
+}
+
+func PrintedLineToWriter() {
+	fmt.Fprintln(io.Discard, 1.5)
+}
+
+func PrintedToStdout() {
+	fmt.Print(1.5)
+}
+
+func PrintedLineToStdout() {
+	fmt.Println(1.5)
 }
 
 func Exact(status Status) string {

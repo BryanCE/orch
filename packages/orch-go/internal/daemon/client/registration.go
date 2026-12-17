@@ -27,7 +27,7 @@ func AnnounceUnleasedAgents(identity orchd.RegisteredSession, write func(string)
 
 // SessionClaim builds the caller facts only the caller can know for session registration: its process,
 // its raw environment markers, its cwd and the daemon token. orchd reads the process's start token and detects the plexer itself.
-func SessionClaim(ctx context.Context, getenv func(string) string, orchDir types.OrchDir, label string, harnessSession *HarnessSession) (orchd.SessionClaim, error) {
+func SessionClaim(ctx context.Context, getenv func(string) string, environ func() []string, orchDir types.OrchDir, label string, harnessSession *HarnessSession) (orchd.SessionClaim, error) {
 	paths := EndpointPaths(ctx, getenv, runtime.GOOS, os.TempDir(), getenv("HOME"), orchDir)
 	tokenData, err := os.ReadFile(paths.Token)
 	if err != nil {
@@ -66,7 +66,7 @@ func SessionClaim(ctx context.Context, getenv func(string) string, orchDir types
 	return orchd.SessionClaim{
 		Token: js.Trim(string(tokenData)), Pid: int64(pid), SessionToken: sessionToken.PatchOrKeep(), Harness: harness,
 		Cwd: mustGetwd(), Label: label, Space: orchd.NonEmpty(space).PatchOrKeep(),
-		PlexerEnv: shared.PlexerEnvMarkers(currentEnvironment(getenv)),
+		PlexerEnv: shared.PlexerEnvMarkers(currentEnvironment(environ)),
 	}, nil
 }
 
@@ -77,9 +77,9 @@ type HarnessSession struct {
 	Pid          int
 }
 
-func currentEnvironment(_ func(string) string) shared.PlexerEnv {
+func currentEnvironment(environ func() []string) shared.PlexerEnv {
 	env := make(shared.PlexerEnv)
-	for _, entry := range os.Environ() {
+	for _, entry := range environ() {
 		name, value, ok := strings.Cut(entry, "=")
 		if ok {
 			env[name] = value

@@ -12,7 +12,7 @@ type LaunchedAgent struct {
 }
 
 // UnplacedRegistration records an agent launched on this host without a plexer placement.
-func UnplacedRegistration(cwd string, now float64, backend types.BackendId, harnessID types.AdapterId, key string, opts types.BackendSpawnOpts, launched LaunchedAgent) types.SpawnRegistration {
+func UnplacedRegistration(cwd string, backend types.BackendId, harnessID types.AdapterId, key string, opts types.BackendSpawnOpts, launched LaunchedAgent) types.SpawnRegistration {
 	workingDir := cwd
 	if opts.Cwd != "" {
 		workingDir = opts.Cwd
@@ -35,6 +35,6 @@ func UnplacedRegistration(cwd string, now float64, backend types.BackendId, harn
 		Cwd: workingDir, Project: orchd.Some(opts.Project), Name: name, Model: model,
 		Thinking: opts.Thinking, ReadOnly: readOnly, Worker: opts.Worker.Set && opts.Worker.Value,
 		Lane: opts.Lane, Spawner: opts.Spawner, Origin: opts.Origin, Worktree: opts.Worktree,
-		Process: launched.Process, Now: orchd.Some(now),
+		Process: launched.Process,
 	}
 }

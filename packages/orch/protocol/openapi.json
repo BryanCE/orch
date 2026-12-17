@@ -8786,10 +8786,6 @@
           "state": {
             "$ref": "#/components/schemas/TaskState"
           },
-          "stale": {
-            "type": "boolean",
-            "description": "Whether the task has gone stale."
-          },
           "attempts": {
             "type": "array",
             "items": {
@@ -8813,7 +8809,6 @@
           "createdAt",
           "updatedAt",
           "state",
-          "stale",
           "attempts"
         ],
         "additionalProperties": false,
@@ -23499,10 +23494,6 @@
             ],
             "additionalProperties": false
           },
-          "now": {
-            "description": "Epoch milliseconds the registration is stamped with, when the caller supplies one.",
-            "type": "number"
-          },
           "caller": {
             "$ref": "#/components/schemas/Caller"
           },
@@ -27004,10 +26995,6 @@
               "spawner"
             ],
             "additionalProperties": false
-          },
-          "now": {
-            "description": "Epoch milliseconds the registration is stamped with, when the caller supplies one.",
-            "type": "number"
           },
           "steal": {
             "description": "Whether the write takes over an agent another actor holds. Only the operator may steal.",

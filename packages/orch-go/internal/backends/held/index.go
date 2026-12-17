@@ -15,6 +15,7 @@ import (
 	"errors"
 	"fmt"
 	"os"
+	"os/exec"
 	"strconv"
 	"strings"
 	"time"
@@ -197,9 +198,9 @@ type heldBackend struct {
 var _ types.Backend[heldHandle] = (*heldBackend)(nil)
 
 // NewHeldBackend builds the held backend over the PTYs orchd holds.
-func NewHeldBackend(ptys types.HeldPtysByPid, environ func() []string) *heldBackend {
+func NewHeldBackend(ptys types.HeldPtysByPid, environ func() []string, starter func(context.Context, string, ...string) *exec.Cmd) *heldBackend {
 	held := heldPtys{ptys: ptys}
-	process := backends.NewLocalProcessRole[heldHandle](heldPid, backends.SystemOS{Environ: environ})
+	process := backends.NewLocalProcessRole[heldHandle](heldPid, backends.SystemOS{Environ: environ, Starter: starter})
 	return &heldBackend{
 		process:     process,
 		input:       heldInputRole{held},
@@ -361,8 +362,7 @@ func recordHeldAgent(ctx context.Context, thisHost hosts.Here, records *types.Ag
 	if err != nil {
 		return backends.LaunchedAgent{}, err
 	}
-	now := types.Millis(clock())
-	if err := records.RegisterSpawned(ctx, backends.UnplacedRegistration(cwd, now, heldBackendID, adapter.Id, key, opts, launched)); err != nil {
+	if err := records.RegisterSpawned(ctx, backends.UnplacedRegistration(cwd, heldBackendID, adapter.Id, key, opts, launched), clock()); err != nil {
 		return backends.LaunchedAgent{}, err
 	}
 	return launched, nil

@@ -2,6 +2,7 @@ package types
 
 import (
 	"context"
+	"time"
 
 	"github.com/BryanCE/orch/packages/orch-go/internal/orchd"
 )
@@ -74,6 +75,10 @@ type SessionOpenContext struct {
 	Logger   Logger                `json:"-"`
 	Settings func() GlobalSettings `json:"-"`
 	Pipes    PipesProvider         `json:"-"`
+	// Environ is the process environment the root captured.
+	Environ func() []string `json:"-"`
+	// Now is the process clock the root captured.
+	Now func() time.Time `json:"-"`
 }
 
 // HeldSession is a session open in a held process.

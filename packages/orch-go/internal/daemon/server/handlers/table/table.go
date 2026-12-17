@@ -260,17 +260,17 @@ func RpcHandlers(state *server.DaemonState, facts launch.HostFacts) (types.RpcHa
 		GrantSignerSet: withGrants(state, func(ctx context.Context, state *server.DaemonState, settings types.GrantSettings, params wire.GrantSignerSetParams) (wire.GrantSignerSetResult, error) {
 			return handlers.SetSigner(ctx, state, settings, params)
 		}),
-		QueueList: withStoreAt(state, func(ctx context.Context, db *store.Store, params wire.QueueListParams, now time.Time) (wire.QueueListResult, error) {
-			return handlers.ListQueued(ctx, db, orchd.QueueListParams{History: params.History}, now)
+		QueueList: withStore(state, func(ctx context.Context, db *store.Store, params wire.QueueListParams) (wire.QueueListResult, error) {
+			return handlers.ListQueued(ctx, db, orchd.QueueListParams{History: params.History})
 		}),
 		QueueCancel: withStoreAt(state, func(ctx context.Context, db *store.Store, params wire.QueueCancelParams, now time.Time) (wire.QueueCancelResult, error) {
 			return handlers.CancelQueued(ctx, db, handlers.CancelQueuedParams{Target: params.Target, By: params.By}, now)
 		}),
-		QueueEdit: withStoreAt(state, func(ctx context.Context, db *store.Store, params wire.QueueEditParams, now time.Time) (wire.QueueEditResult, error) {
-			return handlers.EditQueued(ctx, db, handlers.EditQueuedParams{Target: params.Target, By: params.By, Text: params.Text}, now)
+		QueueEdit: withStore(state, func(ctx context.Context, db *store.Store, params wire.QueueEditParams) (wire.QueueEditResult, error) {
+			return handlers.EditQueued(ctx, db, handlers.EditQueuedParams{Target: params.Target, By: params.By, Text: params.Text})
 		}),
-		QueueTakeOn: withStoreAt(state, func(ctx context.Context, db *store.Store, params wire.QueueTakeOnParams, now time.Time) (wire.QueueTakeOnResult, error) {
-			return handlers.TakeOnQueued(ctx, db, handlers.TakeOnQueuedParams{Target: params.Target, Taker: types.AgentId(params.Taker)}, now)
+		QueueTakeOn: withStore(state, func(ctx context.Context, db *store.Store, params wire.QueueTakeOnParams) (wire.QueueTakeOnResult, error) {
+			return handlers.TakeOnQueued(ctx, db, handlers.TakeOnQueuedParams{Target: params.Target, Taker: types.AgentId(params.Taker)})
 		}),
 		QueueReap: withStore(state, func(ctx context.Context, db *store.Store, params wire.QueueReapParams) (wire.QueueReapResult, error) {
 			return handlers.ReapQueued(ctx, db, handlers.ReapQueuedParams{Target: params.Target, By: params.By})
@@ -704,6 +704,6 @@ func governedAs(state *server.DaemonState, handler types.RpcHandler, orPeer bool
 // restartAfterReply restarts orchd once the reply that asked for it is written. The restart outlives the request.
 func restartAfterReply(ctx context.Context, state *server.DaemonState) {
 	server.AfterReply(ctx, func() {
-		server.NewDaemonOwner(state.Probe, state.Facts()).Restart(context.WithoutCancel(ctx), state)
+		server.NewDaemonOwner(ctx, state.Probe, state.Facts(), state.Start).Restart(context.WithoutCancel(ctx), state)
 	})
 }

@@ -33,7 +33,7 @@ type Waiting = { readonly here: true } | { readonly here: false; readonly guard:
 
 /** Where `target` waits. A linked host's request is the operator's alone to decide. */
 async function waitingOn(state: DaemonState, settings: GrantSettings, target: string, actorIsOperator: boolean | undefined): Promise<Waiting> {
-  const guard = guardOf(state.directory, settings);
+  const guard = guardOf(state.directory, settings, state.services.machine.getenv, state.services.machine.environ);
   if (guard.pending().some((request) => request.id === target)) return { here: true };
   if (actorIsOperator !== true) throw notTheHuman(target);
   const linked = (await linkedRequests(state)).linked.find(({ request }) => request.id === target);
@@ -59,7 +59,7 @@ async function approveLinked(state: DaemonState, guard: Guard, linked: LinkedReq
 
 /** `grants`: the requests of this host, then those the linked hosts hold for it, newest first. */
 export async function listGrantsEverywhere(state: DaemonState, settings: GrantSettings): Promise<ResultOf<"grants">> {
-  const here = listGrants(state.directory, settings).map((request) => ({ ...request, host: null }));
+  const here = listGrants(state.directory, settings, state.services.machine.getenv, state.services.machine.environ).map((request) => ({ ...request, host: null }));
   const { linked, unreachable } = await linkedRequests(state);
   const there = linked.map(({ host, request }) => ({ ...request, host }));
   return { requests: [...here, ...there].sort((left, right) => right.requestedAt - left.requestedAt), unreachable };
@@ -73,7 +73,7 @@ async function onHostOfRequest<P extends { readonly target: string; readonly act
 
 /** `grant`: decide a request of this host, or one a linked host holds for it. */
 export function decideGrantAnywhere(state: DaemonState, settings: GrantSettings, params: ParamsOf<"grant">): Promise<ResultOf<"grant">> {
-  return onHostOfRequest(state, settings, params, decideGrant, async (guard, linked) => {
+  return onHostOfRequest(state, settings, params, (directory, current, request) => decideGrant(directory, current, request, state.services.machine.getenv, state.services.machine.environ), async (guard, linked) => {
     if (params.decision === "deny") {
       await state.hosts.link(linked.host).call("peer-grant", { id: linked.request.id, decided: { decision: "deny" } });
       return { id: params.target, decision: "deny", expiresAt: null };
@@ -84,12 +84,12 @@ export function decideGrantAnywhere(state: DaemonState, settings: GrantSettings,
 
 /** `grant-challenge`: the challenge for a request of this host, or for the one here that answers a linked host's. */
 export function challengeGrantAnywhere(state: DaemonState, settings: GrantSettings, params: ParamsOf<"grant-challenge">): Promise<ResultOf<"grant-challenge">> {
-  return onHostOfRequest(state, settings, params, challengeGrant, (guard, linked) => Promise.resolve(challengeFor(guard, askedHere(guard, linked).id, params.target)));
+  return onHostOfRequest(state, settings, params, (directory, current, request) => challengeGrant(directory, current, request, state.services.machine.getenv, state.services.machine.environ), (guard, linked) => Promise.resolve(challengeFor(guard, askedHere(guard, linked).id, params.target)));
 }
 
 /** `grant-signed`: approve with the signer's signature, here or for a linked host's request. */
 export function approveSignedAnywhere(state: DaemonState, settings: GrantSettings, params: ParamsOf<"grant-signed">): Promise<ResultOf<"grant-signed">> {
-  return onHostOfRequest(state, settings, params, approveSignedGrantRpc, async (guard, linked) =>
+  return onHostOfRequest(state, settings, params, (directory, current, request) => approveSignedGrantRpc(directory, current, request, state.services.machine.getenv, state.services.machine.environ), async (guard, linked) =>
     ({ id: params.target, expiresAt: await approveLinked(state, guard, linked, (id) => approveSignedFor(guard, id, params.target, params.nonce, params.signature)) }));
 }
 

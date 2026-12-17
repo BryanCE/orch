@@ -162,14 +162,14 @@ export function setupPrerequisites(params: ParamsOf<"setup-prerequisites">): Res
 
 /** `setup-install`: install the named missing prerequisites, in the probe's order, so a
  *  provider's `needs` (a runtime before the harness that needs it) land first. */
-export async function setupInstall(logger: Logger, params: ParamsOf<"setup-install">): Promise<ResultOf<"setup-install">> {
+export async function setupInstall(logger: Logger, params: ParamsOf<"setup-install">, getenv: (name: string) => string | undefined): Promise<ResultOf<"setup-install">> {
   const { lines, say } = collector();
   // The probe's own report was the `setup-prerequisites` answer; only what is missing counts here.
   const { missing } = probePrerequisites(params.adapters, params.backends, collector().say);
   for (const { bin, cmd } of missing.filter((candidate) => params.bins.includes(candidate.bin))) {
     await runInstall(logger, bin, cmd, say);
     // fresh installs land in ~/.bun/bin or ~/.local/bin before the shell rc picks them up
-    process.env.PATH = [path.join(homeDir(), ".bun", "bin"), path.join(homeDir(), ".local", "bin"), process.env.PATH].join(path.delimiter);
+    process.env.PATH = [path.join(homeDir(), ".bun", "bin"), path.join(homeDir(), ".local", "bin"), getenv("PATH")].join(path.delimiter);
     const now = binaryPath(bin);
     say(now ? `  ok      ${bin}  (${now})` : `  ${bin} still not on PATH - open a new shell and re-run orch setup`);
   }

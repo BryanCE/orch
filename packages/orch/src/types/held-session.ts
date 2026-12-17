@@ -57,6 +57,7 @@ export interface SessionOpenContext {
   readonly logger: Logger;
   readonly settings: () => GlobalSettings;
   readonly pipes: PipesProvider;
+  readonly environ: () => Readonly<Record<string, string | undefined>>;
 }
 
 /** A session open in a held process: the link orchd drives it through, and its id. */

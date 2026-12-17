@@ -3,6 +3,7 @@
 // its own process holds the signer and every grant, and only the signer's signature approves.
 // garm wins: while it holds a signer, garm decides, whatever orch's own choice says.
 import type { OrchDir } from "../types/core.ts";
+import type { Machine } from "../machine.ts";
 import type { Guard } from "../types/grants.ts";
 import type { GrantSettings } from "../types/settings.ts";
 import { originOf } from "../store/agent-rows.ts";
@@ -13,10 +14,10 @@ import { isLinkedRequest, originGrants } from "./origin.ts";
 
 /** The grant system for `orchDir`: garm while it holds a signer; otherwise orch's own grants,
  *  which approve nothing until the human chooses them, or when the garm they chose lost its signer. */
-export function guardOf(orchDir: OrchDir, settings: GrantSettings, now: () => number = Date.now): Guard {
+export function guardOf(orchDir: OrchDir, settings: GrantSettings, getenv: Machine["getenv"], environ: Machine["environ"], now: () => number = Date.now): Guard {
   const layer = selectGrantLayer(orchDir);
-  const garm = garmOf(orchDir, settings);
-  const held = heldSigner(garm, layer === "garm");
+  const garm = garmOf(orchDir, settings, getenv, environ);
+  const held = heldSigner(garm, layer === "garm", getenv);
   const active = held !== null ? garmLayer(garm, held) : orchGrants(orchDir, settings, layer === "orch", now);
   return {
     ...active,
@@ -41,8 +42,8 @@ export function guardOf(orchDir: OrchDir, settings: GrantSettings, now: () => nu
 
 /** The grants that rule on agent `agent`'s actions: those of the host that asked for it, when another
  *  host did; otherwise this host's own. */
-export function guardFor(orchDir: OrchDir, settings: GrantSettings, agent: string, now: () => number = Date.now): Guard {
+export function guardFor(orchDir: OrchDir, settings: GrantSettings, agent: string, getenv: Machine["getenv"], environ: Machine["environ"], now: () => number = Date.now): Guard {
   const origin = originOf(orchDir, agent);
-  return origin === null ? guardOf(orchDir, settings, now) : originGrants(orchDir, origin.askedBy, now);
+  return origin === null ? guardOf(orchDir, settings, getenv, environ, now) : originGrants(orchDir, origin.askedBy, now);
 }
 

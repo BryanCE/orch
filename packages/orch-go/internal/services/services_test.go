@@ -7,6 +7,7 @@ import (
 	"github.com/BryanCE/orch/packages/orch-go/internal/log"
 	"github.com/BryanCE/orch/packages/orch-go/internal/machine"
 	"github.com/BryanCE/orch/packages/orch-go/internal/orchd"
+	"github.com/BryanCE/orch/packages/orch-go/internal/run"
 	"github.com/BryanCE/orch/packages/orch-go/internal/services"
 	"github.com/BryanCE/orch/packages/orch-go/internal/settings"
 	"github.com/BryanCE/orch/packages/orch-go/internal/types"
@@ -14,6 +15,7 @@ import (
 
 func testFacts(env map[string]string) machine.Facts {
 	return machine.Facts{
+		Start:  run.Start,
 		Getenv: func(key string) string { return env[key] },
 		Now:    func() time.Time { return time.UnixMilli(1_700_000_000_000) },
 	}

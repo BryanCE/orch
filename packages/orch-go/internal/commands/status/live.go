@@ -195,7 +195,7 @@ type liveView struct {
 // openLiveView reaches the daemon as a registered caller, checks the caller may use the options, and
 // names the agent the view follows.
 func openLiveView(ctx context.Context, out *output.Output, services types.Services, options statusOptions) (*liveView, error) {
-	if err := client.EnsureDaemon(ctx, services.Now, services.Settings, services.Getenv, services.OrchDir, services.Logger, out); err != nil {
+	if err := client.EnsureDaemon(ctx, services.Now, services.Settings, services.Getenv, services.Environ, services.Start, services.OrchDir, services.Logger, out); err != nil {
 		return nil, err
 	}
 	if err := commands.RegisterCaller(ctx, out, commands.DaemonClientOf(services)); err != nil {

@@ -26,7 +26,7 @@ function freshDir(): OrchDir {
 function spawned(key: string, spawner: string | null, origin?: AgentOrigin): SpawnRegistration {
   return {
     form: "tui", key, harnessId: "pi", placed: false, cwd: "/tmp", project: null, name: key, model: "openai/gpt-5.6",
-    spawner, process: { host: hostIdentity().id, pid: process.pid, startToken: `origin-${key}` }, 
+    spawner, process: { host: hostIdentity().id, pid: process.pid, startToken: `origin-${key}` }, now: Date.now(),
     ...(origin === undefined ? {} : { origin }),
   };
 }

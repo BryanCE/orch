@@ -118,6 +118,7 @@ describe("a far orchd's peer methods", () => {
 function farAgentWithResult(far: FarOrchd, origin: AgentOrigin, result: string): string {
   const key = mintAgentId();
   registerSpawnedAgent(far.orchDir, {
+    now: Date.now(),
     form: "tui", key, harnessId: "pi", placed: false, cwd: far.orchDir, project: null, name: key, model: "test", spawner: null,
     process: { host: hostIdentity().id, pid: process.pid, startToken: `far-${key}` },  origin,
   });

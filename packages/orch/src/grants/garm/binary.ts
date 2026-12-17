@@ -19,6 +19,7 @@ export type GarmRunner = (command: GarmCommand) => GarmExit;
 
 import { join } from "node:path";
 import type { OrchDir } from "../../types/core.ts";
+import type { Machine } from "../../machine.ts";
 import { packageRoot } from "../../util.ts";
 
 /** The file a program named `base` is on this platform: Windows names it with `.exe`. */
@@ -27,8 +28,8 @@ export function executableName(base: string): string {
 }
 
 /** The garm orch runs: $ORCH_GARM_BINARY, else the one orch ships for this platform. */
-export function garmBinary(): string {
-  const named = process.env.ORCH_GARM_BINARY;
+export function garmBinary(getenv: Machine["getenv"]): string {
+  const named = getenv("ORCH_GARM_BINARY");
   if (named !== undefined && named !== "") return named;
   return join(packageRoot(), "dist", "garm", executableName(`garm-${process.platform}-${process.arch}`));
 }
@@ -39,6 +40,6 @@ export function garmDir(orchDir: OrchDir): string {
 }
 
 /** The environment orch runs garm in: this one, with garm's folder set to this orch dir's. */
-export function garmEnv(orchDir: OrchDir): NodeJS.ProcessEnv {
-  return { ...process.env, GARM_DIR: garmDir(orchDir) };
+export function garmEnv(orchDir: OrchDir, environ: Machine["environ"]): NodeJS.ProcessEnv {
+  return { ...environ(), GARM_DIR: garmDir(orchDir) };
 }

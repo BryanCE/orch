@@ -35,7 +35,7 @@ import (
 
 func TestEndingAnAgentClosesItsOpenQuestion(t *testing.T) {
 	ctx := t.Context()
-	s, err := store.Open(ctx, t.TempDir(), time.Second)
+	s, err := store.Open(ctx, t.TempDir(), time.Second, func() time.Time { return time.Unix(0, 0) })
 	if err != nil {
 		t.Fatal(err)
 	}

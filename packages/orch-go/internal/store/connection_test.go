@@ -95,7 +95,7 @@ func TestStoreExists(t *testing.T) {
 
 func TestHandleTracksItsStoreFile(t *testing.T) {
 	dir := t.TempDir()
-	handle, err := store.OpenHandle(context.Background(), dir, 5*time.Second)
+	handle, err := store.OpenHandle(context.Background(), dir, 5*time.Second, func() time.Time { return time.Unix(0, 0) })
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -138,7 +138,7 @@ func TestConcurrentOpenAppliesMigrationsOnce(t *testing.T) {
 	stores := make(chan *store.Store, 2)
 	for range 2 {
 		go func() {
-			s, err := store.Open(context.Background(), dir, 5*time.Second)
+			s, err := store.Open(context.Background(), dir, 5*time.Second, func() time.Time { return time.Unix(0, 0) })
 			results <- err
 			stores <- s
 		}()

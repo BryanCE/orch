@@ -114,7 +114,7 @@ type DaemonLinkFixture struct {
 }
 
 func NewDaemonLinkFixture(fixture DaemonLinkFixture) *daemonLink {
-	link := CreateDaemonLink("", fixture.Settings, fixture.Logger)
+	link := CreateDaemonLink("", fixture.Settings, fixture.Logger, func(string) string { return "" }, func() []string { return nil })
 	link.link = fixture.Connection
 	link.lines = fixture.Lines
 	link.waitRetry = fixture.WaitRetry

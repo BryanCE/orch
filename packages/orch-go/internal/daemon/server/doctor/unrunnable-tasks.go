@@ -87,7 +87,7 @@ func spaceExists(ctx context.Context, s *store.Store, id string) (bool, error) {
 
 // checkUnrunnableTasks reports unrunnable and stale queue work without attaching an automatic fix.
 func checkUnrunnableTasks(ctx context.Context, s *store.Store, now time.Time) (types.CheckResult, error) {
-	tasks, err := queue.ListTasks(ctx, s, now)
+	tasks, err := queue.ListTasks(ctx, s)
 	if err != nil {
 		return types.CheckResult{}, err
 	}
@@ -129,7 +129,7 @@ func unrunnableTaskLines(tasks []orchd.Task, missingIDs map[types.TaskId]struct{
 func staleTaskLines(tasks []orchd.Task, missingIDs map[types.TaskId]struct{}, now time.Time) []string {
 	lines := make([]string, 0)
 	for _, task := range tasks {
-		if _, absent := missingIDs[types.TaskId(task.Id)]; absent || !task.Stale || task.State != "queued" {
+		if _, absent := missingIDs[types.TaskId(task.Id)]; absent || !types.TaskIsStale(task, now) {
 			continue
 		}
 		lines = append(lines, fmt.Sprintf("task %s | %s | %s: queued for %s and still claimable (stale, not unrunnable). Fix: dispatch or claim it; never delete it on age", task.Id, task.State, text.Truncate(task.Text, 60), queuedAge(task.CreatedAt, now)))

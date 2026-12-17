@@ -10,15 +10,15 @@ describe("toolDir", () => {
 
   test("follows the tool's own env override", () => {
     process.env[variable] = "/elsewhere/codex";
-    expect(toolDir(variable, ".codex")).toBe("/elsewhere/codex");
+    expect(toolDir((name) => process.env[name], variable, ".codex")).toBe("/elsewhere/codex");
   });
 
   test("falls back to the default under the home folder", () => {
-    expect(toolDir(variable, ".pi", "agent")).toBe(join(homedir(), ".pi", "agent"));
+    expect(toolDir((name) => process.env[name], variable, ".pi", "agent")).toBe(join(homedir(), ".pi", "agent"));
   });
 
   test("an empty override counts as unset", () => {
     process.env[variable] = "";
-    expect(toolDir(variable, ".claude")).toBe(join(homedir(), ".claude"));
+    expect(toolDir((name) => process.env[name], variable, ".claude")).toBe(join(homedir(), ".claude"));
   });
 });

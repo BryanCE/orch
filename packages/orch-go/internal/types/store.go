@@ -175,7 +175,6 @@ type HostedSpawnRegistration struct {
 	Model     string                              `json:"model"`
 	Thinking  orchd.Optional[orchd.ThinkingLevel] `json:"thinking,omitzero"`
 	Spawner   orchd.Optional[string]              `json:"spawner"`
-	Now       orchd.Optional[float64]             `json:"now,omitzero"`
 	Host      orchd.HostIdentity                  `json:"host"`
 }
 type LeaseReleaseReason string

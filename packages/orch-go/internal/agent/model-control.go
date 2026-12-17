@@ -1,17 +1,18 @@
 package agent
 
 import (
+	"context"
 	"crypto/rand"
 	"encoding/hex"
 	"encoding/json"
 	"errors"
 	"fmt"
 	"strings"
-	"time"
 
 	"github.com/BryanCE/orch/packages/orch-go/internal/orchd"
 	"github.com/BryanCE/orch/packages/orch-go/internal/policy"
 	"github.com/BryanCE/orch/packages/orch-go/internal/retry"
+	"github.com/BryanCE/orch/packages/orch-go/internal/shared"
 	"github.com/BryanCE/orch/packages/orch-go/internal/types"
 )
 
@@ -28,7 +29,7 @@ type resolvedModel struct {
 type findRegistryModel func(provider, id string) *resolvedModel
 
 // resolveRegistryModel resolves a model token, retrying registry misses according to policy.
-func resolveRegistryModel(requested string, find findRegistryModel, retry types.RetryPolicy) (resolvedModel, *thinkingLevel, error) {
+func resolveRegistryModel(ctx context.Context, requested string, find findRegistryModel, retry types.RetryPolicy) (resolvedModel, *thinkingLevel, error) {
 	value := requested
 	split := policy.SplitThinkingSuffix(value)
 	slash := strings.IndexByte(split.Bare, '/')
@@ -57,19 +58,21 @@ func resolveRegistryModel(requested string, find findRegistryModel, retry types.
 				wait *= retry.Backoff
 			}
 			if retry.DelayMs > 0 {
-				time.Sleep(time.Duration(wait) * time.Millisecond)
+				if err := shared.SleepWithin(ctx, int64(wait)); err != nil {
+					return resolvedModel{}, nil, err
+				}
 			}
 		}
 	}
 	return resolvedModel{}, nil, errors.New(label)
 }
 
-func resolveRegistryModelJSON(requested json.RawMessage, find findRegistryModel, retry types.RetryPolicy) (resolvedModel, *thinkingLevel, error) {
+func resolveRegistryModelJSON(ctx context.Context, requested json.RawMessage, find findRegistryModel, retry types.RetryPolicy) (resolvedModel, *thinkingLevel, error) {
 	var value string
 	if err := json.Unmarshal(requested, &value); err != nil {
 		return resolvedModel{}, nil, errors.New("Model must be a provider/id string")
 	}
-	return resolveRegistryModel(value, find, retry)
+	return resolveRegistryModel(ctx, value, find, retry)
 }
 
 // modelControl exposes the model control commands and harness-selection callbacks.
@@ -82,7 +85,7 @@ type modelControl struct {
 }
 
 // createModelControl creates the extension host's model-delivery applier.
-func createModelControl(find findRegistryModel, setModel func(resolvedModel) error, getThinkingLevel func() *thinkingLevel, setThinkingLevel func(thinkingLevel), reportOutcome func(orchd.ControlOutcomeBody) error, refreshPresence func()) modelControl {
+func createModelControl(ctx context.Context, find findRegistryModel, setModel func(resolvedModel) error, getThinkingLevel func() *thinkingLevel, setThinkingLevel func(thinkingLevel), reportOutcome func(orchd.ControlOutcomeBody) error, refreshPresence func()) modelControl {
 	var pin *resolvedModel
 	var pinThinking *thinkingLevel
 	applying := false
@@ -92,7 +95,7 @@ func createModelControl(find findRegistryModel, setModel func(resolvedModel) err
 		return applyResolvedModel(model, thinking, setModel, setThinkingLevel)
 	}
 	applyCommand := func(model, id string) error {
-		resolved, thinking, err := resolveRegistryModel(model, find, types.RetryPolicy{Retryable: retry.EachError})
+		resolved, thinking, err := resolveRegistryModel(ctx, model, find, types.RetryPolicy{Retryable: retry.EachError})
 		outcome := buildModelOutcome(id, fmt.Sprint(model))
 		if err != nil {
 			outcome.Error = err.Error()

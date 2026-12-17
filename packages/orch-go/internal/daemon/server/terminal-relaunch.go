@@ -15,7 +15,6 @@ import (
 	"github.com/BryanCE/orch/packages/orch-go/internal/shared"
 	"github.com/BryanCE/orch/packages/orch-go/internal/shared/session"
 	"github.com/BryanCE/orch/packages/orch-go/internal/types"
-	"github.com/BryanCE/orch/packages/orch-go/internal/util"
 )
 
 // inputPane is the pane an agent sits in, when its environment takes typed input.
@@ -40,7 +39,7 @@ func InputPaneOf(ctx context.Context, state *DaemonState, agent types.HereAgent)
 
 // pollReady polls until probe holds, for as long as a reset waits on an agent. It reports whether
 // the probe held in the end.
-func pollReady(state *DaemonState, label string, probe func() (bool, error)) (bool, error) {
+func pollReady(ctx context.Context, state *DaemonState, label string, probe func() (bool, error)) (bool, error) {
 	settings, err := state.Services.Settings.Current()
 	if err != nil {
 		return false, err
@@ -48,7 +47,7 @@ func pollReady(state *DaemonState, label string, probe func() (bool, error)) (bo
 	readyMs := settings.Timeouts.ResetReadyMS
 	pollMs := settings.Timeouts.ResetPollMS
 	policy := types.RetryPolicy{Attempts: int64(math.Ceil(float64(readyMs) / float64(pollMs))), DelayMs: pollMs, Backoff: 1, Retryable: retry.EachError}
-	return retry.RetryingSync(label, probe, policy, retry.Options[bool]{RetryOnResult: func(held bool) bool { return !held }})
+	return retry.RetryingSync(ctx, label, probe, retry.NewPolicy(policy), retry.Options[bool]{RetryOnResult: func(held bool) bool { return !held }})
 }
 
 // ClearPrompt clears whatever is typed at the agent's prompt before typing a command of orch's.
@@ -60,7 +59,9 @@ func ClearPrompt(ctx context.Context, state *DaemonState, pane inputPane) error 
 	if err != nil {
 		return err
 	}
-	util.Sleep(float64(settings.Timeouts.AbortGapMS))
+	if err := shared.SleepWithin(ctx, int64(settings.Timeouts.AbortGapMS)); err != nil {
+		return err
+	}
 	return nil
 }
 
@@ -133,7 +134,7 @@ func QuitToShell(ctx context.Context, state *DaemonState, pane inputPane, quitTe
 	if err := pane.Input.Submit(ctx, pane.Handle, quitText); err != nil {
 		return false, err
 	}
-	return pollReady(state, "await shell prompt", func() (bool, error) {
+	return pollReady(ctx, state, "await shell prompt", func() (bool, error) {
 		foreground, err := backends.ForegroundOf(ctx, foregroundSource{backend: pane.backend}, pane.Handle)
 		if err != nil {
 			return false, err

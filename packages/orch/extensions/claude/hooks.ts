@@ -102,7 +102,7 @@ async function gateToolCall(): Promise<void> {
   const call = hookToolCall(input);
   if (call === undefined) return;
   const cwd = textValue(input.cwd) ?? process.cwd();
-  const wait = { deadline: Date.now() + settings.daemon.request_timeout_ms, timeoutMs: settings.daemon.request_timeout_ms, pollMs: settings.daemon.bridge_reconnect_ms };
+  const wait = { deadline: performance.now() + settings.daemon.request_timeout_ms, timeoutMs: settings.daemon.request_timeout_ms, pollMs: settings.daemon.bridge_reconnect_ms };
   const answer = await requestUntilAnswered(orchDir, "tool-gate", gateRequest(key, cwd, readOnlyLaunchEnv(machine.getenv), call), wait, () => true);
   const output = preToolUseOutput(call, answer);
   if (output !== undefined) process.stdout.write(JSON.stringify(output));
@@ -128,14 +128,14 @@ function usageFields(usage: TranscriptUsage | undefined): Pick<StatusPatch, "tok
 
 /** A turn that ends on a question waits for its answer as the next prompt. */
 async function reportQuestion(question: string, text: string, usage: TranscriptUsage | undefined): Promise<void> {
-  const notice: ParamsOf<"question"> = { notice: "question", agentId: key, questionId: randomUUID(), question: truncate(question, settings.daemon.report_text_chars), options: [], askedAt: Date.now() };
+  const notice: ParamsOf<"question"> = { notice: "question", agentId: key, questionId: randomUUID(), question: truncate(question, settings.daemon.report_text_chars), options: [], askedAt: machine.now() };
   await report("question", notice);
   await reportStatus({ state: "asking", blockedMessage: notice.question, lastText: truncateOptional(text, settings.daemon.report_text_chars), ...usageFields(usage) });
 }
 
 /** Every other turn end settles the run, with its final text as the result. */
 async function reportDone(text: string | undefined, usage: TranscriptUsage | undefined): Promise<void> {
-  const finishedAt = Date.now();
+  const finishedAt = machine.now();
   await reportStatus({ state: "done", finishedAt, blockedMessage: null, lastText: truncateOptional(text, settings.daemon.report_text_chars) ?? null, ...usageFields(usage) });
   if (text === undefined) return;
   await report("report-result", { key, result: { text, sessionPath: transcriptPath ?? null, finishedAt, ...usageFields(usage) } });
@@ -160,7 +160,7 @@ async function reportStopFailure(): Promise<void> {
     state: "error",
     lastError: reason || "Claude ended the turn on an API error",
     lastText: truncateOptional(textValue(input.last_assistant_message), settings.daemon.report_text_chars) ?? null,
-    finishedAt: Date.now(),
+    finishedAt: machine.now(),
   });
 }
 
@@ -188,7 +188,7 @@ async function reportEvent(): Promise<void> {
   const name = textValue(input.hook_event_name) ?? cliEvent;
   if (name === undefined) return;
   const summary = eventSummary(input, settings.daemon.harness_event_chars);
-  await report("report-harness-event", { key, events: [{ event: `${CLASSIC_EVENT_PREFIX}${name}`, at: Date.now(), summary }] });
+  await report("report-harness-event", { key, events: [{ event: `${CLASSIC_EVENT_PREFIX}${name}`, at: machine.now(), summary }] });
 }
 
 await handlers[event]?.();

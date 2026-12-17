@@ -214,6 +214,7 @@ export async function nearOrchd(far: FarOrchd, key: string, options: NearOrchdOp
   if (options.serve ?? false) state.server = await startRpcServer(orchDir, rpcHandlers(state), { now: Date.now, logger: recordingLogger().logger });
   const operator = options.spawner === null ? null : seedOperator(orchDir);
   registerHostedAgent(orchDir, {
+    now: Date.now(),
     form: options.form ?? "tui",
     key,
     harnessId: options.harness ?? "pi",

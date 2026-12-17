@@ -214,6 +214,22 @@ describe("doctor notification-sink checks", () => {
     expect(await checkNotifiers(directory, settingsOf(directory))).toMatchObject({ status: "ok" });
   });
 
+  test("names missing notifier fields in the remediation", async () => {
+    const directory = tempDir();
+    writeSettings(directory, { notify: [{ id: "webhook", url: "https://example.test/hook" }] });
+    const notifier: Notifier = {
+      id: "webhook",
+      label: "webhook",
+      metadata: { requiredConfig: [{ name: "token", label: "Token" }] },
+      available: () => true,
+      deliver: () => Promise.resolve(true),
+    };
+
+    const result = await checkNotifiers(directory, settingsOf(directory), undefined, [notifier]);
+    expect(result.status).toBe("fail");
+    expect(result.detail).toContain('fix: add token = "..." to [[notify]]');
+  });
+
   test("keeps unavailable notifier failures when done is omitted", async () => {
     const directory = tempDir();
     const missingCommand = path.join(directory, "missing-notifier-command");
@@ -250,22 +266,22 @@ describe("doctor notification-sink checks", () => {
 
 describe("grant signing", () => {
   test("null settings skip the check", () => {
-    expect(checkGrantSigning(tempDir(), null)).toMatchObject({ id: "grant-signing", status: "skip" });
+    expect(checkGrantSigning(tempDir(), null, (name) => process.env[name], () => ({ ...process.env }))).toMatchObject({ id: "grant-signing", status: "skip" });
   });
 
   test("not chosen warns that no grant can be approved", () => {
-    expect(checkGrantSigning(tempDir(), SETTINGS_DEFAULTS.grants)).toMatchObject({ id: "grant-signing", status: "warn" });
+    expect(checkGrantSigning(tempDir(), SETTINGS_DEFAULTS.grants, (name) => process.env[name], () => ({ ...process.env }))).toMatchObject({ id: "grant-signing", status: "warn" });
   });
 
   test("off by choice and a signer set are both ok, and say which", () => {
     const off = tempDir();
     chooseOrchGrants(off);
-    const offResult = checkGrantSigning(off, SETTINGS_DEFAULTS.grants);
+    const offResult = checkGrantSigning(off, SETTINGS_DEFAULTS.grants, (name) => process.env[name], () => ({ ...process.env }));
     expect(offResult.status).toBe("ok");
     expect(offResult.detail).toContain("level 1, orch's own grants");
     const signed = tempDir();
     chooseSigning(signed, "tpm", { signer: "tpm", algorithm: "ecdsa-p256-sha256", public_key: "AAAA", always_verified: true });
-    const signedResult = checkGrantSigning(signed, SETTINGS_DEFAULTS.grants);
+    const signedResult = checkGrantSigning(signed, SETTINGS_DEFAULTS.grants, (name) => process.env[name], () => ({ ...process.env }));
     expect(signedResult.status).toBe("ok");
     expect(signedResult.detail).toContain("tpm key signs every grant");
   });

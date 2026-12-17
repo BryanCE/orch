@@ -108,6 +108,7 @@ export const TERMINAL_CREDENTIAL: CallerCredential = { launch: null, session: nu
 export function seedAgent(key: string, facts: AgentFacts = {}, directory: OrchDir): void {
   if (facts.owner !== undefined && facts.owner !== key) seedOrch(directory, facts.owner, facts.adapter ?? "pi");
   registerSpawnedAgent(directory, {
+    now: Date.now(),
     form: "tui",
     key,
     harnessId: facts.adapter ?? "pi",

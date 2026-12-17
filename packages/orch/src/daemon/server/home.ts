@@ -30,7 +30,7 @@ export function homeLabel(name: string): string {
 export async function openHome(request: OpenHomeRequest): Promise<CreatedHome> {
   const { services, subject, plexerId, home, cwd, label, env, grant, actor } = request;
   const created = await home.create(subject, { cwd, label: homeLabel(label), env });
-  recordSubjectHome(services.orchDir, guardOf(services.orchDir, services.settings.current().grants), { subject, plexerId, handle: created.coordinate, grant: grant ?? null, actor }, services.machine.now());
+  recordSubjectHome(services.orchDir, guardOf(services.orchDir, services.settings.current().grants, services.machine.getenv, services.machine.environ), { subject, plexerId, handle: created.coordinate, grant: grant ?? null, actor }, services.machine.now());
   return created;
 }
 

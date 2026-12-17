@@ -95,6 +95,7 @@ export interface PackSourceShape {
 }
 
 export interface PackSourceConfig {
+  readonly now: () => number;
   readonly orchDir: OrchDir;
   readonly requestTimeoutMs: number;
   readonly ownKey: () => string | undefined;

@@ -24,8 +24,10 @@ func TestAFloatPrintedWithTheLooseVerbFails(t *testing.T) {
 	if !strings.Contains(printed, "check:floatverb FAIL internal/sample/sample.go Indexed: %v of status.Pid.") {
 		t.Fatalf("a float that an explicit index names fails: %s", printed)
 	}
-	if !strings.Contains(printed, "check:floatverb FAIL internal/sample/sample.go Printed: a float passed to fmt.Sprint (1.5).") {
-		t.Fatalf("a float passed to fmt.Sprint fails: %s", printed)
+	for _, function := range []string{"Printed", "PrintedLine", "PrintedToWriter", "PrintedLineToWriter", "PrintedToStdout", "PrintedLineToStdout"} {
+		if !strings.Contains(printed, "check:floatverb FAIL internal/sample/sample.go "+function+": a float passed to fmt.Sprint (1.5).") {
+			t.Errorf("a float passed to fmt.%s fails: %s", function, printed)
+		}
 	}
 	if strings.Contains(printed, "status.Held") || strings.Contains(printed, "status.Socket") || strings.Contains(printed, "Exact") {
 		t.Fatalf("an integer, a string and an exact verb pass: %s", printed)

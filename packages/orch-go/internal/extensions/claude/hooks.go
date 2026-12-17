@@ -140,14 +140,15 @@ type hook struct {
 	settings types.OrchSettings
 	project  string
 	now      func() time.Time
+	getenv   func(string) string
 }
 
 // RunHook runs the hook command for one event. args are the command's arguments, which name the event, and stdin
 // carries the event's JSON payload. A session orch did not spawn reports nothing. Every other session's event is
 // reported to orchd, and a tool call's ruling is printed on stdout for Claude Code to read.
-func RunHook(ctx context.Context, reg *settings.Registry, args []string, stdin io.Reader, stdout io.Writer, now func() time.Time) error {
+func RunHook(ctx context.Context, reg *settings.Registry, args []string, stdin io.Reader, stdout io.Writer, getenv func(string) string, now func() time.Time) error {
 	input := readJsonStdin(stdin)
-	session, err := client.ResolvePresenceSession(reg, os.Getenv)
+	session, err := client.ResolvePresenceSession(reg, getenv)
 	if err != nil {
 		return err
 	}
@@ -170,8 +171,9 @@ func RunHook(ctx context.Context, reg *settings.Registry, args []string, stdin i
 		key:      orch.Key,
 		orchDir:  orch.OrchDir,
 		settings: orch.Settings,
-		project:  util.ProjectRoot(os.Getenv, cwd),
+		project:  util.ProjectRoot(getenv, cwd),
 		now:      now,
+		getenv:   getenv,
 	}
 	cliEvent := cliEvent(args)
 	handlers := map[string]func() error{
@@ -234,10 +236,10 @@ func eventName(argument *string, input hookPayload) string {
 
 // readOnlyLaunchEnv is the read-only env names of a launch that are set, with their values. orchd reads them at
 // each tool call.
-func readOnlyLaunchEnv() map[string]string {
+func readOnlyLaunchEnv(getenv func(string) string) map[string]string {
 	env := map[string]string{}
 	for _, name := range []string{policy.ReadOnlyEnvName, policy.OutDirEnv} {
-		if value, ok := os.LookupEnv(name); ok {
+		if value := getenv(name); value != "" {
 			env[name] = value
 		}
 	}
@@ -296,7 +298,7 @@ func (h *hook) gateToolCall() error {
 	if h.input.cwd.Set {
 		dir = h.input.cwd.Value
 	}
-	params, err := gateRequest(h.key, dir, readOnlyLaunchEnv(), call)
+	params, err := gateRequest(h.key, dir, readOnlyLaunchEnv(h.getenv), call)
 	if err != nil {
 		return err
 	}
@@ -333,7 +335,7 @@ func (h *hook) reportStart() error {
 		status.Model = orchd.PatchSet(*h.input.model)
 	}
 	params := orchd.ReportStatusRequest{Key: h.key, Status: status}
-	_, err := client.ReportUntilAccepted(h.ctx, h.now, h.orchDir, client.Reporter{Key: h.key, Caller: identity.CallerCredential(os.Getenv)}, wire.ReportStatusCall(params), client.ReportTiming{
+	_, err := client.ReportUntilAccepted(h.ctx, h.now, h.orchDir, client.Reporter{Key: h.key, Caller: identity.CallerCredential(h.getenv)}, wire.ReportStatusCall(params), client.ReportTiming{
 		TimeoutMs: h.settings.Daemon.ReportTimeoutMS,
 		WaitMs:    h.settings.Timeouts.SpawnAttachMS,
 		PollMs:    h.settings.Timeouts.SpawnAttachPollMS,

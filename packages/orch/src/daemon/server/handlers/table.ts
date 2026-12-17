@@ -104,7 +104,7 @@ export function rpcHandlers(state: DaemonState): RpcHandlers {
       },
       held: state.held.count(),
     }),
-    "subscribe-events": () => ({ subscribed: true, place: { seq: newestEventSeq(directory), log: eventLogId(directory) } }),
+    "subscribe-events": () => ({ subscribed: true, place: { seq: newestEventSeq(directory), log: eventLogId(directory, services.machine.now()) } }),
     // A bundled harness links no plexer, so the two things it used to ask its
     // pane directly it now asks orchd, the only process that talks to one.
     "environment-labels": async (params) => {
@@ -138,7 +138,7 @@ export function rpcHandlers(state: DaemonState): RpcHandlers {
       for (const reported of params.events) publish(harnessEventFromReport(directory, params.key, reported, summaryChars));
       return { ok: true };
     },
-    "tool-gate": (params) => gateToolCall(directory, lockRulingSettings(state, params.key, params.cwd), params),
+    "tool-gate": (params) => gateToolCall(directory, lockRulingSettings(state, params.key, params.cwd), params, services.machine.getenv, services.machine.environ),
     "command-lock": ({ pid, ...params }) => lockCommand(directory, lockRulingSettings(state, params.agent, params.cwd), { ...params, process: hostedPid(pid), now: services.machine.now }, publish),
     "command-unlock": (params) => unlockCommand(directory, hostedPid(params.pid)),
     status: (params) => statusAnywhere(state, params),
@@ -182,7 +182,7 @@ export function rpcHandlers(state: DaemonState): RpcHandlers {
     "space-rename": governed(state, (params) => renameSpace(state, params)),
     "space-delete": governed(state, (params) => deleteSpace(state, params)),
     grants: () => listGrantsEverywhere(state, globalSettings(state).grants),
-    "grant-signer": () => readSigner(directory, globalSettings(state).grants),
+    "grant-signer": () => readSigner(directory, globalSettings(state).grants, services.machine.getenv, services.machine.environ),
     hosts: () => ({ hosts: state.hosts.views() }),
     "host-check": (params) => checkHost(state, params),
     "host-forget": (params) => forgetHost(state, params),
@@ -227,15 +227,15 @@ export function rpcHandlers(state: DaemonState): RpcHandlers {
     grant: governed(state, (params) => decideGrantAnywhere(state, globalSettings(state).grants, params)),
     "grant-challenge": governed(state, (params) => challengeGrantAnywhere(state, globalSettings(state).grants, params)),
     "grant-signed": governed(state, (params) => approveSignedAnywhere(state, globalSettings(state).grants, params)),
-    "grant-test": governed(state, (params) => testSigner(directory, globalSettings(state).grants, params)),
-    "grant-signer-set": governed(state, (params) => setSigner(directory, globalSettings(state).grants, params)),
+    "grant-test": governed(state, (params) => testSigner(directory, globalSettings(state).grants, params, services.machine.getenv, services.machine.environ)),
+    "grant-signer-set": governed(state, (params) => setSigner(directory, globalSettings(state).grants, params, services.machine.getenv, services.machine.environ)),
     "queue-list": (params) => listQueued(directory, params),
     "queue-cancel": governed(state, (params) => cancelQueued(directory, params, state.services.machine.now())),
     "queue-edit": governed(state, (params) => editQueued(directory, params)),
     "queue-take-on": governed(state, (params) => takeOnQueued(directory, params)),
     "queue-reap": governed(state, (params) => reapQueued(directory, params)),
     "queue-intake": governed(state, (params) => intakeQueued(directory, params, state.services.machine.now())),
-    clean: governed(state, (params) => cleanStore(directory, globalSettings(state).worktrees, services.logger, params, services.machine.now)),
+    clean: governed(state, (params) => cleanStore(directory, globalSettings(state).worktrees, services.logger, params, services.machine.now, services.machine.getenv)),
     fleet: (params) => fleetSnapshot(state, params),
     capacity: (params) => capacityOf(state, params),
     runs: (params) => runsOf(state, params),

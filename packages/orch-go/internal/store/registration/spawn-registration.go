@@ -6,6 +6,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"time"
 
 	"github.com/BryanCE/orch/packages/orch-go/internal/hosts"
 	"github.com/BryanCE/orch/packages/orch-go/internal/orchd"
@@ -30,11 +31,11 @@ type spawnRow struct {
 // id in input.Key and nothing else; every environment axis is stated by the caller and written to the table that owns
 // it, so an agent that moves keeps the identity it was minted with. One transaction: the daemon reaps any agent row
 // without a live process on its liveness tick, so the row and its process must land together.
-func RegisterSpawnedAgent(ctx context.Context, thisHost hosts.Here, s *store.Store, input types.SpawnRegistration) (string, error) {
+func RegisterSpawnedAgent(ctx context.Context, thisHost hosts.Here, s *store.Store, input types.SpawnRegistration, at time.Time) (string, error) {
 	var key string
 	err := s.Atomically(ctx, func(ctx context.Context) error {
 		var err error
-		key, err = writeSpawnedAgent(ctx, thisHost, s, input)
+		key, err = writeSpawnedAgent(ctx, thisHost, s, input, at.UnixMilli())
 		return err
 	})
 	if err != nil {
@@ -49,12 +50,9 @@ func RegisterSpawnedAgent(ctx context.Context, thisHost hosts.Here, s *store.Sto
 // RegisterHostedAgent records the reference for an agent a linked host runs for this orchd: the agent row, the host it
 // runs on, the tuning it was launched with, and its spawner's lease. Its process, environment, logs and runs are that
 // host's to record; nothing here names a pid.
-func RegisterHostedAgent(ctx context.Context, s *store.Store, input types.HostedSpawnRegistration) (string, error) {
+func RegisterHostedAgent(ctx context.Context, s *store.Store, input types.HostedSpawnRegistration, at time.Time) (string, error) {
+	now := at.UnixMilli()
 	err := s.Atomically(ctx, func(ctx context.Context) error {
-		now, err := nowOf(input.Now)
-		if err != nil {
-			return err
-		}
 		spawnerID, err := insertSpawnedAgentRow(ctx, s, types.AgentId(input.Key), input.HarnessID, input.Cwd, input.Project, input.Name, input.Spawner, input.Host, now)
 		if err != nil {
 			return err
@@ -77,12 +75,8 @@ func RegisterHostedAgent(ctx context.Context, s *store.Store, input types.Hosted
 }
 
 // writeSpawnedAgent writes one placed spawn's agent model in one unit of s.
-func writeSpawnedAgent(ctx context.Context, thisHost hosts.Here, s *store.Store, input types.SpawnRegistration) (string, error) {
+func writeSpawnedAgent(ctx context.Context, thisHost hosts.Here, s *store.Store, input types.SpawnRegistration, now int64) (string, error) {
 	agentID := types.AgentId(input.Key)
-	now, err := nowOf(input.Now)
-	if err != nil {
-		return "", err
-	}
 	host, err := checkSpawnRegistration(ctx, thisHost, s, input)
 	if err != nil {
 		return "", err
@@ -297,14 +291,6 @@ func writeLaneAndExtension(ctx context.Context, s *store.Store, agentID types.Ag
 		return s.SetExtension(ctx, agentID, now, types.ExtensionName(input.Extension.Value))
 	}
 	return nil
-}
-
-// nowOf is the instant a registration is stamped with: the caller's, from its root's clock.
-func nowOf(now orchd.Optional[float64]) (int64, error) {
-	if !now.Set {
-		return 0, errors.New("a registration requires the caller's time")
-	}
-	return int64(now.Value), nil
 }
 
 // thinkingOf is a thinking level as the tuning row stores it: its text, or absent for none.

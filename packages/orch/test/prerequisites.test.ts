@@ -143,7 +143,7 @@ describe("binding answers", () => {
       turns: [],
     });
     await withBindingOnPath(async (executable) => {
-      expect(await checkBindingAnswers([acpAdapter], { pipes: answeringPipes(agent), timeoutMs: 5_000 })).toEqual([{
+      expect(await checkBindingAnswers([acpAdapter], { pipes: answeringPipes(agent), timeoutMs: 5_000, environ: () => ({}) })).toEqual([{
         id, label, status: "ok",
         detail: `${command} found at ${executable}; answers as fake-binding 2.0.1 on ACP protocol ${PROTOCOL_VERSION}`,
       }]);
@@ -153,7 +153,7 @@ describe("binding answers", () => {
 
   test("a binding that never answers is reported as not answering", async () => {
     await withBindingOnPath(async (executable) => {
-      expect(await checkBindingAnswers([acpAdapter], { pipes: fakePipes().provider, timeoutMs: 20 })).toEqual([{
+      expect(await checkBindingAnswers([acpAdapter], { pipes: fakePipes().provider, timeoutMs: 20, environ: () => ({}) })).toEqual([{
         id, label, status: "warn",
         detail: `${command} found at ${executable}; not answering: no ACP initialize reply within 20 ms`,
       }]);

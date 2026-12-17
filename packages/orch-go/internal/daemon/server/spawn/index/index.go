@@ -824,7 +824,7 @@ func spawnIntoNewTab(ctx context.Context, state *server.DaemonState, process spa
 	if len(created) == 0 {
 		refusalErr := refusal.NewSpawnRefusalError("all spawns failed: " + strings.Join(append(placeFailures, failures...), "; "))
 		if err := seat.groupHome.Close(ctx, group.Id); err != nil {
-			return spawnResult{}, errors.Join(refusalErr, fmt.Errorf("close empty spawn group: %w", err))
+			state.Services.Logger.Warn("spawn.close-empty-group-failed", orchlog.Err(err))
 		}
 		return spawnResult{}, refusalErr
 	}

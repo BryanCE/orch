@@ -12,7 +12,7 @@ import (
 
 func openUnitStore(t *testing.T, busy time.Duration) *store.Store {
 	t.Helper()
-	s, err := store.Open(t.Context(), t.TempDir(), busy)
+	s, err := store.Open(t.Context(), t.TempDir(), busy, func() time.Time { return time.Unix(0, 0) })
 	if err != nil {
 		t.Fatal(err)
 	}

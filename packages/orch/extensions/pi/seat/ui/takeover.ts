@@ -44,11 +44,11 @@ function renderHint(theme: Theme, text: string, width: number): string {
 
 // --- Entry points --------------------------------------------------------------
 
-async function openAgentView(ctx: ExtensionCommandContext, view: PackReadView, key: string): Promise<void> {
+async function openAgentView(ctx: ExtensionCommandContext, view: PackReadView, key: string, now: () => number): Promise<void> {
   if (!view.get(key)) return;
   view.refresh(key);
   await ctx.ui.custom<null>(
-    (tui, theme, keybindings, done) => new AgentView(tui, theme, keybindings, key, view, done),
+    (tui, theme, keybindings, done) => new AgentView(tui, theme, keybindings, key, view, done, now),
     {
       overlay: true,
       overlayOptions: { anchor: "center", width: "100%", maxHeight: "100%" },
@@ -56,7 +56,7 @@ async function openAgentView(ctx: ExtensionCommandContext, view: PackReadView, k
   );
 }
 
-export async function openPackDashboard(ctx: ExtensionCommandContext, view: PackReadView): Promise<void> {
+export async function openPackDashboard(ctx: ExtensionCommandContext, view: PackReadView, now: () => number): Promise<void> {
   const selection: DashboardSelection = { index: 0 };
 
   while (true) {
@@ -66,7 +66,7 @@ export async function openPackDashboard(ctx: ExtensionCommandContext, view: Pack
     }
 
     const picked = await ctx.ui.custom<string | null>(
-      (tui, theme, keybindings, done) => new PackDashboard(tui, theme, keybindings, view, selection, done),
+      (tui, theme, keybindings, done) => new PackDashboard(tui, theme, keybindings, view, selection, done, now),
       {
         overlay: true,
         overlayOptions: { anchor: "center", width: "100%", maxHeight: "100%" },
@@ -76,7 +76,7 @@ export async function openPackDashboard(ctx: ExtensionCommandContext, view: Pack
     if (!picked) return;
     if (!view.get(picked)) continue;
 
-    await openAgentView(ctx, view, picked);
+    await openAgentView(ctx, view, picked, now);
     // Leaving the agent view falls back to the dashboard.
   }
 }
@@ -103,6 +103,7 @@ class PackDashboard implements Component {
   private view: PackReadView;
   private selection: DashboardSelection;
   private done: (value: string | null) => void;
+  private readonly now: () => number;
 
   private readonly live: LiveRender;
 
@@ -113,6 +114,7 @@ class PackDashboard implements Component {
     view: PackReadView,
     selection: DashboardSelection,
     done: (value: string | null) => void,
+    now: () => number,
   ) {
     this.tui = tui;
     this.theme = theme;
@@ -120,6 +122,7 @@ class PackDashboard implements Component {
     this.view = view;
     this.selection = selection;
     this.done = done;
+    this.now = now;
     // Elapsed times, costs, and states tick along at 1Hz.
     this.live = new LiveRender(() => this.tui.requestRender(), view.subscribe(() => this.tui.requestRender()));
   }
@@ -248,7 +251,7 @@ class PackDashboard implements Component {
         ...(snapshot.model ? [theme.fg("muted", snapshot.model)] : []),
         ...(percent !== undefined ? [theme.fg("muted", `${Math.round(percent)}%`)] : []),
         ...(snapshot.cost !== undefined ? [theme.fg("muted", `$${snapshot.cost.toFixed(2)}`)] : []),
-        theme.fg("muted", formatElapsed(snapshot.lastTransitionAt)),
+        theme.fg("muted", formatElapsed(snapshot.lastTransitionAt, this.now())),
         stateWord(snapshot, theme),
       ];
       const right = `${rightParts.join(dot)} `;
@@ -283,6 +286,7 @@ class AgentView implements Component, Focusable {
   private key: string;
   private view: PackReadView;
   private done: (value: null) => void;
+  private readonly now: () => number;
 
   private input = new Input();
   /** Scroll offset in lines from the bottom of the transcript. 0 = pinned to bottom. */
@@ -307,6 +311,7 @@ class AgentView implements Component, Focusable {
     key: string,
     view: PackReadView,
     done: (value: null) => void,
+    now: () => number,
   ) {
     this.tui = tui;
     this.theme = theme;
@@ -314,6 +319,7 @@ class AgentView implements Component, Focusable {
     this.key = key;
     this.view = view;
     this.done = done;
+    this.now = now;
     // The session grows without transitions; poll-render at 1Hz.
     this.live = new LiveRender(() => this.tui.requestRender(), view.subscribeTo(key, () => this.scheduleRender()));
     this.input.onSubmit = (value: string) => {
@@ -414,7 +420,7 @@ class AgentView implements Component, Focusable {
     const header =
       `${stateGlyph(snapshot, theme)} ` +
       theme.fg("accent", theme.bold(snapshot.name)) +
-      theme.fg("muted", ` · ${snapshot.state} · ${formatElapsed(snapshot.lastTransitionAt)}`) +
+      theme.fg("muted", ` · ${snapshot.state} · ${formatElapsed(snapshot.lastTransitionAt, this.now())}`) +
       (snapshot.model ? theme.fg("muted", ` · ${snapshot.model}`) : "") +
       (percent !== undefined ? theme.fg("muted", ` · ${Math.round(percent)}%`) : "") +
       (snapshot.cost !== undefined ? theme.fg("muted", ` · $${snapshot.cost.toFixed(2)}`) : "");

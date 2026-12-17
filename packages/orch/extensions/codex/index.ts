@@ -37,7 +37,7 @@ const resultText = extractCodexResult({ output: raw });
 // this env var so the notify report can stamp the same sessionPath the backend
 // registry knows about, without ever scanning a directory for it.
 const sessionPath = textValue(machine.getenv("ORCH_AGENT_LOG"));
-const finishedAt = Date.now();
+const finishedAt = machine.now();
 const patch: StatusPatch = {
   state,
   lastText: truncateOptional(resultText, session.settings.daemon.report_text_chars) ?? undefined,

@@ -6,7 +6,7 @@ import { Badge } from "@/components/ui/badge";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { useLiveQueryInvalidation } from "@/hooks/use-live-query-invalidation";
 import { getQueue, QUEUE_LANES, type QueueGroups, type QueueLane } from "@/server/queue";
-import type { TaskRec } from "@orch/protocol/shapes/queue.ts";
+import { taskIsStale, type TaskRec } from "@orch/protocol/shapes/queue.ts";
 
 export const Route = createFileRoute("/queue")({
   staticData: { crumbs: () => [{ label: "Queue" }] },
@@ -25,7 +25,8 @@ const LANE_LABELS: Record<QueueLane, string> = {
 
 function Queue() {
   useLiveQueryInvalidation(QUEUE_QUERY_KEY);
-  const { data, isPending, error } = useQuery({
+  // dataUpdatedAt is when this read came back: a task is stale as of the read that shows it.
+  const { data, isPending, error, dataUpdatedAt } = useQuery({
     queryKey: QUEUE_QUERY_KEY,
     queryFn: getQueue,
     staleTime: Infinity,
@@ -42,7 +43,7 @@ function Queue() {
         <Badge variant="outline">{totalTasks(data)} tasks</Badge>
       </div>
       <div className="grid grid-cols-1 gap-4 md:grid-cols-2 xl:grid-cols-3">
-        {QUEUE_LANES.map((lane) => <QueueLaneView key={lane} lane={lane} tasks={data[lane]} />)}
+        {QUEUE_LANES.map((lane) => <QueueLaneView key={lane} lane={lane} tasks={data[lane]} at={dataUpdatedAt} />)}
       </div>
     </div>
   );
@@ -52,7 +53,7 @@ function totalTasks(groups: QueueGroups): number {
   return QUEUE_LANES.reduce((total, lane) => total + groups[lane].length, 0);
 }
 
-function QueueLaneView({ lane, tasks }: { lane: QueueLane; tasks: TaskRec[] }) {
+function QueueLaneView({ lane, tasks, at }: { lane: QueueLane; tasks: TaskRec[]; at: number }) {
   return (
     <section className="space-y-3">
       <div className="flex items-center gap-2">
@@ -64,13 +65,13 @@ function QueueLaneView({ lane, tasks }: { lane: QueueLane; tasks: TaskRec[] }) {
           <CardContent className="py-8 text-center text-sm text-muted-foreground">No {LANE_LABELS[lane].toLowerCase()} tasks.</CardContent>
         </Card>
       ) : (
-        <div className="space-y-3">{tasks.map((task) => <TaskCard key={task.id} task={task} />)}</div>
+        <div className="space-y-3">{tasks.map((task) => <TaskCard key={task.id} task={task} stale={taskIsStale(task, at)} />)}</div>
       )}
     </section>
   );
 }
 
-function TaskCard({ task }: { task: TaskRec }) {
+function TaskCard({ task, stale }: { task: TaskRec; stale: boolean }) {
   const attempt = task.attempts.at(-1);
   const error = task.error ?? attempt?.error;
   return (
@@ -78,7 +79,7 @@ function TaskCard({ task }: { task: TaskRec }) {
       <CardHeader className="pb-3">
         <div className="flex items-start justify-between gap-3">
           <CardTitle className="text-sm font-normal leading-5">{task.text}</CardTitle>
-          {task.stale && <Badge variant="outline">stale</Badge>}
+          {stale && <Badge variant="outline">stale</Badge>}
         </div>
       </CardHeader>
       <CardContent className="space-y-1 text-xs text-muted-foreground">

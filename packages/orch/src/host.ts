@@ -43,12 +43,7 @@ export function hostShellDialect(): ShellDialect {
   return HOST_SHELL_DIALECT[hostOs()];
 }
 
-export function isWsl(
-  input: { readonly release: string; readonly wslDistro: string | undefined } = {
-    release: release(),
-    wslDistro: process.env.WSL_DISTRO_NAME,
-  },
-): boolean {
+export function isWsl(input: { readonly release: string; readonly wslDistro: string | undefined }): boolean {
   if (input.wslDistro !== undefined && input.wslDistro !== "") return true;
   return /microsoft|wsl/i.test(input.release);
 }
@@ -58,6 +53,6 @@ export function isNixOs(): boolean {
   return hostOs() === "linux" && existsSync("/etc/NIXOS");
 }
 
-export function detectHost(): Host {
-  return { os: hostOs(), wsl: isWsl() };
+export function detectHost(getenv: (name: string) => string | undefined): Host {
+  return { os: hostOs(), wsl: isWsl({ release: release(), wslDistro: getenv("WSL_DISTRO_NAME") }) };
 }

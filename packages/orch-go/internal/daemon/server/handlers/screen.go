@@ -230,7 +230,7 @@ type screenHandlerSet struct {
 // ScreenHandlers builds the screen methods: streaming from `holder` when the agent runs here, and
 // over its host's link when it runs there.
 func ScreenHandlers(state *server.DaemonState, holder func() HeldPtys) screenHandlerSet {
-	queueBytes := func() int64 {
+	heldQueueBytes := func() int64 {
 		settings, err := state.Services.Settings.Current()
 		if err != nil {
 			return 0
@@ -238,11 +238,16 @@ func ScreenHandlers(state *server.DaemonState, holder func() HeldPtys) screenHan
 		return settings.Attach.QueueBytes
 	}
 	return screenHandlerSet{
-		heldScreenHandlerSet: heldScreenHandlers(state, holder, queueBytes),
+		heldScreenHandlerSet: heldScreenHandlers(state, holder, heldQueueBytes),
 		AttachScreen: func(ctx context.Context, params wire.AttachScreenParams, _ types.RpcEventEmitter, request types.RpcRequestContext) (wire.AttachScreenResult, error) {
 			if request.Peer.Set {
 				return wire.AttachScreenResult{}, errors.New("a linked host's orchd attaches with peer-attach-screen")
 			}
+			settings, err := state.Services.Settings.Current()
+			if err != nil {
+				return wire.AttachScreenResult{}, err
+			}
+			queueBytes := settings.Attach.QueueBytes
 			if err := entities.RequireCallerMayResolve(ctx, state.Here, state.Store.Get(), params.Caller, params.Key); err != nil {
 				return wire.AttachScreenResult{}, err
 			}
@@ -250,7 +255,7 @@ func ScreenHandlers(state *server.DaemonState, holder func() HeldPtys) screenHan
 			return atAgentHost(ctx, state, params.Key, agentHostActs[wire.AttachScreenResult]{
 				Here: func(_ context.Context, agent types.HereAgent) (wire.AttachScreenResult, error) {
 					terminal := types.AgentHeldTerminal{Agent: agent}
-					if err := attachHeld(holder(), request.Screens, terminal, size, queueBytes(), nil, state.Services.Logger); err != nil {
+					if err := attachHeld(holder(), request.Screens, terminal, size, queueBytes, nil, state.Services.Logger); err != nil {
 						return wire.AttachScreenResult{}, err
 					}
 					identity, err := state.Here.Identity()
@@ -261,7 +266,7 @@ func ScreenHandlers(state *server.DaemonState, holder func() HeldPtys) screenHan
 				},
 				There: func(ctx context.Context, hostLink *link.HostLink, host types.LinkedHost) (wire.AttachScreenResult, error) {
 					source, started := hostLink.AttachScreen(ctx, params.Key, size.Cols, size.Rows, func(chunk orchd.ScreenChunk) { request.Screens.Push(params.Key, chunk) })
-					request.Screens.Open(params.Key, source, queueBytes())
+					request.Screens.Open(params.Key, source, queueBytes)
 					if err := awaitScreen(ctx, started); err != nil {
 						request.Screens.Close(params.Key)
 						return wire.AttachScreenResult{}, err

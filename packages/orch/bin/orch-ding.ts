@@ -43,4 +43,4 @@ const log = machine.getenv("ORCH_DING_LOG");
 if (log) appendFileSync(log, `${new Date(machine.now()).toISOString()} ${title}\n`);
 if (process.stdout.isTTY) process.stdout.write(`ding: ${title}\n`);
 
-await playDing();
+await playDing(machine.getenv);

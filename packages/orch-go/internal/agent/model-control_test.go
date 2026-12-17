@@ -1,6 +1,7 @@
 package agent_test
 
 import (
+	"context"
 	"encoding/json"
 	"errors"
 	"strings"
@@ -15,7 +16,7 @@ import (
 
 func TestResolveRegistryModel(t *testing.T) {
 	calls := 0
-	got, level, err := agent.ResolveRegistryModel("provider/model:high", func(provider, id string) *agent.ResolvedModel {
+	got, level, err := agent.ResolveRegistryModel(context.Background(), "provider/model:high", func(provider, id string) *agent.ResolvedModel {
 		calls++
 		if provider == "provider" && id == "model" {
 			return &agent.ResolvedModel{Provider: provider, ID: types.ModelId(id)}
@@ -25,7 +26,7 @@ func TestResolveRegistryModel(t *testing.T) {
 	if err != nil || got.ID != "model" || level == nil || *level != types.ThinkingLevelHigh || calls != 1 {
 		t.Fatalf("resolve: %#v %v %v %d", got, level, err, calls)
 	}
-	_, _, err = agent.ResolveRegistryModelJSON(json.RawMessage("2"), func(string, string) *agent.ResolvedModel { return nil }, types.RetryPolicy{Retryable: retry.EachError})
+	_, _, err = agent.ResolveRegistryModelJSON(context.Background(), json.RawMessage("2"), func(string, string) *agent.ResolvedModel { return nil }, types.RetryPolicy{Retryable: retry.EachError})
 	if err == nil || !strings.HasPrefix(err.Error(), "Model must be a provider/id string") {
 		t.Fatalf("bad model: %v", err)
 	}
@@ -35,6 +36,7 @@ func TestCreateModelControlReportsAppliedModel(t *testing.T) {
 	level := types.ThinkingLevelHigh
 	var outcome orchd.ControlOutcomeBody
 	control := agent.CreateModelControl(
+		context.Background(),
 		func(provider, id string) *agent.ResolvedModel {
 			return &agent.ResolvedModel{Provider: provider, ID: types.ModelId(id)}
 		},
@@ -51,6 +53,7 @@ func TestCreateModelControlReportsAppliedModel(t *testing.T) {
 		t.Fatalf("outcome %#v", outcome)
 	}
 	control = agent.CreateModelControl(
+		context.Background(),
 		func(string, string) *agent.ResolvedModel { return nil },
 		func(agent.ResolvedModel) error { return errors.New("unused") },
 		func() *agent.ThinkingLevel { return nil },

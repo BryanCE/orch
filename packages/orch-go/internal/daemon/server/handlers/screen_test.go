@@ -2,6 +2,7 @@ package handlers_test
 
 import (
 	"context"
+	"errors"
 	"fmt"
 	"testing"
 
@@ -41,6 +42,29 @@ func TestExitReason(t *testing.T) {
 	}
 	if got := handlers.XExitReason(types.PtyExit{Signal: orchd.Some(signal)}); got != "the agent was ended by signal 9" {
 		t.Errorf("signal reason = %q", got)
+	}
+}
+
+type brokenSettings struct {
+	types.GlobalSettingsManager
+	err error
+}
+
+func (settings brokenSettings) Current() (types.GlobalSettings, error) {
+	return types.GlobalSettings{}, settings.err
+}
+
+func (settings brokenSettings) CurrentOrNull() (*types.GlobalSettings, error) {
+	return nil, settings.err
+}
+
+func TestAttachScreenReturnsSettingsReadError(t *testing.T) {
+	want := errors.New("settings unavailable")
+	state := &server.DaemonState{Services: types.DaemonServices{Settings: brokenSettings{err: want}}}
+	methods := handlers.ScreenHandlers(state, func() handlers.HeldPtys { return nil })
+	_, err := methods.AttachScreen(context.Background(), wire.AttachScreenParams{}, nil, types.RpcRequestContext{})
+	if !errors.Is(err, want) {
+		t.Fatalf("AttachScreen error = %v, want %v", err, want)
 	}
 }
 

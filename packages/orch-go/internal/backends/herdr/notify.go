@@ -50,14 +50,14 @@ func (h herdrNotifier) Dormant(settings *types.GlobalSettings) *string {
 	}
 	return nil
 }
-func (h herdrNotifier) Deliver(_ context.Context, event types.NotifyEvent, _ types.SinkConfig, settings types.GlobalSettings) (bool, error) {
+func (h herdrNotifier) Deliver(ctx context.Context, event types.NotifyEvent, _ types.SinkConfig, settings types.GlobalSettings) (bool, error) {
 	view, err := notify.ViewOf(event)
 	if err != nil {
 		return false, err
 	}
 	io := types.NotificationIo{Send: func(args []string) (string, error) { return h.cli.Answer(args, nil) }}
 	text := notify.NotificationText(view, false, int(settings.Notification.TitleChars))
-	return deliverHerdrNotification(text, settings.Notification.Position, io)
+	return deliverHerdrNotification(ctx, text, settings.Notification.Position, io)
 }
 
 // isNotificationShown reports whether Herdr accepted a notification.
@@ -78,7 +78,7 @@ const busyWaitMs = 2500
 const transientReason = "busy"
 
 // deliverHerdrNotification delivers one toast, waiting out a busy screen instead of dropping it.
-func deliverHerdrNotification(text notify.Text, position types.NotificationPosition, io types.NotificationIo) (bool, error) {
+func deliverHerdrNotification(ctx context.Context, text notify.Text, position types.NotificationPosition, io types.NotificationIo) (bool, error) {
 	args := []string{"notification", "show", text.Title, "--body", text.Body, "--position", string(position)}
 	options := retry.Options[*notificationAnswer]{
 		// An answer that could not be read, or a busy screen, is worth the next try. Any other refusal is a final
@@ -87,19 +87,16 @@ func deliverHerdrNotification(text notify.Text, position types.NotificationPosit
 			return read == nil || (!read.Shown && read.Reason.Set && read.Reason.Value == transientReason)
 		},
 	}
-	if io.Wait != nil {
-		options.Sleep = func(ms float64) { io.Wait(int64(ms)) }
-	}
 	// busy is the tries a busy herdr gets, one toast window apart, through the one retry module. A send that
 	// fails is not retried: herdr could not be run at all, which waiting does not fix.
 	busy := types.RetryPolicy{Attempts: busyRetries + 1, DelayMs: busyWaitMs, Backoff: 1, Retryable: func(error) bool { return false }}
-	answer, err := retry.RetryingSync("herdr notification", func() (*notificationAnswer, error) {
+	answer, err := retry.RetryingSync(ctx, "herdr notification", func() (*notificationAnswer, error) {
 		output, err := io.Send(args)
 		if err != nil {
 			return nil, err
 		}
 		return readNotificationAnswer(output), nil
-	}, busy, options)
+	}, retry.NewPolicy(busy), options)
 	if err != nil {
 		return false, err
 	}
